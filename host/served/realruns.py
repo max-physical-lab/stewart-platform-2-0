@@ -39,10 +39,20 @@ def delete(live, page, msg: dict) -> None:
         err = f.exception()
         live._out({**routinebook.message(), "deleted": name})  # (told either way: the files have moved)
         if err is not None:
-            live._out({"type": "error", "message": f"runs delete {name}: the replay page's list could not be made again ({type(err).__name__}: {err})"})
+            live._out(
+                {
+                    "type": "error",
+                    "message": f"runs delete {name}: the replay page's list could not be made again ({type(err).__name__}: {err})",
+                }
+            )
 
     try:
         runfiles.runfiles_worker().call("reindex", str(paths.runs_dir())).add_done_callback(told)
     except Exception as e:  # noqa: BLE001 told with the run's name; the files have moved
         live._out({**routinebook.message(), "deleted": name})
-        live._out({"type": "error", "message": f"runs delete {name}: the replay page's list could not be made again ({type(e).__name__}: {e})"})
+        live._out(
+            {
+                "type": "error",
+                "message": f"runs delete {name}: the replay page's list could not be made again ({type(e).__name__}: {e})",
+            }
+        )

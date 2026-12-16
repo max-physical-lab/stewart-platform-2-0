@@ -157,7 +157,9 @@ def main() -> None:
     n = a.workers or workers()
 
     def build() -> None:
-        durable.replace_file(a.out, json.dumps(measure(n), indent=1).encode(), fullsync=False)  # a product: `npm run delivery` regenerates it
+        durable.replace_file(
+            a.out, json.dumps(measure(n), indent=1).encode(), fullsync=False
+        )  # a product: `npm run delivery` regenerates it
 
     if a.out != OUT:
         build()
@@ -165,7 +167,14 @@ def main() -> None:
         kept.make("delivery.json", [OUT], timing, build)
     js = json.loads(a.out.read_bytes())
     if a.out == OUT:  # the asset: who measured it
-        provenance.record("delivery.json", "host.session.delivery", "npm run delivery", ["host/session/delivery.py"], FILES, js["timing"])
+        provenance.record(
+            "delivery.json",
+            "host.session.delivery",
+            "npm run delivery",
+            ["host/session/delivery.py"],
+            FILES,
+            js["timing"],
+        )
     print(json.dumps(js, indent=1))
 
 

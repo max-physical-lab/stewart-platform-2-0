@@ -120,14 +120,18 @@ def expire(live, resting: bool) -> None:
         s.drive_power("release")
 
 
-def write(s, m, lock, ma: list[float], origin: dict | None = None, stops=None, epoch: int | None = None) -> tuple[str, list[int]]:
+def write(
+    s, m, lock, ma: list[float], origin: dict | None = None, stops=None, epoch: int | None = None
+) -> tuple[str, list[int]]:
     """Session `s`, its machine `m`, the writer's `lock`: -> (what to answer, the six values written)."""
     with lock:
         vals = _checked(s, m, ma)
         if s.calib.rev is None:
             raise _no_file()
         base = s.calib
-    _precheck(stops, epoch)  # (#262: a current a Stop admitted since the command voids writes nothing; the file is not touched)
+    _precheck(
+        stops, epoch
+    )  # (#262: a current a Stop admitted since the command voids writes nothing; the file is not touched)
     try:
         doc = calibio.store_write(
             base,

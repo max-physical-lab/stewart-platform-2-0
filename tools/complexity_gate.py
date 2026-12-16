@@ -38,7 +38,10 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "tools" / "complexity_baseline.json"
 CC_LIMIT = 16  # the offence is cyclomatic complexity >= 16
 STMT_LIMIT = 50  # ... or more than 50 statements (pylint/ruff max-statements' default)
-ZONES = {"host": "host/", "tests": "tests/"}  # zone -> path prefix; its .py/.mjs/.js files (JSON, fixtures and npz are data)
+ZONES = {
+    "host": "host/",
+    "tests": "tests/",
+}  # zone -> path prefix; its .py/.mjs/.js files (JSON, fixtures and npz are data)
 ZONE_SUFFIXES = (".py", ".mjs", ".js")
 # host/: half of last week's pace (2026-12-07..12-14, `git diff --shortstat` over py/mjs/js: host +14,078 = 2,011/day), the coordinator's ruling of
 # 2026-12-14: the goal is to halve the growth first; lower the budget again at each weekly review (data: tools/debtreport.py). Physical lines.
@@ -63,7 +66,11 @@ NOT_SOURCE = ("firmware/", "web/", "cad/", "design/out/", "docs/", "typings/", "
 
 def tracked_python() -> list[str]:
     out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return [f for f in out.splitlines() if not f.startswith(NOT_SOURCE)]
 
@@ -75,7 +82,12 @@ def _statements(file: str) -> dict[int, int]:
     for node in ast.walk(ast.parse((ROOT / file).read_text(encoding="utf-8"))):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             body = node.body
-            doc = bool(body) and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)
+            doc = (
+                bool(body)
+                and isinstance(body[0], ast.Expr)
+                and isinstance(body[0].value, ast.Constant)
+                and isinstance(body[0].value.value, str)
+            )
             n = sum(isinstance(x, ast.stmt) for x in ast.walk(node)) - 1 - int(doc)
             for at in (node.lineno, *(d.lineno for d in node.decorator_list)):
                 counts[at] = n
@@ -123,7 +135,11 @@ def _stmts(path: str, data: bytes) -> int:
             return sum(isinstance(n, ast.stmt) for n in ast.walk(ast.parse(data)))
         except (SyntaxError, ValueError):
             pass
-    return sum(1 for line in data.decode(errors="replace").splitlines() if (s := line.strip()) and not s.startswith(("//", "/*", "*", "#")))
+    return sum(
+        1
+        for line in data.decode(errors="replace").splitlines()
+        if (s := line.strip()) and not s.startswith(("//", "/*", "*", "#"))
+    )
 
 
 def _tally(files: Iterable[tuple[str, bytes]]) -> dict[str, Size]:
@@ -136,20 +152,32 @@ def _tally(files: Iterable[tuple[str, bytes]]) -> dict[str, Size]:
 
 def zone_sizes() -> dict[str, Size]:
     """-> {zone: Size} of its py/mjs/js files in the working tree (tracked or new, not deleted)."""
-    out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     return _tally((f, (ROOT / f).read_bytes()) for f in out.splitlines() if _zone_of(f) and (ROOT / f).is_file())
 
 
 def zone_sizes_at(rev: str) -> dict[str, Size]:
     """-> the same at a commit, read from its blobs (one `git cat-file --batch`)."""
-    tree = subprocess.run(["git", "ls-tree", "-r", "-z", rev, "--", *ZONES.values()], cwd=ROOT, capture_output=True, check=True).stdout.decode()
+    tree = subprocess.run(
+        ["git", "ls-tree", "-r", "-z", rev, "--", *ZONES.values()], cwd=ROOT, capture_output=True, check=True
+    ).stdout.decode()
     blobs = []
     for rec in filter(None, tree.split("\0")):
         meta, _, path = rec.partition("\t")
         if _zone_of(path):
             blobs.append((path, meta.split()[2]))
     raw = subprocess.run(
-        ["git", "cat-file", "--batch"], cwd=ROOT, input="".join(f"{sha}\n" for _, sha in blobs).encode(), capture_output=True, check=True
+        ["git", "cat-file", "--batch"],
+        cwd=ROOT,
+        input="".join(f"{sha}\n" for _, sha in blobs).encode(),
+        capture_output=True,
+        check=True,
     ).stdout
 
     def contents() -> Iterator[tuple[str, bytes]]:
@@ -168,7 +196,9 @@ def window_base(now: datetime) -> tuple[str, str] | None:
     history has none (a shallow clone)."""
     since = max(now - timedelta(days=WINDOW_DAYS), ADOPTED).isoformat()
     for ref in ("origin/main", "HEAD"):
-        proc = subprocess.run(["git", "log", "-1", f"--before={since}", "--format=%H %cs", ref], cwd=ROOT, capture_output=True, text=True)
+        proc = subprocess.run(
+            ["git", "log", "-1", f"--before={since}", "--format=%H %cs", ref], cwd=ROOT, capture_output=True, text=True
+        )
         if proc.returncode == 0 and proc.stdout.strip():
             sha, day = proc.stdout.split()
             return sha, day
@@ -197,7 +227,10 @@ def check_zones(now: dict[str, Size], base: dict[str, Size], at: str) -> list[st
             f"{BUDGET_PER_DAY['host']:,}): delete dead code or a second implementation before adding (#1028)"
         )
     else:
-        print(f"complexity: zone host/ {now['host'].lines:,} lines, {left['host']:,} of budget left (base {base['host'].lines:,} at {at})", file=sys.stderr)
+        print(
+            f"complexity: zone host/ {now['host'].lines:,} lines, {left['host']:,} of budget left (base {base['host'].lines:,} at {at})",
+            file=sys.stderr,
+        )
     grew, host_grew = now["tests"].stmts - base["tests"].stmts, now["host"].stmts - base["host"].stmts
     if left["tests"] < 0:
         problems.append(
@@ -206,13 +239,18 @@ def check_zones(now: dict[str, Size], base: dict[str, Size], at: str) -> list[st
             "the shared kit, before adding (#1028)"
         )
     else:
-        print(f"complexity: zone tests/ {now['tests'].stmts:,} statements, grew {grew:,}, {left['tests']:,} of allowance left (base at {at})", file=sys.stderr)
+        print(
+            f"complexity: zone tests/ {now['tests'].stmts:,} statements, grew {grew:,}, {left['tests']:,} of allowance left (base at {at})",
+            file=sys.stderr,
+        )
     return problems
 
 
 def _cache_path() -> Path:
     """This machine's cache of per-file results, keyed by what a result is a function of: radon's version and this file's code."""
-    key = hashlib.sha256(f"{metadata.version('radon')} {Path(__file__).read_bytes().decode()}".encode()).hexdigest()[:16]
+    key = hashlib.sha256(f"{metadata.version('radon')} {Path(__file__).read_bytes().decode()}".encode()).hexdigest()[
+        :16
+    ]
     return Path(os.environ.get("SP2_COMPLEXITY_CACHE") or Path.home() / ".cache" / "sp2-complexity") / f"{key}.json"
 
 
@@ -237,7 +275,9 @@ def _store(path: Path, fresh: dict[str, dict[str, dict[str, int]]]) -> None:
 
 
 def _radon(todo: list[str]) -> dict[str, list[dict]]:
-    proc = subprocess.run([sys.executable, "-I", "-m", "radon", "cc", "-j", "-s", *todo], cwd=ROOT, capture_output=True, text=True)
+    proc = subprocess.run(
+        [sys.executable, "-I", "-m", "radon", "cc", "-j", "-s", *todo], cwd=ROOT, capture_output=True, text=True
+    )
     if proc.returncode != 0 or not proc.stdout.strip():
         sys.exit(f"complexity: radon failed (exit {proc.returncode}): {proc.stderr[-2000:]}")
     return json.loads(proc.stdout)
@@ -247,7 +287,9 @@ def measure() -> dict[str, dict[str, int]]:
     """-> {"file::qualname": {"cc": .., "stmts": ..}} for every function over a limit (0 when that one is under). Radon and the statement
     count run only on the files whose bytes were not measured before (a result is a function of one file's text): a one-file change costs
     one file, and the answer is the cold run's."""
-    files = [f for f in tracked_python() if (ROOT / f).is_file()]  # (a tracked file deleted in the tree has no offender)
+    files = [
+        f for f in tracked_python() if (ROOT / f).is_file()
+    ]  # (a tracked file deleted in the tree has no offender)
     shas = {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest()[:20] for f in files}
     path = _cache_path()
     cached = _load(path)
@@ -274,7 +316,9 @@ def write_baseline(current: dict[str, dict[str, int]]) -> int:
                 print(f"  {k} {current[k]}", file=sys.stderr)
             return 1
         kept = {
-            k: {m: min(base[m], current[k][m]) if base[m] and current[k][m] else 0 for m in ("cc", "stmts")} for k, base in baseline.items() if k in current
+            k: {m: min(base[m], current[k][m]) if base[m] and current[k][m] else 0 for m in ("cc", "stmts")}
+            for k, base in baseline.items()
+            if k in current
         }
     BASELINE.write_text(json.dumps(dict(sorted(kept.items())), indent=1) + "\n", encoding="utf-8")
     print(f"complexity: baseline -> {len(kept)} entries", file=sys.stderr)
@@ -292,7 +336,11 @@ def check(current: dict[str, dict[str, int]]) -> list[str]:
         for m, label in (("cc", "complexity"), ("stmts", "statements")):
             if cur[m] and cur[m] > baseline[key][m]:
                 problems.append(f"{key} grew: {label} {baseline[key][m]} -> {cur[m]}")
-    problems += [f"{key} is no longer an offender: remove it (tools/complexity_gate.py --write)" for key in sorted(baseline) if key not in current]
+    problems += [
+        f"{key} is no longer an offender: remove it (tools/complexity_gate.py --write)"
+        for key in sorted(baseline)
+        if key not in current
+    ]
     return problems
 
 

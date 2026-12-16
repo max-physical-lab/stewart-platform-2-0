@@ -5,7 +5,17 @@ from __future__ import annotations
 import numpy as np
 
 from host.rules.level import RAMP_ACC, ramp
-from host.safety.accel import A_CLEAN_OBS, A_LIM, A_MOTOR_BOUND, A_PLAN, A_SLIP_OBS, A_TRIM, AccelGuard, plannable, within
+from host.safety.accel import (
+    A_CLEAN_OBS,
+    A_LIM,
+    A_MOTOR_BOUND,
+    A_PLAN,
+    A_SLIP_OBS,
+    A_TRIM,
+    AccelGuard,
+    plannable,
+    within,
+)
 
 
 def test_the_cap_is_the_clean_level_under_the_lowest_slip():
@@ -22,7 +32,9 @@ def test_a_plan_at_its_room_under_a_ramping_trim_is_within_the_guard():
     """12-01 (real machine, 11-30 17:23Z): a move planned at A_LIM under a Vision Follow trim read 5,057 = 5,000 + 57 (the trim's
     RAMP_ACC) and the host stopped. The cap is split: plans get A_PLAN, the trim A_TRIM, so their sum is the guard's A_LIM. Here
     the worst case: a crank accelerating at A_PLAN while the trim starts toward a large correction the same way, at the host's tick."""
-    assert A_PLAN + A_TRIM == A_LIM and np.degrees(RAMP_ACC) == A_TRIM and plannable(A_PLAN) and not plannable(A_PLAN + 1)
+    assert (
+        A_PLAN + A_TRIM == A_LIM and np.degrees(RAMP_ACC) == A_TRIM and plannable(A_PLAN) and not plannable(A_PLAN + 1)
+    )
     rate, n = 800.0, 200
     for room, ok in ((A_PLAN, True), (A_LIM, False)):
         g, trim, v = AccelGuard(), np.zeros(6), None

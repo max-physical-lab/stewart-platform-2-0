@@ -77,7 +77,15 @@ def _theta_at(track, i: int, t: float) -> tuple[int, float]:
     return i, theta
 
 
-def replay(records: Iterable, rig: dict, cal=None, *, switches: Iterable = (), mode: str = "window", track: np.ndarray | None = None) -> dict:
+def replay(
+    records: Iterable,
+    rig: dict,
+    cal=None,
+    *,
+    switches: Iterable = (),
+    mode: str = "window",
+    track: np.ndarray | None = None,
+) -> dict:
     """Feed the records through one Shadow; -> {windows, rt, skipped, masked}. rt: simulated seconds per wall second. `track`: theta_track of
     the same records, when read in a pass before (then `records` may be a fresh iterator over them); else `records` must be a list.
     `switches`: (link time, zero error) of the calibrations the host took later, in time order."""
@@ -98,7 +106,12 @@ def replay(records: Iterable, rig: dict, cal=None, *, switches: Iterable = (), m
             seen = sh.win.last
             windows.append(seen)
     wall = time.perf_counter() - wall0
-    return {"windows": windows, "rt": (sh.t - simulated0) / wall if wall > 0 else None, "skipped": len(sh.skipped), "masked": dict(sh.win.samples.masked)}
+    return {
+        "windows": windows,
+        "rt": (sh.t - simulated0) / wall if wall > 0 else None,
+        "skipped": len(sh.skipped),
+        "masked": dict(sh.win.samples.masked),
+    }
 
 
 def raw_base(given: str) -> str:
@@ -110,7 +123,9 @@ def raw_base(given: str) -> str:
         for base in (str(named), f"{named}.raw"):
             if segments(base):
                 return base
-    raise SystemExit(f"{given}: no raw segments (<base>.<n>[.gz]) here, at {given}.raw, or under the state dir {paths.state_dir()}")
+    raise SystemExit(
+        f"{given}: no raw segments (<base>.<n>[.gz]) here, at {given}.raw, or under the state dir {paths.state_dir()}"
+    )
 
 
 def events_of(base: str) -> list[dict]:
@@ -119,7 +134,11 @@ def events_of(base: str) -> list[dict]:
     for at in (log, *(f / log.name for f in storage.twins(log.parent))):
         try:
             with open(at, encoding="utf-8", errors="replace") as f:
-                return [d for n, line in enumerate(f) if (n < LOG_HEAD or '"kind": "calibration"' in line) and isinstance(d := _json(line), dict)]
+                return [
+                    d
+                    for n, line in enumerate(f)
+                    if (n < LOG_HEAD or '"kind": "calibration"' in line) and isinstance(d := _json(line), dict)
+                ]
         except OSError:
             continue
     return []
@@ -148,11 +167,17 @@ def calibration_of(events: list[dict], given: str | None) -> tuple[np.ndarray, l
         try:
             doc = store.snapshot(rev)
         except KeyError:
-            raise SystemExit(f"the log's calibration rev {rev} is not in this machine's history ({store.history_dir}): give --calibration FILE") from None
+            raise SystemExit(
+                f"the log's calibration rev {rev} is not in this machine's history ({store.history_dir}): give --calibration FILE"
+            ) from None
         return np.asarray(validate(doc).zero_error, float)
 
     first, later = int(took[0]["rev"]), took[1:]
-    return zero_of(first), [(float(e["t"]), zero_of(int(e["rev"]))) for e in later], {"rev": first, "switched": [int(e["rev"]) for e in later]}
+    return (
+        zero_of(first),
+        [(float(e["t"]), zero_of(int(e["rev"]))) for e in later],
+        {"rev": first, "switched": [int(e["rev"]) for e in later]},
+    )
 
 
 def rig_from(events: list[dict], given: str | None) -> tuple[dict, dict]:
@@ -173,7 +198,9 @@ def rig_from(events: list[dict], given: str | None) -> tuple[dict, dict]:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.shadow.replay", description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("log", help="a link log's catalog id (links/link-….jsonl), its path, or a raw base (the .raw.N segments)")
+    ap.add_argument(
+        "log", help="a link log's catalog id (links/link-….jsonl), its path, or a raw base (the .raw.N segments)"
+    )
     ap.add_argument("--bench", action="store_true", help="print the simulated-per-wall rate")
     ap.add_argument("--mode", default="window", choices=("window", "free"))
     ap.add_argument("--calibration", default=None, help="a calibration file instead of the rev the log names")
@@ -183,14 +210,18 @@ def main(argv=None) -> int:
     base = raw_base(a.log)
     events = events_of(base)
     rig, rig_said = rig_from(events, a.rig)
-    track = theta_track(read_raw(base))  # (two passes over the log, the second the replay's own: its records are never all in memory)
+    track = theta_track(
+        read_raw(base)
+    )  # (two passes over the log, the second the replay's own: its records are never all in memory)
     cal, switches, cal_said = calibration_of(events, a.calibration)
     res = replay(read_raw(base), rig, cal, switches=switches, mode=a.mode, track=track)
     rt = res.pop("rt")  # (this run's speed: not part of the result)
     summary = card(res["windows"])
     out = Path(f"{base}.shadow.json")
     doc = {**res, "card": summary, "inputs": {"calibration": cal_said, "rig": rig_said}}
-    durable.replace_file(out, json.dumps(doc, default=float).encode(), fullsync=False)  # a product: replay of the raw link log reproduces it
+    durable.replace_file(
+        out, json.dumps(doc, default=float).encode(), fullsync=False
+    )  # a product: replay of the raw link log reproduces it
     print(f"{out}: {len(res['windows'])} window(s)" + (f", rt {rt:.2f}" if a.bench and rt else ""))
     print(card_text(summary, res, doc["inputs"]))
     return 0

@@ -43,7 +43,13 @@ def code_key(owner: str, data: Iterable[str], extra: str = "") -> str:
         for node in ast.parse(src).body:
             names = [
                 t.id
-                for t in (node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else [])
+                for t in (
+                    node.targets
+                    if isinstance(node, ast.Assign)
+                    else [node.target]
+                    if isinstance(node, ast.AnnAssign)
+                    else []
+                )
                 if isinstance(t, ast.Name)
             ]
             if names and set(names) <= drop and node.end_lineno:
@@ -88,10 +94,14 @@ def scan(
             fact = stored[h]
         else:
             src = raw.decode("utf-8", errors="replace" if text else "strict")
-            fact = json.loads(json.dumps(extract(rel, src if text else ast.parse(src, filename=rel))))  # (what a warm run reads back: JSON's types)
+            fact = json.loads(
+                json.dumps(extract(rel, src if text else ast.parse(src, filename=rel)))
+            )  # (what a warm run reads back: JSON's types)
         seen[h] = fact
         out[rel] = fact
-    if cache_dir is not None and path is not None and seen != stored:  # (only what this run's files hold: a deleted or edited file's old entry leaves)
+    if (
+        cache_dir is not None and path is not None and seen != stored
+    ):  # (only what this run's files hold: a deleted or edited file's old entry leaves)
         try:
             cache_dir.mkdir(parents=True, exist_ok=True)
             for old in cache_dir.glob(f"{stem}.*.json"):  # (an older code key of this extractor: dead)

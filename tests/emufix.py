@@ -12,7 +12,9 @@ from host.safety.lastpose import Keeper
 from host.served.realsession import Session
 from host.session import machsel
 
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
+SCALE = float(
+    os.environ.get("SP2_EMU_SCALE", "0.25")
+)  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
 
 
 def powered(emu: dict) -> dict:
@@ -48,7 +50,9 @@ def wait_booted(session: Session, timeout: float = 15.0) -> None:
             session.clock.sleep(0.05)  # settle one batch of host ticks (e.g. continuity keeper)
             return
         session.clock.sleep(0.02)
-    raise AssertionError(f"emulator did not reach booted 'off' within {timeout:g} s (state={session.machine.status().state!r})")
+    raise AssertionError(
+        f"emulator did not reach booted 'off' within {timeout:g} s (state={session.machine.status().state!r})"
+    )
 
 
 def booted_session(scale: float = SCALE) -> Session:

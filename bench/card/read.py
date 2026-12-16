@@ -13,10 +13,19 @@ from host.tapes import tape
 from hw.camera import Camera
 
 
-OLD_CAP_DEG = 12.0  # the tilt cap of a tape whose header does not say its law's cone (before 2026-12-14: ControlSpec.tilt_max)
+OLD_CAP_DEG = (
+    12.0  # the tilt cap of a tape whose header does not say its law's cone (before 2026-12-14: ControlSpec.tilt_max)
+)
 
 
-def from_tape(name: str, cam: Camera, center: np.ndarray, radius_mm: float, meta: dict[str, Any] | None = None, edge_mm: float = 140.0) -> Trial:
+def from_tape(
+    name: str,
+    cam: Camera,
+    center: np.ndarray,
+    radius_mm: float,
+    meta: dict[str, Any] | None = None,
+    edge_mm: float = 140.0,
+) -> Trial:
     """The tape `name` (a file or a record name of this state dir) as a trial. `radius_mm`: the ball's true radius, which the ball's place on the
     plate is projected with (as bench.ballrun does). The variant is the tape's own `ctl` (what the trial set: `mode balance --ctl`), unless `meta` has one."""
     read = ballrun.read_ball(name, cam, center, radius_mm)

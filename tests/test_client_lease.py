@@ -22,7 +22,9 @@ def test_who_holds_the_lease_what_it_runs_and_the_way_past_it_are_said_while_ano
     f = _frame()
     f["lease"] = {"holder": 18, "who": "run long-sweep", "ttl": 4.6}
     said = digest(f)["lease"]
-    assert "another page (#18, `run long-sweep`) holds" in said and "`" not in said.split(": ", 1)[1]  # (nothing to stop)
+    assert (
+        "another page (#18, `run long-sweep`) holds" in said and "`" not in said.split(": ", 1)[1]
+    )  # (nothing to stop)
     assert said.endswith("its lease lapses in 4.6 s unless renewed (a command of yours waits that out)")
     f["host"]["mode"] = "balance"
     assert "`power stop`" in digest(f)["lease"]
@@ -40,18 +42,24 @@ def test_a_running_scripts_holder_message_says_who_how_long_and_what_stopping_co
     f["lease"] = {"holder": 6, "who": "8e467b85", "ttl": 4.6}
     f["host"]["script"] = {"label": "tour", "T": 130.0, "elapsed": 5.0}
     said = digest(f)["lease"]
-    assert "an earlier command of yours that still runs is such a page" in said and "tour is running, 125 s left" in said
+    assert (
+        "an earlier command of yours that still runs is such a page" in said and "tour is running, 125 s left" in said
+    )
     assert "any page may send it; the plate brakes and holds, the rest of that script is not run" in said
 
 
-@pytest.mark.parametrize(("mine", "head"), [("8e467b85", "holder: your own client"), ("5c0ffee1", "holder: another client")])
+@pytest.mark.parametrize(
+    ("mine", "head"), [("8e467b85", "holder: your own client"), ("5c0ffee1", "holder: another client")]
+)
 def test_the_holder_line_says_whose_it_is_and_what_is_safe_to_do(mine, head):
     """#1156 again: three relay agents saw the holder's id in their own paths and could not tell whether the lease was theirs: it is told, not compared."""
     f = _frame()
     f["lease"] = {"holder": 6, "who": "8e467b85", "ttl": 4.6}
     f["host"]["script"] = {"label": "tour", "T": 130.0, "elapsed": 5.0}
     said = digest(f, mine=mine)["lease"]
-    assert said.startswith(head) and "started 5 s ago" in said and "`stop-script`" in said and "`wait idle`" in said, said
+    assert said.startswith(head) and "started 5 s ago" in said and "`stop-script`" in said and "`wait idle`" in said, (
+        said
+    )
     own = mine == "8e467b85"
     assert ("it is yours" in said) == own and ("ends their run" in said) == (not own), said
     assert own == ("8e467b85" not in said), "their name is given; your own needs none"
@@ -80,7 +88,9 @@ def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_
     with pytest.raises(Refused) as e:
         trials.claim_for(cast(Client, held), "move", 5.0, "move")
     assert e.value.re == "move" and held.doing == "move"
-    assert str(e.value).startswith("another page (#18) has control; another page (#18, `run long-sweep`) holds the lease")
+    assert str(e.value).startswith(
+        "another page (#18) has control; another page (#18, `run long-sweep`) holds the lease"
+    )
 
 
 class _Holder:

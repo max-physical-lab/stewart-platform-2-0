@@ -42,11 +42,17 @@ from host.link.wiremsg import QREF_MAX
 from host.safety.continuity import whole_turn
 
 DELTA_ERR_DEG = 0.05  # deg: half a tenth, the G474's Δ resolution (fw_turn.c tenth_deg, lround(deg * 10))
-AGREE_SD_DEG = math.sqrt(2 * SIGMA_STILL_DEG**2 + (DELTA_ERR_DEG / math.sqrt(3)) ** 2)  # deg: sd of the camera-vs-residue difference
+AGREE_SD_DEG = math.sqrt(
+    2 * SIGMA_STILL_DEG**2 + (DELTA_ERR_DEG / math.sqrt(3)) ** 2
+)  # deg: sd of the camera-vs-residue difference
 AGREE_DEG = 4 * AGREE_SD_DEG  # deg: the gate (four sd); the largest camera-vs-residue gap accepted
-AGREE = math.radians(AGREE_DEG)  # rad: the camera's crank and the residue's nearest whole turn agree within this, or the leg is refused
+AGREE = math.radians(
+    AGREE_DEG
+)  # rad: the camera's crank and the residue's nearest whole turn agree within this, or the leg is refused
 AGREE_SD = math.radians(AGREE_SD_DEG)  # rad: the unit of a Pick's confidence `z`
-RETRY_S = 2 * const("MISSES") * const("NO_REPLY")  # link s between two attempts on one leg (a refused origin is not asked again sooner)
+RETRY_S = (
+    2 * const("MISSES") * const("NO_REPLY")
+)  # link s between two attempts on one leg (a refused origin is not asked again sooner)
 
 
 @dataclass(frozen=True)
@@ -78,19 +84,31 @@ def pick(leg: int, reference: float | None, delta: float | None, camera: float |
                nearest the camera (Pick.slip), since the re-zero replaces its zero anyway. Never otherwise: a turn is not guessed.
     """
     if delta is None:
-        return Pick(leg, None, f"leg {leg}: not named ambiguous by the G474 (its HEALTH tail): its residue is not known, not guessed")
+        return Pick(
+            leg,
+            None,
+            f"leg {leg}: not named ambiguous by the G474 (its HEALTH tail): its residue is not known, not guessed",
+        )
     if reference is None:
         return Pick(leg, None, f"leg {leg}: no reference angle (no last pose, no CONFIG q_ref sent)")
     if camera is None:
         return Pick(leg, None, f"leg {leg}: no fresh trusted camera pose")
-    residue = reference + delta  # the encoder's residue, placed at its nearest whole turn to the reference (the G474's own candidate)
-    k, gap = whole_turn(residue, camera, TURN)  # the camera's distance to the residue's nearest whole turn (host/safety/continuity.py)
+    residue = (
+        reference + delta
+    )  # the encoder's residue, placed at its nearest whole turn to the reference (the G474's own candidate)
+    k, gap = whole_turn(
+        residue, camera, TURN
+    )  # the camera's distance to the residue's nearest whole turn (host/safety/continuity.py)
     z = abs(gap) / AGREE_SD
     off = abs(gap) > AGREE
     why = f"leg {leg}: camera and encoder disagree by {math.degrees(gap):+.2f}° (> {AGREE_DEG:.2f}°)" if off else ""
     if off and not rezeroing:
-        return Pick(leg, None, f"{why}: not relabelled (cal vision-apply re-zeros from the camera: after a gear slip)", z)
+        return Pick(
+            leg, None, f"{why}: not relabelled (cal vision-apply re-zeros from the camera: after a gear slip)", z
+        )
     q_ref = residue + k * TURN if off else camera
     if abs(q_ref) > QREF_MAX:
-        return Pick(leg, None, f"leg {leg}: camera crank {math.degrees(q_ref):.1f}° is beyond what a CONFIG can name", z)
+        return Pick(
+            leg, None, f"leg {leg}: camera crank {math.degrees(q_ref):.1f}° is beyond what a CONFIG can name", z
+        )
     return Pick(leg, q_ref, why, z, gap if off else None)

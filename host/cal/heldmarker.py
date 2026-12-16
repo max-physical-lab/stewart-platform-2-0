@@ -41,7 +41,9 @@ def parse(raw: str) -> dict:
     if not isinstance(note.get("token"), str) or not note["token"]:
         raise ValueError("no token")
     started = note.get("started")
-    if started is not None and (isinstance(started, bool) or not isinstance(started, (int, float)) or not math.isfinite(started)):
+    if started is not None and (
+        isinstance(started, bool) or not isinstance(started, (int, float)) or not math.isfinite(started)
+    ):
         raise ValueError("started is not a number")
     return note
 
@@ -75,9 +77,13 @@ def check(p: Path) -> None:
                 str(n.get("label")),
             )
     try:
-        live = owner.SERIAL.read_strict()  # (the serial note: None when there is none, or its process is gone or reused)
+        live = (
+            owner.SERIAL.read_strict()
+        )  # (the serial note: None when there is none, or its process is gone or reused)
     except owner.Unreadable as e:  # a note that cannot be read may name a live holder: refuse, and the marker stays
-        raise Held(f"calibration write refused: the hub marker {p} {why}, and {e}: remove the marker once the serial port's holder is known") from None
+        raise Held(
+            f"calibration write refused: the hub marker {p} {why}, and {e}: remove the marker once the serial port's holder is known"
+        ) from None
     if live is not None:
         raise Held(
             f"calibration write refused: the hub marker {p} {why}, and the serial port is held by {live.get('label')} pid "

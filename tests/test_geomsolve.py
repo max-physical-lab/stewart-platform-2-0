@@ -17,7 +17,9 @@ LO, HI = np.array([-30, -30, 10, -10, -10, -20]), np.array([30, 30, 70, 10, 10, 
 
 def _world(rig_json, seed=3):
     cam = Camera(rig_json)
-    vb = VisionBoard(rig_json, Target(), Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
+    vb = VisionBoard(
+        rig_json, Target(), Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5))
+    )
     rng = np.random.default_rng(seed)
     truth = {
         "board": {
@@ -26,7 +28,12 @@ def _world(rig_json, seed=3):
             "map": rng.normal(0, 0.3, 3 * vb.n),
             "place": rng.normal(0, [1, 1, 0.5]),
         },
-        ID.MECH: {"legs": rng.normal(0, np.tile([0.5, 0.5, 0.5, np.radians(0.5), np.radians(0.5), np.radians(1.5), 0.2, 0.5, 0.5, 0.5, 0.5], 6))},
+        ID.MECH: {
+            "legs": rng.normal(
+                0,
+                np.tile([0.5, 0.5, 0.5, np.radians(0.5), np.radians(0.5), np.radians(1.5), 0.2, 0.5, 0.5, 0.5, 0.5], 6),
+            )
+        },
     }
     return vb, CrankIK(rig_json), truth, rng
 
@@ -52,9 +59,19 @@ def test_the_full_fit_gives_the_camera_implied_cranks_on_unseen_poses(rig_json):
         [("board", "lens"), ("board", "camera"), ("board", "place"), (ID.MECH, "legs")],
         ik0,
     )
-    before = np.array([np.degrees(ID.camera_cranks(prob, prob.values, "board", s.obs["board"]) - s.q) for s in _stills(vb, ik0, truth, rng, 8, 9)])
+    before = np.array(
+        [
+            np.degrees(ID.camera_cranks(prob, prob.values, "board", s.obs["board"]) - s.q)
+            for s in _stills(vb, ik0, truth, rng, 8, 9)
+        ]
+    )
     fit = ID.solve(prob, _stills(vb, ik0, truth, rng, 24, 1), max_nfev=40)
-    e = np.array([np.degrees(ID.camera_cranks(prob, fit.values, "board", s.obs["board"]) - s.q) for s in _stills(vb, ik0, truth, rng, 8, 9)])
+    e = np.array(
+        [
+            np.degrees(ID.camera_cranks(prob, fit.values, "board", s.obs["board"]) - s.q)
+            for s in _stills(vb, ik0, truth, rng, 8, 9)
+        ]
+    )
     assert np.abs(before).max() > 1.0, np.abs(before).max()  # the hidden rig is far from the CAD one
     assert np.sqrt(np.mean(e**2)) < 0.04 and np.abs(e).max() < 0.12, (np.sqrt(np.mean(e**2)), np.abs(e).max())
 

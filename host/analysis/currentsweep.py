@@ -77,7 +77,14 @@ def pose_of(name: str) -> list[float]:
 def sample(f: dict) -> dict:
     """What one frame says of the legs and the plate: the encoders (host.q) and the command (host.qTarget), crank rad; pose and setpoint."""
     h = f["host"]
-    return {"t": h["t"], "q": h.get("q"), "cmd": h.get("qTarget"), "pose": h.get("pose"), "set": h.get("setpoint"), "read_age_ms": h.get("readAge")}
+    return {
+        "t": h["t"],
+        "q": h.get("q"),
+        "cmd": h.get("qTarget"),
+        "pose": h.get("pose"),
+        "set": h.get("setpoint"),
+        "read_age_ms": h.get("readAge"),
+    }
 
 
 def hold_stats(rows: list[dict]) -> dict:
@@ -301,7 +308,12 @@ def level(c, ma: int, name: str, out, hold_s: float, log, moving: bool) -> dict:
 
 def sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
     """The levels, highest first, until one's holds sag or fault; then BISECT halvings between it and the last that held -> how it ended."""
-    base, held, broke, moving_above = None, 0, None, 0  # (moving_above: chirps run only above the highest current one faulted them at)
+    base, held, broke, moving_above = (
+        None,
+        0,
+        None,
+        0,
+    )  # (moving_above: chirps run only above the highest current one faulted them at)
     todo, halvings = list(levels), BISECT
     with (d / "samples.jsonl").open("a") as out, (d / "levels.jsonl").open("a") as lv:
         while todo:
@@ -329,7 +341,11 @@ def sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
                     todo, halvings = [mid], halvings - 1
     if broke is None:
         return "done: every level held"
-    what = f"fault at {broke['ma']} mA: {broke['fault']}" if broke["fault"] else f"sag at {broke['ma']} mA: {', '.join(broke['sag'])}"
+    what = (
+        f"fault at {broke['ma']} mA: {broke['fault']}"
+        if broke["fault"]
+        else f"sag at {broke['ma']} mA: {', '.join(broke['sag'])}"
+    )
     return f"{what}; holds at {held} mA"
 
 
@@ -338,7 +354,9 @@ def parse_levels(text: str | None) -> list[int]:
     from host.link.wire import CURRENT_MAX, CURRENT_MIN  # lazy: defers the link
 
     levels = [int(x) for x in text.split(",")] if text else list(LEVELS)
-    if any(a <= b for a, b in zip(levels, levels[1:], strict=False)) or not all(CURRENT_MIN <= x <= CURRENT_MAX for x in levels):
+    if any(a <= b for a, b in zip(levels, levels[1:], strict=False)) or not all(
+        CURRENT_MIN <= x <= CURRENT_MAX for x in levels
+    ):
         raise SystemExit(f"--levels {text}: mA, strictly descending, each {CURRENT_MIN}-{CURRENT_MAX}")
     return levels
 
@@ -354,7 +372,13 @@ def connect(hub: str):
 
 def run(a: argparse.Namespace) -> None:
     levels = parse_levels(a.levels)
-    plan = {"levels": levels, "poses": {n: pose_of(n) for n, _ in POSES}, "motions": MOTIONS, "criterion": CRITERION, "hold_s": a.hold}
+    plan = {
+        "levels": levels,
+        "poses": {n: pose_of(n) for n, _ in POSES},
+        "motions": MOTIONS,
+        "criterion": CRITERION,
+        "hold_s": a.hold,
+    }
     if a.plan:
         json.dump(plan, sys.stdout, indent=1)
         return
@@ -366,13 +390,22 @@ def run(a: argparse.Namespace) -> None:
         overwrite=a.overwrite,
     )
     d = paths.out_dir("current", a.name)
-    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))  # (a killed job still ends the trial)
+    signal.signal(
+        signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt())
+    )  # (a killed job still ends the trial)
     c = connect(a.hub)
     before = current_of(c)
     d.mkdir(parents=True)
     sensed = c.ask({"type": "sense"})  # (the load is the plate's own, plus a ball if one lies on it: the record says)
     seen = sensed.get("ball") if isinstance(sensed, dict) else None
-    header = {"name": a.name, "hub": a.hub, **plan, "ball": seen, "current_before": before, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    header = {
+        "name": a.name,
+        "hub": a.hub,
+        **plan,
+        "ball": seen,
+        "current_before": before,
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
     (d / "header.json").write_text(json.dumps(header, indent=1))
 
     def log(row: dict) -> None:
@@ -391,7 +424,9 @@ def run(a: argparse.Namespace) -> None:
         (d / "link.json").write_text(json.dumps({"ended": ended}, indent=1))
         log({"ended": ended, "dir": str(d)})
     if left is not None:
-        raise SystemExit(f"{ended}. The hub ends the trial once this client is gone and the machine is off: check `cal status` current_live_ma")
+        raise SystemExit(
+            f"{ended}. The hub ends the trial once this client is gone and the machine is off: check `cal status` current_live_ma"
+        )
 
 
 def static_row(lv: dict) -> dict:
@@ -439,7 +474,11 @@ def report(a: argparse.Namespace) -> None:
         "static": sorted((static_row(lv) for lv in levels), key=lambda r: -r["ma"]),
         "bands": bands,
         "dynamic": dynamic_rows(levels, header["criterion"], bands),
-        "faults": [{"ma": lv["ma"], "static": lv["fault"], "moving": lv["dyn_fault"]} for lv in levels if lv["fault"] or lv["dyn_fault"]],
+        "faults": [
+            {"ma": lv["ma"], "static": lv["fault"], "moving": lv["dyn_fault"]}
+            for lv in levels
+            if lv["fault"] or lv["dyn_fault"]
+        ],
     }
     (d / "report.json").write_text(json.dumps(out, indent=1))
     follow = [{k: r[k] for k in ("ma", "motion", "first_f", "torque_mNm")} for r in out["dynamic"]]

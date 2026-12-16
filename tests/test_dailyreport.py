@@ -23,7 +23,11 @@ by kind of work, the 12 that waited most:
 
 def test_waits_reads_the_total_and_the_three_biggest_causes(monkeypatch):
     monkeypatch.setattr(dr, "run", lambda *cmd: WAITS)
-    assert dr.waits() == {"tasks": 8725, "hours": 556.3, "causes": [["short of: cpu", 188.9], ["not recorded", 138.5], ["behind older tasks", 85.6]]}
+    assert dr.waits() == {
+        "tasks": 8725,
+        "hours": 556.3,
+        "causes": [["short of: cpu", 188.9], ["not recorded", 138.5], ["behind older tasks", 85.6]],
+    }
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
     assert dr.waits() is None
 
@@ -32,7 +36,15 @@ def test_land_reads_asked_landed_wait_and_redone_pushes(monkeypatch):
     out = "last 24 h: 2 asked, 2 landed, 0 not\nwait: median 214 s, p90 300 s, max 400 s\ngate runs 3 for 2 landed; pushes redone 1\n"
     monkeypatch.setattr(dr, "run", lambda *cmd: out)
     got = dr.land()
-    assert got == {"asked": 2, "landed": 2, "rejected": 0, "wait_median_s": 214, "wait_p90_s": 300, "gate_runs": 3, "redone": 1}
+    assert got == {
+        "asked": 2,
+        "landed": 2,
+        "rejected": 0,
+        "wait_median_s": 214,
+        "wait_p90_s": 300,
+        "gate_runs": 3,
+        "redone": 1,
+    }
     text = "\n".join(dr.land_block({"land": got}, {"land": {"redone": 4}}))
     assert "pushes redone 1 (-3)" in text and "wait median 214 s" in text
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
@@ -76,7 +88,11 @@ def test_lint_splits_failures_by_tier_and_compares_with_before_the_tiered_lint(t
     assert got is not None
     assert (got["runs"], got["failed"], got["new_runs"]) == (6, 4, 4)
     assert got["tier1"]["median_s"] == 5.0 and got["tier2"]["median_s"] == 40.0 and got["other"] == 1
-    assert got["passed"]["median_s"] == 30.0 and got["before"]["median_s"] == 50.0 and got["before_passed"]["median_s"] == 60.0
+    assert (
+        got["passed"]["median_s"] == 30.0
+        and got["before"]["median_s"] == 50.0
+        and got["before_passed"]["median_s"] == 60.0
+    )
     monkeypatch.setenv("SP2_JOBDESK_STATE", str(tmp_path / "nowhere"))
     assert dr.lint(now) is None
 
@@ -107,7 +123,15 @@ def test_real_trials_per_day_count_graded_agent_runs_on_the_real_machine_by_loca
 def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_path):
     rows = [
         {"at": 100, "purpose": "grade", "who": "agent", "task": "tour", "machine": "real", "total": 40.0},
-        {"at": 200, "purpose": "grade", "who": "agent", "task": "tour", "machine": "real", "total": 52.0, "axes": {"correct": 40, "backfilled": True}},
+        {
+            "at": 200,
+            "purpose": "grade",
+            "who": "agent",
+            "task": "tour",
+            "machine": "real",
+            "total": 52.0,
+            "axes": {"correct": 40, "backfilled": True},
+        },
         {"at": 300, "purpose": "calibrate", "who": "agent", "task": "tour", "machine": "real", "total": 99.0},
         {"at": 300, "purpose": "grade", "who": "oracle", "task": "tour", "machine": "real", "total": 100.0},
     ]
@@ -126,7 +150,10 @@ def _no_real_offload(tmp_path, monkeypatch):
 
 def _card_doc(group, variants, front):
     return json.dumps(
-        {"card": {group: {"real": {v: {"trials": n} for v, n in variants.items()}, "sim": {}}}, "checks": {group: {"real": {"front": {"front": front}}}}}
+        {
+            "card": {group: {"real": {v: {"trials": n} for v, n in variants.items()}, "sim": {}}},
+            "checks": {group: {"real": {"front": {"front": front}}}},
+        }
     )
 
 
@@ -135,13 +162,19 @@ def test_card_summarises_the_real_front_per_ball_and_ignores_a_broken_file(tmp_p
     (tmp_path / "card" / "broken.json").write_text("{")
     (tmp_path / "card" / "real.json").write_text(_card_doc("r15mm", {"rest5": 7, "rest8": 9}, ["rest8"]))
     got = dr.card(tmp_path)
-    assert got is not None and got["groups"] == {"r15mm": {"front": ["rest8"], "trials": {"rest5": 7, "rest8": 9}, "file": "real.json"}}
+    assert got is not None and got["groups"] == {
+        "r15mm": {"front": ["rest8"], "trials": {"rest5": 7, "rest8": 9}, "file": "real.json"}
+    }
     assert dr.card(tmp_path / "nowhere") is None
 
 
 def test_a_ball_group_scored_by_two_card_files_is_listed_once_per_file():
     got = dr.card_groups(
-        [("b.json", 2.0, _card_doc("pp", {"x": 1}, ["x"])), ("a.json", 1.0, _card_doc("pp", {"y": 2}, ["y"])), ("c.json", 0.0, _card_doc("q", {"z": 3}, ["z"]))]
+        [
+            ("b.json", 2.0, _card_doc("pp", {"x": 1}, ["x"])),
+            ("a.json", 1.0, _card_doc("pp", {"y": 2}, ["y"])),
+            ("c.json", 0.0, _card_doc("q", {"z": 3}, ["z"])),
+        ]
     )
     assert sorted(got) == ["pp @ a", "pp @ b", "q"] and got["pp @ b"]["front"] == ["x"]
 
@@ -152,7 +185,9 @@ def test_card_files_retention_moved_are_read_from_the_offload_twin(tmp_path, mon
     (offload / "card").mkdir(parents=True)
     (state / "card" / "new.json").write_text(_card_doc("pp", {"x": 1}, ["x"]))
     (offload / "card" / "old.json").write_text(_card_doc("q", {"y": 2}, ["y"]))
-    (offload / "card" / "new.json").write_text("{}")  # the same name on both disks: the state dir's file is the one read
+    (offload / "card" / "new.json").write_text(
+        "{}"
+    )  # the same name on both disks: the state dir's file is the one read
     monkeypatch.setenv("SP2_BACKUP_DEST", str(offload))
     got = dr.card(state)
     assert got is not None and sorted(got["groups"]) == ["pp", "q"] and got["groups"]["pp"]["file"] == "new.json"
@@ -168,16 +203,29 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
         "issues": {"opened": 5, "closed": 3, "open": 40},
         "size": None,
         "card": None,
-        "bench": {"tour/real": {"total": 60.0, "date": "12-14", "axes": {"correct": 48, "calls_pts": 9, "bytes_pts": 8, "failed_pts": 10, "secs": 12.0}}},
+        "bench": {
+            "tour/real": {
+                "total": 60.0,
+                "date": "12-14",
+                "axes": {"correct": 48, "calls_pts": 9, "bytes_pts": 8, "failed_pts": 10, "secs": 12.0},
+            }
+        },
     }
-    prev = {"date": "2026-12-13", "waits": {"hours": 70.0}, "issues": {"open": 45}, "bench": {"tour/real": {"total": 50.0, "axes": {"correct": 45}}}}
+    prev = {
+        "date": "2026-12-13",
+        "waits": {"hours": 70.0},
+        "issues": {"open": 45},
+        "bench": {"tour/real": {"total": 50.0, "axes": {"correct": 45}}},
+    }
     text = "\n".join(dr.render(base, prev))
     assert text.count("not yet measured") >= 4  # land, lint, size, card (and the per-axis note)
     assert "correct 48 (+3)" in text and "(-20)" in text and "(-5)" in text and "(+10.0)" in text and "net +2" in text
     assert "no earlier file" in "\n".join(dr.render(base, {}))
 
 
-def test_the_link_reader_line_is_linkstalls_own_and_an_unreadable_log_leaves_the_number_unmeasured(tmp_path, monkeypatch, capsys):
+def test_the_link_reader_line_is_linkstalls_own_and_an_unreadable_log_leaves_the_number_unmeasured(
+    tmp_path, monkeypatch, capsys
+):
     """Metric 8 has one implementation (host/analysis/linkstall.py): the report passes the state dir and prints `line`, it computes nothing."""
     got = {
         "sessions": 2,
@@ -213,7 +261,9 @@ def test_the_link_reader_line_is_linkstalls_own_and_an_unreadable_log_leaves_the
     assert "link reader (metric 8): " + dr.NOT_YET in "\n".join(dr.render(base | {"link_stall": None}, {}))
 
 
-@pytest.mark.parametrize("xs,q,want", [([1.0, 2.0, 3.0, 4.0, 5.0], 0.9, 5.0), ([7.0], 0.9, 7.0), ([1.0, 2.0], 0.5, 1.0)])
+@pytest.mark.parametrize(
+    "xs,q,want", [([1.0, 2.0, 3.0, 4.0, 5.0], 0.9, 5.0), ([7.0], 0.9, 7.0), ([1.0, 2.0], 0.5, 1.0)]
+)
 def test_nearest_rank_percentile(xs, q, want):
     assert dr.pct(xs, q) == want
 

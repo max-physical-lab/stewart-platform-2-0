@@ -33,7 +33,16 @@ def _run(n: int = 1000) -> RunLog:
 
 
 def _meta(n: int = 1000) -> dict:
-    return {"script": "excite", "params": {}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": n}}
+    return {
+        "script": "excite",
+        "params": {},
+        "machine": "emu",
+        "rate": 200.0,
+        "fw": 1,
+        "cfg": 2,
+        "ended": "done",
+        "loop": {"ticks": n},
+    }
 
 
 def test_header_carries_every_provenance_key(monkeypatch):
@@ -48,7 +57,9 @@ def test_export_meta_echoes_every_provenance_key(tmp_path, monkeypatch):
     out = realrecord.make(_run(), None, "prov1", "synthetic", _meta(), str(tmp_path / "runs"))
     m = json.loads(Path(str(out["path"])).read_text())["meta"]
     assert set(tape.PROVENANCE_KEYS) <= m.keys()
-    assert set(realrecord.TAPE_OWNED) >= set(tape.PROVENANCE_KEYS)  # the recorder's run meta never holds a provenance key twice
+    assert set(realrecord.TAPE_OWNED) >= set(
+        tape.PROVENANCE_KEYS
+    )  # the recorder's run meta never holds a provenance key twice
 
 
 def test_a_new_provenance_key_shows_in_the_header_and_the_export_meta(tmp_path, monkeypatch):
@@ -64,8 +75,12 @@ def test_a_new_provenance_key_shows_in_the_header_and_the_export_meta(tmp_path, 
 
 def test_the_recording_stamps_the_calibration_it_armed_with(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "write-time" * 4})  # the file changed since the arm
-    out = realrecord.make(_run(), None, "cal1", "synthetic", {**_meta(), "calibration_sha": "a" * 64}, str(tmp_path / "runs"))
+    monkeypatch.setattr(
+        tape, "calibration_identity", lambda: {"calibration_sha": "write-time" * 4}
+    )  # the file changed since the arm
+    out = realrecord.make(
+        _run(), None, "cal1", "synthetic", {**_meta(), "calibration_sha": "a" * 64}, str(tmp_path / "runs")
+    )
     assert tape.read(tmp_path / "tapes" / "cal1.tape.mcap").header["calibration_sha"] == "a" * 64
     assert json.loads(Path(str(out["path"])).read_text())["meta"]["calibration_sha"] == "a" * 64
 

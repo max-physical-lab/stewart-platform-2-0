@@ -44,7 +44,9 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
     `watch`: told the call and its progress (what the frames say while it runs); a Stop that came during it (watch.stopped) is a refusal here,
     whatever the call returned or raised (a call cancelled before it started raises its own words): nothing it certified is installed."""
     gen = None if watch is None else watch.begin(share)
-    f = walks.call(name, *args, progress=None if watch is None else (lambda stage, fraction: watch.progress(stage, fraction, gen)))
+    f = walks.call(
+        name, *args, progress=None if watch is None else (lambda stage, fraction: watch.progress(stage, fraction, gen))
+    )
     if watch is not None:
         watch.attach(f)
     try:
@@ -52,7 +54,9 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
     except TimeoutError as e:
         walks.cancel(f)
         certify.restart_after_grace(walks, f)
-        raise CertifyTimeout(f"{name}: not certified: the certify worker said nothing for {LIMIT:g} s (stuck): not run") from e
+        raise CertifyTimeout(
+            f"{name}: not certified: the certify worker said nothing for {LIMIT:g} s (stuck): not run"
+        ) from e
     except Exception:
         if watch is not None and watch.stopped:
             raise ValueError(f"{name}: not run: {watch.why}") from None
@@ -85,7 +89,11 @@ def at_home(session) -> str | None:
     off = home_offset(session)
     if off is None:
         return f"not at home: {HOME_WAY}"
-    return None if off <= HOME_TOL else f"not at home: {HOME_WAY} (a crank is {off:.2f}° from its home, the most is {HOME_TOL:g}°)"
+    return (
+        None
+        if off <= HOME_TOL
+        else f"not at home: {HOME_WAY} (a crank is {off:.2f}° from its home, the most is {HOME_TOL:g}°)"
+    )
 
 
 def _ease_in(s, p, since: np.ndarray):
@@ -115,26 +123,43 @@ def start(live, page, loaded: routinerun.Loaded, recording) -> None:
     if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")
     s.require_on(settle=True)
-    if (why := zerogate.drive_gate(live)) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
+    if (
+        why := zerogate.drive_gate(live)
+    ) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
         raise ValueError(f"script: {why}")
     p = s.ready()[0]
     if (why := compiled.refusal(loaded.stamp, compiled.conditions(p.signature, s.runner.rate, p.home))) is not None:
         raise ValueError(f"{loaded.script().label}: {why}")
     routinerun.refuse(loaded)
-    if (why := at_home(s)) is not None:  # (last: the one refusal `host.client run` answers by moving, so nothing moves for a routine that cannot run)
+    if (
+        (why := at_home(s)) is not None
+    ):  # (last: the one refusal `host.client run` answers by moving, so nothing moves for a routine that cannot run)
         raise ValueError(f"script: {why}")
-    epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
+    epoch = (
+        live.admitted_epoch()
+    )  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
     ease = _ease_in(s, p, since)
     t0 = s.runner.next
     if recording is not None:
-        recording.meta["script_t0"] = t0 + ease.T  # the routine's own time 0, host s: the recording's windows are cut from it (after the ease-in)
-        recording.meta["script_T"] = loaded.script().duration  # its length, s (a playback's frames say how far into it they are)
+        recording.meta["script_t0"] = (
+            t0 + ease.T
+        )  # the routine's own time 0, host s: the recording's windows are cut from it (after the ease-in)
+        recording.meta["script_T"] = (
+            loaded.script().duration
+        )  # its length, s (a playback's frames say how far into it they are)
     live.drive(page, ScriptRun(ROUTINE, ease, t0, script=loaded.script()), recording, since, epoch)
     assert loaded.stamp is not None  # (compiled.refusal refused a routine without one)
     check = loaded.stamp["check"]
-    s.log.add("script", name=ROUTINE, **loaded.params, peak=round(check["peak"], 1), cap=round(check["cap"], 1), accel=round(check["accel"]))
+    s.log.add(
+        "script",
+        name=ROUTINE,
+        **loaded.params,
+        peak=round(check["peak"], 1),
+        cap=round(check["cap"], 1),
+        accel=round(check["accel"]),
+    )
 
 
 def stop(live) -> None:

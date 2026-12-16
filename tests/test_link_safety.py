@@ -36,7 +36,9 @@ def primed(state="on", cfg=None, pipe=None, link_timeout=0.05):
 # ---- 1. CONFIG under power ----
 @pytest.mark.parametrize("state", ["on", "enabling", "stopped", "fault"])
 def test_config_is_never_sent_to_a_powered_g474_the_host_refuses_to_connect(make, state):
-    g = make(state=state, cfg=0xBAD)  # (the host was killed with the drives holding, and the calibration's turns were edited)
+    g = make(
+        state=state, cfg=0xBAD
+    )  # (the host was killed with the drives holding, and the calibration's turns were edited)
     m = machine(g)
     with pytest.raises(LinkError, match="not changed under power") as e:
         m.open()
@@ -93,7 +95,11 @@ def test_a_machine_found_on_at_connect_is_stopped_and_never_resumed(make):
     try:
         assert holds_within(lambda: g.state == "stopped")
         time.sleep(0.3)
-        assert g.powers == ["stop"] and m.status().state == "stopped" and m.log.events("stop")[0]["why"].startswith("found on")
+        assert (
+            g.powers == ["stop"]
+            and m.status().state == "stopped"
+            and m.log.events("stop")[0]["why"].startswith("found on")
+        )
     finally:
         m.close()
 
@@ -109,7 +115,10 @@ def test_reconnecting_to_a_machine_still_on_after_a_short_loss_stops_it(make):
         time.sleep(0.05)
         g.deaf = False
         assert holds_within(lambda: m.stats["reconnects"] == 1 and m.link.lost is None, 10)
-        assert g.state == "stopped" and g.powers == ["enable", "stop"]  # the stop is the handshake's; nothing enabled it again
+        assert g.state == "stopped" and g.powers == [
+            "enable",
+            "stop",
+        ]  # the stop is the handshake's; nothing enabled it again
     finally:
         m.close()
 
@@ -120,7 +129,11 @@ def test_replies_nobody_waits_for_do_not_pile_up(make):
     try:
         for i in range(3):
             g.cfg = 0  # it reset: the runtime resend, whose REPLY nobody collects
-            assert holds_within(lambda i=i: len(m.log.events("config_reply")) == i + 1 and m.link.msg is not None and m.link.msg.cfg == m.expect)
+            assert holds_within(
+                lambda i=i: (
+                    len(m.log.events("config_reply")) == i + 1 and m.link.msg is not None and m.link.msg.cfg == m.expect
+                )
+            )
         m.power("enable")
         m.power("stop")
         time.sleep(0.1)
@@ -219,7 +232,9 @@ def test_close_stops_what_runs_never_releases_and_survives_a_dead_pipe():
         assert acts == ["stop"] * stops, state
     m, pipe = primed("on", pipe=StubPipe(fail_writes=True))
     m.close()
-    assert [e["kind"] for e in m.log.ring if e["kind"] == "stop_failed"] == ["stop_failed"]  # (the log is closed: the ring remains)
+    assert [e["kind"] for e in m.log.ring if e["kind"] == "stop_failed"] == [
+        "stop_failed"
+    ]  # (the log is closed: the ring remains)
 
 
 def test_a_stream_that_does_not_parse_is_a_loss_counted_per_connection():

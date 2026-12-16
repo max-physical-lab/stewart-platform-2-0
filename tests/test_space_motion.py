@@ -39,7 +39,11 @@ def test_the_machines_walks_end_where_the_ball_is_clean(setup):
         why, _, _ = oracle.at(P, 60)
         assert why is None, (target, r["pose"], why)
         free = setup[1].segment(setup[1].platform(), to)["pose"]
-        assert np.linalg.norm(free) - 3 <= np.linalg.norm(r["pose"]) <= np.linalg.norm(free) + 1e-9, (target, r["pose"], free)
+        assert np.linalg.norm(free) - 3 <= np.linalg.norm(r["pose"]) <= np.linalg.norm(free) + 1e-9, (
+            target,
+            r["pose"],
+            free,
+        )
 
 
 def test_a_walk_dropped_early_leaves_the_platform_where_it_was(setup):
@@ -64,7 +68,9 @@ def test_a_check_moves_only_to_feasible_poses(setup):
     # target 170 is a pinned far target past the roll limit; the boundary it stops at is derived by the walk
     edge = sp.segment(Q, [0, 0, 10, 170, 0, 0], meshes=False)
     assert edge["stop"] is not None and edge["stop"]["type"] == "joint"
-    beyond = edge["pose"][3] + 1.0  # derived margin: 1.0°, 200× the roll TOL (0.005°) of the walk's boundary, so it lies past it
+    beyond = (
+        edge["pose"][3] + 1.0
+    )  # derived margin: 1.0°, 200× the roll TOL (0.005°) of the walk's boundary, so it lies past it
     stop = sp.check(P, [0, 0, 10, beyond, 0, 0])["stop"]
     assert stop["type"] == "joint" and "limit" in stop_text(stop)
     assert np.allclose(P.last(), [0, 0, 10, 0, 0, 0])

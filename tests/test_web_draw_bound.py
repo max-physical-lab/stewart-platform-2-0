@@ -14,7 +14,11 @@ INTERACTIVE = ("web/control/start.js", "web/monitor/main.js", "web/replay/main.j
 
 def test_the_display_model_is_named_once() -> None:
     """The file's name is defined once, in web/shared/boot.js: no page keeps its own copy of it."""
-    named = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "web").rglob("*.js")) if "assets" not in p.parts and "model_display" in p.read_text()]
+    named = [
+        p.relative_to(ROOT).as_posix()
+        for p in sorted((ROOT / "web").rglob("*.js"))
+        if "assets" not in p.parts and "model_display" in p.read_text()
+    ]
     assert named == ["web/shared/boot.js"], named
     assert DEFINED.search((ROOT / "web/shared/boot.js").read_text())
 

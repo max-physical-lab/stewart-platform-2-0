@@ -92,13 +92,19 @@ def test_real_camera_from_board_model_and_lens(tmp_path, rig_json, stored):
     with_board(path, model, intr.to_json())
     ap = Applied.load(path)
     assert ap.model is not None
-    m = BS.mounted(json.loads(path.read_text())["board"]["model"])  # the board the camera sees: the store's, or the mounted one (applied's rule)
-    want = BoardCal.of_baseline(m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover).camera(cam0)
+    m = BS.mounted(
+        json.loads(path.read_text())["board"]["model"]
+    )  # the board the camera sees: the store's, or the mounted one (applied's rule)
+    want = BoardCal.of_baseline(
+        m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover
+    ).camera(cam0)
     got = ap.camera(cam0)
     for pt in (np.array([0.0, 0.0, 500.0]), np.array([30.0, -20.0, 480.0])):
         assert np.allclose(got.project(pt, np.eye(3)), want.project(pt, np.eye(3)), rtol=0, atol=1e-9)
     assert (got.f, got.cover_t, got.plate_t) == (want.f, want.cover_t, want.plate_t)
-    assert got.plate_t == cam0.plate_t  # (the mounted board lies on the plate's top: its slab is in the light path, boardfit.lens)
+    assert (
+        got.plate_t == cam0.plate_t
+    )  # (the mounted board lies on the plate's top: its slab is in the light path, boardfit.lens)
     px = np.array([[100.0, 200.0], [600.0, 480.0]])
     assert np.allclose(ap.pixel_map(cam0)(px), to_model(intr, px, cam0))
 
@@ -128,7 +134,10 @@ def test_stale_or_twin_model_falls_back_to_nominal_with_placeholder(tmp_path, ri
 
 
 def test_module_imports_without_mujoco():
-    code = "import sys; sys.path.insert(0, %r)\nimport host.rules.applied\nprint(sorted(m for m in ('mujoco', 'coal') if m in sys.modules))" % str(ROOT)
+    code = (
+        "import sys; sys.path.insert(0, %r)\nimport host.rules.applied\nprint(sorted(m for m in ('mujoco', 'coal') if m in sys.modules))"
+        % str(ROOT)
+    )
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[]", r.stdout
@@ -137,7 +146,9 @@ def test_module_imports_without_mujoco():
 def test_a_flat_calibration_applies_nothing(tmp_path):
     """A flat file (legmap, sign, zero: host/cal/calib.py's; no bring-up steps, no `kind`) applies nothing (an all-zero `zero` is none): the real hub starts on it."""
     p = tmp_path / "calibration.json"
-    p.write_text(json.dumps({"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6}))
+    p.write_text(
+        json.dumps({"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6})
+    )
     assert Applied.load(p) == Applied()
 
 
@@ -148,7 +159,9 @@ def test_a_flat_calibration_applies_the_zero_the_real_hub_trims_by(tmp_path):
     p.write_text(json.dumps({"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": z}))
     ap = Applied.load(p)
     assert ap.zero is not None and np.allclose(ap.zero, z) and "encoder zero error" not in ap.placeholders()
-    p.write_text(json.dumps({"version": 1, "zero": [0.0, "x"]}))  # not a zero (a short or non-numeric list): nothing applied
+    p.write_text(
+        json.dumps({"version": 1, "zero": [0.0, "x"]})
+    )  # not a zero (a short or non-numeric list): nothing applied
     assert Applied.load(p).zero is None
 
 
@@ -156,7 +169,13 @@ def test_a_flat_calibration_applies_its_boards_camera_and_lens(tmp_path, rig_jso
     """The hubs' store has no steps: Balance still sees with the board-fitted camera (REAL's is 240° off the CAD's about its axis)."""
     cam0 = Camera(rig_json)
     lens = Intrinsics(cam0.K, np.zeros(5), (cam0.w, cam0.h), 0.2, 40, True).to_json()
-    model = {"cam": [-0.1, -1.5, -1.0, -2.1, 3.2, -240.0], "board": [0.0, 0.0, -120.0, 0.0], "rms_px": 0.5, "stills": 38, "rod_mm": [0.0] * 6}
+    model = {
+        "cam": [-0.1, -1.5, -1.0, -2.1, 3.2, -240.0],
+        "board": [0.0, 0.0, -120.0, 0.0],
+        "rms_px": 0.5,
+        "stills": 38,
+        "rod_mm": [0.0] * 6,
+    }
     p = tmp_path / "calibration.json"
     p.write_text(json.dumps({"version": 1, "zero": [0.0] * 6, "board": {"model": model}, "lens": lens}))
     ap = Applied.load(p)

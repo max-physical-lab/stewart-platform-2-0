@@ -32,7 +32,9 @@ def make(rules_say=(), machine_says=(), nothing_to_do=False):
         t["now"] += dt
         log.waited += dt
 
-    s = SimpleNamespace(clock=SimpleNamespace(now=lambda: t["now"], sleep=sleep), power_rules=power_rules, send_power=send_power)
+    s = SimpleNamespace(
+        clock=SimpleNamespace(now=lambda: t["now"], sleep=sleep), power_rules=power_rules, send_power=send_power
+    )
     return cast(Any, s), log
 
 

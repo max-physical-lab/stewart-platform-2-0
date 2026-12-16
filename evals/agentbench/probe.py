@@ -27,12 +27,20 @@ def play(hub: Reads, gen: str, params: dict, name: str) -> dict:
 
 
 def sweep_params(axis: str, amp: float, f1: float, secs: float = 6.0) -> dict:
-    return {"components": [{"axis": axis, "amp": amp, "f0": 0.1, "f1": f1, "law": "linear", "phase": 0.0}], "secs": secs}
+    return {
+        "components": [{"axis": axis, "amp": amp, "f0": 0.1, "f1": f1, "law": "linear", "phase": 0.0}],
+        "secs": secs,
+    }
 
 
 def sweep_run(hub: Reads, axis: str, amp: float, f1: float, secs: float = 6.0) -> dict:
     """One saved sweep routine played once; the plate is brought home before and after. The CLI's closing document of the run."""
-    return play(hub, "sweep", sweep_params(axis, amp, f1, secs), f"probe-{axis}-{str(amp).replace('.', 'p')}-{str(f1).replace('.', 'p')}")
+    return play(
+        hub,
+        "sweep",
+        sweep_params(axis, amp, f1, secs),
+        f"probe-{axis}-{str(amp).replace('.', 'p')}-{str(f1).replace('.', 'p')}",
+    )
 
 
 def _summary(hub: Hub, row: dict) -> dict:
@@ -56,8 +64,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--f1", default="1,2,4,6", help="top frequencies, Hz, comma separated")
     ap.add_argument("--limit-s", type=int, default=900)
     ns = ap.parse_args(argv)
-    signal.alarm(ns.limit_s)  # (SIGALRM ends the process; the hub is its own process group and the `finally` below stops it on the exception SIGALRM raises)
-    signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError(f"probe over its {ns.limit_s} s limit")))
+    signal.alarm(
+        ns.limit_s
+    )  # (SIGALRM ends the process; the hub is its own process group and the `finally` below stops it on the exception SIGALRM raises)
+    signal.signal(
+        signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError(f"probe over its {ns.limit_s} s limit"))
+    )
     out: dict = {"load1": os.getloadavg()[0], "rows": []}
     with Hub(ns.port) as hub:
         for amp in (float(v) for v in ns.amp.split(",")):

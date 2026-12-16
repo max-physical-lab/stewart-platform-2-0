@@ -127,9 +127,13 @@ def beats(a: dict[str, Any], b: dict[str, Any], axes: tuple[Axis, ...]) -> list[
     more = _loses_more(a, b)
     for ax in axes:
         x, y = a["axes"].get(ax.name), b["axes"].get(ax.name)
-        if x is None or y is None or x["lo"] is None or y["lo"] is None:  # (an axis too few trials give: no claim either way)
+        if (
+            x is None or y is None or x["lo"] is None or y["lo"] is None
+        ):  # (an axis too few trials give: no claim either way)
             continue
-        d = 0.0 if x["value"] == y["value"] else (x["value"] - y["value"]) * ax.better  # (> 0: a is better; inf - inf is no difference)
+        d = (
+            0.0 if x["value"] == y["value"] else (x["value"] - y["value"]) * ax.better
+        )  # (> 0: a is better; inf - inf is no difference)
         t = _tol(x, y, ax.floor)
         if d < -t and not (ax.censorable and more < 0):
             return None
@@ -174,7 +178,12 @@ def _aa_pairs(cells: dict[str, Any], same: list[tuple[str, str]] | None) -> list
     names = list(cells)
     for i, v in enumerate(names):
         for w in names[i + 1 :]:
-            if cells[v].get("ctl") and cells[v].get("ctl") == cells[w].get("ctl") and (v, w) not in pairs and (w, v) not in pairs:
+            if (
+                cells[v].get("ctl")
+                and cells[v].get("ctl") == cells[w].get("ctl")
+                and (v, w) not in pairs
+                and (w, v) not in pairs
+            ):
                 pairs.append((v, w))
     return pairs
 

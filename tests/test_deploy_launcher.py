@@ -121,6 +121,13 @@ def test_camd_runs_the_deploy_whatever_checkout_its_window_inherited(tmp_path):
 def test_a_service_wrapper_runs_its_own_checkout_by_itself(tmp_path):
     """The same from any caller (a hand run, `open`, launchd): the wrapper alone decides, not the launcher above."""
     real, other = release(tmp_path, "sp2-abc123456789"), release(tmp_path, "sp2-000000000000")
-    env = {**os.environ, "HWC_OPS_FILE": str(other / "deploy" / "ops.json"), "HWC_OPS_SH": str(other / ".hwc-ops"), "HWC_ROOT": str(other)}
-    r = subprocess.run(["sh", str(real / "deploy" / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30)
+    env = {
+        **os.environ,
+        "HWC_OPS_FILE": str(other / "deploy" / "ops.json"),
+        "HWC_OPS_SH": str(other / ".hwc-ops"),
+        "HWC_ROOT": str(other),
+    }
+    r = subprocess.run(
+        ["sh", str(real / "deploy" / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30
+    )
     assert f"tools={real.resolve()}/.hwc-ops root={real.resolve()}\n" in r.stdout, r.stdout + r.stderr

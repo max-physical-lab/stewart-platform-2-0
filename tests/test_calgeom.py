@@ -22,7 +22,13 @@ GOOD = {
     "current_ma": [1000] * 6,
     "meta": {"by": "test"},
 }
-GEOM_A = {"ratio": 16.0, "crank_len_mm": [68.8] * 6, "pivot": [[0.0, 0.0, 0.0]] * 6, "lower": [[0.0, 0.0, 0.0]] * 6, "rig_sha": "a"}
+GEOM_A = {
+    "ratio": 16.0,
+    "crank_len_mm": [68.8] * 6,
+    "pivot": [[0.0, 0.0, 0.0]] * 6,
+    "lower": [[0.0, 0.0, 0.0]] * 6,
+    "rig_sha": "a",
+}
 GEOM_B = {**GEOM_A, "crank_len_mm": [108.6] * 6, "rig_sha": "b"}
 
 
@@ -34,7 +40,9 @@ def test_a_trim_stamps_the_geometry(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     saved(path)
-    calwrites.save_zero(calib.load(path), (0.01, 0.0, 0.0, 0.0, 0.0, 0.0), "trim id1 +0.1", GEOM_A)  # (in range: the file's zero)
+    calwrites.save_zero(
+        calib.load(path), (0.01, 0.0, 0.0, 0.0, 0.0, 0.0), "trim id1 +0.1", GEOM_A
+    )  # (in range: the file's zero)
     doc = CalStore(path).read()
     assert doc["geom"] == GEOM_A and doc["zero"][0] == 0.01
 
@@ -42,9 +50,13 @@ def test_a_trim_stamps_the_geometry(tmp_path, monkeypatch):
 def test_a_writer_with_no_rig_drops_the_stamp(tmp_path):
     path = tmp_path / "cal.json"
     saved(path)
-    calib.write_host(replace(calib.load(path), turns=(0, 1, -2, 0, 0, 4)), ("turns",), "host:rezero", "stamped", path, geom=GEOM_A)
+    calib.write_host(
+        replace(calib.load(path), turns=(0, 1, -2, 0, 0, 4)), ("turns",), "host:rezero", "stamped", path, geom=GEOM_A
+    )
     assert CalStore(path).read()["geom"] == GEOM_A
-    calib.write_host(replace(calib.load(path), zero=(0.0,) * 6), ("zero",), "host:trim", "no rig", path)  # (the stamp would now lie)
+    calib.write_host(
+        replace(calib.load(path), zero=(0.0,) * 6), ("zero",), "host:trim", "no rig", path
+    )  # (the stamp would now lie)
     doc = CalStore(path).read()
     assert "geom" not in doc and doc["zero"] == [0.0] * 6
     assert calgeom.check_geom(doc, rig_of()) == [
@@ -55,9 +67,13 @@ def test_a_writer_with_no_rig_drops_the_stamp(tmp_path):
 def test_restore_brings_back_the_geometry_of_its_rev(tmp_path):
     path = tmp_path / "cal.json"
     saved(path)
-    calib.write_host(replace(calib.load(path), turns=(0, 1, -2, 0, 0, 4)), ("turns",), "host:rezero", "A", path, geom=GEOM_A)  # rev 2
+    calib.write_host(
+        replace(calib.load(path), turns=(0, 1, -2, 0, 0, 4)), ("turns",), "host:rezero", "A", path, geom=GEOM_A
+    )  # rev 2
     CalStore(path, GEOM_B).update("cal:restamp", "B", lambda d: None)  # rev 3: restamped to the other rig
-    CalStore(path).restore(2, "cal:restore", "back", expect_rev=3)  # rev 4: the numbers of rev 2 with the geometry they were made for
+    CalStore(path).restore(
+        2, "cal:restore", "back", expect_rev=3
+    )  # rev 4: the numbers of rev 2 with the geometry they were made for
     doc = CalStore(path).read()
     assert doc["turns"] == [0, 1, -2, 0, 0, 4] and doc["geom"] == GEOM_A
 
@@ -67,5 +83,7 @@ def test_restamp_stamps_the_rig(tmp_path):
     saved(path)
     rig = tmp_path / "rig.json"
     rig.write_text(json.dumps(rig_of()), encoding="utf-8")
-    assert calcli.main(["--path", str(path), "--rig", str(rig), "restamp", "--by", "agent"]) == 0  # (no terminal, no typed rev)
+    assert (
+        calcli.main(["--path", str(path), "--rig", str(rig), "restamp", "--by", "agent"]) == 0
+    )  # (no terminal, no typed rev)
     assert CalStore(path).read()["geom"] == calgeom.geom_of(rig_of())

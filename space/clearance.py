@@ -75,7 +75,10 @@ def chain(place, rig, part, side) -> list[Factor] | None:
     if 2 <= s < 38:
         leg, k = divmod(s - 2, 6)
         m = M[leg]["mount"]
-        return [("C", np.array(m["R"], float).reshape(3, 3), np.array(m["t"], float)), *(("S", leg, j, -1) for j in range(5, k, -1))]
+        return [
+            ("C", np.array(m["R"], float).reshape(3, 3), np.array(m["t"], float)),
+            *(("S", leg, j, -1) for j in range(5, k, -1)),
+        ]
     return None
 
 
@@ -107,7 +110,13 @@ def relative(place, rig, a, b) -> Form | None:
         S = [n for n, f in enumerate(red) if f[0] == "S"]
         if len(S) != 2 or red[S[0]][1:3] == red[S[1]][1:3]:
             continue
-        return (_const(red[: S[0]]), _screw(red[S[0]]), _const(red[S[0] + 1 : S[1]]), _screw(red[S[1]]), _const(red[S[1] + 1 :]))
+        return (
+            _const(red[: S[0]]),
+            _screw(red[S[0]]),
+            _const(red[S[0] + 1 : S[1]]),
+            _screw(red[S[1]]),
+            _const(red[S[1] + 1 :]),
+        )
     return None
 
 
@@ -149,12 +158,27 @@ class Spec:
     def T(self, qa, qb) -> Frame:
         R, t = np.empty((3, 3)), np.empty(3)
         nbclear.place(
-            *self.C0, self.pa, self.wa, float(self.sa), float(qa), *self.C1, self.pb, self.wb, float(self.sb), float(qb), *self.C2, *self._scratch, R, t
+            *self.C0,
+            self.pa,
+            self.wa,
+            float(self.sa),
+            float(qa),
+            *self.C1,
+            self.pb,
+            self.wb,
+            float(self.sb),
+            float(qb),
+            *self.C2,
+            *self._scratch,
+            R,
+            t,
         )
         return R, t
 
     def La(self, qb):
-        return nbclear.radius(self.X, self.pb, self.wb, float(self.sb), float(qb), *self.C1, self.pa, self.wa, self._scratch[0])
+        return nbclear.radius(
+            self.X, self.pb, self.wb, float(self.sb), float(qb), *self.C1, self.pa, self.wa, self._scratch[0]
+        )
 
 
 def _axis_dist(X, p, w):
@@ -174,7 +198,9 @@ def specs(C, margin):
         form = relative(place, rig, A, B)
         if form is None:
             continue
-        out.append(Spec(rig, n, form, hull_points(B["V"]), float(C.bases(margin)[n]), (_sphere(A["V"]), _sphere(B["V"]))))
+        out.append(
+            Spec(rig, n, form, hull_points(B["V"]), float(C.bases(margin)[n]), (_sphere(A["V"]), _sphere(B["V"])))
+        )
     return out
 
 
@@ -195,7 +221,9 @@ def reach_box(rig, seed=0):
     return np.maximum(q.min(0) - WIDEN, -math.pi), np.minimum(q.max(0) + WIDEN, math.pi)
 
 
-_BVHS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # collider -> part -> its coal BVH (a build makes ~8 ms a part, once)
+_BVHS: weakref.WeakKeyDictionary = (
+    weakref.WeakKeyDictionary()
+)  # collider -> part -> its coal BVH (a build makes ~8 ms a part, once)
 
 
 def _coal_bvh(coal, C, n):
@@ -223,7 +251,11 @@ def build(C, spec: Spec, inner):
 
     i, k = C.pairs[spec.n][:2]
     bi, bk, b = _coal_bvh(coal, C, i), _coal_bvh(coal, C, k), spec.base
-    identity, request, result = coal.Transform3s(np.eye(3), np.zeros(3)), coal.CollisionRequest(), coal.CollisionResult()
+    identity, request, result = (
+        coal.Transform3s(np.eye(3), np.zeros(3)),
+        coal.CollisionRequest(),
+        coal.CollisionResult(),
+    )
 
     def within(R, t, margin) -> bool:
         request.security_margin, request.num_max_contacts, request.enable_contact = margin, 1, False
@@ -254,7 +286,11 @@ def build(C, spec: Spec, inner):
         last = depth >= (DEPTH if inside else OUTER)
         loss = h * (spec.La(qb) + h * spec.Lb) + h * spec.Lb
         R, t = spec.T(qa, qb)
-        if np.linalg.norm(spec.ci - R @ spec.ck - t) - spec.ri - spec.rk - loss > b + EPS or (loss <= CAP or last) and not ask(qa, qb, b + loss + EPS):
+        if (
+            np.linalg.norm(spec.ci - R @ spec.ck - t) - spec.ri - spec.rk - loss > b + EPS
+            or (loss <= CAP or last)
+            and not ask(qa, qb, b + loss + EPS)
+        ):
             child[node] = CLEAR
             continue
         if last or all(bad(ia + x, ib + y) for x, y in ((n // 2, n // 2), (0, 0), (0, n), (n, 0), (n, n))):

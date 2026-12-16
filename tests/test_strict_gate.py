@@ -16,7 +16,9 @@ from tools import strict_gate_js as sgj
 
 
 def _cfg():
-    return {"tool": {"basedpyright": {"typeCheckingMode": "basic", "strict": ["a.py"], "reportMissingImports": "error"}}}
+    return {
+        "tool": {"basedpyright": {"typeCheckingMode": "basic", "strict": ["a.py"], "reportMissingImports": "error"}}
+    }
 
 
 def _clean(argv):
@@ -30,7 +32,9 @@ def test_a_nested_strict_check_leaves_the_outer_config_alone(monkeypatch):
         path = Path(kwargs["cwd"]) / argv[argv.index("-p") + 1]
         seen.append((path, json.loads(path.read_text(encoding="utf-8"))["strict"]))
         if len(seen) == 1:
-            sg.check(["b.py"], ["b.py"], _cfg())  # another lint run, while this one's checker is still reading its config
+            sg.check(
+                ["b.py"], ["b.py"], _cfg()
+            )  # another lint run, while this one's checker is still reading its config
             assert json.loads(path.read_text(encoding="utf-8"))["strict"] == ["a.py"]
         return _clean(argv)
 
@@ -82,7 +86,11 @@ def test_one_run_judges_the_changes_scope_and_the_stale_listed_paths(monkeypatch
         line = {"start": {"line": 2}}
         found = [
             {"file": str(sg.ROOT / f), "severity": sev, "message": f"{sev} in {f}", "rule": "r", "range": line}
-            for f, sev in (("tools/strict_cache.py", "warning"), ("tools/pyright_scope.py", "warning"), ("tools/lizard.py", "error"))
+            for f, sev in (
+                ("tools/strict_cache.py", "warning"),
+                ("tools/pyright_scope.py", "warning"),
+                ("tools/lizard.py", "error"),
+            )
         ]
         return subprocess.CompletedProcess(argv, 1, stdout=json.dumps({"generalDiagnostics": found}), stderr="")
 
@@ -98,7 +106,9 @@ def test_one_run_judges_the_changes_scope_and_the_stale_listed_paths(monkeypatch
 
 
 def test_a_basedpyright_that_failed_itself_passes_nothing(monkeypatch):
-    monkeypatch.setattr(sg.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(argv, 3, stdout="{}", stderr="bad config"))
+    monkeypatch.setattr(
+        sg.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(argv, 3, stdout="{}", stderr="bad config")
+    )
     with pytest.raises(SystemExit, match="exit 3"):
         sg.check(["a.py"], ["a.py"], _cfg())
 

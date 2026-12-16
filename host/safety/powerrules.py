@@ -20,7 +20,11 @@ from host.base.rigdata import PLATFORM
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
 STATES: dict[str, tuple[str, ...]] = {
-    "enable": ("off", "stopped", "fault"),  # from a fault it resumes where the plate stands, the drives never released (#953)
+    "enable": (
+        "off",
+        "stopped",
+        "fault",
+    ),  # from a fault it resumes where the plate stands, the drives never released (#953)
     "release": ("on", "stopped", "fault"),
     "clear": ("fault", "off"),
     "reboot": ("off", "fault"),
@@ -44,11 +48,19 @@ class View:
     pose_lost: str | None = None  # why the encoders give no pose (Host.lost)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
     crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
-    unread: tuple[int, ...] = ()  # the legs with no valid encoder read (all of them: the drives' supply is off, host/safety/boardstate.py no_motor_power)
-    held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
-    motor: str | None = None  # the motor supply switch as the G474's last HEALTH says (host/machine/mpwr.py): 'on' / 'off'; None: no switch to tell
+    unread: tuple[
+        int, ...
+    ] = ()  # the legs with no valid encoder read (all of them: the drives' supply is off, host/safety/boardstate.py no_motor_power)
+    held: str | None = (
+        None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
+    )
+    motor: str | None = (
+        None  # the motor supply switch as the G474's last HEALTH says (host/machine/mpwr.py): 'on' / 'off'; None: no switch to tell
+    )
     link: str | None = None  # why the link to the machine is down (MachineView.lost), None: up
-    recal: tuple[int, ...] | None = None  # the legs a re-zero would name (those the keeper doubts; empty: not known, all), None: none can be made
+    recal: tuple[int, ...] | None = (
+        None  # the legs a re-zero would name (those the keeper doubts; empty: not known, all), None: none can be made
+    )
 
 
 @dataclass(frozen=True)
@@ -109,18 +121,25 @@ def _bad_legs(qok: int) -> list[int]:
 
 def _enable_no(v: View, platform: bool) -> Verdict | None:
     """The refusals of Enable that the reads decide, in order (None: none of them)."""
-    if v.held:  # drawn before it is pressed (RealMachine.power refuses it too): a leg a whole turn off is drawn where it is not
+    if (
+        v.held
+    ):  # drawn before it is pressed (RealMachine.power refuses it too): a leg a whole turn off is drawn where it is not
         code = held_code(v.held)
         return _no(code, f"enable: {v.held}", HELD_HINTS[code])
     if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
         return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
-    if v.state == "fault" and (off := [i for i, d in enumerate(v.drives) if d != "on"]):  # (a fault resumes drives that are still enabled, #953)
+    if v.state == "fault" and (
+        off := [i for i, d in enumerate(v.drives) if d != "on"]
+    ):  # (a fault resumes drives that are still enabled, #953)
         return _no("drives_off", f"enable: legs {off} are disabled (a fault dropped them): Release, then Enable")
     if (
         len(v.unread) == N
     ):  # (before the position: no drive gives a read, the motor supply: the host reboots them by itself, nothing for a person to do; fewer legs
         # are a reset drive's: qok_bad below says what to do)
-        return _no("no_motor_power", "enable: no drive gives an encoder read (is the motor power on?): the host asks them again by itself")
+        return _no(
+            "no_motor_power",
+            "enable: no drive gives an encoder read (is the motor power on?): the host asks them again by itself",
+        )
     if platform and v.pose_lost:
         return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
     if v.qok != QOK_ALL:
@@ -166,7 +185,10 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
     if (no := _unreachable_no(action, v)) is not None:
         return no
     if supply_off(v) and action in ("enable", "release", "clear", "reboot"):
-        return _no("supply_off", f"{action}: the motor supply is off: `power motor on` first (the drives boot by themselves in about 3 s)")
+        return _no(
+            "supply_off",
+            f"{action}: the motor supply is off: `power motor on` first (the drives boot by themselves in about 3 s)",
+        )
     if v.state not in STATES[action]:
         return _no("state_not_allowed", f"{action}: not while {v.state}")
     if _moving(action, v):

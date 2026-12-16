@@ -138,14 +138,23 @@ def test_the_run_files_child_makes_a_collects_file_from_the_tape(tmp_path):
     q = np.arange(tick.size * 6, dtype=float).reshape(tick.size, 6) / 1000.0
     run = RunLog(tick, q, np.zeros_like(q), np.tile(tick[:, None], 6), tick, q, np.zeros(0), [], Health.absent())
     path = tmp_path / "t.tape.mcap"
-    write_run(path, tape.header("script", channels={}, machine="emu", scale=None, hz=200.0), run, trim=None, loop=None, ended="done")
+    write_run(
+        path,
+        tape.header("script", channels={}, machine="emu", scale=None, hz=200.0),
+        run,
+        trim=None,
+        loop=None,
+        ended="done",
+    )
     RunLog.from_tape(str(path)).save(tmp_path / "here.npz")
     try:
         got = runfiles.collect_tape(str(path), str(tmp_path / "out" / "there.npz"), False).result(120)
     finally:
         runfiles.close_runfiles()
     a, b = np.load(got["file"]), np.load(tmp_path / "here.npz")
-    assert sorted(a.files) == sorted(b.files) and all(np.array_equal(a[k], b[k], equal_nan=a[k].dtype.kind == "f") for k in a.files)
+    assert sorted(a.files) == sorted(b.files) and all(
+        np.array_equal(a[k], b[k], equal_nan=a[k].dtype.kind == "f") for k in a.files
+    )
 
 
 def test_a_closed_gate_holds_a_call_between_samples(worker):
@@ -348,7 +357,9 @@ def test_an_answer_that_is_a_timeout_error_is_raised_at_once():
 
 # ---- the lazy worker (`idle=`): no child until the first call, none after `idle` s with nothing pending ----
 
-IDLE = 0.4  # s: a lazy worker's idle bound in these tests (the child's build is ~1 s: the bound is only the test's clock)
+IDLE = (
+    0.4  # s: a lazy worker's idle bound in these tests (the child's build is ~1 s: the bound is only the test's clock)
+)
 
 
 def _alive(w) -> bool:

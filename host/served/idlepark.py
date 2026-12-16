@@ -39,8 +39,12 @@ class IdlePark:
         self.since: float | None = None  # when the wait under way began (monotonic); None: in use, or off
         self.after: float | None = None  # `park --after`: this wait's length
         self.pinned: str | None = None  # why this hold is not to be parked by itself
-        self.moved: dict | None = None  # how the last certified move ended (host/served/realmove.py ended): the frames' `moved`
-        self.hold_id: str | None = None  # the bench hold last seen live (leasing.watch_hold): one that ends unsaid is a fault, across a restart too
+        self.moved: dict | None = (
+            None  # how the last certified move ended (host/served/realmove.py ended): the frames' `moved`
+        )
+        self.hold_id: str | None = (
+            None  # the bench hold last seen live (leasing.watch_hold): one that ends unsaid is a fault, across a restart too
+        )
         self.waits_for: str | None = None  # who has the machine, as of the last pass
         self._stops = 0  # the Stop count already answered for: a later one pins the hold
         self._busy = False
@@ -55,7 +59,12 @@ class IdlePark:
             self.pinned, self.hold_id = doc["pinned"], doc["hold"]
         except FileNotFoundError:
             return
-        except (OSError, ValueError, TypeError, KeyError) as e:  # (unknown is not free: held until a motion or `power enable` says otherwise)
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+        ) as e:  # (unknown is not free: held until a motion or `power enable` says otherwise)
             self.pinned = f"the park record cannot be read ({type(e).__name__}): `park` parks it"
 
     def save(self) -> None:
@@ -124,7 +133,13 @@ class IdlePark:
         """A motion, a trial, a recording or a certification is under way (a calibration board record holds still while it works)."""
         live = self.live
         board = live.board is not None and live.board._thread is not None and live.board._thread.is_alive()
-        return not isinstance(host.mode, Hold) or live.trials.trial is not None or live.recs.recording is not None or live.planning is not None or board
+        return (
+            not isinstance(host.mode, Hold)
+            or live.trials.trial is not None
+            or live.recs.recording is not None
+            or live.planning is not None
+            or board
+        )
 
     def watch(self) -> None:
         """One pass of the watchdog (host/served/realhold.py): count the wait, and park when it is over."""
@@ -140,7 +155,9 @@ class IdlePark:
         s = live.snapshot()[0]
         with s.runner.lock:
             power, fault = s.host.power, s.machine.status().fault
-            if power != "on" or fault:  # nothing is counted; only drives that are off have nothing left to pin ("unknown": before the first STATUS)
+            if (
+                power != "on" or fault
+            ):  # nothing is counted; only drives that are off have nothing left to pin ("unknown": before the first STATUS)
                 self.since = self.after = self.waits_for = None
                 self._busy = False
                 if power == "off" and not fault:
@@ -159,7 +176,9 @@ class IdlePark:
     def _working(self, host) -> bool:
         """Something runs: the wait is over, the pin with it. -> whether it is the idle park's own move and somebody has taken the machine."""
         live = self.live
-        if self.since is not None:  # (the wait `after` was for is over; said while something runs, it is the next one's)
+        if (
+            self.since is not None
+        ):  # (the wait `after` was for is over; said while something runs, it is the next one's)
             self.since = self.after = None
         if not self._busy:  # (once, as the work begins: a Stop that ends it must not be taken for one before it)
             self._busy, self._stops = True, live.stops.epoch
@@ -192,7 +211,9 @@ class IdlePark:
         try:
             realpark.start(self.live, None, {})
         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
-            if leasing.holder(self.live) is not None:  # (refused because somebody took it meanwhile: it waits for them, unpinned)
+            if (
+                leasing.holder(self.live) is not None
+            ):  # (refused because somebody took it meanwhile: it waits for them, unpinned)
                 return
             self.pin(f"park refused: {e}")
             self.live.snapshot()[0].log.add("park_refused", why=str(e))

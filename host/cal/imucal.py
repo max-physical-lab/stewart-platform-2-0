@@ -68,7 +68,9 @@ def attitude(ik, q) -> np.ndarray:
     Other modules build rotations from scipy directly (bench/ballreplay.py, host/emu/imusim.py, host/analysis/imuana.py): not routed here (#858)."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
-    pose = forward_unique(ik, np.asarray(q, float), FK_STARTS)  # (pose 0 and the far seeds: a function of q alone, #1085, #1093)
+    pose = forward_unique(
+        ik, np.asarray(q, float), FK_STARTS
+    )  # (pose 0 and the far seeds: a function of q alone, #1085, #1093)
     return Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
 
 
@@ -156,7 +158,11 @@ def section_of_identity(doc: dict, source: str, at: str, r_mm=None) -> dict:
     g, st, L = doc["gyro"], doc["static"], doc["lean"]
     return {
         "A": np.asarray(g["A"], float).tolist(),
-        "gyro": {"k": list(map(float, g["k"])), "bias_rad_s": np.radians(g["bias_dps"]).tolist(), "tau_s": float(g["tau_ms"]) * 1e-3},
+        "gyro": {
+            "k": list(map(float, g["k"])),
+            "bias_rad_s": np.radians(g["bias_dps"]).tolist(),
+            "tau_s": float(g["tau_ms"]) * 1e-3,
+        },
         "accel": {"k": list(map(float, st["k"])), "bias_g": list(map(float, st["bias_g"]))},
         "level_rad": np.radians(st["level_deg"]).tolist(),
         "r_mm": None if r_mm is None else list(map(float, r_mm)),

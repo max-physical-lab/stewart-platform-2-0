@@ -76,7 +76,15 @@ TRANSITIONS = {
 def track(shape: str, radius: float, period: float, ff: bool = True) -> dict:
     """A tracking case (evals/tracking.py): the ball at rest on the centre, the path (control/reference.py) from t0 for its ramp (one period) and
     two periods after it, judged on those two (tracking())."""
-    return {"kind": "track", "shape": shape, "radius": radius, "period": period, "ramp": period, "ff": ff, "duration": 3 * period}
+    return {
+        "kind": "track",
+        "shape": shape,
+        "radius": radius,
+        "period": period,
+        "ramp": period,
+        "ff": ff,
+        "duration": 3 * period,
+    }
 
 
 def tracking(log: dict, path: RefPath) -> dict:
@@ -96,7 +104,9 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
         p.place_ball(case["xy"])
     elif kind == "lost":
         p.place_ball((0, 0))
-        trial.runner.at(t0 + 0.5, lambda q: q.park_ball())  # (parked: 1 m up, no contact; settle and hop count from its return)
+        trial.runner.at(
+            t0 + 0.5, lambda q: q.park_ball()
+        )  # (parked: 1 m up, no contact; settle and hop count from its return)
         trial.runner.at(t0 + case["back"], lambda q: q.place_ball(case["xy"]))
         start = case["back"]
     elif kind == "drop":
@@ -190,7 +200,9 @@ def run(
     start = _stage(trial, p, truth, case, t0)
     log = trial.run(case.get("duration", duration))
     log["t"], log["crank_t"], log["t0"], log["cone"] = log["t"] - t0, log["crank_t"] - t0, t0, cone
-    log["gain"] = None if trial.mode.gain is None else trial.mode.gain.G  # (the ball's gain the host read by the end: control/gainest.py)
+    log["gain"] = (
+        None if trial.mode.gain is None else trial.mode.gain.G
+    )  # (the ball's gain the host read by the end: control/gainest.py)
     target = case["to"] if case["kind"] == "retarget" else control.target
     m = metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=target)
     if case["kind"] == "track":
@@ -210,11 +222,15 @@ def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0
     lost = bool(np.hypot(*log["pos"][-1]) > edge or log["gap"][-1] < -5)
     tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
     last = t >= t[-1] - 0.5
-    v, a = guard_readings(log["crank_t"], log["crank_q"])  # the commanded crank as the real run's guard reads it (whole run)
+    v, a = guard_readings(
+        log["crank_t"], log["crank_q"]
+    )  # the commanded crank as the real run's guard reads it (whole run)
     return {
         "crank_v_peak": float(v.max()),
         "crank_a_peak": float(a.max()),
-        "crank_a_over": int((a.max(axis=1) > A_PLAN).sum()),  # ticks over a plan's room (A_PLAN: the cap less the trim's share)
+        "crank_a_over": int(
+            (a.max(axis=1) > A_PLAN).sum()
+        ),  # ticks over a plan's room (A_PLAN: the cap less the trim's share)
         "settle": settle,
         "max_r": float(r[after].max()),
         "final_rms": float(np.sqrt(np.mean(r[last] ** 2))),

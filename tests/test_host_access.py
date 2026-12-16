@@ -40,7 +40,9 @@ def test_this_computer_always_the_tailnet_only_as_listed():
     assert _why(own, "localhost:8731", "::1") is None  # felix-serve's ssh tunnel
     assert _why(bound, "localhost:8730", "127.0.0.1") is None
     assert _why(own, f"{IP}:8730", OSCAR) is not None  # not bound there: not this computer's name
-    assert _why(bound, f"{IP}:8730", IP, Origin=f"http://{IP}:8730") is None  # felix by its own address (the deploy's check)
+    assert (
+        _why(bound, f"{IP}:8730", IP, Origin=f"http://{IP}:8730") is None
+    )  # felix by its own address (the deploy's check)
     assert _why(bound, f"{IP}:8730", OSCAR, Origin=f"http://{IP}:8730") is None  # listed
     assert _why(bound, f"{IP}:8730", f"::ffff:{OSCAR}") is None  # the same, mapped into IPv6
     assert "allow-list" in _says(bound, f"{IP}:8730", "100.100.1.2")  # another tailnet machine: not by being on it
@@ -82,10 +84,17 @@ def test_behind_tailscale_serve_the_login_or_the_forwarded_client_decides():
     name = "felix.tail8c391d.ts.net"
     a = Allow.parse(f"{name} MaxChen228@github {OSCAR}")
     page = dict(Origin=f"https://{name}")
-    assert _why(a, name, "127.0.0.1", Tailscale_User_Login="MaxChen228@github", X_Forwarded_For="100.1.2.3", **page) is None
+    assert (
+        _why(a, name, "127.0.0.1", Tailscale_User_Login="MaxChen228@github", X_Forwarded_For="100.1.2.3", **page)
+        is None
+    )
     assert _why(a, name, "127.0.0.1", X_Forwarded_For=OSCAR, **page) is None  # a tagged node: by its address
-    assert "someone@github" in _says(a, name, "127.0.0.1", Tailscale_User_Login="someone@github", X_Forwarded_For="100.1.2.3", **page)
-    assert _why(a, "127.0.0.1:8730", "127.0.0.1", X_Forwarded_For="100.1.2.3") is not None  # forwarded: not let in as local
+    assert "someone@github" in _says(
+        a, name, "127.0.0.1", Tailscale_User_Login="someone@github", X_Forwarded_For="100.1.2.3", **page
+    )
+    assert (
+        _why(a, "127.0.0.1:8730", "127.0.0.1", X_Forwarded_For="100.1.2.3") is not None
+    )  # forwarded: not let in as local
     assert _why(a, "127.0.0.1:8730", "127.0.0.1") is None  # this computer's own
 
 
@@ -147,13 +156,24 @@ def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
     assert p == 1 and m["n"] == "last" and "behind" in why and box.qsize() == CAP
     moot = box.put(1, {"type": "power", "action": "stop"})  # never dropped: first, page 2's target moot
     assert [(p, m["type"]) for p, m, _ in moot] == [(2, "stream")] and box.get()[1]["action"] == "stop"
-    assert refusal(m, why, 1, "emu") == {"type": "refused", "to": 1, "re": "sim", "action": "drop", "message": why, "widget": "pitcher.drop"}
+    assert refusal(m, why, 1, "emu") == {
+        "type": "refused",
+        "to": 1,
+        "re": "sim",
+        "action": "drop",
+        "message": why,
+        "widget": "pitcher.drop",
+    }
 
 
 def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():
     out = []
     live = live_stub(_out=out.append, lease=None)
     for msg in ([1, 2], {"type": ["power"]}, {"type": "power", "action": {"stop": 1}}, {"action": "stop"}, "stop"):
-        assert not admit_common(live, msg, 7, "emu", "platform", POLICY)  # a list type once raised TypeError on the loop, dropping the page
+        assert not admit_common(
+            live, msg, 7, "emu", "platform", POLICY
+        )  # a list type once raised TypeError on the loop, dropping the page
         t = msg.get("type") if isinstance(msg, dict) else None
-        assert out[-1]["type"] == "refused" and out[-1]["to"] == 7 and out[-1]["re"] == (t if isinstance(t, str) else None)
+        assert (
+            out[-1]["type"] == "refused" and out[-1]["to"] == 7 and out[-1]["re"] == (t if isinstance(t, str) else None)
+        )

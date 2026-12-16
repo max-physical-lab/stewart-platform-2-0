@@ -32,7 +32,9 @@ if TYPE_CHECKING:
     from space.runtime import Space
     from host.rules.scriptmath import Script
 
-QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer than this are one question to the motion space
+QUANT = np.array(
+    [0.05, 0.05, 0.05, 0.02, 0.02, 0.02]
+)  # mm, deg: poses closer than this are one question to the motion space
 
 
 class Judged(TypedDict):
@@ -51,7 +53,9 @@ def speed_ceiling(params: dict[str, object]) -> float | None:
     v = params.get("vmax")
     if v is None:
         return None
-    if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v < math.inf:  # a negative cap would certify with no limit
+    if (
+        isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v < math.inf
+    ):  # a negative cap would certify with no limit
         raise ValueError(f"vmax must be a finite number >= 0 (deg/s; 0: the host's ceiling) or absent, got {v!r}")
     return float(v)
 
@@ -121,7 +125,9 @@ def refusal(name: str, params: object, judged: Judged) -> Refused | None:
     """The refusal of a judged script, in the words the page shows (None: it runs as judged)."""
     if (bad := judged["bad"]) is None:
         return None
-    return Refused(f"{name} {params}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run")
+    return Refused(
+        f"{name} {params}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run"
+    )
 
 
 def move(rig: dict[str, object], plan: Plan, rate: float, what: str = "the way there") -> None:

@@ -83,7 +83,9 @@ def _ticked(remote: RemoteSensor, cam: Camera) -> Iterator[RealSensor]:
 
 
 @contextmanager
-def _camd(picture: np.ndarray, cam: Camera, tmp_path, monkeypatch) -> Iterator[tuple[RealSensor, RemoteSensor, camd.Camd]]:
+def _camd(
+    picture: np.ndarray, cam: Camera, tmp_path, monkeypatch
+) -> Iterator[tuple[RealSensor, RemoteSensor, camd.Camd]]:
     """camd's real ball head on `picture`, and the session's sensor on it."""
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
     d = camd.Camd(lambda _p: Still(picture), Target())
@@ -112,7 +114,9 @@ def test_sense_reads_the_ball_through_camd(tmp_path, monkeypatch, xy, radius):
 
 def test_no_ball_is_said_after_a_few_frames_not_the_whole_wait(tmp_path, monkeypatch):
     cam = Camera(rig_of())
-    monkeypatch.setattr(realball, "SEEN_S", 5.0)  # (how long a frame may take to come: not how long a ball is looked for)
+    monkeypatch.setattr(
+        realball, "SEEN_S", 5.0
+    )  # (how long a frame may take to come: not how long a ball is looked for)
     with _camd(np.zeros_like(_picture(cam, (30.0, -20.0), 20.0)), cam, tmp_path, monkeypatch) as (sensor, _, _):
         realball.ball(_session(sensor))  # (the open)
         asked = time.monotonic()
@@ -145,7 +149,9 @@ def test_a_record_takes_the_camera_at_once_and_readers_are_told_until_it_ends(tm
         monkeypatch.setattr(realcmd.realreads, "ran", lambda *a: None)
         t0 = time.monotonic()
         realcmd.run(live, 1, {"type": "calrun", "action": "board.record", "name": "a"})
-        assert ran == ["board"] and remote.phase == "idle" and time.monotonic() - t0 < realball.SWITCH_S  # (the linger is gone)
+        assert (
+            ran == ["board"] and remote.phase == "idle" and time.monotonic() - t0 < realball.SWITCH_S
+        )  # (the linger is gone)
         assert not [w for w in boardrec.missing(boardrec.CRANK, "off", None, 0.0, d.health(), False) if "camera" in w]
         d.record("cal", "plate", 20.0)
         assert "camera in use by the recording 'cal'" in realball.ball(session)["why"] and remote.phase == "idle"

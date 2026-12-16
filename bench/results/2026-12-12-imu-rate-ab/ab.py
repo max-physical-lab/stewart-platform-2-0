@@ -17,7 +17,11 @@ from host.client.cli import hub_url
 from host.tapes import tapename
 from host.tapes.runlog import FIELDS, LEG_FIELDS, RunLog
 
-WINDOW_S, SETTLE_S, ABORT_TX = 60.0, 5.0, 1000.0  # tx_refused/s: ten times the 12-04 1 kHz figure (152-168/s) is a drive in trouble
+WINDOW_S, SETTLE_S, ABORT_TX = (
+    60.0,
+    5.0,
+    1000.0,
+)  # tx_refused/s: ten times the 12-04 1 kHz figure (152-168/s) is a drive in trouble
 
 
 def esp(c, text: str, wait: float = 0.5) -> list[str]:
@@ -80,13 +84,35 @@ def main() -> None:
             c.command({"type": "rec", "action": "end"})
             doc = c.wait_recorded(name, timeout=90.0)
             c1 = counts(c)
-            row = {"cond": cond, "said": said, "doc": doc.get("path"), "aborted": why, "esp_counts": {"before": c0, "after": c1}}
+            row = {
+                "cond": cond,
+                "said": said,
+                "doc": doc.get("path"),
+                "aborted": why,
+                "esp_counts": {"before": c0, "after": c1},
+            }
             tape = os.path.join(os.environ["SP2_STATE_DIR"], "tapes", name + tapename.SUFFIX)
             row |= rates(tape, SETTLE_S) if os.path.exists(tape) else {"error": f"no tape {tape}"}
             row["tape"] = tape
             with open(out, "a") as fh:
                 fh.write(json.dumps(row) + "\n")
-            print(json.dumps({k: row.get(k) for k in ("cond", "aborted", "tx_refused", "f5_deferred", "skips_leg", "slips_leg", "giveups_leg")}), flush=True)
+            print(
+                json.dumps(
+                    {
+                        k: row.get(k)
+                        for k in (
+                            "cond",
+                            "aborted",
+                            "tx_refused",
+                            "f5_deferred",
+                            "skips_leg",
+                            "slips_leg",
+                            "giveups_leg",
+                        )
+                    }
+                ),
+                flush=True,
+            )
             g = row.get("giveups_leg")
             if why or (g and any(g)) or row.get("tx_refused", 0) > ABORT_TX:
                 print("ABORT: stopping the stream and the drives", flush=True)

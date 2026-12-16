@@ -27,7 +27,9 @@ def lockf_shim(bin_dir: Path) -> None:
 
 def run_marker() -> str:
     """The path mark of every run worktree on felix, read from its owner (tools/lane-lib.sh): a test that fakes a lane job names it."""
-    return subprocess.run(["sh", "-c", f'. "{LANE_LIB}"; printf %s "$run_marker"'], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(
+        ["sh", "-c", f'. "{LANE_LIB}"; printf %s "$run_marker"'], capture_output=True, text=True, check=True
+    ).stdout
 
 
 # Every SP2_* variable is stripped from the inherited environment: the lane tests stripped three different
@@ -74,8 +76,18 @@ def reap(tmp: Path) -> list[int]:
     import os
     import signal
 
-    rows = [ln.split(None, 3) for ln in subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,command="], capture_output=True, text=True).stdout.splitlines()]
-    rows = [(int(p), int(pp), int(g), c) for p, pp, g, *rest in rows if p.isdigit() and pp.isdigit() and g.isdigit() for c in [rest[0] if rest else ""]]
+    rows = [
+        ln.split(None, 3)
+        for ln in subprocess.run(
+            ["ps", "-axo", "pid=,ppid=,pgid=,command="], capture_output=True, text=True
+        ).stdout.splitlines()
+    ]
+    rows = [
+        (int(p), int(pp), int(g), c)
+        for p, pp, g, *rest in rows
+        if p.isdigit() and pp.isdigit() and g.isdigit()
+        for c in [rest[0] if rest else ""]
+    ]
     named = {p for p, _, _, c in rows if f"{tmp}/" in c}
     leaders = {p for p, _, g, _ in rows if p in named and p == g}
     victims = named | {p for p, _, g, _ in rows if g in leaders}

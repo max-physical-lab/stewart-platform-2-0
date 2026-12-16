@@ -41,7 +41,9 @@ def _session(stepwise: bool, rig: dict) -> list:
 def _state(m, host, plant) -> dict:
     st = m.status()
     d = {k: getattr(plant.d, k).tobytes() for k in ("qpos", "qvel", "act", "qacc_warmstart")}
-    d["drives"] = [(dv.enabled, dv.tripped, dv.theta, dv.omega, dv.zero_at, dv.delta, dv.heard, dv.dropped) for dv in plant.drives]
+    d["drives"] = [
+        (dv.enabled, dv.tripped, dv.theta, dv.omega, dv.zero_at, dv.delta, dv.heard, dv.dropped) for dv in plant.drives
+    ]
     d["fw"] = (st.state, st.drives, st.fault, st.q.tobytes(), st.t.tobytes(), st.now)
     d["setpoint"] = host.setpoint.tobytes()
     return d

@@ -142,7 +142,9 @@ def _rows(hdir: Path) -> list[dict]:
 
 def last_rev(hdir: Path) -> int:
     """The highest live rev the index knows (0 when none)."""
-    return max((r["rev"] for r in _rows(hdir) if r.get("import_seq") is None and isinstance(r.get("rev"), int)), default=0)
+    return max(
+        (r["rev"] for r in _rows(hdir) if r.get("import_seq") is None and isinstance(r.get("rev"), int)), default=0
+    )
 
 
 def has_rev(hdir: Path, rev: int) -> bool:
@@ -169,7 +171,9 @@ def _entry(hdir: Path, name: str, row: dict | None) -> Entry:
             row.get("import_seq"),
             (row.get("origin") or {}).get("source", ""),
         )
-    data = gzip.decompress(file.read_bytes())  # (no index row: rebuilt from the snapshot itself, an import's seq from its name)
+    data = gzip.decompress(
+        file.read_bytes()
+    )  # (no index row: rebuilt from the snapshot itself, an import's seq from its name)
     rev = int(name[:6]) if _SNAP.match(name) else 0
     w = (json.loads(data).get("write") or {}) if rev else {}
     m = _IMPORT.match(name)

@@ -23,7 +23,11 @@ def test_the_age_is_the_newest_agreeing_look_and_fresh_ends_past_the_bound():
     c.look(C.IMU, False)  # (a disagreeing look refreshes nothing)
     now[0] = 10.0
     v = c.view(m)
-    assert v["age_s"] == 10.0 and v["fresh"] and v["by"] == {"camera": {"agreed": True, "age_s": 10.0}, "imu": {"agreed": False, "age_s": 5.0}}
+    assert (
+        v["age_s"] == 10.0
+        and v["fresh"]
+        and v["by"] == {"camera": {"agreed": True, "age_s": 10.0}, "imu": {"agreed": False, "age_s": 5.0}}
+    )
     now[0] = C.FRESH_S
     assert c.view(m)["fresh"]
     now[0] = C.FRESH_S + 0.1

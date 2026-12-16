@@ -53,7 +53,13 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
     w = (
         c_world(abs0, cal, theta0, clocks)
         if c_world
-        else CWorld(abs0, cal, theta0, clocks, fw=c.FwC(0.0) if pattern is None else c.FwC(0.0, pattern=pattern[0], f5n=pattern[1]))
+        else CWorld(
+            abs0,
+            cal,
+            theta0,
+            clocks,
+            fw=c.FwC(0.0) if pattern is None else c.FwC(0.0, pattern=pattern[0], f5n=pattern[1]),
+        )
     )
     p: Any = w.p  # (a CrudePlant: its drives, and lo / hi, its stops)
     dt, amp = w.p.dt, 0.05
@@ -104,7 +110,9 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
 
 
 def test_cold_boot_and_enable_and_the_locked_stream(golden):
-    w, _, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5)
+    w, _, seen, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5
+    )
     assert {"booting", "off", "enabling", "on"} <= seen and w.snap()["state"] == "off"
     f5 = [e for e in w.log if e[2] == "f5"]
     assert len(f5) > 3000 and all(w.snap()["locked"]) and len(set(e[3] for e in f5)) > 100
@@ -114,7 +122,14 @@ def test_cold_boot_and_enable_and_the_locked_stream(golden):
 @pytest.mark.parametrize("seed", [5, 9])
 def test_estop_resume_and_release(seed, golden):
     _, answers, seen, digest = run(
-        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.6, "power", "stop"), (1.8, "power", "release")],
+        [
+            (0.2, "power", "enable"),
+            (0.45, "stream", 1),
+            (1.0, "power", "stop"),
+            (1.3, "power", "enable"),
+            (1.6, "power", "stop"),
+            (1.8, "power", "release"),
+        ],
         2.4,
         seed=seed,
     )
@@ -210,7 +225,9 @@ def test_a_boot_with_a_mute_drive_fails(golden):
 
 def test_a_drive_that_loses_its_enable_is_a_fault(golden):
     """ON: a fault, and the core forgets that leg's angle (fw_reads.c disabled: its 0x31 restarted). One Release lets go (#678)."""
-    _, answers, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release")], 2.2)
+    _, answers, seen, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release")], 2.2
+    )
     assert any("disabled (0x3A = 0)" in f for f in seen)
     assert answers[-1] == "", answers
     golden("disable_on", digest)
@@ -219,14 +236,18 @@ def test_a_drive_that_loses_its_enable_is_a_fault(golden):
 def test_a_drive_that_loses_its_enable_while_stopped_is_a_fault(golden):
     """STOPPED: a held drive (the core still drives it) reads 0x3A = 0 through the gap flags (fw_reads.c, the locked timer): the core
     faults and forgets that leg's angle (SD9)."""
-    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "held_disable", 2)], 2.2)
+    w, _, _, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "held_disable", 2)], 2.2
+    )
     assert w.snap()["state"] == "fault" and "leg 2: disabled (0x3A = 0) while held (stopped)" in w.snap()["fault"]
     golden("disable_stopped", digest)
 
 
 @pytest.mark.parametrize("seed", [11, 12, 13])
 def test_other_clocks_other_calibrations_the_same_stream(seed, golden):
-    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.6, "stream", 0), (1.7, "power", "release")], 2.0, seed=seed)
+    w, _, _, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.6, "stream", 0), (1.7, "power", "release")], 2.0, seed=seed
+    )
     assert w.snap()["state"] == "off"
     golden(f"clocks_{seed}", digest)
 
@@ -234,6 +255,10 @@ def test_other_clocks_other_calibrations_the_same_stream(seed, golden):
 @pytest.mark.parametrize("pattern", [(3, 1), (4, 2), (8, 7), (2, 1)])
 def test_the_other_patterns(pattern, golden):
     """The three drives of a bus under the patterns that share it differently (staggered starts, the reads of every gap staggered)."""
-    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")], 2.2, pattern=pattern)
+    w, _, _, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")],
+        2.2,
+        pattern=pattern,
+    )
     assert len([e for e in w.log if e[2] == "f5"]) > 1500
     golden(f"pattern_{pattern[0]}_{pattern[1]}", digest)

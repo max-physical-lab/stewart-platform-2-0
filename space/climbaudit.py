@@ -79,7 +79,11 @@ def main(workers: int, n: int, count: int) -> int:
 
     sp = server().space
     home = home_pose()
-    rng, P, poses = np.random.default_rng(0), sp.platform(), [home, np.array([-14.374, 24.0, 32.029, -8.661, -0.418, -9.306])]
+    rng, P, poses = (
+        np.random.default_rng(0),
+        sp.platform(),
+        [home, np.array([-14.374, 24.0, 32.029, -8.661, -0.418, -9.306])],
+    )
     while len(poses) < count:
         x = home + rng.uniform(-1, 1, 6) * SPREAD
         P.reset()
@@ -102,7 +106,9 @@ def main(workers: int, n: int, count: int) -> int:
     out_file.parent.mkdir(parents=True, exist_ok=True)
     out_file.write_text(json.dumps({"n": n, "poses": len(poses), "levels": levels}, indent=1))
     for k, lv in sorted(levels.items()):
-        print(f"level {k} (e·{2**k}): {lv['balls']} balls, {lv['samples']} samples, least clearance {lv['least']:.3f} mm, {len(lv['failures'])} failures")
+        print(
+            f"level {k} (e·{2**k}): {lv['balls']} balls, {lv['samples']} samples, least clearance {lv['least']:.3f} mm, {len(lv['failures'])} failures"
+        )
     return sum(len(lv["failures"]) for lv in levels.values())
 
 

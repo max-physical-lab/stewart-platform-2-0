@@ -52,7 +52,9 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
     if not pend:
         return calib
     oid = pend.get("id")
-    ro = origin_of("reconcile", verb="reconcile", settles=pend.get("origin"))  # (the write records what it settles: the journal's origin)
+    ro = origin_of(
+        "reconcile", verb="reconcile", settles=pend.get("origin")
+    )  # (the write records what it settles: the journal's origin)
     clock = machine.clock
     now, sleep = (clock.now, clock.sleep) if clock is not None else (time.monotonic, time.sleep)
     end = now() + wait
@@ -64,7 +66,13 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
         return calib
     cfg, new = machine.msg.cfg, _pending_calib(calib, pend)
     if cfg == calib.config().crc:  # the G474 holds the file's config: ORIGIN never landed, or was undone
-        store.abort(oid, RECONCILE, "G474 holds the file's config: ORIGIN never landed or was undone", rolled_back=True, origin=ro)
+        store.abort(
+            oid,
+            RECONCILE,
+            "G474 holds the file's config: ORIGIN never landed or was undone",
+            rolled_back=True,
+            origin=ro,
+        )
         _note(log, op=pend.get("op"), id=oid, branch="aborted")
         return calib
     if new is not None and cfg == new.config().crc:  # the G474 holds what the operation made: the file never got it
@@ -72,7 +80,9 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
         if machine.adopt(new):
             read = machine.status().q + new.zero_error
             if np.all(np.abs(read - np.asarray(pend["want"], float))[legs] < TOLERANCE):
-                doc = store.commit(oid, RECONCILE, set_legs(legs, new, read - new.zero_error), "reconcile rezero", origin=ro)
+                doc = store.commit(
+                    oid, RECONCILE, set_legs(legs, new, read - new.zero_error), "reconcile rezero", origin=ro
+                )
                 out = replace(new, rev=doc["rev"])
                 machine.calib = out
                 machine.zeros_unverified = zerocheck.flags(doc.get("zeros"))
@@ -84,10 +94,16 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
                 _hold(machine, store, oid, f"reconcile could not undo ORIGIN ({e})", RECONCILE, ro)
                 _note(log, op=pend.get("op"), id=oid, branch="unknown")
                 return new
-            machine.calib = replace(machine.calib, zero=calib.zero)  # (the turns the G474 holds stay: its CRC is then the machine's)
-            store.abort(oid, RECONCILE, "legs do not read the wanted angle after ORIGIN: undone", rolled_back=True, origin=ro)
+            machine.calib = replace(
+                machine.calib, zero=calib.zero
+            )  # (the turns the G474 holds stay: its CRC is then the machine's)
+            store.abort(
+                oid, RECONCILE, "legs do not read the wanted angle after ORIGIN: undone", rolled_back=True, origin=ro
+            )
             _note(log, op=pend.get("op"), id=oid, branch="undone")
             return machine.calib  # (the file's zero on the turns the G474 holds: the one calibration, the machine's)
-    store.abort(oid, RECONCILE, "G474 reset: file authoritative", rolled_back=False, origin=ro)  # (another config: the file is the truth)
+    store.abort(
+        oid, RECONCILE, "G474 reset: file authoritative", rolled_back=False, origin=ro
+    )  # (another config: the file is the truth)
     _note(log, op=pend.get("op"), id=oid, branch="reset")
     return calib

@@ -34,7 +34,9 @@ class World:
         self.t = 1000.0
         self.clock = Clock(mono=lambda: self.t)
         self.link = LinkCore(cast(Any, lambda: None), IDENTITY, self.clock, EventLog(clock=self.clock), 0.05)
-        self.link.up = True  # (past the handshake: the lag is measured by the checks a connected link runs on each STATUS)
+        self.link.up = (
+            True  # (past the handshake: the lag is measured by the checks a connected link runs on each STATUS)
+        )
         self.seq = 0
 
     def hear(self, g: float, ack: int = 0, q0: float = 0.0) -> None:
@@ -203,8 +205,12 @@ def test_flush_input_goes_to_the_port():
     port = SimpleNamespace(reset_input_buffer=lambda: calls.append(1))
     SerialTransport.over(port, "dev").flush_input()
     assert calls == [1]
-    gone = SerialTransport.over(SimpleNamespace(reset_input_buffer=lambda: (_ for _ in ()).throw(OSError("gone"))), "dev")
-    assert flush(gone) is False and flush(SerialTransport.over(port, "dev")) is True  # (a pipe has no OS buffer: nothing to flush)
+    gone = SerialTransport.over(
+        SimpleNamespace(reset_input_buffer=lambda: (_ for _ in ()).throw(OSError("gone"))), "dev"
+    )
+    assert (
+        flush(gone) is False and flush(SerialTransport.over(port, "dev")) is True
+    )  # (a pipe has no OS buffer: nothing to flush)
     assert flush(object()) is False
 
 
@@ -223,7 +229,9 @@ def _blind_machine(blind: bool):
         ack_note=lambda s: "note",
     )
     lost = []
-    m = SimpleNamespace(link=link, supervisor=SimpleNamespace(lose=lambda why, **kw: lost.append(why)), silent_reboots=0)
+    m = SimpleNamespace(
+        link=link, supervisor=SimpleNamespace(lose=lambda why, **kw: lost.append(why)), silent_reboots=0
+    )
     return m, log, lost
 
 

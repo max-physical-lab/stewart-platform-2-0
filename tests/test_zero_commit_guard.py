@@ -14,7 +14,10 @@ STOP = {"type": "power", "action": "stop"}
 
 def _live():
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state="off"))
-    live = live_stub(session=session_stub(host=SimpleNamespace(trim_frozen=False), machine=machine, calib=SimpleNamespace(rev=1)), vision=None)
+    live = live_stub(
+        session=session_stub(host=SimpleNamespace(trim_frozen=False), machine=machine, calib=SimpleNamespace(rev=1)),
+        vision=None,
+    )
     live.stops = stops_for(live)
     return live
 
@@ -24,7 +27,9 @@ def _fake_rezero(monkeypatch, commit_log: list, *, during=None):
 
     def fake(session, truth, legs, **kw):
         def commit():
-            rezero.admitted(kw.get("stops"), kw.get("epoch"))  # (the admission rezero makes before its first move and before its publish)
+            rezero.admitted(
+                kw.get("stops"), kw.get("epoch")
+            )  # (the admission rezero makes before its first move and before its publish)
             if during is not None:
                 during()  # (a Stop admitted during the commit comes after the check: it waits for the lock the commit holds)
             commit_log.append("commit")
@@ -56,7 +61,9 @@ def test_a_stop_admitted_during_the_commit_is_admitted_at_once_and_the_commit_co
     admitted: list = []
 
     def stop_during_commit():
-        t = threading.Thread(target=lambda: (live.stops.admit("stop", "stop", True, STOP, frozenset()), admitted.append(True)))
+        t = threading.Thread(
+            target=lambda: (live.stops.admit("stop", "stop", True, STOP, frozenset()), admitted.append(True))
+        )
         t.start()
         t.join(0.5)
         order.append("commit ends")
@@ -64,7 +71,9 @@ def test_a_stop_admitted_during_the_commit_is_admitted_at_once_and_the_commit_co
     _fake_rezero(monkeypatch, order, during=stop_during_commit)
     calwrites.zero_from_truth(live.session, [0], [0.0] * 6, 1, False, "manual", 10.0, stops=live.stops, epoch=epoch)
     assert admitted == [True], "the Stop waited for the commit: the admission lock was held over it"
-    assert order == ["commit", "commit ends"] or order == ["commit ends", "commit"], f"the commit did not complete: {order}"
+    assert order == ["commit", "commit ends"] or order == ["commit ends", "commit"], (
+        f"the commit did not complete: {order}"
+    )
     assert "rollback" not in order
 
 
@@ -78,7 +87,9 @@ def test_a_zero_without_an_admission_commits_unguarded(monkeypatch):
 
     monkeypatch.setattr(rezero, "rezero", fake)
     calwrites.zero_from_truth(
-        SimpleNamespace(machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")), calib=SimpleNamespace(rev=1)),
+        SimpleNamespace(
+            machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")), calib=SimpleNamespace(rev=1)
+        ),
         [0],
         [0.0] * 6,
         1,

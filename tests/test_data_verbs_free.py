@@ -6,7 +6,15 @@ import pytest
 
 from host.contract import verbs
 
-DATA = [("routines", "compile"), ("routines", "get"), ("routines", "save"), ("routines", "delete"), ("routines", "list"), ("runs", "list"), ("runs", "delete")]
+DATA = [
+    ("routines", "compile"),
+    ("routines", "get"),
+    ("routines", "save"),
+    ("routines", "delete"),
+    ("routines", "list"),
+    ("runs", "list"),
+    ("runs", "delete"),
+]
 MOVES = [("script", None), ("stopScript", None), ("mode", None), ("power", "enable")]
 
 

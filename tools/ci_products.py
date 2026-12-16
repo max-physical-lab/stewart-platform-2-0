@@ -49,9 +49,14 @@ def run(judge: Judge = _judge_cmd, rebuild: Rebuild = _rebuild_cmd) -> int:
     lines = [ln for ln in err.splitlines() if ln.strip()]
     if not cheap_only(lines):
         print(err, file=sys.stderr, end="")
-        print("ci-products: stale products whose rebuild is not cheap are left as they are (see the lines above)", file=sys.stderr)
+        print(
+            "ci-products: stale products whose rebuild is not cheap are left as they are (see the lines above)",
+            file=sys.stderr,
+        )
         return 1
-    print("ci-products: delivery.json is stale and cheap to rebuild: rebuilding it in this checkout (never felix main's)")
+    print(
+        "ci-products: delivery.json is stale and cheap to rebuild: rebuilding it in this checkout (never felix main's)"
+    )
     if rebuild() != 0:
         print("ci-products: the delivery rebuild failed", file=sys.stderr)
         return 1

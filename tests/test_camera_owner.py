@@ -26,7 +26,9 @@ def dead_pid() -> int:
 
 
 def test_a_live_owner_refuses_usb_and_names_it(owner):
-    owner.write_text(json.dumps({"pid": os.getppid(), "label": "camd", "device": "usb:0", "since": 0}))  # the parent: alive, not us
+    owner.write_text(
+        json.dumps({"pid": os.getppid(), "label": "camd", "device": "usb:0", "since": 0})
+    )  # the parent: alive, not us
     with pytest.raises(SystemExit, match="camera owned by camd pid"):
         cli.open_source("usb:0")
 

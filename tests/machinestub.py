@@ -37,7 +37,10 @@ class MachineStub(realmachine.RealMachine):
     lock_wait: Any = 0.0
 
     def __init__(self) -> None:
-        with mock.patch.object(realmachine, "LinkCore", lambda *a: SimpleNamespace()), mock.patch.object(realmachine, "Supervisor", lambda link: None):
+        with (
+            mock.patch.object(realmachine, "LinkCore", lambda *a: SimpleNamespace()),
+            mock.patch.object(realmachine, "Supervisor", lambda link: None),
+        ):
             super().__init__(cast(Any, None), cast(Any, None))
         del self.link  # (the class's answers: None, or the double's own class attribute)
 

@@ -90,7 +90,11 @@ def land_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     if n is None:
         return ["2 Push-to-main retries: " + NOT_YET + " (no `jobdesk land --report`)"]
     wait = "" if n["wait_median_s"] is None else f", wait median {n['wait_median_s']} s, p90 {n['wait_p90_s']} s"
-    redone = "" if n["redone"] is None else f"; pushes redone {n['redone']}{delta(n['redone'], pn.get('redone'), '{:+.0f}')}, gate runs {n['gate_runs']}"
+    redone = (
+        ""
+        if n["redone"] is None
+        else f"; pushes redone {n['redone']}{delta(n['redone'], pn.get('redone'), '{:+.0f}')}, gate runs {n['gate_runs']}"
+    )
     return [f"2 Landing: {n['asked']} asked, {n['landed']} landed, {n['rejected']} not{wait}{redone}"]
 
 
@@ -98,7 +102,11 @@ def estimate_dir() -> Path:
     if os.environ.get("SP2_ESTIMATE_DIR"):
         return Path(os.environ["SP2_ESTIMATE_DIR"])
     common = run("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
-    return Path(common.strip()).parent / "design" / "out" / "estimates" if common else ROOT / "design" / "out" / "estimates"
+    return (
+        Path(common.strip()).parent / "design" / "out" / "estimates"
+        if common
+        else ROOT / "design" / "out" / "estimates"
+    )
 
 
 def pct(xs: list[float], q: float) -> float:
@@ -107,7 +115,9 @@ def pct(xs: list[float], q: float) -> float:
     return s[min(len(s) - 1, max(0, math.ceil(q * len(s)) - 1))]
 
 
-TIERED_SINCE = "1a8554623"  # the commit that made tools/lint.sh fail fast in tiers (#1031): runs before it are the "before" side
+TIERED_SINCE = (
+    "1a8554623"  # the commit that made tools/lint.sh fail fast in tiers (#1031): runs before it are the "before" side
+)
 
 
 def lint_tiers(text: str) -> dict[str, int]:
@@ -195,7 +205,12 @@ def issues(now: datetime) -> dict[str, Any]:
     """4: opened, closed and open now."""
     swept, since = dr.sweep("max-physical-lab/stewart-platform-2-0"), now - timedelta(hours=24)
     opened, closed, open_now = dr.tally(swept, since)
-    return {"opened": sum(opened.values()), "closed": sum(closed.values()), "open": open_now, "by_label": ops.by_label(swept, since)}
+    return {
+        "opened": sum(opened.values()),
+        "closed": sum(closed.values()),
+        "open": open_now,
+        "by_label": ops.by_label(swept, since),
+    }
 
 
 KEEP_FILES = 8  # per machine, newest first
@@ -206,7 +221,10 @@ def local_cards(root: Path) -> list[tuple[str, float, str]]:
     (core/storage.twins: the one storage owner knows both disks; this report does not know where a file is)."""
     folder = root / "card"
     by_name: dict[str, Path] = {}
-    for d in [folder, *storage.twins(folder, state=root)]:  # the state dir first: its file is the one read when both disks hold the name
+    for d in [
+        folder,
+        *storage.twins(folder, state=root),
+    ]:  # the state dir first: its file is the one read when both disks hold the name
         for p in d.glob("*.json") if d.is_dir() else []:
             by_name.setdefault(p.name, p)
     newest = sorted(by_name.values(), key=lambda p: p.stat().st_mtime, reverse=True)[:KEEP_FILES]
@@ -222,7 +240,11 @@ def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]
             doc = json.loads(text)
             cells, checks = doc["card"], doc["checks"]
             found = {
-                g: {"front": checks[g]["real"]["front"]["front"], "trials": {v: by["real"][v]["trials"] for v in by["real"]}, "file": name}
+                g: {
+                    "front": checks[g]["real"]["front"]["front"],
+                    "trials": {v: by["real"][v]["trials"] for v in by["real"]},
+                    "file": name,
+                }
                 for g, by in cells.items()
                 if "real" in by
             }
@@ -274,7 +296,11 @@ def bench(root: Path) -> dict[str, Any] | None:
         r = json.loads(line) if line.strip() else {}
         if r.get("purpose") == "grade" and r.get("who") == "agent" and r.get("total") is not None:
             ax = {k: v for k, v in (r.get("axes") or {}).items() if k != "backfilled"}
-            latest[f"{r['task']}/{r['machine']}"] = {"total": r["total"], "date": time.strftime("%m-%d", time.localtime(r["at"])), "axes": ax or None}
+            latest[f"{r['task']}/{r['machine']}"] = {
+                "total": r["total"],
+                "date": time.strftime("%m-%d", time.localtime(r["at"])),
+                "axes": ax or None,
+            }
     return latest or None
 
 
@@ -288,7 +314,10 @@ def real_per_day(root: Path, now: float | None = None) -> dict[str, dict[str, in
     if not index.exists():
         return None
     now = time.time() if now is None else now
-    days = {time.strftime("%Y-%m-%d", time.localtime(now - 86400 * k)): {"trials": 0, "inconclusive": 0} for k in range(REAL_DAYS)}
+    days = {
+        time.strftime("%Y-%m-%d", time.localtime(now - 86400 * k)): {"trials": 0, "inconclusive": 0}
+        for k in range(REAL_DAYS)
+    }
     for line in index.read_text().splitlines():
         r = json.loads(line) if line.strip() else {}
         if r.get("machine") == "real" and r.get("who") == "agent" and r.get("purpose") == "grade":
@@ -304,7 +333,11 @@ def delta(now: float | None, before: float | None, fmt: str = "{:+.1f}") -> str:
 
 
 def previous(root: Path, today: str) -> dict[str, Any]:
-    files = sorted(p for p in (root / "dailyreport").glob("*.json") if p.stem < today) if (root / "dailyreport").is_dir() else []
+    files = (
+        sorted(p for p in (root / "dailyreport").glob("*.json") if p.stem < today)
+        if (root / "dailyreport").is_dir()
+        else []
+    )
     return json.loads(files[-1].read_text()) if files else {}
 
 
@@ -326,12 +359,16 @@ def lint_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     lt, pl = d["lint"], prev.get("lint") or {}
     if lt is None:
         return ["3 Lint time-to-failure: " + NOT_YET + " (no lint run in the jobdesk ledger)"]
-    out = [f"3 Lint: {lt['failed']} of {lt['runs']} runs failed in 24 h; since #1031 ({lt['new_runs']} runs) a pass takes {_sec(lt['passed'])}"]
+    out = [
+        f"3 Lint: {lt['failed']} of {lt['runs']} runs failed in 24 h; since #1031 ({lt['new_runs']} runs) a pass takes {_sec(lt['passed'])}"
+    ]
     for k, label in (("tier1", "tier 1 (ruff, format, complexity, env)"), ("tier2", "tier 2 (rules, types)")):
         before = ((pl.get(k) or {}).get("median_s"), lt[k]["median_s"])
         out.append(f"    {label}: {_sec(lt[k])}{delta(before[1], before[0], '{:+.0f}')}")
     if lt["other"]:
-        out.append(f"    {lt['other']} failed runs stopped at a stage of no current tier (older stage name) or left no log")
+        out.append(
+            f"    {lt['other']} failed runs stopped at a stage of no current tier (older stage name) or left no log"
+        )
     if lt["before"]["n"]:
         out.append(f"    before #1031: a failure took {_sec(lt['before'])}; a pass {_sec(lt['before_passed'])}")
     return out
@@ -356,8 +393,13 @@ def _size(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
             if z == "tests"
             else f"{s['left'][z]:,}"
         )
-        out.append(f"5 {z}/: {s['lines'][z]:,} lines{delta(s['lines'][z], pn, '{:+,.0f}')}, budget left {left}, net 24 h {s['net'].get(z, 0):+,}")
-    return [*out, "    other zones, net 24 h: " + ", ".join(f"{z} {n:+,}" for z, n in s["net"].items() if z not in s["lines"])]
+        out.append(
+            f"5 {z}/: {s['lines'][z]:,} lines{delta(s['lines'][z], pn, '{:+,.0f}')}, budget left {left}, net 24 h {s['net'].get(z, 0):+,}"
+        )
+    return [
+        *out,
+        "    other zones, net 24 h: " + ", ".join(f"{z} {n:+,}" for z, n in s["net"].items() if z not in s["lines"]),
+    ]
 
 
 def _card(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
@@ -367,8 +409,16 @@ def _card(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     pg = (prev.get("card") or {}).get("groups") or {}
     out = [f"6 REAL scorecard: {len(c['groups'])} ball groups from {len(c['files'])} card files"]
     for g, v in c["groups"].items():
-        changed = "" if g not in pg else (" (front unchanged)" if pg[g]["front"] == v["front"] else f" (front was {', '.join(pg[g]['front'])})")
-        out.append(f"    {g}: front {', '.join(v['front'])}; trials " + ", ".join(f"{k} {n}" for k, n in v["trials"].items()) + changed)
+        changed = (
+            ""
+            if g not in pg
+            else (" (front unchanged)" if pg[g]["front"] == v["front"] else f" (front was {', '.join(pg[g]['front'])})")
+        )
+        out.append(
+            f"    {g}: front {', '.join(v['front'])}; trials "
+            + ", ".join(f"{k} {n}" for k, n in v["trials"].items())
+            + changed
+        )
     return out
 
 
@@ -379,7 +429,11 @@ def _axes(ax: dict[str, Any] | None, pax: dict[str, Any] | None) -> str:
     """The per-axis points of one run (the index row's `axes`), each with its change from the previous day's run of the same task."""
     if not ax:
         return "; per axis: not yet measured (an older row without axes)"
-    parts = [f"{label} {ax[key]}{delta(ax[key], (pax or {}).get(key), '{:+.0f}')}" for key, label in AXIS_LABELS if ax.get(key) is not None]
+    parts = [
+        f"{label} {ax[key]}{delta(ax[key], (pax or {}).get(key), '{:+.0f}')}"
+        for key, label in AXIS_LABELS
+        if ax.get(key) is not None
+    ]
     return (
         "; "
         + ", ".join(parts)
@@ -403,7 +457,10 @@ def _real_trials(d: dict[str, Any]) -> list[str]:
     days = d.get("real_trials")
     if not days:
         return ["  real trials per day: " + NOT_YET]
-    shown = ", ".join(f"{day[5:]} {v['trials']}" + (f" ({v['inconclusive']} inconclusive)" if v["inconclusive"] else "") for day, v in days.items())
+    shown = ", ".join(
+        f"{day[5:]} {v['trials']}" + (f" ({v['inconclusive']} inconclusive)" if v["inconclusive"] else "")
+        for day, v in days.items()
+    )
     return ["    real trials per day (graded agent runs on the real machine, today first): " + shown]
 
 
@@ -463,9 +520,14 @@ def collect(root: Path, cards: list[tuple[str, float, str]] | None = None) -> di
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--save", action="store_true", help="write today's numbers to <state>/dailyreport/DATE.json")
-    ap.add_argument("--state", help="the state directory (default $SP2_STATE_DIR or ~/sp2-state); with it the cards are read there too")
     ap.add_argument(
-        "--cards-here", action="store_true", help="print this Mac's newest card files as one tagged JSON line (the task `jobdesk dailycards` runs on felix)"
+        "--state",
+        help="the state directory (default $SP2_STATE_DIR or ~/sp2-state); with it the cards are read there too",
+    )
+    ap.add_argument(
+        "--cards-here",
+        action="store_true",
+        help="print this Mac's newest card files as one tagged JSON line (the task `jobdesk dailycards` runs on felix)",
     )
     args = ap.parse_args(argv)
     root = state_dir(args.state)
@@ -475,7 +537,9 @@ def main(argv: list[str]) -> int:
         return 0 if found else 1
     data = collect(root, local_cards(root) if args.state else fetch_cards() or [])
     print("\n".join(render(data, previous(root, data["date"]))))
-    if not data["card"]:  # a report with a hole is not one to file: it fails and saves nothing, so tomorrow's change column does not compare with it
+    if not data[
+        "card"
+    ]:  # a report with a hole is not one to file: it fails and saves nothing, so tomorrow's change column does not compare with it
         print(
             f"dailyreport: no REAL card found ({'in ' + str(root) + '/card' if args.state else 'felix did not answer `jobdesk dailycards`, or holds none'}); nothing saved",
             file=sys.stderr,

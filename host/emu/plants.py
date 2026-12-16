@@ -64,7 +64,9 @@ class MujocoPlant:
     def __init__(self, abs0, clocks, log: Record, ball: str | None = BENCH, powered: bool = False, **plant_kw):
         from plant.plant import Plant  # the simulator loads only here  # lazy: defers coal/mujoco/numba/scipy
 
-        self._wrap(Plant(ball, clocks=clocks, powered=powered, abs0=abs0, **plant_kw), log)  # (plant_kw: Plant's own, e.g. vdc)
+        self._wrap(
+            Plant(ball, clocks=clocks, powered=powered, abs0=abs0, **plant_kw), log
+        )  # (plant_kw: Plant's own, e.g. vdc)
 
     @classmethod
     def around(cls, plant, log: Record) -> "MujocoPlant":

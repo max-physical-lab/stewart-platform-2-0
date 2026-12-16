@@ -79,11 +79,15 @@ def test_relayed_one_way_open_only_while_watched_and_a_lost_hub_said():
             assert hub.got == [] and len(hub.conns) == 1  # nothing upstream, of any kind; one connection for both pages
             hub.accept.clear()  # the real hub goes and stays away
             await hub.conns[0].close()
-            down = await _until(b, lambda m: m["type"] == "monitor" and m["state"] == "down" and "does not answer" in (m["why"] or ""))
+            down = await _until(
+                b, lambda m: m["type"] == "monitor" and m["state"] == "down" and "does not answer" in (m["why"] or "")
+            )
             assert down["source"] == url
             hub.accept.set()  # back: the feed resumes by itself
             await _until(b, lambda m: m["type"] == "monitor" and m["state"] == "up")
-            assert (await _until(b, lambda m: m["type"] == "hello")) == HELLO  # the same hello again: the page dropped it when told down
+            assert (
+                await _until(b, lambda m: m["type"] == "hello")
+            ) == HELLO  # the same hello again: the page dropped it when told down
             await _until(b, lambda m: m["type"] == "frame")
             hub.ended.clear()
             await a.close()

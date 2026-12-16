@@ -46,7 +46,9 @@ def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch
     expired = []  # set when the guard below runs out: the producer had waited on a stalled writer
     real_emit = tape.RunWriter.emit
 
-    def stalled(self, kind, fields, **kw):  # a disk that does not answer until released (the close's `final` passes through)
+    def stalled(
+        self, kind, fields, **kw
+    ):  # a disk that does not answer until released (the close's `final` passes through)
         held.set()
         if not gate.wait(30):  # (a deadlock guard only: a producer that waits on the writer shows up in `expired`)
             expired.append(True)
@@ -67,7 +69,11 @@ def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch
     w.close("end", phase="aborted", why="test")
     assert w.join(10) == ""  # the file is whole: no write error
     got = rows(tmp_path / "run.mcap")
-    assert got[-1]["kind"] == "end", (got[-3:], w.error, w.done)  # the failure shows the file's tail and the writer's state
+    assert got[-1]["kind"] == "end", (
+        got[-3:],
+        w.error,
+        w.done,
+    )  # the failure shows the file's tail and the writer's state
     assert got[-1]["dropped"] == dropped_before_close
     assert len(got) - 1 + dropped_before_close == 50  # every tick line is written or counted as dropped
 
@@ -75,7 +81,16 @@ def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch
 def test_unknown_header_and_end_keys_are_ignored(tmp_path):
     # a file with the additive keys (git, calibration_sha, hz; loop_*, overruns, dropped) reads like one without them
     base = [
-        {"kind": "header", "t": 0.0, "th0": [0.0] * 6, "to": [1.0] * 6, "mode": "arrive", "dur": 1.0, "gate": "x", "wall": 0.0},
+        {
+            "kind": "header",
+            "t": 0.0,
+            "th0": [0.0] * 6,
+            "to": [1.0] * 6,
+            "mode": "arrive",
+            "dur": 1.0,
+            "gate": "x",
+            "wall": 0.0,
+        },
         {"kind": "tick", "t": 0.0, "phase": "running", "prog": 0.0, "theta_cmd": [0.0] * 6, "theta_read": [0.0] * 6},
         {"kind": "tick", "t": 0.5, "phase": "running", "prog": 0.5, "theta_cmd": [0.5] * 6, "theta_read": [0.5] * 6},
         {"kind": "end", "phase": "done", "why": "", "wall": 1.0, "t": 1.0, "prog": 1.0},
@@ -102,20 +117,43 @@ def test_v0_files_read_as_tape0():
         assert len(rec.header["to"]) == 6 and rec.header["mode"] in {"arrive", "roundtrip", "traj"}
         assert rec.end is not None and rec.end["dropped"] is None  # the end line of a tape/0 file has no drop count
     assert tape.read(str(FIX / "no_mode.jsonl")).header["mode"] == "roundtrip"  # from its shape's text
-    assert tape.read(str(FIX / "scalar_to.jsonl")).header["to"] == [70.0] * 6  # a scalar `to`: one angle for all six legs
+    assert (
+        tape.read(str(FIX / "scalar_to.jsonl")).header["to"] == [70.0] * 6
+    )  # a scalar `to`: one angle for all six legs
 
 
 def test_header_has_the_provenance_keys_from_one_builder(monkeypatch):
-    monkeypatch.setattr(tape, "static_provenance", lambda: {"git": "g", "host_role": None, "rig_sha": None, "robot_hash": None, "crank_mm": 108.6})
+    monkeypatch.setattr(
+        tape,
+        "static_provenance",
+        lambda: {"git": "g", "host_role": None, "rig_sha": None, "robot_hash": None, "crank_mm": 108.6},
+    )
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "c" * 64})
     h = tape.header("legs-run", channels={}, machine="emu", scale=0.25, hz=200.0, fw=1, cfg=2, to=[1.0])
-    assert {"schema", "run_kind", "channels", "git", "calibration_sha", "machine", "rig", "scale", "hz", "fw", "cfg"} <= h.keys()
+    assert {
+        "schema",
+        "run_kind",
+        "channels",
+        "git",
+        "calibration_sha",
+        "machine",
+        "rig",
+        "scale",
+        "hz",
+        "fw",
+        "cfg",
+    } <= h.keys()
     assert h["schema"] == tape.SCHEMA and h["run_kind"] == "legs-run" and h["to"] == [1.0]
 
 
 def test_tape_modules_import_no_simulator():
     code = "import importlib, sys\nfor m in ('host.tapes.tape', 'host.tapes.tapeout'): importlib.import_module(m)\nprint(sorted(m for m in ('mujoco', 'coal', 'scipy', 'numba') if m in sys.modules))"
-    r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)], capture_output=True, text=True, cwd=ROOT)
+    r = subprocess.run(
+        [sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[]", r.stdout.strip()
 
@@ -132,7 +170,9 @@ def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
     with pytest.raises(FileExistsError):  # a recording is never replaced
         write_run(final, HDR, run, trim=None, loop=None, ended="done")
 
-    def broken(src, dst):  # the commit (an exclusive link of the hidden temporary) fails: the temporary goes, the name stays unwritten
+    def broken(
+        src, dst
+    ):  # the commit (an exclusive link of the hidden temporary) fails: the temporary goes, the name stays unwritten
         raise OSError("disk gone")
 
     monkeypatch.setattr(os, "link", broken)
@@ -150,7 +190,16 @@ def test_a_run_file_stays_readable_after_a_crash_mid_run(tmp_path, monkeypatch):
     w = tape.RunWriter(str(path))
     w.line("header", schema=tape.SCHEMA, run_kind="t", channels={}, t=0.0)
     for i in range(200):
-        w.line("tick", t=i * 0.005, theta_cmd=[0.0] * 6, theta_read=[0.0] * 6, phase="running", prog=0.0, rate=1.0, wall=0.0)
+        w.line(
+            "tick",
+            t=i * 0.005,
+            theta_cmd=[0.0] * 6,
+            theta_read=[0.0] * 6,
+            phase="running",
+            prog=0.0,
+            rate=1.0,
+            wall=0.0,
+        )
     deadline = time.time() + 5
     while len(tape.read(str(path)).ticks) < 150 and time.time() < deadline:
         time.sleep(0.01)
@@ -181,7 +230,9 @@ def test_a_write_error_is_recorded_passed_on_and_returned_by_join(tmp_path, monk
         def close(self):
             return self.fh.close()
 
-    monkeypatch.setattr(tape, "CHUNK", 64)  # (the first timed line fills a chunk: its write is the first to the file after the swap)
+    monkeypatch.setattr(
+        tape, "CHUNK", 64
+    )  # (the first timed line fills a chunk: its write is the first to the file after the swap)
     w = tape.RunWriter(str(tmp_path / "run.mcap"), on_error=seen.append)
     monkeypatch.setattr(w, "fh", Flaky(w.fh))  # (swapped before any line is queued)
     w.line("header", schema=tape.SCHEMA, run_kind="t", channels={})
@@ -198,7 +249,9 @@ def test_a_line_queued_before_close_is_written_when_the_writer_times_out_on_an_e
     real_get = queue.Queue.get
     entered, release, parked = threading.Event(), threading.Event(), []
 
-    def get(self, block=True, timeout=None):  # (the writer thread's first get parks, then reports empty; every other get is real)
+    def get(
+        self, block=True, timeout=None
+    ):  # (the writer thread's first get parks, then reports empty; every other get is real)
         if threading.current_thread().name == "run-writer" and not parked:
             parked.append(True)
             entered.set()

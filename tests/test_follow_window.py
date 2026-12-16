@@ -31,7 +31,9 @@ class _Live:
     def stop_epoch(self, v: int) -> None:
         self.stops.epoch = v
 
-    def admitted_epoch(self) -> int:  # (the camera thread runs no command: the current count, as reallive.admitted_epoch)
+    def admitted_epoch(
+        self,
+    ) -> int:  # (the camera thread runs no command: the current count, as reallive.admitted_epoch)
         return self.stops.admitted_epoch(self.epoch)
 
     def check_stop(self, epoch) -> None:
@@ -82,7 +84,9 @@ def test_follow_on_admitted_before_a_stop_and_run_after_it_is_off_after_the_stop
     for t in threads:
         t.join(2.0)
     assert live.stop_epoch == 1
-    assert live.vision.follow.on is False, "Follow is on after the Stop was answered: the Stop's close did not follow the on"
+    assert live.vision.follow.on is False, (
+        "Follow is on after the Stop was answered: the Stop's close did not follow the on"
+    )
 
 
 def test_follow_on_admitted_after_a_stop_is_refused_and_leaves_follow_off(_answers):
@@ -113,7 +117,9 @@ def test_a_batch_begun_before_a_stop_writes_no_zero_even_when_it_completes_after
     for _ in range(vt_mod.N - 1):
         vt.consume(row)  # the batch's first row is taken at stop count 0
     live.stop_epoch = 1  # a Stop lands (Follow still on in this interleaving: the close is after it, in this model)
-    vt.consume(row)  # the batch completes: its estimate's increment is refused under the lock, and the estimate is dropped and counted (round 7 P7)
+    vt.consume(
+        row
+    )  # the batch completes: its estimate's increment is refused under the lock, and the estimate is dropped and counted (round 7 P7)
     assert live.session.host.cal is None, "a zero was written from rows a Stop voided"
     assert vt.events == type(vt.events)(), "the voided estimate is not recorded as applied"
     assert vt.counts["voided"] == 1, "the voided estimate was not counted"
@@ -156,7 +162,12 @@ def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(mon
     live = live_stub(admitted_epoch=lambda: 0)
     vt = visiontrim.VisionTrim(live, clock=lambda: 0.0)
     vt.set_on(True)
-    row = {"t_exp": 1e9, "ok": True, "trusted": True, "e_deg": [0.5, 0.5, 0, 0, 0, 0]}  # two legs well outside their deadband: both are fixed
+    row = {
+        "t_exp": 1e9,
+        "ok": True,
+        "trusted": True,
+        "e_deg": [0.5, 0.5, 0, 0, 0, 0],
+    }  # two legs well outside their deadband: both are fixed
     for _ in range(visiontrim.N):  # the stream's rows: the N-th completes the batch and its estimate
         vt.consume(row)
     assert calls == [0, 1], "the estimate's legs were not both tried"

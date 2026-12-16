@@ -29,7 +29,9 @@ from host.tapes import tape as _tape
 from host.tapes import tapestat
 from host.tapes.runlog import RunLog
 
-HP = 32  # ticks of the moving mean taken off the acceleration (40 ms at 800 Hz): what is left is the ripple above ~25 Hz
+HP = (
+    32  # ticks of the moving mean taken off the acceleration (40 ms at 800 Hz): what is left is the ripple above ~25 Hz
+)
 SKIP = 1.0  # s: the metrics start here (the stream is starting)
 LATE = 1.5  # periods: a tick spaced this far from the last is late
 
@@ -43,7 +45,9 @@ def accel(q_deg: np.ndarray, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     dt = np.diff(t)
     v = np.diff(q_deg, axis=0) / dt[:, None]
     acc = np.diff(v, axis=0) / ((dt[1:] + dt[:-1]) / 2)[:, None]
-    return acc, np.diff(acc, axis=0) / ((t[3:] - t[:-3]) / 3)[:, None]  # (acc is 2·q[t0,t1,t2]: the jerk 6·q[t0..t3], exact on a cubic)
+    return acc, np.diff(acc, axis=0) / ((t[3:] - t[:-3]) / 3)[
+        :, None
+    ]  # (acc is 2·q[t0,t1,t2]: the jerk 6·q[t0..t3], exact on a cubic)
 
 
 def ripple(acc: np.ndarray, start: int = 0) -> float:
@@ -90,9 +94,17 @@ def analyse(path: str | Path) -> dict:
             "n": int(at.size),
             "ms_p50_p95_max": _spacing(at, (50, 95, 100)),
             "ask_gaps": int(np.clip(gaps - 1, 0, None).sum()) if np.isfinite(ask).any() else None,
-            "omega": list(dict.fromkeys(e["omega"] for e in rec.events if e.get("type") == "stream_in" and e.get("omega") is not None)),
+            "omega": list(
+                dict.fromkeys(
+                    e["omega"] for e in rec.events if e.get("type") == "stream_in" and e.get("omega") is not None
+                )
+            ),
         },
-        "ticks": {"ms_p50_p99_max": _spacing(t, (50, 99, 100)), "late": int((dt > LATE / hz).sum()), "repeated": int((~keep).sum())},
+        "ticks": {
+            "ms_p50_p99_max": _spacing(t, (50, 99, 100)),
+            "late": int((dt > LATE / hz).sum()),
+            "repeated": int((~keep).sum()),
+        },
         "sent": {
             "ripple": round(ripple(acc, k0), 2),
             "jerk_p99": round(float(np.percentile(np.abs(jerk[k0:]), 99)), 1) if jerk[k0:].size else None,
@@ -117,7 +129,9 @@ def plot(path: str | Path, out: str | Path, leg: int = 0) -> Path:
     t = run.tick_t
     at, _, tgt = arrivals(rec)
     j = np.clip(np.searchsorted(at, t, side="right") - 1, 0, None)
-    held = tgt[j] if at.size else run.setpoint  # the latest target that had arrived at each tick (before the first: the setpoint)
+    held = (
+        tgt[j] if at.size else run.setpoint
+    )  # the latest target that had arrived at each tick (before the first: the setpoint)
 
     def crank(poses: np.ndarray) -> np.ndarray:
         out, prev = np.empty(len(poses)), None

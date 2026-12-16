@@ -95,7 +95,9 @@ def test_the_vector_artwork_is_the_raster_it_is_sampled_as():
         x1, y1 = int(round((x + rw + half[0]) * ppm)), int(round((y + rh + half[1]) * ppm))
         img[y0:y1, x0:x1] = 0
     diff = img != tex
-    assert diff.mean() < 0.01 and diff.sum() < 1.5 * (h + w) * 2 * 4, diff.mean()  # only the edges' rounding (bits' edges are fractions of a pixel)
+    assert diff.mean() < 0.01 and diff.sum() < 1.5 * (h + w) * 2 * 4, (
+        diff.mean()
+    )  # only the edges' rounding (bits' edges are fractions of a pixel)
     assert (tex[:60, :60] == 255).all() and (tex == 0).mean() > 0.2  # corners of the sheet blank; the rest inked
     s = P.svg(t)
     assert s.count("<rect") == len(P.ink(t)) and 'viewBox="-135 -135 270 270"' in s and "<path" not in s
@@ -108,28 +110,46 @@ def test_the_plates_board_is_found_to_a_tenth_of_a_pixel_on_rendered_views(rig_j
     v = P.valid(t).ravel()
     tex = P.texture(t)
     z0 = rig_json["camera"]["home_plate_top"]["z"] - cam.eye[2]
-    for k, (rx, ry, rz, dx, dy, dz) in enumerate([(0, 0, 0, 0, 0, 0), (5, -4, 15, 8, -6, 12), (-6, 7, -18, -9, 5, -15)]):
+    for k, (rx, ry, rz, dx, dy, dz) in enumerate(
+        [(0, 0, 0, 0, 0, 0), (5, -4, 15, 8, -6, 12), (-6, 7, -18, -9, 5, -15)]
+    ):
         R = cv2.Rodrigues(np.radians([rx, ry, rz]))[0]  # the plate's turn (camera frame: x right, y down, z forward)
         t_cam = np.array([dx, dy, z0 + dz]) - R @ np.r_[t.size() / 2, 0]  # the plate's centre at (dx, dy, z)
         img = render(t, cam.K, np.zeros(5), R, t_cam, seed=k, tex=tex, texel=P.TEXEL)
         ids, px = detect(t, img)
-        truth = cv2.projectPoints(np.column_stack([t.corners(), np.zeros(len(t.corners()))]), cv2.Rodrigues(R)[0], t_cam, cam.K, None)[0].reshape(-1, 2)
+        truth = cv2.projectPoints(
+            np.column_stack([t.corners(), np.zeros(len(t.corners()))]), cv2.Rodrigues(R)[0], t_cam, cam.K, None
+        )[0].reshape(-1, 2)
         want = v & (truth[:, 0] > 5) & (truth[:, 0] < cam.w - 5) & (truth[:, 1] > 5) & (truth[:, 1] < cam.h - 5)
-        assert v[ids].all()  # `detect` drops the rim's corners with a square missing (0.12-0.2 px off, with them 0.18 rms)
+        assert v[
+            ids
+        ].all()  # `detect` drops the rim's corners with a square missing (0.12-0.2 px off, with them 0.18 rms)
         e = np.linalg.norm(px - truth[ids], axis=1)
         assert want.sum() > 100 and len(e) >= 0.9 * want.sum(), (k, len(e), want.sum())
-        assert np.sqrt(np.mean(e**2)) < 0.07 and e.max() < 0.2, (k, np.sqrt(np.mean(e**2)), e.max())  # (0.025-0.05 px rms measured)
+        assert np.sqrt(np.mean(e**2)) < 0.07 and e.max() < 0.2, (
+            k,
+            np.sqrt(np.mean(e**2)),
+            e.max(),
+        )  # (0.025-0.05 px rms measured)
 
 
 def test_a_target_without_the_plate_is_the_whole_board_and_the_flag_round_trips():
     from dataclasses import asdict
 
-    assert Target().plate is None and Target(**asdict(P.PLATE_TARGET)) == P.PLATE_TARGET and P.PLATE_TARGET.plate == P.SQUARE
+    assert (
+        Target().plate is None
+        and Target(**asdict(P.PLATE_TARGET)) == P.PLATE_TARGET
+        and P.PLATE_TARGET.plate == P.SQUARE
+    )
     old = asdict(Target())
     old.pop("plate")  # a stored target of before the flag
     assert Target(**old) == Target()
-    assert Target(**{**asdict(Target()), "plate": False}) == Target()  # the flag's first form: a stored "plate": false is a whole board
-    t15 = Target(**{**asdict(P.PLATE_TARGET), "plate": True})  # the flag's first form on a plate board: drawn at its own square
+    assert (
+        Target(**{**asdict(Target()), "plate": False}) == Target()
+    )  # the flag's first form: a stored "plate": false is a whole board
+    t15 = Target(
+        **{**asdict(P.PLATE_TARGET), "plate": True}
+    )  # the flag's first form on a plate board: drawn at its own square
     assert t15 == P.PLATE_TARGET
     for bad in (0.0, -15.0):
         with pytest.raises(ValueError, match="layout was drawn"):
@@ -159,7 +179,9 @@ def test_which_corners_exist_is_the_layouts_not_the_rulers():
     assert len(u) == 289 and u.sum() == 137 and (u == P.valid(P.PLATE_TARGET).ravel()).all() and not u.flags.writeable
     for measured in (14.9, 15.05, 15.3, 15.625):
         t = P.plate_target(measured)
-        assert t.squares == (18, 18) and t.square == measured and t.plate == P.SQUARE and (t.usable() == u).all(), measured
+        assert t.squares == (18, 18) and t.square == measured and t.plate == P.SQUARE and (t.usable() == u).all(), (
+            measured
+        )
     assert P.plate_target(12.0, design=12.0).squares == (22, 22)
     with pytest.raises(ValueError, match="larger square"):
         P.plate_target(11.0, design=11.0)
@@ -170,20 +192,33 @@ def test_a_scaled_print_keeps_its_printed_squares_and_scales_its_geometry():
     import json
 
     t = P.plate_target(15.15)
-    assert Target(**json.loads(json.dumps(asdict(t)))) == t  # a store round trip (host/calrun/boardcal.py writes every field)
+    assert (
+        Target(**json.loads(json.dumps(asdict(t)))) == t
+    )  # a store round trip (host/calrun/boardcal.py writes every field)
     d = t.design()
-    assert d.square == P.SQUARE and d.plate is None and d.marker is not None and abs(d.marker - P.MARKER_RATIO * P.SQUARE) < 1e-12
+    assert (
+        d.square == P.SQUARE
+        and d.plate is None
+        and d.marker is not None
+        and abs(d.marker - P.MARKER_RATIO * P.SQUARE) < 1e-12
+    )
     ink = np.array(P.ink(t))
-    assert abs(ink[:, 2].max() - 15.15) < 1e-9 and len(ink) == len(P.ink(P.PLATE_TARGET))  # the same squares and markers, 1 % bigger
+    assert abs(ink[:, 2].max() - 15.15) < 1e-9 and len(ink) == len(
+        P.ink(P.PLATE_TARGET)
+    )  # the same squares and markers, 1 % bigger
     assert (P.texture(t, 4.0) == 255).sum() > 0 and P.texture(t, 4.0).shape[0] == round(t.size()[0] * 4.0)
 
 
 def test_a_synthetic_view_of_the_plate_prints_only_the_printed_squares():
     from vision import boardsynth
 
-    tex = boardsynth.texture(P.PLATE_TARGET)  # the default texture of a plate board: blank in the corner no square is printed in
+    tex = boardsynth.texture(
+        P.PLATE_TARGET
+    )  # the default texture of a plate board: blank in the corner no square is printed in
     k = int(P.SQUARE * boardsynth.TEXEL)
-    assert (tex[:k, :k] == 255).all() and (boardsynth.texture(Target())[:10, :10] != 255).any()  # the paper board is printed to its corner
+    assert (tex[:k, :k] == 255).all() and (
+        boardsynth.texture(Target())[:10, :10] != 255
+    ).any()  # the paper board is printed to its corner
 
 
 def test_a_recording_of_another_board_is_refused(tmp_path):

@@ -54,7 +54,12 @@ class FakeMachine(MachineStub):
 
 
 def connected_live(machine: FakeMachine, closed: list):
-    session = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=machine, close=lambda stop=True: closed.append(("old", stop)))
+    session = SimpleNamespace(
+        log=SimpleNamespace(add=lambda *a, **k: None),
+        host=None,
+        machine=machine,
+        close=lambda stop=True: closed.append(("old", stop)),
+    )
     spec = machsel.MachineSpec("real", "/dev/cu.usbmodem11301", "D6B0C1")
     return RealLive(cast(Any, session), spec, {}, lambda m: None, None, 1.0)
 
@@ -96,8 +101,14 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
 
     # replugged under another path: the relink takes it over and holds it; the frames say connected
     monkeypatch.setattr(relink_mod, "LOOK", 0.01)
-    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
-    fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: None)
+    monkeypatch.setattr(
+        relink_mod.machsel,
+        "resolve",
+        lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"),
+    )
+    fresh = SimpleNamespace(
+        log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: None
+    )
     monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)
     relinks[0].run()
@@ -126,7 +137,9 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     CalStore(path).update("host:trim", "a trim waits", lambda d: d.update(trim_pending={"legs": [0]}))  # rev 2
     closed: list = []
     live = connected_live(FakeMachine(), closed)
-    live.port.serial_token = CalStore(path).claim_serial("/dev/cu.usbmodem11301", "host.server real:D6B0C1")  # the hub's claim, as realbuild makes it
+    live.port.serial_token = CalStore(path).claim_serial(
+        "/dev/cu.usbmodem11301", "host.server real:D6B0C1"
+    )  # the hub's claim, as realbuild makes it
     assert _calcli_trim_discard(path).returncode == 2  # held while connected
     assert owner.read() is not None and CalStore(path).held_path().exists()
 
@@ -141,7 +154,9 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     monkeypatch.setattr(relink_mod.Relink, "start", lambda self: None)  # (the retry is not run here)
     assert relink_mod.Unplug(live).check() is True and live.absent
     assert closed == [("old", True)]
-    assert owner.read() is None and not CalStore(path).held_path().exists()  # the note and the marker went with the session
+    assert (
+        owner.read() is None and not CalStore(path).held_path().exists()
+    )  # the note and the marker went with the session
 
     done = _calcli_trim_discard(path)
     assert done.returncode == 0, done.stderr  # the write passes while absent
@@ -157,7 +172,10 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
     live = connected_live(FakeMachine(), closed)
     relink = relink_mod.Relink(live, live.spec, first=0.0)
     fresh = SimpleNamespace(
-        log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop))
+        log=SimpleNamespace(add=lambda *a, **k: None),
+        host=None,
+        machine=FakeMachine(),
+        close=lambda stop=True: closed.append(("fresh", stop)),
     )
 
     def open_then_stop(cls, spec, *a, **kw):
@@ -165,7 +183,11 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
         return fresh
 
     monkeypatch.setattr(Session, "open", classmethod(open_then_stop))
-    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
+    monkeypatch.setattr(
+        relink_mod.machsel,
+        "resolve",
+        lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"),
+    )
     relink.run()
     assert closed == [("fresh", True)]  # closed
     assert live.session is not fresh and live.spec.device == "/dev/cu.usbmodem11301"  # not adopted
@@ -179,7 +201,11 @@ def test_a_link_down_whose_serial_resolves_to_another_port_is_taken_down_as_a_mi
     closed: list = []
     live = connected_live(FakeMachine(), closed)  # holds /dev/cu.usbmodem11301
     live.session.machine.lost = "no status for 59 ms"
-    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
+    monkeypatch.setattr(
+        relink_mod.machsel,
+        "resolve",
+        lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"),
+    )
     monkeypatch.setattr(relink_mod.Relink, "start", lambda self: None)  # (the retry is not run here)
     assert relink_mod.Unplug(live).check() is True
     assert live.absent and link(live) == "no_device"

@@ -47,7 +47,9 @@ def _one(label, paths, n, n_path, step, end, skip):
         why, worst, m = _o.path(path, n=n_path, n_end=n, step=step, end=end, skip=skip)
         if not (why and why.endswith("the path leaves the IK")):
             break
-    reached = not (end and why and why.endswith("the path leaves the IK"))  # a pathless pose no line here reaches: unchecked
+    reached = not (
+        end and why and why.endswith("the path leaves the IK")
+    )  # a pathless pose no line here reaches: unchecked
     return label, why, worst, m, time.perf_counter() - t0, reached
 
 
@@ -61,7 +63,9 @@ def claims(doc: dict, tasks: dict | None) -> list:
         for side in ("min", "max"):
             q = np.array(e["at"][side], float)
             out.append((f"{AXES[k]} {side} {e[side]} (by {e['by'][side]})", [[z, q], [z, home, q]], True, 0))
-    return out + [(lab, [p], False, 1) for lab, p in certified(doc, {"tasks": []})]  # from home on: zero → home unclaimed
+    return out + [
+        (lab, [p], False, 1) for lab, p in certified(doc, {"tasks": []})
+    ]  # from home on: zero → home unclaimed
 
 
 def main() -> None:
@@ -100,8 +104,13 @@ def main() -> None:
         for f in futs:
             lab, why, worst, m, s, reached = f.result()
             bad, total = bad + bool(why and reached), total + m
-            print(f"{('FAIL' if reached else 'n/a ') if why else 'ok  '} {lab:<40} {why or 'clean'} ({m} samples, least {worst:.3f} mm, {s:.0f} s)", flush=True)
-    print(f"{bad} of {len(jobs)} claims fail; {total} samples in {time.perf_counter() - t0:.0f} s ({a.workers} workers)")
+            print(
+                f"{('FAIL' if reached else 'n/a ') if why else 'ok  '} {lab:<40} {why or 'clean'} ({m} samples, least {worst:.3f} mm, {s:.0f} s)",
+                flush=True,
+            )
+    print(
+        f"{bad} of {len(jobs)} claims fail; {total} samples in {time.perf_counter() - t0:.0f} s ({a.workers} workers)"
+    )
     if a.ladder_poses:  # the balls above e the covers rest on (space/walkcover.py): sampled like the rest
         bad += climbaudit.main(a.workers, a.n, a.ladder_poses)
     sys.exit(1 if bad else 0)

@@ -30,7 +30,10 @@ from core.rig import rig_of
 CAM_R = 30.0  # mm: another camera's body as a sphere
 PLATE_T = 6.0  # mm: the disc's thickness (its radius is the rig's, plate_radius())
 POST_RAD = 20.0  # mm: a leg mount's stand-in radius (its footprint is about 33 × 35 mm)
-POST_BELOW, POST_ABOVE = 16.0, 17.0  # mm: a mount runs from this far below the top face to this far above it (plate frame)
+POST_BELOW, POST_ABOVE = (
+    16.0,
+    17.0,
+)  # mm: a mount runs from this far below the top face to this far above it (plate frame)
 
 
 @functools.cache

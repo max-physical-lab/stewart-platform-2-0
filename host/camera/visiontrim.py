@@ -29,7 +29,9 @@ from host.calrun import caltrim
 from host.cal.calstore import origin_of
 
 N = 6  # trusted rows per estimate (camd streams ~15 Hz: ~0.4 s)
-SETTLE = 0.05  # s: a row's exposure this long after an increment is measured against it (the read feed polls every 4 ms)
+SETTLE = (
+    0.05  # s: a row's exposure this long after an increment is measured against it (the read feed polls every 4 ms)
+)
 FLOOR = 0.1  # deg: the spread no estimate is credited below (the camera's still noise is 0.15° a row)
 EVENTS = 200  # increments kept for the page
 
@@ -73,7 +75,9 @@ class VisionTrim:
             if t is None or not (row.get("ok") and row.get("trusted")) or t < self.since + SETTLE:
                 return
             self.counts["used"] += 1
-            if not self._rows:  # the batch's epoch: the Stop count when its first row was accepted (a Stop since voids the whole batch)
+            if (
+                not self._rows
+            ):  # the batch's epoch: the Stop count when its first row was accepted (a Stop since voids the whole batch)
                 self._batch_epoch = self.live.admitted_epoch()
             self._rows.append(np.asarray(row["e_deg"], float))
             if len(self._rows) < N:
@@ -110,4 +114,10 @@ class VisionTrim:
             self.events.append({"at": at, "legs": done, "deg": [round(-float(med[i]), 3) for i in done]})
 
     def snapshot(self) -> dict:
-        return {"on": self.on, "counts": dict(self.counts), "events": list(self.events)[-20:], "n": N, "floor_deg": FLOOR}
+        return {
+            "on": self.on,
+            "counts": dict(self.counts),
+            "events": list(self.events)[-20:],
+            "n": N,
+            "floor_deg": FLOOR,
+        }

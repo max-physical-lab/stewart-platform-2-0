@@ -11,7 +11,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def plat(script: str) -> str:
-    return subprocess.run(["sh", "-c", f'. "{ROOT}/tools/plat.sh"; {script}'], capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(
+        ["sh", "-c", f'. "{ROOT}/tools/plat.sh"; {script}'], capture_output=True, text=True, check=True
+    ).stdout.strip()
 
 
 def sysctl(name: str) -> int:
@@ -22,7 +24,9 @@ def test_the_facts_agree_with_python():
     assert int(plat("plat_ncpu")) == os.cpu_count()
     assert int(plat("plat_memgb")) >= 1 and int(plat("plat_membytes")) >= 2**30
     load = os.getloadavg()[0]
-    assert abs(float(plat("plat_loadavg")) - load) <= 0.5 + 0.1 * load  # the 1-minute average barely moves between the reads
+    assert (
+        abs(float(plat("plat_loadavg")) - load) <= 0.5 + 0.1 * load
+    )  # the 1-minute average barely moves between the reads
     assert plat("plat_os") in ("darwin", "linux")
 
 
@@ -54,16 +58,28 @@ def test_plat_machine_names_the_host_of_the_ops_table_this_mac_has_an_ip_of(tmp_
     table = tmp_path / "ops.json"
     table.write_text(
         json.dumps(
-            {"schema": "hwc.ops/1", "project": "p", "slug": "p", "hosts": hosts, "services": {"dev": {"host": "local", "port": 8710, "bind": "loopback"}}}
+            {
+                "schema": "hwc.ops/1",
+                "project": "p",
+                "slug": "p",
+                "hosts": hosts,
+                "services": {"dev": {"host": "local", "port": 8710, "bind": "loopback"}},
+            }
         )
     )
     run = lambda env, cmd="plat_machine": subprocess.run(
-        ["sh", "-c", f'. "{ROOT}/tools/plat.sh"; {cmd}'], env={**os.environ, **env}, capture_output=True, text=True, check=True
+        ["sh", "-c", f'. "{ROOT}/tools/plat.sh"; {cmd}'],
+        env={**os.environ, **env},
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     assert run({"HWC_OPS_FILE": str(table)}) == "box"  # (every Mac has 127.0.0.1)
     assert run({"HWC_OPS_FILE": str(table), "SP2_PLAT_MACHINE": "felix"}) == "felix"
     real = json.loads((ROOT / "deploy" / "ops.json").read_text())["hosts"]
-    assert {"oscar", "felix"} <= set(real) and all(h["ip"].startswith("100.") for h in real.values())  # the real table names both Macs by tailnet ip
+    assert {"oscar", "felix"} <= set(real) and all(
+        h["ip"].startswith("100.") for h in real.values()
+    )  # the real table names both Macs by tailnet ip
 
 
 def test_available_memory_is_the_platforms_own_and_overridable(tmp_path):
@@ -135,7 +151,11 @@ def test_a_release_runs_the_tools_it_was_prepared_with_and_no_other_checkouts(tm
     shutil.copytree(ops_sh(), prepared / ".hwc-ops")
     (tmp_path / "deploy" / "sim").symlink_to(prepared)  # the service link, as launchd and the backup see it
     run = lambda root: subprocess.run(
-        ["sh", "-c", f'. "{ROOT}/tools/plat.sh" || exit $?; echo "$HWC_OPS_SH"'], cwd=root, env={**env, "HWC_ROOT": str(root)}, capture_output=True, text=True
+        ["sh", "-c", f'. "{ROOT}/tools/plat.sh" || exit $?; echo "$HWC_OPS_SH"'],
+        cwd=root,
+        env={**env, "HWC_ROOT": str(root)},
+        capture_output=True,
+        text=True,
     )
     ok = run(tmp_path / "deploy" / "sim")
     assert ok.returncode == 0 and ok.stdout.strip() == f"{tmp_path / 'deploy' / 'sim'}/.hwc-ops", ok.stderr

@@ -23,7 +23,9 @@ from source.jitcache import fresh
 
 fresh(__file__)
 
-HOLD = const("PATTERN") * DRIVE_TICK / const("F5N")  # s: the F5 hold of a locked drive (a pattern of PATTERN ticks, F5N F5s in it; 3 ticks at 3/1)
+HOLD = (
+    const("PATTERN") * DRIVE_TICK / const("F5N")
+)  # s: the F5 hold of a locked drive (a pattern of PATTERN ticks, F5N F5s in it; 3 ticks at 3/1)
 
 
 @numba.njit(cache=True)
@@ -49,7 +51,9 @@ def simulate(P, t_cmd, x_cmd, v_cap, td, gamma, t_out, theta0, out, hold):
     Fills and returns `out`."""
     dt = P[DT]
     n = len(t_cmd)
-    cs = np.zeros(n)  # cs[j] = ∫ from t_cmd[0] to t_cmd[j] of the command (trapezoid: exact for the piecewise-linear stream)
+    cs = np.zeros(
+        n
+    )  # cs[j] = ∫ from t_cmd[0] to t_cmd[j] of the command (trapezoid: exact for the piecewise-linear stream)
     for j in range(1, n):
         cs[j] = cs[j - 1] + 0.5 * (x_cmd[j] + x_cmd[j - 1]) * (t_cmd[j] - t_cmd[j - 1])
     t, theta, omega = t_out[0], theta0, 0.0

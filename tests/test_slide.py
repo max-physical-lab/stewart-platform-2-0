@@ -37,7 +37,9 @@ def test_past_a_wall_the_rest_slides_along_it_and_stops_at_the_corner():
 
 
 def test_reachable_is_one_corner_and_no_axis_moves_away():
-    assert [(c[0].tolist(), c[1]) for c in slide(_box(np.full(6, -50.0), np.full(6, 50.0)), [5, 0, 0, 0, 0, 3], 150)] == [([5, 0, 0, 0, 0, 3], None)]
+    assert [
+        (c[0].tolist(), c[1]) for c in slide(_box(np.full(6, -50.0), np.full(6, 50.0)), [5, 0, 0, 0, 0, 3], 150)
+    ] == [([5, 0, 0, 0, 0, 3], None)]
     corners = slide(_box(np.full(6, -50.0), np.array([10.0, 50, 50, 50, 50, 50])), [20, -15, 0, 0, 0, 2], 150)
     path = np.array([c[0] for c in corners])
     assert (np.diff(path[:, 1]) <= 1e-9).all() and (np.diff(path[:, 5]) >= -1e-9).all()

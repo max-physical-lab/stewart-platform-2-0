@@ -37,7 +37,9 @@ def test_a_page_stop_is_admitted_and_sent_while_the_engine_lock_is_held(monkeypa
     crank: Any = object.__new__(Engine)  # the real Engine's stop methods, on the attributes they read
     crank.m, crank.lock, crank.log, crank.settle, crank.s = _Machine(sent), lock, lambda *a, **k: None, None, None
     crank.c_deg, crank.ramp_deg = None, None
-    live = power_live(crank, body={"run_command": lambda self, page, msg, epoch=None: powerverb.power(self, msg)})  # the StopQueue's run: the real power path
+    live = power_live(
+        crank, body={"run_command": lambda self, page, msg, epoch=None: powerverb.power(self, msg)}
+    )  # the StopQueue's run: the real power path
     live.session = session_stub(runner=runner_stub(lock=lock), host=SimpleNamespace(trim_frozen=False, cal=None))
     live.vision = None  # (no Follow in this test: the Stop's close is a no-op)
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
@@ -65,7 +67,9 @@ def test_a_page_stop_is_admitted_and_sent_while_the_engine_lock_is_held(monkeypa
     while live.stops.epoch != 1 and time.monotonic() < deadline:
         time.sleep(0.005)
     admitted_in = time.monotonic() - t0
-    assert live.stops.epoch == 1, f"the Stop was not admitted within 0.2 s with the engine lock held (admitted_in={admitted_in:.3f})"
+    assert live.stops.epoch == 1, (
+        f"the Stop was not admitted within 0.2 s with the engine lock held (admitted_in={admitted_in:.3f})"
+    )
     assert live.session.host.trim_frozen is True, "the Stop's freeze was not written while the engine's lock was held"
     assert live.stops.pending() is True, "the Stop's token was not taken at admission"
     assert done.wait(0.2), "command() did not return promptly while the engine lock was held"
@@ -99,7 +103,9 @@ def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_dri
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
     assert live.command({"type": "stopScript"}, page=1) is True
     assert live.stops.pending() is True, "a stopScript took no pending token"
-    assert live.command({"type": "script", "action": "run"}, page=2) is False, "a drive was admitted while the stopScript's state was pending"
+    assert live.command({"type": "script", "action": "run"}, page=2) is False, (
+        "a drive was admitted while the stopScript's state was pending"
+    )
     gate.set()
     deadline = time.monotonic() + 2.0
     while live.stops.pending() and time.monotonic() < deadline:

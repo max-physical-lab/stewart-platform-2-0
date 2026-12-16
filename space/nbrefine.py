@@ -91,7 +91,11 @@ def keep(G, j, T, edge, fade, coarse, m, w, stack, out):
         if edge > coarse:
             if _near(G, q, m, fade + rad, w, stack, out):
                 return True
-        elif _near(G, q, T[0], fade + edge, w, stack, out) and _near(G, q, T[1], fade + edge, w, stack, out) and _near(G, q, T[2], fade + edge, w, stack, out):
+        elif (
+            _near(G, q, T[0], fade + edge, w, stack, out)
+            and _near(G, q, T[1], fade + edge, w, stack, out)
+            and _near(G, q, T[2], fade + edge, w, stack, out)
+        ):
             return True
     return False
 

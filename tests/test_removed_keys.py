@@ -24,7 +24,13 @@ REMOVED = (("platform", "home"),)  # (outer, inner): rig[outer][inner]; #696 ste
 
 
 def _tracked(*suffixes: str) -> list[Path]:
-    out = subprocess.run(["git", "ls-files", "-z", "--", *(f"*{s}" for s in suffixes)], cwd=ROOT, capture_output=True, check=True, text=True).stdout
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "--", *(f"*{s}" for s in suffixes)],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
     return [ROOT / p for p in out.split("\0") if p]
 
 
@@ -34,7 +40,9 @@ def _is_key(node: ast.AST, key: str) -> bool:
 
 def _is_outer_ref(node: ast.AST, outer: str, aliases: set[str]) -> bool:
     """rig[outer] itself, or a name already bound to it."""
-    return (isinstance(node, ast.Subscript) and _is_key(node.slice, outer)) or (isinstance(node, ast.Name) and node.id in aliases)
+    return (isinstance(node, ast.Subscript) and _is_key(node.slice, outer)) or (
+        isinstance(node, ast.Name) and node.id in aliases
+    )
 
 
 def _aliases(tree: ast.AST, outer: str) -> set[str]:

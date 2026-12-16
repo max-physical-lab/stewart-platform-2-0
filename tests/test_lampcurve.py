@@ -29,7 +29,9 @@ def record(gray: Gray, band: float = 0.0, seed: int = 0, passes: int = 2):
         i = int(np.searchsorted([d.t_on for d in dwells], t, side="right")) - 1
         lv, t0 = (dwells[i].level, dwells[i].t_on) if i >= 0 else (0.0, 0.0)
         g = gray(lv, t - t0)
-        rows.append(g + rng.normal(0, 0.1, H) + (band if lv > 0 else 0.0) * rng.normal(0, 1, H))  # (an unlit lamp has no PWM to band)
+        rows.append(
+            g + rng.normal(0, 0.1, H) + (band if lv > 0 else 0.0) * rng.normal(0, 1, H)
+        )  # (an unlit lamp has no PWM to band)
         sat.append(float(np.clip((g - 215.0) / 100.0, 0.0, 1.0)))  # (clipped share grows past ~215 gray)
     return dwells, mono, np.array(rows), np.array(sat)
 
@@ -103,6 +105,10 @@ def test_the_video_reader_gives_rows_and_clipped_share_inside_the_roi(tmp_path: 
     w.release()
     (tmp_path / "rows.jsonl").write_text("\n".join(json.dumps({"k": k, "mono": 5.0 + k / FPS}) for k in range(5)))
     mono, rows, sat = lc.read_video(tmp_path)
-    assert rows.shape == (5, 48) and sat.mean() == pytest.approx(0.5, abs=0.02) and rows.mean() == pytest.approx(147.5, abs=3)
+    assert (
+        rows.shape == (5, 48)
+        and sat.mean() == pytest.approx(0.5, abs=0.02)
+        and rows.mean() == pytest.approx(147.5, abs=3)
+    )
     mono, rows, sat = lc.read_video(tmp_path, roi=(0, 0, 30, 48))
     assert sat.max() == 0.0 and rows.mean() == pytest.approx(40, abs=3)

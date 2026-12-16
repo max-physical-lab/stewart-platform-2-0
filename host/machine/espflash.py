@@ -31,15 +31,22 @@ SECTOR = 4096  # the ESP writes its buffer to flash at each multiple of this (Up
 STALL = 0.5  # s with no K advancing before the lines from the last K go again
 RESENDS = 50  # stalls in a row, with the ESP's K not moving, before the update is given up (aborted on the ESP); a K that advances starts the count again
 FULL_WAIT = 0.002  # s before a line the G474 had no room for goes again
-FULL_MAX = 4 * STALL  # s (link time) a line may wait for room: the G474 drains toward the ESP in ms, so a buffer still full after this is not draining
+FULL_MAX = (
+    4 * STALL
+)  # s (link time) a line may wait for room: the G474 drains toward the ESP in ms, so a buffer still full after this is not draining
 BOOT = 15.0  # s for the new image to answer after the reboot
 RELINK = 10.0  # s a data line waits for a lost link to come back (the hub reconnects in ~1-2 s: #315); the ESP keeps its update meanwhile
-MAGIC, DESC_ELF = 0xE9, 176  # an ESP image's first byte; its app description's ELF SHA-256 (esp_app_desc_t, after 24 + 8 header bytes)
+MAGIC, DESC_ELF = (
+    0xE9,
+    176,
+)  # an ESP image's first byte; its app description's ELF SHA-256 (esp_app_desc_t, after 24 + 8 header bytes)
 
 
 def image_id(image: bytes) -> str:
     """The image's ELF SHA-256, 8 hex: what `info elf=` says once it runs. ValueError: not an ESP app image."""
-    if len(image) < DESC_ELF + 32 or image[0] != MAGIC or image[32:36] != b"\x32\x54\xcd\xab":  # (ESP_APP_DESC_MAGIC_WORD, little endian)
+    if (
+        len(image) < DESC_ELF + 32 or image[0] != MAGIC or image[32:36] != b"\x32\x54\xcd\xab"
+    ):  # (ESP_APP_DESC_MAGIC_WORD, little endian)
         raise ValueError("esp flash: not an ESP32 app image (its .bin from pio run: .pio/build/supermini/firmware.bin)")
     return image[DESC_ELF : DESC_ELF + 4].hex()
 
@@ -61,7 +68,9 @@ def _put(link: LinkCore, text: str) -> None:
             return realesp.put(link, text)
         except realesp.Full:
             if link.clock.now() >= deadline:
-                raise ValueError(f"esp flash: the G474's buffer toward the ESP stayed full for {FULL_MAX:g} s") from None
+                raise ValueError(
+                    f"esp flash: the G474's buffer toward the ESP stayed full for {FULL_MAX:g} s"
+                ) from None
             time.sleep(link.clock.wall(FULL_WAIT))
 
 
@@ -98,11 +107,15 @@ def stream(link: LinkCore, image: bytes, t0: float) -> int:
         now = link.clock.now()
         if k is not None and k > acked:
             acked, last, still = k, now, 0
-        if off < n and off - acked < WINDOW and (off // SECTOR) * SECTOR <= acked:  # (no sector boundary still unconfirmed)
+        if (
+            off < n and off - acked < WINDOW and (off // SECTOR) * SECTOR <= acked
+        ):  # (no sector boundary still unconfirmed)
             chunk = image[off : off + LINE_BYTES]
             try:
                 _put(link, f"D{off:06x}{base64.b64encode(chunk).decode()}")
-            except realesp.NotSent as e:  # (the link was lost mid-update: back to the last K once it is up; lines in flight may be gone)
+            except (
+                realesp.NotSent
+            ) as e:  # (the link was lost mid-update: back to the last K once it is up; lines in flight may be gone)
                 _relink(link, e)
                 resent += 1
                 off, last = acked, link.clock.now()
@@ -149,7 +162,9 @@ def flash(link: LinkCore, image: bytes) -> dict:
         raise ValueError(f"esp flash: the new image did not answer within {BOOT:g} s (it rolls back by itself)")
     fields = dict(x.split("=", 1) for x in info.split()[1:])
     if fields.get("elf") != elf:
-        raise ValueError(f"esp flash: running elf={fields.get('elf')}, not the image's {elf} (it did not boot: the old one runs)")
+        raise ValueError(
+            f"esp flash: running elf={fields.get('elf')}, not the image's {elf} (it did not boot: the old one runs)"
+        )
     confirmed = _answer(link, "ota confirm", "ota ")
     if not confirmed.startswith("ota confirmed"):
         raise ValueError(f"esp flash: {confirmed}")

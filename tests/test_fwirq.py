@@ -9,7 +9,14 @@ from host.link import fwdiag
 from tests.test_realdiag import mixed_stream
 
 
-def log(tick=(1000, 4000, 9000), can=((500, 800, 3000, 400), (500, 800, 3000, 400), (100, 500, 2000, 50)), irq=30, on=1000, reset=0, end=True):
+def log(
+    tick=(1000, 4000, 9000),
+    can=((500, 800, 3000, 400), (500, 800, 3000, 400), (100, 500, 2000, 50)),
+    irq=30,
+    on=1000,
+    reset=0,
+    end=True,
+):
     """A LOG! text with the given counters: tick (n, avg, max); per can1/can2/usb (n, avg, max, sum_k)."""
     p = (
         f"P tick n={tick[0]} avg={tick[1]} max={tick[2]} rx n=0 avg=0 max=0 usb n=0 max=0 (cycles; 170 MHz) "
@@ -17,7 +24,10 @@ def log(tick=(1000, 4000, 9000), can=((500, 800, 3000, 400), (500, 800, 3000, 40
     )
     i = (
         "I "
-        + " ".join(f"{k} n={c[0]} avg={c[1]} max={c[2]} sum_k={c[3]}" for k, c in zip(("can1", "can2", "usb"), can, strict=True))
+        + " ".join(
+            f"{k} n={c[0]} avg={c[1]} max={c[2]} sum_k={c[3]}"
+            for k, c in zip(("can1", "can2", "usb"), can, strict=True)
+        )
         + " (cycles; sum_k in 1024s)"
     )
     return f"N |reset={reset}\nM \n{p}\n{i}\n" + ("LOG end\n" if end else "")
@@ -42,7 +52,13 @@ def test_shares_are_each_sources_cycles_over_the_sum():
 
 def test_the_line_says_every_source():
     line = fwdiag.irq_line(fwdiag.irq_share(counts(log())))
-    assert "tick 82.13%" in line and "can1 8.41%" in line and "usb 1.05%" in line and "sampled in a handler 3%" in line and "worst (cycles): tick 9000" in line
+    assert (
+        "tick 82.13%" in line
+        and "can1 8.41%" in line
+        and "usb 1.05%" in line
+        and "sampled in a handler 3%" in line
+        and "worst (cycles): tick 9000" in line
+    )
 
 
 def test_a_log_without_the_i_line_says_to_flash():
@@ -54,18 +70,29 @@ def test_a_log_without_the_i_line_says_to_flash():
 
 def test_nothing_ran_is_none_not_zero():
     s = fwdiag.irq_share(counts(log(tick=(0, 0, 0), can=((0, 0, 0, 0),) * 3, irq=0, on=0)))
-    assert s["of_interrupt_time_pct"]["tick"] is None and s["vs_tick_pct"]["usb"] is None and s["sampled_irq_pct"] is None
+    assert (
+        s["of_interrupt_time_pct"]["tick"] is None and s["vs_tick_pct"]["usb"] is None and s["sampled_irq_pct"] is None
+    )
 
 
 def test_the_emulated_core_reads_without_error():
     _, text = mixed_stream()
-    s = fwdiag.irq_share(counts(text))  # (the emulator does not model the interrupts: its counters read what it models, here all the same format)
+    s = fwdiag.irq_share(
+        counts(text)
+    )  # (the emulator does not model the interrupts: its counters read what it models, here all the same format)
     assert set(s["of_interrupt_time_pct"]) == set(fwdiag.SOURCES)
 
 
 def test_a_diff_is_the_time_between_two_readings():
     a = counts(log())
-    b = counts(log(tick=(3000, 4000, 9500), can=((1500, 800, 3500, 1200), (500, 800, 3000, 400), (100, 500, 2000, 50)), irq=90, on=3000))
+    b = counts(
+        log(
+            tick=(3000, 4000, 9500),
+            can=((1500, 800, 3500, 1200), (500, 800, 3000, 400), (100, 500, 2000, 50)),
+            irq=90,
+            on=3000,
+        )
+    )
     d = fwdiag.irq_diff(a, b)
     assert d["restarted"] is False
     assert d["n"]["tick"] == 2000 and d["n"]["can1"] == 1000
@@ -95,13 +122,24 @@ def run_cli(capsys, *argv):
 def test_cli_from_text_then_diff_of_saved_readings(tmp_path, capsys):
     t1, t2 = tmp_path / "a.txt", tmp_path / "b.txt"
     t1.write_text(log())
-    t2.write_text(log(tick=(2000, 4000, 9000), can=((900, 800, 3000, 700), (500, 800, 3000, 400), (100, 500, 2000, 50)), irq=60, on=2000))
+    t2.write_text(
+        log(
+            tick=(2000, 4000, 9000),
+            can=((900, 800, 3000, 700), (500, 800, 3000, 400), (100, 500, 2000, 50)),
+            irq=60,
+            on=2000,
+        )
+    )
     s1, s2 = tmp_path / "before.json", tmp_path / "after.json"
     # (a success returns; only a failed document leaves the process)
     fwirq.main(["--text", str(t1), "--save", str(s1)])
     out, err = capsys.readouterr()
     doc = json.loads(out)
-    assert doc["ok"] and doc["verb"] == "fw irq" and doc["result"]["share"]["of_interrupt_time_pct"]["tick"] == pytest.approx(82.13, abs=0.01)
+    assert (
+        doc["ok"]
+        and doc["verb"] == "fw irq"
+        and doc["result"]["share"]["of_interrupt_time_pct"]["tick"] == pytest.approx(82.13, abs=0.01)
+    )
     assert err.strip() == doc["result"]["line"]
     assert json.loads(s1.read_text())["counts"]["n"]["tick"] == 1000
     fwirq.main(["--text", str(t2), "--save", str(s2)])

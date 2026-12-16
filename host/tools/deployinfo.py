@@ -30,12 +30,27 @@ from host.rules import robotjson
 from host.session import holding, leasing
 from host.tools import footprint, hubs
 
-__all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "git_text", "handler", "hold_off", "power_info"]
+__all__ = [
+    "DRIVING",
+    "SCHEMA",
+    "SERVICE_ENV",
+    "assets",
+    "calibration",
+    "describe",
+    "energized",
+    "extra_facts",
+    "git_text",
+    "handler",
+    "hold_off",
+    "power_info",
+]
 
 SCHEMA = "sp2.deploy/1"
 SERVICE_ENV = "SP2_SERVICE"  # deploy/sp2-host.sh sets it (sim | real | camd); a hand-started server is `dev`
 DRIVING = hwc_deployinfo.DRIVING
-energized = hwc_deployinfo.energized  # the one power predicate (hwc/serve/deployinfo.py): served, and read by the deploy gate and jobdesk's bench probe
+energized = (
+    hwc_deployinfo.energized
+)  # the one power predicate (hwc/serve/deployinfo.py): served, and read by the deploy gate and jobdesk's bench probe
 SLOW_S = 0.5  # s: an answer this slow is logged with what took it (#807: the watchdog gives up after 1 s)
 _LOG = logging.getLogger(__name__)
 
@@ -62,7 +77,9 @@ def calibration(spec) -> dict | None:
 
 
 def assets() -> dict:
-    from source import assetsfresh  # the one freshness judgement (the deploy's and the harvest's)  # lazy: keeps host.server startup unchanged
+    from source import (
+        assetsfresh,
+    )  # the one freshness judgement (the deploy's and the harvest's)  # lazy: keeps host.server startup unchanged
 
     try:
         robot_hash = robotjson.robot_hash(rig_of())
@@ -141,11 +158,22 @@ class _Facts:
 
 
 def _loop_stalled(**fields) -> None:
-    jsonlog.event(_LOG, logging.WARNING, "loop_stall", f"the event loop was held {fields['ms']:.0f} ms (no request answered meanwhile)", **fields)
+    jsonlog.event(
+        _LOG,
+        logging.WARNING,
+        "loop_stall",
+        f"the event loop was held {fields['ms']:.0f} ms (no request answered meanwhile)",
+        **fields,
+    )
 
 
 def handler(
-    spec, live: Callable[[], object], rig: str | None, app: web.Application, siblings: tuple[int, ...] = (), warm: bool = False
+    spec,
+    live: Callable[[], object],
+    rig: str | None,
+    app: web.Application,
+    siblings: tuple[int, ...] = (),
+    warm: bool = False,
 ) -> Callable[[web.Request], Awaitable[web.Response]]:
     """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None.
     It adds `footprint`: the hub's process tree's memory per pid and role (host/tools/footprint.py), the newest sample of the watch that runs
@@ -160,7 +188,9 @@ def handler(
         schema=SCHEMA,
         service_env=SERVICE_ENV,
         git=lambda: facts.get()[0],
-        extra_facts=lambda: facts.get()[1],  # (fixed: hwc builds them once, so what changes while the hub runs is added per request below)
+        extra_facts=lambda: facts.get()[
+            1
+        ],  # (fixed: hwc builds them once, so what changes while the hub runs is added per request below)
         live_status=lambda: power_info(live()),
         claim_status=lambda: leasing.claim_info(live()),
     )
@@ -196,7 +226,9 @@ def handler(
         resp = await inner(request)
         t1 = time.perf_counter()
         out = json.loads(resp.text or "{}")
-        out["hold"] = holding.shown()  # the bench's hold changes while the hub runs: read now, never from hwc's once-built facts (#1088)
+        out["hold"] = (
+            holding.shown()
+        )  # the bench's hold changes while the hub runs: read now, never from hwc's once-built facts (#1088)
         out["footprint"] = watch.last or await asyncio.get_running_loop().run_in_executor(None, watch.latest)
         if loop := loop_info(live()):
             out["loop"] = loop

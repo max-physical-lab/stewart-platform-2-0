@@ -22,7 +22,9 @@ def gate(live) -> str | None:
     why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
     if why is None:
         return None
-    if m.zeros_unverified is None:  # an injected doubt: its refusal names calrun.zeros.clear, the only lift; no check lifts it
+    if (
+        m.zeros_unverified is None
+    ):  # an injected doubt: its refusal names calrun.zeros.clear, the only lift; no check lifts it
         return why
     kick(live)
     if live.vision is None:
@@ -39,7 +41,11 @@ def drive_gate(live, installing: bool = False) -> str | None:
     if (held := m.hold_enable) is not None:
         return f"{held}; {HELD_HINTS[held_code(held)]}"
     if installing:
-        return stalled(live) or zeros_refusal(m.zeros_unverified, m.zeros_injected) or live.consistency.refusal(live, installing=True)
+        return (
+            stalled(live)
+            or zeros_refusal(m.zeros_unverified, m.zeros_injected)
+            or live.consistency.refusal(live, installing=True)
+        )
     return stalled(live) or gate(live) or live.consistency.refusal(live)
 
 

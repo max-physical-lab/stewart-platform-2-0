@@ -35,7 +35,9 @@ def wobble(amp_deg: float = 1.5):
     return policy
 
 
-def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, seed: int = 1, camera: CameraSpec | None = None) -> dict:
+def check(
+    ball: str = "golf", belief: str = "lagged", duration: float = 1.5, seed: int = 1, camera: CameraSpec | None = None
+) -> dict:
     p = Plant(ball)
     camera = CameraSpec() if camera is None else camera
     trial = Trial(p, wobble(), camera=camera, seed=seed, belief=belief)

@@ -25,7 +25,9 @@ from host.calrun.canpoll import STILL_DEG, poll_can  # the analyser reads the sa
 from host.calrun.runfiles import need_camera, runs_dir, session_of, write_run
 from core.rig import rig_of
 from host.rules import excite
-from host.session.powerverb import energize_locked  # the one energizing helper: the Stop check and the G474 send under R (#228)
+from host.session.powerverb import (
+    energize_locked,
+)  # the one energizing helper: the Stop check and the G474 send under R (#228)
 
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
 REST_S = 1.0  # s the plate must hold still before a landing is read
@@ -51,11 +53,20 @@ RECORDABLE: dict[str, Step] = {
         None,
         "the hub's Vision mode takes the stills and re-zeroes (host/camera/visionzero.py); their file for ident/step_zero.py is not written yet",
     ),
-    "servo": Step("b", ("servo_dry_<s>.npz", "servo.npz"), "servo", collects=True),  # tap.npz is a person's hammer tap, not a recording
+    "servo": Step(
+        "b", ("servo_dry_<s>.npz", "servo.npz"), "servo", collects=True
+    ),  # tap.npz is a person's hammer tap, not a recording
     "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), "latency", camera=True, collects=True),
-    "legmap": Step("c", ("legmap_probe.npz",), "legmap", camera=True, collects=True),  # the platform rig: one pose move (host/cal/legmap_pose.py)
+    "legmap": Step(
+        "c", ("legmap_probe.npz",), "legmap", camera=True, collects=True
+    ),  # the platform rig: one pose move (host/cal/legmap_pose.py)
     "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), "camera", camera=True, collects=True),
-    "validate": Step("d", ("script_*.npz", "balance_*.npz", "tap2.npz"), None, "its scripts and the second tap are not on the hub yet"),
+    "validate": Step(
+        "d",
+        ("script_*.npz", "balance_*.npz", "tap2.npz"),
+        None,
+        "its scripts and the second tap are not on the hub yet",
+    ),
 }
 
 
@@ -84,8 +95,16 @@ def refusals(live, step: str, msg: dict) -> list[str]:
     if spec.recorder is None:
         out.append(f"not recordable yet: {spec.why}")
     collecting = msg.get("collect") is True
-    if spec.camera and not collecting and live.session is not None and live.session.runner is not None and live.session.runner.sensor is None:
-        out.append("no camera on the session: the marker recordings need the marker camera (camera emu-marks on the emulator)")
+    if (
+        spec.camera
+        and not collecting
+        and live.session is not None
+        and live.session.runner is not None
+        and live.session.runner.sensor is None
+    ):
+        out.append(
+            "no camera on the session: the marker recordings need the marker camera (camera emu-marks on the emulator)"
+        )
     if collecting and not spec.collects:
         out.append("collect: this step writes its files as it records: there is no tape to collect")
     return out
@@ -199,7 +218,10 @@ def collect(hub: Hub, name: str, dest: Path, holds: bool = False) -> Future:
     return hub.collect(str(t), str(dest), holds)
 
 
-CAM_DWELL, CAM_MOVE = 2.0, 1.5  # s: the camera stage's dwell at each pose (~240 frames at 120 fps) and the min-jerk move to it
+CAM_DWELL, CAM_MOVE = (
+    2.0,
+    1.5,
+)  # s: the camera stage's dwell at each pose (~240 frames at 120 fps) and the min-jerk move to it
 STILL_DWELL = 3.0  # s: the plate held at home for the camera's pixel noise
 LAT_SECS = 6.0  # s: a latency excite (ident/latency.py: the multisine's first seconds are the track's own)
 LAT_SCALE = 0.5  # its scale when a step does not say: the multisine's crank acceleration at 1 is 16,980 deg/s² (cap 4,943), at 0.5 4,245
@@ -211,7 +233,10 @@ def camera(live, page, msg: dict, hub: Hub | None) -> dict | Future:
     With `collect`, the finished tape is written as the analyser's file (ident/step_camera.py)."""
     import numpy as np
 
-    from host.cal.calibrate import CAM_POSES, HOME  # the camera poses (the same the sim's stage takes)  # lazy: defers numba
+    from host.cal.calibrate import (
+        CAM_POSES,
+        HOME,
+    )  # the camera poses (the same the sim's stage takes)  # lazy: defers numba
 
     hub = _hub(hub)
     part = msg.get("part", "holds")
@@ -238,7 +263,15 @@ def latency(live, page, msg: dict, hub: Hub | None) -> dict | Future:
     if msg.get("collect") is True:
         return collect(hub, name, runs_dir() / f"{name}.npz")
     need_camera(live)
-    calroutine.play(hub, live, page, "latency", "excite", {"secs": LAT_SECS, "taper": 1.0, "scale": float(msg.get("scale", LAT_SCALE))}, name)
+    calroutine.play(
+        hub,
+        live,
+        page,
+        "latency",
+        "excite",
+        {"secs": LAT_SECS, "taper": 1.0, "scale": float(msg.get("scale", LAT_SCALE))},
+        name,
+    )
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 

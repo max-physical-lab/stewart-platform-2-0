@@ -73,7 +73,9 @@ class ControlSpec:
     rest_v: float = 30.0  # mm/s: the speed at which `rest` has faded to nothing
     rest_lean: float = 120.0  # mm/s² of tilt: a slow ball under this lean is held (none below half of it: ≈ 0.6°–1.2°; 0: no lean asked)
     plan: float = 0.5  # of the cap: the acceleration the way to a new rest point asks of the ball (control/pointplan.py; 0: the target steps)
-    plan_jerk: float = 0.4  # of the rate bound: the jerk (tilt rate) the way asks (0.4: docs/balance-limits.md, the plan_jerk sweep)
+    plan_jerk: float = (
+        0.4  # of the rate bound: the jerk (tilt rate) the way asks (0.4: docs/balance-limits.md, the plan_jerk sweep)
+    )
     plan_v: float = 1000.0  # mm/s: the ball's speed on the way
 
 
@@ -103,7 +105,12 @@ TUNABLE = (
 )  # what a trial may set (the cone is the plant's, target `at`)
 
 
-KF_TUNABLE = ("accel", "bias_walk", "adapt_scale", "gain_sd")  # and of the estimator's (control/estimator.py KFSpec): its noise model
+KF_TUNABLE = (
+    "accel",
+    "bias_walk",
+    "adapt_scale",
+    "gain_sd",
+)  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
 
 def trial_overrides(text: str) -> dict[str, float]:
@@ -138,7 +145,9 @@ def _clip(v: NDArray[np.float64], cap: float) -> NDArray[np.float64]:
     return v if n <= cap else v * (cap / n)
 
 
-def at_rest(e: NDArray[np.float64], v: NDArray[np.float64], a: NDArray[np.float64], spec: ControlSpec) -> NDArray[np.float64]:
+def at_rest(
+    e: NDArray[np.float64], v: NDArray[np.float64], a: NDArray[np.float64], spec: ControlSpec
+) -> NDArray[np.float64]:
     """The position error the law acts on: `e` shortened by up to `rest` mm where static friction holds the ball, which is where it is slow (all of
     it at rest, none from `rest_v`) although the plate leans by `a` (none up to half of `rest_lean`, all from it). The filter reads a ball held so
     as a missing acceleration, and chasing the error winds the tilt up until the ball breaks loose and goes past, again and again. A ball that
@@ -254,7 +263,9 @@ class Balancer:
         `plan` asks for it; dropped once walked."""
         if self.way_due and self.spec.plan > 0:
             j = self.spec.plan_jerk * self.w_cap
-            self.way = plan(est["pos"], est["vel"], self.a + est["bias"], self.r, self.spec.plan * self.a_cap, j, self.spec.plan_v)
+            self.way = plan(
+                est["pos"], est["vel"], self.a + est["bias"], self.r, self.spec.plan * self.a_cap, j, self.spec.plan_v
+            )
             self.way_t0 = t
         self.way_due = False
         if self.way is not None and t - self.way_t0 > self.way.duration:
@@ -296,7 +307,9 @@ class Balancer:
             self.way, self.way_due = None, True  # (a ball found again is planned for from where it is found)
         u, rate = (self._want(t, est), r) if est["ok"] else (np.zeros(2), min(self.w_level, r))
         self.x1 = self.x1 + _clip(self.omega * h * (u - self.x1), rate * min(h, self.h_prev))
-        self.x1 = self.a + _clip(self.x1 - self.a, r / self.omega)  # (|ȧ| = ω·|x1 − a| ≤ r where r has come down: farther out)
+        self.x1 = self.a + _clip(
+            self.x1 - self.a, r / self.omega
+        )  # (|ȧ| = ω·|x1 − a| ≤ r where r has come down: farther out)
         a = self.a + self.omega * h * (self.x1 - self.a)
         if dt > 0:
             self.w, self.h_prev = (a - self.a) / dt, h

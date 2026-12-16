@@ -24,7 +24,9 @@ class StallPort:
         self.r, self.fd = os.pipe()
         os.set_blocking(self.fd, False)
         os.set_blocking(self.r, False)
-        self.filled = 0  # the filler's bytes: drained exactly, so the write that follows them is never drained with them (#366)
+        self.filled = (
+            0  # the filler's bytes: drained exactly, so the write that follows them is never drained with them (#366)
+        )
         while True:  # full: the next byte would block
             try:
                 self.filled += os.write(self.fd, b"\xff" * 4096)

@@ -16,7 +16,9 @@ RIG = json.loads(paths.rig_json().read_text())
 
 
 def _status(t: float, q: np.ndarray, state: str = "on", fault: str | None = None) -> Status:
-    return Status(t=np.full(6, t), q=q, state=state, drives=("on",) * 6 if state == "on" else ("off",) * 6, fault=fault, now=t)
+    return Status(
+        t=np.full(6, t), q=q, state=state, drives=("on",) * 6 if state == "on" else ("off",) * 6, fault=fault, now=t
+    )
 
 
 def test_a_motion_cut_by_a_status_gap_is_held_and_said_until_the_next_motion():
@@ -41,7 +43,12 @@ def test_a_motion_cut_by_a_status_gap_is_held_and_said_until_the_next_motion():
     t += dt
     host.tick(t, _status(t, q_hold))  # back on: the motion does not resume, the machine holds where it is
     assert isinstance(host.mode, Hold) and host.resynced == 1
-    assert host.cancelled is not None and "Follow" in host.cancelled and "link lost" in host.cancelled and "re-issue" in host.cancelled
+    assert (
+        host.cancelled is not None
+        and "Follow" in host.cancelled
+        and "link lost" in host.cancelled
+        and "re-issue" in host.cancelled
+    )
     for _ in range(5):
         t += dt
         host.tick(t, _status(t, q_hold))
@@ -72,6 +79,8 @@ def test_the_frame_block_carries_the_cancelled_motion():
     from host.session import hostframe
 
     host = Host(RIG, 800)
-    host.cancelled = "Follow cancelled at t=1.000 s: the machine was link lost: x; it holds where it is, re-issue the motion"
+    host.cancelled = (
+        "Follow cancelled at t=1.000 s: the machine was link lost: x; it holds where it is, re-issue the motion"
+    )
     blk = hostframe.block(host, _status(1.0, host.q))
     assert blk["cancelled"] == host.cancelled

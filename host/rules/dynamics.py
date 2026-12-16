@@ -43,7 +43,9 @@ import numpy as np
 
 from core.angle import wrap
 from kin.crank import CrankIK, euler_rates, pose_rotation
-from host.rules.planning import ReachBoundary  # (the one definition: host/rules/planning.py, the planner's and the platform model's)
+from host.rules.planning import (
+    ReachBoundary,
+)  # (the one definition: host/rules/planning.py, the planner's and the platform model's)
 from hw.params import drive
 from plant.plant import ASSETS
 from hw.servo import F5_RPM_MAX, MACHINE_VDC, RPM, load, rpm_cap, with_vdc
@@ -81,7 +83,12 @@ def _bodies_only(spec: mujoco.MjSpec) -> None:
     sites and the welds (inertias explicit: inertiafromgeom false; contacts disabled; no fluid), so
     the meshes do not enter them (not pinned by a test: a check would compile the full model). The meshes were 237 MB of a
     model the host builds twice (the planner, the stream budget), plus their compile."""
-    for el in [*spec.pairs, *spec.excludes, *(g for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH), *spec.meshes]:
+    for el in [
+        *spec.pairs,
+        *spec.excludes,
+        *(g for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH),
+        *spec.meshes,
+    ]:
         spec.delete(el)
 
 
@@ -234,7 +241,9 @@ class Dynamics:
         if qd is not None and np.any(qd):
             v = T @ np.asarray(qd, float)
             d.qvel[:] = v
-            mujoco.mj_comVel(m, d)  # (the bias at v: what mj_forward would leave, without its constraint solve: see _rest_terms)
+            mujoco.mj_comVel(
+                m, d
+            )  # (the bias at v: what mj_forward would leave, without its constraint solve: see _rest_terms)
             mujoco.mj_rne(m, d, 0, d.qfrc_bias)
             jdv = np.zeros(6 * self.n)
             pa, ra, pb, rb = (np.zeros((3, m.nv)) for _ in range(4))

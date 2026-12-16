@@ -51,7 +51,9 @@ def boot_id() -> str:
     except OSError:
         pass
     try:
-        out = subprocess.run(["sysctl", "-n", "kern.bootsessionuuid"], capture_output=True, text=True, timeout=5.0, check=False)
+        out = subprocess.run(
+            ["sysctl", "-n", "kern.bootsessionuuid"], capture_output=True, text=True, timeout=5.0, check=False
+        )
         return out.stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -66,7 +68,9 @@ class Hold:
     expires: float
     used: float  # the holder's last command
     idle_s: float = IDLE_S
-    scope: str = FULL  # which verbs the holder's connections may send (verbs.admits): a record without one is a full hold
+    scope: str = (
+        FULL  # which verbs the holder's connections may send (verbs.admits): a record without one is a full hold
+    )
     boot: str = ""  # the boot whose clock `expires` and `used` are on (boot_id()); a record of another boot, or of the wall-clock era, is no hold
 
     def live(self, now: float) -> bool:
@@ -76,7 +80,10 @@ class Hold:
         """What everybody may see (/api/deploy, a board): everything but the id."""
         row = {k: v for k, v in asdict(self).items() if k not in ("id", "used", "expires", "boot")}
         left = min(self.expires, self.used + self.idle_s) - now
-        return row | {"until": round(time.time() + left, 1), "idle_for_s": round(now - self.used, 1)}  # (`until`: wall time, for people)
+        return row | {
+            "until": round(time.time() + left, 1),
+            "idle_for_s": round(now - self.used, 1),
+        }  # (`until`: wall time, for people)
 
 
 class Held(Exception):
@@ -125,7 +132,17 @@ def _locked(path: Path, tag: str):
     return flock(path.with_name(path.name + ".lock"), LOCK_WAIT_S, f"{os.getpid()} {tag}")
 
 
-def take(path: Path, hold_id: str, who: str, why: str, *, ttl_s: float = TTL_S, idle_s: float = IDLE_S, now: float | None = None, scope: str = FULL) -> Hold:
+def take(
+    path: Path,
+    hold_id: str,
+    who: str,
+    why: str,
+    *,
+    ttl_s: float = TTL_S,
+    idle_s: float = IDLE_S,
+    now: float | None = None,
+    scope: str = FULL,
+) -> Hold:
     """The bench for `hold_id`; Held when it is another's. Taking one's own hold again renews it, with the scope it was taken with: a narrower hold is never
     widened by the connections it admits (they share its id), a window that needs the wider one lets it go and takes a new one."""
     if scope not in SCOPES:
@@ -141,7 +158,9 @@ def take(path: Path, hold_id: str, who: str, why: str, *, ttl_s: float = TTL_S, 
         return _write(path, Hold(hold_id, who, why, since, now + ttl_s, now, idle_s, scope, boot_id()))
 
 
-def renew(path: Path, hold_id: str, *, ttl_s: float = TTL_S, used: float | None = None, now: float | None = None) -> Hold:
+def renew(
+    path: Path, hold_id: str, *, ttl_s: float = TTL_S, used: float | None = None, now: float | None = None
+) -> Hold:
     """Carry one's hold `ttl_s` further, with the time of the holder's last command (None: no news). Held when it is no longer one's own:
     it ran out, or was let go, and the holder must hear that rather than get a new one."""
     with _locked(path, "renew"):
@@ -193,7 +212,10 @@ def main(argv: list[str] | None = None) -> int:
     if hold.id == os.environ.get(ENV):
         if hold.scope == FULL:
             return 0
-        print(f"outside_scope: this hold's scope is `{hold.scope}`, and what works with the hub stopped needs `{FULL}`", file=sys.stderr)
+        print(
+            f"outside_scope: this hold's scope is `{hold.scope}`, and what works with the hub stopped needs `{FULL}`",
+            file=sys.stderr,
+        )
         return REFUSED
     print(refusal(hold, now), file=sys.stderr)
     return REFUSED

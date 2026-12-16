@@ -22,7 +22,9 @@ def test_every_row_has_a_known_layer_and_the_catch_all_comes_last():
     assert {r["layer"] for r in rows} | {r["layer"] for r in doc["elsewhere"]} <= LAYERS
     for r in rows:
         assert {"path", "layer", "real", "what", "hot", "offload", "enforcer"} <= set(r), r["path"]
-        assert (r["layer"] == "kept") == (r["offload"] == "forever"), f"{r['path']}: a kept record stays on the drive forever, nothing else does"
+        assert (r["layer"] == "kept") == (r["offload"] == "forever"), (
+            f"{r['path']}: a kept record stays on the drive forever, nothing else does"
+        )
 
 
 def test_every_retention_rule_of_the_table_belongs_to_a_row_that_says_retain():
@@ -30,16 +32,24 @@ def test_every_retention_rule_of_the_table_belongs_to_a_row_that_says_retain():
     for rule in paths.endpoints()["backup"]["retain"]:
         for glob in rule["glob"].split():
             row = storage.row_for(_first(glob), list(rows.values()))
-            assert row["enforcer"] == "retain", f"{glob}: retain.sh removes it, but policy row {row['path']!r} says enforcer {row['enforcer']!r}"
+            assert row["enforcer"] == "retain", (
+                f"{glob}: retain.sh removes it, but policy row {row['path']!r} says enforcer {row['enforcer']!r}"
+            )
     for glob in paths.endpoints()["backup"]["archive"]["globs"]:
         assert storage.row_for(_first(glob), list(rows.values()))["enforcer"] == "retain", glob
 
 
 def test_every_retain_row_has_a_rule_in_the_table_and_real_data_is_kept_forever():
-    table = " ".join(r["glob"] for r in paths.endpoints()["backup"]["retain"]) + " " + " ".join(paths.endpoints()["backup"]["archive"]["globs"])
+    table = (
+        " ".join(r["glob"] for r in paths.endpoints()["backup"]["retain"])
+        + " "
+        + " ".join(paths.endpoints()["backup"]["archive"]["globs"])
+    )
     for r in storage.policy()["state"]["producers"]:
         if r["enforcer"] == "retain":
-            assert re.search(rf"(^| ){re.escape(_first(r['path']))}/", table), f"{r['path']}: policy says retain, ops.json backup.retain has no rule for it"
+            assert re.search(rf"(^| ){re.escape(_first(r['path']))}/", table), (
+                f"{r['path']}: policy says retain, ops.json backup.retain has no rule for it"
+            )
         if r["real"] and r["layer"] != "working":
             assert r["layer"] == "kept", f"{r['path']}: REAL data is kept (hot, then offload forever)"
 

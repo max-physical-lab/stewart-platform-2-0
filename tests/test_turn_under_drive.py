@@ -25,7 +25,9 @@ def _status(q0, t, state) -> Any:
 )
 def test_a_relabel_counts_as_under_drive_only_with_the_drives_on(before, now, driven):
     """Off or stopped, a whole-turn step is an ORIGIN or a CONFIG doing its job; on, nothing re-labels a leg."""
-    core = SimpleNamespace(turns=TurnJumps(wire.N), jumps=0, driven_jumps=(0,) * wire.N, log=SimpleNamespace(add=lambda *a, **k: None))
+    core = SimpleNamespace(
+        turns=TurnJumps(wire.N), jumps=0, driven_jumps=(0,) * wire.N, log=SimpleNamespace(add=lambda *a, **k: None)
+    )
     LinkCore.track_turns(cast(Any, core), _status(0.0, 1.0, before), before)
     LinkCore.track_turns(cast(Any, core), _status(TURN, 1.001, now), before)
     assert core.jumps == 1
@@ -37,7 +39,9 @@ def test_a_relabel_counts_as_under_drive_only_with_the_drives_on(before, now, dr
 def test_with_the_drives_on_a_half_turn_step_across_a_gap_is_never_motion(gap, state, driven):
     """#934: two STATUS a gap apart, a whole turn between them, no repeated stamp before them to unsettle the leg. Off drives keep the bound
     (#334: a crank moved by hand may make the step); driven ones have nothing that moves them half a turn between two reads."""
-    core = SimpleNamespace(turns=TurnJumps(wire.N), jumps=0, driven_jumps=(0,) * wire.N, log=SimpleNamespace(add=lambda *a, **k: None))
+    core = SimpleNamespace(
+        turns=TurnJumps(wire.N), jumps=0, driven_jumps=(0,) * wire.N, log=SimpleNamespace(add=lambda *a, **k: None)
+    )
     for t in (1.0, 2.5, 2.5 + gap):  # (the first read's unsettled second is over at 2.5)
         LinkCore.track_turns(cast(Any, core), _status(TURN if t > 2.5 else 0.0, t, state), state)
     assert core.jumps == driven and core.driven_jumps == (driven,) + (0,) * 5
@@ -46,7 +50,15 @@ def test_with_the_drives_on_a_half_turn_step_across_a_gap_is_never_motion(gap, s
 def _machine():
     """The machine a Keeper reads, standing exactly where its reference says."""
     calib = SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0)
-    m = SimpleNamespace(clock=SimpleNamespace(now=lambda: 0.0), qok=wire.QOK_ALL, lost=None, rx=0.0, hold_enable=None, jumps=0, calib=calib)
+    m = SimpleNamespace(
+        clock=SimpleNamespace(now=lambda: 0.0),
+        qok=wire.QOK_ALL,
+        lost=None,
+        rx=0.0,
+        hold_enable=None,
+        jumps=0,
+        calib=calib,
+    )
     m.driven_jumps = (0,) * 6
     m.status = lambda: SimpleNamespace(state="stopped", q=[0.0] * 6)
     return cast(Any, m)
@@ -75,9 +87,17 @@ def test_a_jump_under_drive_holds_though_the_angles_agree_and_the_next_session_h
     again.housekeep()
     assert c.read_last_pose(p, again.frame()) == last  # and no periodic write wipes the mark
 
-    again.seed(again.machine.calib, None, proved=[0, 1, 3, 4, 5])  # a commit of the other legs proves nothing about this one (#935)
+    again.seed(
+        again.machine.calib, None, proved=[0, 1, 3, 4, 5]
+    )  # a commit of the other legs proves nothing about this one (#935)
     kept = c.read_last_pose(p, again.frame())
-    assert again.held is not None and again.machine.hold_enable == again.held and again.doubted == (2,) and kept is not None and kept.doubt == (2,)
+    assert (
+        again.held is not None
+        and again.machine.hold_enable == again.held
+        and again.doubted == (2,)
+        and kept is not None
+        and kept.doubt == (2,)
+    )
 
     again.seed(again.machine.calib, None, proved=[2])  # the turn resolved
     cleared = c.read_last_pose(p, again.frame())

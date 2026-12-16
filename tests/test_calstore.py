@@ -27,7 +27,9 @@ GOOD = {
     "current_ma": [1000] * 6,
     "meta": {"by": "test"},
 }
-FELIX = {k: GOOD[k] for k in ("version", "legmap", "sign", "turns", "zero", "current_ma", "meta")}  # (the flat shape felix has today)
+FELIX = {
+    k: GOOD[k] for k in ("version", "legmap", "sign", "turns", "zero", "current_ma", "meta")
+}  # (the flat shape felix has today)
 
 
 def store(path, **kw):
@@ -46,9 +48,19 @@ def bringup_file(path):
     steps = {
         "can": {"can": {"addresses": [1, 2, 3, 4, 5, 6]}},
         "h5": {"h5": {"ok": True}},
-        "legmap": {"leg_map": {"leg_of_address": [1, 0, 2, 3, 4, 5], "sign_of_address": [1, -1, 1, -1, 1, -1], "confirmed": True}},
+        "legmap": {
+            "leg_map": {
+                "leg_of_address": [1, 0, 2, 3, 4, 5],
+                "sign_of_address": [1, -1, 1, -1, 1, -1],
+                "confirmed": True,
+            }
+        },
         "homing": {"homing": {"turns": [0, 1, -2, 0, 0, 3]}},
-        "zero": {"vision_zero": {"stills": 2}, "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "zero_cov": [[0.0] * 6] * 6},
+        "zero": {
+            "vision_zero": {"stills": 2},
+            "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+            "zero_cov": [[0.0] * 6] * 6,
+        },
         "servo": {"servo": {"kp": 1}},
         "latency": {"latency": {"ms": 3}},
         "camera": {"camera": {"fx": 1}},
@@ -65,15 +77,32 @@ def test_host_save_keeps_every_bringup_section(tmp_path):
     path = tmp_path / "calibration.json"
     bringup_file(path)
     before = json.loads(path.read_text())
-    assert {"can", "h5", "leg_map", "homing", "vision_zero", "zero_cov", "servo", "latency", "camera", "ball", "rally", "validation", "steps", "seq"} <= set(
-        before
-    )
+    assert {
+        "can",
+        "h5",
+        "leg_map",
+        "homing",
+        "vision_zero",
+        "zero_cov",
+        "servo",
+        "latency",
+        "camera",
+        "ball",
+        "rally",
+        "validation",
+        "steps",
+        "seq",
+    } <= set(before)
     c = calib.load(path)
     seed_cal(replace(c, turns=(1, 1, -2, 0, 0, 3)), path)
     after = json.loads(path.read_text())
-    assert after["turns"] == [1, 1, -2, 0, 0, 3] and after["rev"] == before["rev"] + 1  # (one rev for each bring-up record, then the host's)
+    assert (
+        after["turns"] == [1, 1, -2, 0, 0, 3] and after["rev"] == before["rev"] + 1
+    )  # (one rev for each bring-up record, then the host's)
     skip = {*HOST_KEYS, *STORE_KEYS}
-    assert calhist.canonical({k: v for k, v in before.items() if k not in skip}) == calhist.canonical({k: v for k, v in after.items() if k not in skip})
+    assert calhist.canonical({k: v for k, v in before.items() if k not in skip}) == calhist.canonical(
+        {k: v for k, v in after.items() if k not in skip}
+    )
 
 
 def test_actor_cannot_write_keys_it_does_not_own(tmp_path):
@@ -92,7 +121,9 @@ def test_guarded_conflict_names_the_writer(tmp_path):
     with pytest.raises(Conflict, match="host:trim") as e:
         calib.write_host(replace(c, zero=(0.0,) * 6), ("zero",), "host:rezero", "mine", path)
     assert (e.value.kind, e.value.have_rev, e.value.want_rev, e.value.by) == ("rev", 2, 1, "host:trim")
-    got = calib.write_host(replace(c, current_ma=(900,) * 6), ("current_ma",), "host:current", "mine", path)  # (current_ma was not touched)
+    got = calib.write_host(
+        replace(c, current_ma=(900,) * 6), ("current_ma",), "host:current", "mine", path
+    )  # (current_ma was not touched)
     assert got.rev == 3 and calib.load(path).zero == (0.02,) * 6 and calib.load(path).current_ma == (900,) * 6
 
 
@@ -118,7 +149,9 @@ def test_restore_writes_a_new_rev(tmp_path):
     s.update("host:current", "c", lambda d: d.__setitem__("current_ma", [800] * 6))
     assert s.rev() == 3
     doc = s.restore(1, "cal:restore", "back", expect_rev=3)  # rev 3 was read
-    assert doc["rev"] == 4 and {k: v for k, v in doc.items() if k not in STORE_KEYS} == {k: v for k, v in s.snapshot(1).items() if k not in STORE_KEYS}
+    assert doc["rev"] == 4 and {k: v for k, v in doc.items() if k not in STORE_KEYS} == {
+        k: v for k, v in s.snapshot(1).items() if k not in STORE_KEYS
+    }
     s.begin("rezero", "host:rezero", {"legs": [0]}, expect_rev=4)
     with pytest.raises(Conflict) as e:
         s.restore(1, "cal:restore", "again", expect_rev=5)  # rev 5 (the begin's) was read: the journal refuses
@@ -128,9 +161,17 @@ def test_restore_writes_a_new_rev(tmp_path):
 def test_journal_begin_next_round_commit_and_abort(tmp_path):
     path, _ = written(tmp_path)
     s = store(path)
-    p = s.begin("rezero", "host:rezero", {"legs": [0], "k_of": {"0": 1}, "want": [0.0] * 6, "new": {"turns": [1]}}, expect_rev=1, op_id="abc")["pending"]
+    p = s.begin(
+        "rezero",
+        "host:rezero",
+        {"legs": [0], "k_of": {"0": 1}, "want": [0.0] * 6, "new": {"turns": [1]}},
+        expect_rev=1,
+        op_id="abc",
+    )["pending"]
     assert (p["id"], p["round"], p["state"], p["base_rev"]) == ("abc", 1, "begun", 1)
-    p2 = s.begin("rezero", "host:rezero", {"k_of": {"0": 2}, "new": {"turns": [2]}}, expect_rev=1, op_id="abc")["pending"]
+    p2 = s.begin("rezero", "host:rezero", {"k_of": {"0": 2}, "new": {"turns": [2]}}, expect_rev=1, op_id="abc")[
+        "pending"
+    ]
     assert p2["round"] == 2 and p2["k_of"] == {"0": 2} and p2["legs"] == [0]
     with pytest.raises(Conflict) as e:
         s.begin("rezero", "host:rezero", {}, expect_rev=1, op_id="zzz")
@@ -174,7 +215,9 @@ def test_flock_serialises_two_writers(tmp_path):
     s = store(path)
     doc = s.read()
     assert doc["rev"] == 100 and doc["current_ma"][0] == 1100  # (no increment lost)
-    assert len(s.history()) == 100 and len((path.with_name("c.history") / "index.jsonl").read_text().splitlines()) == 100
+    assert (
+        len(s.history()) == 100 and len((path.with_name("c.history") / "index.jsonl").read_text().splitlines()) == 100
+    )
 
 
 def test_crash_between_snapshot_and_replace_leaves_old_live_file(tmp_path, monkeypatch):
@@ -198,7 +241,9 @@ def test_crash_between_snapshot_and_replace_leaves_old_live_file(tmp_path, monke
     assert list(tmp_path.glob("c.history/000003-*"))  # (the orphan is on disk ...)
     assert [e.rev for e in s.history()] == [1, 2]  # (... and not in the history)
     s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.04] * 6))
-    assert [e.rev for e in s.history()] == [1, 2, 3] and len(list(tmp_path.glob("c.history/000003-*"))) == 1  # (the retry replaced it)
+    assert [e.rev for e in s.history()] == [1, 2, 3] and len(
+        list(tmp_path.glob("c.history/000003-*"))
+    ) == 1  # (the retry replaced it)
 
 
 def test_foreign_write_detected(tmp_path):
@@ -253,7 +298,9 @@ def test_lock_timeout_raises_locked_fast(tmp_path):
         t = time.monotonic()
         with pytest.raises(Conflict) as e:
             s.update("host:trim", "t", lambda d: None)
-        assert e.value.kind == "locked" and time.monotonic() - t < 10 * lock_timeout  # refused after its own timeout, with a 10x margin
+        assert (
+            e.value.kind == "locked" and time.monotonic() - t < 10 * lock_timeout
+        )  # refused after its own timeout, with a 10x margin
     finally:
         holder.communicate()  # (stdin closed: it exits and the lock is free)
     s.update("host:trim", "t", lambda d: None)  # (and it works again once the lock is free)
@@ -269,7 +316,9 @@ def test_an_older_copy_put_back_is_foreign_not_a_rewrite_of_history(tmp_path):
     snaps = sorted(p.name for p in s.history_dir.glob("*.json.gz"))
     with pytest.raises(ForeignWrite) as e:
         s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.04] * 6))
-    assert e.value.kind == "foreign" and sorted(p.name for p in s.history_dir.glob("*.json.gz")) == snaps  # (no snapshot was destroyed)
+    assert (
+        e.value.kind == "foreign" and sorted(p.name for p in s.history_dir.glob("*.json.gz")) == snaps
+    )  # (no snapshot was destroyed)
 
 
 def test_restamp_changes_geom_and_other_actors_cannot(tmp_path):

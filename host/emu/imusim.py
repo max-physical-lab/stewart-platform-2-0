@@ -24,7 +24,9 @@ class Truth:
     level: np.ndarray = field(default_factory=lambda: np.radians([0.3, -0.2]))
     kg: np.ndarray = field(default_factory=lambda: np.array([1.02, 0.98, 1.01]))
     bg: np.ndarray = field(default_factory=lambda: np.radians([0.8, -1.5, 0.4]))  # rad/s
-    ka: np.ndarray = field(default_factory=lambda: np.array([0.98, 1.03, 0.99]))  # (within the datasheet's ±3%: the bench 12-04, c1204e, 0.99 1.04 0.99)
+    ka: np.ndarray = field(
+        default_factory=lambda: np.array([0.98, 1.03, 0.99])
+    )  # (within the datasheet's ±3%: the bench 12-04, c1204e, 0.99 1.04 0.99)
     ba: np.ndarray = field(default_factory=lambda: np.array([0.02, -0.03, 0.05]))  # g
     lag: float = 0.004  # s: the sensor's (its filter, the I2C read) behind its stamp
     esp0: float = 1234.567  # s: the ESP's clock at host 0
@@ -33,10 +35,14 @@ class Truth:
     noise_a: float = 0.004  # g per sample
 
 
-HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg: the holds' poses, uniform within (the task space: ±25 mm, ±15°, yaw ±20°)
+HOLD_SPAN = np.array(
+    [15, 15, 10, 12, 12, 15.0]
+)  # mm, deg: the holds' poses, uniform within (the task space: ±25 mm, ±15°, yaw ±20°)
 
 
-def trajectory(t: np.ndarray, secs_move: float = 8.0, secs_hold: float = 2.0, seed: int = 1, moves=(1, 1, 1, 1, 1, 1)) -> np.ndarray:
+def trajectory(
+    t: np.ndarray, secs_move: float = 8.0, secs_hold: float = 2.0, seed: int = 1, moves=(1, 1, 1, 1, 1, 1)
+) -> np.ndarray:
     """(n, 6) poses: alternate holds (at a random pose within HOLD_SPAN) and moves (sums of sines, 0.3-4 Hz, on every axis, ±10 mm, ±5°), smooth at the
     joins (a raised cosine), back at pose 0 at the end. `moves` scales each axis's motion, holds and waves (0: the record leaves it alone, as the bench's one-axis chirp records do)."""
     rng = np.random.default_rng(seed)
@@ -44,7 +50,11 @@ def trajectory(t: np.ndarray, secs_move: float = 8.0, secs_hold: float = 2.0, se
     period = secs_move + secs_hold
     out = np.zeros((len(t), 6))
     n_seg = int(np.ceil(t[-1] / period)) + 1
-    rest = [np.zeros(6)] + [rng.uniform(-1, 1, 6) * HOLD_SPAN * np.asarray(moves, float) for _ in range(n_seg - 2)] + [np.zeros(6)]
+    rest = (
+        [np.zeros(6)]
+        + [rng.uniform(-1, 1, 6) * HOLD_SPAN * np.asarray(moves, float) for _ in range(n_seg - 2)]
+        + [np.zeros(6)]
+    )
     freqs = rng.uniform(0.3, 4.0, (n_seg, 6, 3))
     phase = rng.uniform(0, 2 * np.pi, (n_seg, 6, 3))
     a = rng.uniform(0.2, 0.5, (n_seg, 6, 3)) * amp[None, :, None]
@@ -57,7 +67,9 @@ def trajectory(t: np.ndarray, secs_move: float = 8.0, secs_hold: float = 2.0, se
         x = (u - secs_hold) / secs_move
         blend = 0.5 - 0.5 * np.cos(np.pi * x)
         env = np.sin(np.pi * x) ** 2
-        wave = (a[s] * np.sin(2 * np.pi * freqs[s] * (u - secs_hold) + phase[s])).sum(axis=1) - (a[s] * np.sin(phase[s])).sum(axis=1)
+        wave = (a[s] * np.sin(2 * np.pi * freqs[s] * (u - secs_hold) + phase[s])).sum(axis=1) - (
+            a[s] * np.sin(phase[s])
+        ).sum(axis=1)
         out[i] = (1 - blend) * rest[s] + blend * rest[min(s + 1, len(rest) - 1)] + env * wave
     return out
 
@@ -66,7 +78,15 @@ def _attitude(pose):
     return Rotation.from_euler("ZYX", pose[:, [5, 4, 3]], degrees=True)
 
 
-def record(truth: Truth, secs: float = 60.0, enc_dt: float = 0.005, imu_dt: float = 0.001, seed: int = 2, fine: float = 2e-4, moves=(1, 1, 1, 1, 1, 1)):
+def record(
+    truth: Truth,
+    secs: float = 60.0,
+    enc_dt: float = 0.005,
+    imu_dt: float = 0.001,
+    seed: int = 2,
+    fine: float = 2e-4,
+    moves=(1, 1, 1, 1, 1, 1),
+):
     """-> dict: enc_t (host s), enc_pose (n, 6) (quantised); imu stamp (s mod 100), arrive (host s), f (g), w (rad/s)."""
     rng = np.random.default_rng(seed)
     tf = np.arange(0, secs, fine)

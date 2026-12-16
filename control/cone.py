@@ -100,7 +100,11 @@ def _cells(corners: Corners, e, rho, cap, own):
     """Every cell of [0, cap] × [0, 2π) closed or failed ->
     (failed [(θ0, φ0, θ1, φ1)], cells closed); own: each pose's own error ball inside a corner's (the corner's ball
     holds the cover's reach plus e)."""
-    todo = [(cap * i / TH0, 2 * math.pi * j / PH0, cap * (i + 1) / TH0, 2 * math.pi * (j + 1) / PH0, 0) for i in range(TH0) for j in range(PH0)]
+    todo = [
+        (cap * i / TH0, 2 * math.pi * j / PH0, cap * (i + 1) / TH0, 2 * math.pi * (j + 1) / PH0, 0)
+        for i in range(TH0)
+        for j in range(PH0)
+    ]
     failed, closed, least = [], 0, 1 if own else 0  # least: the level every cell asks at least (own: > e)
     spent0 = corners.checks
     while todo:

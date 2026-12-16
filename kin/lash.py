@@ -27,8 +27,22 @@ from .crank import pose_rotation
 BAND = 2.0  # load units: a side's change spread over about ±2·BAND (the scan's ±4)
 SD = float(np.radians(3.0))  # the identification's prior on a leg's beta (rad): about its measured 0.7-2.3 deg
 DOWN = np.array([0.0, 0.0, -1.0, 0.0, 0.0, 0.0])
-FK_PASSES, FK_TOL = 3, 1e-8  # forward's passes (the offset moves ~0.02 of beta per mm: 1e-2 → 1e-6 → 1e-10 rad), and the rad it must reach
-GEOMETRY = ("center", "n", "pivot", "c", "e1", "e2", "w", "rod", "upper", "branch")  # what LashIK reads through to its legs
+FK_PASSES, FK_TOL = (
+    3,
+    1e-8,
+)  # forward's passes (the offset moves ~0.02 of beta per mm: 1e-2 → 1e-6 → 1e-10 rad), and the rad it must reach
+GEOMETRY = (
+    "center",
+    "n",
+    "pivot",
+    "c",
+    "e1",
+    "e2",
+    "w",
+    "rod",
+    "upper",
+    "branch",
+)  # what LashIK reads through to its legs
 
 
 def load(ik, pose, q=None) -> np.ndarray:
@@ -44,7 +58,9 @@ def load(ik, pose, q=None) -> np.ndarray:
     arm = ik.c[:, None] * (np.cos(q)[:, None] * ik.e1 + np.sin(q)[:, None] * ik.e2)  # crank tip − pivot
     n = u - ik.pivot - arm
     n /= np.sqrt((n * n).sum(1))[:, None]  # each rod's direction, crank to plate
-    s = np.linalg.solve(np.vstack([n.T, np.cross(u - o, n).T]), DOWN)  # the rod forces on the plate that balance the unit force
+    s = np.linalg.solve(
+        np.vstack([n.T, np.cross(u - o, n).T]), DOWN
+    )  # the rod forces on the plate that balance the unit force
     return s * (n * np.cross(ik.w, arm)).sum(1)
 
 
@@ -59,7 +75,9 @@ class LashIK:
     def __init__(self, ik, beta):
         self.geo, self.beta = ik, np.asarray(beta, float)
 
-    def __getattr__(self, name):  # the legs' geometry only: an IK method not here would read encoder angles as the legs' own
+    def __getattr__(
+        self, name
+    ):  # the legs' geometry only: an IK method not here would read encoder angles as the legs' own
         if name in GEOMETRY:
             return getattr(self.geo, name)
         raise AttributeError(f"LashIK has no {name!r} (the legs' CrankIK: .geo)")
@@ -70,7 +88,9 @@ class LashIK:
         try:
             return self.beta / 2 * np.tanh(load(self.geo, pose, q) / BAND)
         except np.linalg.LinAlgError as e:
-            raise ValueError(f"backlash: a singular pose {np.round(np.asarray(pose, float), 2).tolist()} (no load to rest on)") from e
+            raise ValueError(
+                f"backlash: a singular pose {np.round(np.asarray(pose, float), 2).tolist()} (no load to rest on)"
+            ) from e
 
     def reach(self, pose, prev=None, branch=None) -> tuple[np.ndarray, np.ndarray]:
         """(encoder angles, ok per leg); ok False for every leg where any one does not reach or the pose is singular (the backlash's side
@@ -98,7 +118,9 @@ class LashIK:
         for _ in range(FK_PASSES):
             x = self.geo.forward(q + self.offset(x), x, tol, iters)
         if not (r := np.abs(self.reach(x)[0] - q)).max() <= FK_TOL:  # (not `>`: a NaN is no pose)
-            raise ValueError(f"backlash FK: {FK_PASSES} passes leave {np.degrees(r.max()):.2e} deg (> {np.degrees(FK_TOL):.0e}) at q = {list(q)}")
+            raise ValueError(
+                f"backlash FK: {FK_PASSES} passes leave {np.degrees(r.max()):.2e} deg (> {np.degrees(FK_TOL):.0e}) at q = {list(q)}"
+            )
         return x
 
     # (no `folded`: legs past their toggle are off the branch the statics is on)

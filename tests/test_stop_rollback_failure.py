@@ -30,7 +30,9 @@ def _trim_voided_while_the_lock_is_held(tmp_path, cal_file, monkeypatch, release
     def write(base, zero, reason, geom=None, origin=None):
         calls.append(reason)
         doc = real(base, zero, reason, geom, origin)
-        if len(calls) == 1:  # the trim's write: a Stop is admitted while it runs, and another writer takes the store lock
+        if (
+            len(calls) == 1
+        ):  # the trim's write: a Stop is admitted while it runs, and another writer takes the store lock
             stops.admit(id(STOP), "stop", True, STOP, frozenset())
             cm = calhist.flock(CalStore(cal_file).lock_path, 1.0, "test holds the lock for the undo")
             cm.__enter__()

@@ -28,14 +28,18 @@ STAMP_LAG = 0.5e-3  # s: a read's stamp after the drive's sample, at most (tests
 # −0.407…−0.356; the spread over all ten estimates is 0.072 ms). The window is that spread widened by itself on each side: the lower
 # edge is STAMP_LAG, the upper −0.28 ms. The two estimators agree within 0.019–0.063 ms (the largest on seed 5).
 TOL = 0.1e-3  # s: the two agree within this (worst measured 0.063 ms over the 5 seeds: 1.6× it)
-ZERO = np.radians([1.0, -1.0, 1.0, -1.0, 1.0, -1.0])  # a 1° encoder zero error on every leg: a constant the estimators must not see
+ZERO = np.radians(
+    [1.0, -1.0, 1.0, -1.0, 1.0, -1.0]
+)  # a 1° encoder zero error on every leg: a constant the estimators must not see
 
 
 def _judge(rig) -> GeomModel:
     """The judge the production rows use (host/cal/geomjudge.py GeomModel, run by host/camera/visionwork.py), on the sim's board: the
     identification at nominal (the sim's own geometry, no error to find), the rig's camera. The doc is built as test_geomjudge builds its."""
     cam = Camera(rig)
-    vb = VisionBoard(rig, PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
+    vb = VisionBoard(
+        rig, PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5))
+    )
     doc = json.loads(json.dumps(GS.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
     return GeomModel(doc, rig)
 
@@ -90,6 +94,9 @@ def test_both_tau_estimators_recover_the_injected_offset_and_agree(rig_json):
         f"tau: ident {ident['tau'] - LAT:+.6f} s (sd {ident['sd']:.2e}); visiondelay {prod.tau - LAT:+.6f} s (sd {prod.sd:.2e}, {prod.n} rows); agree {abs(prod.tau - ident['tau']) * 1e3:.3f} ms"
     )
     assert prod.ok, prod.why
-    for tau in (ident["tau"], prod.tau):  # the injected offset, on the reads' clock (the stamp lag of tests/test_ident_sim.py)
+    for tau in (
+        ident["tau"],
+        prod.tau,
+    ):  # the injected offset, on the reads' clock (the stamp lag of tests/test_ident_sim.py)
         assert -STAMP_LAG < tau - LAT < -2.8e-4, tau - LAT
     assert abs(prod.tau - ident["tau"]) < TOL, (prod.tau, ident["tau"])

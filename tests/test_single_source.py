@@ -32,15 +32,24 @@ PY = ("*.py",)
 RULES: dict[str, Rule] = {
     "record name pattern": Rule(r"\[A-Za-z0-9_\.-\]\{0,63\}", PY, only=("core/paths.py",), skip=("tests/",)),
     "MODES": Rule(
-        r"""^MODES\s*=[^"'\n]*\s*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/contract/modereg.py",)
+        r"""^MODES\s*=[^"'\n]*\s*["'](idle|hold|balance|stream|move|script)["']""",
+        PY,
+        only=("host/contract/modereg.py",),
     ),  # (the dict's first key may be on the next line: ruff format)
-    "mode sets": Rule(r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0),  # derived from MODES' flags (host/contract/modereg.py), never re-listed
+    "mode sets": Rule(
+        r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0
+    ),  # derived from MODES' flags (host/contract/modereg.py), never re-listed
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash
-    "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rules/rigmap.py",)),  # the one rig map (host/rules/rigmap.py)
+    "th_q/theta_of": Rule(
+        r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rules/rigmap.py",)
+    ),  # the one rig map (host/rules/rigmap.py)
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/session/modectx.py",)),
     "machine IPs": Rule(
-        r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/ops.json"), only=("deploy/ops.json",), skip=("tests/",)
+        r"100\.118\.39\.104|100\.79\.106\.79",
+        ("*.py", "*.sh", "*.mjs", "*.js", "deploy/ops.json"),
+        only=("deploy/ops.json",),
+        skip=("tests/",),
     ),  # tests pin the values they check
     # The dev hub's port is ops.json's `dev`. .claude/launch.json is allowed its literal: the preview tool reads that
     # file itself and cannot import core/paths or read ops.json.
@@ -58,7 +67,9 @@ KNOWN: dict[str, tuple[str, set[str]]] = {}
 
 
 def tracked(globs: tuple[str, ...]) -> list[str]:
-    out = subprocess.run(["git", "ls-files", "-z", "--", *globs], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "--", *globs], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
     return [f for f in out.split("\0") if f and (ROOT / f).is_file()]
 
 
@@ -82,7 +93,9 @@ def check(rules: dict[str, Rule], known: dict[str, tuple[str, set[str]]], hit) -
             continue
         listed = known.get(name, ("", set()))[1]
         if hits - listed - set(rule.only):  # (the owner(s) of an `only` rule are the one allowed match)
-            errors.append(f"{name}: new duplicate {sorted(hits - listed - set(rule.only))} (allowed: {rule.only or rule.most})")
+            errors.append(
+                f"{name}: new duplicate {sorted(hits - listed - set(rule.only))} (allowed: {rule.only or rule.most})"
+            )
         if listed - hits:
             errors.append(f"{name}: fixed {sorted(listed - hits)}: drop from KNOWN")
     errors += [f"{name}: KNOWN names no rule" for name in set(known) - set(rules)]
@@ -112,17 +125,31 @@ def test_check_catches_new_and_fixed() -> None:
 def first_known() -> dict[str, tuple[str, set[str]]]:
     """KNOWN as this file was first committed (or as it is now, before that commit exists)."""
     rel = Path(__file__).resolve().relative_to(ROOT).as_posix()
-    log = subprocess.run(["git", "log", "--diff-filter=A", "--format=%H", "--", rel], cwd=ROOT, capture_output=True, text=True, check=True)
+    log = subprocess.run(
+        ["git", "log", "--diff-filter=A", "--format=%H", "--", rel],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     shas = log.stdout.split()
     if not shas:
         return KNOWN
-    src = subprocess.run(["git", "show", f"{shas[-1]}:{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    value = next(n.value for n in ast.parse(src).body if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "KNOWN" and n.value)
+    src = subprocess.run(
+        ["git", "show", f"{shas[-1]}:{rel}"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
+    value = next(
+        n.value
+        for n in ast.parse(src).body
+        if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "KNOWN" and n.value
+    )
     known = cast(dict[str, tuple[str, set[str]]], ast.literal_eval(value))
     return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
 
 
-RENAMED = {"host/legs/safety.py": "host/rules/admit.py"}  # a file that moved: the same duplicate under its new name, not a new one
+RENAMED = {
+    "host/legs/safety.py": "host/rules/admit.py"
+}  # a file that moved: the same duplicate under its new name, not a new one
 
 
 def test_known_only_shrinks() -> None:

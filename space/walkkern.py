@@ -66,7 +66,9 @@ def reach_many(L, Rt, tt, prev, branch, out):
     L: the leg arrays (P, W, lower, upper, d0, rod, pivot, c, e1, e2)."""
     P, W, lower, upper, d0, rod, pivot, c, e1, e2 = L
     for n in range(Rt.shape[0]):
-        legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt[n : n + 1], tt[n : n + 1], prev[n], branch, out[n : n + 1])
+        legs(
+            P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt[n : n + 1], tt[n : n + 1], prev[n], branch, out[n : n + 1]
+        )
 
 
 @njit()
@@ -121,6 +123,30 @@ def probe_block(
             out[m] = NONFINITE
             continue
         c = boxed(DR[0], Dt[0], corners, grow + pad, I, K, cand, *broad)
-        a = (cand[:c].copy(), I, K, B, DR, Dt, rr, pad, cw, rw, cH, coff, pc, pr, pn, *cT, cnodes, eps, GILBERT, *certs, q[m], dq[m], graph)
+        a = (
+            cand[:c].copy(),
+            I,
+            K,
+            B,
+            DR,
+            Dt,
+            rr,
+            pad,
+            cw,
+            rw,
+            cH,
+            coff,
+            pc,
+            pr,
+            pn,
+            *cT,
+            cnodes,
+            eps,
+            GILBERT,
+            *certs,
+            q[m],
+            dq[m],
+            graph,
+        )
         if first(*a) >= 0:
             out[m] = COLLIDES

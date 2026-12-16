@@ -63,7 +63,9 @@ def test_a_client_watches_claims_commands_and_is_refused_like_a_page():
                 await until_free(hub)
                 await off_loop(cl.claim)
                 assert hub.lease.holder == cl.you
-                with pytest.raises(hc.Refused) as e:  # the cold machine's G474 refuses a Stop: the refusal is the client's too
+                with pytest.raises(
+                    hc.Refused
+                ) as e:  # the cold machine's G474 refuses a Stop: the refusal is the client's too
                     await off_loop(cl.power, "stop")
                 assert e.value.re == "power"
                 await off_loop(cl.power, "enable")  # waits for the state it is for
@@ -104,7 +106,9 @@ def test_the_lease_is_renewed_and_a_second_client_is_refused_while_it_is_held():
                 await off_loop(a.claim)
                 with pytest.raises(hc.Refused):
                     await off_loop(b.claim)
-                hub.lease.last -= hwc_lease.LEASE - 1.5  # 1.5 s short of the lease running out: only a's renewal moves it on
+                hub.lease.last -= (
+                    hwc_lease.LEASE - 1.5
+                )  # 1.5 s short of the lease running out: only a's renewal moves it on
                 seen = len(taken)
                 # Two renewals reach the server: one every ~1.3 s (a.renew 1.0 s + the 0.3 s settle in host/client/api.py `_renew`). The bound
                 # is the lease's own: a live page silent for LEASE s has lost it (hwc.serve.lease), so this waits for what the lease
@@ -166,7 +170,9 @@ def test_power_stop_does_not_claim():
             hc.Client.claim = lambda self, *x, **k: claims.append(self) or real_claim(self, *x, **k)
             try:
                 await off_loop(real_claim, a)
-                with pytest.raises(SystemExit):  # (the cold machine's G474 refuses the Stop itself: a refusal, not the lease's)
+                with pytest.raises(
+                    SystemExit
+                ):  # (the cold machine's G474 refuses the Stop itself: a refusal, not the lease's)
                     await off_loop(cli.main, ["--hub", client_url(c), "power", "stop"])
                 assert claims == [] and hub.lease.holder == a.you
             finally:

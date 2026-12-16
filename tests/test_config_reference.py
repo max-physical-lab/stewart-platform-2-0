@@ -16,7 +16,9 @@ from tests.fake_g474 import FakeG474
 
 BASE = Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 ZERO = (0.01, -0.02, 0.03, 0.0, -0.05, 0.1)  # rad: the encoders' zero errors (home is -zero, not 0)
-NEW = Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), ZERO)  # the turns differ from the G474's: a CONFIG goes out at the handshake
+NEW = Calib(
+    BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), ZERO
+)  # the turns differ from the G474's: a CONFIG goes out at the handshake
 WAIT_S = 3.0
 
 

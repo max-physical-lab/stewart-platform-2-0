@@ -36,11 +36,16 @@ class Status:
             "started": _now(),
             "under_test": estimate_history.in_test_run(),  # read by the backfill: a test's own stage is not history (#320)
             **provenance(cwd),
-            "stages": [{"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)],
+            "stages": [
+                {"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"}
+                for i, c in enumerate(cmds)
+            ],
         }
 
     def save(self) -> None:
-        self.data["heartbeat"] = _now()  # (the jobs table reads its age: a runner whose tick stopped is not making progress)
+        self.data["heartbeat"] = (
+            _now()
+        )  # (the jobs table reads its age: a runner whose tick stopped is not making progress)
         _write_status(self.path, self.data)
 
 
@@ -49,4 +54,6 @@ def _write_status(path: Path, data: dict) -> None:
 
 
 def _slug(cmd: str) -> str:
-    return "".join(c if c.isalnum() else "-" for c in cmd.replace("uv run python -m ", "").replace("npm run ", ""))[:40].strip("-")
+    return "".join(c if c.isalnum() else "-" for c in cmd.replace("uv run python -m ", "").replace("npm run ", ""))[
+        :40
+    ].strip("-")

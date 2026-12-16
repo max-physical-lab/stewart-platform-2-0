@@ -23,7 +23,20 @@ def longest(f):
 def box(lo, hi):
     (x0, y0, z0), (x1, y1, z1) = lo, hi
     P = [[x, y, z] for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)]  # index 4x + 2y + z
-    F = [[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]]
+    F = [
+        [0, 1, 3],
+        [0, 3, 2],
+        [4, 6, 7],
+        [4, 7, 5],
+        [0, 4, 5],
+        [0, 5, 1],
+        [2, 3, 7],
+        [2, 7, 6],
+        [0, 2, 6],
+        [0, 6, 4],
+        [1, 5, 7],
+        [1, 7, 3],
+    ]
     return np.array(P, float), np.array(F)
 
 
@@ -101,14 +114,18 @@ def test_the_sign_holds_where_a_render_mesh_repeats_its_corners():
     P, F = wedge()
     G = one((P[F].reshape(-1, 3), np.arange(3 * len(F)).reshape(-1, 3)))  # a vertex per face: welded by position
     d = signed(np.array([[0.5 * np.cos(t), 0.5 * np.sin(t), 1] for t in RIDGE]), 0, G)
-    assert np.allclose(d, 0.5, atol=1e-4), d  # unwelded, the edge's pseudo-normal is one face's: +40°, +60°, +75° read -0.5
+    assert np.allclose(d, 0.5, atol=1e-4), (
+        d
+    )  # unwelded, the edge's pseudo-normal is one face's: +40°, +60°, +75° read -0.5
 
 
 def test_the_sign_holds_past_a_sharp_corner():
     h = 10  # a needle: its apex's faces stand nearly upright, their own normals point sideways
     P = np.array([[0, 0, h], [1, 0, 0], [-0.5, 0.866, 0], [-0.5, -0.866, 0]], float)
     G = one((P, np.array([[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]])))
-    above = np.array([[0.05 * np.cos(a), 0.05 * np.sin(a), h + 0.5] for a in np.linspace(0, 2 * np.pi, 12, endpoint=False)])
+    above = np.array(
+        [[0.05 * np.cos(a), 0.05 * np.sin(a), h + 0.5] for a in np.linspace(0, 2 * np.pi, 12, endpoint=False)]
+    )
     d = signed(above, 0, G)
     assert (d > 0).all() and np.allclose(d, np.linalg.norm(above - P[0], axis=1), atol=1e-6), d
 
@@ -146,7 +163,10 @@ def test_unique_rows_groups_the_bit_equal_rows_and_maps_each_row_to_its_group():
     assert len(U) == len(np.unique(X, axis=0))
     F = np.round(np.random.default_rng(1).normal(size=(300, 3)), 1)
     F[::7] = F[0]
-    F[1], F[2] = [0.0, -0.0, 0.0], [0.0, 0.0, 0.0]  # -0.0 and 0.0 are two groups by bits (np.unique merges them): the docstring's claim
+    F[1], F[2] = (
+        [0.0, -0.0, 0.0],
+        [0.0, 0.0, 0.0],
+    )  # -0.0 and 0.0 are two groups by bits (np.unique merges them): the docstring's claim
     U, inv = unique_rows(F)
     assert U[inv.ravel()].tobytes() == F.tobytes()
     assert len(U) == len({r.tobytes() for r in F})
@@ -157,5 +177,8 @@ def test_the_base64_in_pieces_is_the_base64_of_the_whole_array():
 
     from space.heat import B64_ROWS, b64
 
-    for a in (np.random.default_rng(2).normal(size=(2 * B64_ROWS + 5, 3)), np.random.default_rng(3).normal(size=2 * B64_ROWS + 1)):
+    for a in (
+        np.random.default_rng(2).normal(size=(2 * B64_ROWS + 5, 3)),
+        np.random.default_rng(3).normal(size=2 * B64_ROWS + 1),
+    ):
         assert b64(a) == base64.b64encode(np.ascontiguousarray(a, np.float32).tobytes()).decode()

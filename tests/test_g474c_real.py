@@ -29,7 +29,13 @@ class Rig:
         self.emu = launch(timescale=SCALE, **powered({"plant": "crude"}))
         assert self.emu.clock is not None  # launch() made it: the emulator's link time, the one its world follows
         self.clock = self.emu.clock
-        self.m = RealMachine(lambda: SerialTransport(self.emu.device), self.emu.calib, self.clock, EventLog(clock=self.clock), link_timeout=TIMEOUT).open()
+        self.m = RealMachine(
+            lambda: SerialTransport(self.emu.device),
+            self.emu.calib,
+            self.clock,
+            EventLog(clock=self.clock),
+            link_timeout=TIMEOUT,
+        ).open()
         self.stream, self.hold = threading.Event(), None
         self._stop = threading.Event()
         self.thread = threading.Thread(target=self._feed, daemon=True)
@@ -114,9 +120,13 @@ def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
     rig.stream.clear()  # and now it does not come back
     rig.clock.sleep(9.0)  # well past the old 5.8 s release time
     st = m.status()
-    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05, st  # still enabled, still where it stood
+    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05, (
+        st
+    )  # still enabled, still where it stood
     assert rig.until(lambda: m.link.health()[-1][1].quiet[1] == 1, 2.0)
-    assert "release" not in [e.get("action") for e in m.log.events("power")] and "stop" not in [e.get("action") for e in m.log.events("power")]
+    assert "release" not in [e.get("action") for e in m.log.events("power")] and "stop" not in [
+        e.get("action") for e in m.log.events("power")
+    ]
 
 
 def test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again(rig):
@@ -128,9 +138,14 @@ def test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_
     assert rig.state("on", 10)
     os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # the G474's uplink goes quiet; the downlink still works
     # (status() reports "link lost" from the age alone, before the reader has decided: the loss and its stop are the log's events)
-    assert rig.until(lambda: m.stats["losses"] >= 1 and any(e.get("why") == "link lost" for e in m.log.events("stop")), 3.0), m.log.events()[-6:]
+    assert rig.until(
+        lambda: m.stats["losses"] >= 1 and any(e.get("why") == "link lost" for e in m.log.events("stop")), 3.0
+    ), m.log.events()[-6:]
     os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # it comes back: the host's explicit stop is already on the downlink
-    assert rig.until(lambda: m.status().fault is None and m.status().state == "stopped", 10.0), (m.status().state, dict(m.stats))
+    assert rig.until(lambda: m.status().fault is None and m.status().state == "stopped", 10.0), (
+        m.status().state,
+        dict(m.stats),
+    )
     assert m.stats["losses"] == 1  # braked and holding: not enabled again by itself
     actions = [e.get("action") for e in m.log.events("power")]
     assert "release" not in actions and actions.count("enable") == 1
@@ -144,11 +159,17 @@ def test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_relea
     m.power("enable")
     assert rig.state("on", 10)
     n = len(m.log.events("config"))
-    rig.emu.command("reboot 3")  # a watchdog reset under a running machine: the drives are still enabled, the config is gone
+    rig.emu.command(
+        "reboot 3"
+    )  # a watchdog reset under a running machine: the drives are still enabled, the config is gone
     assert rig.until(lambda: len(m.log.events("config")) > n, 5.0)
-    assert rig.until(lambda: m.status().fault is not None and "enabled at power-up" in (m.status().fault or ""), 20.0), m.status()
+    assert rig.until(
+        lambda: m.status().fault is not None and "enabled at power-up" in (m.status().fault or ""), 20.0
+    ), m.status()
     assert m.status().state == "fault" and set(m.status().drives) == {"on"}  # held, not let go
     assert m.qok == 0  # and no leg's q is a crank angle any more
-    m.power("release")  # taken at once (#678): disables the drives; Enable then waits for a crank angle again (CONFIG at the landing)
+    m.power(
+        "release"
+    )  # taken at once (#678): disables the drives; Enable then waits for a crank angle again (CONFIG at the landing)
     assert rig.state("off", 10)
     assert rig.until(lambda: set(m.status().drives) == {"off"}, 5.0)

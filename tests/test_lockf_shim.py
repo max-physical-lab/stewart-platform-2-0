@@ -19,7 +19,11 @@ def linux_env(tmp_path: Path) -> dict[str, str]:
     bin_dir.mkdir(exist_ok=True)
     (bin_dir / "flock").unlink(missing_ok=True)
     (bin_dir / "flock").symlink_to(SHIM)
-    return {**{k: v for k, v in os.environ.items() if not k.startswith("SP2_")}, "PATH": f"{bin_dir}:{os.environ['PATH']}", "SP2_PLAT_OS": "linux"}
+    return {
+        **{k: v for k, v in os.environ.items() if not k.startswith("SP2_")},
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "SP2_PLAT_OS": "linux",
+    }
 
 
 def lockf(env: dict[str, str], *args: str, **kw) -> subprocess.CompletedProcess[str]:
@@ -38,18 +42,38 @@ def test_a_lock_without_k_stays_exclusive_when_its_file_is_removed(tmp_path):
     lk, log = tmp_path / "lk", tmp_path / "log"
     h_held, h_release, w_release = tmp_path / "h-held", tmp_path / "h-release", tmp_path / "w-release"
     h = subprocess.Popen(
-        ["sh", str(LOCKF), str(lk), "sh", "-c", f"echo H in >> {log}; touch {h_held}; while [ ! -e {h_release} ]; do sleep 0.05; done; echo H out >> {log}"],
+        [
+            "sh",
+            str(LOCKF),
+            str(lk),
+            "sh",
+            "-c",
+            f"echo H in >> {log}; touch {h_held}; while [ ! -e {h_release} ]; do sleep 0.05; done; echo H out >> {log}",
+        ],
         env=env,
     )
     wait_until(h_held.exists, 30, "H to take the lock")
     w = subprocess.Popen(
-        ["sh", str(LOCKF), "-t", "30", str(lk), "sh", "-c", f"echo W in >> {log}; while [ ! -e {w_release} ]; do sleep 0.05; done; echo W out >> {log}"],
+        [
+            "sh",
+            str(LOCKF),
+            "-t",
+            "30",
+            str(lk),
+            "sh",
+            "-c",
+            f"echo W in >> {log}; while [ ! -e {w_release} ]; do sleep 0.05; done; echo W out >> {log}",
+        ],
         env=env,
     )
     wait_until(lambda: children_named(w.pid, "flock"), 30, "W to queue on the lock")
     h_release.touch()
-    h.wait(30)  # H removed lk under its lock before it exited; W may have made it again (its retry), so N does not wait for the path to go
-    n = subprocess.Popen(["sh", str(LOCKF), "-t", "30", str(lk), "sh", "-c", f"echo N in >> {log}; echo N out >> {log}"], env=env)
+    h.wait(
+        30
+    )  # H removed lk under its lock before it exited; W may have made it again (its retry), so N does not wait for the path to go
+    n = subprocess.Popen(
+        ["sh", str(LOCKF), "-t", "30", str(lk), "sh", "-c", f"echo N in >> {log}; echo N out >> {log}"], env=env
+    )
     # W holds the lock it got on the old inode; N (new file) must not get in beside it: with an overlap N enters while W holds (the wait
     # ends early and the log shows in, in). Without one N waits, and the wait runs out. Then W is released.
     holds_within(lambda: "N in" in (log.read_text() if log.exists() else ""), 2)

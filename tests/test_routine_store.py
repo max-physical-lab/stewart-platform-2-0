@@ -21,10 +21,18 @@ def routine(a=5.0, n=51):
 def test_save_then_load_round_trips_the_table_and_the_document(tmp_path):
     r = routine()
     doc = store.save(tmp_path / "r", "sine", r, {"gen": "sweep"}, stamp(), now=100.0)
-    assert sorted(f.name for f in (tmp_path / "r").iterdir() if f.name != ".lock") == ["sine.routine.json", "sine.samples.bin"]
+    assert sorted(f.name for f in (tmp_path / "r").iterdir() if f.name != ".lock") == [
+        "sine.routine.json",
+        "sine.samples.bin",
+    ]
     assert (tmp_path / "r" / "sine.samples.bin").stat().st_size == 51 * 6 * 4
     got_doc, got = store.load(tmp_path / "r", "sine")
-    assert got_doc == doc == store.meta(tmp_path / "r", "sine") and got.id == r.id and np.array_equal(got.samples, r.samples) and got.dt_us == 10_000
+    assert (
+        got_doc == doc == store.meta(tmp_path / "r", "sine")
+        and got.id == r.id
+        and np.array_equal(got.samples, r.samples)
+        and got.dt_us == 10_000
+    )
     assert json.loads((tmp_path / "r" / "sine.routine.json").read_text())["recipe"] == {"gen": "sweep"}
 
 
@@ -116,7 +124,9 @@ def test_delete_moves_both_files_to_the_trash_and_frees_the_name(tmp_path):
     store.delete(tmp_path, "a")
     assert not (tmp_path / "a.routine.json").exists() and not (tmp_path / "a.samples.bin").exists()
     (trashed,) = list((tmp_path / ".trash").iterdir())
-    assert sorted(f.name for f in trashed.iterdir()) == ["a.routine.json", "a.samples.bin"] and trashed.name.endswith("-a")
+    assert sorted(f.name for f in trashed.iterdir()) == ["a.routine.json", "a.samples.bin"] and trashed.name.endswith(
+        "-a"
+    )
     assert store.listing(tmp_path) == []
     store.save(tmp_path, "a", r, None, stamp())  # the name and the numbers are free again
     store.delete(tmp_path, "a")
@@ -147,7 +157,9 @@ def test_a_delete_that_cannot_finish_puts_the_routine_back(tmp_path, monkeypatch
 def test_a_listing_survives_a_document_it_cannot_read_and_one_without_a_created_time(tmp_path, monkeypatch):
     root = tmp_path / "r"
     store.save(root, "a", routine(), None, stamp(), now=1.0)
-    (root / "b.routine.json").write_text(json.dumps({**model.meta_of("b", routine(2.0), None, stamp()), "created": "x"}))
+    (root / "b.routine.json").write_text(
+        json.dumps({**model.meta_of("b", routine(2.0), None, stamp()), "created": "x"})
+    )
     (root / "c.routine.json").write_text("{}")
     names = [d["name"] for d in store.listing(root)]
     assert sorted(names) == ["a", "b", "c"]
@@ -195,7 +207,9 @@ def test_two_hubs_saving_one_name_leave_one_routine_and_one_is_told_the_name_is_
 def test_two_hubs_saving_one_routine_under_two_names_store_it_once(tmp_path, round_):
     r = routine(2.0 + round_)
     got = _race(tmp_path, [("first", r), ("second", r)])
-    assert sum(isinstance(g, NameTaken) for g in got) == 1 and len(store.listing(tmp_path)) == 1  # (the id check and the write are one step)
+    assert (
+        sum(isinstance(g, NameTaken) for g in got) == 1 and len(store.listing(tmp_path)) == 1
+    )  # (the id check and the write are one step)
     loser = next(g for g in got if isinstance(g, NameTaken))
     assert loser.existing == store.listing(tmp_path)[0]["name"]
 

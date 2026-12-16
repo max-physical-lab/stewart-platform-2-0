@@ -40,11 +40,15 @@ class Machine(MachineStub):
 
 
 def host(reads=None, lost=None):
-    return SimpleNamespace(t=0.0, enc=None, lost=lost, reads=lambda t, z: reads, mode=Hold(label="script"), ticks=(), setpoint=np.zeros(6))
+    return SimpleNamespace(
+        t=0.0, enc=None, lost=lost, reads=lambda t, z: reads, mode=Hold(label="script"), ticks=(), setpoint=np.zeros(6)
+    )
 
 
 def platform(machine, h) -> Any:
-    s: Any = Session(machine, IDENTITY, Clock(), EventLog())  # (its own constructor: a field it adds is there; the machine and host are the test's)
+    s: Any = Session(
+        machine, IDENTITY, Clock(), EventLog()
+    )  # (its own constructor: a field it adds is there; the machine and host are the test's)
     s.host, s.waiting = h, None
     s.runner = SimpleNamespace(lock=threading.Lock(), failed=None)
     return s
@@ -69,7 +73,9 @@ def test_platform_releases_once_the_rules_pass_and_holds_after():
     m = Machine(state="on")
     s = platform(m, host(reads=(np.zeros(6), np.zeros(6))))
     s.drive_power("release")
-    assert m.calls == [("release", None)] and s.mode == "idle"  # (the host's mode is the idle hold the release left, its label the session's)
+    assert (
+        m.calls == [("release", None)] and s.mode == "idle"
+    )  # (the host's mode is the idle hold the release left, its label the session's)
 
 
 def test_platform_enable_goes_to_the_machine_only_when_the_pose_is_known():
@@ -99,8 +105,12 @@ def engine(machine_text="real:dev", state="off") -> tuple[Any, Machine]:
         calls.append(("stop", why))
         return lambda: None
 
-    session = session_stub(machine=m, calib=SimpleNamespace(zero_error=np.zeros(6)), clock=SimpleNamespace(now=lambda: 0.0))
-    eng: Any = Engine(session, "", machine_text)  # the crank rig's own engine; the two calls below are what a test observes
+    session = session_stub(
+        machine=m, calib=SimpleNamespace(zero_error=np.zeros(6)), clock=SimpleNamespace(now=lambda: 0.0)
+    )
+    eng: Any = Engine(
+        session, "", machine_text
+    )  # the crank rig's own engine; the two calls below are what a test observes
     eng.calls = calls
     eng.begin_enable = lambda epoch=None: calls.append("begin_enable")
     eng.stop_state = stop_state

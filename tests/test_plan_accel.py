@@ -32,10 +32,14 @@ def test_a_full_speed_move_is_timed_to_the_cap_and_certified(twin, d):
     plan = home_plan(safety, rig, RATE, start, start + d, 1.0)  # refused (ValueError) past the cap at the tick
     a = peak_accel(crank_path(ik, ticks(plan, RATE), RATE), 1 / RATE)[0]
     assert a <= A_PLAN * (1 + 1e-9)
-    assert a > 0.97 * A_PLAN, a  # the cap binds: the move is not timed slower than it (the tick's mean of q̈ reads just under the peak)
+    assert a > 0.97 * A_PLAN, (
+        a
+    )  # the cap binds: the move is not timed slower than it (the tick's mean of q̈ reads just under the peak)
 
 
-@pytest.mark.parametrize("d", ([0.025, 0.037, 0.176, -0.013, -0.011, -0.011], [0.03, -0.02, 0.01, 0, 0, 0.01], [0.0005, 0, 0, 0, 0, 0]))
+@pytest.mark.parametrize(
+    "d", ([0.025, 0.037, 0.176, -0.013, -0.011, -0.011], [0.03, -0.02, 0.01, 0, 0, 0.01], [0.0005, 0, 0, 0, 0, 0])
+)
 def test_a_move_shorter_than_a_few_ticks_is_certified(twin, d):
     """The bench (11-30): a Go home from 0.2 mm away was refused at 5,278 deg/s², its last tick cut while the plan still moved."""
     safety, rig, ik = twin

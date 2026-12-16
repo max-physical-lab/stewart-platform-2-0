@@ -16,7 +16,9 @@ from hwc.ops import config, endpoints as ep
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"  # the built assets: the plant, the hub and the judge read them
-FW_G474 = ROOT / "firmware" / "g474"  # the G474 firmware tree: the simulated core is built from it (host/emu/lib.py), the delivery reads its sources
+FW_G474 = (
+    ROOT / "firmware" / "g474"
+)  # the G474 firmware tree: the simulated core is built from it (host/emu/lib.py), the delivery reads its sources
 LOOPBACK = ep.LOOPBACK
 PREFIX = "SP2"  # this project's environment prefix (also the table's env_prefix)
 RECORD_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")  # a record's name: the stem of its file under a folder
@@ -154,7 +156,9 @@ def table() -> str:
 
 def main(argv: list[str]) -> int:
     """python -m core.paths url sim | port camd | bind camd | ssh felix | state | table (hwc.ops.ops_cli.run: exit 2 on a bad name or table)"""
-    from hwc.ops import ops_cli  # lazy: only the CLI uses it; a process that reads paths alone (the judge child) saves ~1 MB (#482, 12-11)
+    from hwc.ops import (
+        ops_cli,
+    )  # lazy: only the CLI uses it; a process that reads paths alone (the judge child) saves ~1 MB (#482, 12-11)
 
     try:
         # `state` needs no table (a shell tool asks it before any deploy file exists): the one answer, with an empty one

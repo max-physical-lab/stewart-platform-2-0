@@ -62,7 +62,9 @@ def _median(x: NDArray[np.float64]) -> float | None:
     return float(np.median(x)) if len(x) else None
 
 
-def _tilt_fields(tr: Trial, rate: NDArray[np.float64], mag: NDArray[np.float64], a: float, b: float) -> dict[str, float | None]:
+def _tilt_fields(
+    tr: Trial, rate: NDArray[np.float64], mag: NDArray[np.float64], a: float, b: float
+) -> dict[str, float | None]:
     """The step's tilt numbers: jitter (rms rate of the hold), peak and the share of time near the cap (the whole step)."""
     w = (tr.tilt_t >= a) & (tr.tilt_t < b)
     h = (tr.tilt_t[1:] >= a + HOLD_FROM_S) & (tr.tilt_t[1:] < b)
@@ -132,4 +134,12 @@ def measure(tr: Trial) -> dict[str, Any]:
         )
         pushed += _pushes(ts, r)
     lost = not len(t) or tr.t_end - float(t[-1]) > tracking.BALL_END_S or float(np.hypot(*p[-1])) > tr.edge_mm
-    return {"meta": tr.meta, "secs": tr.t_end, "seen_pct": tr.seen_pct, "tracking_lost": bool(lost), "steps": steps, "pushes": pushed, "swap": _swap(tr)}
+    return {
+        "meta": tr.meta,
+        "secs": tr.t_end,
+        "seen_pct": tr.seen_pct,
+        "tracking_lost": bool(lost),
+        "steps": steps,
+        "pushes": pushed,
+        "swap": _swap(tr),
+    }

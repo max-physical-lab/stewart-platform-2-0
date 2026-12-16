@@ -55,7 +55,15 @@ def test_a_run_carries_the_settle_band_its_replay_draws():
     assert d["meta"]["settle_mm"] == judge_table()["settle"]  # the replay's band (run.meta.settle_mm)
     rig, q, _ = doc()
     own = run_doc(
-        rig, name="x", label="x", t=[0.0], pose=[[0.0] * 6], setpoint=[[0.0] * 6], q=q[:1].tolist(), setpoint_joints=q[:1].tolist(), meta={"settle_mm": 2.0}
+        rig,
+        name="x",
+        label="x",
+        t=[0.0],
+        pose=[[0.0] * 6],
+        setpoint=[[0.0] * 6],
+        q=q[:1].tolist(),
+        setpoint_joints=q[:1].tolist(),
+        meta={"settle_mm": 2.0},
     )
     assert own["meta"]["settle_mm"] == 2.0  # a caller's own band wins
 
@@ -66,7 +74,14 @@ def test_q_is_the_wire_order_and_the_file_checks_clean():
     assert hwcrun.check(d, robot) == []
     assert d["schema"] == "hwc.run/1" and d["scene"] == robotjson.SCENE and d["robot"] == robotjson.ID
     assert d["q"][1].tolist() == q[1].reshape(36).tolist()  # leg 0's six joints, then leg 1's: robot JSON joints order
-    assert d["base"][0] == {"pose": [0.0] * 6} and set(d["extra"]) == {"setpoint", "setpoint_joints", "ball_pos", "ball_quat", "truth", "est"}
+    assert d["base"][0] == {"pose": [0.0] * 6} and set(d["extra"]) == {
+        "setpoint",
+        "setpoint_joints",
+        "ball_pos",
+        "ball_quat",
+        "truth",
+        "est",
+    }
 
 
 def test_the_page_is_told_the_robot_by_the_host():
@@ -89,7 +104,9 @@ def test_the_page_is_told_the_robot_by_the_host():
 def test_write_doc_checks_and_old_files_are_refused(tmp_path):
     rig, _, d = doc()
     write_doc(tmp_path, d)
-    assert hwcrun.read(tmp_path / "golf-flick.json", robotjson.robot_of(rig)) == json.loads(json.dumps(d, default=np.ndarray.tolist))
+    assert hwcrun.read(tmp_path / "golf-flick.json", robotjson.robot_of(rig)) == json.loads(
+        json.dumps(d, default=np.ndarray.tolist)
+    )
     (tmp_path / "old.json").write_text(json.dumps({"name": "golf-flick", "t": [0.0], "joints": [], "pose": []}))
     with pytest.raises(ConfigError, match="record the run again"):
         hwcrun.read(tmp_path / "old.json", robotjson.robot_of(rig))
@@ -161,7 +178,9 @@ def test_a_stale_manifest_is_not_read_by_the_catalogue(tmp_path, monkeypatch):
     tape_path = tapes / "x.tape.jsonl.gz"
     tape_path.write_bytes(b"x")
     runbundle.write_manifest(tape_path, runs / "x.json", {**d, "name": "x", "label": "first"}, None)
-    hwcrun.write(runs / "x.json", {**d, "name": "x", "label": "a second, longer label"}, robot)  # a later export wrote the document, not its manifest
+    hwcrun.write(
+        runs / "x.json", {**d, "name": "x", "label": "a second, longer label"}, robot
+    )  # a later export wrote the document, not its manifest
     (got,) = [e for e in runbundle.listing() if e["name"] == "x"]
     assert got.get("legacy") is True and got["label"] == "x"
 
@@ -188,7 +207,10 @@ def test_the_index_a_save_writes_is_the_one_a_parse_of_every_document_gives(tmp_
     runs, rig, new = _runs_with_an_earlier_run(tmp_path, monkeypatch)
     write_doc(runs, new, rig)
     saved = (runs / "index.json").read_bytes()
-    assert json.loads(saved) == [{"name": "golf-flick", "label": "x", "kind": "script"}, {"name": "old-run", "label": "earlier", "kind": "session"}]
+    assert json.loads(saved) == [
+        {"name": "golf-flick", "label": "x", "kind": "script"},
+        {"name": "old-run", "label": "earlier", "kind": "session"},
+    ]
     hwcrun.write_index(runs)
     assert (runs / "index.json").read_bytes() == saved
 
@@ -201,7 +223,9 @@ def test_a_save_parses_no_document_whose_record_it_has(tmp_path, monkeypatch):
     real = json.loads
 
     def parsed(text, *a, **k):
-        if "sp2.bundle/1" not in (text if isinstance(text, str) else bytes(text).decode()):  # (a manifest is read; a run document is not)
+        if "sp2.bundle/1" not in (
+            text if isinstance(text, str) else bytes(text).decode()
+        ):  # (a manifest is read; a run document is not)
             raise AssertionError(f"parsed a document: {text[:200]!r}")
         return real(text, *a, **k)
 

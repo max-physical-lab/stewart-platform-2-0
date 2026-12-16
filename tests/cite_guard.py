@@ -48,17 +48,25 @@ def resolves(ref: str, citing: str, index: Index) -> bool:
         return True
     if "/" in ref:  # a directory cite: from the repo root or the citing directory (above), or the hwc package
         return norm in index.hwc
-    return len(index.by_name.get(ref, ())) == 1  # a bare name: exactly one file of that name (an ambiguous one is no landing)
+    return (
+        len(index.by_name.get(ref, ())) == 1
+    )  # a bare name: exactly one file of that name (an ambiguous one is no landing)
 
 
 def stale_in(sources: Iterable[tuple[str, str]], index: Index) -> list[str]:
     """`file:line -> ref` for each cite in the comments of `sources` (file, text) that does not resolve."""
-    return [f"{f}:{line} -> {ref}" for f, src in sources for line, ref in cites_of(f, src) if not resolves(ref, f, index)]
+    return [
+        f"{f}:{line} -> {ref}" for f, src in sources for line, ref in cites_of(f, src) if not resolves(ref, f, index)
+    ]
 
 
 def cites_of(f: str, src: str) -> list[tuple[int, str]]:
     """(line, path) of each cite in one file's comments: the line of the cite itself, also inside a docstring or a block comment."""
-    return [(line + text.count("\n", 0, m.start()), m.group(1)) for line, text in comments_of(f, src) for m in PATH_CITE.finditer(text)]
+    return [
+        (line + text.count("\n", 0, m.start()), m.group(1))
+        for line, text in comments_of(f, src)
+        for m in PATH_CITE.finditer(text)
+    ]
 
 
 def _cites(rel: str, src: str) -> list[tuple[int, str]]:
@@ -67,7 +75,12 @@ def _cites(rel: str, src: str) -> list[tuple[int, str]]:
 
 def stale_cached(files: Iterable[str], index: Index) -> list[str]:
     """stale_in over repo files, their cites read from the cache of tests/scanfacts.py (a pure function of a file's text) and resolved here."""
-    return [f"{f}:{line} -> {ref}" for f, cites in scan(__file__, files, _cites, text=True).items() for line, ref in cites if not resolves(ref, f, index)]
+    return [
+        f"{f}:{line} -> {ref}"
+        for f, cites in scan(__file__, files, _cites, text=True).items()
+        for line, ref in cites
+        if not resolves(ref, f, index)
+    ]
 
 
 def comments_of(f: str, src: str) -> list[tuple[int, str]]:
@@ -124,7 +137,11 @@ def _c_like_comments(src: str) -> list[tuple[int, str]]:
 
 def _py_comments(src: str) -> list[tuple[int, str]]:
     """(line, text) of each # comment and each docstring (module, class, function)."""
-    out = [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.COMMENT]
+    out = [
+        (t.start[0], t.string)
+        for t in tokenize.generate_tokens(io.StringIO(src).readline)
+        if t.type == tokenize.COMMENT
+    ]
     for node in ast.walk(ast.parse(src)):
         if (
             isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))

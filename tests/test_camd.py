@@ -74,7 +74,9 @@ def test_grab_failure_reports_dead_and_exits():
 def test_status_counts_the_corners_that_are_printed():
     from vision.plate import PLATE_TARGET
 
-    assert camd.Camd(lambda p: FakeSrc(), PLATE_TARGET).health()["of"] == 137  # a plate board prints 137 of its 289 corners
+    assert (
+        camd.Camd(lambda p: FakeSrc(), PLATE_TARGET).health()["of"] == 137
+    )  # a plate board prints 137 of its 289 corners
     assert camd.Camd(lambda p: FakeSrc(), Target()).health()["of"] == 88
 
 
@@ -140,7 +142,10 @@ def test_status_names_the_commit_it_runs(out):
     """deploy-felix.sh polls camd's /status for the sha it staged (ops.json probe /status): the 12 hex digits of HEAD, as the host reports."""
     d = camd.Camd(lambda p: FakeSrc(), Target())
     head = subprocess.run(
-        ["git", "-C", str(camd.__file__).rsplit("/vision/", 1)[0], "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True
+        ["git", "-C", str(camd.__file__).rsplit("/vision/", 1)[0], "rev-parse", "--short=12", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     assert d.health()["sha"] == head
     d.stop()
@@ -170,7 +175,9 @@ def test_status_says_when_camd_is_not_the_release_deployed_with_the_real_hub(out
 
 
 def call_on(server, path: str, method: str = "GET") -> int:
-    req = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}{path}", method=method, data=b"" if method == "POST" else None)
+    req = urllib.request.Request(
+        f"http://127.0.0.1:{server.server_address[1]}{path}", method=method, data=b"" if method == "POST" else None
+    )
     try:
         with urllib.request.urlopen(req, timeout=5) as r:
             return r.status
@@ -226,7 +233,9 @@ def test_http_stream_with_the_hubs_query_serves_frames_and_frees_its_slot(out):
             with urllib.request.urlopen(base + "/stream?fps=10&w=640", timeout=5) as r:
                 assert r.status == 200 and r.headers["Content-Type"].startswith("multipart/x-mixed-replace")
                 assert r.read(64).startswith(b"--frame\r\nContent-Type: image/jpeg")
-            assert holds_within(lambda: slots.acquire(blocking=False) and (slots.release() or True), 5.0)  # the slot came back
+            assert holds_within(
+                lambda: slots.acquire(blocking=False) and (slots.release() or True), 5.0
+            )  # the slot came back
         assert call_on(server, "/stream?fps=abc") == 400
         assert call_on(server, "/stream?fps=0") == 400
     finally:
@@ -316,14 +325,18 @@ class _FakeClock:
         return self.now
 
 
-def _detections_on_a_fake_clock(monkeypatch, cam_fps: int, max_fps: float, asks: bool = True, secs: float = 1.5, ask_from: float = 0.0) -> int:
+def _detections_on_a_fake_clock(
+    monkeypatch, cam_fps: int, max_fps: float, asks: bool = True, secs: float = 1.5, ask_from: float = 0.0
+) -> int:
     """Detections the head makes for a camera at `cam_fps` in `secs` s of the fake clock. The head's own loop (`_work`) runs on this thread,
     one frame per 1/cam_fps s; a consumer that never pauses asks before every frame (the real /detections call, wait 0) when `asks`, from
     `ask_from` s on (before that the head idles at 1 a second). Frame times are k / cam_fps: exact in binary, so the spacing 1/max_fps of
     the rate is exact too."""
     clock = _FakeClock()
     monkeypatch.setattr(camd, "time", clock)
-    d = camd.Camd(lambda p: FakeSrc(), Target(), max_fps=max_fps)  # its own threads wait for a camera that sends no frame
+    d = camd.Camd(
+        lambda p: FakeSrc(), Target(), max_fps=max_fps
+    )  # its own threads wait for a camera that sends no frame
     img = np.zeros((960, 1280), np.uint8)
 
     class Camera(TapSource):  # the tap _work reads: each read is the next camera frame, on the fake clock
@@ -396,12 +409,23 @@ def test_http_host_and_origin_rule(out):
     threading.Thread(target=server.serve_forever, daemon=True).start()
     own = f"127.0.0.1:{server.server_address[1]}"
     try:
-        assert raw_call(server, "POST", "/record?name=x1&mode=plate&seconds=60", {"Host": own, "Origin": "http://evil.example"}) == 403
+        assert (
+            raw_call(
+                server, "POST", "/record?name=x1&mode=plate&seconds=60", {"Host": own, "Origin": "http://evil.example"}
+            )
+            == 403
+        )
         assert raw_call(server, "POST", "/record?name=x1&mode=plate&seconds=60", {"Host": "evil.example"}) == 403
         assert raw_call(server, "GET", "/status", {"Host": "evil.example"}) == 403  # a DNS-rebound read is refused too
-        assert raw_call(server, "POST", "/record?name=x1&mode=plate&seconds=60", {"Host": own}) == 201  # refusals did not record
-        assert raw_call(server, "POST", "/stop", {"Host": own, "Origin": f"http://{own}"}) == 200  # its own page's origin is let in
-        assert raw_call(server, "POST", "/stop", {"Host": own, "Origin": "null"}) == 403  # sandboxed or opaque origins are not its own
+        assert (
+            raw_call(server, "POST", "/record?name=x1&mode=plate&seconds=60", {"Host": own}) == 201
+        )  # refusals did not record
+        assert (
+            raw_call(server, "POST", "/stop", {"Host": own, "Origin": f"http://{own}"}) == 200
+        )  # its own page's origin is let in
+        assert (
+            raw_call(server, "POST", "/stop", {"Host": own, "Origin": "null"}) == 403
+        )  # sandboxed or opaque origins are not its own
     finally:
         server.shutdown()
         d.src.close()
@@ -411,7 +435,11 @@ def test_only_the_hubs_allow_list_reaches_camd_from_another_address(monkeypatch)
     """camd's guard is the hubs' (hwc.serve.access): bound anywhere but loopback it lets in this machine and SP2_ALLOW, any other peer is a 403.
     The deployed one binds loopback (#1207: other machines reach the camera through the hub)."""
     made = []
-    monkeypatch.setattr(camd_http, "ThreadingHTTPServer", lambda at, handler: made.append((at, handler)) or SimpleNamespace(serve_forever=lambda: None))
+    monkeypatch.setattr(
+        camd_http,
+        "ThreadingHTTPServer",
+        lambda at, handler: made.append((at, handler)) or SimpleNamespace(serve_forever=lambda: None),
+    )
     monkeypatch.setenv("SP2_ALLOW", "100.79.106.79")
     camd_http.serve(cast(Any, None), "100.118.39.104", 8751)
     ((at, handler),) = made
@@ -419,7 +447,9 @@ def test_only_the_hubs_allow_list_reaches_camd_from_another_address(monkeypatch)
 
     def answer(peer: str, host: str = "100.118.39.104:8751") -> bytes:
         out = io.BytesIO()
-        ask = SimpleNamespace(makefile=lambda *a: io.BytesIO(f"GET /nope HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode()))
+        ask = SimpleNamespace(
+            makefile=lambda *a: io.BytesIO(f"GET /nope HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode())
+        )
         ask.sendall, ask.settimeout = out.write, lambda s: None
         handler(ask, (peer, 5), None)
         return out.getvalue().split(b"\r\n")[0].split()[1]
@@ -458,7 +488,9 @@ def test_each_frame_searches_the_target_in_view_and_probes_the_other_once_a_seco
 
     monkeypatch.setattr(camd, "detect", fake_detect)
     d = object.__new__(camd.Camd)
-    vars(d).update(target=None, det=None, sdet=None, primary="board", probe_due=0.0)  # (fake_detect reads none of the detectors)
+    vars(d).update(
+        target=None, det=None, sdet=None, primary="board", probe_due=0.0
+    )  # (fake_detect reads none of the detectors)
     img = np.zeros((4, 4), np.uint8)
     seen["board"] = 120
     (b, _), (s, _) = d.targets(img, 10.0)  # (the first frame probes: both searched)
@@ -477,7 +509,9 @@ def test_each_frame_searches_the_target_in_view_and_probes_the_other_once_a_seco
     calls.clear()
     d.targets(img, 11.1 + camd.PROBE_S)
     assert calls == ["stickers"]
-    seen["board"] = 120  # the board back on (the stickers stay in view around it): its probe takes over, its calibrations get every frame
+    seen["board"] = (
+        120  # the board back on (the stickers stay in view around it): its probe takes over, its calibrations get every frame
+    )
     calls.clear()
     d.targets(img, 12.1 + camd.PROBE_S)
     assert calls == ["board", "stickers"] and d.primary == "board"

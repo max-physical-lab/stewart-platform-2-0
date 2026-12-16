@@ -91,7 +91,9 @@ class _Band(TypedDict):  # an axis's or a crank's range (deg, mm)
     max: float
 
 
-class _Motion(TypedDict):  # the keys of motion_space JSON (generated in web/assets/) the guard reads (space/ certifies the file)
+class _Motion(
+    TypedDict
+):  # the keys of motion_space JSON (generated in web/assets/) the guard reads (space/ certifies the file)
     home: _Home
     extents: list[_Band]
     crank: list[_Band]
@@ -121,7 +123,9 @@ def wire_of(msg: Reply) -> dict[str, object]:
 
 
 class Safety:
-    def __init__(self, signature: str | None = None, srv: SpaceState | None = None, walks: bool = False, background: bool = False) -> None:
+    def __init__(
+        self, signature: str | None = None, srv: SpaceState | None = None, walks: bool = False, background: bool = False
+    ) -> None:
         """`srv`: the engine (space/runtime.py; default this process's); `walks`: this one walks ways out
         (the certify planner's: host/safety/certify.py), warmed for them; `background`: the stream's walks and
         slider ranges on a thread of their own (the server's). The stream's platform is the wall's
@@ -135,12 +139,19 @@ class Safety:
         self.limit: str | None = None  # why the last stream target was cut short
         self.anchored = False  # a stream started (start) and not ended since: its targets walk on
         self.chain: deque[Reply] = deque()  # certified stream poses back from the gate, not yet handed on
-        self.wall = WallGate(background, signature)  # the stream's walks and the slider ranges (host/safety/wallgate.py)
+        self.wall = WallGate(
+            background, signature
+        )  # the stream's walks and the slider ranges (host/safety/wallgate.py)
         self.replies: list[Reply] = []  # the gate's other replies since the last poll (ranges, errors)
         space: _Motion = json.loads((ASSETS / "motion_space.json").read_text())
         self.refuge = np.array(space["home"]["pose"], float)
-        self.crank: list[_Band] | None = space.get("crank")  # each crank's range in deg (hello.crank: the timeline's bands), from the same file as the extent
-        self.extent: list[list[float]] = [[e["min"] for e in space["extents"]], [e["max"] for e in space["extents"]]]  # per axis, certified
+        self.crank: list[_Band] | None = space.get(
+            "crank"
+        )  # each crank's range in deg (hello.crank: the timeline's bands), from the same file as the extent
+        self.extent: list[list[float]] = [
+            [e["min"] for e in space["extents"]],
+            [e["max"] for e in space["extents"]],
+        ]  # per axis, certified
         self._warm(walks)
 
     def _warm(self, walks: bool) -> None:
@@ -212,7 +223,9 @@ class Safety:
             if msg[0] == "streamed":
                 self.chain.append(msg)
                 continue
-            if msg[0] == "error" and (msg[1] == "gate" or msg[1] in ("start", "stream") and msg[3:4] in ((), (self.wall.gen,))):
+            if msg[0] == "error" and (
+                msg[1] == "gate" or msg[1] in ("start", "stream") and msg[3:4] in ((), (self.wall.gen,))
+            ):
                 self.leave()  # this stream's start refused, a walk of it failed, or the gate gone
             self.replies.append(msg)
         if not self.chain:
@@ -261,12 +274,19 @@ class Safety:
         w = m.segment(target, meshes=FAST)
         if w.stop is not None:
             end = ", ".join(f"{x:.1f}" for x in w.pose)
-            raise ValueError(f"the move leaves the motion space at {100 * w.u:.0f} % ({w.stop['text']}); it gets as far as [{end}]")
+            raise ValueError(
+                f"the move leaves the motion space at {100 * w.u:.0f} % ({w.stop['text']}); it gets as far as [{end}]"
+            )
         self.limit = None
         return [np.asarray(start, float), np.asarray(target, float)]
 
     def _way_out(
-        self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool], progress: Callable[[str, float], None], enter: bool = False
+        self,
+        start: ArrayLike,
+        target: ArrayLike,
+        cancelled: Callable[[], bool],
+        progress: Callable[[str, float], None],
+        enter: bool = False,
     ) -> list[NDArray[np.float64]]:
         """A move from outside the space that only leaves what it rests on (ValueError if none):
         the straight line, else down the deficits first (host/safety/escape.py); from where it is in
@@ -294,7 +314,12 @@ class Safety:
                 raise ValueError(f"{pose_way}; by the cranks: {cranks}") from None
 
     def _pose_way_out(
-        self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool], progress: Callable[[str, float], None], enter: bool
+        self,
+        start: ArrayLike,
+        target: ArrayLike,
+        cancelled: Callable[[], bool],
+        progress: Callable[[str, float], None],
+        enter: bool,
     ) -> list[NDArray[np.float64]]:
         """The pose-space ways out: the straight line or down the deficits, then the in-space route."""
         m = self.mover
@@ -306,9 +331,13 @@ class Safety:
             except ValueError as e:
                 if cancelled():
                     raise
-                tried.append(f"{'to the target' if aim is target else 'to home' if aim is self.refuge else 'untwisted in place'}: {e}")
+                tried.append(
+                    f"{'to the target' if aim is target else 'to home' if aim is self.refuge else 'untwisted in place'}: {e}"
+                )
         else:
-            raise ValueError("the platform rests outside the motion space and no way out leaves it: " + "; ".join(tried))
+            raise ValueError(
+                "the platform rests outside the motion space and no way out leaves it: " + "; ".join(tried)
+            )
         if enter:
             return points + [np.asarray(c, float)]
         rest = route(m, c, target, progress, via=self.refuge, cancelled=cancelled)

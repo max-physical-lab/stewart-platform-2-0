@@ -39,9 +39,18 @@ POSES = [  # mm, deg from home (x y z roll pitch yaw): home, the tilts both ways
     [0, 0, 0, 0, 0, -15],
     [0, 0, 0, 0, 0, 0],
 ]
-SETTLE_S, BEFORE_S, HOLD_S, FRAME_DT = 1.5, 0.5, 8.0, 0.03  # s: at rest after the Go, logged before the release, logged released; frame pace
-TAKEUP_S = 1.0  # s after the release: the step is over (12-05 e5-1205b: every leg's by 0.3 s), the creep is measured from here
-STILL_DEG = 0.01  # deg of crank over the hold: under it a leg held (the encoder's step at the crank is 360/2^14/16 = 0.0014°)
+SETTLE_S, BEFORE_S, HOLD_S, FRAME_DT = (
+    1.5,
+    0.5,
+    8.0,
+    0.03,
+)  # s: at rest after the Go, logged before the release, logged released; frame pace
+TAKEUP_S = (
+    1.0  # s after the release: the step is over (12-05 e5-1205b: every leg's by 0.3 s), the creep is measured from here
+)
+STILL_DEG = (
+    0.01  # deg of crank over the hold: under it a leg held (the encoder's step at the crank is 360/2^14/16 = 0.0014°)
+)
 
 
 def out_dir(name: str) -> Path:
@@ -54,7 +63,17 @@ def _log(c, fh, k: int, phase: str, secs: float) -> None:
     while time.monotonic() < end:
         h = c.frame(fresh=True, timeout=5.0).get("host", {})
         fh.write(
-            json.dumps({"k": k, "phase": phase, "t": h.get("t"), "q": h.get("q"), "pose": h.get("pose"), "power": (h.get("power") or {}).get("state")}) + "\n"
+            json.dumps(
+                {
+                    "k": k,
+                    "phase": phase,
+                    "t": h.get("t"),
+                    "q": h.get("q"),
+                    "pose": h.get("pose"),
+                    "power": (h.get("power") or {}).get("state"),
+                }
+            )
+            + "\n"
         )
         time.sleep(FRAME_DT)
     fh.flush()
@@ -118,7 +137,11 @@ def analyse(out: Path) -> dict:
     dyn = model_for(rig)
     gear = drive(rig, dyn.j0)
     rows = [json.loads(ln) for ln in (out / "frames.jsonl").read_text().splitlines()]
-    per = [p for k in sorted({r["k"] for r in rows}) if (p := _pose(dyn, [r for r in rows if r["k"] == k and r["q"] is not None], k)) is not None]
+    per = [
+        p
+        for k in sorted({r["k"] for r in rows})
+        if (p := _pose(dyn, [r for r in rows if r["k"] == k and r["q"] is not None], k)) is not None
+    ]
     held_g = [abs(g) for p in per for g, h in zip(p["g_nm"], p["held"], strict=True) if h]
     bound = max(held_g, default=0.0)
     return {

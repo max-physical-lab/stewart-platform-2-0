@@ -18,7 +18,9 @@ ik = CrankIK(rig_of())
 T = np.linspace(0.0, 1.0, 101)  # one look: 1 s at 100 Hz
 TILT = (4.0, -3.0, 6.0)  # deg roll, pitch, yaw: a tilted pose the crank closes at
 Z = 100.0  # mm: the platform's height
-SENSOR_AXES = pose_rotation(0.0, 0.0, 30.0)  # the sensor's axes in the plate frame: a proper rotation, so the frame handling is tested
+SENSOR_AXES = pose_rotation(
+    0.0, 0.0, 30.0
+)  # the sensor's axes in the plate frame: a proper rotation, so the frame handling is tested
 LEVEL = np.radians([0.4, -0.3])  # rad: the base's tilt, so the vertical is not z
 LEVER = np.array([12.0, -8.0, 3.0])  # mm: the IMU's place on the plate
 

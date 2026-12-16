@@ -31,11 +31,21 @@ STORE = {
 
 def write(path) -> None:
     """One whole write through the store (host:save, the test-seed actor: its `meta` is free): a new rev the session did not see."""
-    CalStore(path).update("host:save", "a write the session did not see", lambda d: d.__setitem__("meta", {"writes": d.get("meta", {}).get("writes", 0) + 1}))
+    CalStore(path).update(
+        "host:save",
+        "a write the session did not see",
+        lambda d: d.__setitem__("meta", {"writes": d.get("meta", {}).get("writes", 0) + 1}),
+    )
 
 
 def open_session(path) -> Session:
-    return Session.open(machsel.parse("emu"), scale=0.25, calib_path=str(path), emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+    return Session.open(
+        machsel.parse("emu"),
+        scale=0.25,
+        calib_path=str(path),
+        emu=powered({"plant": "crude", "seed": 3}),
+        prepare=False,
+    )
 
 
 def cal_status(session) -> dict:
@@ -55,7 +65,10 @@ def test_applied_view_names_the_restart_only_when_the_file_moved():
 def test_on_an_emulator_the_way_to_apply_is_its_own_and_a_session_with_no_file_says_so():
     """An agent on the emulator was told to restart the real hub on felix, beside an `applied_rev` of null it could not read."""
     assert applied_view(5, 4, "emu") == {"applied_rev": 4, "stale": True, "applies": APPLY_EMU}
-    assert applied_view(3, None, "emu")["applies"] == f"applied_rev null: the session found no file when it opened; {APPLY_EMU}"
+    assert (
+        applied_view(3, None, "emu")["applies"]
+        == f"applied_rev null: the session found no file when it opened; {APPLY_EMU}"
+    )
     assert "felix" not in APPLY_EMU
 
 

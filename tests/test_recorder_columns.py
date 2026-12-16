@@ -12,12 +12,16 @@ import numpy as np
 from host.tapes.columns import Floats, Frames
 from host.tapes.runlog import Recorder
 
-FRAME_BYTES_BUDGET = 250  # bytes a camera frame costs the Recorder: measured 172 as columns, 403 as the tuples they replaced
+FRAME_BYTES_BUDGET = (
+    250  # bytes a camera frame costs the Recorder: measured 172 as columns, 403 as the tuples they replaced
+)
 
 
 def _recorder() -> Recorder:
     """A Recorder attached to a stand-in host with no firmware (its run takes no HEALTH frames)."""
-    host = SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0))
+    host = SimpleNamespace(
+        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0)
+    )
     return Recorder().attach(host, cast(Any, SimpleNamespace(has_firmware=False, health=lambda: [])))
 
 

@@ -36,7 +36,10 @@ SHARED = "shared"  # the directory of goldens that hold on every platform (golde
 
 def pytest_addoption(parser) -> None:
     parser.addoption(
-        "--force-regen", action="store_true", default=False, help="rewrite this platform's goldens (tests/goldens/<key>/) from what the tests produce now"
+        "--force-regen",
+        action="store_true",
+        default=False,
+        help="rewrite this platform's goldens (tests/goldens/<key>/) from what the tests produce now",
     )
 
 
@@ -67,7 +70,11 @@ def golden(request):
         if not p.exists():
             pytest.fail(
                 f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
-                + ("record with --force-regen where the kernel's numpy twin passes (the Mac)" if shared else "record with --force-regen on this platform"),
+                + (
+                    "record with --force-regen where the kernel's numpy twin passes (the Mac)"
+                    if shared
+                    else "record with --force-regen on this platform"
+                ),
                 pytrace=False,
             )
         assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"

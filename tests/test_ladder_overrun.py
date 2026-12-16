@@ -35,12 +35,18 @@ def test_the_ceiling_is_the_floors_mean_plus_three_sd():
 
 
 def test_the_verb_tables_words_name_the_same_ceiling():
-    assert verbtable.BALANCE_OVERRUN_PCT == ladder.OVERRUN_MAX * 100 and verbtable.EMU_LATE_PCT == ladder.EMU_LATE_MAX * 100
+    assert (
+        verbtable.BALANCE_OVERRUN_PCT == ladder.OVERRUN_MAX * 100
+        and verbtable.EMU_LATE_PCT == ladder.EMU_LATE_MAX * 100
+    )
 
 
 def test_run_help_says_beforehand_when_a_recording_will_not_count():
     run = next(v for v in verbs.rows() if (v.type, v.action) == ("script", None))
-    assert f"counts is no above {ladder.OVERRUN_MAX * 100:g} %" in run.summary and f"(emulator {ladder.EMU_LATE_MAX * 100:g} %)" in run.summary
+    assert (
+        f"counts is no above {ladder.OVERRUN_MAX * 100:g} %" in run.summary
+        and f"(emulator {ladder.EMU_LATE_MAX * 100:g} %)" in run.summary
+    )
 
 
 def test_a_loaded_computers_note_says_only_the_tracking_numbers_are_in_doubt():

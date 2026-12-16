@@ -19,9 +19,14 @@ from host.routines import schema
 from host.routines.generators import brown, excite, sweep, waypoints, wave
 
 GENERATORS = {g.NAME: g for g in (sweep, waypoints, brown, wave, excite)}
-NOTES = {waypoints.NAME: waypoints.NOTE}  # what `routines compile --help` says beside a generator's line (the pages' catalogue does not carry it)
+NOTES = {
+    waypoints.NAME: waypoints.NOTE
+}  # what `routines compile --help` says beside a generator's line (the pages' catalogue does not carry it)
 
 
 def catalogue() -> list[dict]:
     """The generators as plain JSON (name, version, doc, parameters with their kinds and limits): what the hello message carries."""
-    return [{"name": g.NAME, "version": g.VERSION, "doc": g.DOC, "params": schema.describe(g.SCHEMA)} for g in GENERATORS.values()]
+    return [
+        {"name": g.NAME, "version": g.VERSION, "doc": g.DOC, "params": schema.describe(g.SCHEMA)}
+        for g in GENERATORS.values()
+    ]

@@ -27,7 +27,9 @@ from aiohttp import web
 from .hubs import ENDPOINTS, table
 
 BACKOFF = (1.0, 5.0)  # s: the first wait after the upstream fails, and the longest
-FeedState = Literal["connecting", "up", "down"]  # the feed's own states (web/monitor/view.js FEED: connecting, hub_down; up shows the machine)
+FeedState = Literal[
+    "connecting", "up", "down"
+]  # the feed's own states (web/monitor/view.js FEED: connecting, hub_down; up shows the machine)
 
 
 def source(path: Path = ENDPOINTS) -> str:
@@ -71,7 +73,10 @@ class Relay:
         while True:
             why = "the real hub closed the connection"
             try:
-                async with aiohttp.ClientSession() as s, s.ws_connect(self.url, max_msg_size=MAX_MSG, heartbeat=10.0) as ws:
+                async with (
+                    aiohttp.ClientSession() as s,
+                    s.ws_connect(self.url, max_msg_size=MAX_MSG, heartbeat=10.0) as ws,
+                ):
                     await self._set(status=self._status("connecting", "connected: waiting for the real hub's hello"))
                     async for m in ws:
                         if m.type == aiohttp.WSMsgType.TEXT and await self._take(m.data):
@@ -120,7 +125,10 @@ class Relay:
             self.pages -= 1
             writer.cancel()
             if self.pages == 0 and self.task is not None:
-                task, self.task = self.task, None  # (taken before any await: a page that comes meanwhile starts its own upstream)
+                task, self.task = (
+                    self.task,
+                    None,
+                )  # (taken before any await: a page that comes meanwhile starts its own upstream)
                 self.hello, self.frame, self.status = None, None, self._status("connecting", None)
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):

@@ -29,7 +29,11 @@ def _session(real: str | None = None, injected: str | None = None) -> SimpleName
 
 def test_each_kind_of_doubt_names_its_own_remedy_and_only_the_injected_one_names_the_clear():
     assert REAL.endswith(zeros.REMEDIES[zeros.DOUBT][0]) and "calrun.vision.apply" in REAL and "zeros-clear" not in REAL
-    assert INJECTED.endswith(zeros.REMEDIES[zeros.INJECTED][0]) and "cal zeros-clear" in INJECTED and "vision" not in INJECTED
+    assert (
+        INJECTED.endswith(zeros.REMEDIES[zeros.INJECTED][0])
+        and "cal zeros-clear" in INJECTED
+        and "vision" not in INJECTED
+    )
     assert zeros.REMEDIES[zeros.DOUBT][1] == "uv run python -m host.client cal vision-apply"
     assert zeros.REMEDIES[zeros.INJECTED][1] == "uv run python -m host.client cal zeros-clear"
 

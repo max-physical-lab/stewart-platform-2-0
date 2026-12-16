@@ -73,7 +73,9 @@ def test_link_time_never_goes_back_across_publishes():
     for _ in range(400):
         m.t += rng.uniform(0.0, 0.05)
         if rng.random() < 0.3:
-            world = max(0.0, world + rng.uniform(-0.2, 0.2))  # a world that goes back is still published: the hub never goes back
+            world = max(
+                0.0, world + rng.uniform(-0.2, 0.2)
+            )  # a world that goes back is still published: the hub never goes back
             c.publish(world)
         now = c.now()
         assert now >= last
@@ -115,7 +117,9 @@ def test_a_writer_stopped_mid_record_leaves_the_last_consistent_value_standing(t
     c = Clock(path=path, mono=m)
     c.publish(0.0)
     assert c.world_wall() == 0.0
-    holder = os.open(path, os.O_RDWR)  # a writer stopped inside its record: it holds the file's lock (another open file description)
+    holder = os.open(
+        path, os.O_RDWR
+    )  # a writer stopped inside its record: it holds the file's lock (another open file description)
     fcntl.flock(holder, fcntl.LOCK_EX)
     try:
         assert c.world_wall() == 0.0  # the last value this reader read stands: it does not wait on the stopped writer
@@ -134,7 +138,9 @@ def test_a_record_never_read_while_its_writer_is_stopped_raises_rather_than_read
     fcntl.flock(holder, fcntl.LOCK_EX)
     try:
         with pytest.raises(OSError, match="never read"):
-            Clock(path=path, mono=m)  # its first read of the segment: locked past the bound, nothing read before: no zero scale
+            Clock(
+                path=path, mono=m
+            )  # its first read of the segment: locked past the bound, nothing read before: no zero scale
     finally:
         fcntl.flock(holder, fcntl.LOCK_UN)
         os.close(holder)
@@ -162,7 +168,9 @@ def test_a_publish_of_an_unmoved_world_does_not_move_its_advance_instant():
     c = Clock(mono=m)
     c.publish(0.0)
     t = 0.0
-    while t < EMU_HANG - 1.0:  # the emulator publishes every pass; its world does not move (a stall with its passes still running)
+    while (
+        t < EMU_HANG - 1.0
+    ):  # the emulator publishes every pass; its world does not move (a stall with its passes still running)
         t += 0.1
         m.t = t
         c.publish(0.0)
@@ -192,14 +200,18 @@ def test_a_world_that_creeps_without_catching_up_is_released_at_hold_max():
     c = Clock(mono=m)
     c.publish(0.0)
     world, t = 0.0, 0.0
-    while t < HOLD_MAX + 1.0:  # it advances a little every pass, but stays AHEAD behind the line (the scale is 1: the line is t)
+    while (
+        t < HOLD_MAX + 1.0
+    ):  # it advances a little every pass, but stays AHEAD behind the line (the scale is 1: the line is t)
         t += 0.1
         m.t = t
         world += 0.001
         c.publish(world)
     silent, behind = c.world_silence(), c.world_behind()
     assert silent is not None and silent < 0.2  # it moves
-    assert behind is not None and behind > HOLD_MAX and not c.held()  # not caught up for HOLD_MAX: the cap is released, the watch judges the link
+    assert (
+        behind is not None and behind > HOLD_MAX and not c.held()
+    )  # not caught up for HOLD_MAX: the cap is released, the watch judges the link
 
 
 class _Log:
@@ -213,7 +225,9 @@ class _Log:
 def test_only_a_hold_as_long_as_a_lost_link_reaches_the_event_log():
     m = Mono()
     c = Clock(mono=m)
-    link: Any = SimpleNamespace(clock=c, log=_Log(), link_timeout=0.4)  # the watch's hold logging alone: the clock, the event log, the timeout
+    link: Any = SimpleNamespace(
+        clock=c, log=_Log(), link_timeout=0.4
+    )  # the watch's hold logging alone: the clock, the event log, the timeout
     s = Supervisor(link)
     c.publish(0.0)
     for k in range(1, 4):  # the cap at its ordinary work: held 0.1 s, caught up (#732: each was two events)

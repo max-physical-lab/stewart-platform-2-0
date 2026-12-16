@@ -68,9 +68,14 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
         assert s.machine.msg.cfg == s.machine.expect == s.calib.config().crc  # the G474 holds the new turns
         saved = C.load(tmp_path / "cal.json")
         assert saved.turns == s.calib.turns and saved.zero == s.calib.zero and out["legs"] == [0, 1, 4]
-        assert saved.rev == 2 and [e.rev for e in CalStore(tmp_path / "cal.json").history()] == [1, 2]  # begin, then commit
+        assert saved.rev == 2 and [e.rev for e in CalStore(tmp_path / "cal.json").history()] == [
+            1,
+            2,
+        ]  # begin, then commit
         assert s.host.cal is not None and np.allclose(s.host.cal, s.calib.zero_error)
-        rezero.rezero(s, before, [0, 1, 4])  # back to the pose the platform really has (a pose of the rig: Enable needs one)
+        rezero.rezero(
+            s, before, [0, 1, 4]
+        )  # back to the pose the platform really has (a pose of the rig: Enable needs one)
         s.clock.sleep(0.3)
         assert np.allclose((s.machine.status().q + s.calib.zero_error)[[0, 1, 4]], before[[0, 1, 4]], atol=1e-3)
         now = s.machine.status().q
@@ -89,7 +94,9 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
         assert s.machine.status().state == "on" and s.runner.failed is None
         on = [(q, r) for q, r, state in sent if state == "on"]
         assert len(on) > 100 and max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read
-        assert max(np.abs(on[i][0] - on[i - 1][0]).max() for i in range(1, len(on))) < np.radians(0.05)  # no tick moves a crank
+        assert max(np.abs(on[i][0] - on[i - 1][0]).max() for i in range(1, len(on))) < np.radians(
+            0.05
+        )  # no tick moves a crank
         s.machine.send = send
         truth = before + np.array([0, 0, 1, 0, 0, 0]) * TURN
         out = rezero.rezero(s, truth, [2])  # on: stopped first, then relabelled
@@ -121,7 +128,9 @@ def test_failed_rezero_rolls_back_origin(tmp_path, monkeypatch):
             rezero.rezero(s, truth, [0])
         s.clock.sleep(0.3)
         assert np.abs(s.machine.status().q - q0).max() < 1e-6  # the frame is back
-        assert s.machine.msg.cfg == s.machine.expect  # (the G474 holds the CRC of the calibration the machine now holds)
+        assert (
+            s.machine.msg.cfg == s.machine.expect
+        )  # (the G474 holds the CRC of the calibration the machine now holds)
         assert s.calib.turns == before.turns and s.calib.zero == before.zero
         on_disk = CalStore(path).read()
         assert {k: on_disk[k] for k in keys} == keys and "pending" not in on_disk
@@ -138,7 +147,9 @@ def test_conflict_before_origin_moves_nothing(tmp_path, monkeypatch):
         wait_booted(s)
         seed_cal(s.calib, path)  # rev 1
         s.calib = replace(s.calib, rev=1)  # (loaded at rev 1, as the real gate would have)
-        C.write_host(replace(s.calib, zero=(0.01, 0.0, 0.0, 0.0, 0.0, 0.0)), ("zero",), "host:trim", "another writer", path)  # rev 2
+        C.write_host(
+            replace(s.calib, zero=(0.01, 0.0, 0.0, 0.0, 0.0, 0.0)), ("zero",), "host:trim", "another writer", path
+        )  # rev 2
         moves = []
         origin = s.machine.origin
         monkeypatch.setattr(s.machine, "origin", lambda turns: (moves.append(turns), origin(turns)))
@@ -208,7 +219,9 @@ def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(tmp_
         assert out["rev"] == 3  # begin (2), commit (3)
         real_plan, wrong = rezero.plan, {"on": True}
 
-        def first_round_wrong(calib, q, want, legs):  # the first round's zero two degrees out: ORIGIN lands, the leg reads wrong
+        def first_round_wrong(
+            calib, q, want, legs
+        ):  # the first round's zero two degrees out: ORIGIN lands, the leg reads wrong
             k, new = real_plan(calib, q, want, legs)
             if wrong["on"]:
                 wrong["on"] = False
@@ -242,7 +255,10 @@ def test_a_commit_that_landed_before_its_history_index_failed_is_not_undone(tmp_
         monkeypatch.setattr(CalStore, "commit", landed_then_index_fails)
         out = rezero.rezero(s, truth, [0])
         s.clock.sleep(0.3)
-        assert abs(out["read"][0] - truth[0]) < 1e-3 and np.abs(s.machine.status().q - (q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN)).max() < 1e-3
+        assert (
+            abs(out["read"][0] - truth[0]) < 1e-3
+            and np.abs(s.machine.status().q - (q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN)).max() < 1e-3
+        )
         on_disk = CalStore(path).read()
         assert "pending" not in on_disk and on_disk["turns"][0] == s.calib.turns[0] == out["turns"][0]
         assert out["rev"] == on_disk["rev"] and "last_abort" not in on_disk
@@ -267,7 +283,9 @@ def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_no
             failed.append(op_id)
             raise OSError("disk: input/output error")
 
-        def read(self):  # (CalStore.read on an unreadable file raises CalibrationError: host/cal/calstore.py _bytes, _error)
+        def read(
+            self,
+        ):  # (CalStore.read on an unreadable file raises CalibrationError: host/cal/calstore.py _bytes, _error)
             if failed:
                 raise calmodel.CalibrationError("cal.json: cannot be read (input/output error)")
             return real_read(self)
@@ -281,7 +299,9 @@ def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_no
         with pytest.raises(OSError, match="input/output"):
             rezero.rezero(s, truth, [0], lock_timeout=0.05)
         s.clock.sleep(0.3)
-        assert np.abs(s.machine.status().q - (q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN)).max() < 1e-3  # the ORIGIN is not undone
+        assert (
+            np.abs(s.machine.status().q - (q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN)).max() < 1e-3
+        )  # the ORIGIN is not undone
         assert "outcome unknown" in (s.machine.hold_enable or "")
         monkeypatch.setattr(CalStore, "read", real_read)
         assert "pending" in CalStore(path).read()  # the journal is still open for reconcile
@@ -316,7 +336,9 @@ def _stale_view(before, kind: str):
     """A pre-ORIGIN reading as a stale status() gives it: plain (its old state and q), or the fault status() builds once the link is silent."""
     if kind == "settled":
         return before
-    return replace(before, state="fault", clearable=False, fault="link lost: no status for 80 ms (the G474 last said off)")
+    return replace(
+        before, state="fault", clearable=False, fault="link lost: no status for 80 ms (the G474 last said off)"
+    )
 
 
 @pytest.mark.parametrize("kind", ["settled", "fault"])
@@ -368,10 +390,14 @@ def test_the_host_follows_a_zero_that_a_slip_apply_writes_after_an_injection(tmp
     try:
         wait_booted(s)
         before = s.machine.status().q.copy()
-        rezero.rezero(s, before + s.calib.zero_error + np.radians([0, 8.0, 0, 0, 0, 0]), [1])  # the injection: leg 1 reads 8 deg more
+        rezero.rezero(
+            s, before + s.calib.zero_error + np.radians([0, 8.0, 0, 0, 0, 0]), [1]
+        )  # the injection: leg 1 reads 8 deg more
         s.clock.sleep(0.5)
         here = s.machine.status().q + s.calib.zero_error
-        corrected = here + np.radians([0.9, -8.0, 1.1, 0.0, 0.0, 0.0])  # the slip apply's truth: leg 1 back, small changes on 0 and 2
+        corrected = here + np.radians(
+            [0.9, -8.0, 1.1, 0.0, 0.0, 0.0]
+        )  # the slip apply's truth: leg 1 back, small changes on 0 and 2
         rezero.rezero(s, corrected, [0, 1, 2, 3, 4, 5])
         s.clock.sleep(1.0)
         want = s.machine.status().q + s.calib.zero_error

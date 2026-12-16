@@ -22,7 +22,9 @@ def test_a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_
     assert _judge(tj, 0.0, 1.0) == []
     assert _judge(tj, 0.0, 1.1, qok=ALL & ~1) == []  # leg 0 unknown
     assert _judge(tj, math.radians(-8.09), 4.0) == []  # its first angle back
-    assert _judge(tj, math.radians(-8.09) - TURN, 4.047) == [0]  # 47 ms on: 22.5 deg in 47 ms is under V_MAX x dt (52 deg), still a relabel
+    assert _judge(tj, math.radians(-8.09) - TURN, 4.047) == [
+        0
+    ]  # 47 ms on: 22.5 deg in 47 ms is under V_MAX x dt (52 deg), still a relabel
 
 
 def test_the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it():
@@ -73,4 +75,6 @@ def test_lost_status_excuse_only_what_the_crank_could_have_moved():
     tj = TurnJumps(N)
     _judge(tj, 0.0, 1.0)
     _judge(tj, 0.0, 1.0 + SETTLE + 0.1, driven=True)
-    assert _judge(tj, TURN, 1.0 + SETTLE + 0.1 + 0.001, driven=True, lost=True) == [0]  # 22.5 deg in 1 ms: no crank does that
+    assert _judge(tj, TURN, 1.0 + SETTLE + 0.1 + 0.001, driven=True, lost=True) == [
+        0
+    ]  # 22.5 deg in 1 ms: no crank does that

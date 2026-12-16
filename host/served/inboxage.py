@@ -16,7 +16,9 @@ from collections.abc import Callable
 
 from host.link.fwcfg import const
 
-BOUND = const("USB_QUIET")  # s a queued drive command may wait with nothing running before it is refused: the G474's own host-silence budget
+BOUND = const(
+    "USB_QUIET"
+)  # s a queued drive command may wait with nothing running before it is refused: the G474's own host-silence budget
 
 
 KEEP = frozenset({"power"})  # drive types a `mode idle` does not void: an Enable or a Release is not a start
@@ -48,7 +50,9 @@ class Waiting:
         the start certifying now: up to 120 s) cancels it, so the command thread is free for this one and nothing it certified is installed."""
         with self._lock:
             if policy is not None and (why := ends(msg)):
-                self._moot.update({k: why for k, (_, _, kind) in self._queued.items() if kind in policy.drives and kind not in KEEP})
+                self._moot.update(
+                    {k: why for k, (_, _, kind) in self._queued.items() if kind in policy.drives and kind not in KEEP}
+                )
                 if certifying is not None:
                     certifying.cancel(f"superseded by {why}")
             self._queued[id(msg)] = (self.clock(), self._busy, msg.get("type") if isinstance(msg, dict) else None)
@@ -81,7 +85,11 @@ class Waiting:
             return ""
         if moot:
             return f"superseded by {moot}: not run"
-        return f"waited {wait:.1f} s in the queue with nothing running (more than {self.bound:g} s): not run" if wait > self.bound else ""
+        return (
+            f"waited {wait:.1f} s in the queue with nothing running (more than {self.bound:g} s): not run"
+            if wait > self.bound
+            else ""
+        )
 
     def timed(self, run: Callable[..., object], *args) -> None:
         """Run one command on the command thread and count its time as running."""

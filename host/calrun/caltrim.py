@@ -46,7 +46,9 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | No
         cal[leg] += dz
         s.host.cal = cal
 
-    live.stops.commit(epoch, s.runner.lock, write, trim=True)  # the Stop check and the in-memory write, under the runner's lock (no rollback)
+    live.stops.commit(
+        epoch, s.runner.lock, write, trim=True
+    )  # the Stop check and the in-memory write, under the runner's lock (no rollback)
     if s.calib.rev is None:
         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"
     post_job((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")))
@@ -68,7 +70,9 @@ def _drain() -> None:
         try:
             save_snapshot(s, reason, origin)
         except Exception as e:  # noqa: BLE001 a write that failed for good is said in the log; the host's trim stays (it is the machine's)
-            if s.log is not None:  # (a session without a log is a test's stub: the failure still ends this job, never the thread)
+            if (
+                s.log is not None
+            ):  # (a session without a log is a test's stub: the failure still ends this job, never the thread)
                 s.log.add("trim_not_saved", reason=reason, error=repr(e))
         finally:
             _jobs.task_done()
@@ -115,7 +119,9 @@ def update_with_retry(path, geom, put, reason: str, origin: dict, rev: int | Non
     Called WITHOUT the runner's lock."""
     for k in range(RETRIES):
         try:
-            return CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, expect_rev=rev, guard=("zero",), origin=origin)
+            return CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update(
+                "host:trim", reason, put, expect_rev=rev, guard=("zero",), origin=origin
+            )
         except Conflict as e:
             if e.kind != "locked" or k == RETRIES - 1:
                 raise

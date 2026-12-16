@@ -27,8 +27,13 @@ JUMP_PX = 10.0  # the predicted ride's largest step between frames: more is the 
 class Still:
     def __init__(self, cam: Camera, radius_mm: float):
         self.cam, self.radius = cam, radius_mm
-        self.at: tuple[float, np.ndarray, np.ndarray] | None = None  # (t, px, the plate point a ball there would be) since it has stood still
-        self.ride, self.was = 0.0, np.zeros(2)  # px: the farthest that point has moved in the image since, and where it was last
+        self.at: tuple[float, np.ndarray, np.ndarray] | None = (
+            None  # (t, px, the plate point a ball there would be) since it has stood still
+        )
+        self.ride, self.was = (
+            0.0,
+            np.zeros(2),
+        )  # px: the farthest that point has moved in the image since, and where it was last
         self.t = -np.inf  # the last look
 
     def look(self, t: float, px: np.ndarray | None, R: np.ndarray, x: np.ndarray) -> np.ndarray | None:

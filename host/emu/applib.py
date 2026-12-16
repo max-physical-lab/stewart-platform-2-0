@@ -42,7 +42,14 @@ class Msg(C.Structure):
 
 
 class BitTime(C.Structure):
-    _fields_ = [("presc", C.c_uint16), ("seg1", C.c_uint16), ("seg2", C.c_uint8), ("sjw", C.c_uint8), ("tq", C.c_uint8), ("sample", C.c_double)]
+    _fields_ = [
+        ("presc", C.c_uint16),
+        ("seg1", C.c_uint16),
+        ("seg2", C.c_uint8),
+        ("sjw", C.c_uint8),
+        ("tq", C.c_uint8),
+        ("sample", C.c_double),
+    ]
 
 
 _SIG = {
@@ -138,7 +145,12 @@ def bind(lib: C.CDLL) -> C.CDLL:
 
 bind(L)
 
-DRIVE_C = {"off": 0, "on": 1, "tripped": 2, "clearing": 3}  # firmware/g474/core/fw_core.h fw_dv: the firmware's own order
+DRIVE_C = {
+    "off": 0,
+    "on": 1,
+    "tripped": 2,
+    "clearing": 3,
+}  # firmware/g474/core/fw_core.h fw_dv: the firmware's own order
 
 
 def crc16(b: bytes) -> int:
@@ -168,7 +180,9 @@ def bittime(clk: int, rate: int | None = None, sample: float = 0.8) -> BitTime |
     return bt if L.fw_bittime_choose(clk, rate, sample, C.byref(bt)) else None
 
 
-def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0, qok: int = 0x3F, drives_c=None, state_c=None) -> bytes:
+def status_bytes(
+    seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0, qok: int = 0x3F, drives_c=None, state_c=None
+) -> bytes:
     """What the C encoder makes of host/link/wiremsg.py Status `st` (its drives and state in the firmware's own enums; `st.back` is the heartbeat's)."""
     dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * N
     state = state_c if state_c is not None else wire.STATES.index(st.state)
@@ -199,7 +213,18 @@ def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0,
 
 def health_bytes(m) -> bytes:
     """What the C encoder (fw_wire_health) makes of host/link/wiremsg.py HealthMsg `m`, a layout with its tail."""
-    counts = [m.f5_deferred, m.f5_clipped, m.stray, m.bad_crc, m.tx_refused, *m.asks, *m.misses, *m.skips, *m.slips, *m.giveups]
+    counts = [
+        m.f5_deferred,
+        m.f5_clipped,
+        m.stray,
+        m.bad_crc,
+        m.tx_refused,
+        *m.asks,
+        *m.misses,
+        *m.skips,
+        *m.slips,
+        *m.giveups,
+    ]
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_health(
         out,
@@ -315,7 +340,20 @@ class AppC:
         board's (#512): the core starts with it off, so a fresh machine says `motor power off` until the host's MPWR ON (default False: fed past it, as the
         in-process tests have it; the emulator's build starts dark, host/emu/board.py build)."""
         self.L, self.fifo = lib or L, fifo
-        self.cfg = (ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), fw_id, fifo, float(drives_switched))
+        self.cfg = (
+            ratio,
+            rpm,
+            acc,
+            read_hz,
+            pattern,
+            tim[0],
+            tim[1],
+            isr_margin,
+            float(hardened),
+            fw_id,
+            fifo,
+            float(drives_switched),
+        )
         self.h = self.L.sa_new((C.c_double * 12)(*self.cfg), now, reset)
         self.up = bytearray()
         self.dec = wire.Decoder()
@@ -440,6 +478,8 @@ class AppC:
             "drives": [int(x) for x in v[16:22]],
             "has_fault": bool(v[22]),
             "qok": int(v[23]),
-            "back": tuple(i for i in range(N) if int(v[24]) >> i & 1) if v[25] else None,  # the drive heartbeat (fw_ping.c); None: the core runs none
+            "back": tuple(i for i in range(N) if int(v[24]) >> i & 1)
+            if v[25]
+            else None,  # the drive heartbeat (fw_ping.c); None: the core runs none
             "fault": fault.value.decode(),
         }

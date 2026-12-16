@@ -80,13 +80,19 @@ def test_no_verb_moves_the_plate_in_an_unsafe_state(make_unsafe):
             await home_on(a, live)
             z = float(live.session.ready()[0].home[2])
             cases = commands(z)
-            live.stage_max = "S1"  # (a balance trial with no camera: else it is refused for the deploy's stage, not for this)
+            live.stage_max = (
+                "S1"  # (a balance trial with no camera: else it is refused for the deploy's stage, not for this)
+            )
             make_unsafe(live)
             moved = {}
             for name, cmd in cases.items():
                 before = live.session.host.setpoint.copy()
                 said = await answer(a, cmd)
-                if MARK not in said or not isinstance(live.session.host.mode, Hold) or not np.allclose(live.session.host.setpoint, before):
+                if (
+                    MARK not in said
+                    or not isinstance(live.session.host.mode, Hold)
+                    or not np.allclose(live.session.host.setpoint, before)
+                ):
                     moved[name] = said[:200]
                     await a.send_str(json.dumps({"type": "stopScript"}))
                     await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 60)

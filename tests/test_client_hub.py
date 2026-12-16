@@ -39,7 +39,11 @@ def test_stop_and_stop_script_never_claim(fake):
     cli.main(["stop-script"])
     cli.main(["mode", "idle"])
     assert [f.claims for f in fake.made] == [0, 0, 1]
-    assert [f.sent for f in fake.made] == [[{"type": "power", "action": "stop"}], [{"type": "stopScript"}], [{"type": "mode", "mode": "idle"}]]
+    assert [f.sent for f in fake.made] == [
+        [{"type": "power", "action": "stop"}],
+        [{"type": "stopScript"}],
+        [{"type": "mode", "mode": "idle"}],
+    ]
 
 
 def test_power_motor_prints_the_supply_state_the_hub_answers(fake, capsys):
@@ -61,7 +65,12 @@ def test_hubs_and_usage_errors(fake):
 
 
 def test_a_value_starting_with_a_minus_reaches_its_option():
-    assert cli.joined(["move", "--target", "-12,12,5,0,-8,10", "--speed", "-1"]) == ["move", "--target=-12,12,5,0,-8,10", "--speed", "-1"]
+    assert cli.joined(["move", "--target", "-12,12,5,0,-8,10", "--speed", "-1"]) == [
+        "move",
+        "--target=-12,12,5,0,-8,10",
+        "--speed",
+        "-1",
+    ]
     ns = cli.parser().parse_args(cli.joined(["move", "--target", "-12,12,5,0,-8,10"]))
     assert ns.target == [-12.0, 12.0, 5.0, 0.0, -8.0, 10.0]
 
@@ -79,7 +88,11 @@ def test_a_move_without_a_speed_leaves_the_servers_default_to_the_server():
 
     sent: list[dict] = []
     planned: list[dict] = []
-    c = SimpleNamespace(_cv=threading.Condition(), planned=planned, command=lambda msg, until=None, timeout=5.0: (sent.append(msg), planned.append({"T": 1.0})))
+    c = SimpleNamespace(
+        _cv=threading.Condition(),
+        planned=planned,
+        command=lambda msg, until=None, timeout=5.0: (sent.append(msg), planned.append({"T": 1.0})),
+    )
     Client.move(cast(Any, c), [0.0] * 6)
     Client.move(cast(Any, c), [0.0] * 6, 0.3)
     assert "speed" not in sent[0] and sent[1]["speed"] == 0.3
@@ -87,10 +100,16 @@ def test_a_move_without_a_speed_leaves_the_servers_default_to_the_server():
 
 def test_a_routine_run_needs_no_name_and_the_listings_wait_for_their_answer(fake, capsys):
     msg = cli.message(cli.parser().parse_args(["run", "--routine", "wobble"]))
-    assert msg == {"type": "script", "routine": "wobble"}  # (the host takes `routine` alone: host/served/realcmd.py record)
+    assert msg == {
+        "type": "script",
+        "routine": "wobble",
+    }  # (the host takes `routine` alone: host/served/realcmd.py record)
     cli.main(["runs", "list"])
     cli.main(["routines", "list"])
-    assert [f.sent for f in fake.made] == [[{"type": "runs", "action": "list"}], [{"type": "routines", "action": "list"}]]
+    assert [f.sent for f in fake.made] == [
+        [{"type": "runs", "action": "list"}],
+        [{"type": "routines", "action": "list"}],
+    ]
     assert capsys.readouterr().out.count("asked") == 2  # (printed: asked, not fired and forgotten)
 
 
@@ -145,7 +164,11 @@ def test_a_sim_preview_returns_the_predicted_flight_and_other_sim_verbs_the_stat
     capsys.readouterr()
     cli.main(["sim", "preview", "aim=1,2"])
     doc = json.loads(capsys.readouterr().out.splitlines()[-1])
-    assert doc["ok"] is True and doc["result"] == {"arc": [[0.0, 1.0, 2.0, 3.0]]} and fake.made[-1].sent[-1]["action"] == "preview"
+    assert (
+        doc["ok"] is True
+        and doc["result"] == {"arc": [[0.0, 1.0, 2.0, 3.0]]}
+        and fake.made[-1].sent[-1]["action"] == "preview"
+    )
     cli.main(["sim", "place", "xy=1,2"])
     doc = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert "result" not in doc and fake.made[-1].sent[-1]["action"] == "place"
@@ -153,12 +176,24 @@ def test_a_sim_preview_returns_the_predicted_flight_and_other_sim_verbs_the_stat
 
 def test_verbs_are_the_usage_lines_and_the_hello_leaves_them_out(fake, capsys, monkeypatch):
     """`verbs` is 33 KB as wire rows and `hello` 46 KB with them: an agent gets the usage lines, grouped by what they do, and asks `--help` for the rest."""
-    rows = [{"type": "claim", "cli": "power enable", "summary": "x" * 300, "args": {}}, {"type": "frame", "cli": None, "summary": "wire only"}]
-    monkeypatch.setattr(Fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": [0] * 6, "verbs": rows})
+    rows = [
+        {"type": "claim", "cli": "power enable", "summary": "x" * 300, "args": {}},
+        {"type": "frame", "cli": None, "summary": "wire only"},
+    ]
+    monkeypatch.setattr(
+        Fake,
+        "hello",
+        lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": [0] * 6, "verbs": rows},
+    )
     capsys.readouterr()
     cli.main(["verbs"])
     said = json.loads(capsys.readouterr().out)
-    assert said["recordings, routines, devices"] == "power enable" and said["state"]["power"] and "watch" in said["reads"] and "function" in said["note"]
+    assert (
+        said["recordings, routines, devices"] == "power enable"
+        and said["state"]["power"]
+        and "watch" in said["reads"]
+        and "function" in said["note"]
+    )
     cli.main(["verbs", "--full"])
     assert json.loads(capsys.readouterr().out) == rows
     cli.main(["hello"])
@@ -177,7 +212,10 @@ def test_enable_waits_for_a_platform_still_settling():
     """#714: right after a stop the frames refuse Enable as `moving` and `next` says `once at rest`: the command waits for the rest, then goes."""
     from host.client.api import Client
 
-    moving, rest = {"power_can": {"enable": "moving"}}, {"power_can": {"enable": None}, "host": {"power": {"state": "on"}}}
+    moving, rest = (
+        {"power_can": {"enable": "moving"}},
+        {"power_can": {"enable": None}, "host": {"power": {"state": "on"}}},
+    )
 
     class Waiting:
         def __init__(self):
@@ -201,7 +239,9 @@ def test_watch_prints_digests_that_name_the_home_the_hub_told(fake, capsys, monk
     """cli watch: each line is the digest read against the hub's own home (97e576c72), as `status` and a command's state say."""
     monkeypatch.setattr(cli.time, "sleep", lambda s: None)
     home = home_pose().tolist()  # the hub's hello home is the built home pose (space/scene.py), not a copy of it
-    monkeypatch.setattr(fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": home})
+    monkeypatch.setattr(
+        fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": home}
+    )
     capsys.readouterr()
     cli.main(["watch", "0.01"])
     line = json.loads(capsys.readouterr().out.splitlines()[0])

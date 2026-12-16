@@ -75,8 +75,12 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
     async def go():
         s = hub()
         joining = asyncio.ensure_future(s.join(cast("Any", None), None))  # a page: its session being built
-        await asyncio.get_running_loop().run_in_executor(None, entered.wait, 10)  # the build is under way (not a sleep's bet)
-        going = asyncio.ensure_future(s.shutdown())  # the server goes meanwhile: it sets `down`, then waits for the lock the build holds
+        await asyncio.get_running_loop().run_in_executor(
+            None, entered.wait, 10
+        )  # the build is under way (not a sleep's bet)
+        going = asyncio.ensure_future(
+            s.shutdown()
+        )  # the server goes meanwhile: it sets `down`, then waits for the lock the build holds
         await wait_until_async(lambda: s.down, what="the server going")
         release.set()  # the build finishes; the session is let go, never started
         await asyncio.wait_for(going, 10)
@@ -113,7 +117,9 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
         s.pages = cast("dict[Any, Any]", {Page(): (1, None), Page(silent=True): (2, None)})  # fakes
         s.warming.pages.add(cast("Any", Page()))  # waiting for its hello
         app.freeze()
-        await asyncio.wait_for(app.shutdown(), 10)  # on_shutdown; a hang guard: the silent page's close would hold it 60 s
+        await asyncio.wait_for(
+            app.shutdown(), 10
+        )  # on_shutdown; a hang guard: the silent page's close would hold it 60 s
         assert s.down
 
     asyncio.run(go())

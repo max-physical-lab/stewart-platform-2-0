@@ -34,11 +34,15 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
                 assert "speed" in (await next_msg(a, "refused", re="move"))["message"]
             await a.send_str(json.dumps({"type": "move", "target": [0, 0, 1e6, 0, 0, 0], "speed": 1}))
             assert "motion space" in (await next_msg(a, "refused", re="move", timeout=90))["message"]
-            held = live.session.host.setpoint.copy()  # where the machine holds once on (Enable holds where it stands), before any plan
+            held = (
+                live.session.host.setpoint.copy()
+            )  # where the machine holds once on (Enable holds where it stands), before any plan
             await a.send_str(json.dumps(_move(z0 + 4, dry=True)))
             p = await next_msg(a, "planned", timeout=90)
             assert p["dry"] is True and p["Tmin"] > 0 and p["T"] == p["Tmin"]
-            assert live.session.mode == "idle" and np.allclose(live.session.host.setpoint, held, atol=1e-6)  # nothing was driven
+            assert live.session.mode == "idle" and np.allclose(
+                live.session.host.setpoint, held, atol=1e-6
+            )  # nothing was driven
             await a.send_str(json.dumps(_move(z0 + 4, speed=0.5)))
             p = await next_msg(a, "planned", timeout=90)
             assert p["dry"] is False and p["T"] == np.float64(p["Tmin"] / 0.5) or abs(p["T"] - 2 * p["Tmin"]) < 1e-6
@@ -46,7 +50,9 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             assert f["host"]["move"]["T"] == p["T"]
             await a.send_str(json.dumps(_move(z0 + 8)))
             assert "still moving" in (await next_msg(a, "refused", re="move"))["message"]
-            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held, by the watchdog
+            await until(
+                lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120
+            )  # it ran its length: held, by the watchdog
             assert live.session.mode == "move"  # still Move, the move over
             f = await frame_where(a, lambda m: m.get("mode") == "move" and m["host"]["move"] is None)
             assert f["board"]["state"] == "on"  # it only holds: the board does not say `running move` (#1086)

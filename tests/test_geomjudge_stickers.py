@@ -24,7 +24,14 @@ from vision.stickers import STICKER_SIDE, STICKERS
 
 TURN_DEG = zerocheck.TURN_DEG
 NOISE_PX = 0.3
-CENTRES = [(126.4, -7.1), (115.9, 44.7), (-112.9, 48.8), (-123.4, -9.8), (-65.1, -106.8), (67.6, -106.7)]  # mm, the bench's (stick-1035)
+CENTRES = [
+    (126.4, -7.1),
+    (115.9, 44.7),
+    (-112.9, 48.8),
+    (-123.4, -9.8),
+    (-65.1, -106.8),
+    (67.6, -106.7),
+]  # mm, the bench's (stick-1035)
 UP = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])  # the look pose's lift: every sticker in view
 
 
@@ -37,7 +44,9 @@ def _map() -> np.ndarray:
 @pytest.fixture(scope="module")
 def docs(rig_json):
     cam = Camera(rig_json)
-    vb = VisionBoard(rig_json, PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
+    vb = VisionBoard(
+        rig_json, PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5))
+    )
     board_only = json.loads(json.dumps(GS.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
     stickers = {"target": GS.target_json(STICKERS), "map": _map().round(4).tolist()}
     return cam, board_only, json.loads(json.dumps({**board_only, "stickers": stickers}))
@@ -65,8 +74,12 @@ def test_three_alternating_legs_a_tooth_off_are_named_by_the_stickers_with_the_b
     e, rms, seen = model.judge(q - turns, np.zeros(0, int), np.zeros((0, 2)), sids, spx)
     want = np.degrees(turns)
     assert np.allclose(e, want, atol=1.0), (legs, sign, e)
-    assert (np.abs(e[list(legs)]) >= zerocheck.SAFE_DEG).all() and (np.abs(np.delete(e, legs)) < zerocheck.SAFE_DEG).all()
-    assert rms <= 2 * NOISE_PX and np.abs(seen - pose)[:3].max() < 1.0  # (the stickers' own pose, whatever the reads say)
+    assert (np.abs(e[list(legs)]) >= zerocheck.SAFE_DEG).all() and (
+        np.abs(np.delete(e, legs)) < zerocheck.SAFE_DEG
+    ).all()
+    assert (
+        rms <= 2 * NOISE_PX and np.abs(seen - pose)[:3].max() < 1.0
+    )  # (the stickers' own pose, whatever the reads say)
 
 
 def test_the_board_judges_when_it_is_in_view_and_the_stickers_when_it_is_not(rig_json, docs):
@@ -75,7 +88,9 @@ def test_the_board_judges_when_it_is_in_view_and_the_stickers_when_it_is_not(rig
     board_ids, board_px = np.arange(MIN_IDS), np.zeros((MIN_IDS, 2))
     sids, spx = _seen(rig_json, doc, cam, home_pose() + UP)
     assert model.target(board_ids, board_px, sids, spx)[0] is model.vb
-    assert model.target(board_ids[:-1], board_px[:-1], sids, spx)[0] is not model.vb  # (one corner short of a board still: the stickers')
+    assert (
+        model.target(board_ids[:-1], board_px[:-1], sids, spx)[0] is not model.vb
+    )  # (one corner short of a board still: the stickers')
     with pytest.raises(NotPlaceable, match="12 or more of one"):
         model.target(board_ids[:-1], board_px[:-1], sids[: MIN_IDS - 1], spx[: MIN_IDS - 1])
 
@@ -93,16 +108,31 @@ def test_the_hubs_judge_takes_the_stickers_corners_of_a_still(rig_json, docs):
     pose, ik = home_pose() + UP, CrankIK(rig_json)
     sids, spx = _seen(rig_json, doc, cam, pose, seed=1)
     turns = np.radians(TURN_DEG) * np.array([1, 0, 1, 0, 1, 0])
-    still = {"q": (ik.reach(pose)[0] - turns).tolist(), "ids": [], "px": [], "sids": sids.tolist(), "spx": spx.tolist(), "mono": 1.0}
+    still = {
+        "q": (ik.reach(pose)[0] - turns).tolist(),
+        "ids": [],
+        "px": [],
+        "sids": sids.tolist(),
+        "spx": spx.tolist(),
+        "mono": 1.0,
+    }
     row = VisionWork(rig_json).judge(None, still, doc)
-    assert row["bad"] == [0, 2, 4] and row["sticker_corners"] == len(sids) and row["corners"] == 0 and row["target"] == "stickers"
+    assert (
+        row["bad"] == [0, 2, 4]
+        and row["sticker_corners"] == len(sids)
+        and row["corners"] == 0
+        and row["target"] == "stickers"
+    )
 
 
 def test_a_still_is_made_of_the_stickers_corners_when_the_board_shows_too_few(rig_json, docs):
     """host/cal/stills.py stills(rows, "stickers"): the zero check's still (host/camera/visionacquire.py acquire) with the board off."""
     cam, _, doc = docs
     sids, spx = _seen(rig_json, doc, cam, home_pose() + UP)
-    rows = [{"t": 0.1 * k, "q": [0.0] * 6, "ids": [], "px": [], "sids": sids.tolist(), "spx": spx.tolist()} for k in range(6)]
+    rows = [
+        {"t": 0.1 * k, "q": [0.0] * 6, "ids": [], "px": [], "sids": sids.tolist(), "spx": spx.tolist()}
+        for k in range(6)
+    ]
     assert stills(rows) == []
     (s,) = stills(rows, "stickers")
     assert s.target == "stickers" and list(s.ids) == sids.tolist() and np.allclose(s.px, spx)

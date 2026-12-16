@@ -10,7 +10,18 @@ import numpy as np
 
 from host.link.calmodel import TURN
 from host.safety.turnres import AGREE
-from tests.realturn_box import LEG, LOOKS, SEED, PlantCamera, Rig, boot_machine, look_once, power_back, power_gap, recover_turn
+from tests.realturn_box import (
+    LEG,
+    LOOKS,
+    SEED,
+    PlantCamera,
+    Rig,
+    boot_machine,
+    look_once,
+    power_back,
+    power_gap,
+    recover_turn,
+)
 
 
 def _still(m) -> None:
@@ -49,7 +60,9 @@ def test_a_leg_read_again_with_no_camera_is_confirmed_by_the_first_fresh_pose(tm
     rig = Rig(m, str(tmp_path / "last_pose.json"), cam)
     _still(m)
     power_back(rig)
-    assert not any(look_once(rig) for _ in range(10)), "a leg read again with no camera pose: the session is not drivable"
+    assert not any(look_once(rig) for _ in range(10)), (
+        "a leg read again with no camera pose: the session is not drivable"
+    )
     assert _unconfirmed_named(rig.s.waiting.why, LEG), rig.s.waiting.why
     cam.on = True
     recover_turn(rig)  # the first fresh pose agrees with every read: the legs are verified, the session is ready
@@ -83,14 +96,28 @@ def test_a_landing_zero_at_home_confirms_the_reads_with_no_camera(tmp_path, monk
     m.power("stop")  # the zero's precondition (off or stopped); Session.power_rules never refuses a Stop while waiting
     seen: dict = {}
 
-    def zero(s, legs, truth_deg, expect_rev, keep_fraction, source, lock_timeout, origin=None, stops=None, epoch=None, publish_hook=None):
+    def zero(
+        s,
+        legs,
+        truth_deg,
+        expect_rev,
+        keep_fraction,
+        source,
+        lock_timeout,
+        origin=None,
+        stops=None,
+        epoch=None,
+        publish_hook=None,
+    ):
         seen["source"], seen["legs"] = source, list(legs)
         assert publish_hook is not None, "a landing passes its confirm to the re-zero's publish"
         publish_hook()  # the publish: the re-zero's own hook (rezero.rezero publish_hook), where the confirm happens
         return {"turns": [0] * 6, "rev": 1}
 
     monkeypatch.setattr(calwrites, "zero_from_truth", zero)
-    calwrites.platform_zero(SimpleNamespace(stops=None, session=rig.s), {"source": "landing", "legs": "all"}, origin={"page": 0})
+    calwrites.platform_zero(
+        SimpleNamespace(stops=None, session=rig.s), {"source": "landing", "legs": "all"}, origin={"page": 0}
+    )
     assert seen == {"source": "landing", "legs": list(range(6))}
     recover_turn(rig)
     assert np.all(np.isfinite(m.status().q))

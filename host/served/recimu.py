@@ -37,13 +37,23 @@ class ImuStream:
     turned off on a thread of its own when this was the last hold and a recording turned it on)."""
 
     def __init__(
-        self, link, share: realesp.Share, was_on: bool, gate: threading.Lock | None = None, held: bool = False, known: bool = True, shared: bool = False
+        self,
+        link,
+        share: realesp.Share,
+        was_on: bool,
+        gate: threading.Lock | None = None,
+        held: bool = False,
+        known: bool = True,
+        shared: bool = False,
     ):
         """`gate`: the stream's changeover lock (realesp.stream_gate, #541); `held`: this recording took it at construction (a sampler holding it
         means the stream `was_on` is the sampler's: not on, and the start waits on its own thread for the gate). `known`: the link has heard
         the sensor's ranges. `shared`: the stream is the one a recording before this one turned on, kept on for this one (nothing is sent)."""
         self.link, self.share = link, share  # (the share's count already holds this one: begin)
-        self.report: dict = {"was": "on" if was_on else "off", "started": False}  # (refused, answer, stopped: set as the sends answer)
+        self.report: dict = {
+            "was": "on" if was_on else "off",
+            "started": False,
+        }  # (refused, answer, stopped: set as the sends answer)
         if shared:
             self.report["shared"] = True
         self._gate, self._held = gate, held
@@ -125,7 +135,9 @@ def begin(machine) -> ImuStream | None:
         return ImuStream(machine.link, share, was_on=True, gate=gate, known=True, shared=True)
     if restart:
         return ImuStream(machine.link, share, was_on=False, gate=gate, known=known)
-    held = gate is not None and gate.acquire(blocking=False)  # (never blocks the tick: a sampler holding it is waited for on the start's thread)
+    held = gate is not None and gate.acquire(
+        blocking=False
+    )  # (never blocks the tick: a sampler holding it is waited for on the start's thread)
     was_on = on and held
     with share.lock:
         if was_on:

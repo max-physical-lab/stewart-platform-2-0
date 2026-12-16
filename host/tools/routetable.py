@@ -41,7 +41,14 @@ def _json(text: str) -> dict:
 
 
 def _geom(what: str) -> Route:
-    return Route(f"/api/{what}", ("POST",), cli=f"geom {what} --body JSON", args=args("body:str"), body=lambda a: _json(a["body"]), mount="inspect")
+    return Route(
+        f"/api/{what}",
+        ("POST",),
+        cli=f"geom {what} --body JSON",
+        args=args("body:str"),
+        body=lambda a: _json(a["body"]),
+        mount="inspect",
+    )
 
 
 def mounts(kind: str) -> tuple[str, ...]:
@@ -57,12 +64,28 @@ def rows(kind: str, mount: str) -> tuple[Route, ...]:
 ROUTES: tuple[Route, ...] = (
     Route("/api/robot", ("GET",), cli="robot", mount="robot"),
     Route("/api/deploy", ("GET",), cli="deploy", mount="deploy"),  # host/tools/deployinfo.py (what this server is)
-    Route("/api/hubs", ("GET",), cli="hubs", mount="hubs"),  # host/tools/hubs.py (the machines' hubs, for the page's switcher)
-    Route("/ws/monitor", ("GET",), cli_why="a websocket: the real hub's frames relayed one way to the monitor page, nothing to ask", mount="monitor"),
-    Route("/api/latency", ("GET",), cli="latency", mount="latency"),  # host/tools/latencyinfo.py (each stream's arrival latency)
+    Route(
+        "/api/hubs", ("GET",), cli="hubs", mount="hubs"
+    ),  # host/tools/hubs.py (the machines' hubs, for the page's switcher)
+    Route(
+        "/ws/monitor",
+        ("GET",),
+        cli_why="a websocket: the real hub's frames relayed one way to the monitor page, nothing to ask",
+        mount="monitor",
+    ),
+    Route(
+        "/api/latency", ("GET",), cli="latency", mount="latency"
+    ),  # host/tools/latencyinfo.py (each stream's arrival latency)
     Route("/api/inspect", ("GET",), cli="geom inspect", mount="inspect"),
     *(_geom(w) for w in ("report", "joint", "heat")),
-    Route("/api/place", ("POST",), cli="place --pose x,y,z,r,p,w", args=args("pose:pose"), body=lambda a: {"pose": a["pose"]}, mount="place"),
+    Route(
+        "/api/place",
+        ("POST",),
+        cli="place --pose x,y,z,r,p,w",
+        args=args("pose:pose"),
+        body=lambda a: {"pose": a["pose"]},
+        mount="place",
+    ),
     Route(
         "/api/simulate",
         ("GET", "POST"),
@@ -94,7 +117,12 @@ ROUTES: tuple[Route, ...] = (
     Route("/runs/{name}.json", ("GET",), cli="runs get NAME [--out F]", args=args("name:str@ out?:str"), mount="runs"),
     Route("/tapes/{name}", ("GET",), cli="runs tape NAME --out F", args=args("name:str@ out:str"), mount="tapes"),
     *(
-        Route(p, ("GET",), cli_why="camd, proxied by the hub: a page's and the calibration's read, not a command", mount="camera")
+        Route(
+            p,
+            ("GET",),
+            cli_why="camd, proxied by the hub: a page's and the calibration's read, not a command",
+            mount="camera",
+        )
         for p in ("/api/camera/status", "/api/camera/snap", "/api/camera/stream")
     ),
 )

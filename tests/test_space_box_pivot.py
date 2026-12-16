@@ -62,7 +62,9 @@ def test_the_frame_at_no_arm_is_the_pose_box_and_the_pool_gives_the_serial_box()
         for axes, limit, own in ((("x", "z", "pitch"), (8, 8, 2.5), True), (("z", "pitch"), (200, 5), False)):
             serial = box.certify_box(sp, home, axes, limit, own, pivot=C)
             boxrun._closer = box.Closer(sp, home, axes, own, C)
-            pool = boxrun.Pool(Inline(), 3, axes, home, limit, sp.err["e"], sp.err["rho"], own, log=lambda m: None, pivot=C)
+            pool = boxrun.Pool(
+                Inline(), 3, axes, home, limit, sp.err["e"], sp.err["rho"], own, log=lambda m: None, pivot=C
+            )
             pooled = box.certify_box(sp, home, axes, limit, own, pool, C)
             assert {k: serial[k] for k in keys} == {k: pooled[k] for k in keys}, (axes, serial, pooled)
             assert serial["frame"] == "pivot" and serial["pivot"] == C.tolist()

@@ -16,7 +16,9 @@ SPEED = 50.0  # units/s on x: the hand's ramp
 
 
 def _filter(hold=HOLD_MAX) -> StreamFilter:
-    return StreamFilter(CrankBudget(1e6, 1e9), np.zeros(6), omega=OMEGA, hold=hold)  # a budget that never binds: the spring alone
+    return StreamFilter(
+        CrankBudget(1e6, 1e9), np.zeros(6), omega=OMEGA, hold=hold
+    )  # a budget that never binds: the spring alone
 
 
 def _stairs(f: StreamFilter, every: float, secs: float = 1.0, pause=(1e9, 1e9), jitter=0.0, seed=0):
@@ -268,4 +270,6 @@ def test_the_playout_clock_bends_its_rate_by_at_most_a_quarter():
             rates.append((f.play.t - before) / H)
     rates = np.array(rates)
     assert rates.min() >= 0.75 - 1e-9 and rates.max() <= 1.25 + 1e-9
-    assert rates.min() < 0.9  # (it slowed to take up the longer delay: the median moves in two steps, ~18 ms each, measured 0.82)
+    assert (
+        rates.min() < 0.9
+    )  # (it slowed to take up the longer delay: the median moves in two steps, ~18 ms each, measured 0.82)

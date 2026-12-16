@@ -26,9 +26,14 @@ select = ["E9", "F"]
 """
 
 
-def lock(pkgs: Mapping[str, str | tuple[str, str]] | None = None, head: str = 'requires-python = ">=3.13"', revision: int = 3) -> str:
+def lock(
+    pkgs: Mapping[str, str | tuple[str, str]] | None = None, head: str = 'requires-python = ">=3.13"', revision: int = 3
+) -> str:
     """A uv.lock: the project's own entry and `pkgs` {name: version | (version, source table)}."""
-    out = [f"version = 1\nrevision = {revision}\n{head}\n", '[[package]]\nname = "x"\nversion = "0.1.0"\nsource = { virtual = "." }\n']
+    out = [
+        f"version = 1\nrevision = {revision}\n{head}\n",
+        '[[package]]\nname = "x"\nversion = "0.1.0"\nsource = { virtual = "." }\n',
+    ]
     for name, v in (pkgs or {}).items():
         version, src = (v, 'registry = "https://pypi.org/simple"') if isinstance(v, str) else v
         out.append(f'[[package]]\nname = "{name}"\nversion = "{version}"\nsource = {{ {src} }}\n')
@@ -63,7 +68,9 @@ def test_a_version_bump_and_a_removal_are_changes_the_project_itself_is_not():
 def test_a_name_is_normalized_and_the_installed_distributions_name_their_imports():
     assert depchange.norm("Opencv_Python.Headless") == "opencv-python-headless"
     assert "OCP" in depchange.import_names("cadquery-ocp-novtk")
-    assert "stable_baselines3" in depchange.import_names("stable-baselines3")  # the name itself, when nothing says otherwise
+    assert "stable_baselines3" in depchange.import_names(
+        "stable-baselines3"
+    )  # the name itself, when nothing says otherwise
 
 
 def test_a_source_pin_that_moves_is_a_change_though_the_version_did_not():

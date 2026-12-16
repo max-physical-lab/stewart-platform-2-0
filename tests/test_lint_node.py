@@ -31,10 +31,16 @@ def checkout(root: Path, keyed: Path) -> tuple[Path, dict[str, str]]:
     repo = root / "repo"
     (repo / "tools").mkdir(parents=True)
     shutil.copy(LINT, repo / "tools" / "lint.sh")
-    (repo / "tools" / "felix-venv.sh").write_text(f"#!/bin/sh\necho {keyed}\n")  # (ensure-node: the path of the keyed copy)
+    (repo / "tools" / "felix-venv.sh").write_text(
+        f"#!/bin/sh\necho {keyed}\n"
+    )  # (ensure-node: the path of the keyed copy)
     (repo / ".gitignore").write_text("node_modules\n")
     env = {k: v for k, v in os.environ.items() if k != "BASE" and not k.startswith("GIT_")}
-    for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@local", "commit", "-q", "--no-gpg-sign", "-m", "init"]):
+    for args in (
+        ["init", "-q"],
+        ["add", "-A"],
+        ["-c", "user.name=t", "-c", "user.email=t@local", "commit", "-q", "--no-gpg-sign", "-m", "init"],
+    ):
         subprocess.run(["git", "-C", str(repo), *args], env=env, check=True)
     subprocess.run(["git", "-C", str(repo), "update-ref", "refs/remotes/origin/main", "HEAD"], env=env, check=True)
     (repo / "new.txt").write_text("a change\n")

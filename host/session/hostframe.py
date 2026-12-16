@@ -34,7 +34,10 @@ from hw.servo import RPM_MAX
 from host.base.aim import Aim
 from host.base.rigdata import MOVE_PEAK_MAX, REST_DEG, TH_MAX, TH_MIN, TORQUE_SHARE
 
-CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
+CLEAR_WAIT, F5_TICK = (
+    const("CLEAR_WAIT"),
+    const("TICK"),
+)  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
 
 
 # REST_DEG (host/base/rigdata.py: the crank angle of pose 0, cad/hardware.json): the pages' θ = restDeg − own-sense q (0° horizontal out, 90° up)
@@ -66,7 +69,9 @@ def known(a) -> list | None:
     return a.tolist() if np.isfinite(a).all() else None
 
 
-def block(h, st, held: str | None = None, doubted: tuple[int, ...] = (), motor: str | None = None, silence=None) -> dict:
+def block(
+    h, st, held: str | None = None, doubted: tuple[int, ...] = (), motor: str | None = None, silence=None
+) -> dict:
     """The frame's host keys of the machine as its host knows it (`st`: the machine's status now; `held`: why Enable is held, the
     machine's hold_enable, its words for the page: which legs and how far: host/safety/lastpose.py; `doubted`: the legs that hold names in
     doubt, as data, so the page need not read them from its words (#392); `motor`: the motor supply switch, 'on'/'off', None: none to tell;
@@ -119,7 +124,14 @@ def mode_keys(**v) -> dict:
 
 def no_mode(**running) -> dict:
     """The mode keys of a frame whose mode has none of them, but for `running` (the real machine's `script`)."""
-    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, limit=None, walking=False, certifying=None, stream=None), **running})
+    return mode_keys(
+        **{
+            **dict(
+                move=None, targetBy=None, script=None, est=None, limit=None, walking=False, certifying=None, stream=None
+            ),
+            **running,
+        }
+    )
 
 
 def move_limits() -> dict:
@@ -165,7 +177,14 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
     return {
         "kind": kind,
         "machine": spec,
-        "machineInfo": {"spec": spec, "kind": kind, "rig": rig, "device": device, "build": build, "calibration": calibration_info(kind, calib_path)},
+        "machineInfo": {
+            "spec": spec,
+            "kind": kind,
+            "rig": rig,
+            "device": device,
+            "build": build,
+            "calibration": calibration_info(kind, calib_path),
+        },
         "verbs": verbs.hello_verbs(kind, rig),
         "leaseRenewS": LEASE_RENEW_S,
         "powerWords": dict(powerrules.WORDS),
@@ -192,7 +211,9 @@ def next_steps(host, machine, kind: str, rig: str = PLATFORM, failed=None, lock=
     none, every verb is refused until the hub has opened it, which it does by itself (host/served/relink.py)."""
     if isinstance(machine, AbsentMachine):
         return []
-    return powerrules.next_steps(powerview.view(host, machine, failed=failed, lock=lock, recal=recal), powerrules.Ctx(kind, rig))
+    return powerrules.next_steps(
+        powerview.view(host, machine, failed=failed, lock=lock, recal=recal), powerrules.Ctx(kind, rig)
+    )
 
 
 def power_can(can: dict) -> dict:

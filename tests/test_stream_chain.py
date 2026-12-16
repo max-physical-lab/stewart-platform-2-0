@@ -80,7 +80,9 @@ def _between(safety):
             s.reset()
             if safety.mover.check(p) is None and s.check(p, meshes="fast") is not None:
                 return p
-    raise AssertionError("no pose between the walls on any of rays(24, 11): the walls agree everywhere, or the assets are off")
+    raise AssertionError(
+        "no pose between the walls on any of rays(24, 11): the walls agree everywhere, or the assets are off"
+    )
 
 
 def _ranges(safety, pose) -> dict:

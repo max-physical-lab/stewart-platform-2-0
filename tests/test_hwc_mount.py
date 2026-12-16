@@ -19,7 +19,9 @@ def test_hwc_modules_are_served_through_the_guard():
             assert r.status == 200 and r.headers["Cache-Control"] == "no-cache" and b"export" in await r.read()
             assert (await c.get("/hwc/look/tokens.css")).status == 200
             assert (await c.get("/hwc/shared/nothing.js")).status == 404
-            r = await c.get("/hwc/shared/viewer.js", headers={"Host": f"rebound.example:{c.port}"})  # a DNS-rebound page
+            r = await c.get(
+                "/hwc/shared/viewer.js", headers={"Host": f"rebound.example:{c.port}"}
+            )  # a DNS-rebound page
             assert r.status == 403 and "not this computer" in await r.text()
             r = await c.get("/hwc/shared/viewer.js", headers={"Origin": "http://evil.example"})  # another site's page
             assert r.status == 403 and "origin" in await r.text()

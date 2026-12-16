@@ -30,7 +30,9 @@ def _chain(order, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, seen_d, se
         if s and s[0] >= full:
             continue
         Ri, ti = nb.inverse(Rr, tr)
-        more = min(pad[i] + pad[k], nb.within(pc, pr, pn, i, k, Rr, tr, b, r), nb.within(pc, pr, pn, k, i, Ri, ti, b, r))
+        more = min(
+            pad[i] + pad[k], nb.within(pc, pr, pn, i, k, Rr, tr, b, r), nb.within(pc, pr, pn, k, i, Ri, ti, b, r)
+        )
         if fa >= b + more or (s and s[0] >= b + more):
             continue
         v, ok = nb.separate(H, off, i, k, Rr[0], tr[0], GILBERT)
@@ -73,7 +75,11 @@ def test_the_screen_hands_the_meshes_what_the_chain_did():
         ref = [a.copy() for a in seen]
         want = _chain(order, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, *ref)
         got, more, at = [], np.empty(n), 0
-        while (at := nbscreen.screen(order, at, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, GILBERT, *seen, more, w)) < n:
+        while (
+            at := nbscreen.screen(
+                order, at, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, GILBERT, *seen, more, w
+            )
+        ) < n:
             got.append((at, more[at]))
             at += 1
         assert got == want
@@ -90,7 +96,13 @@ def test_the_screen_clears_on_the_pads_sum_as_the_chain_did():
     hulls = [rng.normal(0, 10, (20, 3)) for _ in range(2)]
     H, off = np.ascontiguousarray(np.concatenate(hulls)), np.array([0, 20, 40], np.int64)
     pn, pc, pr = np.full(2, 4, np.int64), np.ascontiguousarray(np.stack([h[:4] for h in hulls])), np.full((2, 4), 3.0)
-    I, K, order, w, tried = np.array([0], np.int64), np.array([1], np.int64), np.array([0], np.int64), nbscreen.scratch(), 0
+    I, K, order, w, tried = (
+        np.array([0], np.int64),
+        np.array([1], np.int64),
+        np.array([0], np.int64),
+        nbscreen.scratch(),
+        0,
+    )
     for _ in range(400):
         R0, t0 = [rot_vec(rng.normal(0, 1, 3)) for _ in range(2)], rng.normal(0, 1, (2, 3))
         R, t = np.empty((NS, 2, 3, 3)), np.empty((NS, 2, 3))
@@ -120,7 +132,12 @@ def _blob(rng, n, c):
 def test_the_trees_early_walk_decides_as_the_full_one():
     rng, short, witnessed = np.random.default_rng(7), 0, 0
     for _ in range(60):
-        T = nbtree.pack([nbtree.build(*_blob(rng, 40, np.zeros(3))), nbtree.build(*_blob(rng, 40, rng.normal(0, 6, 3) + [12, 0, 0]))])
+        T = nbtree.pack(
+            [
+                nbtree.build(*_blob(rng, 40, np.zeros(3))),
+                nbtree.build(*_blob(rng, 40, rng.normal(0, 6, 3) + [12, 0, 0])),
+            ]
+        )
         e, R, t = rng.uniform(0.2, 2), [], []
         for wv in nbfall.W:
             S = rot_vec(e / 150 * wv[3:])

@@ -57,7 +57,10 @@ class Camera:
         self.dir, self.up, self.right = (np.asarray(cam[k], float) for k in ("dir", "up", "right"))
         self.w, self.h = cam["resolution"]
         self.f = self.h / 2 / np.tan(np.radians(cam["fov_v_deg"]) / 2)  # px
-        self.cx, self.cy = self.w / 2, self.h / 2  # px: the principal point (the sensor's centre until a fit moves it: `shifted`)
+        self.cx, self.cy = (
+            self.w / 2,
+            self.h / 2,
+        )  # px: the principal point (the sensor's centre until a fit moves it: `shifted`)
         self.n = cam["acrylic"]["n"]
         (c0, c1), (p0, p1) = cam["acrylic"]["slabs_home_z"]
         self.cover_t, self.plate_t = c1 - c0, p1 - p0
@@ -218,11 +221,15 @@ def camera_fps(rig: dict) -> float:
 
 @dataclass(frozen=True)
 class CameraSpec:
-    fps: float = field(default_factory=lambda: camera_fps(rig_of()))  # DECXIN-2633V2 at 1280×960: the served rig's rate (a Sensor on a plant takes the plant's)
+    fps: float = field(
+        default_factory=lambda: camera_fps(rig_of())
+    )  # DECXIN-2633V2 at 1280×960: the served rig's rate (a Sensor on a plant takes the plant's)
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
     noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
     noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: 3417ee79^:catching/observe.py)
-    stamp: float = 0.0  # s: the exposure stamps the host reads are off by this (its clock against the camera's; evals/perturb.py)
+    stamp: float = (
+        0.0  # s: the exposure stamps the host reads are off by this (its clock against the camera's; evals/perturb.py)
+    )
 
 
 @dataclass(frozen=True)
@@ -233,5 +240,9 @@ class Frame:
     truth: np.ndarray  # where the ball really was (plate frame, mm): for logs, not for the host
     xy: np.ndarray | None = None  # the host's reading of px: ball center, plate frame, mm
     d_px: float | None = None  # the ball's apparent diameter, px (its distance: hw/camera.py)
-    conf: float | None = None  # the detector's confidence in px (a real camera's; None: a simulated one has no detector)
-    det: dict | None = None  # what else camd said of this frame: lum (the picture's mean, 0-255), mode, drop_q, drop_drv, drop_tap (vision/camd_uds.py)
+    conf: float | None = (
+        None  # the detector's confidence in px (a real camera's; None: a simulated one has no detector)
+    )
+    det: dict | None = (
+        None  # what else camd said of this frame: lum (the picture's mean, 0-255), mode, drop_q, drop_drv, drop_tap (vision/camd_uds.py)
+    )

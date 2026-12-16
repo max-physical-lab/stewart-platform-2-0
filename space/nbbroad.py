@@ -37,7 +37,14 @@ def overlapping(I, K, among, lo, hi):
     out, m = np.empty(len(among), np.int64), 0
     for n in among:
         i, k = I[n], K[n]
-        if lo[i, 0] <= hi[k, 0] and lo[i, 1] <= hi[k, 1] and lo[i, 2] <= hi[k, 2] and lo[k, 0] <= hi[i, 0] and lo[k, 1] <= hi[i, 1] and lo[k, 2] <= hi[i, 2]:
+        if (
+            lo[i, 0] <= hi[k, 0]
+            and lo[i, 1] <= hi[k, 1]
+            and lo[i, 2] <= hi[k, 2]
+            and lo[k, 0] <= hi[i, 0]
+            and lo[k, 1] <= hi[i, 1]
+            and lo[k, 2] <= hi[i, 2]
+        ):
             out[m] = n
             m += 1
     return out[:m]
@@ -86,7 +93,12 @@ def boxed(R, t, corners, grow, I, K, out, slot, ns, ptr, pairs, sa, sb) -> int:
             lo[p, a], hi[p, a] = math.inf, -math.inf
         for c in range(8):
             for a in range(3):
-                x = R[p, a, 0] * corners[p, c, 0] + R[p, a, 1] * corners[p, c, 1] + R[p, a, 2] * corners[p, c, 2] + t[p, a]
+                x = (
+                    R[p, a, 0] * corners[p, c, 0]
+                    + R[p, a, 1] * corners[p, c, 1]
+                    + R[p, a, 2] * corners[p, c, 2]
+                    + t[p, a]
+                )
                 lo[p, a], hi[p, a] = min(lo[p, a], x), max(hi[p, a], x)
         for a in range(3):
             lo[p, a] -= grow[p]

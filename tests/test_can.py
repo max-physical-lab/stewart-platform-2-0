@@ -8,7 +8,9 @@ from hw.can import Bus, frame_bits, frame_time, min_frame_time
 from hw.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, DRIVE_TICK, WRITE, Drive
 from tests.built import servo
 
-F5 = bytes([0xF5, 0x03, 0xE8, 0x00, 0x00, 0x40, 0x00, 0x44])  # an F5 frame's data: 7 bytes and the SERVO42D checksum (id 1)
+F5 = bytes(
+    [0xF5, 0x03, 0xE8, 0x00, 0x00, 0x40, 0x00, 0x44]
+)  # an F5 frame's data: 7 bytes and the SERVO42D checksum (id 1)
 F5_TX = frame_time(1, F5)  # the same count the G474's receive path takes (tests/test_g474c_canbits.py): 122 bits
 
 
@@ -25,7 +27,9 @@ def test_frames_take_their_exact_bits_and_wait_for_their_own_bus():
 
 def test_the_wire_takes_the_frame_it_carries():
     zeros, ones = frame_time(1, bytes(8)), frame_time(1, b"\xff" * 8)
-    assert frame_time(1, bytes(8)) == pytest.approx(128 / 500e3)  # all-zero data stuffs every fifth bit: the C count, 128
+    assert frame_time(1, bytes(8)) == pytest.approx(
+        128 / 500e3
+    )  # all-zero data stuffs every fifth bit: the C count, 128
     assert zeros != ones
 
 
@@ -63,7 +67,9 @@ def test_one_frame_per_tick_reads_included():
     d.request(0.0, served.append)
     d.request(0.0, served.append)
     _run(d, 0.0, 4e-3)
-    assert served == pytest.approx([0.5e-3 + k * DRIVE_TICK + REPLY_PROC for k in range(3)])  # each served on a tick, its reply out after
+    assert served == pytest.approx(
+        [0.5e-3 + k * DRIVE_TICK + REPLY_PROC for k in range(3)]
+    )  # each served on a tick, its reply out after
     assert d.heard == 0.0  # 0x98 fed when they arrived
 
 

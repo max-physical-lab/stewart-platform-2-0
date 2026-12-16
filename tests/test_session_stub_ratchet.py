@@ -24,9 +24,15 @@ def _candidates(tree: ast.AST) -> list[tuple[int, str | None]]:
     (hand-written unless its callee is one of `built`)."""
     out: list[tuple[int, str | None]] = []
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and _callee(node.func) == "SimpleNamespace" and any(k.arg == "runner" for k in node.keywords):
+        if (
+            isinstance(node, ast.Call)
+            and _callee(node.func) == "SimpleNamespace"
+            and any(k.arg == "runner" for k in node.keywords)
+        ):
             out.append((node.lineno, None))
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Attribute) and t.attr == "session" for t in node.targets):
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Attribute) and t.attr == "session" for t in node.targets
+        ):
             value = node.value
             if isinstance(value, ast.Call) and _callee(value.func) == "cast" and len(value.args) == 2:
                 value = value.args[1]  # (cast(Any, X) is X)
@@ -44,7 +50,11 @@ def _stub_facts(rel: str, tree: ast.Module) -> dict[str, Any]:
     """One test module's side of the rule (a pure function of its text, cached by content: tests/scanfacts.py): the functions and classes
     that build on session_stub, and the candidates, judged once `built` is known across the modules."""
     stubbers = {
-        n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and not n.name.startswith("test_") and "session_stub" in _calls(n)
+        n.name
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef))
+        and not n.name.startswith("test_")
+        and "session_stub" in _calls(n)
     }
     return {"stubbers": sorted(stubbers), "candidates": _candidates(tree)}
 
@@ -59,7 +69,9 @@ def test_no_hand_written_session_stubs() -> None:
         for f, v in facts.items()
         if (lines := sorted({n for n, callee in v["candidates"] if callee is None or callee not in built}))
     }
-    assert not bad, f"hand-written session stubs (use tests/livestub.py session_stub and runner_stub), file: lines: {bad}"
+    assert not bad, (
+        f"hand-written session stubs (use tests/livestub.py session_stub and runner_stub), file: lines: {bad}"
+    )
 
 
 def test_a_hand_written_stub_is_seen() -> None:
@@ -72,5 +84,10 @@ def test_session_stub_has_the_teardown_surface_the_served_session_reads() -> Non
     from tests.livestub import session_stub
 
     s = session_stub()
-    assert s.runner.failed is None and hasattr(s.runner.lock, "__enter__") and callable(s.runner.since) and callable(s.runner.mark)
+    assert (
+        s.runner.failed is None
+        and hasattr(s.runner.lock, "__enter__")
+        and callable(s.runner.since)
+        and callable(s.runner.mark)
+    )
     assert callable(s.log.add) and hasattr(s, "machine") and s.host is None

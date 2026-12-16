@@ -166,4 +166,6 @@ def test_a_frame_that_waited_while_the_pipe_was_replaced_is_not_sent_and_is_no_l
     holder.join(2)
     w.join(2)
     assert isinstance(out.get("r"), LinkBusy), out
-    assert new.written == [] and not new.closed, "the frame for the old pipe reached the new one, or the new pipe was dropped"
+    assert new.written == [] and not new.closed, (
+        "the frame for the old pipe reached the new one, or the new pipe was dropped"
+    )

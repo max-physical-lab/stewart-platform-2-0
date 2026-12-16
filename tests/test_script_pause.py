@@ -54,7 +54,9 @@ def test_a_platform_script_pauses_on_its_clock_and_is_still_on_its_home_first():
         t += 0.001
         run.pose(t, None)
     held = run.elapsed(t)
-    assert held - before <= EASE / 2 + 0.01 and held < SCENARIOS["heave"].duration  # the ease's own travel (EASE/2 from full speed to rest)
+    assert (
+        held - before <= EASE / 2 + 0.01 and held < SCENARIOS["heave"].duration
+    )  # the ease's own travel (EASE/2 from full speed to rest)
     run.progress.want = True
     for _ in range(1000):  # a second: the ease back to full speed (EASE) and then full speed
         t += 0.001

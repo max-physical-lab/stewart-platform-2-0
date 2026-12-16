@@ -93,12 +93,18 @@ class Job:
         self.jid, self.argv, self.log, self.cwd = jid, argv, log, cwd
         self.state = "idle"
         self.stage, self.fraction = "", 0.0
-        self.determinate = determinate  # its PROGRESS fractions are measured; False: it prints none (the page says indeterminate)
-        self.tail: deque[str] = deque(maxlen=TAIL)  # its last output lines (not PROGRESS): a failure says what it printed last
+        self.determinate = (
+            determinate  # its PROGRESS fractions are measured; False: it prints none (the page says indeterminate)
+        )
+        self.tail: deque[str] = deque(
+            maxlen=TAIL
+        )  # its last output lines (not PROGRESS): a failure says what it printed last
         self.proc: subprocess.Popen | None = None
         self.started = 0.0
         self.stopped = False
-        self.rev_before: int | None = None  # the calibration file's rev when the job started (what a Stop reports as written)
+        self.rev_before: int | None = (
+            None  # the calibration file's rev when the job started (what a Stop reports as written)
+        )
         self._lock = threading.Lock()  # the reader's final state and Stop's decision are one at a time
 
     def _failed(self, why: str) -> str:
@@ -112,7 +118,14 @@ class Job:
         # passes the environment on (exec env ... "$@")
         env = {**os.environ, "SP2_CAL_HUB": str(os.getpid())}
         self.proc = subprocess.Popen(
-            self.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, text=True, errors="replace", cwd=self.cwd, env=env
+            self.argv,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+            text=True,
+            errors="replace",
+            cwd=self.cwd,
+            env=env,
         )  # (a non-UTF-8 byte is a U+FFFD, not a dead reader)
         self.state, self.started = "running", time.monotonic()
         threading.Thread(target=self._read, args=(f,), daemon=True, name=f"caljob-{self.jid}").start()
@@ -147,19 +160,32 @@ class Job:
         exited on its own keeps the state it ended in (a Stop after the end is no Stop of this job). -> the report for the page (stop_report:
         which job, at what stage, what the calibration file took), or None: no job was stopped."""
         with self._lock:
-            if self.stopped or self.proc is None or self.state != "running" or self.proc.poll() is not None:  # (a second Stop: already reported)
+            if (
+                self.stopped or self.proc is None or self.state != "running" or self.proc.poll() is not None
+            ):  # (a second Stop: already reported)
                 return None
             self.stopped = True
         kill_group(self.proc.pid)  # (the reader thread reaps the leader)
         now = _rev()
         written = now is not None and now != self.rev_before
-        wrote = f"the calibration file took rev {self.rev_before} -> {now}" if written else "nothing was written to the calibration file"
+        wrote = (
+            f"the calibration file took rev {self.rev_before} -> {now}"
+            if written
+            else "nothing was written to the calibration file"
+        )
         at = f"at {self.stage} {self.fraction:.0%}" if self.stage else "before its first stage"
         text = f"calibration job {self.jid} ({' '.join(self.argv[-2:])}) stopped {at}: {wrote}"
         return stop_report(self.jid, self.stage, self.fraction, written, self.rev_before, now, text)
 
     def view(self) -> dict:
-        return {"jid": self.jid, "state": self.state, "stage": self.stage, "fraction": self.fraction, "log": str(self.log), "determinate": self.determinate}
+        return {
+            "jid": self.jid,
+            "state": self.state,
+            "stage": self.stage,
+            "fraction": self.fraction,
+            "log": str(self.log),
+            "determinate": self.determinate,
+        }
 
 
 class Jobs:
@@ -220,10 +246,26 @@ def stop() -> tuple[dict | None, dict | None]:
     return (LENS.view() if lens else job_view()), report
 
 
-def stop_report(jid: str, stage: str, fraction: float | None, written: bool, rev_before: int | None, rev_after: int | None, text: str) -> dict:
+def stop_report(
+    jid: str,
+    stage: str,
+    fraction: float | None,
+    written: bool,
+    rev_before: int | None,
+    rev_after: int | None,
+    text: str,
+) -> dict:
     """What a Stop reports (round 18 #213; the page's line is built from these fields, not from the text): the job, its stage (None before
     the first), the calibration file's rev before and after, whether it was written, and the words for the log."""
-    return {"job": jid, "stage": stage or None, "fraction": fraction, "written": written, "rev_before": rev_before, "rev_after": rev_after, "text": text}
+    return {
+        "job": jid,
+        "stage": stage or None,
+        "fraction": fraction,
+        "written": written,
+        "rev_before": rev_before,
+        "rev_after": rev_after,
+        "text": text,
+    }
 
 
 def cancel_report() -> dict | None:
@@ -252,7 +294,10 @@ FIT_ARGS = {
     "stickers": ("host.cal.stickerfit", "--write"),
 }
 FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; a measured value should replace this one)
-PROGRESS_FITS = ("selfcal", "baseline")  # the fits that print PROGRESS (lens is one solve: its progress is indeterminate)
+PROGRESS_FITS = (
+    "selfcal",
+    "baseline",
+)  # the fits that print PROGRESS (lens is one solve: its progress is indeterminate)
 JOBS = Jobs()
 
 

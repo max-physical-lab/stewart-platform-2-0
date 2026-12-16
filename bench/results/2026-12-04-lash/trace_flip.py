@@ -44,9 +44,15 @@ def main(pert: str, index: int) -> None:
         m, _ = scenarios.run(case, ball, camera=cam, seed=index, perturb=parse(pert))
     finally:
         simtrial.Trial.run = orig
-    joints = np.degrees(np.concatenate([lg["joints"] for lg in store])[:, :, 0])  # (rows, 6): each leg's crank (joints: rows × legs × 6)
-    t = np.concatenate([lg["t"] + lg.get("t0", 0.0) for lg in store])  # (scenarios.run shifts the last call's t to its start)
-    print(f"{pert} trial {index} case {case['kind']} ball {ball}: rows {len(t)}, lost {m['lost']}, settle {m['settle']}")
+    joints = np.degrees(
+        np.concatenate([lg["joints"] for lg in store])[:, :, 0]
+    )  # (rows, 6): each leg's crank (joints: rows × legs × 6)
+    t = np.concatenate(
+        [lg["t"] + lg.get("t0", 0.0) for lg in store]
+    )  # (scenarios.run shifts the last call's t to its start)
+    print(
+        f"{pert} trial {index} case {case['kind']} ball {ball}: rows {len(t)}, lost {m['lost']}, settle {m['settle']}"
+    )
     print("row0 crank deg:", np.round(joints[0], 2).tolist())
     n0 = len(store[0]["t"])  # rows of the warmup call (its end is the disturbance's start)
     print("crank at warmup end (deg):", np.round(joints[n0 - 1], 2).tolist())
@@ -58,7 +64,9 @@ def main(pert: str, index: int) -> None:
         k = np.flatnonzero(d > JUMP)
         if k.size:
             i = k[0]
-            print(f"leg {leg}: first jump {d[i]:.1f} deg at t={t[i + 1]:.4f} s row {i + 1}: {joints[i, leg]:.2f} -> {joints[i + 1, leg]:.2f}")
+            print(
+                f"leg {leg}: first jump {d[i]:.1f} deg at t={t[i + 1]:.4f} s row {i + 1}: {joints[i, leg]:.2f} -> {joints[i + 1, leg]:.2f}"
+            )
         else:
             print(f"leg {leg}: no jump over {JUMP} deg")
 

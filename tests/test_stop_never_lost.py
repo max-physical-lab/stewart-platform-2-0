@@ -29,7 +29,9 @@ def _served(monkeypatch, emit=None, body=None, stop=None):
         return None
 
     live: Any = double_live(emit or frames.append, body={"run_command": run, **(body or {})}, stop=stop)
-    live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset())
+    live.policy = SimpleNamespace(
+        key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset()
+    )
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
     live.session = session_stub(host=SimpleNamespace(trim_frozen=False), machine=None)
     live.vision = SimpleNamespace(set_follow=lambda on, *a: None)
@@ -114,12 +116,18 @@ def test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_retu
 
     live, frames, sent = _served(monkeypatch, emit=broken_emit)
     drive = {"type": "power", "action": "enable"}
-    live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset({"power"}))
-    live.inbox = SimpleNamespace(put=lambda page, msg: [(2, drive, "dropped: a Stop came after it")], empty=lambda: True)
+    live.policy = SimpleNamespace(
+        key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset({"power"})
+    )
+    live.inbox = SimpleNamespace(
+        put=lambda page, msg: [(2, drive, "dropped: a Stop came after it")], empty=lambda: True
+    )
     assert live.command(STOP, page=1) is True, "the Stop's command raised instead of going on"
     _settle(live)
     _assert_never_lost(live, frames, sent, told=False)
-    assert live.stops.admit("later", "drive-key", False, drive, frozenset({"power"})) is None, "a later drive is refused: a token leaked"
+    assert live.stops.admit("later", "drive-key", False, drive, frozenset({"power"})) is None, (
+        "a later drive is refused: a token leaked"
+    )
 
 
 def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told_stop(monkeypatch):
@@ -147,7 +155,10 @@ def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told
         host=SimpleNamespace(mode=object(), trim_frozen=False),
         machine=None,
     )
-    live.started_by, live.lease = 1, SimpleNamespace(holder=2)  # a page no longer leads a non-Hold mode: the watchdog holds it
+    live.started_by, live.lease = (
+        1,
+        SimpleNamespace(holder=2),
+    )  # a page no longer leads a non-Hold mode: the watchdog holds it
 
     def boom(*a, **k):
         raise RuntimeError("hold broke")

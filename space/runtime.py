@@ -52,7 +52,13 @@ from space.space import FAST, Meshes
 from space.space import Space as _Space
 from space.space import space_signature
 
-INPUTS = ("model.glb", "catalog.json", "rig.json", "joint_limits.json", "clearance.npz")  # what the engine is built from
+INPUTS = (
+    "model.glb",
+    "catalog.json",
+    "rig.json",
+    "joint_limits.json",
+    "clearance.npz",
+)  # what the engine is built from
 
 
 class SpaceError(RuntimeError):
@@ -227,14 +233,24 @@ class Space:
             P = self._platform()
             if start is not None:
                 P.restore(start)
-            if meshes == FAST and rows.ndim == 2 and rows.shape[1] == 6 and len(rows) >= MIN_POSES and np.isfinite(rows).all():
+            if (
+                meshes == FAST
+                and rows.ndim == 2
+                and rows.shape[1] == 6
+                and len(rows) >= MIN_POSES
+                and np.isfinite(rows).all()
+            ):
                 batch = Batch.of(self.sp)
                 if batch is not None:
                     s0 = P.save()
                     try:
                         return CoverWalk(self.sp, P, rows, cancelled, progress).run()
                     except Disagrees as e:
-                        warnings.warn(f"the batched walk disagreed with check ({e}): walked pose by pose", RuntimeWarning, stacklevel=2)
+                        warnings.warn(
+                            f"the batched walk disagreed with check ({e}): walked pose by pose",
+                            RuntimeWarning,
+                            stacklevel=2,
+                        )
                         P.restore(s0)
             for i, pose in enumerate(rows):
                 if progress is not None:
@@ -264,12 +280,18 @@ class Space:
                 return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
             rep = coll.check(st := coll.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
             joints = limits.violations(r.q, partners=False)
-            pairs: list[Pair] = [{"a": c["a"], "b": c["b"], "d": -coll.depth(st, c["a"], c["b"]), "slack": c["slack"]} for c in rep["collisions"]]
+            pairs: list[Pair] = [
+                {"a": c["a"], "b": c["b"], "d": -coll.depth(st, c["a"], c["b"]), "slack": c["slack"]}
+                for c in rep["collisions"]
+            ]
         near: list[Pair] = [{"a": n["a"], "b": n["b"], "d": float(n["d"]), "slack": n["slack"]} for n in rep["near"]]
         pairs += near
         out: Report = {
             "pairs": pairs,
-            "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"]), "a": j["a"], "b": j["b"]} for j in joints],
+            "joints": [
+                {"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"]), "a": j["a"], "b": j["b"]}
+                for j in joints
+            ],
         }
         return out
 

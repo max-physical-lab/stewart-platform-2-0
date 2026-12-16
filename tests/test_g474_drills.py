@@ -12,7 +12,10 @@ import pytest
 
 G474 = Path(__file__).resolve().parent.parent / "firmware" / "g474"
 DRILLS = (("src/usb_link.c", "MPO_WORD", "HAL_PROF"), ("src/hal_can_irq.c", "(void)said;", "HAL_ERRCB_UNGATED"))
-TEST_ENVS = {"HAL_PROF": {"drg_st10_prof", "drg_st10_prof_ungated", "drg_st10_trace", "drg_st10_trace_ctl"}, "HAL_ERRCB_UNGATED": {"drg_st10_prof_ungated"}}
+TEST_ENVS = {
+    "HAL_PROF": {"drg_st10_prof", "drg_st10_prof_ungated", "drg_st10_trace", "drg_st10_trace_ctl"},
+    "HAL_ERRCB_UNGATED": {"drg_st10_prof_ungated"},
+}
 
 
 def guarded(text: str, needle: str, macro: str) -> bool:
@@ -49,8 +52,12 @@ def findings(g474: Path) -> list[str]:
             if re.search(rf"-D{macro}\b", body) and name not in allowed:
                 bad.append(f"env {name} defines {macro}: only {sorted(allowed)} may")
     for macro, allowed in TEST_ENVS.items():
-        if macro == "HAL_ERRCB_UNGATED" and not (allowed <= set(envs) and "extends = env:drg_st10_prof" in envs["drg_st10_prof_ungated"]):
-            bad.append("env drg_st10_prof_ungated is missing or does not extend drg_st10_prof (B arm = A arm but the callback)")
+        if macro == "HAL_ERRCB_UNGATED" and not (
+            allowed <= set(envs) and "extends = env:drg_st10_prof" in envs["drg_st10_prof_ungated"]
+        ):
+            bad.append(
+                "env drg_st10_prof_ungated is missing or does not extend drg_st10_prof (B arm = A arm but the callback)"
+            )
     return bad
 
 
@@ -91,5 +98,9 @@ def test_the_ungated_callback_outside_its_macro_is_caught(copy: Path) -> None:
 
 
 def test_a_production_env_that_defines_a_drill_macro_is_caught(copy: Path) -> None:
-    mutate(copy / "platformio.ini", "[env:drg_st10]\nplatform", "[env:drg_st10]\nbuild_flags = -DHAL_ERRCB_UNGATED=1\nplatform")
+    mutate(
+        copy / "platformio.ini",
+        "[env:drg_st10]\nplatform",
+        "[env:drg_st10]\nbuild_flags = -DHAL_ERRCB_UNGATED=1\nplatform",
+    )
     assert any("env drg_st10 defines HAL_ERRCB_UNGATED" in f for f in findings(copy))

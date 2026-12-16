@@ -73,7 +73,11 @@ class AppAdapter(A.AppC):
         st, s = self.status(t), m.status
         assert wire.STATES.index(s.state) == st["state"] and [A.DRIVE_C[d] for d in s.drives] == st["drives"]
         assert s.clearable == st["clearable"] and s.fault == (st["fault"] if st["has_fault"] else None)
-        for got, want, tol in ((s.t, st["t"], 1e-6), (s.q, q32(st["q"]), 0.0), (np.array([s.now, s.off]), np.array([st["now"], st["off"]]), 1e-6)):
+        for got, want, tol in (
+            (s.t, st["t"], 1e-6),
+            (s.q, q32(st["q"]), 0.0),
+            (np.array([s.now, s.off]), np.array([st["now"], st["off"]]), 1e-6),
+        ):
             assert np.allclose(got, want, atol=tol, rtol=0, equal_nan=True), (got, want)
         assert m.fw == 0xC0DE and m.cfg == self.cfg_crc and m.qok == st["qok"]
         assert m.tgt == int(self.count(2)) & 0xFFFF and m.ack == self.ack, (m.tgt, m.ack)

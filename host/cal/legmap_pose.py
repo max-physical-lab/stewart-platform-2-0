@@ -20,7 +20,9 @@ from . import camnoise
 
 SIGMA_RAD = camnoise.SIGMA_STILL_RAD  # the measured one still's crank sd (host/cal/camnoise.py): 0.16°
 MARGIN_SIGMA = 6.0  # the probe's crank changes are this many camera-crank sigmas apart at least
-MARGIN_MIN = 2.0  # cost units (sum of |dq| errors / sigma): below this the best and second-best matches are not separated
+MARGIN_MIN = (
+    2.0  # cost units (sum of |dq| errors / sigma): below this the best and second-best matches are not separated
+)
 BOUND_MM, BOUND_DEG = 4, 3  # the probe's offsets stay inside these (well inside the workspace: the IK closes)
 PROBE_OFFSETS = np.array(
     [  # pose offsets (mm, deg) from home, tried in order: `search()`'s best and its mirror (x, roll... signs) on the
@@ -68,7 +70,9 @@ def search(ik, home, sigma_rad: float = SIGMA_RAD, top: int = 8) -> list[tuple[f
             dq = dq_of(ik, home + off, home)
         except (ValueError, RuntimeError):
             continue
-        out.append((float(np.abs(dq[:, None] - dq[None, :])[np.triu_indices(6, 1)].min() / sigma_rad), [float(x) for x in off]))
+        out.append(
+            (float(np.abs(dq[:, None] - dq[None, :])[np.triu_indices(6, 1)].min() / sigma_rad), [float(x) for x in off])
+        )
     return sorted(out, reverse=True)[:top]
 
 

@@ -11,11 +11,31 @@ import json
 from vision.intrinsics import LENS_GOOD, Intrinsics
 
 TWIN_YAW_DEG = 5.0  # a board yawed more than this from where it was screwed down is the twin's case
-ACTOR = {"lens": "boardcal:lens", "selfcal": "boardcal:selfcal", "model": "skipwatch:baseline", "import": "import:skip-baseline"}
-PARAMS = ("eye_x", "eye_y", "eye_z", "turn_x", "turn_y", "turn_z", "place_x", "place_y", "place_yaw", "scale")  # boardcal's p[:10]
+ACTOR = {
+    "lens": "boardcal:lens",
+    "selfcal": "boardcal:selfcal",
+    "model": "skipwatch:baseline",
+    "import": "import:skip-baseline",
+}
+PARAMS = (
+    "eye_x",
+    "eye_y",
+    "eye_z",
+    "turn_x",
+    "turn_y",
+    "turn_z",
+    "place_x",
+    "place_y",
+    "place_yaw",
+    "scale",
+)  # boardcal's p[:10]
 
 
-FLATS = (0.0, 120.0, -120.0)  # deg: a mounted board's yaw on the plate, by construction (its six Ø6 holes on the mounts' screw heads put
+FLATS = (
+    0.0,
+    120.0,
+    -120.0,
+)  # deg: a mounted board's yaw on the plate, by construction (its six Ø6 holes on the mounts' screw heads put
 # x, y at 0 within the holes' 0.25 mm; which of the plate's three flats it was put on by is not known)
 
 
@@ -45,13 +65,24 @@ def canonical(obj) -> str:
 
 def lens_sha(intr: Intrinsics) -> str:
     """sha256 of the canonical {K, dist, size, through_cover}: the lens the fit used, whatever else the section says."""
-    doc = {"K": intr.K.tolist(), "dist": intr.dist.ravel().tolist(), "size": list(intr.size), "through_cover": bool(intr.through_cover)}
+    doc = {
+        "K": intr.K.tolist(),
+        "dist": intr.dist.ravel().tolist(),
+        "size": list(intr.size),
+        "through_cover": bool(intr.through_cover),
+    }
     return hashlib.sha256(canonical(doc).encode()).hexdigest()
 
 
 def lens_section(intr: Intrinsics, rec: str, at: str) -> dict:
     """The `lens` section: good iff rms <= LENS_GOOD."""
-    return {**intr.to_json(), "quality": "good" if intr.rms <= LENS_GOOD else "warn", "sha": lens_sha(intr), "rec": rec, "at": at}
+    return {
+        **intr.to_json(),
+        "quality": "good" if intr.rms <= LENS_GOOD else "warn",
+        "sha": lens_sha(intr),
+        "rec": rec,
+        "at": at,
+    }
 
 
 def lens_of(doc: dict) -> Intrinsics:
@@ -74,7 +105,19 @@ def params_of(p) -> dict:
 
 
 def selfcal_sections(
-    p, sd, rms: float, per: list[float], stills: int, recs: list[str], z_rad, z_sd_rad, lens_sha_: str, rig_sha: str, basis: dict, noise_px: float, at: str
+    p,
+    sd,
+    rms: float,
+    per: list[float],
+    stills: int,
+    recs: list[str],
+    z_rad,
+    z_sd_rad,
+    lens_sha_: str,
+    rig_sha: str,
+    basis: dict,
+    noise_px: float,
+    at: str,
 ) -> tuple[dict, dict]:
     """(board.selfcal, board.zero_proposal): the camera, the board and the zeros, from one fit over every given recording."""
     params = params_of(p[:10])
@@ -115,7 +158,9 @@ def set_lens(doc: dict, lens: dict, step: dict) -> None:
 def set_selfcal(doc: dict, selfcal: dict, proposal: dict, target: dict, step: dict) -> None:
     board = doc.setdefault("board", {})
     board["target"], board["selfcal"], board["zero_proposal"] = target, selfcal, proposal
-    if isinstance(board.get("model"), dict):  # a model fitted before this selfcal no longer matches the camera it was for
+    if isinstance(
+        board.get("model"), dict
+    ):  # a model fitted before this selfcal no longer matches the camera it was for
         board["model"]["stale"] = f"selfcal@rev {int(doc.get('rev', 0)) + 1}"
     doc.setdefault("steps", {})["board"] = step
 

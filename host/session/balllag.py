@@ -28,12 +28,16 @@ def signature() -> list:
 
 def build() -> None:
     lags = measure()
-    durable.replace_file(OUT, json.dumps(lags, indent=1, sort_keys=True).encode() + b"\n", fullsync=False)  # a product: `npm run lag` regenerates it
+    durable.replace_file(
+        OUT, json.dumps(lags, indent=1, sort_keys=True).encode() + b"\n", fullsync=False
+    )  # a product: `npm run lag` regenerates it
 
 
 def main() -> None:
     kept.make("ball_lag.json", [OUT], signature, build)
-    provenance.record("ball_lag.json", "host.session.balllag", "npm run lag", ["host/session/balllag.py"], FILES, lag_terms())
+    provenance.record(
+        "ball_lag.json", "host.session.balllag", "npm run lag", ["host/session/balllag.py"], FILES, lag_terms()
+    )
 
 
 if __name__ == "__main__":

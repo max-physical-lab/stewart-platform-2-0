@@ -38,7 +38,9 @@ def test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply():
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))
             await until(lambda: enable.entered)  # the command thread is inside it now
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
-            r = await next_msg(a, "refused", has="stop")  # (the cold machine is off: the G474 refuses a stop; the answer is the proof it ran)
+            r = await next_msg(
+                a, "refused", has="stop"
+            )  # (the cold machine is off: the G474 refuses a stop; the answer is the proof it ran)
             # order, not speed: the stop was answered while the enable is still inside its wait. Queued behind it, the stop would
             # be answered only after the enable had exited.
             assert not enable.exited.is_set() and r["re"] == "power"
@@ -99,13 +101,19 @@ def test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop()
             def boom():
                 raise RuntimeError("the inbox broke")
 
-            live.inbox.empty = boom  # the command thread's loop, outside a command: nothing catches it there but the guard
+            live.inbox.empty = (
+                boom  # the command thread's loop, outside a command: nothing catches it there but the guard
+            )
             live.wake()
             e = await next_msg(ws, "error", fatal=True)
             assert "command thread died" in e["message"] and "RuntimeError" in e["message"]
-            await until(lambda: live.closed and not live.thread.is_alive() and not ticking(live))  # closed now, not at the next page
+            await until(
+                lambda: live.closed and not live.thread.is_alive() and not ticking(live)
+            )  # closed now, not at the next page
             assert live.fatal and not ticking(live)
-            with pytest.raises(RuntimeError, match="host died"):  # a page joining now is told so (the hub answers it fatally), not given a hello and silence
+            with pytest.raises(
+                RuntimeError, match="host died"
+            ):  # a page joining now is told so (the hub answers it fatally), not given a hello and silence
                 live.hello()
             await ws.close()
 
@@ -148,11 +156,15 @@ def test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it():
     async def go():
         async with emu_server() as (c, hub, live):
             a, me = await _claimed(c, hub)
-            enable = SlowEnable(live.session.machine, secs=0.8)  # taken off the queue, not yet written, when the Stop comes
+            enable = SlowEnable(
+                live.session.machine, secs=0.8
+            )  # taken off the queue, not yet written, when the Stop comes
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))
             await until(lambda: enable.entered)
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
-            await until(lambda: len(enable.calls) == 3, 5)  # the Enable, the Stop, and the Stop said again once the Enable is past it
+            await until(
+                lambda: len(enable.calls) == 3, 5
+            )  # the Enable, the Stop, and the Stop said again once the Enable is past it
             await asyncio.sleep(0.3)
             assert enable.calls == ["enable", "stop", "stop"] and isinstance(live.session.host.mode, Hold)
             await a.close()
@@ -175,7 +187,9 @@ def test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer():
             for w in others:  # both wait for the run after the in-flight one: one send for the two
                 await w.send_str(json.dumps({"type": "power", "action": "stop"}))
             for w in (a, *others):
-                await next_msg(w, "refused", has="stop")  # the cold machine's refusal, said to each (a page is never left waiting)
+                await next_msg(
+                    w, "refused", has="stop"
+                )  # the cold machine's refusal, said to each (a page is never left waiting)
             assert stop.calls == ["stop", "stop"]
             for w in (a, *others):
                 await w.close()
@@ -217,7 +231,9 @@ def test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up(monkeypatch)
             ws = await c.ws_connect("/ws")
             await next_msg(ws, "hello")
             await until(lambda: live.late_frames >= 2, 20)
-            f = await frame_where(ws, lambda m: m["host"]["late_frames"] >= 2, 20)  # (the frames queued meanwhile are from before: realws.frame_where)
+            f = await frame_where(
+                ws, lambda m: m["host"]["late_frames"] >= 2, 20
+            )  # (the frames queued meanwhile are from before: realws.frame_where)
             assert isinstance(f["host"]["late_frames"], int)
             await ws.close()
 

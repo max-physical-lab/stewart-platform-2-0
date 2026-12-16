@@ -28,10 +28,16 @@ import numpy as np
 
 from core.peak import parabola_vertex
 
-LO, HI, STEP = -0.02, 0.15, 2e-4  # s: the grid (the arrival is never before its exposure: τ ≥ 0 in practice; the grid allows a little less)
+LO, HI, STEP = (
+    -0.02,
+    0.15,
+    2e-4,
+)  # s: the grid (the arrival is never before its exposure: τ ≥ 0 in practice; the grid allows a little less)
 MIN_ROWS = 30  # rows (each with every leg's reading) for an estimate
 MIN_EXCITE = 0.05  # rad/s rms: the encoders' velocity must change this much over the rows (constant velocity: τ is not observable)
-MAX_RMS = math.radians(1.0)  # rad: above this, one delay does not explain the rows (good fits left 0.1-0.46°; one at 4.2° was 48 ms off, #1056)
+MAX_RMS = math.radians(
+    1.0
+)  # rad: above this, one delay does not explain the rows (good fits left 0.1-0.46°; one at 4.2° was 48 ms off, #1056)
 
 
 @dataclass(frozen=True)
@@ -40,7 +46,9 @@ class Lag:
     why: str | None
     tau: float = math.nan  # s: the exposure is this long before the host's arrival of the frame
     sd: float = math.nan  # s, 1σ (from the curvature of the sum of squares)
-    rms_rad: float = math.nan  # the residual's rms after each leg's constant (rad): the model's noise and the motion's fit
+    rms_rad: float = (
+        math.nan
+    )  # the residual's rms after each leg's constant (rad): the model's noise and the motion's fit
     excitation: float = math.nan  # rad/s rms of the encoder velocity's deviation from its mean over the rows
     n: int = 0  # rows used
     grid_min: float = math.nan  # s: the grid's minimum, the parabola's start (edge: refused)
@@ -49,7 +57,14 @@ class Lag:
         return {k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in self.__dict__.items()}
 
 
-def estimate(t_recv, theta, read_at: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]], lo: float = LO, hi: float = HI, step: float = STEP) -> Lag:
+def estimate(
+    t_recv,
+    theta,
+    read_at: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]],
+    lo: float = LO,
+    hi: float = HI,
+    step: float = STEP,
+) -> Lag:
     """τ from the rows: t_recv (N,) host s, theta (N, legs) rad the camera's crank angles, read_at(ts) -> (q, v) the encoders' history
     (host/link/readhist.py ReadHistory.at): NaN where it has no trusted pair. Rows the encoders cannot cover at every grid τ are dropped."""
     t_recv, theta = np.asarray(t_recv, float).reshape(-1), np.asarray(theta, float)
@@ -63,7 +78,11 @@ def estimate(t_recv, theta, read_at: Callable[[np.ndarray], tuple[np.ndarray, np
     ok_rows = np.isfinite(Q).all(axis=(0, 2)) & np.isfinite(theta).all(axis=1)
     n = int(ok_rows.sum())
     if n < MIN_ROWS:
-        return Lag(False, f"{n} rows the encoders cover at every τ (need {MIN_ROWS}): the cranks must move while the camera watches", n=n)
+        return Lag(
+            False,
+            f"{n} rows the encoders cover at every τ (need {MIN_ROWS}): the cranks must move while the camera watches",
+            n=n,
+        )
     Q, V, th = Q[:, ok_rows], V[:, ok_rows], theta[ok_rows]
     dv = V.mean(axis=0)  # (N, legs): the encoders' velocity over the rows (τ barely moves it)
     dv = dv - dv.mean(axis=0, keepdims=True)
@@ -83,7 +102,11 @@ def estimate(t_recv, theta, read_at: Callable[[np.ndarray], tuple[np.ndarray, np
     v = parabola_vertex(sse, k)
     if v is None:
         edge = k == 0 or k == len(grid) - 1
-        why = f"the best τ is at the edge of [{lo:g}, {hi:g}] s: widen the grid or check the clocks" if edge else "the sum of squares has no minimum here"
+        why = (
+            f"the best τ is at the edge of [{lo:g}, {hi:g}] s: widen the grid or check the clocks"
+            if edge
+            else "the sum of squares has no minimum here"
+        )
         return Lag(False, why, n=n, grid_min=float(grid[k]), excitation=excitation)
     tau = float(grid[k] + step * v)
     curv = (sse[k - 1] - 2 * sse[k] + sse[k + 1]) / step**2  # d²SSE/dτ²

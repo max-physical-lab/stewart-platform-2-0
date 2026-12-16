@@ -14,18 +14,24 @@ def test_a_new_complexity_offender_is_named():
 
 def test_a_raised_complexity_is_named_and_a_shrunk_one_passes():
     base = ag.parse("json", '{"a.py::f": {"cc": 18, "stmts": 54}}')
-    assert ag.compare(base, ag.parse("json", '{"a.py::f": {"cc": 19, "stmts": 54}}')) == ["a.py::f / cc raised: 18 -> 19"]
+    assert ag.compare(base, ag.parse("json", '{"a.py::f": {"cc": 19, "stmts": 54}}')) == [
+        "a.py::f / cc raised: 18 -> 19"
+    ]
     assert ag.compare(base, ag.parse("json", '{"a.py::f": {"cc": 17, "stmts": 50}}')) == []
 
 
 def test_a_zero_allowance_raised_is_named():
     base = ag.parse("json", '{"a.py::f": {"cc": 18, "stmts": 0}}')
-    assert ag.compare(base, ag.parse("json", '{"a.py::f": {"cc": 18, "stmts": 51}}')) == ["a.py::f / stmts raised: 0 -> 51"]
+    assert ag.compare(base, ag.parse("json", '{"a.py::f": {"cc": 18, "stmts": 51}}')) == [
+        "a.py::f / stmts raised: 0 -> 51"
+    ]
 
 
 def test_an_eslint_suppression_count_is_a_nested_leaf():
     base = ag.parse("json", '{"web/a.js": {"complexity": {"count": 1}}}')
-    assert ag.compare(base, ag.parse("json", '{"web/a.js": {"complexity": {"count": 2}}}')) == ["web/a.js / complexity / count raised: 1 -> 2"]
+    assert ag.compare(base, ag.parse("json", '{"web/a.js": {"complexity": {"count": 2}}}')) == [
+        "web/a.js / complexity / count raised: 1 -> 2"
+    ]
     assert ag.compare(base, ag.parse("json", '{"web/a.js": {"max-lines-per-function": {"count": 1}}}')) == [
         "new allowance web/a.js / max-lines-per-function / count = 1"
     ]
@@ -41,7 +47,9 @@ def test_a_new_lizard_function_is_named_and_a_removed_one_passes():
 def test_a_python_allowed_dict_raised_or_new_is_named():
     base = ag.parse("python", 'ALLOWED = {"a.py": 1}\n')
     assert ag.compare(base, ag.parse("python", 'ALLOWED = {"a.py": 2}\n')) == ["a.py raised: 1 -> 2"]
-    assert ag.compare(base, ag.parse("python", 'ALLOWED: dict[str, int] = {"a.py": 1, "b.py": 1}\n')) == ["new allowance b.py = 1"]
+    assert ag.compare(base, ag.parse("python", 'ALLOWED: dict[str, int] = {"a.py": 1, "b.py": 1}\n')) == [
+        "new allowance b.py = 1"
+    ]
     assert ag.compare(base, ag.parse("python", 'ALLOWED: dict[str, int] = {"a.py": 0}\n')) == []
 
 

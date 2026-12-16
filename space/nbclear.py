@@ -33,7 +33,11 @@ def _mul(A, B, R):
 @njit(inline="always")
 def _app(A, x0, x1, x2, t0, t1, t2):
     """A·x + t (tuples)."""
-    return (A[0, 0] * x0 + A[0, 1] * x1 + A[0, 2] * x2 + t0, A[1, 0] * x0 + A[1, 1] * x1 + A[1, 2] * x2 + t1, A[2, 0] * x0 + A[2, 1] * x1 + A[2, 2] * x2 + t2)
+    return (
+        A[0, 0] * x0 + A[0, 1] * x1 + A[0, 2] * x2 + t0,
+        A[1, 0] * x0 + A[1, 1] * x1 + A[1, 2] * x2 + t1,
+        A[2, 0] * x0 + A[2, 1] * x1 + A[2, 2] * x2 + t2,
+    )
 
 
 @njit()

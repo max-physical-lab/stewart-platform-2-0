@@ -62,7 +62,11 @@ fma: Callable[[float, float, float], float] = _fma_intrinsic  # pyright: ignore[
 
 # inputs are read-only types: a read-only array (a frozen constant) is accepted as numpy accepted it
 F = "float64"
-FV, FM, IV = "Array(float64, 1, 'C', readonly=True)", "Array(float64, 2, 'C', readonly=True)", "Array(int64, 1, 'C', readonly=True)"
+FV, FM, IV = (
+    "Array(float64, 1, 'C', readonly=True)",
+    "Array(float64, 2, 'C', readonly=True)",
+    "Array(int64, 1, 'C', readonly=True)",
+)
 
 
 @_njit(cache=True, error_model="numpy", inline="always")
@@ -87,7 +91,17 @@ def rpy_matrix(roll, pitch, yaw):
     sr, cr = _sincos(roll * DEG)
     sp, cp = _sincos(pitch * DEG)
     sy, cy = _sincos(yaw * DEG)
-    return (cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr, sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr, -sp, cp * sr, cp * cr)
+    return (
+        cy * cp,
+        cy * sp * sr - sy * cr,
+        cy * sp * cr + sy * sr,
+        sy * cp,
+        sy * sp * sr + cy * cr,
+        sy * sp * cr - cy * sr,
+        -sp,
+        cp * sr,
+        cp * cr,
+    )
 
 
 @_njit(cache=True, error_model="numpy", nogil=True)

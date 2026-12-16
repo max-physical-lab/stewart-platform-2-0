@@ -26,23 +26,32 @@ BUILTIN_USAGE = (
 STATUS_HELP = "the machine as an agent needs it: t (the machine's own clock, s; slower than wall time under load), power and its way back, mode, busy (a motion is under way; `mode` alone keeps naming the last one), pose [x y z mm, roll pitch yaw deg, in the base's (encoders') frame], home, level [roll, pitch] deg that makes the plate level to gravity (command these as roll, pitch for a level plate; only `balance` adds them itself; [0, 0] also where none is measured; level_why: why a stored one is not applied), driver (the lease holder's session number, null = nobody), lease (only while another page holds it: who it is, what it runs and the way past it), drives (only when they differ: one per leg 0-5), what is under way"
 
 
-ZSH_NOTE = (
-    'zsh does not split a variable into words: keep this client in a function, `h() { uv run python -m host.client --hub HUB "$@"; }`, not in `H="..."; $H`'
-)
+ZSH_NOTE = 'zsh does not split a variable into words: keep this client in a function, `h() { uv run python -m host.client --hub HUB "$@"; }`, not in `H="..."; $H`'
 NOTES = f"`<command> --help`: its flags and meaning (`--full`: all of it). A command claims by itself; its reply says the state after. {ZSH_NOTE}"
 
 
 # what `verbs` says in full, by (type, action): the commands a task is made of, each with what its `--help` was asked for (agentbench 12-14: an agent
 # read `--help` and the state before acting). tests/test_client_hub.py holds every word and flag to the verb row.
 EVERYDAY: dict[tuple[str, str | None], str] = {
-    ("mode", None): "mode balance --secs S [--at X,Y] [--record ID]  (a timed trial, the ball on the plate first: `sense` says; mode idle stops it)",
-    ("move", None): "move --target x,y,z,roll,pitch,yaw|home [--speed S] [--dry]  (moves unless --dry; an absolute pose, home's z included)",
-    ("routines", "compile"): "routines compile GEN --params JSON|FILE|k=v [--tol MM] [--save NAME]  (predicts the tracking error per segment; `--help`: GEN)",
+    (
+        "mode",
+        None,
+    ): "mode balance --secs S [--at X,Y] [--record ID]  (a timed trial, the ball on the plate first: `sense` says; mode idle stops it)",
+    (
+        "move",
+        None,
+    ): "move --target x,y,z,roll,pitch,yaw|home [--speed S] [--dry]  (moves unless --dry; an absolute pose, home's z included)",
+    (
+        "routines",
+        "compile",
+    ): "routines compile GEN --params JSON|FILE|k=v [--tol MM] [--save NAME]  (predicts the tracking error per segment; `--help`: GEN)",
     ("routines", "save"): "routines save NAME --compiled ID",
     ("script", None): "run NAME [--record ID]  (a saved routine, from home; the reply is its score)",
     ("sim", "place"): "sim place xy=X,Y  (put the emulated ball there)",
 }
-BY_HELP = "cal"  # (some forty calibration verbs, the bench owner's: said once by their head, but a stop is always named)
+BY_HELP = (
+    "cal"  # (some forty calibration verbs, the bench owner's: said once by their head, but a stop is always named)
+)
 
 
 def _folded(lines: list[str]) -> str:
@@ -108,7 +117,11 @@ def _takes(p: dict) -> str:
     elif p["kind"] == "enum":
         takes = "|".join(p["choices"])
     else:
-        takes = f"{p['lo']:g}..{p['hi']:g}" + (f" {p['unit']}" if p["unit"] else "") + (" (one, or six)" if p["kind"] == "vec6" else "")
+        takes = (
+            f"{p['lo']:g}..{p['hi']:g}"
+            + (f" {p['unit']}" if p["unit"] else "")
+            + (" (one, or six)" if p["kind"] == "vec6" else "")
+        )
     return f"={_default(p)} [{takes}]"
 
 
@@ -116,10 +129,16 @@ def generators_help() -> str:
     """Every generator and its parameters with their limits and defaults, from the one catalogue (host/routines/generators)."""
     from host.routines.generators import NOTES, catalogue  # lazy: scipy, ~2 s, only when this help is asked
 
-    lines = ["generators (GEN), each parameter as key=default [what it takes]; poses and amplitudes are offsets from home:"]
+    lines = [
+        "generators (GEN), each parameter as key=default [what it takes]; poses and amplitudes are offsets from home:"
+    ]
     for g in catalogue():
         note = NOTES.get(g["name"])
-        lines += [f"  {g['name']}: {g['doc']}", *([f"    {note}"] if note else []), *(f"    {p['key']}{_takes(p)}" for p in g["params"])]
+        lines += [
+            f"  {g['name']}: {g['doc']}",
+            *([f"    {note}"] if note else []),
+            *(f"    {p['key']}{_takes(p)}" for p in g["params"]),
+        ]
     return "\n".join(lines)
 
 
@@ -144,7 +163,9 @@ def listed(row, full: bool) -> dict:
         text = row.summary.split("\n")[0] if isinstance(row, verbs.Verb) else ""
     else:
         text = " ".join((row.cli or "").split()[len(command_words(row.cli or "")) :])
-    return {"help": text.replace("%", "%%")} if text else {}  # (argparse %-formats a `help` string, not a `description`)
+    return (
+        {"help": text.replace("%", "%%")} if text else {}
+    )  # (argparse %-formats a `help` string, not a `description`)
 
 
 def about(row, full: bool) -> dict:
@@ -154,11 +175,15 @@ def about(row, full: bool) -> dict:
         return listed(row, full)
     lines = row.summary.split("\n")  # (a summary with lines keeps them in its own --help; the listing takes the first)
     score = SCORED.get((row.type, row.action))
-    pointer = tracking.BALL_SHORT if row.type == "mode" else SCORE_POINTER  # (a ball trial is judged by these: plain --help names them)
+    pointer = (
+        tracking.BALL_SHORT if row.type == "mode" else SCORE_POINTER
+    )  # (a ball trial is judged by these: plain --help names them)
     epilog = score if full or not score else pointer
     about: dict[str, Any] = {**listed(row, full), "description": row.summary}
     if len(lines) > 1:
-        about["description"] = "\n".join(textwrap.fill(x, 79, subsequent_indent="  " if x.startswith(("-", " ")) else "") for x in lines)
+        about["description"] = "\n".join(
+            textwrap.fill(x, 79, subsequent_indent="  " if x.startswith(("-", " ")) else "") for x in lines
+        )
         about["formatter_class"] = argparse.RawDescriptionHelpFormatter
         epilog = epilog and textwrap.fill(epilog, 79)
     return {**about, **({"epilog": epilog} if epilog else {})}

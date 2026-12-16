@@ -69,7 +69,9 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
     from ..camera.visioncal import VisionCal  # lazy: defers aiohttp/numba
 
     rig = rig_of()
-    judge = judge_worker(rig)  # one lazy child for all (started by the first judgement): a judgement waits at most one Live judge call
+    judge = judge_worker(
+        rig
+    )  # one lazy child for all (started by the first judgement): a judgement waits at most one Live judge call
     try:  # (a failure below closes it: nothing else has started)
         live.vision = VisionCal(live, rig, worker=judge, emulated=live.spec.kind == "emu")
         users: list[Any] = [live.vision]
@@ -79,13 +81,20 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
 
             live.wall = RealWall(live)
             live.companions.append(live.wall)
-            from host.calrun.tiltwatch import TiltWatch  # lazy: defers scipy; the hub's one IMU detector (host/rules/zeroswatch.py, #992, #1033)
+            from host.calrun.tiltwatch import (
+                TiltWatch,
+            )  # lazy: defers scipy; the hub's one IMU detector (host/rules/zeroswatch.py, #992, #1033)
 
             live.tilt = TiltWatch(live)
             live.companions.append(live.tilt)
         else:
-            from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)  # lazy: defers numba
-            from host.calrun import calwrites, trimsettle  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
+            from host.cranklevel.rigengine import (
+                Engine,
+            )  # (the platform's processes do not need the crank rig)  # lazy: defers numba
+            from host.calrun import (
+                calwrites,
+                trimsettle,
+            )  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
 
             live.crank = Engine(
                 live.session,
@@ -95,8 +104,12 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
                 settle=trimsettle.settle_trim,
                 make_run=ScriptRun.for_start,
             )
-            live.crank.on_install = live.stops.thaw_if_no_stop  # the crank drives' install choke (Engine.installed): the Stop's freeze thaws through it
-            live.crank.stop_epoch = lambda: live.stops.admitted_epoch(None)  # the Stop admission the crank Enable checks (round 19 #219)
+            live.crank.on_install = (
+                live.stops.thaw_if_no_stop
+            )  # the crank drives' install choke (Engine.installed): the Stop's freeze thaws through it
+            live.crank.stop_epoch = lambda: live.stops.admitted_epoch(
+                None
+            )  # the Stop admission the crank Enable checks (round 19 #219)
             live.crank.check_stop = live.stops.check
             live.crank.stop_pending = live.stops.pending
             live.companions.append(live.crank)
@@ -125,13 +138,19 @@ def companions(live, spec: machsel.MachineSpec) -> None:
     the wait for the motor power, the served rig's parts (`attach`; the crank-level rig's engine is made when a session is adopted: RealLive.adopt),
     the unplug watch of a device by serial."""
     kind = machsel.rig_kind()
-    live.companions.append(Powerup(live))  # a G474 whose drives give no read stays connected and asks them again (host/served/realpowerup.py)
-    live.companions.append(RateGovernor(live))  # an emulated hub runs its time slower when nobody uses it or it cannot keep up (host/served/emurate.py)
+    live.companions.append(
+        Powerup(live)
+    )  # a G474 whose drives give no read stays connected and asks them again (host/served/realpowerup.py)
+    live.companions.append(
+        RateGovernor(live)
+    )  # an emulated hub runs its time slower when nobody uses it or it cannot keep up (host/served/emurate.py)
     if live.absent and kind == verbs.CRANK:
         live.rig_kind = kind  # (its engine is made for a session: adopt_rig)
     else:
         live.rig_parts = attach(live, kind, str(paths.runs_dir()))
-    if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)
+    if (
+        spec.serial is not None
+    ):  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)
         from .relink import Unplug  # lazy: defers numba
 
         live.companions.append(Unplug(live))
@@ -148,7 +167,16 @@ def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseExce
     rig = rig_of()
     from .relink import cause_of  # lazy: defers numba
 
-    live = RealLive(Session.absent(str(e), cause_of(e), twin=twin), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening, twin=twin)
+    live = RealLive(
+        Session.absent(str(e), cause_of(e), twin=twin),
+        spec,
+        rig,
+        emit,
+        lease,
+        drive(rig, load()[1]["j0"])["ratio"],
+        opening=opening,
+        twin=twin,
+    )
     live.companions.append(Relink(live, spec))
     companions(live, spec)
     return live
@@ -184,13 +212,19 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
 
 def _build(spec: machsel.MachineSpec, opening: Opening, emit, lease, twin: Twin):
     from hw.params import drive  # lazy: keeps host.server startup unchanged
-    from host.session import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process  # lazy: defers coal/mujoco/numba/scipy
+    from host.session import (
+        hostframe,
+    )  # the platform's IK kernels: loaded here, and only by the platform rig's process  # lazy: defers coal/mujoco/numba/scipy
 
-    from .reallive import RealLive  # reallive imports this module: the class is looked up when built  # lazy: breaks import cycle
+    from .reallive import (
+        RealLive,
+    )  # reallive imports this module: the class is looked up when built  # lazy: breaks import cycle
 
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
-    except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (host/served/relink.py)
+    except (
+        machsel.NoDevice
+    ) as e:  # not plugged in: the hub is still served, absent until the device comes (host/served/relink.py)
         return absent(spec, opening, emit, lease, e, twin)
     progress.plan()  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
     rig = rig_of()
@@ -210,7 +244,9 @@ def _build(spec: machsel.MachineSpec, opening: Opening, emit, lease, twin: Twin)
     except BaseException as e:
         if token is not None:
             CalStore().release_serial(token)
-        if isinstance(e, LinkError):  # the G474 is there but not ready (motor power off: no encoder reads): served absent with why, and
+        if isinstance(
+            e, LinkError
+        ):  # the G474 is there but not ready (motor power off: no encoder reads): served absent with why, and
             return absent(
                 spec, opening, emit, lease, e, twin
             )  # relink.py opens it again until it is ready. A refusal here left the page rebuilding forever (#379)

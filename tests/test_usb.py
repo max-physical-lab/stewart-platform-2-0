@@ -58,7 +58,9 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
         m.calibrate_host(run.host)
         tick, send = run.host.tick, m.send
 
-        def ticked(t, status, tick=tick, made=made, ages=ages, run=run):  # each frame the host makes, by when it made it; how old its reads were
+        def ticked(
+            t, status, tick=tick, made=made, ages=ages, run=run
+        ):  # each frame the host makes, by when it made it; how old its reads were
             q = tick(t, status).copy()
             made[id(q)] = (t, q)
             assert run.host.enc is not None
@@ -86,4 +88,6 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
     # report (≤ 1 tick) and the pipe
     age, base = (a[40:][np.all(np.isfinite(a[40:]), axis=1)] for a in (out[True][2], out[False][2]))
     assert len(age) > 400 and age.max() < 0.030 + 1 / 800 + LATENCY[0] + LATENCY[1] + LATE[2]
-    assert np.median(age) > np.median(base) + LATENCY[0] + 1 / 1600  # the pipe's least + half a tick's wait for the report
+    assert (
+        np.median(age) > np.median(base) + LATENCY[0] + 1 / 1600
+    )  # the pipe's least + half a tick's wait for the report

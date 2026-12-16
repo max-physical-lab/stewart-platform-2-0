@@ -19,8 +19,22 @@ from space.scene import home_pose
 from tests.livestub import live_stub, session_stub
 
 HOME = home_pose().tolist()
-REST = [-0.3, -0.1, 134.8, 0.0, 0.1, 0.0]  # the unpowered rest after a release from high (#1208, zlook1191 rest A): not near home
-REST_HOME = [-7.8, -1.0, 25.3, -5.6, 0.6, 2.4]  # the unpowered rest after a release at home (rest B: read within 0.35° of home per leg): near home
+REST = [
+    -0.3,
+    -0.1,
+    134.8,
+    0.0,
+    0.1,
+    0.0,
+]  # the unpowered rest after a release from high (#1208, zlook1191 rest A): not near home
+REST_HOME = [
+    -7.8,
+    -1.0,
+    25.3,
+    -5.6,
+    0.6,
+    2.4,
+]  # the unpowered rest after a release at home (rest B: read within 0.35° of home per leg): near home
 
 
 class OwnLock:
@@ -43,7 +57,15 @@ class OwnLock:
 
 
 def _row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True, plate=HOME):
-    return {"ok": ok, "trusted": trusted, "e_deg": list(e), "read_deg": list(read), "rms_px": 0.5, "why": None if ok else "board not detected", "plate": plate}
+    return {
+        "ok": ok,
+        "trusted": trusted,
+        "e_deg": list(e),
+        "read_deg": list(read),
+        "rms_px": 0.5,
+        "why": None if ok else "board not detected",
+        "plate": plate,
+    }
 
 
 class Fake:
@@ -51,11 +73,17 @@ class Fake:
         self.rows, self.steps, self.recorded = list(rows), [], []
         # (the session's own calibration file, as realsession names it: the camera model reads it; nothing is written to it)
         self.reads = [np.zeros(6)]  # the looks' reads in turn (the last one stays): all finite, no leg waits
-        machine = SimpleNamespace(status=lambda: SimpleNamespace(q=self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]))
+        machine = SimpleNamespace(
+            status=lambda: SimpleNamespace(q=self.reads.pop(0) if len(self.reads) > 1 else self.reads[0])
+        )
         now = itertools.count()
-        clock = SimpleNamespace(now=lambda: float(next(now)), sleep=lambda s: None)  # (each look of the clock is 1 s on)
+        clock = SimpleNamespace(
+            now=lambda: float(next(now)), sleep=lambda s: None
+        )  # (each look of the clock is 1 s on)
         calib = SimpleNamespace(rev=7, legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
-        session = session_stub(calib=calib, calib_path=str(calib_path), geom=None, turns=realturn.Turns(), machine=machine, clock=clock)
+        session = session_stub(
+            calib=calib, calib_path=str(calib_path), geom=None, turns=realturn.Turns(), machine=machine, clock=clock
+        )
         session.runner.lock = OwnLock()
         self.live = live_stub(session=session, stops=None)  # (no Stop admission: no Stop can void it)
 
@@ -78,12 +106,16 @@ def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, t
     monkeypatch.setattr(
         visionzero.calwrites,
         "zero_from_truth",
-        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}},
+        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: (
+            calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}}
+        ),
     )
     vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 1.2, 0.2, -0.1))], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
     ((legs, truth, rev, kf),) = calls
-    assert legs == [4, 5] and rev == 7 and not kf  # (|e| ≥ threshold() only; the file's rev at the apply; the full truth, not a whole turn)
+    assert (
+        legs == [4, 5] and rev == 7 and not kf
+    )  # (|e| ≥ threshold() only; the file's rev at the apply; the full truth, not a whole turn)
     assert truth[4] == pytest.approx(10.0 - 21.7) and truth[5] == pytest.approx(-10.0 - 3.2)
     assert "legs [3] read" in r["msg"] and "not written" in r["msg"]
     assert r["ok"] and r["rev"] == 8 and "each now within" in r["msg"] and len(vc.recorded) == 3
@@ -95,7 +127,9 @@ def _whole_turn_calls(monkeypatch) -> list:
     monkeypatch.setattr(
         visionzero.calwrites,
         "zero_from_truth",
-        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append((legs, kf)) or {"rev": 8, "turns": {0: 1, 2: -1, 4: 1}},
+        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: (
+            calls.append((legs, kf)) or {"rev": 8, "turns": {0: 1, 2: -1, 4: 1}}
+        ),
     )
     return calls
 
@@ -108,10 +142,19 @@ def test_stills_away_from_home_write_whole_turns_only_on_either_target(monkeypat
     off = (22.6, 0.3, -22.4, 3.0, 22.5, 0.1)  # (legs 0, 2, 4 a whole turn off; leg 3 past threshold(), not a turn)
     calls = _whole_turn_calls(monkeypatch)
     at = {"target": target, "plate": REST}
-    vc = Fake([{**_row(off), **at}, {**_row(off), **at}, {**_row((0.1, 0.3, 0.1, 3.0, 0.0, 0.1)), **at}], tmp_path / "calib.json")
+    vc = Fake(
+        [{**_row(off), **at}, {**_row(off), **at}, {**_row((0.1, 0.3, 0.1, 3.0, 0.0, 0.1)), **at}],
+        tmp_path / "calib.json",
+    )
     r = visionzero.calibrate(vc)
     assert calls == [([0, 2, 4], True)]  # (keep_fraction: the encoder's fraction stays)
-    assert r["ok"] and r["near"] is False and r["by"] == target and "legs [3] read" in r["msg"] and "judged near home" in r["msg"]
+    assert (
+        r["ok"]
+        and r["near"] is False
+        and r["by"] == target
+        and "legs [3] read" in r["msg"]
+        and "judged near home" in r["msg"]
+    )
 
 
 def test_stills_near_home_on_the_stickers_write_the_fraction(monkeypatch, tmp_path):
@@ -120,7 +163,10 @@ def test_stills_near_home_on_the_stickers_write_the_fraction(monkeypatch, tmp_pa
     off = (0.1, 0.3, 0.1, 3.0, 0.0, 0.1)
     calls = _whole_turn_calls(monkeypatch)
     stick = {"target": "stickers", "plate": REST_HOME}
-    vc = Fake([{**_row(off), **stick}, {**_row(off), **stick}, {**_row((0.1, 0.3, 0.1, 0.2, 0.0, 0.1)), **stick}], tmp_path / "calib.json")
+    vc = Fake(
+        [{**_row(off), **stick}, {**_row(off), **stick}, {**_row((0.1, 0.3, 0.1, 0.2, 0.0, 0.1)), **stick}],
+        tmp_path / "calib.json",
+    )
     r = visionzero.calibrate(vc)
     assert calls == [([3], False)] and r["ok"] and r["near"] is True and r["by"] == "stickers"
 
@@ -152,7 +198,9 @@ def test_a_marker_write_between_the_stills_does_not_void_them_but_a_new_zero_doe
     monkeypatch.setattr(
         visionzero.calwrites,
         "zero_from_truth",
-        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append(rev) or {"rev": 9, "turns": {}},
+        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: (
+            calls.append(rev) or {"rev": 9, "turns": {}}
+        ),
     )
     vc = Fake([_row(off), _row(off), _row((0.0,) * 6)], tmp_path / "calib.json")
     _writes_between_stills(vc, rev=8)  # (the slip guard's zeros marker: the file's rev moves, the frame does not)
@@ -210,4 +258,9 @@ def test_a_leg_that_never_reads_refuses_the_job_naming_why(tmp_path):
     vc.reads = [np.array([0.0, np.nan, 0.0, 0.0, 0.0, 0.0])]
     vc.live.session.turns.refused[1] = "leg 1: no fresh trusted camera pose"
     r = visionzero.calibrate(vc)
-    assert not r["ok"] and "[1]" in r["msg"] and "no fresh trusted camera pose" in r["msg"] and not vc.live.session.turns.rezeroing
+    assert (
+        not r["ok"]
+        and "[1]" in r["msg"]
+        and "no fresh trusted camera pose" in r["msg"]
+        and not vc.live.session.turns.rezeroing
+    )

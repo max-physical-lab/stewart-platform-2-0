@@ -86,7 +86,9 @@ class Machine(MachineStub):
 
 
 def _host(mode: Any = None) -> Any:
-    return SimpleNamespace(mode=Hold() if mode is None else mode, rebased=0, setpoint=None, path="mode", tick=lambda t, st: np.zeros(6))
+    return SimpleNamespace(
+        mode=Hold() if mode is None else mode, rebased=0, setpoint=None, path="mode", tick=lambda t, st: np.zeros(6)
+    )
 
 
 def _in(sent: list[tuple[float, bool]], a: float, b: float) -> int:
@@ -124,9 +126,13 @@ def test_the_tick_rests_while_off_and_an_enable_wakes_it_at_once(monkeypatch):
     assert all(idle for t, idle in machine.sent if 0.1 < t < 1.0)  # and the reader batches
     woken = next((t, idle) for t, idle in machine.sent if t >= wake_at)
     assert woken == (pytest.approx(wake_at, abs=1e-9), False)  # at the Enable, not at the next resting tick
-    assert _in(machine.sent, wake_at, wake_at + 0.1) == pytest.approx(80, abs=1)  # pending: full rate before the drives say anything
+    assert _in(machine.sent, wake_at, wake_at + 0.1) == pytest.approx(
+        80, abs=1
+    )  # pending: full rate before the drives say anything
     assert _in(machine.sent, on_at, on_at + 0.1) == pytest.approx(80, abs=1)
-    assert _in(machine.sent, off_at + 0.1, off_at + 0.9) == pytest.approx(0.8 / IDLE_PERIOD, abs=2)  # off again: rests again
+    assert _in(machine.sent, off_at + 0.1, off_at + 0.9) == pytest.approx(
+        0.8 / IDLE_PERIOD, abs=2
+    )  # off again: rests again
     assert runner.overruns == 0  # a resting interval is no overrun
     assert runner.period.summary()["loop_ms_max"] < 2 * PERIOD * 1e3  # nor in the loop's period figures
 

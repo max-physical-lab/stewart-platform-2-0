@@ -43,7 +43,9 @@ def test_a_scale_change_goes_on_from_where_link_time_is_and_zero_stops_it():
     assert b.now() == held and b.wall(1.0) == PAUSED_POLL  # (a waiter looks again that often: a resume is seen)
     a.set_scale(1.0)
     mono.t += 0.03
-    assert b.now() - held == pytest.approx(0.03)  # on from where it stood: the 0.03 s of the pause is not repaid, the 0.03 s since it resumed is
+    assert b.now() - held == pytest.approx(
+        0.03
+    )  # on from where it stood: the 0.03 s of the pause is not repaid, the 0.03 s since it resumed is
 
 
 def test_a_sleeper_waits_a_pause_out():
@@ -52,7 +54,9 @@ def test_a_sleeper_waits_a_pause_out():
     threading.Timer(0.08, lambda: a.set_scale(1.0)).start()
     t0 = time.monotonic()
     a.sleep(0.01)
-    assert 0.085 < time.monotonic() - t0 < 500 * PAUSED_POLL  # waited the 80 ms pause; the upper is a hang guard (500 polls)
+    assert (
+        0.085 < time.monotonic() - t0 < 500 * PAUSED_POLL
+    )  # waited the 80 ms pause; the upper is a hang guard (500 polls)
 
 
 def test_a_negative_scale_is_refused():

@@ -32,10 +32,15 @@ class FakeG474:
 
     def status(self) -> Status:
         if self.refused_at is not None and self.t[0] >= self.refused_at + 0.05:
-            self.st, self.refused_at = Status(self.st.t, self.st.q, state="fault", drives=("off",) * 4 + ("on", "off"), fault=STILL), None
+            self.st, self.refused_at = (
+                Status(self.st.t, self.st.q, state="fault", drives=("off",) * 4 + ("on", "off"), fault=STILL),
+                None,
+            )
         return self.st
 
-    def health(self) -> list:  # (no HEALTH has come: the G474 names no leg ambiguous, host/served/realturn.py named_legs)
+    def health(
+        self,
+    ) -> list:  # (no HEALTH has come: the G474 names no leg ambiguous, host/served/realturn.py named_legs)
         return []
 
     def power(self, action, leg=None):
@@ -70,7 +75,9 @@ def _session(g: FakeG474):
 
 
 def test_legs_given_up_on_with_the_drives_off_are_rebooted_once_each():
-    g = FakeG474(Status(np.zeros(6), np.array([NAN, NAN, 0.1, NAN, 0.2, 0.3]), state="fault", drives=("off",) * 6, fault=FAULT))
+    g = FakeG474(
+        Status(np.zeros(6), np.array([NAN, NAN, 0.1, NAN, 0.2, 0.3]), state="fault", drives=("off",) * 6, fault=FAULT)
+    )
     s, logged = _session(g)
     assert Session.reprobe(s) == [0, 1, 3]
     assert g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)] and logged[0][0] == "reprobe"
@@ -123,7 +130,9 @@ def test_drives_that_do_not_go_off_end_the_open_with_why():
 def test_a_leg_left_unread_while_off_is_rebooted():
     """12-04: the drives released (a release taken, or an earlier host's), the machine off with leg 4 still unread (adopted, qok 0): the
     G474 reboots a leg in off as in fault, and the session would wait for that read forever."""
-    g = FakeG474(Status(np.zeros(6), np.array([0.0, 0.1, 0.2, 0.3, NAN, 0.4]), state="off", drives=("off",) * 6, fault=None))
+    g = FakeG474(
+        Status(np.zeros(6), np.array([0.0, 0.1, 0.2, 0.3, NAN, 0.4]), state="off", drives=("off",) * 6, fault=None)
+    )
     s, _ = _session(g)
     assert Session.reprobe(s) == [4] and g.sent == [("reboot", 4)]
 
@@ -152,7 +161,9 @@ def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
     with pytest.raises(NotReady) as e:
         Session.reprobe(s)
     assert e.value.legs == list(range(6)) and "no reply to command 3" in str(e.value)
-    assert cause_of(e.value) == "no_answer"  # (Session.opened keeps such a session connected and waiting: tests/test_realpowerup.py)
+    assert (
+        cause_of(e.value) == "no_answer"
+    )  # (Session.opened keeps such a session connected and waiting: tests/test_realpowerup.py)
 
 
 def test_a_reboot_failed_otherwise_stays_a_link_error():
@@ -184,12 +195,16 @@ def test_a_stop_the_g474_refuses_while_off_is_nothing_to_brake_not_a_failure():
     s, logged = _session(g)
     with pytest.raises(LinkError, match="did not go off") as e:
         Session.reprobe(s)
-    assert not isinstance(e.value, ValueError) and ("stop", None) in g.sent and not any(a == "reboot" for a, _ in g.sent)
+    assert (
+        not isinstance(e.value, ValueError) and ("stop", None) in g.sent and not any(a == "reboot" for a, _ in g.sent)
+    )
     assert [k for k, _ in logged] == ["reprobe_stop"]
 
 
 def _heartbeat(back, q=(NAN, NAN, 0.1, NAN, 0.2, 0.3), state="fault", drives=("off",) * 6) -> Status:
-    return Status(np.zeros(6), np.array(q), state=state, drives=drives, fault=FAULT if state == "fault" else None, back=back)
+    return Status(
+        np.zeros(6), np.array(q), state=state, drives=drives, fault=FAULT if state == "fault" else None, back=back
+    )
 
 
 def test_a_g474_with_the_drive_heartbeat_has_only_the_legs_it_reports_back_rebooted():
@@ -203,7 +218,9 @@ def test_a_g474_with_the_heartbeat_that_reports_no_drive_back_is_sent_nothing():
     """The motor power is off: every leg silent, none reported. The old host rebooted all six each look (each an unanswered 0.5 s command)."""
     g = FakeG474(_heartbeat(back=(), q=[NAN] * 6))
     s, logged = _session(g)
-    assert Session.reprobe(s) == [] and g.sent == [] and logged == [] and g.t[0] == 0.0  # (a look does not wait: the next look finds the report)
+    assert (
+        Session.reprobe(s) == [] and g.sent == [] and logged == [] and g.t[0] == 0.0
+    )  # (a look does not wait: the next look finds the report)
 
 
 def test_an_open_waits_for_the_first_report_of_a_g474_whose_heartbeat_has_not_come_round_yet():
@@ -225,14 +242,21 @@ def test_an_open_waits_for_the_first_report_of_a_g474_whose_heartbeat_has_not_co
 def test_a_g474_with_the_heartbeat_whose_drives_came_up_enabled_is_released_once_first():
     g = FakeG474(_heartbeat(back=(0, 1, 3), drives=("on",) * 6))
     s, _ = _session(g)
-    assert Session.reprobe(s) == [0, 1, 3] and g.sent == [("release", None), ("reboot", 0), ("reboot", 1), ("reboot", 3)]
+    assert Session.reprobe(s) == [0, 1, 3] and g.sent == [
+        ("release", None),
+        ("reboot", 0),
+        ("reboot", 1),
+        ("reboot", 3),
+    ]
 
 
 def test_a_g474_without_the_heartbeat_is_probed_the_old_way_even_after_an_open_waited_for_it():
     g = FakeG474(_heartbeat(back=None))
     s, _ = _session(g)
     assert (
-        Session.reprobe(s, ping_wait=1.0) == [0, 1, 3] and g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)] and g.t[0] == 0.0
+        Session.reprobe(s, ping_wait=1.0) == [0, 1, 3]
+        and g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)]
+        and g.t[0] == 0.0
     )  # (no wait for a report it cannot make)
 
 

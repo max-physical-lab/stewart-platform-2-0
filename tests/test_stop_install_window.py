@@ -18,21 +18,29 @@ from tests.livestub import double_live, session_stub
 def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch):
     from host.served import realhold
 
-    monkeypatch.setattr(realhold.runfiles, "save_soon", lambda *a, **k: None)  # the recording's save is not what this test is about
+    monkeypatch.setattr(
+        realhold.runfiles, "save_soon", lambda *a, **k: None
+    )  # the recording's save is not what this test is about
     runner = SimpleNamespace(lock=threading.RLock())
     host = SimpleNamespace(ticks=(), mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None)
     session = session_stub(runner=runner, host=host, machine=None)
     live = double_live(lambda m: None, session=session)
     live.vision = None
     live.session = session
-    live.planning = SimpleNamespace(cancel=lambda: None, stopped=False)  # the start's certification Watch (set until its drive returns)
-    live.stops.queue = StopQueue(run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None)  # the Stop runs on the test's thread below
+    live.planning = SimpleNamespace(
+        cancel=lambda: None, stopped=False
+    )  # the start's certification Watch (set until its drive returns)
+    live.stops.queue = StopQueue(
+        run=live.stops.run_stop, answer=lambda p, m, why: None, start=lambda fn: None
+    )  # the Stop runs on the test's thread below
     result: dict = {}
     stop_thread: list[threading.Thread] = []
 
     class Recording:  # attach runs inside drive's locked section, after its check and before its install
         def attach(self, h, machine, _runner, camera=None):
-            live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # admitted now (the admission lock only)
+            live.stops.admit(
+                "stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset()
+            )  # admitted now (the admission lock only)
 
             def stop_run():
                 try:

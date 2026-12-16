@@ -45,7 +45,9 @@ from host.cal import calhist
 from host.calrun.calreads import store
 
 AGREE = AGREE_DEG  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved (camnoise.AGREE_DEG)
-READS_WAIT = 30.0  # s: a waiting session's looks relabel, reboot and read a leg within a few retry periods (turnres.RETRY_S)
+READS_WAIT = (
+    30.0  # s: a waiting session's looks relabel, reboot and read a leg within a few retry periods (turnres.RETRY_S)
+)
 
 
 def calibrate(vc, issuer: tuple = (None, None), epoch: int | None = None) -> dict:
@@ -74,8 +76,13 @@ def _wait_reads(vc, s, epoch: int | None) -> None:
     while not np.isfinite(q := np.asarray(s.machine.status().q, float)).all():
         _voided(vc, epoch)
         if s.clock.now() > end:
-            why = "; ".join(s.turns.refused.values()) or "no drive answers, or the camera gives no pose (cal vision-live --on)"
-            raise ValueError(f"legs {np.flatnonzero(~np.isfinite(q)).tolist()} still have no read after {READS_WAIT:g} s: {why}")
+            why = (
+                "; ".join(s.turns.refused.values())
+                or "no drive answers, or the camera gives no pose (cal vision-live --on)"
+            )
+            raise ValueError(
+                f"legs {np.flatnonzero(~np.isfinite(q)).tolist()} still have no read after {READS_WAIT:g} s: {why}"
+            )
         s.clock.sleep(0.2)
 
 
@@ -94,15 +101,26 @@ def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, bool, boo
     _voided(vc, epoch)
     ea, eb = np.asarray(a["e_deg"]), np.asarray(b["e_deg"])
     if (d := np.abs(ea - eb)).max() > AGREE:
-        return {"ok": False, "msg": f"the two stills disagree by {d.max():.2f}° (> {AGREE:.2f}°): the plate or the board moved; measure again"}
+        return {
+            "ok": False,
+            "msg": f"the two stills disagree by {d.max():.2f}° (> {AGREE:.2f}°): the plate or the board moved; measure again",
+        }
     if (m := np.abs(np.asarray(a["read_deg"]) - np.asarray(b["read_deg"]))).max() > math.degrees(STILL):
-        return {"ok": False, "msg": f"the cranks moved {m.max():.2f}° between the stills: let the platform come to rest"}
+        return {
+            "ok": False,
+            "msg": f"the cranks moved {m.max():.2f}° between the stills: let the platform come to rest",
+        }
     if _frame(s.calib) != frame:
         return {"ok": False, "msg": "the calibration's zero or turns were rewritten between the stills: measure again"}
     e = (ea + eb) / 2
     stickers = "stickers" in (a.get("target"), b.get("target"))
     near = near_home(a.get("plate")) and near_home(b.get("plate"))  # (no plate: not near home, whole turns only)
-    return e, (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e, stickers, near  # (model crank deg: the calibrated read plus its error)
+    return (
+        e,
+        (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e,
+        stickers,
+        near,
+    )  # (model crank deg: the calibrated read plus its error)
 
 
 def _past(e: np.ndarray, bound: float, near: bool = True) -> tuple[list[int], str]:
@@ -113,21 +131,36 @@ def _past(e: np.ndarray, bound: float, near: bool = True) -> tuple[list[int], st
     if not kept:
         return legs, ""
     if not near:
-        return legs, f"; legs {kept} read {LIMIT}–{bound}° off away from home: whole turns only, the fraction is judged near home (home, calibrate)"
-    return legs, f"; legs {kept} read {LIMIT}–{bound}° off, inside the camera model's own error: not written (identify the model again)"
+        return (
+            legs,
+            f"; legs {kept} read {LIMIT}–{bound}° off away from home: whole turns only, the fraction is judged near home (home, calibrate)",
+        )
+    return (
+        legs,
+        f"; legs {kept} read {LIMIT}–{bound}° off, inside the camera model's own error: not written (identify the model again)",
+    )
 
 
 def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     if isinstance(got := _stills(vc, s, epoch), dict):
         return got
     e, truth, stickers, near = got
-    by = "stickers" if stickers else "board"  # (what the stills were judged on, and whether near home: host/camera/visioncal.py _proof reads both)
+    by = (
+        "stickers" if stickers else "board"
+    )  # (what the stills were judged on, and whether near home: host/camera/visioncal.py _proof reads both)
     bound = threshold() if near else SAFE_DEG
     legs, note = _past(e, bound, near)
     before = [round(float(x), 3) for x in e]
     if not legs:
         s.turns.confirm(range(6))  # (the camera agrees with every read, within what it can tell)
-        return {"ok": True, "msg": f"every leg within {bound}°: nothing to calibrate{note}", "legs": [], "before": before, "by": by, "near": near}
+        return {
+            "ok": True,
+            "msg": f"every leg within {bound}°: nothing to calibrate{note}",
+            "legs": [],
+            "before": before,
+            "by": by,
+            "near": near,
+        }
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
     vc.step("apply", 0, 1)
@@ -149,7 +182,9 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     )
     after = trusted_still(vc, "verify")
     off = [i for i in range(6) if abs(after["e_deg"][i]) >= (LIMIT if i in legs and near else bound)]
-    s.turns.confirm([i for i in range(6) if i not in off])  # (the legs the verify still agrees with: any turn doubt the wait holds ends)
+    s.turns.confirm(
+        [i for i in range(6) if i not in off]
+    )  # (the legs the verify still agrees with: any turn doubt the wait holds ends)
     words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
     return {
         "ok": not off,

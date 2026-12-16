@@ -42,7 +42,9 @@ class World:
     camera: CameraSpec = field(default_factory=CameraSpec)
     servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (plant/plant.py `servo`)
     j0: float | None = None  # the rotor inertia, kg·m² (plant/whatif.py set_j0); None: the bench's
-    cam: np.ndarray | None = None  # the marker camera's hidden offset from the rig's (host/cal/extrinsics.py `moved`: mm, deg, f scale)
+    cam: np.ndarray | None = (
+        None  # the marker camera's hidden offset from the rig's (host/cal/extrinsics.py `moved`: mm, deg, f scale)
+    )
 
 
 def plant_of(w: World) -> Plant:
@@ -52,7 +54,18 @@ def plant_of(w: World) -> Plant:
 
 
 def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=None) -> Trial:
-    return Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam, zero=w.zero, cam_off=w.cam, host_cal=cal)
+    return Trial(
+        p,
+        policy,
+        camera=w.camera,
+        lag=tau,
+        seed=w.seed,
+        base=tuple(base),
+        host_cam=host_cam,
+        zero=w.zero,
+        cam_off=w.cam,
+        host_cal=cal,
+    )
 
 
 def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
@@ -175,7 +188,9 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
     t0, out = run.tick_t[0], []
     for k, x in enumerate(sp):
         a, b = t0 + k * seg + move + 0.5 * hold, t0 + (k + 1) * seg - 0.1 + w.camera.latency
-        px = [f for t, f in zip(run.frame_t, run.frame_px, strict=True) if a + w.camera.latency <= t < b and f is not None]
+        px = [
+            f for t, f in zip(run.frame_t, run.frame_px, strict=True) if a + w.camera.latency <= t < b and f is not None
+        ]
         out.append((x, mean_seen(px)))  # (N, 2): each corner's mean over the frames that saw it
     return out, local, cam
 
@@ -201,7 +216,15 @@ def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds:
 
 
 def tap_trace(
-    w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at=(0.0, 0.0), lead: float = 0.8, pre: float = 0.5, post: float = 0.4, dt: float = 5e-4
+    w: World,
+    cal=None,
+    impulse: float = 0.2,
+    width: float = 0.002,
+    at=(0.0, 0.0),
+    lead: float = 0.8,
+    pre: float = 0.5,
+    post: float = 0.4,
+    dt: float = 5e-4,
 ):
     """The model of a tap: the same hammer as `tap`, the plant's own crank angles every `dt` s instead of the encoders' reads
     (ident/tapfit.py compares a real tap's reads with it at the reads' times). -> (t s from the tap, crank deviation (n, 6)
@@ -220,7 +243,9 @@ def tap_trace(
     def sample(p):
         rows.append((p.t, p.cranks()[0].copy()))
 
-    taps = [(hit_at, hit), (hit_at + width, off)] + [(hit_at - 0.15 + k * dt, sample) for k in range(int((0.15 + post) / dt))]
+    taps = [(hit_at, hit), (hit_at + width, off)] + [
+        (hit_at - 0.15 + k * dt, sample) for k in range(int((0.15 + post) / dt))
+    ]
     stream(w, lambda t: HOME * smoothstep(t / lead), hit_at + post + 0.01, cal, taps)
     t = np.array([r[0] for r in rows])
     q = np.array([r[1] for r in rows])
@@ -233,5 +258,9 @@ def world_of(ap, ball: str = BENCH, seed: int = 1) -> World:
     """The refit simulated machine of an Applied (host/rules/applied.py): the drive, the late camera at its place; no zero error (the host
     trims it away: validate.refit_world). Was Applied.world."""
     lat = ap.latency
-    cam = CameraSpec(latency=lat) if ap.noise_px is None else CameraSpec(latency=lat, noise_px=ap.noise_px, noise_d_px=ap.noise_px * 5 / 3)
+    cam = (
+        CameraSpec(latency=lat)
+        if ap.noise_px is None
+        else CameraSpec(latency=lat, noise_px=ap.noise_px, noise_d_px=ap.noise_px * 5 / 3)
+    )
     return World(ball=ball, servo=ap.servo, j0=ap.j0, camera=cam, cam=ap.cam_delta, seed=seed)

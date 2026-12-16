@@ -15,7 +15,9 @@ from aiohttp import ClientSession, WSMsgType
 from hwc.serve.lifecycle import FATAL_CODE
 from tests.test_real_signals import ROOT, _port
 
-pytestmark = pytest.mark.slow  # 997 s in CI run 46650451303 (the file's one test): the push gate's -m 'not slow' leaves it out
+pytestmark = (
+    pytest.mark.slow
+)  # 997 s in CI run 46650451303 (the file's one test): the push gate's -m 'not slow' leaves it out
 WATCH_S = 180  # s: the whole wait for the fatal, connection retries included
 
 CHILD = """import sys
@@ -69,7 +71,9 @@ def test_a_fatal_session_tells_the_pages_and_exits_75(tmp_path):
     kinds = [m["type"] for m in got]
     fatal = next(m for m in got if m["type"] == "fatal")
     assert kinds[0] == "hello" and "frame broken on purpose" in fatal["why"], kinds
-    assert any(m.get("fatal") for m in got if m["type"] == "error"), kinds  # (the old fatal error is still sent to older pages)
+    assert any(m.get("fatal") for m in got if m["type"] == "error"), (
+        kinds
+    )  # (the old fatal error is still sent to older pages)
     assert code == FATAL_CODE, code
     events = [json.loads(line)["kind"] for line in log.read_text().splitlines()]
     assert events.count("closed") == 1, events[-5:]  # the drives were told stop before the exit

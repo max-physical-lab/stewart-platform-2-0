@@ -39,7 +39,14 @@ def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
         j = limits.first(r.q, partners=partners, slack=s["dq"])
     c = condition.first(P, r, err) if "stop" not in s and not j and err else None  # the machine's margin
     if "stop" not in s and not j and not c:
-        return {"r": r, "stop": None, "dq": s["dq"], "ball": s.get("ball"), "ratio": s.get("ratio"), "rigid": s.get("rigid")}
+        return {
+            "r": r,
+            "stop": None,
+            "dq": s["dq"],
+            "ball": s.get("ball"),
+            "ratio": s.get("ratio"),
+            "rigid": s.get("rigid"),
+        }
     P.restore(saved)
     return {"r": r, "stop": s.get("stop") or c or {**(j or {}), "type": "joint"}}
 

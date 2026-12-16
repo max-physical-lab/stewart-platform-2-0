@@ -69,7 +69,11 @@ def squares(m: Markers, centers) -> np.ndarray:
 def sticker_ink(m: Markers, centers) -> list[tuple[float, float, float, float]]:
     """The black rectangles (x, y, w, h; plate-frame mm) of `m`'s markers at `centers`, square to the axes: the vector artwork of a render."""
     d = cv2.aruco.getPredefinedDictionary(m.dictionary)
-    return [r for mid, (cx, cy) in zip(m.ids, np.asarray(centers, float), strict=True) for r in marker_ink(d, mid, cx - m.side / 2, cy - m.side / 2, m.side)]
+    return [
+        r
+        for mid, (cx, cy) in zip(m.ids, np.asarray(centers, float), strict=True)
+        for r in marker_ink(d, mid, cx - m.side / 2, cy - m.side / 2, m.side)
+    ]
 
 
 def sticker_texture(m: Markers, centers, ppm: float = TEXEL, half: float = 140.0) -> np.ndarray:
@@ -111,15 +115,30 @@ def stickers_pdf(m: Markers, path: Path, printer_scale: float = 1.0) -> None:
     for col in range(2):
         for i, mid in enumerate(m.ids):
             sx, sy = 30.0 + 90.0 * col, 50.0 + 33.0 * i  # each sticker's centre on the sheet
-            rects += [Rectangle((x, y), rw, rh) for x, y, rw, rh in marker_ink(d, mid, sx - m.side / 2, sy - m.side / 2, m.side)]
+            rects += [
+                Rectangle((x, y), rw, rh)
+                for x, y, rw, rh in marker_ink(d, mid, sx - m.side / 2, sy - m.side / 2, m.side)
+            ]
             ax.add_patch(Rectangle((sx - w / 2, sy - w / 2), w, w, fill=False, edgecolor="#888888", linewidth=0.3))
             ax.text(sx + w / 2 + 3, sy, f"id {mid}{' (spare)' if col else ''}", fontsize=6, va="center")
     ax.add_collection(PatchCollection(rects, facecolor="black", edgecolor="none", linewidth=0, antialiased=False))
     ax.plot([W / 2 - 50, W / 2 + 50], [H - 30, H - 30], color="black", lw=0.8)
     for x in (W / 2 - 50, W / 2 + 50):
         ax.plot([x, x], [H - 33, H - 27], color="black", lw=0.8)
-    ax.text(W / 2, H - 23, "PRINT AT 100 % / ACTUAL SIZE (no fit-to-page). Measure the bar: it must be 100.0 mm.", ha="center", fontsize=6)
-    ax.text(W / 2, 20, f"Plate stickers: ArUco 4x4_250, marker {m.side:g} mm, sticker {w:.2f} mm square", ha="center", fontsize=8)
+    ax.text(
+        W / 2,
+        H - 23,
+        "PRINT AT 100 % / ACTUAL SIZE (no fit-to-page). Measure the bar: it must be 100.0 mm.",
+        ha="center",
+        fontsize=6,
+    )
+    ax.text(
+        W / 2,
+        20,
+        f"Plate stickers: ArUco 4x4_250, marker {m.side:g} mm, sticker {w:.2f} mm square",
+        ha="center",
+        fontsize=8,
+    )
     ax.text(
         W / 2,
         28,
@@ -143,7 +162,9 @@ def main() -> None:
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     stickers_pdf(STICKERS, a.out / "stickers_a4.pdf", a.printer_scale)
-    print(f"{a.out}: stickers_a4.pdf the {len(STICKERS.ids)} plate stickers (ids {STICKER_IDS}); stick them anywhere the camera sees (vision/stickers.py)")
+    print(
+        f"{a.out}: stickers_a4.pdf the {len(STICKERS.ids)} plate stickers (ids {STICKER_IDS}); stick them anywhere the camera sees (vision/stickers.py)"
+    )
 
 
 if __name__ == "__main__":

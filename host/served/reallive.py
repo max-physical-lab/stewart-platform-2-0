@@ -60,7 +60,9 @@ if TYPE_CHECKING:
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
 WATCH_HZ = 20  # the watchdog (`watchdog`) looks this many times a second
-FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
+FATAL_EXIT: Callable[[], None] | None = (
+    None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
+)
 
 
 class _CommandEpoch(threading.local):
@@ -84,14 +86,25 @@ class RealLive:
         opening: Opening | None = None,
         twin: Twin | None = None,
     ):
-        self._active: tuple[Session, machsel.MachineSpec] = (session, spec)  # atomic (session, spec) pair; swapped under `swap` (N1)
+        self._active: tuple[Session, machsel.MachineSpec] = (
+            session,
+            spec,
+        )  # atomic (session, spec) pair; swapped under `swap` (N1)
         self.rig, self._out, self.lease, self.ratio = rig, emit, lease, ratio
         self.twin = twin  # the machine's twin (host/served/realtwin.py): the hub's for its lifetime, shared by every session it opens; closed at the shutdown. None: each session owns its own
-        self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
-        self.recs = RecordingState()  # script recording, session_rec (`rec start`/`end`), and `saving` set (host/served/livestate.py)
+        self.opening = (
+            Opening() if opening is None else opening
+        )  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
+        self.recs = (
+            RecordingState()
+        )  # script recording, session_rec (`rec start`/`end`), and `saving` set (host/served/livestate.py)
         self.trials = TrialState()  # active trial, meter, and trial-finish threads (host/served/livestate.py)
-        self.port = PortClaimState(RELEASE_WAIT)  # serial_token, pending_release, pending_stop (host/served/livestate.py)
-        self.stage_max = self.opening.stage_max  # --stage-max (SP2_STAGE_MAX): the furthest stage this deploy opens; None: none (realmodes.start refuses)
+        self.port = PortClaimState(
+            RELEASE_WAIT
+        )  # serial_token, pending_release, pending_stop (host/served/livestate.py)
+        self.stage_max = (
+            self.opening.stage_max
+        )  # --stage-max (SP2_STAGE_MAX): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/calrun/boardrec.py; calhandlers.board_record)
         self.current_trial = None  # a drive current published and not written (host/calrun/calcurrent.py Trial)
@@ -104,39 +117,64 @@ class RealLive:
             None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
         )
         self.rig_parts: list = []  # the companions realbuild.attach made (the crank rig's: replaced at each adopt, realbuild.adopt_rig)
-        self.consistency = Consistency()  # the watches' one verdict and its age (host/calrun/consistency.py, #1120): the frame's `consistency`
-        self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
+        self.consistency = (
+            Consistency()
+        )  # the watches' one verdict and its age (host/calrun/consistency.py, #1120): the frame's `consistency`
+        self.vision: VisionCal | None = (
+            None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
+        )
         self.ready = readypush.ReadyPush(
             None if session is None else session.log
         )  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
         self.routines = realroutines.Registry(self)  # the compiles of the routines page (host/served/realroutines.py)
         self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
-        self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
-        self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
+        self.planning = (
+            None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
+        )
+        self.policy = verbs.policy_for(
+            spec.kind
+        )  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
         self.inbox, self.waiting = Inbox(self.policy), Waiting()  # (inboxage.py)
-        self.throws, self.throw = 0, None  # an emulator's drops and throws (host/emu/emuworld.py), as the SIM counts them
+        self.throws, self.throw = (
+            0,
+            None,
+        )  # an emulator's drops and throws (host/emu/emuworld.py), as the SIM counts them
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
-        self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
+        self.started_by = (
+            None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
+        )
         self.companions: list = []  # objects with start()/stop(): the session's own threads are these classes'; stopped before the drives are told stop
         self._stop, self._wake = threading.Event(), threading.Event()
-        self._stopped_here: set = set()  # a Stop runs on its own thread while still waiting in the inbox (ids): the command thread skips them
+        self._stopped_here: set = (
+            set()
+        )  # a Stop runs on its own thread while still waiting in the inbox (ids): the command thread skips them
         self._closing, self._closed = threading.Lock(), False
-        self.end = SessionEnd(self, lambda: FATAL_EXIT)  # the session's end (realend.py): its thread guard, fatal end and shutdown
+        self.end = SessionEnd(
+            self, lambda: FATAL_EXIT
+        )  # the session's end (realend.py): its thread guard, fatal end and shutdown
         self.stops = StopAdmission(
             TrimFreeze(self),
             run=lambda msg: self.run_command(None, msg),
             answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
-            start=lambda fn: threading.Thread(target=self.end.guarded(fn, "stop"), name="real-stop", daemon=True).start(),
+            start=lambda fn: threading.Thread(
+                target=self.end.guarded(fn, "stop"), name="real-stop", daemon=True
+            ).start(),
             cancel=self.end.cancel_jobs,
         )
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. Port claim state (`serial_token`, `pending_release`, `pending_stop`) lives in `self.port`.
-        self.stops.bind(session)  # the trim's freeze is the machine's: every session it opens reads the same cell (round 12 #145)
+        self.stops.bind(
+            session
+        )  # the trim's freeze is the machine's: every session it opens reads the same cell (round 12 #145)
         self.swap = threading.Lock()
         self._cmd = _CommandEpoch()  # the epoch of the command this thread runs (`run_command`)
-        self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
-        self.thread = threading.Thread(target=self.end.guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
+        self._finishing: Any = (
+            None  # the page that left while its certified move or script ran on to its end (logged once), or None
+        )
+        self.thread = threading.Thread(
+            target=self.end.guarded(self._frames, "frame"), name="real-frames", daemon=True
+        )  # alive as this is
         self._others = [
             threading.Thread(target=self.end.guarded(self._commands, "command"), name="real-commands", daemon=True),
             threading.Thread(target=self.end.guarded(self.watchdog, "watchdog"), name="real-watch", daemon=True),
@@ -162,9 +200,17 @@ class RealLive:
         equals a zero-length plan_home's cold time). Started here, in the background, so the first Run or Go is not the one that pays it.
         Nothing waits on it; a failure is printed (the first certification builds it again, and says why it cannot)."""
         try:
-            certify.planner(self.session.ready()[0].signature)  # (a new worker's child builds in its own process: this returns at once)
+            certify.planner(
+                self.session.ready()[0].signature
+            )  # (a new worker's child builds in its own process: this returns at once)
         except Exception as e:  # noqa: BLE001 a warm-up only: the first certification starts the worker again and reports why it cannot
-            jsonlog.event(_LOG, logging.WARNING, "warmup_failed", f"warm-up: the certify worker did not start: {type(e).__name__}: {e}", worker="certify")
+            jsonlog.event(
+                _LOG,
+                logging.WARNING,
+                "warmup_failed",
+                f"warm-up: the certify worker did not start: {type(e).__name__}: {e}",
+                worker="certify",
+            )
 
     def snapshot(self) -> tuple[Session, machsel.MachineSpec]:
         """Atomic read of the current (session, spec) pair, never torn across demote/adopt (N1)."""
@@ -183,7 +229,9 @@ class RealLive:
         return self._active[1]
 
     @spec.setter
-    def spec(self, value: machsel.MachineSpec) -> None:  # test-only shim: prod swaps `_active` atomically in demote/adopt
+    def spec(
+        self, value: machsel.MachineSpec
+    ) -> None:  # test-only shim: prod swaps `_active` atomically in demote/adopt
         self._active = (self._active[0], value)
 
     @property
@@ -205,7 +253,12 @@ class RealLive:
             try:  # (a recording under way is written with what it has: its worker is the old session's; best effort, as in the shutdown)
                 realsessionrec.finish(self, "closed")
             except Exception as e:  # noqa: BLE001 (said, not raised: the swap and the port's release below still follow)
-                jsonlog.event(_LOG, logging.ERROR, "recording_end_failed", f"demote: ending the recording failed: {type(e).__name__}: {e}")
+                jsonlog.event(
+                    _LOG,
+                    logging.ERROR,
+                    "recording_end_failed",
+                    f"demote: ending the recording failed: {type(e).__name__}: {e}",
+                )
             old, cur_spec = self._active
             absent = Session.absent(why, cause, twin=self.twin)
             self._active = (absent, cur_spec)
@@ -223,7 +276,9 @@ class RealLive:
                 relink.start()
         for c in done:
             c.stop()  # the tries end, joined outside `swap` (a try past its last halt check finishes under `swap`: closed there, not adopted)
-        if self.twin is not None:  # an emulator opened again with another ball: its twin is that ball's (outside `swap`: a build in hand holds the twin's lock)
+        if (
+            self.twin is not None
+        ):  # an emulator opened again with another ball: its twin is that ball's (outside `swap`: a build in hand holds the twin's lock)
             self.twin.use(self.opening.ball)
 
     def _let_go_port(self) -> None:
@@ -239,7 +294,9 @@ class RealLive:
         """The device an absent hub waited for is here (host/served/relink.py): its session takes over, with the port claim `token` it was opened
         under (a crank-level rig's loop is made for it: realbuild.adopt_rig; the platform rig's companions have run since the hub's start). The
         absent session is closed. Called by the relink under `swap`, after its halt check."""
-        if self.port.serial_token is not None:  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
+        if (
+            self.port.serial_token is not None
+        ):  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
             raise RuntimeError("adopt over a live port claim")
         old, _ = self._active
         self._active, self.port.serial_token = (session, spec), token
@@ -251,7 +308,9 @@ class RealLive:
             session.machine, AbsentMachine
         ):  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")
-            threading.Thread(target=self._warm_certify, name="real-warm", daemon=True).start()  # (as start() does for a hub that began with its device)
+            threading.Thread(
+                target=self._warm_certify, name="real-warm", daemon=True
+            ).start()  # (as start() does for a hub that began with its device)
 
     def stop(self) -> None:
         """Past this nothing of the session runs: threads ended, the tick loop stopped, the drives told stop (braked and holding), the port let go."""
@@ -330,8 +389,12 @@ class RealLive:
         key, kind = id(msg), self.policy.key(msg)
         is_stop = kind in verbs.stop_now_keys()
         try:
-            why = self.stops.admit(key, kind, is_stop, msg, self.policy.drives)  # (stopadmission: the admission under its lock)
-        except Exception as e:  # a Stop's freeze or Follow close raised: admit has bumped the count and taken the token (its finally)
+            why = self.stops.admit(
+                key, kind, is_stop, msg, self.policy.drives
+            )  # (stopadmission: the admission under its lock)
+        except (
+            Exception
+        ) as e:  # a Stop's freeze or Follow close raised: admit has bumped the count and taken the token (its finally)
             if not is_stop:
                 raise
             return self._stop_fallback(kind, msg, page, e)
@@ -353,7 +416,9 @@ class RealLive:
             self.waiting.forget(m)
         try:
             for p, m, why in dropped:
-                if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
+                if (
+                    self.policy.key(m) in verbs.stop_now_keys()
+                ):  # a Stop is never answered 'dropped': its own call runs and answers it
                     self._stopped_here.discard(id(m))
                 else:
                     self.tell_refused(p, m, why)
@@ -368,7 +433,12 @@ class RealLive:
         try:
             self._out(realcmd.refused(msg, why, page))
         except Exception as e:  # noqa: BLE001 the page cannot be told; the Stop is the thing that must go on
-            jsonlog.event(_LOG, logging.WARNING, "refusal_not_sent", f"dropped command's refusal not sent: {type(e).__name__}: {e}")
+            jsonlog.event(
+                _LOG,
+                logging.WARNING,
+                "refusal_not_sent",
+                f"dropped command's refusal not sent: {type(e).__name__}: {e}",
+            )
 
     # ---- the session's end: host/served/realend.py (SessionEnd) ----
     # ---- threads ----
@@ -383,7 +453,9 @@ class RealLive:
                 return
             if not self.gate.watched:
                 continue
-            self.ready.push(self, self._out)  # before the frame that may show its change; never a frame failure (readypush)
+            self.ready.push(
+                self, self._out
+            )  # before the frame that may show its change; never a frame failure (readypush)
             try:
                 self._out(realframe.frame(self))
                 fails = 0
@@ -425,18 +497,26 @@ class RealLive:
     def run_queued(self) -> None:
         """Run what is queued, until it is empty: an urgent one first; one a Stop came after, or one that waited with no command running, is refused."""
         while not self.inbox.empty() and not self._stop.is_set():
-            before = self.stops.epoch  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
+            before = (
+                self.stops.epoch
+            )  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
             page, msg = self.inbox.get()
             epoch, late = self.stops.take_admitted(id(msg)), self.waiting.refusal(msg, self.policy)
             if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
                 self._stopped_here.discard(id(msg))
                 continue
-            if late or (epoch is not None and epoch != self.stops.epoch and self.policy.key(msg) not in verbs.stop_now_keys()):
+            if late or (
+                epoch is not None and epoch != self.stops.epoch and self.policy.key(msg) not in verbs.stop_now_keys()
+            ):
                 # admitted before a Stop: it never runs after that Stop (#198: the enable queued in the gap between admission and the put)
                 self._out(realcmd.refused(msg, late or "a Stop came after it was admitted: not run", page))
                 continue
             self.waiting.timed(self.run_command, page, msg, epoch)
-            if self.stops.epoch != before and msg.get("type") == "power" and msg.get("action") not in ("stop", "enable"):
+            if (
+                self.stops.epoch != before
+                and msg.get("type") == "power"
+                and msg.get("action") not in ("stop", "enable")
+            ):
                 # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again.
                 # Not an Enable: energize_locked / begin_enable say it inline under the lock after their write (#242), the one owner
                 stop = {"type": "power", "action": "stop"}
@@ -445,7 +525,9 @@ class RealLive:
 
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
 
-    def drive(self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None) -> None:
+    def drive(
+        self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None
+    ) -> None:
         """A mode the page `page` started, the host's from now under that page's lease; `recording` taps the host from the same tick. `since` (the setpoint
         a start was certified from) has what certification assumed looked at again under the tick's lock (ValueError): on, the gate, the lease, no
         script, the setpoint where it was; `epoch` (the Stop count taken before certifying): no Stop since (check_stop)."""
@@ -460,7 +542,9 @@ class RealLive:
                     raise ValueError(f"not run: {why}")
                 if page is not None and self.lease.holder != page:
                     raise ValueError("not run: the lease moved on while it was certified")
-                if page is None and not isinstance(h.mode, Hold):  # (the idle park gives way to whatever was started meanwhile)
+                if page is None and not isinstance(
+                    h.mode, Hold
+                ):  # (the idle park gives way to whatever was started meanwhile)
                     raise ValueError("not run: something else was started while it was certified")
                 if page is None and (has := leasing.holder(self)) is not None:  # (and to whoever took the machine)
                     raise ValueError(f"not run: {has}")
@@ -470,7 +554,11 @@ class RealLive:
             if recording is not None:
                 realsessionrec.yield_auto(self, recording, given)
                 recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self))
-            h.mode, self.started_by, self.recs.recording = mode, page, recording  # (the mode carries the session's label: Move, Script, Stream, #199, #843)
+            h.mode, self.started_by, self.recs.recording = (
+                mode,
+                page,
+                recording,
+            )  # (the mode carries the session's label: Move, Script, Stream, #199, #843)
             # a NEW drive thaws the trim a Stop froze: last, after every fallible step, and only if no Stop came since (docs/pitfalls.md#trim-freeze-rule;
             # the Stop writes its freeze under the admission lock alone, so that lock orders the thaw, not the runner's)
             self.stops.thaw_if_no_stop(seen)

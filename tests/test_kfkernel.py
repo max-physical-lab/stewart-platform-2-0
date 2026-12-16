@@ -43,7 +43,8 @@ def _same(got, ref, scale, ulp=None):
 
 
 twin_exact = pytest.mark.skipif(
-    not mirrors_accelerate(), reason="the numpy twin is bit-exact only where the kernel follows Accelerate's sums; the shared golden holds everywhere"
+    not mirrors_accelerate(),
+    reason="the numpy twin is bit-exact only where the kernel follows Accelerate's sums; the shared golden holds everywhere",
 )
 
 

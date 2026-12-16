@@ -33,7 +33,11 @@ def _claim_when_free(c: Client, timeout: float) -> None:
     except Refused:
         f = c.frame()
         ttl = (f.get("lease") or {}).get("ttl") or 0.0
-        if f["host"].get("script") or busy(f["host"]) or not c.wait_for(lambda f: not (f.get("lease") or {}).get("ttl"), ttl + 0.5):
+        if (
+            f["host"].get("script")
+            or busy(f["host"])
+            or not c.wait_for(lambda f: not (f.get("lease") or {}).get("ttl"), ttl + 0.5)
+        ):
             raise
         c.claim(timeout)
 
@@ -64,7 +68,11 @@ def plate_brief(recorded: dict) -> dict:
     brief = {k: score[k] for k in ("track_mm", "track_deg") if k in score}
     if line := counts_line(score):
         # (a trial is judged by its `checks`, whose `overrun` has its own ceiling; this line is about the two numbers beside it, #606)
-        brief["counts"] = line if line.startswith("yes") else f"of track_mm/track_deg here, not the trial's verdict (`checks`): {line}"
+        brief["counts"] = (
+            line
+            if line.startswith("yes")
+            else f"of track_mm/track_deg here, not the trial's verdict (`checks`): {line}"
+        )
     if mark := stale_reads(score):
         brief["warning"] = mark
     return {**recorded, "tracking": brief}
@@ -95,7 +103,11 @@ def _send_run(c: Client, msg: dict, timeout: float, go_home: Callable[[], dict] 
         raise Fail(e.code, f"not started: the move home first failed: {e.message}", e.result, **e.extra) from e
     went = {k: moved[k] for k in ("outcome", "T", "pose") if k in moved}
     if (c.frame(fresh=True)["host"].get("moved") or {}).get("stopped"):
-        raise Fail("failed", "a Stop was pressed on the way home: the routine was not started", result={"moved_home_first": went})
+        raise Fail(
+            "failed",
+            "a Stop was pressed on the way home: the routine was not started",
+            result={"moved_home_first": went},
+        )
     try:
         send()
     except Refused as e:
@@ -116,7 +128,9 @@ def run_script(c: Client, msg: dict, timeout: float, go_home: Callable[[], dict]
             rec, session = (r["name"], None) if r["kind"] == "script" else (None, r["name"])
         if f["host"]["script"] is None:
             break
-        print(json.dumps(f["host"]["script"]), file=sys.stderr, flush=True)  # (progress: stdout is the one result document, #791)
+        print(
+            json.dumps(f["host"]["script"]), file=sys.stderr, flush=True
+        )  # (progress: stdout is the one result document, #791)
         if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
             break
     said = {} if went is None else {"moved_home_first": went}
@@ -141,9 +155,13 @@ def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeo
             out["warning"] = mark
     if recorded and recorded.get("ended") not in (None, "done"):
         raise Fail(
-            "failed", f"the run ended {recorded['ended']}, not done: it stopped after {out.get('score', {}).get('secs', '?')} s of its script", result=out
+            "failed",
+            f"the run ended {recorded['ended']}, not done: it stopped after {out.get('score', {}).get('secs', '?')} s of its script",
+            result=out,
         )
-    if recorded is None and (power := c.frame()["host"]["power"])["state"] != "on":  # (no recording to say how it ended: the machine does, #870)
+    if (
+        recorded is None and (power := c.frame()["host"]["power"])["state"] != "on"
+    ):  # (no recording to say how it ended: the machine does, #870)
         raise Fail("failed", f"the run ended with the machine {power['state']}: {power['fault']}", result=out)
     return out
 
@@ -164,7 +182,9 @@ def disturbance(n: int) -> tuple[float, float]:
     return round(r * math.cos(a), 1), round(r * math.sin(a), 1)
 
 
-def disturb_loop(c: Client, every: float, over: Callable[[], bool], home: tuple[float, float] = (0.0, 0.0), stay: bool = False) -> None:
+def disturb_loop(
+    c: Client, every: float, over: Callable[[], bool], home: tuple[float, float] = (0.0, 0.0), stay: bool = False
+) -> None:
     """Until the trial is over, every `every` s: `target` out to the next point, DISTURB_OUT s later back to `home` (the trial's own point, `at`; the centre when none). The law itself
     takes the ball out and recovers it: nothing moves the plate but the running Balance. `stay`: each point is held till the next one (the step
     test: host/base/tracking.py step_score reads each), no way back."""
@@ -203,11 +223,15 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
         disturb_loop(c, disturb, over, (float(at[0]), float(at[1])), stay)
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
-    c.wait_for(lambda f: f["host"]["mode"] != "balance", SETTLE_S)  # (the verdict comes a tick before the mode lets go: the state printed after it says busy)
+    c.wait_for(
+        lambda f: f["host"]["mode"] != "balance", SETTLE_S
+    )  # (the verdict comes a tick before the mode lets go: the state printed after it says busy)
     c.let_go()
     trial = dict(c.trials[mark])
     out: dict = {"trial": trial, "score": trial.pop("score", None)}
-    if recorded := attach_recording(c, out, rec, timeout):  # (the verdict is in `trial` already: a recording that never comes does not take it away)
+    if recorded := attach_recording(
+        c, out, rec, timeout
+    ):  # (the verdict is in `trial` already: a recording that never comes does not take it away)
         out["recorded"] = plate_brief(recorded)
     if not trial["ok"]:
         bad = "; ".join(f"{k['name']} {k['value']} (needs {k['limit']})" for k in trial["checks"] if not k["ok"])

@@ -36,7 +36,9 @@ def test_tau_constants_and_full_coherence():
 def test_a_step_at_each_reversal_is_measured():
     t_recv, theta, read_at, _ = _record(step_deg=0.8)
     doc = CT.compare(t_recv, theta, read_at)
-    assert [x["step_deg"] for x in doc["legs"]] == pytest.approx([0.8] * 6, abs=0.03) and doc["tau_s"] == pytest.approx(TAU, abs=1e-3)
+    assert [x["step_deg"] for x in doc["legs"]] == pytest.approx([0.8] * 6, abs=0.03) and doc["tau_s"] == pytest.approx(
+        TAU, abs=1e-3
+    )
 
 
 def test_a_camera_that_sees_more_motion_reads_a_gain_above_one():

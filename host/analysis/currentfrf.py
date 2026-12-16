@@ -77,7 +77,9 @@ def added_error(res: dict, base: dict) -> np.ndarray:
     f = np.array(res["f"])
     h = np.array(res["re"]) + 1j * np.array(res["im"])
     ref = [np.array(base[k]) for k in ("re", "im")]
-    hb = np.column_stack([np.interp(f, base["f"], ref[0][:, i]) + 1j * np.interp(f, base["f"], ref[1][:, i]) for i in range(6)])
+    hb = np.column_stack(
+        [np.interp(f, base["f"], ref[0][:, i]) + 1j * np.interp(f, base["f"], ref[1][:, i]) for i in range(6)]
+    )
     amp = np.array(res["amp"])
     return (np.abs(h - hb) * amp)[:, amp >= AMP_MIN * amp.max()].max(axis=1)
 

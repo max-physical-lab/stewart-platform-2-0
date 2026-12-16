@@ -64,7 +64,9 @@ def scored(rows: list, target, t_cmd: float, planned_s: float | None) -> dict:
 
 class Client:
     def __init__(self, url: str | None = None, timeout: float = 30.0, who: str | None = None):
-        url = url or paths.url("dev")  # (None: the dev hub, deploy/ops.json; a default here would read the table at import)
+        url = url or paths.url(
+            "dev"
+        )  # (None: the dev hub, deploy/ops.json; a default here would read the table at import)
         self.url = url  # (the hub's address as asked: its HTTP routes are beside the socket)
         self._state(who)
         self._loop = asyncio.new_event_loop()
@@ -86,23 +88,33 @@ class Client:
         self.fatal: str | None = None
         self.lost: str | None = None  # why the lease is gone (renewal refused), once it is
         self._frame: dict | None = None
-        self.trace: deque = deque(maxlen=TRACE)  # (t, pose, setpoint, readAge ms) of the frames that came: what a motion is scored on
-        self.ticks: deque = deque(maxlen=TRACE)  # (t, overruns, skipped) of the host's tick as each frame said (what a short move's `why` differences)
+        self.trace: deque = deque(
+            maxlen=TRACE
+        )  # (t, pose, setpoint, readAge ms) of the frames that came: what a motion is scored on
+        self.ticks: deque = deque(
+            maxlen=TRACE
+        )  # (t, overruns, skipped) of the host's tick as each frame said (what a short move's `why` differences)
         self._session: Any = None  # the aiohttp session, opened by connect
         self._ws: Any = None  # the websocket, opened by connect
         self._seq = 0
         self._refused: list[dict] = []
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
-        self.previews: list[dict] = []  # the server's `preview` messages: a throw's or drop's predicted flight (`sim preview`'s answer)
+        self.previews: list[
+            dict
+        ] = []  # the server's `preview` messages: a throw's or drop's predicted flight (`sim preview`'s answer)
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
-        self.rest_moving = False  # a frame of the last `wait ball_at_rest` saw the ball moving (False: it was at rest already)
-        self.rest_since: float | None = None  # the frame time the ball at rest was first seen at rest (the last `wait ball_at_rest`)
+        self.rest_moving = (
+            False  # a frame of the last `wait ball_at_rest` saw the ball moving (False: it was at rest already)
+        )
+        self.rest_since: float | None = (
+            None  # the frame time the ball at rest was first seen at rest (the last `wait ball_at_rest`)
+        )
         self.trials: list[dict] = []  # the server's `trial` messages: a timed trial's end and its evidence
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
-        self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calrun/calreads.py answer)
-        self.stirred = (
-            0.0  # monotonic s of the server's last word of work under way (a progress message, a frame's certifying that changed): `wait_until(stir=True)`
-        )
+        self.answers: dict[
+            str, dict
+        ] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calrun/calreads.py answer)
+        self.stirred = 0.0  # monotonic s of the server's last word of work under way (a progress message, a frame's certifying that changed): `wait_until(stir=True)`
         self._certifying: object = None
         self._ids = 0
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)
@@ -163,8 +175,15 @@ class Client:
             elif kind == "frame":
                 self._frame, self._seq = m, self._seq + 1
                 self._kept(m)
-            elif kind in ("refused", "trial", "planned", "preview"):  # (kept in order: a refusal, a timed trial's verdict, a plan)
-                {"refused": self._refused, "trial": self.trials, "planned": self.planned, "preview": self.previews}[kind].append(m)
+            elif kind in (
+                "refused",
+                "trial",
+                "planned",
+                "preview",
+            ):  # (kept in order: a refusal, a timed trial's verdict, a plan)
+                {"refused": self._refused, "trial": self.trials, "planned": self.planned, "preview": self.previews}[
+                    kind
+                ].append(m)
             elif kind == "recorded" or (kind == "error" and "record" in m):  # (a recording written, or why one was not)
                 self.recorded.append({"name": m.get("record"), **m})
             elif kind == "readiness":
@@ -244,7 +263,11 @@ class Client:
 
     def claim(self, timeout: float = 5.0) -> None:
         """Take the lease and keep it (renewed every `renew` s) until `close()`. Refused: another page holds it."""
-        self.command(self._claim_msg(), until=lambda: self._frame is not None and self._frame.get("driver") == self.you, timeout=timeout)
+        self.command(
+            self._claim_msg(),
+            until=lambda: self._frame is not None and self._frame.get("driver") == self.you,
+            timeout=timeout,
+        )
         if self._renewing is None:
             self._renewing = asyncio.run_coroutine_threadsafe(self._renew(), self._loop)
 
@@ -256,7 +279,11 @@ class Client:
 
     def take(self, timeout: float = 5.0) -> None:
         """`claim.take`: a person's takeover: refused to this client (`take_gui_only`); here for the tests and the record."""
-        self.command({"type": "claim", "action": "take"}, until=lambda: self._frame is not None and self._frame.get("driver") == self.you, timeout=timeout)
+        self.command(
+            {"type": "claim", "action": "take"},
+            until=lambda: self._frame is not None and self._frame.get("driver") == self.you,
+            timeout=timeout,
+        )
 
     async def _renew(self) -> None:
         while True:
@@ -271,7 +298,9 @@ class Client:
                     self._cv.notify_all()
                     return
 
-    def command(self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False) -> None:
+    def command(
+        self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False
+    ) -> None:
         """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
         word of work under way, `wait_until`); without, after SETTLE s with no refusal."""
         if self.lost is not None:
@@ -284,7 +313,10 @@ class Client:
 
         self._call(self._ws.send_str(json.dumps(msg)))
         done = self.wait_until(
-            lambda: refusal() is not None or (until is not None and until()), timeout if until else SETTLE, "an answer", stir and until is not None
+            lambda: refusal() is not None or (until is not None and until()),
+            timeout if until else SETTLE,
+            "an answer",
+            stir and until is not None,
         )
         with self._cv:
             if (r := refusal()) is not None:
@@ -300,19 +332,26 @@ class Client:
         self.command({**msg, "id": mid}, until=lambda: mid in self.answers, timeout=timeout, stir=True)
         with self._cv:
             answer = self.answers.pop(mid)
-        if answer.get("type") == "routines" and answer.get("ok") is False:  # (a verb that fails as an answer, not a refusal: routines compile)
+        if (
+            answer.get("type") == "routines" and answer.get("ok") is False
+        ):  # (a verb that fails as an answer, not a refusal: routines compile)
             raise Refused(str(answer.get("error") or answer.get("action")))
         return (
             answer["data"] if "data" in answer else {k: answer[k] for k in ("runs", "routines") if k in answer}
         )  # (`runs list` answers its two lists as they are told to a page)
 
     def power(self, action: str, timeout: float = 5.0, **fields) -> None:
-        if action in ("enable", "release"):  # (a platform still settling refuses both, and `next` says so: "once at rest". The command waits, #714)
+        if action in (
+            "enable",
+            "release",
+        ):  # (a platform still settling refuses both, and `next` says so: "once at rest". The command waits, #714)
             self.wait_for(lambda f: f.get("power_can", {}).get(action) != "moving", timeout)
         if action == "stop" and self.who:  # (a Stop claims nothing: it says who presses it itself, #777)
             fields = {**fields, "who": self.who}
         state = EXPECT.get(action)
-        want = (state, "fault") if action == "enable" else (state,)  # (an Enable that ends in a fault is over: said at once, #873)
+        want = (
+            (state, "fault") if action == "enable" else (state,)
+        )  # (an Enable that ends in a fault is over: said at once, #873)
         left = left_of(self._frame) if action == "enable" else None  # (an Enable sent from a fault: #984)
         until = None if state is None else (lambda: self._frame is not None and answered(self._frame, want, left))
         self.command({"type": "power", "action": action, **fields}, until, timeout)
@@ -328,7 +367,12 @@ class Client:
         with self._cv:
             mark = len(self.planned)
         self.command(
-            {"type": "move", "target": [float(x) for x in target], **({} if speed is None else {"speed": speed}), **({"dry": True} if dry else {})},
+            {
+                "type": "move",
+                "target": [float(x) for x in target],
+                **({} if speed is None else {"speed": speed}),
+                **({"dry": True} if dry else {}),
+            },
             lambda: len(self.planned) > mark,
             timeout,
         )
@@ -395,7 +439,9 @@ class Client:
         }
         if out["outcome"] != "done":
             out["why"] = short_why(f["host"], out["score"], ticks, t_cmd, mm, deg)
-        if mark := stale_reads(out["score"]):  # (the numbers rest on the encoders' word, which was late: said beside `done` and `short` alike)
+        if mark := stale_reads(
+            out["score"]
+        ):  # (the numbers rest on the encoders' word, which was late: said beside `done` and `short` alike)
             out["warning"] = mark
         return out
 
@@ -486,10 +532,17 @@ class Client:
             if self._session is not None:
                 self._call(self._session.close())
         except Exception as e:  # noqa: BLE001 closing a socket that is already gone
-            jsonlog.event(logging.getLogger(__name__), logging.WARNING, "close_failed", f"client: close failed: {type(e).__name__}: {e}")
+            jsonlog.event(
+                logging.getLogger(__name__),
+                logging.WARNING,
+                "close_failed",
+                f"client: close failed: {type(e).__name__}: {e}",
+            )
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join(3.0)
-        if not self._thread.is_alive() and not self._loop.is_closed():  # its kqueue and self-pipe: 3 fds held until GC otherwise
+        if (
+            not self._thread.is_alive() and not self._loop.is_closed()
+        ):  # its kqueue and self-pipe: 3 fds held until GC otherwise
             self._loop.close()
 
     def __enter__(self) -> Client:

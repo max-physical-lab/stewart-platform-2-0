@@ -48,7 +48,11 @@ def geometry(step: Path) -> dict:
         return max(t) - min(t)
 
     cup_r = cups[0]["radii"]
-    cup_faces = [f for f in part.solid.faces() if f.geom_type == GeomType.CYLINDER and f.radius is not None and round(f.radius, 3) == cup_r[0]]
+    cup_faces = [
+        f
+        for f in part.solid.faces()
+        if f.geom_type == GeomType.CYLINDER and f.radius is not None and round(f.radius, 3) == cup_r[0]
+    ]
     g = GProp_GProps()
     BRepGProp.VolumeProperties_s(part.solid.wrapped, g)
     c = g.CentreOfMass()
@@ -103,11 +107,15 @@ def main() -> None:
     a = ap.parse_args()
     geo = geometry(a.step)
     md = model(geo, a.mass)
-    print(f"體積 {geo['volume_mm3']:.1f} mm³、迴轉半徑² {geo['rg2_cm2']:.3f} cm²、質心偏軸 {geo['com_offset_mm']:.3f} mm")
+    print(
+        f"體積 {geo['volume_mm3']:.1f} mm³、迴轉半徑² {geo['rg2_cm2']:.3f} cm²、質心偏軸 {geo['com_offset_mm']:.3f} mm"
+    )
     print(
         f"軸孔 Ø{geo['bore_mm']:.2f}、杯距軸 {', '.join(f'{d:.2f}' for d in geo['cup_d_mm'])} mm、杯內徑 {', '.join(f'Ø{b:.2f}' for b in geo['cup_bore_mm'])}"
     )
-    print(f"零件 {md['part_g']:.2f} g → J_part {md['J_part']:.1f} g·cm²；每枚硬幣 J_coin {md['J_coin']:.1f} g·cm²；J0 {md['J0']:.0f}（實測）")
+    print(
+        f"零件 {md['part_g']:.2f} g → J_part {md['J_part']:.1f} g·cm²；每枚硬幣 J_coin {md['J_coin']:.1f} g·cm²；J0 {md['J0']:.0f}（實測）"
+    )
     jb = md["J0"] + md["J_part"]
     print(f"J(n) = {jb:.1f} + {2 * md['J_coin']:.1f}·n  g·cm²   τ(n) = J(n)·α·1e-7 N·m")
     print(f"\n n  總幣  J(g·cm²)  τ@α={a.alpha:.0f}(N·m)")
@@ -124,7 +132,9 @@ def main() -> None:
     print(" RPM   τ_air(mN·m)  範圍         功率(W)")
     for rpm in (300, 1000, 1500, 2000, 3000):
         w = rpm * 2 * np.pi / 60
-        print(f"{rpm:5d} {ak['k'] * w * w * 1e3:9.3f}   {lo * w * w * 1e3:.2f}–{hi * w * w * 1e3:.2f}   {ak['k'] * w**3:8.3f}")
+        print(
+            f"{rpm:5d} {ak['k'] * w * w * 1e3:9.3f}   {lo * w * w * 1e3:.2f}–{hi * w * w * 1e3:.2f}   {ak['k'] * w**3:8.3f}"
+        )
 
 
 if __name__ == "__main__":

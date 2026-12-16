@@ -17,7 +17,9 @@ def ok(monkeypatch):
     monkeypatch.setattr(assetsfresh, "constrained", lambda xml: ("sig", None, None))
     monkeypatch.setattr(signature, "assets_signature", lambda assets=paths.ASSETS: "sig")
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: None)
-    monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
+    monkeypatch.setattr(
+        provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"]
+    )
     monkeypatch.setattr(assetsfresh, "delivery_check", lambda path=None: 0.0)
     monkeypatch.setattr(assetsfresh, "lag_check", lambda path=None: {})
     monkeypatch.setattr(assetsfresh, "lag_code_moved", lambda: False)
@@ -69,21 +71,33 @@ def test_repair_measures_delivery_again_when_it_is_the_only_stale_product(ok, mo
     monkeypatch.setattr(
         assetsfresh,
         "refusals",
-        lambda assets=None: ["delivery.json stale: term firmware", "stale assets (check: delivery): delivery.json is stale"] if state["stale"] else [],
+        lambda assets=None: (
+            ["delivery.json stale: term firmware", "stale assets (check: delivery): delivery.json is stale"]
+            if state["stale"]
+            else []
+        ),
     )
     assert assetsfresh.repair() == []
     assert len(calls) == 1 and calls[0][:3] == ["sh", "tools/lane.sh", "4"] and calls[0][-1] == "host.session.delivery"
 
     state["stale"] = True
     calls.clear()
-    monkeypatch.setattr(assetsfresh, "refusals", lambda assets=None: ["delivery.json stale: term firmware", "rig.json stale (twin.build)"])
+    monkeypatch.setattr(
+        assetsfresh,
+        "refusals",
+        lambda assets=None: ["delivery.json stale: term firmware", "rig.json stale (twin.build)"],
+    )
     assert len(assetsfresh.repair()) == 2 and calls == []
 
 
 def test_repair_measures_both_cheap_products_when_both_are_stale(ok, monkeypatch):
     """A firmware commit beside a ball-set commit (2026-12-13): delivery and ball lag are both stale, so both are measured, delivery first."""
     calls = []
-    lines = ["ball_lag.json stale: term balls", "delivery.json stale: term firmware", "stale assets (check: delivery): delivery.json is stale"]
+    lines = [
+        "ball_lag.json stale: term balls",
+        "delivery.json stale: term firmware",
+        "stale assets (check: delivery): delivery.json is stale",
+    ]
     monkeypatch.setattr(assetsfresh.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
     monkeypatch.setattr(assetsfresh, "refusals", lambda assets=None: [] if len(calls) == 2 else lines)
     monkeypatch.setattr(assetsfresh, "lag_code_moved", lambda: False)
@@ -145,7 +159,9 @@ def test_the_collision_stamp_is_judged_by_the_function_a_session_open_refuses_wi
 
 def test_a_stale_collision_stamp_refuses_the_assets_naming_its_check(ok, monkeypatch):
     def refuse(assets):
-        raise RuntimeError("collision.npz is stale (another build of model.glb, or its generator changed): npm run build, or uv run python -m twin.restamp")
+        raise RuntimeError(
+            "collision.npz is stale (another build of model.glb, or its generator changed): npm run build, or uv run python -m twin.restamp"
+        )
 
     monkeypatch.setattr(assetsfresh, "collision_check", refuse)
     line = assetsfresh.stale() or ""
@@ -177,9 +193,15 @@ def test_repair_stamps_again_only_when_the_stamp_is_the_one_refusal(ok, monkeypa
     monkeypatch.setattr(assetsfresh, "report", lambda path=None: ["rig.json stale (twin.build)"])
     assert len(assetsfresh.repair()) == 2 and state["restamps"] == 0
 
-    monkeypatch.setattr(assetsfresh, "report", lambda path=None: [])  # the meshes changed: restamp refuses, the refusal is the answer
     monkeypatch.setattr(
-        restamp, "main", lambda argv: (_ for _ in ()).throw(ValueError("restamp: V differs from collision.npz's: the meshes changed, npm run build"))
+        assetsfresh, "report", lambda path=None: []
+    )  # the meshes changed: restamp refuses, the refusal is the answer
+    monkeypatch.setattr(
+        restamp,
+        "main",
+        lambda argv: (_ for _ in ()).throw(
+            ValueError("restamp: V differs from collision.npz's: the meshes changed, npm run build")
+        ),
     )
     out = assetsfresh.repair()
     assert len(out) == 2 and "npm run build" in out[1]
@@ -199,13 +221,19 @@ def test_no_mtime_anywhere_in_the_check():
     import ast
 
     tree = ast.parse(Path(assetsfresh.__file__).read_text())
-    tree.body = [n for n in tree.body if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str))]
+    tree.body = [
+        n
+        for n in tree.body
+        if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str))
+    ]
     code = ast.unparse(tree)  # (the docstrings say "mtime"; the code must not)
     assert not any(w in code for w in ("mtime", "getmtime", "st_m", ".stat(", "os.path.getmtime")), code
 
 
 def test_cli_exit_status_and_one_line(ok, monkeypatch, capsys):
-    monkeypatch.setattr(assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(RuntimeError("stale: run `npm run space`")))
+    monkeypatch.setattr(
+        assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(RuntimeError("stale: run `npm run space`"))
+    )
     assert assetsfresh.main([]) == 1
     err = capsys.readouterr().err
     assert err.startswith("stale assets") and err.count("\n") == 1 and "npm run space" in err
@@ -236,11 +264,17 @@ def test_the_built_model_loader_refuses_with_the_judges_line(monkeypatch, tmp_pa
     monkeypatch.setattr(built, "ASSETS", tmp_path)
     try:
         asked = []
-        monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: asked.append((a, k)) or "stale assets (check: motion space): run `npm run space`")
+        monkeypatch.setattr(
+            assetsfresh,
+            "stale",
+            lambda *a, **k: asked.append((a, k)) or "stale assets (check: motion space): run `npm run space`",
+        )
         built.judged.cache_clear()
         with pytest.raises(pytest.fail.Exception, match="npm run space"):
             built.model_path()
-        assert asked == [((tmp_path.resolve() / "stewart.xml",), {"delivery": False})]  # the directory it loads from, the Plant's checks
+        assert asked == [
+            ((tmp_path.resolve() / "stewart.xml",), {"delivery": False})
+        ]  # the directory it loads from, the Plant's checks
         monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: None)
         built.judged.cache_clear()
         assert built.model_path() == tmp_path / "stewart.xml"
@@ -273,7 +307,9 @@ def test_cli_fresh_is_zero(ok, capsys):
 
 def test_cli_refuses_a_stale_provenance_product_even_when_the_push_gate_passes(ok, monkeypatch, capsys):
     """The deploy and the harvest judge freshness with this one main(): a product provenance calls stale is refused here, with the checks passing."""
-    monkeypatch.setattr(provenance, "report", lambda path=None: ["motion_space.json  stale: rig.json abc (space; `npm run space`)"])
+    monkeypatch.setattr(
+        provenance, "report", lambda path=None: ["motion_space.json  stale: rig.json abc (space; `npm run space`)"]
+    )
     assert assetsfresh.main([]) == 1
     err = capsys.readouterr().err
     assert err.count("\n") == 1 and "motion_space.json  stale: rig.json" in err and "npm run space" in err
@@ -281,7 +317,9 @@ def test_cli_refuses_a_stale_provenance_product_even_when_the_push_gate_passes(o
 
 def test_cli_a_crashed_check_exits_2_not_1(ok, monkeypatch, capsys):
     """A crash of the judge is not a stale product: exit 2 with the traceback, so the deploy and the harvest do not ask for a rebuild."""
-    monkeypatch.setattr(assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(ValueError("boom: not a RuntimeError")))
+    monkeypatch.setattr(
+        assetsfresh, "constrained", lambda xml: (_ for _ in ()).throw(ValueError("boom: not a RuntimeError"))
+    )
     assert assetsfresh.main([]) == 2
     err = capsys.readouterr().err
     assert "ValueError: boom" in err
@@ -356,7 +394,9 @@ def test_a_fresh_clone_judges_absent_terms_as_a_refusal_not_a_crash(monkeypatch,
     monkeypatch.setattr(provenance, "read", lambda path=None: {"delivery.json": entry})
     (tmp_path / "provenance.json").write_text("{}")
     (tmp_path / "stewart.xml").write_text("<mujoco/>")
-    (tmp_path / "delivery.json").write_text('{"timing": {}, "spread": 0.0}')  # no servo fit beside it: the timing term is absent
+    (tmp_path / "delivery.json").write_text(
+        '{"timing": {}, "spread": 0.0}'
+    )  # no servo fit beside it: the timing term is absent
 
     assert assetsfresh.run(lambda: assetsfresh.refusals(tmp_path), "fresh") == 1
     err = capsys.readouterr().err
@@ -381,7 +421,9 @@ def test_the_delivery_terms_are_read_from_the_judged_directory(monkeypatch, tmp_
         (tmp_path / name).write_text('{"name": "%s"}\n' % name)  # (the rig is read as JSON: #948)
     t = timing_mod.timing(tmp_path)
     assert seen["servo"] == tmp_path / "servo.json"
-    assert t["files"]["web/assets/rig.json"] == provenance.content(tmp_path / "rig.json")  # (the rig as physics reads it, #948)
+    assert t["files"]["web/assets/rig.json"] == provenance.content(
+        tmp_path / "rig.json"
+    )  # (the rig as physics reads it, #948)
     assert t["servo"] == {"k": 1}
     now = provenance.terms_now("delivery.json", tmp_path)
     assert now is not None and now["files"]["web/assets/servo.json"] == provenance.sha(tmp_path / "servo.json")
@@ -404,4 +446,6 @@ def test_the_files_assets_pull_judges_first_are_all_the_judge_reads(tmp_path):
     for name in m.group(1).split():
         if (paths.ASSETS / name).exists():
             shutil.copy(paths.ASSETS / name, leaf / name)
-    assert assetsfresh.stale(leaf / "stewart.xml", delivery=True) == assetsfresh.stale(paths.ASSETS / "stewart.xml", delivery=True)
+    assert assetsfresh.stale(leaf / "stewart.xml", delivery=True) == assetsfresh.stale(
+        paths.ASSETS / "stewart.xml", delivery=True
+    )

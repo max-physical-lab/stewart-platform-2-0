@@ -47,7 +47,12 @@ class Fail(Exception):
 
 
 def success(verb: str, result: object, state: dict | None) -> dict:
-    return {"ok": True, "verb": verb, **({} if result is None else {"result": result}), **({} if state is None else {"state": state})}
+    return {
+        "ok": True,
+        "verb": verb,
+        **({} if result is None else {"result": result}),
+        **({} if state is None else {"state": state}),
+    }
 
 
 def failure(verb: str, code: str, message: str, state: dict | None, result: object = None, **extra) -> dict:
@@ -87,7 +92,9 @@ def emit(doc: dict) -> None:
     try:
         print(json.dumps(doc if _FULL else short(doc)), flush=True)
     except BrokenPipeError:  # (the reader had what it wanted and left: `| head`; the exit code still says how it ended)
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # (the interpreter flushes stdout once more on its way out)
+        os.dup2(
+            os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno()
+        )  # (the interpreter flushes stdout once more on its way out)
     _EMITTED = True
     if not doc["ok"]:
         sys.exit(CODES.get(doc["error"]["code"], FAILED))

@@ -39,7 +39,9 @@ ALLOW_PAIRS: dict[tuple[str, str], str] = {
 
 
 def tracked() -> list[str]:
-    return [f for f in helpers.tracked(*SUFFIXES) if f != SELF]  # the repo's own files: vendored code is not ours to scan
+    return [
+        f for f in helpers.tracked(*SUFFIXES) if f != SELF
+    ]  # the repo's own files: vendored code is not ours to scan
 
 
 def comment_lines(path: str, text: str) -> list[tuple[int, str]]:
@@ -73,13 +75,19 @@ def _matches() -> dict[str, list[tuple[int, str]]]:
 
 
 def hits() -> list[tuple[str, int, str]]:
-    return [(f, n, tok) for f, ms in _matches().items() for n, tok in ms if tok not in ALLOW_TOKENS and (f, tok) not in ALLOW_PAIRS]
+    return [
+        (f, n, tok)
+        for f, ms in _matches().items()
+        for n, tok in ms
+        if tok not in ALLOW_TOKENS and (f, tok) not in ALLOW_PAIRS
+    ]
 
 
 def test_no_plan_ids_in_comments_or_messages() -> None:
     found = hits()
-    assert not found, "plan ids in comments or strings (say what the code does; a commit sha for history): " + "; ".join(
-        f"{f}:{n} {tok}" for f, n, tok in found
+    assert not found, (
+        "plan ids in comments or strings (say what the code does; a commit sha for history): "
+        + "; ".join(f"{f}:{n} {tok}" for f, n, tok in found)
     )
 
 

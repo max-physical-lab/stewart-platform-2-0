@@ -18,7 +18,15 @@ from host.safety import accel
 from host.tapes import tape
 
 from host.base.refused import Refused
-from host.base.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/base/rigdata.py)
+from host.base.rigdata import (
+    HOLD_ERR,
+    RAMP_ERR,
+    RUN_PEAK,
+    TRAJ_DT,
+    TRAJ_MIN_N,
+    TRAJ_START_TOL,
+    TRAJ_TH_MAX,
+)  # the limits are data (host/base/rigdata.py)
 
 LEG_MOVES = ("arrive", "traj", "roundtrip")
 LIVE = ("arming", "running", "pausing", "paused")  # a run's phases while it holds the legs
@@ -43,8 +51,12 @@ class Start:
     gate: float | None
     traj: np.ndarray | None = None  # N x 6 theta samples
     dt: float | None = None  # their spacing, s
-    cmd_sha1: str | None = None  # the identity of the command a traj stands for (host/tapes/tape.py command_hash), as the client labels it
-    replay_of: str | None = None  # a replay's original root (host/tapes/tapestat.py identity): kept in the header, never checked against the file
+    cmd_sha1: str | None = (
+        None  # the identity of the command a traj stands for (host/tapes/tape.py command_hash), as the client labels it
+    )
+    replay_of: str | None = (
+        None  # a replay's original root (host/tapes/tapestat.py identity): kept in the header, never checked against the file
+    )
 
 
 def parse_start(args: dict, th_now: np.ndarray) -> Start:
@@ -53,7 +65,13 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         peak = float(args["peak"])
         gate = None if args.get("gate") is None else float(args["gate"])
         mode = args.get("mode", "roundtrip")
-        to = np.array(args["to"], float) if isinstance(args.get("to"), list) else float(args["to"]) if "to" in args else None
+        to = (
+            np.array(args["to"], float)
+            if isinstance(args.get("to"), list)
+            else float(args["to"])
+            if "to" in args
+            else None
+        )
     except (KeyError, TypeError, ValueError) as e:
         raise Refused(f"{NUMBERS} ({e!r})") from e
     if mode not in LEG_MOVES:
@@ -64,18 +82,28 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
             traj, dt = np.array(args.get("traj", []), float), float(args.get("dt", 0))
         except (TypeError, ValueError) as e:
             raise Refused(f"traj: N x 6 theta samples (N >= {TRAJ_MIN_N}), dt {TRAJ_DT[0]}..{TRAJ_DT[1]} s") from e
-        if not (traj.ndim == 2 and traj.shape[1] == 6 and len(traj) >= TRAJ_MIN_N and np.all(np.isfinite(traj)) and TRAJ_DT[0] <= dt <= TRAJ_DT[1]):
+        if not (
+            traj.ndim == 2
+            and traj.shape[1] == 6
+            and len(traj) >= TRAJ_MIN_N
+            and np.all(np.isfinite(traj))
+            and TRAJ_DT[0] <= dt <= TRAJ_DT[1]
+        ):
             raise Refused(f"traj: N x 6 theta samples (N >= {TRAJ_MIN_N}), dt {TRAJ_DT[0]}..{TRAJ_DT[1]} s")
         if traj.min() < 0.0 or traj.max() > TRAJ_TH_MAX:
             raise Refused(f"traj: theta {traj.min():.1f}..{traj.max():.1f} outside 0..{TRAJ_TH_MAX:g}")
         v = np.abs(np.diff(traj, axis=0)).max() / dt
         if np.abs(traj[0] - th_now).max() > TRAJ_START_TOL:
-            raise Refused(f"traj starts {np.abs(traj[0] - th_now).max():.2f} deg from where the legs are: arrive at its start first")
+            raise Refused(
+                f"traj starts {np.abs(traj[0] - th_now).max():.2f} deg from where the legs are: arrive at its start first"
+            )
         if v > min(peak, RUN_PEAK) * 1.0001:
             raise Refused(f"traj peak speed {v:.1f} deg/s > {min(peak, RUN_PEAK):g}")
         a, k, leg = accel.peak_accel(traj, dt, rest=False)
         if not accel.plannable(a):
-            raise Refused(f"traj: acceleration {a:.0f} deg/s² at sample {k} leg {leg} > a plan's room {accel.A_PLAN:.0f}")
+            raise Refused(
+                f"traj: acceleration {a:.0f} deg/s² at sample {k} leg {leg} > a plan's room {accel.A_PLAN:.0f}"
+            )
         to = traj[-1]
     label = args.get("cmd_sha1")
     if label is not None and not tape.sha1_label(label):
@@ -83,7 +111,13 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
     root = args.get("replay_of")
     if root is not None and not tape.sha1_label(root):
         raise Refused("replay_of: 40 hex digits (tapestat.identity)")
-    if to is None or not (np.all(np.isfinite(to)) and np.shape(to) in ((), (6,)) and np.isfinite(peak) and peak > 0 and (gate is None or gate > 0)):
+    if to is None or not (
+        np.all(np.isfinite(to))
+        and np.shape(to) in ((), (6,))
+        and np.isfinite(peak)
+        and peak > 0
+        and (gate is None or gate > 0)
+    ):
         raise Refused(NUMBERS)
     return Start(mode, to, peak, gate, traj, dt, label, root)
 

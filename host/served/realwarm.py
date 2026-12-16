@@ -69,6 +69,9 @@ def _try(what: str, fn) -> None:
         fn()
     except Exception as e:  # noqa: BLE001 a warm-up only: the first use retries it (and says why it cannot)
         jsonlog.event(
-            logging.getLogger(__name__), logging.WARNING, "warmup_not_built", f"warm-up: {what} not ready ({type(e).__name__}: {e}); its first use retries it"
+            logging.getLogger(__name__),
+            logging.WARNING,
+            "warmup_not_built",
+            f"warm-up: {what} not ready ({type(e).__name__}: {e}); its first use retries it",
         )
         traceback.print_exc()

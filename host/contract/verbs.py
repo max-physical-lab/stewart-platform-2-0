@@ -58,7 +58,9 @@ ARG_TYPES = (
     "vec",
     "blob",
 )  # blob: a file, sent base64; json: one JSON value (the CLI reads it from a file)
-CODE = re.compile(r"^([a-z]+(?:_[a-z]+)+): ")  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
+CODE = re.compile(
+    r"^([a-z]+(?:_[a-z]+)+): "
+)  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
 
 
 @dataclass(frozen=True)
@@ -68,9 +70,13 @@ class Arg:
     optional: bool = False
     pos: bool = False  # a positional CLI argument (schema order)
     source: str | None = None  # enum: "module:NAME" of the one list it takes its values from (resolved lazily)
-    lo: float | None = None  # a numeric bound, inclusive: the message's values must lie in [lo, hi] (check; hello.verbs bounds)
+    lo: float | None = (
+        None  # a numeric bound, inclusive: the message's values must lie in [lo, hi] (check; hello.verbs bounds)
+    )
     hi: float | None = None
-    default: float | None = None  # a numeric default a page may pre-fill (hello.verbs defaults); the host never fills it in
+    default: float | None = (
+        None  # a numeric default a page may pre-fill (hello.verbs defaults); the host never fills it in
+    )
 
     def choices(self) -> tuple[str, ...]:
         if self.source is None:
@@ -102,7 +108,18 @@ def args(spec: str) -> tuple[Arg, ...]:
         typ, _, src = typ.partition("(")
         assert all(t in ARG_TYPES for t in typ.split("|")), tok  # a rig-typed argument: "pose|deg6|num" (the rig picks)
         lo, hi = (float(x) for x in rng.rstrip("]").split(",")) if br else (None, None)
-        out.append(Arg(name.rstrip("?"), typ, name.endswith("?"), pos, src.rstrip(")") or None, lo, hi, float(dflt) if eq else None))
+        out.append(
+            Arg(
+                name.rstrip("?"),
+                typ,
+                name.endswith("?"),
+                pos,
+                src.rstrip(")") or None,
+                lo,
+                hi,
+                float(dflt) if eq else None,
+            )
+        )
     return tuple(out)
 
 
@@ -120,7 +137,9 @@ class Verb:
     coalesced: bool = False  # only a page's latest waits (type-level)
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
     power: str = "any"  # the machine state the host needs: any | on | off | off-or-stopped | on-or-stopped (the handler's check; the page's gate reads it)
-    crank_power: str | None = None  # the crank-level rig's, where it differs from `power` (calrun.trim: a platform trim is any state)
+    crank_power: str | None = (
+        None  # the crank-level rig's, where it differs from `power` (calrun.trim: a platform trim is any state)
+    )
     pausing: bool = False  # free with on:true only (hwc Policy.pausing)
     observe: bool = False  # only reads: answered off the command thread, so a command holding it delays no reader (host/served/realreads.py)
     route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
@@ -133,9 +152,7 @@ class Verb:
     cli_why: str = ""
     gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row)
     value_defaults: tuple = ()  # (enum arg, its value, arg, default): a pre-fill that holds for one value of an enum arg (mode balance: secs)
-    open_args: bool = (
-        False  # the message's fields beyond its declared args are the world's (a sim kind's fields, host/world/kinds.py): the page passes them as given
-    )
+    open_args: bool = False  # the message's fields beyond its declared args are the world's (a sim kind's fields, host/world/kinds.py): the page passes them as given
     scope: str = "motion"  # the narrowest hold scope that admits it (SCOPES): `bench` for what powers down, flashes, calibrates, zeroes, restores or injects (verbtable.BENCH_ONLY)
     summary: str = ""
 
@@ -143,11 +160,15 @@ class Verb:
         assert self.scope in SCOPES, f"{self.name}: scope {self.scope!r}"
         for p in (self.power, self.crank_power):
             assert p is None or p in POWER_STATES, f"{self.type}.{self.action}: power {p!r}"
-        assert not self.stop or (self.lease == "free" and self.paused_ok), f"{self.type}.{self.action}: a stop is free and taken paused"
-        assert not self.observe or (self.lease == "free" and not (self.drives or self.stop or self.urgent)), f"{self.name}: a read is free and moves nothing"
-        assert not self.data or (self.lease == "free" and self.power == "any" and self.paused_ok and not (self.drives or self.needs_device)), (
-            f"{self.name}: a data row is free, any state, paused-ok"
+        assert not self.stop or (self.lease == "free" and self.paused_ok), (
+            f"{self.type}.{self.action}: a stop is free and taken paused"
         )
+        assert not self.observe or (self.lease == "free" and not (self.drives or self.stop or self.urgent)), (
+            f"{self.name}: a read is free and moves nothing"
+        )
+        assert not self.data or (
+            self.lease == "free" and self.power == "any" and self.paused_ok and not (self.drives or self.needs_device)
+        ), f"{self.name}: a data row is free, any state, paused-ok"
 
     def power_for(self, rig: str) -> str:
         """The machine state this row needs on `rig` (the crank-level rig's override, else `power`)."""
@@ -169,7 +190,9 @@ def rows() -> tuple[Verb, ...]:
 
     assert len({v.key for v in VERBS}) == len(VERBS), "a (type, action) row twice"
     for t in {v.type for v in VERBS}:
-        assert len({(v.drives, v.coalesced) for v in VERBS if v.type == t}) == 1, f"{t}: drives / coalesced differ within the type"
+        assert len({(v.drives, v.coalesced) for v in VERBS if v.type == t}) == 1, (
+            f"{t}: drives / coalesced differ within the type"
+        )
     return VERBS
 
 
@@ -330,9 +353,21 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
             "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
             "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args},
             "summary": v.summary,
-            **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
-            **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),
-            **({"choices": {a.name: list(a.choices()) for a in v.args if a.source is not None}} if any(a.source for a in v.args) else {}),
+            **(
+                {"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}}
+                if any(a.lo is not None for a in v.args)
+                else {}
+            ),
+            **(
+                {"defaults": {a.name: a.default for a in v.args if a.default is not None}}
+                if any(a.default is not None for a in v.args)
+                else {}
+            ),
+            **(
+                {"choices": {a.name: list(a.choices()) for a in v.args if a.source is not None}}
+                if any(a.source for a in v.args)
+                else {}
+            ),
             **({"valueDefaults": _value_defaults(v)} if v.value_defaults else {}),
             **({"open": True} if v.open_args else {}),
             **({"guiOnly": list(v.gui_only)} if v.gui_only else {}),

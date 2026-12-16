@@ -18,8 +18,12 @@ from hw.drop import drop_case
 from host.world import pitch
 from host.world.actions import BALL_ACTIONS, FLICK, PLAIN, PUSH, PUSH_S, check_fields
 
-if TYPE_CHECKING:  # (the annotation of `nominal` only: importing space.runtime loads the clearance tables, which the emulator's
-    from space.runtime import Space  # disturbances never reach: they pass no Space, so the nominal check is not asked there)
+if (
+    TYPE_CHECKING
+):  # (the annotation of `nominal` only: importing space.runtime loads the clearance tables, which the emulator's
+    from space.runtime import (
+        Space,
+    )  # disturbances never reach: they pass no Space, so the nominal check is not asked there)
 
 INSIDE_MM = 1.0  # a release this deep in a part (or the plate) is refused: no hand puts a ball there
 TABLE_M = 0.005  # m: a ball whose bottom came this close to the table has left the machine (nothing of the machine
@@ -65,7 +69,12 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
     elif act == "drop":
         r, h, v = PLAIN
         R, o, top, _, rb = pitch.plate(plant)  # h above the plate along its normal, as place_ball (Balance's drops)
-        rel, aim = pitch.Release(R @ np.array([*(u * rng.uniform(0, r)), top + rb + h]) + o, np.array([*(-u * v), 0.0]), np.zeros(3)), None
+        rel, aim = (
+            pitch.Release(
+                R @ np.array([*(u * rng.uniform(0, r)), top + rb + h]) + o, np.array([*(-u * v), 0.0]), np.zeros(3)
+            ),
+            None,
+        )
     else:
         rel = None
     if rel is not None:

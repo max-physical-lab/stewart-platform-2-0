@@ -26,7 +26,11 @@ from typing import Literal
 from core import paths
 
 Where = Literal["local", "both", "offload", "offline", "missing"]
-LEDGERS = ("RETAINED.sha256", "links/ARCHIVED.sha256", "MANIFEST.sha256")  # newest meaning first; the manifest only knows what is still here
+LEDGERS = (
+    "RETAINED.sha256",
+    "links/ARCHIVED.sha256",
+    "MANIFEST.sha256",
+)  # newest meaning first; the manifest only knows what is still here
 
 
 @dataclass(frozen=True)
@@ -36,7 +40,9 @@ class Location:
     path: Path | None  # what to open: the local file, else the offload copy (None: nothing readable now)
     sha256: str | None  # the hash on record (None: no ledger line): of the CONTENT, so it holds for a packed copy too
     offload_online: bool
-    encoding: Literal["gzip"] | None = None  # the offload copy is `<rel>.gz`: `read_bytes` decompresses; `path` is the .gz
+    encoding: Literal["gzip"] | None = (
+        None  # the offload copy is `<rel>.gz`: `read_bytes` decompresses; `path` is the .gz
+    )
 
 
 def offload_root() -> Path | None:
@@ -114,7 +120,9 @@ def resolve(rel: str, state: Path | None = None, offload: Path | None = None) ->
     if loc.path is not None:
         return loc.path
     if loc.where == "offline":
-        raise FileNotFoundError(f"{rel} was moved to the offload disk (sha256 {loc.sha256}) and the drive is not mounted: mount it, or run on felix")
+        raise FileNotFoundError(
+            f"{rel} was moved to the offload disk (sha256 {loc.sha256}) and the drive is not mounted: mount it, or run on felix"
+        )
     raise FileNotFoundError(
         f"{rel} is not under the state dir or on the offload disk, and no ledger line names it: check the id (e.g. 'tapes/real-1.tape.mcap')"
     )
@@ -144,7 +152,9 @@ def moved(folder: Path, state: Path | None = None, offload: Path | None = None) 
     """Names of the files a ledger says retention moved out of `folder` (empty for a folder outside the state dir and its offload copy)."""
     offload = offload if offload is not None else offload_root()
     here, state = folder.resolve(), (state or paths.state_dir()).resolve()
-    root = next((r for r in (state, offload.resolve() if offload else None) if r is not None and here.is_relative_to(r)), None)
+    root = next(
+        (r for r in (state, offload.resolve() if offload else None) if r is not None and here.is_relative_to(r)), None
+    )
     if root is None:
         return set()
     under = here.relative_to(root)
@@ -159,7 +169,9 @@ def policy(path: Path | None = None) -> dict:
     return json.loads((path or POLICY).read_text(encoding="utf-8"))
 
 
-SSD_VOL = Path.home() / "butler/bin/ssd-vol"  # felix's guard of its scratch drive (the butler's SSD notes): identity, mount, mkdir; else the fallback
+SSD_VOL = (
+    Path.home() / "butler/bin/ssd-vol"
+)  # felix's guard of its scratch drive (the butler's SSD notes): identity, mount, mkdir; else the fallback
 ASK_S = 5.0  # the longest a drive question may take: a process macOS has not let onto removable volumes waits on a prompt (jobdesk#80)
 PLACED: dict[str, Path] = {}  # cache name -> where this process put it (asked once, checked at each use)
 
@@ -193,7 +205,9 @@ def cache_dir(name: str, var: str) -> Path:
 def _scratch(sub: str, home: Path) -> Path:
     """`ssd-vol scratch-dir sub home`: the drive's folder (made), or home when the guard fails, the tool is missing or the answer does not come."""
     try:
-        said = subprocess.run([str(SSD_VOL), "scratch-dir", sub, str(home)], capture_output=True, text=True, timeout=ASK_S).stdout.strip()
+        said = subprocess.run(
+            [str(SSD_VOL), "scratch-dir", sub, str(home)], capture_output=True, text=True, timeout=ASK_S
+        ).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return home
     return Path(said) if said and Path(said).is_absolute() else home
@@ -215,7 +229,11 @@ def report(state: Path | None = None) -> list[str]:
     out = []
     for gb, name in sorted(sized, reverse=True):
         row = row_for(name, rows)
-        flag = "  UNOWNED: add a row to deploy/storage-policy.json" if row["path"] == "*" and gb >= UNOWNED_GB and (state / name).is_dir() else ""
+        flag = (
+            "  UNOWNED: add a row to deploy/storage-policy.json"
+            if row["path"] == "*" and gb >= UNOWNED_GB and (state / name).is_dir()
+            else ""
+        )
         out.append(f"{gb:8.2f} GB  {name:28} {row['layer']:11} {row['enforcer']}{flag}")
     return out
 

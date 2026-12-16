@@ -76,7 +76,9 @@ def test_a_set_that_cannot_be_saved_is_built_in_memory_and_leaves_nothing(cache,
     def full(*_, **__):
         raise OSError(28, "No space left on device")
 
-    monkeypatch.setattr(arrays.durable, "write_file", full)  # (the flush to the medium is core/durable.py's, tested there)
+    monkeypatch.setattr(
+        arrays.durable, "write_file", full
+    )  # (the flush to the medium is core/durable.py's, tested there)
     a = np.arange(3.0)
     got = arrays.shared("t", OWNER, [a], lambda: (a.copy(),))
     assert np.array_equal(got[0], a) and not got[0].flags.writeable
@@ -129,7 +131,9 @@ def test_a_set_that_does_not_load_is_built_again(cache):
     assert np.array_equal(arrays.shared("t", OWNER, [a], build)[0], a) and len(calls) == 1
 
 
-def test_askers_at_once_build_once(cache):  # (threads: flock is per open file, so each asker's lock is its own as a process's)
+def test_askers_at_once_build_once(
+    cache,
+):  # (threads: flock is per open file, so each asker's lock is its own as a process's)
     a = np.arange(5.0)
     calls, out = [], []
 
@@ -174,10 +178,14 @@ def test_the_colliders_trees_and_boxes_are_nbtree_and_nbobb_mapped_and_named_by_
     want_boxes = nbobb.pack([nbobb.of(nbtree.build(V, F)) for V, F in meshes])
     for _ in range(2):  # built, then mapped
         got = trees("drift-trees", meshes)
-        assert len(got) == len(want) and all(np.array_equal(x, y) and x.dtype == y.dtype for x, y in zip(got, want, strict=True))
+        assert len(got) == len(want) and all(
+            np.array_equal(x, y) and x.dtype == y.dtype for x, y in zip(got, want, strict=True)
+        )
         assert not any(x.flags.writeable for x in got)
         gotb = boxes("drift-boxes", meshes, got)
         assert all(np.allclose(x, y, atol=1e-9) and x.dtype == y.dtype for x, y in zip(gotb, want_boxes, strict=True))
         assert not any(x.flags.writeable for x in gotb)
     assert len(list(cache.glob("drift-trees-*/"))) == 1 and len(list(cache.glob("drift-boxes-*/"))) == 1
-    assert set(owners) == {bvh.__file__}, "the recipe's module: its closure holds nbtree, nbobb, source/arrays.py and the recipe"
+    assert set(owners) == {bvh.__file__}, (
+        "the recipe's module: its closure holds nbtree, nbobb, source/arrays.py and the recipe"
+    )

@@ -23,7 +23,9 @@ class Video:
     def __init__(self, camd: Camd, d: Path, seconds: float):
         self.camd, self.dir, self.frames = camd, d, 0
         self.until = time.monotonic() + seconds
-        self.done = False  # the run's end: set before it asks camd to settle the profile (the thread is still alive then)
+        self.done = (
+            False  # the run's end: set before it asks camd to settle the profile (the thread is still alive then)
+        )
         self.tap = camd.tap()
         self.thread = threading.Thread(target=self._run, daemon=True, name="video")
         self.thread.start()
@@ -45,10 +47,17 @@ class Video:
                         continue
                     size = (g.image.shape[1] // 2, g.image.shape[0] // 2)
                     if out is None:
-                        out = cv2.VideoWriter(str(self.dir / "video.avi"), cv2.VideoWriter.fourcc(*"MJPG"), PLAY_FPS, size, False)
+                        out = cv2.VideoWriter(
+                            str(self.dir / "video.avi"), cv2.VideoWriter.fourcc(*"MJPG"), PLAY_FPS, size, False
+                        )
                     out.write(cv2.resize(g.image, size, interpolation=cv2.INTER_AREA))
                     wall = time.time() - (time.monotonic() - g.t_recv)
-                    fh.write(json.dumps({"k": self.frames, "mono": round(g.t_recv, 6), "wall": round(wall, 4), "index": g.index}) + "\n")
+                    fh.write(
+                        json.dumps(
+                            {"k": self.frames, "mono": round(g.t_recv, 6), "wall": round(wall, 4), "index": g.index}
+                        )
+                        + "\n"
+                    )
                     self.frames += 1
         finally:
             if out is not None:

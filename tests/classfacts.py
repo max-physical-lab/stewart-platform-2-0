@@ -50,13 +50,22 @@ def _targets(n: ast.Assign | ast.AnnAssign) -> list[ast.expr]:
 
 def _self_reads(cls: ast.ClassDef) -> set[str]:
     return {
-        n.attr for n in ast.walk(cls) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self" and isinstance(n.ctx, ast.Load)
+        n.attr
+        for n in ast.walk(cls)
+        if isinstance(n, ast.Attribute)
+        and isinstance(n.value, ast.Name)
+        and n.value.id == "self"
+        and isinstance(n.ctx, ast.Load)
     }
 
 
 def _heads(rel: str, tree: ast.Module) -> list[dict[str, Any]]:
     """Per class, in ast.walk order: its name and its base names."""
-    return [{"name": node.name, "bases": [_base_name(b) for b in node.bases]} for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
+    return [
+        {"name": node.name, "bases": [_base_name(b) for b in node.bases]}
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ClassDef)
+    ]
 
 
 def _bodies(rel: str, tree: ast.Module) -> list[dict[str, Any]]:

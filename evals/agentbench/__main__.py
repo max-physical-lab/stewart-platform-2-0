@@ -48,7 +48,9 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
             task.setup(hub, case)
             if task.begin:
                 task.begin(hub, case)
-            hub.used.update(calls=0, failed=0, bytes=0)  # (setup is the harness's: only the oracle's own calls are the task's ideal)
+            hub.used.update(
+                calls=0, failed=0, bytes=0
+            )  # (setup is the harness's: only the oracle's own calls are the task's ideal)
             hub.agent = True
             report = task.oracle(hub, case) if who == "oracle" else {}
             hub.agent = False
@@ -71,7 +73,9 @@ def calibrate(task: Task, case: Case, port: int, scale: float, ns_name: str = ""
         }
         for w, r in out.items()
     }
-    print("CAL " + json.dumps({"load1": [round(x, 1) for x in load], **brief}))  # (one short last line: a job's output keeps only its tail)
+    print(
+        "CAL " + json.dumps({"load1": [round(x, 1) for x in load], **brief})
+    )  # (one short last line: a job's output keeps only its tail)
     if any(r["inconclusive"] for r in out.values()):
         return 3  # (the machine was too loaded to measure: take it again, it is not a score)
     return 0 if out["oracle"]["total"] >= 95 and out["null"]["total"] <= 5 else 1
@@ -102,7 +106,14 @@ def attached(ns: argparse.Namespace, task: Task) -> int:
         sys.stdout.flush()
         os._exit(0)  # (a background command setup left running stays up for the agent)
     else:
-        out, kept = real.grade(task, ns.seed, _report(ns.report), _usage(ns.usage), ns.usage if Path(ns.usage).is_file() else "", ns.report or "")
+        out, kept = real.grade(
+            task,
+            ns.seed,
+            _report(ns.report),
+            _usage(ns.usage),
+            ns.usage if Path(ns.usage).is_file() else "",
+            ns.report or "",
+        )
         print(json.dumps({**out, "kept": kept}, indent=1))
         return 3 if out["inconclusive"] else 0
     return 0
@@ -122,7 +133,10 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
         default="emu",
         help="emu: start a hub of its own; real (or any URL): attach to the one running, never start or stop it (inside the bench owner's window)",
     )
-    ap.add_argument("--hold", help="real: the bench owner's hold id (`jobdesk real --id`): every command, the agent's too, runs with SP2_HOLD=<id>")
+    ap.add_argument(
+        "--hold",
+        help="real: the bench owner's hold id (`jobdesk real --id`): every command, the agent's too, runs with SP2_HOLD=<id>",
+    )
     ap.add_argument("--k", type=float, help="real tour: this machine's tracking error per mm/s of peak speed (`kcal`)")
     ap.add_argument("--tol", type=float, help="real tour: the tolerance, mm")
     ap.add_argument("--local-replay", action="store_true", help="grade: replay on this hub, not on a quiet node")
@@ -137,7 +151,14 @@ def emu_replay(ns: argparse.Namespace, task: Task, case: Case) -> int:
         load = os.getloadavg()[0]
         median = tour.replayed_tour(hub, json.loads(ns.points)) if ns.task == "tour" else replayed(hub, case, ns.f1)
         print("REPLAY " + json.dumps({"median": median, "load1": [round(load, 1), round(os.getloadavg()[0], 1)]}))
-        catalog(keep(hub.state_dir, f"{ns.task}-s{ns.seed}-replay"), case, "replay", "emu", {"total": median}, purpose="replay")
+        catalog(
+            keep(hub.state_dir, f"{ns.task}-s{ns.seed}-replay"),
+            case,
+            "replay",
+            "emu",
+            {"total": median},
+            purpose="replay",
+        )
     return 0
 
 

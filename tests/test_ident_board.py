@@ -50,7 +50,10 @@ def test_the_camera_and_the_board_placement_are_fitted_from_the_reference_poses(
     assert np.abs(err[:3]).max() < 0.25 and np.abs(err[6:8]).max() < 0.25, err  # mm: eye, placement
     assert np.abs(err[3:6]).max() < 0.15 and abs(err[8]) < 0.15 and abs(err[9]) < 5e-4, err  # deg (the camera's and the
     # board's yaw trade: ±10° of plate yaw separates them to ~0.06°), scale (it trades with the eye's height: 0.03 %)
-    for pose in (SAG, np.array([-20.0, 15.0, 30.0, -6.0, 5.0, -12.0])):  # what it is for: the plate's pose read off a frame
+    for pose in (
+        SAG,
+        np.array([-20.0, 15.0, 30.0, -6.0, 5.0, -12.0]),
+    ):  # what it is for: the plate's pose read off a frame
         seen, _, _ = BH.plate_pose(cal, cam0, ids, pixels(pose, cam, local[ids]))
         assert np.abs(seen[:3] - pose[:3]).max() < 0.08 and np.abs(seen[3:] - pose[3:]).max() < 0.04, seen - pose
     assert cal.rms < 0.3  # px: the host's pose noise (0.05 mm ≈ 0.2 px) is most of it
@@ -60,9 +63,13 @@ def test_the_camera_and_the_board_placement_are_fitted_from_the_reference_poses(
 def test_one_frame_rehomes_whole_turns_a_slip_and_a_fold(rig_json):
     cam0, ik, t = Camera(rig_json), CrankIK(rig_json), BOARD
     d, cam, local = board_world(cam0, t, 3)
-    ids = np.flatnonzero(t.usable())  # the printed corners (the plate's holes sit outside the seats' shadow: docs/hardware/camera.md)
+    ids = np.flatnonzero(
+        t.usable()
+    )  # the printed corners (the plate's holes sit outside the seats' shadow: docs/hardware/camera.md)
     cal = BF.fit(cam0, t, board_reference(cam, local, 3, ids=ids))
-    remounted = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:] + [0.05, -0.05, np.degrees(0.05 / 182), 0])  # off and on
+    remounted = placed(
+        nominal(t, cam0.plate_top, cam0.plate_t), d[6:] + [0.05, -0.05, np.degrees(0.05 / 182), 0]
+    )  # off and on
     truth = ik.solve(SAG)
     other = ik.reach(SAG, branch=1 - np.asarray(ik.branch))[0]
     truth[5] = other[5]  # leg 5 folded past its toggle (a collapse)
@@ -89,7 +96,9 @@ def test_a_reading_on_the_pose0_branch_keeps_it(rig_json):
     reads = BH.legs(ik, SAG, q)
     assert not any(r.folded or r.slipped for r in reads)
     assert np.allclose([r.truth for r in reads], truth) and [r.turns for r in reads] == [0, -2, 0, 1, 0, 0]
-    for r, o, x in zip(reads, other, q, strict=True):  # flagged where the other branch would explain the reading as well
+    for r, o, x in zip(
+        reads, other, q, strict=True
+    ):  # flagged where the other branch would explain the reading as well
         f = (o - x) - BH.TURN * np.round((o - x) / BH.TURN)
         assert r.ambiguous == bool(abs(f) < BH.FRAC_OK)
 

@@ -13,7 +13,11 @@ def _skipped(tree: ast.AST) -> set[int]:
     """The ids of the nodes that are not hints: docstrings and what a `prog=` keyword or a `PROG` assignment holds."""
     skip: set[int] = set()
     for n in ast.walk(tree):
-        if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr):
+        if (
+            isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and n.body
+            and isinstance(n.body[0], ast.Expr)
+        ):
             skip.add(id(n.body[0].value))
         if isinstance(n, ast.keyword) and n.arg == "prog":
             skip.update(id(x) for x in ast.walk(n.value))
@@ -25,7 +29,11 @@ def _skipped(tree: ast.AST) -> set[int]:
 def _strings(tree: ast.AST) -> list[tuple[int, str]]:
     """(line, text) of every string constant that is not a docstring or a `prog=` / `PROG` value."""
     skip = _skipped(tree)
-    return [(n.lineno, n.value) for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip]
+    return [
+        (n.lineno, n.value)
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip
+    ]
 
 
 def test_no_string_in_host_tells_someone_to_run_a_bare_python():
@@ -38,4 +46,6 @@ def test_no_string_in_host_tells_someone_to_run_a_bare_python():
 
 
 def test_the_guard_sees_the_one_it_was_written_for():
-    assert BARE.search("python -m host.analysis.imurec level NAME") and not BARE.search("uv run python -m host.analysis.imurec level NAME")
+    assert BARE.search("python -m host.analysis.imurec level NAME") and not BARE.search(
+        "uv run python -m host.analysis.imurec level NAME"
+    )

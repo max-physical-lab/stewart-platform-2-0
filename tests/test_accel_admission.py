@@ -22,7 +22,9 @@ def test_the_formulas_are_the_profiles_peaks():
 def test_a_short_arrive_at_a_high_speed_is_refused_and_a_slow_one_admitted():
     th = np.full(6, 16.0)
     with pytest.raises(Refused, match="peak acceleration"):
-        size_run(parse_start({"mode": "arrive", "to": 16.0 + 10.0, "peak": 300.0}, th), th)  # 2·300²/10 = 18,000 > 5,000
+        size_run(
+            parse_start({"mode": "arrive", "to": 16.0 + 10.0, "peak": 300.0}, th), th
+        )  # 2·300²/10 = 18,000 > 5,000
     ok = size_run(parse_start({"mode": "arrive", "to": 16.0 + 10.0, "peak": 100.0}, th), th)  # 2·100²/10 = 2,000: under
     assert ok > 0
 

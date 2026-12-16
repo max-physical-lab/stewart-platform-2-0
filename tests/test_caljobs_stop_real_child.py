@@ -30,7 +30,9 @@ def test_a_stop_after_a_child_wrote_its_section_reports_the_write(cal_file, tmp_
     job.rev_before = CalStore(cal_file).rev()
     job.start()
     end = time.monotonic() + 30
-    while job.stage != "lens" and time.monotonic() < end:  # (the child has written its section before it prints its stage)
+    while (
+        job.stage != "lens" and time.monotonic() < end
+    ):  # (the child has written its section before it prints its stage)
         time.sleep(0.05)
     assert job.stage == "lens", job.tail
     report = job.stop()

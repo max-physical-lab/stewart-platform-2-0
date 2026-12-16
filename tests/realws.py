@@ -69,12 +69,22 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
         reason = "no message yet"  # the server's last text message: what it said before the socket ended
         while True:
             f = await ws.receive()
-            if f.type != aiohttp.WSMsgType.TEXT:  # a close frame's data is its code (an int): the socket ended before the message came
-                raise AssertionError(f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}{heard()}")
+            if (
+                f.type != aiohttp.WSMsgType.TEXT
+            ):  # a close frame's data is its code (an int): the socket ended before the message came
+                raise AssertionError(
+                    f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}{heard()}"
+                )
             m = json.loads(f.data)
-            if m.get("type") == kind and all(m.get(k) == v for k, v in want.items()) and (has is None or has in m.get("message", "")):
+            if (
+                m.get("type") == kind
+                and all(m.get(k) == v for k, v in want.items())
+                and (has is None or has in m.get("message", ""))
+            ):
                 return m
-            if m.get("type") == "error" and m.get("fatal") and kind != "error":  # the hub stops: no live session (its build failed)
+            if (
+                m.get("type") == "error" and m.get("fatal") and kind != "error"
+            ):  # the hub stops: no live session (its build failed)
                 raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
             if m.get("type") in ("error", "refused"):
                 errors.append(f"refused: {m.get('message')}" if m["type"] == "refused" else str(m.get("message")))
@@ -101,7 +111,9 @@ async def frame_where(ws, pred, timeout=30.0) -> dict:
         while True:
             f = await ws.receive()
             if f.type != aiohttp.WSMsgType.TEXT:
-                raise AssertionError(f"the socket closed (code {f.data}) before the frame: the server's last message: {said}")
+                raise AssertionError(
+                    f"the socket closed (code {f.data}) before the frame: the server's last message: {said}"
+                )
             m = json.loads(f.data)
             if m.get("type") == "frame":
                 if pred(m):
@@ -112,7 +124,9 @@ async def frame_where(ws, pred, timeout=30.0) -> dict:
     try:
         return await patient(read(), timeout)
     except TimeoutError:
-        raise AssertionError(f"no frame where {getattr(pred, '__name__', pred)} within {timeout:g} s; the last other message: {said}") from None
+        raise AssertionError(
+            f"no frame where {getattr(pred, '__name__', pred)} within {timeout:g} s; the last other message: {said}"
+        ) from None
 
 
 def fresh(m: dict, since: float) -> bool:
@@ -166,7 +180,9 @@ async def landed(live, timeout: float = 240.0) -> None:
     from host.served import realscripts
 
     whole, stall, best = Budget(timeout), Budget(STALL_S), float("inf")
-    first = realscripts.at_home(live.session)  # (where the plate stood when the Move was sent, so a failure says moving-slowly from not-moving)
+    first = realscripts.at_home(
+        live.session
+    )  # (where the plate stood when the Move was sent, so a failure says moving-slowly from not-moving)
     while realscripts.at_home(live.session) is not None or live.started_by is not None:
         off = realscripts.home_offset(live.session)
         if off is not None and off < best - 0.05:
@@ -180,7 +196,13 @@ async def landed(live, timeout: float = 240.0) -> None:
 
 
 @contextlib.asynccontextmanager
-async def emu_server(booted: bool = False, camera: str | None = None, addr: list[int] | None = None, scale: float = SCALE, dark: bool = False):
+async def emu_server(
+    booted: bool = False,
+    camera: str | None = None,
+    addr: list[int] | None = None,
+    scale: float = SCALE,
+    dark: bool = False,
+):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
     on at home (host/emu/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home.
     `addr`: the drive ID of each leg (the emulator's --addr: a wiring the firmware's CONFIG does not know). `dark`: the motor supply is off at
@@ -220,7 +242,12 @@ class Pumped:
         while True:
             m = await self.ws.receive()
             self.q.put_nowait(m)
-            if m.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+            if m.type in (
+                aiohttp.WSMsgType.CLOSE,
+                aiohttp.WSMsgType.CLOSING,
+                aiohttp.WSMsgType.CLOSED,
+                aiohttp.WSMsgType.ERROR,
+            ):
                 return
 
     async def receive(self, timeout=None):

@@ -103,7 +103,10 @@ def main(argv: list[str]) -> int:
         problems += [f"{path}: {p}" for p in compare(base, current)]
     for p in problems:
         print(f"allowance: {p}", file=sys.stderr)
-    print(f"allowance: {len(FILES)} allowance files checked against {argv[0][:8]}" + (" (failed)" if problems else ""), file=sys.stderr)
+    print(
+        f"allowance: {len(FILES)} allowance files checked against {argv[0][:8]}" + (" (failed)" if problems else ""),
+        file=sys.stderr,
+    )
     return 1 if problems else 0
 
 

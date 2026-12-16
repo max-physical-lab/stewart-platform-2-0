@@ -172,14 +172,25 @@ def _bound(node: ast.AST) -> list[tuple[str, ast.expr]]:
 def _fakes(tree: ast.AST) -> list[tuple[str, ast.Call]]:
     """(role, call) of every `SimpleNamespace(...)` bound to a name or passed as a keyword, and of every Status look-alike."""
     nodes = list(ast.walk(tree))
-    found = [(role, v) for node in nodes for role, v in _bound(node) if isinstance(v, ast.Call) and _name(v.func) == "SimpleNamespace"]
+    found = [
+        (role, v)
+        for node in nodes
+        for role, v in _bound(node)
+        if isinstance(v, ast.Call) and _name(v.func) == "SimpleNamespace"
+    ]
     calls = (node for node in nodes if isinstance(node, ast.Call) and _name(node.func) == "SimpleNamespace")
-    return found + [("status", c) for c in calls if {"state", "q"} <= {k.arg for k in c.keywords}]  # (a Status look-alike, whatever it is called)
+    return found + [
+        ("status", c) for c in calls if {"state", "q"} <= {k.arg for k in c.keywords}
+    ]  # (a Status look-alike, whatever it is called)
 
 
 def _names(path: str, name: str) -> set[str]:
     """surface_of, and the annotated fields with no default (a dataclass's or a protocol's)."""
-    return surface_of(path, name) | {n.target.id for n in class_def(path, name).body if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name)}
+    return surface_of(path, name) | {
+        n.target.id
+        for n in class_def(path, name).body
+        if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name)
+    }
 
 
 def _fake_calls(rel: str, tree: ast.Module) -> list[list[Any]]:
@@ -188,7 +199,13 @@ def _fake_calls(rel: str, tree: ast.Module) -> list[list[Any]]:
 
 
 def _unknown(fakes: list[list[Any]], surfaces: dict[str, set[str]]) -> list[str]:
-    return [f"{line} {role}.{k}" for role, line, keys in fakes if role in surfaces for k in keys if k not in surfaces[role] | RECORDS.get(role, set())]
+    return [
+        f"{line} {role}.{k}"
+        for role, line, keys in fakes
+        if role in surfaces
+        for k in keys
+        if k not in surfaces[role] | RECORDS.get(role, set())
+    ]
 
 
 def _tests() -> dict[str, list[list[Any]]]:
@@ -203,8 +220,14 @@ def test_a_hand_written_fake_names_only_what_its_class_has() -> None:
 
 
 def test_no_live_is_written_by_hand() -> None:
-    bad = {name: lines for name, fakes in _tests().items() if (lines := [line for role, line, _ in fakes if role == "live"])}
-    assert not bad, f"use tests/livestub.py live_stub (the real RealLive: it has what the product reads), file: lines: {bad}"
+    bad = {
+        name: lines
+        for name, fakes in _tests().items()
+        if (lines := [line for role, line, _ in fakes if role == "live"])
+    }
+    assert not bad, (
+        f"use tests/livestub.py live_stub (the real RealLive: it has what the product reads), file: lines: {bad}"
+    )
 
 
 def _built_by_hand(fakes: list[list[Any]]) -> int:
@@ -215,7 +238,9 @@ def test_hand_written_stand_ins_only_go_down() -> None:
     counts = {Path(name).name: n for name, fakes in _tests().items() if (n := _built_by_hand(fakes))}
     more = {f: (n, HAND_WRITTEN.get(f, 0)) for f, n in counts.items() if n > HAND_WRITTEN.get(f, 0)}
     less = {f: (counts.get(f, 0), n) for f, n in HAND_WRITTEN.items() if counts.get(f, 0) < n}
-    assert not more, f"a hand-written stand-in does not follow its class: build it from the class ({BUILT}); file: (now, allowed): {more}"
+    assert not more, (
+        f"a hand-written stand-in does not follow its class: build it from the class ({BUILT}); file: (now, allowed): {more}"
+    )
     assert not less, f"lower HAND_WRITTEN (tests/test_fake_names.py) to the new counts, file: (now, allowed): {less}"
 
 
@@ -225,4 +250,6 @@ def test_a_removed_name_and_a_hand_written_live_are_seen() -> None:
     assert _unknown(fakes, {"host": {"mode"}, "session": set()}) == ["1 host.gone"]
     assert [line for role, line, _ in fakes if role == "live"] == [4]
     src = "runner = SimpleNamespace(lock=1)\nf(lambda: SimpleNamespace(state=1, q=2))\neng = SimpleNamespace(q=1)\n"
-    assert _built_by_hand(_fake_calls("t.py", ast.parse(src))) == 2  # the runner and the Status look-alike; eng has no builder
+    assert (
+        _built_by_hand(_fake_calls("t.py", ast.parse(src))) == 2
+    )  # the runner and the Status look-alike; eng has no builder

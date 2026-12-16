@@ -64,10 +64,18 @@ def phase(src: Source, seconds: float, wanted: bool) -> dict:
         n += 1
         if g.image is not None:
             due, got = now + 1.0 / WANTED_HZ, got + 1
-            gray = g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)  # (cv2 gives BGR; camd converts it the same way)
+            gray = (
+                g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)
+            )  # (cv2 gives BGR; camd converts it the same way)
             acc = gray.astype(np.float64) if acc is None else acc + gray
     wall = time.monotonic() - t0
-    return {"frames": n, "fps": round(n / wall, 1), "cores": round((time.process_time() - cpu0) / wall, 3), "decoded": got, "_sum": acc}
+    return {
+        "frames": n,
+        "fps": round(n / wall, 1),
+        "cores": round((time.process_time() - cpu0) / wall, 3),
+        "decoded": got,
+        "_sum": acc,
+    }
 
 
 def compare(ref: np.ndarray, other: np.ndarray) -> dict:
@@ -75,7 +83,11 @@ def compare(ref: np.ndarray, other: np.ndarray) -> dict:
     if ref.shape != other.shape:
         return {"error": f"size {other.shape} against {ref.shape}"}
     d = np.abs(ref - other)
-    return {"mean_abs": round(float(d.mean()), 3), "p99_abs": round(float(np.percentile(d, 99)), 3), "bias": round(float((other - ref).mean()), 3)}
+    return {
+        "mean_abs": round(float(d.mean()), 3),
+        "p99_abs": round(float(np.percentile(d, 99)), 3),
+        "bias": round(float((other - ref).mean()), 3),
+    }
 
 
 def against_first(row: dict) -> str:
@@ -119,10 +131,14 @@ def selftest() -> None:
         quartz.CVPixelBufferLockBaseAddress(buf, 0)
         if fmt.planes == 1:
             stride = quartz.CVPixelBufferGetBytesPerRow(buf)
-            plane = np.frombuffer(quartz.CVPixelBufferGetBaseAddress(buf).as_buffer(stride * h), np.uint8).reshape(h, stride)
+            plane = np.frombuffer(quartz.CVPixelBufferGetBaseAddress(buf).as_buffer(stride * h), np.uint8).reshape(
+                h, stride
+            )
         else:
             stride = quartz.CVPixelBufferGetBytesPerRowOfPlane(buf, 0)
-            plane = np.frombuffer(quartz.CVPixelBufferGetBaseAddressOfPlane(buf, 0).as_buffer(stride * h), np.uint8).reshape(h, stride)
+            plane = np.frombuffer(
+                quartz.CVPixelBufferGetBaseAddressOfPlane(buf, 0).as_buffer(stride * h), np.uint8
+            ).reshape(h, stride)
         if name == "bgra":
             plane[:, : 4 * w].reshape(h, w, 4)[..., :] = np.stack([luma] * 3 + [np.full_like(luma, 255)], axis=-1)
         elif name == "2vuy":
@@ -141,9 +157,17 @@ def selftest() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("--formats", default="cv2," + ",".join(FORMATS), help="the paths, in order; the first is the reference (cv2: OpenCV, camd's today)")
+    ap.add_argument(
+        "--formats",
+        default="cv2," + ",".join(FORMATS),
+        help="the paths, in order; the first is the reference (cv2: OpenCV, camd's today)",
+    )
     ap.add_argument("--seconds", type=float, default=10.0)
-    ap.add_argument("--selftest", action="store_true", help="only check the gray of each format on CoreVideo's own buffers (no camera; run it first)")
+    ap.add_argument(
+        "--selftest",
+        action="store_true",
+        help="only check the gray of each format on CoreVideo's own buffers (no camera; run it first)",
+    )
     ap.add_argument("--fps", type=float, default=120.0, help="the ball profile's rate")
     a = ap.parse_args(argv)
     if sys.platform != "darwin":
@@ -158,7 +182,10 @@ def main(argv: list[str] | None = None) -> int:
     for k, path in enumerate(paths):
         try:
             row, mean = probe(path, a.seconds, a.fps)
-        except (CameraError, ValueError) as e:  # ValueError: PyObjC's NSInvalidArgumentException; one path's refusal must not end the others
+        except (
+            CameraError,
+            ValueError,
+        ) as e:  # ValueError: PyObjC's NSInvalidArgumentException; one path's refusal must not end the others
             row, mean = {"path": path, "error": str(e)}, None
         if mean is not None and ref is None:
             ref = mean
@@ -168,12 +195,16 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(row), flush=True)
         if k < len(paths) - 1:
             time.sleep(PAUSE_S)
-    print(f"\n{'path':6} {'idle fps':>9} {'idle cores':>11} {'wanted cores':>13} {'mean abs':>9} {'p99 abs':>8} {'bias':>6} {'open s':>7}")
+    print(
+        f"\n{'path':6} {'idle fps':>9} {'idle cores':>11} {'wanted cores':>13} {'mean abs':>9} {'p99 abs':>8} {'bias':>6} {'open s':>7}"
+    )
     for r in rows:
         if "error" in r:
             print(f"{r['path']:6} ERROR {r['error']}")
             continue
-        print(f"{r['path']:6} {r['idle']['fps']:9.1f} {r['idle']['cores']:11.3f} {r['wanted']['cores']:13.3f} {against_first(r)} {r['open_s']:7.2f}")
+        print(
+            f"{r['path']:6} {r['idle']['fps']:9.1f} {r['idle']['cores']:11.3f} {r['wanted']['cores']:13.3f} {against_first(r)} {r['open_s']:7.2f}"
+        )
     return 0 if all("error" not in r for r in rows) else 1
 
 

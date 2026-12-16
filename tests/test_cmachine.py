@@ -44,14 +44,18 @@ def test_the_c_machine_boots_on_at_pose_0_and_holds_it():
     m = CMachine(None, seed=1)
     st = m.status()
     assert st.state == "on" and st.fault is None and all(d == "on" for d in st.drives)
-    assert np.abs(m.plant.cranks()[0] - m.plant.q0).max() < np.radians(0.1)  # (the drives hold it where the fixture let it go)
+    assert np.abs(m.plant.cranks()[0] - m.plant.q0).max() < np.radians(
+        0.1
+    )  # (the drives hold it where the fixture let it go)
 
 
 def test_a_full_speed_move_on_the_c_firmware_ends_at_its_target(rig):
     m, poses = _run(rig)
     assert m.status().state == "on" and m.status().fault is None
     off = np.abs(poses[-1] - TO)
-    assert off[2] < 0.1 and np.delete(off, 2).max() < 0.01  # mm, deg: z the drives' P droop under the plate (0.082, the rest ≤ 0.004: 12-01)
+    assert (
+        off[2] < 0.1 and np.delete(off, 2).max() < 0.01
+    )  # mm, deg: z the drives' P droop under the plate (0.082, the rest ≤ 0.004: 12-01)
 
 
 def test_a_refused_power_command_is_the_firmwares_words():
@@ -66,7 +70,9 @@ def test_a_hidden_zero_error_reads_as_the_encoders_do():
     m = CMachine(None, seed=3)
     m.set_zero(z)
     m.boot()
-    for _ in range(2000):  # 0.2 s: let go at the boot's end, it sags onto the drives; a read from before that is stale (0.25°)
+    for _ in range(
+        2000
+    ):  # 0.2 s: let go at the boot's end, it sags onto the drives; a read from before that is stale (0.25°)
         m.step()
     st = m.status()
     seen = st.q + np.array(m.calib.zero)  # what a host with the known (magnets') calibration reads
@@ -82,7 +88,9 @@ def test_a_hidden_zero_that_carries_a_residue_across_the_single_turn_wrap_costs_
     zero error sits near the window's edge and whose hidden zero moves it across (-10.8° less +1°, +10.8° less -1°) was a whole turn (22.5°) off
     the truth at the boot, held by the Enable gate: with the backlash on or off alike, it was the magnet draw and the level error, not the lash."""
     abs0 = np.zeros(6)
-    abs0[:2] = RATIO * np.radians([-10.8, 10.8])  # the magnets' angles at pose 0: the zero error is these over the ratio, within half a turn
+    abs0[:2] = RATIO * np.radians(
+        [-10.8, 10.8]
+    )  # the magnets' angles at pose 0: the zero error is these over the ratio, within half a turn
     abs0[2:] = RATIO * np.radians([0.0, 3.0, -5.0, 8.0])
     zero = np.radians([1.0, -1.0, 0.5, -0.5, 1.5, -1.5])
     for lash in (None, np.full(6, np.radians(1.2))):  # the backlash off and on
@@ -92,8 +100,13 @@ def test_a_hidden_zero_that_carries_a_residue_across_the_single_turn_wrap_costs_
         m = CMachine(plant=plant, booted=False)
         m.set_zero(zero)
         m.configure()
-        d = np.asarray(m.status().q) - m.truth()  # the firmware's boot angles against where the encoders stand, in the host's frame
-        assert np.abs(d).max() < np.radians(1.0), (lash is not None, np.degrees(d).round(2))  # (the backlash's offset is up to 0.6°; a turn is 22.5°)
+        d = (
+            np.asarray(m.status().q) - m.truth()
+        )  # the firmware's boot angles against where the encoders stand, in the host's frame
+        assert np.abs(d).max() < np.radians(1.0), (
+            lash is not None,
+            np.degrees(d).round(2),
+        )  # (the backlash's offset is up to 0.6°; a turn is 22.5°)
 
 
 def test_an_injected_fault_holds_the_drives_on_and_enable_resumes_with_no_release():
@@ -117,4 +130,6 @@ def test_an_injected_fault_holds_the_drives_on_and_enable_resumes_with_no_releas
         m.step()
     st = m.status()
     assert st.state == "on" and st.fault is None and all(d == "on" for d in st.drives)
-    assert [e for e in m.log if e[0] >= t0 and e[2] in ("f3", "f7")] == []  # no drive was released or braked, then or when it resumed
+    assert [
+        e for e in m.log if e[0] >= t0 and e[2] in ("f3", "f7")
+    ] == []  # no drive was released or braked, then or when it resumed

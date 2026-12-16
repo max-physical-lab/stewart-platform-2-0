@@ -32,7 +32,15 @@ def _recording(d: camd.Camd, tmp, seconds: float = 600.0):
     out = tmp / "rec"
     out.mkdir()
     fh = io.StringIO()
-    d.rec = {"name": "t", "mode": "plate", "until": time.monotonic() + seconds, "dir": out, "fh": fh, "count": 0, "last_img": -1e9}
+    d.rec = {
+        "name": "t",
+        "mode": "plate",
+        "until": time.monotonic() + seconds,
+        "dir": out,
+        "fh": fh,
+        "count": 0,
+        "last_img": -1e9,
+    }
     return out, fh
 
 
@@ -41,7 +49,10 @@ def test_each_saved_image_is_the_frame_the_detector_saw_bit_for_bit(tmp_path):
     d = camd.Camd(lambda p: FakeSrc(), t)
     try:
         out, fh = _recording(d, tmp_path)
-        frames = [render(t, K, DIST, *_view(t, *v), seed=i) for i, v in enumerate([(0, 0, 0, 140), (6, -4, 20, 125), (-10, 8, -15, 160)])]
+        frames = [
+            render(t, K, DIST, *_view(t, *v), seed=i)
+            for i, v in enumerate([(0, 0, 0, 140), (6, -4, 20, 125), (-10, 8, -15, 160)])
+        ]
         for i, img in enumerate(frames):
             ids, px = detect(t, img, d.det)
             d.log_frame(img, 100.0 + i, ids, px)  # plate mode: one image a second apart
@@ -77,7 +88,9 @@ def test_a_full_queue_drops_the_image_counted_and_the_row_says_no_image(tmp_path
         out, fh = _recording(d, tmp_path)
         frame = np.zeros((960, 1280), np.uint8)
         d.log_frame(frame, 100.0, np.zeros(0, int), np.zeros((0, 2)))
-        assert holds_within(lambda: d.png_q.empty(), 5.0)  # the writer took it: it is in the held write, the queue is empty
+        assert holds_within(
+            lambda: d.png_q.empty(), 5.0
+        )  # the writer took it: it is in the held write, the queue is empty
         for i in range(1, camd.PNG_QUEUE + 4):  # PNG_QUEUE queued, 3 more than that
             d.log_frame(frame, 100.0 + i, np.zeros(0, int), np.zeros((0, 2)))
         rows = [json.loads(ln) for ln in fh.getvalue().splitlines()]

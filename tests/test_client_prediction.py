@@ -17,7 +17,9 @@ GOT = {"track_mm": {"max": 0.9}, "segments": [{"n": 1, "track_mm_max": 0.4}, {"n
 def test_a_tolerance_is_said_to_hold_or_the_segments_over_it_are_named():
     assert "holds" not in prediction.verdict(GOT, None)
     assert prediction.verdict(GOT, 1.2)["holds"] is True
-    assert prediction.verdict(GOT, 1.0)["holds"] is False  # (0.9 predicted is under 1.0, but a recording may read 0.9 x margin)
+    assert (
+        prediction.verdict(GOT, 1.0)["holds"] is False
+    )  # (0.9 predicted is under 1.0, but a recording may read 0.9 x margin)
     over = prediction.verdict(GOT, 0.5)
     assert (over["holds"], over["over"], over["tol_mm"]) == (False, [2], 0.5) and "lengthen" in over["note"]
 
@@ -32,7 +34,9 @@ def test_the_real_hubs_allowance_is_added_and_a_slower_move_is_not_advised_under
         assert out["holds"] is None and "over" not in out and "cannot be judged" in out["note"]
 
 
-@pytest.mark.parametrize(("predicted", "recorded"), [(0.946, 1.146), (0.826, 0.901)])  # the two tour routines predicted low
+@pytest.mark.parametrize(
+    ("predicted", "recorded"), [(0.946, 1.146), (0.826, 0.901)]
+)  # the two tour routines predicted low
 def test_holds_is_not_said_of_a_tolerance_the_recording_of_a_routine_missed(predicted, recorded):
     got = {"track_mm": {"max": predicted}, "segments": [{"n": 1, "track_mm_max": predicted}]}
     assert prediction.verdict(got, recorded - 0.001)["holds"] is False
@@ -67,14 +71,20 @@ def test_a_routine_too_long_to_predict_is_answered_at_once_with_how_long_it_woul
     msg = {"gen": "brown", "params": {}}
     got = prediction.of_compile(SimpleNamespace(url="http://hub"), msg, compiled, 0.5, 250.0, 30.0)
     assert not asked and got is not None and "750 s" in got["why"] and "--timeout 750" in got["why"]
-    assert prediction.of_compile(SimpleNamespace(url="http://hub"), msg, compiled, 0.5, 800.0, 800.0) == {"track_mm": {"max": 0.1}}
+    assert prediction.of_compile(SimpleNamespace(url="http://hub"), msg, compiled, 0.5, 800.0, 800.0) == {
+        "track_mm": {"max": 0.1}
+    }
 
 
 def test_the_help_gives_no_error_formula_and_the_margin_says_where_it_was_measured():
-    assert "1.875" not in waypoints.NOTE and "`predicted`" in waypoints.NOTE  # (the peak speed was read as the error in mm, #1140)
+    assert (
+        "1.875" not in waypoints.NOTE and "`predicted`" in waypoints.NOTE
+    )  # (the peak speed was read as the error in mm, #1140)
     assert all(x in prediction.JUDGED for x in (f"{prediction.MARGIN:g}", "1.146", "0.946"))
 
 
 def test_the_compile_note_says_peak_has_no_sign():
     down = model.from_offsets([[0.0] * 6, [0.0, 0.0, -1.5, 0.0, 0.0, 0.0]], 10_000)
-    assert down.peak()[2] == 1.5 and "without sign" in asks.COMPILED_NOTE and "offset from home" not in asks.COMPILED_NOTE  # (#1142: z -1.5 read as +1.5)
+    assert (
+        down.peak()[2] == 1.5 and "without sign" in asks.COMPILED_NOTE and "offset from home" not in asks.COMPILED_NOTE
+    )  # (#1142: z -1.5 read as +1.5)

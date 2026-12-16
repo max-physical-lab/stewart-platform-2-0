@@ -21,10 +21,21 @@ START = 1.0  # s of the ball held at the centre before the first point
 
 
 def steps(control: ControlSpec, ball: str, n: int, every: float, seed: int) -> dict:
-    case = {"kind": "steps", "at": START, "every": every, "to": [disturbance(i) for i in range(n)], "duration": START + n * every}
+    case = {
+        "kind": "steps",
+        "at": START,
+        "every": every,
+        "to": [disturbance(i) for i in range(n)],
+        "duration": START + n * every,
+    }
     m, log = run(case, ball, control=control, seed=seed)
     marks = [(0.0, *control.target), *((START + i * every, x, y) for i, (x, y) in enumerate(case["to"]))]
-    return {**step_score(log["t"], log["pos"], marks), "crank_a_peak": m["crank_a_peak"], "peak_tilt": m["peak_tilt"], "lost": m["lost"]}
+    return {
+        **step_score(log["t"], log["pos"], marks),
+        "crank_a_peak": m["crank_a_peak"],
+        "peak_tilt": m["peak_tilt"],
+        "lost": m["lost"],
+    }
 
 
 def pooled(docs: list[dict]) -> dict:

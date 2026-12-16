@@ -40,7 +40,12 @@ from hw.camera import CameraSpec
 
 LEVEL = 1.5  # deg
 KINDS = ("offset", "flick", "push", "drop")
-_laws: dict = {"control": ControlSpec(), "kf": KFSpec(), "belief": "lagged", "perturb": Perturb()}  # the workers' balancer, set by _init
+_laws: dict = {
+    "control": ControlSpec(),
+    "kf": KFSpec(),
+    "belief": "lagged",
+    "perturb": Perturb(),
+}  # the workers' balancer, set by _init
 
 
 LATENCY_MS, NOISE_PX = (10.0, 40.0), (0.2, 1.0)
@@ -54,7 +59,9 @@ def span(text: str) -> tuple[float, float]:
     return lo, hi
 
 
-def draw(rng: np.random.Generator, latency_ms=LATENCY_MS, noise_px=NOISE_PX, level=LEVEL) -> tuple[dict, str, CameraSpec]:
+def draw(
+    rng: np.random.Generator, latency_ms=LATENCY_MS, noise_px=NOISE_PX, level=LEVEL
+) -> tuple[dict, str, CameraSpec]:
     kind = KINDS[rng.integers(len(KINDS))]
     angle = float(rng.uniform(0, 360))
     case = {"kind": kind, "angle": angle, "level": rng.uniform(-level, level, 2).round(3).tolist()}
@@ -100,7 +107,16 @@ def trial(args) -> dict:
     i, case, ball, cam = args
     try:
         m = {
-            **run(case, ball, camera=cam, kf=_laws["kf"], control=_laws["control"], seed=i, belief=_laws["belief"], perturb=_laws["perturb"])[0],
+            **run(
+                case,
+                ball,
+                camera=cam,
+                kf=_laws["kf"],
+                control=_laws["control"],
+                seed=i,
+                belief=_laws["belief"],
+                perturb=_laws["perturb"],
+            )[0],
             "refused": None,
         }
     except EnableHeld as e:  # (the boot's Enable, held: the trial's outcome)
@@ -112,10 +128,15 @@ def _crank(ts: list[dict]) -> dict:
     """The kind's commanded crank as the guard reads it (evals/scenarios.py metrics; a trial recorded before them, or refused, has none): the peak
     (deg/s²) and the trials with a tick over A_PLAN."""
     peaks = [t["crank_a_peak"] for t in ts if t.get("crank_a_peak") is not None]
-    return {"crank_a_peak": max(peaks) if peaks else None, "crank_a_over": sum(t.get("crank_a_over", 0) > 0 for t in ts)}
+    return {
+        "crank_a_peak": max(peaks) if peaks else None,
+        "crank_a_over": sum(t.get("crank_a_over", 0) > 0 for t in ts),
+    }
 
 
-def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str = "lagged", opts: dict | None = None) -> dict:
+def result(
+    n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str = "lagged", opts: dict | None = None
+) -> dict:
     """The run's report from its trials (all of them): the settling per kind, printed."""
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
@@ -136,7 +157,16 @@ def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str
             f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  refused {s['refused']}  median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s  "
             f"crank ≤ {_f(s['crank_a_peak'])} deg/s², {s['crank_a_over']} over A_PLAN"
         )
-    return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "belief": belief, "opts": opts or {}, "summary": summary, "trials": trials}
+    return {
+        "n": n,
+        "seed": seed,
+        "ctl": ctl,
+        "kf": kf,
+        "belief": belief,
+        "opts": opts or {},
+        "summary": summary,
+        "trials": trials,
+    }
 
 
 def main() -> None:
@@ -146,7 +176,12 @@ def main() -> None:
     ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes")
     ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
     ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
-    ap.add_argument("--belief", default="lagged", choices=BELIEFS, help="the host's plate pose for reading frames (host/session/host.py)")
+    ap.add_argument(
+        "--belief",
+        default="lagged",
+        choices=BELIEFS,
+        help="the host's plate pose for reading frames (host/session/host.py)",
+    )
     ap.add_argument("--perturb", default="", help="the truth off the host's nominal, k=v,k=v (evals/perturb.py)")
     ap.add_argument("--level", type=float, default=LEVEL, help="the hidden level error range, ±deg")
     ap.add_argument("--latency", type=span, default=LATENCY_MS, help="camera latency range lo:hi, ms")
@@ -156,11 +191,21 @@ def main() -> None:
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(args.seed)
-    jobs = shard.take([(i, *draw(rng, args.latency, args.noise, args.level)) for i in range(args.n)], args.shard)  # all drawn first: k shards = the whole run
-    with procpool.pool(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.belief, args.perturb)) as ex:  # space/cores.py
+    jobs = shard.take(
+        [(i, *draw(rng, args.latency, args.noise, args.level)) for i in range(args.n)], args.shard
+    )  # all drawn first: k shards = the whole run
+    with procpool.pool(
+        args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.belief, args.perturb)
+    ) as ex:  # space/cores.py
         trials = list(ex.map(trial, jobs))
     res = result(
-        args.n, args.seed, args.ctl, args.kf, trials, args.belief, {"perturb": args.perturb, "level": args.level, "latency": args.latency, "noise": args.noise}
+        args.n,
+        args.seed,
+        args.ctl,
+        args.kf,
+        trials,
+        args.belief,
+        {"perturb": args.perturb, "level": args.level, "latency": args.latency, "noise": args.noise},
     )
     if args.shard:  # shard: trials only
         (args.out / shard.name("montecarlo", args.shard)).write_text(json.dumps({**res, "shard": list(args.shard)}))

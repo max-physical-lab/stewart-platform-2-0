@@ -21,7 +21,9 @@ def test_the_crank_stays_within_a_plans_room(name):
 
 
 class _Unbound(Balancer):
-    def bound(self, ik, base, budget: float, v_max: float) -> None:  # the mutant: shaped by hand, not by the crank (as before #424)
+    def bound(
+        self, ik, base, budget: float, v_max: float
+    ) -> None:  # the mutant: shaped by hand, not by the crank (as before #424)
         self.shape(250.0, G_MM / (1 + self.k) * 60.0 * DEG)
 
 

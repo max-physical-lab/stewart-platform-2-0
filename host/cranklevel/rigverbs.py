@@ -48,7 +48,9 @@ def move(eng: Engine, args: dict, epoch: int) -> str:
             th6 = np.full(6, float(tgt))
         speed = float(args.get("speed", MOVE_SPEED[CRANK]))
     except (KeyError, TypeError, ValueError) as e:
-        raise Refused(f"move: target (deg: one theta, or six) and speed (a share of the budget) are numbers ({e!r})") from e
+        raise Refused(
+            f"move: target (deg: one theta, or six) and speed (a share of the budget) are numbers ({e!r})"
+        ) from e
     legs = legs_of(args.get("legs", "all"))
     if not all(TH_MIN <= th6[i] <= TH_MAX for i in legs) or not 0 < speed <= 1:
         raise Refused(f"move: theta {TH_MIN:g}..{TH_MAX:g}, speed 0 < speed <= 1 (a share of {MOVE_PEAK_MAX:g} deg/s)")
@@ -66,7 +68,9 @@ def script(eng: Engine, args: dict, epoch: int) -> str:
     traj = args.get("traj")
     name = args.get("name")
     if args.get("routine") is not None or name == "routine":
-        raise Refused("script routine: routines are the platform rig's (a path of the plate); the crank-level rig runs arrive, roundtrip or a traj")
+        raise Refused(
+            "script routine: routines are the platform rig's (a path of the plate); the crank-level rig runs arrive, roundtrip or a traj"
+        )
     if traj is not None:
         mode = "traj"
     elif name in ("arrive", "roundtrip"):

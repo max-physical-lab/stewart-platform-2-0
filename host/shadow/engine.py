@@ -76,10 +76,14 @@ class Shadow:
         self.fk = Host(rig).fk if rig else None
         self.events, self.anchors = Events(), Anchors(o["mode"], o["every"])
         self.win = Windows(fk=self.fk)
-        self.switches: deque[tuple[float, np.ndarray]] = deque()  # (link time, zero error): the host's later calibrations, by time
+        self.switches: deque[tuple[float, np.ndarray]] = (
+            deque()
+        )  # (link time, zero error): the host's later calibrations, by time
         self.started = self.met = False  # the link's first record seen; the real machine's first reading
         self.latest = -math.inf  # link s of the newest record
-        self.commands: list[list] = []  # [Power or Supply, ok: bool | None, the real state before (a Power)]: applied once answered
+        self.commands: list[
+            list
+        ] = []  # [Power or Supply, ok: bool | None, the real state before (a Power)]: applied once answered
         self.statuses: deque[Status] = deque()
         self.real: Status | None = None
         self.prev: Status | None = None  # the reading before it (the legs' rates)
@@ -124,7 +128,9 @@ class Shadow:
             return
         try:
             self.m.motor_power(e.level)
-        except ValueError as err:  # the shadow's own machine refused it (an ON inside its off-dwell): not replayed, and noted
+        except (
+            ValueError
+        ) as err:  # the shadow's own machine refused it (an ON inside its off-dwell): not replayed, and noted
             self.skipped.append(f"motor power {e.level} refused ({err})")
 
     def _anchor(self) -> None:
@@ -132,7 +138,9 @@ class Shadow:
         assert real is not None
         self.recording = False
         here = shm.encoders(self.p, self.m)
-        pull = self.tape.pull = Pull(self.p.t, here, np.where(np.isfinite(real.q), real.q, here))  # (a leg not read: stays)
+        pull = self.tape.pull = Pull(
+            self.p.t, here, np.where(np.isfinite(real.q), real.q, here)
+        )  # (a leg not read: stays)
         self.runner.advance(pull.end)
         self.tape.pull, self.recording = None, True
         self.tape.shift += PULL_S + HOLD_S
@@ -198,7 +206,9 @@ class Shadow:
     def _score(self, theta: float) -> None:
         while self.statuses:
             s = self.statuses[0]
-            if (s.stamp - theta > self.t).any():  # a read still ahead of the plant; a NaN stamp (no reading) waits for nothing
+            if (
+                s.stamp - theta > self.t
+            ).any():  # a read still ahead of the plant; a NaN stamp (no reading) waits for nothing
                 return
             self.statuses.popleft()
             off = s.state != "on" or self.m.status().state != "on"
@@ -212,7 +222,9 @@ class Shadow:
             self.tape.shift, self.started = self.p.t - records[0][0], True
         for e in self.events.feed(records):
             self._take(e)
-        if self.real is not None and not self.met:  # its first reading: on, an anchor pulls it there; else it lets go too
+        if (
+            self.real is not None and not self.met
+        ):  # its first reading: on, an anchor pulls it there; else it lets go too
             self.met = True
             if self.real.state != "on":
                 self._apply("release")
@@ -234,7 +246,13 @@ class Shadow:
             if self.t >= goal:
                 break
             r = self.real
-            still = r is not None and r.state == "on" and r.qok == 0x3F and self.m.status().state == "on" and self._rates_below(STILL)
+            still = (
+                r is not None
+                and r.state == "on"
+                and r.qok == 0x3F
+                and self.m.status().state == "on"
+                and self._rates_below(STILL)
+            )
             if r is not None and r.state == "on" and self.anchors.due(self.t, still):
                 self._anchor()
             self.runner.advance(self.p.t + min(CHUNK, goal - self.t))

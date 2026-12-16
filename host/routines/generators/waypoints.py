@@ -18,14 +18,31 @@ NOTE = (  # (the command line's alone, `routines compile --help`: what it takes 
     "any run: size each move by it (`--tol MM`: whether it holds, with a margin; new move = move x track_mm_max x margin / tol)"
 )
 _POSE = tuple(
-    Param(a, "num", 0.0, "mm" if i < 3 else "deg", -1000.0 if i < 3 else -180.0, 1000.0 if i < 3 else 180.0, f"{a} of the pose") for i, a in enumerate(AXES)
+    Param(
+        a,
+        "num",
+        0.0,
+        "mm" if i < 3 else "deg",
+        -1000.0 if i < 3 else -180.0,
+        1000.0 if i < 3 else 180.0,
+        f"{a} of the pose",
+    )
+    for i, a in enumerate(AXES)
 )
 COLUMNS = (
     *_POSE,
     Param("move", "num", 1.0, "s", MIN_MOVE, 600.0, "time to reach this pose from the one before (home for the first)"),
     Param("dwell", "num", 0.5, "s", 0.0, 600.0, "time held on this pose"),
 )
-SCHEMA = (Param("points", "table", [{"z": 5.0, "move": 1.0, "dwell": 0.5}, {"z": 0.0, "move": 1.0, "dwell": 0.5}], doc="the poses, in order", columns=COLUMNS),)
+SCHEMA = (
+    Param(
+        "points",
+        "table",
+        [{"z": 5.0, "move": 1.0, "dwell": 0.5}, {"z": 0.0, "move": 1.0, "dwell": 0.5}],
+        doc="the poses, in order",
+        columns=COLUMNS,
+    ),
+)
 
 
 def build(p: dict) -> Script:

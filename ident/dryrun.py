@@ -59,8 +59,14 @@ def recovered(cal: CalFile, truth) -> dict:
     z = np.asarray(cal.get("zero"))
     h = Homing(ik)
     left = np.array([h.stands(sp, w.zero, trim=z) - sp for sp in C.TESTS])
-    out["zero error per crank: rms / max (deg)"] = [float(np.degrees(np.sqrt(np.mean((w.zero - z) ** 2)))), float(np.degrees(np.abs(w.zero - z).max()))]
-    out["plate pose left over the test poses: max (mm, deg)"] = [float(np.abs(left[:, :3]).max()), float(np.abs(left[:, 3:]).max())]
+    out["zero error per crank: rms / max (deg)"] = [
+        float(np.degrees(np.sqrt(np.mean((w.zero - z) ** 2)))),
+        float(np.degrees(np.abs(w.zero - z).max())),
+    ]
+    out["plate pose left over the test poses: max (mm, deg)"] = [
+        float(np.abs(left[:, :3]).max()),
+        float(np.abs(left[:, 3:]).max()),
+    ]
     cam0, d = Camera(rig), np.asarray(cal.get("camera")["delta"])
     out["camera: plate-plane error rms at the plate / at 60 mm (mm)"] = [
         X.plate_error(X.moved(cam0, w.cam), X.moved(cam0, d), height=hh)["rms"] for hh in (0.0, 60.0)
@@ -68,7 +74,12 @@ def recovered(cal: CalFile, truth) -> dict:
     out["camera if left at the rig (mm)"] = X.plate_error(X.moved(cam0, w.cam), cam0)["rms"]
     out["latency: estimate - truth (ms)"] = 1e3 * (cal.get("latency")["tau"] - w.camera.latency)
     sv = cal.get("servo")
-    out["servo: kp, kv, J0 vs truth (ratio); td (ms)"] = [sv["kp"] / w.servo["kp"], sv["kv"] / w.servo["kv"], sv["j0"] / w.j0, 1e3 * (sv["td"] - w.servo["td"])]
+    out["servo: kp, kv, J0 vs truth (ratio); td (ms)"] = [
+        sv["kp"] / w.servo["kp"],
+        sv["kv"] / w.servo["kv"],
+        sv["j0"] / w.j0,
+        1e3 * (sv["td"] - w.servo["td"]),
+    ]
     out["camera noise: estimate / truth (px)"] = [cal.get("camera")["noise_px"], w.camera.noise_px]
     return out
 
@@ -92,14 +103,25 @@ def balance_job(a) -> dict:
         t, ap = _arm(tj, cp)
         log = balance_run(replace(t.world, seed=seed), ap)
     m = suite.balance_metrics({"t": log["t"], "pos": log["pos"], "cmd": log["cmd"]})
-    return {"arm": arm, "seed": seed, "settle": m["settle"], "max_r": m["max_r"], "final_mm": m["final_rms"], "peak_tilt": m["peak_tilt"]}
+    return {
+        "arm": arm,
+        "seed": seed,
+        "settle": m["settle"],
+        "max_r": m["max_r"],
+        "final_mm": m["final_rms"],
+        "peak_tilt": m["peak_tilt"],
+    }
 
 
 def sessions(d: Path, truth, a, pool) -> dict:
     cal_path = str(d / "calibration.json")
     tj = truth.to_json()
     arms = {"ref": None, "uncal": None, "cal": cal_path}
-    bal = list(pool.map(balance_job, [(k, tj, None if k != "cal" else cal_path, s) for k in arms for s in range(a.balance_seeds)]))
+    bal = list(
+        pool.map(
+            balance_job, [(k, tj, None if k != "cal" else cal_path, s) for k in arms for s in range(a.balance_seeds)]
+        )
+    )
     out: dict = {"balance": {}}
     for k in arms:
         b = [x for x in bal if x["arm"] == k]
@@ -124,7 +146,9 @@ def main() -> int:
     ap.add_argument("--dir", type=Path, default=paths.out_dir("bringup", "dry"))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--case", default="mix")
-    ap.add_argument("--reuse", action="store_true", help="the steps are done already in --dir: only compare and run the sessions")
+    ap.add_argument(
+        "--reuse", action="store_true", help="the steps are done already in --dir: only compare and run the sessions"
+    )
     ap.add_argument("--balance-seeds", type=int, default=6)
     a = ap.parse_args()
     if not a.reuse:
@@ -141,7 +165,9 @@ def main() -> int:
         print(f"  {k}: {v if isinstance(v, (bool, dict, str)) else np.round(v, 4).tolist()}")
     with procpool.pool(workers()) as pool:
         s = sessions(a.dir, truth, a, pool)
-    print("\n== sessions on the hidden machine (ref: the sim as the benches draw it; uncal: this machine, nominal host; cal: this machine, calibrated host)")
+    print(
+        "\n== sessions on the hidden machine (ref: the sim as the benches draw it; uncal: this machine, nominal host; cal: this machine, calibrated host)"
+    )
     for mode in ("balance",):
         for k, v in s[mode].items():
             print(f"  {mode:8s} {k:6s} {v}")
@@ -149,7 +175,10 @@ def main() -> int:
     print("\n== criteria")
     for k, ok in v.items():
         print(f"  [{'ok' if ok else 'FAIL'}] {k}")
-    durable.replace_file(a.dir / "dryrun.json", json.dumps({"recovered": rec, "sessions": s, "verdict": v}, default=float, indent=1).encode())
+    durable.replace_file(
+        a.dir / "dryrun.json",
+        json.dumps({"recovered": rec, "sessions": s, "verdict": v}, default=float, indent=1).encode(),
+    )
     return 0 if all(v.values()) else 1
 
 

@@ -71,7 +71,9 @@ def test_run_roundtrips_like_npz(tmp_path):
 
 def test_health_absent_roundtrip(tmp_path):
     run = make_run(health_present=False)
-    back = RunLog.from_tape(write_run(tmp_path / "h.tape.mcap", {**HDR, "health_present": False}, run, trim=None, loop=None, ended="done"))
+    back = RunLog.from_tape(
+        write_run(tmp_path / "h.tape.mcap", {**HDR, "health_present": False}, run, trim=None, loop=None, ended="done")
+    )
     assert not back.health.present and len(back.health.t) == 0
     _same(back, run)
 
@@ -117,7 +119,16 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
         meta={},
         exact=True,
     )
-    meta = {"script": "excite", "params": {}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": n}}
+    meta = {
+        "script": "excite",
+        "params": {},
+        "machine": "emu",
+        "rate": 200.0,
+        "fw": 1,
+        "cfg": 2,
+        "ended": "done",
+        "loop": {"ticks": n},
+    }
     out = realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     tp = tmp_path / "tapes" / "syn1.tape.mcap"
     samples = out["samples"]

@@ -18,11 +18,15 @@ from tests.calfixtures import seed_cal
 
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
-NEW = calmodel.Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0, 0.0, 0.0, 0.0, 0.0, 0.01))  # leg 5: one turn more, a zero of 0.01
+NEW = calmodel.Calib(
+    BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0, 0.0, 0.0, 0.0, 0.0, 0.01)
+)  # leg 5: one turn more, a zero of 0.01
 WANT = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.5])  # what leg 5 was asked to read
 Q_OK = WANT - NEW.zero_error  # the G474's reads when the operation landed right
 Q_BAD = Q_OK + np.array([0.0, 0.0, 0.0, 0.0, 0.0, 1.0])  # a leg a turn off
-FLOOR0 = {5: 4}  # leg 5 read whole turn 4 before the operation (the file says 5: the G474 may hold another frame than the file)
+FLOOR0 = {
+    5: 4
+}  # leg 5 read whole turn 4 before the operation (the file says 5: the G474 may hold another frame than the file)
 
 
 class Fake:
@@ -31,7 +35,13 @@ class Fake:
 
     def __init__(self, cfg, q, origin_ok=True):
         self.msg = None if cfg is None else SimpleNamespace(cfg=cfg, qok=wire.QOK_ALL)
-        self._q, self.origin_ok, self.calib, self.hold_enable, self.origins = np.asarray(q, float), origin_ok, BASE, None, []
+        self._q, self.origin_ok, self.calib, self.hold_enable, self.origins = (
+            np.asarray(q, float),
+            origin_ok,
+            BASE,
+            None,
+            [],
+        )
         self.clock = Clock()  # (RealMachine.clock: every real link has one)
 
     def status(self):
@@ -90,10 +100,18 @@ def test_the_new_crc_with_wrong_reads_is_undone_on_the_g474(tmp_path):
     calib = C.load(path)
     m = Fake(NEW.config().crc, Q_BAD)
     out = reconcile.reconcile(m, store, calib)
-    assert m.origins == [{5: 4}]  # ORIGIN back to the whole turn the legs read before (the journal's floor0), not the file's turn
-    assert out == m.calib and out.turns == (0, 1, -2, 3, 0, 4) and out.zero == BASE.zero  # (the one calibration: the G474's turns, the file's zero)
+    assert m.origins == [
+        {5: 4}
+    ]  # ORIGIN back to the whole turn the legs read before (the journal's floor0), not the file's turn
+    assert (
+        out == m.calib and out.turns == (0, 1, -2, 3, 0, 4) and out.zero == BASE.zero
+    )  # (the one calibration: the G474's turns, the file's zero)
     on_disk = store.read()
-    assert "pending" not in on_disk and on_disk["turns"] == list(BASE.turns) and on_disk["last_abort"]["rolled_back"] is True
+    assert (
+        "pending" not in on_disk
+        and on_disk["turns"] == list(BASE.turns)
+        and on_disk["last_abort"]["rolled_back"] is True
+    )
 
 
 def test_a_failed_undo_holds_enable_and_keeps_the_pending(tmp_path):
@@ -122,7 +140,9 @@ def test_reconcile_waits_for_a_valid_status_then_holds(tmp_path):
 
 def test_a_second_round_updates_the_same_pending(tmp_path):
     path, store = _journal(tmp_path)
-    doc = store.begin("rezero", "host:rezero", rezero._payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc")
+    doc = store.begin(
+        "rezero", "host:rezero", rezero._payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc"
+    )
     assert doc["pending"]["round"] == 2 and doc["pending"]["id"] == "abc"
 
 
@@ -130,7 +150,11 @@ def test_commit_clears_trim_pending_for_the_folded_legs(tmp_path):
     path = tmp_path / "cal.json"
     seed_cal(BASE, path)
     store = CalStore(path, fullsync=False)
-    store.update("host:trim", "trimmed beyond MAX_ZERO", lambda d: d.__setitem__("trim_pending", {"zero": [0.3] * 6, "legs": [0, 2], "at": "t", "base_rev": 1}))
+    store.update(
+        "host:trim",
+        "trimmed beyond MAX_ZERO",
+        lambda d: d.__setitem__("trim_pending", {"zero": [0.3] * 6, "legs": [0, 2], "at": "t", "base_rev": 1}),
+    )
     rev = store.rev()
     store.begin("rezero", "host:rezero", {"legs": [0]}, expect_rev=rev, op_id="abc")
     assert store.commit("abc", "host:rezero", lambda d: None, "fold leg 0")["trim_pending"]["legs"] == [2]

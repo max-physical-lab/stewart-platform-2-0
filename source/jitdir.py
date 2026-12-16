@@ -60,7 +60,9 @@ def gc(days: float = 14) -> int:
             s.unlink()
             gone += 1
     leaves = [
-        d for d in ROOT_DIR.glob("*/**/*") if d.is_dir() and d.name != "stamps" and not any(c.is_dir() for c in d.iterdir())
+        d
+        for d in ROOT_DIR.glob("*/**/*")
+        if d.is_dir() and d.name != "stamps" and not any(c.is_dir() for c in d.iterdir())
     ]  # a module's key directories
     for d in leaves:
         if newest(d) < min(cut, young):

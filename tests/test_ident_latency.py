@@ -17,7 +17,9 @@ def test_estimate_uses_trim(rig_json):
     ik = CrankIK(rig_json)
     raw = latency.estimate(run, ik, cam, marks)
     trimmed = latency.estimate(run, ik, cam, marks, trim=ZERO)
-    print(f"latency: untrimmed {raw['tau'] - LAT:+.6f} s (sd {raw['sd']:.2e}); trimmed {trimmed['tau'] - LAT:+.6f} s (sd {trimmed['sd']:.2e})")
+    print(
+        f"latency: untrimmed {raw['tau'] - LAT:+.6f} s (sd {raw['sd']:.2e}); trimmed {trimmed['tau'] - LAT:+.6f} s (sd {trimmed['sd']:.2e})"
+    )
     assert abs(trimmed["tau"] - LAT) <= max(trimmed["sd"], 0.5e-3), trimmed
 
 

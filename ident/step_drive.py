@@ -16,15 +16,26 @@ from host.cal.calfile import Outcome
 from .ctx import Ctx
 from .dossier import Dossier
 
-DRY = (0.25, 0.4)  # the scales of the dry runs, in order, before the full stream (0.5 peaks at ~1600 RPM on the simulated drive: over its own gate)
+DRY = (
+    0.25,
+    0.4,
+)  # the scales of the dry runs, in order, before the full stream (0.5 peaks at ~1600 RPM on the simulated drive: over its own gate)
 RPM_DRY = 1500.0  # motor RPM: until the servo step clears it (K8 limit cycle), servo42d-model §6
 RPM_FULL = 1.02 * servo.RPM_CAP  # the F5 speed field is the cap; a log above it is a drive that ignored it
-KP_J0_RANGE = (0.5, 2.0)  # × the fitted drive: what the mode sweeps tested (J0 x0.5-2); outside it nothing is validated; warn outside 0.7-1.4
+KP_J0_RANGE = (
+    0.5,
+    2.0,
+)  # × the fitted drive: what the mode sweeps tested (J0 x0.5-2); outside it nothing is validated; warn outside 0.7-1.4
 RMS_MOTOR = 0.10  # rad of motor: the fit's residual (the sim's: 0.044-0.049)
-MISFIT = 0.2  # the centre tap's six legs against the fitted drive's own waveform (bringup.md "the six legs ring together")
+MISFIT = (
+    0.2  # the centre tap's six legs against the fitted drive's own waveform (bringup.md "the six legs ring together")
+)
 TD_MAX = 6e-3  # s: tolerated 2-4 ms extra (Balance), more is a different machine
 H7 = 0.030  # s: Return needs the camera's exposure -> host latency under this
-SPREAD_PASS, SPREAD_EARLY = 0.5e-3, 3e-3  # s: the repeats' sd the real camera shows (+-0.5 ms); above 3 ms use the early end
+SPREAD_PASS, SPREAD_EARLY = (
+    0.5e-3,
+    3e-3,
+)  # s: the repeats' sd the real camera shows (+-0.5 ms); above 3 ms use the early end
 REPEATS = 3
 RECIPE_DRY = (
     "Plate level (after level), hand on the supply, 0x9D at 129 deg motor: stream host.rules.excite.excite(t, {s}) from home for\n"
@@ -73,7 +84,11 @@ def analyse_servo_dry(ctx: Ctx, scale: float) -> Outcome:
         fl = json.loads(flags.read_text()).get("flags", [])
         o.check("0x9D / 0x3E flags", ",".join(map(str, fl)) or "none", "none", not fl)
     o.values = {"scale": scale, "peak_rpm": rpm}
-    o.next = [f"Next: servo --scale {DRY[DRY.index(scale) + 1]}" if scale != DRY[-1] else "Next: the full stream (servo, scale 1), hand on the supply."]
+    o.next = [
+        f"Next: servo --scale {DRY[DRY.index(scale) + 1]}"
+        if scale != DRY[-1]
+        else "Next: the full stream (servo, scale 1), hand on the supply."
+    ]
     return o
 
 
@@ -91,7 +106,12 @@ def analyse_servo(ctx: Ctx) -> Outcome:
     o = Outcome(runs=["runs/servo.npz", "runs/tap.npz"])
     dry = ctx.cal.get("servo_dry", {})
     for s in DRY:
-        o.check(f"dry run at scale {s} passed first", "yes" if dry.get(str(s), {}).get("ok") else "no", "yes", bool(dry.get(str(s), {}).get("ok")))
+        o.check(
+            f"dry run at scale {s} passed first",
+            "yes" if dry.get(str(s), {}).get("ok") else "no",
+            "yes",
+            bool(dry.get(str(s), {}).get("ok")),
+        )
     if not o.ok:
         o.next = [f"Run the dry streams in order first: servo --scale {DRY[0]}, then --scale {DRY[1]}."]
         return o
@@ -103,7 +123,14 @@ def analyse_servo(ctx: Ctx) -> Outcome:
     kp_r, kv_r, j0_r = a["kp"] / a["kp_nominal"], a["kv"] / a["kv_nominal"], a["j0"] / a["j0_nominal"]
     for name, v in (("kp / fitted drive", kp_r), ("kv / fitted drive", kv_r), ("J0 / nominal", j0_r)):
         ok = KP_J0_RANGE[0] <= v <= KP_J0_RANGE[1]
-        o.check(name, v, f"in {KP_J0_RANGE}", ok, warn=ok and not 0.7 <= v <= 1.4, note="outside what the mode sweeps tested: stop and report")
+        o.check(
+            name,
+            v,
+            f"in {KP_J0_RANGE}",
+            ok,
+            warn=ok and not 0.7 <= v <= 1.4,
+            note="outside what the mode sweeps tested: stop and report",
+        )
     o.under("td, leg mean (ms)", 1e3 * a["td_fit"], 4.0, warn_at=1e3 * TD_MAX, note="Balance tolerates 2-4 ms extra")
     o.under("fit residual (rad of motor)", a["rms_motor_rad"], RMS_MOTOR)
     o.under("peak motor speed, full stream (RPM)", rpm, RPM_FULL)
@@ -174,7 +201,13 @@ def analyse_latency(ctx: Ctx) -> Outcome:
         tau <= H7,
         note="STOP and report; do not tune around it (no filter lead, no host-side compensation): the camera / mode is the user's call (H7)",
     )
-    o.under("repeat spread, sd (ms)", 1e3 * spread, 1e3 * SPREAD_PASS, warn_at=1e3 * SPREAD_EARLY, note="above 3 ms the early end is used")
+    o.under(
+        "repeat spread, sd (ms)",
+        1e3 * spread,
+        1e3 * SPREAD_PASS,
+        warn_at=1e3 * SPREAD_EARLY,
+        note="above 3 ms the early end is used",
+    )
     o.under("residual (px rms)", max(e["rms_px"] for e in est), 1.0)
     o.values = {
         "tau_ms": 1e3 * tau,
@@ -183,6 +216,16 @@ def analyse_latency(ctx: Ctx) -> Outcome:
         "repeats_ms": (1e3 * taus).tolist(),
         "rms_px": [e["rms_px"] for e in est],
     }
-    o.sections = {"latency": {"tau": tau, "tau_use": use, "spread": spread, "repeats": taus.tolist(), "sd": [e["sd"] for e in est]}}
-    o.next = ["Next: camera (intrinsics + extrinsics from the marker pattern at the 24 poses; noise from a still plate)."]
+    o.sections = {
+        "latency": {
+            "tau": tau,
+            "tau_use": use,
+            "spread": spread,
+            "repeats": taus.tolist(),
+            "sd": [e["sd"] for e in est],
+        }
+    }
+    o.next = [
+        "Next: camera (intrinsics + extrinsics from the marker pattern at the 24 poses; noise from a still plate)."
+    ]
     return o

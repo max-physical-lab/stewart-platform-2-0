@@ -15,7 +15,13 @@ UNIT = "x\n\n"  # one statement on two physical lines: what a formatter's blank 
 
 
 def git(repo, *args, when=None):
-    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    env = {
+        **os.environ,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@t",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@t",
+    }
     if when:
         env["GIT_COMMITTER_DATE"] = env["GIT_AUTHOR_DATE"] = when
     return subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, text=True, check=True).stdout
@@ -55,7 +61,11 @@ def test_tests_may_grow_by_the_floor_whatever_host_does_and_not_one_statement_mo
     base = sizes(host_stmts=1000, tests_stmts=5000)
     assert cg.check_zones(sizes(host_stmts=1000, tests_stmts=5000 + cg.TESTS_FLOOR), base, "abc 2026-12-14") == []
     problems = cg.check_zones(sizes(host_stmts=1000, tests_stmts=5000 + cg.TESTS_FLOOR + 7), base, "abc 2026-12-14")
-    assert len(problems) == 1 and "zone tests/ is 7 statements over its allowance" in problems[0] and "delete" in problems[0]
+    assert (
+        len(problems) == 1
+        and "zone tests/ is 7 statements over its allowance" in problems[0]
+        and "delete" in problems[0]
+    )
 
 
 def test_tests_that_follow_the_product_get_the_ratio_and_a_shrinking_host_costs_nothing():
@@ -63,8 +73,12 @@ def test_tests_that_follow_the_product_get_the_ratio_and_a_shrinking_host_costs_
     grown = cg.TESTS_FLOOR * 3  # far over the floor: only host/'s own growth can pay for it
     assert cg.check_zones(sizes(host_stmts=10_000, tests_stmts=20_000 + grown), base, "abc 2026-12-14") != []
     host_grew = int(grown / cg.TESTS_PER_HOST) + 1
-    assert cg.check_zones(sizes(host_stmts=10_000 + host_grew, tests_stmts=20_000 + grown), base, "abc 2026-12-14") == []
-    assert cg.tests_allowance(sizes(host_stmts=9_000), sizes(host_stmts=10_000)) == cg.TESTS_FLOOR  # host/ deleted 1,000: the floor, not less
+    assert (
+        cg.check_zones(sizes(host_stmts=10_000 + host_grew, tests_stmts=20_000 + grown), base, "abc 2026-12-14") == []
+    )
+    assert (
+        cg.tests_allowance(sizes(host_stmts=9_000), sizes(host_stmts=10_000)) == cg.TESTS_FLOOR
+    )  # host/ deleted 1,000: the floor, not less
 
 
 def test_deleting_tests_is_allowance_for_the_next_ones():
@@ -87,16 +101,25 @@ def test_a_fix_that_adds_nothing_to_host_carries_its_twenty_line_test_where_the_
 
 
 def test_counts_cover_code_files_of_the_zones_only_and_the_commit_matches_the_tree(repo):
-    commit(repo, {"host/a.py": 3, "host/data.json": 50, "tests/b.mjs": 4, "tests/c.js": 1, "web/x.js": 9, "core/y.py": 7}, "2026-12-01T00:00:00+00:00")
+    commit(
+        repo,
+        {"host/a.py": 3, "host/data.json": 50, "tests/b.mjs": 4, "tests/c.js": 1, "web/x.js": 9, "core/y.py": 7},
+        "2026-12-01T00:00:00+00:00",
+    )
     assert cg.zone_sizes_at("HEAD") == {"host": cg.Size(3, 3), "tests": cg.Size(5, 5)} == cg.zone_sizes()
     (repo / "host" / "new.py").write_text("y\n" * 2)  # a new file counts in the tree, not at the commit
-    assert cg.zone_sizes() == {"host": cg.Size(5, 5), "tests": cg.Size(5, 5)} and cg.zone_sizes_at("HEAD") == {"host": cg.Size(3, 3), "tests": cg.Size(5, 5)}
+    assert cg.zone_sizes() == {"host": cg.Size(5, 5), "tests": cg.Size(5, 5)} and cg.zone_sizes_at("HEAD") == {
+        "host": cg.Size(3, 3),
+        "tests": cg.Size(5, 5),
+    }
 
 
 def test_a_statement_is_what_no_formatter_changes(repo):
     wrapped = "f(\n    1,\n    2,\n    3,\n)\n\n\nclass T:\n    '''doc'''\n\n    def m(self):\n        return 1\n"
     js = "// a comment\n\nconst a = 1;\n/* block\n * more\n */\nlet b;\n"
-    commit(repo, {"tests/t.py": wrapped, "tests/t.mjs": js, "tests/broken.py": "def (\nx\n\n"}, "2026-12-01T00:00:00+00:00")
+    commit(
+        repo, {"tests/t.py": wrapped, "tests/t.mjs": js, "tests/broken.py": "def (\nx\n\n"}, "2026-12-01T00:00:00+00:00"
+    )
     # the Python file: the call, the class, its docstring, `def m`, `return` = 5; the JS file: two code lines; the broken one is no program: its two code lines
     assert cg.zone_sizes_at("HEAD")["tests"] == cg.zone_sizes()["tests"] == cg.Size(12 + 7 + 3, 5 + 2 + 2)
 
@@ -108,7 +131,10 @@ def test_the_base_is_the_newest_commit_a_window_old_and_none_when_the_history_is
     now = datetime(2026, 12, 14, 12, tzinfo=UTC)  # two days back is 12-12 12:00: `mid` is the newest commit before it
     base = cg.window_base(now)
     assert base is not None and base[0] == mid != old
-    assert cg.window_base(datetime(2026, 12, 11, 12, tzinfo=UTC)) == (old, "2026-12-09")  # `old` is a window old by then
+    assert cg.window_base(datetime(2026, 12, 11, 12, tzinfo=UTC)) == (
+        old,
+        "2026-12-09",
+    )  # `old` is a window old by then
     assert cg.window_base(datetime(2026, 12, 10, 12, tzinfo=UTC)) is None  # no commit is two days old yet
 
 

@@ -62,7 +62,9 @@ def measure(path: str | Path) -> dict:
     names: dict[str, str] = {}  # tool_use id -> tool name
     out: dict = {"calls": 0, "failed": 0, "bytes": 0, "violations": 0, "commands": []}
     stamps: list[str] = []
-    tokens: dict[str, int] = {}  # message id -> its output tokens (a message streamed in several lines repeats its id: the largest count is its total)
+    tokens: dict[
+        str, int
+    ] = {}  # message id -> its output tokens (a message streamed in several lines repeats its id: the largest count is its total)
     for line in Path(path).read_text().splitlines():
         try:
             doc = json.loads(line)
@@ -79,5 +81,7 @@ def measure(path: str | Path) -> dict:
                 _count(b, names, out)
     out["secs"] = _seconds(stamps)
     out["began"] = _first(stamps)
-    out["out_tokens"] = sum(tokens.values()) or None  # (what the agent wrote: its reasoning and commands; None when the transcript carries no usage)
+    out["out_tokens"] = (
+        sum(tokens.values()) or None
+    )  # (what the agent wrote: its reasoning and commands; None when the transcript carries no usage)
     return out

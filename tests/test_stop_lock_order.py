@@ -27,5 +27,7 @@ def test_the_admission_lock_is_never_held_over_any_lock_but_the_follow_lock(tmp_
     stops.lock = rec.wrap("S", stops.lock)
     assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"]
     stops.admit(2, "stop", True, STOP, frozenset())
-    assert rec.violations("S", {"V"}) == set(), f"a lock taken under the admission lock: {sorted(rec.violations('S', {'V'}))}"
+    assert rec.violations("S", {"V"}) == set(), (
+        f"a lock taken under the admission lock: {sorted(rec.violations('S', {'V'}))}"
+    )
     assert ("eng", "S") in rec.edges, f"the engine's lock was not taken before S: {sorted(rec.edges)}"

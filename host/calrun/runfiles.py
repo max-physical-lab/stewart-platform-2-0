@@ -24,11 +24,15 @@ def write_run(name: str, doc: dict) -> Path:
     d = runs_dir()
     d.mkdir(parents=True, exist_ok=True)
     p = d / name
-    durable.replace_file(p, json.dumps(doc).encode())  # a run the identification reads back: evidence, written whole through the one writer
+    durable.replace_file(
+        p, json.dumps(doc).encode()
+    )  # a run the identification reads back: evidence, written whole through the one writer
     return p
 
 
 def need_camera(live) -> None:
     """A marker recording needs the session's camera: refused (ValueError) when the session has none."""
     if live.session is None or live.session.runner is None or live.session.runner.sensor is None:
-        raise ValueError("no camera on the session: a marker recording needs the marker camera (the emulator's: camera emu-marks)")
+        raise ValueError(
+            "no camera on the session: a marker recording needs the marker camera (the emulator's: camera emu-marks)"
+        )

@@ -55,7 +55,9 @@ def _session():
         runner=runner,
         mode="idle",
         log=log,
-        machine=resting_machine(msg=None),  # (a recording reads the firmware's id from it, and the link: none while no device is there)
+        machine=resting_machine(
+            msg=None
+        ),  # (a recording reads the firmware's id from it, and the link: none while no device is there)
         require_on=lambda *a, **k: None,
         ready=lambda: [plant],
         way_home=lambda plan=None: SimpleNamespace(T=1.0, t=0.0),
@@ -68,13 +70,19 @@ def make_live(monkeypatch, build_hook, cmd=None):
     """A RealLive with the queues, admission and the real command path; `build_hook(live)` runs inside the start's certification step. `cmd`: the
     command thread-local a test drives (its `epoch`), default a fresh one."""
     said: list = []
-    live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn}, cmd=cmd or CommandEpoch())  # (the constructor's own queues,
+    live: Any = double_live(
+        said.append, body={"_guarded": lambda self, fn, name: fn}, cmd=cmd or CommandEpoch()
+    )  # (the constructor's own queues,
     # Stop counts and events: none can lag the class)
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live.session, live.lease = _session(), LeaseStub(holder=1, clock=lambda: 0.0, last=0.0)
     live.crank, live.planning, live.rig_kind = None, None, "platform"
-    live.started_by, live.recs.recording, live.wall = None, None, SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None)
+    live.started_by, live.recs.recording, live.wall = (
+        None,
+        None,
+        SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None),
+    )
     live.trials.trial, live.trials.meter, live.trials.mark, live.trials.sig = None, None, None, "none"
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
@@ -82,13 +90,21 @@ def make_live(monkeypatch, build_hook, cmd=None):
     monkeypatch.setattr(
         realscripts,
         "ScriptRun",
-        type("FakeRun", (), {"label": "script", "__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls())}),
+        type(
+            "FakeRun",
+            (),
+            {"label": "script", "__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls())},
+        ),
     )
     monkeypatch.setattr(realscripts.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
-    monkeypatch.setattr(realscripts, "at_home", lambda s: None)  # (a Run's own checks, all before its install: the hook stands where a start is built)
+    monkeypatch.setattr(
+        realscripts, "at_home", lambda s: None
+    )  # (a Run's own checks, all before its install: the hook stands where a start is built)
     monkeypatch.setattr(realscripts.compiled, "refusal", lambda stamp, now: None)
     monkeypatch.setattr(realscripts.routinerun, "refuse", lambda loaded: build_hook(live))
-    monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: SimpleNamespace(T=1.0, Tmin=1.0, binding="x"))
+    monkeypatch.setattr(
+        realmove, "ask", lambda walks, name, *a, watch=None: SimpleNamespace(T=1.0, Tmin=1.0, binding="x")
+    )
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
     return live, said
 
@@ -126,7 +142,11 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
         msg = GO
     elif which == "stream":
         live.session.require_on = lambda *a, **k: _stop_from_build(live)
-        monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)))
+        monkeypatch.setattr(
+            streambudget,
+            "stream_filter",
+            lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)),
+        )
         monkeypatch.setattr(streamverb, "Stream", type("FakeStream", (), {"__init__": lambda self, *a: None}))
         msg = {"type": "stream", "target": [0.0] * 6}
     else:
@@ -249,7 +269,12 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
         type(
             "FakeRun",
             (),
-            {"label": "script", "__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls()), "over": lambda self, t: False},
+            {
+                "label": "script",
+                "__init__": lambda self, *a, **k: None,
+                "at": classmethod(lambda cls, *a, **k: cls()),
+                "over": lambda self, t: False,
+            },
         ),
     )
     real_drive = live.drive
@@ -309,7 +334,11 @@ def test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_in
 
     if which == "move":
         live.planning = None
-        monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: arise() or SimpleNamespace(T=1.0, Tmin=1.0, binding="x"))
+        monkeypatch.setattr(
+            realmove,
+            "ask",
+            lambda walks, name, *a, watch=None: arise() or SimpleNamespace(T=1.0, Tmin=1.0, binding="x"),
+        )
         cmd, start = GO, realmove.start
     else:
         balance_fakes(monkeypatch, live)

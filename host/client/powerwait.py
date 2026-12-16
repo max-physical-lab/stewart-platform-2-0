@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-Left = tuple[str | None, int | None]  # (the fault the machine was in, the hub's count of Enables the G474 had processed): what an Enable sent now leaves
+Left = tuple[
+    str | None, int | None
+]  # (the fault the machine was in, the hub's count of Enables the G474 had processed): what an Enable sent now leaves
 
 
 def left_of(frame: dict | None) -> Left | None:

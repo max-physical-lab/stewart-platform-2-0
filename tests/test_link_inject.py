@@ -12,7 +12,9 @@ from host.served import realscripts
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
 FW_QUIET_S = fwcfg.const("USB_QUIET")  # host silence past this: the G474 holds
-FW_AGE_S = fwcfg.const("PLAY_AGE")  # a TARGET that arrives this much later than the host made it: the G474 drops it (#1116)
+FW_AGE_S = fwcfg.const(
+    "PLAY_AGE"
+)  # a TARGET that arrives this much later than the host made it: the G474 drops it (#1116)
 SLACK = 16  # TARGETs: what is in flight at either reading, and the frame or two at the age bound (20 ms of the stream)
 
 
@@ -35,7 +37,12 @@ def test_delayed_frames_are_written_together_in_their_order():
 def test_repeat_follows_each_frame_with_the_windows_first_again():
     f = TargetFault()
     f.arm("repeat", now=0.0, after=0.0, secs=0.5)
-    assert [f.frames(x, t, True) for x, t in (("a", 0.0), ("b", 0.1), ("c", 0.2), ("d", 0.6))] == [["a"], ["b", "a"], ["c", "a"], ["d"]]
+    assert [f.frames(x, t, True) for x, t in (("a", 0.0), ("b", 0.1), ("c", 0.2), ("d", 0.6))] == [
+        ["a"],
+        ["b", "a"],
+        ["c", "a"],
+        ["d"],
+    ]
 
 
 @pytest.mark.parametrize("ended_by", ["a stop", "a stream that did not come back"])
@@ -67,7 +74,9 @@ def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move_and_the_move_
             link = live.session.machine.link
             target = np.asarray(live.session.ready()[0].home, float) + np.array([0, 0, 6.0, 0, 0, 0])
             await a.send_str(json.dumps({"type": "move", "target": target.tolist(), "speed": 0.2}))
-            await until(lambda: (realscripts.home_offset(live.session) or 0.0) > 0.3 and live.started_by is not None, 120)  # moving
+            await until(
+                lambda: (realscripts.home_offset(live.session) or 0.0) > 0.3 and live.started_by is not None, 120
+            )  # moving
             written, write = [], link.write  # written: how late each TARGET went down the wire (link now - its tag)
 
             def spy(msg, *args, **kw):
@@ -80,9 +89,13 @@ def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move_and_the_move_
             await next_msg(a, "link")
             await until(lambda: link.inject.mode is None, 60)  # the window is over: the stream flows again
             after = link.health()[-1][1].seq
-            await until(lambda: (link.health()[-1][1].seq - after) % 65536 >= 2 and link.health()[-1][1].quiet[1] == 0, 60)  # and the board says so
+            await until(
+                lambda: (link.health()[-1][1].seq - after) % 65536 >= 2 and link.health()[-1][1].quiet[1] == 0, 60
+            )  # and the board says so
             sent, applied = len(written), (link.msg.tgt - applied) % 65536
-            stale = sum(late - min(written) > FW_AGE_S for late in written)  # the gate's own rule, on the frames as written
+            stale = sum(
+                late - min(written) > FW_AGE_S for late in written
+            )  # the gate's own rule, on the frames as written
             quiet = link.health()[-1][1].quiet
             if mode == "repeat":  # each old tag is left out of the board's count, and is no silence
                 assert quiet[0] == 0 and applied < 0.8 * sent, (quiet, sent, applied)

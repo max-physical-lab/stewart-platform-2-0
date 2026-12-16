@@ -25,7 +25,11 @@ def test_every_sim_verb_has_a_help_that_names_its_fields():
     assert [k for k in sorted(FIELDS) if f"{k}=" not in SIM_HELP["disturb"]] == []
     assert all(f"{k}=" in SIM_HELP["stream"] for k in ("vec", "id", "end"))
     assert all(name in SIM_HELP["kind"] for name in BALLS)
-    assert f"{TTL:g} s" in SIM_HELP["stream"] and f"{FLICK:g} mm/s" in SIM_HELP["flick"] and f"{PUSH_S:g} s" in SIM_HELP["push"]
+    assert (
+        f"{TTL:g} s" in SIM_HELP["stream"]
+        and f"{FLICK:g} mm/s" in SIM_HELP["flick"]
+        and f"{PUSH_S:g} s" in SIM_HELP["push"]
+    )
 
 
 def test_the_command_lines_help_says_it(capsys):

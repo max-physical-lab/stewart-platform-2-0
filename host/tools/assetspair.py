@@ -70,7 +70,11 @@ def refusals(assets: Path | None = None) -> list[str]:
     else:
         assets = Path(assets)
         out = assetsfresh.refusals(assets)
-    if (assets / "rig.json").is_file() and (assets / "stewart.xml").is_file() and (fault := pair_fault(assets)) is not None:
+    if (
+        (assets / "rig.json").is_file()
+        and (assets / "stewart.xml").is_file()
+        and (fault := pair_fault(assets)) is not None
+    ):
         out.append(f"stale assets (check: pair, host/tools/assetspair.py): {fault}")
     return out
 
@@ -80,7 +84,9 @@ def main(argv: list[str] | None = None) -> int:
     `--repairable DIR`: 0 also when what is refused has a remedy without a build (source/assetsfresh.py beyond_repair; a mixed pair has none)."""
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--repairable"]:
-        return assetsfresh.run(lambda: assetsfresh.beyond_repair(refusals(Path(args[1]))), "fresh, or one repair from it (pair checked)")
+        return assetsfresh.run(
+            lambda: assetsfresh.beyond_repair(refusals(Path(args[1]))), "fresh, or one repair from it (pair checked)"
+        )
     assets = Path(args[0]) if args else None
     return assetsfresh.run(lambda: refusals(assets), "fresh (pair checked)")
 

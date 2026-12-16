@@ -46,7 +46,9 @@ def gap(H, off, i, k, axis, R, t, m):
 
 
 @njit()
-def screen(order, start, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, gilbert, seen_d, seen_ax, seen_R, seen_t, more, w):
+def screen(
+    order, start, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, gilbert, seen_d, seen_ax, seen_R, seen_t, more, w
+):
     """From order[start] on (pair indices; base, far per entry): the first
     pair the cheap certificates do not clear -> its position (len(order):
     none), with more[position] its pieces' bound. Memory written as _test

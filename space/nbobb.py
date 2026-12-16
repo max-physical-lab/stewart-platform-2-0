@@ -21,7 +21,9 @@ from .nbjit import njit
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 EPS = 1e-9  # mm: what a half extent holds beyond the corners (rounding of the corners' projections)
-Boxes = tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]  # centers n×3, axes n×3×3 (rows), half extents n×3
+Boxes = tuple[
+    NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]
+]  # centers n×3, axes n×3×3 (rows), half extents n×3
 
 
 @njit()

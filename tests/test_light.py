@@ -41,6 +41,11 @@ def test_the_emulated_g474_answers_the_lamp_through_the_whole_path(emu):
 def test_a_hub_with_no_g474_refuses_the_lamp_and_the_fan_in_the_same_words():
     """The page showed `AttributeError: 'AbsentMachine' object has no attribute 'light'` (#766): every output a G474 carries is refused as no_device."""
     gone = AbsentMachine("no_board")
-    for ask in (lambda: light.get(gone), lambda: light.set_level(gone, 0.5), lambda: fan.get(gone), lambda: fan.set_level(gone, 0.5)):
+    for ask in (
+        lambda: light.get(gone),
+        lambda: light.set_level(gone, 0.5),
+        lambda: fan.get(gone),
+        lambda: fan.set_level(gone, 0.5),
+    ):
         with pytest.raises(ValueError, match="no_device"):
             ask()

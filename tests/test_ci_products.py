@@ -3,7 +3,9 @@ stays stale with its reason; a crashed judge is exit 2. The judge and the rebuil
 
 from tools import ci_products as cp
 
-DELIVERY_REPORT = "delivery.json      stale: timing (the timing model changed) abc123 (host.session.delivery; `npm run delivery`)"
+DELIVERY_REPORT = (
+    "delivery.json      stale: timing (the timing model changed) abc123 (host.session.delivery; `npm run delivery`)"
+)
 DELIVERY_GATE = (
     "stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery "
     "on felix): delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`"

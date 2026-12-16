@@ -19,7 +19,13 @@ FIX = re.compile(r"\bFixes #\d+\b", re.IGNORECASE)
 NO_TEST = re.compile(r"^No-test:[ \t]*(\S.*)$", re.MULTILINE)
 TEST_NAME = re.compile(r"(^|/)test_[^/]*\.py$|\.test\.(mjs|cjs|js)$")
 EXEMPT = ("tests/", "docs/", ".github/")  # CI definitions are checked by running them, not by a pytest
-NOT_CODE = (".md", ".lock", "package-lock.json", ".jpg", ".png")  # prose, lockfiles (a dependency bump is audited by deps.yml) and images
+NOT_CODE = (
+    ".md",
+    ".lock",
+    "package-lock.json",
+    ".jpg",
+    ".png",
+)  # prose, lockfiles (a dependency bump is audited by deps.yml) and images
 
 
 @dataclass(frozen=True)
@@ -52,13 +58,20 @@ def violation(c: Commit) -> str | None:
 
 def commits(base: str, head: str) -> list[Commit]:
     """The commits of base..head, oldest first, each with its message and the files it changes (git's view, no rename detection)."""
-    rev = subprocess.run(["git", "rev-list", "--reverse", f"{base}..{head}"], capture_output=True, text=True, check=True)
+    rev = subprocess.run(
+        ["git", "rev-list", "--reverse", f"{base}..{head}"], capture_output=True, text=True, check=True
+    )
     out = []
     for sha in rev.stdout.split():
-        msg = subprocess.run(["git", "log", "-1", "--format=%B", sha], capture_output=True, text=True, check=True).stdout
+        msg = subprocess.run(
+            ["git", "log", "-1", "--format=%B", sha], capture_output=True, text=True, check=True
+        ).stdout
         subject = msg.splitlines()[0] if msg else ""
         files = subprocess.run(
-            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--root", sha], capture_output=True, text=True, check=True
+            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--root", sha],
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.split()
         out.append(Commit(sha, subject, msg, tuple(files)))
     return out

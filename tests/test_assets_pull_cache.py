@@ -20,7 +20,11 @@ def before_the_transfer(b: Box, do: str) -> None:
     """The fake felix runs `do` (sh, in its checkout) as each transfer starts."""
     stub = b.t / "bin" / "ssh"
     peer = b.t / "peer-home" / "project" / "max-physical-lab" / "stewart-platform-2-0"
-    stub.write_text(stub.read_text().replace('case "$*" in', f'case "$last" in *"tar -c"*) cd {peer} && {{ {do}; }} ;; esac\ncase "$*" in', 1))
+    stub.write_text(
+        stub.read_text().replace(
+            'case "$*" in', f'case "$last" in *"tar -c"*) cd {peer} && {{ {do}; }} ;; esac\ncase "$*" in', 1
+        )
+    )
 
 
 def transfers(b: Box) -> list[str]:
@@ -29,7 +33,9 @@ def transfers(b: Box) -> list[str]:
 
 def kept(b: Box) -> list[str]:
     """What the cache holds beside its locks: finished parts and downloads left behind."""
-    return sorted(p.name for p in (b.t / "home" / ".cache" / "sp2-assets-pulled").glob("*/*") if not p.name.endswith(".lock"))
+    return sorted(
+        p.name for p in (b.t / "home" / ".cache" / "sp2-assets-pulled").glob("*/*") if not p.name.endswith(".lock")
+    )
 
 
 def test_two_checkouts_that_want_one_copy_download_it_once_and_gzipped(tmp_path):
@@ -43,10 +49,15 @@ def test_two_checkouts_that_want_one_copy_download_it_once_and_gzipped(tmp_path)
     (other / "web" / "assets").mkdir(parents=True, exist_ok=True)
     (other / "web" / "assets" / "motion_space.json").write_text("STALE\n")
     run = ["sh", str(b.t / "tools" / "assets-pull.sh"), "felix"]
-    both = [subprocess.Popen(run, cwd=d, env=b.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for d in (b.repo, other)]
+    both = [
+        subprocess.Popen(run, cwd=d, env=b.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        for d in (b.repo, other)
+    ]
     said = [p.communicate(timeout=60) for p in both]
     assert [p.returncode for p in both] == [0, 0], said
-    assert len(transfers(b)) == 2 and all("tar -czf" in c for c in transfers(b)), transfers(b)  # the leaf files once, the whole copy once
+    assert len(transfers(b)) == 2 and all("tar -czf" in c for c in transfers(b)), transfers(
+        b
+    )  # the leaf files once, the whole copy once
     for d in (b.repo, other):
         assert (d / "web" / "assets" / "motion_space.json").read_text() == "peer-space\n"
 

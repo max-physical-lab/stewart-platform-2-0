@@ -34,7 +34,9 @@ def test_stepper_matches_plant_step(clocked, vdc, monkeypatch):
             x = rng.normal(0, 0.4, 6)
             ref.f5(x, 3000, 0)
             fast.f5(x, 3000, 0)
-        if s >= 2000 and ref.drives[2].enabled:  # leg 2 released: back-driven against its detent, held by the gearbox's friction
+        if (
+            s >= 2000 and ref.drives[2].enabled
+        ):  # leg 2 released: back-driven against its detent, held by the gearbox's friction
             for p in (ref, fast):
                 p.drives[2].enabled = False
         if s >= 3000 and not ref.wrench.any():

@@ -68,7 +68,11 @@ def missing(doc: dict) -> list[dict]:
     for s in STEPS:
         for part in PRODUCES.get(s.id, ()):
             made_by.setdefault(part, s.id)
-    return [{"part": p, "step": made_by[p], "title": BY_ID[made_by[p]].title} for p in _calmodel.FIELDS if doc.get(p) is None]
+    return [
+        {"part": p, "step": made_by[p], "title": BY_ID[made_by[p]].title}
+        for p in _calmodel.FIELDS
+        if doc.get(p) is None
+    ]
 
 
 def status(kind: str | None = None) -> dict:
@@ -93,12 +97,18 @@ def status(kind: str | None = None) -> dict:
         "pending": doc.get("pending"),
         "imu": imu_lean(doc, hist),
         "missing": gone,
-        "blocks": ["real start refused (host/session/machsel.py gate): the file lacks the parts above"] if gone and real else [],
-        "info": ["emu starts with no file (identity): the parts above are information, nothing is refused"] if gone and not real else [],
+        "blocks": ["real start refused (host/session/machsel.py gate): the file lacks the parts above"]
+        if gone and real
+        else [],
+        "info": ["emu starts with no file (identity): the parts above are information, nothing is refused"]
+        if gone and not real
+        else [],
     }
 
 
-APPLY_EMU = "takes effect at the emulator's next session (a session reads the store when it opens): `sim reset` starts one"
+APPLY_EMU = (
+    "takes effect at the emulator's next session (a session reads the store when it opens): `sim reset` starts one"
+)
 
 
 def applied_view(file_rev: int | None, applied_rev: int | None, kind: str | None = "real") -> dict:
@@ -112,7 +122,11 @@ def applied_view(file_rev: int | None, applied_rev: int | None, kind: str | None
     return {"applied_rev": applied_rev, "stale": stale, "applies": how if stale else None}
 
 
-STAMPS = ("rev", "write", "host_writes")  # the store's own record of each write (a history row's rev, actor, reason and at say it)
+STAMPS = (
+    "rev",
+    "write",
+    "host_writes",
+)  # the store's own record of each write (a history row's rev, actor, reason and at say it)
 SHORT = 160  # chars of JSON: a key whose old and new values fit is told in its history row, a longer one by `cal diff`
 
 
@@ -145,7 +159,9 @@ def history(limit: int = 50, key: str | None = None) -> list[dict]:
     files = {e.rev: e for e in every if e.import_seq is None}
     wrote = every if key is None else [e for e in every if key in e.keys]
     if key is not None and not wrote:
-        raise ValueError(f"cal history: no rev wrote the key {key!r}: one of {', '.join(sorted({k for e in every for k in e.keys}))}")
+        raise ValueError(
+            f"cal history: no rev wrote the key {key!r}: one of {', '.join(sorted({k for e in every for k in e.keys}))}"
+        )
     rows = [_history_row(e, files, key) for e in wrote[-limit:]]
     if key is not None and len(wrote) <= limit and rows[0].get("changed", {}).get(key, {}).get("from") is None:
         rows[0]["initial"] = True
@@ -158,7 +174,9 @@ def diff(a: int, b: int) -> dict:
     try:
         was, now = s.snapshot(a), s.snapshot(b)
     except KeyError:
-        raise ValueError(f"cal diff {a} {b}: not both are revs of this file, whose revs run from 0 to {s.rev()} (`cal history`)") from None
+        raise ValueError(
+            f"cal diff {a} {b}: not both are revs of this file, whose revs run from 0 to {s.rev()} (`cal history`)"
+        ) from None
     return {"from": a, "to": b, "changed": _changed(was, now)}
 
 
@@ -197,7 +215,16 @@ def read(msg: dict, kind: str | None = None) -> object:
 
 def answer(live, page, msg: dict, data: object) -> None:
     """The reply of a cal (or calrun) verb, to its page: `type` and `action` as the verb's, `ok`, the `data`."""
-    live._out({"type": msg["type"], "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": jsonable(data)})
+    live._out(
+        {
+            "type": msg["type"],
+            "action": msg.get("action"),
+            "to": page,
+            "id": msg.get("id"),
+            "ok": True,
+            "data": jsonable(data),
+        }
+    )
 
 
 def answer_later(live, page, msg: dict, pending: Future) -> None:

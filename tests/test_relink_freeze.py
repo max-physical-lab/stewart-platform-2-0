@@ -203,7 +203,9 @@ def test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_no
 
     def demoted_meanwhile(*a, **k):
         rec = real_rec(*a, **k)
-        rec.attach = lambda *x, **y: attached.append(x)  # (the tap itself needs a real host: this records only that it was attached)
+        rec.attach = lambda *x, **y: attached.append(
+            x
+        )  # (the tap itself needs a real host: this records only that it was attached)
         live.demote("the cable is pulled")  # the device goes between the start's read and its attach
         return rec
 

@@ -24,6 +24,8 @@ def size(now: datetime) -> dict[str, Any] | None:
         "lines": {z: v.lines for z, v in sizes.items()},
         "stmts": sizes["tests"].stmts,
         "left": cg.budget_left(sizes, old),
-        "tests_used": round(grew / allowance, 3),  # of the window's allowance (re-measure the floor from this: >1 means the gate rejects)
+        "tests_used": round(
+            grew / allowance, 3
+        ),  # of the window's allowance (re-measure the floor from this: >1 means the gate rejects)
         "net": dict(sorted(net.items(), key=lambda kv: -abs(kv[1]))[:4]),
     }

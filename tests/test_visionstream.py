@@ -37,7 +37,9 @@ class FakeWorker:
         if self.fail:
             f.set_exception(RuntimeError(self.fail))
         else:
-            f.set_result({"e_deg": self.e, "rms_px": self.rms_px, "corners": 40, "bad": [], "q_rad": [0.0] * LEGS, "mono": 0.0})
+            f.set_result(
+                {"e_deg": self.e, "rms_px": self.rms_px, "corners": 40, "bad": [], "q_rad": [0.0] * LEGS, "mono": 0.0}
+            )
 
     def close(self):
         pass
@@ -53,7 +55,13 @@ def linear_reads(stream, v=1.0, t0=0.0, t1=3.0, hz=67.0):
 
 def det(seq, mono, ids=None):  # (ruff B008: no call in a default; the 40 ids are the default)
     ids = tuple(range(40)) if ids is None else ids
-    return {"seq": seq, "mono": mono, "wall": 1_700_000_000.0 + mono, "ids": list(ids), "px": [[0.0, 0.0]] * len(list(ids))}
+    return {
+        "seq": seq,
+        "mono": mono,
+        "wall": 1_700_000_000.0 + mono,
+        "ids": list(ids),
+        "px": [[0.0, 0.0]] * len(list(ids)),
+    }
 
 
 def make(rows, worker=None, tau=0.03, tau_sd=2e-4, exposure=1 / 30, geom=lambda: None):
@@ -187,7 +195,17 @@ class PlateWorker(FakeWorker):
     """The judge child, with the plate pose of each still (its `plate`)."""
 
     def settle(self, f):
-        f.set_result({"e_deg": self.e, "rms_px": self.rms_px, "corners": 40, "bad": [], "q_rad": [0.0] * LEGS, "mono": 0.0, "plate": PLATE})
+        f.set_result(
+            {
+                "e_deg": self.e,
+                "rms_px": self.rms_px,
+                "corners": 40,
+                "bad": [],
+                "q_rad": [0.0] * LEGS,
+                "mono": 0.0,
+                "plate": PLATE,
+            }
+        )
 
 
 def test_a_judged_still_hands_its_plate_pose_and_exposure_instant_to_on_pose():
@@ -197,7 +215,9 @@ def test_a_judged_still_hands_its_plate_pose_and_exposure_instant_to_on_pose():
     linear_reads(s, v=1.0)
     s.submit(det(1, mono=2.0))
     drain(s)
-    assert len(got) == 1 and np.array_equal(got[0][0], PLATE) and abs(got[0][1] - 1.97) < 1e-12  # t = arrival − τ: the exposure
+    assert (
+        len(got) == 1 and np.array_equal(got[0][0], PLATE) and abs(got[0][1] - 1.97) < 1e-12
+    )  # t = arrival − τ: the exposure
 
 
 def test_a_still_with_no_read_still_hands_its_plate_pose_to_on_pose():
@@ -222,7 +242,11 @@ def test_a_judge_that_fails_on_a_still_with_no_read_says_both_in_the_row():
     s.submit(det(1, mono=0.5))
     drain(s)
     why = rows[0]["why"]
-    assert rows[0]["ok"] is False and "no trusted encoder reads" in why and "the judge failed: RuntimeError: FK did not converge" in why
+    assert (
+        rows[0]["ok"] is False
+        and "no trusted encoder reads" in why
+        and "the judge failed: RuntimeError: FK did not converge" in why
+    )
 
 
 def test_a_still_whose_pixels_do_not_fit_gives_no_plate_pose():

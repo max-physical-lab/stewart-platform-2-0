@@ -17,13 +17,17 @@ CHILD = "import sys, time; b = bytearray(200 << 20); b[::4096] = b'x' * len(b[::
 
 def test_the_limits_are_the_users_for_the_two_hubs_together_and_there_is_no_per_hub_share():
     assert footprint.BUDGET_MB == 1000 and footprint.HEAVY_MB == 1500
-    assert not hasattr(footprint, "CEILING_MB") and not hasattr(footprint, "HUB_BUDGET_MB")  # (halves of the limits were no one's number: #621)
+    assert not hasattr(footprint, "CEILING_MB") and not hasattr(
+        footprint, "HUB_BUDGET_MB"
+    )  # (halves of the limits were no one's number: #621)
 
 
 def test_the_rusage_struct_is_the_systems():
     import ctypes
 
-    assert ctypes.sizeof(footprint.RusageInfoV2) == 160 and footprint.RusageInfoV2.ri_phys_footprint.offset == 16 + 7 * 8
+    assert (
+        ctypes.sizeof(footprint.RusageInfoV2) == 160 and footprint.RusageInfoV2.ri_phys_footprint.offset == 16 + 7 * 8
+    )
 
 
 def test_a_childs_footprint_is_read_with_its_role(monkeypatch):
@@ -34,8 +38,12 @@ def test_a_childs_footprint_is_read_with_its_role(monkeypatch):
         s = footprint.sample()
         rows = {r["pid"]: r for r in s["processes"]}
         assert rows[psutil.Process().pid]["role"] == "hub" and rows[p.pid]["role"] == "worker x.y:Z"
-        assert rows[p.pid]["mb"] >= 190  # (the 200 MB it touched: the system's own number for a process this one may not task_for_pid)
-        assert s["total_mb"] == pytest.approx(sum(r["mb"] for r in s["processes"]), abs=0.2)  # (a tree alone is not "over": the limits are the hubs' together)
+        assert (
+            rows[p.pid]["mb"] >= 190
+        )  # (the 200 MB it touched: the system's own number for a process this one may not task_for_pid)
+        assert s["total_mb"] == pytest.approx(
+            sum(r["mb"] for r in s["processes"]), abs=0.2
+        )  # (a tree alone is not "over": the limits are the hubs' together)
         assert not {"over", "ceiling_mb", "budget_mb"} & s.keys()
     finally:
         p.kill()
@@ -45,7 +53,9 @@ def test_a_childs_footprint_is_read_with_its_role(monkeypatch):
 def test_a_process_that_ended_is_left_out_and_a_lazy_worker_is_in_the_tree_only_while_it_lives():
     w = worker.Worker("test_host_worker:Echo", 10, idle=60)
     try:
-        assert w.proc is None and all(r["role"] != "worker test_host_worker:Echo" for r in footprint.sample()["processes"])
+        assert w.proc is None and all(
+            r["role"] != "worker test_host_worker:Echo" for r in footprint.sample()["processes"]
+        )
         w.call("add", 1).result(60)
         assert any(r["role"] == "worker test_host_worker:Echo" for r in footprint.sample()["processes"])
     finally:
@@ -59,7 +69,11 @@ def _fake(totals):
 
 
 def _said(caplog):
-    return [r for r in caplog.records if getattr(r, "event", None) == "footprint_over_ceiling" or "over their ceiling" in r.getMessage()]
+    return [
+        r
+        for r in caplog.records
+        if getattr(r, "event", None) == "footprint_over_ceiling" or "over their ceiling" in r.getMessage()
+    ]
 
 
 def test_crossing_the_ceiling_is_said_once_and_again_only_after_the_repeat_or_a_return(caplog):
@@ -114,7 +128,13 @@ def _growth(caplog):
 
 def test_a_rising_floor_is_growth_and_a_transient_is_not(caplog):
     caplog.set_level(logging.WARNING)
-    w = Watch(ceiling_mb=10_000, repeat_s=100, window_s=100, growth_mb=50, take=_fake([200, 200, 600, 200] * 3 + [260] * 3 + [265] * 14))
+    w = Watch(
+        ceiling_mb=10_000,
+        repeat_s=100,
+        window_s=100,
+        growth_mb=50,
+        take=_fake([200, 200, 600, 200] * 3 + [260] * 3 + [265] * 14),
+    )
     for i in range(12):  # (three windows' worth of 200 with a 600 MB transient in each: the floor stays 200)
         w.step(now=i * 25)
     assert w.baseline == 200 and _growth(caplog) == []
@@ -140,20 +160,37 @@ def test_the_limit_is_for_the_two_trees_together_and_a_sibling_that_does_not_ans
     assert _said(caplog) == [] and w.together_mb == 900
     w.step(now=10)  # 1100 together: neither tree is over half of 1000, the sum is over
     said = _said(caplog)
-    assert len(said) == 1 and "1100 MB together" in said[0].getMessage() and "this hub 700, sim 400" in said[0].getMessage()
-    w.step(now=20)  # the sibling does not answer: the sum is this tree alone (1100, over), and the line says which one was not read
+    assert (
+        len(said) == 1
+        and "1100 MB together" in said[0].getMessage()
+        and "this hub 700, sim 400" in said[0].getMessage()
+    )
+    w.step(
+        now=20
+    )  # the sibling does not answer: the sum is this tree alone (1100, over), and the line says which one was not read
     assert w.together_mb == 1100 and "sim not read" in _said(caplog)[-1].getMessage()
 
 
 def test_a_sibling_that_is_not_reachable_reads_none_and_the_peers_are_by_name():
     assert footprint.peer_total("http://127.0.0.1:9", timeout=0.2) is None  # (the discard port: refused)
-    assert footprint.peers_of({"sim": "x", "real": "y"}, read=lambda o: {"x": 1.5, "y": None}[o])() == {"sim": 1.5, "real": None}
+    assert footprint.peers_of({"sim": "x", "real": "y"}, read=lambda o: {"x": 1.5, "y": None}[o])() == {
+        "sim": 1.5,
+        "real": None,
+    }
 
 
 def test_a_combined_floor_over_the_idle_limit_is_said_and_a_transient_is_not(caplog):
     caplog.set_level(logging.WARNING)
     totals = [300, 300, 900, 300] * 3 + [450] * 6
-    w = Watch(ceiling_mb=10_000, repeat_s=100, window_s=100, growth_mb=10_000, idle_mb=500, take=_fake(totals), peers=lambda: {"sim": 100.0})
+    w = Watch(
+        ceiling_mb=10_000,
+        repeat_s=100,
+        window_s=100,
+        growth_mb=10_000,
+        idle_mb=500,
+        take=_fake(totals),
+        peers=lambda: {"sim": 100.0},
+    )
     idle = lambda: [r for r in caplog.records if "idle limit" in r.getMessage()]
     for i in range(12):  # (a 900 MB transient in each window: the floor, 400 together, stays under 500)
         w.step(now=i * 25)

@@ -57,7 +57,9 @@ def load(path: Path, cam: Camera, rig: dict, radius_mm: float) -> dict:
     xy = np.full((len(t), 2), np.nan)
     for i, k in enumerate(keep):
         if run.frame_px[k] is not None:
-            xy[i] = cam.backproject(np.asarray(run.frame_px[k][0]), pose_rotation(*at[i, 3:]), center + at[i, :3], radius_mm)[:2]
+            xy[i] = cam.backproject(
+                np.asarray(run.frame_px[k][0]), pose_rotation(*at[i, 3:]), center + at[i, :3], radius_mm
+            )[:2]
     ok = np.isfinite(xy[:, 0]) & (t >= pt[0]) & (t <= pt[-1])
     return {"name": path.name.split(".")[0], "t": t[ok], "xy": xy[ok], "pt": pt, "pose": pose, "center": center}
 
@@ -97,7 +99,13 @@ class Scene:
         spec.option.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
         plate: Any = spec.worldbody.add_body(name="plate", gravcomp=1)
         plate.add_freejoint(name="plate")
-        plate.add_geom(name="plate", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[rp, 0.003, 0], pos=[0, 0, self.top - 0.003], mass=1e3)
+        plate.add_geom(
+            name="plate",
+            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
+            size=[rp, 0.003, 0],
+            pos=[0, 0, self.top - 0.003],
+            mass=1e3,
+        )
         add_ball(spec, ball)
         self.m = spec.compile()
         unpark(self.m, ball)
@@ -112,7 +120,9 @@ class Scene:
         self.B[rolling.RP], self.B[rolling.RIN] = rp + self.r, rp - self.r
         self.B[rolling.KI], self.B[rolling.FS], self.B[rolling.FK] = ball.k, ball.breakaway / self.r, ball.roll / self.r
 
-    def run(self, d: dict, t0: float, ts: np.ndarray, p0: np.ndarray, v0: np.ndarray, level: tuple[float, float], law: str) -> np.ndarray:
+    def run(
+        self, d: dict, t0: float, ts: np.ndarray, p0: np.ndarray, v0: np.ndarray, level: tuple[float, float], law: str
+    ) -> np.ndarray:
         """The ball's (x, y) on the plate (mm) at the times `ts` (≥ t0), from p0 at v0 (plate frame, mm, mm/s) at t0.
         law: "new" (plant/rolling.py) or "old" (MuJoCo's rolling friction)."""
         m, dd, a, o, pa, po = self.m, self.d, self.a, self.o, self.pa, self.po
@@ -142,7 +152,9 @@ class Scene:
         dd.qpos[a : a + 3], dd.qpos[a + 3 : a + 7] = X + R.apply(local), [1, 0, 0, 0]
         dd.qvel[o : o + 3] = dd.qvel[po : po + 3] + np.cross(w, R.apply(local)) + rel
         dd.qvel[o + 3 : o + 6] = w + np.cross(n, rel) / self.r  # rolling on the plate
-        if law == "new" and not np.any(v0):  # a rest: its spring already carries gravity's pull along the plate (static equilibrium)
+        if law == "new" and not np.any(
+            v0
+        ):  # a rest: its spring already carries gravity's pull along the plate (static equilibrium)
             e = R.inv().apply(m.opt.gravity)[:2] / ((1 + self.ball.k) * rolling.W**2)
             hits[rolling.STATE] = rolling.STUCK
             hits[rolling.AX], hits[rolling.AY] = local[:2] - e
@@ -218,7 +230,9 @@ def score(r: list[dict], h: list[dict]) -> dict:
     both = [abs(x["sim_left"] - x["real_left"]) for x in left if x["sim_left"] is not None]
     return {
         "rolling_windows": len(r),
-        "err_end_mm_median_p90": [round(float(np.median(end)), 2), round(float(np.percentile(end, 90)), 2)] if r else None,
+        "err_end_mm_median_p90": [round(float(np.median(end)), 2), round(float(np.percentile(end, 90)), 2)]
+        if r
+        else None,
         "rests_real_held": len(held),
         "rests_sim_held_too": sum(x["sim_left"] is None for x in held),
         "rests_real_left": len(left),
@@ -238,16 +252,40 @@ def figure(cases: dict[str, tuple[list, list]], path: Path) -> None:
         e = np.sort([w["err_end"] for w in r])
         ax.plot(e, np.arange(1, len(e) + 1) / len(e), color=color, label=label)
     ax.set_xlim(0, 20)
-    finish(fig, ax, path, "rolling_error", "SIM ball error after 0.5 s", "position error (mm)", "fraction of windows", loc="lower right")
+    finish(
+        fig,
+        ax,
+        path,
+        "rolling_error",
+        "SIM ball error after 0.5 s",
+        "position error (mm)",
+        "fraction of windows",
+        loc="lower right",
+    )
     fig, ax = fig_ax()
     for color, (label, (_, h)) in zip(TAB, cases.items(), strict=False):
         held = [x for x in h if x["real_left"] is None]
         still = np.linspace(0, 3, 301)
         ax.plot(
-            still, [np.mean([x["sim_left"] is None or x["sim_left"] > s for x in held if x["span"] >= s] or [np.nan]) for s in still], color=color, label=label
+            still,
+            [
+                np.mean([x["sim_left"] is None or x["sim_left"] > s for x in held if x["span"] >= s] or [np.nan])
+                for s in still
+            ],
+            color=color,
+            label=label,
         )
     ax.set_ylim(0, 1.05)
-    finish(fig, ax, path, "rest_held", "SIM ball at the real rests", "time into the rest (s)", "fraction still resting", loc="lower left")
+    finish(
+        fig,
+        ax,
+        path,
+        "rest_held",
+        "SIM ball at the real rests",
+        "time into the rest (s)",
+        "fraction still resting",
+        loc="lower left",
+    )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -266,12 +304,18 @@ def main(argv: list[str] | None = None) -> None:
     level = (lx, ly)
     scene = Scene(ball, got[0].rig)
     data = [load(g.file, g.cam, g.rig, ball.radius / MM) for g in got]
-    models: dict[str, tuple[str, tuple[float, float]]] = {"old": ("old", (0.0, 0.0)), "new, level plate": ("new", (0.0, 0.0))}
+    models: dict[str, tuple[str, tuple[float, float]]] = {
+        "old": ("old", (0.0, 0.0)),
+        "new, level plate": ("new", (0.0, 0.0)),
+    }
     if level != (0.0, 0.0):
         models[f"new, level ({level[0]:+.2f}, {level[1]:+.2f}) deg"] = ("new", level)
     cases = {}
     for label, (law, lv) in models.items():
-        cases[label] = ([w for d in data for w in rolls(scene, d, lv, law)], [x for d in data for x in holds(scene, d, lv, law)])
+        cases[label] = (
+            [w for d in data for w in rolls(scene, d, lv, law)],
+            [x for d in data for x in holds(scene, d, lv, law)],
+        )
     scores = {label: score(*c) for label, c in cases.items()}
     print(json.dumps(scores, indent=1))
     if a.out is not None:

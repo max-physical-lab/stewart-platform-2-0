@@ -61,7 +61,12 @@ class Powerup:
         except Exception as e:  # noqa: BLE001 -- a look that failed (the link down meanwhile, a keeper that could not start): said once, tried again next period
             if (why := f"{type(e).__name__}: {e}") != self._said:
                 self._said = why
-                jsonlog.event(_LOG, logging.WARNING, "powerup_look_failed", f"waiting for the motor power: a look failed ({why}); it is tried again")
+                jsonlog.event(
+                    _LOG,
+                    logging.WARNING,
+                    "powerup_look_failed",
+                    f"waiting for the motor power: a look failed ({why}); it is tried again",
+                )
             return False
         self._said = None
         return done

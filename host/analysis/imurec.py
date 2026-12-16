@@ -43,8 +43,12 @@ from space.scene import home_pose
 from . import runname
 from . import recdrive
 
-HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
-WIDE_SPAN = np.array([25, 25, 15, 14, 14, 20.0])  # mm, deg: --wide's holds, the task space's box (a pose the space refuses is skipped)
+HOLD_SPAN = np.array(
+    [15, 15, 10, 12, 12, 15.0]
+)  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
+WIDE_SPAN = np.array(
+    [25, 25, 15, 14, 14, 20.0]
+)  # mm, deg: --wide's holds, the task space's box (a pose the space refuses is skipped)
 HOME_EVERY = 6
 SETTLE = 1.0  # s held before a still
 HOLD_READ = 2.0  # s of the encoders read at a hold without the camera (--no-camera: the board off the plate)
@@ -96,10 +100,20 @@ def plan(n: int, seed: int = 1, span=HOLD_SPAN) -> list[dict]:
     """n holds: home every HOME_EVERY-th, the rest uniform in `span` about home (in random order: no tour)."""
     rng = np.random.default_rng(seed)
     h = home_pose()
-    return [{"k": k, "home": k % HOME_EVERY == 0, "target": (h if k % HOME_EVERY == 0 else h + rng.uniform(-1, 1, 6) * span).tolist()} for k in range(n)]
+    return [
+        {
+            "k": k,
+            "home": k % HOME_EVERY == 0,
+            "target": (h if k % HOME_EVERY == 0 else h + rng.uniform(-1, 1, 6) * span).tolist(),
+        }
+        for k in range(n)
+    ]
 
 
-LEVEL_YAW, LEVEL_TILT = 18.0, 6.0  # deg: `level`'s holds turn the plate both ways (a bias turns with it, the base's level does not) and tilt it
+LEVEL_YAW, LEVEL_TILT = (
+    18.0,
+    6.0,
+)  # deg: `level`'s holds turn the plate both ways (a bias turns with it, the base's level does not) and tilt it
 
 
 def level_rows() -> list[dict]:
@@ -107,11 +121,18 @@ def level_rows() -> list[dict]:
     yaws = [(0.0, 0.0, y) for y in (0.0, LEVEL_YAW, -LEVEL_YAW)] * 2
     tilts = [(LEVEL_TILT, 0.0, 0.0), (-LEVEL_TILT, 0.0, 0.0), (0.0, LEVEL_TILT, 0.0), (0.0, -LEVEL_TILT, 0.0)]
     h = home_pose()
-    return [{"k": k, "home": not any(o), "target": (h + np.r_[0.0, 0.0, 0.0, o]).tolist()} for k, o in enumerate([*yaws, *tilts, (0.0, 0.0, 0.0)])]
+    return [
+        {"k": k, "home": not any(o), "target": (h + np.r_[0.0, 0.0, 0.0, o]).tolist()}
+        for k, o in enumerate([*yaws, *tilts, (0.0, 0.0, 0.0)])
+    ]
 
 
 CALIBRATE_RUNS = 3  # `calibrate`'s runs: the run-to-run check (the gate wants two) with one to spare; ~3 min of motion
-HOP_MOVE, HOP_DWELL, HOP_RUN = 0.5, 0.8, 40  # s: a hop's move (the routines' shortest, host/session/posehold.py MIN_MOVE) and the still after it; hops a run
+HOP_MOVE, HOP_DWELL, HOP_RUN = (
+    0.5,
+    0.8,
+    40,
+)  # s: a hop's move (the routines' shortest, host/session/posehold.py MIN_MOVE) and the still after it; hops a run
 # (a routine starts at home and lasts at most 120 s). A short gap between two stills keeps the gyro's bias drift small (the 12-05 holds' 4-5 s hops left 0.23 deg).
 
 
@@ -129,7 +150,9 @@ def hop_motions(n: int, seed: int = 1, pingpong: bool = False, span=HOLD_SPAN, s
         at = (b if k % 2 == 0 else np.zeros(6)) if pingpong else np.clip(at + rng.uniform(-1, 1, 6) * step, -span, span)
         runs[-1].append({**dict(zip(AXIS_NAMES, map(float, at), strict=True)), "move": HOP_MOVE, "dwell": HOP_DWELL})
     home = {**dict.fromkeys(AXIS_NAMES, 0.0), "move": HOP_MOVE, "dwell": 0.0}
-    return tuple(("waypoints", {"points": [*pts, home]}) for pts in runs)  # (a routine ends held where it is, and the next one must start at home)
+    return tuple(
+        ("waypoints", {"points": [*pts, home]}) for pts in runs
+    )  # (a routine ends held where it is, and the next one must start at home)
 
 
 def secs_of(script: str, params: dict) -> float:
@@ -144,16 +167,22 @@ class Tap:
         self.c, self.stop, self.err = c, threading.Event(), None
         self.imu, self.clock = (d / "imu.jsonl").open("a"), (d / "clock.jsonl").open("a")
         self.last, self.n = -1, 0
-        self.t0 = time.monotonic()  # (reset at __enter__) a line read before it is the hub's backlog, not this record's (#420)
+        self.t0 = (
+            time.monotonic()
+        )  # (reset at __enter__) a line read before it is the hub's backlog, not this record's (#420)
         self.th = threading.Thread(target=self._run, daemon=True)
 
     def read_once(self) -> None:
         got = self.c.ask({"type": "esp", "action": "lines", "n": 1024}, timeout=5.0)
         mono = time.monotonic()  # (after the reply: its ages are against the hub's now at the reply, a few ms before)
         for ln in (got or {}).get("lines", []):
-            if self.last < 0 or 0 < (ln["seq"] - self.last) % SEQ_MOD < SEQ_MOD // 2:  # (a 16-bit count: newer is ahead by under half its range)
+            if (
+                self.last < 0 or 0 < (ln["seq"] - self.last) % SEQ_MOD < SEQ_MOD // 2
+            ):  # (a 16-bit count: newer is ahead by under half its range)
                 self.last, at = ln["seq"], mono - ln["age"]
-                if at < self.t0:  # the hub's AUX backlog from before this record (#420: an earlier stream's samples under another
+                if (
+                    at < self.t0
+                ):  # the hub's AUX backlog from before this record (#420: an earlier stream's samples under another
                     continue  # range, read at this record's scale, and its gaps in the record's clock): seen, not written
                 self.imu.write(json.dumps({"seq": ln["seq"], "mono": round(at, 6), "text": ln["text"]}) + "\n")
                 self.n += 1
@@ -193,7 +222,12 @@ def read_still(c, secs: float = HOLD_READ) -> dict:
     while time.monotonic() < end:
         q.append(c.frame(fresh=True, timeout=2.0)["host"]["q"])
     a = np.array(q, float)
-    return {"q": np.nanmean(a, axis=0).tolist(), "q_sd": np.nanstd(a, axis=0).tolist(), "frames": len(q), "source": "encoders"}
+    return {
+        "q": np.nanmean(a, axis=0).tolist(),
+        "q_sd": np.nanstd(a, axis=0).tolist(),
+        "frames": len(q),
+        "source": "encoders",
+    }
 
 
 def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str:
@@ -212,7 +246,9 @@ def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str
             m1 = time.monotonic()
             if (pw := recdrive.power_block(c)).get("state") != "on":
                 return f"stopped: power {json.dumps(pw)} at hold {r['k']}"
-            fh.write(json.dumps({**r, "mono0": m0, "mono1": m1, **(st if isinstance(st, dict) else {"no_still": st})}) + "\n")
+            fh.write(
+                json.dumps({**r, "mono0": m0, "mono1": m1, **(st if isinstance(st, dict) else {"no_still": st})}) + "\n"
+            )
             fh.flush()
             log(json.dumps({"k": r["k"], "corners": len(st.get("ids", [])) if isinstance(st, dict) else None}))
     return "done"
@@ -284,7 +320,11 @@ def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False
         for i, (script, params) in enumerate(todo):
             tag = tag_of(name, i)
             m0 = time.monotonic()
-            cam = camd("/record", {"name": tag[-40:], "mode": "plate", "seconds": secs_of(script, params) * 3 + 30}) if camera else None
+            cam = (
+                camd("/record", {"name": tag[-40:], "mode": "plate", "seconds": secs_of(script, params) * 3 + 30})
+                if camera
+                else None
+            )
             try:
                 ran, rec = run_motion(c, tag, script, params, log)
             except Exception as e:  # noqa: BLE001 a script the hub refuses is skipped (the machine stays on); anything else ends the campaign
@@ -294,7 +334,16 @@ def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False
                 return f"stopped: {script} {i}: {type(e).__name__}: {e}"
             finally:
                 cam_end = camd("/stop") if camera else None
-            row = {"i": i, "script": script, "params": ran, "asked": params, "tag": tag, "rec": rec, "mono0": m0, "mono1": time.monotonic()}
+            row = {
+                "i": i,
+                "script": script,
+                "params": ran,
+                "asked": params,
+                "tag": tag,
+                "rec": rec,
+                "mono0": m0,
+                "mono1": time.monotonic(),
+            }
             row |= {"tape": str(runbundle.tape_file(tag)), "camd": cam, "camd_end": cam_end}
             fh.write(json.dumps(row) + "\n")
             fh.flush()
@@ -315,12 +364,25 @@ def _args() -> argparse.Namespace:
     runname.add_arguments(ap)
     ap.add_argument("--hub", default="real")
     ap.add_argument("--holds", type=int, default=24)
-    ap.add_argument("--hops", type=int, default=0, help="N hops of small fast waypoints runs (stills at rest between them), instead of holds and motions")
-    ap.add_argument("--pingpong", action="store_true", help="with --hops: home and one other pose in turn (the gyro's round trips)")
+    ap.add_argument(
+        "--hops",
+        type=int,
+        default=0,
+        help="N hops of small fast waypoints runs (stills at rest between them), instead of holds and motions",
+    )
+    ap.add_argument(
+        "--pingpong", action="store_true", help="with --hops: home and one other pose in turn (the gyro's round trips)"
+    )
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plan", action="store_true", help="the holds and motions only (moves nothing)")
-    ap.add_argument("--no-camera", action="store_true", help="holds read the encoders only (no board on the plate: no camera still)")
-    ap.add_argument("--wide", action="store_true", help="the wide campaign: holds over WIDE_SPAN, wide_motions() each under a camd recording")
+    ap.add_argument(
+        "--no-camera", action="store_true", help="holds read the encoders only (no board on the plate: no camera still)"
+    )
+    ap.add_argument(
+        "--wide",
+        action="store_true",
+        help="the wide campaign: holds over WIDE_SPAN, wide_motions() each under a camd recording",
+    )
     return ap.parse_args()
 
 
@@ -361,7 +423,9 @@ def _plan_of(a: argparse.Namespace) -> tuple[list[dict], tuple]:
     if a.step == "level":
         a.no_camera = True
         return level_rows(), ()
-    if a.step == "calibrate":  # (the hops design, the board off the camera: host/cal/imuid.py's identification needs the runs, not the holds)
+    if (
+        a.step == "calibrate"
+    ):  # (the hops design, the board off the camera: host/cal/imuid.py's identification needs the runs, not the holds)
         a.hops, a.no_camera = a.hops or CALIBRATE_RUNS * HOP_RUN, True
     if a.hops:
         return [], hop_motions(a.hops, a.seed, a.pingpong)
@@ -380,7 +444,9 @@ def main() -> None:
     from host.client.api import Client  # lazy: defers aiohttp
     from host.client.cli import hub_url  # lazy: defers aiohttp
 
-    a.name = runname.settle(a.name, a.step, paths.imu_dir, lambda n: [tag_of(n, i) for i in range(len(todo))], overwrite=a.overwrite)
+    a.name = runname.settle(
+        a.name, a.step, paths.imu_dir, lambda n: [tag_of(n, i) for i in range(len(todo))], overwrite=a.overwrite
+    )
     d = paths.imu_dir(a.name)
     c = Client(hub_url(a.hub), who="imurec")
     c.claim()
@@ -392,7 +458,9 @@ def main() -> None:
         "holds": rows,
         "motions": todo,
         "wide": a.wide,
-        **({} if a.no_camera or a.hops else {"target": GS.target_json(GS.tracked())}),  # (the board the stills see: the store may not name it, #501)
+        **(
+            {} if a.no_camera or a.hops else {"target": GS.target_json(GS.tracked())}
+        ),  # (the board the stills see: the store may not name it, #501)
         "range": astuple(IM.RANGE),
         "rate": STREAM_HZ,
         "id": ok,

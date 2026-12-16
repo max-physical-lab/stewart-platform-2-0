@@ -14,7 +14,9 @@ def curve(x):
 
 def test_the_fit_is_found_and_the_loop_stops_once_no_entry_moves():
     rs = []
-    x, J = gauss_newton(curve, curve([2.0, 0.7]), [1.5, 0.5], [1e-5, 1e-5], 50, on_step=lambda k, r: rs.append((k, np.linalg.norm(r))))
+    x, J = gauss_newton(
+        curve, curve([2.0, 0.7]), [1.5, 0.5], [1e-5, 1e-5], 50, on_step=lambda k, r: rs.append((k, np.linalg.norm(r)))
+    )
     assert np.allclose(x, [2.0, 0.7], atol=1e-6) and J.shape == (20, 2)
     assert [k for k, _ in rs] == list(range(len(rs))) and len(rs) < 10
     assert rs[0][1] > 1e-2 > rs[-1][1]  # the residual each iteration started from

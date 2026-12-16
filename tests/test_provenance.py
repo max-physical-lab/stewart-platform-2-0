@@ -46,14 +46,25 @@ def test_repo_inputs_are_named_and_read_from_this_checkout():
     names = provenance.digests([provenance.ROOT / "twin" / "materials.json"])
     assert names == provenance.digests(["twin/materials.json"])  # a recorded name, resolved under ROOT
     h = names["twin/materials.json"]
-    assert list(names) == ["twin/materials.json"] and h.startswith(provenance.SEMANTIC) and len(h) == len(provenance.SEMANTIC) + 16
+    assert (
+        list(names) == ["twin/materials.json"]
+        and h.startswith(provenance.SEMANTIC)
+        and len(h) == len(provenance.SEMANTIC) + 16
+    )
 
 
 def _stale_limits_record():
     from space import limits
     from space.terms import limits_terms
 
-    provenance.record("joint_limits.json", "space limits", "npm run limits", ["space/limits.py"], [], {**limits_terms(), "step": limits.STEP / 2})
+    provenance.record(
+        "joint_limits.json",
+        "space limits",
+        "npm run limits",
+        ["space/limits.py"],
+        [],
+        {**limits_terms(), "step": limits.STEP / 2},
+    )
 
 
 def test_limits_swept_under_other_terms_are_refused(at):
@@ -157,7 +168,9 @@ def test_a_c_source_hashes_without_its_comments(tmp_path):
         src.write_text(text)
         hashes[name] = provenance.content(src)
         assert hashes[name].startswith(provenance.C_SEMANTIC)
-    assert hashes["comments"] == hashes["base"] and hashes["code"] != hashes["base"] and hashes["string"] != hashes["base"]
+    assert (
+        hashes["comments"] == hashes["base"] and hashes["code"] != hashes["base"] and hashes["string"] != hashes["base"]
+    )
 
 
 def test_a_staged_copys_built_inputs_are_read_under_its_own_checkout(tmp_path):

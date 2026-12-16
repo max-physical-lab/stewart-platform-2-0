@@ -43,8 +43,12 @@ def _machine(tmp_path, monkeypatch, *, rig: dict | None, live: dict | None, hist
         cal.write_bytes(calhist.canonical(live))
     for rev, doc in enumerate(history, 1):
         data = calhist.canonical(doc)
-        f = calhist.write_snapshot(tmp_path / "calibration.history", rev, "test", "2026-12-14T00:00:00Z", data, fsync=False)
-        calhist.append_index(tmp_path / "calibration.history", {"rev": rev, "file": f.name, "sha256": calhist.digest(data)}, fsync=False)
+        f = calhist.write_snapshot(
+            tmp_path / "calibration.history", rev, "test", "2026-12-14T00:00:00Z", data, fsync=False
+        )
+        calhist.append_index(
+            tmp_path / "calibration.history", {"rev": rev, "file": f.name, "sha256": calhist.digest(data)}, fsync=False
+        )
 
 
 def _sha(doc: dict, canonical: bool = False) -> str:
@@ -59,7 +63,9 @@ def _tape(path, header: dict, ticks: int = 3):
 
 def test_a_record_reads_back_with_what_it_ran_on_where_neither_is(tmp_path, monkeypatch):
     old = {**CAL, "rev": 2, "lens": {"f": 0.9}}
-    _machine(tmp_path / "felix", monkeypatch, rig=RIG, live=CAL, history=(CAL, old))  # the run used rev 2: found in the history
+    _machine(
+        tmp_path / "felix", monkeypatch, rig=RIG, live=CAL, history=(CAL, old)
+    )  # the run used rev 2: found in the history
     made = _tape(tmp_path / "run.tape.mcap", {"rig_sha": _sha(RIG), "calibration_sha": _sha(old, canonical=True)})
     assert set(pins.attached(made)) == {pins.RIG, pins.CALIBRATION}
     today = {**RIG, "camera": {**CAMERA, "fov_v_deg": 60.0}, "note": "today's"}
@@ -67,20 +73,28 @@ def test_a_record_reads_back_with_what_it_ran_on_where_neither_is(tmp_path, monk
     rec = pins.Record.of(made, {"rig_sha": _sha(RIG), "calibration_sha": _sha(old, canonical=True)})
     assert rec.rig() == RIG and rec.calibration() == old
     got = inputs.of(str(made))  # the offline reader: the header from the file, the camera from the record's calibration
-    assert got.rig == RIG and got.file == made and got.cam.f == pytest.approx(480 / math.tan(math.radians(73.0) / 2))  # the run's lens, not today's
+    assert (
+        got.rig == RIG and got.file == made and got.cam.f == pytest.approx(480 / math.tan(math.radians(73.0) / 2))
+    )  # the run's lens, not today's
 
 
 def test_a_cut_record_keeps_its_inputs(tmp_path, monkeypatch):
     _machine(tmp_path / "m", monkeypatch, rig=RIG, live=CAL)
-    made = _tape(tmp_path / "run.tape.mcap", {"rig_sha": _sha(RIG), "calibration_sha": _sha(CAL, canonical=True)}, ticks=2000)
+    made = _tape(
+        tmp_path / "run.tape.mcap", {"rig_sha": _sha(RIG), "calibration_sha": _sha(CAL, canonical=True)}, ticks=2000
+    )
     cut = tmp_path / "cut.tape.mcap"
-    cut.write_bytes(made.read_bytes()[: made.stat().st_size // 2])  # (a writer killed mid-run: no footer, a chunk half there)
+    cut.write_bytes(
+        made.read_bytes()[: made.stat().st_size // 2]
+    )  # (a writer killed mid-run: no footer, a chunk half there)
     assert pins.attached(cut) == pins.attached(made) and len(pins.attached(cut)) == 2
 
 
 def test_an_input_nowhere_is_refused_by_name_and_a_run_without_calibration_reads_with_none(tmp_path, monkeypatch):
     _machine(tmp_path / "m", monkeypatch, rig=RIG, live=None)
-    made = _tape(tmp_path / "run.tape.mcap", {"rig_sha": "0" * 64, "calibration_sha": None})  # a rig gone; a SIM run (no calibration file)
+    made = _tape(
+        tmp_path / "run.tape.mcap", {"rig_sha": "0" * 64, "calibration_sha": None}
+    )  # a rig gone; a SIM run (no calibration file)
     assert pins.attached(made) == {}
     rec = pins.Record.of(made, {"rig_sha": "0" * 64, "calibration_sha": None, "git": "abc1234"})
     assert rec.calibration() is None
@@ -91,13 +105,19 @@ def test_an_input_nowhere_is_refused_by_name_and_a_run_without_calibration_reads
     given = tmp_path / "given-rig.json"
     given.write_text(json.dumps(RIG))
     assert inputs.of(str(made), rig=given).rig == RIG  # a file given reads it
-    with pytest.raises(pins.NotPinned, match="names no calibration.json"):  # a header from before the key: unknown, not "none"
+    with pytest.raises(
+        pins.NotPinned, match="names no calibration.json"
+    ):  # a header from before the key: unknown, not "none"
         pins.Record.of(made, {"rig_sha": _sha(RIG)}).calibration()
 
 
 def test_a_record_before_attachments_is_read_by_its_shas_here(tmp_path, monkeypatch):
     _machine(tmp_path / "m", monkeypatch, rig=RIG, live=CAL)
-    old = tmp_path / "run.tape.jsonl"  # (a JSON-lines tape: no attachments; its inputs are looked up by sha on this machine)
-    old.write_text(json.dumps({"kind": "header", "rig_sha": _sha(RIG), "calibration_sha": _sha(CAL, canonical=True)}) + "\n")
+    old = (
+        tmp_path / "run.tape.jsonl"
+    )  # (a JSON-lines tape: no attachments; its inputs are looked up by sha on this machine)
+    old.write_text(
+        json.dumps({"kind": "header", "rig_sha": _sha(RIG), "calibration_sha": _sha(CAL, canonical=True)}) + "\n"
+    )
     rec = pins.Record.of(old, {"rig_sha": _sha(RIG), "calibration_sha": _sha(CAL, canonical=True)})
     assert pins.attached(old) == {} and rec.rig() == RIG and rec.calibration() == CAL

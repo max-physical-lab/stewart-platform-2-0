@@ -27,7 +27,9 @@ from tests.floatcmp import EPS, same
 from tests.kernel_inputs import SP_AC, SP_C, SP_W, setpoint_run
 
 RATE = 800
-TRAJ = 1e-9  # relative, off Accelerate's order: 1e-9 of a state (mm, rad/s…) is ~7 orders above one ulp of sum-order noise
+TRAJ = (
+    1e-9  # relative, off Accelerate's order: 1e-9 of a state (mm, rad/s…) is ~7 orders above one ulp of sum-order noise
+)
 NOISE = 1e-14  # on `over`: ~8× the sum-order bound 5·2⁻⁵²·1.15 ≈ 1.3e-15 (kern.OVER_EPS's derivation); the band a tick may still flip in
 
 
@@ -58,9 +60,13 @@ class Numpy(StreamFilter):
         real = 0.0 if self.last is None else max(0.0, t - self.last)
         dt = min(real, MAX_DT)
         self.last = t if self.last is None else max(self.last, t)
-        n = max(1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9))  # (the filter's substeps, setpoint.py at: each refreshes)
+        n = max(
+            1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9)
+        )  # (the filter's substeps, setpoint.py at: each refreshes)
         for k in range(1, n + 1):
-            self._aim(self.last - real + k * real / n, real / n)  # (the playback is the filter's, on the host's clock: setpoint.py at)
+            self._aim(
+                self.last - real + k * real / n, real / n
+            )  # (the playback is the filter's, on the host's clock: setpoint.py at)
             self._refresh(self.last - dt + k * dt / n)
             self._tick(dt / n)
         if self.braking and not self.moving():
@@ -171,7 +177,9 @@ def _run(ref, new, ticks, commands, times=None):
             continue
         _same(ref, new)
         same(x_new, x_ref, _traj(x_ref), f"tick {j}")
-    assert knife == 0, f"{knife} of {ticks} ticks sat on the brake threshold within {NOISE}: the sum order decides their branch"
+    assert knife == 0, (
+        f"{knife} of {ticks} ticks sat on the brake threshold within {NOISE}: the sum order decides their branch"
+    )
 
 
 def test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters(budget):
@@ -246,20 +254,40 @@ def test_the_hand_written_reductions_are_numpys_blas_on_random_data():
         P = kern.pack(L.J, L.A, L.VA, L.V, L.room)
         a = rng.normal(size=6) * 10.0 ** rng.integers(-3, 4, size=6)
         kern._peak(P, L.y, a, pk, c)
-        scale = np.maximum(np.abs(L.A) @ np.abs(a), ((np.abs(L.y) * (np.abs(L.VA) @ np.abs(a))) @ np.abs(L.V).T).max(axis=0))
+        scale = np.maximum(
+            np.abs(L.A) @ np.abs(a), ((np.abs(L.y) * (np.abs(L.VA) @ np.abs(a))) @ np.abs(L.V).T).max(axis=0)
+        )
         same(pk, L.peak(a), 8 * EPS * scale, "peak")  # 6 terms a sum, two sums deep
         W = float(abs(rng.normal())) + 1e-3
         for s_max in (1.0, np.inf):
             _ratio(kern._fit(P, a, W, s_max, d), _fit(L.J, a, np.full(6, W), s_max))
         cap = np.abs(rng.normal(size=6)) + 1e-3
-        assert kern._cap(np.abs(L.A @ a), cap, 1.0) == _cap(np.abs(L.A @ a), cap, 1.0)  # the same input: no sum of its own
+        assert kern._cap(np.abs(L.A @ a), cap, 1.0) == _cap(
+            np.abs(L.A @ a), cap, 1.0
+        )  # the same input: no sum of its own
 
 
 def test_at_rest_on_the_target_the_step_is_the_target_without_work():
     z = np.zeros(6)
     t = np.array([1.0, -2.0, 0.0, 0.5, 0.0, -0.0])
     nx, nv = np.full(6, np.nan), np.full(6, np.nan)
-    kern.step(t.copy(), z, t, np.zeros(kern.PACK), np.zeros((1, 6)), 1.0, 1.0, np.inf, 625.0, 50.0, 1 / RATE, nx, nv, np.empty(kern.SCRATCH), False)
+    kern.step(
+        t.copy(),
+        z,
+        t,
+        np.zeros(kern.PACK),
+        np.zeros((1, 6)),
+        1.0,
+        1.0,
+        np.inf,
+        625.0,
+        50.0,
+        1 / RATE,
+        nx,
+        nv,
+        np.empty(kern.SCRATCH),
+        False,
+    )
     assert np.array_equal(_bits(nx), _bits(t)) and np.array_equal(_bits(nv), _bits(z))
 
 
@@ -275,7 +303,9 @@ class _Fixed:
 def _numpy_tick(x, v, target, J, parts, y, dt, braking):
     """One tick of the numpy filter from the given state and budget: `Numpy.at` with the clock set so that it integrates dt and does not refresh."""
     A, V, VA, room = parts
-    f = Numpy(cast(StreamBudget, _Fixed()), x, omega=50.0)  # (tests/kernel_inputs.py setpoint_run steps the kernel at ωn 50)
+    f = Numpy(
+        cast(StreamBudget, _Fixed()), x, omega=50.0
+    )  # (tests/kernel_inputs.py setpoint_run steps the kernel at ωn 50)
     f.v, f.target, f.braking = v.copy(), target.copy(), braking
     f.local = Local(J=J, A=A, V=V, y=y, VA=VA, room=room)
     f.last, f.since = 0.0, dt
@@ -286,7 +316,9 @@ def test_the_kernel_is_pinned_on_every_platform(golden):
     """The kernel's ticks are one record for every platform (the kernel calls no libm); where numpy is exact it agrees on each tick first.
     The numpy twin and the tolerance branch above are untouched: the filter is live and safety-relevant, and numpy is its independent second version."""
     got = setpoint_run(twin=_numpy_tick if mirrors_accelerate() else None)
-    assert got["over"] > 100 and got["braking"] > 100 and got["at_cap"] > 50  # the braking branch ran in both of its ways, and ticks sat at the cap
+    assert (
+        got["over"] > 100 and got["braking"] > 100 and got["at_cap"] > 50
+    )  # the braking branch ran in both of its ways, and ticks sat at the cap
     golden("setpoint", got, shared=True)
 
 
@@ -320,7 +352,9 @@ def test_the_brake_decision_is_the_same_under_any_sum_order():
         checked[0] += 1
 
     got = setpoint_run(probe=probe)
-    assert checked[0] == got["n"] and not mismatches, f"{len(mismatches)} ticks' brake decision depends on the sum order: {mismatches[:3]}"
+    assert checked[0] == got["n"] and not mismatches, (
+        f"{len(mismatches)} ticks' brake decision depends on the sum order: {mismatches[:3]}"
+    )
 
 
 def test_braking_still_triggers_for_a_real_overshoot_and_not_for_the_cap():

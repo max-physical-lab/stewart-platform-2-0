@@ -23,7 +23,10 @@ UPWARD = {"reply", "status", "health"}
 
 
 def records(frames, t0=1.0, step=1e-3):
-    return [(t0 + k * step, UP if f["fields"]["type"] in UPWARD else DOWN, bytes.fromhex(f["hex"])) for k, f in enumerate(frames)]
+    return [
+        (t0 + k * step, UP if f["fields"]["type"] in UPWARD else DOWN, bytes.fromhex(f["hex"]))
+        for k, f in enumerate(frames)
+    ]
 
 
 def test_the_event_log_names_its_raw_segments_and_nothing_is_refused(tmp_path):
@@ -76,7 +79,9 @@ def test_a_catalog_id_is_a_log_under_the_state_dir_and_its_head_is_read(tmp_path
     monkeypatch.setenv("SP2_BACKUP_DEST", str(tmp_path / "offload"))
     monkeypatch.chdir(elsewhere)
     log = state / "links" / "link-20261214-000542.jsonl"
-    log.write_text('{"t": 0.0, "kind": "session", "rig_sha": "ab"}\nnot json\n{"t": 0.2, "kind": "calibration", "rev": 7}\n')
+    log.write_text(
+        '{"t": 0.0, "kind": "session", "rig_sha": "ab"}\nnot json\n{"t": 0.2, "kind": "calibration", "rev": 7}\n'
+    )
     (state / "links" / "link-20261214-000542.jsonl.raw.0.gz").write_bytes(gzip.compress(b""))
     base = replay.raw_base("links/link-20261214-000542.jsonl")
     assert base == f"{log}.raw"
@@ -87,7 +92,11 @@ def test_the_log_is_read_with_every_calibration_rev_it_names_however_late(tmp_pa
     path = write_cal_file(tmp_path, monkeypatch)  # rev 1
     CalStore(path).update("host:save", "later", lambda d: d.update(zero=[0.1] * 6))  # rev 2
     log = tmp_path / "link-1.jsonl"
-    lines = [{"t": 0.1, "kind": "calibration", "rev": 1}, *({"t": 1.0, "kind": "health"},) * replay.LOG_HEAD, {"t": 9.5, "kind": "calibration", "rev": 2}]
+    lines = [
+        {"t": 0.1, "kind": "calibration", "rev": 1},
+        *({"t": 1.0, "kind": "health"},) * replay.LOG_HEAD,
+        {"t": 9.5, "kind": "calibration", "rev": 2},
+    ]
     log.write_text("".join(json.dumps(e) + "\n" for e in lines))
     zero, later, said = replay.calibration_of(replay.events_of(f"{log}.raw"), None)
     assert zero.tolist() == GOOD["zero"] and said == {"rev": 1, "switched": [2]}

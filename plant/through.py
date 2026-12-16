@@ -75,7 +75,9 @@ def apart(m, rig: dict, table: list) -> dict:
     the model limits it exactly there (space/constrain.py), so within the model's range their parts are apart
     but in the bearing (to the sweep's TOL). RuntimeError naming any pair with neither: no pair is left out
     because no run met it."""
-    bodies = sorted({int(m.geom_bodyid[g]) for g in range(m.ngeom) if m.geom(g).name.startswith("px_") or m.geom(g).name == "plate"})
+    bodies = sorted(
+        {int(m.geom_bodyid[g]) for g in range(m.ngeom) if m.geom(g).name.startswith("px_") or m.geom(g).name == "plate"}
+    )
     geom = {
         b: [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g]] for b in bodies
     }  # all: the plate has two (the ball's disk, the legs' DYN disk)
@@ -138,7 +140,9 @@ def judge(name, f, run, m, d, body, limited, bad: list, missing: dict) -> float:
     for k, (r, qpos, t) in enumerate(zip(run, f["qpos"], f["t"], strict=True)):
         for h in r["hits"]:
             if h["kind"] == "joint" and h["joint"] not in limited:  # the walk ends here
-                raise RuntimeError(f"{name}: {h['joint']}{h['leg']} past its table, {h['qDeg']:.1f}° ({h['a']} × {h['b']})")
+                raise RuntimeError(
+                    f"{name}: {h['joint']}{h['leg']} past its table, {h['qDeg']:.1f}° ({h['a']} × {h['b']})"
+                )
             if h["kind"] == "joint" or h["d"] > 0 or body[h["a"]] == body[h["b"]]:
                 continue  # a joint the model limits; apart; one rigid MJCF body
             pa, pb = covering(h["a"]), covering(h["b"])
@@ -148,10 +152,14 @@ def judge(name, f, run, m, d, body, limited, bad: list, missing: dict) -> float:
             gap = held(m, d, qpos, pa, pb)
             if gap is None or gap > 0:
                 bad.append(
-                    f"{name}, t {t:.2f} s: {h['a']} × {h['b']} through each other, their proxies " + ("never collide" if gap is None else f"{gap:.2f} mm apart")
+                    f"{name}, t {t:.2f} s: {h['a']} × {h['b']} through each other, their proxies "
+                    + ("never collide" if gap is None else f"{gap:.2f} mm apart")
                 )
                 continue
             give = min(give, gap)
             if -gap > SINK_MM or (-gap > REST_MM and k == len(f["t"]) - 1 and f["rest"]):
-                bad.append(f"{name}, t {t:.2f} s: {h['a']} × {h['b']} pressed {-gap:.2f} mm into each other" + (" at rest" if -gap <= SINK_MM else ""))
+                bad.append(
+                    f"{name}, t {t:.2f} s: {h['a']} × {h['b']} pressed {-gap:.2f} mm into each other"
+                    + (" at rest" if -gap <= SINK_MM else "")
+                )
     return -give

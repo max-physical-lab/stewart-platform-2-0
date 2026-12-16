@@ -18,7 +18,13 @@ from tests.conftest import ROOT, _built
 
 SELECTED_BY = ("hwc-dependency",)  # a new hwc pin reaches this (source/depchange.py)
 RESOLVER = str(serve.WEB / "node-resolve.mjs")  # maps the importmap's "hwc/" for node
-CASES = [[0, 0, 0, 0, 0, 0], [10, -5, 12, 3, -2, 6], [-30, 20, -10, -5, 6, -40], [0, 0, 30, 0, 0, 50], [40, 30, 60, 15, -12, 0]]
+CASES = [
+    [0, 0, 0, 0, 0, 0],
+    [10, -5, 12, 3, -2, 6],
+    [-30, 20, -10, -5, 6, -40],
+    [0, 0, 30, 0, 0, 50],
+    [40, 30, 60, 15, -12, 0],
+]
 
 
 def test_the_pages_forward_chain_is_the_hosts(rig_json):
@@ -31,7 +37,14 @@ def test_the_pages_forward_chain_is_the_hosts(rig_json):
         q = r.q + rng.normal(0, 0.01, r.q.shape)  # off the IK too: a simulated machine's own joints
         cases.append((pose, q))
     out = subprocess.run(
-        ["node", "--import", RESOLVER, str(ROOT / "tests" / "fk_place.mjs"), str(_built("rig.json")), json.dumps([[p, q.tolist()] for p, q in cases])],
+        [
+            "node",
+            "--import",
+            RESOLVER,
+            str(ROOT / "tests" / "fk_place.mjs"),
+            str(_built("rig.json")),
+            json.dumps([[p, q.tolist()] for p, q in cases]),
+        ],
         capture_output=True,
         text=True,
     )
@@ -52,7 +65,15 @@ def test_the_ghosts_plate_and_mounts_from_the_pose_are_where_the_hosts_ik_puts_t
     solution the mounts on their chains are where the bolted ones are."""
     P = Platform(rig_json)
     out = subprocess.run(
-        ["node", "--import", RESOLVER, str(ROOT / "tests" / "fk_place.mjs"), str(_built("rig.json")), json.dumps(CASES), "bolted"],
+        [
+            "node",
+            "--import",
+            RESOLVER,
+            str(ROOT / "tests" / "fk_place.mjs"),
+            str(_built("rig.json")),
+            json.dumps(CASES),
+            "bolted",
+        ],
         capture_output=True,
         text=True,
     )
@@ -67,4 +88,7 @@ def test_the_ghosts_plate_and_mounts_from_the_pose_are_where_the_hosts_ik_puts_t
         for i, m in enumerate(page["mounts"]):
             R, t = np.reshape(m["R"], (3, 3)), np.array(m["t"])
             assert np.abs(R - Rm[i]).max() < 1e-12 and np.abs(t - tm[i]).max() < 1e-9, (pose, i)
-            assert np.abs(R - Rb[i, 5]).max() < 1e-9 and np.abs(t - tb[i, 5]).max() < 1e-6, (pose, i)  # the chain closes
+            assert np.abs(R - Rb[i, 5]).max() < 1e-9 and np.abs(t - tb[i, 5]).max() < 1e-6, (
+                pose,
+                i,
+            )  # the chain closes

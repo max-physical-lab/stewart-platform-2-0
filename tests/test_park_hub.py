@@ -74,12 +74,16 @@ def test_a_hub_stopped_mid_park_leaves_the_drives_holding(monkeypatch):
     emu, clock, asked, sent = kept["emulator"], kept["clock"], kept["asked"], kept["sent"]
     try:
         assert kept["z_left"] < PARK_POSE[2] - 20, kept["z_left"]  # stopped on the way, not at the park's end
-        line = SerialTransport(emu.device)  # no host: the line is only emptied, or the emulated board waits on it and its time stands
+        line = SerialTransport(
+            emu.device
+        )  # no host: the line is only emptied, or the emulated board waits on it and its time stands
         end = clock.now() + 10.0
         while clock.now() < end:
             line.read(0.05)
         line.close()
-        m = RealMachine(lambda: SerialTransport(emu.device), emu.calib, clock, EventLog(clock=clock), link_timeout=0.5).open()
+        m = RealMachine(
+            lambda: SerialTransport(emu.device), emu.calib, clock, EventLog(clock=clock), link_timeout=0.5
+        ).open()
         try:
             first = m.status()
             clock.sleep(5.0)

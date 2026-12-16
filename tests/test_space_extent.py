@@ -119,7 +119,9 @@ def test_the_crank_objective_is_in_degrees():
 
 def test_a_kinematic_climb_on_the_machine_restores_its_branch():
     scene = load_scene()
-    sp = Space(scene.rig, None, Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog))
+    sp = Space(
+        scene.rig, None, Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    )
     P = sp.platform()
     out = run(climb(sp, P, AxisObjective(2, -1), meshes=False))  # −z: the R1 stops
     straight = sp.segment(
@@ -152,8 +154,13 @@ def apart(sp, fresh):
 def test_a_climb_whose_slides_run_apart_is_the_same_climb():
     toy = ToySpace()
     scene = load_scene()
-    machine = Space(scene.rig, None, Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog))
-    for sp, fresh, obj, kw in ((toy, ToyP, AxisObjective(0, 1), {}), (machine, machine.platform, CrankObjective(2, -1), {"meshes": False})):
+    machine = Space(
+        scene.rig, None, Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    )
+    for sp, fresh, obj, kw in (
+        (toy, ToyP, AxisObjective(0, 1), {}),
+        (machine, machine.platform, CrankObjective(2, -1), {"meshes": False}),
+    ):
         serial = run(climb(sp, fresh(), obj, **kw))
         split = run(climb(sp, fresh(), obj, do=apart(sp, fresh), **kw))
         assert split["value"] == serial["value"] and split["stop"] == serial["stop"]

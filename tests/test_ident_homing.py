@@ -28,10 +28,14 @@ def test_the_vision_zeros_covariance_leaves_the_plate_inside_the_steps_gate_and_
     h, cov = Homing(ik), np.eye(6) * SIGMA_STILL_RAD**2 / Z.N_STILLS
     c = C.check(ik, C.Cal(np.zeros(6), cov, Z.N_STILLS))
     assert c["pos_mm"] < Z.GATE_MM and c["rpy_deg"] < Z.GATE_DEG and c["tilt_deg"] < Z.TILT_DEG, c
-    draws = np.random.default_rng(3).multivariate_normal(np.zeros(6), cov, 200)  # the error the covariance says is left, drawn
+    draws = np.random.default_rng(3).multivariate_normal(
+        np.zeros(6), cov, 200
+    )  # the error the covariance says is left, drawn
     seen = np.array([h.stands(C.HOME, np.zeros(6), trim=-d) - C.HOME for d in draws])
     said = h.residual_pose(C.HOME, np.zeros(6), cov)
-    assert np.std(seen[:, 2]) == pytest.approx(said[2], rel=0.3) and np.std(seen[:, 3]) == pytest.approx(said[3], rel=0.3)
+    assert np.std(seen[:, 2]) == pytest.approx(said[2], rel=0.3) and np.std(seen[:, 3]) == pytest.approx(
+        said[3], rel=0.3
+    )
 
 
 def test_cal_round_trips(ik, tmp_path):

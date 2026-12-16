@@ -25,7 +25,13 @@ def request(rec: tape.TapeFile, peak: float = 600.0, gate: float | None = None) 
     """The `legs start` body of a replay: the executed command as a traj at DT, labelled with the hash of the bytes sent and the original's
     root (its own `cmd_root`, so a replay of a replay keeps the root: host/analysis/gap.py groups by it)."""
     traj = tapestat.command(rec).tolist()
-    body = {"traj": traj, "dt": tape.REPLAY_DT, "peak": peak, "cmd_sha1": tape.command_hash(traj), "replay_of": tapestat.identity(rec)["cmd_root"]}
+    body = {
+        "traj": traj,
+        "dt": tape.REPLAY_DT,
+        "peak": peak,
+        "cmd_sha1": tape.command_hash(traj),
+        "replay_of": tapestat.identity(rec)["cmd_root"],
+    }
     if gate is not None:
         body["gate"] = gate
     return body
@@ -56,7 +62,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.analysis.replay", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("run", help="the recorded run file (.jsonl or .jsonl.gz)")
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
-    ap.add_argument("--peak", type=float, default=600.0, help="deg/s: the speed bound given to the loop (default: its own RUN_PEAK)")
+    ap.add_argument(
+        "--peak", type=float, default=600.0, help="deg/s: the speed bound given to the loop (default: its own RUN_PEAK)"
+    )
     ap.add_argument("--gate", type=float, default=None, help="deg: Stop if a leg's error passes it (default: none)")
     ap.add_argument("--timeout", type=float, default=600.0, help="wall s to wait for the run to end")
     a = ap.parse_args(argv)

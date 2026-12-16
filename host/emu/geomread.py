@@ -10,7 +10,9 @@ SENSE, MECH, FIT = "sense", "mech", "geomfit"
 
 
 def legs(doc: dict) -> np.ndarray:
-    from kin import mech as MK  # (kin.crank's numba kernels: not for a reader of `accepted` alone)  # lazy: defers numba
+    from kin import (
+        mech as MK,
+    )  # (kin.crank's numba kernels: not for a reader of `accepted` alone)  # lazy: defers numba
 
     m = doc.get(MECH)
     if m is None:

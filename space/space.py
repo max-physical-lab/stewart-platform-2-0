@@ -99,7 +99,9 @@ def run[T](g: Generator[object, None, T]) -> T:
 
 
 class Space:
-    def __init__(self, rig, collider=None, limits=None, margin: float = CLEAR, step=None, err=None, prober: Probe | None = None):
+    def __init__(
+        self, rig, collider=None, limits=None, margin: float = CLEAR, step=None, err=None, prober: Probe | None = None
+    ):
         if err and limits is None:
             raise ValueError("Space: the operational error needs the joint tables (limits)")
         self.rig, self.collider, self.limits, self.margin, self.err = rig, collider, limits, margin, err
@@ -125,7 +127,15 @@ class Space:
         from .probe import Probe  # lazy: the collision side
 
         assert self.collider is not None
-        return Space(self.rig, self.collider, self.limits, self.margin, self.step, self.err, prober=Probe.of(self.collider).lane())
+        return Space(
+            self.rig,
+            self.collider,
+            self.limits,
+            self.margin,
+            self.step,
+            self.err,
+            prober=Probe.of(self.collider).lane(),
+        )
 
     def moved(self, st0, st1) -> float:
         """Most any part moves from one placement state to another (mm, a bound)."""
@@ -140,7 +150,12 @@ class Space:
         """P's state cleared by this test or a stricter one (FAST passes imply the mesh test's)."""
         s = self._cleared.get(P)
         now = P.save()
-        return s is not None and (s[1] == FAST or meshes is True) and np.array_equal(s[0][1], now[1]) and np.array_equal(s[0][0], now[0])
+        return (
+            s is not None
+            and (s[1] == FAST or meshes is True)
+            and np.array_equal(s[0][1], now[1])
+            and np.array_equal(s[0][0], now[0])
+        )
 
     def _probe(self, k, meshes: Meshes = True):
         err = {n: k[n] for n in ("dq", "ball", "ratio", "rigid")} if k.get("dq") is not None else None
@@ -159,7 +174,9 @@ class Space:
         k = kinematic(P, pose, self.limits, self.partners, self.err)
         if k["stop"]:
             return {"stop": k["stop"]}
-        k["st"] = self.collider.placement.pose_state(k["r"]) if self.collider is not None else None  # kinematic space: none
+        k["st"] = (
+            self.collider.placement.pose_state(k["r"]) if self.collider is not None else None
+        )  # kinematic space: none
         if meshes and self.collider is not None:
             v = self._probe(k, meshes)
             if v:
@@ -175,7 +192,11 @@ class Space:
         start, done = P.save(), False
         try:
             to = np.asarray(to, float)
-            out = yield from (fast_walk(self, P, start, to, TOL) if meshes == FAST else self._walk(P, start, to, self.step if step is None else step, meshes))
+            out = yield from (
+                fast_walk(self, P, start, to, TOL)
+                if meshes == FAST
+                else self._walk(P, start, to, self.step if step is None else step, meshes)
+            )
             finish(out["stop"])
             done = True
             return out
@@ -189,7 +210,9 @@ class Space:
         frm = P.last()
         d = to - frm
         at = lambda u: frm + u * d
-        per = lambda lim: float(np.min(np.where(np.abs(d) > 1e-12, lim / np.where(np.abs(d) > 1e-12, np.abs(d), 1), np.inf)))
+        per = lambda lim: float(
+            np.min(np.where(np.abs(d) > 1e-12, lim / np.where(np.abs(d) > 1e-12, np.abs(d), 1), np.inf))
+        )
         tol_u = per(TOL)
         if tol_u == np.inf:
             return {"pose": frm, "u": 1.0, "stop": None}
@@ -218,7 +241,9 @@ class Space:
                 back = max(0.0, lo - per(BACKOFF))
                 P.restore(s_lo)  # a short step back from the last solved state
                 if back > 0 and self._check(P, at(back), meshes=False)["stop"]:
-                    raise RuntimeError(f"walk: {at(back).tolist()} does not solve a backoff away from {at(lo).tolist()}")
+                    raise RuntimeError(
+                        f"walk: {at(back).tolist()} does not solve a backoff away from {at(lo).tolist()}"
+                    )
                 lo, s_lo = back, P.save()
         end = lo
         if not meshes or self.collider is None:

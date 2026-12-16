@@ -36,14 +36,22 @@ def register(acc: list[Part], main: list[Part], what: str) -> list[Part]:
     acc = [p for p in acc if p.solid.volume >= SPECK_MM3]
     twins = {}
     for p in acc:
-        same = [m for m in main if p.body and m.body == p.body and abs(m.solid.volume - p.solid.volume) <= TWIN_VOL_TOL * m.solid.volume]
+        same = [
+            m
+            for m in main
+            if p.body and m.body == p.body and abs(m.solid.volume - p.solid.volume) <= TWIN_VOL_TOL * m.solid.volume
+        ]
         if same:
             off = min(np.abs(_bbox(m) - _bbox(p)).max() for m in same)
             if off > FRAME_TOL_MM:
-                raise ValueError(f"{what}: reference '{p.body}' is {off:.3f} mm off its main-CAD twin; re-export it in the main frame")
+                raise ValueError(
+                    f"{what}: reference '{p.body}' is {off:.3f} mm off its main-CAD twin; re-export it in the main frame"
+                )
             twins[p.id] = p
     if not twins:
-        raise ValueError(f"{what}: no reference body shared with the main CAD; export it together with a main body to fix its frame")
+        raise ValueError(
+            f"{what}: no reference body shared with the main CAD; export it together with a main body to fix its frame"
+        )
     return [p for p in acc if p.id not in twins]
 
 

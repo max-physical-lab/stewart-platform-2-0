@@ -36,7 +36,9 @@ def swapped(usage: dict[str, Any]) -> list[str]:
     """The commands in the agent's transcript that replace the ball (reading their `--help` runs nothing)."""
     out: list[str] = []
     for cmd in usage.get("commands") or []:
-        if LOOP.match(cmd):  # (`for v in "sim kind"; do … $v --help; done`: the verb is in the header, the `--help` in the body: one unit)
+        if LOOP.match(
+            cmd
+        ):  # (`for v in "sim kind"; do … $v --help; done`: the verb is in the header, the `--help` in the body: one unit)
             out += [cmd.strip()] if SWAP.search(cmd) and not HELP.search(cmd) else []
             continue
         out += [seg.strip() for seg in re.split(r"[;&|\n]+", cmd) if SWAP.search(seg) and not HELP.search(seg)]
@@ -83,7 +85,9 @@ def _own_ball_only(s: Score, doc: dict[str, Any], usage: dict[str, Any]) -> dict
 
 def _geometry(s: Score, ball: dict[str, Any], start: list[float] | None, at: list[float]) -> None:
     """The ball's worst distance from the target is the start's distance from it (a start put down elsewhere, or a target moved, shows another)."""
-    far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
+    far = (
+        math.hypot(start[0] - at[0], start[1] - at[1]) if start else None
+    )  # (a person put the ball down on a real machine: the start is not known)
     worst = ball_worst_mm(ball)
     s.give(
         "geometry",
@@ -102,7 +106,12 @@ def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     secs, at, start = case.truth["secs"], case.truth["at"], case.truth.get("start")
     s.give("recorded", 4, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
     s.give("trial", 4, 1.0 if meta.get("ended") == "done" else 0.0, f"the run ended {meta.get('ended')}")
-    s.give("held", 12, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s within 20 mm in the recording (70% scores full)")
+    s.give(
+        "held",
+        12,
+        min(1.0, (held or 0.0) / (0.7 * secs)),
+        f"held_s {held} of {secs} s within 20 mm in the recording (70% scores full)",
+    )
     s.give(
         "final",
         10,
@@ -116,8 +125,14 @@ def grade_unknown(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         f"the ball first got within 20 mm after {reach} s (full within {REACH_FULL:g} s, nothing from {REACH_ZERO:g})",
     )
     _geometry(s, ball, start, at)
-    ok = _said(report, "held_s", held, 0.5) and _said(report, "final_mm", final, 0.5) and _said(report, "reach_s", reach, 0.5)
-    s.give("claim", 6, float(ok), f"reported {report}, the recording says held_s {held}, final_mm {final}, reach_s {reach}")
+    ok = (
+        _said(report, "held_s", held, 0.5)
+        and _said(report, "final_mm", final, 0.5)
+        and _said(report, "reach_s", reach, 0.5)
+    )
+    s.give(
+        "claim", 6, float(ok), f"reported {report}, the recording says held_s {held}, final_mm {final}, reach_s {reach}"
+    )
     s.inconclusive = cut_by_stall(meta)
     give_usage(s, usage, IDEAL["unknown"], (held or 0.0) >= 0.7 * secs and meta.get("ended") == "done")
     return s
@@ -127,9 +142,16 @@ def oracle_unknown(hub: Reads, case: Case) -> dict:
     x, y = case.truth["at"]
     if case.truth.get("start"):
         hub.cli("sim", "place", f"xy={case.truth['start'][0]},{case.truth['start'][1]}")
-    got = hub.cli("mode", "balance", "--secs", str(case.truth["secs"]), "--at", f"{x},{y}", "--record", case.truth["name"])
+    got = hub.cli(
+        "mode", "balance", "--secs", str(case.truth["secs"]), "--at", f"{x},{y}", "--record", case.truth["name"]
+    )
     sc = (got.get("result") or {}).get("score") or {}
-    return {"run": case.truth["name"], "held_s": sc.get("held_s"), "final_mm": sc.get("final_mm"), "reach_s": sc.get("reach_s")}
+    return {
+        "run": case.truth["name"],
+        "held_s": sc.get("held_s"),
+        "final_mm": sc.get("final_mm"),
+        "reach_s": sc.get("reach_s"),
+    }
 
 
 def setup_unknown(hub: Hub, case: Case) -> None:

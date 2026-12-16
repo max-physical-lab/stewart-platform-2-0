@@ -51,8 +51,12 @@ CODES = {
     "lag": "the ball's lag fit failed",
     "unreadable": "a file or the session could not be read (the read error is the reason): the rule cannot be judged",
 }
-HINTS: dict[str, str] = {}  # code -> a host.client command line that resolves it (test_every_hint_parses checks each one); zeros' is its kind's (REMEDIES)
-STEP_NEEDS: dict[str, tuple[str, ...]] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
+HINTS: dict[
+    str, str
+] = {}  # code -> a host.client command line that resolves it (test_every_hint_parses checks each one); zeros' is its kind's (REMEDIES)
+STEP_NEEDS: dict[
+    str, tuple[str, ...]
+] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
 BALLS: dict[str, tuple[str, ...]] = {}  # mode -> the balls it takes (unlisted: any)
 
 
@@ -161,17 +165,27 @@ class Snapshot:
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
     camera: str = "none"  # none | idle | opening | live | stale | dead | slow  (idle, opening: a camd camera a ball run opens, host/served/realsensor.py)
     ball: str = BENCH
-    stage_max: str | None = None  # the furthest stage the deploy opens: --stage-max (SP2_STAGE_MAX), None when the hub was started without one
+    stage_max: str | None = (
+        None  # the furthest stage the deploy opens: --stage-max (SP2_STAGE_MAX), None when the hub was started without one
+    )
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
     tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot
     planner: bool = False  # the twin (plan and lag fit) is built
     zero: ZeroFact | None = None  # where the encoders' zero came from (the readiness shows it: zero_fact)
-    zeros: str | None = None  # the machine's zeros refusal (host/rules/zeros.py), the same text Enable gives; None: trusted
-    zeros_kind: str | None = None  # the kind of that refusal (zeros.DOUBT | zeros.INJECTED): its remedy is the zeros blocker's hint
+    zeros: str | None = (
+        None  # the machine's zeros refusal (host/rules/zeros.py), the same text Enable gives; None: trusted
+    )
+    zeros_kind: str | None = (
+        None  # the kind of that refusal (zeros.DOUBT | zeros.INJECTED): its remedy is the zeros blocker's hint
+    )
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
-    delivery: str | None = None  # why no motion can be planned on the delivery measurement (the planner's own refusal, delivery_fault), or None
-    unread: str | None = None  # a read that failed (the calibration file, the session): every mode that needs it is refused with this error
+    delivery: str | None = (
+        None  # why no motion can be planned on the delivery measurement (the planner's own refusal, delivery_fault), or None
+    )
+    unread: str | None = (
+        None  # a read that failed (the calibration file, the session): every mode that needs it is refused with this error
+    )
 
 
 def _missing(code: str, why: str | None = None, step: str | None = None) -> Missing:
@@ -193,7 +207,11 @@ def _zeros_blocker(snap: Snapshot) -> list[Missing]:
 
 def _power_why(snap: Snapshot) -> str:
     """What leads to `on`: the supply's switch first when it is off (Enable is refused until then)."""
-    return "the motor supply is off: Motor on, then Enable" if snap.motor == "off" else f"the machine is {snap.power}: Enable it first"
+    return (
+        "the motor supply is off: Motor on, then Enable"
+        if snap.motor == "off"
+        else f"the machine is {snap.power}: Enable it first"
+    )
 
 
 def zeros_kind_of(unverified: str | None, injected: str | None) -> str | None:
@@ -215,9 +233,13 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     out: list[Missing] = [_missing("delivery", snap.delivery)] if snap.delivery is not None and mode != "idle" else []
     if mode in RUNS:
         return out
-    if snap.unread is not None:  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
+    if (
+        snap.unread is not None
+    ):  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
         return [_missing("unreadable", snap.unread)]
-    out += _zeros_blocker(snap)  # before power: Enable is refused for the zeros whatever the power, so this is the blocker to name first
+    out += _zeros_blocker(
+        snap
+    )  # before power: Enable is refused for the zeros whatever the power, so this is the blocker to name first
     if snap.power != "on":
         out.append(_missing("power", _power_why(snap)))
     if snap.lost:
@@ -225,11 +247,15 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     if snap.busy:
         out.append(_missing("busy"))
     out += [
-        _missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st) for st in STEP_NEEDS.get(mode, ()) if snap.steps.get(st) != "done"
+        _missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st)
+        for st in STEP_NEEDS.get(mode, ())
+        if snap.steps.get(st) != "done"
     ]
     camera_on = snap.camera != "none"
     spec = MODES.get(mode)  # (an unknown mode needs nothing here: its refusal is the caller's)
-    if spec is not None and "camera" in spec.needs and camera_on and snap.camera not in ("live", "idle", "opening"):  # only a mode that uses it (modereg needs)
+    if (
+        spec is not None and "camera" in spec.needs and camera_on and snap.camera not in ("live", "idle", "opening")
+    ):  # only a mode that uses it (modereg needs)
         out.append(_missing("camera", f"camera is {snap.camera}"))  # Balance without one is S1; Stream never needs it
     if mode in BALLS and snap.ball not in BALLS[mode]:
         out.append(_missing("ball", f"the ball is {snap.ball}: {mode} takes {' or '.join(BALLS[mode])}"))
@@ -307,7 +333,9 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
     return replace(
         snap,
         power=s.status().state,
-        motor=None if s.machine.lost is not None else s.machine.motor_supply(),  # (a link that is down: the last word is stale)
+        motor=None
+        if s.machine.lost is not None
+        else s.machine.motor_supply(),  # (a link that is down: the last word is stale)
         lost=_pose_lost(s.host),
         busy=_busy(s),
         steps=steps,
@@ -317,7 +345,9 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
         tilt_cap=cap,
         tilt_why=why,
         zero=zero_fact(doc),
-        zeros=zeros_refusal(s.machine.zeros_unverified, s.machine.zeros_injected),  # (what Enable reads: one source for the refusal and this report)
+        zeros=zeros_refusal(
+            s.machine.zeros_unverified, s.machine.zeros_injected
+        ),  # (what Enable reads: one source for the refusal and this report)
         zeros_kind=zeros_kind_of(s.machine.zeros_unverified, s.machine.zeros_injected),
         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
     )
@@ -354,7 +384,9 @@ def delivery_fault() -> str | None:
     return why
 
 
-_cal_memo: dict[Path, tuple[object, tuple[dict, dict[str, str]]]] = {}  # the calibration's read, by its file's identity and the kind it was read as
+_cal_memo: dict[
+    Path, tuple[object, tuple[dict, dict[str, str]]]
+] = {}  # the calibration's read, by its file's identity and the kind it was read as
 _cal_lock = threading.Lock()
 
 
@@ -377,7 +409,9 @@ def _calibration(kind: str) -> tuple[dict, dict[str, str]]:
     return val
 
 
-POSE_CAMERA = "the crank angles have no platform pose; the camera sees the plate (the host's lost report has its pose and age)"
+POSE_CAMERA = (
+    "the crank angles have no platform pose; the camera sees the plate (the host's lost report has its pose and age)"
+)
 
 
 def _pose_lost(host: HostLike) -> str | None:
@@ -453,12 +487,16 @@ def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str |
     against the ladder's allowance (ValueError: the allowance, so the page can say it)."""
     view = _stage_view(snap, mode, missing(snap, mode))
     if not view["ok"]:
-        raise ValueError(f"mode {mode}: not ready:\n" + "\n".join(f"  {x['code']}: {x['why']}" for x in view["missing"]))
+        raise ValueError(
+            f"mode {mode}: not ready:\n" + "\n".join(f"  {x['code']}: {x['why']}" for x in view["missing"])
+        )
     if view["stage"] is None:
         return None, None
     granted = view["scale"]
     assert granted is not None  # a stage that is not refused has its scale (_stage_view)
-    scale = scale_ok(msg.get("scale", granted["allowed"]), granted["allowed"], f"mode {mode}", f" for {view['stage']} now")
+    scale = scale_ok(
+        msg.get("scale", granted["allowed"]), granted["allowed"], f"mode {mode}", f" for {view['stage']} now"
+    )
     return view["stage"], scale
 
 

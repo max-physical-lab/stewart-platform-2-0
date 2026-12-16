@@ -17,7 +17,10 @@ from host.rules.rigmap import to_crank  # the one definition of the crank map
 # corners' median shift within STILL_PX (a median: one frame's 0.1–0.2 px noise peaks past 0.5 px over 140 coordinates)
 STILL_S, STILL_DEG, STILL_PX = 0.4, 0.05, 1.0
 MIN_IDS = 12
-KEYS = {"board": ("ids", "px"), "stickers": ("sids", "spx")}  # a row's corners of each target: the board's, the stickers' (camd's detections, #1030)
+KEYS = {
+    "board": ("ids", "px"),
+    "stickers": ("sids", "spx"),
+}  # a row's corners of each target: the board's, the stickers' (camd's detections, #1030)
 
 
 @dataclass
@@ -67,7 +70,10 @@ def stills(rows: list[dict], target: str = "board") -> list[Still]:
             a = run[0]
             moved_deg = np.degrees(np.abs(np.subtract(r["q"], a["q"]))).max()
             both = sorted(set(r["ids"]) & set(a["ids"]))
-            d = np.array(r["px"])[[r["ids"].index(i) for i in both]] - np.array(a["px"])[[a["ids"].index(i) for i in both]]
+            d = (
+                np.array(r["px"])[[r["ids"].index(i) for i in both]]
+                - np.array(a["px"])[[a["ids"].index(i) for i in both]]
+            )
             moved_px = float(np.median(np.hypot(*d.T))) if both else np.inf
             if moved_deg > STILL_DEG or moved_px > STILL_PX:
                 close(run)

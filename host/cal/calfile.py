@@ -65,7 +65,11 @@ class Outcome:
         return all(c.ok or c.warn for c in self.checks)
 
     def check(self, name, value, limit: str, ok: bool, warn: bool = False, note: str = "") -> None:
-        v = float(value) if isinstance(value, (int, float, np.floating, np.integer)) and not isinstance(value, bool) else value
+        v = (
+            float(value)
+            if isinstance(value, (int, float, np.floating, np.integer)) and not isinstance(value, bool)
+            else value
+        )
         self.checks.append(Check(name, v, limit, bool(ok), warn, note))
 
     def under(self, name, value, limit, warn_at: float | None = None, note: str = "") -> None:
@@ -84,8 +88,15 @@ class NeedsData(Exception):
 def version() -> str:
     """The estimators' version: the repo's commit (+dirty) the analysis ran from."""
     try:
-        sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "ident", "host", "balance"], capture_output=True, text=True, timeout=5).stdout.strip()
+        sha = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--", "ident", "host", "balance"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        ).stdout.strip()
         return f"ident@{sha or 'unknown'}{'+dirty' if dirty else ''}"
     except (OSError, subprocess.SubprocessError):
         return "ident@unknown"
@@ -116,7 +127,9 @@ def _measured(d: dict, *keys: str) -> None:
     """Note which of host/link/calmodel.py's four fields a step measured (meta.measured). Only a record."""
     meta = d.setdefault("meta", {})
     have = meta.get("measured")
-    meta["measured"] = sorted({*(have if isinstance(have, (list, tuple)) else ()), *keys})  # (felix's file has `measured: false`)
+    meta["measured"] = sorted(
+        {*(have if isinstance(have, (list, tuple)) else ()), *keys}
+    )  # (felix's file has `measured: false`)
 
 
 def derive_host(d: dict, sections: dict) -> str | None:
@@ -161,11 +174,19 @@ class CalFile:
         self.rev: int = self.data.get("rev", 0)
         # per host key: the host_writes rev this object has seen. A write of its own refreshes only the keys it changed, so another
         # writer's change to a key is never hidden by an unrelated record that moved the whole file's rev.
-        self.seen: dict[str, int] = {k: int(v.get("rev", 0)) for k, v in self.data.get("host_writes", {}).items() if k in HOST_KEYS}
+        self.seen: dict[str, int] = {
+            k: int(v.get("rev", 0)) for k, v in self.data.get("host_writes", {}).items() if k in HOST_KEYS
+        }
         if self.data.get("version") != CALIB_VERSION:
-            raise ValueError(f"{self.path}: not a bring-up calibration (version {self.data.get('version')!r}, this code reads {CALIB_VERSION})")
-        if "steps" not in self.data:  # (the version is this code's: the file is missing its steps, the record of each bring-up step; issue #239)
-            raise ValueError(f"{self.path}: not a bring-up calibration (no 'steps' key: the file has no bring-up steps)")
+            raise ValueError(
+                f"{self.path}: not a bring-up calibration (version {self.data.get('version')!r}, this code reads {CALIB_VERSION})"
+            )
+        if (
+            "steps" not in self.data
+        ):  # (the version is this code's: the file is missing its steps, the record of each bring-up step; issue #239)
+            raise ValueError(
+                f"{self.path}: not a bring-up calibration (no 'steps' key: the file has no bring-up steps)"
+            )
         # a stated kind other than this run's is refused; a file that states none (the host's writers, calstore, never set it: issue #312) claims nothing
         if (have := self.data.get("kind", kind)) != kind:
             raise ValueError(f"{self.path} is a {have} calibration, this is a --{kind} run: one file never mixes them")

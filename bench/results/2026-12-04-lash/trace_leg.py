@@ -93,7 +93,9 @@ def main(pert: str, index: int, leg: int) -> None:
     case, ball, cam = draws[index]
     orig_init, orig_tick = install(leg)
     orig_draw = scenarios.draw_magnets
-    if os.environ.get("FORCE_MAGNETS"):  # controlled: the lash run's magnets (evals/perturb.draw_magnets, seed) at any lash
+    if os.environ.get(
+        "FORCE_MAGNETS"
+    ):  # controlled: the lash run's magnets (evals/perturb.draw_magnets, seed) at any lash
 
         def forced(plant, pt, seed):
             for dv, a in zip(plant.drives, np.random.default_rng(seed).uniform(0, 2 * np.pi, 6), strict=True):
@@ -107,7 +109,9 @@ def main(pert: str, index: int, leg: int) -> None:
         simtrial.Trial.__post_init__ = orig_init
         host_mod.Host.tick = orig_tick
     rows = np.array(STATE["rows"])
-    print(f"{pert} trial {index} leg {leg} case {case['kind']} ball {ball}: samples {len(rows)}, lost {m['lost']}, settle {m['settle']}")
+    print(
+        f"{pert} trial {index} leg {leg} case {case['kind']} ball {ball}: samples {len(rows)}, lost {m['lost']}, settle {m['settle']}"
+    )
     print(
         "t_s          cmd_deg      ref_deg      shaft_deg    plant_deg  off_deg  d_cmd   d_ref   d_shaft  (crank deg; zero_at, delta, frozen: drive's motor deg / RATIO)"
     )
@@ -119,7 +123,9 @@ def main(pert: str, index: int, leg: int) -> None:
         bad = np.flatnonzero(np.abs(rows[:, col] - rows[:, 4]) > HALF)
         if bad.size:
             i = bad[0]
-            print(f"first {name} disagrees with plant by more than {HALF} deg at t={rows[i, 0]:.4f} s (sample {i}): {rows[i, col] - rows[i, 4]:+.3f} deg")
+            print(
+                f"first {name} disagrees with plant by more than {HALF} deg at t={rows[i, 0]:.4f} s (sample {i}): {rows[i, col] - rows[i, 4]:+.3f} deg"
+            )
         else:
             print(f"{name} never disagrees with plant by more than {HALF} deg")
 

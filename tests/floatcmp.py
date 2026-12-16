@@ -27,6 +27,8 @@ def same(got, ref, bound=None, what: str = ""):
     got, ref = np.asarray(got, float), np.asarray(ref, float)
     assert got.shape == ref.shape, (what, got.shape, ref.shape)
     fin = np.isfinite(ref)
-    assert np.array_equal(np.isnan(got), np.isnan(ref)) and np.array_equal(got[~fin & ~np.isnan(ref)], ref[~fin & ~np.isnan(ref)]), what
+    assert np.array_equal(np.isnan(got), np.isnan(ref)) and np.array_equal(
+        got[~fin & ~np.isnan(ref)], ref[~fin & ~np.isnan(ref)]
+    ), what
     err = np.abs(got - ref)[fin]
     assert np.all(err <= np.broadcast_to(bound, ref.shape)[fin]), (what, float(err.max()))

@@ -27,7 +27,11 @@ SKIP = 0.5  # s: the start (the host's first move from rest)
 REST_HOLD_S = 2.0  # s held at rest after the boot before the sweep: each drive's tick fit locks first, as a machine enabled before it moves
 F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
-BUILT = ("stewart.xml", "rig.json", "servo.json")  # the built files the terms read, by name under web/assets (timing(assets) reads them there)
+BUILT = (
+    "stewart.xml",
+    "rig.json",
+    "servo.json",
+)  # the built files the terms read, by name under web/assets (timing(assets) reads them there)
 FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH)  # the plant's
 # (generated: bit for bit; materials.json, the last, written by hand: its data, not its note)
 # The G474's code: the core (fw_cfg.h, the drive and bus model's C copy) and the port (src/: hal_core.c turns each frame's SOF into the
@@ -65,7 +69,8 @@ def timing(assets: Path | None = None) -> dict:
         "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
         "servo": {k: p[k] for k in sorted(p)},
         "vdc": MACHINE_VDC,
-        "files": {f"web/assets/{n}": (provenance.content if n == "rig.json" else provenance.sha)(a / n) for n in BUILT} | provenance.digests(FILES[-1:]),
+        "files": {f"web/assets/{n}": (provenance.content if n == "rig.json" else provenance.sha)(a / n) for n in BUILT}
+        | provenance.digests(FILES[-1:]),
         "plant": {"macro": MACRO_DEFAULT, **MULTIRATE_DEFAULTS},
     }
 

@@ -19,8 +19,14 @@ KNOBS = "SP2_WAIT_S=1\nSP2_PROBE_S=1\nSP2_PROBE_FAILS=2\nSP2_STOP_GRACE_S=1\n"
 def _env(tmp, uv, curl):
     state = tmp / "state"
     (state / "env").mkdir(parents=True)
-    (state / "env" / "sim.env").write_text("SP2_MACHINE=emu\n" + KNOBS)  # (the knobs go in the env file: sp2-host.sh drops the caller's SP2_*)
-    return {**shims(tmp, ifconfig=UP, uv=uv, curl=curl, gh="exit 1"), "SP2_STATE_DIR": str(state), "CRASH_REPO": "none/none"}
+    (state / "env" / "sim.env").write_text(
+        "SP2_MACHINE=emu\n" + KNOBS
+    )  # (the knobs go in the env file: sp2-host.sh drops the caller's SP2_*)
+    return {
+        **shims(tmp, ifconfig=UP, uv=uv, curl=curl, gh="exit 1"),
+        "SP2_STATE_DIR": str(state),
+        "CRASH_REPO": "none/none",
+    }
 
 
 def _wait_hub_running(tmp, p, deadline_s=60.0):
@@ -35,12 +41,20 @@ def _wait_hub_running(tmp, p, deadline_s=60.0):
         if run.exists() and run.read_text().count("pid=") >= 2:
             return
         time.sleep(0.05)
-    raise AssertionError(f"the wrapper's hub was not running after {deadline_s} s: {run.read_text() if run.exists() else 'no run file'}")
+    raise AssertionError(
+        f"the wrapper's hub was not running after {deadline_s} s: {run.read_text() if run.exists() else 'no run file'}"
+    )
 
 
 def test_a_hub_that_stops_answering_is_killed_and_filed_as_a_crash(tmp_path):
     t0 = time.monotonic()
-    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, ANSWERS_ONCE), capture_output=True, text=True, timeout=40)
+    r = subprocess.run(
+        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"],
+        env=_env(tmp_path, WEDGED, ANSWERS_ONCE),
+        capture_output=True,
+        text=True,
+        timeout=40,
+    )
     assert r.returncode == 70, r.stderr
     assert "has not answered /api/deploy for 2 s" in r.stderr and time.monotonic() - t0 < 20
     assert any((tmp_path / "state" / "crashes").glob("sim.crashes"))  # (crashreport counted it)
@@ -49,7 +63,11 @@ def test_a_hub_that_stops_answering_is_killed_and_filed_as_a_crash(tmp_path):
 def test_a_hub_that_never_answered_is_not_probed_to_death(tmp_path):
     """(a hub still warming has not answered yet: only a hub that has answered and then stops is stopped)"""
     p = subprocess.Popen(
-        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, POLITE, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"],
+        env=_env(tmp_path, POLITE, "exit 7"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     time.sleep(5)
     assert p.poll() is None
@@ -59,23 +77,35 @@ def test_a_hub_that_never_answered_is_not_probed_to_death(tmp_path):
 
 def test_launchds_stop_ends_a_hub_that_cannot_take_term(tmp_path):
     p = subprocess.Popen(
-        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"],
+        env=_env(tmp_path, WEDGED, "exit 7"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     _wait_hub_running(tmp_path, p)
     t0 = time.monotonic()
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=15) == 137 and time.monotonic() - t0 < 10  # (KILLed after the grace: 128 + 9)
-    assert subprocess.run(["pgrep", "-f", f"{tmp_path}/bin/uv"], capture_output=True).returncode == 1  # (nothing of it left)
+    assert (
+        subprocess.run(["pgrep", "-f", f"{tmp_path}/bin/uv"], capture_output=True).returncode == 1
+    )  # (nothing of it left)
 
 
 def test_a_kill_after_the_grace_is_filed_and_a_bad_knob_is_refused(tmp_path):
     p = subprocess.Popen(
-        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"],
+        env=_env(tmp_path, WEDGED, "exit 7"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     _wait_hub_running(tmp_path, p)
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=15) == 137
-    assert (tmp_path / "state" / "crashes" / "sim.crashes").exists()  # (a hub that needed KILL is a wedge: counted, filed)
+    assert (
+        tmp_path / "state" / "crashes" / "sim.crashes"
+    ).exists()  # (a hub that needed KILL is a wedge: counted, filed)
     bad = tmp_path / "bad"
     bad.mkdir()
     env = _env(bad, POLITE, "exit 7")

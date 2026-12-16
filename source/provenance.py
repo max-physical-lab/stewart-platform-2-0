@@ -92,7 +92,9 @@ def _data(path: str, raw: str) -> str:  # (raw: the bytes' hash, the cache key t
     return SEMANTIC + hashlib.sha256(doc.encode()).hexdigest()[:16]
 
 
-C_SEMANTIC = "c1:"  # a C source's hash without its comments (each replaced by a space, as C's phase 3 does) or trailing blanks
+C_SEMANTIC = (
+    "c1:"  # a C source's hash without its comments (each replaced by a space, as C's phase 3 does) or trailing blanks
+)
 _C_TOKENS = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|/\*.*?\*/|//[^\n]*', re.S)
 
 
@@ -118,7 +120,10 @@ def content(path: Path) -> str | None:
     return (_data if suffix == ".json" else _code)(str(Path(path).resolve()), raw)
 
 
-BUILT_DIRS = ("web/assets/", "cad/out/")  # built products: an input under these is read from the checkout whose products are judged
+BUILT_DIRS = (
+    "web/assets/",
+    "cad/out/",
+)  # built products: an input under these is read from the checkout whose products are judged
 
 
 def _judged_root(path: Path | None) -> Path | None:
@@ -163,7 +168,12 @@ def code(roots) -> str:
 
 def commit() -> str | None:
     try:
-        out = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty", "--abbrev=12"], capture_output=True, text=True, timeout=20)
+        out = subprocess.run(
+            ["git", "-C", str(ROOT), "describe", "--always", "--dirty", "--abbrev=12"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     return out.stdout.strip() or None
@@ -186,7 +196,9 @@ def read(path: Path | None = None) -> dict:
 
 def _save(path: Path, doc: dict) -> None:
     """Write `doc` by rename (the caller holds the lock)."""
-    durable.replace_file(path, (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode(), fullsync=False)  # a build product's record
+    durable.replace_file(
+        path, (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode(), fullsync=False
+    )  # a build product's record
 
 
 def record(product: str, producer: str, rerun: str, roots, inputs, terms=None, path: Path | None = None) -> dict:
@@ -233,7 +245,9 @@ def check(product: str, inputs=None, terms=None, path: Path | None = None) -> No
     """Refuse a stale `product` (RuntimeError: what changed, the command that remakes it)."""
     if changed := stale(product, inputs, terms, path):
         entry = read(path)[product]
-        raise RuntimeError(f"{_at(path).parent.name}/{product} is stale ({', '.join(changed)} changed since {entry['commit']} made it): run `{entry['rerun']}`")
+        raise RuntimeError(
+            f"{_at(path).parent.name}/{product} is stale ({', '.join(changed)} changed since {entry['commit']} made it): run `{entry['rerun']}`"
+        )
 
 
 def upgrade(path: Path | None = None) -> list[str]:
@@ -268,7 +282,9 @@ TERMS = {  # product -> "module:function" giving its terms now: the module that 
 }
 
 
-ASSET_TERMS = frozenset({"delivery.json"})  # terms that read the product's own built inputs: taken from the directory judged (`assets`)
+ASSET_TERMS = frozenset(
+    {"delivery.json"}
+)  # terms that read the product's own built inputs: taken from the directory judged (`assets`)
 
 
 def terms_now(product: str, assets: Path | None = None) -> dict[str, Any] | None:
@@ -293,7 +309,9 @@ def report(path: Path | None = None) -> list[str]:
         changed = stale(product, None, terms_now(product, _at(path).parent), path)
         drift = code(entry["roots"]) != entry["code"]
         state = "stale: " + ", ".join(changed) if changed else "fresh"
-        out.append(f"{product:18s} {state}{'; code changed since' if drift else ''} {entry['commit']} ({entry['producer']}; `{entry['rerun']}`)")
+        out.append(
+            f"{product:18s} {state}{'; code changed since' if drift else ''} {entry['commit']} ({entry['producer']}; `{entry['rerun']}`)"
+        )
     return out
 
 

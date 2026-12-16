@@ -20,7 +20,9 @@ from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
 @pytest.fixture(autouse=True)
 def _own_state(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record and the park record are files of a hub's state directory)
+    monkeypatch.setenv(
+        "SP2_STATE_DIR", str(tmp_path)
+    )  # (the hold record and the park record are files of a hub's state directory)
 
 
 class Fake:
@@ -152,7 +154,9 @@ def test_power_enable_takes_the_machine_again_even_when_no_pass_saw_it_off(monke
 
 def test_nothing_parks_while_the_bench_is_held(monkeypatch):
     f = Fake(monkeypatch)
-    holding.take(holding.record_path(), "h1", "me", "hands on the plate", ttl_s=1e9, idle_s=1e9)  # (the test's clock jumps hours: the holder renews)
+    holding.take(
+        holding.record_path(), "h1", "me", "hands on the plate", ttl_s=1e9, idle_s=1e9
+    )  # (the test's clock jumps hours: the holder renews)
     f.idle.say(1)
     assert f.after(idlepark.PARK_AFTER * 2) == [] and "held by me" in f.said()["waits_for"]
     holding.release(holding.record_path(), "h1")
@@ -219,7 +223,9 @@ def test_a_holder_gone_while_the_hub_was_down_is_still_a_fault(monkeypatch):
     holding.take(holding.record_path(), "h1", "me", "a window")
     leasing.watch_hold(f.live)
     f.restart()
-    holding.take(holding.record_path(), "h1", "me", "a window", now=holding.clock() - 100)  # (ran out: the record stays)
+    holding.take(
+        holding.record_path(), "h1", "me", "a window", now=holding.clock() - 100
+    )  # (ran out: the record stays)
     leasing.watch_hold(f.live)
     assert "ran out" in (f.idle.pinned or "") and "ran out" in f.held_still[0]
 
@@ -317,7 +323,9 @@ def test_a_new_hold_after_one_that_ran_out_ends_the_work_and_the_machine_parks(m
     f = Fake(monkeypatch)
     holding.take(holding.record_path(), "h1", "agent9", "a window")
     leasing.watch_hold(f.live)
-    holding.take(holding.record_path(), "h1", "agent9", "a window", now=holding.clock() - 100)  # (killed: it ran out, the record stays)
+    holding.take(
+        holding.record_path(), "h1", "agent9", "a window", now=holding.clock() - 100
+    )  # (killed: it ran out, the record stays)
     leasing.watch_hold(f.live)
     assert f.idle.pinned == leasing.RAN_OUT
     holding.take(holding.record_path(), "h2", "agent1", "the next job", ttl_s=1e9, idle_s=1e9)

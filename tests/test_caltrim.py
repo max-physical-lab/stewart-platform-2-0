@@ -65,7 +65,9 @@ def test_increments_add_up_in_memory_and_in_the_file_whatever_came_between(cal_f
     caltrim.trim(live, 2, 0.5)
     caltrim.trim(live, 2, 0.25)
     caltrim.flush()
-    CalStore(cal_file, fullsync=False).update("host:current", "another writer", lambda d: d.update(current_ma=[900] * 6))
+    CalStore(cal_file, fullsync=False).update(
+        "host:current", "another writer", lambda d: d.update(current_ma=[900] * 6)
+    )
     caltrim.trim(live, 4, -0.1)
     caltrim.flush()
     want = np.radians([0, 0, -0.75, 0, 0.1, 0])
@@ -82,7 +84,9 @@ def test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pend
         caltrim.trim(live, 0, -2.0)  # 12° > MAX_ZERO (11.5°)
     caltrim.flush()
     doc = json.loads(cal_file.read_text())
-    assert abs(doc["zero"][0]) <= calmodel.MAX_ZERO and doc["trim_pending"]["legs"] == [0]  # (its last zero in range, as the writes saw it)
+    assert abs(doc["zero"][0]) <= calmodel.MAX_ZERO and doc["trim_pending"]["legs"] == [
+        0
+    ]  # (its last zero in range, as the writes saw it)
     assert doc["trim_pending"]["zero"][0] == pytest.approx(np.radians(12.0))
 
 
@@ -90,13 +94,19 @@ def test_a_pending_trim_from_before_a_restart_is_not_stacked_on(cal_file):
     """The real machine 11-30: a −18° trim went to trim_pending, the hub restarted (it runs the file's zero, only reporting the pending
     one), Follow trimmed −18° again: the file must hold the running −18°, not −36°."""
     CalStore(cal_file, fullsync=False).update(
-        "host:trim", "an earlier session's", lambda d: d.update(trim_pending={"zero": [np.radians(18.0)] + [0.0] * 5, "legs": [0], "at": "x", "base_rev": 1})
+        "host:trim",
+        "an earlier session's",
+        lambda d: d.update(
+            trim_pending={"zero": [np.radians(18.0)] + [0.0] * 5, "legs": [0], "at": "x", "base_rev": 1}
+        ),
     )
     s = session(calib.load(cal_file))  # (a restart: the file's zero, 0)
     caltrim.trim(live_of(s), 0, -18.0)
     caltrim.flush()
     doc = json.loads(cal_file.read_text())
-    assert doc["trim_pending"]["zero"][0] == pytest.approx(np.radians(18.0)) and s.calib.zero[0] == pytest.approx(np.radians(18.0))
+    assert doc["trim_pending"]["zero"][0] == pytest.approx(np.radians(18.0)) and s.calib.zero[0] == pytest.approx(
+        np.radians(18.0)
+    )
 
 
 def test_without_a_file_the_trim_is_the_sessions():
@@ -111,7 +121,9 @@ def _move(trim_at: float | None) -> np.ndarray:
     host = Host(m.plant.rig, 800.0)
     m.calibrate_host(host)
     run = Runner(host, m)
-    run.advance(m.plant.t + 4.0)  # (the fixture's supply is on at the boot; its drives take 3.1-3.3 s to power up, #576)
+    run.advance(
+        m.plant.t + 4.0
+    )  # (the fixture's supply is on at the boot; its drives take 3.1-3.3 s to power up, #576)
     s = session_stub(host=host, calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * np.sin(np.pi * min(t, 1.0))], 1.0)
     t0 = m.plant.t

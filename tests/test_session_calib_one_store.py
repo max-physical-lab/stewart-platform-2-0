@@ -39,7 +39,10 @@ def _chained_calib_writes() -> list[str]:
     out = []
     for path in sorted((ROOT / "host").rglob("*.py")):
         for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.Assign) and sum(isinstance(t, ast.Attribute) and t.attr == "calib" for t in node.targets) > 1:
+            if (
+                isinstance(node, ast.Assign)
+                and sum(isinstance(t, ast.Attribute) and t.attr == "calib" for t in node.targets) > 1
+            ):
                 out.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     return out
 

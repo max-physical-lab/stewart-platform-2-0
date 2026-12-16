@@ -41,7 +41,9 @@ async def _enabled(c, hub, live):
 
 
 def test_balance_without_secs_is_refused_and_nothing_starts(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))  # the balance's readiness reads the calibration file: none of the checkout's
+    monkeypatch.setenv(
+        "SP2_CALIBRATION", str(tmp_path / "cal.json")
+    )  # the balance's readiness reads the calibration file: none of the checkout's
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
@@ -79,7 +81,9 @@ def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(t
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "t1"}))
             t = await next_msg(a, "trial", timeout=120)
             assert t["ended"] == "done" and t["stage"] == "S1"
-            assert (await next_msg(a, "recorded", timeout=180))["name"] == "t1"  # the trial's run is written (12-12: REAL's was not, KeyError 'machine')
+            assert (await next_msg(a, "recorded", timeout=180))[
+                "name"
+            ] == "t1"  # the trial's run is written (12-12: REAL's was not, KeyError 'machine')
             entry = json.loads(realmodes.store_path("emu").read_text())["entries"][-1]
             checks = {c["name"]: c for c in entry["checks"]}
             # the loop's overrun is the box's the test runs on, not the emulated machine's (12-01: CI ran it beside the whole suite and
@@ -102,7 +106,9 @@ def test_a_camera_hub_with_no_evidence_starts_balance(tmp_path, monkeypatch):
             live.stage_max = "S2"
             a = await _enabled(c, hub, live)
             await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
-            refused = modegate.missing(modegate.snapshot(cast(Any, live)), "balance")  # (RealLive is the hub's live session, as readiness reads it)
+            refused = modegate.missing(
+                modegate.snapshot(cast(Any, live)), "balance"
+            )  # (RealLive is the hub's live session, as readiness reads it)
             assert not refused, refused
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             t = await next_msg(a, "trial", timeout=120)
@@ -116,7 +122,9 @@ def test_a_trial_in_the_dark_is_refused_saying_how_to_light_it_and_nothing_moves
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     from host.emu.emucam import EmuCam  # lazy: defers numba
 
-    emu_frame = EmuCam.frame  # the emulator's camera has no picture: give its frames the mean a dark room read on the bench
+    emu_frame = (
+        EmuCam.frame
+    )  # the emulator's camera has no picture: give its frames the mean a dark room read on the bench
     monkeypatch.setattr(EmuCam, "frame", lambda self, row: dataclasses.replace(emu_frame(self, row), det={"lum": 6.0}))
 
     async def go():
@@ -169,7 +177,9 @@ def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, mon
         go.set()
 
 
-def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first(tmp_path, monkeypatch):
+def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out_of_reach_is_refused_first(
+    tmp_path, monkeypatch
+):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
     async def go():
@@ -178,7 +188,9 @@ def test_a_trial_at_a_point_rests_the_ball_there_from_its_first_tick_and_one_out
             a = await _enabled(c, hub, live)
             await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
             before = live.session.host.mode
-            await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [200, 0]}))
+            await a.send_str(
+                json.dumps({"type": "mode", "mode": "balance", "secs": 10, "record": "far", "at": [200, 0]})
+            )
             assert "the reach is" in (await next_msg(a, "refused", re="mode"))["message"]
             assert (
                 live.trials.trial is None and live.session.host.mode is before and live.session.mode == "idle"
@@ -216,7 +228,10 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
             assert np.abs(s.host.setpoint - mode.base).max() > 1.0, s.host.setpoint  # tilted while it balances
             await until(lambda: mode.ending, 60)
             await a.send_str(start)
-            assert "the machine moved while it was certified" in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+            assert (
+                "the machine moved while it was certified"
+                in (await next_msg(a, "refused", re="mode", timeout=120))["message"]
+            )
             await until(lambda: isinstance(s.host.mode, Hold), 60)
             await until(lambda: np.abs(s.host.setpoint - mode.base).max() < 0.05, 30)
             assert s.runner.tripped is None and live.trials.trial is None and s.status().state == "on"

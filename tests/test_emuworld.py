@@ -26,16 +26,23 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as 
 def _wire(t=0.0):
     w = CamWire.__new__(CamWire)  # (no camera: only the hand's schedule)
     w.plant, w.due, w._n = SimpleNamespace(t=t), [], itertools.count()
-    w.sensor = cast(Any, SimpleNamespace(idle_until=lambda: (9.0, 9.0), update=lambda: []))  # (a sensor that never exposes)
+    w.sensor = cast(
+        Any, SimpleNamespace(idle_until=lambda: (9.0, 9.0), update=lambda: [])
+    )  # (a sensor that never exposes)
     return w
 
 
 def test_a_push_ends_on_the_wires_schedule_and_the_world_stops_there():
     w = _wire(1.0)
     w.plant.placed, w.plant.ball, w.plant.push = True, SimpleNamespace(mass=0.046, k=0.4, radius=0.02), np.zeros(3)
-    w.plant.hits, w.plant.table = np.full(3, np.inf), 0.0  # (the ball never reaches the table: host/world/world.py fell)
+    w.plant.hits, w.plant.table = (
+        np.full(3, np.inf),
+        0.0,
+    )  # (the ball never reaches the table: host/world/world.py fell)
     assert world.ball(w.plant, w, np.random.default_rng(0), "push") is None
-    assert np.linalg.norm(w.plant.push) > 0 and w.next_event() == pytest.approx(1.0 + world.PUSH_S)  # the world advances no further
+    assert np.linalg.norm(w.plant.push) > 0 and w.next_event() == pytest.approx(
+        1.0 + world.PUSH_S
+    )  # the world advances no further
     w.plant.t = 1.0 + world.PUSH_S - 1e-6
     w.pump()
     assert np.linalg.norm(w.plant.push) > 0
@@ -74,7 +81,9 @@ def test_a_preview_is_told_to_the_asking_page_only_and_throws_nothing():
     emu = SimpleNamespace(ball=lambda act, **m: asked.append((act, m)) or {"landing": None})
     live = live_stub(session=SimpleNamespace(emulator=emu), _out=out.append, throws=0, throw=None)
     emuworld.preview(live, 4, {"type": "sim", "action": "preview", "v": [0, 0, 1]})
-    assert asked == [("preview", {"v": [0, 0, 1]})] and out == [{"type": "preview", "to": 4, "throw": {"landing": None}}]
+    assert asked == [("preview", {"v": [0, 0, 1]})] and out == [
+        {"type": "preview", "to": 4, "throw": {"landing": None}}
+    ]
     assert live.throws == 0 and live.throw is None
 
 
@@ -115,7 +124,9 @@ def test_the_emulators_hand_refuses_sets_down_and_flicks():
     try:
         with pytest.raises(ValueError, match="no ball on the plate"):
             emu.ball("flick")
-        pv = emu.ball("preview", xy=[0, 0], height=50, v=[0, 0])  # (a preview throws nothing: the flick below still has no ball)
+        pv = emu.ball(
+            "preview", xy=[0, 0], height=50, v=[0, 0]
+        )  # (a preview throws nothing: the flick below still has no ball)
         assert pv is not None and pv["landing"]["onPlate"], pv
         with pytest.raises(ValueError, match="no ball on the plate"):
             emu.ball("flick")
@@ -124,7 +135,10 @@ def test_the_emulators_hand_refuses_sets_down_and_flicks():
         assert emu.ball("flick") is None
         t0 = _now(rows)
         moved = math.dist(_after(rows, t0 + 0.3)[5:7], at)
-        assert moved > 0.5 * world.FLICK * 0.3, (at, rows[-1][5:7])  # 400 mm/s sideways for 0.3 s: well over half of its 120 mm
+        assert moved > 0.5 * world.FLICK * 0.3, (
+            at,
+            rows[-1][5:7],
+        )  # 400 mm/s sideways for 0.3 s: well over half of its 120 mm
     finally:
         stop.set()
         emu.close()
@@ -141,11 +155,15 @@ def test_a_hit_on_the_emulators_plate_is_tracked_as_the_sims_and_its_world_is_re
             time.sleep(0.05)
         assert emu.world is not None and emu.world["ball"] is None and len(emu.world["load"]) == 6
         time.sleep(0.3 / SCALE)  # the baseline window (host/world/disturb.py WINDOW)
-        eid = emu.disturb({"type": "sim", "action": "disturb", "kind": "hit", "size": 0.08, "point": [90, -30], "dir": [0, 0, -1]})
+        eid = emu.disturb(
+            {"type": "sim", "action": "disturb", "kind": "hit", "size": 0.08, "point": [90, -30], "dir": [0, 0, -1]}
+        )
         assert eid == 1
         ev, end = None, time.monotonic() + 4 / SCALE
         while time.monotonic() < end:
-            if (evs := emu.world["disturb"]["events"]) and (ev := evs[-1])["metrics"]["done"]:  # (a report from before it has none)
+            if (evs := emu.world["disturb"]["events"]) and (ev := evs[-1])["metrics"][
+                "done"
+            ]:  # (a report from before it has none)
                 break
             time.sleep(0.1)
         assert ev is not None and ev["id"] == 1 and ev["kind"] == "hit", ev

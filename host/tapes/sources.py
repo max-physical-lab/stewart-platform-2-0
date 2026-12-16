@@ -37,7 +37,12 @@ class Source:
     fields: tuple[Field, ...]
 
     def schema(self) -> dict:
-        return {"type": "object", "title": self.topic, "description": self.about, "properties": {f.name: f.schema() for f in self.fields}}
+        return {
+            "type": "object",
+            "title": self.topic,
+            "description": self.about,
+            "properties": {f.name: f.schema() for f in self.fields},
+        }
 
 
 T = Field("t", unit="s", frame="host clock")
@@ -76,8 +81,18 @@ CAMERA = Source(
         Field("det_ms", unit="ms"),
     ),
 )
-HEALTH = Source("health", "health", "one G474 HEALTH frame: t, core, leg", (T, Field("core", kind="object"), Field("leg", kind="object")))
-SENT_LOG = Source("command/sent", "sent", "one sent sample of the runner's log: t, q (rad)", (T, Field("q", (6,), "rad", "crank (sent)")))
+HEALTH = Source(
+    "health",
+    "health",
+    "one G474 HEALTH frame: t, core, leg",
+    (T, Field("core", kind="object"), Field("leg", kind="object")),
+)
+SENT_LOG = Source(
+    "command/sent",
+    "sent",
+    "one sent sample of the runner's log: t, q (rad)",
+    (T, Field("q", (6,), "rad", "crank (sent)")),
+)
 EVENTS = Source(
     "events",
     "log",

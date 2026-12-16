@@ -20,7 +20,9 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
     """realmove hands drive a Go (its label is move); it writes none of its own after the drive returns (a Stop's hold could be overwritten then)."""
     p = SimpleNamespace(signature="sig", rig=None, rate=1.0, home=None)
     host = SimpleNamespace(trim_frozen=False, mode=SimpleNamespace(label="idle"), setpoint=[0.0])
-    s = session_stub(host=host, machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), zeros_unverified=None))
+    s = session_stub(
+        host=host, machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), zeros_unverified=None)
+    )
     s.require_on = lambda *a, **k: None
     s.ready = lambda: [p]
     s.plan_start = lambda: [0.0]

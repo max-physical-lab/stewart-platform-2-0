@@ -41,7 +41,12 @@ APP = {ALLOW: Allow.parse("", siblings=[8731])}  # the hub's app: its siblings (
 
 
 def _req(role=None, origin: str | None = "http://h:8710", host="h:8710"):
-    return SimpleNamespace(headers={} if origin is None else {"Origin": origin}, host=host, query={} if role is None else {"role": role}, app=APP)
+    return SimpleNamespace(
+        headers={} if origin is None else {"Origin": origin},
+        host=host,
+        query={} if role is None else {"role": role},
+        app=APP,
+    )
 
 
 @pytest.mark.parametrize("kind", ["emu", "real"])
@@ -52,10 +57,17 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(kind):
     assert admit(live, mode, 7) is True  # nobody holds it: taken (and the hub gives page 7 the lease)
     live.lease.take(7, mode)
     assert admit(live, mode, 8) is False
-    assert out[-1]["to"] == 8 and out[-1]["re"] == "mode" and "page #7" in out[-1]["message"] and "has control" in out[-1]["message"]
+    assert (
+        out[-1]["to"] == 8
+        and out[-1]["re"] == "mode"
+        and "page #7" in out[-1]["message"]
+        and "has control" in out[-1]["message"]
+    )
     assert admit(live, {"type": "power", "action": "stop"}, 8) is True  # Stop and a script's Stop: every page's
     assert admit(live, {"type": "stopScript"}, 8) is True
-    assert admit(live, {"type": "power", "action": "release"}, 8) is False  # Release: the holder's (guarded on every kind)
+    assert (
+        admit(live, {"type": "power", "action": "release"}, 8) is False
+    )  # Release: the holder's (guarded on every kind)
     assert admit(live, {"type": "claim", "who": "bench script " * 9}, 7) == "claimed"
     assert leasing.lease_frame(live) == {"holder": 7, "who": ("bench script " * 9)[: leasing.WHO_MAX], "ttl": LEASE}
     assert "(bench script" in leasing.not_leading(live, mode)
@@ -69,7 +81,9 @@ def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
     live.lease.clock.t += LEASE + 0.1
     assert leasing.STRICT_TAKEOVER is True  # only a claim takes a lapsed lease
     assert admit(live, mode, 8) is False and admit(live, {"type": "claim"}, 8) == "claimed"
-    monkeypatch.setattr(leasing, "STRICT_TAKEOVER", False)  # before the strict rule, a lapsed lease was any page's next command
+    monkeypatch.setattr(
+        leasing, "STRICT_TAKEOVER", False
+    )  # before the strict rule, a lapsed lease was any page's next command
     assert admit(live, mode, 9) is True
 
 

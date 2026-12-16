@@ -11,7 +11,9 @@ from aiohttp import web
 def table(live) -> dict:
     """The table of `live`'s session's host (a RealLive), or {} without one."""
     session = None if live is None else live.session
-    return {} if session is None else session.host.latency.table()  # (every session's Host has its meter: host/session/host.py)
+    return (
+        {} if session is None else session.host.latency.table()
+    )  # (every session's Host has its meter: host/session/host.py)
 
 
 def handler(live: Callable[[], object]) -> Callable[[web.Request], Awaitable[web.Response]]:

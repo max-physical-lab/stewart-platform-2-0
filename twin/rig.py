@@ -94,7 +94,14 @@ def leg_rig(by_name: dict[str, Part], root: str, a_axis) -> dict:
     rr = _orient(rr, upper - lower)
     r3 = _orient(r3, rr[1])
     # Idealize: passive axes pass exactly through their joint centers.
-    axes = {"A": (a_pt, a_dir), "Rc": (lower, rc[1]), "R1": (lower, r1[1]), "Rr": (upper, rr[1]), "R2": (upper, r2[1]), "R3": (upper, r3[1])}
+    axes = {
+        "A": (a_pt, a_dir),
+        "Rc": (lower, rc[1]),
+        "R1": (lower, r1[1]),
+        "Rr": (upper, rr[1]),
+        "R2": (upper, r2[1]),
+        "R3": (upper, r3[1]),
+    }
     return {
         "joints": [{"name": n, "point": axes[n][0], "dir": axes[n][1]} for n in CHAIN],
         "lower": lower,
@@ -136,7 +143,9 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
         moving.update(pid for ids in bodies.values() for pid in ids)
         bolts.append(bolt_mount([by_id[pid] for pid in bodies["mount"]], holes, under, up, info["joints"][-1]["dir"]))
         # ADR-0009: leg i's drive is CAN address i + 1 (bus (motor_id - 1) // 3: FDCAN2 = 1-3, FDCAN1 = 4-6), #906
-        legs.append({"index": i, "motor_id": i + 1, **info, "bodies": bodies, **({"drive": g["drive"]} if "drive" in g else {})})
+        legs.append(
+            {"index": i, "motor_id": i + 1, **info, "bodies": bodies, **({"drive": g["drive"]} if "drive" in g else {})}
+        )
     seats = {tuple(np.round(b["triplet"], 3)) for b in bolts}
     if len(seats) != len(legs):
         raise ValueError(f"mounts share plate hole triangles: {sorted(seats)}")
@@ -151,7 +160,10 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
         rod = g["mount"]["R"] @ g["upper"] + g["mount"]["t"] - g["lower"]
         g["check"]["home_Rr_vs_R3_deg"] = _deg(rod / np.linalg.norm(rod), b["R"] @ g["joints"][-1]["dir"])
     platform = sorted(pid for pid, n in names.items() if n.startswith("platform/"))
-    zero = {"R": np.eye(3), "t": np.array([0.0, 0.0, lift])}  # the platform at pose 0: the CAD export's placement, lifted
+    zero = {
+        "R": np.eye(3),
+        "t": np.array([0.0, 0.0, lift]),
+    }  # the platform at pose 0: the CAD export's placement, lifted
     return {
         "chain": CHAIN,
         "bodies": BODIES,
@@ -163,5 +175,7 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
             "center": np.mean([g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in legs], axis=0),
         },
         "legs": legs,
-        "camera": camera_rig(by_name["frame/camera/board"], by_name["frame/cover"], by_name["platform/moving_plate"], lift),
+        "camera": camera_rig(
+            by_name["frame/camera/board"], by_name["frame/cover"], by_name["platform/moving_plate"], lift
+        ),
     }

@@ -21,7 +21,9 @@ def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it(rig_json):
     seen = []
     host = Host(rig)
     host.mode = SimpleNamespace(pose=lambda t, h: np.zeros(6), frame=lambda f, h: seen.append(f))  # pyright: ignore[reportAttributeAccessIssue]  # a stub mode
-    host.frame(Frame(0.045, 0.03, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)))  # stamped 15 ms after it arrived
+    host.frame(
+        Frame(0.045, 0.03, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r))
+    )  # stamped 15 ms after it arrived
     host.frame(Frame(0.02, 0.03, None, np.zeros(2)))  # an ordinary one is as it was
     assert [f.t for f in seen] == [0.03, 0.02]
     bal = Balance(lambda t, est: np.zeros(6), BALLS["golf"].k, r, cam, base=np.array([0.0, 0, 30, 0, 0, 0]))
@@ -41,9 +43,14 @@ def test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it(rig_
     bal = Balance(lambda t, est: np.zeros(6), BALLS["golf"].k, r, cam, base=home)
     host = SimpleNamespace(setpoint=home.copy(), belief=lambda t: (R, x), reads=lambda t, base: None)
     bal.pose(0.000, host)
-    for t in (0.004, 0.012):  # two sightings start a track (control/ballgate.py); the second polled by the tick that took 0.01
+    for t in (
+        0.004,
+        0.012,
+    ):  # two sightings start a track (control/ballgate.py); the second polled by the tick that took 0.01
         bal.frame(Frame(t, t, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
     q = bal.pose(0.010, host)
     assert bal.est.t == 0.012 and np.all(np.isfinite(q))
     assert bal.ball is not None and bal.ball[0] == 0.012
-    assert np.allclose(bal.ball[1], [40.0, 10.0], atol=1.0)  # the sighting's value: the ball's place on the plate (mm), not only that one was taken
+    assert np.allclose(
+        bal.ball[1], [40.0, 10.0], atol=1.0
+    )  # the sighting's value: the ball's place on the plate (mm), not only that one was taken

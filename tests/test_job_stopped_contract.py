@@ -43,9 +43,15 @@ def sent(report, monkeypatch) -> list[dict]:
 
 
 CASES = {
-    "written": caljobs.stop_report("cal-13", "lens fit", 0.42, True, 7, 8, "calibration job cal-13 stopped at lens fit 42%: rev 7 -> 8"),
-    "before-first-stage": caljobs.stop_report("cal-13", "", 0.0, False, 7, 7, "calibration job cal-13 stopped before its first stage"),
-    "lens-record": caljobs.stop_report("lens-a", "recording", None, False, None, None, "lens record a stopped (its frames kept)"),
+    "written": caljobs.stop_report(
+        "cal-13", "lens fit", 0.42, True, 7, 8, "calibration job cal-13 stopped at lens fit 42%: rev 7 -> 8"
+    ),
+    "before-first-stage": caljobs.stop_report(
+        "cal-13", "", 0.0, False, 7, 7, "calibration job cal-13 stopped before its first stage"
+    ),
+    "lens-record": caljobs.stop_report(
+        "lens-a", "recording", None, False, None, None, "lens record a stopped (its frames kept)"
+    ),
 }
 
 
@@ -58,7 +64,9 @@ def test_the_sent_message_passes_the_schema_definition(case, monkeypatch):
 
 def test_the_message_carries_exactly_the_schema_fields(monkeypatch):
     (msg,) = sent(CASES["written"], monkeypatch)
-    assert set(msg) == set(SCHEMA["$defs"]["job_stopped"]["properties"]), "the host's job_stopped fields and the schema's differ"
+    assert set(msg) == set(SCHEMA["$defs"]["job_stopped"]["properties"]), (
+        "the host's job_stopped fields and the schema's differ"
+    )
 
 
 def test_a_stop_that_cancels_nothing_sends_no_message(monkeypatch):
@@ -77,12 +85,16 @@ def _card_stop(monkeypatch, setup) -> list[dict]:
     monkeypatch.setattr(caljobs, "JOBS", caljobs.Jobs())
     monkeypatch.setattr(caljobs, "camd", lambda path: {})
     monkeypatch.setattr(caljobs, "kill_group", lambda *a, **k: None)
-    while caljobs.cancel_report() is not None:  # a report kept by one test is not another's: drained through the public reader
+    while (
+        caljobs.cancel_report() is not None
+    ):  # a report kept by one test is not another's: drained through the public reader
         pass
     setup(time)
     sent: list[dict] = []
     live = live_stub(_out=sent.append)
-    live.end = realend.SessionEnd(cast(Any, live), lambda: None)  # (the session's end: the one sender of job_stopped; it reads the session only for _out)
+    live.end = realend.SessionEnd(
+        cast(Any, live), lambda: None
+    )  # (the session's end: the one sender of job_stopped; it reads the session only for _out)
     calhandlers.job_stop(live, 1, {"type": "calrun", "action": "job.stop", "id": "s1"})
     live.end.cancel_jobs()
     return sent
@@ -93,7 +105,9 @@ def test_a_card_stop_of_a_lens_record_sends_its_report_after_the_verb_reply(monk
         caljobs.LENS.name, caljobs.LENS.seconds, caljobs.LENS.t0 = "p10probe", 600, time.monotonic()
 
     sent = _card_stop(monkeypatch, running_lens)
-    assert [m["type"] for m in sent] == ["calrun", "job_stopped"], "the page is told which record was stopped, after the verb's reply"
+    assert [m["type"] for m in sent] == ["calrun", "job_stopped"], (
+        "the page is told which record was stopped, after the verb's reply"
+    )
     report = sent[1]
     assert (report["stage"], report["written"], report["job"]) == ("recording", False, "lens-p10probe")
     assert errors(report) == []
@@ -101,10 +115,14 @@ def test_a_card_stop_of_a_lens_record_sends_its_report_after_the_verb_reply(monk
 
 def test_a_card_stop_of_a_running_fit_sends_its_report_once(monkeypatch):
     def running_fit(_time):
-        job = caljobs.Job("cal-13", ["python", "-m", "fit", "lens"], Path("none-cal-13.log"))  # never started: a fixture's path
+        job = caljobs.Job(
+            "cal-13", ["python", "-m", "fit", "lens"], Path("none-cal-13.log")
+        )  # never started: a fixture's path
         job.proc, job.state, job.stage, job.fraction, job.rev_before = _Running(), "running", "lens fit", 0.4, 7  # type: ignore[assignment]  # a fake process: no reader runs in this test
         caljobs.JOBS.current = job
 
     sent = _card_stop(monkeypatch, running_fit)
-    assert [m["type"] for m in sent] == ["calrun", "job_stopped"], f"one report for one Stop: {[m['type'] for m in sent]}"
+    assert [m["type"] for m in sent] == ["calrun", "job_stopped"], (
+        f"one report for one Stop: {[m['type'] for m in sent]}"
+    )
     assert sent[1]["job"] == "cal-13" and sent[1]["stage"] == "lens fit"

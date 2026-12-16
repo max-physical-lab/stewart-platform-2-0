@@ -102,7 +102,9 @@ def _sides(t: np.ndarray) -> np.ndarray:
     return np.array([np.linalg.norm(t[i] - t[(i + 1) % 3]) for i in range(3)])
 
 
-def bolt_mount(mount: list[Part], holes: np.ndarray, plate_face: np.ndarray, up: np.ndarray, r3_dir: np.ndarray) -> dict:
+def bolt_mount(
+    mount: list[Part], holes: np.ndarray, plate_face: np.ndarray, up: np.ndarray, r3_dir: np.ndarray
+) -> dict:
     """Rigid transform bolting one mount (its parts) to the plate: the hole
     triangle congruent to the mount's, nearest in azimuth."""
     n = r3_dir if r3_dir @ up > 0 else -r3_dir  # bolt face faces the plate
@@ -112,7 +114,11 @@ def bolt_mount(mount: list[Part], holes: np.ndarray, plate_face: np.ndarray, up:
     if len(src) != 3:
         raise ValueError(f"mount {top.id}: expected 3 bolt holes, found {len(src)}")
     sides = np.sort(_sides(src))
-    triplets = [holes[list(c)] for c in combinations(range(len(holes)), 3) if np.allclose(np.sort(_sides(holes[list(c)])), sides, atol=HOLE_FIT_MM)]
+    triplets = [
+        holes[list(c)]
+        for c in combinations(range(len(holes)), 3)
+        if np.allclose(np.sort(_sides(holes[list(c)])), sides, atol=HOLE_FIT_MM)
+    ]
     if not triplets:
         raise ValueError(f"mount {top.id}: no plate hole triangle matches {sides}")
     r0 = _rot_to(n, up)  # CAD orientation with the face merely tilted level

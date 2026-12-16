@@ -41,6 +41,10 @@ def install(kind: str) -> list[str]:
         threading.setprofile(_first_event)
         if late:
             jsonlog.event(
-                log, logging.WARNING, "threadqos_late", f"threads started before the QoS hook stay at the default class: {', '.join(late)}", threads=late
+                log,
+                logging.WARNING,
+                "threadqos_late",
+                f"threads started before the QoS hook stay at the default class: {', '.join(late)}",
+                threads=late,
             )
     return late

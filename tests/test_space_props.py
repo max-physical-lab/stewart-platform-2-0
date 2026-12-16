@@ -63,7 +63,22 @@ def poses(n, seed=13):
 
 
 # a box's 12 outward facets over its corners m = x + 2y + 4z (bits: the + side)
-BOX_F = np.array([[0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5], [0, 1, 5], [0, 5, 4], [2, 6, 7], [2, 7, 3], [0, 2, 3], [0, 3, 1], [4, 5, 7], [4, 7, 6]])
+BOX_F = np.array(
+    [
+        [0, 4, 6],
+        [0, 6, 2],
+        [1, 3, 7],
+        [1, 7, 5],
+        [0, 1, 5],
+        [0, 5, 4],
+        [2, 6, 7],
+        [2, 7, 3],
+        [0, 2, 3],
+        [0, 3, 1],
+        [4, 5, 7],
+        [4, 7, 6],
+    ]
+)
 
 
 def planted(scene, center, size, name) -> Scene:
@@ -71,9 +86,17 @@ def planted(scene, center, size, name) -> Scene:
     c, h = np.asarray(center, float), np.asarray(size, float) / 2
     V = np.array([[c[k] + (h[k] if m >> k & 1 else -h[k]) for k in range(3)] for m in range(8)])
     pid = f"planted-{name}"
-    entry = {"id": pid, "name": f"frame/{name}", "volume": float(np.prod(size)), "centroid": c.tolist(), "bbox": [(c - h).tolist(), (c + h).tolist()]}
+    entry = {
+        "id": pid,
+        "name": f"frame/{name}",
+        "volume": float(np.prod(size)),
+        "centroid": c.tolist(),
+        "bbox": [(c - h).tolist(), (c + h).tolist()],
+    }
     return Scene(
-        {**scene.meshes, pid: Mesh(V, BOX_F)}, {**scene.catalog, "parts": [*scene.catalog["parts"], entry]}, {**scene.rig, "frame": [*scene.rig["frame"], pid]}
+        {**scene.meshes, pid: Mesh(V, BOX_F)},
+        {**scene.catalog, "parts": [*scene.catalog["parts"], entry]},
+        {**scene.rig, "frame": [*scene.rig["frame"], pid]},
     )
 
 
@@ -107,7 +130,9 @@ def test_partner_reduction_the_swept_placement_is_the_pose_placement(tw):
             crank = partner_state(rig, zero, leg, 0, st.leg_q[leg][0] / DEG)
             assert same(crank.leg_T(leg, 0), st.leg_T(leg, 0)), f"leg {leg} crank"
             fork = partner_state(rig, zero, leg, last, st.leg_q[leg][last] / DEG)
-            assert same(rel(fork.leg_T(leg, last), fork.leg_T(leg, last - 1)), rel(st.leg_T(leg, last), st.leg_T(leg, last - 1))), f"leg {leg} fork"
+            assert same(
+                rel(fork.leg_T(leg, last), fork.leg_T(leg, last - 1)), rel(st.leg_T(leg, last), st.leg_T(leg, last - 1))
+            ), f"leg {leg} fork"
         n += 1
     assert n >= 30
 
@@ -128,9 +153,15 @@ def test_a_part_planted_in_the_crank_sweep_closes_its_partner_range_where_the_me
     # the table, as Limits reads it, and the meshes agree on both sides of the edge
     table = [list(r) for r in file["partners"]["table"]]
     table[0][0] = row
-    L = Limits({**file, "partners": {**file["partners"], "signature": partner_signature(rig, s.catalog), "table": table}}, rig, s.catalog)
+    L = Limits(
+        {**file, "partners": {**file["partners"], "signature": partner_signature(rig, s.catalog), "table": table}},
+        rig,
+        s.catalog,
+    )
     home = C2.placement.pose_state(Platform(rig).solve(ZERO))
-    sub = C2.subset(lambda X, Y, kind: (lambda d: bool(d and not d[2] and d[0] == 0 and d[1] == 0))(decider(X["m"], Y["m"], rig)))
+    sub = C2.subset(
+        lambda X, Y, kind: (lambda d: bool(d and not d[2] and d[0] == 0 and d[1] == 0))(decider(X["m"], Y["m"], rig))
+    )
     for q, hit in ((row["max"]["q"] - 0.1, False), (row["max"]["q"] + 0.1, True)):
         st = partner_state(s.rig, home, 0, 0, q)
         rep = C2.check(st, CLEAR, subset=sub)
@@ -158,8 +189,12 @@ def test_segment_stops_at_a_mesh_boundary_with_no_violation_before_it(tw):
     P = sp.platform()
     res = sp.segment(P, Y_FAR)
     assert res["stop"] and "rod_yoke" in res["stop"]["a"] + res["stop"]["b"], res["stop"]
-    assert -76 < res["pose"][1] < -70, res["pose"]  # pinned measured regression value: the clamp stop, −72.9 on this crank
-    assert sp.check(P, res["pose"] + [0, -1, 0, 0, 0, 0])["stop"] is not None, "a millimetre further is refused"  # the stop is the boundary
+    assert -76 < res["pose"][1] < -70, res[
+        "pose"
+    ]  # pinned measured regression value: the clamp stop, −72.9 on this crank
+    assert sp.check(P, res["pose"] + [0, -1, 0, 0, 0, 0])["stop"] is not None, (
+        "a millimetre further is refused"
+    )  # the stop is the boundary
     assert np.array_equal(P.last(), res["pose"])  # P is left at the last feasible pose
     certify(sp, ZERO, res, 180)
 
@@ -173,7 +208,12 @@ def test_segment_does_not_step_over_a_thin_wall_in_the_plates_way(tw):
     corners = np.array([[hi[a] if m >> a & 1 else lo[a] for a in range(3)] for m in range(8)]) @ st.R[k].T + st.t[k]
     clo, chi = corners.min(0), corners.max(0)
     # 0.2 mm thick, 10 mm beyond the plate's +x edge, as tall as the plate
-    s = planted(scene, [chi[0] + 10.1, (chi[1] + clo[1]) / 2, (chi[2] + clo[2]) / 2], [0.2, chi[1] - clo[1], chi[2] - clo[2]], "planted_wall")
+    s = planted(
+        scene,
+        [chi[0] + 10.1, (chi[1] + clo[1]) / 2, (chi[2] + clo[2]) / 2],
+        [0.2, chi[1] - clo[1], chi[2] - clo[2]],
+        "planted_wall",
+    )
     S = Space(s.rig, Collider(s, cache=tw["bvhs"]), tw["joints"])
     res = S.segment(S.platform(), [40, 0, 0, 0, 0, 0])
     assert res["stop"] and "frame/planted_wall" in (res["stop"]["a"], res["stop"]["b"]), res["stop"]

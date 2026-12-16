@@ -9,7 +9,9 @@ from host.tools import runsinfo
 def test_the_catalogue_is_the_runs_folders_bundles_labelled_with_the_hubs_kind(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     (tmp_path / "runs").mkdir()
-    (tmp_path / "runs" / "old.json").write_text("{}")  # a run recorded before the manifests: listed from what its files say
+    (tmp_path / "runs" / "old.json").write_text(
+        "{}"
+    )  # a run recorded before the manifests: listed from what its files say
     got = runsinfo.catalogue("emu")
     assert got["schema"] == runsinfo.SCHEMA == "sp2.runs/1" and got["kind"] == "emu"
     assert [(r["name"], r.get("legacy")) for r in got["runs"]] == [("old", True)]

@@ -55,13 +55,26 @@ def test_a_refused_move_leaves_the_stream_where_it_was(safety):
     assert np.allclose(safety.stream([0, 0, 0, 5, 0, 0]), [0, 0, 0, 5, 0, 0])  # walked from that cursor
 
 
-COLD = [0, 0, -30.25, 0, 0, 0]  # a cold machine on its R1 stops (R1 −25.7° at z −30.25; the space ends at −28.48, by the error)
+COLD = [
+    0,
+    0,
+    -30.25,
+    0,
+    0,
+    0,
+]  # a cold machine on its R1 stops (R1 −25.7° at z −30.25; the space ends at −28.48, by the error)
 
 
 def test_closing_is_a_new_deficit_or_a_grown_one():
-    rep: Report = {"pairs": [{"a": "x", "b": "y", "d": 0.2}, {"a": "x", "b": "z", "d": 2.0}], "joints": [{"leg": 1, "joint": "R1", "past": 0.004}]}
+    rep: Report = {
+        "pairs": [{"a": "x", "b": "y", "d": 0.2}, {"a": "x", "b": "z", "d": 2.0}],
+        "joints": [{"leg": 1, "joint": "R1", "past": 0.004}],
+    }
     before = deficits(rep, 1.5)
-    assert before == {("pair", "x", "y"): pytest.approx(on_meshes(1.5) - 0.2), ("joint", 1, "R1"): 0.004}  # 2 mm is clear
+    assert before == {
+        ("pair", "x", "y"): pytest.approx(on_meshes(1.5) - 0.2),
+        ("joint", 1, "R1"): 0.004,
+    }  # 2 mm is clear
     assert closing(before, {("pair", "x", "y"): 1.0}) is None  # opening up, the joint off its stop
     grown, new = closing(before, {("pair", "x", "y"): on_meshes(1.5) - 0.1}), closing(before, {("pair", "x", "z"): 0.1})
     assert grown is not None and "closes in" in grown
@@ -139,18 +152,27 @@ def test_a_rest_on_a_joints_own_stop_leaves_as_the_joint_comes_back():
 
     def rest(d, past, leg=4) -> Report:
         stop = f"legs/leg_{leg}/crank_yoke/clamp_a"  # the table names one part of each of the two bodies
-        return {"pairs": [{"a": a, "b": b, "d": d}], "joints": [{"leg": leg, "joint": "R1", "past": past, "a": stop, "b": b}] if past else []}
+        return {
+            "pairs": [{"a": a, "b": b, "d": d}],
+            "joints": [{"leg": leg, "joint": "R1", "past": past, "a": stop, "b": b}] if past else [],
+        }
 
     out = Exit(1.5)  # deep, and coming off slowly in depth: the joint says it is leaving; then the depth, shallow
-    assert not any(out.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.6), (-0.9, 1.2), (-0.6, 0.6), (-0.2, 0), (0.3, 0)])
+    assert not any(
+        out.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.6), (-0.9, 1.2), (-0.6, 0.6), (-0.2, 0), (0.3, 0)]
+    )
     still = Exit(1.5)  # the joint does not come back: refused, as any deep rest
     assert not any(still.feed(rest(-0.9, 2.0)) for _ in range(SEPARATE))
     assert "does not come off" in (still.feed(rest(-0.89, 2.0)) or "")
     back = Exit(1.5)  # the joint back in its range and the contact still deep: refused
     assert not any(back.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.0)])
     assert "does not come off" in (back.feed(rest(-0.5, 0)) or "")
-    late = Exit(1.5)  # the joint is back and the contact shallow: the depth is judged from there, not by the deepest it was past the range
-    assert not any(late.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.0), (-0.2, 0), (-0.15, 0), (-0.1, 0), (-0.05, 0), (0.3, 0)])
+    late = Exit(
+        1.5
+    )  # the joint is back and the contact shallow: the depth is judged from there, not by the deepest it was past the range
+    assert not any(
+        late.feed(rest(*s)) for s in [(-0.9, 2.0), (-0.9, 1.0), (-0.2, 0), (-0.15, 0), (-0.1, 0), (-0.05, 0), (0.3, 0)]
+    )
     other = Exit(1.5)  # another leg's joint vouches for nothing here
     assert not any(other.feed(rest(-0.9, p, leg=3)) for p in [2.0, 1.6])
     assert "does not come off" in (other.feed(rest(-0.9, 1.2, leg=3)) or "")
@@ -167,7 +189,14 @@ def test_a_route_reports_its_pieces_and_stops_when_cancelled(safety):
         route(safety.mover, home, there, cancelled=lambda: True)
 
 
-STUCK = [-15.218, 4.121, 65.568, 8.394, 29.009, -43.742]  # 2026-12-01 REAL: released at z 135 mm, it came to rest here (σ_min 0.306)
+STUCK = [
+    -15.218,
+    4.121,
+    65.568,
+    8.394,
+    29.009,
+    -43.742,
+]  # 2026-12-01 REAL: released at z 135 mm, it came to rest here (σ_min 0.306)
 
 
 def test_by_the_cranks_a_rest_near_singular_goes_home_on_the_crank_line(safety):
@@ -182,12 +211,16 @@ def test_by_the_cranks_a_rest_near_singular_goes_home_on_the_crank_line(safety):
         raise ValueError("no route")
 
     home = safety.refuge
-    pts = by_cranks(safety.mover, CrankIK(rig_of()), STUCK, home, safety.mover.margin, lambda: False, lambda s, f: None, no_route)
+    pts = by_cranks(
+        safety.mover, CrankIK(rig_of()), STUCK, home, safety.mover.margin, lambda: False, lambda s, f: None, no_route
+    )
     assert np.allclose(pts[0], STUCK) and np.allclose(pts[-1], home) and len(pts) > 10
     steps = np.abs(np.diff(np.asarray(pts), axis=0)).max(0)
     assert steps[:3].max() < 1.0 and steps[3:].max() < 1.0  # points a chunk apart (CHUNK × WAY_STEP), not one leap
     with pytest.raises(ValueError, match="cancelled"):
-        by_cranks(safety.mover, CrankIK(rig_of()), STUCK, home, safety.mover.margin, lambda: True, lambda s, f: None, no_route)
+        by_cranks(
+            safety.mover, CrankIK(rig_of()), STUCK, home, safety.mover.margin, lambda: True, lambda s, f: None, no_route
+        )
 
 
 def test_an_ill_conditioned_rest_untwists_in_place_first(safety):

@@ -27,5 +27,7 @@ def test_the_bound_is_the_largest_gravity_torque_a_still_leg_carried(tmp_path):
     held = [i for i in range(6) if i != 4]
     assert doc["poses"][0]["held"] == [i != 4 for i in range(6)] and not doc["all_held"]
     assert np.isclose(doc["hold_crank_nm_at_least"], np.abs(g[held]).max(), atol=1e-4)
-    assert np.allclose(doc["poses"][0]["step_deg"], [0.5, -1.0, 0, 0, 4.0, 0], atol=1e-3) and np.isclose(doc["step_deg_max"], 4.0, atol=1e-3)
+    assert np.allclose(doc["poses"][0]["step_deg"], [0.5, -1.0, 0, 0, 4.0, 0], atol=1e-3) and np.isclose(
+        doc["step_deg_max"], 4.0, atol=1e-3
+    )
     assert np.isclose(doc["hold_motor_nm_at_least"], doc["hold_crank_nm_at_least"] * doc["efficiency"] / doc["ratio"])

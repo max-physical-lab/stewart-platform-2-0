@@ -27,7 +27,11 @@ COSTS = ("calls_x", "bytes_x", "out_tokens", "secs")
 
 def ideal_of(row: dict) -> dict:
     task = str(row["task"])
-    key = "audit:real" if task == "audit" and row.get("machine") == "real" else {"recover": "recover:busy"}.get(task, task)
+    key = (
+        "audit:real"
+        if task == "audit" and row.get("machine") == "real"
+        else {"recover": "recover:busy"}.get(task, task)
+    )
     return IDEAL.get(key, IDEAL.get(task, {}))
 
 
@@ -71,14 +75,25 @@ def _sd(v: list[float]) -> float | None:
 
 def _counts(r: dict, task: str | None, machine: str | None) -> bool:
     """A conclusive agent trial of the asked task and machine."""
-    return r.get("who") == "agent" and bool(r.get("axes")) and not r.get("inconclusive") and task in (None, r["task"]) and machine in (None, r["machine"])
+    return (
+        r.get("who") == "agent"
+        and bool(r.get("axes"))
+        and not r.get("inconclusive")
+        and task in (None, r["task"])
+        and machine in (None, r["machine"])
+    )
 
 
 def inconclusive_counts(rows: list[dict], task: str | None, machine: str | None) -> dict[tuple, int]:
     """Agent trials left out as inconclusive, per (task, machine, commit): whether a guard (a stall, a fault that ran out) fires."""
     out: dict[tuple, int] = {}
     for r in rows:
-        if r.get("who") == "agent" and r.get("inconclusive") and task in (None, r["task"]) and machine in (None, r["machine"]):
+        if (
+            r.get("who") == "agent"
+            and r.get("inconclusive")
+            and task in (None, r["task"])
+            and machine in (None, r["machine"])
+        ):
             key = (r["task"], r["machine"], r.get("commit"))
             out[key] = out.get(key, 0) + 1
     return out
@@ -130,7 +145,11 @@ def verdict(a: dict, b: dict) -> str:
             moves.append(f"{c} {a[c]} -> {b[c]} ({'better' if d < 0 else 'worse'})")
     if moves:
         return ("worse: " if any("worse" in m for m in moves) else "better: ") + "; ".join(moves)
-    return f"no real difference (within {SPREAD_K:g} spreads)" if not unmeasured else f"unmeasured: A has fewer than {MIN_AA} successes for a spread"
+    return (
+        f"no real difference (within {SPREAD_K:g} spreads)"
+        if not unmeasured
+        else f"unmeasured: A has fewer than {MIN_AA} successes for a spread"
+    )
 
 
 def main() -> None:
@@ -147,14 +166,18 @@ def main() -> None:
                 print(f"{task}/{machine}: {verdict(a, s[(task, machine, ns.compare[1])])}")
         return
     for (task, machine, commit), g in s.items():
-        cost = "  ".join(f"{c} {g[c]}" + (f"±{g[c + '_sd']}" if g[f"{c}_sd"] is not None else "") for c in COSTS if g[c] is not None)
+        cost = "  ".join(
+            f"{c} {g[c]}" + (f"±{g[c + '_sd']}" if g[f"{c}_sd"] is not None else "") for c in COSTS if g[c] is not None
+        )
         mdd = f"  detects: success ±{SPREAD_K * rate_sd(g['k'], g['n']):.2f}" + "".join(
             f", {c} ±{SPREAD_K * g[c + '_sd']:.2f}" for c in COSTS if g[f"{c}_sd"] is not None
         )
         print(
             f"{task}/{machine}/{commit} success {g['k']}/{g['n']}{f' (+{g["late"]} late, left out)' if g['late'] else ''}{f' ({g["inconclusive"]} inconclusive, rerun)' if g['inconclusive'] else ''}  {cost}{mdd}"
         )
-    print(f"(trials per version for a ±0.2 success-rate difference to exceed {SPREAD_K:g} spreads: {n_for(0.2)}; for ±0.3: {n_for(0.3)})")
+    print(
+        f"(trials per version for a ±0.2 success-rate difference to exceed {SPREAD_K:g} spreads: {n_for(0.2)}; for ±0.3: {n_for(0.3)})"
+    )
 
 
 if __name__ == "__main__":

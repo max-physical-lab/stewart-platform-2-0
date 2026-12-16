@@ -38,7 +38,10 @@ B64_ROWS = 6144  # rows a piece: 12 bytes (pos) or 4 (d) a row, so each piece is
 def b64(a) -> str:
     """The array as base64 of its float32 bytes, encoded in pieces: one call on a few MB holds the GIL for ms (measured 12-10)."""
     a = np.asarray(a)
-    return "".join(base64.b64encode(np.ascontiguousarray(a[i : i + B64_ROWS], np.float32).tobytes()).decode() for i in range(0, len(a), B64_ROWS))
+    return "".join(
+        base64.b64encode(np.ascontiguousarray(a[i : i + B64_ROWS], np.float32).tobytes()).decode()
+        for i in range(0, len(a), B64_ROWS)
+    )
 
 
 def geometry(jobs: list, packed: tuple) -> tuple:
@@ -121,7 +124,15 @@ class Heat:
             for j, (x, f) in enumerate(zip(xs, kept, strict=True)):
                 if len(f):
                     pts = f.reshape(-1, 3)
-                    parts.append({"id": self.ins.id_of[self.C.parts[x]["name"]], "pos": b64(pts), "d": b64(signed(pts, j, G))})
+                    parts.append(
+                        {"id": self.ins.id_of[self.C.parts[x]["name"]], "pos": b64(pts), "d": b64(signed(pts, j, G))}
+                    )
                     n += len(f)
-        out["heat"] = {"parts": parts, "facets": n, "fade": FADE, "clear": CLEAR, "ms": round(1e3 * (time.perf_counter() - t0))}
+        out["heat"] = {
+            "parts": parts,
+            "facets": n,
+            "fade": FADE,
+            "clear": CLEAR,
+            "ms": round(1e3 * (time.perf_counter() - t0)),
+        }
         return out

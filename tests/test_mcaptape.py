@@ -29,7 +29,16 @@ def _a_tape(tmp_path):
         {"t": 50.03, "kind": "aux", "seq": 7, "text": "imu 1 2 3"},
     ]
     sent = [(50.0, np.zeros(6)), (50.005, np.full(6, 0.25))]
-    return write_run(tmp_path / "a.tape.mcap", LEGACY_HEADER, run, trim=np.arange(6) * 0.001, loop={"ticks": 300}, ended="done", sent=sent, events=events)
+    return write_run(
+        tmp_path / "a.tape.mcap",
+        LEGACY_HEADER,
+        run,
+        trim=np.arange(6) * 0.001,
+        loop={"ticks": 300},
+        ended="done",
+        sent=sent,
+        events=events,
+    )
 
 
 def _old(tmp_path, made):
@@ -49,13 +58,25 @@ def test_a_recording_is_mcap_and_an_old_gzip_tape_converts_to_the_same(tmp_path)
     old = _old(tmp_path, made)
     converted = lineio.convert(old, tmp_path / "b.tape.mcap")
     want = list(lineio.lines(old))
-    assert {d.get("type", d["kind"]) for d in want} == {"header", "tick", "frame", "health", "sent", "log", "stream_in", "aux", "end"}
+    assert {d.get("type", d["kind"]) for d in want} == {
+        "header",
+        "tick",
+        "frame",
+        "health",
+        "sent",
+        "log",
+        "stream_in",
+        "aux",
+        "end",
+    }
     assert list(lineio.lines(made)) == want and list(lineio.lines(converted)) == want  # every line, in order
     (a, ra), (b, rb) = RunLog.read_tape(old), RunLog.read_tape(converted)
     assert a.trim is not None and b.trim is not None and b.sent_log is not None
     for name in ARRAYS:
         assert getattr(a, name).tobytes() == getattr(b, name).tobytes(), name  # bit for bit, NaN included
-    assert (ra.header, ra.end, ra.events) == (rb.header, rb.end, rb.events) and tape.header_of(str(converted)) == ra.header
+    assert (ra.header, ra.end, ra.events) == (rb.header, rb.end, rb.events) and tape.header_of(
+        str(converted)
+    ) == ra.header
     assert a.trim.tobytes() == b.trim.tobytes() and len(b.sent_log) == 2
 
 

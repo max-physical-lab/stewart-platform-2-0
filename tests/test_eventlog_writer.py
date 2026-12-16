@@ -56,7 +56,9 @@ def test_lines_the_writer_is_too_far_behind_for_are_counted_not_waited_for(tmp_p
         time.sleep(0.01)
     for i in range(10):
         log.add("tick", i=i)
-    assert log.health()["log_errors"] == 7 and len(log.events("tick")) == 10  # (3 queued, 7 over the bound; the ring has all)
+    assert (
+        log.health()["log_errors"] == 7 and len(log.events("tick")) == 10
+    )  # (3 queued, 7 over the bound; the ring has all)
     stalled.release.set()
     log.close()
 

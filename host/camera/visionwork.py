@@ -32,9 +32,7 @@ from host.cal.visionlimits import LIMIT, TRUST_PX
 from host.cal.geomjudge import GeomModel as _Geom
 
 
-START_S = (
-    1.0  # s: the first judgement's latency on a cold child (spawn, imports, the model's build, one solve): 0.89–0.92 s measured over 6 starts (oscar, 12-07)
-)
+START_S = 1.0  # s: the first judgement's latency on a cold child (spawn, imports, the model's build, one solve): 0.89–0.92 s measured over 6 starts (oscar, 12-07)
 IDLE_S = idle_after(START_S)  # s: a child is kept this long after its last judgement (host/base/worker.py idle_after)
 
 
@@ -61,10 +59,16 @@ class VisionWork:
 
     def _model_of(self, geom: dict | None) -> _Geom:
         if geom is None:
-            raise ValueError("no vision model: the session drives no accepted identification (one must be accepted before a judgement)")
-        held = {k: geom.get(k) for k in (geomread.SENSE, geomread.MECH, "stickers")}  # (the model's numbers only: the legs, the board, the stickers' map)
+            raise ValueError(
+                "no vision model: the session drives no accepted identification (one must be accepted before a judgement)"
+            )
+        held = {
+            k: geom.get(k) for k in (geomread.SENSE, geomread.MECH, "stickers")
+        }  # (the model's numbers only: the legs, the board, the stickers' map)
         key = hashlib.sha256(json.dumps(held, sort_keys=True, default=str).encode()).hexdigest()
-        if key != self._key or self._model is None:  # a new identification (a new session's legs, a restore): rebuilt once
+        if (
+            key != self._key or self._model is None
+        ):  # a new identification (a new session's legs, a restore): rebuilt once
             self._model = _Geom.from_store(geom, self.rig)
             self._key, self.kind = key, "geom"
         return self._model
@@ -81,13 +85,17 @@ class VisionWork:
         spx = np.asarray(still.get("spx") or [], float).reshape(-1, 2)
         e, rms, pose = model.judge(q, ids, px, sids, spx)
         bad = [i for i in range(6) if abs(e[i]) >= LIMIT] if rms <= TRUST_PX else []
-        plate = None if pose is None else pose.tolist()  # the plate's pose (mm, deg) the still gives, for the host's camera pose (host/sense/campose.py)
+        plate = (
+            None if pose is None else pose.tolist()
+        )  # the plate's pose (mm, deg) the still gives, for the host's camera pose (host/sense/campose.py)
         return {
             "e_deg": e.tolist(),
             "rms_px": rms,
             "corners": int(len(ids)),
             "sticker_corners": int(len(sids)),
-            "target": model.pick(len(ids), len(sids)),  # (the board, or the stickers when it is off: a still of the stickers decides whole turns only)
+            "target": model.pick(
+                len(ids), len(sids)
+            ),  # (the board, or the stickers when it is off: a still of the stickers decides whole turns only)
             "bad": bad,
             "q_rad": q.tolist(),
             "mono": float(still["mono"]),

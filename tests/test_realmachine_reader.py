@@ -13,7 +13,9 @@ class Boom(BaseException):
 
 
 def test_a_reader_that_dies_of_a_base_exception_is_declared_lost_and_reader_failed_says_why(monkeypatch):
-    monkeypatch.setattr(threading, "excepthook", lambda args: None)  # (the guard re-raises: the thread's hook would print it)
+    monkeypatch.setattr(
+        threading, "excepthook", lambda args: None
+    )  # (the guard re-raises: the thread's hook would print it)
     m = RealMachine(cast(Any, lambda: None), IDENTITY)  # (no pipe is ever opened: _connect is stubbed)
     monkeypatch.setattr(m.supervisor, "_connect", lambda: None)  # (no pipe: the open is the thread's start only)
 

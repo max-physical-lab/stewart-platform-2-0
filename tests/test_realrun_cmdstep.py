@@ -59,6 +59,8 @@ def test_a_host_that_names_no_source_logs_the_step_without_one():
     for k in range(3):
         _tick(r, k * h, np.zeros(6))
     _tick(r, 2 * h + 0.030, np.zeros(6))
-    _tick(r, 3 * h + 0.030, np.radians([0, 0, 0, 0, -0.07, 0]))  # (the step of the test above: past half the cap, under it)
+    _tick(
+        r, 3 * h + 0.030, np.radians([0, 0, 0, 0, -0.07, 0])
+    )  # (the step of the test above: past half the cap, under it)
     rows = [f for kind, f in log.rows if kind == "cmd_step"]
     assert rows and rows[0]["path"] is None and rows[0]["state"] is None and rows[0]["dtrim_deg"] is None

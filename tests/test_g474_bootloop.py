@@ -38,9 +38,13 @@ def breaker_findings(src: Path) -> list[str]:
     bad, main = [], main_body(src)
     order = [main.find(x) for x in ("hal_reset_cause()", "dfu_if_asked(reset)", "HAL_Init()")]
     if min(order) < 0 or order != sorted(order):
-        bad.append("main.c: the reset cause is not taken and handed to dfu_if_asked before HAL_Init (the check counts watchdog resets by it)")
+        bad.append(
+            "main.c: the reset cause is not taken and handed to dfu_if_asked before HAL_Init (the check counts watchdog resets by it)"
+        )
     if not re.search(r"HAL_GetTick\(\)\s*-\s*loop_t0\s*>=[^{]*FW_BOOTLOOP_OK_S[^}]*BKP0R\s*=\s*0", main, re.S):
-        bad.append("main.c: the boot-loop count is not cleared once the main loop has run FW_BOOTLOOP_OK_S (by the SysTick count)")
+        bad.append(
+            "main.c: the boot-loop count is not cleared once the main loop has run FW_BOOTLOOP_OK_S (by the SysTick count)"
+        )
     if re.search(r"hal_now\(|hal_ticks\w*\(", main[main.find("for (;;)") :]):
         bad.append(
             "main.c: the main loop reads the TIM2 time base (hal_now/hal_ticks): not re-entrant against the TIM2 interrupt, a spurious 429 s jump (#894)"
@@ -50,7 +54,9 @@ def breaker_findings(src: Path) -> list[str]:
         bad.append("usb_link.c: dfu_if_asked does not count the boot loop (fw_bootloop_next) and jump to the ROM")
     for path in sorted(src.glob("*.c")):
         if path.name not in ("usb_link.c", "main.c") and re.search(r"BKP0R\s*=[^=]", code(path.read_text())):
-            bad.append(f"{path.name}: writes BKP0R (the DFU magic and the boot-loop count live there: usb_link.c, main.c only)")
+            bad.append(
+                f"{path.name}: writes BKP0R (the DFU magic and the boot-loop count live there: usb_link.c, main.c only)"
+            )
     return bad
 
 
@@ -61,16 +67,24 @@ def drill_findings(root: Path) -> list[str]:
         bad.append("main.c: the drill (a trap behind HAL_BOOT_DRILL) is gone")
     elif drill > main.find("hal_usb_init()"):
         bad.append("main.c: the drill is not before hal_usb_init(): it must fault before the USB is up")
-    elif not re.search(r"if\s*\(trap\)\s*DRILL_FAULT\(\)", main) or "fw_bootdrill_next(TAMP->BKP31R," not in main or "hal_drill_csr" not in main:
+    elif (
+        not re.search(r"if\s*\(trap\)\s*DRILL_FAULT\(\)", main)
+        or "fw_bootdrill_next(TAMP->BKP31R," not in main
+        or "hal_drill_csr" not in main
+    ):
         bad.append(
             "main.c: the drill does not fault only while its own count (BKP31R, fw_bootdrill_next, the raw flags hal_drill_csr) says so: a failed breaker would leave a loop"
         )
     clock = code((src / "hal_clock.c").read_text())
     if not re.search(r"#ifdef HAL_BOOT_DRILL\s*hal_drill_csr = csr;\s*#endif\s*__HAL_RCC_CLEAR_RESET_FLAGS", clock):
-        bad.append("hal_clock.c: the raw RCC->CSR is not kept (for the drill only) before hal_reset_cause clears the flags")
+        bad.append(
+            "hal_clock.c: the raw RCC->CSR is not kept (for the drill only) before hal_reset_cause clears the flags"
+        )
     for path in sorted(src.glob("*.[ch]")) + sorted((root / "include").glob("*.h")):
         if outside_drill(path.read_text()):
-            bad.append(f"{path.name}: the drill's escape is used outside #ifdef HAL_BOOT_DRILL (the production image must not carry it)")
+            bad.append(
+                f"{path.name}: the drill's escape is used outside #ifdef HAL_BOOT_DRILL (the production image must not carry it)"
+            )
     return bad
 
 
@@ -108,7 +122,11 @@ def test_a_dfu_check_that_does_not_count_is_caught(copy: Path) -> None:
 
 
 def test_a_cause_read_after_the_check_is_caught(copy: Path) -> None:
-    mutate(copy / "src" / "main.c", "    fw_reset reset = hal_reset_cause(); /* before", "    fw_reset reset = FW_RESET_POWER; /* before")
+    mutate(
+        copy / "src" / "main.c",
+        "    fw_reset reset = hal_reset_cause(); /* before",
+        "    fw_reset reset = FW_RESET_POWER; /* before",
+    )
     assert any("reset cause" in f for f in findings(copy))
 
 
@@ -126,7 +144,9 @@ def test_a_drill_after_the_usb_init_is_caught(copy: Path) -> None:
     text = (copy / "src" / "main.c").read_text()
     start = text.index("#ifdef HAL_BOOT_DRILL\n    {")  # (the first #ifdef HAL_BOOT_DRILL is the include)
     drill = text[start : text.index("#endif", start) + 7]
-    (copy / "src" / "main.c").write_text(text.replace(drill, "").replace("    hal_usb_init();\n", "    hal_usb_init();\n" + drill, 1))
+    (copy / "src" / "main.c").write_text(
+        text.replace(drill, "").replace("    hal_usb_init();\n", "    hal_usb_init();\n" + drill, 1)
+    )
     assert any("before hal_usb_init" in f for f in findings(copy))
 
 
@@ -136,7 +156,11 @@ def test_a_drill_that_always_faults_is_caught(copy: Path) -> None:
 
 
 def test_a_drill_escape_that_reads_the_breakers_cause_is_caught(copy: Path) -> None:
-    mutate(copy / "src" / "main.c", "(hal_drill_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U", "reset == FW_RESET_WATCHDOG")
+    mutate(
+        copy / "src" / "main.c",
+        "(hal_drill_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U",
+        "reset == FW_RESET_WATCHDOG",
+    )
     assert any("own count" in f for f in findings(copy))
 
 
@@ -166,5 +190,9 @@ def test_the_drills_wait_covers_the_measured_bench_run() -> None:
 
 
 def test_a_main_loop_that_reads_the_time_base_is_caught(copy: Path) -> None:
-    mutate(copy / "src" / "main.c", "HAL_GetTick() - loop_t0 >= (uint32_t)(FW_BOOTLOOP_OK_S * 1000.0)", "hal_now() >= FW_BOOTLOOP_OK_S")
+    mutate(
+        copy / "src" / "main.c",
+        "HAL_GetTick() - loop_t0 >= (uint32_t)(FW_BOOTLOOP_OK_S * 1000.0)",
+        "hal_now() >= FW_BOOTLOOP_OK_S",
+    )
     assert any("not re-entrant" in f or "SysTick" in f for f in findings(copy))

@@ -22,7 +22,13 @@ from concurrent.futures import ProcessPoolExecutor
 from typing import Any
 
 WATCH = 1.0  # s between a worker's checks of its parent: a poll, so a long C call holding the GIL delays the exit
-THREAD_VARS = ("NUMBA_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "MKL_NUM_THREADS")  # tools/lane.sh
+THREAD_VARS = (
+    "NUMBA_NUM_THREADS",
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "MKL_NUM_THREADS",
+)  # tools/lane.sh
 
 
 def granted() -> int:
@@ -86,4 +92,6 @@ def pool(n: int, initializer: Callable[..., Any] | None = None, initargs: tuple 
     threads are its share of the job's cores (granted() // n, at least 1).
     """
     share = max(1, granted() // max(1, n))
-    return ProcessPoolExecutor(n, mp_context=mp.get_context("spawn"), initializer=_chained, initargs=(initializer, tuple(initargs), share))
+    return ProcessPoolExecutor(
+        n, mp_context=mp.get_context("spawn"), initializer=_chained, initargs=(initializer, tuple(initargs), share)
+    )

@@ -63,8 +63,13 @@ def apart(real: dict, sim: dict) -> dict:
     at = np.stack([np.interp(tr, ts, ps[:, k]) for k in range(6)], axis=1)
     cr, cs = (np.array(d["extra"]["setpoint"], float) for d in (real, sim))
     cmd = np.abs(cr - np.stack([np.interp(tr, ts, cs[:, k]) for k in range(6)], axis=1)).max(axis=1)
-    out: dict = {"cmd_rms": round(float(np.sqrt((cmd**2).mean())), 4)}  # (mm or deg: how far the two commands were; 0 = the same)
-    for unit, d in (("mm", np.linalg.norm(pr[:, :3] - at[:, :3], axis=1)), ("deg", np.abs(pr[:, 3:] - at[:, 3:]).max(axis=1))):
+    out: dict = {
+        "cmd_rms": round(float(np.sqrt((cmd**2).mean())), 4)
+    }  # (mm or deg: how far the two commands were; 0 = the same)
+    for unit, d in (
+        ("mm", np.linalg.norm(pr[:, :3] - at[:, :3], axis=1)),
+        ("deg", np.abs(pr[:, 3:] - at[:, 3:]).max(axis=1)),
+    ):
         out[unit] = {"max": round(float(d.max()), 3), "rms": round(float(np.sqrt((d**2).mean())), 3)}
     return out
 
@@ -76,7 +81,12 @@ def row(path: Path, seed: int) -> dict:
     window = None if t0 is None or T is None else (float(t0) - float(real.tick_t[0]), float(T))
     sim, trim = replay(real, seed)
     docs = {"real": document(real, (rec.end or {}).get("trim"), window), "sim": document(sim, trim, window)}
-    out = {"name": h.get("name"), "kind": kind_of(h), "git": str(h.get("git")), "secs": round(float(real.tick_t[-1] - real.tick_t[0]), 1)}
+    out = {
+        "name": h.get("name"),
+        "kind": kind_of(h),
+        "git": str(h.get("git")),
+        "secs": round(float(real.tick_t[-1] - real.tick_t[0]), 1),
+    }
     for side, doc in docs.items():
         out[side] = {"score": doc["meta"]["tracking"], "dynamics": dynamics(doc)}
     return {**out, "apart": apart(docs["real"], docs["sim"])}

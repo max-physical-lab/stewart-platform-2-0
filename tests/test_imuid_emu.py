@@ -32,8 +32,12 @@ def _run(A, seed: int, secs: float = 40.0):
     """One run: (encoder times, poses, sample times, f, w) of an emulated ESP built on axes `A`, over `S.trajectory`."""
     tf = np.arange(0, secs + 1.0, 1e-3)
     pf = S.trajectory(tf, seed=seed)
-    p = SimpleNamespace(t=0.0, plant=SimpleNamespace(pose=lambda: np.array([np.interp(p.t, tf, pf[:, j]) for j in range(6)])))
-    wire = E.EspWire(SimpleNamespace(world=SimpleNamespace(p=p)), seed=seed, axes=A, lever=IM.plate_frame().r, bias_g=BIAS_G)
+    p = SimpleNamespace(
+        t=0.0, plant=SimpleNamespace(pose=lambda: np.array([np.interp(p.t, tf, pf[:, j]) for j in range(6)]))
+    )
+    wire = E.EspWire(
+        SimpleNamespace(world=SimpleNamespace(p=p)), seed=seed, axes=A, lever=IM.plate_frame().r, bias_g=BIAS_G
+    )
     ts, fs, ws = [], [], []
     for k in range(int((secs - 0.5) * HZ)):
         t = 0.5 + k / HZ
@@ -73,5 +77,7 @@ def test_the_emulated_sensors_hidden_mount_is_the_lean_the_identification_report
 
 def test_the_emulated_sensors_hidden_bias_is_the_accelerometers_across_gravity(ident):
     s = ident["static"]
-    assert np.array(s["bias_g"])[1:] == pytest.approx(BIAS_G[1:], abs=0.006)  # (the axis along gravity trades with its gain: not asserted)
+    assert np.array(s["bias_g"])[1:] == pytest.approx(
+        BIAS_G[1:], abs=0.006
+    )  # (the axis along gravity trades with its gain: not asserted)
     assert np.array(s["level_deg"]) == pytest.approx([0.0, 0.0], abs=0.3)  # (the emulated plant's base is level)

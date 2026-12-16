@@ -5,7 +5,9 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
-_SPEC = importlib.util.spec_from_file_location("fwid", Path(__file__).resolve().parents[1] / "firmware" / "g474" / "fwid.py")
+_SPEC = importlib.util.spec_from_file_location(
+    "fwid", Path(__file__).resolve().parents[1] / "firmware" / "g474" / "fwid.py"
+)
 assert _SPEC and _SPEC.loader
 fwid = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(fwid)
@@ -30,7 +32,10 @@ def test_comments_are_removed_and_literals_kept():
 
 
 def test_a_directive_keeps_its_line_and_code_after_it_starts_a_new_one():
-    assert normalise("#define X 1 // n\n  int a;\n\t\tint b;\n#if X\nint c;") == "#define X 1\nint a; int b;\n#if X\nint c;"
+    assert (
+        normalise("#define X 1 // n\n  int a;\n\t\tint b;\n#if X\nint c;")
+        == "#define X 1\nint a; int b;\n#if X\nint c;"
+    )
 
 
 def test_line_splice_joins_and_a_continued_line_comment_still_comments():
@@ -40,7 +45,10 @@ def test_line_splice_joins_and_a_continued_line_comment_still_comments():
 
 def test_comment_only_edit_keeps_the_id(tmp_path):
     a = tree(tmp_path / "a", CODE)
-    b = tree(tmp_path / "b", CODE.replace("return", "/* result */ return // now\n   ").replace("int add", "// adder\nint add"))
+    b = tree(
+        tmp_path / "b",
+        CODE.replace("return", "/* result */ return // now\n   ").replace("int add", "// adder\nint add"),
+    )
     assert fw_id(a, FLAGS) == fw_id(b, FLAGS)
 
 

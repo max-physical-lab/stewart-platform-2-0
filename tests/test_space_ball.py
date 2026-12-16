@@ -21,7 +21,14 @@ from space.tracked_platform import Platform
 from space.scene import load_scene
 from space.space import Space
 
-POSES = [[0, 0, 0, 0, 0, 0], [10, -5, 20, 3, -4, 8], [0, 0, 30, -12, 6, 0], [-40, 25, -10, 5, 2, -15], [0, -43.0, 0, 0, 0, 0], [30, 30, 45, 0, 8, 25]]
+POSES = [
+    [0, 0, 0, 0, 0, 0],
+    [10, -5, 20, 3, -4, 8],
+    [0, 0, 30, -12, 6, 0],
+    [-40, 25, -10, 5, 2, -15],
+    [0, -43.0, 0, 0, 0, 0],
+    [30, 30, 45, 0, 8, 25],
+]
 
 
 class World(TypedDict):
@@ -52,7 +59,11 @@ def test_the_batched_ball_is_solve_many_and_pose_state_bit_for_bit(tw, pose):
     assert ball.fail is None and all(r.ok for r in many)
     assert np.array_equal(P.save()[0], s0[0]) and np.array_equal(P.save()[1], s0[1])  # the state as it was
     for n, r in enumerate(many):
-        assert np.array_equal(ball.q[n], r.q) and np.array_equal(ball.Tp[0][n], r.Tp[0]) and np.array_equal(ball.Tp[1][n], r.Tp[1])
+        assert (
+            np.array_equal(ball.q[n], r.q)
+            and np.array_equal(ball.Tp[0][n], r.Tp[0])
+            and np.array_equal(ball.Tp[1][n], r.Tp[1])
+        )
     assert np.array_equal(ball.res, reach.residuals(P, X))  # the solve's residuals are reach's (error.py slack)
     R, t = C.placement.ball_states(ball)
     for n, r in enumerate(many):
@@ -66,7 +77,9 @@ def test_the_batched_ball_is_solve_many_and_pose_state_bit_for_bit(tw, pose):
     D1.at_ball(st, R, t, ratio, 0.01)
     assert np.array_equal(D0.R, D1.R) and np.array_equal(D0.t, D1.t) and np.array_equal(D0.pad, D1.pad)
     slot = C.slot  # the gather's copy is the numpy expression it replaced
-    assert np.array_equal(D1.R, np.concatenate([st.R[slot][None], R[:, slot]])) and np.array_equal(D1.t, np.concatenate([st.t[slot][None], t[:, slot]]))
+    assert np.array_equal(D1.R, np.concatenate([st.R[slot][None], R[:, slot]])) and np.array_equal(
+        D1.t, np.concatenate([st.t[slot][None], t[:, slot]])
+    )
     f, g, h = np.empty((len(D1.R), 3)), np.empty((6, 3)), np.empty((6, 3))
     for p in range(len(D1.pad)):  # each part on its own (nbgeom.pads shares a body's spin among its parts)
         Rp, tp = np.ascontiguousarray(D1.R[:, p]), np.ascontiguousarray(D1.t[:, p])
@@ -112,7 +125,9 @@ def test_the_screen_s_gap_is_the_slab_s_first_value(tw: World):
         R, t = D.rel(i, k)
         ax = rng.normal(size=3)
         ax /= np.linalg.norm(ax)
-        assert nbscreen.gap(D.H, D.off, i, k, ax, R[0], t[0], np.empty(3)) == nb.slab(D.H, D.off, i, k, ax, R, t, 0.2)[0]
+        assert (
+            nbscreen.gap(D.H, D.off, i, k, ax, R[0], t[0], np.empty(3)) == nb.slab(D.H, D.off, i, k, ax, R, t, 0.2)[0]
+        )
 
 
 def test_the_solves_residuals_are_reachs_where_legs_fail_too(tw):

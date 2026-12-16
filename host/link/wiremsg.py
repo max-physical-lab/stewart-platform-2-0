@@ -34,7 +34,9 @@ N = 6
 NONE_US = -(2**63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
 _WT = dict(enum("fw_wire.h", "WT_NONE", "WT_"))  # the message types (fw_wire.h)
-T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (_WT[k] for k in ("target", "power", "config", "origin", "status", "reply", "health"))
+T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (
+    _WT[k] for k in ("target", "power", "config", "origin", "status", "reply", "health")
+)
 T_AUX, T_AUXLINE = _WT["aux"], _WT["auxline"]  # the ESP32-C3 tunnel: a line down to it, a line up from it
 T_FAN, T_FANST = _WT["fan"], _WT["fanst"]  # the cooling fan: a level down, the board's state up
 FAN_LEVEL_MAX = int(
@@ -44,10 +46,19 @@ FAN_QUERY = 0xFFFF  # a FAN with this level only asks (fw_fan.h FW_FAN_QUERY)
 T_LIGHT, T_LIGHTST = _WT["light"], _WT["lightst"]  # the lamp: a duty down, the board's duty up
 LIGHT_LEVEL_MAX = int(const("LIGHT_LEVEL_MAX"))  # a LIGHT's level is its duty per mille
 LIGHT_QUERY = 0xFFFF  # a LIGHT with this level only asks (fw_wire.h FW_LIGHT_QUERY)
-T_MPWR, T_MPWRST = _WT["mpwr"], _WT["mpwrst"]  # the motor supply's switch (the 24 V to the drives, PE4): a level down, the board's state up
-MPWR_OFF, MPWR_ON, MPWR_QUERY = 0, 1, 0xFF  # an MPWR's level (fw_mpwr.h FW_MPWR_*; tests/test_fw_pins.py pins them to the header)
+T_MPWR, T_MPWRST = (
+    _WT["mpwr"],
+    _WT["mpwrst"],
+)  # the motor supply's switch (the 24 V to the drives, PE4): a level down, the board's state up
+MPWR_OFF, MPWR_ON, MPWR_QUERY = (
+    0,
+    1,
+    0xFF,
+)  # an MPWR's level (fw_mpwr.h FW_MPWR_*; tests/test_fw_pins.py pins them to the header)
 NO_TURN = -(2**15)  # ORIGIN: this leg's turn is left as it is
-ACTIONS = tuple(n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_"))  # the code is the index + 1 (FW_POWER_*: the index)
+ACTIONS = tuple(
+    n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_")
+)  # the code is the index + 1 (FW_POWER_*: the index)
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/base/currents.py: the one source)
 
@@ -62,11 +73,22 @@ AUX_NEVER = int(const("AUX_NEVER", CORE / "fw_aux.h"))
 AUX_TEXT = int(
     const("AUX_TEXT", CORE / "fw_wire.h")
 )  # an AUX / AUXLINE line body's bytes at most (fw_wire.h FW_AUX_TEXT)  # HEALTH aux age_ms: no good ESP32-C3 line since boot (fw_aux.h)
-MAX_TURNS = int(const("MAX_TURNS"))  # |whole turns| a CONFIG or ORIGIN may name (fw_cfg.h FW_MAX_TURNS; host/cal/calib.py re-exports it)
+MAX_TURNS = int(
+    const("MAX_TURNS")
+)  # |whole turns| a CONFIG or ORIGIN may name (fw_cfg.h FW_MAX_TURNS; host/cal/calib.py re-exports it)
 RATIO = 16  # the gearbox's ratio (rig JSON gearbox.ratio, built by twin/gearbox.py; tests/test_calib.py pins it to the rig). The host reads no build product at import
-QREF_MAX = (MAX_TURNS + 1) * 2 * math.pi / RATIO  # CONFIG q_ref: within MAX_TURNS + 1 turns of the crank, what fw_config_ref accepts
-STATES = tuple(n for n, _ in enum("fw_core.h", "FW_BOOTING", "FW_"))  # the firmware's states (fw_state), the code is the index
-DRIVES = ("on", "off", "tripped", "clearing")  # the drives' (fw_dv's names in the wire's own order: fw_wire.c; tests/test_wire.py pins the names)
+QREF_MAX = (
+    (MAX_TURNS + 1) * 2 * math.pi / RATIO
+)  # CONFIG q_ref: within MAX_TURNS + 1 turns of the crank, what fw_config_ref accepts
+STATES = tuple(
+    n for n, _ in enum("fw_core.h", "FW_BOOTING", "FW_")
+)  # the firmware's states (fw_state), the code is the index
+DRIVES = (
+    "on",
+    "off",
+    "tripped",
+    "clearing",
+)  # the drives' (fw_dv's names in the wire's own order: fw_wire.c; tests/test_wire.py pins the names)
 # The machine's power states in the firmware's own order (fw_state: firmware/g474/core/fw_core.h): the one vocabulary the page reads
 # (web/control/gate/powerstate.js); tests/test_power_states.py pins them to the firmware and to tests/power_states.json.
 POWER_STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
@@ -92,7 +114,9 @@ class ConfigCmd:
     sign: tuple
     turns: tuple
     current: tuple = (CURRENT_DEFAULT,) * 6  # mA per leg
-    q_ref: tuple | None = None  # wire rev 2: per leg (float | None) the crank angle the host last saw it at rest at (rad, the G474's frame): a boot picks the
+    q_ref: tuple | None = (
+        None  # wire rev 2: per leg (float | None) the crank angle the host last saw it at rest at (rad, the G474's frame): a boot picks the
+    )
     # leg's whole turn nearest it. None: no reference (the legacy frame, byte for byte). Not part of the CRC: it is a hint for the next boot, not the wiring.
 
     def __post_init__(self):
@@ -218,10 +242,16 @@ class HealthMsg:
     skips: tuple
     slips: tuple
     giveups: tuple
-    reset: int | None = None  # why the chip came up (RESETS index), latched at boot; None: a frame of the older layout, which has none
+    reset: int | None = (
+        None  # why the chip came up (RESETS index), latched at boot; None: a frame of the older layout, which has none
+    )
     up_ms: int | None = None  # ms since boot (wraps at 49 d); a value below the last frame's is a reboot
-    turns: tuple | None = None  # the whole turns each leg's last origin took (a continuity pick may differ from CONFIG's); None: an older layout
-    turns_crc: int | None = None  # config_crc with those turns: what STATUS.cfg becomes once the host makes them its own (ORIGIN)
+    turns: tuple | None = (
+        None  # the whole turns each leg's last origin took (a continuity pick may differ from CONFIG's); None: an older layout
+    )
+    turns_crc: int | None = (
+        None  # config_crc with those turns: what STATUS.cfg becomes once the host makes them its own (ORIGIN)
+    )
     # the ESP32-C3 link on USART3 (firmware/g474/core/fw_aux.h): (bytes, good, bad, uart_err, gaps, last_seq, age_ms), age_ms
     # AUX_NEVER when no good ESP line came since boot; None: an older layout
     aux: tuple | None = None
@@ -246,8 +276,12 @@ class Reply:
     text: str = ""
 
 
-Answer = Reply | FanState | LightState | MpwrState  # what a command's seq is answered by: a REPLY, or the state its own kind reports
-CONFIG_WIRING = struct.Struct("<6B6b6h6H")  # CONFIG's wiring: addr, sign, turns, current (the frame's body after seq, and the CRC's input)
+Answer = (
+    Reply | FanState | LightState | MpwrState
+)  # what a command's seq is answered by: a REPLY, or the state its own kind reports
+CONFIG_WIRING = struct.Struct(
+    "<6B6b6h6H"
+)  # CONFIG's wiring: addr, sign, turns, current (the frame's body after seq, and the CRC's input)
 
 
 def config_crc(addr, sign, turns, current=(CURRENT_DEFAULT,) * 6) -> int:

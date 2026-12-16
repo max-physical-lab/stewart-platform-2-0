@@ -136,7 +136,8 @@ def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path, 
             parent.remove(g)
     (path := tmp_path / "stewart.xml").write_text(ET.tostring(root, encoding="unicode"))
     with pytest.raises(
-        RuntimeError, match=r"no proxy px_crank_hub0, px_crank_hub1, px_crank_hub2, px_crank_hub3, px_crank_hub4, px_crank_hub5: run `npm run assets`"
+        RuntimeError,
+        match=r"no proxy px_crank_hub0, px_crank_hub1, px_crank_hub2, px_crank_hub3, px_crank_hub4, px_crank_hub5: run `npm run assets`",
     ):
         survey(path)
 
@@ -171,7 +172,9 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
                     stem = covering(names[pid])
                     assert stem is not None
                     px = pieces(stem, geoms)  # one per half: px_rod_yoke_a<i>.<k>, …
-                    assert px and np.min([outside(model, g, (world - tb) @ Rb) for g in px], axis=0).max() <= TOL_MM * MM, (i, names[pid])
+                    assert (
+                        px and np.min([outside(model, g, (world - tb) @ Rb) for g in px], axis=0).max() <= TOL_MM * MM
+                    ), (i, names[pid])
 
 
 def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion_space_json):
@@ -188,8 +191,14 @@ def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion
         _set(model, d, rig_json, at)
         (seen,) = walker.run([{"pose": pose, "joints": at["q"]}], EARLY_MM, enforced(model))
         parts = [h for h in seen["hits"] if h["kind"] != "joint"]
-        assert not [h for h in parts if h["d"] == 0], (pose, "parts meet", [(h["a"], h["b"]) for h in parts if h["d"] == 0])
-        for c in range(d.ncon):  # deeper than both proxies grew: the parts cross, or a proxy is fatter than its rule allows
+        assert not [h for h in parts if h["d"] == 0], (
+            pose,
+            "parts meet",
+            [(h["a"], h["b"]) for h in parts if h["d"] == 0],
+        )
+        for c in range(
+            d.ncon
+        ):  # deeper than both proxies grew: the parts cross, or a proxy is fatter than its rule allows
             a, b, gap = model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM
             assert not (a.startswith("px_") or b.startswith("px_")) or -gap <= EARLY_MM, (pose, a, b, gap)
 
@@ -198,7 +207,9 @@ def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion
 def released(mjcf_path, motion_space_json):
     """Three collapses at rest, and the collider's verdict on where they rest."""
     out = {}
-    plant = Plant(ball=None, xml=mjcf_path, powered=False, hold=0.0)  # booted unpowered: at zero, every drive released, free (the worst case)
+    plant = Plant(
+        ball=None, xml=mjcf_path, powered=False, hold=0.0
+    )  # booted unpowered: at zero, every drive released, free (the worst case)
     out["all six"] = (plant, fall(plant, 3.0))
     home, yaw = place([motion_space_json["home"]["pose"], YAW])
     out["0, 1, 2"] = release(mjcf_path, home, (0, 1, 2), t_max=3.0)  # at home, the others holding
@@ -218,7 +229,11 @@ def _rests_on_its_stops(plant, f, seen):
             assert h["joint"] in enforced(m) and abs(h["qDeg"] - h["limitDeg"]) < R1_SOFT_DEG, h
     for c in range(d.ncon):
         con = d.contact[c]
-        assert con.dist >= -REST_MM * MM, (m.geom(con.geom1).name, m.geom(con.geom2).name, con.dist / MM)  # plant/through.py's bound
+        assert con.dist >= -REST_MM * MM, (
+            m.geom(con.geom1).name,
+            m.geom(con.geom2).name,
+            con.dist / MM,
+        )  # plant/through.py's bound
     print(
         f"rests at {np.round(f.poses[-1], 2)} after {f.t[-1]:.2f} s, cranks {np.round(f.cranks[-1], 1)}; "
         f"contacts {sorted({(m.geom(d.contact[c].geom1).name, m.geom(d.contact[c].geom2).name) for c in range(d.ncon)})}"
@@ -229,7 +244,9 @@ def r1_vertex(joint_limits_json) -> float:
     """z (mm) of pose zero's walk straight down where the first R1 meets its
     swept table (the IK; not space/runtime.py, whose walk keeps the operational
     error's margin from it)."""
-    zs = np.arange(-60.0, 0.0, 0.1)  # (the whole walk down a crank reaches: the vertex moves with the geometry, -30.2 mm on 11-30's)
+    zs = np.arange(
+        -60.0, 0.0, 0.1
+    )  # (the whole walk down a crank reaches: the vertex moves with the geometry, -30.2 mm on 11-30's)
     slack = []
     for at in place([[0, 0, z, 0, 0, 0] for z in zs]):
         assert at["ok"]

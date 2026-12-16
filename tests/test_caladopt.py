@@ -14,7 +14,13 @@ from host.calrun import caladopt
 from host.link import calmodel
 from tests.calfixtures import GOOD, seed_cal
 
-LEVEL = {"level_deg": [0.4, -1.6], "level_sd_deg": [0.05, 0.05], "k": [1.0, 1.0, 1.0], "bias_g": [0.02, 0.0, 0.14], "why": []}
+LEVEL = {
+    "level_deg": [0.4, -1.6],
+    "level_sd_deg": [0.05, 0.05],
+    "k": [1.0, 1.0, 1.0],
+    "bias_g": [0.02, 0.0, 0.14],
+    "why": [],
+}
 
 
 def _write(path, doc) -> None:
@@ -32,16 +38,27 @@ def _header(name: str, store: CalStore, **changed) -> dict:
 def test_a_passed_record_is_stored_and_a_failed_one_refused(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
-    store.update(imucal.ACTOR, "a mount", lambda d: d.update({imucal.KEY: {"A": np.eye(3).tolist(), "level_rad": [0.0, 0.0]}}), create=True)
+    store.update(
+        imucal.ACTOR,
+        "a mount",
+        lambda d: d.update({imucal.KEY: {"A": np.eye(3).tolist(), "level_rad": [0.0, 0.0]}}),
+        create=True,
+    )
     _write(paths.imu_dir("lv") / "level.json", LEVEL)
     _header("lv", store)
     _write(paths.board_dir() / "lp" / "latency.json", {"verdict": "PASS", "tau": 0.02, "sd": 0.001, "n": 40})
     assert "base level +0.40° -1.60°" in caladopt.adopt(store, "level", "lv", None, "test")
     assert "20.0" in caladopt.adopt(store, "latency", "lp", None, "test")
     doc = store.read()
-    assert np.allclose(np.degrees(doc[imucal.KEY]["level_rad"]), LEVEL["level_deg"]) and doc[imucal.KEY]["A"] == np.eye(3).tolist()
+    assert (
+        np.allclose(np.degrees(doc[imucal.KEY]["level_rad"]), LEVEL["level_deg"])
+        and doc[imucal.KEY]["A"] == np.eye(3).tolist()
+    )
     assert doc["latency"]["tau_use"] == 0.02
-    _write(paths.board_dir() / "lb" / "latency.json", {"verdict": "PASS", "tau": 0.012, "sd": 0.001, "n": 40, "profile": "ball"})
+    _write(
+        paths.board_dir() / "lb" / "latency.json",
+        {"verdict": "PASS", "tau": 0.012, "sd": 0.001, "n": 40, "profile": "ball"},
+    )
     assert "ball stamp lag 12.0" in caladopt.adopt(store, "latency", "lb", None, "test")
     caladopt.adopt(store, "latency", "lp", None, "test")  # a board measurement leaves the ball's
     doc = store.read()
@@ -57,7 +74,12 @@ def _store(tmp_path, monkeypatch, *, mount: bool = True) -> CalStore:
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
     if mount:
-        store.update(imucal.ACTOR, "a mount", lambda d: d.update({imucal.KEY: {"A": np.eye(3).tolist(), "level_rad": [0.0, 0.0]}}), create=True)
+        store.update(
+            imucal.ACTOR,
+            "a mount",
+            lambda d: d.update({imucal.KEY: {"A": np.eye(3).tolist(), "level_rad": [0.0, 0.0]}}),
+            create=True,
+        )
     else:
         seed_cal(calmodel.validate(GOOD), tmp_path / "calibration.json")
     return store
@@ -65,7 +87,10 @@ def _store(tmp_path, monkeypatch, *, mount: bool = True) -> CalStore:
 
 def test_a_lamp_measurement_that_said_stop_is_refused_though_its_numbers_are_there(tmp_path, monkeypatch):
     store = _store(tmp_path, monkeypatch)
-    _write(paths.board_dir() / "ls" / "latency.json", {"verdict": "STOP: the lamp was not seen", "tau": 0.02, "sd": 0.001, "n": 40})
+    _write(
+        paths.board_dir() / "ls" / "latency.json",
+        {"verdict": "STOP: the lamp was not seen", "tau": 0.02, "sd": 0.001, "n": 40},
+    )
     before = store.read()
     with pytest.raises(ValueError, match="STOP"):
         caladopt.adopt(store, "latency", "ls", None, "test")
@@ -107,7 +132,13 @@ def _identity(gate_pass: bool = True) -> dict:
     """An identity record with the fields adopt stores; its numbers are placeholders, the test is about where r_mm comes from."""
     return {
         "gate": {"pass": gate_pass, "why": [] if gate_pass else ["the gyro fit is loose"]},
-        "gyro": {"A": np.eye(3).tolist(), "k": [1.0, 1.0, 1.0], "bias_dps": [0.0, 0.0, 0.0], "tau_ms": 20.0, "rms_dps": 0.1},
+        "gyro": {
+            "A": np.eye(3).tolist(),
+            "k": [1.0, 1.0, 1.0],
+            "bias_dps": [0.0, 0.0, 0.0],
+            "tau_ms": 20.0,
+            "rms_dps": 0.1,
+        },
         "static": {
             "k": [1.0, 1.0, 1.0],
             "bias_g": [0.0, 0.0, 0.0],

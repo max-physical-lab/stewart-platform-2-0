@@ -93,9 +93,16 @@ class RealSensor:
         self.radius = radius_mm
         self.fault: str | None = None  # the first error (kept)
         self.frames = 0
-        self.lock, self.runs = threading.Lock(), 0  # the holds of runs: with none, only readers look and nobody drives on this view
-        self.lingering: tuple[threading.Timer, Hold] | None = None  # the newest reader's hold, until its timer lets it go
-        self.newest: Frame | None = None  # the newest frame the tick took in, for a reader (`poll` itself is the tick's alone)
+        self.lock, self.runs = (
+            threading.Lock(),
+            0,
+        )  # the holds of runs: with none, only readers look and nobody drives on this view
+        self.lingering: tuple[threading.Timer, Hold] | None = (
+            None  # the newest reader's hold, until its timer lets it go
+        )
+        self.newest: Frame | None = (
+            None  # the newest frame the tick took in, for a reader (`poll` itself is the tick's alone)
+        )
         self.last: float = clock()  # host time of the last frame (or of the open, before the first)
 
     @property
@@ -171,7 +178,9 @@ class RealSensor:
         try:
             frames = self.sensor.update()
         except Exception as e:  # noqa: BLE001 the camera's fault, not the host's: surfaced as `fault`, the tick goes on
-            if isinstance(self.sensor, Holdable) and not self.runs:  # (only readers: let go, so the next read opens anew; no run lost a view)
+            if (
+                isinstance(self.sensor, Holdable) and not self.runs
+            ):  # (only readers: let go, so the next read opens anew; no run lost a view)
                 self.unlinger()
                 return []
             self.fault = f"{type(e).__name__}: {e}"
@@ -200,7 +209,13 @@ class RealSensor:
 
     def report(self) -> dict:
         inner = self.sensor.report() if hasattr(self.sensor, "report") else {}
-        return {**inner, "state": self.state, "fault": self.fault, "frames": self.frames, "age_s": round(self.age(self.clock()), 3)}
+        return {
+            **inner,
+            "state": self.state,
+            "fault": self.fault,
+            "frames": self.frames,
+            "age_s": round(self.age(self.clock()), 3),
+        }
 
     def close(self) -> None:
         self.unlinger()
@@ -224,14 +239,20 @@ def check_spec(spec: str, machine_kind: str) -> None:
 
 def _emu_sensor(spec: str, rig: dict, fd: int, theta: Callable[[], float], clock: Callable[[], float]) -> RealSensor:
     """The emulator's camera on its pipe `fd` (`emu-marks`: the marker rows). Only the emulator's machine loads these modules."""
-    from hw.camera import Camera  # the simulator's camera model (hw/camera.py), on the camera's own path only  # lazy: defers numba
+    from hw.camera import (
+        Camera,
+    )  # the simulator's camera model (hw/camera.py), on the camera's own path only  # lazy: defers numba
 
     cam = Camera(rig)
     if spec == "emu-marks":
-        from host.emu.emumarkcam import EmuMarkCam  # the emulator's marker rows; a real machine never loads it  # lazy: defers cv2/numba
+        from host.emu.emumarkcam import (
+            EmuMarkCam,
+        )  # the emulator's marker rows; a real machine never loads it  # lazy: defers cv2/numba
 
         return RealSensor(EmuMarkCam(fd, cam, theta, clock), cam, clock)
-    from host.emu.emucam import EmuCam  # the simulator's camera pipe reader; a real machine never loads it  # lazy: defers numba
+    from host.emu.emucam import (
+        EmuCam,
+    )  # the simulator's camera pipe reader; a real machine never loads it  # lazy: defers numba
 
     return RealSensor(EmuCam(fd, cam, theta, clock), cam, clock)
 
@@ -257,9 +278,13 @@ def open_sensor(
         if fd is None or theta is None:
             raise ValueError(f"camera {spec}: needs the emulator's pipe (fd) and the host's clock theta")
         return _emu_sensor(spec, rig, fd, theta, clock)
-    from hw.camera import Camera  # the simulator's camera model (hw/camera.py), on the camera's own path only  # lazy: defers numba
+    from hw.camera import (
+        Camera,
+    )  # the simulator's camera model (hw/camera.py), on the camera's own path only  # lazy: defers numba
 
-    from vision import cli  # a video or UVC source loads OpenCV; a camera-less session does not  # lazy: defers cv2/numba
+    from vision import (
+        cli,
+    )  # a video or UVC source loads OpenCV; a camera-less session does not  # lazy: defers cv2/numba
 
     cam, px_map = Camera(rig), None
     if applied is not None:
@@ -268,7 +293,13 @@ def open_sensor(
             to_model = applied.pixel_map(cam)
             px_map = lambda px: to_model(px).reshape(-1)  # (one pixel in, one out)
     gate = {} if ball_radius_mm is None else cli.ball_gate(cam, ball_radius_mm)
-    lag = (Applied() if applied is None else applied).ball_latency  # exposure -> the frame at the host, at the ball profile (#783, #1056)
-    lazy = cli.parse(spec)[0] == "camd"  # (camd keeps its camera at 120 fps for as long as the host is subscribed: only a ball run subscribes, #550)
-    sensor = cli.sensor(spec, cam, clock=clock, px_map=px_map, lazy=lazy, **{**gate, "stamp_lag": lag, **(options or {})})
+    lag = (
+        Applied() if applied is None else applied
+    ).ball_latency  # exposure -> the frame at the host, at the ball profile (#783, #1056)
+    lazy = (
+        cli.parse(spec)[0] == "camd"
+    )  # (camd keeps its camera at 120 fps for as long as the host is subscribed: only a ball run subscribes, #550)
+    sensor = cli.sensor(
+        spec, cam, clock=clock, px_map=px_map, lazy=lazy, **{**gate, "stamp_lag": lag, **(options or {})}
+    )
     return RealSensor(sensor, cam, clock, ball_radius_mm or BALL_MM)

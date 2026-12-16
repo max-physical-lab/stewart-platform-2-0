@@ -16,13 +16,21 @@ def test_a_plate_that_arrives_and_stays_has_reach_settle_and_lateness():
     pose = _z(*[min(10.0, 20 * x) for x in t])  # 20 mm/s up to the target, there from 0.5 s
     s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, planned_s=0.4)
     assert s["reach_s"] == 0.5 and s["settle_s"] == 0.5  # (0.4 s is 8 mm: 2 mm off; 0.5 s is on it)
-    assert s["late_s"] == 0.1 and s["planned_s"] == 0.4 and s["final_mm"] == 0.0 and s["secs"] == 1.0 and s["samples"] == 11
+    assert (
+        s["late_s"] == 0.1
+        and s["planned_s"] == 0.4
+        and s["final_mm"] == 0.0
+        and s["secs"] == 1.0
+        and s["samples"] == 11
+    )
     assert s["tol"] == {"mm": tracking.MOVE_TOL_MM, "deg": tracking.MOVE_TOL_DEG}
 
 
 def test_an_overshoot_reaches_early_and_settles_late():
     t = [i / 10 for i in range(11)]
-    pose = _z(0, 2, 4, 6, 8, 10, 12, 11.5, 10.5, 10, 10)  # on the target at 0.5 s, out again at 0.6 s, back inside at 0.8 s
+    pose = _z(
+        0, 2, 4, 6, 8, 10, 12, 11.5, 10.5, 10, 10
+    )  # on the target at 0.5 s, out again at 0.6 s, back inside at 0.8 s
     s = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0)
     assert s["reach_s"] == 0.5 and s["settle_s"] == 0.8  # (8 mm is 2 mm off; the 1 mm band is first entered at 0.5 s)
     assert s["late_s"] is None  # (no plan to be late against)
@@ -72,7 +80,9 @@ def test_lateness_is_measured_from_the_settle_not_from_the_first_reach():
 
 def test_the_one_arrival_rule_is_inclusive_in_both_axes_and_takes_arrays():
     assert tracking.arrived(tracking.MOVE_TOL_MM, tracking.MOVE_TOL_DEG)
-    assert not tracking.arrived(tracking.MOVE_TOL_MM + 0.01, 0.0) and not tracking.arrived(0.0, tracking.MOVE_TOL_DEG + 0.01)
+    assert not tracking.arrived(tracking.MOVE_TOL_MM + 0.01, 0.0) and not tracking.arrived(
+        0.0, tracking.MOVE_TOL_DEG + 0.01
+    )
     assert tracking.arrived(np.array([0.0, 2.0]), np.array([0.0, 0.0])).tolist() == [True, False]
     assert tracking.residual([0, 0, 3, 0, 4, 0], [0, 0, 0, 0, 0, 0]) == (3.0, 4.0)
 
@@ -90,7 +100,9 @@ def test_the_worst_tracking_error_says_when_it_was_from_the_window_start():
     t = [1.0, 1.5, 2.0]
     pose = [[0] * 6, [3, 4, 0, 0, 0, 0], [0] * 6]
     assert tracking.score(t, pose, [[0] * 6] * 3)["track_mm"]["at_s"] == 0.5
-    assert tracking.score(t, pose, [[0] * 6] * 3, start=1.5, end=2.0)["track_mm"]["at_s"] == 0.0  # (from the stretch's own start)
+    assert (
+        tracking.score(t, pose, [[0] * 6] * 3, start=1.5, end=2.0)["track_mm"]["at_s"] == 0.0
+    )  # (from the stretch's own start)
     assert tracking.score(t, pose, [[0] * 6] * 3, t_cmd=1.25)["track_mm"]["at_s"] == 0.25
     ball = tracking.ball_score([(0.0, 0, 0), (0.05, 3, 4), (0.1, 0, 0)], 0.1, 20.0)
     assert ball["track_mm"]["at_s"] == 0.05
@@ -106,14 +118,19 @@ def test_each_legs_own_read_age_is_in_the_read_block_and_a_never_read_leg_is_nul
     assert s["read"]["legs_ms"][2] is None and len(s["read"]["legs_ms"]) == 6
     assert s["read"]["oldest_legs"] == [1]  # (legs are numbered 0-5 everywhere an agent reads them)
     tie = np.array([[0.01, 0.01, 0.0, 0.0, 0.0, 0.0]] * 3)
-    assert tracking.score(t, pose, pose, age=tie.max(axis=1), fresh_s=0.1, age_legs=tie)["read"]["oldest_legs"] == [0, 1]
+    assert tracking.score(t, pose, pose, age=tie.max(axis=1), fresh_s=0.1, age_legs=tie)["read"]["oldest_legs"] == [
+        0,
+        1,
+    ]
 
 
 def test_the_oldest_read_says_when_it_was():
     t = [0.0, 0.1, 0.2, 0.3]
     pose = [[0] * 6] * 4
     s = tracking.score(t, pose, pose, age=[0.01, 0.2, np.nan, 0.05], fresh_s=0.1)
-    assert s["read"]["age_ms"]["max"] == 200.0 and s["read"]["age_ms"]["at_s"] == 0.1  # (a NaN sample, a leg not read yet, is not the oldest)
+    assert (
+        s["read"]["age_ms"]["max"] == 200.0 and s["read"]["age_ms"]["at_s"] == 0.1
+    )  # (a NaN sample, a leg not read yet, is not the oldest)
 
 
 def test_the_oldest_reads_time_is_from_the_windows_start_and_skips_reads_not_there_yet():
@@ -143,7 +160,9 @@ def test_the_step_score_reads_each_target_change():
     s = _steps(x, T)
     assert s["n"] == 1 and s["settled"] == 1, s
     e = s["each"][0]
-    assert e["d_mm"] == 40.0 and 0.3 <= e["reach_s"] <= 0.55 and e["settle_s"] == e["reach_s"] and e["overshoot_mm"] == 4.0, e
+    assert (
+        e["d_mm"] == 40.0 and 0.3 <= e["reach_s"] <= 0.55 and e["settle_s"] == e["reach_s"] and e["overshoot_mm"] == 4.0
+    ), e
     assert e["exits"] == 0 and e["final_mm"] == 0.0 and s["tol_mm"] == tracking.STEP_TOL_MM
 
 
@@ -159,13 +178,25 @@ def test_a_step_that_ends_outside_the_band_has_no_settle_time():
     x[T > 3.0] = 60.0
     s = _steps(x, T)
     e = s["each"][0]
-    assert e["settle_s"] is None and e["reach_s"] is not None and e["exits"] == 1 and s["settled"] == 0 and s["settle_s"] is None, s
+    assert (
+        e["settle_s"] is None
+        and e["reach_s"] is not None
+        and e["exits"] == 1
+        and s["settled"] == 0
+        and s["settle_s"] is None
+    ), s
 
 
 def test_a_step_is_a_change_of_at_least_step_min_mm():
     assert _steps(_arrives(20.0), T, ((0.0, 0.0), (1.0, 20.0)))["n"] == 1  # (20 mm is a step)
     none = _steps(_arrives(10.0), T, ((0.0, 0.0), (1.0, 10.0)))  # (10 mm is the law's own noise)
-    assert none["n"] == 0 and none["each"] == [] and none["settled"] == 0 and none["settle_s"] is None and none["overshoot_mm"] is None, none
+    assert (
+        none["n"] == 0
+        and none["each"] == []
+        and none["settled"] == 0
+        and none["settle_s"] is None
+        and none["overshoot_mm"] is None
+    ), none
 
 
 def test_the_seeds_are_pooled_by_the_same_totals_and_a_run_with_no_step_pools():
@@ -206,7 +237,9 @@ def test_a_window_that_ends_on_stale_reads_says_how_much_it_left_out():
     assert s["secs"] == 1.0 and s["samples"] == 7 and s["left_out"] == 4 and s["tail_s"] == 0.4
     whole = tracking.score(t, pose, pose, target=[0, 0, 10, 0, 0, 0], t_cmd=0.0, age=np.full(11, 0.01), fresh_s=0.1)
     assert whole["left_out"] == 0 and whole["tail_s"] == 0.0
-    assert "left_out" not in tracking.score(t, pose, pose, t_cmd=0.0)  # (no ages given: nothing was judged, nothing left out)
+    assert "left_out" not in tracking.score(
+        t, pose, pose, t_cmd=0.0
+    )  # (no ages given: nothing was judged, nothing left out)
 
 
 def test_a_read_exactly_at_the_limit_is_still_fresh():

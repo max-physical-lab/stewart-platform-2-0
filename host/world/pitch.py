@@ -51,7 +51,9 @@ SPIN_UI = math.floor(
 )  # rev/s: SPIN_MAX in rev/s (159), rounded down so its end stays inside; a ping-pong loop (~150 rev/s) is in reach
 TIME_MAX = 10.0  # s to the aim
 TIME_UI = 5  # s: the time slider's top (a UI range under TIME_MAX: a shot slower than this is set by speed or apex)
-ELEV_UI = 89  # deg: the elevation slider's ±end (a UI range under the host's ±90: a vertical throw has no reach to aim with)
+ELEV_UI = (
+    89  # deg: the elevation slider's ±end (a UI range under the host's ±90: a vertical throw has no reach to aim with)
+)
 SLIDER_MAX = 20000  # mm: the height and distance sliders' top, the drops20 envelope's top (a UI range under HEIGHT_MAX and REACH)
 DROP_MIN = 10  # mm: the lowest drop the page offers: the height slider's floor and the drop envelopes' floor
 AIM_ROLL = 0.6  # the die's aims land within this share of the plate's radius (a UI choice: the aim stays on the plate)
@@ -155,7 +157,11 @@ def release(plant, msg: dict) -> tuple[Release, dict | None]:
     if "aim" in msg:
         return _aimed(plant, msg)
     if any(k in msg for k in ("xy", "height", "v")):  # a drop as Balance's are given
-        xy, h, v = _vec(msg, "xy", 2, [0.0, 0.0]), _scalar(msg, "height", 0.0, HEIGHT_MAX, "mm", PLAIN[1]), _vec(msg, "v", 2, [0.0, 0.0])
+        xy, h, v = (
+            _vec(msg, "xy", 2, [0.0, 0.0]),
+            _scalar(msg, "height", 0.0, HEIGHT_MAX, "mm", PLAIN[1]),
+            _vec(msg, "v", 2, [0.0, 0.0]),
+        )
         R, o, top, _, r = plate(plant)
         p = R @ np.array([*xy, top + r + h]) + o
         return _bounded(plant, Release(p, np.array([*v, 0.0]), np.zeros(3))), None
@@ -194,7 +200,17 @@ def _aimed(plant, msg) -> tuple[Release, dict]:
     arc = msg.get("arc", "low")
     if arc not in ("low", "high"):
         raise ValueError(f"throw: arc {arc!r}: low or high")
-    v, miss = launch.solve(H * MM, T * MM, mode, value, plant.ball, spin=spin if spin.any() else None, azimuth=az, high=arc == "high", v_max=SPEED_MAX * MM)
+    v, miss = launch.solve(
+        H * MM,
+        T * MM,
+        mode,
+        value,
+        plant.ball,
+        spin=spin if spin.any() else None,
+        azimuth=az,
+        high=arc == "high",
+        v_max=SPEED_MAX * MM,
+    )
     return _bounded(plant, Release(H, v / MM, spin)), {"xy": xy.tolist(), "miss": miss / MM}
 
 
@@ -204,7 +220,13 @@ def verified(plant, rel: Release) -> bool:
     local = R.T @ (rel.p - o)  # where, in the plate's frame; how it moves, in the world's (as place_ball's)
     h = local[2] - top - r
     lo, hi = DROP["height"]
-    return bool(np.hypot(*local[:2]) <= DROP["r"] and lo <= h <= hi and np.abs(rel.v[:2]).max() <= DROP_V and abs(rel.v[2]) < 1e-6 and not rel.spin.any())
+    return bool(
+        np.hypot(*local[:2]) <= DROP["r"]
+        and lo <= h <= hi
+        and np.abs(rel.v[:2]).max() <= DROP_V
+        and abs(rel.v[2]) < 1e-6
+        and not rel.spin.any()
+    )
 
 
 def describe(plant, rel: Release, aim: dict | None) -> dict:
@@ -213,7 +235,15 @@ def describe(plant, rel: Release, aim: dict | None) -> dict:
     top (`landing` {t, xy plate mm, v world mm/s, onPlate} | null)."""
     R, o, top, radius, r = plate(plant)
     z_land = touching(plant, aim["xy"] if aim else (0, 0))[2] * MM
-    t, p, v = fly(rel.p * MM, rel.v * MM, plant.ball, dt=ARC_DT, t_max=ARC_T, z_stop=plant.table + plant.ball.radius, spin=rel.spin if rel.spin.any() else None)
+    t, p, v = fly(
+        rel.p * MM,
+        rel.v * MM,
+        plant.ball,
+        dt=ARC_DT,
+        t_max=ARC_T,
+        z_stop=plant.table + plant.ball.radius,
+        spin=rel.spin if rel.spin.any() else None,
+    )
     rows = list(range(0, len(t), ARC_EVERY)) + ([len(t) - 1] if (len(t) - 1) % ARC_EVERY else [])
     arc = [[round(float(t[k]), 4), *np.round(p[k, 0] / MM, 1).tolist()] for k in rows]
     c = crossing(t, p, v, z_land)

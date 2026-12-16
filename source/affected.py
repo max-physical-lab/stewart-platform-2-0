@@ -84,7 +84,11 @@ def files() -> frozenset[str]:
 def _strings(tree: ast.AST) -> list[str]:
     """String constants, docstrings and bare string statements left out (prose, not reads)."""
     prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
-    return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose]
+    return [
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose
+    ]
 
 
 def _text(f: str) -> str | None:
@@ -143,7 +147,9 @@ def _names(tree: ast.Module) -> set[str]:
 
 def declared(tree: ast.Module) -> tuple[str, ...]:
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SELECTED_BY" for t in node.targets):
+        if isinstance(node, ast.Assign) and any(
+            isinstance(t, ast.Name) and t.id == "SELECTED_BY" for t in node.targets
+        ):
             return tuple(ast.literal_eval(node.value))
     return ()
 
@@ -249,12 +255,16 @@ def _dep_impact(base: str, touched: set[str], tests: list[str], why: bool) -> tu
 
 def _near(t: str, touched: set[str], takes: set[str], ix, fx, memo) -> dict[str, int]:
     """The changed files test `t` is near, with its distance to each (1 for a named glob or a conftest fixture it takes)."""
-    tree = ast.parse((ROOT / t).read_text())  # one parse per test: deps, the declared globs and the fixture names all read it
+    tree = ast.parse(
+        (ROOT / t).read_text()
+    )  # one parse per test: deps, the declared globs and the fixture names all read it
     dist = deps(t, tree, ix, fx, memo)
     near = {f: dist[f] for f in touched if f in dist}
     decl = declared(tree)
     near |= {f: 1 for f in touched for g in decl if fnmatch.fnmatch(f, g)}
-    if takes & _names(tree):  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
+    if takes & _names(
+        tree
+    ):  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
         near[GLOBAL[0]] = 1
     return near
 
@@ -287,7 +297,10 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
         if why:
             print(f"  {d}  {t}  <- {', '.join(sorted(near, key=near.__getitem__)[:3])}", file=sys.stderr)
     if why:
-        print(f"{len(out)} test files within {depth} of {len(touched)} changed files; {deeper} more deeper", file=sys.stderr)
+        print(
+            f"{len(out)} test files within {depth} of {len(touched)} changed files; {deeper} more deeper",
+            file=sys.stderr,
+        )
     return sorted({*out, *smoke})
 
 
@@ -298,7 +311,10 @@ def heavy(tests: list[str]) -> bool:
     ix = Index(files())
     fx = fixtures(ix)
     for t in tests:
-        seen, todo = set(), [t, *(f for n in _names(ast.parse((ROOT / t).read_text())) for f in fx.get(n, ()) if f.endswith(".py"))]
+        seen, todo = (
+            set(),
+            [t, *(f for n in _names(ast.parse((ROOT / t).read_text())) for f in fx.get(n, ()) if f.endswith(".py"))],
+        )
         while todo:
             if (f := todo.pop()) not in seen and (text := _text(f)) is not None:
                 seen.add(f)
@@ -319,7 +335,9 @@ def c_units(base: str, extra=()) -> bool:
 def main(argv: list[str]) -> None:
     if argv == ["--stamp"]:
         return stamp()
-    if argv[:1] == ["--heavy"]:  # tri-state for tools/test-changed.sh: 0 a machine model is loaded, 1 none is, 2 an error (the gate fails)
+    if argv[:1] == [
+        "--heavy"
+    ]:  # tri-state for tools/test-changed.sh: 0 a machine model is loaded, 1 none is, 2 an error (the gate fails)
         try:
             picked = heavy(argv[1:])
         except Exception as e:  # noqa: BLE001 printed on stderr; exit 2 makes the gate fail, never reads as light
@@ -327,13 +345,19 @@ def main(argv: list[str]) -> None:
             sys.exit(2)
         sys.exit(0 if picked else 1)
     p = argparse.ArgumentParser(prog="python -m source.affected")
-    p.add_argument("base", nargs="?", help="a ref (diff to the working tree) or a..b; default: merge-base with origin/main")
+    p.add_argument(
+        "base", nargs="?", help="a ref (diff to the working tree) or a..b; default: merge-base with origin/main"
+    )
     p.add_argument("paths", nargs="*", help="files to count as changed too (a rebuilt web/assets/rig.json)")
     p.add_argument("--depth", type=int, default=DEPTH, help=f"how far from a change (default {DEPTH}; -1: any)")
     p.add_argument("--why", action="store_true", help="each file's distance and the change it reaches (stderr)")
-    p.add_argument("--c-units", action="store_true", help="exit 0 when the G474 C unit tests are selected (no pytest files)")
+    p.add_argument(
+        "--c-units", action="store_true", help="exit 0 when the G474 C unit tests are selected (no pytest files)"
+    )
     a = p.parse_args(argv)
-    if a.c_units:  # tri-state for tools/test-changed.sh: 0 selected, 1 not selected, 2 an error (the gate fails, never skips)
+    if (
+        a.c_units
+    ):  # tri-state for tools/test-changed.sh: 0 selected, 1 not selected, 2 an error (the gate fails, never skips)
         try:
             base = a.base or git("merge-base", "HEAD", "origin/main").strip()
             picked = c_units(base, a.paths)

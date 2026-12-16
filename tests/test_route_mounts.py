@@ -37,7 +37,9 @@ def test_the_simulated_server_serves_exactly_its_table():
 
 
 def test_simulate_is_mounted_for_every_kind():
-    assert "simulate" in routetable.mounts("emu") and "simulate" in routetable.mounts("real")  # (the real hub's predicts only: test_real_hub_routes)
+    assert "simulate" in routetable.mounts("emu") and "simulate" in routetable.mounts(
+        "real"
+    )  # (the real hub's predicts only: test_real_hub_routes)
 
 
 def test_every_mount_name_has_a_factory_and_every_factory_is_named():
@@ -61,7 +63,9 @@ def test_the_api_serves_each_table_method_and_no_other(kind):
 
 def test_a_method_the_table_drops_is_not_served(monkeypatch):
     """The table is the one list of methods: dropping POST from /api/place in it must fail the mount, not leave the POST served."""
-    dropped = tuple(dataclasses.replace(r, methods=("GET",)) if r.path == "/api/place" else r for r in routetable.ROUTES)
+    dropped = tuple(
+        dataclasses.replace(r, methods=("GET",)) if r.path == "/api/place" else r for r in routetable.ROUTES
+    )
     monkeypatch.setattr(routetable, "ROUTES", dropped)
     with pytest.raises(RuntimeError, match="place"):
         server.make_app()

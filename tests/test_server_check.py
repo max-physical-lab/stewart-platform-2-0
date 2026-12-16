@@ -34,8 +34,12 @@ def state(monkeypatch, tmp_path):
         raise AssertionError("the check opened a serial port")
 
     monkeypatch.setattr(linkio.SerialTransport, "__init__", no_port)
-    monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
-    monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: None)  # the push gate's checks are the build's: these tests judge the rest
+    monkeypatch.setattr(
+        provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"]
+    )
+    monkeypatch.setattr(
+        assetsfresh, "stale", lambda xml=None: None
+    )  # the push gate's checks are the build's: these tests judge the rest
     return tmp_path
 
 
@@ -88,9 +92,13 @@ def test_check_refuses_an_unknown_rig(monkeypatch):
 
 
 def test_check_reports_stale_assets(monkeypatch):
-    monkeypatch.setattr(provenance, "report", lambda path=None: ["motion_space.json  stale: rig.json abc (space; `npm run space`)"])
+    monkeypatch.setattr(
+        provenance, "report", lambda path=None: ["motion_space.json  stale: rig.json abc (space; `npm run space`)"]
+    )
     r = preflight.check(machsel.parse("emu"))
-    assert not r["ok"] and r["problems"] == ["stale asset: motion_space.json  stale: rig.json abc (space; `npm run space`) (deploy with --build-assets)"]
+    assert not r["ok"] and r["problems"] == [
+        "stale asset: motion_space.json  stale: rig.json abc (space; `npm run space`) (deploy with --build-assets)"
+    ]
 
 
 def test_check_reports_an_unwritable_state_dir(monkeypatch, tmp_path):
@@ -103,7 +111,11 @@ def test_check_reports_an_unwritable_state_dir(monkeypatch, tmp_path):
 def test_cli_exit_status(state):
     """The command line: real with no calibration exits 1 and prints the JSON (no port: /dev/null is never opened)."""
     out = subprocess.run(
-        [sys.executable, "-m", "host.server", "--check", "--machine", "real:/dev/null"], cwd=paths.ROOT, capture_output=True, text=True, timeout=120
+        [sys.executable, "-m", "host.server", "--check", "--machine", "real:/dev/null"],
+        cwd=paths.ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     assert out.returncode == 1, out.stderr[-800:]
     r = json.loads(out.stdout)

@@ -131,7 +131,9 @@ class Drift:
         self.body = np.array(
             [(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6) for s in collider.slot]
         )  # (leg, body crank … mount), or (−1, ·): the frame, the plate
-        self.group = np.unique(collider.slot, return_inverse=True)[1].ravel()  # a slot's parts: one placement, one ratio
+        self.group = np.unique(collider.slot, return_inverse=True)[
+            1
+        ].ravel()  # a slot's parts: one placement, one ratio
 
     def lane(self) -> Drift:
         """The same certificates for a thread of its own: what `at_ball` sets (the ball's states, pads, ratios) is its own, and so is the hull
@@ -188,13 +190,17 @@ class Drift:
         first leaf pair short of base gives its bound, its nodes into leaf)."""
         R, t = self.rel(i, k)
         leaf = np.empty(2, np.int64) if leaf is None else leaf
-        return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early, self._rr(i, k), int(self.nodes[k]), leaf)
+        return nbtree.least(
+            *self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early, self._rr(i, k), int(self.nodes[k]), leaf
+        )
 
     def witness(self, i, k, base: float, leaf) -> bool:
         """Whether leaf (k's node, i's: a pair least once stopped at) shows the
         trees short of base here (nbtree.witness): least(early) < base then."""
         R, t = self.rel(i, k)
-        return nbtree.witness(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), self._rr(i, k), int(leaf[0]), int(leaf[1]))
+        return nbtree.witness(
+            *self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), self._rr(i, k), int(leaf[0]), int(leaf[1])
+        )
 
     def least_later(self, i, k, base: float):
         """The trees' bound over all their leaf pairs (nbtree.need) for this ball, computed when called

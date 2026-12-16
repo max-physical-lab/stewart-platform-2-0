@@ -126,17 +126,36 @@ class Batch:
         pr._among(key)
         m, limits = space.margin, space.limits
         self.limits = (limits._rows, bool(space.partners and limits.extra))
-        self.parts = (np.asarray(C.slot, np.int64), D.body[:, 0].astype(np.int64), D.body[:, 1].astype(np.int64), D.c_whole, D.r_whole, D.group, C.corners)
+        self.parts = (
+            np.asarray(C.slot, np.int64),
+            D.body[:, 0].astype(np.int64),
+            D.body[:, 1].astype(np.int64),
+            D.c_whole,
+            D.r_whole,
+            D.group,
+            C.corners,
+        )
         self.pairs = (C.I, C.K, C.bases(m), float(collide.on_meshes(m) / 2))
         self.draft = (D.cH, D.coff, D.pc, D.pr, D.pn, D.cT, D.cnodes, D.eps)
-        self.broad, self.certs, self.graph, self.placement = pr._groups[key].args, tuple(pr.tables.args), D.cgraph, C.placement
+        self.broad, self.certs, self.graph, self.placement = (
+            pr._groups[key].args,
+            tuple(pr.tables.args),
+            D.cgraph,
+            C.placement,
+        )
 
     @classmethod
     def of(cls, space) -> Batch | None:
         """The batch of an engine's space, or None where the one-pose path is the only one (no meshes, no error ball, a design variant, bolted mounts in contact)."""
         if space not in cls._of:
             c = space.collider
-            ok = c is not None and space.err is not None and space.limits is not None and not c._moved and not space.prober.bolted_hit(space.margin)
+            ok = (
+                c is not None
+                and space.err is not None
+                and space.limits is not None
+                and not c._moved
+                and not space.prober.bolted_hit(space.margin)
+            )
             cls._of[space] = cls(space) if ok else None
         return cls._of[space]
 
@@ -146,16 +165,30 @@ class Batch:
         a second thread writing the same stack crashed the process."""
         g, tables = self.graph, self.certs
         certs = (*tables[:-4], *(np.empty_like(a) for a in tables[-4:]))
-        graph = (g.ptr, g.idx, g.ok, g.hm, np.zeros(len(g.seen), np.int64), np.empty(len(g.stack), np.int64), np.zeros(1, np.int64))
+        graph = (
+            g.ptr,
+            g.idx,
+            g.ok,
+            g.hm,
+            np.zeros(len(g.seen), np.int64),
+            np.empty(len(g.stack), np.int64),
+            np.zeros(1, np.int64),
+        )
         return certs, graph
 
-    def flags(self, pose: NDArray[np.float64], q: NDArray[np.float64], Rp: NDArray[np.float64], tp: NDArray[np.float64]) -> NDArray[np.bool_]:
+    def flags(
+        self, pose: NDArray[np.float64], q: NDArray[np.float64], Rp: NDArray[np.float64], tp: NDArray[np.float64]
+    ) -> NDArray[np.bool_]:
         """Which of `pose` (n×6, solved: joints q n×6×6, plate Rp n×3×3, tp n×3) the batch does not pass, at this engine's error ball."""
         P = self.P0
         n = len(pose)
         with np.errstate(all="ignore"):  # a flagged pose's junk: not judged
             k = errbatch.kinematic(P, pose, q, Rp, tp, self.err)
-            Rb, tb = self.placement.ball_states(Ball(P, k["qb"].reshape(-1, 6, 6), (k["Tb"][0].reshape(-1, 3, 3), k["Tb"][1].reshape(-1, 3)), None, None))
+            Rb, tb = self.placement.ball_states(
+                Ball(
+                    P, k["qb"].reshape(-1, 6, 6), (k["Tb"][0].reshape(-1, 3, 3), k["Tb"][1].reshape(-1, 3)), None, None
+                )
+            )
             Rs, ts = self.placement.ball_states(Ball(P, q, (Rp, tp), None, None))
         flag, out = k["flag"], np.empty(n, np.int64)
         certs, graph = self.scratch()

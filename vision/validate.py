@@ -63,7 +63,14 @@ def scene(cam: Camera, c: Case) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def evaluate(
-    cam: Camera, cases: list[Case], im: synth.Imaging, spec: DetectorSpec, radius: float = 20.0, seeds: int = 2, decoys: bool = False, track: bool = False
+    cam: Camera,
+    cases: list[Case],
+    im: synth.Imaging,
+    spec: DetectorSpec,
+    radius: float = 20.0,
+    seeds: int = 2,
+    decoys: bool = False,
+    track: bool = False,
 ) -> Result:
     """Each case drawn `seeds` times with fresh noise. `track`: detected from a prior 2 px / 3 % off the truth."""
     det = Detector(spec, cam.f, (cam.cx, cam.cy))
@@ -103,9 +110,7 @@ def row(label: str, r: Result) -> str:
     )
 
 
-HEAD = (
-    "| {} | frames | miss | outlier | px bias u / v | px rms | d bias | d rms | px rms / 0.6 | conf | CPU ms |\n|---|---|---|---|---|---|---|---|---|---|---|"
-)
+HEAD = "| {} | frames | miss | outlier | px bias u / v | px rms | d bias | d rms | px rms / 0.6 | conf | CPU ms |\n|---|---|---|---|---|---|---|---|---|---|---|"
 
 
 def grid(heights, span=80.0, k=3, pose=(0, 0, 0, 0, 0, 0), vel=(0.0, 0.0, 0.0)) -> list[Case]:
@@ -125,23 +130,40 @@ def tables(cam: Camera, quick: bool) -> dict[str, list[tuple[str, Result]]]:
     out["read noise (gray levels rms of 255; shot noise 0.5·level on top)"] = [
         (f"{s:g}", evaluate(cam, mid, replace(base, read_noise=s), spec, seeds=seeds)) for s in (1, 2, 4, 8, 16)
     ]
-    out["lens blur (PSF sigma px)"] = [(f"{s:g}", evaluate(cam, mid, replace(base, blur_px=s), spec, seeds=seeds)) for s in (0.4, 0.7, 1.0, 1.5, 2.5)]
-    out["motion blur (the ball moves L px over the exposure: L = v·exposure·f/distance; 300 mm above the plate, 2 ms)"] = [
-        (f"L = {b:g} px (v = {b * 0.281:.2f} m/s)", evaluate(cam, grid([300], span=60, k=3, vel=(b * 281.0, 0, 0)), base, spec, seeds=seeds))
+    out["lens blur (PSF sigma px)"] = [
+        (f"{s:g}", evaluate(cam, mid, replace(base, blur_px=s), spec, seeds=seeds)) for s in (0.4, 0.7, 1.0, 1.5, 2.5)
+    ]
+    out[
+        "motion blur (the ball moves L px over the exposure: L = v·exposure·f/distance; 300 mm above the plate, 2 ms)"
+    ] = [
+        (
+            f"L = {b:g} px (v = {b * 0.281:.2f} m/s)",
+            evaluate(cam, grid([300], span=60, k=3, vel=(b * 281.0, 0, 0)), base, spec, seeds=seeds),
+        )
         for b in (0, 2, 4, 8, 16)
     ]
     out["ball size (radius mm: ping-pong 20, golf 21.3, tennis 33.5), 3×3 at 150 mm"] = [
-        (name, evaluate(cam, grid([150], k=k), base, spec, radius=b.radius_mm, seeds=seeds)) for name, b in BALLS.items()
+        (name, evaluate(cam, grid([150], k=k), base, spec, radius=b.radius_mm, seeds=seeds))
+        for name, b in BALLS.items()
     ]
-    tilt = [Case((float(a), float(b)), h, (0, 0, 7, 6.0, -5.0, 10.0)) for h in (30, 300) for a in (-60, 0, 60) for b in (-60, 60)]
+    tilt = [
+        Case((float(a), float(b)), h, (0, 0, 7, 6.0, -5.0, 10.0))
+        for h in (30, 300)
+        for a in (-60, 0, 60)
+        for b in (-60, 60)
+    ]
     out["plate tilted (6°, −5°, yaw 10°, z +7)"] = [("tilted", evaluate(cam, tilt, base, spec, seeds=seeds))]
     on = [Case((float(a), float(b)), 20.0) for a in (-80, -40, 0, 40, 80) for b in (-40, 0, 40)]
     out["ball over a printed marker (centered on it, 20 mm above the plate)"] = [
         ("bright", evaluate(cam, on, base, spec, seeds=seeds)),
-        ("dark + decoys", evaluate(cam, on, replace(base, polarity="dark"), replace(spec, polarity="dark"), seeds=seeds, decoys=True)),
+        (
+            "dark + decoys",
+            evaluate(cam, on, replace(base, polarity="dark"), replace(spec, polarity="dark"), seeds=seeds, decoys=True),
+        ),
     ]
     out["acquire vs track (prior 2 px off), default imaging, 3×3 at 100 and 800 mm"] = [
-        (name, evaluate(cam, grid([100, 800], k=k), base, spec, seeds=seeds, track=t)) for name, t in (("acquire", False), ("track", True))
+        (name, evaluate(cam, grid([100, 800], k=k), base, spec, seeds=seeds, track=t))
+        for name, t in (("acquire", False), ("track", True))
     ]
     return out
 
@@ -156,7 +178,14 @@ def main() -> None:
     for title, rows in res.items():
         print(f"\n**{title}**\n\n" + HEAD.format("") + "\n" + "\n".join(row(lab, r) for lab, r in rows))
     if a.out:
-        a.out.write_text(json.dumps({t: {lab: {"n": r.n, "miss": r.miss, "wrong": r.wrong, "e": r.e} for lab, r in rows} for t, rows in res.items()}))
+        a.out.write_text(
+            json.dumps(
+                {
+                    t: {lab: {"n": r.n, "miss": r.miss, "wrong": r.wrong, "e": r.e} for lab, r in rows}
+                    for t, rows in res.items()
+                }
+            )
+        )
 
 
 if __name__ == "__main__":

@@ -41,7 +41,11 @@ def test_a_sample_is_placed_as_the_ik_places_a_closed_pose(walker, motion_space_
         P.reset()
         r = P.solve(pose)
         a, b = walker.state(pose, r.q[:, :3], P.home_q), walker.placement.pose_state(r)
-        assert np.abs(a.R - b.R).max() < 1e-12 and np.abs(a.t - b.t).max() < 1e-9 and np.abs(a.leg_q - b.leg_q).max() < 1e-9
+        assert (
+            np.abs(a.R - b.R).max() < 1e-12
+            and np.abs(a.t - b.t).max() < 1e-9
+            and np.abs(a.leg_q - b.leg_q).max() < 1e-9
+        )
 
 
 HIT = {
@@ -81,7 +85,11 @@ def test_a_run_stops_where_the_model_let_parts_pass(walker, motion_space_json, h
     finally:
         walker.C.check = check
     assert len(out) == n
-    want = HIT[hit] if HIT[hit]["kind"] == "joint" else {**{k: HIT[hit][k] for k in "ab"}, "kind": "cross-leg", "d": HIT[hit].get("d", 0.0)}
+    want = (
+        HIT[hit]
+        if HIT[hit]["kind"] == "joint"
+        else {**{k: HIT[hit][k] for k in "ab"}, "kind": "cross-leg", "d": HIT[hit].get("d", 0.0)}
+    )
     assert want in out[1]["hits"]
 
 

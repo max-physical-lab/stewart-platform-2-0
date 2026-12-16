@@ -84,7 +84,9 @@ def idle_after(start_s: float) -> float:
 
 def children() -> dict[int, str]:
     """The live children of this process's workers: pid -> factory (host/tools/footprint.py names each process by it)."""
-    return {w.proc.pid: w.factory for w in list(LIVE) if w.proc is not None and w.proc.pid is not None and w.proc.is_alive()}
+    return {
+        w.proc.pid: w.factory for w in list(LIVE) if w.proc is not None and w.proc.pid is not None and w.proc.is_alive()
+    }
 
 
 class CallFuture(Future[Any]):
@@ -94,7 +96,9 @@ class CallFuture(Future[Any]):
 
     def __init__(self) -> None:
         super().__init__()
-        self.heard = time.monotonic()  # the worker's last word (a build ready, a start, a progress or an answer of any call) while this one waits
+        self.heard = (
+            time.monotonic()
+        )  # the worker's last word (a build ready, a start, a progress or an answer of any call) while this one waits
 
     def answer(self, quiet_s: float) -> Any:
         """Its result, waited for while its worker keeps talking: TimeoutError once the worker said nothing for `quiet_s` s (stuck in this call,
@@ -153,7 +157,9 @@ class Worker:
         self.calls: dict[int, tuple] = {}  # id -> (future, progress, the conn it went to)
         self.sent: dict[int, Any] = {}  # id -> the call as pickled: resent to a restarted child
         self.gate = Flag(self.ctx)
-        self.closed = False  # close() ended the worker: a call after it fails, it does not start a child nobody would close
+        self.closed = (
+            False  # close() ended the worker: a call after it fails, it does not start a child nobody would close
+        )
         self.proc, self.conn = None, None
         self.outbox: queue.SimpleQueue = queue.SimpleQueue()  # what the child's writer sends, in order (`_write`)
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
@@ -181,17 +187,27 @@ class Worker:
         self.conn, child = self.ctx.Pipe()
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
         self.ready, self.running = False, None  # the child built; the call it runs (its id)
-        self.ended, self.retired = False, False  # the child said it ends (its build failed), or the idle thread ended it: the next call starts another
+        self.ended, self.retired = (
+            False,
+            False,
+        )  # the child said it ends (its build failed), or the idle thread ended it: the next call starts another
         self.touched = time.monotonic()
         self.proc = self.ctx.Process(
-            target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos), name=f"worker {self.factory}", daemon=True
+            target=_serve,
+            args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos),
+            name=f"worker {self.factory}",
+            daemon=True,
         )
         self.proc.start()
         child.close()
         self.outbox = queue.SimpleQueue()
-        self.writer = threading.Thread(target=self._write, args=(self.conn, self.outbox), name="worker writer", daemon=True)
+        self.writer = threading.Thread(
+            target=self._write, args=(self.conn, self.outbox), name="worker writer", daemon=True
+        )
         self.writer.start()
-        self.reader = threading.Thread(target=self._read, args=(self.conn, self.outbox, self.writer), name="worker reader", daemon=True)
+        self.reader = threading.Thread(
+            target=self._read, args=(self.conn, self.outbox, self.writer), name="worker reader", daemon=True
+        )
         self.reader.start()
         self.cv.notify_all()
 
@@ -222,7 +238,9 @@ class Worker:
             except (OSError, EOFError) as e:
                 with self.lock:
                     f, _, c = self.calls.get(i, (None, None, None))
-                    if f is None or c is not conn:  # already failed by the reader, sent on to a new child, or the word to end
+                    if (
+                        f is None or c is not conn
+                    ):  # already failed by the reader, sent on to a new child, or the word to end
                         continue
                     self.calls.pop(i)
                     self.sent.pop(i)

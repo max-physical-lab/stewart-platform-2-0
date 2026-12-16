@@ -36,7 +36,11 @@ def test_the_draws_cover_their_ranges_and_the_catalogs_balls_lie_inside_them():
     for name, b in BALLS.items():
         assert RANGES["radius"].lo <= b.radius <= RANGES["radius"].hi, name
         assert RANGES["density"].lo <= b.mass / (4 / 3 * math.pi * b.radius**3) <= RANGES["density"].hi, name
-    assert RANGES["breakaway_deg"].lo < math.degrees(math.atan(BALLS["tennis"].roll_s / BALLS["tennis"].radius)) < RANGES["breakaway_deg"].hi
+    assert (
+        RANGES["breakaway_deg"].lo
+        < math.degrees(math.atan(BALLS["tennis"].roll_s / BALLS["tennis"].radius))
+        < RANGES["breakaway_deg"].hi
+    )
 
 
 def test_every_range_names_its_origin():
@@ -47,7 +51,13 @@ def test_every_range_names_its_origin():
 def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
     assert resolve("golf") is BALLS["golf"] and not is_unknown("golf")
     b = resolve("tennis:roll_s=3e-3,mass=0.05")
-    assert b.roll_s == 3e-3 and b.mass == 0.05 and b.radius == BALLS["tennis"].radius and b.name == "tennis:roll_s=3e-3,mass=0.05" and is_unknown(b.name)
+    assert (
+        b.roll_s == 3e-3
+        and b.mass == 0.05
+        and b.radius == BALLS["tennis"].radius
+        and b.name == "tennis:roll_s=3e-3,mass=0.05"
+        and is_unknown(b.name)
+    )
 
 
 @pytest.mark.parametrize(

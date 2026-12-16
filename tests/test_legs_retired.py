@@ -65,13 +65,18 @@ LEGSD_PORT = 8740  # the retired legs daemon's port (its deploy/ops.json row wen
 def test_the_retired_port_appears_only_in_the_retirement_note():
     port = LEGSD_PORT
     pat = re.compile(rf"(?<![0-9.]){port}(?![0-9])")  # a whole number: not a digit run in a float or a hash
-    hits = [str(f.relative_to(ROOT)) for f in _code_files({".py", ".js", ".mjs", ".sh"}) if pat.search(f.read_text(errors="ignore"))]
+    hits = [
+        str(f.relative_to(ROOT))
+        for f in _code_files({".py", ".js", ".mjs", ".sh"})
+        if pat.search(f.read_text(errors="ignore"))
+    ]
     assert not hits, hits
 
 
 def _calls_rezero(rel: str, tree: ast.Module) -> bool:
     return any(
-        isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "rezero" for node in ast.walk(tree)
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "rezero"
+        for node in ast.walk(tree)
     )  # (cached by content)
 
 

@@ -33,9 +33,21 @@ def backfill(path: Path | None = None) -> int:
     for row in rows:
         tr = row.get("transcript")
         filled += _rebreak(row)
-        if row.get("who") == "agent" and row.get("axes") and "out_tokens" not in row["axes"] and tr and Path(tr).is_file():
+        if (
+            row.get("who") == "agent"
+            and row.get("axes")
+            and "out_tokens" not in row["axes"]
+            and tr
+            and Path(tr).is_file()
+        ):
             row["axes"]["out_tokens"], filled = measure(tr).get("out_tokens"), filled + 1
-        elif row.get("who") == "agent" and "axes" not in row and tr and Path(tr).is_file() and row.get("total") is not None:
+        elif (
+            row.get("who") == "agent"
+            and "axes" not in row
+            and tr
+            and Path(tr).is_file()
+            and row.get("total") is not None
+        ):
             ideal = IDEAL["recover:busy" if row["task"] == "recover" else row["task"]]
             row["axes"], filled = {**axes(row["total"], measure(tr), ideal=ideal), "backfilled": True}, filled + 1
     index.write_text("".join(json.dumps(r) + "\n" for r in rows))

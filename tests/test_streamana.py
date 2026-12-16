@@ -36,7 +36,14 @@ def _run(sent, t=None):
 
 
 def _tape(tmp_path, sent, arrivals, t=None):
-    hdr = {"schema": tape.SCHEMA, "run_kind": "session", "channels": SCRIPT_CHANNELS, "machine": "emu", "scale": None, "hz": HZ}
+    hdr = {
+        "schema": tape.SCHEMA,
+        "run_kind": "session",
+        "channels": SCRIPT_CHANNELS,
+        "machine": "emu",
+        "scale": None,
+        "hz": HZ,
+    }
     ev = [{"t": t, "kind": "stream_in", "ask": a, "target": [x, 0, 0, 0, 0, 0]} for t, a, x in arrivals]
     return write_run(tmp_path / "s.tape.mcap", hdr, _run(sent, t), trim=None, loop=None, ended="done", events=ev)
 
@@ -48,7 +55,10 @@ def test_a_smooth_command_has_no_ripple_and_a_staircase_has_ripple(tmp_path):
     arr = [(100.0 + k / 60, k, 0.0) for k in range(120)]
     (tmp_path / "a").mkdir()
     (tmp_path / "b").mkdir()
-    quiet, loud = streamana.analyse(_tape(tmp_path / "a", smooth, arr)), streamana.analyse(_tape(tmp_path / "b", stairs, arr))
+    quiet, loud = (
+        streamana.analyse(_tape(tmp_path / "a", smooth, arr)),
+        streamana.analyse(_tape(tmp_path / "b", stairs, arr)),
+    )
     assert quiet["sent"]["ripple"] < 1.0 < 100.0 < loud["sent"]["ripple"]
 
 
@@ -78,13 +88,19 @@ def test_the_synthetic_hand_starts_at_rest_and_the_senders_keep_their_spacing():
 def test_play_sends_every_target_in_order_inside_one_recording():
     sent = []
     c = SimpleNamespace(
-        command=lambda m: sent.append(dict(m)), send=lambda m: sent.append(dict(m)), wait_recorded=lambda name, timeout: {"name": name, "path": "/runs/x.json"}
+        command=lambda m: sent.append(dict(m)),
+        send=lambda m: sent.append(dict(m)),
+        wait_recorded=lambda name, timeout: {"name": name, "path": "/runs/x.json"},
     )
     t = np.array([0.0, 0.01, 0.02])
     out = streamreplay.play(c, t, np.arange(18.0).reshape(3, 6), "r1", hold=0.0)
     assert [m["type"] for m in sent] == ["rec", "stream", "stream", "stream", "rec"]
     assert sent[0]["action"] == "start" and sent[-1]["action"] == "end" and sent[2]["target"][0] == 6.0
-    assert [m["ask"] for m in sent if m["type"] == "stream"] == [1, 2, 3]  # counted, so ask_gaps can see what the inbox coalesced
+    assert [m["ask"] for m in sent if m["type"] == "stream"] == [
+        1,
+        2,
+        3,
+    ]  # counted, so ask_gaps can see what the inbox coalesced
     assert out["targets"] == 3 and out["path"] == "/runs/x.json"
 
 
@@ -95,7 +111,9 @@ def test_acceleration_is_read_on_the_ticks_own_spacing():
     t = np.cumsum(rng.uniform(0.0004, 0.002, 2000))
     q = np.outer(0.5 * 1000.0 * t**2, np.ones(6))
     acc, jerk = streamana.accel(q, t)
-    assert np.allclose(acc, 1000.0, rtol=1e-6) and np.abs(jerk).max() < 0.1  # (float cancellation: angles ~3e3 deg over ms steps)
+    assert (
+        np.allclose(acc, 1000.0, rtol=1e-6) and np.abs(jerk).max() < 0.1
+    )  # (float cancellation: angles ~3e3 deg over ms steps)
 
 
 def test_jerk_is_the_third_divided_difference_on_jittered_ticks():

@@ -38,21 +38,34 @@ def world(tmp_path):
     """A state dir with the real service's error log (one fatal line), a fake gh first on PATH, and the calls it records."""
     state = tmp_path / "state"
     (state / "logs").mkdir(parents=True)
-    (state / "logs" / "real.err.log").write_text("boot line\n" + FATAL.format(msg="the motor 1 stalled at 12.5 mm") + "\nlast line\n")
+    (state / "logs" / "real.err.log").write_text(
+        "boot line\n" + FATAL.format(msg="the motor 1 stalled at 12.5 mm") + "\nlast line\n"
+    )
     bindir = tmp_path / "bin"
     bindir.mkdir()
     gh = bindir / "gh"
     gh.write_text(GH)
     gh.chmod(0o755)
     calls = tmp_path / "calls"
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "FAKE_CALLS": str(calls), "CRASH_REPO": "fake/crash-repo"}
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "FAKE_CALLS": str(calls),
+        "CRASH_REPO": "fake/crash-repo",
+    }
     env.pop("FAKE_GH_MODE", None)
     return {"state": state, "env": env, "calls": calls, "tmp": tmp_path}
 
 
 def report(world, status=75):
     env = world["env"]
-    return subprocess.run(["sh", str(CRASH), "real", str(status), str(world["state"]), str(world["tmp"])], env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        ["sh", str(CRASH), "real", str(status), str(world["state"]), str(world["tmp"])],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
 
 
 def calls(world) -> list[str]:
@@ -69,7 +82,9 @@ def test_the_first_crash_opens_one_issue_with_the_crash_labels(world):
     created = [c for c in calls(world) if c.startswith("gh issue create")]
     assert len(created) == 1 and "--label crash" in created[0] and "--label severity:high" in created[0], calls(world)
     assert not [c for c in calls(world) if c.startswith("gh issue comment")]
-    text = reports(world)[0].read_text()  # the report the issue body is cut from: the fatal line, the signature, the tail
+    text = reports(world)[
+        0
+    ].read_text()  # the report the issue body is cut from: the fatal line, the signature, the tail
     assert "the motor 1 stalled at 12.5 mm" in text and "crash-signature:" in text and "Last 50 of " in text
     assert "issues/9" in r.stderr
 
@@ -109,7 +124,9 @@ def test_offline_writes_the_report_to_the_state_dir(world):
 
 def test_no_gh_on_the_path_writes_the_report(world):
     jq = shutil.which("jq")
-    assert jq is not None, "jq is missing: brew install jq (the reporter reads the fatal line with it; the wrapper needs it too)"
+    assert jq is not None, (
+        "jq is missing: brew install jq (the reporter reads the fatal line with it; the wrapper needs it too)"
+    )
     only = world["tmp"] / "onlyjq"
     only.mkdir()
     (only / "jq").symlink_to(jq)
@@ -132,7 +149,9 @@ def wrapper_env(world, uv_body: str) -> dict:
     """The wrapper's environment: its state dir and env file, shims for ifconfig and uv (the uv body is the service's exit), the gh fake."""
     (world["state"] / "env").mkdir(exist_ok=True)
     (world["state"] / "env" / "real.env").write_text("SP2_MACHINE=real:/dev/x\nSP2_RIG=crank-level\n")
-    path = shims(world["tmp"], ifconfig=UP, uv=uv_body)["PATH"]  # (tmp/bin, beside the gh fake; calls go to the same file)
+    path = shims(world["tmp"], ifconfig=UP, uv=uv_body)[
+        "PATH"
+    ]  # (tmp/bin, beside the gh fake; calls go to the same file)
     return {**world["env"], "PATH": path, "SP2_STATE_DIR": str(world["state"]), "SP2_WAIT_S": "1"}
 
 
@@ -153,7 +172,9 @@ def test_a_clean_exit_reports_nothing(world):
 def test_a_stop_from_launchd_is_no_crash(world):
     """launchd's SIGTERM reaches the wrapper, which passes it on; the child's status after the stop is no crash."""
     env = wrapper_env(world, "trap 'exit 143' TERM\nwhile :; do sleep 0.1; done")
-    p = subprocess.Popen(["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen(
+        ["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
     for _ in range(300):  # wait until the child (the uv shim) has started
         if any("host.server" in c for c in calls(world)):  # (the hub's call, not the launcher's earlier ones)
             break
@@ -275,7 +296,10 @@ def test_an_earlier_instances_fatal_line_is_not_this_crashs(world):
     r = report(world, status=1)
     text = reports(world)[0].read_text()
     assert "the motor 1 stalled" not in text, text
-    assert "(none: this run logged no fatal line)" in text and "the basis with its numbers taken out: `real exit #`" in text
+    assert (
+        "(none: this run logged no fatal line)" in text
+        and "the basis with its numbers taken out: `real exit #`" in text
+    )
     assert "this run's lines (the log from byte" in text and r.returncode == 0
 
 
@@ -295,7 +319,10 @@ def jetsam(world, name: str, pid: int, age_s: float = 0.0) -> Path:
     diag.mkdir(exist_ok=True)
     body = {
         "largestProcess": "python3.13",
-        "processes": [{"pid": 1, "name": "launchd"}, {"pid": pid, "name": "python3.13", "reason": "vm-compressor-space-shortage"}],
+        "processes": [
+            {"pid": 1, "name": "launchd"},
+            {"pid": pid, "name": "python3.13", "reason": "vm-compressor-space-shortage"},
+        ],
     }
     f = diag / name
     f.write_text('{"bug_type":"298"}\n' + __import__("json").dumps(body, indent=2) + "\n")
@@ -311,7 +338,10 @@ def test_a_kill_by_jetsam_is_named_by_the_report_that_names_the_pid(world):
     jetsam(world, "JetsamEvent-2026-12-06-053314.ips", 4242)
     r = report(world, status=137)
     text = reports(world)[0].read_text()
-    assert "the basis with its numbers taken out: `real killed by signal KILL: jetsam (vm-compressor-space-shortage)`" in text, text
+    assert (
+        "the basis with its numbers taken out: `real killed by signal KILL: jetsam (vm-compressor-space-shortage)`"
+        in text
+    ), text
     assert "JetsamEvent-2026-12-06-053314.ips: pid 4242; the largest process: python3.13" in text
     assert "the motor 1 stalled" in text  # the run's own fatal line is still shown, but it is not the basis
     assert r.returncode == 0
@@ -326,7 +356,10 @@ def test_a_jetsam_report_from_before_the_run_or_for_another_pid_names_nothing(wo
     jetsam(world, "JetsamEvent-old.ips", 4242, age_s=3600)  # an earlier run's kill: written before this one started
     jetsam(world, "JetsamEvent-other.ips", 999)  # this run's time, someone else's pid
     report(world, status=137)
-    assert "the basis with its numbers taken out: `real killed by signal KILL: sender unknown`" in reports(world)[0].read_text()
+    assert (
+        "the basis with its numbers taken out: `real killed by signal KILL: sender unknown`"
+        in reports(world)[0].read_text()
+    )
 
 
 def test_the_wrappers_own_kill_is_named(world):
@@ -352,18 +385,25 @@ def test_a_fault_signal_is_the_processs_own_end_and_keeps_its_lines_as_the_basis
     """ABRT and SEGV are raised by the process itself (review r1 of 86a9dcc6): its own lines are the basis, not a sender."""
     report(world, status=status)
     assert "the basis with its numbers taken out: `fatal: the motor # stalled at # mm`" in reports(world)[0].read_text()
-    (world["state"] / "logs" / "real.err.log").write_text(f"{ACCESS}\n")  # a run that logged nothing: the signal names it
+    (world["state"] / "logs" / "real.err.log").write_text(
+        f"{ACCESS}\n"
+    )  # a run that logged nothing: the signal names it
     (world["state"] / "crashes" / "real.crashes").unlink()  # a new window: this crash is reported, not only counted
     for old in reports(world):
         old.unlink()
     report(world, status=status)
     text = reports(world)[0].read_text()
-    assert f"the basis with its numbers taken out: `real killed by signal {name}`" in text and "Killed by signal KILL" not in text
+    assert (
+        f"the basis with its numbers taken out: `real killed by signal {name}`" in text
+        and "Killed by signal KILL" not in text
+    )
 
 
 def test_a_log_cut_during_the_run_is_read_whole(world):
     log = world["state"] / "logs" / "real.err.log"
-    run_record(world, start=int(time.time()), **{"from": log.stat().st_size + 10_000})  # the log was longer at the start
+    run_record(
+        world, start=int(time.time()), **{"from": log.stat().st_size + 10_000}
+    )  # the log was longer at the start
     log.write_text(FATAL.format(msg="after the cut") + "\n")
     report(world, status=1)
     text = reports(world)[0].read_text()
@@ -384,12 +424,19 @@ def test_a_status_above_128_that_names_no_signal_is_an_exit_status(world):
     run_record(world, start=int(time.time()), **{"from": log.stat().st_size})
     report(world, status=200)
     text = reports(world)[0].read_text()
-    assert "the basis with its numbers taken out: `real exit #`" in text and "signal" not in text.split("Fatal line")[0], text
+    assert (
+        "the basis with its numbers taken out: `real exit #`" in text and "signal" not in text.split("Fatal line")[0]
+    ), text
 
 
-@pytest.mark.parametrize("record", [None, {"start": 1, "pid": 4242}])  # no record (a hand run); a record without where the run began
+@pytest.mark.parametrize(
+    "record", [None, {"start": 1, "pid": 4242}]
+)  # no record (a hand run); a record without where the run began
 def test_a_kill_without_this_runs_segment_never_takes_a_fatal_line_from_the_log(world, record):
     if record is not None:
         run_record(world, **record)
     report(world, status=137)
-    assert "the basis with its numbers taken out: `real killed by signal KILL: sender unknown`" in reports(world)[0].read_text()
+    assert (
+        "the basis with its numbers taken out: `real killed by signal KILL: sender unknown`"
+        in reports(world)[0].read_text()
+    )

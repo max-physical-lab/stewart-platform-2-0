@@ -19,7 +19,9 @@ from source.repoindex import Index
 
 
 def scope(changed: list[str]) -> list[str]:
-    tracked = subprocess.run(["git", "ls-files", "-z", "--", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z", "--", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
     files = [f for f in tracked.split("\0") if f]
     ix, hit = Index(set(files) | set(changed)), set(changed)
     out = {f for f in changed if (ROOT / f).is_file()}

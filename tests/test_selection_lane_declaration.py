@@ -15,7 +15,9 @@ def test_the_selection_lane_declares_at_least_the_measured_peak_per_worker():
     text = GATE.read_text()
     m = re.search(r"^SELECTION_GB=(\d+(?:\.\d+)?)$", text, re.M)
     assert m, "tools/test-changed.sh names no SELECTION_GB"
-    assert float(m.group(1)) * WORKERS >= MEASURED_PEAK_GB, f"declared {float(m.group(1)) * WORKERS} GB under the measured {MEASURED_PEAK_GB} GB"
+    assert float(m.group(1)) * WORKERS >= MEASURED_PEAK_GB, (
+        f"declared {float(m.group(1)) * WORKERS} GB under the measured {MEASURED_PEAK_GB} GB"
+    )
 
 
 def test_a_selection_of_more_than_three_files_takes_the_selection_declaration():
@@ -33,6 +35,8 @@ def test_a_selection_queued_whole_on_one_core_is_handed_back_to_be_split(tmp_pat
     assert r.returncode == 64, r.stderr
     split = "jobdesk test $(uv run python -m source.affected HEAD^) tests/*.test.mjs"
     assert f"{split} && jobdesk assets-fresh && jobdesk tested" in r.stderr
-    uv.write_text(uv.read_text().replace("exit 1 ;;", "exit 0 ;;"))  # the change is under firmware/g474: its C units join the chain
+    uv.write_text(
+        uv.read_text().replace("exit 1 ;;", "exit 0 ;;")
+    )  # the change is under firmware/g474: its C units join the chain
     r = subprocess.run(["sh", str(GATE), "HEAD^"], env=env, capture_output=True, text=True, timeout=30)
     assert f"{split} && jobdesk fw-test && jobdesk assets-fresh && jobdesk tested" in r.stderr

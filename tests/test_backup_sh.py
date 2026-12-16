@@ -16,12 +16,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BACKUP = ROOT / "deploy" / "backup.sh"
-ROT = tuple(f"rot-{i}.jsonl" for i in range(10))  # 100 KB each: at 200 KB/s the copy runs ~5 s, so most are still unopened at the first byte
+ROT = tuple(
+    f"rot-{i}.jsonl" for i in range(10)
+)  # 100 KB each: at 200 KB/s the copy runs ~5 s, so most are still unopened at the first byte
 THROTTLE = "--bwlimit=200"
-CLEAN_RUN = ["manifest", "mirrored", "retain", "done"]  # (retain: deploy/ops.json backup.retain has rules; nothing here is old enough to go)
+CLEAN_RUN = [
+    "manifest",
+    "mirrored",
+    "retain",
+    "done",
+]  # (retain: deploy/ops.json backup.retain has rules; nothing here is old enough to go)
 
 
-def make_state(tmp: Path, names: tuple[str, ...] = (), small: tuple[str, ...] = ()) -> tuple[Path, Path, dict[str, bytes]]:
+def make_state(
+    tmp: Path, names: tuple[str, ...] = (), small: tuple[str, ...] = ()
+) -> tuple[Path, Path, dict[str, bytes]]:
     state, dest = tmp / "state", tmp / "drive" / "sp2-state"
     (state / "links").mkdir(parents=True)
     (state / "run").mkdir()
@@ -63,7 +72,9 @@ def landed(dest: Path) -> dict[str, int]:
     return out
 
 
-def backup_while_rotating(tmp: Path, state: Path, dest: Path, names: tuple[str, ...]) -> tuple[subprocess.CompletedProcess, list[str]]:
+def backup_while_rotating(
+    tmp: Path, state: Path, dest: Path, names: tuple[str, ...]
+) -> tuple[subprocess.CompletedProcess, list[str]]:
     """Runs the backup. At the first byte of any of `names` on the drive, every name not on the drive yet is removed from the source."""
     removed, done = [], threading.Event()
 
@@ -127,7 +138,9 @@ def test_a_source_removed_after_the_listing_is_skipped_at_hashing(tmp_path):
     assert [e["step"] for e in log] == CLEAN_RUN
     assert "1 vanished before hashing" in log[0]["msg"]
     manifest = (state / "MANIFEST.sha256").read_text()
-    assert "doomed.jsonl" not in manifest and "kept.jsonl" in manifest and not (dest / "links" / "doomed.jsonl").exists()
+    assert (
+        "doomed.jsonl" not in manifest and "kept.jsonl" in manifest and not (dest / "links" / "doomed.jsonl").exists()
+    )
 
 
 def test_sources_removed_mid_copy_are_skipped_and_their_manifest_lines_go(tmp_path):
@@ -137,7 +150,9 @@ def test_sources_removed_mid_copy_are_skipped_and_their_manifest_lines_go(tmp_pa
     assert removed, "the copy never started: nothing was tested"
     on_drive = {n for n in ROT if (dest / "links" / n).is_file()}
     missing = sorted(set(ROT) - on_drive)
-    assert missing and set(missing) <= set(removed), "every removed file was copied before its removal: no vanish was exercised"
+    assert missing and set(missing) <= set(removed), (
+        "every removed file was copied before its removal: no vanish was exercised"
+    )
     for n in on_drive:  # what the drive has is what the source had
         assert (dest / "links" / n).read_bytes() == content[n]
     log = read_log(state)
@@ -145,7 +160,9 @@ def test_sources_removed_mid_copy_are_skipped_and_their_manifest_lines_go(tmp_pa
     assert f"{len(missing)} file(s) vanished during the copy" in log[1]["msg"]
     assert sorted((state / "run" / "backup.vanished").read_text().split()) == sorted(f"links/{n}" for n in missing)
     manifest_paths = {line.split("  ", 1)[1] for line in (state / "MANIFEST.sha256").read_text().splitlines()}
-    assert manifest_paths == {"calibration.json"} | {f"links/{n}" for n in on_drive}  # no line for a file the drive lacks
+    assert manifest_paths == {"calibration.json"} | {
+        f"links/{n}" for n in on_drive
+    }  # no line for a file the drive lacks
     assert (dest / "MANIFEST.sha256").read_text() == (state / "MANIFEST.sha256").read_text()
 
 
@@ -155,7 +172,12 @@ def owner_access(root: Path) -> list[str]:
     for d, dirs, files in os.walk(root):
         for n in dirs + files:
             os.chmod(os.path.join(d, n), 0o755 if n in dirs else 0o644, follow_symlinks=False)
-    return [str(Path(d) / n) for d, dirs, files in os.walk(root) for n in dirs + files if not os.access(Path(d) / n, os.R_OK)]
+    return [
+        str(Path(d) / n)
+        for d, dirs, files in os.walk(root)
+        for n in dirs + files
+        if not os.access(Path(d) / n, os.R_OK)
+    ]
 
 
 def test_another_rsync_error_still_fails_even_with_vanished_sources(tmp_path):
@@ -173,7 +195,8 @@ def test_another_rsync_error_still_fails_even_with_vanished_sources(tmp_path):
     assert removed, "the copy never started: nothing was tested"
     last = read_log(state)[-1]
     assert last["step"] == "failed" and re.fullmatch(
-        r"rsync exited \d+: [1-9]\d* vanished source\(s\), [1-9]\d* other error line\(s\), \d+ EINTR, \d+ end-of-file", last["msg"]
+        r"rsync exited \d+: [1-9]\d* vanished source\(s\), [1-9]\d* other error line\(s\), \d+ EINTR, \d+ end-of-file",
+        last["msg"],
     ), last
     assert "locked" in (state / "run" / "backup.rsync.err").read_text()
 
@@ -204,7 +227,9 @@ def test_a_quote_or_backslash_in_a_path_keeps_the_log_line_valid_json(tmp_path):
 def test_closed_raw_link_records_leave_the_state_dir_only_once_their_drive_copy_hashes_right(tmp_path):
     """#349: an old raw record whose drive copy matches the manifest goes locally (its hash line kept in RETAINED.sha256); a fresh
     one stays, and so does an old one whose drive copy is wrong. The drive keeps every record."""
-    state, dest, content = make_state(tmp_path, small=("link-a.jsonl.raw.0", "link-b.jsonl.raw.0", "link-c.jsonl.raw.0", "link-a.jsonl"))
+    state, dest, content = make_state(
+        tmp_path, small=("link-a.jsonl.raw.0", "link-b.jsonl.raw.0", "link-c.jsonl.raw.0", "link-a.jsonl")
+    )
     old = 1_000_000_000  # 2001
     for n in ("link-a.jsonl.raw.0", "link-c.jsonl.raw.0"):
         os.utime(state / "links" / n, (old, old))

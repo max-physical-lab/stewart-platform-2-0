@@ -41,7 +41,15 @@ def add_world(spec: mujoco.MjSpec) -> None:
     for g in spec.geoms:
         if g.name.startswith("px_"):
             g.contype |= PARTS
-    spec.worldbody.add_geom(name="table", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[0, 0, 1], contype=PARTS, conaffinity=0, group=3, rgba=[0, 0, 0, 0])
+    spec.worldbody.add_geom(
+        name="table",
+        type=mujoco.mjtGeom.mjGEOM_PLANE,
+        size=[0, 0, 1],
+        contype=PARTS,
+        conaffinity=0,
+        group=3,
+        rgba=[0, 0, 0, 0],
+    )
 
 
 def place_table(m: mujoco.MjModel, z: float | None = None) -> float:
@@ -58,11 +66,15 @@ class BallWorld:
     Owns hits, consts and px; m and d are Plant's, shared (written here, never reassigned). The caller (Plant) flushes
     a pending macro before a write and marks the reads stale after one."""
 
-    def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None, table: float, plate_top: float, drag: Drag | None):
+    def __init__(
+        self, m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None, table: float, plate_top: float, drag: Drag | None
+    ):
         """table: m, the table's height (`place_table`). plate_top: mm above the plate body origin. drag: the ball's air
         (None: no ball). Its contact state is that of a parked ball (the parts out)."""
         self.m, self.d, self.ball, self.table, self.plate_top, self._drag = m, d, ball, table, plate_top, drag
-        self.gone: dict | None = None  # why and where the ball last left the world (park_ball); cleared when it is put back (unpark_ball)
+        self.gone: dict | None = (
+            None  # why and where the ball last left the world (park_ball); cleared when it is put back (unpark_ball)
+        )
         self.hits = np.zeros(rolling.NH)  # no impact (plant/impact.py), off the plate (plant/rolling.py)
         self.hits[:4] = ball.contact_w if ball else CONTACT_W, 0.0, np.inf, 1.0  # compiled with the parts in
         self.consts = np.zeros(rolling.NB), np.zeros(7, np.int64)
@@ -70,7 +82,10 @@ class BallWorld:
         bodies = np.unique(m.geom_bodyid[px])
         other = m.geom_contype & ~PARTS  # each body's bits but the ball's: its proxies' DYN, its other geoms'
         rest = [int(np.bitwise_or.reduce(other[m.geom_bodyid == b])) for b in bodies]
-        self.px = px.astype(np.int64), np.array([[b, r | PARTS, r] for b, r in zip(bodies, rest, strict=True)], np.int64).reshape(-1, 3)
+        self.px = (
+            px.astype(np.int64),
+            np.array([[b, r | PARTS, r] for b, r in zip(bodies, rest, strict=True)], np.int64).reshape(-1, 3),
+        )
         if not ball or drag is None:
             return
         b, g, plate = ball, m.geom("ball").id, m.body("plate").id
@@ -183,7 +198,11 @@ class BallWorld:
         """Take the ball out of the world again (plant/ballbody.py park), its parts with it. `gone` keeps when, where (world mm) and why."""
         if self.placed and self.ball is not None:
             j = self.m.joint("ball").qposadr[0]
-            self.gone = {"t": round(float(self.d.time), 3), "at": [round(float(x), 1) for x in self.d.qpos[j : j + 3] * 1e3], "why": why}
+            self.gone = {
+                "t": round(float(self.d.time), 3),
+                "at": [round(float(x), 1) for x in self.d.qpos[j : j + 3] * 1e3],
+                "why": why,
+            }
         park(self.m, self.d, self.ball)
         self.hits[impact.LATCH :] = 0.0
         self._parts(False)

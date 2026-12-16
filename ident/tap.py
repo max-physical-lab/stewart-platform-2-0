@@ -21,7 +21,9 @@ from .suite import LEAD
 
 BASE = (0.3, 0.8)  # s after the move home that the baseline is read over: the tap comes later than this
 RING_S = 0.25  # s of ring-down fitted
-LSB = 2 * np.pi / 16384 / RATIO  # rad of crank: one count of the 14-bit motor encoder through the gearbox ratio (the host's RATIO)
+LSB = (
+    2 * np.pi / 16384 / RATIO
+)  # rad of crank: one count of the 14-bit motor encoder through the gearbox ratio (the host's RATIO)
 SIGMAS = 6.0  # the onset is the first read this many noise sd (at least one count) off its baseline
 
 

@@ -20,10 +20,14 @@ import numpy as np
 from host.link.fwcfg import const
 
 LEGACY_JUMP = 2e-3  # s: a legacy host-time stamp that moved this much between ticks is a new read
-ALTERNATING = 1.6  # an interval this many times its neighbour's: the short/long pattern of the reads' slot rotation (12/24 ms)
+ALTERNATING = (
+    1.6  # an interval this many times its neighbour's: the short/long pattern of the reads' slot rotation (12/24 ms)
+)
 
 
-FOLLOW_WIN, FOLLOW_MOVE, FOLLOW_SPAN, READ_FRESH = (const(n) for n in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"))
+FOLLOW_WIN, FOLLOW_MOVE, FOLLOW_SPAN, READ_FRESH = (
+    const(n) for n in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH")
+)
 
 
 def fresh(stamp: np.ndarray, tol: float = 0.0) -> np.ndarray:
@@ -47,7 +51,9 @@ def cadence(x: np.ndarray) -> dict:
     """Rhythm of intervals x (ms): n, median, p99, std, mean Hz, and the share of intervals that alternate short/long."""
     if len(x) == 0:
         return {"n": 0, "median": math.nan, "p99": math.nan, "std": math.nan, "hz": math.nan, "alternating": math.nan}
-    alt = float(np.mean((x[1:] > ALTERNATING * x[:-1]) | (x[:-1] > ALTERNATING * x[1:]))) if len(x) > 2 else float("nan")
+    alt = (
+        float(np.mean((x[1:] > ALTERNATING * x[:-1]) | (x[:-1] > ALTERNATING * x[1:]))) if len(x) > 2 else float("nan")
+    )
     return {
         "n": len(x),
         "median": float(np.median(x)),

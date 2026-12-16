@@ -37,7 +37,9 @@ def drain(pumps: list, lock: threading.Lock, log_errors: list[str], join_s: floa
         pump.join(join_s)
     if any(pump.is_alive() for pump in pumps):
         with lock:  # (the pumps check log_errors under this lock before each write: nothing reaches the log after this)
-            log_errors.append("output pipe still held open by a detached process: the log has no output after this point")
+            log_errors.append(
+                "output pipe still held open by a detached process: the log has no output after this point"
+            )
 
 
 def same_open_file(a: int, b: int) -> bool:
@@ -58,7 +60,10 @@ def pump_stream(src, fd: int, fh, counted: list, lock: threading.Lock, log_error
                 try:
                     fh.write(chunk)
                     fh.flush()
-                except (OSError, ValueError) as e:  # (a full disk or a quota: the stage fails with this, and the job still runs to its end)
+                except (
+                    OSError,
+                    ValueError,
+                ) as e:  # (a full disk or a quota: the stage fails with this, and the job still runs to its end)
                     log_errors.append(f"writing the log: {e}")
         try:
             os.write(fd, chunk)

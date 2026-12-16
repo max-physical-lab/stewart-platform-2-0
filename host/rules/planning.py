@@ -21,7 +21,9 @@ from core.profile import min_jerk
 
 SAMPLES = 61  # along τ ∈ [0, 1]
 DU = 1e-3  # path-parameter step for dq/du, d²q/du²
-TAU_TOL = 1e-6  # the refined peak's τ, as a share of the move (0.2 µs on a 0.2 s move): numerical precision, not a margin
+TAU_TOL = (
+    1e-6  # the refined peak's τ, as a share of the move (0.2 µs on a 0.2 s move): numerical precision, not a margin
+)
 
 
 @dataclass(frozen=True)
@@ -142,7 +144,9 @@ def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan
             c, bb = B.per_torque * abs(Mq[i] + m["h"][i]), B.chatter * abs(qd1[i])
             x = min(
                 _root2(c, bb, room),  # (a rig with no power ceiling: p_max inf, the cube root is not bound)
-                _root3(c, bb, B.per_torque * abs(m["g"][i]), B.ratio * abs(qd1[i]), B.p_max) if np.isfinite(B.p_max) else np.inf,
+                _root3(c, bb, B.per_torque * abs(m["g"][i]), B.ratio * abs(qd1[i]), B.p_max)
+                if np.isfinite(B.p_max)
+                else np.inf,
             )
             if 1 / x > Tmin:
                 Tmin, binding = 1 / x, {"kind": "torque", "leg": i, "tau": tau}

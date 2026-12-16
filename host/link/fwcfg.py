@@ -24,7 +24,10 @@ OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul}
 def _defines(path: Path) -> dict[str, str]:
     """FW_<name> -> its value's text (comments and the line's end stripped), each object-like #define of the header."""
     text = re.sub(r"/\*.*?\*/", " ", path.read_text(), flags=re.S)
-    return {m.group(1): m.group(2).split("//")[0].strip() for m in re.finditer(r"^#define\s+FW_(\w+)[ \t]+(.+)$", text, re.M)}
+    return {
+        m.group(1): m.group(2).split("//")[0].strip()
+        for m in re.finditer(r"^#define\s+FW_(\w+)[ \t]+(.+)$", text, re.M)
+    }
 
 
 def const(name: str, path: Path | None = None) -> float:
@@ -69,7 +72,9 @@ def _eval(name: str, defs: dict[str, str], seen: tuple[str, ...]) -> int | float
             return n.value
         if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Div):
             a, b = ev(n.left), ev(n.right)
-            return int(a / b) if isinstance(a, int) and isinstance(b, int) else a / b  # (C: an int quotient truncates toward 0)
+            return (
+                int(a / b) if isinstance(a, int) and isinstance(b, int) else a / b
+            )  # (C: an int quotient truncates toward 0)
         if isinstance(n, ast.BinOp) and type(n.op) in OPS:
             return OPS[type(n.op)](ev(n.left), ev(n.right))
         if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub | ast.UAdd):
@@ -97,4 +102,6 @@ def drive_can_buses(path: Path | None = None) -> tuple[tuple[str, str, str], ...
     if m is None:
         raise KeyError(f"no BOARD_DRIVE_CAN_LIST in {BOARD.name}")
     rows = re.findall(r"X\((\w+),\s*GPIO(\w),\s*GPIO_PIN_(\d+),\s*GPIO(\w),\s*GPIO_PIN_(\d+)", m.group(1))
-    return tuple((inst, f"P{rx_port}{rx_pin}", f"P{tx_port}{tx_pin}") for inst, rx_port, rx_pin, tx_port, tx_pin in rows)
+    return tuple(
+        (inst, f"P{rx_port}{rx_pin}", f"P{tx_port}{tx_pin}") for inst, rx_port, rx_pin, tx_port, tx_pin in rows
+    )

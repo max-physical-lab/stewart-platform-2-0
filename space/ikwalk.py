@@ -40,7 +40,33 @@ def scratch(max_depth: int) -> tuple:
 
 
 @njit()
-def walk(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, center, MR, Mt, branch, pose, last, qs, max_step, max_depth, ok, jump, Tp_R, Tp_t, work):
+def walk(
+    P,
+    W,
+    lower,
+    upper,
+    d0,
+    rod,
+    pivot,
+    c,
+    e1,
+    e2,
+    ref,
+    center,
+    MR,
+    Mt,
+    branch,
+    pose,
+    last,
+    qs,
+    max_step,
+    max_depth,
+    ok,
+    jump,
+    Tp_R,
+    Tp_t,
+    work,
+):
     """From (qs, last) to pose. True: qs, last at pose and (Tp_R, Tp_t) its
     plate transform (filled); False: ok, jump (6 bool) filled, qs and last
     partway (the caller keeps its own). The recursion this is:

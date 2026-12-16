@@ -37,7 +37,10 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike
 
-MOVE_TOL_MM, MOVE_TOL_DEG = 1.0, 0.5  # a motion that ends farther than this from its target is `short`; the machine's tracking is far inside it
+MOVE_TOL_MM, MOVE_TOL_DEG = (
+    1.0,
+    0.5,
+)  # a motion that ends farther than this from its target is `short`; the machine's tracking is far inside it
 # s: a ball no camera frame has had for longer than this is unseen there. A REAL frame reaches the host 2-4 ms after its exposure, 38 ms at
 # the most (33k frames of 8 tapes, 12-13), so the frames a trial's end loses in the pipeline are far inside this and BALL_END_S (#667).
 BALL_GAP_S = 0.1
@@ -73,7 +76,9 @@ def _arrival(ts: np.ndarray, p: np.ndarray, target, lo: float, planned_s: float 
     inside = arrived(mm, deg)
     outside = np.flatnonzero(~inside)
     first = int(inside.argmax()) if inside.any() else None
-    settled = int(outside[-1]) + 1 if len(outside) and inside[-1] else (0 if inside[-1] else None)  # (None: the last sample is out of it)
+    settled = (
+        int(outside[-1]) + 1 if len(outside) and inside[-1] else (0 if inside[-1] else None)
+    )  # (None: the last sample is out of it)
     settle = None if settled is None else round(float(ts[settled] - lo), 3)
     return {
         "tol": {"mm": MOVE_TOL_MM, "deg": MOVE_TOL_DEG},
@@ -91,11 +96,21 @@ def _legs(age: np.ndarray) -> list:
     out = []
     for leg in age.T:
         known = leg[np.isfinite(leg)]
-        out.append({"max": round(float(known.max()) * 1000, 1), "p95": round(float(np.percentile(known, 95)) * 1000, 1)} if len(known) else None)
+        out.append(
+            {"max": round(float(known.max()) * 1000, 1), "p95": round(float(np.percentile(known, 95)) * 1000, 1)}
+            if len(known)
+            else None
+        )
     return out
 
 
-def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray] | None, legs: np.ndarray | None, at: np.ndarray) -> dict:
+def _read(
+    age: np.ndarray,
+    fresh_s: float,
+    cranks: tuple[np.ndarray, np.ndarray] | None,
+    legs: np.ndarray | None,
+    at: np.ndarray,
+) -> dict:
     """The score's `read` field: how old the reads were against `fresh_s`, and with the cranks' (lag, follow) deg: what that age cost, and the legs' own error."""
     known, stale = age[np.isfinite(age)], ~(age <= fresh_s)  # (a leg not read yet, NaN: past the limit)
     out: dict = {
@@ -109,7 +124,9 @@ def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray]
             if len(known)
             else None
         ),
-        "stale_share": max(round(float(stale.mean()), 4), 1e-4 if stale.any() else 0.0),  # (0 only with none stale: a long window rounds one away, #764)
+        "stale_share": max(
+            round(float(stale.mean()), 4), 1e-4 if stale.any() else 0.0
+        ),  # (0 only with none stale: a long window rounds one away, #764)
     }
     if legs is not None:
         out["legs_ms"] = per_leg = _legs(legs)
@@ -160,9 +177,15 @@ def score(
     read, fresh = None, np.ones(len(ts), bool)
     if age is not None and fresh_s is not None:
         a = np.asarray(age, float)[keep]
-        cranks = None if lag_deg is None or follow_deg is None else (np.asarray(lag_deg, float)[keep], np.asarray(follow_deg, float)[keep])
+        cranks = (
+            None
+            if lag_deg is None or follow_deg is None
+            else (np.asarray(lag_deg, float)[keep], np.asarray(follow_deg, float)[keep])
+        )
         read = _read(a, fresh_s, cranks, None if age_legs is None else np.asarray(age_legs, float)[keep], ts - t0)
-        fresh = a <= fresh_s  # (a pose made of an older read, or of none yet, is not where the plate was: not plate error, #635)
+        fresh = (
+            a <= fresh_s
+        )  # (a pose made of an older read, or of none yet, is not where the plate was: not plate error, #635)
     n = int(fresh.sum())
     if n < 2:
         why = f"only {n} of {len(ts)} samples had every encoder read within its age limit: the plate's pose was not measured"
@@ -194,7 +217,9 @@ HELP = (
 )
 
 
-def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0, unread: ArrayLike = ()) -> dict[str, Any]:
+def ball_score(
+    off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0, unread: ArrayLike = ()
+) -> dict[str, Any]:
     """The score of a Balance trial's ball over [start, secs] s of the trial: `off` = [(t, dx, dy)], each camera frame that had the ball, its
     time from the trial's start and the ball's offset (mm) from where it was to rest. Only what the camera saw, never the estimate: a
     stretch with no sighting longer than BALL_GAP_S breaks a hold and is not filled in. `unread`: the times of the frames that saw a ball
@@ -204,7 +229,9 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0, u
     if len(a) < 2:
         return {"measured": False, "why": "the camera had the ball on fewer than two frames of the window"}
     t, r = a[:, 0], np.hypot(a[:, 1], a[:, 2])
-    gaps = np.diff(np.concatenate([[start], t, [secs]]))  # (gaps[i]: before sample i; the last one: after the last sample)
+    gaps = np.diff(
+        np.concatenate([[start], t, [secs]])
+    )  # (gaps[i]: before sample i; the last one: after the last sample)
     cut = gaps > BALL_GAP_S + 1e-9
     inside = r <= tol_mm
     held, since = 0.0, None  # since: where the unbroken stretch within tol that ends at sample i began
@@ -216,7 +243,9 @@ def ball_score(off: ArrayLike, secs: float, tol_mm: float, start: float = 0.0, u
             since = float(t[i])
         held = max(held, float(t[i]) - since)
     u = np.asarray(unread, float)
-    frames = np.diff(np.concatenate([[start], np.sort(np.r_[t, u[(u >= start) & (u <= secs)]]), [secs]]))  # (between any two that saw it)
+    frames = np.diff(
+        np.concatenate([[start], np.sort(np.r_[t, u[(u >= start) & (u <= secs)]]), [secs]])
+    )  # (between any two that saw it)
     unseen = float(frames[frames > BALL_GAP_S + 1e-9].sum())
     last_seen = float(gaps[-1])  # (s from the last sighting to the window's end)
     at_end = last_seen <= BALL_END_S + 1e-9
@@ -290,14 +319,22 @@ def step_totals(each: list[dict[str, Any]]) -> dict[str, Any]:
 
     return {
         "settled": len(done),
-        "settle_s": None if not done else {"median": round(float(np.median(done)), 3), "p90": round(float(np.percentile(done, 90)), 3), "max": max(done)},
+        "settle_s": None
+        if not done
+        else {
+            "median": round(float(np.median(done)), 3),
+            "p90": round(float(np.percentile(done, 90)), 3),
+            "max": max(done),
+        },
         "overshoot_mm": worst("overshoot_mm"),
         "final_mm": worst("final_mm"),
         "exits": sum(e["exits"] for e in each),
     }
 
 
-def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, float]], tol_mm: float = STEP_TOL_MM) -> dict[str, Any]:
+def step_score(
+    t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, float]], tol_mm: float = STEP_TOL_MM
+) -> dict[str, Any]:
     """How the ball went to each point it was told to (`targets`: [(t, x, y)], mm on the plate, t on the clock of `t`): per step, from the
     first sample after the change to the next change (the end): `reach_s` first within tol, `settle_s` within it from then to the end of the
     step, `overshoot_mm` past the target along the step, `exits` times it left tol again after reaching it, `final_mm` the median distance over
@@ -307,8 +344,14 @@ def step_score(t: ArrayLike, xy: ArrayLike, targets: list[tuple[float, float, fl
     marks = sorted(targets)
     each: list[dict[str, Any]] = []
     for k, (when, x, y) in enumerate(marks):
-        a, b = int(np.searchsorted(t, when)), int(np.searchsorted(t, marks[k + 1][0] if k + 1 < len(marks) else math.inf))
-        if b - a >= 2 and (one := _step(t[a:b] - when, p[np.r_[max(a - 1, 0), a:b]], np.array([x, y], float), tol_mm)) is not None:
+        a, b = (
+            int(np.searchsorted(t, when)),
+            int(np.searchsorted(t, marks[k + 1][0] if k + 1 < len(marks) else math.inf)),
+        )
+        if (
+            b - a >= 2
+            and (one := _step(t[a:b] - when, p[np.r_[max(a - 1, 0), a:b]], np.array([x, y], float), tol_mm)) is not None
+        ):
             each.append({"t_s": round(float(when - t[0]), 2), **one})
     return {"tol_mm": tol_mm, "n": len(each), "each": each, **step_totals(each)}
 

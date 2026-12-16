@@ -24,8 +24,15 @@ STUBS = {  # builder in tests/livestub.py -> the product file and class it stand
     "host_stub": ("host/session/host.py", "Host"),
     "resting_machine": ("host/machine/realmachine.py", "RealMachine"),
 }
-OTHERS = {"snapshot_of", "stops_for", "CommandEpoch", "LeaseStub"}  # no product class of this repo behind them (LeaseStub: hwc's Lease)
-RECORDS = {"session_stub": {"started", "sent", "logged"}}  # a test's own records, hung on the stand-in and read back by the test
+OTHERS = {
+    "snapshot_of",
+    "stops_for",
+    "CommandEpoch",
+    "LeaseStub",
+}  # no product class of this repo behind them (LeaseStub: hwc's Lease)
+RECORDS = {
+    "session_stub": {"started", "sent", "logged"}
+}  # a test's own records, hung on the stand-in and read back by the test
 
 
 def _tree(path: str) -> ast.Module:
@@ -40,14 +47,21 @@ def _self_stores(node: ast.AST) -> set[str]:
     return {
         n.attr
         for n in ast.walk(node)
-        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id == "self"
+        if isinstance(n, ast.Attribute)
+        and isinstance(n.ctx, ast.Store)
+        and isinstance(n.value, ast.Name)
+        and n.value.id == "self"
     }
 
 
 def _class_names(cls: ast.ClassDef) -> set[str]:
     """What the class body itself defines: methods, properties and class attributes."""
     names = {n.name for n in cls.body if isinstance(n, ast.FunctionDef)}
-    names |= {n.target.id for n in cls.body if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.value is not None}
+    names |= {
+        n.target.id
+        for n in cls.body
+        if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.value is not None
+    }
     return names | {t.id for n in cls.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
 
 
@@ -74,7 +88,9 @@ def _unknown(tree: ast.AST, surfaces: dict[str, set[str]], own: dict[str, set[st
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in surfaces:
             builder = node.func.id
             known = surfaces[builder] | own[builder] | RECORDS.get(builder, set())
-            bad += [f"{node.lineno} {builder}.{k.arg}" for k in node.keywords if k.arg is not None and k.arg not in known]
+            bad += [
+                f"{node.lineno} {builder}.{k.arg}" for k in node.keywords if k.arg is not None and k.arg not in known
+            ]
     return bad
 
 
@@ -84,26 +100,45 @@ def _params(f: ast.FunctionDef) -> set[str]:
 
 def test_every_shared_stand_in_is_mapped_to_its_class() -> None:
     public = {n.name for n in _tree("tests/livestub.py").body if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
-    assert public == set(STUBS) | OTHERS, "map a new stand-in of tests/livestub.py to the product class it stands for (STUBS)"
+    assert public == set(STUBS) | OTHERS, (
+        "map a new stand-in of tests/livestub.py to the product class it stands for (STUBS)"
+    )
 
 
 def test_a_stand_in_is_built_by_its_class() -> None:
     builders = _builders()
     reaches = {
-        name: {n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(f) if isinstance(n, (ast.Name, ast.Attribute))} for name, f in builders.items()
+        name: {
+            n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(f) if isinstance(n, (ast.Name, ast.Attribute))
+        }
+        for name, f in builders.items()
     }
-    built = {name for name, used in reaches.items() if STUBS[name][1] in used or "MachineStub" in used}  # (MachineStub is a RealMachine)
+    built = {
+        name for name, used in reaches.items() if STUBS[name][1] in used or "MachineStub" in used
+    }  # (MachineStub is a RealMachine)
     built |= {name for name, used in reaches.items() if used & built}  # (live_stub and power_live build on double_live)
-    assert built == set(STUBS), f"not built from the product class (a hand-written shape drifts): {sorted(set(STUBS) - built)}"
+    assert built == set(STUBS), (
+        f"not built from the product class (a hand-written shape drifts): {sorted(set(STUBS) - built)}"
+    )
 
 
 def test_no_stand_in_carries_a_name_its_class_does_not_have() -> None:
     surfaces = {name: surface_of(*where) for name, where in STUBS.items()}
     own = {name: _params(f) for name, f in _builders().items()}
-    bad = {p.name: b for p in sorted((ROOT / "tests").glob("*.py")) if (b := _unknown(ast.parse(p.read_text(encoding="utf-8")), surfaces, own))}
+    bad = {
+        p.name: b
+        for p in sorted((ROOT / "tests").glob("*.py"))
+        if (b := _unknown(ast.parse(p.read_text(encoding="utf-8")), surfaces, own))
+    }
     assert not bad, f"the product has no such field or method (renamed or removed): {bad}"
     for name, f in _builders().items():  # (and the builder's own defaults)
-        keys = {k.value for d in ast.walk(f) if isinstance(d, ast.Dict) for k in d.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        keys = {
+            k.value
+            for d in ast.walk(f)
+            if isinstance(d, ast.Dict)
+            for k in d.keys
+            if isinstance(k, ast.Constant) and isinstance(k.value, str)
+        }
         unknown = keys - surfaces[name] - set(livestub.END_METHODS)
         assert not unknown, f"{name} defaults names its class does not have: {sorted(unknown)}"
 
@@ -141,7 +176,9 @@ def _decorated(f: ast.FunctionDef, name: str) -> bool:
 def test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link() -> None:
     facts = {name for name, f in _methods(class_def(*MACHINE)).items() if _decorated(f, "property")}
     missing = facts - _class_names(class_def("tests/machinestub.py", "MachineStub"))
-    assert not missing, f"tests/machinestub.py MachineStub does not answer (a double would fail reading them, after the merge): {sorted(missing)}"
+    assert not missing, (
+        f"tests/machinestub.py MachineStub does not answer (a double would fail reading them, after the merge): {sorted(missing)}"
+    )
 
 
 def _refuses(real: ast.arguments, mine: ast.arguments) -> list[str]:
@@ -154,7 +191,11 @@ def _refuses(real: ast.arguments, mine: ast.arguments) -> list[str]:
 
 def _drifted(tree: ast.AST, real: dict[str, ast.FunctionDef]) -> list[str]:
     """`line Class.method why` for each override of a `MachineStub` subclass whose arguments are not the product method's."""
-    doubles = [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and any(isinstance(b, ast.Name) and b.id == "MachineStub" for b in n.bases)]
+    doubles = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.ClassDef) and any(isinstance(b, ast.Name) and b.id == "MachineStub" for b in n.bases)
+    ]
     return [
         f"{f.lineno} {cls.name}.{name} {why}"
         for cls in doubles
@@ -166,20 +207,35 @@ def _drifted(tree: ast.AST, real: dict[str, ast.FunctionDef]) -> list[str]:
 
 def test_a_machine_doubles_methods_take_the_product_methods_arguments() -> None:
     real = _methods(class_def(*MACHINE))
-    bad = {p.name: b for p in sorted((ROOT / "tests").glob("*.py")) if (b := _drifted(ast.parse(p.read_text(encoding="utf-8")), real))}
+    bad = {
+        p.name: b
+        for p in sorted((ROOT / "tests").glob("*.py"))
+        if (b := _drifted(ast.parse(p.read_text(encoding="utf-8")), real))
+    }
     assert not bad, f"a double's method does not take what the product passes it: {bad}"
 
 
 def test_a_drifted_signature_is_seen() -> None:
     real = _methods(ast.parse("class R:\n    def power(self, action, leg=None): ...\n").body[0])  # type: ignore[arg-type]  # a class by construction
     src = "class A(MachineStub):\n    def power(self, action): ...\nclass B(MachineStub):\n    def power(self, action, leg, extra): ...\nclass C(MachineStub):\n    def power(self, *a): ...\n"
-    assert _drifted(ast.parse(src), real) == ["2 A.power takes no `leg`", "4 B.power requires `leg`", "4 B.power requires `extra`"]
+    assert _drifted(ast.parse(src), real) == [
+        "2 A.power takes no `leg`",
+        "4 B.power requires `leg`",
+        "4 B.power requires `extra`",
+    ]
 
 
 def test_no_machine_double_is_written_from_nothing() -> None:
-    classes = (n for p in (ROOT / "tests").glob("*.py") for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))) if isinstance(n, ast.ClassDef))
+    classes = (
+        n
+        for p in (ROOT / "tests").glob("*.py")
+        for n in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+        if isinstance(n, ast.ClassDef)
+    )
     bare = sorted(n.name for n in classes if re.fullmatch(r"_?(Fake)?Machine\w*", n.name) and not n.bases)
-    assert not bare, f"a machine double subclasses tests/machinestub.py MachineStub (the product's Status and arguments): {bare}"
+    assert not bare, (
+        f"a machine double subclasses tests/machinestub.py MachineStub (the product's Status and arguments): {bare}"
+    )
 
 
 def test_a_removed_name_is_seen() -> None:

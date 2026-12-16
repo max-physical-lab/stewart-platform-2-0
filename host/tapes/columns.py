@@ -48,7 +48,9 @@ class _Ragged(Sequence):
         self.width = width
         self.vector = vector
         rows = np.where(counts > 0, counts, 0)
-        self.start = np.concatenate(([0], np.cumsum(rows) * width))  # (the start of item i in `flat`; the end of the last)
+        self.start = np.concatenate(
+            ([0], np.cumsum(rows) * width)
+        )  # (the start of item i in `flat`; the end of the last)
 
     def __len__(self) -> int:
         return len(self.counts)

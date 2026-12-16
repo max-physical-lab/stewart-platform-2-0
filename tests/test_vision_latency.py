@@ -31,8 +31,12 @@ def draw(tau, n=60, jitter=0.001, exposure=0.002, seed=0, driver=True, outlier=0
     mid = np.arange(0.5, t_on[-1] + 1.0, TF) + rng.uniform(0, TF)
     ready = mid + tau + rng.normal(0, jitter, len(mid))
     if outlier:
-        ready = ready + (rng.random(len(mid)) < outlier) * rng.uniform(0.05, 0.2, len(mid))  # a stalled thread now and then
-    level = np.array([DARK + (LIT - DARK) * rig.lit(m - exposure / 2, m + exposure / 2) for m in mid]) + rng.normal(0, 1, len(mid))
+        ready = ready + (rng.random(len(mid)) < outlier) * rng.uniform(
+            0.05, 0.2, len(mid)
+        )  # a stalled thread now and then
+    level = np.array([DARK + (LIT - DARK) * rig.lit(m - exposure / 2, m + exposure / 2) for m in mid]) + rng.normal(
+        0, 1, len(mid)
+    )
     return t_on, ready, (mid if driver else ready), level
 
 
@@ -43,7 +47,9 @@ def test_the_estimate_recovers_the_latency_within_its_own_spread(tau):
     assert abs(r.tau_ready - tau) < max(1.0e-3, 2.5 * r.se)  # ≈ ±0.4 ms, 60 flashes
     assert abs(r.tau_stamp) < 1e-3  # a driver stamp is the exposure: no lag
     assert r.n == 60 and r.rejected == 0 and 0.0003 < r.se < 0.002
-    assert 0.5 < r.sd_flash / (TF / np.sqrt(12)) < 2.0  # the uniform phase's scatter plus jitter (a MAD-based sd reads a uniform ~1.3x high: conservative)
+    assert (
+        0.5 < r.sd_flash / (TF / np.sqrt(12)) < 2.0
+    )  # the uniform phase's scatter plus jitter (a MAD-based sd reads a uniform ~1.3x high: conservative)
 
 
 def test_without_driver_stamps_the_stamp_lag_is_the_whole_latency():
@@ -62,7 +68,9 @@ def test_the_flashers_own_delay_is_taken_off_and_widens_the_spread():
     t_on, ready, stamp, level = draw(0.024)
     base = latency.estimate(t_on, ready, stamp, level, DARK, LIT, TF)
     r = latency.estimate(t_on, ready, stamp, level, DARK, LIT, TF, delay=0.004, delay_sd=0.002)
-    assert r.tau_ready == pytest.approx(base.tau_ready - 0.004, abs=1e-9)  # the light came later than the command: less of the delay is the camera's
+    assert r.tau_ready == pytest.approx(
+        base.tau_ready - 0.004, abs=1e-9
+    )  # the light came later than the command: less of the delay is the camera's
     assert r.se > base.se and r.se >= 0.002
 
 
@@ -152,7 +160,11 @@ def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tm
     finally:
         server.shutdown()
     record = json.loads(next(paths.board_dir().glob("lamp-*/latency.json")).read_text())
-    assert record["profile"] == profile and record["frame_s"] == pytest.approx(0.01 if profile == "ball" else 1 / 30, abs=0.002)
+    assert record["profile"] == profile and record["frame_s"] == pytest.approx(
+        0.01 if profile == "ball" else 1 / 30, abs=0.002
+    )
     assert res.tau_stamp == pytest.approx(0.05, abs=0.012)
-    assert record["verdict"].startswith("STOP" if profile == "ball" else "PASS") and ("adopt" in asked) == (profile == "board")
+    assert record["verdict"].startswith("STOP" if profile == "ball" else "PASS") and ("adopt" in asked) == (
+        profile == "board"
+    )
     assert profiles == (["board", "ball", "board"] if profile == "ball" else ["board"]) and d.profile == "board"

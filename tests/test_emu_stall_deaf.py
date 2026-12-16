@@ -72,9 +72,13 @@ def _overloaded(deaf: bool):
     tgt = 10
     for k in range(1, 320):
         t = k * 0.00125
-        world[0] = t - AHEAD  # the cap holds link time AHEAD of the world: each TARGET is due once the world has reached it
+        world[0] = (
+            t - AHEAD
+        )  # the cap holds link time AHEAD of the world: each TARGET is due once the world has reached it
         if not deaf:
-            tgt = 10 + int(np.searchsorted(sent, world[0], side="right"))  # applied: the count of TARGETs the world has reached
+            tgt = 10 + int(
+                np.searchsorted(sent, world[0], side="right")
+            )  # applied: the count of TARGETs the world has reached
         c.check_heard(status(tgt, t), now=t)
     return c
 
@@ -92,7 +96,9 @@ def test_an_overloaded_live_emulator_is_not_read_as_deaf():
 def emulator(base=10.0, c0=2.0, world_t=math.inf) -> Any:
     e: Any = object.__new__(Emulator)
     e.clock, e.base, e.c0, e._rx_last = SimpleNamespace(path="/shared"), base, c0, -math.inf
-    e.board = SimpleNamespace(world=SimpleNamespace(p=SimpleNamespace(t=world_t)))  # (the world's now, plant s: ahead of every read by default)
+    e.board = SimpleNamespace(
+        world=SimpleNamespace(p=SimpleNamespace(t=world_t))
+    )  # (the world's now, plant s: ahead of every read by default)
     return e
 
 
@@ -120,8 +126,15 @@ def test_an_aux_read_by_a_world_behind_the_line_does_not_hold_back_the_targets_a
     Stamped at the world's now, the TARGETs keep their own times."""
     e = emulator(world_t=10.991)
     aux = wire.encode(wire.AuxCmd(1, "imu id"))[:-1]
-    ats = [e.stamp(target(2.990), got=11.0), e.stamp(aux, got=11.0), e.stamp(target(2.995), got=11.0), e.stamp(target(2.999), got=11.0)]
-    np.testing.assert_allclose(ats, [10.990 + USB_ONE_WAY, 10.991, 10.995 + USB_ONE_WAY, 10.999 + USB_ONE_WAY], atol=2e-6)
+    ats = [
+        e.stamp(target(2.990), got=11.0),
+        e.stamp(aux, got=11.0),
+        e.stamp(target(2.995), got=11.0),
+        e.stamp(target(2.999), got=11.0),
+    ]
+    np.testing.assert_allclose(
+        ats, [10.990 + USB_ONE_WAY, 10.991, 10.995 + USB_ONE_WAY, 10.999 + USB_ONE_WAY], atol=2e-6
+    )
 
 
 def test_without_a_shared_clock_the_read_is_the_stamp():

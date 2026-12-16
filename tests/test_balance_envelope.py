@@ -43,7 +43,9 @@ def recorded():
     finally:
         s.close()
     assert "balance" in data["home"], "motion_space.json has no home.balance: run `npm run space`"
-    assert data["home"]["balance"].get("wall") == "fast", "home.balance was certified on the meshes, not the fast wall: run `uv run python -m control.envelope`"
+    assert data["home"]["balance"].get("wall") == "fast", (
+        "home.balance was certified on the meshes, not the fast wall: run `uv run python -m control.envelope`"
+    )
     return data["home"]["pose"], data["home"]["balance"]
 
 
@@ -57,7 +59,10 @@ def test_the_cap_is_certified_and_binds_where_recorded(name, recorded):
         t, stop = reach(s, home, c, r["push"], r["walk"]["to"])  # the binding walk, again
         # the walk's stop is a root found by bisection through libm and BLAS: the recording platform's last digits
         # (1e-14 apart on linux) are not part of the claim, which is where the walk stops (rtol 1e-12) and the cap under it
-        assert stop is not None and t == pytest.approx(r["walk"]["at"], rel=1e-12) and floor2(t) == r["sampled"], (t, stop)
+        assert stop is not None and t == pytest.approx(r["walk"]["at"], rel=1e-12) and floor2(t) == r["sampled"], (
+            t,
+            stop,
+        )
         for push in sorted({r["push"], *range(0, 360, 60)}):  # walked to the sampled cap when recorded
             assert reach(s, home, c, push, r["sampled"]) == (r["sampled"], None), push
     finally:

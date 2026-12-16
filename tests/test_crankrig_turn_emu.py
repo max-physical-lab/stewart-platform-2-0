@@ -58,7 +58,9 @@ def booted(tmp_path, monkeypatch):
     # braked at connect (stopped) before the rezero; a loaded box can lose the emulated link for a moment (fault until the reconnect: 12-01,
     # the whole suite on felix found it in fault at 5 s), so the wait rides through a reconnect rather than reading the state once
     assert s.wait(("stopped", "off"), 60.0), s.machine.status()
-    rezero.rezero(s, s.machine.status().q.copy(), range(6))  # the reference where the legs stand (the operator's Confirm landing)
+    rezero.rezero(
+        s, s.machine.status().q.copy(), range(6)
+    )  # the reference where the legs stand (the operator's Confirm landing)
     verify_zeros(s)
     s.clock.sleep(0.3)
     yield s
@@ -70,7 +72,9 @@ def test_a_ramp_across_a_turn_boundary_reads_back_its_command(booted):
     eng = _enabled(s)
     assert run_until(eng, s, lambda: eng.c_deg is not None)
     th0 = theta_now(eng)
-    eng.start_move([0], th=th0 + 20.0, speed=7.0 / 15, epoch=0)  # crosses a boundary of the crank's residue (22.5 deg steps)
+    eng.start_move(
+        [0], th=th0 + 20.0, speed=7.0 / 15, epoch=0
+    )  # crosses a boundary of the crank's residue (22.5 deg steps)
     assert run_until(eng, s, lambda: eng.ramp_deg is None, 120.0)
     assert abs(theta_now(eng) - (th0 + 20.0)) < 0.05
 
@@ -89,7 +93,10 @@ def test_a_whole_turn_jump_under_drive_stops_the_drives_and_holds_enable_until_a
     s.clock.sleep(1.0)
     assert s.keeper.held is not None and "continuity leg 0" in s.keeper.held, (s.keeper.held, s.status().state)
     assert s.keeper.doubted == (0,)
-    assert s.wait(("stopped", "fault"), 10.0), (s.status().state, s.status().fault)  # the runner's guard stopped the drives
+    assert s.wait(("stopped", "fault"), 10.0), (
+        s.status().state,
+        s.status().fault,
+    )  # the runner's guard stopped the drives
     s.drive_power("release", patience=10.0)  # the operator's way out (the verb: asked again while the platform settles)
     assert s.wait("off", 10.0), (s.status().state, s.status().fault)
     with pytest.raises(ValueError, match="continuity leg 0"):

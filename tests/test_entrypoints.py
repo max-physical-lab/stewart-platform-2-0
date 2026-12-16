@@ -15,7 +15,9 @@ from pathlib import Path
 from tests.helpers import tracked
 
 SELECTED_BY = ("*.py", "*.sh", "docs/entrypoints.md", "deploy/*")
-ROOT = Path(__file__).resolve().parent.parent  # not tests.conftest: that imports the plant, and its warm-up needs fresh assets
+ROOT = (
+    Path(__file__).resolve().parent.parent
+)  # not tests.conftest: that imports the plant, and its warm-up needs fresh assets
 
 REG = ROOT / "deploy" / "entrypoints.json"
 LISTENER = re.compile(
@@ -50,7 +52,9 @@ def tracked_py() -> list[str]:
 def test_every_listener_is_registered():
     hits = {p for p in tracked_py() if LISTENER.search(text(p))}
     modules = set(registry()["modules"])
-    assert not hits - modules, f"listeners, serial ports or cameras not in deploy/entrypoints.json: {sorted(hits - modules)}"
+    assert not hits - modules, (
+        f"listeners, serial ports or cameras not in deploy/entrypoints.json: {sorted(hits - modules)}"
+    )
     assert not modules - hits, f"registered as listeners but none is left (drop them): {sorted(modules - hits)}"
 
 
@@ -81,7 +85,9 @@ def test_no_orphan_entrypoints():
         for path, entry in reg[section].items():
             assert (ROOT / path).exists(), f"{section}: {path} is registered but does not exist"
             assert entry["role"] in ROLES, f"{path}: role {entry['role']!r} is not one of {sorted(ROLES)}"
-            assert entry["owner_check"] in OWNERS, f"{path}: owner_check {entry['owner_check']!r} is not one of {sorted(OWNERS)}"
+            assert entry["owner_check"] in OWNERS, (
+                f"{path}: owner_check {entry['owner_check']!r} is not one of {sorted(OWNERS)}"
+            )
             assert entry["hardware"] == (entry["owner_check"] != "n/a"), f"{path}: hardware and owner_check disagree"
             assert entry["role"] != "lab" or entry["hardware"], f"{path}: a lab touches hardware"
     dirs = tuple(reg["dirs"])
@@ -101,8 +107,12 @@ def test_registry_and_code_agree_on_start_able_programs():
     dirs = tuple(reg["dirs"])
     files = set(reg["files"])
     stale = sorted(p for p in files if p not in starts)
-    assert not stale, f'deploy/entrypoints.json "files" lists {stale}, which have no __main__ guard any more: delete those entries (or restore the guard)'
-    contract = " ".join(text(f) for f in ("host/contract/verbtable.py", "host/contract/calrows.py", "host/contract/verbs.py"))
+    assert not stale, (
+        f'deploy/entrypoints.json "files" lists {stale}, which have no __main__ guard any more: delete those entries (or restore the guard)'
+    )
+    contract = " ".join(
+        text(f) for f in ("host/contract/verbtable.py", "host/contract/calrows.py", "host/contract/verbs.py")
+    )
     cited = {
         m.rstrip(".").replace(".", "/") + ".py"
         for m in re.findall(
@@ -116,4 +126,6 @@ def test_registry_and_code_agree_on_start_able_programs():
     assert not missing, (
         f'start-able programs with no entry: {missing}. Add each to "files" in deploy/entrypoints.json: {{"role": ..., "hardware": ..., "owner_check": ...}} (see an existing entry)'
     )
-    assert verb_scripts <= files | set(reg["modules"]), f"verb-named scripts with no entry: {sorted(verb_scripts - files - set(reg['modules']))}"
+    assert verb_scripts <= files | set(reg["modules"]), (
+        f"verb-named scripts with no entry: {sorted(verb_scripts - files - set(reg['modules']))}"
+    )

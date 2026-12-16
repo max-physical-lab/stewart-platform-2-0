@@ -28,7 +28,12 @@ class StopQueue:
     """`run(msg)` -> the refusal's words, or None when it went (it does not answer); `answer(page, msg, why)` says a refusal to its page;
     `start(fn)` runs fn on a thread of its own (the session's guard)."""
 
-    def __init__(self, run: Callable[[dict], str | None], answer: Callable[[Any, dict, str], None], start: Callable[[Callable[[], None]], None]):
+    def __init__(
+        self,
+        run: Callable[[dict], str | None],
+        answer: Callable[[Any, dict, str], None],
+        start: Callable[[Callable[[], None]], None],
+    ):
         self._run, self._answer, self.start_fn = run, answer, start
         self._lock = threading.Lock()
         self._waiting: list[_Call] = []  # not yet taken by the thread, in order

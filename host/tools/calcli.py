@@ -69,7 +69,11 @@ def _geom_line(doc: dict, rig: dict | None) -> str:
     crank = stamp.get("crank_len_mm", [None])[0]
     what = f"{crank:g} mm" if isinstance(crank, (int, float)) else "no crank length"
     if diff:
-        return f"  geom     stamped for crank_len {what}; the rig differs: " + "; ".join(diff) + " (restamp, or use the matching rig)"
+        return (
+            f"  geom     stamped for crank_len {what}; the rig differs: "
+            + "; ".join(diff)
+            + " (restamp, or use the matching rig)"
+        )
     return f"  geom     stamped for crank_len {what}: matches the rig"
 
 
@@ -92,7 +96,9 @@ def cmd_status(st: CalStore, rig: dict | None) -> int:
         print(f"  pending  {p.get('op')} {p.get('id')} by {p.get('actor')} ({p.get('state')}, round {p.get('round')})")
     if doc.get("trim_pending"):
         legs = doc["trim_pending"].get("legs", [])
-        print(f"  trim_pending  zero of legs {legs} is past MAX_ZERO: re-zero from the truth, or `calcli trim-discard --by NAME`")
+        print(
+            f"  trim_pending  zero of legs {legs} is past MAX_ZERO: re-zero from the truth, or `calcli trim-discard --by NAME`"
+        )
     if "last_abort" in doc:
         a = doc["last_abort"]
         print(f"  last_abort  {a.get('id')} at {a.get('at')}: {a.get('why')} (rolled back: {a.get('rolled_back')})")
@@ -133,11 +139,15 @@ def cmd_restore(st: CalStore, rev: int, by: str, reason: str, expect_rev: int) -
 def cmd_restamp(st: CalStore, rig: dict | None, by: str) -> int:
     """The file's geometry stamp becomes the rig's (the numbers were made for this rig)."""
     if rig is None:
-        return _refuse("restamp_needs_rig: no rig.json to stamp the file with (build the assets, or pass --rig): nothing was written")
+        return _refuse(
+            "restamp_needs_rig: no rig.json to stamp the file with (build the assets, or pass --rig): nothing was written"
+        )
     print(f"  stamped  {_short(st.read().get('geom'))}")
     print(f"  rig      {_short(calgeom.geom_of(rig))}")
     try:
-        doc = CalStore(st.path, calgeom.geom_of(rig)).update("cal:restamp", f"restamp the geometry (by {by})", lambda d: None)
+        doc = CalStore(st.path, calgeom.geom_of(rig)).update(
+            "cal:restamp", f"restamp the geometry (by {by})", lambda d: None
+        )
     except (Conflict, CalibrationError) as e:
         return _refuse(str(e))
     print(f"restamped at rev {doc['rev']}: {_short(doc.get('geom'))}")
@@ -154,7 +164,9 @@ def cmd_trim_discard(st: CalStore, by: str) -> int:
 
 
 def cmd_adopt(st: CalStore, by: str) -> int:
-    doc, dig = st.read_with_digest()  # (the digest is of the bytes the operator reviews: adopt takes in exactly those, or refuses)
+    doc, dig = (
+        st.read_with_digest()
+    )  # (the digest is of the bytes the operator reviews: adopt takes in exactly those, or refuses)
     if not doc:
         return _refuse(f"{st.path}: nothing to adopt")
     last = calhist.last_rev(st.history_dir)
@@ -196,7 +208,9 @@ def cmd_bench(st: CalStore, n: int) -> int:
 
 def cmd_show(st: CalStore, rig: dict | None) -> int:
     if rig is None:
-        return _refuse("show_needs_rig: no rig.json to check the identified legs against (build the assets, or pass --rig)")
+        return _refuse(
+            "show_needs_rig: no rig.json to check the identified legs against (build the assets, or pass --rig)"
+        )
     try:
         ident = geomsim.load(rig, st.path)
     except ValueError as e:
@@ -214,9 +228,16 @@ def _by(p: argparse.ArgumentParser) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="host.tools.calcli", description="the calibration file: status, history, restore, restamp (host/cal/calstore.py)")
-    ap.add_argument("--path", type=Path, default=None, help="the calibration file (default: SP2_CALIBRATION, else the state dir's)")
-    ap.add_argument("--rig", type=Path, default=None, help="rig.json the geometry is checked against (default: web/assets/rig.json)")
+    ap = argparse.ArgumentParser(
+        prog="host.tools.calcli",
+        description="the calibration file: status, history, restore, restamp (host/cal/calstore.py)",
+    )
+    ap.add_argument(
+        "--path", type=Path, default=None, help="the calibration file (default: SP2_CALIBRATION, else the state dir's)"
+    )
+    ap.add_argument(
+        "--rig", type=Path, default=None, help="rig.json the geometry is checked against (default: web/assets/rig.json)"
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
     _by(sub.add_parser("restamp"))
@@ -228,13 +249,17 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("rev", type=int)
     _by(r)
     r.add_argument("--reason", required=True)
-    r.add_argument("--expect-rev", type=int, required=True, help="the rev `status` showed: refused if the file has moved on since")
+    r.add_argument(
+        "--expect-rev", type=int, required=True, help="the rev `status` showed: refused if the file has moved on since"
+    )
     _by(sub.add_parser("trim-discard"))
     _by(sub.add_parser("adopt"))
     sub.add_parser("bench").add_argument("-n", type=int, default=200)
     sub.add_parser("show")
     x = ap.parse_args(argv)
-    if getattr(x, "by", "x").strip() == "":  # (argparse: --by is only on some subcommands; its absence is the default name)
+    if (
+        getattr(x, "by", "x").strip() == ""
+    ):  # (argparse: --by is only on some subcommands; its absence is the default name)
         return _refuse("--by needs a name")
     st = CalStore(x.path)
     try:

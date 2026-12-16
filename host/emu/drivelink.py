@@ -95,7 +95,9 @@ class DriveLink:
     def f5(self, t, target, speed_rpm, acc):
         self.log.append((t, self.leg, "f5", target, speed_rpm, acc))
         if self.takes("f5") and not self.frozen_f5:
-            self._d.f5(t, target - self.count_off - self.live_off, speed_rpm, acc)  # (the target is in the count the reads are: turn)
+            self._d.f5(
+                t, target - self.count_off - self.live_off, speed_rpm, acc
+            )  # (the target is in the count the reads are: turn)
 
     def f3(self, t, on):
         self.log.append((t, self.leg, "f3", on))
@@ -181,7 +183,10 @@ class DriveLink:
     def restart(self) -> None:
         """The drive restarted where its shaft stands: its 0x31 reads 0 there (bench 2026-11-28: a supply cut). The shaft does not move."""
         self.live_off = 0.0
-        self._d.zero_at, self._d.delta = self._d.theta, 0.0  # (the drive model's own zero, hw/drive.py read_pos: its next 0x92 moves it as any other)
+        self._d.zero_at, self._d.delta = (
+            self._d.theta,
+            0.0,
+        )  # (the drive model's own zero, hw/drive.py read_pos: its next 0x92 moves it as any other)
 
     def turn(self, k: int) -> None:
         """The count is k whole turns off: one turn of the count is 2 pi motor rad, the crank's TURN (gear 16). The shaft does not move."""

@@ -45,7 +45,9 @@ def _sp2_daemon_binary() -> Path:
     if not Path(cargo).is_file():
         pytest.skip("no sp2-daemon binary and no cargo on this node")
     manifest = paths.ROOT / "rtcore" / "Cargo.toml"
-    subprocess.run([cargo, "build", "--release", "--locked", "--manifest-path", str(manifest), "-p", "sp2-daemon"], check=True)
+    subprocess.run(
+        [cargo, "build", "--release", "--locked", "--manifest-path", str(manifest), "-p", "sp2-daemon"], check=True
+    )
     return daemon_bin()
 
 
@@ -92,7 +94,9 @@ class _FakeG474Pty:
                 self._q = np.asarray(msg.q, dtype=float)
         elif isinstance(msg, wire.PowerCmd):
             self._ack = msg.seq
-            self.state = {"enable": "on", "stop": "stopped", "release": "off", "clear": "off"}.get(msg.action, self.state)
+            self.state = {"enable": "on", "stop": "stopped", "release": "off", "clear": "off"}.get(
+                msg.action, self.state
+            )
             if msg.action == "stop":
                 self.stops_seen += 1
             self._write_all(wire.encode(wire.Reply(msg.seq, True, "ok")), timeout=0.2)
@@ -217,7 +221,9 @@ def test_follow_mode_forwarding_and_lock_held_power() -> None:
             while time.monotonic() < end and machine.status().state != "on":
                 time.sleep(0.01)
             with runner.lock:
-                runner.host.mode = Follow(lambda el: np.array([0.0, 0.0, min(1.5, 10.0 * el), 0.0, 0.0, 0.0]), duration=0.15)
+                runner.host.mode = Follow(
+                    lambda el: np.array([0.0, 0.0, min(1.5, 10.0 * el), 0.0, 0.0, 0.0]), duration=0.15
+                )
             time.sleep(0.22)
             assert board.error is None and runner.failed is None and machine.stats["trips"] == 0
             machine.power("release")
@@ -239,7 +245,13 @@ def test_abrupt_python_disconnect_triggers_daemon_brake() -> None:
         binary=bin_path,
         serial_device=board.slave_path,
         rig_path=paths.ASSETS / "rig.json",
-        config={"addr": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "current": list(IDENTITY.current_ma), "link_timeout_s": 0.3},
+        config={
+            "addr": [1, 2, 3, 4, 5, 6],
+            "sign": [1] * 6,
+            "turns": [0] * 6,
+            "current": list(IDENTITY.current_ma),
+            "link_timeout_s": 0.3,
+        },
         rate_hz=400.0,
     )
     telem: list[Telemetry] = []
@@ -385,14 +397,20 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     import struct
     from host.rtclient import protocol as proto
 
-    snap = proto.decode_telemetry(struct.pack("<d5BHB18dd3f3Q", 1.0, 2, 3, 0, 0, 1, 0x0555, 0, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0))
+    snap = proto.decode_telemetry(
+        struct.pack("<d5BHB18dd3f3Q", 1.0, 2, 3, 0, 0, 1, 0x0555, 0, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0)
+    )
     assert m.to_status(snap).fault is None
     m.board_fault = "leg 1: stall"
     assert m.to_status(snap).fault == "leg 1: stall"
 
     # #1222: RtRunner populates host.ticks so Host.belief(t) returns actual pose instead of ZERO
     pose = (1.0, -2.0, 32.5, 1.5, -0.5, 0.0)
-    snap2 = proto.decode_telemetry(struct.pack("<d5BHB18dd3f3Q", 2.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *pose, *([0.0] * 12), 0.0, 0.0, 0.0, 0.0, 2, 0, 0))
+    snap2 = proto.decode_telemetry(
+        struct.pack(
+            "<d5BHB18dd3f3Q", 2.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *pose, *([0.0] * 12), 0.0, 0.0, 0.0, 0.0, 2, 0, 0
+        )
+    )
     runner.start()
     try:
         assert m.telemetry_cb is not None

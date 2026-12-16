@@ -136,7 +136,10 @@ def _is_fold(ik, q, out) -> bool:
     if not ok.all():
         return False
     branch = np.abs(_wrap(cands - q)).argmin(0)
-    return bool(np.abs(_wrap(q - cands[branch, np.arange(ik.n)])).max() < NEAR) and [int(i) for i in np.flatnonzero(branch != ik.branch)] == off
+    return (
+        bool(np.abs(_wrap(q - cands[branch, np.arange(ik.n)])).max() < NEAR)
+        and [int(i) for i in np.flatnonzero(branch != ik.branch)] == off
+    )
 
 
 def _found(out) -> bool:
@@ -254,7 +257,9 @@ def test_forward_folded_and_the_jacobian_match_the_numpy_formula(rig_json, seed)
     pose, x, errors, folded = np.zeros(6), ZERO.copy(), 0, 0
     for _ in range(1500):
         pose = (
-            np.clip(pose + rng.normal(size=6) * SCALE * 0.05, -SCALE, SCALE) if rng.random() < 0.7 else rng.normal(size=6) * SCALE * rng.choice([0.5, 1.0, 2.5])
+            np.clip(pose + rng.normal(size=6) * SCALE * 0.05, -SCALE, SCALE)
+            if rng.random() < 0.7
+            else rng.normal(size=6) * SCALE * rng.choice([0.5, 1.0, 2.5])
         )
         q = _call(ref, "solve", pose, np.zeros(6))
         q = np.zeros(6) if isinstance(q, tuple) else q
@@ -272,7 +277,9 @@ def test_forward_folded_and_the_jacobian_match_the_numpy_formula(rig_json, seed)
             assert _near(_call(ref, "jacobian", pose), _call(new, "jacobian", pose)), pose
     assert errors > 100 and folded > 3  # the failure paths (out of reach, no pose) and a fold were exercised
     print(f"folds found on one side only: {FOLD_SPLIT[0]} of {folded}")  # (pytest -s)
-    assert FOLD_SPLIT[0] <= max(1, folded // 10), FOLD_SPLIT  # provisional: rare, not the rule (measured on the hosted runner)
+    assert FOLD_SPLIT[0] <= max(1, folded // 10), (
+        FOLD_SPLIT
+    )  # provisional: rare, not the rule (measured on the hosted runner)
     print(f"kin kernel vs numpy, largest gap off Accelerate's order: {WORST[0]:.3g}")  # (pytest -s)
 
 
@@ -296,7 +303,12 @@ def test_numpy_sums_the_way_the_kernel_reproduces(rig_json):
     rng = np.random.default_rng(2)
     fma = math.fma
     for _ in range(300):
-        R, U, c, B = rng.normal(size=(3, 3)), rng.normal(size=(6, 3)) * 100, rng.normal(size=3) * 100, rng.normal(size=(6, 3))
+        R, U, c, B = (
+            rng.normal(size=(3, 3)),
+            rng.normal(size=(6, 3)) * 100,
+            rng.normal(size=3) * 100,
+            rng.normal(size=(6, 3)),
+        )
         Rc = [(R[i, 0] * c[0] + R[i, 1] * c[1]) + R[i, 2] * c[2] for i in range(3)]
         UR = [[fma(U[i, 2], R[j, 2], fma(U[i, 1], R[j, 1], U[i, 0] * R[j, 0])) for j in range(3)] for i in range(6)]
         es = [fma(U[i, 2], B[i, 2], U[i, 0] * B[i, 0]) + U[i, 1] * B[i, 1] for i in range(6)]

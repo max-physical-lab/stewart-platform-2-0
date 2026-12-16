@@ -21,7 +21,11 @@ async def _gui(c):
 
 
 def _target(step) -> list:
-    return [float(x) for x in HOME[:6]] if step["dz"] == 0 else [*map(float, HOME[:2]), float(HOME[2]) + step["dz"], *map(float, HOME[3:6])]
+    return (
+        [float(x) for x in HOME[:6]]
+        if step["dz"] == 0
+        else [*map(float, HOME[:2]), float(HOME[2]) + step["dz"], *map(float, HOME[3:6])]
+    )
 
 
 async def _then(ws, live, hub, me, step, can):
@@ -40,7 +44,9 @@ async def _then(ws, live, hub, me, step, can):
         assert then[8:] in (await next_msg(ws, "refused", re=step["msg"]["type"]))["message"]
     elif then == "stopped":
         await until(lambda: s.status().state == "stopped", 30)
-    elif then == "as_power_can":  # the page showed Release as the host said: it is taken, or refused with that code's words
+    elif (
+        then == "as_power_can"
+    ):  # the page showed Release as the host said: it is taken, or refused with that code's words
         if can is None:  # (read through the frames: a refusal that comes instead is named, not a bare timeout)
             await frame_where(ws, lambda m: s.status().state == "off", 30)
         else:
@@ -54,16 +60,27 @@ def test_the_playgrounds_messages_on_the_emulated_hub():
         async with emu_server(booted=True) as (c, hub, live):
             ws, hello = await _gui(c)
             assert hello["kind"] == "emu" and hello["machineInfo"]["kind"] == "emu"
-            assert {(v["type"], v["action"]) for v in hello["verbs"]} >= {("claim", None), ("claim", "take"), ("power", "release")}
+            assert {(v["type"], v["action"]) for v in hello["verbs"]} >= {
+                ("claim", None),
+                ("claim", "take"),
+                ("power", "release"),
+            }
             for step in STEPS:
                 msg = dict(step["msg"])
                 if "dz" in step:
                     msg["target"] = _target(step)
                 now = time.perf_counter()
-                asks = step["then"] == "as_power_can"  # sent once the plate has settled: "moving" after a Stop ends by itself
-                can = (await frame_where(ws, lambda m, now=now, asks=asks: fresh(m, now) and not (asks and m["power_can"]["release"] == "moving")))[
-                    "power_can"
-                ]["release"]  # the machine now, not a queued frame
+                asks = (
+                    step["then"] == "as_power_can"
+                )  # sent once the plate has settled: "moving" after a Stop ends by itself
+                can = (
+                    await frame_where(
+                        ws,
+                        lambda m, now=now, asks=asks: (
+                            fresh(m, now) and not (asks and m["power_can"]["release"] == "moving")
+                        ),
+                    )
+                )["power_can"]["release"]  # the machine now, not a queued frame
                 await ws.send_str(json.dumps(msg))
                 await _then(ws, live, hub, hello["you"], step, can)
             await ws.close()
@@ -81,14 +98,24 @@ def test_a_person_takes_the_lease_an_agent_cannot():
             gui, hello = await _gui(c)
             f = await next_msg(gui, "frame")
             assert f["lease"]["holder"] == ya and f["lease"]["who"] == "bench"
-            assert f["machine"] == {"kind": "emu", "link": "connected", "why": None, "device": None, "sn": None}  # the pill's
+            assert f["machine"] == {
+                "kind": "emu",
+                "link": "connected",
+                "why": None,
+                "device": None,
+                "sn": None,
+            }  # the pill's
             await gui.send_str(json.dumps({"type": "power", "action": "enable"}))
-            assert f"(#{ya}) has control" in (await next_msg(gui, "refused", re="power"))["message"]  # hwc's words (hwc.serve.lease)
+            assert (
+                f"(#{ya}) has control" in (await next_msg(gui, "refused", re="power"))["message"]
+            )  # hwc's words (hwc.serve.lease)
             await agent.send_str(json.dumps({"type": "claim", "action": "take"}))
             assert (await next_msg(agent, "refused", re="claim")).get("code") == "take_gui_only"
             await gui.send_str(json.dumps({"type": "claim", "action": "take", "who": "playground"}))
             await until(lambda: hub.lease.holder == hello["you"])
-            await agent.send_str(json.dumps({"type": "claim"}))  # live: the person's now, the agent waits for it to lapse
+            await agent.send_str(
+                json.dumps({"type": "claim"})
+            )  # live: the person's now, the agent waits for it to lapse
             assert "has control" in (await next_msg(agent, "refused", re="claim"))["message"]
             await agent.close()
             await gui.close()

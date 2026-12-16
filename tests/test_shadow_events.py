@@ -36,7 +36,10 @@ EVENTFUL = [f for f in FRAMES if f["fields"]["type"] not in NOT_EVENTS]
 
 
 def records(frames, t0=1.0):
-    return [(t0 + k * 1e-3, UP if f["fields"]["type"] in UPWARD else DOWN, bytes.fromhex(f["hex"])) for k, f in enumerate(frames)]
+    return [
+        (t0 + k * 1e-3, UP if f["fields"]["type"] in UPWARD else DOWN, bytes.fromhex(f["hex"]))
+        for k, f in enumerate(frames)
+    ]
 
 
 def test_golden_frames_decode_to_typed_events():

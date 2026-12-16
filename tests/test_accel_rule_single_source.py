@@ -15,7 +15,12 @@ def _sources():
 
 def test_the_cap_names_are_assigned_only_in_safety_accel():
     own = ROOT / "host" / "safety" / "accel.py"
-    hits = [f"{f.relative_to(ROOT)}: {m.group(0).strip()}" for f in _sources() if f != own for m in DEFINED.finditer(f.read_text())]
+    hits = [
+        f"{f.relative_to(ROOT)}: {m.group(0).strip()}"
+        for f in _sources()
+        if f != own
+        for m in DEFINED.finditer(f.read_text())
+    ]
     assert hits == []
 
 

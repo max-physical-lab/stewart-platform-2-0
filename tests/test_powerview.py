@@ -10,7 +10,10 @@ def test_one_unread_leg_does_not_hide_the_others_speed():
     qd = np.array([np.nan, 0.0, 2.0, 0.0, 0.0, 0.0])
     speed = powerview.fastest_crank(qd)
     assert speed == 2.0
-    assert R.verdict("release", R.View("on", ("on",) * 6, False, 0x3F, crank_speed=speed), R.Ctx("real", R.PLATFORM)).code == "moving"
+    assert (
+        R.verdict("release", R.View("on", ("on",) * 6, False, 0x3F, crank_speed=speed), R.Ctx("real", R.PLATFORM)).code
+        == "moving"
+    )
 
 
 def test_no_leg_reading_is_no_speed():
@@ -36,7 +39,9 @@ def test_a_lost_link_offers_nothing():
     from typing import Any, cast
 
     st = SimpleNamespace(state="fault", drives=("on",) * 6, clearable=False, q=np.zeros(6), t=np.zeros(6))
-    machine = SimpleNamespace(status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: "off", lost="link lost: silent 250 ms")
+    machine = SimpleNamespace(
+        status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: "off", lost="link lost: silent 250 ms"
+    )
     v = powerview.view(cast(Any, SimpleNamespace(enc=None, lost=None)), cast(Any, machine), recal=())
     ctx = R.Ctx("real", R.PLATFORM)
     assert R.next_steps(v, ctx) == []
@@ -55,8 +60,12 @@ def test_the_crank_rigs_view_carries_a_lost_link_too():
     from host.base.rigdata import CRANK
 
     st = SimpleNamespace(state="fault", drives=("on",) * 6, clearable=False)
-    machine = SimpleNamespace(status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: "off", lost="link lost: silent 250 ms")
-    eng = SimpleNamespace(m=machine)  # (the crank rig's engine, not a served Session: `crank` reads its machine and its runner's failure)
+    machine = SimpleNamespace(
+        status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: "off", lost="link lost: silent 250 ms"
+    )
+    eng = SimpleNamespace(
+        m=machine
+    )  # (the crank rig's engine, not a served Session: `crank` reads its machine and its runner's failure)
     eng.runner = SimpleNamespace(failed=None)
     v = powerview.crank(cast(Any, eng), 0.0)
     ctx = R.Ctx("real", CRANK)

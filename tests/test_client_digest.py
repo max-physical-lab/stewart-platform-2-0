@@ -39,7 +39,11 @@ def _frame(**host) -> dict:
 
 def test_a_digest_says_what_is_wrong_and_the_way_back():
     d = digest(_frame())
-    assert d["power"] == "fault" and d["fault"].startswith("leg 2") and d["next"] == ["power release", "power enable (once off)"]
+    assert (
+        d["power"] == "fault"
+        and d["fault"].startswith("leg 2")
+        and d["next"] == ["power release", "power enable (once off)"]
+    )
     assert d["drives"][2] == "on" and d["pose"][0] == 0.0 and d["t"] == 12.346
     assert not {"move", "script", "lost", "held", "cancelled"} & d.keys()  # (a quiet machine is a short line)
 
@@ -60,12 +64,26 @@ def test_a_digest_names_the_roll_and_pitch_that_are_level_to_gravity():
 
 def test_a_digest_names_the_home_its_pose_is_read_against_when_hello_gives_one():
     assert "home" not in digest(_frame())  # (no hello, no reference: nothing is said)
-    assert digest(_frame(), {"home": home_pose().tolist()})["home"] == [round(float(x), 3) for x in home_pose()]  # (the built home, from the space, not copied)
+    assert digest(_frame(), {"home": home_pose().tolist()})["home"] == [
+        round(float(x), 3) for x in home_pose()
+    ]  # (the built home, from the space, not copied)
 
 
 def test_a_digest_carries_what_is_under_way_and_why_it_cannot_drive():
-    d = digest(_frame(move={"progress": 0.5, "T": 2.0}, lost="no encoder reads yet from legs [1]", cancelled="a Stop", unreachable=True))
-    assert d["move"] == {"progress": 0.5, "T": 2.0} and d["lost"].startswith("no encoder reads") and d["cancelled"] == "a Stop" and d["unreachable"] is True
+    d = digest(
+        _frame(
+            move={"progress": 0.5, "T": 2.0},
+            lost="no encoder reads yet from legs [1]",
+            cancelled="a Stop",
+            unreachable=True,
+        )
+    )
+    assert (
+        d["move"] == {"progress": 0.5, "T": 2.0}
+        and d["lost"].startswith("no encoder reads")
+        and d["cancelled"] == "a Stop"
+        and d["unreachable"] is True
+    )
 
 
 def test_the_documents_and_their_exit_codes(capsys):
@@ -82,7 +100,11 @@ def test_a_usage_error_is_a_document_not_a_traceback(capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["run", "--traj", "/nonexistent/traj.json"])
     doc = json.loads(capsys.readouterr().out.splitlines()[-1])
-    assert e.value.code == envelope.USAGE and doc["error"]["code"] == "usage" and "/nonexistent/traj.json" in doc["error"]["message"]
+    assert (
+        e.value.code == envelope.USAGE
+        and doc["error"]["code"] == "usage"
+        and "/nonexistent/traj.json" in doc["error"]["message"]
+    )
 
 
 class _Moved:
@@ -91,9 +113,17 @@ class _Moved:
     def __init__(self, pose, fault=None):
         self.f = {
             "t": 5.0,
-            "host": {"move": None, "pose": pose, "lost": None, "cancelled": None, "power": {"state": "fault" if fault else "on", "fault": fault}},
+            "host": {
+                "move": None,
+                "pose": pose,
+                "lost": None,
+                "cancelled": None,
+                "power": {"state": "fault" if fault else "on", "fault": fault},
+            },
         }
-        self.trace = [(4.5 + 0.1 * i, pose, pose, 12.0) for i in range(6)]  # (the frames that came: the plate stood where it ends)
+        self.trace = [
+            (4.5 + 0.1 * i, pose, pose, 12.0) for i in range(6)
+        ]  # (the frames that came: the plate stood where it ends)
         self.ticks: list = []  # (t, overruns, skipped) of the tick as each frame said
         self._cv = threading.Condition()
 
@@ -115,9 +145,13 @@ def test_a_move_that_stops_short_says_so_and_why():
         "age_ms": {"max": 12.0, "p95": 12.0, "at_s": 0.0},
         "stale_share": 0.0,
     }  # (the frames' readAge: no cranks in a live frame)
-    short = _Moved([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
+    short = _Moved([0, 0, 7.0, 0, 0, 0], fault="stall trip (0x9D)").finish_move(
+        {"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5
+    )
     assert short["outcome"] == "short" and short["score"]["final_mm"] == 3.0 and short["why"] == "stall trip (0x9D)"
-    assert short["score"]["settle_s"] is None and short["score"]["late_s"] is None  # (never settled at the target: said so, not estimated)
+    assert (
+        short["score"]["settle_s"] is None and short["score"]["late_s"] is None
+    )  # (never settled at the target: said so, not estimated)
 
 
 def test_move_takes_home_for_a_target():
@@ -149,7 +183,11 @@ def test_drives_are_said_only_when_they_differ_and_what_holds_or_blocks_is_said_
     loud["host"]["power"] = {**loud["host"]["power"], "held": "turn_doubt: leg 3"}
     loud["lease"] = {"holder": "abc", "who": "agent-7", "ttl": 4.0}
     d = digest(loud)
-    assert d["held"] == "turn_doubt: leg 3" and d["zeros"] == "the zeros are not checked" and "another page (#abc, `agent-7`)" in d["lease"]
+    assert (
+        d["held"] == "turn_doubt: leg 3"
+        and d["zeros"] == "the zeros are not checked"
+        and "another page (#abc, `agent-7`)" in d["lease"]
+    )
     assert "zeros" not in digest(_frame(zeros={"unverified": False, "reason": None}))
 
 
@@ -181,13 +219,21 @@ def test_a_stopped_or_tripped_machine_says_what_that_is_and_the_way_on():
     assert "stopped" not in digest({**_frame(), "board": {"state": "on", "why": None, "legs": []}})
     stopped = digest({**_frame(), "board": {"state": "stopped", "why": None, "legs": []}})["stopped"]
     why = stopped["why"]
-    assert stopped["cause"] == "unknown" and why == STOPPED and "braked and holding" in why and "power enable" in why and "power release" in why
+    assert (
+        stopped["cause"] == "unknown"
+        and why == STOPPED
+        and "braked and holding" in why
+        and "power enable" in why
+        and "power release" in why
+    )
     by = digest({**_frame(), "board": {"state": "stopped", "cause": "agent", "why": "w", "legs": []}})["stopped"]
     assert by == {"cause": "agent", "why": "w"}
     tripped = digest({**_frame(), "board": {"state": "tripped", "why": "acceleration cap at leg 2"}})["stopped"]
     assert tripped == {"cause": "trip", "why": "acceleration cap at leg 2"}
     said = digest({**_frame(), "board": {"state": "tripped", "why": None}})["stopped"]["why"]
-    assert STATES["tripped"]["means"] in said and STATES["tripped"]["next"] in said  # (no reason given: what a trip is and the way on)
+    assert (
+        STATES["tripped"]["means"] in said and STATES["tripped"]["next"] in said
+    )  # (no reason given: what a trip is and the way on)
 
 
 class _Seen(_Moved):
@@ -227,7 +273,9 @@ def test_a_stream_waits_to_see_the_filter_move_then_for_it_to_stop():
             seen.append(pred)
             return True
 
-    Rec([0, 0, 10.0, 0, 0, 0], extra={"stream": {"moving": False}}).follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)
+    Rec([0, 0, 10.0, 0, 0, 0], extra={"stream": {"moving": False}}).follow_stream(
+        [0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5
+    )
     began, ended = seen[:2]
     on, off, none = ({"host": {"stream": s}} for s in ({"moving": True}, {"moving": False}, None))
     assert began(on) is True and began(off) is False and began(none) is False
@@ -241,14 +289,20 @@ def test_a_stream_is_done_when_its_filter_has_stopped_and_a_moving_one_has_not_e
     out = short.follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)
     assert out["outcome"] == "short" and out["why"] == "the stream's budget"
     with pytest.raises(TimeoutError, match="the stream did not end"):
-        _Seen([0, 0, 10.0, 0, 0, 0], extra={"stream": {"moving": True}}).follow_stream([0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5)
+        _Seen([0, 0, 10.0, 0, 0, 0], extra={"stream": {"moving": True}}).follow_stream(
+            [0, 0, 10, 0, 0, 0], timeout=0.1, t_cmd=4.5
+        )
 
 
 def test_a_digest_says_where_the_ball_is_only_while_there_is_one():
     frame = _frame()
     assert "ball" not in digest(frame)
     assert "ball" not in digest({**frame, "sim": {"ball": None}})
-    assert digest({**frame, "sim": {"ball": {"pos": [19.987, 10.023, 243.394], "quat": [1, 0, 0, 0]}}})["ball"] == [20.0, 10.0, 243.4]
+    assert digest({**frame, "sim": {"ball": {"pos": [19.987, 10.023, 243.394], "quat": [1, 0, 0, 0]}}})["ball"] == [
+        20.0,
+        10.0,
+        243.4,
+    ]
 
 
 def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
@@ -258,8 +312,12 @@ def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
     out = _Seen([0, 0, 7.0, 0, 0, 0]).finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
     assert out["outcome"] == "short" and "no fault, loss, cancel or limit" in out["why"] and "3.00 mm" in out["why"]
     late = {"read": {"limit_ms": 100.0, "age_ms": {"max": 112.5, "p95": 110.0}, "stale_share": 1.0}}
-    assert "older than 100 ms for 100% of it" in (late_reads(late) or "") and "behind real time" in (late_reads(late) or "")
-    assert late_reads({"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 0.0}}) is None and late_reads({}) is None
+    assert "older than 100 ms for 100% of it" in (late_reads(late) or "") and "behind real time" in (
+        late_reads(late) or ""
+    )
+    assert (
+        late_reads({"read": {"limit_ms": 100.0, "age_ms": None, "stale_share": 0.0}}) is None and late_reads({}) is None
+    )
 
 
 def test_a_digest_says_when_where_and_why_the_ball_left_the_world():
@@ -309,7 +367,9 @@ def test_a_late_tick_is_said_only_for_what_ran_late_during_the_motion():
     from host.client.reasons import behind
 
     tick = {"n": 5000, "overruns": 112, "skipped": 3, "max_ms": 240.4}
-    assert behind({}, [(1.0, 0, 0)]) is None and behind({"tick": tick}, []) is None  # (no tick block, or no frame before the motion to difference from)
+    assert (
+        behind({}, [(1.0, 0, 0)]) is None and behind({"tick": tick}, []) is None
+    )  # (no tick block, or no frame before the motion to difference from)
     assert behind({"tick": tick}, [(1.0, 112, 3)]) is None  # (all of it was there before the motion began)
     said = behind({"tick": tick}, [(1.0, 100, 3)]) or ""
     assert "12 overruns" in said and "0 skipped" in said and "240 ms" in said and "since the hub" not in said
@@ -351,7 +411,9 @@ def test_a_run_whose_score_rests_on_old_reads_is_marked():
             read = {"limit_ms": 100.0, "age_ms": {"max": 501.3}, "stale_share": 0.08}
             return {"name": name, "samples": 7, "ended": "done", "tracking": {"read": read}}
 
-    done = trials.run_script(cast(Client, Stale({"name": "w", "kind": "script", "t": 1.0})), {"type": "script", "routine": "wobble"}, 5.0)
+    done = trials.run_script(
+        cast(Client, Stale({"name": "w", "kind": "script", "t": 1.0})), {"type": "script", "routine": "wobble"}, 5.0
+    )
     assert "older than 100 ms for 8% of it" in done["warning"]
 
 
@@ -370,9 +432,16 @@ def test_readiness_beside_the_drives_that_are_not_on():
 def test_runs_list_says_outright_whether_a_run_was_tripped():
     from host.client.asks import tripped
 
-    got = tripped({"runs": [{"name": "a", "ended": "done"}, {"name": "b", "ended": "guard: leg 3 past its limit"}], "routines": []})
+    got = tripped(
+        {
+            "runs": [{"name": "a", "ended": "done"}, {"name": "b", "ended": "guard: leg 3 past its limit"}],
+            "routines": [],
+        }
+    )
     assert [r["trip"] for r in got["runs"]] == [None, "guard: leg 3 past its limit"]
-    cut = tripped({"runs": [{"name": "c", "ended": None, "legacy": True}, {"name": "d"}]})  # (#763: no end line is not "ran to its end")
+    cut = tripped(
+        {"runs": [{"name": "c", "ended": None, "legacy": True}, {"name": "d"}]}
+    )  # (#763: no end line is not "ran to its end")
     assert all(r["trip"].startswith("unknown") for r in cut["runs"])
 
 

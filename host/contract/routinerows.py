@@ -20,8 +20,18 @@ ROWS: tuple[Verb, ...] = (
         args=args("gen:str@ params:json req?:int"),
         client_opts=(
             ClientOpt("full", "flag", "print the preview, recipe and stamp too (the command line leaves them out)"),
-            ClientOpt("tol", "num", "the worst tracking error wanted: `predicted.holds` says whether it is predicted to hold", "MM"),
-            ClientOpt("save", "str", "save what was compiled as NAME, if it may run and (with `--tol`) is predicted to hold: no id to copy", "NAME"),
+            ClientOpt(
+                "tol",
+                "num",
+                "the worst tracking error wanted: `predicted.holds` says whether it is predicted to hold",
+                "MM",
+            ),
+            ClientOpt(
+                "save",
+                "str",
+                "save what was compiled as NAME, if it may run and (with `--tol`) is predicted to hold: no id to copy",
+                "NAME",
+            ),
         ),
         cli="routines compile GEN --params JSON|FILE|k=v [--req N] [--full] [--tol MM] [--save NAME]",  # GEN: brown | excite | sweep | wave | waypoints (host/routines/generators/__init__.py; tests/test_routine_generators.py keeps this list)
         summary="compile a generator (GEN: brown, excite, sweep, wave, waypoints) into a routine: walked once about home (motion space, crank speed and acceleration) and stamped for this machine, with its own id. --params: JSON, a FILE, or k=v for numbers and names; `{}`: the defaults. Not run; saved only with `--save NAME` (`saved`, or `not_saved` with why). "

@@ -49,7 +49,11 @@ def stream(self, eid, vec, end=False) -> None:
     if end and vec is None:
         self.stop(e["id"])
         return
-    ok = isinstance(vec, (list, tuple)) and len(vec) == 3 and all(isinstance(x, (int, float)) and math.isfinite(x) for x in vec)
+    ok = (
+        isinstance(vec, (list, tuple))
+        and len(vec) == 3
+        and all(isinstance(x, (int, float)) and math.isfinite(x) for x in vec)
+    )
     if not ok:
         raise ValueError(f"stream: vec {vec!r}: want [x, y, z]")
     v = np.asarray(vec, float)

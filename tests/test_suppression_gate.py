@@ -19,8 +19,15 @@ def _problems(tmp_path, monkeypatch, line: str) -> list[str]:
 
 
 def test_a_suppression_with_its_rule_and_reason_passes(tmp_path, monkeypatch):
-    assert _problems(tmp_path, monkeypatch, "x = f()  # pyright: ignore[reportArgumentType]  # the stub types it too narrowly") == []
-    assert _problems(tmp_path, monkeypatch, "y = g()  # type: ignore[arg-type] — numpy's stub misses the overload") == []
+    assert (
+        _problems(
+            tmp_path, monkeypatch, "x = f()  # pyright: ignore[reportArgumentType]  # the stub types it too narrowly"
+        )
+        == []
+    )
+    assert (
+        _problems(tmp_path, monkeypatch, "y = g()  # type: ignore[arg-type] — numpy's stub misses the overload") == []
+    )
 
 
 def test_a_blanket_or_unexplained_suppression_fails(tmp_path, monkeypatch):
@@ -51,4 +58,6 @@ def test_the_pending_list_is_empty():
 def test_a_noqa_after_other_words_is_read(tmp_path, monkeypatch):
     """ruff honours a noqa anywhere in the comment, so a blanket one after a remark must not slip past the gate."""
     assert "names no rule" in _problems(tmp_path, monkeypatch, "x = f()  # a remark  # noqa")[0]
-    assert _problems(tmp_path, monkeypatch, "x = f()  # the closure reads the loop's value on purpose  # noqa: B023") == []
+    assert (
+        _problems(tmp_path, monkeypatch, "x = f()  # the closure reads the loop's value on purpose  # noqa: B023") == []
+    )

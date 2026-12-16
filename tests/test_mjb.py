@@ -31,7 +31,9 @@ def cache(tmp_path, monkeypatch):
 
 def _inputs(ball="golf", dt=None) -> dict:
     p, fixed = load()
-    return pm.inputs(ASSETS / "stewart.xml", p["dt"] if dt is None else dt, drive_of(rig_of(), fixed["j0"]), BALLS[ball], None)
+    return pm.inputs(
+        ASSETS / "stewart.xml", p["dt"] if dt is None else dt, drive_of(rig_of(), fixed["j0"]), BALLS[ball], None
+    )
 
 
 def _steps(m: mujoco.MjModel, n: int = 200) -> np.ndarray:
@@ -124,7 +126,9 @@ def test_a_model_is_compiled_once(cache, monkeypatch):
 def test_the_name_moves_with_inputs_assets_and_code(cache, monkeypatch):
     a = _inputs("golf")
     same = mjb.assets(Path(a["xml"]))
-    monkeypatch.setattr(mjb, "assets", lambda xml: same)  # the inputs alone vary (another XML path: its assets the same)
+    monkeypatch.setattr(
+        mjb, "assets", lambda xml: same
+    )  # the inputs alone vary (another XML path: its assets the same)
     base = mjb.name(a)
     variants = [
         _inputs("pingpong"),
@@ -180,7 +184,12 @@ def test_gc_drops_old_sets_and_what_a_killed_compile_left_and_keeps_the_rest(cac
     mjb.compiled(i)
     n = mjb.name(i)
     old = time.time() - 40 * 86400
-    for stale in ("aaaa.json", "aaaa.mjb", "bbbb.mjb", "cccc.mjb.123.tmp"):  # an old set, a binary without its json, a temporary
+    for stale in (
+        "aaaa.json",
+        "aaaa.mjb",
+        "bbbb.mjb",
+        "cccc.mjb.123.tmp",
+    ):  # an old set, a binary without its json, a temporary
         (cache / stale).write_bytes(b"x")
         os.utime(cache / stale, (old, old))
     assert mjb.gc() == 1

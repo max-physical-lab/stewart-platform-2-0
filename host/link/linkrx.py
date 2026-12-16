@@ -56,7 +56,9 @@ def on_reply(core: LinkCore, m: wire.Answer) -> None:
         core.cfg_note = "" if m.ok else m.text
         core.log.add("config_reply", seq=m.seq, ok=m.ok, text=m.text)
     else:
-        core.log.add("reply_unclaimed", seq=m.seq, ok=m.ok, text=m.text)  # (a late answer to a command that timed out, …)
+        core.log.add(
+            "reply_unclaimed", seq=m.seq, ok=m.ok, text=m.text
+        )  # (a late answer to a command that timed out, …)
 
 
 def crc_witness(core: LinkCore, m: wire.HealthMsg) -> None:

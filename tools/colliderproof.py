@@ -32,7 +32,17 @@ from core import procpool
 from space import shard as shardlib
 
 KINDS = (1.3, 0.7, 0.4, None)  # a pose's kind (its index mod 4): a box scale about home; None: about the fast wall
-DELTAS = (-3e-2, -1e-2, -1e-3, -1e-4, 1e-4, 1e-3, 1e-2, 3e-2, 0.1)  # the fast wall's neighbourhood along a line: u·(1 + δ)
+DELTAS = (
+    -3e-2,
+    -1e-2,
+    -1e-3,
+    -1e-4,
+    1e-4,
+    1e-3,
+    1e-2,
+    3e-2,
+    0.1,
+)  # the fast wall's neighbourhood along a line: u·(1 + δ)
 S: dict = {}  # a worker's engine
 
 
@@ -78,7 +88,11 @@ def pose_list(seed: int, n: int) -> np.ndarray:
 def _stop_code(stop) -> tuple[int, str, str]:
     if stop is None:
         return 0, "", ""
-    return {"collision": 1, "clearance": 2, "bound": 3}.get(stop.get("type"), 4), str(stop.get("a", "")), str(stop.get("b", ""))
+    return (
+        {"collision": 1, "clearance": 2, "bound": 3}.get(stop.get("type"), 4),
+        str(stop.get("a", "")),
+        str(stop.get("b", "")),
+    )
 
 
 def verdict(pose: np.ndarray) -> list:
@@ -95,7 +109,12 @@ def verdict(pose: np.ndarray) -> list:
         from space.terms import CLEAR
 
         rep = C.check(C.placement.pose_state(r), CLEAR, sp.limits)
-        nominal = [len(rep["collisions"]), len(rep["near"]), float(rep["min_clearance"]), sorted(f"{c['a']}|{c['b']}" for c in rep["collisions"])]
+        nominal = [
+            len(rep["collisions"]),
+            len(rep["near"]),
+            float(rep["min_clearance"]),
+            sorted(f"{c['a']}|{c['b']}" for c in rep["collisions"]),
+        ]
     return [code, a, b, *nominal]
 
 
@@ -116,7 +135,13 @@ def run_verdicts(a: argparse.Namespace) -> None:
                 rows.update(part)
     else:
         rows.update(_work((a.seed, a.n, idx)))
-    out = {"seed": a.seed, "n": a.n, "shard": a.shard, "seconds": round(time.time() - t0, 1), "rows": {str(i): rows[i] for i in sorted(rows)}}
+    out = {
+        "seed": a.seed,
+        "n": a.n,
+        "shard": a.shard,
+        "seconds": round(time.time() - t0, 1),
+        "rows": {str(i): rows[i] for i in sorted(rows)},
+    }
     Path(a.out).write_text(json.dumps(out))
     print(f"{len(rows)} poses in {out['seconds']} s -> {a.out}")
 
@@ -147,7 +172,13 @@ def _nominal_row(x: list, y: list, i: int, nominal: dict) -> None:
 def run_compare(a: argparse.Namespace) -> int:
     ra, rb = _read(a.a), _read(a.b)
     keys = sorted(set(ra) & set(rb), key=int)
-    nominal = {"compared": 0, "collision_set_differs": [], "near_count_differs": [], "max_dmin_diff": 0.0, "dmin_over_1e-6": []}
+    nominal = {
+        "compared": 0,
+        "collision_set_differs": [],
+        "near_count_differs": [],
+        "max_dmin_diff": 0.0,
+        "dmin_over_1e-6": [],
+    }
     rep: dict = {
         "poses": len(keys),
         "unmatched_poses": len(set(ra) ^ set(rb)),
@@ -172,7 +203,10 @@ def run_compare(a: argparse.Namespace) -> int:
             rep["reject_agree_other_pair"] += 1
         _nominal_row(x, y, i, nominal)
     rep["accepted"] = sum(1 for k in keys if ra[k][0] == 0)
-    rep["rejected_by_type"] = {t: sum(1 for k in keys if ra[k][0] == c) for t, c in (("collision", 1), ("clearance", 2), ("bound", 3), ("other", 4))}
+    rep["rejected_by_type"] = {
+        t: sum(1 for k in keys if ra[k][0] == c)
+        for t, c in (("collision", 1), ("clearance", 2), ("bound", 3), ("other", 4))
+    }
     rep["kinds"] = kinds
     print(json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in rep.items()}, indent=1))
     if a.out:
@@ -198,7 +232,9 @@ def _query(C, oracle, pair: tuple[int, int], s, base: float, q: tuple[float, flo
     i, k = pair
     names = [C.names[i], C.names[k]]
     Rw, tw = _place(len(C.parts), k, *s.T(*q))
-    for margin in sorted({0.0, base, base + 0.05, max(base - 0.05, 0.0)}):  # (a negative margin is not asked: every pair's base is at least 0, Collider.bases)
+    for margin in sorted(
+        {0.0, base, base + 0.05, max(base - 0.05, 0.0)}
+    ):  # (a negative margin is not asked: every pair's base is at least 0, Collider.bases)
         got, want = C.within(i, k, Rw, tw, margin), oracle.within(i, k, Rw, tw, margin)
         if got != want:
             st["within_disagree"].append({"pair": names, "q": list(q), "margin": margin, "new": got, "coal": want})
@@ -207,7 +243,9 @@ def _query(C, oracle, pair: tuple[int, int], s, base: float, q: tuple[float, flo
         (s0, e0), (s1, e1) = C.contacts(i, k, -1, Rw, tw, None), oracle.contacts(i, k, -1, Rw, tw, None)
         len0, len1 = float(np.linalg.norm(e0 - s0, axis=1).sum()), float(np.linalg.norm(e1 - s1, axis=1).sum())
         if len(s0) != len(s1) or abs(len0 - len1) > 1e-6:
-            st["contact_disagree"].append({"pair": names, "q": list(q), "new": [len(s0), len0], "coal": [len(s1), len1]})
+            st["contact_disagree"].append(
+                {"pair": names, "q": list(q), "new": [len(s0), len0], "coal": [len(s1), len1]}
+            )
         st["contact_compared"] += 1
     d, _, _ = C.distance(i, k, Rw, tw, base + 2.0)
     c, _, _ = oracle.distance(i, k, Rw, tw, base + 2.0)
@@ -246,7 +284,9 @@ def run_tables(a: argparse.Namespace) -> int:
     smallest = 2 * math.pi / 2**cl.DEPTH
     for n in np.flatnonzero(T.tab >= 0):
         s, t = by[int(n)], int(T.tab[n])
-        leaves = [x for x in _leaves(T.child, T.root[t]) if x[3] <= 2 * smallest]  # the cells split to (nearly) their depth: on the boundary
+        leaves = [
+            x for x in _leaves(T.child, T.root[t]) if x[3] <= 2 * smallest
+        ]  # the cells split to (nearly) their depth: on the boundary
         if not leaves:
             continue
         st["pairs"] += 1
@@ -254,7 +294,12 @@ def run_tables(a: argparse.Namespace) -> int:
         base = float(s.base)
         for j in rng.choice(len(leaves), min(a.cells, len(leaves)), replace=False):
             _, a0, b0, size = leaves[j]
-            pts = [(a0 + size / 2, b0 + size / 2), (a0, b0), (a0 + size, b0 + size), *(rng.uniform(0, 1, (a.points, 2)) * size + [a0, b0])]
+            pts = [
+                (a0 + size / 2, b0 + size / 2),
+                (a0, b0),
+                (a0 + size, b0 + size),
+                *(rng.uniform(0, 1, (a.points, 2)) * size + [a0, b0]),
+            ]
             for qa, qb in pts:
                 st["queries"] += 1
                 _query(C, oracle, (i, k), s, base, (qa, qb), st)

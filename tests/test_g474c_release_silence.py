@@ -31,7 +31,10 @@ def test_before_the_deadline_the_silent_drive_is_not_yet_faulted():
 
 
 def test_a_drive_that_answers_its_release_is_off_with_no_fault():
-    w, answers, _, _ = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.2, "stream", 0), (RELEASE_AT, "power", "release")], MUTE_AT + DEADLINE + 0.05)
+    w, answers, _, _ = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.2, "stream", 0), (RELEASE_AT, "power", "release")],
+        MUTE_AT + DEADLINE + 0.05,
+    )
     st = w.snap()
     assert st["state"] == "off" and st["fault"] == "" and answers[-1] == "", (st["state"], st["fault"], answers)
     assert not any(st["enabled"])

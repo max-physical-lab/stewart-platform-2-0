@@ -94,7 +94,10 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     drives = tuple(DRIVE_STATES[(dp >> (2 * i)) & 0x3] for i in range(6))
     back = tuple(i for i in range(6) if (bb >> i) & 1) if (bb & 0x80) else None
     p, qc, qr = (tuple(float(x) for x in v[a : a + 6]) for a in (8, 14, 20))
-    st, mk = MACHINE_STATES[sc] if sc < len(MACHINE_STATES) else "fault", MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold"
+    st, mk = (
+        MACHINE_STATES[sc] if sc < len(MACHINE_STATES) else "fault",
+        MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold",
+    )
     th, j50, j99, jmx = map(float, v[26:30])
     t0, qk, fl, tk, ov, tr = float(v[0]), int(v[4]), int(v[5]), int(v[30]), int(v[31]), int(v[32])
     return Telemetry(t0, st, BOARD_STATES.get(bc), mk, qk, fl, drives, p, qc, qr, th, j50, j99, jmx, tk, ov, tr, back)
@@ -104,7 +107,12 @@ def decode_tape_batch(payload: bytes) -> list[TapeSample]:
     if len(payload) % TAPE_SAMPLE_BYTES != 0:
         raise ValueError(f"tape batch length {len(payload)} not multiple of {TAPE_SAMPLE_BYTES}")
     rows = (_TAPE_SAMPLE.unpack_from(payload, off) for off in range(0, len(payload), TAPE_SAMPLE_BYTES))
-    return [TapeSample(float(v[0]), tuple(map(float, v[1:7])), tuple(map(float, v[7:13])), int(v[13]), int(v[14]), int(v[15])) for v in rows]
+    return [
+        TapeSample(
+            float(v[0]), tuple(map(float, v[1:7])), tuple(map(float, v[7:13])), int(v[13]), int(v[14]), int(v[15])
+        )
+        for v in rows
+    ]
 
 
 def recv_exact(sock: socket.socket, n: int) -> bytes | None:

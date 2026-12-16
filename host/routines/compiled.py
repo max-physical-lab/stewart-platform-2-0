@@ -32,7 +32,13 @@ from core import paths
 from host.base.refused import is_number
 from host.safety.accel import A_PLAN
 
-JUDGE_FILES = ("host/safety/admission.py", "host/safety/accel.py", "host/rules/scriptmath.py", "space/walkbatch.py", "host/routines/model.py")
+JUDGE_FILES = (
+    "host/safety/admission.py",
+    "host/safety/accel.py",
+    "host/rules/scriptmath.py",
+    "space/walkbatch.py",
+    "host/routines/model.py",
+)
 WORDS = {
     "space": "space signature",
     "rig": "rig or drive fit",
@@ -112,14 +118,18 @@ def _problem_check(check: object) -> str | None:
     if not all(is_number(check[k]) for k in CHECK_KEYS):
         return "check: peak, cap, k and accel are finite numbers"
     bad = check["bad"]
-    if bad is not None and not (isinstance(bad, list) and len(bad) == 2 and is_number(bad[0]) and isinstance(bad[1], list)):
+    if bad is not None and not (
+        isinstance(bad, list) and len(bad) == 2 and is_number(bad[0]) and isinstance(bad[1], list)
+    ):
         return "check: bad is null or [s, pose]"
     return None
 
 
 def id_of(table_id: str, stamp: Stamp) -> str:
     """The compiled routine's id: its table's id and its stamp, so the same table compiled under two setups is two routines."""
-    return hashlib.sha256(table_id.encode() + b"\0" + json.dumps(stamp, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+    return hashlib.sha256(
+        table_id.encode() + b"\0" + json.dumps(stamp, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    ).hexdigest()
 
 
 def _word(name: str, v: Any) -> str:
@@ -135,7 +145,9 @@ def _word(name: str, v: Any) -> str:
 def mismatch(stamp: Stamp, now: dict[str, Any]) -> list[str]:
     """Where a stamp's conditions are not `now`'s, each as `<what>: stamped X, this machine Y`."""
     cond = stamp["conditions"]
-    return [f"{WORDS[k]}: stamped {_word(k, cond[k])}, this machine {_word(k, now[k])}" for k in WORDS if cond[k] != now[k]]
+    return [
+        f"{WORDS[k]}: stamped {_word(k, cond[k])}, this machine {_word(k, now[k])}" for k in WORDS if cond[k] != now[k]
+    ]
 
 
 def refusal(stamp: Stamp | None, now: dict[str, Any]) -> str | None:

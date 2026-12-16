@@ -49,8 +49,12 @@ def test_each_rule_has_its_code():
 
 def test_drives_with_no_read_refuse_enable_before_the_position_and_not_the_way_out():
     silent = (0, 1, 2, 3, 4, 5)
-    assert code("enable", v(state="off", qok=0, unread=silent)) == "no_motor_power"  # (before the position: nothing to judge without reads)
-    assert code("enable", v(state="off", qok=0x3E, unread=(0,))) == "qok_bad"  # (one reset drive: what to do is said, the host does not ask it by itself)
+    assert (
+        code("enable", v(state="off", qok=0, unread=silent)) == "no_motor_power"
+    )  # (before the position: nothing to judge without reads)
+    assert (
+        code("enable", v(state="off", qok=0x3E, unread=(0,))) == "qok_bad"
+    )  # (one reset drive: what to do is said, the host does not ask it by itself)
     assert code("reboot", v(state="fault", unread=silent), leg=2) == "ok"  # (the way out is not refused)
 
 
@@ -58,19 +62,27 @@ def test_a_supply_switched_off_names_the_switch_for_every_verb_and_a_release_is_
     """SIM 12-14: the page offered Release and Reboot, refused both, and called for an Enable that could not be taken."""
     dark = v(state="fault", drives=("off",) * 6, qok=0, unread=(0, 1, 2, 3, 4, 5), motor="off")
     can = R.can_all(dark, Ctx("emu"))
-    assert {can[a]["code"] for a in ("enable", "release", "clear", "reboot")} == {"supply_off"} and can["reboot"]["legs"] == []
+    assert {can[a]["code"] for a in ("enable", "release", "clear", "reboot")} == {"supply_off"} and can["reboot"][
+        "legs"
+    ] == []
     assert "power motor on" in str(can["enable"]["message"]) and R.next_steps(dark, Ctx("emu")) == ["power motor on"]
     assert R.check("release", dark, Ctx("emu")) is True
-    fed = v(state="off", drives=("off",) * 6, motor="off", held="turn_doubt: continuity leg 3 k=-1")  # (a board reset, its drives fed past the switch)
+    fed = v(
+        state="off", drives=("off",) * 6, motor="off", held="turn_doubt: continuity leg 3 k=-1"
+    )  # (a board reset, its drives fed past the switch)
     assert code("enable", fed) == "turn_doubt"
-    assert code("release", v(state="on", motor="off")) == "ok"  # (a drive still held: it is released before the switch goes on)
+    assert (
+        code("release", v(state="on", motor="off")) == "ok"
+    )  # (a drive still held: it is released before the switch goes on)
     assert code("clear", v(state="fault", drives=("tripped",) + ("off",) * 5, clearable=True, motor="off")) == "ok"
 
 
 def test_with_the_link_down_the_switch_last_heard_says_nothing_and_a_release_is_not_called_done():
     stale = v(state="fault", drives=("off",) * 6, qok=0, motor="off", link="silent 250 ms")
     assert code("enable", stale) == code("reboot", stale, leg=1) == "link_down"
-    assert R.check("release", stale, Ctx("real")) is False  # (it goes to the machine, whose answer is that it cannot be sent)
+    assert (
+        R.check("release", stale, Ctx("real")) is False
+    )  # (it goes to the machine, whose answer is that it cannot be sent)
 
 
 def test_release_is_not_guarded_on_the_pose():
@@ -100,7 +112,12 @@ def test_messages_keep_the_substrings_the_old_tests_match():
         R.check("clear", v(state="off"), Ctx("real"))
     assert set(R.WORDS) >= {
         c
-        for c in (code(a, w, k, leg=0) for a in ("enable", "release", "clear", "reboot") for k in KINDS for w in (v(state="off"), v(crank_speed=1.0), GOOD))
+        for c in (
+            code(a, w, k, leg=0)
+            for a in ("enable", "release", "clear", "reboot")
+            for k in KINDS
+            for w in (v(state="off"), v(crank_speed=1.0), GOOD)
+        )
         if c != "ok"
     }
 
@@ -199,8 +216,14 @@ def test_next_steps_name_the_way_back_in_order():
             v(state="fault", drives=("on", "on", "tripped", "on", "on", "on"), clearable=True),
             ["power clear", "power release", "power enable (once off)"],
         ),
-        "fault, every drive still on (#953: resume, release is the explicit option)": (v(state="fault", drives=("on",) * 6), ["power enable", "power release"]),
-        "fault, a drive lost its enable": (v(state="fault", drives=("on", "on", "off", "on", "on", "on")), ["power release", "power enable (once off)"]),
+        "fault, every drive still on (#953: resume, release is the explicit option)": (
+            v(state="fault", drives=("on",) * 6),
+            ["power enable", "power release"],
+        ),
+        "fault, a drive lost its enable": (
+            v(state="fault", drives=("on", "on", "off", "on", "on", "on")),
+            ["power release", "power enable (once off)"],
+        ),
         "off, legs without angles": (v(state="off", drives=("off",) * 6, qok=QOK_ALL & ~0b10), ["power reboot 1"]),
         "off, all read": (v(state="off", drives=("off",) * 6), ["power enable"]),
         "stopped, all read": (v(state="stopped"), ["power enable"]),
@@ -217,8 +240,12 @@ def test_next_steps_name_the_way_back_in_order():
 def test_a_platform_still_settling_keeps_its_way_back():
     """#714: the brake's settle after a Stop refused Enable and Release as `moving`, and `next` read [] in the middle of it."""
     for state in ("stopped", "off"):
-        assert R.next_steps(v(state=state, crank_speed=2 * R.REST), Ctx("emu", R.PLATFORM)) == ["power enable (once at rest)"], state
-    stuck = v(state="stopped", qok=0b111101, crank_speed=2 * R.REST)  # (Enable refused at rest too: the release is the way, once it is let go)
+        assert R.next_steps(v(state=state, crank_speed=2 * R.REST), Ctx("emu", R.PLATFORM)) == [
+            "power enable (once at rest)"
+        ], state
+    stuck = v(
+        state="stopped", qok=0b111101, crank_speed=2 * R.REST
+    )  # (Enable refused at rest too: the release is the way, once it is let go)
     assert R.next_steps(stuck, Ctx("emu", R.PLATFORM)) == ["power release (once at rest)"]
 
 
@@ -227,22 +254,34 @@ def test_whole_turns_that_cannot_be_trusted_name_the_board_re_zero():
     ctx, all_legs = Ctx("real", R.PLATFORM), ["cal vision-apply"]
     for state in ("off", "stopped"):
         assert R.next_steps(v(state=state, pose_lost="no pose", recal=()), ctx) == all_legs, state
-        assert R.next_steps(v(state=state, held="turn_doubt: continuity leg 3 k=-1", recal=(3,)), ctx) == ["cal vision-apply"], state
+        assert R.next_steps(v(state=state, held="turn_doubt: continuity leg 3 k=-1", recal=(3,)), ctx) == [
+            "cal vision-apply"
+        ], state
     assert R.next_steps(v(state="off", pose_lost="no pose"), ctx) == []  # (no calibration file: the re-zero is refused)
-    assert R.next_steps(v(state="off", held="cal_pending: rev 3", recal=()), ctx) == []  # (the journal's: restart the server)
-    assert R.next_steps(v(state="fault", pose_lost="no pose", recal=()), ctx) == ["power release"]  # (a re-zero is off or stopped)
-    bad = v(state="off", drives=("off",) * 6, qok=0b111101, pose_lost="no pose", recal=())  # (an angle missing is the reboot's, not a turn)
+    assert (
+        R.next_steps(v(state="off", held="cal_pending: rev 3", recal=()), ctx) == []
+    )  # (the journal's: restart the server)
+    assert R.next_steps(v(state="fault", pose_lost="no pose", recal=()), ctx) == [
+        "power release"
+    ]  # (a re-zero is off or stopped)
+    bad = v(
+        state="off", drives=("off",) * 6, qok=0b111101, pose_lost="no pose", recal=()
+    )  # (an angle missing is the reboot's, not a turn)
     assert R.next_steps(bad, ctx) == ["power reboot 1"]
 
 
 def test_next_steps_agree_with_the_verdicts():
     """Every verb `next_steps` lists (but the marked enable) is one `verdict` lets go now."""
-    for state, qok, drives in itertools.product(STATES, (QOK_ALL, 0b111101), (("on",) * 6, ("off",) * 6, ("tripped",) + ("on",) * 5)):
+    for state, qok, drives in itertools.product(
+        STATES, (QOK_ALL, 0b111101), (("on",) * 6, ("off",) * 6, ("tripped",) + ("on",) * 5)
+    ):
         view = v(state=state, qok=qok, drives=drives, clearable="tripped" in drives)
         for step in R.next_steps(view, Ctx("real", R.PLATFORM)):
             verb = step.split()[1]
             if "once off" not in step:
-                assert R.verdict(verb, view, Ctx("real", R.PLATFORM, leg=int(step.split()[2]) if verb == "reboot" else None)).ok, (state, qok, drives, step)
+                assert R.verdict(
+                    verb, view, Ctx("real", R.PLATFORM, leg=int(step.split()[2]) if verb == "reboot" else None)
+                ).ok, (state, qok, drives, step)
 
 
 def test_a_switched_off_motor_supply_is_the_one_thing_named():
@@ -271,7 +310,9 @@ def test_the_supply_is_named_only_once_the_g474_would_take_it():
     off = ("off",) * 6
     tripped = ("off", "tripped", "off", "off", "off", "off")
     for state in ("off", "fault"):
-        assert R.next_steps(v(state=state, drives=tripped, clearable=True, motor="off"), Ctx("real")) == ["power clear"], state
+        assert R.next_steps(v(state=state, drives=tripped, clearable=True, motor="off"), Ctx("real")) == [
+            "power clear"
+        ], state
         assert R.next_steps(v(state=state, drives=off, motor="off"), Ctx("real")) == ["power motor on"], state
 
 

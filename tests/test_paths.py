@@ -167,7 +167,9 @@ def test_state_is_the_shell_tools_variable_and_needs_no_table(monkeypatch, tmp_p
     paths.endpoints.cache_clear()
     assert paths.state_dir() == tmp_path / "a"
     assert paths.main(["state"]) == 0 and capsys.readouterr().out.strip() == str(tmp_path / "a")
-    assert paths.main(["url", "sim"]) == 2 and "missing.json" in capsys.readouterr().err  # the other verbs still need it
+    assert (
+        paths.main(["url", "sim"]) == 2 and "missing.json" in capsys.readouterr().err
+    )  # the other verbs still need it
     monkeypatch.delenv("SP2_ENDPOINTS")
     paths.endpoints.cache_clear()
     assert paths.main(["bogus"]) == 2 and "python -m core.paths url sim" in capsys.readouterr().err
@@ -202,7 +204,20 @@ def test_server_runs_dir_follows_state_dir(monkeypatch, tmp_path):
 def test_no_felix_literal_in_code():
     """The hosts' addresses live in deploy/ops.json only (tests keep their own fixtures: they pin what they check)."""
     out = subprocess.run(
-        ["git", "grep", "-nE", r"100\.118\.39\.104|100\.79\.106\.79", "--", "*.py", "*.sh", "*.mjs", "*.js", "lab", ":!deploy/ops.json", ":!tests/"],
+        [
+            "git",
+            "grep",
+            "-nE",
+            r"100\.118\.39\.104|100\.79\.106\.79",
+            "--",
+            "*.py",
+            "*.sh",
+            "*.mjs",
+            "*.js",
+            "lab",
+            ":!deploy/ops.json",
+            ":!tests/",
+        ],
         cwd=paths.ROOT,
         capture_output=True,
         text=True,

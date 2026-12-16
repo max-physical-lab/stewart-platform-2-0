@@ -113,7 +113,9 @@ def test_two_crank_stops_keep_the_drives_refused_until_both_are_applied(monkeypa
     drive = _drive_msg()
     gates[0].set()
     assert eng.entered[1].wait(5), "the second Stop did not start after the first"
-    assert live.command(drive, page=3) is False, "the first Stop's end let a drive in while the second Stop was still pending"
+    assert live.command(drive, page=3) is False, (
+        "the first Stop's end let a drive in while the second Stop was still pending"
+    )
     gates[1].set()
     for _ in range(500):
         if not live.stops.pending():
@@ -125,7 +127,9 @@ def test_two_crank_stops_keep_the_drives_refused_until_both_are_applied(monkeypa
 def test_a_joined_stop_gives_its_token_back_at_once(monkeypatch):
     """A second Stop that joins the waiting call of its kind is answered by that one call: its own token goes back at once, so the one run
     of the call leaves nothing pending (a token left behind would refuse drives for good)."""
-    live, _ = _live(monkeypatch, _Eng(), start=lambda fn: None)  # nothing runs: the first Stop waits, the second joins it
+    live, _ = _live(
+        monkeypatch, _Eng(), start=lambda fn: None
+    )  # nothing runs: the first Stop waits, the second joins it
     assert live.command(dict(STOP), page=1) is True
     assert live.command(dict(STOP), page=2) is True
     live.stops.queue.run_here()  # the waiting call runs (here, on this thread): one run, one give-back
@@ -154,7 +158,9 @@ def test_a_busy_lock_stop_is_pending_until_its_thread_applies_it_and_returns_bou
     powerverb.power(live, dict(STOP))
     elapsed = time.monotonic() - t0
     assert sent and sent[0] - t0 < 0.1, "the G474 was not told at once"
-    assert elapsed < 0.3 + powerverb.STOP_WAIT_S + 0.3, f"the power Stop returned after {elapsed:.2f} s: not bounded by the reply and the wait"
+    assert elapsed < 0.3 + powerverb.STOP_WAIT_S + 0.3, (
+        f"the power Stop returned after {elapsed:.2f} s: not bounded by the reply and the wait"
+    )
     assert live.stops.pending() is True, "a Stop waiting for the lock is not pending until it is applied"
     release.set()
     for t in threading.enumerate():

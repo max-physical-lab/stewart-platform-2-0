@@ -67,7 +67,9 @@ def test_enabling_never_moves_a_crank_by_the_trim(rig_json):
     for i in range(int(5 * h.rate), int(6 * h.rate)):  # enabled: the drives read the same angles and are told them
         sent = h.tick((i + 1) / h.rate, Status(np.zeros(6), raw, state="on"))
         assert np.abs(sent - raw).max() < np.radians(0.2)
-    assert h.trim == pytest.approx(h.cal) and h.trim_dropped == 0  # a large calibrated zero is the frame's: kept, not judged a move
+    assert (
+        h.trim == pytest.approx(h.cal) and h.trim_dropped == 0
+    )  # a large calibrated zero is the frame's: kept, not judged a move
 
 
 def test_the_frame_says_the_trim_and_what_the_host_did_to_the_frame(rig_json):

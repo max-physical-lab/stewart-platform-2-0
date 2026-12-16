@@ -76,7 +76,9 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--save", metavar="FILE", help="keep this reading (for --diff)")
     what = ap.add_mutually_exclusive_group()
     what.add_argument("--text", metavar="FILE", help="a LOG! text (- = stdin) instead of a hub")
-    what.add_argument("--diff", nargs=2, metavar=("BEFORE", "AFTER"), help="the time between two readings (saved, or LOG! texts)")
+    what.add_argument(
+        "--diff", nargs=2, metavar=("BEFORE", "AFTER"), help="the time between two readings (saved, or LOG! texts)"
+    )
     return ap
 
 
@@ -85,7 +87,9 @@ def run(ns: argparse.Namespace) -> dict:
         a, b = (load(p) for p in ns.diff)
         d = fwdiag.irq_diff(a["counts"], b["counts"])
         note = fwdiag.SINCE_BOOT if d["restarted"] else None
-        return result_of(d, restarted=d["restarted"], seconds=round(b["at"] - a["at"], 1), **({"note": note} if note else {}))
+        return result_of(
+            d, restarted=d["restarted"], seconds=round(b["at"] - a["at"], 1), **({"note": note} if note else {})
+        )
     if ns.text:
         rd = load(ns.text)
     else:
@@ -100,7 +104,9 @@ def main(argv: list[str] | None = None) -> None:
     ns = parser().parse_args(argv)
     try:
         res = run(ns)
-    except ValueError as e:  # no I line, a malformed LOG!, a file that is not a reading, a bad --hub: said, not a traceback
+    except (
+        ValueError
+    ) as e:  # no I line, a malformed LOG!, a file that is not a reading, a bad --hub: said, not a traceback
         envelope.emit(envelope.failure(VERB, "refused", str(e), None))
         return
     except Exception as e:  # noqa: BLE001 a refusal of the hub, a timeout, no connection: the one document, as every command ends (cli.failure_doc)

@@ -47,9 +47,10 @@ def test_the_fast_walk_stops_at_or_before_the_mesh_wall_never_in_contact(space, 
         assert space.check(f.pose, meshes=True) is None  # the mesh test takes it, the error ball too
         rep = space.report(f.pose)
         assert "reach" not in rep and not rep["joints"]
-        assert all(p["d"] >= space.margin or (p["d"] > 0 and "legs/leg_" in p["a"] and p["a"][:11] == p["b"][:11]) for p in rep["pairs"]), rep[
-            "pairs"
-        ]  # clear by the margin (a leg's own parts: not touching)
+        assert all(
+            p["d"] >= space.margin or (p["d"] > 0 and "legs/leg_" in p["a"] and p["a"][:11] == p["b"][:11])
+            for p in rep["pairs"]
+        ), rep["pairs"]  # clear by the margin (a leg's own parts: not touching)
 
 
 def test_poses_around_the_fast_wall_it_passes_the_meshes_pass(space, stops):
@@ -98,7 +99,10 @@ def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end):
     to[k] = end
     f, m = _walk(space, to, FAST), _walk(space, to, True)
     tol = 0.02  # the walks' bisection (TOL 0.01) and the mesh walk's back-off
-    assert m.stop is not None and f.pose[k] >= m.pose[k] - tol, (f.pose[k], m.pose[k])  # the mesh wall ends it short of `end`
+    assert m.stop is not None and f.pose[k] >= m.pose[k] - tol, (
+        f.pose[k],
+        m.pose[k],
+    )  # the mesh wall ends it short of `end`
 
 
 # rays whose fast stop the mesh test refused: the fast slab's Gilbert axis (REFINE)

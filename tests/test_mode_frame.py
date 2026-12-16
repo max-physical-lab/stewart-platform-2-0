@@ -14,7 +14,11 @@ def _modes() -> list[tuple[str, ast.ClassDef]]:
         for node in ast.walk(ast.parse(path.read_text(), str(path))):
             if isinstance(node, ast.ClassDef):
                 for item in node.body:
-                    if isinstance(item, ast.FunctionDef) and item.name == "pose" and [a.arg for a in item.args.args] == ["self", "t", "host"]:
+                    if (
+                        isinstance(item, ast.FunctionDef)
+                        and item.name == "pose"
+                        and [a.arg for a in item.args.args] == ["self", "t", "host"]
+                    ):
                         out.append((f"{path.relative_to(ROOT.parent)}:{node.name}", node))
     return out
 

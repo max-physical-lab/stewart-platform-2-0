@@ -84,4 +84,7 @@ def test_a_tick_that_waited_for_the_lock_is_stamped_after_the_wait(monkeypatch):
     r.stop()
     loop.join(2.0)
     assert host.ticks and len(host.ticks) == len(machine.read_at)
-    assert all(t >= read - 1e-3 for t, read in zip(host.ticks, machine.read_at, strict=True)), (host.ticks[0], machine.read_at[0])
+    assert all(t >= read - 1e-3 for t, read in zip(host.ticks, machine.read_at, strict=True)), (
+        host.ticks[0],
+        machine.read_at[0],
+    )

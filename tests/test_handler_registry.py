@@ -22,7 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # the pages' rows, one per (type, action), by which machine's row wins a key that differs by rig (calrun.trim: the crank rig needs on)
 CRANK_FIRST = (("real", "crank-level"), ("real", "platform"), ("emu", "platform"))  # tests/verb_rows.json
 PLATFORM_FIRST = (("real", "platform"), ("emu", "platform"), ("real", "crank-level"))  # tests/verb_rows_platform.json
-CRANK_PAGE = (("real", "crank-level"),)  # the crank rig's own page: its hello rows only (the emulator is always the platform rig): tests/verb_rows_crank.json
+CRANK_PAGE = (
+    ("real", "crank-level"),
+)  # the crank rig's own page: its hello rows only (the emulator is always the platform rig): tests/verb_rows_crank.json
 
 
 def page_rows(order=CRANK_FIRST) -> dict:
@@ -54,7 +56,8 @@ def test_every_real_row_has_a_handler_and_admission_names_the_rest():
     missing = [
         v.name
         for v in verbs.on("real")
-        if verbs.handler_for(realcmd.REAL_HANDLERS, {"type": v.type, "action": v.action}) is None and v.type not in ("claim", "hold")
+        if verbs.handler_for(realcmd.REAL_HANDLERS, {"type": v.type, "action": v.action}) is None
+        and v.type not in ("claim", "hold")
     ]  # (the lease gate answers both)
     assert not missing, missing
 
@@ -86,7 +89,9 @@ def test_hello_publishes_the_gate_policy_the_page_derives_its_locks_from():
     by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
     assert by[("stopScript", None)]["stopNow"] is True and by[("stopScript", None)]["pausedOk"] is True
     assert by[("power", "stop")]["drives"] is True and by[("power", "stop")]["lease"] == "free"
-    sim = {(r["type"], r["action"]): r for r in verbs.hello_verbs("emu", "platform")}  # the simulated world (sim.*) is the emulator's kind
+    sim = {
+        (r["type"], r["action"]): r for r in verbs.hello_verbs("emu", "platform")
+    }  # the simulated world (sim.*) is the emulator's kind
     assert sim[("sim", "disturb")]["pausedOk"] is False and sim[("sim", "timescale")]["pausedOk"] is True
     assert by[("claim", None)]["drives"] is False
 
@@ -111,7 +116,15 @@ def test_the_current_default_is_the_bench_value_and_the_firmware_range():
 def test_one_refusal_shape_with_code_widget_and_no_own_prefix():
     msg = {"type": "power", "action": "reboot", "leg": 2}
     r = verbs.refusal(msg, "power.reboot: the drive is on", 7, "real")
-    assert r == {"type": "refused", "to": 7, "re": "power", "action": "reboot", "leg": 2, "message": "the drive is on", "widget": "power.reboot"}
+    assert r == {
+        "type": "refused",
+        "to": 7,
+        "re": "power",
+        "action": "reboot",
+        "leg": 2,
+        "message": "the drive is on",
+        "widget": "power.reboot",
+    }
     r = verbs.refusal({"type": "sim", "action": "pause"}, "no_device: x", 3, "emu")
     assert r["code"] == "no_device" and r["message"] == "x" and r["action"] == "pause" and r["re"] == "sim"
     assert verbs.refusal({"type": "stream"}, "stream: moot", None, "emu")["message"] == "moot"
@@ -122,22 +135,39 @@ def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
     bad = {"type": "calrun", "action": "trim", "leg": 0, "deg": 9}
     assert admit_common(live, bad, 1, "real", "crank-level", REAL_POLICY) is False
     assert live.out[-1]["re"] == "calrun" and live.out[-1]["message"].startswith("deg -2..2, not 9")
-    assert admit_common(Live(AbsentMachine("no_board")), {"type": "mode", "mode": "idle"}, 1, "real", "platform", REAL_POLICY, device=realcmd._device) is False
+    assert (
+        admit_common(
+            Live(AbsentMachine("no_board")),
+            {"type": "mode", "mode": "idle"},
+            1,
+            "real",
+            "platform",
+            REAL_POLICY,
+            device=realcmd._device,
+        )
+        is False
+    )
     gone = Live()
-    assert admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", "platform", REAL_POLICY) is False
+    assert (
+        admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", "platform", REAL_POLICY) is False
+    )
     assert gone.out[-1]["code"] == "not_on_kind"
 
 
 def test_cal_reads_answer_through_one_reply_shape():
     live = Live()
     calreads.answer(live, 4, {"type": "cal", "action": "status", "id": "x"}, {"rev": 1, "p": Path("a")})
-    assert live.out == [{"type": "cal", "action": "status", "to": 4, "id": "x", "ok": True, "data": {"rev": 1, "p": "a"}}]
+    assert live.out == [
+        {"type": "cal", "action": "status", "to": 4, "id": "x", "ok": True, "data": {"rev": 1, "p": "a"}}
+    ]
 
 
 def test_real_run_rechecks_the_lease_before_any_handler(monkeypatch):
     called = []
     monkeypatch.setitem(realcmd.REAL_HANDLERS, "stopScript", lambda live, page, msg: called.append(page))
-    live = type("L", (), {"lease": type("Le", (), {"holder": 9})(), "crank": None, "policy": verbs.policy_for("real")})()
+    live = type(
+        "L", (), {"lease": type("Le", (), {"holder": 9})(), "crank": None, "policy": verbs.policy_for("real")}
+    )()
     monkeypatch.setattr(realcmd.leasing, "leads", lambda *a, **k: False)
     with pytest.raises(ValueError, match="no longer leads"):
         realcmd.run(live, 1, {"type": "stopScript"})

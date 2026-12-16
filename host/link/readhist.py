@@ -29,7 +29,9 @@ from typing import Any
 
 import numpy as np
 
-GAP_MAX = 0.05  # s: the two reads around an instant may be this far apart at most (the drives are read at ~67 Hz each, 15 ms)
+GAP_MAX = (
+    0.05  # s: the two reads around an instant may be this far apart at most (the drives are read at ~67 Hz each, 15 ms)
+)
 KEEP = 4000  # reads kept per drive: 60 s at 67 Hz
 PERIOD = 0.004  # s: ReadFeed polls the status this often (a read is ~15 ms apart per drive: no read is missed)
 BACK = 1.0  # s: a stamp this far behind a drive's newest kept is the G474's clock started again (a reset under a running hub), not an old read
@@ -102,7 +104,9 @@ class ReadHistory:
             tt = np.asarray(self.t[i])
             j = int(np.searchsorted(tt, t, side="right"))
             if j == 0 or j == len(tt):
-                out.append(f"{i}: t {t - tt[-1]:+.3f} s from the newest read ({len(tt)} kept over {tt[-1] - tt[0]:.2f} s)")
+                out.append(
+                    f"{i}: t {t - tt[-1]:+.3f} s from the newest read ({len(tt)} kept over {tt[-1] - tt[0]:.2f} s)"
+                )
             elif tt[j] - tt[j - 1] > GAP_MAX:
                 out.append(f"{i}: reads {(tt[j] - tt[j - 1]) * 1e3:.0f} ms apart around t (> {GAP_MAX * 1e3:.0f})")
         return "; ".join(out)
@@ -180,4 +184,6 @@ def machine_feed(session: Callable[[], Any]) -> ReadFeed:
         s = session()  # none: the host's frame is the machine's
         return np.zeros(len(s.calib.zero_error)) if s.host.cal is None else np.asarray(s.host.cal, float)
 
-    return ReadFeed(lambda: session().machine.status(), zero, machine_t=machine_t, note=lambda: session().host.sync.note())
+    return ReadFeed(
+        lambda: session().machine.status(), zero, machine_t=machine_t, note=lambda: session().host.sync.note()
+    )

@@ -106,7 +106,9 @@ def test_a_long_collection_is_a_stall_and_the_event_says_its_time_was_the_collec
     """#344: a cyclic collection over many container objects holds the interpreter; the stall carries the collector's ms inside it."""
     import gc
 
-    junk = [[i] for i in range(3_000_000)]  # (containers the collector walks: ~87 ms on felix at 3 M, ~29 ms at 1 M: under STALL_S, no stall)
+    junk = [
+        [i] for i in range(3_000_000)
+    ]  # (containers the collector walks: ~87 ms on felix at 3 M, ~29 ms at 1 M: under STALL_S, no stall)
     got: list[dict] = []
     w = StallWatch(lambda **kw: got.append(kw))
     w.start()
@@ -121,7 +123,9 @@ def test_a_long_collection_is_a_stall_and_the_event_says_its_time_was_the_collec
     assert got, "no stall seen"
     worst = max(got, key=lambda r: r["ms"])
     assert worst["gc_gens"] == [2] and worst["gc_ms"] >= 0.5 * worst["ms"], worst
-    assert w.gc.n >= 1 and w.gc.max_ms >= worst["gc_ms"] - 0.05  # (the event's gc_ms is rounded to 0.1 ms; max_ms is not)
+    assert (
+        w.gc.n >= 1 and w.gc.max_ms >= worst["gc_ms"] - 0.05
+    )  # (the event's gc_ms is rounded to 0.1 ms; max_ms is not)
 
 
 def test_a_stall_with_no_collection_says_none():
@@ -206,7 +210,9 @@ def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and
         w.stop()
     r = next(r for r in got if r.get("thread") == "target")
     assert r["ms"] >= 200 and {"majflt", "csw", "core_wait_ms", "blind_ms", "stacks"} <= set(r), r
-    assert r.get("thermal") in ((0, 1, 2, 3, 4) if sys.platform == "darwin" else (None,)), r  # the SoC's thermal pressure beside the stall
+    assert r.get("thermal") in ((0, 1, 2, 3, 4) if sys.platform == "darwin" else (None,)), (
+        r
+    )  # the SoC's thermal pressure beside the stall
     assert asked.count("target") == 1, asked
 
 

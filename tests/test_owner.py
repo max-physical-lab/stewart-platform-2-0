@@ -31,7 +31,9 @@ def other():
 
 def _note(pid, label="host.server real:/dev/x", device="/dev/x"):
     owner.path().parent.mkdir(parents=True, exist_ok=True)
-    owner.path().write_text(json.dumps({"pid": pid, "label": label, "device": device, "since": time.time(), "git": None}))
+    owner.path().write_text(
+        json.dumps({"pid": pid, "label": label, "device": device, "since": time.time(), "git": None})
+    )
 
 
 def test_busy_error_names_owner(other):
@@ -59,7 +61,12 @@ def test_busy_error_never_names_this_process_as_the_holder(monkeypatch):
         monkeypatch.setattr(impl, "lsof_run", lambda device: [(4242, "node")])
         with pytest.raises(PortUnavailable) as e:
             SerialTransport(dev)
-        assert "node pid 4242" in str(e.value) and f"pid {os.getpid()}" not in str(e.value) and e.value.busy and not e.value.gone
+        assert (
+            "node pid 4242" in str(e.value)
+            and f"pid {os.getpid()}" not in str(e.value)
+            and e.value.busy
+            and not e.value.gone
+        )
         monkeypatch.setattr(impl, "lsof_seen", {})
         monkeypatch.setattr(impl, "lsof_run", lambda device: [])
         assert "another process (not found)" in owner.holder(dev) and f"pid {os.getpid()}" not in owner.holder(dev)

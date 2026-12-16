@@ -27,12 +27,20 @@ def live(tmp_path):
     path = tmp_path / "calibration.json"
     CalStore(path, fullsync=False).update("host:save", "seed", lambda d: d.update(GOOD), create=True)
     CalStore(path, fullsync=False).update(
-        zerocheck.ACTOR, "re-zeroed", lambda d: d.update({"zeros": zeros.Zeros(zeros.DOUBTED, reason="re-zeroed", rev=5).to_doc()})
+        zerocheck.ACTOR,
+        "re-zeroed",
+        lambda d: d.update({"zeros": zeros.Zeros(zeros.DOUBTED, reason="re-zeroed", rev=5).to_doc()}),
     )
     held = []
     # (no calibration in memory: adopt_rev skips it; the guard's write is the file's)
-    session = session_stub(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), calib_path=str(path), calib=SimpleNamespace(rev=None))
-    live = live_stub(session=session, hold=held.append)  # (the hub's own fields: its consistency verdict the guard reports to)
+    session = session_stub(
+        machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
+        calib_path=str(path),
+        calib=SimpleNamespace(rev=None),
+    )
+    live = live_stub(
+        session=session, hold=held.append
+    )  # (the hub's own fields: its consistency verdict the guard reports to)
     live.held, live.path = held, path
     return live
 
@@ -47,7 +55,11 @@ def test_k_rows_of_one_leg_hold_refuse_and_mark_the_file(live):
     assert len(live.held) == 1 and "legs [2]" in live.held[0]
     assert "legs [2] slipped" in live.session.machine.zeros_unverified
     z = CalStore(live.path).read()["zeros"]
-    assert (z["state"], z["rev"]) == ("doubted", 5) and "legs [2] slipped" in z["reason"] and zerocheck.flags(z) is not None  # (a restart refuses too)
+    assert (
+        (z["state"], z["rev"]) == ("doubted", 5)
+        and "legs [2] slipped" in z["reason"]
+        and zerocheck.flags(z) is not None
+    )  # (a restart refuses too)
     assert g.unwritten is False  # (the file's marker was written: no slip_marker_not_written)
     g.consume(_row(SLIP))
     assert len(live.held) == 1  # (already refused: held once)
@@ -121,7 +133,9 @@ def test_a_claim_the_imu_denies_at_rest_holds_once_marks_nothing_and_is_asked_on
     g = SG.SlipGuard(live)
     assert _rows(g, 2 * SG.K) == [False] * (2 * SG.K)
     assert (
-        len(live.held) == 1 and live.session.machine.zeros_unverified is None and CalStore(live.path).read()["zeros"]["reason"] == "re-zeroed"
+        len(live.held) == 1
+        and live.session.machine.zeros_unverified is None
+        and CalStore(live.path).read()["zeros"]["reason"] == "re-zeroed"
     )  # (not marked unsafe)
     assert len(asked) == 1 and g.denied is not None and g.denied["legs"] == [2] and g.denied["claim_deg"] == 19.76
 
@@ -139,7 +153,9 @@ def test_a_denied_claim_trips_once_the_machine_moves(monkeypatch, live):
     g = SG.SlipGuard(live)
     _rows(g)
     _driven(live, "run")
-    assert g.consume(_row(SLIP)) and len(live.held) == 2 and len(asked) == 1  # (the camera's word stands while anything drives; no second gravity window)
+    assert (
+        g.consume(_row(SLIP)) and len(live.held) == 2 and len(asked) == 1
+    )  # (the camera's word stands while anything drives; no second gravity window)
 
 
 def test_a_claim_the_imu_does_not_deny_trips(monkeypatch, live):
@@ -167,7 +183,11 @@ def test_the_hold_comes_before_the_imu_is_asked(monkeypatch, live):
         live.session.machine.zeros_unverified = None
         held_when_asked = []
         _driven(live, "idle")
-        monkeypatch.setattr(SG.SlipGuard, "imu_tilts", lambda self, e, asked=held_when_asked, t=tilts: (asked.append(len(live.held)), t)[1])
+        monkeypatch.setattr(
+            SG.SlipGuard,
+            "imu_tilts",
+            lambda self, e, asked=held_when_asked, t=tilts: (asked.append(len(live.held)), t)[1],
+        )
         _rows(SG.SlipGuard(live))
         assert held_when_asked == [1], tilts
 

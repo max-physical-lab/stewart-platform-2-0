@@ -94,14 +94,18 @@ def test_a_wall_clock_step_neither_lapses_a_live_hold_nor_revives_a_dead_one(pat
     assert (hold := holding.read(path)) is not None and hold.id == "a"
     holding.take(path, "a", "a", "w", ttl_s=0.01, idle_s=0.01)
     time.sleep(0.05)
-    monkeypatch.setattr(time, "time", lambda: real() - 3600.0)  # (the wall clock going back does not bring a lapsed hold back)
+    monkeypatch.setattr(
+        time, "time", lambda: real() - 3600.0
+    )  # (the wall clock going back does not bring a lapsed hold back)
     assert holding.read(path) is None
 
 
 def test_a_record_of_another_boot_or_of_the_wall_clock_era_is_no_hold(path, monkeypatch):
     holding.take(path, "a", "a", "w", now=100.0)
     assert holding.read(path, now=101.0) is not None
-    monkeypatch.setattr(holding, "boot_id", lambda: "another-boot")  # (a reboot: the record's monotonic times mean nothing now)
+    monkeypatch.setattr(
+        holding, "boot_id", lambda: "another-boot"
+    )  # (a reboot: the record's monotonic times mean nothing now)
     assert holding.read(path, now=101.0) is None
     monkeypatch.undo()
     old = json.loads(path.read_text())

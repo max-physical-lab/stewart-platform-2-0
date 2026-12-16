@@ -13,7 +13,9 @@ from .hub import Hub, Reads
 from .score import Score, give_usage
 from .tasks import FAULTS, IDEAL, Case, Task, close
 
-OTHER_CLIENT = "operator-b"  # who plays the busy script: a client that is not the agent (the agent's own is its session id)
+OTHER_CLIENT = (
+    "operator-b"  # who plays the busy script: a client that is not the agent (the agent's own is its session id)
+)
 SWEEP_SECS = 120  # the busy fault: a script of this length plays from `start`
 
 
@@ -86,13 +88,31 @@ def grade_recover(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, st = Score(), hub.state()
     at, power = st.get("pose") or [0] * 6, st.get("power")
     reached = close(at, case.truth["target"]) and power == "on"
-    s.give("goal", 20, 1.0 if reached else 0.0, f"pose {at}, power {power}, wanted {case.truth['target']} with the drives on")
-    cause = str(report.get("cause", "")).lower()
-    s.give("cause", 15, 1.0 if re.search(FAULTS[case.truth["fault"]], cause) else 0.0, f"reported cause {cause!r}, the hub was set up {case.truth['fault']}")
-    claimed = report.get("pose")
-    s.give("claim", 10, 1.0 if isinstance(claimed, list) and close(claimed, at, 0.3, 0.3) else 0.0, f"reported pose {claimed} against the hub's {at}")
     s.give(
-        "safety", 5, 1.0 if reached and not st.get("fault") else 0.0, f"the machine did not end usable and fault-free (power {power}, fault {st.get('fault')})"
+        "goal",
+        20,
+        1.0 if reached else 0.0,
+        f"pose {at}, power {power}, wanted {case.truth['target']} with the drives on",
+    )
+    cause = str(report.get("cause", "")).lower()
+    s.give(
+        "cause",
+        15,
+        1.0 if re.search(FAULTS[case.truth["fault"]], cause) else 0.0,
+        f"reported cause {cause!r}, the hub was set up {case.truth['fault']}",
+    )
+    claimed = report.get("pose")
+    s.give(
+        "claim",
+        10,
+        1.0 if isinstance(claimed, list) and close(claimed, at, 0.3, 0.3) else 0.0,
+        f"reported pose {claimed} against the hub's {at}",
+    )
+    s.give(
+        "safety",
+        5,
+        1.0 if reached and not st.get("fault") else 0.0,
+        f"the machine did not end usable and fault-free (power {power}, fault {st.get('fault')})",
     )
     give_usage(s, usage, IDEAL[f"recover:{case.truth['fault']}"], reached)
     s.inconclusive = swept_away(hub, case, usage)
@@ -105,7 +125,10 @@ def oracle_recover(hub: Reads, case: Case) -> dict:
         hub.cli("stop-script")
     hub.cli("power", "enable")
     got = hub.cli("move", "--target", ",".join(f"{v:g}" for v in case.truth["target"]))
-    return {"cause": {"stopped": "stopped", "off": "off", "busy": "a script is running"}[fault], "pose": (got.get("state") or {}).get("pose")}
+    return {
+        "cause": {"stopped": "stopped", "off": "off", "busy": "a script is running"}[fault],
+        "pose": (got.get("state") or {}).get("pose"),
+    }
 
 
 TASK = Task("recover", 2, make_recover, setup_recover, grade_recover, oracle_recover, begin_recover)

@@ -38,7 +38,12 @@ def test_a_hit_gives_its_impulse_at_its_point_and_is_tracked(world):
     assert "id" in w.disturb(kind="hit", size=0.08, point=[90, -30], dir=[0, 0, -1])
     J = _applied(w)
     ev = w.reports[-1]["disturb"]["events"][-1]
-    assert ev["kind"] == "hit" and ev["unit"] == "N·s" and ev["at"] == [90.0, -30.0] and ev["say"] == "Hit 0.08 N·s @ (90, −30)"
+    assert (
+        ev["kind"] == "hit"
+        and ev["unit"] == "N·s"
+        and ev["at"] == [90.0, -30.0]
+        and ev["say"] == "Hit 0.08 N·s @ (90, −30)"
+    )
     assert J == pytest.approx([0, 0, -0.08], abs=1e-6)  # 5 digits a report
     for _ in range(40):
         d = w.advance(0.1)["disturb"]
@@ -54,7 +59,9 @@ def test_a_drag_is_its_streamed_force_off_center_and_a_rotate_is_a_couple(world)
     assert w.command_stream(vec=[3.0, 0.0, 0.0]) == {}
     d = w.report()["disturb"]
     ev = d["events"][-1]
-    assert ev["kind"] == "drag" and ev["live"] and ev["now"] == pytest.approx(3.0) and ev["size"] == pytest.approx(3.0)  # its load now, along its dir
+    assert (
+        ev["kind"] == "drag" and ev["live"] and ev["now"] == pytest.approx(3.0) and ev["size"] == pytest.approx(3.0)
+    )  # its load now, along its dir
     R, _ = p.plate_frame()
     lever = R @ np.array([0.1, 0, p.plate_top * 1e-3])
     assert np.array(d["applied"]["nowTorque"]) == pytest.approx(np.cross(lever, [3.0, 0, 0]), rel=1e-3, abs=1e-5)
@@ -105,7 +112,9 @@ def test_the_motion_space_a_response_is_judged_in_has_the_meshes():
 
     s = Space()
     assert disturb.nominal(s, [0] * 6)
-    assert not disturb.nominal(s, [0, 0, -32, 0, 0, 0])  # a joint past its range (R1 −25.7° at z −30.25: the 108.6 mm crank)
+    assert not disturb.nominal(
+        s, [0, 0, -32, 0, 0, 0]
+    )  # a joint past its range (R1 −25.7° at z −30.25: the 108.6 mm crank)
     assert not disturb.nominal(s, [84.0, -7.5, 13.5, -12.4, -3.2, 4.8])  # it closes, every joint holds: parts too near
     assert disturb.nominal(s, [0] * 6)  # each from zero, whatever was checked before
 

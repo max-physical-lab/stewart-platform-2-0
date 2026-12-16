@@ -41,7 +41,9 @@ from host.base.refused import Refused
 from host.session.ready import NotReady, await_ready
 from .rtrun import make_runner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
-from host.session.homeplan import home_plan  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
+from host.session.homeplan import (
+    home_plan,
+)  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
 from . import realreport, realreprobe, realturn
 from .realreprobe import Waiting
 from .realtwin import Twin
@@ -56,9 +58,13 @@ if TYPE_CHECKING:
     from ..emu.process import EmuProcess
 
 _log = logging.getLogger(__name__)
-RELEASE_PATIENCE_S = 1.0  # link s: how long a release is asked again while a moment lifts its refusal (Session.drive_power)
+RELEASE_PATIENCE_S = (
+    1.0  # link s: how long a release is asked again while a moment lifts its refusal (Session.drive_power)
+)
 RELEASE_ASK_S = 0.2  # link s between two asks
-ON_SETTLE_S = 2.0  # link s: how long a command that drives waits for the host's tick to take an Enable in (Session.wait_driving)
+ON_SETTLE_S = (
+    2.0  # link s: how long a command that drives waits for the host's tick to take an Enable in (Session.wait_driving)
+)
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
 
 
@@ -68,7 +74,9 @@ def own_file(stem: str, boot_truth: bool) -> str:
     if not boot_truth:
         return str(paths.state_dir() / f"{stem}.json")
     path = paths.state_dir() / f"{stem}.emu.json"
-    with contextlib.suppress(OSError):  # (its own first start; a real machine's missing directory is a fault: supplywant.recorded)
+    with contextlib.suppress(
+        OSError
+    ):  # (its own first start; a real machine's missing directory is a fault: supplywant.recorded)
         path.parent.mkdir(parents=True, exist_ok=True)
     path.unlink(missing_ok=True)
     return str(path)
@@ -100,15 +108,23 @@ class Session:
             calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal
         )  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = make_runner(self.host, machine, clock, rate, log)
-        self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
+        self.geom: dict | None = (
+            None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
+        )
         self.waiting: Waiting | None = (
             None  # the drives give no read (the motor power is off): the session is connected and waits for them (realreprobe.power_step)
         )
         self.applied = Applied()  # the calibration as the host applies it (host/rules/applied.py; open loads it)
-        self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
+        self.keeper: Keeper | None = (
+            None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
+        )
         self.turns = realturn.Turns()  # the whole-turn recovery of a waiting session's ambiguous legs (host/served/realturn.py), reset when it is ready
-        self.supply: SupplyWant | None = None  # the motor supply asked for, restored after a G474 reset (host/safety/supplywant.py)
-        self.calib_path = None  # the calibration file this session's store is (open sets it; None: the environment default)
+        self.supply: SupplyWant | None = (
+            None  # the motor supply asked for, restored after a G474 reset (host/safety/supplywant.py)
+        )
+        self.calib_path = (
+            None  # the calibration file this session's store is (open sets it; None: the environment default)
+        )
 
     @property
     def _twin(self) -> tuple | None:
@@ -158,10 +174,14 @@ class Session:
         starve the link's threads) before the tick starts, not at the first Balance. `twin`: the hub's, built once and shared (it is built here if it
         is not yet, and the session leaves it to its owner); none: this session's own, closed with it. `camera`: host/served/realsensor.py's spec (a fault holds)."""
         spec = machsel.resolve(spec)  # (real:sn:<serial> -> the port it is on now; NoDevice if it is not plugged in)
-        rig = rig_of() if spec.kind == "real" else None  # (the real machine's geometry gate; emu and sim have no stamp to check)
+        rig = (
+            rig_of() if spec.kind == "real" else None
+        )  # (the real machine's geometry gate; emu and sim have no stamp to check)
         calib = machsel.gate(spec, calib_path, rig=rig)
         assert calib is not None, "the simulated machine has no real link"
-        real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
+        real = (
+            spec.kind == "real"
+        )  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
         r = w = None  # the camera pipe's ends (emu): the read end is the host's, the write end the emulator's
         # What this open built, undone in reverse if it fails (#398: a failed try left its twin's wall process, its log, its clock file
         # and its camera pipe to the garbage collector, on every retry of a hub whose G474 had no motor power). Each undo is registered as
@@ -170,9 +190,14 @@ class Session:
         unread: list[int] = []  # the camera pipe's read end until the sensor takes it
         own_twin = twin is None  # (no hub's: this session's own, built here and closed with it)
         twin = Twin(ball) if twin is None else twin
-        with contextlib.ExitStack() as own, contextlib.ExitStack() as parts:  # own: until the open succeeds; parts: until the session has them
+        with (
+            contextlib.ExitStack() as own,
+            contextlib.ExitStack() as parts,
+        ):  # own: until the open succeeds; parts: until the session has them
             clock = _clock(scale, spec.kind == "emu", parts)
-            log = EventLog(log_path, clock, raw=spec.kind != "emu")  # (an emulator's wire bytes are its own model's, ~12 GB/day)
+            log = EventLog(
+                log_path, clock, raw=spec.kind != "emu"
+            )  # (an emulator's wire bytes are its own model's, ~12 GB/day)
             own.callback(_quietly, log.close)
             own.callback(_quietly, _close_all, unread)
             geom = calgeom.geom_of(rig) if rig is not None else None
@@ -184,16 +209,22 @@ class Session:
                     parts.callback(_quietly, twin.close)
                 # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
                 adopt = reconcile.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
-                check_camera(camera, spec.kind)  # (before the link opens: a camera the machine cannot have is refused here, as preflight refuses it)
+                check_camera(
+                    camera, spec.kind
+                )  # (before the link opens: a camera the machine cannot have is refused here, as preflight refuses it)
                 if camera in ("emu", "emu-marks"):
                     r, w = os.pipe()
                     unread.append(r)
                     emu = {**(emu or {}), "camera_fd": w, "camera_marks": camera == "emu-marks"}
                 machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
-                if emulator is not None:  # its wiring, turns and zero error are the emulator's (where its cranks landed), not the store's: the host
+                if (
+                    emulator is not None
+                ):  # its wiring, turns and zero error are the emulator's (where its cranks landed), not the store's: the host
                     parts.callback(_quietly, emulator.close)
                     calib = emulator.calib  # kept the store's zero (0) and saw a cold emulator 10.5 mm, 4° off its landing, against its stops (11-30)
-                parts.callback(_quietly, machine.close)  # (before the emulator's: the machine lets go of its link first)
+                parts.callback(
+                    _quietly, machine.close
+                )  # (before the emulator's: the machine lets go of its link first)
             finally:
                 if w is not None:
                     os.close(w)  # (the emulator inherited its own copy, and the pipe's EOF is its exit)
@@ -203,12 +234,16 @@ class Session:
                 zerocheck.restore_flags(
                     machine, lambda: CalStore(calib_path, geom=geom)
                 )  # a re-zero whose zeros no still has checked yet (host/calrun/zerocheck.py)
-                if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
+                if (
+                    machine.hold_enable is None
+                ):  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                     machine.adoptable = frozenset()
             s = cls(machine, calib, clock, log, emulator, rate, ball, twin)
             s._owns_twin, s.geom = own_twin, geom
             parts.pop_all()  # the session's close owns the machine, the emulator, the clock and the twin from here
-            own.callback(_quietly, s.close)  # (first of own's undos: then the log, and the pipe if the sensor never took it)
+            own.callback(
+                _quietly, s.close
+            )  # (first of own's undos: then the log, and the pipe if the sensor never took it)
             machine.hear(s.host.latency)
             s.calib_path = calib_path
             s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
@@ -216,9 +251,13 @@ class Session:
                 spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of(), calib_path)) is not None
             ):  # the simulated machine's legs: the file its emulator is built on
                 s.applied = replace(s.applied, geom=geomsim.sections(ident))
-            if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
+            if (
+                ik := s.applied.legs_ik(rig_of())
+            ) is not None:  # the identified legs, from this session's start (a later fit: the next session)
                 s.host.use_ik(ik, s.applied.geom)
-            s._keep_state(real if continuity is None else continuity, boot_truth)  # (continuity: the real machine by default; emu opts in)
+            s._keep_state(
+                real if continuity is None else continuity, boot_truth
+            )  # (continuity: the real machine by default; emu opts in)
             s.runner.start()
             s._attach(camera, r)
             unread.clear()  # (the sensor's now: its close closes it)
@@ -242,11 +281,15 @@ class Session:
                     self.reprobe(ping_wait=realreprobe.PING_WAIT)
                 await_ready(self, ready_timeout)
             except NotReady as e:
-                if not (unpowered_ok and e.link is None and e.legs):  # (a link that is down is the board's silence, not the drives')
+                if not (
+                    unpowered_ok and e.link is None and e.legs
+                ):  # (a link that is down is the board's silence, not the drives')
                     raise
                 self.waiting = Waiting(list(e.legs), str(e), finish, self.machine.status().back is not None)
                 self.log.add("waiting_for_power", legs=list(e.legs), why=str(e))
-        if self.keeper is not None and self.waiting is None:  # (before Enable: a G474 that lost its turns while the host was away is held here)
+        if (
+            self.keeper is not None and self.waiting is None
+        ):  # (before Enable: a G474 that lost its turns while the host was away is held here)
             self.start_keeper(*finish)
 
     def start_keeper(self, calib: Calib, rev0: int | None, boot_truth: bool) -> None:
@@ -255,7 +298,9 @@ class Session:
         Enable after a restart is judged against what the machine is, as the REAL's is judged against its last stop."""
         keeper = self.keeper
         assert keeper is not None
-        if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
+        if (
+            calib.rev != rev0
+        ):  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
             keeper.seed(calib, calib.rev)
         if boot_truth and self.machine.qok == wire.QOK_ALL:
             keeper.seed(calib, None, proved=range(wire.N))  # (the boot's reads are the truth: every leg)
@@ -274,12 +319,16 @@ class Session:
             ball=o.ball,
             twin=twin,
             camera=o.camera,
-            emu={"ball": o.truth or o.ball, "booted": o.booted, "unpowered": not (o.powered or o.booted)} if emu else None,
+            emu={"ball": o.truth or o.ball, "booted": o.booted, "unpowered": not (o.powered or o.booted)}
+            if emu
+            else None,
             unpowered_ok=True,
             continuity=True,
             boot_truth=emu,
         )
-        return zerostate.seed_doubted(s, o.zeros_doubted)  # the eval hook: emulator only (machsel refuses the flag otherwise)
+        return zerostate.seed_doubted(
+            s, o.zeros_doubted
+        )  # the eval hook: emulator only (machsel refuses the flag otherwise)
 
     # ---- operator ----
     def status(self):
@@ -310,7 +359,12 @@ class Session:
             except ValueError as e:
                 if action == "release" and "not while off" in str(e):
                     return  # (the machine saw the drives off where the rules saw them on: already released, as the rules' own answer)
-                if action != "release" or "not while" in str(e) or (isinstance(e, Refused) and e.code != "moving") or self.clock.now() >= end:
+                if (
+                    action != "release"
+                    or "not while" in str(e)
+                    or (isinstance(e, Refused) and e.code != "moving")
+                    or self.clock.now() >= end
+                ):
                     raise
                 self.clock.sleep(RELEASE_ASK_S)
 
@@ -321,7 +375,9 @@ class Session:
         if action == "stop":
             return False
         # (a reboot without a leg is never let through while waiting: the G474's Status.back is read only for the one leg it could exempt)
-        back = self.machine.status().back if self.waiting is not None and action == "reboot" and leg is not None else None
+        back = (
+            self.machine.status().back if self.waiting is not None and action == "reboot" and leg is not None else None
+        )
         view = powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock)
         # (a link that is down or a supply switched off is said as such, by the rules or by the machine: not as the wait)
         waiting = None if view.link is not None or powerrules.supply_off(view) else self.waiting
@@ -331,9 +387,12 @@ class Session:
     def send_power(self, action: str, leg: int | None = None) -> None:
         """The machine's action: the one write of a power verb, no reads before it."""
         self.machine.power(action, leg)
-        if action in (
-            "release",
-            "clear",
+        if (
+            action
+            in (
+                "release",
+                "clear",
+            )
         ):  # (the drives are off: no run is under way; a Stop's own hold, which every Stop takes, says idle and never waits on R here)
             with self.runner.lock:
                 self.host.mode = stop_mode(self.host, "idle")
@@ -377,7 +436,9 @@ class Session:
         """Idle: the one mode a session sets itself (a page's `mode idle`). The ball modes are built by host/session/automodes.py from
         host/session/modectx.py's from_real and started as a trial (host/served/realmodes.py start): not here."""
         if mode != "idle":
-            raise ValueError(f"mode {mode!r}: a ball mode is a trial (host/served/realmodes.py start); this session sets 'idle'")
+            raise ValueError(
+                f"mode {mode!r}: a ball mode is a trial (host/served/realmodes.py start); this session sets 'idle'"
+            )
         self.require_on(settle=True)
         with self.runner.lock:
             self.host.mode = stop_mode(self.host, "idle")
@@ -394,7 +455,9 @@ class Session:
             self.clock.sleep(0.01)
         if self.host.power != "on":
             return False
-        with self.runner.lock:  # (host.power turns on at the head of that tick, its Hold is written under this lock: the tick is done)
+        with (
+            self.runner.lock
+        ):  # (host.power turns on at the head of that tick, its Hold is written under this lock: the tick is done)
             return True
 
     def require_on(self, planning: bool = False, settle: bool = False) -> None:
@@ -405,7 +468,9 @@ class Session:
         if self.machine.status().state != "on":
             raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
         if self.host.power != "on" and not (settle and self.wait_driving()):
-            raise ValueError("the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)")
+            raise ValueError(
+                "the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)"
+            )
         if self.host.lost and not (planning and self.host.camera.fresh(self.host.t) is not None):
             raise ValueError(f"not while the pose is unknown: {self.host.lost}")
 
@@ -446,7 +511,9 @@ class Session:
 
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""
-        self.log.add("ticks", **self.runner.jitter())  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
+        self.log.add(
+            "ticks", **self.runner.jitter()
+        )  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
         try:
             if self.keeper is not None:
                 self.keeper.flush()  # (released drives still sagging: the reference is where they came to rest, not where they were let go, #940)
@@ -473,7 +540,9 @@ def _quietly(undo, *args) -> None:
     try:
         undo(*args)
     except Exception as e:  # noqa: BLE001  # any undo's failure, whatever its type, must not replace the open's exception (KeyboardInterrupt still passes)
-        jsonlog.event(_log, logging.WARNING, "open_undo_failed", f"undoing a failed open: {undo!r} raised {type(e).__name__}: {e}")
+        jsonlog.event(
+            _log, logging.WARNING, "open_undo_failed", f"undoing a failed open: {undo!r} raised {type(e).__name__}: {e}"
+        )
 
 
 def _close_all(fds: list[int]) -> None:

@@ -34,12 +34,17 @@ import numpy as np
 
 DICT = cv2.aruco.DICT_5X5_250  # 5×5 bits: robust at ~15 px a marker; 250 ids is far more than the board's 54
 SURFACES = ("top", "under")
-MARKER_RATIO = 0.75  # the marker side as a fraction of the square when a Target names none (vision/plate.py names its own, 0.65)
+MARKER_RATIO = (
+    0.75  # the marker side as a fraction of the square when a Target names none (vision/plate.py names its own, 0.65)
+)
 
 
 @dataclass(frozen=True)
 class Target:
-    squares: tuple[int, int] = (12, 9)  # along x, y: 234 × 176 mm, 88 inner corners, inside the field at the plate (±143 × ±108 mm)
+    squares: tuple[int, int] = (
+        12,
+        9,
+    )  # along x, y: 234 × 176 mm, 88 inner corners, inside the field at the plate (±143 × ±108 mm)
     square: float = 19.5  # mm, as printed: measure the print (a 10-square span with calipers) and set it
     marker: float | None = None  # mm; None: MARKER_RATIO of the square (~65 px at the plate, 9 px a bit)
     surface: str = "top"
@@ -52,7 +57,9 @@ class Target:
         object.__setattr__(self, "squares", tuple(self.squares))  # JSON gives a list: equal targets must compare equal
         if self.plate is False:  # the flag's first form was a bool (stored files: "plate": false = a whole board)
             object.__setattr__(self, "plate", None)
-        if self.plate is True and self.marker is not None:  # the flag's first form (also stored): the layout was drawn at the square the print was made with
+        if (
+            self.plate is True and self.marker is not None
+        ):  # the flag's first form (also stored): the layout was drawn at the square the print was made with
             object.__setattr__(self, "plate", float(self.square))
         if self.plate is not None and (self.plate is True or self.plate <= 0 or self.marker is None):
             raise ValueError(
@@ -199,11 +206,15 @@ def detector(target: Target | Markers) -> cv2.aruco.CharucoDetector | cv2.aruco.
         params.minMarkerDistanceRate = 0.0
         return cv2.aruco.ArucoDetector(marker_dictionary(target), params)
     cp = cv2.aruco.CharucoParameters()
-    cp.minMarkers = 2  # a corner is kept only between two seen markers: a hand or a leg over the board costs only its corners
+    cp.minMarkers = (
+        2  # a corner is kept only between two seen markers: a hand or a leg over the board costs only its corners
+    )
     return cv2.aruco.CharucoDetector(target.board(), cp, params)
 
 
-def detect(target: Target | Markers, gray: np.ndarray, det: cv2.aruco.CharucoDetector | cv2.aruco.ArucoDetector | None = None) -> tuple[np.ndarray, np.ndarray]:
+def detect(
+    target: Target | Markers, gray: np.ndarray, det: cv2.aruco.CharucoDetector | cv2.aruco.ArucoDetector | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """(ids (k,), pixels (k, 2), OpenCV's convention: pixel i centered at i) of the corners seen in a gray frame; k may be 0. Stickers: a marker seen
     gives its four corners, ids 4·m + c."""
     det = detector(target) if det is None else det
@@ -216,7 +227,9 @@ def detect(target: Target | Markers, gray: np.ndarray, det: cv2.aruco.CharucoDet
             int, int
         ] = {}  # a marker found twice (its border's outer and inner contour, at a scale the threshold window is small for): the larger quad is the border's edge
         for i, w in enumerate(found.ravel().astype(int).tolist()):
-            if w not in best or cv2.contourArea(quads[i].astype(np.float32)) > cv2.contourArea(quads[best[w]].astype(np.float32)):
+            if w not in best or cv2.contourArea(quads[i].astype(np.float32)) > cv2.contourArea(
+                quads[best[w]].astype(np.float32)
+            ):
                 best[w] = i
         order = sorted(best)  # (by the index in `m.ids` of each marker seen)
         return np.concatenate([4 * w + np.arange(4) for w in order]), np.concatenate([quads[best[w]] for w in order])

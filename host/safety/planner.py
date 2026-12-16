@@ -101,7 +101,9 @@ class Planner:
             if self.closed:
                 f.set_exception(RuntimeError("the worker is closed"))
                 return f
-            if self.thread is None or not self.thread.is_alive():  # its build failed (the call before it was told): this one builds anew
+            if (
+                self.thread is None or not self.thread.is_alive()
+            ):  # its build failed (the call before it was told): this one builds anew
                 self._start()
             f.id = next(self.ids)
             self.queue.append(_Job(f, name, args, progress))
@@ -163,7 +165,9 @@ class Planner:
                 self.ready = True
         while (job := self._take(gen)) is not None:
             f = job.future
-            if self.cancel_mark >= f.id and job.name not in keep:  # cancelled while it waited: not started (a state names the methods that must not be lost)
+            if (
+                self.cancel_mark >= f.id and job.name not in keep
+            ):  # cancelled while it waited: not started (a state names the methods that must not be lost)
                 f.set_exception(ValueError(NOT_STARTED))
                 continue
             with self.cond:

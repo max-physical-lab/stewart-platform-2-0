@@ -42,12 +42,16 @@ BASES = (
     _at(30, -30, -10, 0, 0, -20),
     _at(30, -30, 20, 0, 0, 20),
 )
-_PB12 = np.array([[1, 1, -1, 1, 1, 1, -1, -1, -1, 1, -1]])  # Plackett–Burman 12 runs: the cyclic shifts of this row and an all-low run
+_PB12 = np.array(
+    [[1, 1, -1, 1, 1, 1, -1, -1, -1, 1, -1]]
+)  # Plackett–Burman 12 runs: the cyclic shifts of this row and an all-low run
 _PB12 = np.vstack([np.roll(_PB12[0], k) for k in range(11)] + [-np.ones(11, int)])[:, :6]
 _LEVEL = np.array(
     [17.5, 17.5, 19.25, 4.2, 4.2, 10.5]
 )  # ± about the centre: x, y mm, z mm, roll, pitch, yaw deg (0.7 of the box's: the corners at 1.0 leave the certified space)
-SPREAD = tuple(HOME + np.array([0, 0, 7.5, 0, 0, 0]) + row * _LEVEL for row in _PB12)  # a designed set over the task box (every factor balanced)
+SPREAD = tuple(
+    HOME + np.array([0, 0, 7.5, 0, 0, 0]) + row * _LEVEL for row in _PB12
+)  # a designed set over the task box (every factor balanced)
 TESTS = (HOME, _at(25), _at(0, -25, 0, 0, 0, 12), _at(0, 0, 20, 8, -6, 10), _at(-15, 15, -20, -10, 8, -12))
 CAM_POSES = (
     HOME,
@@ -64,7 +68,9 @@ class Cal:
     n: int  # stills used
 
     def save(self, path) -> None:
-        durable.replace_file(Path(path), json.dumps({"zero": self.zero.tolist(), "cov": self.cov.tolist(), "n": self.n}).encode("utf-8"))
+        durable.replace_file(
+            Path(path), json.dumps({"zero": self.zero.tolist(), "cov": self.cov.tolist(), "n": self.n}).encode("utf-8")
+        )
 
     @classmethod
     def load(cls, path) -> Cal:

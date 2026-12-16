@@ -58,7 +58,9 @@ def fetch(repo: Path, tmp: Path, base: str) -> subprocess.CompletedProcess[str]:
     judge = tmp / "judge.sh"
     judge.write_text(STUB_JUDGE)
     env = os.environ | {"SP2_PRODUCTS_BASE": base, "SP2_PRODUCTS_JUDGE": f"sh {judge}"}
-    return subprocess.run(["sh", "tools/products-fetch.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        ["sh", "tools/products-fetch.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=60
+    )
 
 
 def test_a_fresh_local_copy_is_kept_and_nothing_is_fetched(tmp_path):
@@ -74,8 +76,12 @@ def test_the_newest_fresh_archive_replaces_the_stale_local_copy(tmp_path):
     stale_local(repo)
     r = fetch(repo, tmp_path, release(tmp_path).as_uri())
     assert r.returncode == 0 and "placed" in r.stdout, (r.stdout, r.stderr)
-    assert (repo / "web" / "assets" / ".fresh").exists() and (repo / "web" / "assets" / "rig.json").read_text() == "peer\n"
-    assert (repo / "cad" / "out" / "moving_plate.pdf").read_text() == "pdf\n" and not (repo / "cad" / "out" / "old.pdf").exists()
+    assert (repo / "web" / "assets" / ".fresh").exists() and (
+        repo / "web" / "assets" / "rig.json"
+    ).read_text() == "peer\n"
+    assert (repo / "cad" / "out" / "moving_plate.pdf").read_text() == "pdf\n" and not (
+        repo / "cad" / "out" / "old.pdf"
+    ).exists()
     assert not list((repo / "design" / "out").glob(".products-fetch.*"))  # the staging dir is removed
 
 

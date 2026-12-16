@@ -19,7 +19,9 @@ WAIT_S = 3.0
 
 @pytest.fixture
 def g474():
-    g = FakeG474(state="off", cfg=BASE.config().crc)  # the G474 holds the old frame, every leg with its angle (qok 0x3F)
+    g = FakeG474(
+        state="off", cfg=BASE.config().crc
+    )  # the G474 holds the old frame, every leg with its angle (qok 0x3F)
     yield g
     g.close()
 
@@ -58,7 +60,9 @@ def test_an_enable_is_refused_while_a_relabel_is_owed(g474):
     try:
         _until(lambda: m.link.msg is not None, "no STATUS")
         g474.origins.clear()
-        m.link.relabel = NEW.turns  # owed again (the relabel above was sent): the gate refuses before any frame goes out
+        m.link.relabel = (
+            NEW.turns
+        )  # owed again (the relabel above was sent): the gate refuses before any frame goes out
         with pytest.raises(ValueError, match="the whole turns are not yet set"):
             m.power("enable")
         assert g474.powers == []  # nothing was sent to the drives
@@ -81,7 +85,9 @@ def test_a_restored_calibration_with_other_turns_owes_its_origin_and_one_with_th
 
 def test_an_origin_whose_reply_is_lost_owes_its_turns_again(g474):
     m = _machine(g474)
-    m.link.lost = "no reply to origin"  # the loss of a link with an ORIGIN in flight (realmachine.origin: the fate is unknown)
+    m.link.lost = (
+        "no reply to origin"  # the loss of a link with an ORIGIN in flight (realmachine.origin: the fate is unknown)
+    )
     m.link.end_origin(BASE, applied=False)
     assert m.link.relabel == NEW.turns and m.link.calib == NEW  # the calibration stays what the lost ORIGIN was making
     m.link.lost = None

@@ -16,7 +16,9 @@ def state_tree(tmp_path, monkeypatch):
     monkeypatch.delenv("SP2_CALIBRATION", raising=False)
 
 
-def readiness_session(power: str = "on", lost: str | None = None, camera: dict | None = None, sensor: Any = None, built: bool = False) -> SimpleNamespace:
+def readiness_session(
+    power: str = "on", lost: str | None = None, camera: dict | None = None, sensor: Any = None, built: bool = False
+) -> SimpleNamespace:
     """A session stand-in: what modegate.snapshot reads (its status, host, runner, ball, built twin: `built`, its planner there)."""
     host = SimpleNamespace(lost=lost, lost_camera=camera, mode=None)
     return session_stub(
@@ -33,4 +35,10 @@ def readiness_session(power: str = "on", lost: str | None = None, camera: dict |
 
 def readiness_live(session: Any, stage_max: str | None = "S1") -> Any:
     """A real machine's live (the attributes modegate.snapshot and ReadyPush read)."""
-    return SimpleNamespace(spec=SimpleNamespace(kind="real"), rig_kind="platform", stage_max=stage_max, session=session, ready=readypush.ReadyPush())
+    return SimpleNamespace(
+        spec=SimpleNamespace(kind="real"),
+        rig_kind="platform",
+        stage_max=stage_max,
+        session=session,
+        ready=readypush.ReadyPush(),
+    )

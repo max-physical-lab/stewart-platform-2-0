@@ -33,7 +33,9 @@ def _doc(x) -> str:
 
 
 INPUTS = {
-    "servo": lambda: _doc(json.loads(SERVO_FROZEN.read_text())["params"])  # the frozen one: what the JS ran on, not the refit
+    "servo": lambda: _doc(
+        json.loads(SERVO_FROZEN.read_text())["params"]
+    )  # the frozen one: what the JS ran on, not the refit
 }
 
 
@@ -72,6 +74,8 @@ def js_meshes():
     with pytest.MonkeyPatch.context() as m:
         m.setattr(terms, "SLACK", 0.0)
         m.setattr(limits, "slacked", lambda assets=None: built)  # (the built assets' key, whichever directory asks)
-        m.setattr(limits_load, "limits_terms", lambda: swept)  # the tables' provenance as they were swept (the check: space/limits_load.py)
+        m.setattr(
+            limits_load, "limits_terms", lambda: swept
+        )  # the tables' provenance as they were swept (the check: space/limits_load.py)
         m.setattr(scene, "MESHES", "render")
         yield

@@ -41,15 +41,21 @@ def test_an_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch):
     crank.check_stop = live.stops.check
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")
     monkeypatch.setattr(powerverb.zerogate, "gate", lambda live_: None)
-    monkeypatch.setattr(rigverbs.powerview, "crank", lambda eng, now: None)  # the rule set is judged on the View: its own tests
+    monkeypatch.setattr(
+        rigverbs.powerview, "crank", lambda eng, now: None
+    )  # the rule set is judged on the View: its own tests
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)  # (this test is the Stop check, not the rule set)
     admitted_epoch = live.stops.epoch  # the Enable is admitted here
     live.admitted_epoch = lambda: admitted_epoch
-    live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # the Stop comes after the Enable
+    live.stops.admit(
+        "stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()
+    )  # the Stop comes after the Enable
     live.stops.give_token()  # and its state is applied before the Enable gets the lock
     with pytest.raises(Exception, match="Stop"):
         powerverb.power(live, {"type": "power", "action": "enable"})
-    assert [a for a, _ in crank.m.sent if a == "enable"] == [], "the Enable reached the G474 after a Stop admitted after it (#229)"
+    assert [a for a, _ in crank.m.sent if a == "enable"] == [], (
+        "the Enable reached the G474 after a Stop admitted after it (#229)"
+    )
 
 
 class _PlatformMachine:
@@ -97,7 +103,9 @@ def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g47
     machine = _PlatformMachine()
     session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None), machine=machine, mode="idle")
     session.runner.lock = _AnnouncingLock(lock, waiting_r)  # (the Enable's wait for R is its entry into the lock)
-    monkeypatch.setattr(powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off"))  # (the reads are not this test's)
+    monkeypatch.setattr(
+        powerview, "view", lambda host, machine, failed=None, lock=None: powerview.View("off")
+    )  # (the reads are not this test's)
     for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
         setattr(session, name, types.MethodType(getattr(RealSession, name), session))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
@@ -136,11 +144,17 @@ def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g47
     enable.start()  # the Enable is now waiting for R, inside its critical section's entry
     wait_until(lambda: waiting_r.is_set() or errors, 5, "the Enable never reached its wait for R")
     assert not errors, f"the Enable failed before its wait for R: {errors}"
-    live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # the Stop comes after the Enable's admission
-    powerverb.power(live, {"type": "power", "action": "stop"})  # its G474 stop goes out before any lock; its state waits for R
+    live.stops.admit(
+        "stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()
+    )  # the Stop comes after the Enable's admission
+    powerverb.power(
+        live, {"type": "power", "action": "stop"}
+    )  # its G474 stop goes out before any lock; its state waits for R
     hold_ev.set()
     enable.join(3.0)
     assert not enable.is_alive(), "the Enable did not finish once R freed"
     assert not errors, f"the Enable crashed: {errors}"
     assert ("stop", None) in machine.sent, "the Stop did not reach the G474"
-    assert not [a for a, _ in machine.sent if a == action], f"{action} reached the G474 after the Stop (#228): {machine.sent}"
+    assert not [a for a, _ in machine.sent if a == action], (
+        f"{action} reached the G474 after the Stop (#228): {machine.sent}"
+    )

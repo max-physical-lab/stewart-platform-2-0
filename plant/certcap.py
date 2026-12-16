@@ -14,7 +14,9 @@ def certified(rec: dict, name: str, pivot_mm: float | None = None) -> float:
             f"{name}: tilt cap certified about a pivot {rec['pivot']:.6f} mm above the plate, the plant's is {pivot_mm:.6f}: run `npm run space`"
         )
     if "cone" not in rec:
-        raise RuntimeError(f"{name}: home.balance's cap is sampled, not the certified cone: run `uv run python -m control.envelope`")
+        raise RuntimeError(
+            f"{name}: home.balance's cap is sampled, not the certified cone: run `uv run python -m control.envelope`"
+        )
     cap = float(rec["cap"])
     if not 0 < cap == float(rec["cone"]["cap_certified"]) <= float(rec["sampled"]):
         raise RuntimeError(

@@ -109,7 +109,9 @@ class UsbSource(Source):
         c.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         c.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         c.set(cv2.CAP_PROP_FPS, fps)
-        c.set(cv2.CAP_PROP_BUFFERSIZE, 1)  # the driver's queue: one frame, so a slow consumer sees the newest, not a backlog
+        c.set(
+            cv2.CAP_PROP_BUFFERSIZE, 1
+        )  # the driver's queue: one frame, so a slow consumer sees the newest, not a backlog
         if exposure_ms is not None:  # best effort, backend-specific: read back and recorded, never assumed
             if sys.platform.startswith("linux"):
                 c.set(cv2.CAP_PROP_AUTO_EXPOSURE, 1)  # V4L2: 1 = manual
@@ -130,7 +132,9 @@ class UsbSource(Source):
         }
         if got != (width, height):
             c.release()
-            raise CameraError(f"camera {index} gave {got[0]}x{got[1]} for {width}x{height} {fourcc} (the mode is not offered)")
+            raise CameraError(
+                f"camera {index} gave {got[0]}x{got[1]} for {width}x{height} {fourcc} (the mode is not offered)"
+            )
         self.stamps, self.last_stamp, self.bad = StampMap(), None, 0
 
     def now(self) -> float:
@@ -154,7 +158,9 @@ class UsbSource(Source):
                 break
             self.bad += 1
             if self.bad >= MAX_BAD and not self.closed:
-                raise CameraError(f"camera {self.info['source']}: {self.bad} frames in a row not delivered (unplugged, or the driver gave up)")
+                raise CameraError(
+                    f"camera {self.info['source']}: {self.bad} frames in a row not delivered (unplugged, or the driver gave up)"
+                )
         self.bad = 0
         stamp = ms / 1e3 if ms > 0 and (self.last_stamp is None or ms / 1e3 > self.last_stamp) else None
         if stamp is not None:
@@ -164,7 +170,9 @@ class UsbSource(Source):
 
     def close(self) -> None:
         self.closed = True
-        if self.lock.acquire(timeout=CLOSE_WAIT_S):  # a read stuck in the driver: the device is left to it, not waited on for ever
+        if self.lock.acquire(
+            timeout=CLOSE_WAIT_S
+        ):  # a read stuck in the driver: the device is left to it, not waited on for ever
             try:
                 self.cap.release()
             finally:
@@ -210,7 +218,12 @@ class VideoSource(Source):
         self.clock = clock or time.monotonic
         if self.virtual and self.t0 is None:
             self.t0 = 0.0
-        self.index, self.closed, self.lock, self.last = 0, False, threading.Lock(), None  # last: the clock at the previous poll
+        self.index, self.closed, self.lock, self.last = (
+            0,
+            False,
+            threading.Lock(),
+            None,
+        )  # last: the clock at the previous poll
         self.info = {
             "source": f"video:{path}",
             "size": (int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))),
@@ -239,7 +252,9 @@ class VideoSource(Source):
         if not self.virtual:
             while not self.closed:
                 now = self.clock()
-                if self.last is not None and now < self.last:  # the clock started over (a rebuilt plant): the file's timeline moves with it
+                if (
+                    self.last is not None and now < self.last
+                ):  # the clock started over (a rebuilt plant): the file's timeline moves with it
                     self.t0 += now - self.last
                 self.last = now
                 if now >= self.t0 + self.index / self.fps + self.latency:

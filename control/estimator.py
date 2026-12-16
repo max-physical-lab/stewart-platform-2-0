@@ -40,12 +40,18 @@ _TIME = itemgetter(0)
 class KFSpec:
     meas_mm: float = 0.5  # position noise per axis: pixels + the host's pose belief
     accel: float = 30.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: low, so camera noise does not read as velocity
-    bias_walk: float = 500.0  # mm/s² per √s, how fast the bias may drift: fast, it is the loop's integral action (a push, a
+    bias_walk: float = (
+        500.0  # mm/s² per √s, how fast the bias may drift: fast, it is the loop's integral action (a push, a
+    )
     #   level error, friction and a steady load go there; control/balancer.py)
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
-    adapt: float = 0.02  # per frame: how fast the measurement noise follows what four successive frames show (≥ meas_mm; 0: fixed)
-    adapt_scale: float = 2.0  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
+    adapt: float = (
+        0.02  # per frame: how fast the measurement noise follows what four successive frames show (≥ meas_mm; 0: fixed)
+    )
+    adapt_scale: float = (
+        2.0  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
+    )
     #   (noise 2–4 px: 20 % of the Monte Carlo settles with meas_mm alone, 99 % at 2×, 100 % at 3×; nominal unchanged at 2×)
     gain_sd: float = 0.0  # the 1σ of the prior on the ball's acceleration gain read online (control/gainest.py); 0: the believed ball's, fixed
 
@@ -68,7 +74,9 @@ class BallKF:
         self.t = 0.0
         self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
         self.seen = -np.inf  # exposure time of the last frame with the ball
-        self._r0 = spec.meas_mm**2 / spec.adapt_scale**2  # mm²: where r rests, so the gain starts at meas_mm's (adapt_scale² · r0)
+        self._r0 = (
+            spec.meas_mm**2 / spec.adapt_scale**2
+        )  # mm²: where r rests, so the gain starts at meas_mm's (adapt_scale² · r0)
         self.r = self._r0  # mm², the noise the frames show (spec.adapt); the gain uses _noise_var
         self._z: deque = deque(maxlen=3)  # the last three frames (t, xy)
         self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
@@ -110,7 +118,9 @@ class BallKF:
         if t < self.t - 1e-12:
             raise ValueError(f"predict to {t} s: the filter is already at {self.t} s")
         if t > self.t:
-            self.hist.append((self.t, None if self.x is None else self.x.copy(), None if self.x is None else self.P.copy(), a.copy()))
+            self.hist.append(
+                (self.t, None if self.x is None else self.x.copy(), None if self.x is None else self.P.copy(), a.copy())
+            )
             if self.x is not None:
                 self.x, self.P = self._step(self.x, self.P, a, t - self.t)
             while self.hist and self.hist[0][0] < t - HISTORY:
@@ -157,7 +167,9 @@ class BallKF:
         if s.adapt > 0:
             self._noise(t_meas, xy)
         a = hist[i][3] if i is not None else np.zeros(2)
-        if self.x is None or i is None or hist[i][1] is None:  # (no entry, with a state: returned above)  # the first frame: start at its exposure
+        if (
+            self.x is None or i is None or hist[i][1] is None
+        ):  # (no entry, with a state: returned above)  # the first frame: start at its exposure
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
             P = np.diag([s.meas_mm**2, s.v0**2, s.b0**2])
         else:

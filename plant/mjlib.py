@@ -56,4 +56,6 @@ def load_binary(fd: int) -> mujoco.MjModel:
         mm.close()
     if not ptr:
         raise ValueError(f"MuJoCo could not load the binary model open at fd {fd} ({size} bytes)")
-    return mujoco.MjModel._from_model_ptr(ptr)  # (the model owns the pointer: MuJoCo frees it with the model; 4 loads and drops, flat, 12-11)
+    return mujoco.MjModel._from_model_ptr(
+        ptr
+    )  # (the model owns the pointer: MuJoCo frees it with the model; 4 loads and drops, flat, 12-11)

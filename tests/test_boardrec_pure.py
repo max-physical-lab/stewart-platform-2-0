@@ -69,7 +69,9 @@ class FakeEngine:
     def run_after_lock(self, tail):
         tail()
 
-    def stop_after_lock(self, why):  # (#270: the record's stops take this; its I/O runs on the stop worker after the lock)
+    def stop_after_lock(
+        self, why
+    ):  # (#270: the record's stops take this; its I/O runs on the stop worker after the lock)
         self.calls.append(("stop", why))
 
 
@@ -133,7 +135,10 @@ def test_legs_away_from_pose_0_are_stopped_and_held_not_released(tmp_path):
 
 def test_the_poses_are_the_design_of_ident_boardrun():
     P = design(0.5)
-    assert P.shape == (20, 6)  # pose 0, six axes at + and -, six corners, pose 0 again and np.allclose(P[0], 0) and np.allclose(P[-1], 0)
+    assert P.shape == (
+        20,
+        6,
+    )  # pose 0, six axes at + and -, six corners, pose 0 again and np.allclose(P[0], 0) and np.allclose(P[-1], 0)
 
 
 class _Stops:
@@ -206,5 +211,7 @@ def test_a_stop_between_two_runs_refuses_the_next_one(tmp_path):
     rec = _record_with_stops(tmp_path, eng, th, stops, lambda path: {"ok": True})
     rec.start()
     assert rec.join(10) == "stopped"
-    assert sum(1 for c in eng.calls if isinstance(c, tuple) and c[0] == "run") == 1, "the first run went; the next was refused"
+    assert sum(1 for c in eng.calls if isinstance(c, tuple) and c[0] == "run") == 1, (
+        "the first run went; the next was refused"
+    )
     assert "release" not in eng.calls

@@ -42,7 +42,10 @@ PIN = (
 
 def test_search_is_decided_with_the_code_it_versions():
     files = sorted(imports(["space/pipeline.py"]))
-    got = (SEARCH, code_fingerprint(files))  # by syntax tree: a comment or docstring edit does not move it (#828 follow-up)
+    got = (
+        SEARCH,
+        code_fingerprint(files),
+    )  # by syntax tree: a comment or docstring edit does not move it (#828 follow-up)
     assert got == PIN, (
         f"the motion space's code changed (closure of space/pipeline.py, {len(files)} files): {PIN} -> {got}. "
         "If motion_space.json changes, bump SEARCH (space/space.py), regenerate and audit; either way, pin "
@@ -54,7 +57,9 @@ def test_search_is_decided_with_the_code_it_versions():
 # output instead of its bytes: one extreme (axis x+, climbed from zero by the pipeline's own search) and the home base at z0 0, rounded
 # to 1e-9 and hashed. A change that moves this output fails until it bumps SEARCH and re-pins PIN_OUTPUT. The mutant below proves the pin
 # sees a changed certification step: a coarser scan (pipeline.SCAN 4 -> 40 mm) must move the digest.
-PIN_OUTPUT = "4738eb3d167ae4b5"  # sha256 (16 hex) of _sample() at SEARCH 15, measured on jobdesk (cloud cce86ee, 12-13, #832)
+PIN_OUTPUT = (
+    "4738eb3d167ae4b5"  # sha256 (16 hex) of _sample() at SEARCH 15, measured on jobdesk (cloud cce86ee, 12-13, #832)
+)
 
 
 def _plain(x):
@@ -89,7 +94,9 @@ def _sample() -> dict:
     return {"extreme": extreme(sp, "axis", 0, 1), "base": run(tilt(sp, sp.platform(), 0))}
 
 
-@pytest.mark.timeout(600)  # the 10-minute hard limit (#832): a run past it fails with its stack instead of holding the gate
+@pytest.mark.timeout(
+    600
+)  # the 10-minute hard limit (#832): a run past it fails with its stack instead of holding the gate
 def test_the_search_output_is_pinned():
     got = _digest(_sample())
     assert got == PIN_OUTPUT, (

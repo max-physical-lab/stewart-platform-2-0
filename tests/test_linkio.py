@@ -48,7 +48,9 @@ def _fill_a_pipe_nobody_reads(tp: FdTransport) -> None:
     with pytest.raises(LinkClosed):
         for _ in range(10_000):  # (a pipe holds 64 KB at most)
             tp.write(b"x" * 1024)
-    assert time.monotonic() - t0 < 500 * WRITE_TIMEOUT  # hang guard: the pipe fills in ~64 writes, then one write timeout
+    assert (
+        time.monotonic() - t0 < 500 * WRITE_TIMEOUT
+    )  # hang guard: the pipe fills in ~64 writes, then one write timeout
 
 
 def test_a_write_to_a_pipe_nobody_reads_is_link_trouble():
@@ -74,7 +76,9 @@ def test_a_write_to_a_full_pipe_gives_up_within_20_write_timeouts():
         t1 = time.monotonic()
         with pytest.raises(LinkClosed):
             tp.write(b"x" * 1024)
-        assert time.monotonic() - t1 < 20 * WRITE_TIMEOUT  # one write timeout (5 ms) and a 20x margin, not a stop-path wait
+        assert (
+            time.monotonic() - t1 < 20 * WRITE_TIMEOUT
+        )  # one write timeout (5 ms) and a 20x margin, not a stop-path wait
     finally:
         os.close(r)
         os.close(w)
@@ -90,7 +94,9 @@ def test_the_raw_log_keeps_every_frame_both_ways_across_rotations_and_replays(tm
     log.raw.up(wire.encode(wire.Reply(1, True)) + b"\x13\x37")  # (what the pipe gave: garbage kept too)
     log.close()
     segs = segments(tmp_path / "link.jsonl.raw")
-    assert len(segs) > 3 and all(s.name.endswith(f".raw.{n}.gz") for n, s in enumerate(segs))  # every segment stays (#1002), closed ones compressed
+    assert len(segs) > 3 and all(
+        s.name.endswith(f".raw.{n}.gz") for n, s in enumerate(segs)
+    )  # every segment stays (#1002), closed ones compressed
     assert not list(tmp_path.glob("*.part"))
     got = [(t, d, m) for t, d, m in replay(tmp_path / "link.jsonl.raw")]
     assert got[-1][1] == UP and isinstance(got[-1][2], wire.Reply)
@@ -101,7 +107,9 @@ def test_the_raw_log_keeps_every_frame_both_ways_across_rotations_and_replays(tm
 
 
 def test_each_segment_opens_with_a_wall_clock_line_that_maps_link_time(tmp_path):
-    clock = Clock(scale=0.5)  # (link time at half the wall's rate: a mapping that ignores it is off by the elapsed time)
+    clock = Clock(
+        scale=0.5
+    )  # (link time at half the wall's rate: a mapping that ignores it is off by the elapsed time)
     before = time.time()
     log = EventLog(tmp_path / "link.jsonl", clock, raw=True, raw_segment=200)
     assert log.raw is not None
@@ -248,11 +256,17 @@ def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeyp
         assert rd.read(0.1) == b"" and rd.read(0.1) == b"hi"  # (not LinkClosed)
         tp.write(b"abc")  # two EAGAINs, then through
         assert n["write"] == 3 and real_read(r, 16) == b"abc"
-        monkeypatch.setattr(os, "write", lambda fd, data: (_ for _ in ()).throw(BlockingIOError(11, "again")) if fd == w else real_write(fd, data))
+        monkeypatch.setattr(
+            os,
+            "write",
+            lambda fd, data: (_ for _ in ()).throw(BlockingIOError(11, "again")) if fd == w else real_write(fd, data),
+        )
         t0 = time.monotonic()
         with pytest.raises(LinkClosed, match="write stuck"):
             tp.write(b"abc")  # blocked for good: link trouble after the timeout, not an exception of another kind
-        assert 0.8 * write_timeout < time.monotonic() - t0 < 500 * write_timeout  # it waited (most of) its timeout; the upper is a hang guard
+        assert (
+            0.8 * write_timeout < time.monotonic() - t0 < 500 * write_timeout
+        )  # it waited (most of) its timeout; the upper is a hang guard
         drop = FdTransport(w, own=False, drop_when_full=True)
         with pytest.raises(LinkClosed, match="full"):
             drop.write(b"abc")

@@ -41,7 +41,9 @@ from source.jitcache import key as source_key
 
 GC_DAYS = 2.0  # a set not loaded for this long is dropped at the next compile: a set is named by a code state, like a lane's venv (tools/felix-venv.sh gc,
 # 2 days). Measured on felix, 12-06 to 12-11: ~26 new sets (7.4 GB) a day; the first value, 30 days, never dropped one and the cache reached 37 GB (#516)
-CAP_BYTES = 10 * 10**9  # age alone does not bound a busy day: 111 sets (37 GB, ~290 MB each before #790) on felix left it 14 GB free (#703). on oscar,
+CAP_BYTES = (
+    10 * 10**9
+)  # age alone does not bound a busy day: 111 sets (37 GB, ~290 MB each before #790) on felix left it 14 GB free (#703). on oscar,
 # 12-13, 22 sets were loaded within the last hour and 36 within the last three, so the code states being worked on stay
 COMPILE_S = 900  # s: the longest a compile may take (~70 s measured on oscar, 12-06)
 _ASSETS: dict[tuple, str] = {}  # (xml, the files' stats) -> their content's digest: once a process and file version
@@ -61,7 +63,9 @@ def cache_dir() -> Path:
 @dataclass(frozen=True)
 class Compiled:
     m: mujoco.MjModel  # the physics model
-    lowest: float | None  # the world body's lowest point in the full model (the table's height); None without visual meshes
+    lowest: (
+        float | None
+    )  # the world body's lowest point in the full model (the table's height); None without visual meshes
 
 
 def _meshdir(xml: Path) -> Path:
@@ -102,7 +106,11 @@ def compiled(inputs: dict) -> Compiled:
         return _load(out)
     except FileNotFoundError:  # (no json: not there, or half written; compiled below)
         pass
-    except (OSError, ValueError, KeyError) as e:  # there and not loading (a json without its binary: MuJoCo's ValueError): compiled again, once, saying why
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+    ) as e:  # there and not loading (a json without its binary: MuJoCo's ValueError): compiled again, once, saying why
         _LOG.warning("plant/mjb.py: %s does not load (%s): compiling it again", out.name, e)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(str(out) + ".lock", "w") as lock:  # one compile per model at a time, across processes
@@ -145,7 +153,9 @@ def _build(inputs: dict, out: Path, n: str | None) -> None:
     cmd = [sys.executable, "-m", "plant.model", str(out), *([n] if n is not None else [])]
     r = subprocess.run(cmd, input=json.dumps(inputs), text=True, capture_output=True, cwd=ROOT, timeout=COMPILE_S)
     if r.returncode != 0:
-        raise RuntimeError(f"plant/model.py could not compile the model (exit {r.returncode}): {r.stderr.strip()[-4000:]}")
+        raise RuntimeError(
+            f"plant/model.py could not compile the model (exit {r.returncode}): {r.stderr.strip()[-4000:]}"
+        )
 
 
 def gc(days: float = GC_DAYS, cap: int = CAP_BYTES) -> int:
@@ -154,14 +164,20 @@ def gc(days: float = GC_DAYS, cap: int = CAP_BYTES) -> int:
     (empty; removing one another process holds would split the lock)."""
     gone, held, now = 0, 0, time.time()
     d = cache_dir()
-    sets = sorted(((used, meta.with_suffix("")) for meta in d.glob("*.json") if (used := _mtime(meta)) is not None), reverse=True)
+    sets = sorted(
+        ((used, meta.with_suffix("")) for meta in d.glob("*.json") if (used := _mtime(meta)) is not None), reverse=True
+    )
     for i, (used, base) in enumerate(sets):
         held += sum(_bytes(Path(str(base) + suffix)) for suffix in _SUFFIXES)
         if used < now - days * 86400 or (i > 0 and held > cap):
             _drop(base)
             gone += 1
     for f in [*d.glob("*.tmp"), *d.glob("*.mjb")]:
-        if (used := _mtime(f)) is not None and used < now - 86400 and (f.suffix == ".tmp" or not (f.parent / (f.name.split(".")[0] + ".json")).exists()):
+        if (
+            (used := _mtime(f)) is not None
+            and used < now - 86400
+            and (f.suffix == ".tmp" or not (f.parent / (f.name.split(".")[0] + ".json")).exists())
+        ):
             f.unlink(missing_ok=True)
     return gone
 

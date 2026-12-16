@@ -23,7 +23,9 @@ from host.link.calmodel import TURN
 from host.safety.continuity import LastPose, classify, read_last_pose
 from host.link.wiremsg import AUX_NEVER, N
 
-WINDOW_S = 1.0  # s the check reads over (the no-motion test: a machine at rest shows no encoder change beyond STILL_DEG)
+WINDOW_S = (
+    1.0  # s the check reads over (the no-motion test: a machine at rest shows no encoder change beyond STILL_DEG)
+)
 POLLS = 10  # reads over the window: one HEALTH frame (10 Hz) is seen by at least one of them
 READ_FRESH = const("READ_FRESH")  # s: a read older than this is not where the leg is (fw_cfg.h)
 # HEALTH's per-leg unanswered counts that must not grow in a clean window. Not gated: skips and slips (a healthy sim grows slips 1-4 a s; a
@@ -34,14 +36,25 @@ COUNTERS = ("misses", "giveups")
 def line(name: str, ok: bool, value, expect: str, wire: str = "", warn: bool = False, checked: bool = True) -> dict:
     """`checked` False: the line did not test what it names (no last rest to compare with, drives not off): it passes as a warning, and the
     verdict says the check is incomplete (complete)."""
-    return {"name": name, "ok": bool(ok), "warn": bool(warn), "checked": bool(checked), "value": value, "expect": expect, "wire": wire}
+    return {
+        "name": name,
+        "ok": bool(ok),
+        "warn": bool(warn),
+        "checked": bool(checked),
+        "value": value,
+        "expect": expect,
+        "wire": wire,
+    }
 
 
 def buses() -> list[dict]:
     """The drive buses in the core's order (bus 0 = list position 0): the FDCAN instance and its pins, read from board.h."""
     rows = drive_can_buses()
     per = N // len(rows)
-    return [{"bus": b, "inst": inst, "pins": f"{rx} rx, {tx} tx", "ids": (b * per + 1, b * per + per)} for b, (inst, rx, tx) in enumerate(rows)]
+    return [
+        {"bus": b, "inst": inst, "pins": f"{rx} rx, {tx} tx", "ids": (b * per + 1, b * per + per)}
+        for b, (inst, rx, tx) in enumerate(rows)
+    ]
 
 
 def _bus_label(b: dict) -> str:
@@ -81,7 +94,9 @@ def _status_lines(samples: list, calib) -> tuple[list[dict], np.ndarray]:
     # read advancing in the window's second half: a read still in flight from before the window (a drive just muted answers once more,
     # as its request left) is not a live drive
     late = ts[len(ts) // 2 :]
-    advanced = np.array([bool(np.isfinite(late[:, i]).any() and np.nanmax(late[:, i]) > np.nanmin(late[:, i])) for i in range(N)])
+    advanced = np.array(
+        [bool(np.isfinite(late[:, i]).any() and np.nanmax(late[:, i]) > np.nanmin(late[:, i])) for i in range(N)]
+    )
     lines = [
         line(
             "STATUS advancing",
@@ -114,7 +129,15 @@ def _status_lines(samples: list, calib) -> tuple[list[dict], np.ndarray]:
             "the file's legmap, sign, turns or current_ma differ from what the G474 holds: reconnect (a CONFIG is sent at connect); a re-zero that moved the turns changes it too",
         )
     )
-    lines.append(line("fault", st1.fault is None, st1.fault or "none", "none", "the fault text names the wire (see fw log)" if st1.fault else ""))
+    lines.append(
+        line(
+            "fault",
+            st1.fault is None,
+            st1.fault or "none",
+            "none",
+            "the fault text names the wire (see fw log)" if st1.fault else "",
+        )
+    )
     moved = float(np.nanmax(np.abs(qs - qs[0]))) if len(qs) else 0.0
     lines.append(
         line(
@@ -159,7 +182,9 @@ def _drive_line(i: int, drive_id: int, bus: dict, silent, msg, frames: list, tri
     if i in tripped:
         problems.append("tripped (its drive's protection)")
     if frames:
-        grown = {k: float(getattr(frames[-1][1], k)[i] - getattr(frames[0][1], k)[i]) for k in COUNTERS}  # (HEALTH's counts are per leg)
+        grown = {
+            k: float(getattr(frames[-1][1], k)[i] - getattr(frames[0][1], k)[i]) for k in COUNTERS
+        }  # (HEALTH's counts are per leg)
         bad = {k: v for k, v in grown.items() if v > 0}
         if bad:
             problems.append("unanswered: " + ", ".join(f"{k} +{v:g}" for k, v in bad.items()))
@@ -183,10 +208,24 @@ def _bus_error_lines(buses: list[dict], frames: list) -> list[dict]:
         if tec == 0 and rec == 0:
             lines.append(line(name, True, "TEC 0 REC 0", "TEC = REC = 0"))
         elif rec == 0:
-            lines.append(line(name, False, f"TEC {tec} REC {rec}", "TEC = REC = 0", "no ACK on the bus: loose CANH/CANL, a missing 120 Ω, or every drive off"))
+            lines.append(
+                line(
+                    name,
+                    False,
+                    f"TEC {tec} REC {rec}",
+                    "TEC = REC = 0",
+                    "no ACK on the bus: loose CANH/CANL, a missing 120 Ω, or every drive off",
+                )
+            )
         else:
             lines.append(
-                line(name, False, f"TEC {tec} REC {rec}", "TEC = REC = 0", "bad frames on the bus: noise, a stub too long, or a drive at another bit rate")
+                line(
+                    name,
+                    False,
+                    f"TEC {tec} REC {rec}",
+                    "TEC = REC = 0",
+                    "bad frames on the bus: noise, a stub too long, or a drive at another bit rate",
+                )
             )
     return lines
 
@@ -199,16 +238,38 @@ def esp_line(frames: list) -> dict:
     name, expect = "ESP link (USART3)", f"a good line within {ESP_FRESH_MS} ms"
     aux = [(t, m.aux) for t, m in frames if m.aux is not None]
     if not aux:
-        why = "no HEALTH frame in the window" if not frames else "this firmware has no ESP link (HEALTH without the aux tail)"
+        why = (
+            "no HEALTH frame in the window"
+            if not frames
+            else "this firmware has no ESP link (HEALTH without the aux tail)"
+        )
         return line(name, True, why, expect, warn=True)
     (t0, a0), (t1, a1) = aux[0], aux[-1]
     _, good, bad, uart_err, gaps, last_seq, age_ms = a1
     rate = (good - a0[1]) / (t1 - t0) if t1 > t0 else None
-    value = f"good {good}" + (f" ({rate:.0f}/s)" if rate is not None else "") + f", bad {bad}, uart errors {uart_err}, missed {gaps}, last seq {last_seq}"
+    value = (
+        f"good {good}"
+        + (f" ({rate:.0f}/s)" if rate is not None else "")
+        + f", bad {bad}, uart errors {uart_err}, missed {gaps}, last seq {last_seq}"
+    )
     if age_ms == AUX_NEVER:
-        return line(name, True, "nothing heard since boot", expect, "ESP GPIO10 (TX) to G474 B11 (RX), a common GND, the ESP powered", warn=True)
+        return line(
+            name,
+            True,
+            "nothing heard since boot",
+            expect,
+            "ESP GPIO10 (TX) to G474 B11 (RX), a common GND, the ESP powered",
+            warn=True,
+        )
     if age_ms > ESP_FRESH_MS:
-        return line(name, True, f"silent {age_ms / 1000:.1f} s; {value}", expect, "the ESP reset or lost power, or its TX wire came loose", warn=True)
+        return line(
+            name,
+            True,
+            f"silent {age_ms / 1000:.1f} s; {value}",
+            expect,
+            "the ESP reset or lost power, or its TX wire came loose",
+            warn=True,
+        )
     return line(name, True, value, expect)
 
 
@@ -259,7 +320,14 @@ def rest_lines(rest: LastPose | str, st, buses: list[dict], ids: list[int], qs: 
         value = (
             "no angle"
             if v.kind == "no_data"
-            else f"{d:+.2f} deg" + (f", {v.k:+d} whole turn" if v.kind == "flipped" else ", between two turns" if v.kind == "ambiguous" else "")
+            else f"{d:+.2f} deg"
+            + (
+                f", {v.k:+d} whole turn"
+                if v.kind == "flipped"
+                else ", between two turns"
+                if v.kind == "ambiguous"
+                else ""
+            )
         )
         out.append(
             line(
@@ -275,12 +343,22 @@ def rest_lines(rest: LastPose | str, st, buses: list[dict], ids: list[int], qs: 
     return out
 
 
-def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, rest: LastPose | str = "no last pose was given") -> list[dict]:
+def check(
+    machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, rest: LastPose | str = "no last pose was given"
+) -> list[dict]:
     """The wiring lines of `machine` against `calib` (the calibration the host would send: its legmap, sign, turns, current, and the
     firmware hash it pins). `wait(dt)` lets time pass (the clock's sleep, or the simulation's advance). `rest`: rest_reference(...), the
     last rest the cranks are compared with when the drives are off, or why it cannot be judged. Writes nothing."""
     if machine.lost is not None:
-        return [line("link up", False, machine.lost, "the link is up", "the USB cable, or the host process that holds the pipe")]
+        return [
+            line(
+                "link up",
+                False,
+                machine.lost,
+                "the link is up",
+                "the USB cable, or the host process that holds the pipe",
+            )
+        ]
     if not machine.has_firmware:
         return [line("link up", False, "no G474 answers", "a G474 answers", "the USB cable or the board's power")]
     samples, frames = _sample(machine, wait, seconds, polls)

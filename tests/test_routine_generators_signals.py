@@ -22,7 +22,11 @@ def _path(s):
 def test_wave_and_brown_rest_on_home_at_both_ends_and_peak_within_amp():
     for s in (W.wave(AMP, 0.3, 10, mix=3, seed=1), B.brown(AMP, 0.5, 10, seed=2)):
         x = _path(s)
-        assert np.abs(x[[0, -1]]).max() < 1e-9 and np.all(np.abs(x).max(0) <= AMP + 1e-6) and np.abs(x).max(0)[2] > 0.4 * AMP[2], s.label
+        assert (
+            np.abs(x[[0, -1]]).max() < 1e-9
+            and np.all(np.abs(x).max(0) <= AMP + 1e-6)
+            and np.abs(x).max(0)[2] > 0.4 * AMP[2]
+        ), s.label
     for bad in (lambda: W.wave(AMP, 0, 10), lambda: B.brown(-1, 0.5, 10), lambda: W.wave(AMP, 0.3, 10, ramp=6)):
         with pytest.raises(ValueError):
             bad()
@@ -30,7 +34,9 @@ def test_wave_and_brown_rest_on_home_at_both_ends_and_peak_within_amp():
 
 def test_wave_is_a_golden_ratio_sum_whose_lines_are_never_in_step_and_its_seed_is_its_phases():
     a, b = W.wave(AMP, 0.3, 10, mix=3, seed=1), W.wave(AMP, 0.3, 10, mix=3, seed=1)
-    assert np.array_equal(_path(a), _path(b)) and not np.array_equal(_path(a), _path(W.wave(AMP, 0.3, 10, mix=3, seed=2)))
+    assert np.array_equal(_path(a), _path(b)) and not np.array_equal(
+        _path(a), _path(W.wave(AMP, 0.3, 10, mix=3, seed=2))
+    )
     assert W.f_max({"hz": 0.3, "mix": 3}) == pytest.approx(0.3 * W.PHI**2)
     one = C.compile_routine("wave", {"amp": 2.0, "hz": 0.5, "secs": 8.0, "mix": 1, "seed": 0, "ramp": 1.0}).routine
     assert one.n > 100 and np.abs(one.offsets).max() <= 2.0 + 1e-6
@@ -61,10 +67,15 @@ def test_the_chirp_is_a_sweep_one_component_per_axis():
     from host.routines.generators.shape import fade
 
     secs, ramp, f0, f1 = 10.0, 1.0, 0.1, 2.0
-    rows = [{"axis": a, "amp": 3.0, "f0": f0, "f1": f1, "law": "linear", "phase": 0.0} for a in ("x", "y", "z", "roll", "pitch", "yaw")]
+    rows = [
+        {"axis": a, "amp": 3.0, "f0": f0, "f1": f1, "law": "linear", "phase": 0.0}
+        for a in ("x", "y", "z", "roll", "pitch", "yaw")
+    ]
     r = C.compile_routine("sweep", {"components": rows, "secs": secs, "ramp": ramp}).routine
     t = np.arange(0, secs, 0.37)
-    want = np.array([3.0 * float(signal.chirp(x, f0, secs, f1, method="linear", phi=-90)) * fade(x, secs, ramp) for x in t])
+    want = np.array(
+        [3.0 * float(signal.chirp(x, f0, secs, f1, method="linear", phi=-90)) * fade(x, secs, ramp) for x in t]
+    )
     assert np.abs(r.at(t) - want[:, None]).max() < 5e-3
 
 
@@ -90,9 +101,15 @@ def test_excite_compiles_and_the_squares_after_the_multisine_are_not_a_routine()
 
 def test_excite_scale_is_a_routine_of_its_own_not_a_multiplier_on_a_run():
     """A dry run (0.25) is the same multisine times its scale, compiled to its own table and so its own id (the run has no amp: routines are immutable)."""
-    full, quarter = E.build({"secs": 6.0, "taper": 1.0, "scale": 1.0}), E.build({"secs": 6.0, "taper": 1.0, "scale": 0.25})
+    full, quarter = (
+        E.build({"secs": 6.0, "taper": 1.0, "scale": 1.0}),
+        E.build({"secs": 6.0, "taper": 1.0, "scale": 0.25}),
+    )
     t = np.linspace(0.0, 6.0, 601)
-    assert np.allclose(quarter.many(t) if quarter.many else np.array([quarter.trajectory(x) for x in t]), 0.25 * np.array([full.trajectory(x) for x in t]))
+    assert np.allclose(
+        quarter.many(t) if quarter.many else np.array([quarter.trajectory(x) for x in t]),
+        0.25 * np.array([full.trajectory(x) for x in t]),
+    )
     assert C.compile_routine("excite", {"scale": 0.25}).routine.id != C.compile_routine("excite", {}).routine.id
     with pytest.raises(ValueError, match="scale"):
         C.compile_routine("excite", {"scale": 1.5})

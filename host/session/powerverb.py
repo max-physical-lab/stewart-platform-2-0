@@ -80,9 +80,13 @@ def _platform_stop(live, leg) -> None:
             live.stops.take_token()  # the thread's own: pending until its hold is applied (it gives it back)
             try:
                 threading.Thread(
-                    target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True, name="platform-stop-hold"
+                    target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"),
+                    daemon=True,
+                    name="platform-stop-hold",
                 ).start()
-            except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
+            except (
+                BaseException
+            ):  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
                 live.stops.give_token()
                 raise
 
@@ -128,13 +132,19 @@ def restore_supply(s) -> None:
     if want is None:
         return
     with s.runner.lock:
-        supply = None if s.machine.lost is not None else s.machine.motor_supply()  # (a lost link: its last word on the switch is stale)
-        if supply == "off" and _motor_on_refused(s) is not None:  # (asked again at a later look: it uses up none of the restores)
+        supply = (
+            None if s.machine.lost is not None else s.machine.motor_supply()
+        )  # (a lost link: its last word on the switch is stale)
+        if (
+            supply == "off" and _motor_on_refused(s) is not None
+        ):  # (asked again at a later look: it uses up none of the restores)
             return
         if not want.due(supply, s.clock.now()):
             return
         s.machine.motor_power(mpwr.LEVEL["on"])
-    jsonlog.event(_LOG, logging.WARNING, "motor_power_restored", "the motor supply was off with `on` asked last: sent ON again")
+    jsonlog.event(
+        _LOG, logging.WARNING, "motor_power_restored", "the motor supply was off with `on` asked last: sent ON again"
+    )
 
 
 def motor(live, msg: dict) -> dict:
@@ -145,7 +155,9 @@ def motor(live, msg: dict) -> dict:
     if state not in mpwr.STATES:
         raise ValueError(f"power motor: {state!r}: one of {mpwr.STATES}")
     s = live.session
-    if state == "off" and s.keeper is not None:  # (the reads end with the supply; outside the tick's lock: it waits and fsyncs, #907)
+    if (
+        state == "off" and s.keeper is not None
+    ):  # (the reads end with the supply; outside the tick's lock: it waits and fsyncs, #907)
         s.keeper.flush()
     unsaved = None
     with s.runner.lock:
@@ -171,44 +183,68 @@ def power(live, msg: dict) -> dict | None:
     if action == "recover":
         if rig != CRANK:
             raise ValueError("power recover: this machine is not a crank-level rig")
-        epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the recovery, even when it waited on the lock: check_stop)
+        epoch = (
+            live.admitted_epoch()
+        )  # (a Stop admitted after this command voids the recovery, even when it waited on the lock: check_stop)
         with live.crank.lock:
             live.stops.check(epoch)
             live.crank.note = rigverbs.run(live.crank, "recover", msg, epoch)
         return
     leg = msg.get("leg")
-    if action == "enable" and (why := zerogate.gate(live)) is not None:  # a re-zero's zeros are checked by a still first (host/calrun/zerocheck.py)
+    if (
+        action == "enable" and (why := zerogate.gate(live)) is not None
+    ):  # a re-zero's zeros are checked by a still first (host/calrun/zerocheck.py)
         raise ValueError(f"enable: {why}")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if rig == CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
-        if action == "stop":  # (the Stop is pending from its admission: RealLive.command's token, given back when its state is applied)
-            live.crank.request_stop("operator (page)")  # the G474 is told before any wait on the engine's lock (request_stop)
-            if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)
+        if (
+            action == "stop"
+        ):  # (the Stop is pending from its admission: RealLive.command's token, given back when its state is applied)
+            live.crank.request_stop(
+                "operator (page)"
+            )  # the G474 is told before any wait on the engine's lock (request_stop)
+            if not live.crank.lock.acquire(
+                timeout=STOP_WAIT_S
+            ):  # a zero holds the lock: its end applies the engine's state (the thread below)
                 live.stops.take_token()  # the thread's own: pending until the state is applied (it gives it back)
                 try:
-                    threading.Thread(target=live.end.guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True, name="crank-stop-state").start()
+                    threading.Thread(
+                        target=live.end.guarded(lambda: _stop_state(live, leg), "crank-stop-state"),
+                        daemon=True,
+                        name="crank-stop-state",
+                    ).start()
                 except BaseException:  # a thread that did not start applies nothing: its token goes back and the verb is refused with the error
                     live.stops.give_token()
                     raise
                 return
             try:
-                pend, tail = _settle_then_stop(live.crank, leg)  # the trim's zero settles to what the machine applied, in the Stop's own lock section
+                pend, tail = _settle_then_stop(
+                    live.crank, leg
+                )  # the trim's zero settles to what the machine applied, in the Stop's own lock section
             finally:
                 live.crank.lock.release()
-            _after_release(live.crank, pend, tail)  # the G474 stop and the log, then the trim's file write: outside R (#254, #267)
+            _after_release(
+                live.crank, pend, tail
+            )  # the G474 stop and the log, then the trim's file write: outside R (#254, #267)
             live.crank.settle_refusal()  # a zero that was not saved: said after the machine is stopped
             return
-        epoch = live.admitted_epoch()  # (the Stop count this command was admitted under: an Enable behind a later Stop is refused, #229)
+        epoch = (
+            live.admitted_epoch()
+        )  # (the Stop count this command was admitted under: an Enable behind a later Stop is refused, #229)
         with live.crank.lock:
             tail = rigverbs.crank_power(live.crank, action, leg, epoch)
-        if tail is not None:  # a release's I/O, outside R, in order after any Stop's; its refusal raises to the page (#274)
+        if (
+            tail is not None
+        ):  # a release's I/O, outside R, in order after any Stop's; its refusal raises to the page (#274)
             live.crank.run_after_lock(tail)
         return
     if action == "stop":
         _platform_stop(live, leg)
         return
-    epoch = live.admitted_epoch()  # (the Stop count this command was admitted under: a Stop that came since refuses an energizing verb, #228)
+    epoch = (
+        live.admitted_epoch()
+    )  # (the Stop count this command was admitted under: a Stop that came since refuses an energizing verb, #228)
     try:
         if action in ENERGIZING:
             energize_locked(live, action, leg, epoch)

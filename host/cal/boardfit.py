@@ -35,7 +35,9 @@ NAMES = ("eye_x", "eye_y", "eye_z", "turn_x", "turn_y", "turn_z", "place_x", "pl
 @dataclass
 class BoardCal:
     d: np.ndarray  # the 10 unknowns (NAMES)
-    sd: np.ndarray | None  # their 1σ; None: not fitted here (a skipwatch baseline keeps no σ), and such a BoardCal is not serialised
+    sd: (
+        np.ndarray | None
+    )  # their 1σ; None: not fitted here (a skipwatch baseline keeps no σ), and such a BoardCal is not serialised
     rms: float  # px, model pixels
     views: int
     target: Printed  # (the stickers too: host/cal/stickerfit.py `sticker_cal`)
@@ -45,7 +47,14 @@ class BoardCal:
     def of_baseline(cls, cam, board, rms_px: float, views: int, target: dict | None, through_cover: bool) -> BoardCal:
         """The board as a fitted baseline (host/calrun/skipwatch.py) or the store's board.model holds it: the judge's and applied.camera's
         one construction. A missing target is the default board (the store's older files)."""
-        return cls(np.r_[cam, board].astype(float), None, float(rms_px), int(views), Target(**target) if target else PAPER_BOARD, bool(through_cover))
+        return cls(
+            np.r_[cam, board].astype(float),
+            None,
+            float(rms_px),
+            int(views),
+            Target(**target) if target else PAPER_BOARD,
+            bool(through_cover),
+        )
 
     def camera(self, cam0: Camera) -> Camera:
         return moved(lens(cam0, self.target, self.through_cover), [*self.d[:6], 0.0])
@@ -89,10 +98,14 @@ def initial_place(cam: Camera, base: np.ndarray, pose, ids, px) -> np.ndarray:
     return np.array([dx[0], dx[1], np.degrees(np.arctan2(dR[1, 0], dR[0, 0])), 0.0])
 
 
-def fit(cam0: Camera, target: Target, obs: list, through_cover: bool = True, sd_px: float = 0.3, iters: int = 12) -> BoardCal:
+def fit(
+    cam0: Camera, target: Target, obs: list, through_cover: bool = True, sd_px: float = 0.3, iters: int = 12
+) -> BoardCal:
     """The camera's pose and the board's placement from obs = [(plate pose mm/deg, ids (k,), ideal pixels (k, 2))]."""
     if len(obs) < 3:
-        raise ValueError(f"{len(obs)} views: the camera and the placement need ≥ 3 poses with tilt and yaw between them")
+        raise ValueError(
+            f"{len(obs)} views: the camera and the placement need ≥ 3 poses with tilt and yaw between them"
+        )
     cam1 = lens(cam0, target, through_cover)
     base = nominal(target, cam0.plate_top, cam0.plate_t)
     y = np.concatenate([np.asarray(px, float).ravel() for _, _, px in obs])

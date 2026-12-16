@@ -44,10 +44,17 @@ class _Stub:
 class _Session:
     def __init__(self):
         self.closes = []
-        self.applied = SimpleNamespace(geom=None)  # (the served session always has its applied calibration; the warm-up reads it)
-        self.log = SimpleNamespace(add=lambda *a, **k: None)  # (the served session's event log: the readiness push records into it)
+        self.applied = SimpleNamespace(
+            geom=None
+        )  # (the served session always has its applied calibration; the warm-up reads it)
+        self.log = SimpleNamespace(
+            add=lambda *a, **k: None
+        )  # (the served session's event log: the readiness push records into it)
         self.host = None  # (no trim to bind)
-        self.calib_path, self.geom = None, None  # (the served session's own calibration file and stamp: None reads the environment default, as an emu session)
+        self.calib_path, self.geom = (
+            None,
+            None,
+        )  # (the served session's own calibration file and stamp: None reads the environment default, as an emu session)
 
     def close(self, stop):
         self.closes.append(stop)
@@ -72,7 +79,9 @@ def _patch(monkeypatch, tmp_path):
 
 
 def _live() -> Any:
-    return reallive.RealLive(cast(Any, _Session()), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0)
+    return reallive.RealLive(
+        cast(Any, _Session()), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0
+    )
 
 
 def _attached(monkeypatch, tmp_path, rig_kind) -> tuple[Any, _Child]:
@@ -99,7 +108,9 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     monkeypatch.setattr(stopthread, "STOP_S", 0.05)
     entered, hold = threading.Event(), threading.Event()
 
-    def calibrate(vc, *a, **k):  # the vision thread is inside a job (a re-zero's stills take seconds) until the test lets it go
+    def calibrate(
+        vc, *a, **k
+    ):  # the vision thread is inside a job (a re-zero's stills take seconds) until the test lets it go
         entered.set()
         hold.wait(5)
         return {"ok": True, "msg": "held"}
@@ -121,7 +132,9 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     finally:
         hold.set()
         live.vision.thread.join(5)
-    deadline = time.monotonic() + HANG_GUARD_S  # the user has ended: the shutdown's reaper closes the judge and lets the port go (#399)
+    deadline = (
+        time.monotonic() + HANG_GUARD_S
+    )  # the user has ended: the shutdown's reaper closes the judge and lets the port go (#399)
     while not (released and judge.closed) and time.monotonic() < deadline:
         time.sleep(0.05)
     assert judge.closed == 1 and released == ["tok"] and live.port.pending_stop == []

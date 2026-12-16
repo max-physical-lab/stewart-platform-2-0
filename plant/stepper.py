@@ -191,7 +191,14 @@ def steps(
         if start < 0:  # a new step: within the limits?
             t1 = (s + 1) * dt
             force, C[FORCE] = C[FORCE], 0
-            if force != 1 and not (s < C[S_STOP] and s + 1 < C[S_POST] and t < L[PRE] and t <= L[END] and t1 < L[POST] and not L[READY] <= t1 + 1e-12):
+            if force != 1 and not (
+                s < C[S_STOP]
+                and s + 1 < C[S_POST]
+                and t < L[PRE]
+                and t <= L[END]
+                and t1 < L[POST]
+                and not L[READY] <= t1 + 1e-12
+            ):
                 break
             if MI[MR.J] == 0:  # MuJoCo's state is now's
                 for i in range(n):  # the shafts (motor side) now
@@ -213,7 +220,10 @@ def steps(
         pk = 0.0  # this step's peak load over the drives: LR's record of it (plant/plant.py `load_steps`)
         for i in range(n):
             a, om = alpha[i], F[i, K.OMEGA]
-            passive[i], frl[dof[i]] = 0.0, G[HOLD] * (1 - I[i, K.ENABLED])  # (frl: the gearbox's hold, released only: hw/params.py HOLD)
+            passive[i], frl[dof[i]] = (
+                0.0,
+                G[HOLD] * (1 - I[i, K.ENABLED]),
+            )  # (frl: the gearbox's hold, released only: hw/params.py HOLD)
             if a:
                 x = abs(a) / K.ceiling(P, a, om)
                 load[i] = K._max(load[i], x)

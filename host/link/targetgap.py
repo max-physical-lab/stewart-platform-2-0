@@ -14,13 +14,19 @@ from collections.abc import Callable
 
 WINDOW_S = 10
 FAULTS = ("drop", "delay", "repeat")
-FLUSH_LATE_S = 0.2  # held TARGETs not flushed this long after their window: the stream was not flowing, and they are dropped
+FLUSH_LATE_S = (
+    0.2  # held TARGETs not flushed this long after their window: the stream was not flowing, and they are dropped
+)
 
 
 class TargetGap:
     def __init__(self) -> None:
-        self.last: float | None = None  # link time of the last TARGET written with the drives on; None: none to measure from
-        self.beat: float | None = None  # perf_counter beside `last`: the stall watch's (link time is the emulator's own clock there)
+        self.last: float | None = (
+            None  # link time of the last TARGET written with the drives on; None: none to measure from
+        )
+        self.beat: float | None = (
+            None  # perf_counter beside `last`: the stall watch's (link time is the emulator's own clock there)
+        )
         self.worst: dict[int, float] = {}  # whole second of link time -> the largest gap that ended in it (s)
 
     def note(self, now: float, on: bool) -> None:
@@ -54,7 +60,9 @@ class TargetFault:
             raise ValueError(f"link inject: {mode!r} is not one of {', '.join(FAULTS)}")
         self.mode, self.start, self.end, self.held = mode, now + after, now + after + secs, []
 
-    def write(self, frame: object, now: float, on: bool, write: Callable[..., object], sent: Callable[..., object]) -> None:
+    def write(
+        self, frame: object, now: float, on: bool, write: Callable[..., object], sent: Callable[..., object]
+    ) -> None:
         """`write` what goes down at `now` in place of `frame`, telling `sent` of each."""
         for f in self.frames(frame, now, on):
             write(f)
@@ -64,7 +72,9 @@ class TargetFault:
         """What to write at `now` in place of `frame`."""
         if self.mode is None or now < self.start:
             return [frame]
-        if not on:  # (a Stop or a fault ended the window: nothing kept from before it may reach a machine enabled later)
+        if (
+            not on
+        ):  # (a Stop or a fault ended the window: nothing kept from before it may reach a machine enabled later)
             self.mode, self.held = None, []
             return [frame]
         if now >= self.end:

@@ -16,7 +16,9 @@ from host.rules import excite as stream
 from ident import servo, sim
 from space.cores import workers
 
-pytestmark = pytest.mark.slow  # the fits fixture: 566 s on oscar at 2 workers (12-01), at the 600 s timeout on a loaded felix
+pytestmark = (
+    pytest.mark.slow
+)  # the fits fixture: 566 s on oscar at 2 workers (12-01), at the 600 s timeout on a loaded felix
 
 WORKERS = workers()  # the one owner (space/cores.py): SP2_WORKERS under a lane, else the idle cores up to 2
 CASES = {
@@ -35,7 +37,9 @@ STIFF_TOL = 0.01  # the stiffness kp·kv: measured 12-04 |miss| ≤ 0.1 %
 # #738 (not planned): on the noise draw run_stream hard-codes, `light` settles on a second near-solution (J0 +3.9 %, kp −1.4 %) that a
 # tighter stop keeps. No root finder helps: one run does not pin its J0 that closely (docs/bringup.md §3).
 SECOND_ROOT = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="#738: this noise draw has a second near-solution the estimator does not tell from the truth"
+    strict=True,
+    raises=AssertionError,
+    reason="#738: this noise draw has a second near-solution the estimator does not tell from the truth",
 )
 NAMES = [pytest.param(n, marks=[SECOND_ROOT] if n == "light" else []) for n in CASES]
 
@@ -45,7 +49,11 @@ def plant_of(p, fixed):
     from host.rules import excite as stream
 
     def plant(kp, kv, j0, td):
-        return sim.stream(sim.World(servo={"kp": kp, "kv": kv, "td": td - sim.chain_delay()}, j0=j0, seed=1), stream.excite, stream.T_END + 0.5)
+        return sim.stream(
+            sim.World(servo={"kp": kp, "kv": kv, "td": td - sim.chain_delay()}, j0=j0, seed=1),
+            stream.excite,
+            stream.T_END + 0.5,
+        )
 
     return plant
 
@@ -84,7 +92,10 @@ def chain():
 def test_the_drive_is_recovered(name, fits, chain):
     j0, td, p, kp, kv, hist = fits[name]
     mod = CASES[name]
-    print(f"{name} sims {len(hist)} |g| " + " ".join(f"{h[2]:.3e}" for h in hist) + f" theta_0 {hist[0][0].tolist()}", flush=True)
+    print(
+        f"{name} sims {len(hist)} |g| " + " ".join(f"{h[2]:.3e}" for h in hist) + f" theta_0 {hist[0][0].tolist()}",
+        flush=True,
+    )
     print(
         f"{name}: J0 miss {j0 / mod.get('j0', 1.0) - 1:+.4f}, td miss {(td - chain - (p['td'] + mod.get('td', 0.0))) * 1e3:+.4f} ms, "
         f"kp miss {kp / (p['kp'] * mod.get('kp', 1.0)) - 1:+.4f}, kv miss {kv / (p['kv'] * mod.get('kv', 1.0)) - 1:+.4f}, iterations {len(hist)}"
@@ -109,7 +120,9 @@ def light_run(_) -> dict:
     w = sim.World(servo=None, j0=fixed["j0"] * CASES["light"]["j0"], seed=1)
     run = sim.stream(w, stream.excite, stream.T_END + 0.5)
     th = servo.params(servo.fit(run, drive(rig, fixed["j0"])["ratio"]), rig, run)
-    arrays = {f.name: getattr(run, f.name) for f in dataclasses.fields(run) if isinstance(getattr(run, f.name), np.ndarray)}
+    arrays = {
+        f.name: getattr(run, f.name) for f in dataclasses.fields(run) if isinstance(getattr(run, f.name), np.ndarray)
+    }
     return {"theta": th, **arrays}
 
 

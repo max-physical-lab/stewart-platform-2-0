@@ -53,11 +53,20 @@ def _translated(solid: Solid, d: np.ndarray) -> Solid:
 def _spacer(parts: list[Part], catalog: dict, i: int, foot: np.ndarray, a_dir: np.ndarray, r: float, h: float) -> Part:
     """Leg i's spacer: a cylinder r x h from foot along A, named crank/extension (it joins the crank body)."""
     hub = next(p for p in parts if catalog["parts"].get(p.id, {}).get("name") == f"legs/leg_{i}/crank/hub")
-    solid = Solid(TopoDS.Solid(BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(*map(float, foot)), gp_Dir(*map(float, a_dir))), r, h).Shape()))
+    solid = Solid(
+        TopoDS.Solid(
+            BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(*map(float, foot)), gp_Dir(*map(float, a_dir))), r, h).Shape()
+        )
+    )
     part = Part(idx=(ID_BASE, i), path=("crank_extension",), solid=solid, color=hub.color)
     if part.id in catalog["parts"]:
         raise ValueError(f"spacer id {part.id} already in the catalog")
-    catalog["parts"][part.id] = {"name": f"legs/leg_{i}/crank/extension", "cad_body": "", "color": catalog["parts"][hub.id]["color"], "finish": "matte"}
+    catalog["parts"][part.id] = {
+        "name": f"legs/leg_{i}/crank/extension",
+        "cad_body": "",
+        "color": catalog["parts"][hub.id]["color"],
+        "finish": "matte",
+    }
     return part
 
 
@@ -80,7 +89,12 @@ def seat_hub(parts: list[Part], catalog: dict, hub: Part) -> tuple[list[Part], f
     for i, g in enumerate(catalog["legs"]):
         a_dir = np.asarray(g["A"][1], float)
         chain, hub_name = tuple(f"legs/leg_{i}/{b}/" for b in BODIES), f"legs/leg_{i}/crank/hub"
-        out = [replace(p, solid=_translated(p.solid, a_dir * e)) if names[p.id].startswith(chain) and names[p.id] != hub_name else p for p in out]
+        out = [
+            replace(p, solid=_translated(p.solid, a_dir * e))
+            if names[p.id].startswith(chain) and names[p.id] != hub_name
+            else p
+            for p in out
+        ]
     return out, e, at
 
 

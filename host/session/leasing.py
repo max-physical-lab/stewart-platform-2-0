@@ -32,12 +32,18 @@ LEASE_RENEW_S = LEASE / 5  # s between a driving client's claims (hello.leaseRen
 STRICT_TAKEOVER = True  # a lapsed lease is taken by a claim only (the playground claims)
 WHO_MAX = 40
 WHY_MAX = 120
-_PAGES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> {page: {"role", "who"}} (hwc's Config.lease is built by hwc)
+_PAGES: weakref.WeakKeyDictionary = (
+    weakref.WeakKeyDictionary()
+)  # Lease -> {page: {"role", "who"}} (hwc's Config.lease is built by hwc)
 _LAST_WHO: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # Lease -> the `who` of its latest claim: it outlives its page (a flow of one connection per step)
-_USED: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> (hold id, when its holder last sent a command)
-_LETGO: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> the hold id its holder let go on purpose (`hold.release`)
+_USED: weakref.WeakKeyDictionary = (
+    weakref.WeakKeyDictionary()
+)  # Lease -> (hold id, when its holder last sent a command)
+_LETGO: weakref.WeakKeyDictionary = (
+    weakref.WeakKeyDictionary()
+)  # Lease -> the hold id its holder let go on purpose (`hold.release`)
 CLAIM_HOLD_S = 120.0  # s after the last taken command during which the deploy gate holds a real restart (hw-console#14): a multi-step flow has gaps
 
 
@@ -112,7 +118,9 @@ def admit_claim(live, msg: dict, page) -> str:
         _PAGES.setdefault(lease, {}).setdefault(page, {"role": "agent"})["who"] = w[:WHO_MAX]
         _LAST_WHO[lease] = w[:WHO_MAX]
     if msg.get("action") == "take" and lease is not None:
-        holding.release(holding.record_path())  # a person takes over: the hold is over, and the drives are the person's as they stand
+        holding.release(
+            holding.record_path()
+        )  # a person takes over: the hold is over, and the drives are the person's as they stand
         live.idle.saw_hold(None)
         lease.hand(page)
     return "claimed"
@@ -176,7 +184,9 @@ def admit_hold(live, msg: dict, page) -> str | None:
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
         else:
             name = str(msg.get("who") or who(live, page) or "agent")[:WHO_MAX]
-            data = holding.take(path, hid, name, str(msg["why"])[:WHY_MAX], ttl_s=ttl, scope=str(msg.get("scope") or holding.FULL))
+            data = holding.take(
+                path, hid, name, str(msg["why"])[:WHY_MAX], ttl_s=ttl, scope=str(msg.get("scope") or holding.FULL)
+            )
     except (holding.Held, OSError, ValueError, TypeError) as e:
         return f"hold: {e}"
     shown = data.public(holding.clock()) if data else None
@@ -214,7 +224,9 @@ def watch_hold(live) -> None:
         now = hold.id if hold else None
         before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
         live.idle.saw_hold(now)
-        if before is None and now is not None:  # a new holder has the machine: the last one's running out is no longer what holds it (#1171)
+        if (
+            before is None and now is not None
+        ):  # a new holder has the machine: the last one's running out is no longer what holds it (#1171)
             live.idle.lift(RAN_OUT)
         if before is None or before == now:
             return
@@ -222,7 +234,9 @@ def watch_hold(live) -> None:
             live.hold()
             return
         live.idle.pin(RAN_OUT)
-        live.hold("the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them")
+        live.hold(
+            "the hold on the bench ran out with its holder gone or silent: the drives stay enabled where they stand until someone releases them"
+        )
     except Exception as e:  # noqa: BLE001 told, and the watchdog goes on: the drives stay held in place, which is safe
         live._out({"type": "error", "message": f"the end of a hold: {type(e).__name__}: {e}"})
 
@@ -246,4 +260,8 @@ def lease_frame(live) -> dict:
     lease = live.lease
     if lease is None or lease.holder is None:
         return {"holder": None, "who": None, "ttl": None}
-    return {"holder": lease.holder, "who": who(live, lease.holder), "ttl": round(max(0.0, LEASE - (lease.clock() - lease.last)), 2)}
+    return {
+        "holder": lease.holder,
+        "who": who(live, lease.holder),
+        "ttl": round(max(0.0, LEASE - (lease.clock() - lease.last)), 2),
+    }

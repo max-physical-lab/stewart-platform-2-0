@@ -63,7 +63,9 @@ def _admit(live, msg, page) -> bool | str:
     if verdict is not None or spec.kind != verbs.EMU:
         return True if verdict is None else verdict
     try:
-        return emuadmit.admit(live, msg)  # the emulated machine's time: its pause, and what a paused one takes (host/served/emuadmit.py)
+        return emuadmit.admit(
+            live, msg
+        )  # the emulated machine's time: its pause, and what a paused one takes (host/served/emuadmit.py)
     except ValueError as e:
         live._out(refused(msg, str(e), page))
         return False
@@ -88,7 +90,9 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     if name in TRIAL_MODES:
         realmodes.start(live, page, msg or {"mode": name})
         return
-    realmodes.at_of((msg or {}).get("at"), name)  # (`at` is a balance trial's: on another mode it was dropped silently, the ball not set down, `ok` said)
+    realmodes.at_of(
+        (msg or {}).get("at"), name
+    )  # (`at` is a balance trial's: on another mode it was dropped silently, the ball not set down, `ok` said)
     if why := modegate.refusal(modegate.report(live, live.ready.revs), name):
         raise ValueError(why)
     s = live.snapshot()[0]
@@ -109,14 +113,20 @@ def fw_log(live, page, msg: dict) -> None:
         got = live.session.machine.diag(float(msg.get("wait", 1.0)))
     except realmachine.DiagRefused as e:
         raise ValueError(str(e)) from e
-    live._out({"type": "fw", "to": page, **got, "id": msg.get("id"), "ok": True, "data": got})  # (id/ok/data: the answer convention
+    live._out(
+        {"type": "fw", "to": page, **got, "id": msg.get("id"), "ok": True, "data": got}
+    )  # (id/ok/data: the answer convention
     # host.client ask waits on, host/calrun/calreads.py answer; the page reads text/complete at the top level)
 
 
 def fw(live, page, msg: dict) -> None:
     """fw.log / fw.settle: the G474's console, and the plate released and at rest before a planned reset (host/session/settle.py: never refused, it says what it did)."""
     if msg.get("action") == "settle":
-        got = settle.settle(live, lambda: powerverb.power(live, {"type": "power", "action": "release"}), float(msg.get("wait", settle.SETTLE_WAIT_S)))
+        got = settle.settle(
+            live,
+            lambda: powerverb.power(live, {"type": "power", "action": "release"}),
+            float(msg.get("wait", settle.SETTLE_WAIT_S)),
+        )
         live._out({"type": "fw", "to": page, "id": msg.get("id"), "ok": True, "data": got})
         return
     fw_log(live, page, msg)
@@ -155,7 +165,16 @@ def link_inject(live, page, msg: dict) -> None:
         raise ValueError("link inject: the drives are not on (or served via rtcore): there is no Python TARGET stream")
     link.inject.arm(str(msg.get("mode")), link.clock.now(), float(msg.get("after", 0.0)), float(msg["secs"]))
     link.log.add("link_inject", mode=msg.get("mode"), after=msg.get("after", 0.0), secs=msg["secs"])
-    live._out({"type": "link", "action": "inject", "to": page, "id": msg.get("id"), "ok": True, "data": {"mode": msg.get("mode")}})
+    live._out(
+        {
+            "type": "link",
+            "action": "inject",
+            "to": page,
+            "id": msg.get("id"),
+            "ok": True,
+            "data": {"mode": msg.get("mode")},
+        }
+    )
 
 
 def fan(live, page, msg: dict) -> None:
@@ -204,7 +223,9 @@ def stop_script(live, page, msg: dict) -> None:
 def move(live, page, msg: dict) -> None:
     """Go: the crank-level rig's move (host/cranklevel/rigverbs.py move) on its lock, or the platform's certified move (host/served/realmove.py)."""
     if live.crank is not None:
-        epoch = live.admitted_epoch()  # (a dry move starts nothing: the check is for the one that drives, under the lock; check_stop)
+        epoch = (
+            live.admitted_epoch()
+        )  # (a dry move starts nothing: the check is for the one that drives, under the lock; check_stop)
         with live.crank.lock:
             if msg.get("dry") is not True:
                 live.stops.check(epoch)
@@ -250,7 +271,9 @@ def record(live, page, msg: dict) -> None:
         "machine": str(spec),
         **leasing.owner_meta(live, page),
     }  # (the rate: ServedRecording.attach)
-    rec = realrecord.ServedRecording(msg.get("record") or routinerun.run_name(loaded.name), f"{spec} machine: {loaded.script().label}", meta)
+    rec = realrecord.ServedRecording(
+        msg.get("record") or routinerun.run_name(loaded.name), f"{spec} machine: {loaded.script().label}", meta
+    )
     realmodes.refuse_second_tap(live, rec)  # (drive checks it again under the tick's lock)
     realscripts.start(live, page, loaded, rec)
 
@@ -260,7 +283,9 @@ RECORD_HUB = calrecord.Hub(script=record, tape_path=runbundle.tape_file, collect
 
 # the verbs that record through camd (a board or lens record, a filmed run): the readers' camera subscription is dropped before they run
 # (host/served/realball.py free_camera): a read never holds control up
-CAMERA_VERBS = frozenset({("script", None), ("calrun", "record"), ("calrun", "board.record"), ("calrun", "lens.record")})
+CAMERA_VERBS = frozenset(
+    {("script", None), ("calrun", "record"), ("calrun", "board.record"), ("calrun", "lens.record")}
+)
 
 # the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
 # a verb with no handler here is refused ("not on the real machine yet"), and tests/test_verbs.py pins that every row has one

@@ -54,7 +54,9 @@ def load() -> dict[str, Part]:
         raise ValueError(f"{STEP.name}: expected Outer/Inner/Cage solids, got {sorted(parts)}")
     bb = parts["outer"].solid.bounding_box()
     size = np.array([bb.size.X, bb.size.Y, bb.size.Z])
-    if not np.allclose(size, [OD, WIDTH, OD], atol=0.01) or not np.allclose([bb.center().X, bb.center().Y, bb.center().Z], 0, atol=0.01):
+    if not np.allclose(size, [OD, WIDTH, OD], atol=0.01) or not np.allclose(
+        [bb.center().X, bb.center().Y, bb.center().Z], 0, atol=0.01
+    ):
         raise ValueError(f"{STEP.name}: outer ring {size} not a 608 about +Y at the origin")
     grams = sum(p.solid.volume for p in parts.values()) * density("bearing") * 1e-3
     if abs(grams / MASS_G - 1) > MASS_TOL:
@@ -109,7 +111,9 @@ def _placed(p: Part, d: np.ndarray, center: np.ndarray, idx: tuple) -> Part:
     x /= np.linalg.norm(x)
     r = np.column_stack([x, d, np.cross(x, d)])
     tr = gp_Trsf()
-    tr.SetValues(r[0, 0], r[0, 1], r[0, 2], center[0], r[1, 0], r[1, 1], r[1, 2], center[1], r[2, 0], r[2, 1], r[2, 2], center[2])
+    tr.SetValues(
+        r[0, 0], r[0, 1], r[0, 2], center[0], r[1, 0], r[1, 1], r[1, 2], center[1], r[2, 0], r[2, 1], r[2, 2], center[2]
+    )
     shape = p.solid.wrapped  # bake its STEP instance location in: the GLB wants CAD coordinates
     tr.Multiply(shape.Location().Transformation())
     moved = BRepBuilderAPI_Transform(shape.Located(TopLoc_Location()), tr, True).Shape()

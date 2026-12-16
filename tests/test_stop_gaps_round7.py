@@ -42,7 +42,9 @@ def test_a_stop_freezes_and_closes_before_its_epoch_is_bumped(monkeypatch):
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
     assert live.command(stop_msg, page=1) is True
-    assert seen == [0], "the freeze and close ran after the epoch was bumped (a Follow admitted between would see the new epoch)"
+    assert seen == [0], (
+        "the freeze and close ran after the epoch was bumped (a Follow admitted between would see the new epoch)"
+    )
     assert live.stops.epoch == 1
 
 

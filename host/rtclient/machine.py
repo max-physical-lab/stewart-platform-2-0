@@ -147,7 +147,9 @@ class RtMachine:
         ref = (self.boot_ref(self.calib) if self.boot_ref else None) or self.calib.home_crank()
         cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
         try:
-            self._proc = RtDaemonProcess(self._binary, self._device, self._rig_path, cfg, self._rate_hz, self._link_timeout)
+            self._proc = RtDaemonProcess(
+                self._binary, self._device, self._rig_path, cfg, self._rate_hz, self._link_timeout
+            )
             self._client = RtClient(self._proc.sock_path, self._handle_telemetry, self._handle_tape, self._handle_event)
             self._client.rpc("ping", timeout_s=2.0)
             self._link_lost, deadline = None, time.monotonic() + 3.0
@@ -174,7 +176,15 @@ class RtMachine:
         self.log.close()
 
     def _snap(self) -> Telemetry | None:
-        return None if ((c := self._client) is None or not c.connected or (self._proc is not None and self._proc.poll() is not None)) else c.latest_telemetry()
+        return (
+            None
+            if (
+                (c := self._client) is None
+                or not c.connected
+                or (self._proc is not None and self._proc.poll() is not None)
+            )
+            else c.latest_telemetry()
+        )
 
     @property
     def client(self) -> RtClient | None:
@@ -203,7 +213,11 @@ class RtMachine:
     @property
     def msg(self) -> wire.StatusMsg | None:
         s = self._snap()
-        return None if (s is None or not s.link_up) else wire.StatusMsg(s.ticks & 0xFFFF, self.to_status(s), 0, self.expect, s.ticks & 0xFFFF, 0, s.qok)
+        return (
+            None
+            if (s is None or not s.link_up)
+            else wire.StatusMsg(s.ticks & 0xFFFF, self.to_status(s), 0, self.expect, s.ticks & 0xFFFF, 0, s.qok)
+        )
 
     @property
     def stats(self) -> dict[str, Any]:
@@ -228,7 +242,16 @@ class RtMachine:
     def status(self) -> Status:
         if (s := self._snap()) is not None:
             return self.to_status(s)
-        return Status(np.full(6, np.nan), np.full(6, np.nan), "fault", ("off",) * 6, self.lost or "no telemetry", False, float("nan"), float("nan"))
+        return Status(
+            np.full(6, np.nan),
+            np.full(6, np.nan),
+            "fault",
+            ("off",) * 6,
+            self.lost or "no telemetry",
+            False,
+            float("nan"),
+            float("nan"),
+        )
 
     @property
     def t_off(self) -> float:
@@ -238,7 +261,9 @@ class RtMachine:
         valid, ts = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool), snap.t_s + self.t_off
         t_a, q_a = np.where(valid, ts, np.nan), np.where(valid, snap.q_read, np.nan)
         st = snap.board_state or ("fault" if not snap.link_up else "off")
-        fault = self.last_trip if snap.tripped else (self.board_fault if snap.link_up else (self._link_lost or "link down"))
+        fault = (
+            self.last_trip if snap.tripped else (self.board_fault if snap.link_up else (self._link_lost or "link down"))
+        )
         return Status(t_a, q_a, st, snap.drives, fault, snap.clearable and snap.link_up, ts, 0.0, snap.back)
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
@@ -309,7 +334,9 @@ class RtMachine:
 
     def fan(self, level: int) -> wire.FanState:
         f = self._kv("fan", {"level": int(level)})
-        return wire.FanState(int(f.get("level", "0")), int(f.get("pm", "0")), int(f.get("duty", "0")), f.get("kick") == "true", 0)
+        return wire.FanState(
+            int(f.get("level", "0")), int(f.get("pm", "0")), int(f.get("duty", "0")), f.get("kick") == "true", 0
+        )
 
     def motor_power(self, level: int) -> MpwrState:
         f = self._kv("mpwr", {"level": int(level)})

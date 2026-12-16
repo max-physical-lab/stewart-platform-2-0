@@ -17,7 +17,9 @@ from typing import Any
 import numpy as np
 
 BOOT = 400
-MIN_UNITS = 3  # trials an axis needs before its interval means anything (fewer: no interval, and no claim is made on that axis)
+MIN_UNITS = (
+    3  # trials an axis needs before its interval means anything (fewer: no interval, and no claim is made on that axis)
+)
 # The smallest difference an axis can tell, its measurement's resolution (not a goodness tolerance): camera noise at rest is under 1 mm,
 # a settle time is read at the step score's sample rate, a rate of tilt over a 0.1 s window, a share of time in whole percent.
 RESOLUTION = {"mm": 0.5, "s": 0.1, "1/min": 0.5, "deg/s": 0.5, "deg": 0.2, "%": 1.0, "1": 0.1, "share": 0.0}
@@ -32,7 +34,13 @@ def quantile(v: list[float], q: float) -> float | None:
 def _pool(recs: Records, key: str, where: str = "steps") -> list[float]:
     """The values of `key` over the pool `where` of the records. The step and push numbers are of the ball, so a trial that lost it (tracking lost: its
     later steps are a plate holding at its cap over no ball) gives none: the loss is the tracking_lost_rate axis's to say."""
-    return [x[key] for r in recs if where == "swap" or not r["tracking_lost"] for x in r.get(where, []) if x.get(key) is not None]
+    return [
+        x[key]
+        for r in recs
+        if where == "swap" or not r["tracking_lost"]
+        for x in r.get(where, [])
+        if x.get(key) is not None
+    ]
 
 
 def _dist(key: str, q: float, where: str = "steps") -> Callable[[Records], float | None]:
@@ -41,7 +49,13 @@ def _dist(key: str, q: float, where: str = "steps") -> Callable[[Records], float
 
 def _ratio(num: str, den: str, scale: float = 1.0) -> Callable[[Records], float | None]:
     def f(recs: Records) -> float | None:
-        kept = [s for r in recs if not r["tracking_lost"] for s in r["steps"] if s.get(den) is not None and s.get(num) is not None]
+        kept = [
+            s
+            for r in recs
+            if not r["tracking_lost"]
+            for s in r["steps"]
+            if s.get(den) is not None and s.get(num) is not None
+        ]
         d, n = sum(s[den] for s in kept), sum(s[num] for s in kept)
         return None if d <= 0 else scale * n / d
 
@@ -125,5 +139,9 @@ def interval(axis: Axis, recs: Records, seed: int = 0) -> tuple[float, float] | 
     if sum(axis.value([r]) is not None for r in recs) < MIN_UNITS:
         return None
     rng = np.random.default_rng(seed)
-    draws = [x for _ in range(BOOT) if (x := axis.value([recs[i] for i in rng.integers(0, len(recs), len(recs))])) is not None]
+    draws = [
+        x
+        for _ in range(BOOT)
+        if (x := axis.value([recs[i] for i in rng.integers(0, len(recs), len(recs))])) is not None
+    ]
     return (quantile(draws, 0.025) or 0.0, quantile(draws, 0.975) or 0.0) if draws else None

@@ -148,7 +148,9 @@ def test_a_failure_after_the_session_is_built_closes_it_once(monkeypatch, built)
     import os
 
     assert m.closed and built["safety"].closed == 1  # by the session's close, once (not again by the open's own undo)
-    assert not os.path.exists(built["clock"][0]) and not _fd_open(built["pipe"][0])  # the sensor never took the pipe: the open closes it
+    assert not os.path.exists(built["clock"][0]) and not _fd_open(
+        built["pipe"][0]
+    )  # the sensor never took the pipe: the open closes it
 
 
 @pytest.mark.parametrize("scale", [0.0, -1.0])
@@ -169,7 +171,9 @@ def test_a_log_that_cannot_be_created_leaves_no_clock_file(tmp_path, built):
     assert built["clock"] and not os.path.exists(built["clock"][0])
 
 
-@pytest.mark.parametrize("error", [OSError, AssertionError])  # (any type an undo raises: the open's failure is the one seen)
+@pytest.mark.parametrize(
+    "error", [OSError, AssertionError]
+)  # (any type an undo raises: the open's failure is the one seen)
 def test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos(monkeypatch, built, error):
     class BrokenClose(StubMachine):
         def close(self, stop=True):
@@ -193,7 +197,11 @@ def test_an_emulator_whose_machine_cannot_be_built_is_closed(monkeypatch):
     from types import SimpleNamespace
 
     closed = []
-    monkeypatch.setattr(machsel, "launch", lambda **k: SimpleNamespace(device="/dev/null", calib=IDENTITY, close=lambda: closed.append(1)))
+    monkeypatch.setattr(
+        machsel,
+        "launch",
+        lambda **k: SimpleNamespace(device="/dev/null", calib=IDENTITY, close=lambda: closed.append(1)),
+    )
 
     def unbuildable(*a, **k):
         raise TypeError("bad link arguments")

@@ -11,8 +11,14 @@ from plant import multirate as MR
 from plant.plant import Plant
 from tests.helpers import bits
 
-pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py); macro 5 is passed explicitly
-THROW = ((10.0, 0.0), 8.0, (600.0, 0.0, -1500.0))  # place_ball: x, y mm, height mm, v mm/s: touches down in ~5 ms, oblique
+pytestmark = pytest.mark.usefixtures(
+    "single_rate"
+)  # the Python plant's bits (tests/conftest.py); macro 5 is passed explicitly
+THROW = (
+    (10.0, 0.0),
+    8.0,
+    (600.0, 0.0, -1500.0),
+)  # place_ball: x, y mm, height mm, v mm/s: touches down in ~5 ms, oblique
 
 
 def _throw(**kw) -> Plant:
@@ -32,7 +38,9 @@ def test_python_step_and_kernel_agree_through_an_impact():
         assert (ref.hits[impact.LEFT] > 0.0) == left[-1], s
         if s % 10 == 9 or left[-1]:
             for name in ("qpos", "qvel"):
-                np.testing.assert_allclose(getattr(ref.d, name), getattr(fast.d, name), rtol=1e-9, atol=1e-12, err_msg=f"{s} {name}")
+                np.testing.assert_allclose(
+                    getattr(ref.d, name), getattr(fast.d, name), rtol=1e-9, atol=1e-12, err_msg=f"{s} {name}"
+                )
     assert 8 <= sum(left) <= 40  # the reaction spread over π/ω_d ≈ 1.6 ms = 16 DTs: the event happened, and ended
     assert vmax > 0.8  # the ball left upward: e·|v_n| (≈ 1.2 m/s of 1.5)
     np.testing.assert_allclose(ref.d.xfrc_applied[ref._plate], fast.d.xfrc_applied[fast._plate], atol=1e-12)
@@ -65,7 +73,9 @@ def test_a_rehit_inside_the_latch_cannot_fire_the_event_twice():
     tc = p.hits[impact.LATCH] / impact.HOLD
     assert p.m.geom_condim[g] == 1 and p.hits[impact.LEFT] > 0.0  # frictionless until it separates
     steps = 0
-    while p.hits[impact.LATCH] > 0.0 and steps < 100:  # a hop back: closing again at 2 m/s, clear of the plate, inside the latch
+    while (
+        p.hits[impact.LATCH] > 0.0 and steps < 100
+    ):  # a hop back: closing again at 2 m/s, clear of the plate, inside the latch
         p.flush()
         p.d.qvel[j.dofadr[0] + 2] = -2.0
         p._forward()

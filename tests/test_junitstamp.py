@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def pytest_in(tmp: Path, *extra: str, env: dict | None = None) -> subprocess.CompletedProcess:
     (tmp / "test_one.py").write_text("def test_a():\n    pass\n\ndef test_b():\n    assert 1\n")
-    e = {k: v for k, v in os.environ.items() if k not in ("PYTEST_CURRENT_TEST", "SP2_JUNIT_DIR", "SP2_NO_JUNIT")} | (env or {})
+    e = {k: v for k, v in os.environ.items() if k not in ("PYTEST_CURRENT_TEST", "SP2_JUNIT_DIR", "SP2_NO_JUNIT")} | (
+        env or {}
+    )
     return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "tests.junitstamp", "-p", "no:cacheprovider", "-o", "addopts=", str(tmp / "test_one.py"), *extra],
                           cwd=ROOT, env=e, capture_output=True, text=True, timeout=120)  # fmt: skip
 
@@ -37,7 +39,9 @@ def _report(folder: Path, name: str, files: list[str], finished: int | None = No
     props = f'<properties><property name="finished" value="{finished}"/></properties>' if finished is not None else ""
     cases = "".join(f'<testcase classname="tests.{f}" name="t"/>' for f in files)
     p = folder / name
-    p.write_text(f'<testsuites><testsuite name="pytest" tests="{len(files)}" timestamp="2026-12-14T00:00:00">{props}{cases}</testsuite></testsuites>')
+    p.write_text(
+        f'<testsuites><testsuite name="pytest" tests="{len(files)}" timestamp="2026-12-14T00:00:00">{props}{cases}</testsuite></testsuites>'
+    )
     return p
 
 
@@ -53,14 +57,22 @@ def test_a_report_goes_only_when_every_file_it_ran_has_a_newer_one(tmp_path):
     root, out = _tree(tmp_path, "a", "b", "c"), tmp_path / "junit"
     out.mkdir()
     whole = _report(out, "0001-1.xml", ["a", "b", "c"], finished=1000)
-    for i in range(70):  # seventy runs of just a: each supersedes the one before, none can supersede the whole-suite report
+    for i in range(
+        70
+    ):  # seventy runs of just a: each supersedes the one before, none can supersede the whole-suite report
         _report(out, f"{2000 + i:04d}-1.xml", ["a"], finished=2000 + i)
     junitstamp.prune(out, root)
     assert whole.exists() and sorted(p.name for p in out.glob("*.xml")) == ["0001-1.xml", "2069-1.xml"]
     _report(out, "3000-1.xml", ["b", "c"], finished=3000)
     junitstamp.prune(out, root)
-    assert sorted(p.name for p in out.glob("*.xml")) == ["2069-1.xml", "3000-1.xml"]  # now a, b and c each have a newer report
-    assert sorted(p.name for p in out.glob("*.json")) == ["2069-1.cover.json", "3000-1.cover.json"]  # the cache goes with its report
+    assert sorted(p.name for p in out.glob("*.xml")) == [
+        "2069-1.xml",
+        "3000-1.xml",
+    ]  # now a, b and c each have a newer report
+    assert sorted(p.name for p in out.glob("*.json")) == [
+        "2069-1.cover.json",
+        "3000-1.cover.json",
+    ]  # the cache goes with its report
 
 
 def test_the_prune_orders_reports_as_the_reader_does_not_by_name(tmp_path):
@@ -83,7 +95,9 @@ def test_a_report_that_does_not_parse_goes_when_an_hour_old_and_files_deleted_si
     stale.write_text("<testsuites><testsuite")
     old = time.time() - 7200
     os.utime(stale, (old, old))
-    gone = _report(out, "3-1.xml", ["deleted_long_ago"], finished=5)  # a file this checkout no longer has: the reader ignores it too
+    gone = _report(
+        out, "3-1.xml", ["deleted_long_ago"], finished=5
+    )  # a file this checkout no longer has: the reader ignores it too
     junitstamp.prune(out, root)
     assert fresh.exists() and not stale.exists() and not gone.exists()  # (a run may be writing the first)
 
@@ -106,5 +120,9 @@ def test_a_run_with_its_own_junitxml_or_no_folder_writes_no_report_of_ours(tmp_p
     assert own.exists() and not out.exists()
     props = {p.get("name") for p in ET.parse(own).getroot().iter("property")}
     assert "finished" not in props  # a caller's own report is stamped by the caller
-    assert pytest_in(tmp_path, env={"SP2_NO_JUNIT": "1", "SP2_JUNIT_DIR": str(out)}).returncode == 0 and not out.exists()
-    assert pytest_in(tmp_path, env={"PYTEST_CURRENT_TEST": "x (call)"}).returncode == 0  # a pytest inside a test: no folder of its own either
+    assert (
+        pytest_in(tmp_path, env={"SP2_NO_JUNIT": "1", "SP2_JUNIT_DIR": str(out)}).returncode == 0 and not out.exists()
+    )
+    assert (
+        pytest_in(tmp_path, env={"PYTEST_CURRENT_TEST": "x (call)"}).returncode == 0
+    )  # a pytest inside a test: no folder of its own either

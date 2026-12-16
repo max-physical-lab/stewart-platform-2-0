@@ -27,7 +27,9 @@ from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 @pytest.fixture
 def rig():
     r = fresh_rig()
-    return CrankIK(r), dataclasses.replace(imucal.ideal(r), r_mm=np.zeros(3))  # the lever arm is stored (the look needs it)
+    return CrankIK(r), dataclasses.replace(
+        imucal.ideal(r), r_mm=np.zeros(3)
+    )  # the lever arm is stored (the look needs it)
 
 
 def sensor_g(rig, q):
@@ -36,14 +38,35 @@ def sensor_g(rig, q):
     return np.linalg.inv(cal.A) @ imucal.plate_vertical(ik, cal.up, q)
 
 
-def watch_of(monkeypatch, rig, tmp_path, q_reported, g_reads, *, mode="idle", fault="", streaming=False, stale=False, powered=False, move=None, legs=None):
+def watch_of(
+    monkeypatch,
+    rig,
+    tmp_path,
+    q_reported,
+    g_reads,
+    *,
+    mode="idle",
+    fault="",
+    streaming=False,
+    stale=False,
+    powered=False,
+    move=None,
+    legs=None,
+):
     """A tilt watch on a session whose encoders read `q_reported` and whose IMU reads `g_reads`. `move(status, between)` (optional) runs inside the
     window's reads and may move the crank. The file is stubbed; owe is recorded and sets the flag as the file write would; `held` records the holds.
     `legs`: the host's identified legs (`host.ik`, the control's); the CAD ones stay `host.cad`."""
     ik, cal = rig
-    status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", drives=("on" if powered else "off",) * 6, fault=fault)
+    status = SimpleNamespace(
+        q=np.asarray(q_reported, float), state="stopped", drives=("on" if powered else "off",) * 6, fault=fault
+    )
     machine = SimpleNamespace(
-        status=lambda: status, link=None, lost=None, zeros_unverified=None, zeros_injected=None, motor_supply=lambda: "on" if powered else "off"
+        status=lambda: status,
+        link=None,
+        lost=None,
+        zeros_unverified=None,
+        zeros_injected=None,
+        motor_supply=lambda: "on" if powered else "off",
     )
     session = SimpleNamespace(
         mode=mode,
@@ -90,7 +113,9 @@ def test_a_still_plate_that_agrees_with_its_encoders_reads_ok_and_doubts_nothing
     w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q))
     assert [w.sample() for _ in range(4)] == ["ok"] * 4
     assert owed == [] and held == [] and session.machine.zeros_unverified is None
-    assert w.live.consistency.view(session.machine)["by"] == {"imu": {"agreed": True, "age_s": 0.0}}  # (each look is the verdict's, #1120)
+    assert w.live.consistency.view(session.machine)["by"] == {
+        "imu": {"agreed": True, "age_s": 0.0}
+    }  # (each look is the verdict's, #1120)
     logged = [json.loads(ln) for ln in (tmp_path / tiltwatch.LOG).read_text().splitlines()]
     assert len(logged) == 4 and logged[0]["q"] == q.tolist() and logged[0]["status"] == "ok"
     # every look carries its residual's direction and what held the plate (#1085): a still, agreeing plate turns by ~0 about x and y
@@ -103,13 +128,20 @@ def test_three_looks_in_a_row_over_the_threshold_doubt_the_zeros_once_and_refuse
     q_enc, g = ten_degrees_off(rig)
     # the precondition is the look itself: this window is over the threshold at its own pose
     t = np.linspace(0.0, 1.0, 100)
-    assert zeroswatch.look_residual_deg(cal, ik, t, np.tile(q_enc, (100, 1)), np.tile(g, (100, 1)), fresh=True) > zeroswatch.THRESHOLD_DEG
+    assert (
+        zeroswatch.look_residual_deg(cal, ik, t, np.tile(q_enc, (100, 1)), np.tile(g, (100, 1)), fresh=True)
+        > zeroswatch.THRESHOLD_DEG
+    )
     w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q_enc, g)
     assert [w.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"]
     verdict = w.live.consistency.view(session.machine)
-    assert verdict["by"]["imu"]["agreed"] is False and not verdict["consistent"] and not verdict["fresh"]  # (a suspect look agrees no more than a doubt)
+    assert (
+        verdict["by"]["imu"]["agreed"] is False and not verdict["consistent"] and not verdict["fresh"]
+    )  # (a suspect look agrees no more than a doubt)
     row = json.loads((tmp_path / tiltwatch.LOG).read_text().splitlines()[0])
-    assert np.hypot(*row["turn_deg"]) == pytest.approx(row["residual_deg"], rel=0.05)  # the direction's size is the residual (small-angle)
+    assert np.hypot(*row["turn_deg"]) == pytest.approx(
+        row["residual_deg"], rel=0.05
+    )  # the direction's size is the residual (small-angle)
     assert len(owed) == 1 and "tilt watch" in owed[0] and "3 looks in a row" in owed[0]
     assert w.doubts == 1 and "next" in w.snapshot()  # (the snapshot names the CLI remedy)
     assert w.sample() == "doubt" and len(owed) == 1  # (already doubted: the zero check owns the clear, no second write)
@@ -138,21 +170,28 @@ def test_the_look_is_judged_on_the_cad_legs_the_threshold_and_the_imu_fit_were_m
     t = np.linspace(0.0, 1.0, 100)
     legs = _Leaning(ik)
     g = sensor_g(rig, q)
-    assert zeroswatch.look_residual_deg(cal, legs, t, np.tile(q, (100, 1)), np.tile(g, (100, 1)), fresh=True) > 1.9  # (the premise: they disagree)
+    assert (
+        zeroswatch.look_residual_deg(cal, legs, t, np.tile(q, (100, 1)), np.tile(g, (100, 1)), fresh=True) > 1.9
+    )  # (the premise: they disagree)
     w, *_ = watch_of(monkeypatch, rig, tmp_path, q, g, legs=legs)
     assert [w.sample() for _ in range(3)] == ["ok"] * 3 and w.last is not None and w.last["residual_deg"] < 0.05
 
 
 @pytest.mark.parametrize(("powered", "holds"), [(True, 1), (False, 0)])
-def test_a_doubt_while_powered_holds_the_plate_where_it_is_and_an_unpowered_one_does_not(monkeypatch, rig, tmp_path, powered, holds):
+def test_a_doubt_while_powered_holds_the_plate_where_it_is_and_an_unpowered_one_does_not(
+    monkeypatch, rig, tmp_path, powered, holds
+):
     q_enc, g = ten_degrees_off(rig)
     w, session, owed, held = watch_of(monkeypatch, rig, tmp_path, q_enc, g, powered=powered)
-    [w.sample() for _ in range(3)]
+    for _ in range(3):
+        w.sample()
     assert len(owed) == 1 and session.machine.zeros_unverified is not None
     assert len(held) == holds and all("tilt watch" in why for why in held)
 
 
-@pytest.mark.parametrize(("kw", "why"), [({"mode": "run"}, "busy: run"), ({"fault": "x"}, "fault: x"), ({"streaming": None}, "no ESP")])
+@pytest.mark.parametrize(
+    ("kw", "why"), [({"mode": "run"}, "busy: run"), ({"fault": "x"}, "fault: x"), ({"streaming": None}, "no ESP")]
+)
 def test_a_plate_that_is_someone_elses_or_has_no_esp_is_not_read(monkeypatch, rig, tmp_path, kw, why):
     q = np.zeros(6)
     w, _, owed, held = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q), **kw)
@@ -205,7 +244,9 @@ def test_a_stale_calibration_judges_nothing_and_says_so(monkeypatch, rig, tmp_pa
 
 def test_the_watch_is_polled_slowly_and_a_suspect_is_looked_at_again_soon(tmp_path):
     supply = ["off"]
-    w = tiltwatch.TiltWatch(SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(motor_supply=lambda: supply[0]))), tmp_path)
+    w = tiltwatch.TiltWatch(
+        SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(motor_supply=lambda: supply[0]))), tmp_path
+    )
     assert w.on and w.cadence() == tiltwatch.POLL_S
     w.status = zeroswatch.SUSPECT
     assert w.cadence() == tiltwatch.CONFIRM_S < tiltwatch.POLL_S
@@ -222,8 +263,12 @@ def test_powered_a_creep_past_the_threshold_is_doubted_within_the_rest_creep_bou
             raise OSError("no health")
         return supply[0]
 
-    w = tiltwatch.TiltWatch(SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(motor_supply=read))), tmp_path)
-    worst = w.cadence() + (zeroswatch.CONFIRM_HOLDS - 1) * tiltwatch.CONFIRM_S + zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
+    w = tiltwatch.TiltWatch(
+        SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(motor_supply=read))), tmp_path
+    )
+    worst = (
+        w.cadence() + (zeroswatch.CONFIRM_HOLDS - 1) * tiltwatch.CONFIRM_S + zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
+    )
     assert w.cadence() == tiltwatch.POWERED_POLL_S and 0 < worst <= consistency.FRESH_S + 1e-9
     supply[0] = "raise"
     assert w.cadence() == tiltwatch.POWERED_POLL_S
@@ -260,13 +305,17 @@ def test_the_watch_looks_at_the_plate_a_finished_move_holds(monkeypatch, tmp_pat
             await until(lambda: type(s.host.mode) is Hold, 120)
             assert s.mode == "move"  # (the hold says the run it was left by)
             cal = dataclasses.replace(imucal.ideal(fresh_rig()), r_mm=np.zeros(3))
-            g = np.linalg.inv(cal.A) @ imucal.plate_vertical(s.host.cad, cal.up, np.asarray(s.machine.status().q, float) + s.calib.zero_error)
+            g = np.linalg.inv(cal.A) @ imucal.plate_vertical(
+                s.host.cad, cal.up, np.asarray(s.machine.status().q, float) + s.calib.zero_error
+            )
             monkeypatch.setattr(tiltwatch, "store", lambda _: SimpleNamespace(read=lambda: {}, history=lambda: []))
             monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
             monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: False)
             monkeypatch.setattr(realesp, "stream_state", lambda m: realesp.OFF)
             monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
-            monkeypatch.setattr(tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1))))
+            monkeypatch.setattr(
+                tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1)))
+            )
             w = tiltwatch.TiltWatch(live, tmp_path)
             got = await asyncio.to_thread(w.sample)
             assert got == "ok", w.last

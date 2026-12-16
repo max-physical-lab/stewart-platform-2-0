@@ -17,8 +17,14 @@ import numpy as np
 from vision.intrinsics import Intrinsics
 
 NAMES = ("fx", "fy", "cx", "cy", "k1", "k2", "p1", "p2", "k3")
-SD = np.array([0.03, 0.03, 20.0, 20.0, 0.2, 0.2, 0.02, 0.02, 0.2])  # the prior on the correction: a hand-held calibration's spread
-ITER = (cv2.TERM_CRITERIA_COUNT | cv2.TERM_CRITERIA_EPS, 50, 1e-14)  # undistortPoints' default (5 steps) leaves 6e-4 px at the image corner
+SD = np.array(
+    [0.03, 0.03, 20.0, 20.0, 0.2, 0.2, 0.02, 0.02, 0.2]
+)  # the prior on the correction: a hand-held calibration's spread
+ITER = (
+    cv2.TERM_CRITERIA_COUNT | cv2.TERM_CRITERIA_EPS,
+    50,
+    1e-14,
+)  # undistortPoints' default (5 steps) leaves 6e-4 px at the image corner
 
 
 @dataclass(frozen=True)

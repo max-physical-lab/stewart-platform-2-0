@@ -22,7 +22,10 @@ LOCAL = frozenset({"SHA256SUMS", ".metadata_never_index"})
 PAGES = ("index.html", "agent.html", "control.html", "replay.html")
 # import/export statements start a line (`import {` … `} from 'a'`, `import 'a'`, `export * from 'a'`); dynamic `import('a')`.
 # Anchored to the line start so a URL in a comment ("loaded from 'https://…'") is not an import.
-SPECIFIER = re.compile(r"""^\s*(?:import|export)\b[^;'"]*?\bfrom\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]""", re.M)
+SPECIFIER = re.compile(
+    r"""^\s*(?:import|export)\b[^;'"]*?\bfrom\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]""",
+    re.M,
+)
 IMPORTMAP = re.compile(r'<script type="importmap">\s*(\{.*?\})\s*</script>', re.S)
 
 
@@ -91,4 +94,6 @@ def test_every_three_addon_the_pages_and_hwc_import_is_vendored():
             for spec in specifiers(path):
                 if spec.startswith("three/addons/"):
                     rel = "examples/jsm/" + spec[len("three/addons/") :]
-                    assert rel in sums, f"{path.relative_to(ROOT)} imports {spec}: add {rel} to tools/vendor-three.sh and re-vendor"
+                    assert rel in sums, (
+                        f"{path.relative_to(ROOT)} imports {spec}: add {rel} to tools/vendor-three.sh and re-vendor"
+                    )

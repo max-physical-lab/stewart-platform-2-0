@@ -8,7 +8,9 @@ from tests.built import model_path
 
 def test_the_doc_table_is_the_models():
     model_path()
-    assert doctable.check() == [], "docs/mechanics.md §3 drifted from the model: `uv run python -m mech.doctable --write`"
+    assert doctable.check() == [], (
+        "docs/mechanics.md §3 drifted from the model: `uv run python -m mech.doctable --write`"
+    )
 
 
 def test_a_number_off_by_more_than_the_tolerance_is_a_difference():

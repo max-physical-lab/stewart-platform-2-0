@@ -43,7 +43,17 @@ class RtDaemonProcess:
             raise RtError(f"sp2-daemon binary not found at {binary}; build with `cargo build --release` in rtcore/")
         self._tmpdir = Path(tempfile.mkdtemp(prefix="sp2-rt-"))
         self.sock_path, self._cfg_path = sock_path or (self._tmpdir / "sp2.sock"), None
-        cmd = [str(binary), "--sock", str(self.sock_path), "--serial", serial_device, "--rig", str(rig_path), "--rate", f"{rate_hz:.6g}"]
+        cmd = [
+            str(binary),
+            "--sock",
+            str(self.sock_path),
+            "--serial",
+            serial_device,
+            "--rig",
+            str(rig_path),
+            "--rate",
+            f"{rate_hz:.6g}",
+        ]
         if link_timeout_s is not None:
             cmd += ["--link-timeout", f"{link_timeout_s:.6g}"]
         if config is not None:
@@ -164,7 +174,11 @@ class RtClient:
         return w.text
 
     def load_trajectory(self, traj_id: int, dt: float, poses: Sequence[Sequence[float]], timeout_s: float = 5.0) -> str:
-        return self.rpc("load_trajectory", {"traj_id": int(traj_id), "dt": float(dt), "poses": [list(map(float, r)) for r in poses]}, timeout_s=timeout_s)
+        return self.rpc(
+            "load_trajectory",
+            {"traj_id": int(traj_id), "dt": float(dt), "poses": [list(map(float, r)) for r in poses]},
+            timeout_s=timeout_s,
+        )
 
     def _rx_loop(self) -> None:
         try:

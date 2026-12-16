@@ -24,7 +24,22 @@ from tests.helpers import tracked
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # every module: source/affected.py selects this for any Python change
-PACKAGES = ("bench", "control", "core", "evals", "hw", "plant", "host", "ident", "kin", "mech", "source", "space", "twin", "vision")
+PACKAGES = (
+    "bench",
+    "control",
+    "core",
+    "evals",
+    "hw",
+    "plant",
+    "host",
+    "ident",
+    "kin",
+    "mech",
+    "source",
+    "space",
+    "twin",
+    "vision",
+)
 OPT_IN: dict[str, str] = {}  # pyproject's opt-in `rl` group: parsed where it is not installed
 NOT_PACKAGES = (
     "tests",
@@ -80,7 +95,9 @@ def test_every_tracked_module_is_walked() -> None:
     walked = set(modules())
     files = tracked_py()
     tops = {f.parts[0] for f in files} - set(NOT_PACKAGES)
-    assert tops == set(PACKAGES), f"tracked .py outside PACKAGES (add the package) or a listed package without any: {sorted(tops ^ set(PACKAGES))}"
+    assert tops == set(PACKAGES), (
+        f"tracked .py outside PACKAGES (add the package) or a listed package without any: {sorted(tops ^ set(PACKAGES))}"
+    )
     missed = []
     for f in files:
         if f.parts[0] in NOT_PACKAGES or any(f.as_posix().startswith(r + "/") for r in RECORDS):

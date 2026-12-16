@@ -91,7 +91,12 @@ class Routine:
 
     def script(self, label: str | None = None) -> Script:
         """The routine as a Script (host/rules/scriptmath.py), which is what the hub's run path and certification take."""
-        return Script(label or f"routine {self.id[:8]}", lambda t: np.asarray(self.at(float(t)), float), self.duration, many=self.at)
+        return Script(
+            label or f"routine {self.id[:8]}",
+            lambda t: np.asarray(self.at(float(t)), float),
+            self.duration,
+            many=self.at,
+        )
 
     def peak(self) -> list[float]:
         """The largest absolute offset of each axis over the rows (mm, deg)."""
@@ -104,10 +109,14 @@ def from_offsets(offsets, dt_us: int) -> Routine:
     if a.ndim != 2 or a.shape[1] != 6 or len(a) < 2:
         raise RoutineError(f"offsets: want shape (n, 6) with at least 2 rows, not {a.shape}")
     if not np.isfinite(a).all():
-        raise RoutineError("offsets: finite numbers (a NaN or infinity at row %d)" % int(np.argmax(~np.isfinite(a).all(axis=1))))
+        raise RoutineError(
+            "offsets: finite numbers (a NaN or infinity at row %d)" % int(np.argmax(~np.isfinite(a).all(axis=1)))
+        )
     big = np.abs(a).max() * UNIT
     if big > INT32_MAX:
-        raise RoutineError(f"offsets: {np.abs(a).max():g} mm or deg is beyond the table's range (±{INT32_MAX / UNIT:g})")
+        raise RoutineError(
+            f"offsets: {np.abs(a).max():g} mm or deg is beyond the table's range (±{INT32_MAX / UNIT:g})"
+        )
     return Routine(np.rint(a * UNIT).astype("<i4"), dt_us)
 
 
@@ -127,7 +136,12 @@ def plot(r: Routine, bins: int = PLOT_BINS) -> dict:
     lo = np.array([off[a : min(b + 1, r.n)].min(axis=0) for a, b in cols])
     hi = np.array([off[a : min(b + 1, r.n)].max(axis=0) for a, b in cols])
     step = r.dt_us / 1e6
-    return {"t": np.round(edges[:-1] * step, 6).tolist(), "end": round(float(r.duration), 6), "lo": np.round(lo, 4).tolist(), "hi": np.round(hi, 4).tolist()}
+    return {
+        "t": np.round(edges[:-1] * step, 6).tolist(),
+        "end": round(float(r.duration), 6),
+        "lo": np.round(lo, 4).tolist(),
+        "hi": np.round(hi, 4).tolist(),
+    }
 
 
 def meta_of(name: str, r: Routine, recipe: dict | None, stamp: dict, now: float | None = None) -> dict:

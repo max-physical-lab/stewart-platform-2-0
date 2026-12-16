@@ -57,7 +57,9 @@ def name(kind: str, owner: str, inputs: Iterable[np.ndarray]) -> str | None:
     return f"{kind}-{h.hexdigest()[:32]}"
 
 
-def shared(kind: str, owner: str, inputs: Iterable[np.ndarray], build: Callable[[], tuple[np.ndarray, ...]]) -> tuple[np.ndarray, ...]:
+def shared(
+    kind: str, owner: str, inputs: Iterable[np.ndarray], build: Callable[[], tuple[np.ndarray, ...]]
+) -> tuple[np.ndarray, ...]:
     """build()'s arrays, read-only: mapped from the cache (built there first if the set is not), in memory where the code is unknown
     or the cache cannot be written. owner: the file whose import closure is the recipe and its code; inputs: every array build() reads."""
     n = name(kind, owner, inputs)
@@ -74,7 +76,9 @@ def shared(kind: str, owner: str, inputs: Iterable[np.ndarray], build: Callable[
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         lock = open(str(out) + ".lock", "w")  # (held for the build: closed by the with below)
-        fcntl.flock(lock, fcntl.LOCK_EX)  # one build per set at a time, across processes (a file system without locks: in memory)
+        fcntl.flock(
+            lock, fcntl.LOCK_EX
+        )  # one build per set at a time, across processes (a file system without locks: in memory)
     except OSError as e:
         if lock is not None:
             lock.close()
@@ -96,7 +100,9 @@ def shared(kind: str, owner: str, inputs: Iterable[np.ndarray], build: Callable[
 
 
 def _frozen(arrays: tuple[np.ndarray, ...]) -> tuple[np.ndarray, ...]:
-    out = tuple(np.require(a, requirements="C").view() for a in arrays)  # (a view: the builder's own array stays as it was)
+    out = tuple(
+        np.require(a, requirements="C").view() for a in arrays
+    )  # (a view: the builder's own array stays as it was)
     for a in out:
         a.flags.writeable = False
     return out
@@ -108,7 +114,9 @@ def _save(out: Path, arrays: tuple[np.ndarray, ...]) -> None:
     tmp = Path(tempfile.mkdtemp(prefix=".tmp-", dir=out.parent))
     try:
         for i, a in enumerate(arrays):
-            durable.write_file(tmp / f"{i}.npy", lambda f, a=a: np.save(f, np.require(a, requirements="C"), allow_pickle=False))
+            durable.write_file(
+                tmp / f"{i}.npy", lambda f, a=a: np.save(f, np.require(a, requirements="C"), allow_pickle=False)
+            )
         durable.write_file(tmp / "count", lambda f: f.write(str(len(arrays)).encode()))
         durable.replace_path(tmp, out)
     except BaseException:

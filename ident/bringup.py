@@ -94,7 +94,10 @@ def _host_says(f: CalFile) -> str:
         calib.load(f.path)
         return "valid: the host can start the real machine with this file"
     except calmodel.CalibrationError as e:
-        return str(e).splitlines()[0].replace(str(f.path) + ": ", "") + " (the host refuses the real machine until it validates)"
+        return (
+            str(e).splitlines()[0].replace(str(f.path) + ": ", "")
+            + " (the host refuses the real machine until it validates)"
+        )
 
 
 def show(step: str, out: Outcome, mode: str, as_json: bool, note: str = "") -> None:
@@ -102,7 +105,15 @@ def show(step: str, out: Outcome, mode: str, as_json: bool, note: str = "") -> N
     if as_json:
         print(
             json.dumps(
-                {"step": step, "ok": out.ok, "checks": [vars(c) for c in out.checks], "values": out.values, "next": out.next, "open": s.open, "mode": mode},
+                {
+                    "step": step,
+                    "ok": out.ok,
+                    "checks": [vars(c) for c in out.checks],
+                    "values": out.values,
+                    "next": out.next,
+                    "open": s.open,
+                    "mode": mode,
+                },
                 indent=1,
                 default=float,
             )
@@ -140,7 +151,9 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
     record, analyse = hooks(step)
     try:
         if ctx.mode == "sim":
-            if step == "servo":  # the operator's ladder on the simulated machine: dry runs first, as the real one is run
+            if (
+                step == "servo"
+            ):  # the operator's ladder on the simulated machine: dry runs first, as the real one is run
                 for s in DRY:
                     dry_step(ctx, s, as_json)
             record(ctx)
@@ -180,7 +193,9 @@ def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
     done[str(scale)] = {"ok": out.ok, "peak_rpm": out.values["peak_rpm"], "mode": ctx.mode}
     f.set_section("servo_dry", done, "servo-dry")
     if not as_json:
-        print(f"== servo --scale {scale}: dry run -> {'PASS' if out.ok else 'FAIL'}: peak {out.values['peak_rpm']:.0f} RPM")
+        print(
+            f"== servo --scale {scale}: dry run -> {'PASS' if out.ok else 'FAIL'}: peak {out.values['peak_rpm']:.0f} RPM"
+        )
         for line in out.next:
             print(f"  {line}")
     return 0 if out.ok else 1
@@ -207,9 +222,17 @@ def next_step(f: CalFile, as_json: bool) -> int:
     n = info["step"]
     s, last = BY_ID[n], f.data["steps"].get(STEP_IDS[STEP_IDS.index(n) - 1] if STEP_IDS.index(n) else "", {})
     if as_json:
-        print(json.dumps({"next": n, "title": info["title"], "gate": info["gate"], "human": info["human"], "open": s.open}, indent=1))
+        print(
+            json.dumps(
+                {"next": n, "title": info["title"], "gate": info["gate"], "human": info["human"], "open": s.open},
+                indent=1,
+            )
+        )
         return 0
-    print(f"next: {n} - {info['title']} ({s.doc})\n  human: {info['human']}\n  gate:  {info['gate']}" + (f"\n  [open] {s.open}" if s.open else ""))
+    print(
+        f"next: {n} - {info['title']} ({s.doc})\n  human: {info['human']}\n  gate:  {info['gate']}"
+        + (f"\n  [open] {s.open}" if s.open else "")
+    )
     st = f.status(n)
     if st in ("stale", "failed"):
         print(f"  ({n} is {st}: it is run again)")
@@ -239,11 +262,19 @@ def main(argv=None) -> int:
     g.add_argument("--real", action="store_true", help="analyse the recordings in <dir>/runs")
     ap.add_argument("--json", action="store_true")
     ap.add_argument(
-        "--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim <state>/bringup/sim; --real the host's own file, host/cal/calib.py)"
+        "--dir",
+        type=Path,
+        default=None,
+        help="calibration.json + runs/ (default: --sim <state>/bringup/sim; --real the host's own file, host/cal/calib.py)",
     )
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
-    ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")
+    ap.add_argument(
+        "--scale",
+        type=float,
+        default=None,
+        help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream",
+    )
     ap.add_argument("--plan", action="store_true", help="camera: list the poses and stop")
     ap.add_argument("--upto", choices=STEP_IDS, default=STEP_IDS[-1], help="all: stop after this step")
     ap.add_argument("--redo", action="store_true", help="all: run the steps that are done already again")
@@ -275,7 +306,10 @@ def main(argv=None) -> int:
     try:
         if a.step == "all":
             if mode != "sim":
-                print("all: only --sim runs every step; on the real machine you record and run them one at a time", file=sys.stderr)
+                print(
+                    "all: only --sim runs every step; on the real machine you record and run them one at a time",
+                    file=sys.stderr,
+                )
                 return 2
             for s in STEP_IDS[: STEP_IDS.index(a.upto) + 1]:
                 if f.status(s) == "done" and not a.redo:

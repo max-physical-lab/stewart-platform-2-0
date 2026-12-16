@@ -19,7 +19,11 @@ def _owed(want: SupplyWant, t: float) -> bool:
 def test_an_on_is_owed_only_after_the_dwell_and_only_while_on_was_asked_last(tmp_path):
     want = SupplyWant(tmp_path / "motor_supply.json")
     want.ask("on")
-    assert not want.due("off", 10.0) and not want.due("off", 10.0 + mpwr.DWELL_S - 0.01) and want.due("off", 10.0 + mpwr.DWELL_S)
+    assert (
+        not want.due("off", 10.0)
+        and not want.due("off", 10.0 + mpwr.DWELL_S - 0.01)
+        and want.due("off", 10.0 + mpwr.DWELL_S)
+    )
     assert not want.due("on", 20.0) and not want.due(None, 21.0)
     want.ask("off")
     assert not _owed(want, 30.0)
@@ -51,7 +55,13 @@ def test_a_record_whose_directory_is_gone_is_unreadable_not_absent(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("record", "then"), [(None, "switches the motor supply on again"), ("on", "on again"), ("off", "does not switch"), ("gone", "does not")]
+    ("record", "then"),
+    [
+        (None, "switches the motor supply on again"),
+        ("on", "on again"),
+        ("off", "does not switch"),
+        ("gone", "does not"),
+    ],
 )
 def test_an_ask_that_could_not_be_saved_says_what_the_next_start_does(tmp_path, record, then):
     path = tmp_path / "state" / "motor_supply.json"
@@ -70,4 +80,6 @@ def test_a_supply_that_keeps_going_off_is_left_off_until_asked_again(tmp_path):
     assert [_owed(want, step * i) for i in range(RESTORES_MAX + 2)] == [True] * RESTORES_MAX + [False, False]
     want.ask("on")
     assert _owed(want, step * (RESTORES_MAX + 3))
-    assert [_owed(want, 1000.0 + (WINDOW_S + 1) * i) for i in range(RESTORES_MAX + 2)] == [True] * (RESTORES_MAX + 2)  # (slow ones are not a loop)
+    assert [_owed(want, 1000.0 + (WINDOW_S + 1) * i) for i in range(RESTORES_MAX + 2)] == [True] * (
+        RESTORES_MAX + 2
+    )  # (slow ones are not a loop)

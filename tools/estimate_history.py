@@ -29,7 +29,10 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS.parent))  # the repo's core package: core.paths reads the endpoint table (deploy/ops.json)
 from core import durable, paths  # (after the path above, as tools/stages.py does)
 
-PEERS = {"oscar": "felix", "felix": "oscar"}  # this Mac -> the other Mac (its addresses: deploy/ops.json `hosts`, read by core.paths)
+PEERS = {
+    "oscar": "felix",
+    "felix": "oscar",
+}  # this Mac -> the other Mac (its addresses: deploy/ops.json `hosts`, read by core.paths)
 MIRROR_TTL_S = 900  # at most one pull attempt per this many seconds; the attempt's verdict is kept in its stamp (a stale mirror is older, never wrong)
 CLAIM_S = 180  # a pull holds its claim while it runs: longer than its worst case (ssh and tar each time out at 60 s), so only a dead pull's claim is taken over
 
@@ -38,7 +41,11 @@ CLAIM_S = 180  # a pull holds its claim while it runs: longer than its worst cas
 def root() -> Path:
     """The main checkout: the parent of the git common dir (the same for the main tree and every worktree of it)."""
     here = TOOLS.parent
-    r = subprocess.run(["git", "-C", str(here), "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True)
+    r = subprocess.run(
+        ["git", "-C", str(here), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+    )
     return Path(r.stdout.strip()).parent if r.returncode == 0 and r.stdout.strip() else here
 
 
@@ -49,7 +56,13 @@ def hist_dir() -> Path:
 @lru_cache(maxsize=1)
 def machine() -> str:
     """oscar or felix (tools/plat.sh plat_machine, which honours SP2_PLAT_MACHINE); 'unknown' elsewhere."""
-    r = subprocess.run(["sh", "-c", '. "$1" && plat_machine', "sh", str(TOOLS / "plat.sh")], capture_output=True, text=True, timeout=10, env=paths.shell_env())
+    r = subprocess.run(
+        ["sh", "-c", '. "$1" && plat_machine', "sh", str(TOOLS / "plat.sh")],
+        capture_output=True,
+        text=True,
+        timeout=10,
+        env=paths.shell_env(),
+    )
     return r.stdout.strip() or "unknown"
 
 
@@ -65,7 +78,9 @@ def in_test_run() -> bool:
     return bool(os.environ.get("PYTEST_CURRENT_TEST")) and not os.environ.get("SP2_ESTIMATE_IN_TESTS")
 
 
-def record(cmd: str, started: float, elapsed_s: float, rc: int, lane: str | None = None, name: str | None = None) -> None:
+def record(
+    cmd: str, started: float, elapsed_s: float, rc: int, lane: str | None = None, name: str | None = None
+) -> None:
     """Write one finished command (a direct record: a cal verb, a pytest session). `name` makes it idempotent when given.
     Not while a test is running (in_test_run): the suite runs stages and lanes on purpose, and their runs are not this Mac's history."""
     if in_test_run():
@@ -75,7 +90,18 @@ def record(cmd: str, started: float, elapsed_s: float, rc: int, lane: str | None
     stem = name or f"{mach}-{os.getpid()}-{time.time_ns()}"
     if name and (d / f"{name}.json").exists():
         return  # the same run again (a backfill, a pull): its identity is already on disk
-    _write(d, stem, {"machine": mach, "cmd": cmd, "started": started, "elapsed_s": round(elapsed_s, 2), "rc": rc, "lane": lane or None})
+    _write(
+        d,
+        stem,
+        {
+            "machine": mach,
+            "cmd": cmd,
+            "started": started,
+            "elapsed_s": round(elapsed_s, 2),
+            "rc": rc,
+            "lane": lane or None,
+        },
+    )
 
 
 def record_stage(job: str, s: dict, lane: str | None) -> None:
@@ -122,7 +148,9 @@ def backfill() -> int:
             d = json.loads(f.read_text())
         except (OSError, ValueError):
             continue
-        if d.get("under_test"):  # a stage a unit test ran (stage_status.Status): the record rule of run time holds here too (#320)
+        if d.get(
+            "under_test"
+        ):  # a stage a unit test ran (stage_status.Status): the record rule of run time holds here too (#320)
             continue
         for s in d.get("stages", []):
             if isinstance(s, dict):
@@ -220,7 +248,9 @@ def _pull_once(peer: str, rel: str, mirror: Path) -> str:
         "(uv run python tools/estimate.py backfill >/dev/null 2>&1; mkdir -p design/out/estimates/runs && tar -cf - -C design/out/estimates runs)"
     )
     try:
-        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", target, remote], capture_output=True, timeout=60)
+        r = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", target, remote], capture_output=True, timeout=60
+        )
     except (OSError, subprocess.TimeoutExpired):
         return "unreachable"
     if r.returncode == 255:  # ssh's own failure: the peer is asleep, off, or refuses the key

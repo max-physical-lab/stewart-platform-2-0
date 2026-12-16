@@ -90,7 +90,9 @@ class Injection:
 class Watch:
     threshold_deg: float | None = THRESHOLD_DEG
     streak: int = 0
-    inject: Injection | None = None  # set by a live test only; cleared on restart (the watch is in memory, never persisted)
+    inject: Injection | None = (
+        None  # set by a live test only; cleared on restart (the watch is in memory, never persisted)
+    )
 
 
 def label(status: str, w: Watch) -> str:
@@ -133,19 +135,27 @@ def look_residual(
     The lever arm `cal.r_mm` (the IMU's place in the plate frame, mm) is required: it is what the motion term is built from. `inject` (a live
     test's, `Watch.inject`) moves the believed crank angles only: the reads themselves are not changed."""
     if not fresh:
-        raise ValueError("the IMU calibration is stale (older than the zeros): measure it again (imurec level) before the tilt watch judges")
+        raise ValueError(
+            "the IMU calibration is stale (older than the zeros): measure it again (imurec level) before the tilt watch judges"
+        )
     if cal.r_mm is None:
-        raise ValueError("the IMU's place on the plate (the lever arm r_mm) is not stored: the tilt watch cannot subtract the motion without it")
+        raise ValueError(
+            "the IMU's place on the plate (the lever arm r_mm) is not stored: the tilt watch cannot subtract the motion without it"
+        )
     t, q, f = np.asarray(t, float), np.asarray(q, float), np.asarray(f, float)
     if t.ndim != 1 or len(t) < 3 or not np.all(np.diff(t) > 0):
         raise ValueError("a look needs at least 3 reads at strictly increasing times")
     if q.shape != (len(t), 6) or f.shape != (len(t), 3):
-        raise ValueError(f"a look needs q (n, 6) and f (n, 3) for its n reads; got {q.shape} and {f.shape} for n = {len(t)}")
+        raise ValueError(
+            f"a look needs q (n, 6) and f (n, 3) for its n reads; got {q.shape} and {f.shape} for n = {len(t)}"
+        )
     if inject is not None:
         q = inject.apply(q)
     tg, qg, fg = _on_grid(t, q, f)
     if len(tg) <= 2 * EDGE:
-        raise ValueError(f"a look needs more than {2 * EDGE} grid points at {RATE_HZ:.0f} Hz: this one spans {t[-1] - t[0]:.3f} s")
+        raise ValueError(
+            f"a look needs more than {2 * EDGE} grid points at {RATE_HZ:.0f} Hz: this one spans {t[-1] - t[0]:.3f} s"
+        )
     try:  # CAD FK: [x, y, z mm, roll, pitch, yaw deg] per grid point, from pose 0 and the far seeds (#1085), the one pose they agree on (#1093)
         grid = np.array([forward_unique(ik, qi, FK_STARTS) for qi in qg])
     except ValueError:
@@ -153,8 +163,12 @@ def look_residual(
     rot = np.stack([pose_rotation(p[3], p[4], p[5]) for p in grid])  # (n, 3, 3): plate -> base
     place = grid[:, :3] + np.einsum("nij,j->ni", rot, cal.r_mm)  # mm: the IMU in the base frame
     dt = 1.0 / RATE_HZ
-    accel = np.gradient(np.gradient(place, dt, axis=0, edge_order=2), dt, axis=0, edge_order=2) / G_MM  # g: the IMU's own acceleration
-    predicted = np.einsum("nji,nj->ni", rot, cal.up + accel)  # R^T (up + a/g): what the accelerometer reads, in the plate frame
+    accel = (
+        np.gradient(np.gradient(place, dt, axis=0, edge_order=2), dt, axis=0, edge_order=2) / G_MM
+    )  # g: the IMU's own acceleration
+    predicted = np.einsum(
+        "nji,nj->ni", rot, cal.up + accel
+    )  # R^T (up + a/g): what the accelerometer reads, in the plate frame
     measured = cal.specific_force(fg) @ cal.A.T  # the same, from the reading: (A s) in the plate frame
     k = slice(EDGE, -EDGE)
     p: NDArray[np.float64] = np.asarray(predicted[k].mean(0), float)
@@ -180,7 +194,9 @@ def look_residual_deg(
     return look_residual(cal, ik, t, q, f, fresh=fresh, inject=inject)[0]
 
 
-def _on_grid(t: NDArray[np.float64], q: NDArray[np.float64], f: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
+def _on_grid(
+    t: NDArray[np.float64], q: NDArray[np.float64], f: NDArray[np.float64]
+) -> tuple[NDArray[np.float64], NDArray[np.float64], NDArray[np.float64]]:
     """The reads on the uniform RATE_HZ grid over the look: the crank angles interpolated; the accelerometer averaged over the reads nearest
     each grid point, and a grid point with none interpolated from its neighbours (the link's arrival times are not uniform)."""
     n = math.floor((float(t[-1]) - float(t[0])) * RATE_HZ) + 1

@@ -81,7 +81,9 @@ SLOWED = {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}
 
 def test_a_script_the_compile_finds_outside_the_space_is_refused_in_process_at_the_same_time(safety, home):
     r, check = _served(safety, REFUSED, home)
-    assert check["bad"] is not None and f"{check['bad'][0]:.2f}" == "1.19"  # (the compile says where, and the stamp keeps it: a Run refuses it from that)
+    assert (
+        check["bad"] is not None and f"{check['bad'][0]:.2f}" == "1.19"
+    )  # (the compile says where, and the stamp keeps it: a Run refuses it from that)
     with pytest.raises(Refused, match="leaves the motion space") as local:
         in_process(safety.mover, r.script(), home, HOST_HZ)
     assert _refused_time(str(local.value)) == "1.19"

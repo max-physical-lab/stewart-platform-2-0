@@ -34,7 +34,9 @@ def test_ranges_answer_and_a_stream_stops_at_the_wall():
             await until(lambda: not wall.walking, 60)
             x = float(live.session.host.setpoint[0])
             assert x < home[0] + 500.0 - 1.0 and np.isfinite(x)  # stopped short: never followed past the wall
-            f = await frame_where(a, lambda fr: fr["host"]["limit"] is not None, timeout=30)  # (frames queued before the wait say none yet)
+            f = await frame_where(
+                a, lambda fr: fr["host"]["limit"] is not None, timeout=30
+            )  # (frames queued before the wait say none yet)
             assert "walking" in f["host"]
             await a.close()
 

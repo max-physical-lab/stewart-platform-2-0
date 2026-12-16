@@ -54,7 +54,9 @@ def test_a_warm_scan_is_the_cold_scan_and_extracts_nothing(cache: Path) -> None:
     assert calls == []
 
 
-def test_an_edited_file_is_the_only_one_extracted_and_the_result_is_a_cold_run_of_the_new_tree(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_an_edited_file_is_the_only_one_extracted_and_the_result_is_a_cold_run_of_the_new_tree(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     owner = cache / "owner.py"
     owner.write_text(OWNER)
     files = repo(cache, **{"a.py": "x = 1\n", "b.py": "z = 3\n"})
@@ -85,10 +87,14 @@ def test_an_edit_to_a_named_allow_list_keeps_the_cache_and_an_edit_to_code_does_
         (cache / f"o{i}.py").write_text(text)
     k = [scanfacts.code_key(str(cache / f"o{i}.py"), ("ALLOWED",)) for i in range(3)]
     assert k[0] == k[1] and k[0] != k[2]
-    assert scanfacts.code_key(str(cache / "o0.py"), ()) != scanfacts.code_key(str(cache / "o1.py"), ())  # (unnamed: the whole file is the key)
+    assert scanfacts.code_key(str(cache / "o0.py"), ()) != scanfacts.code_key(
+        str(cache / "o1.py"), ()
+    )  # (unnamed: the whole file is the key)
 
 
-def test_the_production_extractors_give_the_same_facts_cold_and_warm(cache: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_production_extractors_give_the_same_facts_cold_and_warm(
+    cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     files = [f for f in tracked(".py") if f.startswith(("core/", "kin/", "source/"))]
     for extractor, stem in ((class_heads, "heads"), (class_bodies, "bodies")):
         monkeypatch.setenv("SP2_SCAN_CACHE", "off")

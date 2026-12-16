@@ -29,7 +29,13 @@ def _recording(rig, seed, n_poses=20, cam_turn=0.0):
     """(rows as camd writes them, hidden z rad, pinhole intrinsics): each pose held 1 s at 25 Hz, a frame mid-move between."""
     rng = np.random.default_rng(seed)
     cam0, ik, t = Camera(rig), CrankIK(rig), BOARD
-    d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3) + [0, 0, cam_turn], rng.normal(0, 0.3, 2), rng.normal(0, 0.2), rng.normal(0, 0.003)]
+    d = np.r_[
+        rng.normal(0, 1.7, 3),
+        rng.normal(0, 0.6, 3) + [0, 0, cam_turn],
+        rng.normal(0, 0.3, 2),
+        rng.normal(0, 0.2),
+        rng.normal(0, 0.003),
+    ]
     cam = moved(lens(cam0, t, True), [*d[:6], 0.0])
     L = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:])
     seen = np.array([cam0.in_image(u) for u in pixels(np.zeros(6), cam, L)])
@@ -43,10 +49,19 @@ def _recording(rig, seed, n_poses=20, cam_turn=0.0):
         theta = np.array([_theta(i, math.degrees(q)) for i, q in enumerate(ik.solve(pose) - z)])
         for _ in range(25):
             px = pixels(pose, cam, L[ids]) + rng.normal(0, 0.15, (len(ids), 2))
-            rows.append({"t": tt, "theta": (theta + rng.normal(0, 0.005, 6)).tolist(), "ids": ids.tolist(), "px": px.tolist()})
+            rows.append(
+                {"t": tt, "theta": (theta + rng.normal(0, 0.005, 6)).tolist(), "ids": ids.tolist(), "px": px.tolist()}
+            )
             tt += 0.04
         moving = pose + rng.normal(0, 2, 6)  # a frame mid-move: never part of a still
-        rows.append({"t": tt + 0.25, "theta": (theta + 3).tolist(), "ids": ids.tolist(), "px": pixels(moving, cam, L[ids]).tolist()})
+        rows.append(
+            {
+                "t": tt + 0.25,
+                "theta": (theta + 3).tolist(),
+                "ids": ids.tolist(),
+                "px": pixels(moving, cam, L[ids]).tolist(),
+            }
+        )
         tt += 0.5
     return rows, z, intr
 
@@ -111,10 +126,13 @@ def test_retime_takes_theta_from_the_ticks_inside_a_run(tmp_path):
     f.write_text(
         "\n".join(
             json.dumps(r)
-            for r in [{"kind": "header", "wall": 0.0}] + [{"kind": "tick", "wall": 100 + 0.005 * k, "theta_read": [16 + 0.01 * k] * 6} for k in range(201)]
+            for r in [{"kind": "header", "wall": 0.0}]
+            + [{"kind": "tick", "wall": 100 + 0.005 * k, "theta_read": [16 + 0.01 * k] * 6} for k in range(201)]
         )
     )
-    rows = BC.retime([{"wall": 100.5025, "theta": [9] * 6}, {"wall": 99.0, "theta": [9] * 6}, {"theta": [9] * 6}], *BC.ticks([f]))
+    rows = BC.retime(
+        [{"wall": 100.5025, "theta": [9] * 6}, {"wall": 99.0, "theta": [9] * 6}, {"theta": [9] * 6}], *BC.ticks([f])
+    )
     assert abs(rows[0]["theta"][0] - 17.005) < 1e-9 and "theta" not in rows[1] and "theta" not in rows[2]
 
 
@@ -123,9 +141,13 @@ def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
 
     P = BR.design(0.5)
     th = BR.thetas(CrankIK(rig_json), P)
-    assert np.allclose(th[0], 16) and np.allclose(th[-1], 16) and len({tuple(p) for p in P[1:-1].round(6)}) == len(P) - 2
+    assert (
+        np.allclose(th[0], 16) and np.allclose(th[-1], 16) and len({tuple(p) for p in P[1:-1].round(6)}) == len(P) - 2
+    )
     seg = BR.segment(th[0] + 0.3, th[1:5])
-    assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(seg[-int(BR.HOLD_S / BR.BOARD_DT) :], th[4])  # from where it stands; held
+    assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(
+        seg[-int(BR.HOLD_S / BR.BOARD_DT) :], th[4]
+    )  # from where it stands; held
     assert np.abs(np.diff(seg, axis=0)).max() / BR.BOARD_DT < BR.PEAK_SOFT and seg.min() > 0
 
 
@@ -135,7 +157,10 @@ def _store_with_lens(tmp_path, intr):
 
     calib = tmp_path / "calibration.json"
     CalStore(calib, fullsync=False).update(
-        BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}), create=True
+        BS.ACTOR["lens"],
+        "lens",
+        lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}),
+        create=True,
     )
     return calib
 
@@ -188,7 +213,15 @@ def test_selfcal_reports_its_iteration_budget_monotone_and_ends_at_one(rig_json)
     never back, and the fit is reported over (1.0) whether it converged early or ran out."""
     rows, _, intr = _recording(rig_json, 1)
     seen: list[tuple[str, float]] = []
-    BC.selfcal(Camera(rig_json), CrankIK(rig_json), BOARD, BC.stills(BC.rows_q(rows)), intr, iters=12, report=lambda stage, f: seen.append((stage, f)))
+    BC.selfcal(
+        Camera(rig_json),
+        CrankIK(rig_json),
+        BOARD,
+        BC.stills(BC.rows_q(rows)),
+        intr,
+        iters=12,
+        report=lambda stage, f: seen.append((stage, f)),
+    )
     fs = [f for _, f in seen]
     assert len(fs) >= 2 and fs[0] < 1.0 and fs == sorted(fs) and fs[-1] == 1.0, fs  # (a loop report, then the end)
     assert {s for s, _ in seen} == {"selfcal"}

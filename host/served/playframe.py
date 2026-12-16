@@ -29,7 +29,9 @@ from . import runbundle
 
 SCHEMA = "sp2.playframes/1"
 HZ = 30  # frames a second: a live frame's rate (host/served/realframe.py FRAME_HZ)
-MAX_FRAMES = 20_000  # frames one answer holds (a 10 min run at HZ is 18 000): a longer window is read in parts, --t0/--t1
+MAX_FRAMES = (
+    20_000  # frames one answer holds (a 10 min run at HZ is 18 000): a longer window is read in parts, --t0/--t1
+)
 
 
 class PlayError(ValueError):
@@ -54,10 +56,16 @@ def load(name: str, hub_kind: str) -> dict:
     except FileNotFoundError as e:
         raise PlayError(404, "no_run", f"run {name!r}: there is no such recording on this hub") from e
     except (OSError, ValueError) as e:
-        raise PlayError(422, "unreadable", f"run {name!r}: its document cannot be read ({type(e).__name__}: {e})") from e
+        raise PlayError(
+            422, "unreadable", f"run {name!r}: its document cannot be read ({type(e).__name__}: {e})"
+        ) from e
     got = kind_of((doc.get("meta") or {}).get("machine"))  # (the manifest's `machine` is this one)
     if got is not None and got != hub_kind:
-        raise PlayError(409, "wrong_kind", f"run {name!r} was recorded on the {got} machine: this hub is {hub_kind} and plays only its own kind's runs")
+        raise PlayError(
+            409,
+            "wrong_kind",
+            f"run {name!r} was recorded on the {got} machine: this hub is {hub_kind} and plays only its own kind's runs",
+        )
     return doc
 
 
@@ -81,12 +89,26 @@ def one(doc: dict, i: int, window, kind: str, hz: int) -> dict:
     sj = _rows(ex.get("setpoint_joints"), i)
     read = _rows(ex.get("read"), i)
     # a routine run's script is on the frames through the whole recording: the way home (elapsed 0), the routine, then its end (elapsed T), as the host's was
-    script = None if window is None else {"name": window[2], "elapsed": round(min(max(t - window[0], 0.0), window[1]), 3), "T": window[1]}
+    script = (
+        None
+        if window is None
+        else {"name": window[2], "elapsed": round(min(max(t - window[0], 0.0), window[1]), 3), "T": window[1]}
+    )
     mode = "script" if script is not None else "idle"
     host = {
         "t": t,
         "mode": mode,
-        "power": {"state": "on", "drives": [], "fault": None, "clearable": False, "held": None, "doubted": [], "motor": None, "next": [], "waiting": None},
+        "power": {
+            "state": "on",
+            "drives": [],
+            "fault": None,
+            "clearable": False,
+            "held": None,
+            "doubted": [],
+            "motor": None,
+            "next": [],
+            "waiting": None,
+        },
         "pose": pose,
         "setpoint": sp,
         "qTarget": None,
@@ -141,7 +163,9 @@ def indices(t: list[float], t0: float, t1: float, hz: int) -> list[int]:
     return sorted({int(i) for i in pick})
 
 
-def frames(doc: dict, kind: str, *, t0: float | None = None, t1: float | None = None, t: float | None = None, hz: int = HZ) -> dict:
+def frames(
+    doc: dict, kind: str, *, t0: float | None = None, t1: float | None = None, t: float | None = None, hz: int = HZ
+) -> dict:
     """{schema, name, kind, T, hz, script, frames}: the run's frames in [t0, t1] s (default: the whole run), or the one at `t`."""
     times = doc["t"]
     if not times:
@@ -181,7 +205,9 @@ def _number(request: web.Request, key: str) -> float | None:
 
 
 def answer(name: str, hub_kind: str, request: web.Request) -> dict:
-    return frames(load(name, hub_kind), hub_kind, t=_number(request, "t"), t0=_number(request, "t0"), t1=_number(request, "t1"))
+    return frames(
+        load(name, hub_kind), hub_kind, t=_number(request, "t"), t0=_number(request, "t0"), t1=_number(request, "t1")
+    )
 
 
 def handler(kind: str) -> Callable[[web.Request], Awaitable[web.Response]]:

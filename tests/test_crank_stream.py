@@ -33,10 +33,14 @@ def test_a_stream_reaches_its_target_within_the_follow_limits():
     sent = _commanded(eng, 6000, dt)  # 7.5 s
     vel = np.diff(sent, axis=0) / dt
     acc = np.diff(vel, axis=0) / dt
-    print("\nSTREAM max speed", np.abs(vel).max(), "max acc", np.abs(acc).max())  # measured: the filter's ceiling and room
+    print(
+        "\nSTREAM max speed", np.abs(vel).max(), "max acc", np.abs(acc).max()
+    )  # measured: the filter's ceiling and room
     assert np.abs(vel).max() <= MOVE_PEAK_MAX * (1 + 0.02)  # the rig's speed ceiling (the filter's W)
     assert np.abs(acc).max() <= accel.A_LIM * (1 + 0.02)  # the certified cap (the filter's room)
-    expect = to_crank("crank", np.full(6, 30.0)) - eng.zero_deg  # (deg: the crank angles of θ = 30, the zero taken out, as the engine sends them)
+    expect = (
+        to_crank("crank", np.full(6, 30.0)) - eng.zero_deg
+    )  # (deg: the crank angles of θ = 30, the zero taken out, as the engine sends them)
     assert np.allclose(sent[-1], expect, atol=0.5), (sent[-1], expect)
 
 

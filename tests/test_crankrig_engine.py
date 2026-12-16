@@ -75,7 +75,9 @@ class Machine(MachineStub):
         elif action in ("release", "stop"):
             self.state, self.drives = ("off" if action == "release" else "stopped"), ["off"] * 6
 
-    def motor_power(self, level: int):  # the crank rig never switches the motor supply (the power motor verb does): a call is a bug
+    def motor_power(
+        self, level: int
+    ):  # the crank rig never switches the motor supply (the power motor verb does): a call is a bug
         raise AssertionError("the crank-level rig does not switch the motor supply")
 
 
@@ -157,7 +159,9 @@ def test_a_move_reaches_its_theta_and_says_so():
     eng.start_move([0, 1], th=40.0, speed=7.0 / 15, epoch=0)
     tick(eng, 1000, dt=0.01)  # 10 s: the ramp (1.875 x its span / peak) is over
     assert eng.ramp_deg is None and eng.note.startswith("at 40")
-    assert np.allclose(eng.theta(np.degrees(m.q))[[0, 1]], 40.0, atol=0.05)  # the moved legs read the theta; the others hold
+    assert np.allclose(
+        eng.theta(np.degrees(m.q))[[0, 1]], 40.0, atol=0.05
+    )  # the moved legs read the theta; the others hold
 
 
 def test_a_leg_that_does_not_follow_is_braked_and_held():
@@ -300,9 +304,15 @@ def test_the_legs_verbs_on_each_rig():
     v = verbs.find({"type": "move"})
     assert v is not None and v.rigs == frozenset({verbs.CRANK, verbs.PLATFORM})  # one move row, typed by rig
     assert verbs.allowed(v, "real", verbs.CRANK) is None and verbs.allowed(v, "real", verbs.PLATFORM) is None
-    assert verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None  # both rigs set the current
-    assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/calrun/caltrim.py)
-    assert str(verbs.allowed(verbs.find({"type": "power", "action": "recover"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
+    assert (
+        verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None
+    )  # both rigs set the current
+    assert (
+        verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None
+    )  # an increment on either (host/calrun/caltrim.py)
+    assert str(verbs.allowed(verbs.find({"type": "power", "action": "recover"}), "real", verbs.PLATFORM)).startswith(
+        "not_on_rig"
+    )
 
 
 def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
@@ -343,7 +353,9 @@ def test_zero_sources_are_one_table_and_each_machine_names_what_it_takes():
     """#855: both machines' checks and their messages come from SOURCE_ON; both take manual and landing."""
     from host.calrun import calwrites
 
-    assert set(calwrites.ZERO_SOURCES) == set(calwrites.SOURCE_ON) and all(on and set(on) <= {"platform", "crank"} for on in calwrites.SOURCE_ON.values())
+    assert set(calwrites.ZERO_SOURCES) == set(calwrites.SOURCE_ON) and all(
+        on and set(on) <= {"platform", "crank"} for on in calwrites.SOURCE_ON.values()
+    )
     for machine, said in (("platform", "manual or landing"), ("crank", "manual or landing")):
         taken = [s for s in calwrites.ZERO_SOURCES if machine in calwrites.SOURCE_ON[s]]
         for source in taken:

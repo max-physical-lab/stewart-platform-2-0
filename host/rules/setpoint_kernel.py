@@ -55,7 +55,13 @@ SCRATCH = 30
 def pack(J, A, VA, V, room) -> np.ndarray:
     """A Local's arrays as the kernels read them."""
     return np.concatenate(
-        [np.ascontiguousarray(J).ravel(), np.ascontiguousarray(A).ravel(), np.ascontiguousarray(VA).ravel(), np.ascontiguousarray(V.T).ravel(), room]
+        [
+            np.ascontiguousarray(J).ravel(),
+            np.ascontiguousarray(A).ravel(),
+            np.ascontiguousarray(VA).ravel(),
+            np.ascontiguousarray(V.T).ravel(),
+            room,
+        ]
     )
 
 
@@ -65,7 +71,9 @@ def _fma_intrinsic(typingctx, x, y, z):
 
     def codegen(context, builder, signature, args):
         f64 = ir.DoubleType()
-        return builder.call(builder.module.declare_intrinsic("llvm.fma", [f64], ir.FunctionType(f64, [f64, f64, f64])), args)
+        return builder.call(
+            builder.module.declare_intrinsic("llvm.fma", [f64], ir.FunctionType(f64, [f64, f64, f64])), args
+        )
 
     return numba.float64(numba.float64, numba.float64, numba.float64), codegen
 
@@ -115,18 +123,75 @@ def _peak(P, y, a, pk, c):
     _gemv(P, VA0, a, c)
     m0 = m1 = m2 = m3 = m4 = m5 = 0.0
     for t in range(y.shape[0]):
-        s0, s1, s2, s3, s4, s5 = y[t, 0] * c[0], y[t, 1] * c[1], y[t, 2] * c[2], y[t, 3] * c[3], y[t, 4] * c[4], y[t, 5] * c[5]
-        r = abs(_fma(s5, P[VT0 + 30], _fma(s4, P[VT0 + 24], _fma(s3, P[VT0 + 18], _fma(s2, P[VT0 + 12], _fma(s1, P[VT0 + 6], s0 * P[VT0]))))))
+        s0, s1, s2, s3, s4, s5 = (
+            y[t, 0] * c[0],
+            y[t, 1] * c[1],
+            y[t, 2] * c[2],
+            y[t, 3] * c[3],
+            y[t, 4] * c[4],
+            y[t, 5] * c[5],
+        )
+        r = abs(
+            _fma(
+                s5,
+                P[VT0 + 30],
+                _fma(s4, P[VT0 + 24], _fma(s3, P[VT0 + 18], _fma(s2, P[VT0 + 12], _fma(s1, P[VT0 + 6], s0 * P[VT0])))),
+            )
+        )
         m0 = r if r > m0 else m0
-        r = abs(_fma(s5, P[VT0 + 31], _fma(s4, P[VT0 + 25], _fma(s3, P[VT0 + 19], _fma(s2, P[VT0 + 13], _fma(s1, P[VT0 + 7], s0 * P[VT0 + 1]))))))
+        r = abs(
+            _fma(
+                s5,
+                P[VT0 + 31],
+                _fma(
+                    s4, P[VT0 + 25], _fma(s3, P[VT0 + 19], _fma(s2, P[VT0 + 13], _fma(s1, P[VT0 + 7], s0 * P[VT0 + 1])))
+                ),
+            )
+        )
         m1 = r if r > m1 else m1
-        r = abs(_fma(s5, P[VT0 + 32], _fma(s4, P[VT0 + 26], _fma(s3, P[VT0 + 20], _fma(s2, P[VT0 + 14], _fma(s1, P[VT0 + 8], s0 * P[VT0 + 2]))))))
+        r = abs(
+            _fma(
+                s5,
+                P[VT0 + 32],
+                _fma(
+                    s4, P[VT0 + 26], _fma(s3, P[VT0 + 20], _fma(s2, P[VT0 + 14], _fma(s1, P[VT0 + 8], s0 * P[VT0 + 2])))
+                ),
+            )
+        )
         m2 = r if r > m2 else m2
-        r = abs(_fma(s5, P[VT0 + 33], _fma(s4, P[VT0 + 27], _fma(s3, P[VT0 + 21], _fma(s2, P[VT0 + 15], _fma(s1, P[VT0 + 9], s0 * P[VT0 + 3]))))))
+        r = abs(
+            _fma(
+                s5,
+                P[VT0 + 33],
+                _fma(
+                    s4, P[VT0 + 27], _fma(s3, P[VT0 + 21], _fma(s2, P[VT0 + 15], _fma(s1, P[VT0 + 9], s0 * P[VT0 + 3])))
+                ),
+            )
+        )
         m3 = r if r > m3 else m3
-        r = abs(_fma(s5, P[VT0 + 34], _fma(s4, P[VT0 + 28], _fma(s3, P[VT0 + 22], _fma(s2, P[VT0 + 16], _fma(s1, P[VT0 + 10], s0 * P[VT0 + 4]))))))
+        r = abs(
+            _fma(
+                s5,
+                P[VT0 + 34],
+                _fma(
+                    s4,
+                    P[VT0 + 28],
+                    _fma(s3, P[VT0 + 22], _fma(s2, P[VT0 + 16], _fma(s1, P[VT0 + 10], s0 * P[VT0 + 4]))),
+                ),
+            )
+        )
         m4 = r if r > m4 else m4
-        r = abs(_fma(s5, P[VT0 + 35], _fma(s4, P[VT0 + 29], _fma(s3, P[VT0 + 23], _fma(s2, P[VT0 + 17], _fma(s1, P[VT0 + 11], s0 * P[VT0 + 5]))))))
+        r = abs(
+            _fma(
+                s5,
+                P[VT0 + 35],
+                _fma(
+                    s4,
+                    P[VT0 + 29],
+                    _fma(s3, P[VT0 + 23], _fma(s2, P[VT0 + 17], _fma(s1, P[VT0 + 11], s0 * P[VT0 + 5]))),
+                ),
+            )
+        )
         m5 = r if r > m5 else m5
     for i, m in enumerate((m0, m1, m2, m3, m4, m5)):
         x = abs(pk[i])
@@ -232,5 +297,21 @@ def step(x, v, target, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking):
 def warm() -> None:
     """Compile (the first run on this tree) or load the kernels now, not on a session's first tick."""
     z = np.zeros(N)
-    step(z, z, z, np.zeros(PACK), np.zeros((1, N)), 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, np.empty(N), np.empty(N), np.empty(SCRATCH), False)
+    step(
+        z,
+        z,
+        z,
+        np.zeros(PACK),
+        np.zeros((1, N)),
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.0,
+        np.empty(N),
+        np.empty(N),
+        np.empty(SCRATCH),
+        False,
+    )
     is_still(z, z, z)

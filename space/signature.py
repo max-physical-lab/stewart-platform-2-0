@@ -26,19 +26,25 @@ def assets_signature(assets: Path = ASSETS) -> str:
     for f in files:
         if not f.exists():
             raise RuntimeError(f"no {f.parent.name}/{f.name}: run `npm run assets`")
-    if SLACK and not (Path(assets) / "collision.npz").exists():  # its meshes' key is part of the signature (space/limits.py slacked)
+    if (
+        SLACK and not (Path(assets) / "collision.npz").exists()
+    ):  # its meshes' key is part of the signature (space/limits.py slacked)
         raise RuntimeError(f"no {Path(assets).name}/collision.npz: run `npm run assets`")
     if SLACK:
         try:
             mesh_key(Path(assets))
-        except (
-            Exception
-        ) as e:  # any failure reading the key (empty, cut short, not a zip, a corrupt member: zlib, zipfile, numpy's header parse): a refusal, not a crash
-            if isinstance(e, ValueError) and "has no key" in str(e):  # built before keys were stored: mesh_key's own advice
+        except Exception as e:  # any failure reading the key (empty, cut short, not a zip, a corrupt member: zlib, zipfile, numpy's header parse): a refusal, not a crash
+            if isinstance(e, ValueError) and "has no key" in str(
+                e
+            ):  # built before keys were stored: mesh_key's own advice
                 raise RuntimeError(str(e)) from e
-            raise RuntimeError(f"{Path(assets).name}/collision.npz is unreadable ({e.__class__.__name__}): run `npm run assets`") from e
+            raise RuntimeError(
+                f"{Path(assets).name}/collision.npz is unreadable ({e.__class__.__name__}): run `npm run assets`"
+            ) from e
     code = (CLEAR, SLACK, SLACK_RULE, tuple(sorted(ERR.items())), SEARCH)
-    keyed = [f for f in (Path(assets) / "collision.npz",) if f.exists()]  # the meshes' key slacked reads (mesh_key): these assets' own
+    keyed = [
+        f for f in (Path(assets) / "collision.npz",) if f.exists()
+    ]  # the meshes' key slacked reads (mesh_key): these assets' own
     stamp = (code, tuple((s.st_mtime_ns, s.st_size) for s in (f.stat() for f in files + keyed)))
     key = Path(assets).resolve()
     hit = _cache.get(key)

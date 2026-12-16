@@ -28,7 +28,11 @@ from host.link.fwcfg import QOK_ALL  # the firmware's qok mask (fwcfg is stdlib 
 # The one-sample band (5.625, 10.53) is not honest to use: leg 0 crept 3.56 deg over ~135 s with no read, and that creep is unbounded here.
 # Decision: keep 0.25 (T = 5.625 deg). A refusal sends the user to the board. The gravity-rest pick is a tie-breaker only (#907).
 AMBIGUOUS = 0.25  # of a turn: beyond it the two nearest whole turns are almost equally far and a wrong pick is a whole-turn error
-MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = 0.25, 2.0, math.radians(0.05)  # a write needs a read this fresh, <= 0.5 Hz, and a q that moved this much
+MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = (
+    0.25,
+    2.0,
+    math.radians(0.05),
+)  # a write needs a read this fresh, <= 0.5 Hz, and a q that moved this much
 
 
 class Frame(TypedDict):
@@ -44,7 +48,9 @@ class Verdict:
     kind: str  # ok | flipped | ambiguous | no_data
     k: int = 0  # whole turns q is away from last_q (flipped only)
     delta: float = math.nan  # q - last_q, rad
-    truth: float | None = None  # flipped only: q - k turns, the pose continuity says this leg is at (an offer, never applied here)
+    truth: float | None = (
+        None  # flipped only: q - k turns, the pose continuity says this leg is at (an offer, never applied here)
+    )
 
     @property
     def holds(self) -> bool:
@@ -104,7 +110,13 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
         q, fr = tuple(float(x) for x in d["q_rad"]), d["frame"]
-        if d["v"] != 1 or not q or not all(map(math.isfinite, q)) or not _is_mapping(fr) or not {"sign", "turns"} <= fr.keys():
+        if (
+            d["v"] != 1
+            or not q
+            or not all(map(math.isfinite, q))
+            or not _is_mapping(fr)
+            or not {"sign", "turns"} <= fr.keys()
+        ):
             return None
         # sign/turns are not type-checked: they enter only through len() and == against the caller's frame (a non-int entry
         # fails it; 1.0 and True equal 1, the same value), and the one unframed reader has no caller in the host
@@ -113,15 +125,26 @@ def read_last_pose(path: str, frame: Frame | None = None) -> LastPose | None:
         if frame is not None and (fr["sign"], fr["turns"]) != (list(frame["sign"]), list(frame["turns"])):
             return None
         doubt = tuple(int(i) for i in d.get("doubt", ()))
-        return LastPose(q, Frame(sign=fr["sign"], turns=fr["turns"], cal_rev=fr.get("cal_rev")), int(d["seq"]), float(d["t"]), d.get("rest") is True, doubt)
+        return LastPose(
+            q,
+            Frame(sign=fr["sign"], turns=fr["turns"], cal_rev=fr.get("cal_rev")),
+            int(d["seq"]),
+            float(d["t"]),
+            d.get("rest") is True,
+            doubt,
+        )
     except (OSError, ValueError, KeyError, TypeError, OverflowError):  # (OverflowError: int(inf), a "seq" of 1e400)
         return None
 
 
-def write_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float, rest: bool = False, doubt: Sequence[int] = ()) -> None:
+def write_last_pose(
+    path: str, q: Sequence[float], frame: Frame, seq: int, t: float, rest: bool = False, doubt: Sequence[int] = ()
+) -> None:
     """Durable through core/durable.py: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
     A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN."""
-    rec = {"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q], "rest": rest} | ({"doubt": list(doubt)} if doubt else {})
+    rec = {"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q], "rest": rest} | (
+        {"doubt": list(doubt)} if doubt else {}
+    )
     body = json.dumps(rec, separators=(",", ":"), allow_nan=False)
     durable.replace_file(Path(path), body.encode("utf-8"))
 
@@ -130,16 +153,30 @@ def reference_ok(last: LastPose | None, q: Sequence[float], turn: float, *, hold
     """The periodic write may replace the reference only when it is good: the file was read (`last`, by `read_last_pose` with the live frame,
     so the frame matches), every leg of q is in the same whole turn as it (classify ok), and no continuity hold is pending. A missing or
     unreadable file is never seeded from here (that is `seed_last_pose`, at a rezero commit); a flipped q while held is never written."""
-    return last is not None and not last.doubt and not hold_pending and all(v.kind == "ok" for v in classify(last.q, q, turn))
+    return (
+        last is not None
+        and not last.doubt
+        and not hold_pending
+        and all(v.kind == "ok" for v in classify(last.q, q, turn))
+    )
 
 
 def may_write(*, linked: bool, state: str, qok: int, q: Sequence[float], age_s: float, reference_ok: bool) -> bool:
     """Every condition at once; never from a fault or a silence (q may be false then and would overwrite the one good reference), and never
     over a reference that is missing or that q disagrees with (`reference_ok`)."""
-    return reference_ok and linked and state != "fault" and qok == QOK_ALL and age_s <= MAX_AGE_S and all(math.isfinite(x) for x in q)
+    return (
+        reference_ok
+        and linked
+        and state != "fault"
+        and qok == QOK_ALL
+        and age_s <= MAX_AGE_S
+        and all(math.isfinite(x) for x in q)
+    )
 
 
-def seed_last_pose(path: str, q: Sequence[float], frame: Frame, seq: int, t: float, *, qok: int, doubt: Sequence[int] = ()) -> None:
+def seed_last_pose(
+    path: str, q: Sequence[float], frame: Frame, seq: int, t: float, *, qok: int, doubt: Sequence[int] = ()
+) -> None:
     """The only way a reference starts (or is replaced against a disagreeing one): at a rezero commit (`calrun.zero.apply`, an ORIGIN the
     operator confirmed), with every leg's angle known. Not from the periodic path (`may_write` needs `reference_ok`)."""
     if qok != QOK_ALL or not all(math.isfinite(x) for x in q):

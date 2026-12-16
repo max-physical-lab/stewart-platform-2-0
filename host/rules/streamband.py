@@ -31,7 +31,9 @@ OMEGA_MAX = H_MAX * HOST_HZ  # rad/s: 400
 
 def check(omega) -> float:
     """omega as a float within [OMEGA_MIN, OMEGA_MAX] (rad/s); ValueError otherwise (the verb row's bound, checked again where it is used)."""
-    if isinstance(omega, bool) or not isinstance(omega, (int, float)):  # (a bool or a string is no bandwidth, as the verb row's num says)
+    if isinstance(omega, bool) or not isinstance(
+        omega, (int, float)
+    ):  # (a bool or a string is no bandwidth, as the verb row's num says)
         raise ValueError(f"stream: omega is a number (rad/s), not {omega!r}")
     w = float(omega)
     if not (math.isfinite(w) and OMEGA_MIN <= w <= OMEGA_MAX):

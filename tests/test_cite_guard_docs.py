@@ -17,7 +17,9 @@ def _index() -> Index:
 
 
 def test_a_backticked_doc_path_that_is_gone_is_flagged() -> None:
-    assert stale_in([("docs/a.md", "see `host/cal/marker.py` and `host/sense/marker.py`\n")], _index()) == ["docs/a.md:1 -> host/cal/marker.py"]
+    assert stale_in([("docs/a.md", "see `host/cal/marker.py` and `host/sense/marker.py`\n")], _index()) == [
+        "docs/a.md:1 -> host/cal/marker.py"
+    ]
 
 
 def test_a_doc_path_resolves_from_the_root_the_citing_dir_or_the_hwc_package() -> None:
@@ -42,5 +44,7 @@ def test_a_member_its_class_lost_is_flagged() -> None:
     classes = Classes([("m.py", code)])
     gone = "`Base._run`, `Sub._run(x)`\n"
     assert stale_symbols([("d.md", gone)], classes) == ["d.md:1 -> Base._run", "d.md:1 -> Sub._run"]
-    kept = "`Sub.run`, `Sub.halt`, `Sub.rate`; an outside base `Far.join`; an outside class `Queue.put`; prose Base._run\n"
+    kept = (
+        "`Sub.run`, `Sub.halt`, `Sub.rate`; an outside base `Far.join`; an outside class `Queue.put`; prose Base._run\n"
+    )
     assert stale_symbols([("d.md", kept)], classes) == []

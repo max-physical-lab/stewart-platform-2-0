@@ -35,7 +35,9 @@ async def _built(port: int, proc) -> None:
                 continue
             async with ws:
                 msg = await asyncio.wait_for(ws.receive(), 180)
-                assert msg.type == WSMsgType.TEXT, f"the server answered the first page with {msg.type.name} {msg.data} {msg.extra}"
+                assert msg.type == WSMsgType.TEXT, (
+                    f"the server answered the first page with {msg.type.name} {msg.data} {msg.extra}"
+                )
                 got = json.loads(msg.data)
                 assert got["type"] == "hello", f"the first message was not a hello: {got}"
                 return

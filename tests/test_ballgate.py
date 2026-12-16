@@ -5,7 +5,20 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from control.ballgate import AIR_MM, GAP_S, HOLD_S, MOVED_PX, NUDGE_MM, NUDGE_S, STILL_S, SUNK_MM, V_MAX, BallGate, BallSize, Nudge
+from control.ballgate import (
+    AIR_MM,
+    GAP_S,
+    HOLD_S,
+    MOVED_PX,
+    NUDGE_MM,
+    NUDGE_S,
+    STILL_S,
+    SUNK_MM,
+    V_MAX,
+    BallGate,
+    BallSize,
+    Nudge,
+)
 from host.session.modes import Balance
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
@@ -78,7 +91,9 @@ def test_a_round_thing_that_never_moves_is_no_new_ball():
 
 def test_a_size_that_will_not_hold_still_is_no_ball():
     size = BallSize(33.5)
-    got = [size.radius(i * DT, (600.0 + i, 400.0), 14.0 + 0.15 * i) for i in range(100)]  # growing: something coming down
+    got = [
+        size.radius(i * DT, (600.0 + i, 400.0), 14.0 + 0.15 * i) for i in range(100)
+    ]  # growing: something coming down
     assert got[-1] == 33.5
 
 
@@ -124,7 +139,9 @@ def test_the_plate_goes_out_and_back_once_for_a_still_outline():
 
 
 @pytest.mark.parametrize("on_plate", [True, False], ids=["a ball at rest", "a thing of the room"])
-def test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_of_the_room_does_not(rig_json, on_plate):
+def test_a_still_ping_pong_ball_under_a_tennis_balance_shows_itself_and_a_thing_of_the_room_does_not(
+    rig_json, on_plate
+):
     cam, tennis, r = Camera(rig_json), BALLS["tennis"], BALLS["pingpong"].radius_mm
     R, home = np.eye(3), np.array([0.0, 0, 30, 0, 0, 0])
     bal = Balance(lambda t, est: np.zeros(6), tennis.k, tennis.radius_mm, cam, base=home)

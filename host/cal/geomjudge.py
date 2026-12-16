@@ -38,7 +38,9 @@ class GeomModel:
         if doc.get("stickers") is not None:
             try:
                 self.stickers = GS.stickers(doc, rig)
-            except ValueError as e:  # (a map for another print: the board still judges, the refusal says why the stickers do not)
+            except (
+                ValueError
+            ) as e:  # (a map for another print: the board still judges, the refusal says why the stickers do not)
                 self.stickers_why = str(e)
         self.ik = GS.ik(doc, rig)
         self.home = home_pose()
@@ -47,7 +49,9 @@ class GeomModel:
     def from_store(cls, doc: dict, rig: dict) -> GeomModel:
         return cls(doc, rig)
 
-    def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, sids=(), spx=()) -> tuple[np.ndarray, float]:
+    def crank_error(
+        self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, sids=(), spx=()
+    ) -> tuple[np.ndarray, float]:
         """(e deg (6,): the camera-implied crank less the encoders', rms px of the residual at the camera's pose, in the model camera)."""
         e, rms, _ = self.judge(q, ids, px_raw, sids, spx)
         return e, rms
@@ -71,9 +75,13 @@ class GeomModel:
             vb, p = self.stickers
             return vb, p, BoardObs(np.asarray(sids, int), np.asarray(spx, float).reshape(-1, 2))
         why = "" if self.stickers is not None else f"; the stickers place nothing: {self.stickers_why}"
-        raise NotPlaceable(f"{len(ids)} board corners, {len(sids)} sticker corners: a still is judged on {MIN_IDS} or more of one{why}")
+        raise NotPlaceable(
+            f"{len(ids)} board corners, {len(sids)} sticker corners: a still is judged on {MIN_IDS} or more of one{why}"
+        )
 
-    def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, sids=(), spx=()) -> tuple[np.ndarray, float, np.ndarray]:
+    def judge(
+        self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, sids=(), spx=()
+    ) -> tuple[np.ndarray, float, np.ndarray]:
         """crank_error, and the plate's pose (mm, deg) the same estimate gives (host/sense/board.py VisionBoard.estimate: one estimator)."""
         vb, p, obs = self.target(ids, px_raw, sids, spx)
         q = np.asarray(q, float)
@@ -100,7 +108,9 @@ class GeomModel:
         """The pose estimate's starts, in order (the module): the reads' FK when it has a pose, home, None (a PnP from nothing)."""
         if np.isfinite(q).all():  # (a leg with no read: the camera alone places the plate)
             try:
-                yield self.ik.forward(q, guess=self.home)  # (the identified IK reads encoder angles: kin/mech.py identified)
+                yield self.ik.forward(
+                    q, guess=self.home
+                )  # (the identified IK reads encoder angles: kin/mech.py identified)
             except ValueError:  # (no pose fits these reads: legs a turn off)
                 pass
         yield self.home

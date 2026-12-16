@@ -52,7 +52,9 @@ def test_a_stop_is_admitted_within_50_ms_while_the_trim_writes(tmp_path, cal_fil
 
     slow_save["hook"] = during_write
     r = verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)
-    assert not r["ok"] and "Stop" in r["msg"], r  # (the Stop came during the write: the trim is voided and its write undone, #264)
+    assert not r["ok"] and "Stop" in r["msg"], (
+        r
+    )  # (the Stop came during the write: the trim is voided and its write undone, #264)
     assert waited, "the Stop's admission was never tried during the write"
     assert waited[0] < 0.05, f"the Stop's admission waited {waited[0]:.3f} s for the trim's file write"
     stops.give_token()
@@ -82,10 +84,14 @@ def test_a_stop_admitted_during_the_write_voids_the_trim_and_undoes_its_write(tm
     assert slow_save["calls"] == 2, "the trim's write and its undo: exactly one of each"
     assert file_of(cal_file)["zero"] == zero_file_before, "the file's zero is not the pre-trim value bit for bit"
     assert np.array_equal(e.zero_deg, zero_mem_before), "the memory zero moved although the trim was voided"
-    assert np.allclose(file_of(cal_file)["zero"], np.radians(e.zero_deg), atol=1e-9), "the file (radians) and the memory (degrees) zero disagree"
+    assert np.allclose(file_of(cal_file)["zero"], np.radians(e.zero_deg), atol=1e-9), (
+        "the file (radians) and the memory (degrees) zero disagree"
+    )
     assert e.s.calib.rev == file_of(cal_file)["rev"], "the session's calibration rev does not follow the file"
     stops.give_token()
-    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"], "a trim after the Stop's token is given back conflicts with the file"
+    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"], (
+        "a trim after the Stop's token is given back conflicts with the file"
+    )
 
 
 def test_a_crank_trim_voided_by_a_stop_before_it_writes_refuses_with_no_write(tmp_path, cal_file, slow_save):
@@ -123,7 +129,7 @@ def test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file(ca
         pass
     caltrim.flush()
     now_mem = None if s.host.cal is None else np.array(s.host.cal, float)
-    assert (before_mem is None and now_mem is None) or (before_mem is not None and now_mem is not None and np.array_equal(now_mem, before_mem)), (
-        "a voided increment changed the running zero"
-    )
+    assert (before_mem is None and now_mem is None) or (
+        before_mem is not None and now_mem is not None and np.array_equal(now_mem, before_mem)
+    ), "a voided increment changed the running zero"
     assert json.loads(cal_file.read_text())["zero"] == before_file, "a voided increment reached the file"

@@ -116,7 +116,9 @@ def _stores(monkeypatch) -> list:
         return doc
 
     monkeypatch.setattr(calcurrent.calibio, "store_write", store_write)
-    monkeypatch.setattr(calcurrent.calibio, "adopt", lambda base, doc, zero: replace(base, current_ma=tuple(doc["current_ma"])))
+    monkeypatch.setattr(
+        calcurrent.calibio, "adopt", lambda base, doc, zero: replace(base, current_ma=tuple(doc["current_ma"]))
+    )
     return wrote
 
 
@@ -149,5 +151,15 @@ def test_cal_status_says_what_the_drives_are_booted_with(monkeypatch):
     monkeypatch.setattr(calhandlers.calreads, "read", lambda msg, kind=None: {"rev": 1, "current_ma": list(FILE)})
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda live, page, msg, data: said.append(data))
     calhandlers.read(live, 1, {"type": "cal", "action": "status"})
-    applied = calhandlers.calreads.applied_view(1, live.session.applied.rev)  # (status also says which rev the session applied)
-    assert said == [{"rev": 1, "current_ma": list(FILE), "current_live_ma": [800] * 6, **applied, "board": visioncal.board_view(live)}]
+    applied = calhandlers.calreads.applied_view(
+        1, live.session.applied.rev
+    )  # (status also says which rev the session applied)
+    assert said == [
+        {
+            "rev": 1,
+            "current_ma": list(FILE),
+            "current_live_ma": [800] * 6,
+            **applied,
+            "board": visioncal.board_view(live),
+        }
+    ]

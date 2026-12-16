@@ -36,4 +36,8 @@ def ball_block(p) -> dict | None:
         return None
     jt = p.m.joint("ball")
     j, v = jt.qposadr[0], jt.dofadr[0]
-    return {"pos": (p.d.qpos[j : j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3 : j + 7].tolist(), "vel": (p.d.qvel[v : v + 3] * 1e3).tolist()}
+    return {
+        "pos": (p.d.qpos[j : j + 3] * 1e3).tolist(),
+        "quat": p.d.qpos[j + 3 : j + 7].tolist(),
+        "vel": (p.d.qvel[v : v + 3] * 1e3).tolist(),
+    }

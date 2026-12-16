@@ -11,7 +11,9 @@ from control.ctlkernel import tilt_pose as kernel_pose
 from core.units import G_MM
 from kin import tilt as cone
 
-TOL = 1e-9  # mm and deg: rounding only (the maps differ by an ulp or two); a changed convention or sign is orders larger
+TOL = (
+    1e-9  # mm and deg: rounding only (the maps differ by an ulp or two); a changed convention or sign is orders larger
+)
 PIVOT = np.array([0.0, 0.0, 120.0])  # mm: any point on the plate's axis
 
 

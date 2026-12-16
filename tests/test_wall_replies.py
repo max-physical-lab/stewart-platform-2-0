@@ -33,5 +33,7 @@ def test_no_second_decoder_of_the_wall_tuples():
     for rel in ("host/served/realwall.py",):
         src = (ROOT / rel).read_text()
         assert "the wall (" not in src, f"{rel} words the wall's error itself: use host/safety/guard.py wire_of"
-        assert not re.search(r"msg\[0\]\s*==\s*\"(ranges|error)\"", src), f"{rel} decodes the wall's tuples: use Safety.drain"
+        assert not re.search(r"msg\[0\]\s*==\s*\"(ranges|error)\"", src), (
+            f"{rel} decodes the wall's tuples: use Safety.drain"
+        )
         assert ".drain()" in src

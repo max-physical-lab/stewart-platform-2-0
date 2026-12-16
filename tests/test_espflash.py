@@ -52,8 +52,21 @@ class _Esp:
 
     def __init__(self, link, drop=(), full=0, boots=True, deaf=0.0, outage=0):
         self.link, self.drop, self.full, self.boots, self.deaf = link, set(drop), full, boots, deaf
-        self.deaf_until, self.lost, self.outage, self.puts = -1.0, 0, outage, 0  # deaf: s a sector write keeps its UART from reading (lines then are lost)
-        self.got, self.want, self.buf, self.md5, self.active, self.flashed, self.lines = 0, 0, bytearray(), "", False, None, 0
+        self.deaf_until, self.lost, self.outage, self.puts = (
+            -1.0,
+            0,
+            outage,
+            0,
+        )  # deaf: s a sector write keeps its UART from reading (lines then are lost)
+        self.got, self.want, self.buf, self.md5, self.active, self.flashed, self.lines = (
+            0,
+            0,
+            bytearray(),
+            "",
+            False,
+            None,
+            0,
+        )
         self.running = b"\x00\x00\x00\x00"
 
     def say(self, text: str):
@@ -65,9 +78,13 @@ class _Esp:
             self.full -= 1
             raise realesp.Full("esp: the ESP link's transmit buffer is full")
         self.puts += 1
-        if self.outage and text.startswith("D") and self.puts > 40:  # (the link lost mid-update for `outage` data lines: not carried)
+        if (
+            self.outage and text.startswith("D") and self.puts > 40
+        ):  # (the link lost mid-update for `outage` data lines: not carried)
             self.outage -= 1
-            raise realesp.NotSent("esp: not sent (no reply to command 1 (the G474 applied none of our last 22 TARGETs))")
+            raise realesp.NotSent(
+                "esp: not sent (no reply to command 1 (the G474 applied none of our last 22 TARGETs))"
+            )
         if text.startswith("D"):
             self.data(int(text[1:7], 16), base64.b64decode(text[7:]))
         elif text.startswith("ota begin"):
@@ -78,14 +95,18 @@ class _Esp:
             self.say(getattr(self, "on_" + text.replace(" ", "_"), lambda: "?")())
 
     def data(self, off: int, data: bytes):
-        if off in self.drop or self.link.clock.now() < self.deaf_until:  # (lost on the way, or while the flash is written: no answer)
+        if (
+            off in self.drop or self.link.clock.now() < self.deaf_until
+        ):  # (lost on the way, or while the flash is written: no answer)
             self.drop.discard(off)
             self.lost += 1
             return
         if off == self.got:
             self.buf += data
             self.got += len(data)
-            if self.deaf and self.got // espflash.SECTOR > (self.got - len(data)) // espflash.SECTOR:  # its K once the write is done
+            if (
+                self.deaf and self.got // espflash.SECTOR > (self.got - len(data)) // espflash.SECTOR
+            ):  # its K once the write is done
                 self.deaf_until, k = self.link.clock.now() + self.deaf, f"K{self.got:06x}"
                 self.link.clock.due.append((self.deaf_until, lambda: self.say(k)))
                 return

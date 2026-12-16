@@ -83,7 +83,10 @@ def describe(p: Part, entry: dict) -> dict:
         "cad_path": list(p.path),  # the part's own (a replaced hub)
         "volume": round(p.solid.volume, 1),
         "centroid": [round(c.X, 2), round(c.Y, 2), round(c.Z, 2)],
-        "bbox": [[round(v, 2) for v in (bb.min.X, bb.min.Y, bb.min.Z)], [round(v, 2) for v in (bb.max.X, bb.max.Y, bb.max.Z)]],
+        "bbox": [
+            [round(v, 2) for v in (bb.min.X, bb.min.Y, bb.min.Z)],
+            [round(v, 2) for v in (bb.max.X, bb.max.Y, bb.max.Z)],
+        ],
     }
 
 
@@ -108,7 +111,9 @@ def assemble(step: Path = DEFAULT_STEP) -> tuple:
         names = cad_catalog["parts"]
         if not any(e["name"] == "platform/moving_plate" for e in names.values()):
             raise ValueError("plate design given but the CAD has no platform/moving_plate")
-        parts = [design_plate(p, design, bolted) if names[p.id]["name"] == "platform/moving_plate" else p for p in parts]
+        parts = [
+            design_plate(p, design, bolted) if names[p.id]["name"] == "platform/moving_plate" else p for p in parts
+        ]
     catalog = build_catalog(parts)
     gear = None
     if GEARBOX_STEP.exists():
@@ -131,7 +136,9 @@ def assemble(step: Path = DEFAULT_STEP) -> tuple:
             raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
         if hub is not None:  # the built hub carries the extension: the design's e is the study's, not the machine's
             parts, e, at = seat_hub(parts, catalog, hub)
-            print(f"{ARM_STEP.name}: crank hub seated flush on the output pulley ({at:+.3f} mm along A in the file), e {e:+.4f} mm")
+            print(
+                f"{ARM_STEP.name}: crank hub seated flush on the output pulley ({at:+.3f} mm along A in the file), e {e:+.4f} mm"
+            )
         else:
             parts = extend(parts, catalog, e, gear["output_hub_r"])
     crank_len, crank_rest = crank.load(HARDWARE)
@@ -145,13 +152,28 @@ def assemble(step: Path = DEFAULT_STEP) -> tuple:
 
 def _inputs(step: Path) -> list[Path]:
     """The files a build reads: its provenance record's inputs, and its cache signature's."""
-    return [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS, imu.STEP]
+    return [
+        step,
+        *ACCESSORIES.values(),
+        PLATE_DESIGN,
+        GEARBOX_STEP,
+        ARM_STEP,
+        HARDWARE,
+        bearings.STEP,
+        MATERIALS,
+        imu.STEP,
+    ]
 
 
 def _signature(step: Path) -> list:
     """What the built files are a function of, for the machine's product cache (source/kept.py): the inputs, the build's code and
     the locked libraries. Stricter than the judge's terms: any edit of the code builds again."""
-    return [build_terms(), provenance.digests(_inputs(step)), provenance.code(["twin/build.py"]), provenance.digests([ROOT / "uv.lock"])]
+    return [
+        build_terms(),
+        provenance.digests(_inputs(step)),
+        provenance.code(["twin/build.py"]),
+        provenance.digests([ROOT / "uv.lock"]),
+    ]
 
 
 def _produce(step: Path, stage: Path, plate_out: Path) -> None:
@@ -164,7 +186,9 @@ def _produce(step: Path, stage: Path, plate_out: Path) -> None:
     coll_job = ThreadPoolExecutor(1)
     coll_fut = coll_job.submit(collision_arrays, detached(colliding(parts, catalog)))
     rig = build_rig(parts, catalog)
-    rig["imu"] = imu.section(rig)  # the plate IMU's place from cad/imu.step: the runtime's lever arm (host/sense/imumount.py lever)
+    rig["imu"] = imu.section(
+        rig
+    )  # the plate IMU's place from cad/imu.step: the runtime's lever arm (host/sense/imumount.py lever)
     plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
     plate_profile = profile(plate.solid)  # also refuses a plate a cutting drawing cannot describe
     rig["platform"]["pairs"] = pairs
@@ -215,7 +239,9 @@ def main(argv: list[str]) -> None:
             else:  # no design: a plate STEP/drawing left from one would be stale
                 dest.unlink(missing_ok=True)
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog JSON
-    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], _inputs(step), build_terms())  # plant/plant.py checks it
+    provenance.record(
+        "build", "twin.build", "npm run build", ["twin/build.py"], _inputs(step), build_terms()
+    )  # plant/plant.py checks it
     print(f"-> {ASSETS}, {time.time() - t0:.1f}s")
 
 

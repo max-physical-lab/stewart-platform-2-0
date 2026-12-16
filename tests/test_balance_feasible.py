@@ -65,9 +65,13 @@ def test_the_bound_law_spends_the_crank_whole_and_nothing_else_caps_it(setup):
     p, _, _, _, tm, b, L = setup
     assert b.cone == tm == p.tilt_cap and tm > 20  # (golf: 23.6°; the law capped itself at 12° until 12-14)
     assert b.omega == L.omega and b.w_cap == L.w_cap == L.rate[-1]
-    assert np.all(np.diff(L.rate) <= 0) and L.rate[0] > 1.2 * L.rate[-1]  # (the crank has more room near level: read where the plate is)
+    assert (
+        np.all(np.diff(L.rate) <= 0) and L.rate[0] > 1.2 * L.rate[-1]
+    )  # (the crank has more room near level: read where the plate is)
     assert L.H * L.w_cap**2 + L.J * 4 * L.omega * L.w_cap == pytest.approx(L.budget, rel=1e-9)  # the edge: spent whole
-    assert b.rate_at(0.0, 0.0) == L.rate[1] and b.rate_at(b.a_cap, 0.0) == L.rate[-1]  # (one ring out: never above the disk that holds it)
+    assert (
+        b.rate_at(0.0, 0.0) == L.rate[1] and b.rate_at(b.a_cap, 0.0) == L.rate[-1]
+    )  # (one ring out: never above the disk that holds it)
     with pytest.raises(ValueError, match="share"):
         crank_limits(None, p.home, b.c, b.k, tm, 1.0, A_PLAN, 937.5)
 
@@ -92,7 +96,9 @@ def _law_worst(setup, spec: ControlSpec, shape: tuple[float, float] | None = Non
             law.shape(*shape)
         t, frame, est, ts, qs, gone = 0.0, 0.0, None, [], [], 0.0
         for _n in range(2400):
-            t += float(rng.choice([0.0012, 0.0013, 0.0025, 0.00025, 0.03, 0.12], p=[0.445, 0.445, 0.05, 0.05, 0.007, 0.003]))
+            t += float(
+                rng.choice([0.0012, 0.0013, 0.0025, 0.00025, 0.03, 0.12], p=[0.445, 0.445, 0.05, 0.05, 0.007, 0.003])
+            )
             if est is None or t >= frame:
                 frame = t + 1 / 120
                 far = rng.random() < 0.05

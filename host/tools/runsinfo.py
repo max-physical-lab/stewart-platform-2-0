@@ -23,6 +23,8 @@ def catalogue(kind: str) -> dict:
 
 def handler(kind: str) -> Callable[[web.Request], Awaitable[web.Response]]:
     async def serve(_request: web.Request) -> web.Response:
-        return web.json_response(await asyncio.to_thread(catalogue, kind))  # (a folder's worth of small files: not on the event loop)
+        return web.json_response(
+            await asyncio.to_thread(catalogue, kind)
+        )  # (a folder's worth of small files: not on the event loop)
 
     return serve

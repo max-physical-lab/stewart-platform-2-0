@@ -78,7 +78,11 @@ def test_a_deploy_build_takes_a_kept_search_the_judge_accepts_and_a_developers_r
     monkeypatch.setenv("SP2_KEPT_BY_JUDGE", "1")
     code[0] = "edited again"
     space_stage()
-    assert len(searched) == 2 and tasks.read_text() == "[]" and json.loads((assets / "motion_space.json").read_text())["signature"] == "S"
+    assert (
+        len(searched) == 2
+        and tasks.read_text() == "[]"
+        and json.loads((assets / "motion_space.json").read_text())["signature"] == "S"
+    )
     judge[0] = "T"  # another rig or SEARCH: nothing kept is accepted
     space_stage()
     assert len(searched) == 3

@@ -87,7 +87,9 @@ def step(eng: RecoverEngine, st: Status) -> None:
     if now - last < RETRY:
         return
     eng.recovering = (t0, now)
-    if st.state != "off" or held(st):  # (first: a driven leg is rebooted only once it is let go; the release is taken over legs of unknown height too)
+    if st.state != "off" or held(
+        st
+    ):  # (first: a driven leg is rebooted only once it is let go; the release is taken over legs of unknown height too)
         try:
             eng.m.power("release")
         except Exception as e:  # noqa: BLE001 logged; the next rung sends it again

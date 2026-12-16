@@ -55,7 +55,9 @@ def test_a_mis_leveled_home_is_tilted_and_reads_home():
     m.boot().calibrate_host(host)
     Runner(host, m).advance(p.t + 0.3)
     assert p.pose()[3:5] == pytest.approx([1.5, -1.0], abs=0.01)
-    assert np.abs(host.measured()).max() < 0.1  # the encoders see home (z: the P droop, 0.081 mm measured 12-01; the rest ≤ 0.001)
+    assert (
+        np.abs(host.measured()).max() < 0.1
+    )  # the encoders see home (z: the P droop, 0.081 mm measured 12-01; the rest ≤ 0.001)
 
 
 def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
@@ -100,7 +102,9 @@ def test_a_held_pose_is_solved_once_and_every_change_is_solved_again(rig_json, m
     m = CMachine(None)
     calls = []
     reach = host.ik.reach
-    monkeypatch.setattr(host.ik, "reach", lambda pose, prev=None, branch=None: calls.append(pose.copy()) or reach(pose, prev, branch))
+    monkeypatch.setattr(
+        host.ik, "reach", lambda pose, prev=None, branch=None: calls.append(pose.copy()) or reach(pose, prev, branch)
+    )
     host.mode = Hold([0, 0, 10, 0, 0, 0])
     qs = [host.tick(k * 1e-3, m.status()) for k in range(4)]
     assert len(calls) == 1 and all(np.array_equal(q, qs[0]) for q in qs)

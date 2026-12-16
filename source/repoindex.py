@@ -22,7 +22,9 @@ class Index:
         self.all, self.names = set(fileset), {}
         for f in self.all:
             self.names.setdefault(PurePosixPath(f).name, set()).add(f)
-        self.own = {f.split("/")[0].removesuffix(".py") for f in self.all} | set(sys.stdlib_module_names)  # not a dependency
+        self.own = {f.split("/")[0].removesuffix(".py") for f in self.all} | set(
+            sys.stdlib_module_names
+        )  # not a dependency
 
     def module(self, dotted: str) -> set[str]:
         base = dotted.replace(".", "/")

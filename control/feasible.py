@@ -39,7 +39,9 @@ from core.units import G_MM
 RINGS = 12  # radii of a, 0 … a_cap
 SPOKES = 48  # directions of a
 H_REL = 1e-3  # the central differences' step, × a_cap (mm/s²)
-STENCIL = np.array([(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (1, 1), (1, -1), (-1, 1), (-1, -1)], float)  # in steps of h
+STENCIL = np.array(
+    [(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1), (1, 1), (1, -1), (-1, 1), (-1, -1)], float
+)  # in steps of h
 
 
 @dataclass(frozen=True)
@@ -106,7 +108,9 @@ def crank_limits(ik, base, c, k: float, cone: float, share: float, budget: float
     # per leg the symmetric 2×2's spectral norm: |mean| + sqrt(((hxx − hyy)/2)² + hxy²)
     H = (np.abs((hxx + hyy) / 2) + np.sqrt(((hxx - hyy) / 2) ** 2 + hxy**2)).max(axis=2)
     mJ, mH = _margin(J), _margin(H)
-    Jd = np.maximum.accumulate(J.max(axis=1)) * (1 + mJ)  # per disk |a| ≤ r[j]: the largest over its rings (margin included)
+    Jd = np.maximum.accumulate(J.max(axis=1)) * (
+        1 + mJ
+    )  # per disk |a| ≤ r[j]: the largest over its rings (margin included)
     Hd = np.maximum.accumulate(H.max(axis=1)) * (1 + mH)
     j0 = min(1, RINGS)  # (level: the disk out to the first ring)
     r0 = min(math.sqrt(share * budget / Hd[j0]), v_max / Jd[j0])

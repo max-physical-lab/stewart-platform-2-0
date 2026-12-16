@@ -94,7 +94,9 @@ def twin_host(rig: dict):
     host = Host(rig)
     try:
         ident = geomsim.load(rig)
-    except ValueError:  # (a file of another rig: the hub refuses to start on it; a tape already recorded is not lost to it)
+    except (
+        ValueError
+    ):  # (a file of another rig: the hub refuses to start on it; a tape already recorded is not lost to it)
         return host, "cad"
     if ident is None:
         return host, "cad"
@@ -123,10 +125,22 @@ def virtual_frames(run: RunLog, rig: dict | None = None, store: Path | None = No
     rig = rig_of() if rig is None else rig
     cam = VirtualCamera(rig, _store(store))
     host, legs = twin_host(rig)
-    when = run.frame_truth_t if len(run.frame_truth_t) == len(run.frame_t) else run.frame_t  # (the exposure, else the arrival)
+    when = (
+        run.frame_truth_t if len(run.frame_truth_t) == len(run.frame_t) else run.frame_t
+    )  # (the exposure, else the arrival)
     poses = plate_poses(run, host, np.asarray(when, float)) if len(run.frame_t) else []
-    px = [(np.round(cam.pixels(p), PX_DIGITS) if p is not None else None) if old is None else old for p, old in zip(poses, run.frame_px, strict=True)]
-    meta = {"source": "simulated", "model": cam.model, "legs": legs, "px_digits": PX_DIGITS, "corners": int(cam.usable.sum()), "frames": len(run.frame_t)}
+    px = [
+        (np.round(cam.pixels(p), PX_DIGITS) if p is not None else None) if old is None else old
+        for p, old in zip(poses, run.frame_px, strict=True)
+    ]
+    meta = {
+        "source": "simulated",
+        "model": cam.model,
+        "legs": legs,
+        "px_digits": PX_DIGITS,
+        "corners": int(cam.usable.sum()),
+        "frames": len(run.frame_t),
+    }
     if not poses:
         return dataclasses.replace(run, frame_simulated=True), meta
     return dataclasses.replace(run, frame_px=px, frame_pose=poses, frame_simulated=True), meta

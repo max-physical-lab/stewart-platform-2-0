@@ -32,7 +32,9 @@ def _live(crank: Any) -> Any:
 
 @pytest.fixture
 def _stubs(monkeypatch):
-    monkeypatch.setattr(visioncal.VisionCal, "set_live", lambda self, on: setattr(self, "on", bool(on)))  # the camera thread: stubbed
+    monkeypatch.setattr(
+        visioncal.VisionCal, "set_live", lambda self, on: setattr(self, "on", bool(on))
+    )  # the camera thread: stubbed
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda *a, **k: None)
     monkeypatch.setattr(visioncal, "verb", lambda live, msg: {})
 
@@ -45,7 +47,9 @@ def _dispatch(vision: Any, msg: dict, *, crank: Any = None) -> None:
     assert verbs.handler_for(calhandlers.REAL, msg) is calhandlers.vision_follow
     from host.served import realcmd
 
-    live: Any = double_live(lambda msg: None)  # the served machine's own admission methods (admitted_epoch, check_stop, admission_guard)
+    live: Any = double_live(
+        lambda msg: None
+    )  # the served machine's own admission methods (admitted_epoch, check_stop, admission_guard)
     live.vision, live.crank, live.session = vision, crank, vision.live.session
     live.stops.epoch, live.stops.lock = 0, threading.Lock()
     live.lease, live.policy = None, verbs.policy_for("real")
@@ -56,7 +60,9 @@ def test_platform_rig_follow_on_then_off_through_the_verb_path(_stubs):
     vc = _live(crank=None)
     _dispatch(vc, {"type": "calrun", "action": "vision.follow", "on": True})
     assert vc.follow.on is True and vc.on is True, "Follow did not turn on through the verb path"
-    assert vc.follow.issuer == (None, "page #1"), "the page that turned Follow on did not reach VisionCal (set_follow dropped the issuer)"
+    assert vc.follow.issuer == (None, "page #1"), (
+        "the page that turned Follow on did not reach VisionCal (set_follow dropped the issuer)"
+    )
     _dispatch(vc, {"type": "calrun", "action": "vision.follow", "on": False})
     assert vc.follow.on is False, "Follow did not turn off through the verb path"
 
@@ -84,7 +90,9 @@ def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path
     cmd = _t.local()
     live: Any = double_live(lambda msg: None, cmd=cmd)
     live.vision, live.crank = None, None
-    live.session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None), geom=None)
+    live.session = session_stub(
+        host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None), geom=None
+    )
     live.stops.epoch, live.stops.lock = 0, _t.Lock()
     msg = {"type": "calrun", "action": "trim", "leg": 0, "deg": 2.0}
     handler = verbs.handler_for(calhandlers.REAL, msg)

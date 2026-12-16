@@ -33,12 +33,16 @@ from kin import mech as MK
 from kin.crank import CrankIK
 from space.scene import home_pose
 
-BOX_LO = np.array([-40.0, -40.0, 0.0, -15.0, -15.0, -30.0])  # mm, deg: the pose box sampled (the motion space certifies)
+BOX_LO = np.array(
+    [-40.0, -40.0, 0.0, -15.0, -15.0, -30.0]
+)  # mm, deg: the pose box sampled (the motion space certifies)
 BOX_HI = np.array([40.0, 40.0, 80.0, 15.0, 15.0, 30.0])
 
 MECH = "mech"
 SHIFT_SD = 0.2  # rad: an encoder frame's offset prior (a rezero moves each crank's reading by less than half a turn of the motor; wide: the data settles it)
-LOWER = {(MECH, "lash"): 0.0}  # a block's lower bound: a backlash is a dead band's width (12-01: held zeros let it go negative to
+LOWER = {
+    (MECH, "lash"): 0.0
+}  # a block's lower bound: a backlash is a dead band's width (12-01: held zeros let it go negative to
 # stand in for each crank's offset, nozero-anchored@all in ident/geomstudy)
 
 
@@ -64,10 +68,16 @@ class Problem:
     sources: dict  # name -> source (host/sense/)
     values: dict  # owner (a source's name, or MECH) -> block -> value (np.ndarray)
     free: list  # (owner, block) fitted; the rest held at values
-    ik0: CrankIK | None = None  # the rig's legs: the mechanism takes part when given (values[MECH]: legs 66, and zero 6, lash 6 if any)
-    sd_q: float = float(np.radians(0.05))  # rad: a crank factor's sigma (the camera's own crank-equivalent noise ~0.03 deg, 12-01)
+    ik0: CrankIK | None = (
+        None  # the rig's legs: the mechanism takes part when given (values[MECH]: legs 66, and zero 6, lash 6 if any)
+    )
+    sd_q: float = float(
+        np.radians(0.05)
+    )  # rad: a crank factor's sigma (the camera's own crank-equivalent noise ~0.03 deg, 12-01)
     f_scale: float = 3.0
-    widen: dict = field(default_factory=dict)  # (owner, block) -> factor on its prior's sd (a study of what the data alone settles)
+    widen: dict = field(
+        default_factory=dict
+    )  # (owner, block) -> factor on its prior's sd (a study of what the data alone settles)
 
     def sd(self, owner: str, block: str) -> np.ndarray:
         k = np.asarray(self.widen.get((owner, block), 1.0), float)  # (a scalar, or one factor per entry)
@@ -75,7 +85,12 @@ class Problem:
             return k * self.sources[owner].sd(block)
         if block == "shift":
             return k * np.full(len(self.values[MECH]["shift"]), SHIFT_SD)
-        return k * {"legs": np.tile(MK.SD, 6), "zero": np.full(6, MK.SD[MK.NAMES.index("z")]), "lash": np.full(6, LA.SD)}[block]
+        return (
+            k
+            * {"legs": np.tile(MK.SD, 6), "zero": np.full(6, MK.SD[MK.NAMES.index("z")]), "lash": np.full(6, LA.SD)}[
+                block
+            ]
+        )
 
     def ik(self, values: dict):
         """The identified legs at `values` (the mechanism must take part): a CrankIK, a LashIK when the values have a `lash`."""
@@ -91,8 +106,12 @@ class Fit:
     cost: float
     nfev: int
     status: int
-    px_rms: dict = field(default_factory=dict)  # source -> rms of its residuals (its own units: raw px for the board, g for the IMUs)
-    crank_deg: np.ndarray | None = None  # (n, 6) crank factor residuals (deg), NaN where a still has no q or a leg does not reach
+    px_rms: dict = field(
+        default_factory=dict
+    )  # source -> rms of its residuals (its own units: raw px for the board, g for the IMUs)
+    crank_deg: np.ndarray | None = (
+        None  # (n, 6) crank factor residuals (deg), NaN where a still has no q or a leg does not reach
+    )
 
 
 def _copy(values: dict) -> dict:
@@ -105,7 +124,9 @@ def start_pose(prob: Problem, st: Still) -> np.ndarray:
     for name, o in st.obs.items():
         try:
             return prob.sources[name].estimate(o, prob.values[name])[0]
-        except NotPlaceable:  # (too few corners, an IMU: the next source, else the encoders through FK; any other error is a fault)
+        except (
+            NotPlaceable
+        ):  # (too few corners, an IMU: the next source, else the encoders through FK; any other error is a fault)
             continue
     if st.q is None or prob.ik0 is None:
         raise ValueError("ident: a still whose sources cannot place it and that has no encoder reading (drop it)")
@@ -113,7 +134,13 @@ def start_pose(prob: Problem, st: Still) -> np.ndarray:
     return ik.forward(q_of(prob.values, st), guess=home_pose())
 
 
-def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float = 1e-6, log: Callable[[str], None] | None = None) -> Fit:
+def solve(
+    prob: Problem,
+    stills: list[Still],
+    max_nfev: int = 300,
+    ftol: float = 1e-6,
+    log: Callable[[str], None] | None = None,
+) -> Fit:
     free = list(prob.free)
     sizes = [len(prob.values[o][b]) for o, b in free]
     offs = np.r_[0, np.cumsum(sizes)].astype(int)
@@ -189,7 +216,11 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
     quad = np.zeros(r + nfree, bool)
     quad[np.concatenate(exact) if exact else np.zeros(0, int)] = True
 
-    def loss(z: np.ndarray) -> np.ndarray:  # (scipy: rho(z) with z = (f / f_scale)^2; soft_l1, and rho(z) = z on the rows that are not robust)
+    def loss(
+        z: np.ndarray,
+    ) -> (
+        np.ndarray
+    ):  # (scipy: rho(z) with z = (f / f_scale)^2; soft_l1, and rho(z) = z on the rows that are not robust)
         u = np.sqrt(1.0 + z)
         out = np.stack([2.0 * (u - 1.0), 1.0 / u, -0.5 / u**3])
         out[:, quad] = np.stack([z[quad], np.ones(int(quad.sum())), np.zeros(int(quad.sum()))])
@@ -213,7 +244,9 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
     fit = Fit(vals, P.copy(), float(sol.cost), int(sol.nfev), int(sol.status))
     _summarise(prob, stills, fit)
     if log:
-        log(f"ident: {N} stills, {nfree} free, nfev {fit.nfev}, status {fit.status}, cost {fit.cost:.1f}, px rms {fit.px_rms}")
+        log(
+            f"ident: {N} stills, {nfree} free, nfev {fit.nfev}, status {fit.status}, cost {fit.cost:.1f}, px rms {fit.px_rms}"
+        )
     return fit
 
 

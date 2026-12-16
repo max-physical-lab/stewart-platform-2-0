@@ -196,7 +196,9 @@ def card_text(c: dict, res: dict, inputs: dict) -> str:
     masked = ", ".join(f"{k} {n}" for k, n in res.get("masked", {}).items() if n)
     pose = "-" if c["pose_median"] is None else " ".join(f"{x:.3f}" for x in c["pose_median"])
     delay = (
-        "-" if c["delay_ms_median"] is None else f"{c['delay_ms_median']:.2f} ms (p90 {c['delay_ms_p90']:.2f}, {c['delay_windows']} of {c['windows']} windows)"
+        "-"
+        if c["delay_ms_median"] is None
+        else f"{c['delay_ms_median']:.2f} ms (p90 {c['delay_ms_p90']:.2f}, {c['delay_windows']} of {c['windows']} windows)"
     )
     cal, rig = inputs["calibration"], inputs["rig"]
     cal_name = cal.get("file") or f"rev {cal.get('rev')}"
@@ -208,7 +210,12 @@ def card_text(c: dict, res: dict, inputs: dict) -> str:
             f"worst window max {mrad(None if c['max'] is None else [c['max']])} mrad, median bias {mrad(None if c['bias_median'] is None else [c['bias_median']])} mrad",
             f"pose error, median over the windows (x y z mm, roll pitch yaw deg): {pose} ({c['pose_windows']} windows)",
             f"delay, real behind shadow: {delay}",
-            f"calibration: {cal_name}" + (f" then {len(cal['switched'])} rev switch(es), last rev {cal['switched'][-1]}" if cal.get("switched") else ""),
+            f"calibration: {cal_name}"
+            + (
+                f" then {len(cal['switched'])} rev switch(es), last rev {cal['switched'][-1]}"
+                if cal.get("switched")
+                else ""
+            ),
             f"rig: {rig_name} (sha256 {rig['sha'][:12]})",
         )
     )

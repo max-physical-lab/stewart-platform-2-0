@@ -26,7 +26,9 @@ def _session(*, named=(), unconfirmed=None, refused=None, camera_age=None):
     machine = SimpleNamespace(status=lambda: st, health=lambda: health)
     pose = None if camera_age is None else SimpleNamespace(q=np.zeros(6))
     host = SimpleNamespace(
-        t=0.0, camera=SimpleNamespace(fresh=lambda t: pose, age=lambda t: camera_age), ik=SimpleNamespace(reach=lambda p: (np.zeros(6), np.ones(6, bool)))
+        t=0.0,
+        camera=SimpleNamespace(fresh=lambda t: pose, age=lambda t: camera_age),
+        ik=SimpleNamespace(reach=lambda p: (np.zeros(6), np.ones(6, bool))),
     )
     s = session_stub(machine=machine, host=host, turns=turns, calib=SimpleNamespace(zero_error=np.zeros(6)))
     s.waiting = Waiting([1, 2, 3, 5], "legs [1, 2, 3, 5] (no valid encoder read: is the motor power on?)", (), True)
@@ -36,7 +38,12 @@ def _session(*, named=(), unconfirmed=None, refused=None, camera_age=None):
 def test_ambiguous_legs_with_no_camera_say_the_reason_and_the_command_that_gives_the_host_its_evidence():
     w = realturn.waiting_view(_session(named=(1, 2, 3, 5)))
     assert w is not None and w["legs"] == [1, 2, 3, 5] and "no valid encoder read" in w["why"]
-    assert {k: v.split(":")[0] for k, v in w["turns"].items()} == {"1": "ambiguous", "2": "ambiguous", "3": "ambiguous", "5": "ambiguous"}
+    assert {k: v.split(":")[0] for k, v in w["turns"].items()} == {
+        "1": "ambiguous",
+        "2": "ambiguous",
+        "3": "ambiguous",
+        "5": "ambiguous",
+    }
     assert w["next"] == [CAM]  # no fresh pose: the camera is what picks a whole turn
 
 
@@ -44,7 +51,9 @@ def test_a_leg_waiting_on_the_camera_is_named_with_the_way_out_and_a_waiting_leg
     w = realturn.waiting_view(_session(unconfirmed={2: "leg 2: no fresh camera pose to confirm its whole turn"}))
     assert w is not None and w["turns"]["2"].startswith("unconfirmed") and w["next"] == [CAM]
     w = realturn.waiting_view(_session(named=(1,), camera_age=0.0))
-    assert w is not None and w["turns"]["1"].startswith("ambiguous") and w["next"] == []  # the host is picking the turn from the pose it has
+    assert (
+        w is not None and w["turns"]["1"].startswith("ambiguous") and w["next"] == []
+    )  # the host is picking the turn from the pose it has
 
 
 def test_a_session_that_waits_for_nothing_says_nothing():
@@ -58,7 +67,11 @@ def test_the_agents_status_carries_the_waiting_block_and_its_commands():
     assert w is not None
     frame = {
         "t": 1.0,
-        "host": {"mode": "idle", "pose": [0] * 6, "power": {"state": "fault", "drives": ["off"] * 6, "fault": "x", "next": w["next"], "waiting": w}},
+        "host": {
+            "mode": "idle",
+            "pose": [0] * 6,
+            "power": {"state": "fault", "drives": ["off"] * 6, "fault": "x", "next": w["next"], "waiting": w},
+        },
     }
     out = digest.digest(frame)
     assert out["waiting"]["legs"] == [1, 2, 3, 5] and out["next"] == [CAM]
@@ -87,7 +100,11 @@ def test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and
     )
     try:
         r = s.report()
-        assert r["waiting"] is not None and r["waiting"]["legs"] == [0, 1, 2, 3, 4, 5] and "no valid encoder read" in r["waiting"]["why"]
+        assert (
+            r["waiting"] is not None
+            and r["waiting"]["legs"] == [0, 1, 2, 3, 4, 5]
+            and "no valid encoder read" in r["waiting"]["why"]
+        )
         live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, None, 1.0)
         f = realframe.frame(live)
         assert f["host"]["power"]["waiting"]["legs"] == [0, 1, 2, 3, 4, 5]
@@ -115,7 +132,11 @@ def test_a_reason_the_wait_already_says_is_not_said_again_per_leg():
 def test_the_waits_way_out_leads_a_reboot_that_would_be_refused_again():
     """#1131 (REAL drill 12-14): `next[0]` was `power reboot 2` of a leg named ambiguous; it came back the same three times, `cal vision-apply` mended it."""
     steps = ["power motor on", "power reboot 2"]
-    assert realturn.next_commands(steps, {"next": ["cal vision-apply"]}, (2,)) == ["power motor on", "cal vision-apply", "power reboot 2"]
+    assert realturn.next_commands(steps, {"next": ["cal vision-apply"]}, (2,)) == [
+        "power motor on",
+        "cal vision-apply",
+        "power reboot 2",
+    ]
 
 
 def test_a_rezero_from_the_camera_is_named_only_while_the_camera_has_a_pose():

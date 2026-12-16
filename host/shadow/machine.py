@@ -69,7 +69,9 @@ def build(rng: np.random.Generator, *, cal=None) -> tuple[Plant, ShadowMachine]:
     clocks, tim = machine_clocks(rng)
     abs0 = rng.uniform(0, 2 * np.pi, 6)
     p = Plant(None, clocks=clocks, abs0=abs0)
-    m, _ = wired(p, tim, rng, keep=KEEP)  # a replay of a long log: bounded records (the replay feeds it the log's bytes, not a USB model)
+    m, _ = wired(
+        p, tim, rng, keep=KEEP
+    )  # a replay of a long log: bounded records (the replay feeds it the log's bytes, not a USB model)
     return p, ShadowMachine(m, cal)
 
 

@@ -26,7 +26,9 @@ def _session(log: list) -> Any:
 
 def test_companions_stop_before_the_drives_are_told_to_stop():
     log: list = []
-    live = reallive.RealLive(cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0)
+    live = reallive.RealLive(
+        cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0
+    )
     live.companions.extend([_Companion(log, "a"), _Companion(log, "b")])
     live.end.shutdown()
     assert log == ["a stop", "b stop", "close stop=True"], log
@@ -34,7 +36,9 @@ def test_companions_stop_before_the_drives_are_told_to_stop():
 
 def test_companions_stop_once_however_often_the_session_ends():
     log: list = []
-    live = reallive.RealLive(cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0)
+    live = reallive.RealLive(
+        cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0
+    )
     live.companions.append(_Companion(log, "a"))
     live.end.shutdown()
     live.end.shutdown()

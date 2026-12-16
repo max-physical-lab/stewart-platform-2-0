@@ -37,7 +37,9 @@ from .calmodel import TURN
 from .wiremsg import RATIO
 
 SETTLE = 1.0  # s of G474 stamp: fw_turn.c PRE_KEEP, the time a leg that answered again needs to be "well again" (its q_pre is let go then)
-V_MAX = F5_RPM_MAX * 2 * math.pi / 60 / RATIO  # rad/s: the crank's fastest (the F5 speed field's range, through the gearbox)
+V_MAX = (
+    F5_RPM_MAX * 2 * math.pi / 60 / RATIO
+)  # rad/s: the crank's fastest (the F5 speed field's range, through the gearbox)
 
 
 class TurnJumps:
@@ -49,7 +51,12 @@ class TurnJumps:
         self.until = [-math.inf] * n
 
     def judge(
-        self, qok: int, q: Sequence[float] | NDArray[np.float64], t: Sequence[float] | NDArray[np.float64], driven: bool = False, lost: bool = False
+        self,
+        qok: int,
+        q: Sequence[float] | NDArray[np.float64],
+        t: Sequence[float] | NDArray[np.float64],
+        driven: bool = False,
+        lost: bool = False,
     ) -> list[tuple[int, float]]:
         """One STATUS: the legs it relabelled, each with its read before (rad). `driven`: the drives are on. `lost`: STATUS frames went missing
         between this one and the one before it (the step spans reads the host never saw)."""
@@ -59,7 +66,9 @@ class TurnJumps:
                 self.gap[i] = prev is not None
                 continue
             ti = float(t[i])
-            fresh = prev is None or self.gap[i] or ti < prev[1]  # a repeated stamp is no going back: the G474's 800 Hz STATUS repeats one (#943)
+            fresh = (
+                prev is None or self.gap[i] or ti < prev[1]
+            )  # a repeated stamp is no going back: the G474's 800 Hz STATUS repeats one (#943)
             if prev is not None:
                 step, dt = abs(float(q[i]) - prev[0]), ti - prev[1]
                 if step >= TURN / 2 and ((driven and not lost) or fresh or ti < self.until[i] or step > V_MAX * dt):

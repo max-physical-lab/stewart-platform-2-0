@@ -36,7 +36,9 @@ def _rig(tmp_path: Path, flasher_body: str, loaded: bool = True):
         "uv",
         f'echo "uv $*" >> {log}\ncase "$*" in *--full*) echo \'{{"motor": "on", "fault": null, "power": "off"}}\' ;; *) echo \'{{"state": {{"power": "off"}}}}\' ;; esac\n',
     )
-    _stub(bindir, "launchctl", f'echo "launchctl $*" >> {log}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n')
+    _stub(
+        bindir, "launchctl", f'echo "launchctl $*" >> {log}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n'
+    )
     _stub(bindir, "pgrep", "exit 1\n")
     flasher = tmp_path / "flasher.sh"
     flasher.write_text(flasher_body.replace("LOG", str(log)))
@@ -59,26 +61,47 @@ def _calls(log: Path) -> list[str]:
 def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_start_to_finish(tmp_path):
     env, log, pend = _rig(tmp_path, 'echo "flash start" >> LOG\nsleep 2\necho "flash done" >> LOG\n')
     caller = subprocess.Popen(
-        ["sh", str(ROOT / "tools/fw-flash.sh"), "fw.bin"], env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True
+        ["sh", str(ROOT / "tools/fw-flash.sh"), "fw.bin"],
+        env=env,
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
     )
     assert _until(lambda: "flash start" in _calls(log))
     os.killpg(caller.pid, signal.SIGKILL)  # (what a cancelled job does to the group it started)
     caller.wait()
     assert _until(lambda: any(c.startswith("launchctl bootstrap") for c in _calls(log))), _calls(log)
     calls = _calls(log)
-    assert "flash done" in calls and calls.index("flash done") < next(i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap"))
+    assert "flash done" in calls and calls.index("flash done") < next(
+        i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
+    )
     assert _until(lambda: not pend.exists()), "the pending note stays only while the hub is stopped for a flash"
 
 
 def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
-    env, log, pend = _rig(tmp_path, 'echo "flash $*" >> LOG\n', loaded=False)  # (the hub is not in launchd: the worker that stopped it was killed)
+    env, log, pend = _rig(
+        tmp_path, 'echo "flash $*" >> LOG\n', loaded=False
+    )  # (the hub is not in launchd: the worker that stopped it was killed)
     img = tmp_path / "img.bin"
     img.write_text("x")
     pend.parent.mkdir(parents=True)
     pend.write_text(f"{img}\n")
-    p = subprocess.run(["sh", str(ROOT / "tools/fw-flash.sh")], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    p = subprocess.run(
+        ["sh", str(ROOT / "tools/fw-flash.sh")],
+        env=env,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     calls = _calls(log)
-    assert f"flash {img}" in calls and any(c.startswith("launchctl bootstrap") for c in calls), (p.stdout, p.stderr, calls)
+    assert f"flash {img}" in calls and any(c.startswith("launchctl bootstrap") for c in calls), (
+        p.stdout,
+        p.stderr,
+        calls,
+    )
     assert "finishing the cut flash" in p.stdout and p.returncode == 0 and not pend.exists()
 
 
@@ -86,7 +109,15 @@ def test_a_cut_flash_whose_image_is_gone_starts_the_hub_and_says_what_it_cannot_
     env, log, pend = _rig(tmp_path, 'echo "flash $*" >> LOG\n', loaded=False)
     pend.parent.mkdir(parents=True)
     pend.write_text(f"{tmp_path}/gone.bin\n")
-    p = subprocess.run(["sh", str(ROOT / "tools/fw-flash.sh")], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    p = subprocess.run(
+        ["sh", str(ROOT / "tools/fw-flash.sh")],
+        env=env,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     calls = _calls(log)
     assert not any(c.startswith("flash") for c in calls) and any(c.startswith("launchctl bootstrap") for c in calls)
     assert p.returncode == 1 and "image is gone" in p.stdout + p.stderr
@@ -94,7 +125,15 @@ def test_a_cut_flash_whose_image_is_gone_starts_the_hub_and_says_what_it_cannot_
 
 def test_no_image_and_nothing_cut_is_a_usage_error(tmp_path):
     env, log, _ = _rig(tmp_path, "exit 0\n")
-    p = subprocess.run(["sh", str(ROOT / "tools/fw-flash.sh")], env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    p = subprocess.run(
+        ["sh", str(ROOT / "tools/fw-flash.sh")],
+        env=env,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
     assert p.returncode == 2 and "usage" in p.stderr and not _calls(log)
 
 
@@ -142,15 +181,26 @@ def test_the_write_is_judged_by_dfu_utils_status_or_its_success_line(tmp_path, l
     bindir = tmp_path / "bin"
     bindir.mkdir()
     said = " ".join(f"'{line}'" for line in lines)
-    _stub(bindir, "dfu-util", f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) printf \'%s\\n\' {said}; exit {rc} ;; esac\n')
+    _stub(
+        bindir,
+        "dfu-util",
+        f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) printf \'%s\\n\' {said}; exit {rc} ;; esac\n',
+    )
     img = tmp_path / "img.bin"
     img.write_text("x")
     env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"}
     p = subprocess.run(
-        ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)], env=env, capture_output=True, text=True, timeout=60, check=False
+        ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
     assert p.returncode == status, (p.stdout, p.stderr)
-    assert ("written: no serial port awaited" in p.stdout) == (status == 0) and ("dfu-util failed" in p.stderr) == (status != 0), (p.stdout, p.stderr)
+    assert ("written: no serial port awaited" in p.stdout) == (status == 0) and ("dfu-util failed" in p.stderr) == (
+        status != 0
+    ), (p.stdout, p.stderr)
 
 
 def _drill(tmp_path: Path, good: bool = True):
@@ -167,15 +217,25 @@ def _drill(tmp_path: Path, good: bool = True):
     drill.write_text("drill")
     if good:
         image.write_text("good")
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "HOME": str(tmp_path)}  # (HOME: no other dfu-util to fall back to)
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "HOME": str(tmp_path),
+    }  # (HOME: no other dfu-util to fall back to)
     cmd = ["sh", str(ROOT / "firmware/g474/bootdrill.sh"), str(drill), str(image)]
     p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=60, check=False)
     return p, [Path(line).name for line in _calls(log)]
 
 
 def test_a_drill_image_that_did_not_write_ends_the_drill_and_the_good_one_is_written(tmp_path):
-    p, written = _drill(tmp_path)  # (no serial port is awaited by name: a Mac with a board has one, one without has not)
-    assert p.returncode == 1 and written == ["drill.bin", "good.bin"] and "PASS" not in p.stdout + p.stderr, (p.stdout, p.stderr, written)
+    p, written = _drill(
+        tmp_path
+    )  # (no serial port is awaited by name: a Mac with a board has one, one without has not)
+    assert p.returncode == 1 and written == ["drill.bin", "good.bin"] and "PASS" not in p.stdout + p.stderr, (
+        p.stdout,
+        p.stderr,
+        written,
+    )
 
 
 def test_the_drill_is_not_started_without_the_good_image(tmp_path):
@@ -190,8 +250,12 @@ def test_a_drill_cut_between_the_two_flashes_writes_the_good_image_back(tmp_path
     fw.mkdir()
     bindir.mkdir()
     (fw / "bootdrill.sh").write_text((ROOT / "firmware/g474/bootdrill.sh").read_text())
-    (fw / "flash.sh").write_text(f'for f in "$@"; do :; done\nn=$(basename "$f")\necho "start $n" >> {log}\nsleep 1\necho "done $n" >> {log}\n')
-    _stub(bindir, "dfu-util", f'[ ! -e {back} ] || echo "Found DFU: [0483:df11]"\n')  # the board is silent until the run is cut
+    (fw / "flash.sh").write_text(
+        f'for f in "$@"; do :; done\nn=$(basename "$f")\necho "start $n" >> {log}\nsleep 1\necho "done $n" >> {log}\n'
+    )
+    _stub(
+        bindir, "dfu-util", f'[ ! -e {back} ] || echo "Found DFU: [0483:df11]"\n'
+    )  # the board is silent until the run is cut
     drill, image = tmp_path / "drill.bin", tmp_path / "good.bin"
     drill.write_text("drill")
     image.write_text("good")
@@ -202,7 +266,9 @@ def test_a_drill_cut_between_the_two_flashes_writes_the_good_image_back(tmp_path
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         start_new_session=True,
-        preexec_fn=lambda: signal.signal(sig, signal.SIG_DFL),  # (a background runner may hand down an ignored signal, which no shell can trap)
+        preexec_fn=lambda: signal.signal(
+            sig, signal.SIG_DFL
+        ),  # (a background runner may hand down an ignored signal, which no shell can trap)
     )
     assert _until(lambda: log.exists() and "done drill.bin" in log.read_text())
     assert p.stdout is not None

@@ -111,7 +111,9 @@ class Esp:
 @pytest.fixture
 def rig():
     r = fresh_rig()
-    return CrankIK(r), dataclasses.replace(imucal.ideal(r), r_mm=np.zeros(3))  # the lever arm is stored (the look needs it)
+    return CrankIK(r), dataclasses.replace(
+        imucal.ideal(r), r_mm=np.zeros(3)
+    )  # the lever arm is stored (the look needs it)
 
 
 def counts_at(rig, q):
@@ -123,9 +125,17 @@ def counts_at(rig, q):
 def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=False):
     """A session whose encoders read `q_reported` and whose machine talks to `esp`: (live, session, status, owed, held)."""
     ik, cal = rig
-    status = SimpleNamespace(q=np.asarray(q_reported, float), state="stopped", drives=("on" if powered else "off",) * 6, fault=fault)
+    status = SimpleNamespace(
+        q=np.asarray(q_reported, float), state="stopped", drives=("on" if powered else "off",) * 6, fault=fault
+    )
     machine = SimpleNamespace(
-        status=lambda: status, link=esp, esp=esp.esp, zeros_unverified=None, zeros_injected=None, lost=None, motor_supply=lambda: "on" if powered else "off"
+        status=lambda: status,
+        link=esp,
+        esp=esp.esp,
+        zeros_unverified=None,
+        zeros_injected=None,
+        lost=None,
+        motor_supply=lambda: "on" if powered else "off",
     )
     session = SimpleNamespace(
         mode=mode,
@@ -168,7 +178,9 @@ def test_the_tilt_watch_sees_a_slip_while_a_recording_keeps_the_stream_open(monk
     live, session, _, owed, held = world(monkeypatch, rig, esp, q_enc, powered=True)
     w = tiltwatch.TiltWatch(live, tmp_path)
     assert [w.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"], w.last
-    assert len(owed) == 1 and "tilt watch" in owed[0] and len(held) == 1  # (doubted once; powered: the plate holds where it is)
+    assert (
+        len(owed) == 1 and "tilt watch" in owed[0] and len(held) == 1
+    )  # (doubted once; powered: the plate holds where it is)
     assert esp.sent == [] and esp.stream  # (a reader of the stream: no cfg, no rate, no stop)
 
 
@@ -235,7 +247,9 @@ def test_the_tail_of_a_stream_that_just_ended_is_not_listened_to_nor_asked_over(
     assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
 
 
-def test_a_window_is_refused_not_guessed_when_the_stream_is_not_in_the_ranges_the_reads_are_scaled_for(monkeypatch, rig, tmp_path):
+def test_a_window_is_refused_not_guessed_when_the_stream_is_not_in_the_ranges_the_reads_are_scaled_for(
+    monkeypatch, rig, tmp_path
+):
     """The samples are scaled by IM.RANGE: a stream running at other ranges (or none heard) is not read, and its ranges are not changed."""
     q = np.zeros(6)
     for cfg in ("ok imu accel=2g gyro=250dps dlpf=0", None):
@@ -260,7 +274,9 @@ def test_a_stream_that_ends_inside_the_window_gives_no_verdict(monkeypatch, rig,
 
 
 @pytest.mark.parametrize("mode", ["idle", "run", "move"])
-def test_the_gravity_window_is_had_in_any_mode_with_the_stream_open_as_it_was_before_the_recording(monkeypatch, rig, mode):
+def test_the_gravity_window_is_had_in_any_mode_with_the_stream_open_as_it_was_before_the_recording(
+    monkeypatch, rig, mode
+):
     """The whole-turn judge and the slip flow take a window wherever the plate is still; with a recording running they must still get it (no regression
     from before #1004 in any mode), and a plate that fits its reads reads level while one a crank off does not."""
     q = np.zeros(6)
@@ -272,7 +288,9 @@ def test_the_gravity_window_is_had_in_any_mode_with_the_stream_open_as_it_was_be
     off = restwindow.rest_tilt(session)
     assert fits is not None and off is not None and fits < 0.1 < slipsolve.CLEAN_DEG < off, (fits, off)
     got = restwindow.gravity_window(session, status)
-    assert isinstance(got, tuple) and esp.sent == [] and esp.stream  # (a reader only: the recording's stream is untouched)
+    assert (
+        isinstance(got, tuple) and esp.sent == [] and esp.stream
+    )  # (a reader only: the recording's stream is untouched)
 
 
 def test_the_rest_reader_does_not_stop_a_stream_a_recording_owns(monkeypatch, rig):
@@ -285,7 +303,9 @@ def test_the_rest_reader_does_not_stop_a_stream_a_recording_owns(monkeypatch, ri
     assert np.isclose(np.linalg.norm(r.f), 1.0) and esp.sent == [] and esp.stream
     esp2 = Esp(counts_at(rig, q), stream=False)
     imuturn.rest(SimpleNamespace(esp=esp2.esp, link=esp2), rig[1])
-    assert esp2.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"] and not esp2.stream  # (no stream running: asked for, stopped after)
+    assert (
+        esp2.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"] and not esp2.stream
+    )  # (no stream running: asked for, stopped after)
 
 
 def test_the_cameras_claim_is_judged_against_the_plate_imu_through_the_open_stream(monkeypatch, rig):
@@ -406,4 +426,10 @@ def test_a_refused_window_is_a_skipped_look_with_its_reason_not_an_error(monkeyp
     esp.run_for(0.5)
     live, *_ = world(monkeypatch, rig, esp, q)
     w = tiltwatch.TiltWatch(live, tmp_path)
-    assert w.sample() == tiltwatch.SKIPPED and w.last is not None and "ranges" in w.last["skipped"] and w.error is None and esp.sent == []
+    assert (
+        w.sample() == tiltwatch.SKIPPED
+        and w.last is not None
+        and "ranges" in w.last["skipped"]
+        and w.error is None
+        and esp.sent == []
+    )

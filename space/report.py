@@ -85,7 +85,12 @@ class Inspector:
         j = chain.index(joint)
         st = swept_state(self.C.placement, self.rig, leg, j, q_deg)
         sub = self.C.subset(
-            lambda A, B, _k: A["m"].leg == leg and B["m"].leg == leg and min(A["m"].chain, B["m"].chain) == j and max(A["m"].chain, B["m"].chain) == j + 1
+            lambda A, B, _k: (
+                A["m"].leg == leg
+                and B["m"].leg == leg
+                and min(A["m"].chain, B["m"].chain) == j
+                and max(A["m"].chain, B["m"].chain) == j + 1
+            )
         )
         return {**self.summary(st, self.C.check(st, CLEAR, None, subset=sub)), "state": self._state(st)}
 
@@ -108,7 +113,14 @@ class Inspector:
                 x.update(at=_f(self._joint_at(st, c["leg"], c["joint"])), bearing=self.rig["chain"].index(c["joint"]))
                 x["zone"] = self._zone(st, x["leg"], x["bearing"])
             else:
-                x = {"kind": c["kind"], "a": c["a"], "b": c["b"], "count": int(c["count"]), "at": _f(c["center"]), "bearing": int(c.get("bearing", -1))}
+                x = {
+                    "kind": c["kind"],
+                    "a": c["a"],
+                    "b": c["b"],
+                    "count": int(c["count"]),
+                    "at": _f(c["center"]),
+                    "bearing": int(c.get("bearing", -1)),
+                }
                 if x["bearing"] >= 0:
                     x["leg"] = int(c["leg"])
                     x["zone"] = self._zone(st, x["leg"], x["bearing"])
@@ -127,7 +139,9 @@ class Inspector:
             for n in rep["near"][:NEAR]
         ]
         names |= {n["a"] for n in near} | {n["b"] for n in near}
-        contacts = [{"a": c["a"], "b": c["b"], "segs": _f(c["segs"])} for c in rep["collisions"] if len(c.get("segs", ()))]
+        contacts = [
+            {"a": c["a"], "b": c["b"], "segs": _f(c["segs"])} for c in rep["collisions"] if len(c.get("segs", ()))
+        ]
         R, t = self.C.placed(st)
         at = {name: n for n, name in enumerate(self.C.names)}
         place = {self.id_of[name]: {"R": _f(R[at[name]], 9), "t": _f(t[at[name]])} for name in names if name in at}

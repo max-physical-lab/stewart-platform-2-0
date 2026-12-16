@@ -21,7 +21,9 @@ MAX_AGE = 0.5  # s: a still's pose is the plate's for this long; the camd stream
 
 class CameraPose:
     def __init__(self) -> None:
-        self._lock = threading.Lock()  # written by the vision stream's thread, read by the host's tick: one pose and its time, together
+        self._lock = (
+            threading.Lock()
+        )  # written by the vision stream's thread, read by the host's tick: one pose and its time, together
         self._pose: np.ndarray | None = None
         self._t = -math.inf
 

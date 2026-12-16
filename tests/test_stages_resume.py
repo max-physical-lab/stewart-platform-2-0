@@ -16,7 +16,9 @@ from core.proc import leader_start
 
 ROOT = Path(__file__).resolve().parent.parent
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
-WAIT_TICKS = 600  # the fake stage 2 gives up after 600 x 0.1 s (60 s): a stage left waiting exits by itself, never for hours
+WAIT_TICKS = (
+    600  # the fake stage 2 gives up after 600 x 0.1 s (60 s): a stage left waiting exits by itself, never for hours
+)
 
 
 @pytest.fixture(autouse=True)
@@ -89,10 +91,18 @@ def _killed_in_stage_2(tmp: Path, **env: str):
     ran, go = tmp / "ran", tmp / "GO"
     ran.mkdir()
     wait = f"i=0; until [ -e {go} ]; do i=$((i+1)); [ $i -lt {WAIT_TICKS} ] || exit 3; sleep 0.1; done"
-    cmds = [f"echo x >> {ran}/1", f"{wait}; echo x >> {ran}/2", f'echo x >> {ran}/3; printf %s "${{UV_PROJECT_ENVIRONMENT:-none}}" > {ran}/venv']
+    cmds = [
+        f"echo x >> {ran}/1",
+        f"{wait}; echo x >> {ran}/2",
+        f'echo x >> {ran}/3; printf %s "${{UV_PROJECT_ENVIRONMENT:-none}}" > {ran}/venv',
+    ]
     ck, state = _checkout(tmp, cmds), tmp / "state"
     runner = subprocess.Popen(
-        [sys.executable, "tools/stages.py", "run", "fake"], cwd=ck, env=_env(state, **env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        [sys.executable, "tools/stages.py", "run", "fake"],
+        cwd=ck,
+        env=_env(state, **env),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
     status = ck / "design" / "out" / "stages" / "fake" / "status.json"
 
@@ -114,11 +124,22 @@ def _killed_in_stage_2(tmp: Path, **env: str):
 
 
 def _resume(ck: Path, state: Path, *flags: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "tools/stages.py", "resume", *flags], cwd=ck, env=_env(state), capture_output=True, text=True, timeout=120)
+    return subprocess.run(
+        [sys.executable, "tools/stages.py", "resume", *flags],
+        cwd=ck,
+        env=_env(state),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
 
 
 def _finished_resume(state: Path, old_id: str) -> dict:
-    _wait(lambda: any(r["resume_of"] == old_id and r["state"] in ("done", "failed") for r in _records(state)), "the resumed run ends", 180)
+    _wait(
+        lambda: any(r["resume_of"] == old_id and r["state"] in ("done", "failed") for r in _records(state)),
+        "the resumed run ends",
+        180,
+    )
     return next(r for r in _records(state) if r["resume_of"] == old_id)
 
 
@@ -137,7 +158,9 @@ def test_a_killed_run_is_resumed_from_its_stage_and_its_finished_stages_are_kept
     assert (ran / "3").read_text() == "x\n"
     assert _records(state)[0]["state"] == "resumed" and _records(state)[0]["resumed_by"] == new["id"]
 
-    out = subprocess.run([sys.executable, "tools/stages.py", "jobs", "--json"], cwd=ck, env=_env(state), capture_output=True, text=True)
+    out = subprocess.run(
+        [sys.executable, "tools/stages.py", "jobs", "--json"], cwd=ck, env=_env(state), capture_output=True, text=True
+    )
     rows = json.loads(out.stdout)
     assert [r["state"] for r in rows if r["name"] == "fake"] == ["resumed", "done"]
 

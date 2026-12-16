@@ -55,7 +55,9 @@ def test_the_first_health_of_a_connection_is_a_boot_report_with_the_cause_and_th
     clk, log, rows, w = watch()
     feed(clk, w, rows, 1.0, health(1, reset=3, up_ms=500))
     boot = log.events("g474_boot")[0]
-    assert boot["reset"] == "watchdog" and boot["up_ms"] == 500 and boot["first"] is True and log.events("health")  # (and its first line)
+    assert (
+        boot["reset"] == "watchdog" and boot["up_ms"] == 500 and boot["first"] is True and log.events("health")
+    )  # (and its first line)
 
 
 def test_a_quiet_link_logs_one_health_line_a_baseline_not_ten_a_second():
@@ -165,7 +167,9 @@ def g():
 
 def test_a_host_gone_silent_ends_in_a_snapshot_with_the_health_before_it_and_the_bytes_in_the_raw_log(g, tmp_path):
     log = EventLog(tmp_path / "link.jsonl", raw=True)
-    m = machine(g, log=log, scale=PATIENT).open()  # (the G474's 300 ms is its own wall clock; the host's deadlines wait for it, whatever the load)
+    m = machine(
+        g, log=log, scale=PATIENT
+    ).open()  # (the G474's 300 ms is its own wall clock; the host's deadlines wait for it, whatever the load)
     try:
         for k in range(30):  # the G474's HEALTH, 10 Hz, a bus whose TEC climbs
             g._put(health(k + 1, tec=(0, k * 3), reset=3, up_ms=1000 + k * 100))
@@ -177,7 +181,9 @@ def test_a_host_gone_silent_ends_in_a_snapshot_with_the_health_before_it_and_the
         assert holds_within(lambda: log.events("fault_snapshot"), 5.0)
         ev = log.events("fault_snapshot")[0]
         assert ev["cause"] == "fault" and "host silent" in ev["fault"] and ev["was"] == "on"
-        assert ev["health_tail"] and ev["health_tail"][-1]["tec"][1] == 87 and ev["health_tail"][-1]["reset"] == "watchdog"
+        assert (
+            ev["health_tail"] and ev["health_tail"][-1]["tec"][1] == 87 and ev["health_tail"][-1]["reset"] == "watchdog"
+        )
         assert any(isinstance(msg, wire.HealthMsg) for _, _, msg in replay(tmp_path / "link.jsonl.raw"))
         assert log.events("g474_boot")[0]["reset"] == "watchdog" and log.events("health")
     finally:

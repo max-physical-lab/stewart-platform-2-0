@@ -35,7 +35,9 @@ from . import world as emu_world
 LANDING = 1.5  # s a cold machine is left to fall onto its stops
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
-WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)
+WALK_RATE = math.radians(
+    3.0
+)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)
 STREAM = 1.25e-3  # s: the host's 800 Hz
 
 
@@ -73,7 +75,9 @@ class Board:
         kw = {**(self.app_kw or {}), **({"drives_switched": False} if self.powered and not switched else {})}
         self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, hardened=True, **kw)
         if self.powered:
-            self.world._pin = self.world._pin_now()  # (the unswitched core's pin is no edge: the supply stays, as the fixture's reset always left it)
+            self.world._pin = (
+                self.world._pin_now()
+            )  # (the unswitched core's pin is no edge: the supply stays, as the fixture's reset always left it)
         self.world.sent.clear()
 
 
@@ -114,7 +118,10 @@ def build(
     land = p.cranks()
     err = zero_error(abs0)
     calib = Calib(
-        IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True))
+        IDENTITY.legmap,
+        IDENTITY.sign,
+        tuple(int(k) for k in homing_turns(abs0, land)),
+        tuple(float(z - e) for z, e in zip(enc0, err, strict=True)),
     )  # (zero: crank = q + zero)
     kw = {
         "fifo": fifo,
@@ -125,7 +132,18 @@ def build(
     # the off-dwell of its boot)
     app = A.AppC(p.t - (DWELL_S + 0.01 if powered else 0.0), 0, fw_id=FW_ID, hardened=True, **kw)
     world = SettingsWorld(
-        abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed, keep=keep, addr=addr, believed=IDENTITY.legmap
+        abs0,
+        None,
+        None,
+        clocks,
+        fw=app,
+        plant=lambda _: p,
+        log=log,
+        jitter=jitter,
+        seed=seed,
+        keep=keep,
+        addr=addr,
+        believed=IDENTITY.legmap,
     )  # (the CONFIG the host sends is the identity legmap, whatever the wiring)
     board = Board(world, app, calib, err, None, kw, powered)
     # `powered`: the switch is closed at boot, as the host's `power motor on` does it (a fixture's machine that skips the host's power-up; the host's
@@ -173,7 +191,9 @@ def _wait(board: Board, state: str, limit: float, ghost: Ghost | None = None) ->
     end = board.world.p.t + limit
     while board.app.state != state:
         if board.world.p.t > end:
-            raise RuntimeError(f"the emulated firmware did not reach {state!r} in {limit} s: {board.app.state} {board.app.status(0.0)['fault']!r}")
+            raise RuntimeError(
+                f"the emulated firmware did not reach {state!r} in {limit} s: {board.app.state} {board.app.status(0.0)['fault']!r}"
+            )
         run_to(board, board.world.p.t + 0.01, ghost)
 
 

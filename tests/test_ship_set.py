@@ -38,7 +38,9 @@ def ship(tmp: Path, entry: Path, ssh: str = SSH, ifconfig: str = ":"):
     (tmp / "mine").mkdir(exist_ok=True)
     env = {**shims(tmp, ssh=ssh, ifconfig=ifconfig), "HOME": str(tmp / "mine"), "FAKE_FELIX": str(tmp / "felix")}
     env.pop("SP2_PRODUCT_CACHE", None)
-    return subprocess.run(["sh", str(DEPLOY / "ship-set.sh"), str(entry)], env=env, capture_output=True, text=True, timeout=60, cwd=ROOT)
+    return subprocess.run(
+        ["sh", str(DEPLOY / "ship-set.sh"), str(entry)], env=env, capture_output=True, text=True, timeout=60, cwd=ROOT
+    )
 
 
 def theirs(tmp: Path) -> Path:
@@ -49,7 +51,11 @@ def test_a_whole_set_arrives_whole_and_leaves_no_staging(tmp_path):
     r = ship(tmp_path, a_set(tmp_path))
     assert r.returncode == 0 and "shipped the set abc123" in r.stderr, r.stdout + r.stderr
     got = theirs(tmp_path) / "abc123"
-    assert (got / ".whole").is_file() and (got / "web/assets/rig.json").read_text() == '{"rig": 1}' and (got / "cad/out/a.step").read_text() == "step"
+    assert (
+        (got / ".whole").is_file()
+        and (got / "web/assets/rig.json").read_text() == '{"rig": 1}'
+        and (got / "cad/out/a.step").read_text() == "step"
+    )
     assert [p.name for p in theirs(tmp_path).iterdir()] == ["abc123"]  # (no .in.* staging dir stays)
 
 
@@ -59,14 +65,18 @@ def test_a_set_felix_holds_whole_is_not_sent_again(tmp_path):
     (theirs(tmp_path) / "abc123/marker").write_text("theirs")
     r = ship(tmp_path, a_set(tmp_path))
     assert r.returncode == 0 and "holds the set abc123 already" in r.stderr, r.stderr
-    assert (theirs(tmp_path) / "abc123/marker").read_text() == "theirs" and not (theirs(tmp_path) / "abc123/web").exists()
+    assert (theirs(tmp_path) / "abc123/marker").read_text() == "theirs" and not (
+        theirs(tmp_path) / "abc123/web"
+    ).exists()
 
 
 def test_a_half_entry_left_by_a_dead_maker_is_replaced(tmp_path):
     (theirs(tmp_path) / "abc123/web").mkdir(parents=True)  # no .whole: a maker that died
     r = ship(tmp_path, a_set(tmp_path))
     assert r.returncode == 0, r.stderr
-    assert (theirs(tmp_path) / "abc123/.whole").is_file() and (theirs(tmp_path) / "abc123/web/assets/rig.json").is_file()
+    assert (theirs(tmp_path) / "abc123/.whole").is_file() and (
+        theirs(tmp_path) / "abc123/web/assets/rig.json"
+    ).is_file()
 
 
 def test_a_set_without_its_marker_is_not_shipped(tmp_path):
@@ -103,7 +113,11 @@ def test_on_felix_itself_nothing_is_shipped(tmp_path):
 def test_the_deploy_build_task_builds_on_oscar_and_ships():
     """The declaration: the build needs a Mac (any: Linux meshes differ, jobdesk picks one with room) and runs the shipping build, sized for its measured peak."""
     block = (ROOT / ".jobdesk.toml").read_text().split("[task.deploy-build]")[1].split("\n[")[0]
-    assert 'needs = ["darwin"]' in block and "deploy/build-assets.sh --staged --ship" in block and os.path.exists(ROOT / "deploy/ship-set.sh")
+    assert (
+        'needs = ["darwin"]' in block
+        and "deploy/build-assets.sh --staged --ship" in block
+        and os.path.exists(ROOT / "deploy/ship-set.sh")
+    )
 
 
 TASKS = tomllib.loads((ROOT / ".jobdesk.toml").read_text())["task"]
@@ -122,5 +136,13 @@ def test_only_the_full_build_is_sized_for_one():
 def test_build_assets_is_refused_only_where_it_would_build_with_one_process(half_gb, workers, refused):
     """The declared deploy-build size passes; no sha is given, so a run that passes the check stops at the usage line."""
     env = os.environ | {"SP2_LANE_HELD": str(half_gb), "SP2_WORKERS": str(workers)}
-    r = subprocess.run(["sh", "deploy/deploy-felix.sh", "--prepare-only", "", "--build-assets"], cwd=ROOT, env=env, capture_output=True, text=True)
-    assert r.returncode == 64 and ("with one process" in r.stderr) == refused and ("usage:" in r.stderr) != refused, r.stderr
+    r = subprocess.run(
+        ["sh", "deploy/deploy-felix.sh", "--prepare-only", "", "--build-assets"],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 64 and ("with one process" in r.stderr) == refused and ("usage:" in r.stderr) != refused, (
+        r.stderr
+    )

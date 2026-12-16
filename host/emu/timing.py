@@ -6,7 +6,18 @@ from __future__ import annotations
 
 import bisect
 
-GAP_EDGES_MS = (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000)  # gap histogram bin edges; bin i holds gaps in [edge i-1, edge i), the last is open
+GAP_EDGES_MS = (
+    1,
+    2,
+    5,
+    10,
+    20,
+    50,
+    100,
+    200,
+    500,
+    1000,
+)  # gap histogram bin edges; bin i holds gaps in [edge i-1, edge i), the last is open
 LAG_EDGES_MS = (0.5, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512)  # lag histogram bin edges, the same convention
 
 
@@ -15,7 +26,9 @@ class PassTiming:
 
     def __init__(self) -> None:
         self.last: float | None = None  # perf_counter at the start of the previous pass
-        self.waited = 0.0  # wall s the current pass has waited on purpose (for the clock or a packet), counted by the caller
+        self.waited = (
+            0.0  # wall s the current pass has waited on purpose (for the clock or a packet), counted by the caller
+        )
         self.passes = 0
         self.gap_max = 0.0  # s: the longest wall time a pass ran without waiting on purpose (a stall, or the scheduler not running it)
         self.gap_max_pass = 0  # the pass that ended at gap_max

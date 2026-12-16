@@ -43,7 +43,9 @@ def test_a_camera_instant_finds_the_read_the_g474_stamped_then():
     q, v = feed.at([mono0 + 0.025])  # between the 3rd and 4th read
     np.testing.assert_allclose(q[0], 2.5, atol=1e-6)
     np.testing.assert_allclose(v[0], 100.0, rtol=1e-6)
-    assert np.isnan(feed.hist.at([mono0 + 0.025])[0]).all()  # the instant as it was (the bug): on no clock the reads are on
+    assert np.isnan(
+        feed.hist.at([mono0 + 0.025])[0]
+    ).all()  # the instant as it was (the bug): on no clock the reads are on
 
 
 @pytest.mark.timing  # a timing claim: clock readings agree within a few ms (a speed; oscar's clock)
@@ -88,7 +90,15 @@ def test_at_reads_only_around_the_instant_and_says_what_the_whole_history_would(
     whole.t, whole.q = h.t, h.q
     whole.around = lambda i, ts: (np.asarray(whole.t[i]), np.asarray(whole.q[i]))
     first, last = min(x[0] for x in h.t), max(x[-1] for x in h.t)
-    asks = [[first - 1], [last + 1], [h.t[0][0]], [h.t[0][-1]], [np.nan], [first + 0.5, np.nan], rng.uniform(first - 0.1, last + 0.1, 40)]
+    asks = [
+        [first - 1],
+        [last + 1],
+        [h.t[0][0]],
+        [h.t[0][-1]],
+        [np.nan],
+        [first + 0.5, np.nan],
+        rng.uniform(first - 0.1, last + 0.1, 40),
+    ]
     asks += [[x] for x in rng.uniform(first - 0.1, last + 0.1, 200)]
     for ts in asks:
         for got, want in zip(h.at(ts), whole.at(ts), strict=True):

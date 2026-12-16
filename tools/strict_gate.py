@@ -25,7 +25,9 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))  # `python -I tools/strict_gate.py` puts neither the script's folder nor the cwd on sys.path
+sys.path.insert(
+    0, str(ROOT)
+)  # `python -I tools/strict_gate.py` puts neither the script's folder nor the cwd on sys.path
 
 from tools import strict_cache
 
@@ -66,7 +68,13 @@ def certainly_not_strict(source: str) -> bool:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
         return False
-    methods = {id(f) for c in ast.walk(tree) if isinstance(c, ast.ClassDef) for f in c.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    methods = {
+        id(f)
+        for c in ast.walk(tree)
+        if isinstance(c, ast.ClassDef)
+        for f in c.body
+        if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
     defs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     return any(p.annotation is None and p.arg != "_" for n in defs for p in _judged_parameters(n, id(n) in methods))
 
@@ -81,7 +89,9 @@ def check(strict: list[str], targets: list[str], cfg: dict) -> dict[str, list[st
     fails: an error anywhere, or a warning in a strict file."""
     base = {k: v for k, v in cfg["tool"]["basedpyright"].items() if k not in ("strict", "typeCheckingMode")}
     # A per-run file in ROOT (relative paths in the config resolve against ROOT): two lint runs at once must not share a name (#473).
-    with tempfile.NamedTemporaryFile("w", dir=ROOT, prefix="pyrightconfig.strict.", suffix=".tmp.json", encoding="utf-8") as cfgfile:
+    with tempfile.NamedTemporaryFile(
+        "w", dir=ROOT, prefix="pyrightconfig.strict.", suffix=".tmp.json", encoding="utf-8"
+    ) as cfgfile:
         cfgfile.write(json.dumps({**base, "typeCheckingMode": "basic", "strict": strict}, indent=2))
         cfgfile.flush()
         proc = subprocess.run(
@@ -100,7 +110,9 @@ def check(strict: list[str], targets: list[str], cfg: dict) -> dict[str, list[st
     for d in report.get("generalDiagnostics", []):
         f = Path(d["file"]).resolve().relative_to(ROOT).as_posix()
         if d["severity"] == "error" or (d["severity"] == "warning" and covered(f, strict)):
-            hits.setdefault(f, []).append(f"{d['range']['start']['line'] + 1}: {d['message'].splitlines()[0]} ({d.get('rule', 'syntax')})")
+            hits.setdefault(f, []).append(
+                f"{d['range']['start']['line'] + 1}: {d['message'].splitlines()[0]} ({d.get('rule', 'syntax')})"
+            )
     return hits
 
 
@@ -121,7 +133,10 @@ def stale_listed(strict: list[str]) -> tuple[bool, dict[str, str | None], list[s
         print(f"strict: listed but missing: {missing}", file=sys.stderr)
     keys = strict_cache.keys(existing)
     todo = strict_cache.stale(keys)
-    print(f"strict: {len(existing) - len(todo)} of {len(existing)} listed paths unchanged since their pass, not checked", file=sys.stderr)
+    print(
+        f"strict: {len(existing) - len(todo)} of {len(existing)} listed paths unchanged since their pass, not checked",
+        file=sys.stderr,
+    )
     return bool(missing), keys, todo
 
 
@@ -158,8 +173,14 @@ def main(argv: list[str]) -> int:
     candidates = sorted({f for f in pool if not covered(f, strict) and not f.startswith(NOT_SOURCE)})
     checked = [f for f in candidates if not certainly_not_strict((ROOT / f).read_text(encoding="utf-8"))]
     failed = check_types(strict, scope, cfg, all_files)
-    failed |= check_candidates(checked, cfg)  # after it, not beside it: the peak is the larger of the two, not their sum
-    print(f"strict: {len(strict)} listed paths, {len(checked)} of {len(candidates)} candidates checked" + (" (failed)" if failed else ""), file=sys.stderr)
+    failed |= check_candidates(
+        checked, cfg
+    )  # after it, not beside it: the peak is the larger of the two, not their sum
+    print(
+        f"strict: {len(strict)} listed paths, {len(checked)} of {len(candidates)} candidates checked"
+        + (" (failed)" if failed else ""),
+        file=sys.stderr,
+    )
     return 1 if failed else 0
 
 

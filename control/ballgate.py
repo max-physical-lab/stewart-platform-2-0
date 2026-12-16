@@ -34,9 +34,13 @@ R_MM = (12.0, 50.0)  # mm: the balls read (vision/cli.py BALL_MM looks for the s
 SAME = 0.08  # resting radii of one ball differ less (the detector's diameter |p95| 1.5 %, x 1.15 in the radius)
 HOLD_S = 0.3  # s: alike for this long, and moved, is a ball of that size
 MOVED_PX = 8.0  # px: the detector's noise on a still outline is under 1 px
-STILL_S = 1.0  # s an outline of another size is watched, unmoved and with no ball tracked, before the plate moves to tell
+STILL_S = (
+    1.0  # s an outline of another size is watched, unmoved and with no ball tracked, before the plate moves to tell
+)
 NUDGE_MM = 6.0  # mm the plate goes sideways and back; MOVED_PX is about 2 mm at the plate
-NUDGE_S = 1.0  # s: peak 144 mm/s², a lean of 0.85°, under every ball's breakaway (hw/ballsample.py: 1.5° at least): it rides
+NUDGE_S = (
+    1.0  # s: peak 144 mm/s², a lean of 0.85°, under every ball's breakaway (hw/ballsample.py: 1.5° at least): it rides
+)
 
 Sighting = tuple[float, float, float]  # (exposure s, x mm, y mm)
 Outline = tuple[float, float, float]  # (u px, v px, resting radius mm)
@@ -68,7 +72,13 @@ class BallSize:
     def still(self, t: float) -> Outline | None:
         """The outline of another size that is in view at host time `t` and has not moved for STILL_S (None: none)."""
         run = self._run
-        if run is None or run[6] or t - run[1] > STILL_S / 4 or run[1] - run[0] < STILL_S or abs(run[4] - self.prior) <= SAME * self.prior:
+        if (
+            run is None
+            or run[6]
+            or t - run[1] > STILL_S / 4
+            or run[1] - run[0] < STILL_S
+            or abs(run[4] - self.prior) <= SAME * self.prior
+        ):
             return None
         return run[2], run[3], run[4]
 
@@ -81,7 +91,9 @@ class BallSize:
         run[4] += (rest - run[4]) / run[5]
         run[6] = run[6] or math.hypot(u - run[2], v - run[3]) >= MOVED_PX
         if run[6] and t - run[0] >= HOLD_S:
-            self.other = self.prior if abs(run[4] - self.prior) <= SAME * self.prior else run[4]  # (the same ball, read a bit off)
+            self.other = (
+                self.prior if abs(run[4] - self.prior) <= SAME * self.prior else run[4]
+            )  # (the same ball, read a bit off)
 
 
 class Nudge:
@@ -96,7 +108,10 @@ class Nudge:
         """The offset (mm) at host time `t`; `still`: the outline to tell about (None: none, or a ball is tracked). A nudge
         begun is finished whatever `still` becomes."""
         if t - self.t0 >= NUDGE_S:
-            if still is None or any(math.hypot(still[0] - u, still[1] - v) < MOVED_PX and abs(still[2] - r) <= SAME * r for u, v, r in self.tried):
+            if still is None or any(
+                math.hypot(still[0] - u, still[1] - v) < MOVED_PX and abs(still[2] - r) <= SAME * r
+                for u, v, r in self.tried
+            ):
                 return 0.0
             self.tried.append(still)
             self.t0 = t

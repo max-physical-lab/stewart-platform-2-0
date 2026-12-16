@@ -47,7 +47,9 @@ class FakeG474:
         tty.setraw(self.slave)
         os.set_blocking(self.master, False)
         self.device, self.tp = os.ttyname(self.slave), FdTransport(self.master, own=False, drop_when_full=True)
-        self._out = bytearray()  # the bytes the pty has not taken yet: a REPLY, or the rest of a frame it took part of (a frame is never cut)
+        self._out = (
+            bytearray()
+        )  # the bytes the pty has not taken yet: a REPLY, or the rest of a frame it took part of (a frame is never cut)
         self.hz, self.state, self.fw, self.cfg, self.usb_fault = hz, state, fw, cfg, usb_fault
         self.fault: str | None = None
         self.tgt = self.ack = 0
@@ -62,7 +64,9 @@ class FakeG474:
         self.mute, self.deaf = mute, False
         self.targets, self.powers, self.configs = [], [], []
         self.origins: list = []  # ORIGIN frames received (wire.OriginCmd); each applied when the G474 is off with every angle (the firmware's rule)
-        self.last_config: wire.ConfigCmd | None = None  # the CONFIG the G474 accepted last: an ORIGIN relabels that wiring's turns
+        self.last_config: wire.ConfigCmd | None = (
+            None  # the CONFIG the G474 accepted last: an ORIGIN relabels that wiring's turns
+        )
         self.q = np.zeros(6)
         self.seq = 0
         self._stop = threading.Event()
@@ -84,7 +88,9 @@ class FakeG474:
         if isinstance(msg, wire.Reply):
             self._out += data
             self._flush()
-        elif not self._out:  # (a status while a REPLY or a cut frame waits is dropped; one the pty takes none of is dropped too)
+        elif (
+            not self._out
+        ):  # (a status while a REPLY or a cut frame waits is dropped; one the pty takes none of is dropped too)
             done = self._write(data)
             if 0 < done:
                 self._out += data[done:]
@@ -111,7 +117,11 @@ class FakeG474:
             (
                 "on"
                 if not self.drives_off
-                and (self.state in ("on", "stopped") or (self.state == "fault" and self.supply_on) or (self.adopted and self.state == "booting"))
+                and (
+                    self.state in ("on", "stopped")
+                    or (self.state == "fault" and self.supply_on)
+                    or (self.adopted and self.state == "booting")
+                )
                 else "off",
             )
             * 6,
@@ -156,7 +166,11 @@ class FakeG474:
         if action == "reboot":
             if self.state not in ("off", "fault"):
                 return f"reboot: not while {self.state} (off or fault only)"
-            return f"reboot: leg {leg}'s crank angle is known (qok 1): it is not taken from the landing again" if self.qok >> (leg or 0) & 1 else None
+            return (
+                f"reboot: leg {leg}'s crank angle is known (qok 1): it is not taken from the landing again"
+                if self.qok >> (leg or 0) & 1
+                else None
+            )
         if action == "stop" and self.state == "booting" and self.adopted:
             return None
         if (why := not_from(self.state, action)) is None and action == "enable" and self.qok != wire.QOK_ALL:
@@ -169,7 +183,9 @@ class FakeG474:
         why = self._refusal(m.action, m.leg)
         if m.action == "reboot":
             self.reboots.append(m.leg)
-        elif why is None and (m.action != "stop" or (self.supply_on and self.state != "booting")):  # (a Stop brakes; a boot, or a dark fault, goes on)
+        elif why is None and (
+            m.action != "stop" or (self.supply_on and self.state != "booting")
+        ):  # (a Stop brakes; a boot, or a dark fault, goes on)
             self.state = {"enable": "on", "release": "off", "stop": "stopped"}[m.action]
         self._put(wire.Reply(m.seq, why is None, why or ""))
 
@@ -194,14 +210,19 @@ class FakeG474:
                     self._config(m)
                 elif isinstance(m, wire.OriginCmd):
                     self._origin(m)
-                elif isinstance(m, wire.MpwrCmd):  # the motor supply's switch: a query, or an on/off (the dark start, #512)
+                elif isinstance(
+                    m, wire.MpwrCmd
+                ):  # the motor supply's switch: a query, or an on/off (the dark start, #512)
                     if m.level in (wire.MPWR_ON, wire.MPWR_OFF):
                         self.supply_on = m.level == wire.MPWR_ON
                     self._put(wire.MpwrState(on=self.supply_on, ms=0, dwell_ms=0, seq=m.seq))
                 elif isinstance(m, wire.PowerCmd):
                     self._power(m)
             if self.usb_fault and self.state == "on" and time.monotonic() - self.rx_t > self.usb_fault:
-                self.state, self.fault = "fault", f"host silent for {self.usb_fault * 1e3:.0f} ms"  # (the firmware's USB_FAULT)
+                self.state, self.fault = (
+                    "fault",
+                    f"host silent for {self.usb_fault * 1e3:.0f} ms",
+                )  # (the firmware's USB_FAULT)
             if time.monotonic() >= due:
                 if not self.mute:
                     self._put(self._status())

@@ -36,7 +36,10 @@ def test_a_stale_copy_on_felix_is_refused_and_the_local_assets_stay(tmp_path):
     mark_stale(b)
     remote_copy(b, stale=True)
     r = pull(b)
-    assert r.returncode == 1 and "not fresh for this checkout" in r.stdout and "is stale" in r.stderr, (r.stdout, r.stderr)
+    assert r.returncode == 1 and "not fresh for this checkout" in r.stdout and "is stale" in r.stderr, (
+        r.stdout,
+        r.stderr,
+    )
     assert is_stale(b) and not (b.repo / "cad" / "out").exists()
     assert staged(b) == []
 
@@ -57,7 +60,10 @@ def test_an_absent_copy_on_felix_is_neutral_when_nothing_is_here(tmp_path):
         f.unlink()
     (b.repo / "web" / "assets").rmdir()
     r = pull(b)
-    assert r.returncode == 0 and "none here" in r.stdout and not (b.repo / "web" / "assets").exists(), (r.stdout, r.stderr)
+    assert r.returncode == 0 and "none here" in r.stdout and not (b.repo / "web" / "assets").exists(), (
+        r.stdout,
+        r.stderr,
+    )
 
 
 def test_absent_local_assets_take_a_fresh_copy(tmp_path):
@@ -67,7 +73,9 @@ def test_absent_local_assets_take_a_fresh_copy(tmp_path):
     (b.repo / "web" / "assets").rmdir()
     remote_copy(b)
     r = pull(b)
-    assert r.returncode == 0 and "pulled" in r.stdout and (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n", (r.stdout, r.stderr)
+    assert (
+        r.returncode == 0 and "pulled" in r.stdout and (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n"
+    ), (r.stdout, r.stderr)
 
 
 def test_a_dry_run_judges_the_copy_and_swaps_nothing(tmp_path):
@@ -113,8 +121,16 @@ def test_a_move_that_fails_says_so_and_leaves_the_local_copy_as_it_was(tmp_path)
         r = pull(b)
     finally:
         os.chmod(web, 0o755)
-    assert r.returncode == 71 and "could not move web/assets into place" in r.stdout and "local copies are as they were" in r.stdout, (r.stdout, r.stderr)
-    assert is_stale(b) and (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n" and not (b.repo / "cad" / "out").exists()
+    assert (
+        r.returncode == 71
+        and "could not move web/assets into place" in r.stdout
+        and "local copies are as they were" in r.stdout
+    ), (r.stdout, r.stderr)
+    assert (
+        is_stale(b)
+        and (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n"
+        and not (b.repo / "cad" / "out").exists()
+    )
     assert staged(b) == []
 
 
@@ -144,7 +160,10 @@ def test_a_lane_job_running_in_this_checkout_blocks_the_swap(tmp_path):
     remote_copy(b)
     b.hold_lane(b.repo)  # a job of this Mac's lane with its working directory in this checkout
     r = pull(b)
-    assert r.returncode == 75 and "a lane job of this checkout is running: nothing taken" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 75 and "a lane job of this checkout is running: nothing taken" in r.stdout, (
+        r.stdout,
+        r.stderr,
+    )
     assert is_stale(b) and not (b.repo / "cad" / "out").exists() and staged(b) == []
 
 
@@ -177,9 +196,15 @@ def test_a_busy_checkout_sends_the_job_to_felix_in_run_and_in_the_dry_verdict(tm
     r = b.run("--dry", "-m", "0.5", "2", "true")
     assert r.returncode == 0 and "place: felix" in r.stdout and "its copy is fresh" in r.stdout, (r.stdout, r.stderr)
     r = b.run("-m", "0.5", "2", "sh", "-c", "true")
-    assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and not any(c.startswith("exec ") for c in jobdesk_calls(tmp_path)), (r.stdout, r.stderr)
+    assert (
+        r.returncode == 0
+        and b.stub_args()[:1] == ["REMOTE=felix"]
+        and not any(c.startswith("exec ") for c in jobdesk_calls(tmp_path))
+    ), (r.stdout, r.stderr)
     assert is_stale(b)
-    b.set_place("here")  # jobdesk would pick this Mac: the products are stale and a lane job holds the swap, so it still goes to felix
+    b.set_place(
+        "here"
+    )  # jobdesk would pick this Mac: the products are stale and a lane job holds the swap, so it still goes to felix
     r = b.run("--dry", "-m", "0.5", "2", "true")
     assert r.returncode == 0 and "place: felix" in r.stdout and "queued there if full" in r.stdout, (r.stdout, r.stderr)
 
@@ -198,7 +223,11 @@ def test_a_fresh_copy_that_cannot_be_moved_in_here_sends_the_job_to_felix(tmp_pa
         r = b.run("-m", "0.5", "2", "sh", "-c", "true")
     finally:
         os.chmod(web, 0o755)
-    assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and not any(c.startswith("exec ") for c in jobdesk_calls(tmp_path)), (r.stdout, r.stderr)
+    assert (
+        r.returncode == 0
+        and b.stub_args()[:1] == ["REMOTE=felix"]
+        and not any(c.startswith("exec ") for c in jobdesk_calls(tmp_path))
+    ), (r.stdout, r.stderr)
     assert "could not be moved into place here" in r.stdout + r.stderr and is_stale(b), (r.stdout, r.stderr)
 
 
@@ -212,7 +241,10 @@ def test_a_refused_take_back_keeps_the_replaced_copy_in_staging(tmp_path):
     remote_copy(b)
     (b.repo / "cad" / "out").mkdir(parents=True)
     (b.repo / "cad" / "out" / "local.step").write_text("local\n")
-    Box.write(b.t / "bin" / "mv", 'case "$*" in *new-web-assets*) echo "mv: refused (test)" >&2; exit 1 ;; esac\nexec /bin/mv "$@"\n')
+    Box.write(
+        b.t / "bin" / "mv",
+        'case "$*" in *new-web-assets*) echo "mv: refused (test)" >&2; exit 1 ;; esac\nexec /bin/mv "$@"\n',
+    )
     cad = b.repo / "cad"
     os.chmod(cad, 0o555)
     try:
@@ -221,7 +253,9 @@ def test_a_refused_take_back_keeps_the_replaced_copy_in_staging(tmp_path):
         os.chmod(cad, 0o755)
     assert r.returncode == 71 and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
     web = b.repo / "web" / "assets"
-    assert (web / "rig.json").read_text() == "peer\n" and not (web / "old-web-assets").exists(), sorted(p.name for p in web.iterdir())
+    assert (web / "rig.json").read_text() == "peer\n" and not (web / "old-web-assets").exists(), sorted(
+        p.name for p in web.iterdir()
+    )
     kept = [d for d in staged(b) if d.is_dir()]
     assert len(kept) == 1 and (kept[0] / "old-web-assets" / "rig.json").read_text() == "{}\n", (r.stdout, r.stderr)
 
@@ -235,7 +269,12 @@ def test_a_transfer_cut_midway_is_not_reported_as_no_built_assets(tmp_path):
         f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\ncase "$*" in *"tar -c"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n',
     )
     r = pull(b)
-    assert r.returncode == 73 and "did not transfer" in r.stderr and "not judged" in r.stderr and "no built assets" not in r.stderr, (r.stdout, r.stderr)
+    assert (
+        r.returncode == 73
+        and "did not transfer" in r.stderr
+        and "not judged" in r.stderr
+        and "no built assets" not in r.stderr
+    ), (r.stdout, r.stderr)
     assert is_stale(b) and staged(b) == []
 
 
@@ -250,7 +289,11 @@ def test_a_peer_without_cad_out_takes_the_local_one_out(tmp_path):
     (b.repo / "cad" / "out" / "old.step").write_text("old\n")  # never judged for this checkout: it goes with the swap
     kept = (b.repo / "design" / "out" / "cad-out.replaced").resolve()
     r = pull(b)
-    assert r.returncode == 0 and f"pulled felix's web/assets (fresh for this checkout); cad/out taken out here (felix has none), kept at {kept}" in r.stdout, (
+    assert (
+        r.returncode == 0
+        and f"pulled felix's web/assets (fresh for this checkout); cad/out taken out here (felix has none), kept at {kept}"
+        in r.stdout
+    ), (
         r.stdout,
         r.stderr,
     )
@@ -274,9 +317,14 @@ def test_a_taken_out_cad_out_moves_an_older_kept_copy_aside_under_a_stamped_name
     (kept / "older.step").write_text("older\n")
     r = pull(b)
     moved = [p for p in (b.repo / "design" / "out").glob("cad-out.replaced.*") if p.is_dir()]
-    assert r.returncode == 0 and "kept at " in r.stdout and "an older kept copy was moved to " in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 0 and "kept at " in r.stdout and "an older kept copy was moved to " in r.stdout, (
+        r.stdout,
+        r.stderr,
+    )
     assert (kept / "new.step").read_text() == "new\n" and not (kept / "older.step").exists()
-    assert len(moved) == 1 and (moved[0] / "older.step").read_text() == "older\n" and str(moved[0].resolve()) in r.stdout, (r.stdout, moved)
+    assert (
+        len(moved) == 1 and (moved[0] / "older.step").read_text() == "older\n" and str(moved[0].resolve()) in r.stdout
+    ), (r.stdout, moved)
     assert staged(b) == []
 
 
@@ -293,12 +341,19 @@ def test_a_cad_out_that_cannot_be_kept_after_the_swap_is_a_warning_and_exit_0(tm
     (peer / "web" / "assets" / "motion_space.json").write_text("peer-space\n")
     (b.repo / "cad" / "out").mkdir(parents=True)
     (b.repo / "cad" / "out" / "old.step").write_text("old\n")
-    Box.write(b.t / "bin" / "mv", 'case "$*" in *cad-out.replaced*) echo "mv: refused (test)" >&2; exit 1 ;; esac\nexec /bin/mv "$@"\n')
+    Box.write(
+        b.t / "bin" / "mv",
+        'case "$*" in *cad-out.replaced*) echo "mv: refused (test)" >&2; exit 1 ;; esac\nexec /bin/mv "$@"\n',
+    )
     r = pull(b)
     assert r.returncode == 0 and "WARNING: the local cad/out could not be kept at" in r.stdout, (r.stdout, r.stderr)
     assert (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n" and not (b.repo / "cad" / "out").exists()
     kept = staged(b)
-    assert len(kept) == 1 and (kept[0] / "old-cad-out" / "old.step").read_text() == "old\n" and str(kept[0].resolve()) in r.stdout, (r.stdout, r.stderr)
+    assert (
+        len(kept) == 1
+        and (kept[0] / "old-cad-out" / "old.step").read_text() == "old\n"
+        and str(kept[0].resolve()) in r.stdout
+    ), (r.stdout, r.stderr)
 
 
 def test_a_peer_with_none_of_the_leaf_files_says_it_has_no_built_assets(tmp_path):
@@ -308,7 +363,9 @@ def test_a_peer_with_none_of_the_leaf_files_says_it_has_no_built_assets(tmp_path
     (peer / "web" / "assets").mkdir(parents=True)
     (peer / "web" / "assets" / "other.bin").write_text("x\n")  # web/assets is there, none of the four leaf files
     r = pull(b)
-    assert r.returncode == 1 and "felix has no built assets to copy" in r.stdout and "did not transfer" not in r.stdout, (r.stdout, r.stderr)
+    assert (
+        r.returncode == 1 and "felix has no built assets to copy" in r.stdout and "did not transfer" not in r.stdout
+    ), (r.stdout, r.stderr)
     assert is_stale(b) and staged(b) == []
 
 
@@ -329,7 +386,10 @@ exec /bin/mv "$@"
 """,
     )
     r = pull(b)
-    assert r.returncode == 71 and "is in place" in r.stderr and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 71 and "is in place" in r.stderr and "a rollback move failed" in r.stdout, (
+        r.stdout,
+        r.stderr,
+    )
     assert not (cad / "old-cad-out").exists(), sorted(p.name for p in cad.iterdir())
     assert (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n"
     kept = staged(b)
@@ -364,7 +424,12 @@ def test_no_uv_on_path_is_no_verdict_with_exit_73(tmp_path):
     mark_stale(b)
     remote_copy(b)
     r = pull(b, SP2_ASSETS_JUDGE="", PATH=f"{b.t}/bin:/usr/bin:/bin")  # the default judge (empty override), uv absent
-    assert r.returncode == 73 and "uv is not on PATH" in r.stderr and "not judged" in r.stderr and "not fresh" not in r.stdout, (r.stdout, r.stderr)
+    assert (
+        r.returncode == 73
+        and "uv is not on PATH" in r.stderr
+        and "not judged" in r.stderr
+        and "not fresh" not in r.stdout
+    ), (r.stdout, r.stderr)
     assert is_stale(b) and staged(b) == []
 
 
@@ -384,8 +449,14 @@ exec /bin/mv "$@"
 """,
     )
     r = pull(b)
-    assert r.returncode == 71 and "could not move cad/out into place" in r.stdout and "local copies are as they were" in r.stdout, (r.stdout, r.stderr)
-    assert (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n" and is_stale(b), sorted(p.name for p in (b.repo / "web" / "assets").iterdir())
+    assert (
+        r.returncode == 71
+        and "could not move cad/out into place" in r.stdout
+        and "local copies are as they were" in r.stdout
+    ), (r.stdout, r.stderr)
+    assert (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n" and is_stale(b), sorted(
+        p.name for p in (b.repo / "web" / "assets").iterdir()
+    )
     assert sorted(p.name for p in cad.iterdir()) == ["local.step"] and (cad / "local.step").read_text() == "local\n"
     assert staged(b) == [], (r.stdout, r.stderr)
 
@@ -398,9 +469,16 @@ def test_a_busy_checkout_refuses_the_job_when_felix_cannot_take_it(tmp_path, dry
     remote_copy(b)
     b.hold_lane(b.repo)
     args = ["-i", "missing.bin"]
-    r = b.run(*(["--dry"] if dry else []), *args, "-m", "0.5", "2", "sh", "-c", "touch ran-marker")  # (no "pytest" in the line: that pins it)
-    assert r.returncode == 75 and "refused (exit 75)" in r.stderr and "a lane job of this checkout runs here" in r.stderr, (r.stdout, r.stderr)
-    assert not (b.repo / "ran-marker").exists() and b.stub_args() == [] and "place: here" not in r.stdout, (r.stdout, r.stderr)
+    r = b.run(
+        *(["--dry"] if dry else []), *args, "-m", "0.5", "2", "sh", "-c", "touch ran-marker"
+    )  # (no "pytest" in the line: that pins it)
+    assert (
+        r.returncode == 75 and "refused (exit 75)" in r.stderr and "a lane job of this checkout runs here" in r.stderr
+    ), (r.stdout, r.stderr)
+    assert not (b.repo / "ran-marker").exists() and b.stub_args() == [] and "place: here" not in r.stdout, (
+        r.stdout,
+        r.stderr,
+    )
 
 
 def test_a_busy_checkout_refuses_the_job_when_felix_fails_to_start_it(tmp_path):
@@ -411,7 +489,10 @@ def test_a_busy_checkout_refuses_the_job_when_felix_fails_to_start_it(tmp_path):
     (b.t / "stub-nostart").touch()  # felix-run fails before the job starts
     (b.t / "stub-rc").write_text("1\n")
     r = b.run("-m", "0.5", "2", "sh", "-c", "touch ran-marker")  # (no "pytest" in the line: that pins it)
-    assert r.returncode == 75 and "could not start it" in r.stderr and "refused (exit 75)" in r.stderr, (r.stdout, r.stderr)
+    assert r.returncode == 75 and "could not start it" in r.stderr and "refused (exit 75)" in r.stderr, (
+        r.stdout,
+        r.stderr,
+    )
     assert not (b.repo / "ran-marker").exists(), (r.stdout, r.stderr)
 
 
@@ -422,7 +503,11 @@ def test_a_main_checkout_one_deploy_behind_is_passed_over_for_a_deployed_build_t
     mark_stale(b)
     peer = peer_checkout(b)
     home = peer.parents[2]
-    for where, word, age in ((peer, "STALE", 0), (home / "deploy" / "sp2-aaaaaaaaaaaa", "STALE", 3), (home / "deploy" / "sp2-bbbbbbbbbbbb", "deploy-space", 2)):
+    for where, word, age in (
+        (peer, "STALE", 0),
+        (home / "deploy" / "sp2-aaaaaaaaaaaa", "STALE", 3),
+        (home / "deploy" / "sp2-bbbbbbbbbbbb", "deploy-space", 2),
+    ):
         (where / "web" / "assets").mkdir(parents=True)
         (where / "web" / "assets" / "rig.json").write_text(f"{where.name}\n")
         (where / "web" / "assets" / "motion_space.json").write_text(word + "\n")
@@ -434,7 +519,10 @@ def test_a_main_checkout_one_deploy_behind_is_passed_over_for_a_deployed_build_t
     (home / "deploy" / "sp2-bbbbbbbbbbbb" / "web" / "assets" / "motion_space.json").write_text("STALE\n")
     mark_stale(b)
     r = pull(b)
-    assert r.returncode == 1 and "not fresh for this checkout" in r.stdout and is_stale(b) and staged(b) == [], (r.stdout, r.stderr)
+    assert r.returncode == 1 and "not fresh for this checkout" in r.stdout and is_stale(b) and staged(b) == [], (
+        r.stdout,
+        r.stderr,
+    )
 
 
 def test_a_sources_leaf_files_are_downloaded_once_and_judged_every_time(tmp_path):

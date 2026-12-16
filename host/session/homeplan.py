@@ -39,7 +39,9 @@ def home_plan(
     say = progress or (lambda stage, fraction: None)
     say("certifying the way", 0.0)
     pts = safety.move(np.asarray(start, float), np.asarray(home, float), cancelled, progress)
-    say("timing the move", None)  # (not measured: its name only, no percent: the frames must not show a stage's 100 % through it)
+    say(
+        "timing the move", None
+    )  # (not measured: its name only, no percent: the frames must not show a stage's 100 % through it)
     plan = plan_path(model_for(rig), rate, [np.asarray(start, float), *pts[1:]], speed)
     say("checking the cranks' acceleration", None)
     admission.move(rig, plan, rate, "the way there")  # the judge: host/safety/admission.py

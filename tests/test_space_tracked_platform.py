@@ -83,7 +83,9 @@ def test_a_failure_keeps_every_leg_on_the_previous_state(rig_json):
 def test_a_failure_partway_rolls_back_and_names_the_failed_legs(rig_json):
     """A target that closes from pose 0 but not on the way from `start`."""
     rng = np.random.default_rng(3)
-    span = np.array([40, 40, 45, 15, 15, 45]) * 1.5  # pinned sampling box: a mid-path failure occurs within the 400 seeded trials (else the loop raises)
+    span = (
+        np.array([40, 40, 45, 15, 15, 45]) * 1.5
+    )  # pinned sampling box: a mid-path failure occurs within the 400 seeded trials (else the loop raises)
     for _ in range(400):
         start, target = rng.uniform(-1, 1, 6) * span, rng.uniform(-1, 1, 6) * span * 1.2
         P, Q = Platform(rig_json), Platform(rig_json)

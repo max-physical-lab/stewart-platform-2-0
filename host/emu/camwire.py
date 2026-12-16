@@ -48,7 +48,9 @@ class CamWire:
         self._n = itertools.count()
 
     def _sensor(self, plant, seed: int):
-        from plant.sensor import Sensor  # the simulator loads only with a camera  # lazy: defers coal/mujoco/numba/scipy
+        from plant.sensor import (
+            Sensor,
+        )  # the simulator loads only with a camera  # lazy: defers coal/mujoco/numba/scipy
 
         return Sensor.drawn(plant, self.rng)
 
@@ -81,8 +83,12 @@ class CamWire:
         out = [self._row(f) for f in self.sensor.update()]
         if out and self.fd is not None:
             try:
-                os.write(self.fd, b"".join(out))  # (a blocking pipe: a host that stopped reading stalls the emulator, as a full USB would)
-            except BrokenPipeError:  # the host closed its end (its camera faulted, or it let the camera go): a camera unplugged, not the
+                os.write(
+                    self.fd, b"".join(out)
+                )  # (a blocking pipe: a host that stopped reading stalls the emulator, as a full USB would)
+            except (
+                BrokenPipeError
+            ):  # the host closed its end (its camera faulted, or it let the camera go): a camera unplugged, not the
                 self.fd = None  # G474 gone; its frames go nowhere from now on, the machine runs on (it raised out of the serving loop and the
                 return 0  # link went silent: a camera fault on the host became a dead machine, 8.4 s with no STATUS)
             self.rows += len(out)

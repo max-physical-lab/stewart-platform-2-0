@@ -44,9 +44,17 @@ def test_the_platform_zero_check_is_under_the_runner_lock_and_precedes_its_write
     seen: list = []
     live = _platform(admitted=0)
     rec = Recorder()
-    live.session.runner.lock = rec.wrap("R", live.session.runner.lock)  # (the recorder's per-thread stack: is the runner's lock held here)
+    live.session.runner.lock = rec.wrap(
+        "R", live.session.runner.lock
+    )  # (the recorder's per-thread stack: is the runner's lock held here)
     check = live.stops.check
     live.stops.check = lambda epoch: seen.append(("check", "R" in rec.stack())) or check(epoch)
-    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: seen.append(("write", "R" in rec.stack())) or {"turns": [0] * 6, "rev": 2})
+    monkeypatch.setattr(
+        calwrites,
+        "zero_from_truth",
+        lambda *a, **k: seen.append(("write", "R" in rec.stack())) or {"turns": [0] * 6, "rev": 2},
+    )
     calwrites.crank_write(live, "zero.apply", dict(MSG), None, None)
-    assert seen == [("check", False), ("write", False)], f"the precheck did not precede the write, or a step ran under R (#230): {seen}"
+    assert seen == [("check", False), ("write", False)], (
+        f"the precheck did not precede the write, or a step ran under R (#230): {seen}"
+    )

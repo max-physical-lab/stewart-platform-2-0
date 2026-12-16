@@ -15,7 +15,9 @@ from host.link.wiremsg import Status
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
 
 
-def _crc_bitwise(data: bytes) -> int:  # the definition (poly 0x1021, init 0xFFFF, no reflection, no xorout), independent of binascii
+def _crc_bitwise(
+    data: bytes,
+) -> int:  # the definition (poly 0x1021, init 0xFFFF, no reflection, no xorout), independent of binascii
     crc = 0xFFFF
     for b in data:
         crc ^= b << 8
@@ -40,7 +42,9 @@ def test_cobs_matches_the_standard_vectors(case):
 def test_cobs_254_run_is_canonical_and_the_non_canonical_form_still_decodes():
     run = bytes(range(1, 255))
     enc = wire.cobs_encode(run)
-    assert enc == b"\xff" + run and len(enc) == 255  # (no 0x01 after the full run: the byte-exact form a C encoder writes)
+    assert (
+        enc == b"\xff" + run and len(enc) == 255
+    )  # (no 0x01 after the full run: the byte-exact form a C encoder writes)
     assert wire.cobs_decode(enc + b"\x01") == run  # (the earlier host encoder's form, still read)
     assert wire.cobs_encode(run + b"\x00") == b"\xff" + run + b"\x01\x01"
     assert wire.cobs_decode(wire.cobs_encode(bytes(range(1, 255)) * 3 + b"\x07")) == bytes(range(1, 255)) * 3 + b"\x07"
@@ -100,7 +104,14 @@ def _msg(f: dict):
     if kind == "target":
         return wire.Target(math.nan if f["tag_us"] is None else f["tag_us"] * 1e-6, np.array(f["q"]))
     if kind == "config":
-        return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]), tuple(f["current"]), tuple(f["q_ref"]) if "q_ref" in f else None)
+        return wire.ConfigCmd(
+            f["seq"],
+            tuple(f["addr"]),
+            tuple(f["sign"]),
+            tuple(f["turns"]),
+            tuple(f["current"]),
+            tuple(f["q_ref"]) if "q_ref" in f else None,
+        )
     if kind == "health":
         return _health(f)
     st = Status(
@@ -124,7 +135,9 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
     (got,) = dec.feed(raw)
     assert dec.bad == 0 and wire.encode(got) == raw  # (decode then encode: the same bytes)
     if case["fields"]["type"] == "config":
-        assert got.crc == case["fields"]["crc32"] and got.q_ref == (tuple(case["fields"]["q_ref"]) if "q_ref" in case["fields"] else None)
+        assert got.crc == case["fields"]["crc32"] and got.q_ref == (
+            tuple(case["fields"]["q_ref"]) if "q_ref" in case["fields"] else None
+        )
     if case["fields"]["type"] == "status":
         assert got.status.state == case["fields"]["state"] and got.seq == case["fields"]["seq"]
         assert (got.tgt, got.ack, got.qok) == (case["fields"]["tgt"], case["fields"]["ack"], case["fields"]["qok"])
@@ -180,12 +193,15 @@ def test_health_names_the_legs_the_g474_refused_as_ambiguous_in_its_own_field():
 def test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_the_only_difference():
     f, raw = _golden("health_prefan")
     (m,) = wire.Decoder().feed(raw)
-    assert m.fan is None and "fan" not in f and m.aux == tuple(f["aux"])  # (the capability is the tail: this board has none)
+    assert (
+        m.fan is None and "fan" not in f and m.aux == tuple(f["aux"])
+    )  # (the capability is the tail: this board has none)
     _, full = _golden("health")
     (mf,) = wire.Decoder().feed(full)
     assert (
         replace(mf, fan=None, mpwr=None, ambiguous=None, down=None, quiet=None) == m
-        and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size + wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 7
+        and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1]))
+        == wirefan.TAIL.size + wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 7
     )  # (additive: the same fields, the fan's 7 bytes, the motor's 7, the ambiguity's 13, the downlink's 16 and the host silences' 7 more)
 
 
@@ -198,7 +214,10 @@ def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_
     assert (
         replace(mf, mpwr=None, ambiguous=None, down=None, quiet=None) == m
     )  # (additive: the same fields, the motor tail's 7 bytes, the ambiguity's 13, the downlink's 16 and the host silences' 7 more)
-    assert len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 7
+    assert (
+        len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1]))
+        == wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 7
+    )
     assert mf.mpwr == wire.MpwrState(False, 4000000000, 2500)
 
 
@@ -235,11 +254,17 @@ def test_the_fan_frames_decode_field_by_field_and_refuse_a_level_the_firmware_wo
     ):
         with pytest.raises(wire.WireError):
             wire.encode(bad)
-    for body in (b"\x01\x00\xe9\x03", b"\x01\x00\xfe\xff", b"\x01\x00\x00"):  # a level 1001, 65534, a short body: not frames
+    for body in (
+        b"\x01\x00\xe9\x03",
+        b"\x01\x00\xfe\xff",
+        b"\x01\x00\x00",
+    ):  # a level 1001, 65534, a short body: not frames
         dec = wire.Decoder()
         assert dec.feed(wire.frame(wire.T_FAN, body)) == [] and dec.bad == 1
     dec = wire.Decoder()
-    assert dec.feed(wire.frame(wire.T_FANST, b"\x01\x00" + bytes([0, 0, 0, 0, 0, 0, 2]))) == [] and dec.bad == 1  # kick 2
+    assert (
+        dec.feed(wire.frame(wire.T_FANST, b"\x01\x00" + bytes([0, 0, 0, 0, 0, 0, 2]))) == [] and dec.bad == 1
+    )  # kick 2
 
 
 def test_origin_decodes_field_by_field_to_the_golden_fields():
@@ -250,7 +275,9 @@ def test_origin_decodes_field_by_field_to_the_golden_fields():
 
 def test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow():
     with pytest.raises(wire.WireError):
-        wire.encode(wire.StatusMsg(1, Status(np.zeros(6), np.full(6, 1e300), "on", ("on",) * 6, None, False, 0.0, 0.0)))  # float32 overflow
+        wire.encode(
+            wire.StatusMsg(1, Status(np.zeros(6), np.full(6, 1e300), "on", ("on",) * 6, None, False, 0.0, 0.0))
+        )  # float32 overflow
     with pytest.raises(wire.WireError):
         wire.encode(wire.Target(1e300, np.zeros(6)))  # int64 µs overflow
     with pytest.raises(wire.WireError):
@@ -262,15 +289,25 @@ def test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow():
 
 
 def test_qok_names_the_legs_whose_angle_is_not_a_pose_and_reboot_carries_its_leg():
-    assert wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0), qok=0x2F).bad_legs == [4]
-    assert wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0)).bad_legs == []
+    assert wire.StatusMsg(
+        1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0), qok=0x2F
+    ).bad_legs == [4]
+    assert (
+        wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0)).bad_legs == []
+    )
     for bad in (wire.PowerCmd(1, "reboot"), wire.PowerCmd(1, "reboot", 6), wire.PowerCmd(1, "stop", 2)):
         with pytest.raises(wire.WireError):
             wire.encode(bad)
     good = wire.encode(wire.PowerCmd(5, "reboot", 5))
     assert wire.Decoder().feed(good) == [wire.PowerCmd(5, "reboot", 5)]
-    body = wire.cobs_decode(good[:-1])[:-2]  # a reboot with no leg, a leg past 5, a stop with a trailing byte: not frames
-    for payload in (body[:-1], body[:-1] + b"\x06", wire.cobs_decode(wire.encode(wire.PowerCmd(5, "stop"))[:-1])[:-2] + b"\x00"):
+    body = wire.cobs_decode(good[:-1])[
+        :-2
+    ]  # a reboot with no leg, a leg past 5, a stop with a trailing byte: not frames
+    for payload in (
+        body[:-1],
+        body[:-1] + b"\x06",
+        wire.cobs_decode(wire.encode(wire.PowerCmd(5, "stop"))[:-1])[:-2] + b"\x00",
+    ):
         raw = wire.frame(payload[0], payload[1:])
         dec = wire.Decoder()
         assert dec.feed(raw) == [] and dec.bad == 1

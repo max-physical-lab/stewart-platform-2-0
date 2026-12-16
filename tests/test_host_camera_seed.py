@@ -19,9 +19,13 @@ from kin.crank import ZERO, CrankIK
 from tests.built import _built, rig
 from tests.livestub import live_stub, resting_machine, runner_stub, session_stub
 
-STUCK = np.array([-15.218, 4.121, 65.568, 8.394, 29.009, -43.742])  # 2026-12-01 REAL rest (the FK's pose: mm, deg; kin/crank.py)
+STUCK = np.array(
+    [-15.218, 4.121, 65.568, 8.394, 29.009, -43.742]
+)  # 2026-12-01 REAL rest (the FK's pose: mm, deg; kin/crank.py)
 A = np.array([0.0, 0.0, 60.0, 0.0, 0.0, 0.0])
-B = np.array([0.0, 0.0, 20.0, 0.1, 0.0, 0.0])  # a second pose that the same crank angles would also close on (synthetic)
+B = np.array(
+    [0.0, 0.0, 20.0, 0.1, 0.0, 0.0]
+)  # a second pose that the same crank angles would also close on (synthetic)
 
 
 class TwoPoses:
@@ -115,7 +119,9 @@ def test_the_incident_pose_seeded_by_the_camera_is_the_pose_the_camera_saw():
     h = _host(ik, pose=STUCK)
     pose, why = h.solve_fk(q)
     assert why is None and np.abs(pose - STUCK).max() < 1e-6
-    ref = _host(ik)  # no camera: from pose 0 (and the far seeds) the incident angles close on no pose at all, so the host is lost
+    ref = _host(
+        ik
+    )  # no camera: from pose 0 (and the far seeds) the incident angles close on no pose at all, so the host is lost
     _, why = ref.solve_fk(q)
     assert why is not None and "the camera saw" not in why
 
@@ -126,7 +132,9 @@ def test_the_lost_report_is_structured_the_camera_pose_its_crank_angles_and_age(
     rep = h.last_seen
     assert rep is not None and np.allclose(rep["pose"], STUCK, atol=1e-3) and rep["age"] == 0.0
     assert len(rep["q_deg"]) == 6 and all(a is not None for a in rep["q_deg"])
-    assert np.allclose(np.radians(rep["q_deg"]), h.ik.reach(STUCK, h.last_fk)[0], atol=1e-3)  # the angles IK gives for the camera's pose
+    assert np.allclose(
+        np.radians(rep["q_deg"]), h.ik.reach(STUCK, h.last_fk)[0], atol=1e-3
+    )  # the angles IK gives for the camera's pose
 
 
 def _session(host):
@@ -176,7 +184,12 @@ def _live(s, monkeypatch):
 
 def _host_lost(camera_pose=None, lost=True):
     h = SimpleNamespace(
-        mode=None, setpoint=ZERO.copy(), lost="the crank angles have no platform pose" if lost else None, camera=CameraPose(), t=1.0, power="on"
+        mode=None,
+        setpoint=ZERO.copy(),
+        lost="the crank angles have no platform pose" if lost else None,
+        camera=CameraPose(),
+        t=1.0,
+        power="on",
     )
     if camera_pose is not None:
         h.camera.set(camera_pose, 1.0)

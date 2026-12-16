@@ -22,12 +22,16 @@ from host.tapes.tape import REPLAY_DT, TapeFile
 # A leg's delay is identified only if it moves at least one encoder count per fine search step (the fit's own grid, FINE_STEP): below
 # that the read position is quantization, not the command's delay. The same bound gates the run (its fastest leg).
 # (Measured: the still legs' readback σ is 0.001°, the bootstrap CI of the delay is ~0.9 ms at every travel and peak, so neither says more.)
-COUNT_DEG = 360 / 2**18  # deg: one encoder count (18 bits per turn; the roll+ run's readback steps are multiples of it: 0.001373)
+COUNT_DEG = (
+    360 / 2**18
+)  # deg: one encoder count (18 bits per turn; the roll+ run's readback steps are multiples of it: 0.001373)
 FINE_STEP = 1e-4  # s: the fine delay search's grid (its 0.1 ms resolution, stat below)
 MIN_PEAK = COUNT_DEG / FINE_STEP  # deg/s: 13.7
 MAX_DELAY = 0.060  # s: the search bound. Measured per-leg lag 10.9-14.8 ms (W-B), 11.8-14.6 ms over 66 provenance runs; 60 ms is not
 # derived; a best lag that sits on this bound means the bound is too small.
-MIN_PEAK_LEG = MIN_PEAK  # deg/s (13.7): the same bound per leg. A leg that moves less than one count per fine step cannot show its
+MIN_PEAK_LEG = (
+    MIN_PEAK  # deg/s (13.7): the same bound per leg. A leg that moves less than one count per fine step cannot show its
+)
 # delay above the readback's quantisation; its fit is the quantised readback's bias, not an estimate (the roll+ run: legs 2-5 at 1.6-5.1 deg/s
 # gave 26-53 ms, legs 0-1 at 61 deg/s gave 12 ms). Derived, not tuned: the run's MIN_PEAK stays as the whole run's gate.
 
@@ -81,7 +85,9 @@ def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_
 
 WHICH: dict[str, Callable[[dict], bool]] = {
     "commanded": lambda x: x.get("theta_cmd") is not None,  # any tick that carried a command
-    "running": lambda x: x.get("phase") == "running" and x.get("theta_cmd") is not None,  # only while the run ran (not paused or ease-out)
+    "running": lambda x: (
+        x.get("phase") == "running" and x.get("theta_cmd") is not None
+    ),  # only while the run ran (not paused or ease-out)
 }
 
 
@@ -104,7 +110,9 @@ def command(rec: TapeFile, dt: float = REPLAY_DT) -> np.ndarray:
     if len(T) < 2:
         raise ValueError(f"{rec.path}: no running ticks with a command")
     pr, th = np.array([x["prog"] for x in T]), np.array([x["theta_cmd"] for x in T])
-    u = np.arange(round(pr[-1] / dt) + 1) * dt  # (np.interp holds the last value past the end: the final sample is kept)
+    u = (
+        np.arange(round(pr[-1] / dt) + 1) * dt
+    )  # (np.interp holds the last value past the end: the final sample is kept)
     return np.stack([np.interp(u, pr, th[:, i]) for i in range(6)], 1)
 
 
@@ -135,11 +143,15 @@ def _vals(st: dict) -> list[float | None] | None:
     """[peak, delay ms, spread of the per-leg delays, rms, max, bias]; None: a run too slow for a delay."""
     if st.get("slow"):
         return None
-    d = [x for x in (st.get("delay_leg_ms") or []) if x is not None]  # a shadow window keeps no per-leg delays; a leg left out has none
+    d = [
+        x for x in (st.get("delay_leg_ms") or []) if x is not None
+    ]  # a shadow window keeps no per-leg delays; a leg left out has none
     return [st["peak"], st["delay_ms"], (max(d) - min(d)) if d else None, st["rms"], st["max"], st["bias"]]
 
 
-HEAD = f"{'run':34s}{'machine':>12s}{'peak':>6s}{'delay ms':>10s}{'spread':>8s}{'rms deg':>9s}{'max deg':>9s}{'bias':>8s}"
+HEAD = (
+    f"{'run':34s}{'machine':>12s}{'peak':>6s}{'delay ms':>10s}{'spread':>8s}{'rms deg':>9s}{'max deg':>9s}{'bias':>8s}"
+)
 
 
 def table(runs: list[tuple[str, str, dict]]) -> list[str]:
@@ -151,7 +163,14 @@ def table(runs: list[tuple[str, str, dict]]) -> list[str]:
         if v is None:
             out.append(f"{nm:34s}{machine:>12s}   (too slow: no delay)")
             continue
-        cells = [_cell(v[0], 6, 0), _cell(v[1], 10, 2), _cell(v[2], 8, 2), _cell(v[3], 9, 3), _cell(v[4], 9, 3), _cell(v[5], 8, 3)]
+        cells = [
+            _cell(v[0], 6, 0),
+            _cell(v[1], 10, 2),
+            _cell(v[2], 8, 2),
+            _cell(v[3], 9, 3),
+            _cell(v[4], 9, 3),
+            _cell(v[5], 8, 3),
+        ]
         out.append(f"{nm:34s}{machine:>12s}{''.join(cells)}")
         if k and first is not None:
             d = [None if a is None or b is None else a - b for a, b in zip(v, first, strict=True)]

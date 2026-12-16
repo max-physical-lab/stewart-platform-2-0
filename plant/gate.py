@@ -73,7 +73,9 @@ from plant.mjlib import LIBMUJOCO
 fresh(__file__)
 llvm.load_library_permanently(LIBMUJOCO)
 _ptr = types.uintp
-_mj_geomDistance = types.ExternalFunction("mj_geomDistance", types.float64(_ptr, _ptr, types.intc, types.intc, types.float64, _ptr))
+_mj_geomDistance = types.ExternalFunction(
+    "mj_geomDistance", types.float64(_ptr, _ptr, types.intc, types.intc, types.float64, _ptr)
+)
 
 SLACK = 1e-5  # m: above the distance's own tolerance (GJK at ccd_tolerance 1e-6)
 DMAX = 1.0  # m: mj_geomDistance's cut (a pair farther apart reads as this)
@@ -126,7 +128,8 @@ class Gate:
         p1, p2, frame = [], [], []
         for a, b in zip(g1.tolist(), g2.tolist(), strict=True):
             cut = next(
-                (i for i, (x, y) in enumerate(zip(chain[a], chain[b], strict=False)) if x != y), min(len(chain[a]), len(chain[b]))
+                (i for i, (x, y) in enumerate(zip(chain[a], chain[b], strict=False)) if x != y),
+                min(len(chain[a]), len(chain[b])),
             )  # the joints above both: the shared prefix
             p1.append(item(a, cut))
             p2.append(item(b, cut))
@@ -157,7 +160,10 @@ class Gate:
             raise ValueError("RK4 collides at its stages: configurations the step's Δq does not bound")
         self.jt, self.ja = m.jnt_type.astype(np.int64), m.jnt_qposadr.astype(np.int64)
         self.qprev = d.qpos.copy()
-        self.dist, self.acc = np.zeros((np_, 25)), np.zeros(np_)  # dist: the distance, then the poses it was measured on
+        self.dist, self.acc = (
+            np.zeros((np_, 25)),
+            np.zeros(np_),
+        )  # dist: the distance, then the poses it was measured on
         self.gated, self.due = np.zeros(np_, np.int64), np.zeros(np_, np.int64)  # due: step an open pair is measured
         self.turn, self.shift, self.D = np.zeros(m.njnt), np.zeros(m.njnt), np.zeros(len(self.items))
         self.stats = np.zeros(4, np.int64)  # steps, measurements, pair-steps gated, bounds renewed from the poses
@@ -250,7 +256,11 @@ def rel(gx, gR, a, b, i):
     """Entry i of geom b's pose in geom a's frame: i < 3 its centre R_aᵀ(x_b − x_a), else R_aᵀR_b's
     entry i − 3 (row-major; xmat rows: R[k, i] = gR[3k + i])."""
     if i < 3:
-        return gR[a, i] * (gx[b, 0] - gx[a, 0]) + gR[a, 3 + i] * (gx[b, 1] - gx[a, 1]) + gR[a, 6 + i] * (gx[b, 2] - gx[a, 2])
+        return (
+            gR[a, i] * (gx[b, 0] - gx[a, 0])
+            + gR[a, 3 + i] * (gx[b, 1] - gx[a, 1])
+            + gR[a, 6 + i] * (gx[b, 2] - gx[a, 2])
+        )
     r, c = (i - 3) // 3, (i - 3) % 3
     return gR[a, r] * gR[b, c] + gR[a, 3 + r] * gR[b, 3 + c] + gR[a, 6 + r] * gR[b, 6 + c]
 
@@ -271,7 +281,34 @@ def moved_rel(gx, gR, rb, a, b, dist, p):
 
 
 @numba.njit(cache=True)
-def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj, gv, jt, ja, qprev, dist, acc, gated, due, turn, shift, D, stats):
+def update(
+    m,
+    d,
+    qpos,
+    s,
+    margin,
+    margin0,
+    thr,
+    shut,
+    p1,
+    p2,
+    pg,
+    geoms,
+    gr,
+    gj,
+    gv,
+    jt,
+    ja,
+    qprev,
+    dist,
+    acc,
+    gated,
+    due,
+    turn,
+    shift,
+    D,
+    stats,
+):
     """Before the collision at qpos (step s): each pair's lower bound brought up to date; a shut one
     whose bound reached its threshold renewed from its geoms' own motion since it was measured (their
     poses then and the ones MuJoCo last computed, at qprev, plus this step's bound) or else measured, as
@@ -296,7 +333,9 @@ def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj,
             turn[j] = 2.0 * math.atan2(math.sqrt(rx * rx + ry * ry + rz * rz), abs(rw)) * (1 + 1e-12)
             shift[j] = 0.0
             if jt[j] == 0:
-                shift[j] = math.sqrt((qpos[a] - qprev[a]) ** 2 + (qpos[a + 1] - qprev[a + 1]) ** 2 + (qpos[a + 2] - qprev[a + 2]) ** 2)
+                shift[j] = math.sqrt(
+                    (qpos[a] - qprev[a]) ** 2 + (qpos[a + 1] - qprev[a + 1]) ** 2 + (qpos[a + 2] - qprev[a + 2]) ** 2
+                )
     for k in range(qpos.shape[0]):
         qprev[k] = qpos[k]
     for k in range(geom.shape[0]):

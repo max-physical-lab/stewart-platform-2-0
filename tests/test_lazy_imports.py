@@ -12,7 +12,10 @@ from pathlib import Path
 from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
-SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add or fix a function-level import; the packages come from pyproject.toml
+SELECTED_BY = (
+    "*.py",
+    "pyproject.toml",
+)  # any Python change can add or fix a function-level import; the packages come from pyproject.toml
 PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["root_packages"])
 BUDGET = {  # package directory -> unannotated function-level first-party imports (measured; lower it when one is fixed)
     "host/cal": 0,

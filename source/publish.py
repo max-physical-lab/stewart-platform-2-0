@@ -37,7 +37,13 @@ MARKS = (TABLE, "check: delivery")  # what a delivery refusal of source.assetsfr
 def main_checkout(root: Path) -> Path | None:
     """The main checkout `root` is a worktree of (or itself), or None when `root` is not in a git checkout."""
     try:
-        out = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root, capture_output=True, text=True, timeout=20)
+        out = subprocess.run(
+            ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
     except (OSError, subprocess.SubprocessError):
         return None
     return Path(out.stdout.strip()).parent if out.returncode == 0 and out.stdout.strip() else None
@@ -47,10 +53,17 @@ def judge(main: Path) -> list[str]:
     """The delivery refusals the main checkout's own judge gives now (its code, its venv: this process's environment must not point it at ours)."""
     env = {k: v for k, v in os.environ.items() if k not in ("UV_PROJECT_ENVIRONMENT", "VIRTUAL_ENV", "UV_NO_SYNC")}
     r = subprocess.run(
-        ["uv", "run", "--frozen", "--no-sync", "python", "-m", "source.assetsfresh"], cwd=main, env=env, capture_output=True, text=True, timeout=300
+        ["uv", "run", "--frozen", "--no-sync", "python", "-m", "source.assetsfresh"],
+        cwd=main,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
     )
     if r.returncode == 2 or (r.returncode not in (0, 1)):
-        return [f"the main checkout's judge did not run (rc {r.returncode}): {r.stderr.strip().splitlines()[-1:] or ''}"]
+        return [
+            f"the main checkout's judge did not run (rc {r.returncode}): {r.stderr.strip().splitlines()[-1:] or ''}"
+        ]
     return [line for line in r.stderr.splitlines() if any(m in line for m in MARKS)]
 
 
@@ -108,7 +121,9 @@ def delivery(assets: Path | None = None, root: Path | None = None, ask: Callable
         return f"publish: not done ({type(e).__name__}: {e})"
 
 
-def keep_set(assets: Path | None = None, root: Path | None = None, refusals: Callable[[], list[str]] | None = None) -> str:
+def keep_set(
+    assets: Path | None = None, root: Path | None = None, refusals: Callable[[], list[str]] | None = None
+) -> str:
     """Keep this checkout's whole product set (web/assets, cad/out) for other checkouts when the judge accepts it; a one-line verdict.
     Named by its content, so a set is held once; the KEEP newest stay. Never raises."""
     try:
@@ -129,13 +144,17 @@ def keep_set(assets: Path | None = None, root: Path | None = None, refusals: Cal
         store = Path(os.environ.get("SP2_PRODUCT_CACHE") or Path.home() / ".cache/sp2-products") / "sets"
         entry = store / name
         store.mkdir(parents=True, exist_ok=True)
-        with kept.lock(store / f"{name}.lock", "publish"):  # two checkouts with the same products: one copies, the other then finds it whole
+        with kept.lock(
+            store / f"{name}.lock", "publish"
+        ):  # two checkouts with the same products: one copies, the other then finds it whole
             if not (entry / kept.WHOLE).is_file():
                 shutil.rmtree(entry, ignore_errors=True)
                 shutil.copytree(assets, entry / "web" / "assets", ignore=shutil.ignore_patterns(".*"))
                 if out.is_dir():
                     shutil.copytree(out, entry / "cad" / "out", ignore=shutil.ignore_patterns(".*"))
-            durable.replace_file(entry / kept.WHOLE, b"", fullsync=False)  # written last: without it the set is not whole
+            durable.replace_file(
+                entry / kept.WHOLE, b"", fullsync=False
+            )  # written last: without it the set is not whole
             os.utime(entry)
             kept.prune(store)
         return f"publish: set kept in {entry}"

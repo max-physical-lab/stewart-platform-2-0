@@ -85,7 +85,9 @@ def test_the_probes_idle_phase_decodes_nothing_and_the_wanted_one_decodes_at_its
     idle = avprobe.phase(FakeSource(now), 0.6, wanted=False)
     assert idle["decoded"] == 0 and idle["_sum"] is None and idle["frames"] == pytest.approx(120, abs=1)
     wanted = avprobe.phase(FakeSource(now), 1.0, wanted=True)
-    assert 0.5 * avprobe.WANTED_HZ <= wanted["decoded"] <= 1.5 * avprobe.WANTED_HZ  # (15 a second, whatever the camera's rate)
+    assert (
+        0.5 * avprobe.WANTED_HZ <= wanted["decoded"] <= 1.5 * avprobe.WANTED_HZ
+    )  # (15 a second, whatever the camera's rate)
     assert np.allclose(wanted["_sum"] / wanted["decoded"], 100.0)
 
 
@@ -141,7 +143,9 @@ class Media:
 
 @pytest.mark.parametrize("fps", [30.0, 120.0])
 def test_a_range_that_ends_at_the_rate_gives_the_devices_own_duration(fps):
-    mode = Mode(Range(30.00003, 30.00003), Range(120.00048, 120.00048))  # (felix's camera: discrete rates, and no 1/120)
+    mode = Mode(
+        Range(30.00003, 30.00003), Range(120.00048, 120.00048)
+    )  # (felix's camera: discrete rates, and no 1/120)
     assert avsource.frame_duration(mode, fps, Media) == ("the device's own", pytest.approx(fps, abs=0.001))
 
 
@@ -189,7 +193,9 @@ class MacCamera:
         self.calls: list[str] = []
         self.delivers, self.locked, self.size = delivers, False, (1920, 1080)
         self.sink: Callable[[tuple[int, int]], None] = lambda _: None
-        mode = SimpleNamespace(formatDescription=lambda: (1280, 960), videoSupportedFrameRateRanges=lambda: (Range(120.0, 120.0),))
+        mode = SimpleNamespace(
+            formatDescription=lambda: (1280, 960), videoSupportedFrameRateRanges=lambda: (Range(120.0, 120.0),)
+        )
 
         def lock(_):
             self.locked = True
@@ -209,7 +215,9 @@ class MacCamera:
             self.calls.append("addInput")
 
         def refuse_preset(_):
-            raise ValueError("NSInvalidArgumentException - AVCaptureSessionPresetInputPriority is not a supported preset")
+            raise ValueError(
+                "NSInvalidArgumentException - AVCaptureSessionPresetInputPriority is not a supported preset"
+            )
 
         def start():
             self.calls.append("start")
@@ -259,7 +267,11 @@ class MacCamera:
             CMSampleBufferGetPresentationTimeStamp=lambda s: SimpleNamespace(value=1, timescale=1),
             CMSampleBufferGetImageBuffer=lambda s: s,
         )
-        quartz = SimpleNamespace(kCVPixelBufferPixelFormatTypeKey="fmt", CVPixelBufferGetWidth=lambda b: b[0], CVPixelBufferGetHeight=lambda b: b[1])
+        quartz = SimpleNamespace(
+            kCVPixelBufferPixelFormatTypeKey="fmt",
+            CVPixelBufferGetWidth=lambda b: b[0],
+            CVPixelBufferGetHeight=lambda b: b[1],
+        )
         self.frameworks = (av, media, quartz, SimpleNamespace(dispatch_queue_create=lambda *a: None), None)
 
     def install(self, monkeypatch) -> None:

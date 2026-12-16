@@ -23,7 +23,13 @@ cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/ca
 def live_in(state: str, out: list, cal=None):
     """A live for the verbs: the session's machine in `state`, and `cal` (the calibration the session holds: restore adopts into it)."""
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state=state))
-    live = live_stub(spec=SimpleNamespace(kind="real"), session=session_stub(machine=machine, calib=cal), _out=out.append, crank=None, vision=None)
+    live = live_stub(
+        spec=SimpleNamespace(kind="real"),
+        session=session_stub(machine=machine, calib=cal),
+        _out=out.append,
+        crank=None,
+        vision=None,
+    )
     live.stops = stops_for(live)  # the Stop admission the restore's commit reads (a real one, as RealLive builds it)
     live.admitted_epoch = lambda: live.stops.epoch
     return live
@@ -62,18 +68,35 @@ def test_status_shows_how_crooked_the_stored_imu_sits(cal_file):
 
     A_cad = IM.candidates(IM.plate_frame(rig=rig_of()))[IM.FRAME]
     A = A_cad @ Rotation.from_rotvec(np.radians([0.0, 1.0, 0.0])).as_matrix()  # the board turned 1° about its own y
-    sec = {"A": A.tolist(), "accel": {"k": [1, 1, 1], "bias_g": [0, 0, 0]}, "level_rad": np.radians([1.0, -0.5]).tolist(), "source": "t", "at": "now"}
+    sec = {
+        "A": A.tolist(),
+        "accel": {"k": [1, 1, 1], "bias_g": [0, 0, 0]},
+        "level_rad": np.radians([1.0, -0.5]).tolist(),
+        "source": "t",
+        "at": "now",
+    }
     CalStore(cal_file).update(imucal.ACTOR, "test", lambda d: d.update({imucal.KEY: sec}))
     got = calreads.status()["imu"]
-    assert np.hypot(got["board_deg"][0], got["board_deg"][1]) == pytest.approx(1.0, abs=1e-6) and got["normal_lean_deg"] == pytest.approx(1.0, abs=1e-6)
-    assert got["base_level_deg"] == pytest.approx([1.0, -0.5]) and got["board_sd_deg"] is None  # (a section saved before the identification: no sds)
+    assert np.hypot(got["board_deg"][0], got["board_deg"][1]) == pytest.approx(1.0, abs=1e-6) and got[
+        "normal_lean_deg"
+    ] == pytest.approx(1.0, abs=1e-6)
+    assert (
+        got["base_level_deg"] == pytest.approx([1.0, -0.5]) and got["board_sd_deg"] is None
+    )  # (a section saved before the identification: no sds)
     fresh = got["fresh"]
     assert (
-        not fresh["stale"] and fresh["changed_after"] == [] and fresh["fitted_at_rev"] == calreads.status()["rev"] and fresh["age_s"] is None
+        not fresh["stale"]
+        and fresh["changed_after"] == []
+        and fresh["fitted_at_rev"] == calreads.status()["rev"]
+        and fresh["age_s"] is None
     )  # (no `at` time: no age)
     CalStore(cal_file).update("host:save", "a re-zero after the fit", lambda d: d.update(zero=[0.1] * 6))
     later = calreads.status()["imu"]["fresh"]
-    assert later["stale"] and later["changed_after"][0]["keys"] == ["zero"] and later["fitted_at_rev"] == fresh["fitted_at_rev"]
+    assert (
+        later["stale"]
+        and later["changed_after"][0]["keys"] == ["zero"]
+        and later["fitted_at_rev"] == fresh["fitted_at_rev"]
+    )
 
 
 def test_history_lists_the_revs_and_refuses_a_limit_out_of_range(cal_file):
@@ -95,7 +118,9 @@ def test_history_of_one_key_finds_its_revs_and_shows_a_long_value_whole(cal_file
     assert "pending" not in plain["changed"] and plain["long"] == ["pending"]
     [row] = calreads.history(50, key="pending")
     assert row["changed"] == {"pending": {"from": None, "to": long}} and "long" not in row
-    assert [r["reason"] for r in calreads.history(1, key="current_ma")] == ["current 1200"]  # (the newest that wrote it, not the newest rev's row)
+    assert [r["reason"] for r in calreads.history(1, key="current_ma")] == [
+        "current 1200"
+    ]  # (the newest that wrote it, not the newest rev's row)
     assert [r["reason"] for r in calreads.history(50, key="current_ma")][-2:] == ["current 1100", "current 1200"]
     first, *later = calreads.history(50, key="current_ma")
     assert first["initial"] and not any("initial" in r for r in later)  # (rev 1 read as the key's first change, #1134)
@@ -113,7 +138,9 @@ def test_diff_gives_the_old_and_new_of_each_changed_key(cal_file):
     CalStore(cal_file).update("host:save", "current", lambda d: d.update(current_ma=[1100] * 6))
     got = calreads.diff(1, 2)
     assert (got["from"], got["to"]) == (1, 2) and got["changed"]["current_ma"] == {"from": [1000] * 6, "to": [1100] * 6}
-    assert not {"rev", "write", "host_writes"} & set(got["changed"])  # (the write's own stamps: the history row says them)
+    assert not {"rev", "write", "host_writes"} & set(
+        got["changed"]
+    )  # (the write's own stamps: the history row says them)
     row = calreads.history(50)[-1]
     assert row["changed"]["current_ma"] == {"from": [1000] * 6, "to": [1100] * 6}  # (a short value needs no `cal diff`)
 

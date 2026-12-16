@@ -49,7 +49,17 @@ class FakeCamd:
 def frames(n: int, start: float | None = None, px=(100.0, 50.0)) -> list[dict]:
     t0 = time.monotonic() if start is None else start
     return [
-        {"k": i, "t": t0 + 0.01 * i, "ready": t0 + 0.01 * i, "px": list(px), "d_px": 20.0, "conf": 0.9, "mode": "track", "drop_q": 0, "drop_drv": 0}
+        {
+            "k": i,
+            "t": t0 + 0.01 * i,
+            "ready": t0 + 0.01 * i,
+            "px": list(px),
+            "d_px": 20.0,
+            "conf": 0.9,
+            "mode": "track",
+            "drop_q": 0,
+            "drop_drv": 0,
+        }
         for i in range(n)
     ]
 

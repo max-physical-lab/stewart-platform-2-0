@@ -54,7 +54,9 @@ def mean_rest(texts: list[str], cal: imucal.Cal | None = None, reads: list[tuple
     return Rest(m / np.linalg.norm(m), np.mean([s[1] for s in ss], axis=0), ss[0][3], ss[-1][3])
 
 
-def mean_gravity(texts: list[str], cal: imucal.Cal | None = None, reads: list[tuple[int, int]] | None = None) -> np.ndarray:
+def mean_gravity(
+    texts: list[str], cal: imucal.Cal | None = None, reads: list[tuple[int, int]] | None = None
+) -> np.ndarray:
     """The unit mean of the IMU samples among `texts` (lines of the ESP), its bias and gain removed by `cal`; Refused under MIN_SAMPLES."""
     return mean_rest(texts, cal, reads).f
 

@@ -26,13 +26,17 @@ TOOLS = Path(__file__).resolve().parent.parent / "tools"
 
 
 @pytest.fixture(autouse=True)
-def registry(tmp_path, monkeypatch):  # (never the machine's real /tmp/sp2-jobs: tests run in parallel and would refuse each other)
+def registry(
+    tmp_path, monkeypatch
+):  # (never the machine's real /tmp/sp2-jobs: tests run in parallel and would refuse each other)
     monkeypatch.setattr(jobreg, "REG", tmp_path / "reg")
     monkeypatch.delenv("SP2_ALLOW_DUP", raising=False)
     # pytest itself may run under a runner (the lane's stages.py sets SP2_STAGED): then an in-process `exec` is os.execvp and
     # replaces pytest with the job, every later test dropped and the run exiting 0 (12-01: the full suite, 92 % in)
     monkeypatch.delenv("SP2_STAGED", raising=False)
-    monkeypatch.setattr(stages, "OUT", tmp_path / "stages-out")  # (reap_orphans scans OUT: never the machine's real pipelines' records)
+    monkeypatch.setattr(
+        stages, "OUT", tmp_path / "stages-out"
+    )  # (reap_orphans scans OUT: never the machine's real pipelines' records)
 
 
 def status(out):
@@ -43,7 +47,9 @@ def test_every_stage_has_its_own_log_and_the_status_says_done(tmp_path):
     rc = stages.run("t", ["echo one", "echo two >&2"], tmp_path, tick=0.2)
     d = status(tmp_path)
     assert rc == 0 and d["state"] == "done" and [s["state"] for s in d["stages"]] == ["done", "done"]
-    assert (tmp_path / d["stages"][0]["log"]).read_text() == "one\n" and (tmp_path / d["stages"][1]["log"]).read_text() == "two\n"
+    assert (tmp_path / d["stages"][0]["log"]).read_text() == "one\n" and (
+        tmp_path / d["stages"][1]["log"]
+    ).read_text() == "two\n"
     assert d["commit"] and "dirty" in d
 
 
@@ -64,13 +70,17 @@ def test_a_stage_with_no_output_and_no_cpu_is_killed_as_stalled(tmp_path):
 def test_a_wall_clock_jump_does_not_kill_a_healthy_quiet_stage(tmp_path, monkeypatch):
     """A laptop sleep/wake steps the wall clock forward by hours; the watchdog measures silence on the monotonic clock, so it does not fire."""
     real = time.time
-    started = tmp_path / "started"  # (the job writes it once it runs; the step lands 0.6 s later, after its start-up CPU has been counted)
+    started = (
+        tmp_path / "started"
+    )  # (the job writes it once it runs; the step lands 0.6 s later, after its start-up CPU has been counted)
 
     def jumping():
         return real() + (3600.0 if started.exists() and real() - started.stat().st_mtime > 0.6 else 0.0)
 
     monkeypatch.setattr(time, "time", jumping)
-    rc = stages.run("t", [f"touch {started}; sleep 2.5"], tmp_path / "out", tick=0.2, stall_min=0.5)  # 30 s stall bound, a 2.5 s job
+    rc = stages.run(
+        "t", [f"touch {started}; sleep 2.5"], tmp_path / "out", tick=0.2, stall_min=0.5
+    )  # 30 s stall bound, a 2.5 s job
     assert rc == 0 and status(tmp_path / "out")["state"] == "done"
 
 
@@ -84,12 +94,22 @@ def test_a_resume_from_a_stage_keeps_the_record_of_the_earlier_ones(tmp_path):
     stages.run("t", ["echo a", "exit 1"], tmp_path, tick=0.2)
     rc = stages.run("t", ["echo a", "echo fixed"], tmp_path, first=2, tick=0.2)
     d = status(tmp_path)
-    assert rc == 0 and [s["state"] for s in d["stages"]] == ["done", "done"] and (tmp_path / d["stages"][0]["log"]).read_text() == "a\n"
+    assert (
+        rc == 0
+        and [s["state"] for s in d["stages"]] == ["done", "done"]
+        and (tmp_path / d["stages"][0]["log"]).read_text() == "a\n"
+    )
 
 
 def test_the_assets_pipeline_is_the_old_chain_stage_for_stage():
     """assets = build, display, servo, every space stage in order, delivery: one chain, the space stages written once (tools/stages.py SPACE)."""
-    assert stages.PIPELINES["assets"] == ["npm run build", "npm run display", "npm run servo", *stages.PIPELINES["space"], "npm run delivery"]
+    assert stages.PIPELINES["assets"] == [
+        "npm run build",
+        "npm run display",
+        "npm run servo",
+        *stages.PIPELINES["space"],
+        "npm run delivery",
+    ]
     assert stages.PIPELINES["space"] and len(set(stages.PIPELINES["space"])) == len(stages.PIPELINES["space"])
 
 
@@ -111,7 +131,11 @@ def test_the_same_command_from_another_tree_is_not_the_same_job(tmp_path):
         tree = tmp_path / name
         tree.mkdir()
         (tree / "f").write_text(name)
-        for args in (["init", "-q"], ["add", "f"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name]):
+        for args in (
+            ["init", "-q"],
+            ["add", "f"],
+            ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name],
+        ):
             subprocess.run(["git", "-C", str(tree), *args], check=True)
         trees.append(tree)
     a, b = trees
@@ -130,7 +154,9 @@ def test_the_same_job_already_running_at_the_same_commit_is_refused_and_listed(t
 
 def test_a_dead_runners_record_is_dropped_and_a_finished_job_leaves_none(tmp_path):
     jobreg.REG.mkdir()
-    (jobreg.REG / "999999.json").write_text(json.dumps({"pid": 999999, "cmd": "x", "cwd": "/", "status": "/nope", "started": 0}))
+    (jobreg.REG / "999999.json").write_text(
+        json.dumps({"pid": 999999, "cmd": "x", "cwd": "/", "status": "/nope", "started": 0})
+    )
     assert stages.run("t", ["echo a"], tmp_path, tick=0.2) == 0
     assert not list(jobreg.REG.glob("*.json"))
 
@@ -149,8 +175,12 @@ def test_a_stopped_tree_is_seen_as_paused_and_is_not_killed_as_stalled(tmp_path)
 def test_the_job_s_output_reaches_the_caller_as_it_is_and_its_exit_code_too(tmp_path, capfd):
     rc = stages.run("t", ["echo hello; echo oops >&2; exit 7"], tmp_path, tick=0.2, ident="x")
     cap = capfd.readouterr()
-    assert rc == 7 and cap.out == "hello\n" and "oops\n" in cap.err and "failed rc=7" in cap.err  # stdout is the job's, its stderr stays stderr
-    log = (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text()  # the log has both streams (their order between them is the pumps')
+    assert (
+        rc == 7 and cap.out == "hello\n" and "oops\n" in cap.err and "failed rc=7" in cap.err
+    )  # stdout is the job's, its stderr stays stderr
+    log = (
+        tmp_path / status(tmp_path)["stages"][0]["log"]
+    ).read_text()  # the log has both streams (their order between them is the pumps')
     assert sorted(log.splitlines()) == ["hello", "oops"]
 
 
@@ -169,7 +199,9 @@ def test_a_caller_that_merges_stdout_and_stderr_sees_the_jobs_own_order(tmp_path
         f"st = m.Status('t', [{cmd!r}], out)\n"
         "sys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n"
     )
-    r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
+    r = subprocess.run(
+        [sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120
+    )
     assert r.returncode == 0
     assert r.stdout.splitlines() == [f"{k} {i}" for i in range(1, n + 1) for k in ("out", "err")]
 
@@ -200,10 +232,16 @@ def test_a_log_that_cannot_be_written_does_not_block_the_job_and_fails_the_stage
     marker = tmp_path / "done.marker"
     line = "padding " * 10
     cmd = f'i=0; while [ $i -lt 3000 ]; do echo "line $i {line}"; i=$((i+1)); done; touch {marker}'  # (> 64 KB: a blocked job stops here)
-    rc = stages.run("t", [cmd], tmp_path, tick=0.2, stall_min=0.03, ident="x")  # (a blocked job is killed as stalled, rc 124)
+    rc = stages.run(
+        "t", [cmd], tmp_path, tick=0.2, stall_min=0.03, ident="x"
+    )  # (a blocked job is killed as stalled, rc 124)
     d = status(tmp_path)
     assert marker.exists() and rc == stages.LOG_RC and rc != stages.STALLED_RC
-    assert d["state"] == "failed" and d["stages"][0]["state"] == "failed" and "No space left" in d["stages"][0]["log_error"]
+    assert (
+        d["state"] == "failed"
+        and d["stages"][0]["state"] == "failed"
+        and "No space left" in d["stages"][0]["log_error"]
+    )
     assert capfd.readouterr().out.count("line ") == 3000  # the caller still gets every line
 
 
@@ -229,7 +267,9 @@ def test_under_a_runner_exec_is_a_plain_exec_one_watcher_not_two(tmp_path):
 def test_a_finished_stage_leaves_no_process_of_its_group_behind(tmp_path):
     assert stages.run("t", ["sleep 60 & echo $!"], tmp_path, tick=0.2) == 0
     d = status(tmp_path)
-    assert not group_alive(d["stages"][0]["pgid"])  # (the background sleep was in the stage's group: the runner's finally killed it)
+    assert not group_alive(
+        d["stages"][0]["pgid"]
+    )  # (the background sleep was in the stage's group: the runner's finally killed it)
 
 
 def test_a_sigkilled_runner_leaves_its_stage_group_and_the_next_run_reaps_it(tmp_path, monkeypatch):
@@ -271,12 +311,22 @@ def test_a_group_whose_leader_is_not_the_recorded_process_is_left_alone(tmp_path
                     "name": "t",
                     "pid": 999999,
                     "state": "running",
-                    "stages": [{"n": 1, "cmd": "sleep 30", "state": "running", "pgid": sleeper.pid, "leader_started": "a start time that is not this one"}],
+                    "stages": [
+                        {
+                            "n": 1,
+                            "cmd": "sleep 30",
+                            "state": "running",
+                            "pgid": sleeper.pid,
+                            "leader_started": "a start time that is not this one",
+                        }
+                    ],
                 }
             )
         )
         assert stages.run("t", ["echo ok"], tmp_path / "o2", tick=0.2) == 0
-        assert group_alive(sleeper.pid) and status(out)["stages"][0]["state"] == "running"  # (a reused pid is not ours to kill)
+        assert (
+            group_alive(sleeper.pid) and status(out)["stages"][0]["state"] == "running"
+        )  # (a reused pid is not ours to kill)
     finally:
         sleeper.kill()
         sleeper.wait()
@@ -295,8 +345,18 @@ _CHILD_HEAD = (
 def test_a_job_whose_stderr_was_closed_at_start_writes_each_line_to_its_log_once(tmp_path):
     """Finding 4: the log is opened on an fd of 3 or more, so a closed fd 2 cannot become the log (each chunk would be written twice)."""
     cmd = "echo out1; echo err1 >&2; echo out2; echo err2 >&2"
-    child = _CHILD_HEAD + f"out = Path({str(tmp_path)!r})\nst = m.Status('t', [{cmd!r}], out)\nsys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n"
-    r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60, preexec_fn=lambda: os.close(2))
+    child = (
+        _CHILD_HEAD
+        + f"out = Path({str(tmp_path)!r})\nst = m.Status('t', [{cmd!r}], out)\nsys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n"
+    )
+    r = subprocess.run(
+        [sys.executable, "-c", child],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=60,
+        preexec_fn=lambda: os.close(2),
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     log = (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text()
     assert sorted(log.splitlines()) == ["err1", "err2", "out1", "out2"], log
@@ -313,7 +373,9 @@ def test_a_pipe_held_by_a_detached_process_fails_the_stage_and_the_log_says_it_i
         "rc = m.run_stage(st, st.data['stages'][0], out, 30, 1800)\n"
         "Path(out, 'result.json').write_text(json.dumps({'rc': rc, 'log_error': st.data['stages'][0].get('log_error')}))\n"
     )
-    r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
+    r = subprocess.run(
+        [sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60
+    )
     assert r.returncode == 0, r.stdout + r.stderr
     result = json.loads((tmp_path / "result.json").read_text())
     assert result["rc"] == stages.LOG_RC, result
@@ -338,7 +400,9 @@ def test_a_stage_a_unit_test_runs_is_not_backfilled_into_the_history(tmp_path, m
 def test_the_stage_root_follows_sp2_stages_dir(tmp_path, monkeypatch):
     """#320: a stage's jobs and status go under SP2_STAGES_DIR when it is set (tests/test_lane.py points it at its tmp dir)."""
     monkeypatch.setenv("SP2_STAGES_DIR", str(tmp_path / "stages"))
-    spec = importlib.util.spec_from_file_location("stages_env", Path(__file__).resolve().parent.parent / "tools" / "stages.py")
+    spec = importlib.util.spec_from_file_location(
+        "stages_env", Path(__file__).resolve().parent.parent / "tools" / "stages.py"
+    )
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

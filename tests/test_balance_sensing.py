@@ -46,7 +46,9 @@ def test_mounts_hide_the_ball_only_where_they_are():
     s = Sensor(p)
     p.place_ball((0, 0))
     assert s.sight.visible(p.d, p.ball_state()["world"])
-    p.place_ball((135 * np.cos(np.radians(204)), 135 * np.sin(np.radians(204))))  # over a mount (210° is the pair's gap)
+    p.place_ball(
+        (135 * np.cos(np.radians(204)), 135 * np.sin(np.radians(204)))
+    )  # over a mount (210° is the pair's gap)
     assert not s.sight.visible(p.d, p.ball_state()["world"])
 
 
@@ -222,7 +224,9 @@ def test_a_gap_in_the_frames_does_not_read_as_noise():
     kf = BallKF(0.4)
     t = _still(kf, rng, 0.8, 400)
     before = kf.r
-    _still(kf, rng, 0.8, 1, t0=t + 0.12, at=(60.0, 0.0))  # 0.12 s without a frame (occluded; past it the host forgets the ball), the ball elsewhere
+    _still(
+        kf, rng, 0.8, 1, t0=t + 0.12, at=(60.0, 0.0)
+    )  # 0.12 s without a frame (occluded; past it the host forgets the ball), the ball elsewhere
     assert kf.recent_frames == 1  # the parabola over the gap was not drawn
     _still(kf, rng, 0.8, 8, t0=t + 0.13, at=(60.0, 0.0))
     assert kf.r < 1.5 * before

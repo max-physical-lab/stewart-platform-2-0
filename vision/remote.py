@@ -84,7 +84,9 @@ class RemoteSensor:
         self.info: dict = {}
         self.wants = 0  # the holders of a lazy subscription (acquire/release)
         self.opening = False
-        self.open_error: str | None = None  # why the last open failed (acquire's thread): the holder's to read, never the tick's fault
+        self.open_error: str | None = (
+            None  # why the last open failed (acquire's thread): the holder's to read, never the tick's fault
+        )
         self.flowing = False  # a frame has come on this connection
         self.t_open = 0.0
         self.timing: dict[str, float] = {}  # the last open: ok_s (camd's answer) and first_frame_s, s
@@ -129,7 +131,9 @@ class RemoteSensor:
             self.sock, self.rd, self.info, self.flowing = sock, rd, ok["info"], False
             self.t_open, self.timing = t0, {"ok_s": round(time.monotonic() - t0, 3)}
             self.n["opened"] += 1
-            self.thread = threading.Thread(target=self._run, args=(self.gen, sock, rd), name="remote-sensor", daemon=True)
+            self.thread = threading.Thread(
+                target=self._run, args=(self.gen, sock, rd), name="remote-sensor", daemon=True
+            )
             self.thread.start()
 
     def acquire(self) -> None:
@@ -208,7 +212,9 @@ class RemoteSensor:
                 self.n["reanchored"] += 1
             self.last_t = -np.inf
         assert self.anchor.offset is not None  # update() has just anchored it
-        t = float(msg["t"]) + self.anchor.offset  # camd's stamp on the host's clock (camd applied the stamp lag already)
+        t = (
+            float(msg["t"]) + self.anchor.offset
+        )  # camd's stamp on the host's clock (camd applied the stamp lag already)
         ready = now  # when the host has it
         t = min(max(t, self.last_t), ready)
         self.last_t = t
@@ -248,7 +254,9 @@ class RemoteSensor:
             return
         px = raw = np.asarray(px, float)
         if self.px_map is not None:
-            for _ in range(4):  # (a lens has no closed inverse; each step leaves a few percent of the error: its local slope)
+            for _ in range(
+                4
+            ):  # (a lens has no closed inverse; each step leaves a few percent of the error: its local slope)
                 raw = raw + (px - np.asarray(self.px_map(raw), float))
         try:
             send(sock, {"op": "spot", "px": [round(float(x), 2) for x in raw], "d": round(float(d_px), 2)})

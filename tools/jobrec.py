@@ -24,13 +24,21 @@ TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 LIVE = ("running", "queued")  # a record whose run has not ended
 STALE_RC = 65  # EX_DATAERR: a record whose checkout or pipeline moved on; nothing is run
-MAX_RESUMES = 3  # a chain of resumes that keeps dying (an OOM or a power cut at every login) stops here: the record says failed
+MAX_RESUMES = (
+    3  # a chain of resumes that keeps dying (an OOM or a power cut at every login) stops here: the record says failed
+)
 KEEP_ENV = (
     "UV_PROJECT_ENVIRONMENT",
     "UV_FROZEN",
     "UV_NO_SYNC",
 )  # the project's python the run had (felix-run.sh keys a venv for a worktree that has none): a relaunch gets it back (#464)
-SHED_ENV = ("SP2_STAGED", "SP2_LANE_REQUEST", "SP2_LANE_GRANT", "SP2_LANE_HELD", "SP2_WORKERS")  # not inherited by a relaunch
+SHED_ENV = (
+    "SP2_STAGED",
+    "SP2_LANE_REQUEST",
+    "SP2_LANE_GRANT",
+    "SP2_LANE_HELD",
+    "SP2_WORKERS",
+)  # not inherited by a relaunch
 
 
 def jobs_dir() -> Path:
@@ -39,7 +47,12 @@ def jobs_dir() -> Path:
 
 def boot_time() -> str:
     """The machine's boot time (tools/plat.sh plat_boottime); "" when unknown."""
-    r = subprocess.run(["sh", "-c", '. "$1" && plat_boottime', "sh", str(TOOLS / "plat.sh")], capture_output=True, text=True, env=paths.shell_env())
+    r = subprocess.run(
+        ["sh", "-c", '. "$1" && plat_boottime', "sh", str(TOOLS / "plat.sh")],
+        capture_output=True,
+        text=True,
+        env=paths.shell_env(),
+    )
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -247,7 +260,9 @@ def resume(pipelines: dict, dry: bool) -> int:
         if [s["cmd"] for s in rec["stages"]] != pipelines[name]:
             _mark(rec, "interrupted", "stale: the pipeline's stages changed", dry)
             continue
-        k = next((i + 1 for i, s in enumerate(rec["stages"]) if not (s.get("state") == "done" and s.get("rc") == 0)), None)
+        k = next(
+            (i + 1 for i, s in enumerate(rec["stages"]) if not (s.get("state") == "done" and s.get("rc") == 0)), None
+        )
         if k is None:
             _mark(rec, "done", "every stage finished before the runner died", dry)
             continue
@@ -256,14 +271,18 @@ def resume(pipelines: dict, dry: bool) -> int:
             continue
         rid = make_id(name, rec["sha"])
         argv = rec["argv"] + ["--from", str(k), "--resume-of", rec["id"], "--record-id", rid]
-        how = f"from stage {k}/{len(rec['stages'])} ({rec['stages'][k - 1]['cmd']}) " + (f"under {rec['lane']}" if rec["lane"] else "without a lane")
+        how = f"from stage {k}/{len(rec['stages'])} ({rec['stages'][k - 1]['cmd']}) " + (
+            f"under {rec['lane']}" if rec["lane"] else "without a lane"
+        )
         if dry:
             _say(rec, f"would resume {how} as {rid}")
             continue
         env = kept_env(rec)
         proc = spawn(argv, cwd, name, env)
         stages = [dict(s) for s in rec["stages"][: k - 1]] + [
-            {"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k
+            {"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"}
+            for i, s in enumerate(rec["stages"])
+            if i + 1 >= k
         ]
         prefix = rec["argv"][: len(rec["argv"]) - len(tail(name))]  # the lane wrapper the run had, if any
         start(
@@ -292,9 +311,19 @@ def spawn(argv: list[str], cwd: Path, name: str, keep: dict | None = None) -> su
     record's project-python variables (KEEP_ENV): the launchd job that resumes has none, and a worktree without a .venv has no python without them."""
     logs = paths.logs_dir()
     logs.mkdir(parents=True, exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if k not in SHED_ENV} | {k: v for k, v in (keep or {}).items() if k in KEEP_ENV}
+    env = {k: v for k, v in os.environ.items() if k not in SHED_ENV} | {
+        k: v for k, v in (keep or {}).items() if k in KEEP_ENV
+    }
     with open(logs / f"resume-{name}-{time.strftime('%Y%m%d-%H%M%S')}.log", "ab") as fh:
-        return subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT, start_new_session=True)
+        return subprocess.Popen(
+            argv,
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=fh,
+            stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
 
 
 def _status(rec: dict) -> dict:

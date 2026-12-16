@@ -24,7 +24,9 @@ SAVE_BYTES_PER_TICK = 2_300  # the save's peak per tick written, measured 2,117 
 
 
 def test_a_recorder_holds_a_tick_in_bytes_not_objects():
-    host = SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0))
+    host = SimpleNamespace(
+        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0)
+    )
     Recorder().attach(host, cast(Any, SimpleNamespace(has_firmware=False, health=lambda: [])))
     status = SimpleNamespace(t=np.zeros(6), q=np.zeros(6))
     tracemalloc.start()
@@ -42,7 +44,16 @@ def test_a_save_peaks_at_a_bounded_size_per_tick(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     run = served_run(N_SAVE)
     run.tick_t = 50.0 + np.arange(N_SAVE) * 0.00125  # 800 Hz, as a host's loop ticks
-    meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": N_SAVE}}
+    meta = {
+        "script": "excite",
+        "params": {"secs": 5.0},
+        "machine": "emu",
+        "rate": 200.0,
+        "fw": 1,
+        "cfg": 2,
+        "ended": "done",
+        "loop": {"ticks": N_SAVE},
+    }
     tracemalloc.start(1)
     base = tracemalloc.get_traced_memory()[0]
     tracemalloc.reset_peak()
@@ -50,7 +61,9 @@ def test_a_save_peaks_at_a_bounded_size_per_tick(tmp_path, monkeypatch):
     peak = tracemalloc.get_traced_memory()[1] - base
     tracemalloc.stop()
     per = peak / N_SAVE
-    assert per <= SAVE_BYTES_PER_TICK, f"the save peaks at {per:.0f} B a tick (budget {SAVE_BYTES_PER_TICK}; {res['samples']} samples)"
+    assert per <= SAVE_BYTES_PER_TICK, (
+        f"the save peaks at {per:.0f} B a tick (budget {SAVE_BYTES_PER_TICK}; {res['samples']} samples)"
+    )
 
 
 WRITER = """import pickle, sys
@@ -82,7 +95,9 @@ def test_a_run_packed_for_the_child_comes_back_as_it_was():
         assert np.array_equal(getattr(run, k), getattr(back, k), equal_nan=True), k
     assert len(back.frame_px) == len(run.frame_px)
     for a, b in zip(run.frame_px, back.frame_px, strict=True):
-        assert (a is None and b is None) or (a is not None and b is not None and a.dtype == b.dtype and np.array_equal(a, b, equal_nan=True))
+        assert (a is None and b is None) or (
+            a is not None and b is not None and a.dtype == b.dtype and np.array_equal(a, b, equal_nan=True)
+        )
 
 
 LEGS_EXPORT = """import sys

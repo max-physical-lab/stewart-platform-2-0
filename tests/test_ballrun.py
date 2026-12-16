@@ -9,7 +9,9 @@ from bench.ballrun import goal_steps, goals_at, outside_force, placed, pooled, p
 
 def test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none():
     t = np.arange(0.0, 6.0, 0.01)
-    r = np.interp(t, [0, 1, 2, 2.2, 3, 4, 4.3, 4.6, 6], [60, 5, 5, 90, 5, 5, 25, 5, 5])  # (the start at 60; a push to 90; a 25 mm wobble)
+    r = np.interp(
+        t, [0, 1, 2, 2.2, 3, 4, 4.3, 4.6, 6], [60, 5, 5, 90, 5, 5, 25, 5, 5]
+    )  # (the start at 60; a push to 90; a 25 mm wobble)
     ((i, k),) = pushes(t, r)
     assert 2.0 < t[i] < 2.2 and 2.7 < t[k] < 3.0
 
@@ -17,7 +19,9 @@ def test_a_push_is_a_rest_then_past_far_then_a_rest_and_the_start_is_none():
 def test_the_video_is_joined_by_the_one_constant_and_another_run_is_refused():
     rng = np.random.default_rng(1)
     t = np.cumsum(rng.uniform(0.006, 0.010, 900))
-    mono = 5000.0 + np.sort(np.concatenate([t, rng.uniform(t[0], t[-1], 300)]))  # (the video holds frames the ball head dropped)
+    mono = 5000.0 + np.sort(
+        np.concatenate([t, rng.uniform(t[0], t[-1], 300)])
+    )  # (the video holds frames the ball head dropped)
     assert clock_offset(mono, t) == pytest.approx(5000.0, abs=1e-4)
     with pytest.raises(ValueError, match="not this tape's"):
         clock_offset(5000.0 + np.cumsum(rng.uniform(0.006, 0.010, 900)), t)
@@ -27,7 +31,9 @@ def test_each_return_of_the_target_is_timed_until_the_ball_rests_and_a_return_cu
     t = np.arange(0.0, 12.0, 0.01)
     r = np.interp(t, [0, 2, 3, 4, 5, 8, 9, 10, 12], [0, 0, 60, 60, 0, 0, 60, 60, 40])  # (the second return never rests)
     moves = ((2.0, 60.0), (4.0, 0.0), (8.0, 60.0), (10.0, 0.0))
-    events = [{"type": "log", "what": "target", "t": 100.0 + when, "fields": {"x": x, "y": 0.0}} for when, x in moves]  # (a tape's lines)
+    events = [
+        {"type": "log", "what": "target", "t": 100.0 + when, "fields": {"x": x, "y": 0.0}} for when, x in moves
+    ]  # (a tape's lines)
     got = returns(events, 100.0, t, r)
     assert (got["n"], got["recovered"]) == (2, 1)
     first, second = got["each"]
@@ -39,14 +45,26 @@ def test_a_missed_frame_is_placed_across_a_short_gap_only_and_runs_pool_their_re
     xy = np.array([[0.0, 0.0], [np.nan, np.nan], [20.0, 10.0], [np.nan, np.nan], [np.nan, np.nan], [0.0, 0.0]])
     got = placed(t, xy)
     assert got[1].tolist() == [10.0, 5.0] and not np.isfinite(got[3:5]).any()  # (the 1.9 s gap places nothing)
-    run = {"seen_pct": 90.0, "detector_jumps": 1, "returns": {"each": [{"back_s": 0.5, "peak_mm": 40}, {"back_s": None, "peak_mm": 90}]}}
+    run = {
+        "seen_pct": 90.0,
+        "detector_jumps": 1,
+        "returns": {"each": [{"back_s": 0.5, "peak_mm": 40}, {"back_s": None, "peak_mm": 90}]},
+    }
     both = pooled([run, run])
-    assert (both["returns"], both["recovered"], both["back_s"]["median"], both["peak_mm"]["max"], both["detector_jumps"]) == (4, 2, 0.5, 90.0, 2)
+    assert (
+        both["returns"],
+        both["recovered"],
+        both["back_s"]["median"],
+        both["peak_mm"]["max"],
+        both["detector_jumps"],
+    ) == (4, 2, 0.5, 90.0, 2)
 
 
 def test_a_goal_step_is_no_push_and_distances_are_from_the_target_in_force():
     t = np.arange(0.0, 12.0, 0.01)
-    x = np.interp(t, [0, 4, 4.8, 8, 8.2, 9, 12], [0, 0, 100, 100, 180, 100, 100])  # (a step to 100 mm at 4 s, a push to 180 at 8 s)
+    x = np.interp(
+        t, [0, 4, 4.8, 8, 8.2, 9, 12], [0, 0, 100, 100, 180, 100, 100]
+    )  # (a step to 100 mm at 4 s, a push to 180 at 8 s)
     off = np.stack([x, np.zeros_like(x)], 1) - goals_at(t, [(4.0, 100.0, 0.0)])
     got = summary(t, off, np.zeros((len(t), 6)), [4.0])
     (push,) = got["pushes"]
@@ -61,7 +79,9 @@ def test_only_a_velocity_change_the_plate_could_not_give_is_an_outside_force():
     hit = outside_force(t, finger, flat)
     assert len(hit) and abs(hit[0] - 2.0) < 0.15  # (the line after sees it up to KICK_S early)
     assert not len(outside_force(t, finger, flat, reach_mm=-1.0))  # (at the rim it is the rim)
-    step = np.stack([np.where(t < 1.5, 0.0, 4.0), np.zeros_like(t)], 1)  # (the detector's centre steps 4 mm: nothing rolls)
+    step = np.stack(
+        [np.where(t < 1.5, 0.0, 4.0), np.zeros_like(t)], 1
+    )  # (the detector's centre steps 4 mm: nothing rolls)
     assert not len(outside_force(t, step, flat))
     roll = np.stack([np.where(t < 2.0, 0.0, 400.0 * (t - 2.0) ** 2), np.zeros_like(t)], 1)  # (0.8 m/s2)
     tilted = np.zeros((len(t), 6))

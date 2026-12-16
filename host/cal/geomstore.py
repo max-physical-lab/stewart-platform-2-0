@@ -75,7 +75,9 @@ def board(doc: dict, rig: dict, target=None):
     if b is not None:
         p["camera"], p["map"], p["place"] = (np.array(b[k], float) for k in ("camera", "map", "place"))
         if len(p["map"]) != 3 * vb.n:
-            raise ValueError(f"sense.board.map: {len(p['map'])} entries for a target of {vb.n} corners (the target changed: refit)")
+            raise ValueError(
+                f"sense.board.map: {len(p['map'])} entries for a target of {vb.n} corners (the target changed: refit)"
+            )
     elif isinstance(m := doc.get("board", {}).get("model"), dict):
         p["camera"], p["place"] = np.array(m["cam"], float), np.array(m["board"][:3], float)
     return vb, p
@@ -100,9 +102,13 @@ def stickers(doc: dict, rig: dict):
 
     s = doc.get("stickers")
     if not isinstance(s, dict):
-        raise ValueError("stickers not yet fitted: run the board fit with the board on (python -m host.cal.stickerfit <recording>)")
+        raise ValueError(
+            "stickers not yet fitted: run the board fit with the board on (python -m host.cal.stickerfit <recording>)"
+        )
     if s.get("target") != json.loads(json.dumps(target_json(STICKERS))):  # (as the store holds it: a JSON round trip)
-        raise ValueError("stickers.map: fitted for other stickers than vision/stickers.py STICKERS (refit: python -m host.cal.stickerfit)")
+        raise ValueError(
+            "stickers.map: fitted for other stickers than vision/stickers.py STICKERS (refit: python -m host.cal.stickerfit)"
+        )
     vb, p = sticker_board(doc, rig)
     p["map"] = np.array(s["map"], float)
     if len(p["map"]) != 3 * vb.n:
@@ -120,7 +126,9 @@ def seed_place(vb, p: dict, poses, obs) -> tuple[np.ndarray, float]:
 
     def r(x):
         q = {**p, "place": x}
-        return np.concatenate([(vb.predict(pose, q, ids) - raw).ravel() for pose, (ids, raw) in zip(poses, obs, strict=True)])
+        return np.concatenate(
+            [(vb.predict(pose, q, ids) - raw).ravel() for pose, (ids, raw) in zip(poses, obs, strict=True)]
+        )
 
     best = min((least_squares(r, [0.0, 0.0, y]) for y in FLATS), key=lambda s: s.cost)
     x = best.x.copy()

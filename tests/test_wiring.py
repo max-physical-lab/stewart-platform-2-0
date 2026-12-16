@@ -32,12 +32,17 @@ def healthy():
 
 
 def test_the_bus_names_come_from_board_h():
-    assert drive_can_buses() == (("FDCAN2", "PB5", "PB6"), ("FDCAN1", "PD0", "PD1"))  # firmware/g474/include/board.h, bus 0 first
+    assert drive_can_buses() == (
+        ("FDCAN2", "PB5", "PB6"),
+        ("FDCAN1", "PD0", "PD1"),
+    )  # firmware/g474/include/board.h, bus 0 first
 
 
 def test_a_healthy_wiring_passes_and_says_what_it_could_not_see(healthy):
     assert W.passed(healthy), _failing(healthy)
-    assert any(x["warn"] and x["name"] == W.REST_NAME for x in healthy)  # the swap the check cannot see is said, not passed silently
+    assert any(
+        x["warn"] and x["name"] == W.REST_NAME for x in healthy
+    )  # the swap the check cannot see is said, not passed silently
     assert sum(x["name"].startswith("ID ") for x in healthy) == 6
 
 
@@ -61,7 +66,9 @@ def test_a_whole_silent_bus_is_one_line_about_its_cable_and_its_error_counter_sa
     bad = _failing(_run(m))
     bus = next(x for x in bad if x["name"].startswith("FDCAN1 (") and x["name"].endswith("drives"))
     assert "all 3 drives silent" in bus["wire"] and "cable" in bus["wire"]
-    assert not any(x["name"].startswith("ID 4 (") or x["name"].startswith("ID 6 (") for x in bad)  # one line for the bus, not three
+    assert not any(
+        x["name"].startswith("ID 4 (") or x["name"].startswith("ID 6 (") for x in bad
+    )  # one line for the bus, not three
     err = next(x for x in bad if x["name"].startswith("FDCAN1 (") and x["name"].endswith("errors"))
     assert err["value"] == "TEC 128 REC 0" and "no ACK" in err["wire"]
 
@@ -87,7 +94,14 @@ def test_two_swapped_addresses_are_seen_as_motion_not_as_a_silent_drive():
 
 def test_the_check_writes_nothing(tmp_path):
     path = tmp_path / "calibration.json"
-    doc = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0] * 6, "zero": [0.0] * 6, "rev": 7}
+    doc = {
+        "version": 1,
+        "legmap": [1, 2, 3, 4, 5, 6],
+        "sign": [1, -1, 1, -1, 1, -1],
+        "turns": [0] * 6,
+        "zero": [0.0] * 6,
+        "rev": 7,
+    }
     path.write_text(json.dumps(doc))
     before = path.read_bytes()
     m = CMachine(None, booted=True)
@@ -146,7 +160,10 @@ def test_two_swapped_drives_fail_their_last_rest_lines_by_id():
 def test_a_last_pose_that_cannot_be_judged_is_a_warning_with_its_reason_not_a_swap():
     """A pose written while holding (power cut: the plate sags after it), none at all, or another frame: the check says it did not judge (#693)."""
     swapped = _cold(addr=[1, 2, 3, 5, 4, 6])  # (what would read as a swap against a good reference)
-    for word in ("not written from a settled rest", "no readable last pose file"):  # (W.rest_reference's reasons, tested below)
+    for word in (
+        "not written from a settled rest",
+        "no readable last pose file",
+    ):  # (W.rest_reference's reasons, tested below)
         rest = word
         lines = _check_cold(swapped, rest)
         line = next(x for x in lines if x["name"] == W.REST_NAME)
@@ -203,11 +220,17 @@ def test_the_esp_link_line_warns_when_absent_or_silent_and_passes_with_its_rate_
     from host.link import wire
 
     def h(aux):
-        return wire.HealthMsg(0, 0, 0, 0, 0, 0, (0, 0), (0, 0), (0,) * 6, (0,) * 6, (0,) * 6, (0,) * 6, (0,) * 6, 0, 0, (0,) * 6, 0, aux)
+        return wire.HealthMsg(
+            0, 0, 0, 0, 0, 0, (0, 0), (0, 0), (0,) * 6, (0,) * 6, (0,) * 6, (0,) * 6, (0,) * 6, 0, 0, (0,) * 6, 0, aux
+        )
 
     assert esp_line([])["warn"] and esp_line([(0.0, h(None))])["value"].startswith("this firmware has no ESP link")
     never = esp_line([(0.0, h((0, 0, 0, 0, 0, 0, wire.AUX_NEVER)))])
     assert never["ok"] and never["warn"] and "GPIO10" in never["wire"]
     assert esp_line([(0.0, h((9, 9, 0, 0, 0, 9, 5000)))])["value"].startswith("silent 5.0 s")
     fresh = esp_line([(0.0, h((100, 10, 0, 0, 0, 10, 5))), (1.0, h((1100, 60, 1, 1, 2, 62, 8)))])
-    assert fresh["ok"] and not fresh["warn"] and fresh["value"].startswith("good 60 (50/s), bad 1, uart errors 1, missed 2, last seq 62")
+    assert (
+        fresh["ok"]
+        and not fresh["warn"]
+        and fresh["value"].startswith("good 60 (50/s), bad 1, uart errors 1, missed 2, last seq 62")
+    )

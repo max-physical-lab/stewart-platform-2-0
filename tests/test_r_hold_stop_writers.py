@@ -38,7 +38,9 @@ def test_stop_verb_holds_r_for_its_o1_part(tmp_path, monkeypatch, verb, stall):
     under way, so the Stop also settles a zero: its store write and its log are outside R too (#254)."""
     e = crank_engine(tmp_path, monkeypatch, "on")
     e.settle = trimsettle.settle_trim  # (the hub's injection, realbuild)
-    calwrites.trim(e, 0, 2.0)  # a trim ramp under way, half way: the command has moved off the reading the trim started from
+    calwrites.trim(
+        e, 0, 2.0
+    )  # a trim ramp under way, half way: the command has moved off the reading the trim started from
     with e.lock:
         e.tick(e.clock.now(), e.m.status())  # the ramp's first tick starts its clock
         ramp = e.ramp_deg
@@ -46,7 +48,9 @@ def test_stop_verb_holds_r_for_its_o1_part(tmp_path, monkeypatch, verb, stall):
         ramp["t0"] -= ramp["T"] / 2
         e.tick(e.clock.now(), e.m.status())
     del e.log  # (the stub's no-op: the real Engine.log writes the event log, which is what stalls)
-    monkeypatch.setattr(powerview, "crank", lambda eng, now: powerview.View("on", (), False, 0))  # (the power rules' view: a machine on, none failed)
+    monkeypatch.setattr(
+        powerview, "crank", lambda eng, now: powerview.View("on", (), False, 0)
+    )  # (the power rules' view: a machine on, none failed)
     if stall == "reply":
         real_power = e.m.power
 
@@ -193,14 +197,18 @@ def test_fold_stop_holds_r_for_its_o1_part(tmp_path, monkeypatch, stall):
 
 
 @pytest.mark.usefixtures("cal_file")
-@pytest.mark.parametrize(("case", "stall"), [("release", "reply"), ("release", "log"), ("stop", "reply"), ("stop", "log")])
+@pytest.mark.parametrize(
+    ("case", "stall"), [("release", "reply"), ("release", "log"), ("stop", "reply"), ("stop", "log")]
+)
 def test_board_record_end_holds_r_for_its_o1_part(tmp_path, monkeypatch, case, stall):
     """The record's end under its loop lock: a release at pose 0 (its state O(1) under R; the G474 release and the run's end line after R, #274),
     or a stop away from pose 0 (#270). The release's run end is written only while a run is live, so the release case has one (a stub run)."""
     e = crank_engine(tmp_path, monkeypatch, "on")
     del e.log  # (the stub's no-op: the real Engine.log writes the event log, which is what stalls)
     if case == "release":
-        e.run = SimpleNamespace(end=lambda *a, **k: True, prog=0, file=None, tape_error=None)  # a live run: its end line is written
+        e.run = SimpleNamespace(
+            end=lambda *a, **k: True, prog=0, file=None, tape_error=None
+        )  # a live run: its end line is written
     action = "release" if case == "release" else "stop"
     if stall == "reply":
         real_power = e.m.power

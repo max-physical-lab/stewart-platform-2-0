@@ -18,9 +18,24 @@ OTHER = 0x1234  # a config the G474 holds that is not ours and not 0 (a wiring i
 @pytest.mark.parametrize(
     ("state", "cfg", "supply_on", "accepted"),
     [
-        ("fault", 0, False, True),  # the dark start: no config, switch off, no drive on: the host gives it one (the boot waits for it)
-        ("fault", 0, True, False),  # no config with the switch ON: a fault the host never caused, not a dark start: refused
-        ("fault", OTHER, False, False),  # a wiring it holds, even with the switch off: refused (the premise needs cfg 0)
+        (
+            "fault",
+            0,
+            False,
+            True,
+        ),  # the dark start: no config, switch off, no drive on: the host gives it one (the boot waits for it)
+        (
+            "fault",
+            0,
+            True,
+            False,
+        ),  # no config with the switch ON: a fault the host never caused, not a dark start: refused
+        (
+            "fault",
+            OTHER,
+            False,
+            False,
+        ),  # a wiring it holds, even with the switch off: refused (the premise needs cfg 0)
         ("fault", OTHER, True, False),  # a wiring it holds under power: refused
     ],
 )

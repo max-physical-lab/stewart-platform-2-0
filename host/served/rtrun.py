@@ -66,8 +66,17 @@ class RtRunner:
     _last_cal: tuple[float, ...] | None = None
     _pending_snap: Telemetry | None = None
 
-    def __init__(self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None) -> None:
-        self.host, self.machine, self.clock, self.rate, self.log, self.sensor = host, machine, clock, float(rate), log, sensor
+    def __init__(
+        self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None
+    ) -> None:
+        self.host, self.machine, self.clock, self.rate, self.log, self.sensor = (
+            host,
+            machine,
+            clock,
+            float(rate),
+            log,
+            sensor,
+        )
         self.doubt: Callable[[], None] = lambda: None
         self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), _RtLoopStats(self.rate)
         self.stalls, self.late, self.idle = self.period, np.zeros(KEEP), False
@@ -120,7 +129,11 @@ class RtRunner:
         self.period.update(snap)
         if snap.ticks > 0:
             self.late[snap.ticks % KEEP] = snap.jitter_max_ms * 1e-3
-        self.tripped = (self.machine.last_trip or "sp2-daemon guard trip") if snap.tripped else (None if snap.state == "on" else self.tripped)
+        self.tripped = (
+            (self.machine.last_trip or "sp2-daemon guard trip")
+            if snap.tripped
+            else (None if snap.state == "on" else self.tripped)
+        )
 
     def on_tape(self, samples: list[TapeSample]) -> None:
         off = self.machine.t_off
@@ -141,7 +154,11 @@ class RtRunner:
 
     def _z_geom(self) -> np.ndarray:
         ik, cad = self.host.ik, self.host.cad
-        return np.zeros(6) if ik is cad else np.arctan2(np.einsum("ij,ij->i", ik.e1, cad.e2), np.einsum("ij,ij->i", ik.e1, cad.e1))
+        return (
+            np.zeros(6)
+            if ik is cad
+            else np.arctan2(np.einsum("ij,ij->i", ik.e1, cad.e2), np.einsum("ij,ij->i", ik.e1, cad.e1))
+        )
 
     def _mirror_host(self) -> None:
         if (snap := self._pending_snap) is None or snap.ticks == self._applied_ticks:
@@ -160,8 +177,15 @@ class RtRunner:
             self.host.trim = None if trim is None else np.asarray(trim, float).copy()
             self.host.q = np.asarray(snap.q_cmd, dtype=float) - z
             if snap.link_up:
-                t_a, q_a = np.where(np.isfinite(st.t), now, np.nan), st.q if self.host.trim is None else st.q + self.host.trim
-                self.host.enc = Reading(t_a.copy(), q_a.copy(), np.zeros(6)) if self.host.enc is None else self.host.enc.update(replace(st, t=t_a, q=q_a))
+                t_a, q_a = (
+                    np.where(np.isfinite(st.t), now, np.nan),
+                    st.q if self.host.trim is None else st.q + self.host.trim,
+                )
+                self.host.enc = (
+                    Reading(t_a.copy(), q_a.copy(), np.zeros(6))
+                    if self.host.enc is None
+                    else self.host.enc.update(replace(st, t=t_a, q=q_a))
+                )
                 self.host.sync.theta = 0.0
 
     def _loop(self) -> None:
@@ -187,7 +211,11 @@ class RtRunner:
             return
         with self.lock:
             base, z = self.host.trim_target(), self._z_geom()
-            cur = None if (base is None and not np.any(z)) else tuple(float(x) for x in ((np.zeros(6) if base is None else np.asarray(base, float)) + z))
+            cur = (
+                None
+                if (base is None and not np.any(z))
+                else tuple(float(x) for x in ((np.zeros(6) if base is None else np.asarray(base, float)) + z))
+            )
         if cur != self._last_cal:
             client.rpc("set_cal_zero", {"cal": list(cur) if cur is not None else None}, timeout_s=1.0)
             self._last_cal = cur
@@ -206,7 +234,9 @@ class RtRunner:
 
     def _step_hold(self, mode: Hold) -> tuple[bool, list[float] | None]:
         tail = mode.label != "idle" and self.host.power == "on" and self._traj is None
-        self._settle_ok = (0 if np.abs(self.host.setpoint - mode.target).max() > 0.02 else self._settle_ok + 1) if tail else 12
+        self._settle_ok = (
+            (0 if np.abs(self.host.setpoint - mode.target).max() > 0.02 else self._settle_ok + 1) if tail else 12
+        )
         if tail and self._settle_ok < 12:
             self._held = None
             return False, [float(x) for x in mode.target]
@@ -242,15 +272,29 @@ class RtRunner:
 
     def since(self, m: tuple[int, int, int, dict[str, int]]) -> dict[str, Any]:
         dt, ov, sk = self.ticks - m[0], self.overruns - m[1], self.skipped - m[2]
-        lb, (mm, mx) = {k: self.late_by[k] - m[3][k] for k in self.late_by}, (self.period.p50_ms, self.period.max_ms) if dt else (None, None)
+        lb, (mm, mx) = (
+            {k: self.late_by[k] - m[3][k] for k in self.late_by},
+            (self.period.p50_ms, self.period.max_ms) if dt else (None, None),
+        )
         return {"ticks": dt, "overruns": ov, "skipped": sk, "late_by": lb, "mean_ms": mm, "max_ms": mx}
 
     def jitter(self) -> dict[str, Any]:
         if self.ticks == 0:
             return {"n": 0}
         p = self.period
-        return {"n": self.ticks, "p50_ms": p.p50_ms, "p99_ms": p.p99_ms, "max_ms": p.max_ms, "overruns": self.overruns, "skipped": self.skipped}
+        return {
+            "n": self.ticks,
+            "p50_ms": p.p50_ms,
+            "p99_ms": p.p99_ms,
+            "max_ms": p.max_ms,
+            "overruns": self.overruns,
+            "skipped": self.skipped,
+        }
 
 
 def make_runner(host: Any, machine: Any, clock: Clock, rate: float = HOST_HZ, log: Any = None) -> RealRunner | RtRunner:
-    return RtRunner(host, machine, clock, rate, log) if isinstance(machine, RtMachine) else RealRunner(host, machine, clock, rate, log)
+    return (
+        RtRunner(host, machine, clock, rate, log)
+        if isinstance(machine, RtMachine)
+        else RealRunner(host, machine, clock, rate, log)
+    )

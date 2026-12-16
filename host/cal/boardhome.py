@@ -46,10 +46,14 @@ from host.sense.geometry import pnp_pose
 from host.sense.marker import need_ids, pixels, pose_from_pixels
 from host.cal.calstore import CalStore
 
-FRAC_OK = math.radians(1.0)  # a branch within this of a whole turn from the reading explains it: the calibrated fraction
+FRAC_OK = math.radians(
+    1.0
+)  # a branch within this of a whole turn from the reading explains it: the calibrated fraction
 # (~0.1–0.5°, by eye or §2) plus this read's own (≤ 0.25°); the other branch lands inside it by chance ~9 % of the time
 FOLD_K = 3.0  # a coarse read takes a fold only when the pose-0 branch misses by this many tolerances
-CAD_TOL = math.radians(7.0)  # the read of a camera still at its CAD place (2–6.4° over 8 hidden offsets): whole turns only
+CAD_TOL = math.radians(
+    7.0
+)  # the read of a camera still at its CAD place (2–6.4° over 8 hidden offsets): whole turns only
 COARSE = {"tol": CAD_TOL, "fold_past": FOLD_K * CAD_TOL}  # legs(ik, pose, q, **COARSE): the CAD-place read (boardcal)
 MIN_CORNERS = 12
 
@@ -69,7 +73,9 @@ class LegRead:
     other: float  # rad: the other branch's angle (NaN: does not close)
 
 
-def plate_pose(cal: BoardCal, cam0: Camera, ids, px, sd_px: float = 0.3, min_corners: int = MIN_CORNERS) -> tuple[np.ndarray, np.ndarray, float]:
+def plate_pose(
+    cal: BoardCal, cam0: Camera, ids, px, sd_px: float = 0.3, min_corners: int = MIN_CORNERS
+) -> tuple[np.ndarray, np.ndarray, float]:
     """(pose mm/deg, its covariance, rms px) of the plate from the corners `ids` seen at ideal pixels px. `cal` may be the stickers' (host/cal/stickerfit.py
     `sticker_cal`: two markers, 8 corners, are enough for a pose; the board wants a dozen)."""
     if len(ids) < min_corners:
@@ -88,7 +94,9 @@ def legs(ik: CrankIK, pose, q, cov=None, tol: float = FRAC_OK, fold_past: float 
     `fold_past` (rad) the pose-0 miss beyond which the other branch is taken (default: `tol`, so a fine read folds on any miss)."""
     pose, q = np.asarray(pose, float), np.asarray(q, float)
     fold_past = tol if fold_past is None else fold_past
-    cand = np.stack([ik.reach(pose, branch=np.full(ik.n, b))[0] for b in (0, 1)])  # (2, n), NaN where a leg cannot close
+    cand = np.stack(
+        [ik.reach(pose, branch=np.full(ik.n, b))[0] for b in (0, 1)]
+    )  # (2, n), NaN where a leg cannot close
     out = []
     for i in range(ik.n):
         err = cand[:, i] - q[i]
@@ -107,15 +115,32 @@ def legs(ik: CrankIK, pose, q, cov=None, tol: float = FRAC_OK, fold_past: float 
             J = ik.jacobian(pose, sel)[i]
             sd = float(np.sqrt(J @ cov @ J))
         out.append(
-            LegRead(i, float(cand[b, i]), float(q[i]), int(k[b]), float(frac[b]), sd, b, b != b0, ok0 and ok1, not ok0 and b == b0, float(cand[1 - b, i]))
+            LegRead(
+                i,
+                float(cand[b, i]),
+                float(q[i]),
+                int(k[b]),
+                float(frac[b]),
+                sd,
+                b,
+                b != b0,
+                ok0 and ok1,
+                not ok0 and b == b0,
+                float(cand[1 - b, i]),
+            )
         )
     return out
 
 
 def report(reads: list[LegRead], pose, rms: float) -> str:
-    lines = [f"plate pose {np.round(pose, 2).tolist()} (mm, deg), fit rms {rms:.2f} px", "leg   truth°     read°   turns  frac°    ±°   branch"]
+    lines = [
+        f"plate pose {np.round(pose, 2).tolist()} (mm, deg), fit rms {rms:.2f} px",
+        "leg   truth°     read°   turns  frac°    ±°   branch",
+    ]
     for r in reads:
-        flag = (" folded" if r.folded else "") + (" AMBIGUOUS" if r.ambiguous else "") + (" SLIPPED" if r.slipped else "")
+        flag = (
+            (" folded" if r.folded else "") + (" AMBIGUOUS" if r.ambiguous else "") + (" SLIPPED" if r.slipped else "")
+        )
         lines.append(
             f"{r.leg:3d} {math.degrees(r.truth):8.2f} {math.degrees(r.q):9.2f} {r.turns:+5d} {math.degrees(r.frac):+6.2f} {math.degrees(r.sd):5.2f}   {r.branch}{flag}"
         )
@@ -123,12 +148,29 @@ def report(reads: list[LegRead], pose, rms: float) -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Read each crank's true angle from one frame of the board (host/cal/boardhome.py).")
+    ap = argparse.ArgumentParser(
+        description="Read each crank's true angle from one frame of the board (host/cal/boardhome.py)."
+    )
     ap.add_argument("image", help="a still frame of the board (the machine at rest)")
-    ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's): board.selfcal and the lens")
+    ap.add_argument(
+        "--calib",
+        type=Path,
+        default=None,
+        help="the calibration store (default: the host's): board.selfcal and the lens",
+    )
     ap.add_argument("--rig", type=Path, default=None, help="a rig.json (default: the served rig)")
-    ap.add_argument("--cal", type=Path, default=None, help="offline: a BoardCal json (boardfit's to_json) instead of the store's board")
-    ap.add_argument("--intrinsics", type=Path, default=None, help="offline: a lens json (Intrinsics.to_json) instead of the store's lens")
+    ap.add_argument(
+        "--cal",
+        type=Path,
+        default=None,
+        help="offline: a BoardCal json (boardfit's to_json) instead of the store's board",
+    )
+    ap.add_argument(
+        "--intrinsics",
+        type=Path,
+        default=None,
+        help="offline: a lens json (Intrinsics.to_json) instead of the store's lens",
+    )
     ap.add_argument("--q", required=True, help="the six crank readings, deg, comma separated")
     a = ap.parse_args()
     rig = json.loads(rig_bytes(a.rig))
@@ -136,14 +178,19 @@ def main() -> None:
     if a.cal or a.intrinsics:
         if not (a.cal and a.intrinsics):
             ap.error("--cal and --intrinsics go together (offline), or neither (the store)")
-        cal, intr = BoardCal.from_json(json.loads(a.cal.read_text())), Intrinsics.from_json(json.loads(a.intrinsics.read_text()))
+        cal, intr = (
+            BoardCal.from_json(json.loads(a.cal.read_text())),
+            Intrinsics.from_json(json.loads(a.intrinsics.read_text())),
+        )
     else:
         from . import boardstore as BS  # lazy: defers cv2
 
         doc = CalStore(a.calib).read()
         sc = doc.get("board", {}).get("selfcal")
         if not isinstance(sc, dict):
-            raise SystemExit("boardhome: no board.selfcal in the calibration store: run `boardcal selfcal <recs>` first")
+            raise SystemExit(
+                "boardhome: no board.selfcal in the calibration store: run `boardcal selfcal <recs>` first"
+            )
         try:
             intr = BS.lens_of(doc)
         except ValueError as e:

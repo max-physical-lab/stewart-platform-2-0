@@ -18,7 +18,12 @@ from .nbtree import Packed
 def trees(kind: str, meshes: list) -> Packed:
     """The parts' triangle trees, packed (nbtree.pack): ~200 MB a hub's main, wall gate and planner would each build in ~3 s, built
     once per machine and meshes, and mapped read-only (source/arrays.py; every kernel only reads them)."""
-    return cast(Packed, shared(kind, __file__, [a for m in meshes for a in m], lambda: nbtree.pack([nbtree.build(V, F) for V, F in meshes])))
+    return cast(
+        Packed,
+        shared(
+            kind, __file__, [a for m in meshes for a in m], lambda: nbtree.pack([nbtree.build(V, F) for V, F in meshes])
+        ),
+    )
 
 
 def boxes(kind: str, meshes: list, T: Packed) -> Boxes:

@@ -105,7 +105,9 @@ def test_reply_barrier():
     recs, theta, _ = real_run(0.6, hold(q1), extra=refused)
     sh = shadow()
     replay(sh, recs, theta)
-    assert sh.m.status().state == "on" and sh.skipped == []  # the refused release is not applied (nor a machine refusal)
+    assert (
+        sh.m.status().state == "on" and sh.skipped == []
+    )  # the refused release is not applied (nor a machine refusal)
     taken = [(0.3, DOWN, wire.PowerCmd(902, "release")), (0.31, UP, wire.Reply(902, True, ""))]
     recs, theta, _ = real_run(0.6, hold(q1), extra=taken)
     sh = shadow()
@@ -116,7 +118,10 @@ def test_reply_barrier():
 def test_a_supply_off_on_the_tape_unpowers_the_replayed_drives():
     """The motor supply's OFF (MPWR, answered by its MPWRST) unpowers the shadow's drives, as it unpowers the real ones: the shadow's
     engine applies it through its machine's motor_power (before, the engine ignored the supply and the drives stayed on)."""
-    off = [(0.3, DOWN, wire.MpwrCmd(903, wire.MPWR_OFF)), (0.31, UP, wire.MpwrState(on=False, ms=0, dwell_ms=0, seq=903))]
+    off = [
+        (0.3, DOWN, wire.MpwrCmd(903, wire.MPWR_OFF)),
+        (0.31, UP, wire.MpwrState(on=False, ms=0, dwell_ms=0, seq=903)),
+    ]
     recs, theta, _ = real_run(0.6, hold(np.zeros(6)), extra=off)
     sh = shadow()
     replay(sh, recs, theta)

@@ -62,7 +62,10 @@ fresh(__file__)
 llvm.load_library_permanently(LIBMUJOCO)
 _mj_step = types.ExternalFunction("mj_step", types.void(types.uintp, types.uintp))
 _fwd = types.ExternalFunction("mj_forwardSkip", types.void(types.uintp, types.uintp, types.intc, types.intc))
-_integrate = types.ExternalFunction("mj_integratePos", types.void(types.uintp, types.CPointer(types.float64), types.CPointer(types.float64), types.float64))
+_integrate = types.ExternalFunction(
+    "mj_integratePos",
+    types.void(types.uintp, types.CPointer(types.float64), types.CPointer(types.float64), types.float64),
+)
 STAGE_VEL = 2  # mjSTAGE_VEL: positions and velocities as they are, the acceleration anew
 
 # MI: on, K, fine steps done in this macro, coarse (this macro), resting (this macro), A valid, flush
@@ -71,7 +74,25 @@ ON, K, J, COARSE, RESTING, AOK, FLUSH, NCOARSE, NFINE, NFD, NMJ, STILL_N, NHELD 
 NI = 13
 # MF: A's last refresh (t), constants (REST_V m/s, REST_W, REST_T s, REST_S m/s (slip), A_EVERY s, DELTA N·m, gear), the gap
 # at the macro's end: max |Δθ| (motor rad), Σ Δθ², max |Δω|, count; since when the ball is quiet at the plate (NaN)
-TA, REST_V, REST_W, REST_T, A_EVERY, DELTA, GEAR, DQMAX, DQSS, DWMAX, NGAP, QUIET, REST_S, STILL_V, STILL_DV, STILL_F, HELD_T = range(17)
+(
+    TA,
+    REST_V,
+    REST_W,
+    REST_T,
+    A_EVERY,
+    DELTA,
+    GEAR,
+    DQMAX,
+    DQSS,
+    DWMAX,
+    NGAP,
+    QUIET,
+    REST_S,
+    STILL_V,
+    STILL_DV,
+    STILL_F,
+    HELD_T,
+) = range(17)
 NF = 17
 QP, VP, BIAS, TREF, SCTRL, SPASS, FSTILL = range(7)  # MV rows
 NV = 7
@@ -81,11 +102,23 @@ WON, XNOW, XREF, XSTILL, VSTILL = 6, 7, 13, 19, 25
 NW = 25
 # at rest: thresholds on |qvel| and its change (m/s, rad/s) and the change of a force (N, N·m), then the macros
 STILL = {STILL_V: 2e-4, STILL_DV: 1e-5, STILL_F: 1e-4}
-STILL_AFTER, STILL_CHECK = 200, 20  # quiet macros before steps are left out (0.1 s), then one in this many stepped (every 10 ms)
+STILL_AFTER, STILL_CHECK = (
+    200,
+    20,
+)  # quiet macros before steps are left out (0.1 s), then one in this many stepped (every 10 ms)
 # rad/s: under it a velocity is the stiff constraints' noise (1e-6 powered), not carried into positions (integrating it drifts the welds); the released drives' creep (4.4e-5) is over it
 STILL_CREEP = 1e-5
-NAMES = {REST_V: "rest_v", REST_S: "rest_slip", REST_W: "rest_wh", REST_T: "rest_t", A_EVERY: "a_every", DELTA: "fd_delta"}
-DEFAULTS = {k: MULTIRATE_DEFAULTS[n] for k, n in NAMES.items()}  # (source/terms.py: the values the delivery was measured on)
+NAMES = {
+    REST_V: "rest_v",
+    REST_S: "rest_slip",
+    REST_W: "rest_wh",
+    REST_T: "rest_t",
+    A_EVERY: "a_every",
+    DELTA: "fd_delta",
+}
+DEFAULTS = {
+    k: MULTIRATE_DEFAULTS[n] for k, n in NAMES.items()
+}  # (source/terms.py: the values the delivery was measured on)
 
 
 def arrays(n: int, nv: int, macro: int, gear: float) -> tuple:
@@ -128,7 +161,10 @@ def ball_coarse(hits, qpos, qvel, xpos, xmat, B, HB, span, t, MF):
         return False, False  # by the rim, a part, the table: the fine plant
     if z - B[hit.TOP] - 0.5 * (B[hit.RP] - B[hit.RIN]) > pad:
         return True, False
-    if hit.approach(qpos, qvel, xmat, B, HB, x, y, z, speed, span) >= MF[REST_V] or slip(qpos, qvel, xpos, xmat, B, HB) >= MF[REST_S]:
+    if (
+        hit.approach(qpos, qvel, xmat, B, HB, x, y, z, speed, span) >= MF[REST_V]
+        or slip(qpos, qvel, xpos, xmat, B, HB) >= MF[REST_S]
+    ):
         return False, False
     MF[QUIET] = t if math.isnan(quiet) else quiet
     rest = t - MF[QUIET] >= MF[REST_T]
@@ -421,7 +457,34 @@ def physics(
             rolling.substep(j, hits, qpos, qvel, B, HB, push, fb, grav, xfrc)
         fired = ball and impact.strike(hits, qpos, qvel, cdim, xplate, B, HB, span / k, fb[9:15])
         if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (plant/gate.py)
-            gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats)
+            gate.update(
+                m,
+                d,
+                qpos,
+                s,
+                margin,
+                margin0,
+                thr,
+                shut,
+                p1,
+                p2,
+                pg,
+                geom,
+                gr,
+                gj,
+                gv,
+                jt,
+                ja,
+                qprev,
+                dist,
+                acc,
+                gstate,
+                due,
+                turn,
+                shift,
+                Dg,
+                stats,
+            )
         _mj_step(m, d)
         if fired and j < k - 1:  # the plate's reaction was this step's only
             impact.unload(xplate, fb)

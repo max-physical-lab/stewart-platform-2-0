@@ -117,7 +117,9 @@ class Motion:
         return float(self.t[1] - self.t[0])
 
     def filt(self, x: np.ndarray) -> np.ndarray:
-        from scipy.signal import savgol_filter  # lazy: scipy.signal (+ stats, ~64 MB) stays off the hub's startup; only a fit that smooths needs it
+        from scipy.signal import (
+            savgol_filter,
+        )  # lazy: scipy.signal (+ stats, ~64 MB) stays off the hub's startup; only a fit that smooths needs it
 
         return savgol_filter(np.asarray(x, float), _k(self.win, self.dt), 2, axis=0)
 
@@ -130,7 +132,9 @@ def motion(t: np.ndarray, pose: np.ndarray, win: float = WIN) -> Motion:
     """The plate's rate, its derivative and the origin's acceleration from poses on a uniform grid `t` (s)."""
     t, pose = np.asarray(t, float), np.asarray(pose, float)
     R = rotations(pose)
-    rel = (Rotation.from_matrix(R[:-1]).inv() * Rotation.from_matrix(R[1:])).as_rotvec() / np.diff(t)[:, None]  # body rate, at the midpoints
+    rel = (Rotation.from_matrix(R[:-1]).inv() * Rotation.from_matrix(R[1:])).as_rotvec() / np.diff(t)[
+        :, None
+    ]  # body rate, at the midpoints
     mid = (t[:-1] + t[1:]) / 2
     w = np.column_stack([np.interp(t, mid, rel[:, j]) for j in range(3)])
     al = np.gradient(w, t, axis=0)
@@ -167,7 +171,9 @@ class GyroFit:
     corr: float  # the |rate| cross-correlation's peak (how alike the two are, before any fit)
     n: int
     sd: dict  # posterior sd: tau s, rot rad (about the CAD frame's axes: near ROT_TOL = not excited), k (near KG_TOL = not excited), b rad/s
-    gains_held: bool = False  # the gains are the datasheet's centre, not fitted: not every turn is pinned (GAIN_TURN_SD, #364)
+    gains_held: bool = (
+        False  # the gains are the datasheet's centre, not fitted: not every turn is pinned (GAIN_TURN_SD, #364)
+    )
 
 
 def _inner(m: Motion, t: np.ndarray, span: float) -> np.ndarray:
@@ -195,7 +201,9 @@ def corr_len(e: np.ndarray) -> float:
 
 ROT_TOL = np.radians(5.0)  # the module on the plate, placed and screwed by hand: the CAD's frame within this (1 σ)
 KG_TOL = 0.03  # the gyro's sensitivity, its tolerance (MPU-6500 datasheet: ±3%)
-GAIN_TURN_SD = ROT_TOL / 4  # a gain is fitted only when every turn's posterior sd is under this (the record excites every axis); else the
+GAIN_TURN_SD = (
+    ROT_TOL / 4
+)  # a gain is fitted only when every turn's posterior sd is under this (the record excites every axis); else the
 # gains are held at the datasheet's centre (#364). Measured: 12-05 imu-1205h (one chirp; turns 1.8°, 0.13°, 0.11°) gave gains 0.91 and 0.79
 # on sensor y, z, against 0.993 and 0.999 from 12-05 g (every leg) and 0.993 and 0.986 from the 12-07 sweep (turns ≤ 0.15°)
 
@@ -230,7 +238,9 @@ def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np
     def seen(tau: float) -> np.ndarray:
         return np.concatenate([m.data(t, w, tau)[k] for m, k in zip(ms, keeps, strict=True)])
 
-    b0 = seen(0.0).mean(axis=0)  # (the rates' mean over records that return to where they began is the bias: ∫ω is the net turn)
+    b0 = seen(0.0).mean(
+        axis=0
+    )  # (the rates' mean over records that return to where they began is the bias: ∫ω is the net turn)
     tau0, corr0 = _lag(fw, seen, b0, span)
     A0 = np.asarray(A0, float)
 
@@ -243,7 +253,9 @@ def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np
 
     p0 = np.concatenate([[tau0], np.zeros(3), np.ones(3), b0])
     xs = np.concatenate([[1e-3], [1e-2] * 3, [1e-2] * 3, [1e-2] * 3])
-    centre = np.concatenate([[0.0], np.zeros(3), np.ones(3), np.zeros(3)])  # (the prior's centre: the CAD's frame, k = 1, rate bias free)
+    centre = np.concatenate(
+        [[0.0], np.zeros(3), np.ones(3), np.zeros(3)]
+    )  # (the prior's centre: the CAD's frame, k = 1, rate bias free)
 
     def solve(pin: np.ndarray, x0: np.ndarray, s: float):
         """The least squares over the unpinned parameters, the pinned ones held at the prior's centre: (all ten, the solver's result)."""
@@ -261,7 +273,9 @@ def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np
         out = least_squares(res, np.asarray(x0, float)[free], x_scale=xs[free])
         return full(out.x), out
 
-    def weight(p) -> float:  # the data weighed by the residual it leaves, counted by its correlation (a weight from a fit that held the mount
+    def weight(
+        p,
+    ) -> float:  # the data weighed by the residual it leaves, counted by its correlation (a weight from a fit that held the mount
         # would carry the mount's error)
         e = data(p)
         return float(np.sqrt(np.mean(e**2)) * np.sqrt(max(ms[0].win / ms[0].dt, corr_len(e.reshape(-1, 3)))))
@@ -279,7 +293,17 @@ def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np
         sd = _sd(r, pin)
     Af = A0 @ Rotation.from_rotvec(p[1:4]).as_matrix()
     rms = float(np.sqrt(np.mean(data(p) ** 2)))
-    return GyroFit(float(p[0]), Af, p[4:7], p[7:10], rms, corr0, len(fw), {"tau": sd[0], "rot": sd[1:4], "k": sd[4:7], "b": sd[7:10]}, gains_held)
+    return GyroFit(
+        float(p[0]),
+        Af,
+        p[4:7],
+        p[7:10],
+        rms,
+        corr0,
+        len(fw),
+        {"tau": sd[0], "rot": sd[1:4], "k": sd[4:7], "b": sd[7:10]},
+        gains_held,
+    )
 
 
 def _sd(res, pin: np.ndarray) -> np.ndarray:
@@ -303,7 +327,9 @@ class StaticFit:
     b: np.ndarray  # (3,) g
     rms: float  # g, per hold mean
     sd: dict  # each block's sigma
-    tilt: np.ndarray  # (holds,) rad: each hold's angle between the vertical the IMU reads and the one the encoders' attitude says
+    tilt: (
+        np.ndarray
+    )  # (holds,) rad: each hold's angle between the vertical the IMU reads and the one the encoders' attitude says
     n: int  # holds
 
 
@@ -352,21 +378,40 @@ def fit_static(R: np.ndarray, f: np.ndarray, A: np.ndarray, k_tol: float = K_TOL
 
     p0 = np.concatenate([np.zeros(2), np.ones(3), np.zeros(3)])
     first = least_squares(resid, p0)
-    w = float(np.sqrt(np.mean(first.fun**2)))  # (the datasheet's prior on k, in the holds' own residual: the axis gravity stays along,
-    res = least_squares(lambda p: resid(p, w), first.x)  # the board's x up, varies by 1 − cos 15° = 3%: its k and b are one at these tilts)
+    w = float(
+        np.sqrt(np.mean(first.fun**2))
+    )  # (the datasheet's prior on k, in the holds' own residual: the axis gravity stays along,
+    res = least_squares(
+        lambda p: resid(p, w), first.x
+    )  # the board's x up, varies by 1 − cos 15° = 3%: its k and b are one at these tilts)
     lv, k, b = res.x[0:2], res.x[2:5], res.x[5:8]
     sd = _sigma(res)
     up = np.einsum("nji,j->ni", R, vert(lv))
     seen = ((f - b) / k) @ A.T  # the vertical the IMU reads, in the plate's frame
     seen /= np.linalg.norm(seen, axis=1, keepdims=True)
     tilt = np.arccos(np.clip(np.einsum("ij,ij->i", seen, up), -1, 1))
-    return StaticFit(lv, k, b, float(np.sqrt(np.mean(res.fun[: f.size] ** 2))), {"level": sd[0:2], "k": sd[2:5], "b": sd[5:8]}, tilt, len(f))
+    return StaticFit(
+        lv,
+        k,
+        b,
+        float(np.sqrt(np.mean(res.fun[: f.size] ** 2))),
+        {"level": sd[0:2], "k": sd[2:5], "b": sd[5:8]},
+        tilt,
+        len(f),
+    )
 
 
 def _cross(v: np.ndarray) -> np.ndarray:
     """(n, 3, 3) the cross-product matrices of (n, 3)."""
     z = np.zeros(len(v))
-    return np.stack([np.stack([z, -v[:, 2], v[:, 1]], -1), np.stack([v[:, 2], z, -v[:, 0]], -1), np.stack([-v[:, 1], v[:, 0], z], -1)], 1)
+    return np.stack(
+        [
+            np.stack([z, -v[:, 2], v[:, 1]], -1),
+            np.stack([v[:, 2], z, -v[:, 0]], -1),
+            np.stack([-v[:, 1], v[:, 0], z], -1),
+        ],
+        1,
+    )
 
 
 @dataclass(frozen=True)

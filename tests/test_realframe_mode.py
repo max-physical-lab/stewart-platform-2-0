@@ -38,6 +38,14 @@ def test_the_frame_carries_the_running_modes_own_state_and_none_for_the_others()
     assert states["script"] is None and states["move"] is None and states["stream"] is not None
     assert states["stream"]["omega"] == 120.0
     assert mode_states(SimpleNamespace(mode=object(), t=0.0)) == {"script": None, "move": None, "stream": None}
-    for kind, key in ((Go, "move"), (ScriptRun, "script")):  # (each mode under its own key: a swapped pair fails here, not only in the rig runs)
+    for kind, key in (
+        (Go, "move"),
+        (ScriptRun, "script"),
+    ):  # (each mode under its own key: a swapped pair fails here, not only in the rig runs)
         mode = type(kind.__name__, (kind,), {"state": lambda self, t: {"t": t}})
-        assert mode_states(SimpleNamespace(mode=mode.__new__(mode), t=1.5)) == {"script": None, "move": None, "stream": None, key: {"t": 1.5}}
+        assert mode_states(SimpleNamespace(mode=mode.__new__(mode), t=1.5)) == {
+            "script": None,
+            "move": None,
+            "stream": None,
+            key: {"t": 1.5},
+        }

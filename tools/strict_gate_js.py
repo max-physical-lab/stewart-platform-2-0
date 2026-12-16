@@ -37,7 +37,9 @@ def all_modules() -> list[str]:
 
 
 def tsc(config: str) -> list[str]:
-    proc = subprocess.run(["npx", "--no-install", "tsc", "-p", config, "--pretty", "false"], cwd=ROOT, capture_output=True, text=True)
+    proc = subprocess.run(
+        ["npx", "--no-install", "tsc", "-p", config, "--pretty", "false"], cwd=ROOT, capture_output=True, text=True
+    )
     return proc.stdout.splitlines()
 
 
@@ -71,8 +73,19 @@ def check_candidates(candidates: list[str], files: list[str]) -> bool:
     if not candidates:
         return False
     # A per-run file in ROOT ("extends" and "files" resolve against it): two lint runs at once must not share a name (#473).
-    with tempfile.NamedTemporaryFile("w", dir=ROOT, prefix="tsconfig.strict.", suffix=".tmp.json", encoding="utf-8") as cfgfile:
-        cfgfile.write(json.dumps({"extends": "./tsconfig.json", "compilerOptions": {"strict": True}, "files": sorted({*files, *candidates})}, indent=2))
+    with tempfile.NamedTemporaryFile(
+        "w", dir=ROOT, prefix="tsconfig.strict.", suffix=".tmp.json", encoding="utf-8"
+    ) as cfgfile:
+        cfgfile.write(
+            json.dumps(
+                {
+                    "extends": "./tsconfig.json",
+                    "compilerOptions": {"strict": True},
+                    "files": sorted({*files, *candidates}),
+                },
+                indent=2,
+            )
+        )
         cfgfile.flush()
         lines = tsc(cfgfile.name)  # the file is removed when the block exits, on every path
     bad = errors_in(lines, set(candidates))
@@ -91,11 +104,19 @@ def main(argv: list[str]) -> int:
     pool = (
         all_modules()
         if all_files
-        else [f for f in changed if f.startswith("web/") and f.endswith(".js") and not f.startswith("web/assets/") and (ROOT / f).is_file()]
+        else [
+            f
+            for f in changed
+            if f.startswith("web/") and f.endswith(".js") and not f.startswith("web/assets/") and (ROOT / f).is_file()
+        ]
     )
     candidates = sorted({f for f in pool if f not in files})
     failed = check_listed(files) | check_candidates(candidates, files)
-    print(f"strict (js): {len(files)} listed modules, {len(candidates)} candidates checked" + (" (failed)" if failed else ""), file=sys.stderr)
+    print(
+        f"strict (js): {len(files)} listed modules, {len(candidates)} candidates checked"
+        + (" (failed)" if failed else ""),
+        file=sys.stderr,
+    )
     return 1 if failed else 0
 
 

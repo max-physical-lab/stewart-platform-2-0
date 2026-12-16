@@ -11,7 +11,9 @@ import urllib.request
 from typing import Any
 
 AUTO_S = 20.0  # s: a routine up to this long is predicted unasked
-LONG_S = 60.0  # s: a longer one only when `--timeout` covers its computing: a silent wait of minutes reads as a hang (#1141)
+LONG_S = (
+    60.0  # s: a longer one only when `--timeout` covers its computing: a silent wait of minutes reads as a hang (#1141)
+)
 COMPUTE_S = 1.5  # s of computing a second of the routine, the most measured
 # the most a recording's worst has read above its prediction, rounded up: 1.146 mm recorded against 0.946 predicted, the worst of 7 emulator
 # tour routines. `holds` is judged on predicted x MARGIN: a "holds" that then misses costs a recorded run.
@@ -24,7 +26,9 @@ NO_SIM = "this hub serves no prediction (an older build): compile the same param
 LONGER = "a segment over: lengthen its move about in proportion (track_mm_max x margin / tol_mm), then compile again"
 # the real machine's hub answers with `allow_mm` (host/routines/predict.py REAL_ALLOW_MM): added to its prediction, in place of MARGIN
 REAL_JUDGED = "`holds` asks track_mm + allow_mm <= tol_mm (95% of 112 recorded real moves read no more; a slower move does not shrink allow_mm)"
-REAL_LONGER = "a segment over: lengthen its move about in proportion (track_mm_max / (tol_mm - allow_mm)), then compile again"
+REAL_LONGER = (
+    "a segment over: lengthen its move about in proportion (track_mm_max / (tol_mm - allow_mm)), then compile again"
+)
 UNJUDGED = "`holds` is null: a tol_mm at or under allow_mm cannot be judged on the real machine (recorded moves read up to allow_mm over the prediction): compare track_mm and record a run"
 
 
@@ -35,7 +39,9 @@ def of_compile(client: Any, msg: dict, got: dict, tol: float | None, timeout: fl
     if tol is None and got["duration"] > AUTO_S:
         return {"why": f"a routine over {AUTO_S:g} s is predicted only when asked: `--tol MM`"}
     if got["duration"] > LONG_S and asked < (takes := got["duration"] * COMPUTE_S):
-        short = f"predict a shorter part of it (`routines compile` of its first points), or `--timeout {takes:.0f}` to wait"
+        short = (
+            f"predict a shorter part of it (`routines compile` of its first points), or `--timeout {takes:.0f}` to wait"
+        )
         return {"why": f"not predicted: a {got['duration']:g} s routine takes about {takes:.0f} s to compute: {short}"}
     return predicted(client.url, msg["gen"], msg["params"], tol, timeout, got["duration"])
 
@@ -47,7 +53,9 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
         line = f"predicting the tracking error of this {duration:g} s routine: up to about {duration * COMPUTE_S:.0f} s of computing, not a hang (gives up at {wait:.0f} s)"
         print(line, file=sys.stderr, flush=True)
     body = json.dumps({"predict": {"gen": gen, "params": params}}).encode()
-    req = urllib.request.Request(url.rstrip("/") + "/api/simulate", data=body, headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url.rstrip("/") + "/api/simulate", data=body, headers={"Content-Type": "application/json"}
+    )
     try:
         with urllib.request.urlopen(req, timeout=wait) as resp:
             got = json.load(resp)
@@ -61,7 +69,9 @@ def predicted(url: str, gen: str, params: dict, tol: float | None, timeout: floa
     except (OSError, ValueError) as e:  # (no answer in time, a connection lost, not JSON)
         if isinstance(e.reason if isinstance(e, urllib.error.URLError) else e, TimeoutError):
             late = f"no answer in {wait:.0f} s for this {duration:g} s routine (the hub may still be computing it)"
-            return {"why": f"not predicted: {late}: `host.client --timeout S routines compile ...` waits longer, or compile fewer of its points at a time"}
+            return {
+                "why": f"not predicted: {late}: `host.client --timeout S routines compile ...` waits longer, or compile fewer of its points at a time"
+            }
         return {"why": f"not predicted: {e}"}
     return verdict(got, tol)
 

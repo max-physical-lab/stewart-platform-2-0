@@ -50,15 +50,19 @@ def over(row: dict) -> set[int]:
 class SlipGuard:
     def __init__(self, live, k: int = K):
         self.live, self.k = live, k
-        self.streak: dict[int, int] = {}  # leg -> rows in a row over (not `run`: the Engine's drive state has that name)
+        self.streak: dict[
+            int, int
+        ] = {}  # leg -> rows in a row over (not `run`: the Engine's drive state has that name)
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
-        self.denied: dict | None = None  # the last claim the IMU's gravity denied ({legs, e_deg, reads_deg, claim_deg, at}): no trip, for the page
+        self.denied: dict | None = (
+            None  # the last claim the IMU's gravity denied ({legs, e_deg, reads_deg, claim_deg, at}): no trip, for the page
+        )
         self._denied_at = -math.inf  # monotonic s of that denial
-        self._held: tuple[float, tuple] | None = None  # (monotonic s, the still gravity window) of the last claim's read (imu_tilts)
+        self._held: tuple[float, tuple] | None = (
+            None  # (monotonic s, the still gravity window) of the last claim's read (imu_tilts)
+        )
         self.unwritten = False  # the last trip's marker did not reach the file: the file's `safe` is then not the flag's source (zerocheck follows the file only when this is false)
-        self.lock = (
-            threading.Lock()
-        )  # the flag's: a trip sets it and the zero check clears it under this (rows come from the stream's thread and the vision thread's Measure and checks)
+        self.lock = threading.Lock()  # the flag's: a trip sets it and the zero check clears it under this (rows come from the stream's thread and the vision thread's Measure and checks)
 
     def clear_if(self, machine, before) -> bool:
         """The zero check's clear (host/calrun/zerocheck.py run): `machine.zeros_unverified` set to None only while it still is `before`,
@@ -78,14 +82,22 @@ class SlipGuard:
             self.streak = {i: self.streak.get(i, 0) + 1 for i in legs}
             hit = sorted(i for i, n in self.streak.items() if n >= self.k)
             s = self.live.session
-            if not hit or s is None or s.machine.zeros_unverified is not None:  # (already refused: the check that clears it is the zero check's)
+            if (
+                not hit or s is None or s.machine.zeros_unverified is not None
+            ):  # (already refused: the check that clears it is the zero check's)
                 return False
         e = [round(float(x), 2) for x in row["e_deg"]]
-        if self._denied_recently(hit):  # (the same claim the IMU denied, still at rest: no second hold, no second window)
+        if self._denied_recently(
+            hit
+        ):  # (the same claim the IMU denied, still at rest: no second hold, no second window)
             return False
         rest = at_rest(s)  # (before the hold: a claim made while something drove is the camera's, as it always was)
-        self.live.hold(f"legs {hit}: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding while the plate IMU judges it")
-        if rest and self._imu_denies(hit, e):  # (after the hold, outside the lock: a gravity window is about a second, unbounded under load)
+        self.live.hold(
+            f"legs {hit}: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding while the plate IMU judges it"
+        )
+        if rest and self._imu_denies(
+            hit, e
+        ):  # (after the hold, outside the lock: a gravity window is about a second, unbounded under load)
             return False
         with self.lock:
             if s.machine.zeros_unverified is not None:  # (a trip or the check changed it while the IMU was read)
@@ -112,7 +124,10 @@ class SlipGuard:
         one still gravity window now, or the last one while it still speaks (restwindow.REUSE_S, with the stream reading as running), then the tilt
         residual of the reads and of the reads plus `e_deg` (the camera's per-leg offsets), inf where the claimed pose does not close. None: no window
         to be had (the plate, the stream or the calibration is someone else's): the claim stands unjudged."""
-        from host.calrun import restwindow, slipsolve  # lazy: scipy, numba (the vision thread's module load stays light)
+        from host.calrun import (
+            restwindow,
+            slipsolve,
+        )  # lazy: scipy, numba (the vision thread's module load stays light)
 
         s = self.live.session
         st = s.machine.status()
@@ -124,22 +139,33 @@ class SlipGuard:
             else:
                 held = got
                 self._held = (time.monotonic(), got)
-        if held is None and why == "stream" and self._held is not None:  # the last window still speaks while the stream reads as running
+        if (
+            held is None and why == "stream" and self._held is not None
+        ):  # the last window still speaks while the stream reads as running
             at, last = self._held
             moved = np.degrees(np.abs(np.asarray(st.q, float) + s.calib.zero_error - last[1])).max()
-            if time.monotonic() - at <= restwindow.REUSE_S and at_rest(s) and not st.fault and moved <= restwindow.STILL_DEG:
+            if (
+                time.monotonic() - at <= restwindow.REUSE_S
+                and at_rest(s)
+                and not st.fault
+                and moved <= restwindow.STILL_DEG
+            ):
                 held = last
         if held is None:
             return None
         cal, q1, f = held
         obs = [slipsolve.Obs.of(cal, q1, f)]
-        return slipsolve.tilt_rms(s.host.cad, cal, obs), slipsolve.tilt_rms(s.host.cad, cal, obs, tuple(range(len(q1))), np.radians(np.asarray(e_deg, float)))
+        return slipsolve.tilt_rms(s.host.cad, cal, obs), slipsolve.tilt_rms(
+            s.host.cad, cal, obs, tuple(range(len(q1))), np.radians(np.asarray(e_deg, float))
+        )
 
     def _denied_recently(self, hit: list[int]) -> bool:
         """The same claim the IMU denied less than DENY_S ago, and the plate still at rest: the last answer holds (a board taken off the plate
         keeps claiming: one hold and one gravity window a minute, not one a row)."""
         with self.lock:
-            same = time.monotonic() - self._denied_at < DENY_S and self.denied is not None and self.denied["legs"] == hit
+            same = (
+                time.monotonic() - self._denied_at < DENY_S and self.denied is not None and self.denied["legs"] == hit
+            )
         return same and at_rest(self.live.session)
 
     def _imu_denies(self, hit: list[int], e: list[float]) -> bool:

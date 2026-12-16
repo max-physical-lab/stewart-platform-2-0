@@ -23,7 +23,10 @@ def locked(live, why: str | None, stopped: bool, session=None, label: str | None
     m = s.host.mode
     done = isinstance(m, ScriptRun) and m.over(s.host.t)
     tr, mt, mark = live.trials.trial, live.trials.meter, live.trials.mark
-    sig, kind = live.trials.sig, (sp.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
+    sig, kind = (
+        live.trials.sig,
+        (sp.kind if tr is not None else ""),
+    )  # (read here: a quick new trial may replace them later)
     live.trials.trial = live.trials.meter = None
     cam, live.trials.camera = live.trials.camera, None
     if cam is not None:
@@ -63,18 +66,28 @@ def after(live, end, why: str | None, session=None) -> None:
     s = live.snapshot()[0] if session is None else session
     done, tr, mt, mark, sig, kind, trial_done, rec, bal, moved = end
     realmove.pin_unfinished(live.idle, moved)
-    done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
+    done = (
+        trial_done if tr is not None else done
+    )  # a trial's verdict; a script's own end (hold's check) when no trial is under way
     if tr is not None:
         ended = "done" if trial_done else why or "stopped"
         loop = s.runner.since(mark)
         overrun = loop["overruns"] / max(1, loop["ticks"])
         if rec is not None and mt is not None:
             read = {} if bal is None or bal.read_mm is None else {"radius_mm": round(bal.read_mm, 2)}
-            rec.meta["ball"] = {**mt.ball(), **read}  # (before save_soon below: in the tape's header and the document's meta)
+            rec.meta["ball"] = {
+                **mt.ball(),
+                **read,
+            }  # (before save_soon below: in the tape's header and the document's meta)
         # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured) runs on its own thread, so a Stop that
         # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
         seen_mm = None if bal is None else bal.size.other
-        realmodes.start_finisher(live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm), "trial-finish"))
+        realmodes.start_finisher(
+            live,
+            live.end.guarded(
+                lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, seen_mm), "trial-finish"
+            ),
+        )
     if rec is not None:
         runfiles.save_soon(live, rec, "done" if done else why or "stopped")
     if why is not None:
@@ -89,8 +102,12 @@ def mode_state(live, h) -> tuple:
     m = h.mode
     running = isinstance(m, (ScriptRun, realmove.Go))
     tr = live.trials.trial
-    over = (running and m.over(h.t)) or (live.recs.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
-    cut = h.power != "on" and not isinstance(m, Hold)  # (a motion on a machine no longer driven: a script's progress stands still, it never ends)
+    over = (running and m.over(h.t)) or (
+        live.recs.recording is not None and not running and tr is None
+    )  # (or the host dropped it: the machine left `on`)
+    cut = h.power != "on" and not isinstance(
+        m, Hold
+    )  # (a motion on a machine no longer driven: a script's progress stands still, it never ends)
     if tr is not None and live.trials.meter is not None and not tr.over(h.t):
         live.trials.meter.sample(h.t, h.measured(), lost=h.lost is not None)
     return by, lost, m, running, over, tr is not None and tr.over(h.t), cut
@@ -137,14 +154,24 @@ def watch(live) -> None:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
             trip = _new_trip(s.runner)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
-        if (why := broken(s, trip, cut)) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
+        if (
+            why := broken(s, trip, cut)
+        ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)
-        elif lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
-            if live._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
+        elif (
+            lost and running and not over
+        ):  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
+            if (
+                live._finishing != by
+            ):  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
                 live._finishing = by
-                s.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")
-        elif over and isinstance(m, realmove.Go) and m.park:  # before `lost`: a page that asked to park and left still gets it parked
+                s.log.add(
+                    "leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end"
+                )
+        elif (
+            over and isinstance(m, realmove.Go) and m.park
+        ):  # before `lost`: a page that asked to park and left still gets it parked
             live._finishing = None
             realpark.settle(live, s, m)
         elif lost:

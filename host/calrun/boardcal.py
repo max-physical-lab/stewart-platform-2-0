@@ -113,7 +113,9 @@ def lens_cal(rec: Path, target: Target, through_cover: bool = True, cam: Camera 
     """From the recording's images; `cam`: hold f and the center at the model's (the board on the plate: calibrate K0)."""
     frames = [cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in sorted(Path(rec).glob("*.png"))]
     pick = np.linspace(0, len(frames) - 1, min(len(frames), 40)).round().astype(int) if frames else []
-    K0 = None if cam is None else [[cam.f, 0, (cam.w - 1) / 2], [0, cam.f, (cam.h - 1) / 2], [0, 0, 1]]  # OpenCV: pixel i at i
+    K0 = (
+        None if cam is None else [[cam.f, 0, (cam.w - 1) / 2], [0, cam.f, (cam.h - 1) / 2], [0, 0, 1]]
+    )  # OpenCV: pixel i at i
     return calibrate(target, [frames[i] for i in pick], through_cover, K0=K0)
 
 
@@ -142,7 +144,10 @@ def first_guess(cam0: Camera, ik: CrankIK, target: Target, st: Still, intr: Intr
     cam1, base = lens(cam0, target, intr.through_cover), nominal(target, cam0.plate_top, cam0.plate_t)
     yaw = initial_place(cam1, base, np.zeros(6), st.ids, px)[2]
     fits = []
-    for s in (1.0, -1.0):  # the camera turned by ± the board's seen turn: the one that puts this still (pose 0) at yaw ≈ 0
+    for s in (
+        1.0,
+        -1.0,
+    ):  # the camera turned by ± the board's seen turn: the one that puts this still (pose 0) at yaw ≈ 0
         cad = BoardCal(np.r_[0, 0, 0, 0, 0, s * yaw, 0, 0, 0, 0], np.zeros(10), 0.0, 0, target, intr.through_cover)
         fits.append((abs(BH.plate_pose(cad, cam0, st.ids, px)[0][5]), s))  # both fit alike (the pose's yaw is free)
     p[5] = min(fits)[1] * yaw
@@ -157,7 +162,15 @@ def progress(stage: str, f: float) -> None:
     print(f"PROGRESS {stage} {f:.2f}", flush=True)
 
 
-def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: Intrinsics, iters: int = 12, report=lambda s, f: None):
+def selfcal(
+    cam0: Camera,
+    ik: CrankIK,
+    target: Target,
+    sts: list[Still],
+    intr: Intrinsics,
+    iters: int = 12,
+    report=lambda s, f: None,
+):
     """(params (16: camera 6, placement 4, z 6 rad), their covariance at the residual's rms, rms px, per-still rms px). `report(stage, f)`: the
     fraction of the iteration budget used (the Gauss-Newton loop's own count), 1.0 when it is over."""
     cam1, base = lens(cam0, target, intr.through_cover), nominal(target, cam0.plate_top, cam0.plate_t)
@@ -169,7 +182,12 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
 
     def f(p):
         c, L = moved(cam1, [*p[:6], 0.0]), placed(base, p[6:10])
-        return np.concatenate([pixels(ik.forward(q + p[10:], guess=g), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
+        return np.concatenate(
+            [
+                pixels(ik.forward(q + p[10:], guess=g), c, L[ids]).ravel()
+                for (q, ids, _), g in zip(obs, guess, strict=True)
+            ]
+        )
 
     p, J = gauss_newton(f, y, p, STEP, iters, on_step=lambda k, _: report("selfcal", (k + 1) / iters))
     report("selfcal", 1.0)
@@ -189,11 +207,15 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("lens", "turns", "selfcal"))
     ap.add_argument("recs", type=Path, nargs="+", help="camd recording directories (selfcal: all of them are one fit)")
-    ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's calibration file)")
+    ap.add_argument(
+        "--calib", type=Path, default=None, help="the calibration store (default: the host's calibration file)"
+    )
     ap.add_argument("--rig", type=Path, default=None, help="a rig.json (default: the served rig)")
     ap.add_argument("--square", type=float, default=BOARD.square, help="mm: the printed square (measure the print)")
     ap.add_argument("--runs", type=Path, nargs="*", default=[], help="run files: the legs' theta at each frame's time")
-    ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
+    ap.add_argument(
+        "--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)"
+    )
     a = ap.parse_args(argv)
     target = checked_board(
         plate_target(a.square), a.recs
@@ -209,9 +231,15 @@ def main(argv: list[str] | None = None) -> None:
         intr = lens_cal(rec, target, cam=cam)
         sec = BS.lens_section(intr, rec.name, now)
         try:
-            write_lens(store, sec, rec.name, now, basis_rev)  # the lens is the first step: it creates the store if there is none
+            write_lens(
+                store, sec, rec.name, now, basis_rev
+            )  # the lens is the first step: it creates the store if there is none
         except Conflict as e:
-            hint = f"the calibration changed during the lens fit (rev {basis_rev}): run lens again; " if e.kind == "rev" else ""
+            hint = (
+                f"the calibration changed during the lens fit (rev {basis_rev}): run lens again; "
+                if e.kind == "rev"
+                else ""
+            )
             raise SystemExit(f"boardcal: {hint}{e}") from None
         print(f"lens: {intr.views} views, rms {intr.rms:.3f} px ({sec['quality']}) -> {store.path} rev {store.rev()}")
         return
@@ -230,11 +258,18 @@ def main(argv: list[str] | None = None) -> None:
             rows = retime(rows, *ticks(a.runs))
         sts += stills(rows_q(rows))
     if not sts:
-        print("0 stills in " + ", ".join(map(str, a.recs)) + ": were the legs held during the recording (link.json runs)?", file=sys.stderr)
+        print(
+            "0 stills in "
+            + ", ".join(map(str, a.recs))
+            + ": were the legs held during the recording (link.json runs)?",
+            file=sys.stderr,
+        )
         sys.exit(2)
     print(f"{len(sts)} stills ({sum(s.frames for s in sts)} frames) in {len(a.recs)} recording(s)")
     if a.step == "turns":
-        cad = BoardCal(first_guess(cam0, ik, target, sts[0], intr)[:10], np.zeros(10), 0.0, 0, target, intr.through_cover)
+        cad = BoardCal(
+            first_guess(cam0, ik, target, sts[0], intr)[:10], np.zeros(10), 0.0, 0, target, intr.through_cover
+        )
         for s in sts:
             pose, _, rms = BH.plate_pose(cad, cam0, s.ids, to_model(intr, s.px, cam0))
             print(BH.report(BH.legs(ik, pose, s.q, **BH.COARSE), pose, rms))
@@ -249,7 +284,19 @@ def main(argv: list[str] | None = None) -> None:
     basis = BS.basis_of(doc)
     rig_sha = hashlib.sha256(rig_raw).hexdigest()
     selfcal_sec, proposal = BS.selfcal_sections(
-        p, np.sqrt(np.diag(cov)[:10]), rms, per, len(sts), [r.name for r in a.recs], p[10:], z_sd, BS.lens_sha(intr), rig_sha, basis, float(np.median(per)), now
+        p,
+        np.sqrt(np.diag(cov)[:10]),
+        rms,
+        per,
+        len(sts),
+        [r.name for r in a.recs],
+        p[10:],
+        z_sd,
+        BS.lens_sha(intr),
+        rig_sha,
+        basis,
+        float(np.median(per)),
+        now,
     )
     tgt = asdict(target)  # every field (the dictionary and the plate layout too: a re-home rebuilds the board from it)
     step = {"status": "done", "at": now, "recs": [r.name for r in a.recs]}
@@ -261,7 +308,11 @@ def main(argv: list[str] | None = None) -> None:
             expect_rev=basis["rev"],
         )
     except Conflict as e:
-        hint = f"the calibration changed since it was read (rev {basis['rev']}): run selfcal again; " if e.kind == "rev" else ""
+        hint = (
+            f"the calibration changed since it was read (rev {basis['rev']}): run selfcal again; "
+            if e.kind == "rev"
+            else ""
+        )
         raise SystemExit(f"boardcal: {hint}{e}") from None
     print(f"zero proposal and board fit -> {store.path} rev {store.rev()} (a proposal: no zero source applies it)")
 

@@ -43,12 +43,20 @@ case "$*" in *"tar -c"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; es
 """,
         )
         # the judge of a built-assets directory (both steps of tools/assets-pull.sh): stale when its motion_space JSON reads STALE
-        self.write(tmp / "judge.sh", 'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0' + "\n")
-        self.set_place("felix" if me == "oscar" else "here")  # jobdesk says felix from oscar (felix first), here on felix, unless a test says otherwise
+        self.write(
+            tmp / "judge.sh",
+            'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0'
+            + "\n",
+        )
+        self.set_place(
+            "felix" if me == "oscar" else "here"
+        )  # jobdesk says felix from oscar (felix first), here on felix, unless a test says otherwise
         (tmp / "home").mkdir(exist_ok=True)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
             "PATH": f"{tmp}/bin:{os.environ['PATH']}",
-            "HOME": str(tmp / "home"),  # the product search reads $HOME's cache and deploys: a Mac's real ones reached the test (#888)
+            "HOME": str(
+                tmp / "home"
+            ),  # the product search reads $HOME's cache and deploys: a Mac's real ones reached the test (#888)
             "SP2_PLAT_MACHINE": me,
             "SP2_LANE_MAIN": "1",
             "SP2_JOBDESK": str(FAKE_JOBDESK),
@@ -63,11 +71,15 @@ case "$*" in *"tar -c"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; es
         for cmd in (["init", "-q", "--bare", "origin.git"], ["clone", "-q", "origin.git", "repo"]):
             subprocess.run(["git", *cmd], cwd=tmp, env=self.env, check=True, capture_output=True)
         (self.repo / "a.txt").write_text("a\n")
-        (self.repo / ".gitignore").write_text("web/\ndesign/\n")  # built products, as in the real checkout: never a dirty tree
+        (self.repo / ".gitignore").write_text(
+            "web/\ndesign/\n"
+        )  # built products, as in the real checkout: never a dirty tree
         self.git("add", "a.txt", ".gitignore")
         self.git("commit", "-q", "-m", "a")
         self.git("push", "-q", "origin", "HEAD:main")
-        (self.repo / "web" / "assets").mkdir(parents=True)  # this Mac's built assets: fresh unless a test marks them STALE
+        (self.repo / "web" / "assets").mkdir(
+            parents=True
+        )  # this Mac's built assets: fresh unless a test marks them STALE
         (self.repo / "web" / "assets" / "rig.json").write_text("{}\n")
         (self.repo / "web" / "assets" / "motion_space.json").write_text("{}\n")
 
@@ -89,7 +101,14 @@ case "$*" in *"tar -c"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; es
             f.write(f"{cwd}\n")
 
     def run(self, *args: str, **extra: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(["sh", str(self.t / "tools" / "run.sh"), *args], cwd=self.repo, env=self.env | extra, capture_output=True, text=True, timeout=60)
+        return subprocess.run(
+            ["sh", str(self.t / "tools" / "run.sh"), *args],
+            cwd=self.repo,
+            env=self.env | extra,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
 
     def ssh_calls(self) -> list[str]:
         p = self.t / "ssh-calls"

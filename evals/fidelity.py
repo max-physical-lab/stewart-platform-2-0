@@ -113,7 +113,11 @@ def plate(name: str, v: float) -> dict:
     p = Plant(name)
     p.place_ball((0, 0), 30.0, (0, 0, -v / MM))
     steps = int((0.03 / v + 0.015) / p._dt)
-    t, r, us = _trace(p, steps, lambda p: (*(lambda s: (s["pos"][2] * MM, s["vel"][2] * MM))(p.ball_state()), p.pose()[2], p.take_load().max()))
+    t, r, us = _trace(
+        p,
+        steps,
+        lambda p: (*(lambda s: (s["pos"][2] * MM, s["vel"][2] * MM))(p.ball_state()), p.pose()[2], p.take_load().max()),
+    )
     c = _crossings(t, r[:, 0], r[:, 1])
     return {
         "v": v,
@@ -174,7 +178,14 @@ def part(name: str, target: str, v: float) -> dict:
     first, deepest, v1 = _first(p, int((0.25 / v + 0.01) / p._dt))
     v0 = vel
     n = v0 / np.linalg.norm(v0)
-    return {"target": target, "v": v, "first": first, "depth_mm": deepest / MM, "v_normal_out": float(-(v1 @ n)), "bounced": bool(v1 @ n < 0)}
+    return {
+        "target": target,
+        "v": v,
+        "first": first,
+        "depth_mm": deepest / MM,
+        "v_normal_out": float(-(v1 @ n)),
+        "bounced": bool(v1 @ n < 0),
+    }
 
 
 def main() -> None:
@@ -197,9 +208,13 @@ def main() -> None:
             )
         print("  plate        v_in  e     time ms  depth mm  plate dz mm  load  above")
         for r in res["plate"][name]:
-            print(f"  {r['v_in']:10.2f}  {r['e']:.3f}  {r['time_ms']:.3f}  {r['depth_mm']:.2f}  {r['plate_dz_mm']:.2f}  {r['load']:.2f}  {r['above']}")
+            print(
+                f"  {r['v_in']:10.2f}  {r['e']:.3f}  {r['time_ms']:.3f}  {r['depth_mm']:.2f}  {r['plate_dz_mm']:.2f}  {r['load']:.2f}  {r['above']}"
+            )
         for r in res["parts"][name]:
-            print(f"  {r['target']:<16} {r['v']:5.1f} m/s: first {r['first']}, {r['depth_mm']:.2f} mm deep, leaves at {r['v_normal_out']:.2f} m/s")
+            print(
+                f"  {r['target']:<16} {r['v']:5.1f} m/s: first {r['first']}, {r['depth_mm']:.2f} mm deep, leaves at {r['v_normal_out']:.2f} m/s"
+            )
         for k in ("face", "plate"):
             print(f"  {k}: {max(r['us_per_step'] for r in res[k][name]):.0f} µs per plant step at most (impacts)")
     (a.out / "impact.json").write_text(json.dumps(res, indent=1))

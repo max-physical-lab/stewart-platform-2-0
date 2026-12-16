@@ -38,7 +38,9 @@ from ..link.calmodel import TURN, Calib
 from ..link.linkio import LinkError
 from ..link.wiremsg import Status
 
-HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
+HOUSEKEEP = (
+    0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
+)
 NO_REFERENCE = "turn_doubt: no last_q — confirm landing"
 SETTLE_S = 0.5  # s of STATUS time the reads must hold still, in one state, to be at rest
 FLUSH_WAIT_S = 3.0  # s (wall) `flush` waits at most for that: the supply's cut is never held longer
@@ -58,14 +60,18 @@ class GateMachine(Protocol):
 
     enable_check: Callable[[], None] | None
     hold_enable: str | None
-    boot_ref: Callable[[Calib], tuple[float, ...] | None] | None  # the CONFIG reference the keeper names (Keeper.boot_ref; #517)
+    boot_ref: (
+        Callable[[Calib], tuple[float, ...] | None] | None
+    )  # the CONFIG reference the keeper names (Keeper.boot_ref; #517)
 
     @property
     def clock(self) -> Clock: ...
     @property
     def jumps(self) -> int: ...  # the link's relabel count (host/link/linkcore.py)
     @property
-    def driven_jumps(self) -> tuple[int, ...]: ...  # per leg, the relabels seen with the drives on (host/link/linkcore.py)
+    def driven_jumps(
+        self,
+    ) -> tuple[int, ...]: ...  # per leg, the relabels seen with the drives on (host/link/linkcore.py)
     @property
     def rx(self) -> float: ...  # the host time of the newest STATUS
     @property
@@ -115,28 +121,40 @@ class Keeper:
         self.machine: GateMachine = machine
         self.path: str = path
         self.log: Log | None = log
-        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)  # (the state dir may be new on a host: the reference's tmp file lives beside it)
+        os.makedirs(
+            os.path.dirname(path) or ".", exist_ok=True
+        )  # (the state dir may be new on a host: the reference's tmp file lives beside it)
         self.clock: Clock = machine.clock
         self.pacer = Pacer()
         last = c.read_last_pose(path)  # (any frame: only the sequence number carries on from it)
         self.seq: int = last.seq if last is not None else 0
         self._marked = last is not None and last.rest  # the file says its pose is a settled rest
         self.held: str | None = None  # the hold this keeper set; a seed clears it, nothing else does
-        self.doubted: tuple[int, ...] = ()  # the legs that hold names as in doubt, as data (#392: the page offers the IMU for them; () otherwise)
+        self.doubted: tuple[
+            int, ...
+        ] = ()  # the legs that hold names as in doubt, as data (#392: the page offers the IMU for them; () otherwise)
         self.paused = False  # the session waits for a leg's whole turn: no pass writes, the reference stays the pose before (realreprobe.await_turns)
         self._prev: str | None = None  # the machine's state at the last pass (a stop is a transition out of `on`)
         self._owed = False  # a clean stop's write is due and not yet made
-        self._still: tuple[str, tuple[float, ...], float] | None = None  # (state, reads, STATUS time) the reads have held still since
-        self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
+        self._still: tuple[str, tuple[float, ...], float] | None = (
+            None  # (state, reads, STATUS time) the reads have held still since
+        )
+        self._trail: tuple[float, ...] | None = (
+            None  # the last sample that did not jump a turn; None until a pass has judged the file
+        )
         self._jumps = 0  # the link's relabel count at that sample (host/link/linkcore.py `jumps`)
         self._driven = machine.driven_jumps  # the relabels under drive already held for (or seeded past)
-        self._mark: tuple[int, ...] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)
+        self._mark: tuple[
+            int, ...
+        ] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)
         self._untold: str | None = None  # a relabel under drive latched and not yet told to the runner (driven_relabel)
         self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
         self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
-        machine.enable_check = self.check  # (host/machine/realmachine.py power: called before the hold check, at each Enable)
+        machine.enable_check = (
+            self.check
+        )  # (host/machine/realmachine.py power: called before the hold check, at each Enable)
         machine.boot_ref = self.boot_ref  # the CONFIG's reference while the file holds the frame (#517)
 
     def frame(self, calib: Calib | None = None) -> c.Frame:
@@ -207,14 +225,19 @@ class Keeper:
         if last.doubt:  # (marked by a run before this one: the reads may well agree with it)
             return _left_why(last.doubt), last.doubt
         if not self.paused and self._followed(m.jumps):
-            return None  # (the writes' own rule: an Enable may come before the pass that writes where a move ended, #944)
+            return (
+                None  # (the writes' own rule: an Enable may come before the pass that writes where a move ended, #944)
+            )
         bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
         if not bad:
             return None
         return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad), tuple(i for i, _ in bad)
 
     def _hold(self, msg: str, doubted: tuple[int, ...] = ()) -> None:
-        ours = self.machine.hold_enable in (None, self.held)  # (a reconcile hold already says why: it stands, and this one is the same refusal)
+        ours = self.machine.hold_enable in (
+            None,
+            self.held,
+        )  # (a reconcile hold already says why: it stands, and this one is the same refusal)
         self.held, self.doubted = msg, tuple(doubted)
         if ours:
             self.machine.hold_enable = msg
@@ -280,7 +303,9 @@ class Keeper:
         if not (legs := self._mark) or (last := c.read_last_pose(self.path, self.frame())) is None:
             return
         try:
-            c.write_last_pose(self.path, last.q, last.frame, self.seq + 1, time.time(), last.rest, tuple(sorted({*last.doubt, *legs})))
+            c.write_last_pose(
+                self.path, last.q, last.frame, self.seq + 1, time.time(), last.rest, tuple(sorted({*last.doubt, *legs}))
+            )
         except (OSError, ValueError) as e:  # (owed still: the next pass tries again)
             self._note("write_failed", why=repr(e))
             return
@@ -300,7 +325,9 @@ class Keeper:
         except LinkError:
             return None
         if self._prev == "on" and st.state in ("stopped", "off"):
-            self._owed = True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
+            self._owed = (
+                True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
+            )
         self._prev = st.state
         q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
         if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
@@ -321,7 +348,9 @@ class Keeper:
 
     def _continuous(self, q: Sequence[float], frame: c.Frame, jumps: int) -> bool:
         """The reference may follow q: no hold pending, and no relabel since the last sample (before the first one, q as the file)."""
-        if self.machine.hold_enable is not None or self.held is not None:  # (its own hold too: the IMU probe lifts Enable's for the probe, #340)
+        if (
+            self.machine.hold_enable is not None or self.held is not None
+        ):  # (its own hold too: the IMU probe lifts Enable's for the probe, #340)
             return False
         if self._trail is None:
             return c.reference_ok(c.read_last_pose(self.path, frame), q, TURN, hold_pending=False)
@@ -355,7 +384,9 @@ class Keeper:
         last = c.read_last_pose(self.path)
         return tuple(sorted({*self.doubted, *self._mark, *(() if last is None else last.doubt)} - set(proved)))
 
-    def seed(self, calib: Calib, rev: int | None, angles: Sequence[float] | None = None, proved: Sequence[int] = ()) -> None:
+    def seed(
+        self, calib: Calib, rev: int | None, angles: Sequence[float] | None = None, proved: Sequence[int] = ()
+    ) -> None:
         """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). `proved`: the legs whose whole turn
         this commit settled (the ones it zeroed); a doubted leg outside it stays held (#935). `angles`: where a simulated machine truly stood,
         where the real one has only its reads (CMachine._boot: the previous session's stop, not the boot's own pick). Never raises: the commit has happened and rezero does not undo it on an error here, so a reference that cannot be written holds
@@ -368,11 +399,17 @@ class Keeper:
                 c.seed_last_pose(self.path, q, self.frame(calib), self.seq + 1, time.time(), qok=m.qok, doubt=left)
             except Exception as e:  # noqa: BLE001 (any failure: the commit stands, the hold is what is left to do)
                 with self._lk:
-                    self._hold(f"turn_doubt: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})", left)
+                    self._hold(
+                        f"turn_doubt: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})",
+                        left,
+                    )
                 return
             with self._lk:
                 self.seq += 1
-                self._trail, self._jumps = (tuple(q) if angles is None else None), m.jumps  # (given angles are not reads that were followed)
+                self._trail, self._jumps = (
+                    (tuple(q) if angles is None else None),
+                    m.jumps,
+                )  # (given angles are not reads that were followed)
                 self._driven, self._mark, self._untold = m.driven_jumps, (), None
                 self.pacer.wrote(self.clock.now(), q)
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
@@ -403,7 +440,9 @@ class Keeper:
 
     def _note(self, kind: str, **kw: object) -> None:
         if self.log is not None:
-            self.log.add("continuity", what=kind, **kw)  # (EventLog.add's first parameter is the kind: `what` is this keeper's own)
+            self.log.add(
+                "continuity", what=kind, **kw
+            )  # (EventLog.add's first parameter is the kind: `what` is this keeper's own)
 
 
 def _driven_why(legs: Sequence[int]) -> str:

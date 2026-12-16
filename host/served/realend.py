@@ -15,7 +15,9 @@ from host.base.threadguard import guarded
 from . import realmodes, realsessionrec, runfiles
 
 _LOG = logging.getLogger("host.served.reallive")
-REAP_S = 0.5  # s between the tries at the companions a shutdown left running (each try joins for at most its own STOP_S)
+REAP_S = (
+    0.5  # s between the tries at the companions a shutdown left running (each try joins for at most its own STOP_S)
+)
 
 
 class SessionEnd:
@@ -36,7 +38,12 @@ class SessionEnd:
         try:
             report = caljobs.cancel_report()
         except Exception as e:  # noqa: BLE001 (a job or camd that cannot be cancelled is said; the Stop is not undone by it)
-            jsonlog.event(_LOG, logging.ERROR, "job_cancel_failed", f"the Stop could not cancel the calibration job: {type(e).__name__}: {e}")
+            jsonlog.event(
+                _LOG,
+                logging.ERROR,
+                "job_cancel_failed",
+                f"the Stop could not cancel the calibration job: {type(e).__name__}: {e}",
+            )
             return
         if report is not None:
             self.send_job_stopped(report)
@@ -45,8 +52,22 @@ class SessionEnd:
         """The one sender of a stopped job's report (round 18 #213; issue #235): the calrun.job.stop verb's handler and a Stop's cancel both
         call it, on every host (SIM, emulator, REAL: one RealLive). The log and the page get the same words; the page's frame carries the
         schema's fields (host/schema/page.schema.json $defs.job_stopped)."""
-        jsonlog.event(_LOG, logging.WARNING, "job_stopped", report["text"], job=report["job"], stage=report["stage"], written=report["written"])
-        self.o._out({"type": "job_stopped", "message": report["text"], **{k: report[k] for k in ("job", "stage", "written", "rev_before", "rev_after")}})
+        jsonlog.event(
+            _LOG,
+            logging.WARNING,
+            "job_stopped",
+            report["text"],
+            job=report["job"],
+            stage=report["stage"],
+            written=report["written"],
+        )
+        self.o._out(
+            {
+                "type": "job_stopped",
+                "message": report["text"],
+                **{k: report[k] for k in ("job", "stage", "written", "rev_before", "rev_after")},
+            }
+        )
 
     def guarded(self, fn, name: str):
         """The session's thread target under the guard (host/base/threadguard.py): a death of any kind ends the session (a thread that ends
@@ -64,21 +85,29 @@ class SessionEnd:
                 _LOG, logging.CRITICAL, "fatal", f"fatal: {message}"
             )  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
             # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
-            self.o._out({"type": "fatal", "why": message})  # (the server exits once the drives are told stop; launchd restarts it)
+            self.o._out(
+                {"type": "fatal", "why": message}
+            )  # (the server exits once the drives are told stop; launchd restarts it)
             self.o._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
         except Exception as e:  # noqa: BLE001 on_death must never raise or skip shutdown when a socket/loop is already closed
-            jsonlog.event(_LOG, logging.ERROR, "fatal_emit_failed", f"fatal: notifying pages failed: {type(e).__name__}: {e}")
+            jsonlog.event(
+                _LOG, logging.ERROR, "fatal_emit_failed", f"fatal: notifying pages failed: {type(e).__name__}: {e}"
+            )
         finally:
             self.o._stop.set()
             self.o._wake.set()
-            threading.Thread(target=self.shutdown, name="real-close", daemon=True).start()  # (off this thread: it ends now, the hub sees a dead session)
+            threading.Thread(
+                target=self.shutdown, name="real-close", daemon=True
+            ).start()  # (off this thread: it ends now, the hub sees a dead session)
 
     def shutdown(self) -> None:
         """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a
         release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives."""
         from .relink import Relink  # lazy: defers numba
 
-        with self.o._closing:  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
+        with (
+            self.o._closing
+        ):  # (Unplug.stop joins under it; nothing in demote waits on it, and demote takes only `swap`)
             with self.o.swap:  # `_closed` and the halt of every try are set under the lock demote uses: a try made after this is never made
                 first = not self.o._closed  # (a second end, after an orderly shutdown, closes nothing: it still reaches the fatal exit below, #231)
                 self.o._closed = True
@@ -87,8 +116,12 @@ class SessionEnd:
                     c.request_stop()
             if first:
                 self._close_once()
-            realmodes.join_finishers(realmodes.close_finishers(self.o))  # the trial finishes still running: their evidence first (bounded); none starts after
-            runfiles.join_saves(self.o)  # the run exports a finish or a recording started (bounded): written before the port is let go
+            realmodes.join_finishers(
+                realmodes.close_finishers(self.o)
+            )  # the trial finishes still running: their evidence first (bounded); none starts after
+            runfiles.join_saves(
+                self.o
+            )  # the run exports a finish or a recording started (bounded): written before the port is let go
             self.o.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
         exit_now = self._fatal_exit()  # the server's FATAL_EXIT (host/server.py sets it on reallive)
         if self.o.fatal and exit_now is not None:
@@ -114,10 +147,17 @@ class SessionEnd:
         self.o.port.pending_stop = [name for _, name in stuck]
         with self.o.swap:
             try:
-                realsessionrec.finish(self.o, "closed")  # (best effort: the process may end before its worker has written)
+                realsessionrec.finish(
+                    self.o, "closed"
+                )  # (best effort: the process may end before its worker has written)
                 self.o.session.close(stop=True)
             except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
-                jsonlog.event(_LOG, logging.ERROR, "shutdown_close_failed", f"shutdown: closing the session failed: {type(e).__name__}: {e}")
+                jsonlog.event(
+                    _LOG,
+                    logging.ERROR,
+                    "shutdown_close_failed",
+                    f"shutdown: closing the session failed: {type(e).__name__}: {e}",
+                )
             finally:
                 if stuck:  # a thread still runs: the claim stays with the session until it ends (the reaper), not released under it
                     jsonlog.event(
@@ -126,7 +166,9 @@ class SessionEnd:
                         "shutdown_still_running",
                         f"shutdown: still running after stop: {', '.join(self.o.port.pending_stop)}; the port claim is kept until they end",
                     )
-                    threading.Thread(target=self.guarded(lambda: self._reap(stuck), "reap"), name="real-reap", daemon=True).start()
+                    threading.Thread(
+                        target=self.guarded(lambda: self._reap(stuck), "reap"), name="real-reap", daemon=True
+                    ).start()
                 else:
                     try:
                         self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
@@ -148,4 +190,9 @@ class SessionEnd:
         with self.o.swap:
             self.o._let_go_port()
         self.close_twin()
-        jsonlog.event(_LOG, logging.INFO, "shutdown_reaped", "shutdown: the companions that ran on have stopped; the port claim is let go")
+        jsonlog.event(
+            _LOG,
+            logging.INFO,
+            "shutdown_reaped",
+            "shutdown: the companions that ran on have stopped; the port claim is let go",
+        )

@@ -29,7 +29,16 @@ def make_engine(calls: list) -> Engine:
     eng.m = SimpleNamespace(calib=None, power=lambda action, *a: calls.append(action))
     eng.zero_deg = np.zeros(6)
     eng.c_deg = np.full(6, 0.5)
-    eng.ramp_deg = {"trim": True, "theta_deg": np.full(6, 2.0), "c0_deg": np.zeros(6), "dq_deg": np.zeros(6), "T": 1.0, "t0": None, "legs": [], "th_deg": None}
+    eng.ramp_deg = {
+        "trim": True,
+        "theta_deg": np.full(6, 2.0),
+        "c0_deg": np.zeros(6),
+        "dq_deg": np.zeros(6),
+        "T": 1.0,
+        "t0": None,
+        "legs": [],
+        "th_deg": None,
+    }
     eng.stream_rad, eng.task, eng.enabling, eng.rebased, eng.held_deg = None, None, None, 0, None
     eng.run = None  # no run under way (the Stop's run-end reads it: host/cranklevel/stopstate.py)
     eng.run_live = lambda: False
@@ -87,7 +96,9 @@ def test_a_settle_error_from_an_earlier_stop_is_not_reported_by_a_later_one(monk
     eng = make_engine(calls)
     eng.settle_error = "OSError: an earlier stop's"
     eng.ramp_deg = None  # no trim under way: nothing to settle
-    scriptverb.stop_script(cast(Any, SimpleNamespace(crank=eng)), None, {"type": "stopScript"}) if eng.run_live() else None
+    scriptverb.stop_script(
+        cast(Any, SimpleNamespace(crank=eng)), None, {"type": "stopScript"}
+    ) if eng.run_live() else None
     assert _settle(eng) is None
     assert eng.settle_error is None
 

@@ -67,7 +67,11 @@ def paired(tmp_path_factory):
             names = [(p.m.geom(int(c.geom1)).name, p.m.geom(int(c.geom2)).name) for c in p.d.contact[: p.d.ncon]]
             touched |= {tuple(sorted(n)) for n in names if all(x.startswith("px_") or x == "plate" for x in n)}
     assert touched
-    xml = re.sub(r'(<geom [^>]*name="px_[^"]*"[^>]*?)contype="\d+" conaffinity="\d+"', r'\1contype="0" conaffinity="0"', (ASSETS / "stewart.xml").read_text())
+    xml = re.sub(
+        r'(<geom [^>]*name="px_[^"]*"[^>]*?)contype="\d+" conaffinity="\d+"',
+        r'\1contype="0" conaffinity="0"',
+        (ASSETS / "stewart.xml").read_text(),
+    )
     xml = re.sub(r'(<geom name="plate" [^>]*?)contype="\d+" conaffinity="\d+"', r'\1contype="1" conaffinity="1"', xml)
     PAIRED[:] = [_beside(tmp_path_factory.mktemp("paired"), declare(xml, touched))]
     yield
@@ -117,7 +121,10 @@ def test_no_geom_moves_farther_than_its_bound(dofs):
                     d.qpos[:] = q1
                     mujoco.mj_kinematics(m, d)
                 pose.append((Rb.T @ (x - xb), Rb.T @ R))
-            mv = np.linalg.norm(pose[1][0] - pose[0][0]) + np.linalg.norm(pose[1][1] - pose[0][1], 2) * m.geom_rbound[gid]
+            mv = (
+                np.linalg.norm(pose[1][0] - pose[0][0])
+                + np.linalg.norm(pose[1][1] - pose[0][1], 2) * m.geom_rbound[gid]
+            )
             assert mv <= bound[k] + 1e-12, (gid, cut, mv, bound[k])
 
 
@@ -138,7 +145,9 @@ def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
         for k, gid in enumerate(g.geom):
             snap[0, 1:4], snap[0, 4:13] = x0[k], R0[k].ravel()
             pts = u * m.geom_rbound[gid]
-            moved = np.linalg.norm(d.geom_xpos[gid] + pts @ d.geom_xmat[gid].reshape(3, 3).T - (x0[k] + pts @ R0[k].T), axis=1).max()
+            moved = np.linalg.norm(
+                d.geom_xpos[gid] + pts @ d.geom_xmat[gid].reshape(3, 3).T - (x0[k] + pts @ R0[k].T), axis=1
+            ).max()
             assert moved <= gatemath.moved(d.geom_xpos, d.geom_xmat, m.geom_rbound, gid, snap, 0, 1), (gid, moved)
 
 
@@ -149,7 +158,9 @@ def _chain_pairs_plant(tmp_path):
     (px_rod_yoke_{a,b}<i>.<k>): a mount and a yoke on one leg share joints above them, so the gate keeps
     the yoke's pose in the mount's frame (_moved_rel). Returns (plant, {(mount piece, yoke piece)})."""
     xml = (ASSETS / "stewart.xml").read_text()
-    pairs = {(f"px_mount_lower{i}.0", y) for i in range(6) for y in re.findall(rf'name="(px_rod_yoke_[ab]{i}\.\d+)"', xml)}
+    pairs = {
+        (f"px_mount_lower{i}.0", y) for i in range(6) for y in re.findall(rf'name="(px_rod_yoke_[ab]{i}\.\d+)"', xml)
+    }
     return Plant(None, xml=_beside(tmp_path, declare(xml, pairs)), fast=False), pairs
 
 
@@ -203,7 +214,10 @@ def test_the_reaches_are_the_same_at_every_configuration():
         mujoco.mj_kinematics(m, d)
         r = np.array([reach(m, d, int(j), int(g.geom[i])) for i, j in zip(k, g.gj, strict=True)])
         assert np.allclose(r, g.gv, rtol=0, atol=1e-12), np.abs(r - g.gv).max()
-    assert g.gv.max() < m.stat.extent, (g.gv.max(), m.stat.extent)  # the machine's size, not the tree's offsets summed (up to 2.8 m)
+    assert g.gv.max() < m.stat.extent, (
+        g.gv.max(),
+        m.stat.extent,
+    )  # the machine's size, not the tree's offsets summed (up to 2.8 m)
 
 
 def _bound(g, qpos):

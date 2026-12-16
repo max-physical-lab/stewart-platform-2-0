@@ -44,7 +44,11 @@ def background(rng: np.random.Generator, kind: str) -> np.ndarray:
         img = np.where(np.sin(along * 2 * np.pi / rng.uniform(30, 250)) > 0, hi, lo).astype(np.float32)
     elif kind == "checker":
         s = rng.uniform(40, 200)
-        img = np.where((np.floor(along / s) + np.floor(((yy - H / 2) * np.cos(th) - (xx - W / 2) * np.sin(th)) / s)) % 2 > 0, hi, lo).astype(np.float32)
+        img = np.where(
+            (np.floor(along / s) + np.floor(((yy - H / 2) * np.cos(th) - (xx - W / 2) * np.sin(th)) / s)) % 2 > 0,
+            hi,
+            lo,
+        ).astype(np.float32)
     elif kind == "polys":
         img = np.full((H, W), rng.uniform(0, 255), np.float32)
         for _ in range(int(rng.integers(8, 30))):
@@ -53,7 +57,13 @@ def background(rng: np.random.Generator, kind: str) -> np.ndarray:
             cv2.fillConvexPoly(img, cv2.convexHull(pts.astype(np.int32)), float(rng.uniform(0, 255)))
     elif kind == "texture":
         img = np.sum(
-            [cv2.resize(rng.uniform(-1, 1, (H // s, W // s)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC) * s**0.5 for s in (4, 16, 64, 240)],
+            [
+                cv2.resize(
+                    rng.uniform(-1, 1, (H // s, W // s)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC
+                )
+                * s**0.5
+                for s in (4, 16, 64, 240)
+            ],
             axis=0,
         )
         img = (img - img.min()) / np.ptp(img) * (hi - lo) + lo
@@ -61,7 +71,14 @@ def background(rng: np.random.Generator, kind: str) -> np.ndarray:
         img = np.full((H, W), rng.uniform(0, 255), np.float32)
         for _ in range(int(rng.integers(10, 40))):
             r = int(rng.choice([rng.integers(5, 45), rng.integers(230, 420)]))  # circles that are not the ball's size
-            cv2.circle(img, (int(rng.integers(0, W)), int(rng.integers(0, H))), r, float(rng.uniform(0, 255)), -1 if rng.random() < 0.6 else 4, cv2.LINE_AA)
+            cv2.circle(
+                img,
+                (int(rng.integers(0, W)), int(rng.integers(0, H))),
+                r,
+                float(rng.uniform(0, 255)),
+                -1 if rng.random() < 0.6 else 4,
+                cv2.LINE_AA,
+            )
     return img.astype(np.float32)
 
 
@@ -69,7 +86,9 @@ def as_seen_at(c: np.ndarray, alpha: np.ndarray, f: float, c0: np.ndarray) -> tu
     """(to, from): 2 × 2 maps giving a circle the outline of a sphere at pixel c, and making the patch's own (alpha) a circle
     of its minor axis."""
     m = cv2.moments(alpha)
-    w, v = np.linalg.eigh(np.array([[m["mu20"], m["mu11"]], [m["mu11"], m["mu02"]]]) / m["m00"])  # a filled ellipse: semi axis²/4
+    w, v = np.linalg.eigh(
+        np.array([[m["mu20"], m["mu11"]], [m["mu11"], m["mu02"]]]) / m["m00"]
+    )  # a filled ellipse: semi axis²/4
     back = v @ np.diag(np.sqrt(w[0] / w)) @ v.T
     off = c + 0.5 - c0
     phi = np.arctan2(off[1], off[0])
@@ -77,7 +96,15 @@ def as_seen_at(c: np.ndarray, alpha: np.ndarray, f: float, c0: np.ndarray) -> tu
     return turn @ np.diag([np.hypot(f, np.hypot(*off)) / f, 1.0]) @ turn.T, back
 
 
-def paste(rng: np.random.Generator, img: np.ndarray, patch: np.ndarray, alpha: np.ndarray, dia: float, f: float, c0: np.ndarray) -> tuple[np.ndarray, float]:
+def paste(
+    rng: np.random.Generator,
+    img: np.ndarray,
+    patch: np.ndarray,
+    alpha: np.ndarray,
+    dia: float,
+    f: float,
+    c0: np.ndarray,
+) -> tuple[np.ndarray, float]:
     """The ball somewhere on the scene: (its center [x, y] OpenCV px, its diameter px)."""
     d = rng.uniform(180, 260)
     k = d / dia
@@ -157,7 +184,9 @@ def table(rows: list[tuple[str, dict]]) -> None:
     for name in (*KINDS, "ALL"):
         s = {k: sum(r.get(k, 0) for kind, r in rows if name in (kind, "ALL")) for k in keys}
         n = max(s["n"], 1)
-        print(f"{name:9s} {s['n']:4d} {s['hit'] / n:6.1%} {s['wrong'] / n:6.1%} {s['track_hit'] / n:6.1%} {s['track_wrong'] / n:6.1%} {s['neg_fp'] / n:11.1%}")
+        print(
+            f"{name:9s} {s['n']:4d} {s['hit'] / n:6.1%} {s['wrong'] / n:6.1%} {s['track_hit'] / n:6.1%} {s['track_wrong'] / n:6.1%} {s['neg_fp'] / n:11.1%}"
+        )
     err = np.array([r["err"] for _, r in rows if "err" in r] or [0.0])
     derr = np.array([r["derr"] for _, r in rows if "derr" in r] or [0.0])
     print(
@@ -176,7 +205,11 @@ def main() -> None:
     a = ap.parse_args()
     D = load(a.det)
     cam = Applied.load(a.calib).camera(Camera(rig_of()))
-    det = D.Detector(cli._spec({**cli.DEFAULTS, **cli.ball_gate(cam, ballrun.BALLS["tennis"].radius * 1000)}), cam.f, (cam.cx, cam.cy))
+    det = D.Detector(
+        cli._spec({**cli.DEFAULTS, **cli.ball_gate(cam, ballrun.BALLS["tennis"].radius * 1000)}),
+        cam.f,
+        (cam.cx, cam.cy),
+    )
     z = np.load(a.cutouts)
     cuts = [(z[f"p{i}"], z[f"a{i}"], float(z["d"][i])) for i in range(len(z["d"]))]
     got = [judge(det, cam, cuts, i, a.seed) for i in range(a.n)]
@@ -186,7 +219,11 @@ def main() -> None:
     bad = [v for _, _, _, v in got if v is not None][:12]
     if a.save and bad:
         bad += [np.zeros_like(bad[0])] * (-len(bad) % 3)
-        cv2.imwrite(a.save, np.vstack([np.hstack(bad[k : k + 3]) for k in range(0, len(bad), 3)]), [cv2.IMWRITE_JPEG_QUALITY, 80])
+        cv2.imwrite(
+            a.save,
+            np.vstack([np.hstack(bad[k : k + 3]) for k in range(0, len(bad), 3)]),
+            [cv2.IMWRITE_JPEG_QUALITY, 80],
+        )
 
 
 if __name__ == "__main__":

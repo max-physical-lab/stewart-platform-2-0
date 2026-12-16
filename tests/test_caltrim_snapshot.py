@@ -63,7 +63,9 @@ def test_a_store_lock_held_for_seconds_never_stalls_the_tick(cal_file):
     th.join(5)
     saver.join(15)
     assert worst < 0.05, f"the tick waited {worst * 1000:.0f} ms for the runner's lock while the store was busy"
-    assert np.allclose(np.asarray(CalStore(cal_file).read()["zero"], float), 0.1), "the publish did not land after the lock was freed"
+    assert np.allclose(np.asarray(CalStore(cal_file).read()["zero"], float), 0.1), (
+        "the publish did not land after the lock was freed"
+    )
 
 
 def test_an_operator_zero_during_the_write_is_not_overwritten(cal_file, monkeypatch):
@@ -86,5 +88,7 @@ def test_an_operator_zero_during_the_write_is_not_overwritten(cal_file, monkeypa
     caltrim.save_snapshot(psess, "trim", origin_of("trim", verb="calrun.trim"))
     th.join(5)
     assert np.allclose(np.asarray(host.cal, float), 0.2), "the operator's zero was overwritten in memory"
-    assert np.allclose(np.asarray(CalStore(cal_file).read()["zero"], float), 0.2), "the file holds the stale snapshot, not the operator's zero"
+    assert np.allclose(np.asarray(CalStore(cal_file).read()["zero"], float), 0.2), (
+        "the file holds the stale snapshot, not the operator's zero"
+    )
     assert events.count("save written") == 2, "the stale publish was not repeated with the newer zero"

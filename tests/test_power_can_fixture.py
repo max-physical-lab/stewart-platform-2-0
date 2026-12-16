@@ -23,7 +23,10 @@ ALL_OFF = ("off",) * 6
 
 # each case: the machine's view (the rules' own fields) and the name of what it shows
 CASES = [
-    ("leg 2 disabled, angle unknown: the one leg a reboot takes", dict(state="off", drives=ALL_OFF, qok=QOK_ALL & ~(1 << 2))),
+    (
+        "leg 2 disabled, angle unknown: the one leg a reboot takes",
+        dict(state="off", drives=ALL_OFF, qok=QOK_ALL & ~(1 << 2)),
+    ),
     ("legs 2 and 3 disabled, angles unknown", dict(state="off", drives=ALL_OFF, qok=QOK_ALL & ~(1 << 2) & ~(1 << 3))),
     ("leg 2 booted, leg 3 still unknown", dict(state="off", drives=ALL_OFF, qok=QOK_ALL & ~(1 << 3))),
     ("every angle known: the last leg has booted", dict(state="off", drives=ALL_OFF, qok=QOK_ALL)),
@@ -31,17 +34,26 @@ CASES = [
         "leg 2 unknown but its drive is on (fault): not a reboot leg",
         dict(state="fault", drives=("off", "off", "on", "off", "off", "off"), qok=QOK_ALL & ~(1 << 2)),
     ),
-    ("leg 2 unknown while the machine is on: the reboot is not allowed", dict(state="on", drives=("on",) * 6, qok=QOK_ALL & ~(1 << 2))),
+    (
+        "leg 2 unknown while the machine is on: the reboot is not allowed",
+        dict(state="on", drives=("on",) * 6, qok=QOK_ALL & ~(1 << 2)),
+    ),
 ]
 
 
 def row(view: dict) -> object:
     """The wire row (frame.power_can.reboot) the host sends for this view."""
-    return power_can(R.can_all(View(state=view["state"], drives=tuple(view["drives"]), qok=view["qok"]), Ctx("real", R.PLATFORM, leg=0)))["reboot"]
+    return power_can(
+        R.can_all(
+            View(state=view["state"], drives=tuple(view["drives"]), qok=view["qok"]), Ctx("real", R.PLATFORM, leg=0)
+        )
+    )["reboot"]
 
 
 def rows() -> list[dict]:
-    return [{"name": name, "view": dict(view, drives=list(view["drives"])), "reboot": row(view)} for name, view in CASES]
+    return [
+        {"name": name, "view": dict(view, drives=list(view["drives"])), "reboot": row(view)} for name, view in CASES
+    ]
 
 
 def timeouts() -> dict:

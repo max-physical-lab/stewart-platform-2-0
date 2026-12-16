@@ -28,7 +28,13 @@ def per_mille(level: float) -> int:
 
 def state(s: wire.FanState) -> dict:
     """The board's state as the page reads it: {level, pm, duty, applied, kick}: level 0-1 of the window, duty (the target) and applied (the pin now) shares 0-1."""
-    return {"level": s.level / wire.FAN_LEVEL_MAX, "pm": s.pm, "duty": s.pm / 1000, "applied": s.duty / 1000, "kick": s.kick}
+    return {
+        "level": s.level / wire.FAN_LEVEL_MAX,
+        "pm": s.pm,
+        "duty": s.pm / 1000,
+        "applied": s.duty / 1000,
+        "kick": s.kick,
+    }
 
 
 def ask(link: LinkCore, level: int) -> wire.FanState:
@@ -39,7 +45,15 @@ def ask(link: LinkCore, level: int) -> wire.FanState:
         health = link.health()
         return NO_FAN if health and health[-1][1].fan is None else f"the G474 did not answer ({e})"
 
-    return ask_link(link, lambda seq: wire.FanCmd(seq, level), wire.FanState, who="fan", cmd="FAN", own="fan:", unanswered=unanswered)
+    return ask_link(
+        link,
+        lambda seq: wire.FanCmd(seq, level),
+        wire.FanState,
+        who="fan",
+        cmd="FAN",
+        own="fan:",
+        unanswered=unanswered,
+    )
 
 
 def get(machine) -> dict:

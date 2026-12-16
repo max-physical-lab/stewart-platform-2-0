@@ -111,8 +111,12 @@ def test_at_rest_the_steps_are_left_out_and_nothing_moves_for_it():
     for p in (a, b):
         p.advance(4.0)
     sa, sb = ({k: p.mr.stats()[k] - s0[k] for k in ("held", "coarse", "mj_steps")} for p, s0 in ((a, s0a), (b, s0b)))
-    assert sb["held"] == 0 and sa["held"] > 0.9 * sa["coarse"] and sa["mj_steps"] < 0.1 * sb["mj_steps"]  # (#794: the idle cost)
-    assert np.abs(a.d.qpos - b.d.qpos).max() < 2e-6  # rad / m: the released drives' soft-friction creep (9e-5 in 2 s) goes on either way
+    assert (
+        sb["held"] == 0 and sa["held"] > 0.9 * sa["coarse"] and sa["mj_steps"] < 0.1 * sb["mj_steps"]
+    )  # (#794: the idle cost)
+    assert (
+        np.abs(a.d.qpos - b.d.qpos).max() < 2e-6
+    )  # rad / m: the released drives' soft-friction creep (9e-5 in 2 s) goes on either way
     assert abs(a.d.time - b.d.time) < 1e-9 and a.s == b.s
 
 

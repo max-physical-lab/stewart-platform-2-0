@@ -83,7 +83,9 @@ def calibrate(target: Target, frames, through_cover: bool = True, rational: bool
             obj.append(corners3[ids])
             img.append(px.astype(np.float32))
     if len(obj) < 3 or size is None:
-        raise ValueError(f"{len(obj)} usable views (≥ {MIN_CORNERS} corners each): at least 3 are needed, 15 recommended")
+        raise ValueError(
+            f"{len(obj)} usable views (≥ {MIN_CORNERS} corners each): at least 3 are needed, 15 recommended"
+        )
     flags = cv2.CALIB_RATIONAL_MODEL if rational else 0
     if K0 is not None:
         flags |= cv2.CALIB_USE_INTRINSIC_GUESS | cv2.CALIB_FIX_FOCAL_LENGTH | cv2.CALIB_FIX_PRINCIPAL_POINT

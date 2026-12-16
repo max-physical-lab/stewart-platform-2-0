@@ -33,8 +33,15 @@ class SlowWrites:
         self.log, self.clock = log, clock
         self.count_s, self.line_s, self.window_s = count_s, line_s, window_s
         self._lock = threading.Lock()  # leaf lock: guards the open window
-        self.opened: float | None = None  # link s the open window began (its first slow write); None when no window is open
-        self._n, self._max_ms, self._sum_c, self._by_msg = 0, 0.0, 0, Counter()  # the window: count, longest ms, sum in hundredths of a ms
+        self.opened: float | None = (
+            None  # link s the open window began (its first slow write); None when no window is open
+        )
+        self._n, self._max_ms, self._sum_c, self._by_msg = (
+            0,
+            0.0,
+            0,
+            Counter(),
+        )  # the window: count, longest ms, sum in hundredths of a ms
 
     def note(self, slow: float, msg: str, now: float) -> None:
         """A write took `slow` s at link time `now` (its start), for a message named `msg`. Never raises into the write path."""
@@ -76,9 +83,22 @@ class SlowWrites:
 
     def _take(self) -> dict:
         """The open window's fields, and the window reset (caller holds the lock)."""
-        out = {"since": self.opened, "n": self._n, "max_ms": self._max_ms, "sum_ms": self._sum_c / 100, "by_msg": dict(self._by_msg)}
+        out = {
+            "since": self.opened,
+            "n": self._n,
+            "max_ms": self._max_ms,
+            "sum_ms": self._sum_c / 100,
+            "by_msg": dict(self._by_msg),
+        }
         self.opened, self._n, self._max_ms, self._sum_c, self._by_msg = None, 0, 0.0, 0, Counter()
         return out
 
     def _write(self, win: dict) -> None:
-        self.log.add("slow_writes", since=round(win["since"], 6), n=win["n"], max_ms=win["max_ms"], sum_ms=win["sum_ms"], by_msg=win["by_msg"])
+        self.log.add(
+            "slow_writes",
+            since=round(win["since"], 6),
+            n=win["n"],
+            max_ms=win["max_ms"],
+            sum_ms=win["sum_ms"],
+            by_msg=win["by_msg"],
+        )

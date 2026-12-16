@@ -39,7 +39,15 @@ def _latency(r: dict, name: str, stamp: str):
     said = f"{profile} stamp lag {r['tau'] * 1e3:.1f} +- {r['sd'] * 1e3:.1f} ms (lamp, {name}); the camera applies it at its next open"
 
     def put(d: dict) -> None:
-        got = {"tau": r["tau"], "tau_use": r["tau"], "sd": r["sd"], "n": r["n"], "method": "lamp", "record": name, "at": stamp}
+        got = {
+            "tau": r["tau"],
+            "tau_use": r["tau"],
+            "sd": r["sd"],
+            "n": r["n"],
+            "method": "lamp",
+            "record": name,
+            "at": stamp,
+        }
         if profile == "ball":
             d["latency"] = {**(d.get("latency") or {}), "ball": got}
         else:  # (the ball head's own measurement stays)
@@ -66,13 +74,17 @@ def _level(r: dict, name: str, stamp: str):
     x, y = r["level_deg"]
     head = paths.imu_dir(name) / "header.json"
     if not head.is_file():
-        raise ValueError(f"no header.json beside the level record {name}: it cannot say what it was fitted through (imurec level records it again)")
+        raise ValueError(
+            f"no header.json beside the level record {name}: it cannot say what it was fitted through (imurec level records it again)"
+        )
     fitted = json.loads(head.read_text())["store"]
 
     def put(d: dict) -> None:
         if imucal.KEY not in d:
             raise ValueError(f"no `{imucal.KEY}` section: identify the mount first (imurec calibrate)")
-        if moved := _drift(fitted, d):  # (a level fitted through zeros or a mount the store has left is not the plate's level now, #817)
+        if moved := _drift(
+            fitted, d
+        ):  # (a level fitted through zeros or a mount the store has left is not the plate's level now, #817)
             raise ValueError(
                 f"the level {name} was fitted through rev {fitted.get('rev')} but {', '.join(moved)} changed since (now rev {d.get('rev')}): measure it again (imurec level)"
             )
@@ -92,7 +104,9 @@ def _lever(name: str) -> list[float] | None:
 
 def _imu(r: dict, name: str, stamp: str):
     def put(d: dict) -> None:
-        measured = _lever(name)  # the campaign's lever; else the stored one, kept (the tilt watch refuses while none is stored)
+        measured = _lever(
+            name
+        )  # the campaign's lever; else the stored one, kept (the tilt watch refuses while none is stored)
         r_mm = measured if measured is not None else (d.get(imucal.KEY) or {}).get("r_mm")
         d[imucal.KEY] = imucal.section_of_identity(r, name, stamp, r_mm)  # (ValueError: its gate)
 
@@ -101,6 +115,8 @@ def _imu(r: dict, name: str, stamp: str):
 
 def adopt(store: CalStore, kind: str, name: str, who: str | None, client: str) -> str:
     """The record `name` of `kind` into `store` as one rev: what was stored. ValueError: no such record, or it did not pass."""
-    actor, said, put = {"latency": _latency, "level": _level, "imu": _imu}[kind](_record(RECORDS[kind](name)), name, time.strftime("%Y-%m-%dT%H:%M:%S"))
+    actor, said, put = {"latency": _latency, "level": _level, "imu": _imu}[kind](
+        _record(RECORDS[kind](name)), name, time.strftime("%Y-%m-%dT%H:%M:%S")
+    )
     new = store.update(actor, said, put, origin=origin_of(actor, verb="calrun.adopt", who=who, client=client))
     return f"rev {new.get('rev')}: {said}"

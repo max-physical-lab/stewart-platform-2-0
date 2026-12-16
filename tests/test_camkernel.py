@@ -66,7 +66,14 @@ def test_the_kernels_pixel_and_diameter_are_numpys(rig_json):
         p = cam.center + np.array([*rng.uniform(-120, 120, 2), cam.plate_top + rng.uniform(5, 400)])
         px, x = _project(cam, p, R), cam.center + rng.uniform(-30, 30, 3)
         d = _diameter(cam, p, R, 20.0, px)
-        got.append([*cam.project(p, R), cam.diameter(p, R, 20.0, px), *cam.point(px, d, 20.0, R), *cam.backproject(px, R, x, 20.0)])
+        got.append(
+            [
+                *cam.project(p, R),
+                cam.diameter(p, R, 20.0, px),
+                *cam.point(px, d, 20.0, R),
+                *cam.backproject(px, R, x, 20.0),
+            ]
+        )
         ref.append([*px, d, *_point(cam, px, d, 20.0, R), *_backproject(cam, px, R, x, 20.0)])
     got, ref = np.array(got), np.array(ref)
     assert np.isfinite(ref).all()

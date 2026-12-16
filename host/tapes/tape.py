@@ -79,7 +79,9 @@ class RunWriter:
         self._stat_given = threading.Event()
         self._thread = threading.Thread(target=self._write, name="run-writer", daemon=True)
         try:
-            self._stream = mcaptape.Stream(cast(IO[bytes], _Sink(self)), CHUNK)  # (a file-like; the writer uses write, flush, tell)
+            self._stream = mcaptape.Stream(
+                cast(IO[bytes], _Sink(self)), CHUNK
+            )  # (a file-like; the writer uses write, flush, tell)
             self._thread.start()
         except BaseException:  # a run that never started leaves no record: the empty file is ours
             self._fh.close()
@@ -148,7 +150,9 @@ class RunWriter:
         self._fh = value
 
     def emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
-        if self.error and not final:  # after a failed write the lines are dropped and counted; the end line is still tried
+        if (
+            self.error and not final
+        ):  # after a failed write the lines are dropped and counted; the end line is still tried
             self.dropped += 1
             return
         try:
@@ -170,7 +174,11 @@ class RunWriter:
                     continue
                 self.emit(kind, fields)
             kind, fields = self._final
-            self.emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})}, final=True)
+            self.emit(
+                kind,
+                {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})},
+                final=True,
+            )
             self._stat_given.wait(STAT_WAIT)
             if self._stat is not None:
                 self.emit("stat", self._stat, final=True)
@@ -204,7 +212,13 @@ def header_of(path: str) -> dict:
     return {}
 
 
-def read(path: str, *, frames: bool = True, on_tick: Callable[[dict], None] | None = None, on_sent: Callable[[dict], None] | None = None) -> TapeFile:
+def read(
+    path: str,
+    *,
+    frames: bool = True,
+    on_tick: Callable[[dict], None] | None = None,
+    on_sent: Callable[[dict], None] | None = None,
+) -> TapeFile:
     """The whole tape. `on_tick`, when given, takes each tick line as it is read and the tick is not kept in `ticks` (a reader that builds
     its own arrays holds no dict per tick: host/tapes/runlog.py RunLog.read_tape). `frames=False` keeps no frame event (a camera frame's pixel
     lists are most of a long run's objects; a reader that does not need them skips them). `on_sent`, when given, takes each `sent` event (one a
@@ -311,7 +325,16 @@ def sha1_label(v: object) -> bool:
 _SHA1_LABEL = re.compile("[0-9a-f]{40}")
 
 
-def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None, calibration_sha: str | None = None) -> dict:
+def provenance(
+    *,
+    machine: str,
+    scale: float | None,
+    hz: float | None,
+    fw=None,
+    cfg=None,
+    rig: str | None = None,
+    calibration_sha: str | None = None,
+) -> dict:
     """The flat provenance keys of a header: the static part, the calibration's, and what this run ran on (`rig`: the served rig, from the caller).
     `calibration_sha` is the calibration the run used, as read when it armed (a run's calibration is the one it started with, not the
     file's at write time); None reads the file now, for a caller that arms nothing."""
@@ -352,7 +375,11 @@ def header(
     }
 
 
-RUN_KEYS_BEFORE_META = ("script", "params", "script_t0")  # what a script tape written before the header's `meta` kept at the top level
+RUN_KEYS_BEFORE_META = (
+    "script",
+    "params",
+    "script_t0",
+)  # what a script tape written before the header's `meta` kept at the top level
 
 
 def run_meta(header: dict) -> dict:

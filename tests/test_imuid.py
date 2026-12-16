@@ -25,7 +25,12 @@ def A_cad():
 
 def _runs(A_cad, seeds=(2, 3, 4), moves=(1, 1, 1, 1, 1, 1), secs=40, ba=(0.02, -0.03, 0.146)):
     """The hidden truth's runs laid end to end on one clock (as one tap's): (motions, t, w, f, truth)."""
-    tr = S.Truth(A=A_cad @ Rotation.from_rotvec(np.radians(TURN_DEG)).as_matrix(), r=IM.plate_frame().r, ba=np.array(ba), level=np.radians([1.0, -0.8]))
+    tr = S.Truth(
+        A=A_cad @ Rotation.from_rotvec(np.radians(TURN_DEG)).as_matrix(),
+        r=IM.plate_frame().r,
+        ba=np.array(ba),
+        level=np.radians([1.0, -0.8]),
+    )
     ms, ts, ws, fs, at = [], [], [], [], 0.0
     for seed in seeds:
         rec = S.record(tr, secs=secs, seed=seed, moves=moves)
@@ -47,7 +52,9 @@ def ident(A_cad):
 
 def test_the_lean_is_the_hidden_turn_about_the_plates_axes_within_its_sd(ident, A_cad):
     doc, _ = ident
-    want = np.degrees(A_cad @ np.radians(TURN_DEG))  # (a turn about the board's axes, as the same turn about the plate's)
+    want = np.degrees(
+        A_cad @ np.radians(TURN_DEG)
+    )  # (a turn about the board's axes, as the same turn about the plate's)
     b = doc["lean"]["board_deg"]
     got = np.array([b["about_plate_x"], b["about_plate_y"], b["about_plate_z"]])
     assert got == pytest.approx(want, abs=0.25)
@@ -60,7 +67,9 @@ def test_the_level_and_the_bias_are_the_truths_with_the_mount_in_their_sd(ident)
     doc, tr = ident
     s = doc["static"]
     assert np.array(s["level_deg"]) == pytest.approx(np.degrees(tr.level), abs=0.15)
-    assert np.array(s["bias_g"])[1:] == pytest.approx(tr.ba[1:], abs=0.004)  # (the axes across gravity: pinned; along it the bias trades with the gain)
+    assert np.array(s["bias_g"])[1:] == pytest.approx(
+        tr.ba[1:], abs=0.004
+    )  # (the axes across gravity: pinned; along it the bias trades with the gain)
     assert all(sd > 0 for sd in s["sd_with_mount"]["level_deg"])
     assert doc["stills"] >= imuid.MIN_STILLS
 
@@ -68,7 +77,9 @@ def test_the_level_and_the_bias_are_the_truths_with_the_mount_in_their_sd(ident)
 def test_the_runs_agree_and_a_left_out_run_is_predicted(ident):
     doc, _ = ident
     assert len(doc["runs"]) == 3 and all(r["left_out_mount_vs_run_deg"] < 1.0 for r in doc["runs"])
-    assert all(r["gyro_rms_left_out_dps"] < 1.3 * r["gyro_rms_own_dps"] + 0.05 for r in doc["runs"])  # (the others' mount fits this run as its own does)
+    assert all(
+        r["gyro_rms_left_out_dps"] < 1.3 * r["gyro_rms_own_dps"] + 0.05 for r in doc["runs"]
+    )  # (the others' mount fits this run as its own does)
     assert max(doc["static"]["left_out_rms_mg"]) < imuid.GATE_PREDICT_MG
 
 
@@ -99,7 +110,9 @@ def test_the_stored_section_reads_back_as_the_calibration_and_carries_the_lean(i
     cal = imucal.of({"imu": sec, "rev": 5})
     assert np.degrees(D.angle(cal.A, tr.A)) < 0.3
     assert sec["r_mm"] == [1.0, 2.0, 3.0] and sec["lean"]["runs"] == 3
-    assert sec["lean"]["board_deg"] == doc["lean"]["board_deg"] and sec["lean"]["base_level_deg"] == pytest.approx(doc["static"]["level_deg"])
+    assert sec["lean"]["board_deg"] == doc["lean"]["board_deg"] and sec["lean"]["base_level_deg"] == pytest.approx(
+        doc["static"]["level_deg"]
+    )
 
 
 def test_the_words_say_the_lean_and_what_is_not_pinned(ident):
@@ -107,7 +120,9 @@ def test_the_words_say_the_lean_and_what_is_not_pinned(ident):
     assert "IMU board against the CAD's frame" in text and "not pinned by the stills" in text and "gate: pass" in text
 
 
-def test_a_passed_identification_is_stored_by_its_one_writer_and_status_reads_the_lean_back(ident, A_cad, tmp_path, monkeypatch):
+def test_a_passed_identification_is_stored_by_its_one_writer_and_status_reads_the_lean_back(
+    ident, A_cad, tmp_path, monkeypatch
+):
     import json
 
     from core import paths
@@ -117,15 +132,23 @@ def test_a_passed_identification_is_stored_by_its_one_writer_and_status_reads_th
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     doc, tr = ident
     store = CalStore(tmp_path / "calibration.json", fullsync=False)
-    store.update("bringup:test", "seed", lambda d: d.update({"version": 1, "imu": {"r_mm": [1.0, 2.0, 3.0]}}), create=True)
+    store.update(
+        "bringup:test", "seed", lambda d: d.update({"version": 1, "imu": {"r_mm": [1.0, 2.0, 3.0]}}), create=True
+    )
     paths.imu_dir("synthetic").mkdir(parents=True, exist_ok=True)
     (paths.imu_dir("synthetic") / "identity.json").write_text(json.dumps(doc))
     said = caladopt.adopt(store, "imu", "synthetic", None, "test")  # (the hub's adopt is the one writer)
     sec = store.read()["imu"]
-    assert "synthetic" in said and sec["source"] == "synthetic" and sec["r_mm"] == [1.0, 2.0, 3.0]  # (the lever arm it does not measure is kept)
+    assert (
+        "synthetic" in said and sec["source"] == "synthetic" and sec["r_mm"] == [1.0, 2.0, 3.0]
+    )  # (the lever arm it does not measure is kept)
     got = imuid.summary(sec, A_cad)
     want = np.degrees(A_cad @ np.radians(TURN_DEG))
-    assert got["board_deg"] == pytest.approx(want, abs=0.25) and got["board_sd_deg"] == sec["lean"]["board_sd_deg"] and got["runs"] == 3
+    assert (
+        got["board_deg"] == pytest.approx(want, abs=0.25)
+        and got["board_sd_deg"] == sec["lean"]["board_sd_deg"]
+        and got["runs"] == 3
+    )
 
 
 def test_stills_that_yaw_the_plate_give_the_bases_level_and_not_the_bias():
@@ -153,7 +176,9 @@ def test_the_level_is_applied_only_while_nothing_it_was_measured_through_has_cha
     history = [entry(1, "ident:imu", ("imu",), "imu")]
     assert np.allclose(imucal.trim_deg(doc, history), [0.4, -1.6])
     assert np.allclose(imucal.trim_deg(doc, [*history, entry(2, "vision:zero", ("zero",), "vision")]), 0.0)
-    assert np.allclose(imucal.trim_deg(doc, [*history, entry(2, "slip:zero", ("zero",), "slip")]), [0.4, -1.6])  # the IMU's own write agrees with it
+    assert np.allclose(
+        imucal.trim_deg(doc, [*history, entry(2, "slip:zero", ("zero",), "slip")]), [0.4, -1.6]
+    )  # the IMU's own write agrees with it
     assert np.allclose(imucal.trim_deg({}, history), 0.0)
 
 

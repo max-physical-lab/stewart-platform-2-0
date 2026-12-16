@@ -50,7 +50,9 @@ FORMATS: dict[str, Format] = {
     "420f": Format(_fcc("420f"), True, 2),  # 4:2:0 bi-planar, full range
 }
 
-_VIDEO_RANGE = np.clip(np.round((np.arange(256) - 16) * 255.0 / 219.0), 0, 255).astype(np.uint8)  # luma 16..235 -> 0..255
+_VIDEO_RANGE = np.clip(np.round((np.arange(256) - 16) * 255.0 / 219.0), 0, 255).astype(
+    np.uint8
+)  # luma 16..235 -> 0..255
 
 
 def format_of(name: str) -> Format:
@@ -66,7 +68,9 @@ def gray_of(name: str, planes: list[np.ndarray], w: int, h: int) -> np.ndarray:
     p = planes[0]
     if name == "bgra":
         return cv2.cvtColor(np.ascontiguousarray(p[:h, : 4 * w]).reshape(h, w, 4), cv2.COLOR_BGRA2GRAY)
-    luma = {"2vuy": p[:h, 1 : 2 * w : 2], "yuvs": p[:h, 0 : 2 * w : 2]}.get(name, p[:h, :w])  # (420v/420f: plane 0 is the luma)
+    luma = {"2vuy": p[:h, 1 : 2 * w : 2], "yuvs": p[:h, 0 : 2 * w : 2]}.get(
+        name, p[:h, :w]
+    )  # (420v/420f: plane 0 is the luma)
     luma = np.ascontiguousarray(luma)
     return luma if fmt.full_range else cv2.LUT(luma, _VIDEO_RANGE)
 
@@ -124,7 +128,9 @@ def frame_duration(fmt, fps: float, CoreMedia):
             return r.minFrameDuration()
     if any(r.minFrameRate() < fps < r.maxFrameRate() for r in ranges):
         return CoreMedia.CMTimeMake(1, int(round(fps)))
-    raise CameraError(f"camera offers no {fps:g} fps in this mode ({', '.join(f'{r.maxFrameRate():g}' for r in ranges)})")
+    raise CameraError(
+        f"camera offers no {fps:g} fps in this mode ({', '.join(f'{r.maxFrameRate():g}' for r in ranges)})"
+    )
 
 
 class AvSource(Source):
@@ -140,7 +146,9 @@ class AvSource(Source):
         self.fmt, self.name, self.clock = format_of(pixel_format), pixel_format, clock
         AVFoundation, CoreMedia, Quartz, dispatch, _ = frameworks()
         self.cm, self.q = CoreMedia, Quartz
-        devices = list(AVFoundation.AVCaptureDevice.devicesWithMediaType_(AVFoundation.AVMediaTypeVideo))  # (OpenCV's order: its index is ours)
+        devices = list(
+            AVFoundation.AVCaptureDevice.devicesWithMediaType_(AVFoundation.AVMediaTypeVideo)
+        )  # (OpenCV's order: its index is ours)
         if index >= len(devices):
             raise CameraError(f"camera {index} is not there ({len(devices)} video devices)")
         device = devices[index]
@@ -172,7 +180,9 @@ class AvSource(Source):
             "requested": {"size": (width, height), "fps": fps, "fourcc": pixel_format},
             "size": (int(d.width), int(d.height)),
             "fps": float(fps),
-            "fourcc": _fourcc_of(CoreMedia.CMFormatDescriptionGetMediaSubType(chosen.formatDescription())),  # the device's own: MJPG is 'dmb1'
+            "fourcc": _fourcc_of(
+                CoreMedia.CMFormatDescriptionGetMediaSubType(chosen.formatDescription())
+            ),  # the device's own: MJPG is 'dmb1'
             "exposure": None,
             "auto_exposure": None,
             "exposure_asked_ms": None,
@@ -203,19 +213,27 @@ class AvSource(Source):
         with self.cv:
             if not self.cv.wait_for(lambda: self.seq > 0, timeout=STALL_S * 2):
                 self.close()
-                raise CameraError(f"camera {self.info['source']}: no frame in {STALL_S * 2:g} s (no permission for this process, or the mode is not delivered)")
+                raise CameraError(
+                    f"camera {self.info['source']}: no frame in {STALL_S * 2:g} s (no permission for this process, or the mode is not delivered)"
+                )
             assert self.slot is not None  # (seq > 0: a frame is in)
             buf = self.cm.CMSampleBufferGetImageBuffer(self.slot[0])
             got = (int(self.q.CVPixelBufferGetWidth(buf)), int(self.q.CVPixelBufferGetHeight(buf)))
-            if got != self.info["size"]:  # (what is measured and detected on is the frame delivered, not the mode asked for)
+            if (
+                got != self.info["size"]
+            ):  # (what is measured and detected on is the frame delivered, not the mode asked for)
                 self.close()
-                raise CameraError(f"camera {self.info['source']}: delivers {got[0]}x{got[1]}, not the {self.info['size'][0]}x{self.info['size'][1]} mode set")
+                raise CameraError(
+                    f"camera {self.info['source']}: delivers {got[0]}x{got[1]}, not the {self.info['size'][0]}x{self.info['size'][1]} mode set"
+                )
 
     def read(self, want: Want = always) -> Grab | None:
         """The next frame, blocking; None: closed. The buffer is copied to gray only when `want()` says so (the callback never touches it)."""
         with self.cv:
             if not self.cv.wait_for(lambda: self.seq > self.read_seq or self.closed, timeout=STALL_S):
-                raise CameraError(f"camera {self.info['source']}: no frame for {STALL_S:g} s (unplugged, or the driver gave up)")
+                raise CameraError(
+                    f"camera {self.info['source']}: no frame for {STALL_S:g} s (unplugged, or the driver gave up)"
+                )
             if self.closed:
                 return None
             assert self.slot is not None  # (seq > read_seq: a frame is in)

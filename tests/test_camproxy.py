@@ -22,7 +22,11 @@ class FakeCamd(BaseHTTPRequestHandler):
                 self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\n\r\nFRAME%d\r\n" % i)
                 self.wfile.flush()
             return
-        body, ctype = (json.dumps({"camera": "ok"}).encode(), "application/json") if self.path == "/status" else (b"JPEG", "image/jpeg")
+        body, ctype = (
+            (json.dumps({"camera": "ok"}).encode(), "application/json")
+            if self.path == "/status"
+            else (b"JPEG", "image/jpeg")
+        )
         self.send_response(200 if self.path in ("/status", "/snap") else 404)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -123,7 +127,9 @@ def test_a_silent_camd_ends_the_stream_and_frees_the_slot(monkeypatch):
         t0 = time.monotonic()
         r = await client.get("/api/camera/stream")
         assert b"FRAME0" in await r.read()  # the body ends cleanly after the silence, not with a broken connection
-        assert time.monotonic() - t0 < 2.5, "the stream waited for camd far beyond UP_TIMEOUT"  # camd itself stays silent for 30 s
+        assert time.monotonic() - t0 < 2.5, (
+            "the stream waited for camd far beyond UP_TIMEOUT"
+        )  # camd itself stays silent for 30 s
         assert await _all_free(), f"a slot was not freed ({_free()} of {camproxy.STREAM_CLIENTS})"
 
     try:
@@ -157,7 +163,9 @@ def test_a_port_that_is_not_camd_never_leaks_a_slot(monkeypatch):
     srv = _serve(monkeypatch, GarbageCamd)
 
     async def check(client):
-        for _ in range(camproxy.STREAM_CLIENTS + 2):  # a leak per ask would run the slots dry (every later ask a 503 "already")
+        for _ in range(
+            camproxy.STREAM_CLIENTS + 2
+        ):  # a leak per ask would run the slots dry (every later ask a 503 "already")
             r = await client.get("/api/camera/stream")
             assert r.status == 503 and (await r.json())["camera"] == "down"
             assert _free() == camproxy.STREAM_CLIENTS

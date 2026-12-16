@@ -30,7 +30,13 @@ FINGERPRINT_VOL_TOL = 0.01  # relative: a catalog rule's volume against a part's
 ARM_RULES = {
     ("",): [(12258, "crank", "hub")],
     ("曲柄",): [(1409, "crank", "shaft"), (814, "crank", "sleeve"), (7875, "crank_yoke", "clamp")],
-    ("連桿", ""): [(2335, "rod", "end_plate"), (2823, "rod", "rod"), (814, "rod", "sleeve"), (7875, "rod_yoke", "clamp"), (53, "fork", "spacer")],
+    ("連桿", ""): [
+        (2335, "rod", "end_plate"),
+        (2823, "rod", "rod"),
+        (814, "rod", "sleeve"),
+        (7875, "rod_yoke", "clamp"),
+        (53, "fork", "spacer"),
+    ],
     ("連桿", "頂部"): [(1409, "fork", "half"), (3844, "mount", "plate"), (1281, "mount", "core")],
 }
 SUPPORT_RULES = [(196253, "base_plate"), (97422, "top_plate"), (13493, "center_ring"), (34094, "wall")]
@@ -130,7 +136,15 @@ def build_catalog(all_parts: list[Part]) -> dict:
     _name_frame(main, names)
     _name_cameras(all_parts, names)
     _check_names(all_parts, names)
-    entries = {p.id: {"name": names[p.id], "color": _srgb(p.color), "cad_body": p.body, "finish": finish_of(names[p.id], p.body)} for p in all_parts}
+    entries = {
+        p.id: {
+            "name": names[p.id],
+            "color": _srgb(p.color),
+            "cad_body": p.body,
+            "finish": finish_of(names[p.id], p.body),
+        }
+        for p in all_parts
+    }
     return {"finishes": FINISHES, "parts": entries, "legs": legs}
 
 
@@ -156,7 +170,9 @@ def _arm_legs(parts: list[Part]) -> list[dict]:
         gear = next(g for g in gears if hubs[g_of[id(g)]] is hub)
         d = gax[id(gear)]["dir"]
         d = d if (center(hub) - center(gear)) @ d > 0 else -d
-        legs.append({"arm": arms[k], "hub": hub, "gearbox": gear, "output_ids": [gear.id], "A": (gax[id(gear)]["foot"], d)})
+        legs.append(
+            {"arm": arms[k], "hub": hub, "gearbox": gear, "output_ids": [gear.id], "A": (gax[id(gear)]["foot"], d)}
+        )
     legs.sort(key=lambda g: np.arctan2(*center(g["hub"])[1::-1]) % (2 * np.pi))
     return legs
 

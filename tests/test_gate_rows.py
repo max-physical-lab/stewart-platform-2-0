@@ -98,11 +98,21 @@ def _probe_zero(monkeypatch, tmp_path=None):
 
 
 def _probe_crank_trim(monkeypatch, tmp_path=None):
-    _stop_at_write(monkeypatch, calwrites, "save_zero")  # the crank rig's trim: on, and the rig's theta known (move_plan)
+    _stop_at_write(
+        monkeypatch, calwrites, "save_zero"
+    )  # the crank rig's trim: on, and the rig's theta known (move_plan)
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), geom=None)
-        eng = SimpleNamespace(s=s, m=_machine(state), lock=threading.Lock(), c_deg=np.zeros(6), zero_deg=np.zeros(6), run_live=lambda: False, ramp_deg=None)
+        eng = SimpleNamespace(
+            s=s,
+            m=_machine(state),
+            lock=threading.Lock(),
+            c_deg=np.zeros(6),
+            zero_deg=np.zeros(6),
+            run_live=lambda: False,
+            ramp_deg=None,
+        )
         calwrites.trim(cast(Any, eng), 0, 1.0)
 
     return fn
@@ -136,7 +146,11 @@ def _probe_require_on(monkeypatch, tmp_path=None):
 def _probe_run_mode(monkeypatch, tmp_path=None):
     # a run mode (stream, move, script): realcmd.mode -> live.session.require_on() (the machine on, the pose known)
     def fn(state):
-        realsession.Session.require_on(cast(Any, SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None, power="on"), waiting=None)))
+        realsession.Session.require_on(
+            cast(
+                Any, SimpleNamespace(machine=_machine(state), host=SimpleNamespace(lost=None, power="on"), waiting=None)
+            )
+        )
 
     return fn
 
@@ -186,7 +200,9 @@ def _probe_crank_stream(monkeypatch, tmp_path):
     # the crank rig's stream (rigengine.stream_target, what the page's Stream sends): refused unless the engine holds a pose, which only
     # an on tick leaves (a stopped or off tick runs _tick_off, which clears it)
     def fn(state):
-        monkeypatch.setattr(rigengine, "to_crank", lambda *_a, **_k: (_ for _ in ()).throw(Reached()))  # past the pose check: accepted
+        monkeypatch.setattr(
+            rigengine, "to_crank", lambda *_a, **_k: (_ for _ in ()).throw(Reached())
+        )  # past the pose check: accepted
         m, eng = _real_engine(monkeypatch, tmp_path)
         _tick_to(m, eng, state)
         eng.stream_target(np.zeros(6), 0)
@@ -230,7 +246,11 @@ PROBES = {
     ("calrun", "restore", None): _probe_restore,
     ("calrun", "current", None): _probe_current,
     ("calrun", "zero.apply", None): _probe_zero,
-    ("calrun", "vision.apply", None): _probe_zero,  # visionzero's Calibrate: calwrites.zero_from_truth, both rigs (the row says off-or-stopped)
+    (
+        "calrun",
+        "vision.apply",
+        None,
+    ): _probe_zero,  # visionzero's Calibrate: calwrites.zero_from_truth, both rigs (the row says off-or-stopped)
     ("calrun", "trim", "crank-level"): _probe_crank_trim,
     ("calrun", "trim", "platform"): _probe_platform_trim,
     ("stream", None, "platform"): _probe_require_on,
@@ -244,7 +264,10 @@ PROBES = {
 }
 # the states a probe models: the crank engine's fault tick is not probed (what it leaves in c_deg is the tick's own), so the two crank
 # probes name on / off / stopped and the fault is a gap in the test, not a claim
-PROBED_STATES = {("stream", None, "crank-level"): ("on", "off", "stopped"), ("script", None, "crank-level"): ("on", "off", "stopped")}
+PROBED_STATES = {
+    ("stream", None, "crank-level"): ("on", "off", "stopped"),
+    ("script", None, "crank-level"): ("on", "off", "stopped"),
+}
 # the rows whose state is a condition of one step, not of the row: the row names the states it needs in its summary (the test pins them)
 STEP_LEVEL = {("calrun", "record"): "h5 takes on or off only (host/calrun/calrecord.h5)"}
 # the rows whose live state is a set the row fields cannot name (off, on, stopped: a fault refuses): the summary says so
@@ -309,18 +332,26 @@ def test_the_step_level_and_the_inexpressible_rows_say_their_states_in_the_summa
     rows = {(v.type, v.action): v for v in verbs.rows()}
     for key, text in {**STEP_LEVEL, **NOT_EXPRESSIBLE}.items():
         assert rows[key].power == "any", key
-        assert text.split()[0] in rows[key].summary or text in rows[key].summary, f"{key}: the summary must say {text!r}"
+        assert text.split()[0] in rows[key].summary or text in rows[key].summary, (
+            f"{key}: the summary must say {text!r}"
+        )
 
 
 def test_hello_publishes_the_state_need_per_rig():
     by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "crank-level")}
     assert by[("calrun", "trim")]["power"] == "on" and by[("calrun", "zero.apply")]["power"] == "off-or-stopped"
     assert by[("calrun", "current")]["power"] == "off" and by[("power", "enable")]["power"] == "any"
-    assert by[("script", None)]["power"] == "on-or-stopped", "the crank rig's run takes a stopped machine (start_run, by its real state check)"
-    assert by[("stream", None)]["power"] == "on", "the crank rig's stream refuses a stopped machine (its pose is dropped by the stopped tick)"
+    assert by[("script", None)]["power"] == "on-or-stopped", (
+        "the crank rig's run takes a stopped machine (start_run, by its real state check)"
+    )
+    assert by[("stream", None)]["power"] == "on", (
+        "the crank rig's stream refuses a stopped machine (its pose is dropped by the stopped tick)"
+    )
     plat0 = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
     assert plat0[("script", None)]["power"] == "on" and plat0[("stream", None)]["power"] == "on"
-    assert ("calrun", "current") in {(r["type"], r["action"]) for r in verbs.hello_verbs("real", "platform")}, "both rigs set the current"
+    assert ("calrun", "current") in {(r["type"], r["action"]) for r in verbs.hello_verbs("real", "platform")}, (
+        "both rigs set the current"
+    )
     plat = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
     assert plat[("calrun", "trim")]["power"] == "any"
 
@@ -348,7 +379,9 @@ def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
         lease=None,
         _out=said.append,
     )
-    live.snapshot = snapshot_of(live)  # (RealLive.snapshot: the (session, spec) pair admit reads; a connected machine, not an AbsentMachine)
+    live.snapshot = snapshot_of(
+        live
+    )  # (RealLive.snapshot: the (session, spec) pair admit reads; a connected machine, not an AbsentMachine)
     verdict = realcmd.admit(cast(Any, live), {"type": "sim", "action": "timescale", "k": 1.0}, "#2 page")
     assert verdict is False
     assert said, "the lease refusal is said to its page"

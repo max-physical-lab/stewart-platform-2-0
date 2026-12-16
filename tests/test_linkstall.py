@@ -19,13 +19,17 @@ def _log(folder, name, events, machine="real:sn:X", mtime=None, git=None):
         {"t": 0.05, "kind": "session", "machine": machine} | ({"git": git} if git else {}),
     ]
     path = folder / name
-    path.write_text("".join(json.dumps(e) + "\n" for e in head + events) + '{"t": 9, "kind": "thread_st\n')  # (a torn last line)
+    path.write_text(
+        "".join(json.dumps(e) + "\n" for e in head + events) + '{"t": 9, "kind": "thread_st\n'
+    )  # (a torn last line)
     os.utime(path, (mtime or WALL + 7200, mtime or WALL + 7200))
     return path
 
 
 def _stall(t, ms, thread="real-link", opened=False):
-    return {"t": t, "kind": "thread_stall", "thread": thread, "ms": ms, "load1": 12.0, "stacks": {}} | ({"open": True} if opened else {})
+    return {"t": t, "kind": "thread_stall", "thread": thread, "ms": ms, "load1": 12.0, "stacks": {}} | (
+        {"open": True} if opened else {}
+    )
 
 
 def _session_hours_2(tmp_path):
@@ -36,9 +40,25 @@ def _session_hours_2(tmp_path):
         _stall(1002.0, 2905.0),  # ... and its end: one silence
         _stall(3000.0, 300.0),
         _stall(3100.0, 400.0, thread="target"),
-        {"t": 3500.0, "kind": "clock", "wall": WALL + 3600.0, "mono": 3601.0, "scale": 1.0, "segment": 1},  # (link time drifts 100 s behind)
+        {
+            "t": 3500.0,
+            "kind": "clock",
+            "wall": WALL + 3600.0,
+            "mono": 3601.0,
+            "scale": 1.0,
+            "segment": 1,
+        },  # (link time drifts 100 s behind)
         _stall(5000.0, 260.0),  # wall + 5100
-        {"t": 7100.0, "kind": "ticks", "n": 5_000_000, "p50_ms": 0.03, "p99_ms": 0.4, "max_ms": 12.0, "overruns": 3, "skipped": 0},
+        {
+            "t": 7100.0,
+            "kind": "ticks",
+            "n": 5_000_000,
+            "p50_ms": 0.03,
+            "p99_ms": 0.4,
+            "max_ms": 12.0,
+            "overruns": 3,
+            "skipped": 0,
+        },
     ]
     return _log(tmp_path / "links", "link-20261214-000000.jsonl", events)
 
@@ -47,7 +67,9 @@ def test_one_silence_is_counted_once_per_hub_hour_and_the_ticks_are_listed_besid
     d = linkstall.daily(tmp_path, now=WALL + 7201, hours=2)  # (the ticks line is at wall + 7200)
     assert d["sessions"] == 0  # (the log is not there yet)
     _session_hours_2(tmp_path)
-    _log(tmp_path / "links", "link-20261214-000001.jsonl", [_stall(50.0, 9000.0)], machine="emu")  # another machine's: not this metric
+    _log(
+        tmp_path / "links", "link-20261214-000001.jsonl", [_stall(50.0, 9000.0)], machine="emu"
+    )  # another machine's: not this metric
     d = linkstall.daily(tmp_path, now=WALL + 7201, hours=2)  # (the ticks line is at wall + 7200)
     assert d["sessions"] == 1 and d["hours"] == 2.0
     assert d["reader"] == {"n": 3, "per_hour": 1.5, "max_ms": 2905.0}
@@ -58,9 +80,13 @@ def test_one_silence_is_counted_once_per_hub_hour_and_the_ticks_are_listed_besid
 
 def test_only_the_span_asked_is_counted_by_wall_time(tmp_path):
     _session_hours_2(tmp_path)
-    first = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)  # [WALL, WALL + 3600): the open/end pair and the 300 ms one
+    first = linkstall.daily(
+        tmp_path, now=WALL + 3600, hours=1
+    )  # [WALL, WALL + 3600): the open/end pair and the 300 ms one
     assert first["reader"]["n"] == 2 and first["hours"] == 1.0 and first["ticks"] is None
-    later = linkstall.daily(tmp_path, now=WALL + 7200, hours=1)  # the 260 ms one at wall + 5100 (its clock line, not link time 5000)
+    later = linkstall.daily(
+        tmp_path, now=WALL + 7200, hours=1
+    )  # the 260 ms one at wall + 5100 (its clock line, not link time 5000)
     assert later["reader"] == {"n": 1, "per_hour": 1.0, "max_ms": 260.0}
 
 
@@ -109,10 +135,17 @@ def _process_stall(t, ms):
 
 def test_process_stalls_are_counted_apart_from_the_reader_and_split_by_deploy(tmp_path):
     folder = tmp_path / "links"
-    _log(folder, "link-20261214-000000.jsonl", [_stall(100.0, 400.0), _process_stall(200.0, 900.0), _process_stall(300.0, 100.0)], git="deploy/A-aaa")
+    _log(
+        folder,
+        "link-20261214-000000.jsonl",
+        [_stall(100.0, 400.0), _process_stall(200.0, 900.0), _process_stall(300.0, 100.0)],
+        git="deploy/A-aaa",
+    )
     _log(folder, "link-20261214-010000.jsonl", [_process_stall(100.0, 300.0)], git="deploy/B-bbb", mtime=WALL + 3600)
     d = linkstall.daily(tmp_path, now=WALL + 7200, hours=2)
-    assert d["reader"]["n"] == 1 and d["process"]["n"] == 2 and d["process"]["max_ms"] == 900.0  # (100 ms is under STALL_MS)
+    assert (
+        d["reader"]["n"] == 1 and d["process"]["n"] == 2 and d["process"]["max_ms"] == 900.0
+    )  # (100 ms is under STALL_MS)
     a, b = d["deploys"]
     assert (a["git"], a["reader"]["n"], a["process"]["n"]) == ("deploy/A-aaa", 1, 1)
     assert (b["git"], b["reader"]["n"], b["process"]["n"], b["process"]["max_ms"]) == ("deploy/B-bbb", 0, 1, 300.0)
@@ -136,4 +169,7 @@ def test_stalls_are_counted_per_thermal_level_and_an_older_hub_counts_as_unknown
         "?": {"n": 1, "max_ms": 900.0},
     }  # (100 ms is under STALL_MS)
     assert d["thermal"]["process"] == {"2": {"n": 1, "max_ms": 2000.0}}
-    assert "thermal level at the stall (reader): 0: 1 (max 500 ms), 2: 1 (max 400 ms), ?: 1 (max 900 ms)" in linkstall.line(d)
+    assert (
+        "thermal level at the stall (reader): 0: 1 (max 500 ms), 2: 1 (max 400 ms), ?: 1 (max 900 ms)"
+        in linkstall.line(d)
+    )

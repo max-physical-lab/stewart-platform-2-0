@@ -63,7 +63,9 @@ def collide(args: list) -> None:
             st = place.pose_state(r)
         t = time.perf_counter()
         rep = C.check(st)
-        print(f"\n== {arg}  ({1e3 * (time.perf_counter() - t):.0f} ms)  collisions {len(rep['collisions'])}, min clearance {rep['min_clearance']:.2f} mm")
+        print(
+            f"\n== {arg}  ({1e3 * (time.perf_counter() - t):.0f} ms)  collisions {len(rep['collisions'])}, min clearance {rep['min_clearance']:.2f} mm"
+        )
         for c in rep["collisions"]:
             print(f"  X {c['kind']:<11} {c['a']}  <->  {c['b']}  ({c['count']} segs)")
         for n in rep["near"][:8]:
@@ -80,11 +82,16 @@ def limits(args: list) -> None:
     C = Collider(scene)
     fmt = lambda e: f"{e['q']:.2f}° ({_part(e['a'])} × {_part(e['b'])})" if e else "free"
     t = time.perf_counter()
-    table = sweep_limits(C, lambda leg, r: print(f"leg {leg} {r['joint']:<2}  min {fmt(r['min'])}  max {fmt(r['max'])}"))
+    table = sweep_limits(
+        C, lambda leg, r: print(f"leg {leg} {r['joint']:<2}  min {fmt(r['min'])}  max {fmt(r['max'])}")
+    )
     print(f"joints swept in {time.perf_counter() - t:.1f} s")
     t = time.perf_counter()
     partners = sweep_partners(
-        C, Platform(scene.rig), CLEAR, lambda leg, r: print(f"leg {leg} {r['joint']:<2} partners  min {fmt(r['min'])}  max {fmt(r['max'])}")
+        C,
+        Platform(scene.rig),
+        CLEAR,
+        lambda leg, r: print(f"leg {leg} {r['joint']:<2} partners  min {fmt(r['min'])}  max {fmt(r['max'])}"),
     )
     print(f"partners swept in {time.perf_counter() - t:.1f} s")
     out.write_text(
@@ -92,7 +99,11 @@ def limits(args: list) -> None:
             {
                 "signature": leg_signature(scene.rig),
                 "table": table,
-                "partners": {"signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners},
+                "partners": {
+                    "signature": partner_signature(scene.rig, scene.catalog),
+                    "margin": CLEAR,
+                    "table": partners,
+                },
             }
         ),
         encoding="utf-8",
@@ -124,12 +135,18 @@ def reach(args: list) -> None:
     P, f = sp.platform(), lambda x: fixed(x, 3)
     t = time.perf_counter()
     r = sp.segment(P, pose)
-    print(f"stopped at u = {f(r['u'])}: [{','.join(map(f, r['pose']))}]\n  {stop_text(r['stop'])}" if r["stop"] else f"reached [{','.join(map(f, r['pose']))}]")
+    print(
+        f"stopped at u = {f(r['u'])}: [{','.join(map(f, r['pose']))}]\n  {stop_text(r['stop'])}"
+        if r["stop"]
+        else f"reached [{','.join(map(f, r['pose']))}]"
+    )
     note = ("   (kinematic only)" if kin_only else "") + (f"   (error {err['e']} mm)" if err else "")
     print(f"\naxis        min                                  max{note}")
     for k, name in enumerate(["x mm", "y mm", "z mm", "roll°", "pitch°", "yaw°"]):
         lo, hi = ([y for y in sp.slice(P, k, sign) if "value" in y][-1] for sign in (-1, 1))
-        print(f"{name:<7} {f(lo['value']):>9}  {stop_text(lo['stop'])[:26]:<26}  {f(hi['value']):>9}  {stop_text(hi['stop'])}")
+        print(
+            f"{name:<7} {f(lo['value']):>9}  {stop_text(lo['stop'])[:26]:<26}  {f(hi['value']):>9}  {stop_text(hi['stop'])}"
+        )
     print(f"\n{time.perf_counter() - t:.1f} s")
 
 
@@ -158,7 +175,11 @@ if __name__ == "__main__":
         n = flag("--workers")
         trees, steps = flag("--explorers"), flag("--explore-n")
         budget = trees is not None or steps is not None
-        if len(rest) > (1 if cmd == "space" else 0) or any(a.startswith("-") for a in rest) or (budget and cmd != "space"):
+        if (
+            len(rest) > (1 if cmd == "space" else 0)
+            or any(a.startswith("-") for a in rest)
+            or (budget and cmd != "space")
+        ):
             sys.exit(__doc__)
         if cmd == "clearance":
             from source import kept
@@ -174,11 +195,15 @@ if __name__ == "__main__":
             r: dict = {}
             copied = kept.make("clearance.npz", [ASSETS / FILE], made, lambda: r.update(build(n or workers(), CLEAR)))
             # the tables' record, built or kept: the freshness judge refuses them when their code changes (#216)
-            provenance.record("clearance.npz", "space clearance", "npm run clearance", [ROOT_CLEAR], [], clearance_terms(CLEAR))
+            provenance.record(
+                "clearance.npz", "space clearance", "npm run clearance", [ROOT_CLEAR], [], clearance_terms(CLEAR)
+            )
             if copied:
                 pass  # (kept.make said where from)
             elif r.get("skipped"):
-                print(f"{r['tables']} tables up to date in {r['path']} (their inputs unchanged; delete it to remake them)")
+                print(
+                    f"{r['tables']} tables up to date in {r['path']} (their inputs unchanged; delete it to remake them)"
+                )
             else:
                 print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")
         else:
@@ -186,7 +211,9 @@ if __name__ == "__main__":
             if rest or budget:
                 motion_space(n or workers(), **out, explorers=trees, explore_n=steps)
             elif unchanged():
-                print("motion space up to date in web/assets/motion_space.json (its inputs unchanged; delete it to remake it)")
+                print(
+                    "motion space up to date in web/assets/motion_space.json (its inputs unchanged; delete it to remake it)"
+                )
             else:  # the assets' own search: made once per signature on this machine (source/kept.py)
                 from source import kept
 
@@ -195,9 +222,13 @@ if __name__ == "__main__":
                 from .signature import assets_signature
                 from .space import search_code
 
-                def judged(entry: Path) -> bool:  # the judge's own test of a stored search (space/signature.py): not the code that made it
+                def judged(
+                    entry: Path,
+                ) -> bool:  # the judge's own test of a stored search (space/signature.py): not the code that made it
                     try:
-                        return json.loads((entry / "motion_space.json").read_text()).get("signature") == assets_signature()
+                        return (
+                            json.loads((entry / "motion_space.json").read_text()).get("signature") == assets_signature()
+                        )
                     except (OSError, ValueError):
                         return False
 

@@ -50,11 +50,19 @@ def test_a_name_too_long_for_its_recordings_is_refused_before_anything():
 
 
 def test_overwrite_moves_the_old_files_to_the_trash_and_deletes_nothing():
-    old = [_leftover(paths.imu_dir("a") / "holds.jsonl"), _leftover(runbundle.tape_file("imu-a-0")), _leftover(runbundle.doc_file("imu-a-1"))]
+    old = [
+        _leftover(paths.imu_dir("a") / "holds.jsonl"),
+        _leftover(runbundle.tape_file("imu-a-0")),
+        _leftover(runbundle.doc_file("imu-a-1")),
+    ]
     assert runname.settle("a", "level", paths.imu_dir, _records, overwrite=True) == "a"
     assert not paths.imu_dir("a").exists() and not old[1].exists() and not old[2].exists()
     (kept,) = runbundle.trash_dir().iterdir()
-    assert sorted(f.relative_to(kept).as_posix() for f in kept.rglob("*") if f.is_file()) == ["a/holds.jsonl", "imu-a-0.tape.mcap", "imu-a-1.json"]
+    assert sorted(f.relative_to(kept).as_posix() for f in kept.rglob("*") if f.is_file()) == [
+        "a/holds.jsonl",
+        "imu-a-0.tape.mcap",
+        "imu-a-1.json",
+    ]
 
 
 def test_imurec_refuses_a_used_name_before_it_reaches_the_hub(monkeypatch):

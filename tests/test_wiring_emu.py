@@ -35,7 +35,9 @@ def test_a_silent_drive_on_the_emulator_is_named_by_id_leg_and_bus(sess):
 def test_the_error_counters_of_the_emulator_reach_the_bus_line(sess):
     sess.emulator.command("ec 1 128 0")
     bad = {x["name"]: x for x in _check(sess) if not x["ok"]}
-    assert any(n.startswith("FDCAN1 (") and n.endswith("errors") and bad[n]["value"] == "TEC 128 REC 0" for n in bad), sorted(bad)
+    assert any(n.startswith("FDCAN1 (") and n.endswith("errors") and bad[n]["value"] == "TEC 128 REC 0" for n in bad), (
+        sorted(bad)
+    )
 
 
 def test_a_silent_bus_on_the_emulator_is_one_line_about_its_cable(sess):
@@ -55,7 +57,9 @@ def test_a_swap_of_two_ids_on_the_emulator_fails_their_last_rest_lines():
     from host.safety import continuity as c
 
     def rest_of(addr):
-        s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3, **({"addr": addr} if addr else {})}))
+        s = Session.open(
+            machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3, **({"addr": addr} if addr else {})})
+        )
         try:
             frame = c.Frame(sign=list(s.calib.sign), turns=list(s.calib.turns), cal_rev=s.calib.rev)
             return s, c.LastPose(tuple(float(x) for x in s.machine.status().q), frame, 1, 0.0, True)

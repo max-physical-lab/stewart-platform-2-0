@@ -20,8 +20,18 @@ from core import durable
 from host.cal.calibrate import Cal
 from host.tapes.runlog import RunLog
 
-SCRIPTS = ("heave", "tilt", "sway", "fast", "ring")  # host/session/scenarios.py (the ones inside the drives' limits that move all legs) and suite.EXTRA
-BALANCE = {"offset": (60.0, -40.0), "offset2": (-40.0, 30.0), "level": (0.0, 0.0)}  # name -> where the ball is let go (mm)
+SCRIPTS = (
+    "heave",
+    "tilt",
+    "sway",
+    "fast",
+    "ring",
+)  # host/session/scenarios.py (the ones inside the drives' limits that move all legs) and suite.EXTRA
+BALANCE = {
+    "offset": (60.0, -40.0),
+    "offset2": (-40.0, 30.0),
+    "level": (0.0, 0.0),
+}  # name -> where the ball is let go (mm)
 HOLDOUT = {"at": (25.0, -15.0), "impulse": 0.12}  # the hold-out tap: 29 mm off the centre, 60 % of the size
 BALANCE_S = 3.0  # s of Balance after the release
 
@@ -38,7 +48,10 @@ class Dossier:
         return RunLog.load(self.path / f"{name}.npz")
 
     def put_balance(self, name: str, log: dict) -> None:
-        durable.write_file(self.path / f"balance_{name}.npz", lambda f: np.savez_compressed(f, t=log["t"], est_pos=log["est_pos"], cmd=log["cmd"]))
+        durable.write_file(
+            self.path / f"balance_{name}.npz",
+            lambda f: np.savez_compressed(f, t=log["t"], est_pos=log["est_pos"], cmd=log["cmd"]),
+        )
 
     def balance(self, name: str) -> dict:
         d = np.load(self.path / f"balance_{name}.npz")

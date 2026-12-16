@@ -111,11 +111,20 @@ def store_write(
             doc.update(base.to_json())
         put(doc)
 
-    return CalStore(path, geom, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=base.rev, guard=guard, create=not path.exists(), origin=origin)
+    return CalStore(path, geom, lock_timeout=lock_timeout).update(
+        actor, reason, fn, expect_rev=base.rev, guard=guard, create=not path.exists(), origin=origin
+    )
 
 
 def write_host(
-    calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0, geom: dict | None = None
+    calib: Calib,
+    keys: tuple[str, ...],
+    actor: str,
+    reason: str,
+    path: str | Path | None = None,
+    *,
+    lock_timeout: float = 10.0,
+    geom: dict | None = None,
 ) -> Calib:
     """Write `keys` of `calib` (validated first) through the store (store_write): every other section of the file stays as it is.
     -> calib at its new rev."""

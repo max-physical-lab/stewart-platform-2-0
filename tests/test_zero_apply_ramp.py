@@ -57,5 +57,7 @@ def test_a_zero_apply_admitted_before_a_stop_writes_nothing(monkeypatch):
     live = live_stub(crank=e, admitted_epoch=lambda: 0, stops=stops)
     stops.epoch += 1  # a Stop came after the zero.apply was admitted (epoch 0)
     with pytest.raises(ValueError, match="Stop came"):
-        calwrites.crank_write(live, "zero.apply", {"type": "calrun", "legs": [0], "source": "manual", "truth_deg": None}, None, None)
+        calwrites.crank_write(
+            live, "zero.apply", {"type": "calrun", "legs": [0], "source": "manual", "truth_deg": None}, None, None
+        )
     assert wrote == [], "a zero was written by a zero.apply a Stop voided"

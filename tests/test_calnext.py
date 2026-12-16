@@ -44,7 +44,12 @@ def test_the_cli_prints_the_same_answer(tmp_path, capsys) -> None:
     out: dict = json.loads(capsys.readouterr().out)
     info = bringup_steps.next_info(f)
     assert info is not None
-    assert out["next"] == info["step"] and out["title"] == info["title"] and out["gate"] == info["gate"] and out["human"] == info["human"]
+    assert (
+        out["next"] == info["step"]
+        and out["title"] == info["title"]
+        and out["gate"] == info["gate"]
+        and out["human"] == info["human"]
+    )
     assert set(out) == {"next", "title", "gate", "human", "open"}
 
 

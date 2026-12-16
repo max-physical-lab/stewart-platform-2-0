@@ -61,7 +61,15 @@ def test_a_speed_above_slew_within_accel_is_cut_and_an_accel_spike_faults():
     # clipped to FW_SLEW without faulting, and counted in usb_slewed (15).
     q0 = want.copy()
     q0[0] = -1.5
-    stream(w, ad, lambda s: want + np.where(np.arange(6) == 0, (q0[0] - want[0]) * 0.5 * (1 - math.cos(math.pi * min(s / 0.6, 1.0))), 0.0), 0.65)
+    stream(
+        w,
+        ad,
+        lambda s: (
+            want
+            + np.where(np.arange(6) == 0, (q0[0] - want[0]) * 0.5 * (1 - math.cos(math.pi * min(s / 0.6, 1.0))), 0.0)
+        ),
+        0.65,
+    )
     assert ad.state == "on", ad.status(w.p.t)["fault"]
     n0, slewed0 = len(w.log), ad.count(15)
     stream(w, ad, lambda s: q0 + np.where(np.arange(6) == 0, 0.5 * 80.0 * s * s, 0.0), 0.23)
@@ -94,7 +102,9 @@ def test_a_replayed_frame_does_not_keep_a_silent_host_alive():
     for _ in range(400):  # the same tag again and again, 1.25 ms apart
         ad.rx(w.p.t, stale)
         go(w, 1.25e-3)
-    assert ad.state == "on" and not ad.status(w.p.t)["fault"] and ad.health[-1].quiet is not None  # (0.5 s of it: quiet, holding: no longer a fault, #945)
+    assert (
+        ad.state == "on" and not ad.status(w.p.t)["fault"] and ad.health[-1].quiet is not None
+    )  # (0.5 s of it: quiet, holding: no longer a fault, #945)
     go(w, 6.0)  # the replay goes on for seconds: still no sign of a live host, and still held, never released (#953)
     assert ad.state == "on" and ad.health[-1].quiet[1] == 1
 
@@ -106,7 +116,10 @@ def test_the_envelope_is_the_certified_motion_space():
     hi = float(re.search(r"FW_Q_HI_EVEN \((-?[\d.]+)\)", h).group(1))  # pyright: ignore[reportOptionalMemberAccess]  # a missing match fails the test: the firmware's log line format
     for leg, c in enumerate(crank):
         a, b = (lo, hi) if leg % 2 == 0 else (-hi, -lo)
-        lo_c, hi_c = math.radians(c["min"]), math.radians(c["max"])  # (the firmware's may be wider by rounding, never narrower)
+        lo_c, hi_c = (
+            math.radians(c["min"]),
+            math.radians(c["max"]),
+        )  # (the firmware's may be wider by rounding, never narrower)
         assert 0 <= lo_c - a < 1e-4 and 0 <= b - hi_c < 1e-4, (leg, c, a, b)
 
 
@@ -134,13 +147,19 @@ def test_a_host_stall_of_400_ms_mid_move_is_a_hold_and_the_stream_resumes_by_its
     held = ad.get(2, 0)
     go(w, 0.1)
     assert abs(ad.get(2, 0) - held) < 2e-3  # holding still, not drifting
-    assert ad.health[-1].quiet is not None and ad.health[-1].quiet[1] == 1 and len(ad.health) > n0  # HEALTH says host_quiet now
+    assert (
+        ad.health[-1].quiet is not None and ad.health[-1].quiet[1] == 1 and len(ad.health) > n0
+    )  # HEALTH says host_quiet now
     t0 = w.p.t
     stream(w, ad, lambda s: q_of(w.p.t - t0 + 0.3 + 0.5), 0.5)  # the host is back, 0.5 s further along the same sweep
     assert ad.state == "on" and not ad.status(w.p.t)["fault"]  # resumed, nobody touched it
     q = ad.health[-1].quiet
-    assert q is not None and q[0] == 1 and q[1] == 0 and 400 <= q[2] <= 600  # one episode, now clear, the longest 0.4-0.5 s
-    assert np.abs(ad.get(2, 0) - q_of(w.p.t - t0 + 0.8)[0]) < 0.1  # and it caught up with the host (walked, slew-limited)
+    assert (
+        q is not None and q[0] == 1 and q[1] == 0 and 400 <= q[2] <= 600
+    )  # one episode, now clear, the longest 0.4-0.5 s
+    assert (
+        np.abs(ad.get(2, 0) - q_of(w.p.t - t0 + 0.8)[0]) < 0.1
+    )  # and it caught up with the host (walked, slew-limited)
 
 
 def test_a_host_silent_for_ever_keeps_the_drives_enabled_at_the_pose_they_stand_in():

@@ -13,7 +13,9 @@ from host.tools import hubs
 
 
 def test_the_default_table_path_is_the_one_in_the_repo():
-    assert hubs.ENDPOINTS.is_file(), hubs.ENDPOINTS  # host/tools/hubs.py: parent x3 is the repo root (a parent x2 read host/deploy/)
+    assert hubs.ENDPOINTS.is_file(), (
+        hubs.ENDPOINTS
+    )  # host/tools/hubs.py: parent x3 is the repo root (a parent x2 read host/deploy/)
 
 
 def test_the_table_is_the_sim_and_the_real_hub():
@@ -21,8 +23,14 @@ def test_the_table_is_the_sim_and_the_real_hub():
         ("sim", "http://100.118.39.104:8730/control.html"),
         ("real", "http://100.118.39.104:8731/control.html"),
     ]
-    assert [h["port"] for h in hubs.table()] == [8730, 8731] and hubs.siblings(8730) == [8731] and hubs.siblings(8731) == [8730]
-    assert hubs.siblings(8710) == [] and hubs.siblings(None) == []  # the dev preview and a scratch port are no hub: no siblings
+    assert (
+        [h["port"] for h in hubs.table()] == [8730, 8731]
+        and hubs.siblings(8730) == [8731]
+        and hubs.siblings(8731) == [8730]
+    )
+    assert (
+        hubs.siblings(8710) == [] and hubs.siblings(None) == []
+    )  # the dev preview and a scratch port are no hub: no siblings
 
 
 def _free_port() -> int:
@@ -33,7 +41,9 @@ def _free_port() -> int:
 
 def test_an_answering_hub_says_its_machine_and_a_silent_one_is_down(tmp_path):
     async def deploy(_r):
-        return web.json_response({"machine": {"kind": "emu", "device": None}, "power": {"state": "off"}, "sha": "abc", "uptime_s": 3})
+        return web.json_response(
+            {"machine": {"kind": "emu", "device": None}, "power": {"state": "off"}, "sha": "abc", "uptime_s": 3}
+        )
 
     async def go():
         app = web.Application()

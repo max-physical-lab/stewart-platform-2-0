@@ -35,8 +35,14 @@ def _setup(monkeypatch, which):
         live.spec = SimpleNamespace(kind="emu")
         msg = BALANCE
     elif which == "stream":
-        monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)))
-        monkeypatch.setattr(streamverb, "Stream", type("FakeStream", (), {"label": "stream", "__init__": lambda self, *a: None}))
+        monkeypatch.setattr(
+            streambudget,
+            "stream_filter",
+            lambda rig, rate, since: SimpleNamespace(budget=SimpleNamespace(at=lambda s: 0.0)),
+        )
+        monkeypatch.setattr(
+            streamverb, "Stream", type("FakeStream", (), {"label": "stream", "__init__": lambda self, *a: None})
+        )
         msg = STREAM
     else:
         msg = GO
@@ -74,7 +80,9 @@ def _after_install_hook(live, which, monkeypatch):
 def test_a_stop_at_steady_state_holds_the_driving_mode(monkeypatch, which):
     live, said, msg = _setup(monkeypatch, which)
     admit_and_serve(live, msg, 1)
-    assert not [m for m in said if "why" in m], f"the start was refused: {said}"  # (a refused start leaves a non-Hold fake mode too)
+    assert not [m for m in said if "why" in m], (
+        f"the start was refused: {said}"
+    )  # (a refused start leaves a non-Hold fake mode too)
     assert not isinstance(live.session.host.mode, Hold), "the start installed its drive"
     stop_and_wait(live)
     assert isinstance(live.session.host.mode, Hold), "stopScript held it"

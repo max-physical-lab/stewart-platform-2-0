@@ -165,7 +165,9 @@ def _moved(p: Part, r: np.ndarray, t: np.ndarray, leg: int) -> Part:
     m = np.diag([1.0, -1.0, 1.0]) if flip else np.eye(3)
     rp = r @ m  # proper rotation after the mirror m (m·m = I)
     tr = gp_Trsf()
-    tr.SetValues(rp[0, 0], rp[0, 1], rp[0, 2], t[0], rp[1, 0], rp[1, 1], rp[1, 2], t[1], rp[2, 0], rp[2, 1], rp[2, 2], t[2])
+    tr.SetValues(
+        rp[0, 0], rp[0, 1], rp[0, 2], t[0], rp[1, 0], rp[1, 1], rp[1, 2], t[1], rp[2, 0], rp[2, 1], rp[2, 2], t[2]
+    )
     if flip:
         mirror = gp_Trsf()
         mirror.SetMirror(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 1, 0)))
@@ -234,7 +236,13 @@ def analyze(parts: list[Part]) -> dict:
         raise ValueError(f"expected 2 belt stages, found {len(stages)}")
     if np.linalg.norm(axes["motor_pulley"] - axes["output"]) > FIT_MM:
         raise ValueError("motor pulley and output are not coaxial")
-    return {"role": role, "one": one, "axes": axes, "stages": stages, "ratio": float(np.prod([s["ratio"] for s in stages]))}
+    return {
+        "role": role,
+        "one": one,
+        "axes": axes,
+        "stages": stages,
+        "ratio": float(np.prod([s["ratio"] for s in stages])),
+    }
 
 
 def load(step: Path) -> tuple[list[Part], dict]:

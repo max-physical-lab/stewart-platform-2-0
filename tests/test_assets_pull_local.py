@@ -30,7 +30,10 @@ def test_local_takes_a_fresh_set_this_mac_keeps_with_no_ssh(tmp_path):
     assert none.returncode == 1 and is_stale(b), (none.stdout, none.stderr)
     keep(tmp_path, "this-code", "kept\n")
     took = pull(b, source="local", **env)
-    assert took.returncode == 0 and (b.repo / "web" / "assets" / "motion_space.json").read_text() == "kept\n", (took.stdout, took.stderr)
+    assert took.returncode == 0 and (b.repo / "web" / "assets" / "motion_space.json").read_text() == "kept\n", (
+        took.stdout,
+        took.stderr,
+    )
     assert not (tmp_path / "ssh-calls").exists()
 
 
@@ -55,7 +58,10 @@ def test_local_says_a_crashing_judge_instead_of_calling_every_copy_stale(tmp_pat
     keep(tmp_path, "old-code", "STALE\n")
     Box.write(b.t / "crash.sh", "echo Traceback: boom >&2; exit 2\n")
     all_crash = pull(b, source="local", SP2_ASSETS_JUDGE=f"sh {b.t}/crash.sh", **env)
-    assert all_crash.returncode == 73 and "Traceback: boom" in all_crash.stderr and "not judged" in all_crash.stderr, (all_crash.stdout, all_crash.stderr)
+    assert all_crash.returncode == 73 and "Traceback: boom" in all_crash.stderr and "not judged" in all_crash.stderr, (
+        all_crash.stdout,
+        all_crash.stderr,
+    )
     assert "not fresh" not in all_crash.stdout and is_stale(b) and staged(b) == []
     Box.write(
         b.t / "mixed.sh",
@@ -63,7 +69,10 @@ def test_local_says_a_crashing_judge_instead_of_calling_every_copy_stale(tmp_pat
         'grep -q STALE "$1/motion_space.json" && { echo refused: old build terms >&2; exit 1; }\nexit 0\n',
     )
     mixed = pull(b, source="local", SP2_ASSETS_JUDGE=f"sh {b.t}/mixed.sh", **env)
-    assert mixed.returncode == 1 and "Traceback: boom" in mixed.stderr and "refused: old build terms" in mixed.stderr, (mixed.stdout, mixed.stderr)
+    assert mixed.returncode == 1 and "Traceback: boom" in mixed.stderr and "refused: old build terms" in mixed.stderr, (
+        mixed.stdout,
+        mixed.stderr,
+    )
 
 
 def test_repairable_takes_a_copy_a_repair_would_make_fresh_even_after_a_fresh_search_found_none(tmp_path):
@@ -80,4 +89,7 @@ def test_repairable_takes_a_copy_a_repair_would_make_fresh_even_after_a_fresh_se
     none = pull(b, source="local", SP2_ASSETS_JUDGE=judge, **env)
     assert none.returncode == 1 and is_stale(b), (none.stdout, none.stderr)
     took = pull(b, "--repairable", source="local", SP2_ASSETS_JUDGE=judge, **env)
-    assert took.returncode == 0 and (b.repo / "web" / "assets" / "motion_space.json").read_text() == "LAGGY\n", (took.stdout, took.stderr)
+    assert took.returncode == 0 and (b.repo / "web" / "assets" / "motion_space.json").read_text() == "LAGGY\n", (
+        took.stdout,
+        took.stderr,
+    )

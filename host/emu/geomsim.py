@@ -37,11 +37,17 @@ def load(rig: dict, store: Path | None = None) -> dict | None:
         raise ValueError(f"{src}: no geometry stamp, so the fit is not known to be for this rig (calcli restamp)")
     diff = calgeom.geom_diff(stamp, calgeom.geom_of(rig))
     if diff:
-        raise ValueError(f"{src}: fitted for another rig.json geometry ({'; '.join(diff)}): refit, or restamp if the numbers are checked")
+        raise ValueError(
+            f"{src}: fitted for another rig.json geometry ({'; '.join(diff)}): refit, or restamp if the numbers are checked"
+        )
     lash = geomread.lash(doc)
     if lash is not None and not np.all(lash >= 0):
         raise ValueError(f"{src}: a negative backlash (kin/lash.py offsets assume beta >= 0): refit")
-    return {"legs": geomread.legs(doc), "lash": lash, "source": {"store": str(src), "rev": doc.get("rev"), "at": doc[geomread.FIT].get("at")}}
+    return {
+        "legs": geomread.legs(doc),
+        "lash": lash,
+        "source": {"store": str(src), "rev": doc.get("rev"), "at": doc[geomread.FIT].get("at")},
+    }
 
 
 def load_or_refuse(rig: dict, store: Path | None = None) -> dict | None:
@@ -60,4 +66,13 @@ def sections(ident: dict) -> dict:
     mech = {"legs": np.asarray(ident["legs"], float).tolist(), "names": list(MK.NAMES)}
     if ident.get("lash") is not None:
         mech |= {"lash": np.asarray(ident["lash"], float).tolist(), "lash_band": LA.BAND}
-    return {geomread.MECH: mech, geomread.FIT: {"at": ident["source"].get("at"), "recs": [], "held_out": {}, "cad": {}, "file": ident["source"]["store"]}}
+    return {
+        geomread.MECH: mech,
+        geomread.FIT: {
+            "at": ident["source"].get("at"),
+            "recs": [],
+            "held_out": {},
+            "cad": {},
+            "file": ident["source"]["store"],
+        },
+    }

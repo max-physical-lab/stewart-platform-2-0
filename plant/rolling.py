@@ -37,7 +37,12 @@ W = 100.0  # rad/s: the bristle's natural frequency (W·dt ≤ 0.05); the breaka
 V_STICK = 0.010  # m/s: a ball whose spring went slack below this is stuck again
 TOUCH = 1e-4  # m: the ball's bottom this close to the plate's top (or inside it) rests on it
 PQADR = 6  # HB slot: the plate's free joint's qpos address (plant/impact.py)
-STATE, AX, AY, NH = 12, 13, 14, 15  # hits slots after plant/impact.py's: 0 off the plate, 1 stuck, 2 sliding; the anchor (m)
+STATE, AX, AY, NH = (
+    12,
+    13,
+    14,
+    15,
+)  # hits slots after plant/impact.py's: 0 off the plate, 1 stuck, 2 sliding; the anchor (m)
 FS, FK, KI, NB = 21, 22, 17, 23  # B slots: the breakaway and the kinetic slope (roll/r); KI: plant/impact.py's k
 STUCK, SLIDING = 1.0, 2.0
 

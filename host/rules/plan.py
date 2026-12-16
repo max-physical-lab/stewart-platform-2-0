@@ -37,7 +37,12 @@ import numpy as np
 from hw.servo import RPM
 
 from host.safety.accel import A_PLAN
-from host.rules.planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/rules/planning.py, pure; re-exported here for the platform's callers)
+from host.rules.planning import (
+    Budget,
+    Plan,
+    PlanRig,
+    plan_move,
+)  # (the one planner: host/rules/planning.py, pure; re-exported here for the platform's callers)
 from host.rules.dynamics import Dynamics
 from host.base.rigdata import TORQUE_SHARE
 from host.machine.timing import check_rate, spread

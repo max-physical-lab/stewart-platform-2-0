@@ -12,6 +12,8 @@ def test_vertex_of_a_parabola_is_exact():
     assert parabola_vertex((x - 1.8) ** 2, 2) == pytest.approx(-0.2)
 
 
-@pytest.mark.parametrize("c, i", [([1.0, 2.0, 3.0], 0), ([3.0, 2.0, 1.0], 2), ([1.0, 1.0, 1.0], 1), ([1.0, 2.0, 1.0], 1)])
+@pytest.mark.parametrize(
+    "c, i", [([1.0, 2.0, 3.0], 0), ([3.0, 2.0, 1.0], 2), ([1.0, 1.0, 1.0], 1), ([1.0, 2.0, 1.0], 1)]
+)
 def test_no_vertex_at_an_edge_or_without_a_minimum(c, i):
     assert parabola_vertex(c, i) is None

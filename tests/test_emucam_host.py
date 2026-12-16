@@ -30,7 +30,9 @@ def frames(c: EmuCam, n: int) -> list:
 
 
 def test_rows_become_frames_on_the_host_clock():
-    c, _ = cam_on([ROW.pack(2.0, 2.02, 640.0, 480.0, 70.0), ROW.pack(2.01, 2.03, math.nan, math.nan, math.nan)], now=1.525)
+    c, _ = cam_on(
+        [ROW.pack(2.0, 2.02, 640.0, 480.0, 70.0), ROW.pack(2.01, 2.03, math.nan, math.nan, math.nan)], now=1.525
+    )
     f = frames(c, 2)
     assert len(f) == 2
     assert f[0].t == pytest.approx(1.5) and f[0].ready == pytest.approx(1.52) and f[0].d_px == 70.0

@@ -28,7 +28,9 @@ def _live(plant, mode: str, policy):
 
 
 def test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach(plant):
-    assert realtarget.reach_mm(plant) == pytest.approx(plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM - realtarget.APPROACH_MM)
+    assert realtarget.reach_mm(plant) == pytest.approx(
+        plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM - realtarget.APPROACH_MM
+    )
     assert realtarget.reach_mm(plant) == pytest.approx(105.0)
 
 

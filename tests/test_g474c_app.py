@@ -28,7 +28,10 @@ def app_world(abs0, cal, theta0, clocks):
 
 def test_the_app_over_bytes_boots_enables_and_streams(golden):
     cw, _, seen, digest = run(
-        [(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5, c_world=app_world, wire=True
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")],
+        2.5,
+        c_world=app_world,
+        wire=True,
     )
     assert {"booting", "off", "enabling", "on"} <= seen and cw.snap()["state"] == "off"
     assert cast(AppAdapter, cw.fw).statuses > 1900 and len([e for e in cw.log if e[2] == "f5"]) > 3000
@@ -37,13 +40,21 @@ def test_the_app_over_bytes_boots_enables_and_streams(golden):
 
 def test_estop_and_a_mute_drive_over_bytes(golden):
     _, answers, seen, digest = run(
-        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.8, "power", "release")],
+        [
+            (0.2, "power", "enable"),
+            (0.45, "stream", 1),
+            (1.0, "power", "stop"),
+            (1.3, "power", "enable"),
+            (1.8, "power", "release"),
+        ],
         2.4,
         seed=5,
         c_world=app_world,
         wire=True,
     )
-    assert {"on", "stopped", "off"} <= seen and answers[:3] == [""] * 3  # (the Release at 1.8 s: refused while the legs still move)
+    assert {"on", "stopped", "off"} <= seen and answers[:3] == [
+        ""
+    ] * 3  # (the Release at 1.8 s: refused while the legs still move)
     golden("app_estop", digest)
     _, answers, seen, digest = run(MUTE_RELEASE, 2.0, c_world=app_world, wire=True)
     assert_mute_release(answers, seen)
@@ -60,7 +71,9 @@ def machine(seed=7, legmap=LEGMAP, sign=SIGN, reset=0, hardened=False):
     rng = np.random.default_rng(seed)
     abs0, land = rng.uniform(-0.4, 0.4, 6), rng.uniform(-0.9, 0.5, 6)  # motor rad of encoder offset; crank rad
     ad = AppAdapter(0.0, reset=reset, hardened=hardened)
-    w = (SettingsWorld if hardened else CWorld)(abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=ad, addr=legmap)
+    w = (SettingsWorld if hardened else CWorld)(
+        abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=ad, addr=legmap
+    )
     want = land + np.array(sign) * abs0 / 16  # what the encoders say the crank is
     turns = tuple(int(k) for k in np.floor(want / TURN))
     return w, ad, Calib(legmap, sign, turns, (0.0,) * 6), want
@@ -97,7 +110,9 @@ def test_the_boot_finds_each_crank_from_the_hosts_turn_counts_and_signs():
     ad.config(w.p.t, calib)
     go(w, 1.5)
     assert ad.state == "off"
-    assert np.allclose([ad.get(2, i) for i in range(6)], want, atol=2.5e-5, rtol=0)  # (a 14-bit encoder: 2.4e-5 crank rad a count)
+    assert np.allclose(
+        [ad.get(2, i) for i in range(6)], want, atol=2.5e-5, rtol=0
+    )  # (a 14-bit encoder: 2.4e-5 crank rad a count)
     assert len(set(calib.turns)) > 2
 
 
@@ -173,10 +188,16 @@ def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_i
     assert ad.state == "fault" and "legs [1]: enabled at power-up" in st["fault"] and ad.count(12) == 63
     assert heard(ad).qok == 0x3F & ~(1 << 1)  # leg 1's q is relative to the power-up pose: not a crank angle
     s = heard(ad).status
-    assert np.isnan(s.q[1]) and np.isnan(s.t[1]) and np.isfinite(np.delete(s.q, 1)).all()  # and the wire says so: no pose, not a number
+    assert (
+        np.isnan(s.q[1]) and np.isnan(s.t[1]) and np.isfinite(np.delete(s.q, 1)).all()
+    )  # and the wire says so: no pose, not a number
     sent = [(a, c) for _, a, c in w.sent if a == LEGMAP[1]]
-    assert cast(SettingsWorld, w).writes[1] == 0 and not {0x92, 0x8C, 0x82, 0x83, 0x95, 0x4A} & {c for _, c in sent}  # nothing written to it
-    assert not [e for e in w.log if e[2] == "f5"]  # no F5 to any drive: leg 1's command coordinates are unknown (servo42d-model §5), the others are off
+    assert cast(SettingsWorld, w).writes[1] == 0 and not {0x92, 0x8C, 0x82, 0x83, 0x95, 0x4A} & {
+        c for _, c in sent
+    }  # nothing written to it
+    assert not [
+        e for e in w.log if e[2] == "f5"
+    ]  # no F5 to any drive: leg 1's command coordinates are unknown (servo42d-model §5), the others are off
     assert [e for e in w.log if e[1] == 1 and e[2] == "f7"]  # leg 1 braked to rest where it stands
     assert not ad.power(w.p.t, 0)  # Enable: refused in fault
     assert ad.power(w.p.t, 1)  # Release: taken at once, whatever the pose (#678)
@@ -303,6 +324,9 @@ def test_health_frames_come_at_10_hz_and_their_counts_only_grow():
     assert 18 <= len(h) <= 22, len(h)  # 2 s at 10 Hz
     assert all((b.seq - a.seq) & 0xFFFF == 1 for a, b in pairwise(h))
     for a, b in pairwise(h):
-        assert all(x <= y for x, y in zip(a.asks + a.misses + a.skips + a.slips, b.asks + b.misses + b.skips + b.slips, strict=True))
+        assert all(
+            x <= y
+            for x, y in zip(a.asks + a.misses + a.skips + a.slips, b.asks + b.misses + b.skips + b.slips, strict=True)
+        )
     assert h[-1].asks[0] > 0 and h[-1].bad_crc == 0
     assert h[-1].tec == (0, 37) and h[-1].rec == (0, 5)

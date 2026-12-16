@@ -26,7 +26,10 @@ import cv2
 import numpy as np
 
 from core import durable, paths
-from hwc.ops.jsonlog import configure, event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
+from hwc.ops.jsonlog import (
+    configure,
+    event,
+)  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
 from . import camowner, uvc
 from .avsource import FORMATS
@@ -38,7 +41,10 @@ from .plate import SQUARE, plate_target
 from .stickers import STICKERS
 from .target import Target, detect, detector
 
-BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/ops.json (loopback: other machines reach it through the hub, #1207)
+BIND, PORT = (
+    paths.bind_addr("camd"),
+    paths.port("camd"),
+)  # deploy/ops.json (loopback: other machines reach it through the hub, #1207)
 OUT = paths.board_dir()
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
@@ -49,8 +55,13 @@ DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls furt
 PNG_QUEUE = 16  # saved images waiting for the writer thread (#491): a full queue drops the image (png_dropped), the detector never waits on a PNG
 WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
-SNAP_WAIT_S = 1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
-PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
+SNAP_WAIT_S = (
+    1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
+)
+PROFILES = {
+    "board": dict(fps=30.0),
+    "ball": dict(fps=120.0),
+}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
 _LOG = logging.getLogger("vision.camd")
 DEATH_NONES = 5  # consecutive empty reads before the stream counts as ended
@@ -83,30 +94,49 @@ def gray(img: np.ndarray) -> np.ndarray:
 def _sha() -> str | None:
     """The commit this checkout runs, 12 hex digits: deploy-felix.sh polls /status for the sha it staged (the table's probe). The host's
     /api/deploy reads the same parse: hwc.ops.describe.parse_describe, which source/provenance.py re-exports (tests/test_deploy_info.py)."""
-    from source import provenance  # lazy: importing source installs its recorder, which the daemon does not need at start
+    from source import (
+        provenance,
+    )  # lazy: importing source installs its recorder, which the daemon does not need at start
 
     return provenance.parse_describe(provenance.commit())[0]
 
 
 class Camd:
-    def __init__(self, open_src: Callable[[str], Source], target: Target, max_fps: float = MAX_FPS, profile: str = "board"):
+    def __init__(
+        self, open_src: Callable[[str], Source], target: Target, max_fps: float = MAX_FPS, profile: str = "board"
+    ):
         self.open_src, self.target, self.period, self.profile = open_src, target, 1.0 / max_fps, profile
         self.det = detector(target)  # the board head's detector: used by work only
         self.sdet = detector(STICKERS)  # the plate's stickers (vision/stickers.py, #1030): the head's second detector
-        self.primary, self.probe_due = "board", 0.0  # the target searched every frame, and when the other is next (PROBE_S)
-        self.snap_det, self.snap_lock = detector(target), threading.Lock()  # snap() has its own: never shared with the head
+        self.primary, self.probe_due = (
+            "board",
+            0.0,
+        )  # the target searched every frame, and when the other is next (PROBE_S)
+        self.snap_det, self.snap_lock = (
+            detector(target),
+            threading.Lock(),
+        )  # snap() has its own: never shared with the head
         self.lock = threading.Lock()  # guards everything below that is written by more than one thread
         self.src = open_src(profile)
         self.frame, self.t, self.n, self.t0 = None, 0.0, 0, time.monotonic()
         self.frame_seq, self.frame_cv = 0, threading.Condition(self.lock)  # frames decoded; snap() waits for a new one
-        self.next_due, self.snap_until = 0.0, 0.0  # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
+        self.next_due, self.snap_until = (
+            0.0,
+            0.0,
+        )  # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
         self.rec: dict | None = None
         self.video: Video | None = None
-        self.home: str | None = None  # "board", asked while recording (the last ball subscriber left): taken when the recording ends (#1180)
+        self.home: str | None = (
+            None  # "board", asked while recording (the last ball subscriber left): taken when the recording ends (#1180)
+        )
         self.seq = 0  # the last detection's number (consumers ask for the ones after theirs)
-        self.dets: deque[dict] = deque(maxlen=DET_KEEP)  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px, sids, spx}
+        self.dets: deque[dict] = deque(
+            maxlen=DET_KEEP
+        )  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px, sids, spx}
         self.cv = threading.Condition(self.lock)  # a detection notifies: /detections waits on it
-        self.wake = threading.Event()  # a consumer asked: the next frame is detected, not the one a 1 s timer lets through
+        self.wake = (
+            threading.Event()
+        )  # a consumer asked: the next frame is detected, not the one a 1 s timer lets through
         self.watched = 0.0  # monotonic: a consumer asked until then (frames are detected at max_fps, not 1/s)
         self.dead: str | None = None
         self.exit = 0  # the process exit code once the camera died (EXIT_DEAD), else 0
@@ -114,7 +144,9 @@ class Camd:
         self.gen = 0  # the camera generation: a closed source's thread must not kill the new one
         self.taps: list[TapSource] = []
         self.png_q: queue.Queue = queue.Queue(maxsize=PNG_QUEUE)  # (path, image) for the writer thread
-        self.png_dropped = self.png_failed = 0  # saved images dropped (queue full) and not written (the writer's error); guarded by lock
+        self.png_dropped = self.png_failed = (
+            0  # saved images dropped (queue full) and not written (the writer's error); guarded by lock
+        )
         threading.Thread(target=self._png_writer, daemon=True, name="png").start()
         self.board_tap = self.tap()
         self._start_grab()
@@ -140,7 +172,12 @@ class Camd:
         use), a wake or a snap asks, or a stream tap reads every frame. Plain attribute reads only: the source calls this with its
         lock held, and that lock must never be taken under this one (#491)."""
         now = time.monotonic()
-        return now + self.period >= self.next_due or self.wake.is_set() or now < self.snap_until or any(t is not self.board_tap for t in self.taps)
+        return (
+            now + self.period >= self.next_due
+            or self.wake.is_set()
+            or now < self.snap_until
+            or any(t is not self.board_tap for t in self.taps)
+        )
 
     def _grab(self, src: Source, gen: int) -> None:
         nones = 0
@@ -182,11 +219,15 @@ class Camd:
         due = last = -math.inf
         while (g := tap.read()) is not None:
             now = time.monotonic()
-            if self.wake.is_set():  # asked since the last frame: the 1 s idle wait ends, the rate's spacing holds (a consumer that
+            if (
+                self.wake.is_set()
+            ):  # asked since the last frame: the 1 s idle wait ends, the rate's spacing holds (a consumer that
                 self.wake.clear()  # asks without pause made every frame detected, 25/s at 15 asked, 11-30: the CPU budget gone)
                 due = min(due, last + self.period)
                 self.next_due = due
-            if now < due or g.image is None:  # (not decoded: it came while nothing was due; the grab thread decodes from `due` on)
+            if (
+                now < due or g.image is None
+            ):  # (not decoded: it came while nothing was due; the grab thread decodes from `due` on)
                 continue
             with self.lock:
                 busy = self.rec is not None or now < self.watched
@@ -198,14 +239,26 @@ class Camd:
                 with self.cv:
                     self.seq += 1
                     wall = time.time() - (time.monotonic() - g.t_recv)
-                    self.dets.append({"seq": self.seq, "mono": g.t_recv, "wall": wall, "ids": ids, "px": px, "sids": sids, "spx": spx})
+                    self.dets.append(
+                        {
+                            "seq": self.seq,
+                            "mono": g.t_recv,
+                            "wall": wall,
+                            "ids": ids,
+                            "px": px,
+                            "sids": sids,
+                            "spx": spx,
+                        }
+                    )
                     self.cv.notify_all()
                 self.log_frame(img, g.t_recv, ids, px, sids, spx)
             except Exception:  # noqa: BLE001 a detector exception is counted; the head carries on
                 with self.lock:
                     self.errors += 1
 
-    def targets(self, img: np.ndarray, now: float) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
+    def targets(
+        self, img: np.ndarray, now: float
+    ) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
         """((ids, px) of the board, (ids, px) of the stickers, ids 4·m + c) in one frame: the primary target's, and the other's when its probe is due
         (else none). The board is the primary whenever it shows SEEN corners, the stickers when they do and it does not."""
         none = (np.zeros(0, int), np.zeros((0, 2)))
@@ -366,18 +419,24 @@ class Camd:
                 "camera": "dead" if self.dead else "ok",
                 "error": self.dead,
                 "profile": self.profile,
-                "camera_params": self.src.info.get("uvc"),  # what the camera answered to the exposure/gain camd set (vision/uvc.py); None: its own auto
+                "camera_params": self.src.info.get(
+                    "uvc"
+                ),  # what the camera answered to the exposure/gain camd set (vision/uvc.py); None: its own auto
                 "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1),
                 "frames": self.n,
                 "corners": corners,
-                "of": int(self.target.usable().sum()),  # the corners that are printed (a plate board prints 137 of its 289)
+                "of": int(
+                    self.target.usable().sum()
+                ),  # the corners that are printed (a plate board prints 137 of its 289)
                 "errors": self.errors,
                 "png_dropped": self.png_dropped,
                 "png_failed": self.png_failed,
                 "detections": self.seq,
                 "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},
                 "subscribers": sum(t is not self.board_tap for t in self.taps),
-                "video": {"name": self.video.dir.name, "frames": self.video.frames} if self.video and self.video.running() else None,
+                "video": {"name": self.video.dir.name, "frames": self.video.frames}
+                if self.video and self.video.running()
+                else None,
                 "sha": sha,
                 "wrong_release": paths.wrong_release(),  # (read each time: a deploy moves the link under a running camd)
             }
@@ -426,7 +485,9 @@ class Camd:
         with self.lock:
             if self.dead:
                 raise Unavailable(self.dead)
-            self.snap_until = time.monotonic() + SNAP_WAIT_S  # the frames that come now are decoded: the next one is the snap's
+            self.snap_until = (
+                time.monotonic() + SNAP_WAIT_S
+            )  # the frames that come now are decoded: the next one is the snap's
             seq = self.frame_seq
             self.frame_cv.wait_for(lambda: self.frame_seq != seq or self.dead, SNAP_WAIT_S)
             if self.dead:
@@ -447,7 +508,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="The board camera's daemon (vision/camd.py).")
     ap.add_argument("--bind", default=BIND)
     ap.add_argument("--port", type=int, default=PORT)
-    ap.add_argument("--exposure-ms", type=float, default=None, help="manual exposure (still frames tolerate auto); macOS: uvc-util (vision/uvc.py)")
+    ap.add_argument(
+        "--exposure-ms",
+        type=float,
+        default=None,
+        help="manual exposure (still frames tolerate auto); macOS: uvc-util (vision/uvc.py)",
+    )
     ap.add_argument("--gain", type=float, default=None, help="manual gain in the camera's units (macOS, uvc-util only)")
     ap.add_argument("--square", type=float, default=SQUARE, help="the print's measured square, mm")
     ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
@@ -456,7 +522,9 @@ def main() -> None:
     ap.add_argument(
         "--capture",
         default=CV2,
-        help="cv2 | av:<format> (" + ", ".join(FORMATS) + "): how frames are captured (#550's experiment: vision/avprobe.py measures them)",
+        help="cv2 | av:<format> ("
+        + ", ".join(FORMATS)
+        + "): how frames are captured (#550's experiment: vision/avprobe.py measures them)",
     )
     a = ap.parse_args()
     if a.capture != CV2 and not (a.capture.startswith(AV) and a.capture.removeprefix(AV) in FORMATS):
@@ -466,12 +534,17 @@ def main() -> None:
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
     camd = wait_for_camera(
         lambda: Camd(
-            lambda p: uvc.open_source(functools.partial(open_camera_quiet, capture=a.capture), a.exposure_ms, a.gain, rates[p]),
+            lambda p: uvc.open_source(
+                functools.partial(open_camera_quiet, capture=a.capture), a.exposure_ms, a.gain, rates[p]
+            ),
             plate_target(a.square),
             a.max_fps,
         )
     )
-    print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
+    print(
+        f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status",
+        flush=True,
+    )
 
     if why := paths.wrong_release():
         event(_LOG, logging.ERROR, "wrong_release", why)

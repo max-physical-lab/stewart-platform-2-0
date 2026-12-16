@@ -11,7 +11,9 @@ from core.angle import DEG
 from core.units import G_MM
 
 K_BALL, PIVOT = 0.4, (0.0, 0.0, 60.0)
-RATE = G_MM / (1 + K_BALL) * 66.0 * DEG  # mm/s³: a rate bound to shape the law with (a bound law takes its own from the crank)
+RATE = (
+    G_MM / (1 + K_BALL) * 66.0 * DEG
+)  # mm/s³: a rate bound to shape the law with (a bound law takes its own from the crank)
 # ticks: regular, skipped, catch-up, and stalls longer than the shaper's 1/ω
 TICKS, SHARE = [0.0012, 0.0013, 0.0025, 0.00025, 0.03, 0.12], [0.44, 0.44, 0.05, 0.05, 0.015, 0.005]
 
@@ -46,7 +48,12 @@ def adversarial(cone: float, seed: int) -> tuple[Balancer, NDArray[np.float64], 
         if t >= frame:
             frame = t + 1 / 120
             ok = rng.random() > 0.03
-            est = {"ok": ok, "pos": rng.uniform(-100, 100, 2), "vel": rng.uniform(-800, 800, 2), "bias": rng.uniform(-600, 600, 2)}
+            est = {
+                "ok": ok,
+                "pos": rng.uniform(-100, 100, 2),
+                "vel": rng.uniform(-800, 800, 2),
+                "bias": rng.uniform(-600, 600, 2),
+            }
             if rng.random() < 0.02:
                 law.set_target(rng.uniform(-70, 70, 2))
         law(t, est)
@@ -61,7 +68,9 @@ def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(cone: fl
         law, ts, a = adversarial(cone, seed)
         dt = np.diff(ts)
         v = np.diff(a, axis=0) / dt[:, None]
-        acc = np.linalg.norm(np.diff(v, axis=0), axis=1) / ((dt[1:] + dt[:-1]) / 2)  # as host/safety/accel.py guard_reading
+        acc = np.linalg.norm(np.diff(v, axis=0), axis=1) / (
+            (dt[1:] + dt[:-1]) / 2
+        )  # as host/safety/accel.py guard_reading
         regular = (dt[1:] <= 1 / law.omega) & (dt[:-1] <= 1 / law.omega)
         assert np.linalg.norm(a, axis=1).max() <= law.a_cap * (1 + 1e-12)
         assert np.linalg.norm(v, axis=1).max() <= law.w_cap * (1 + 1e-9)
@@ -75,7 +84,9 @@ def test_whatever_the_estimate_does_the_command_stays_within_its_bounds(cone: fl
     [(0.0, 0.0, 120.0, 5.0), (0.0, 200.0, 120.0, 0.0), (40.0, 200.0, 120.0, 5.0), (0.0, 0.0, 0.0, 0.0)],
     ids=["a free ball, level plate: chased", "held under a lean: left", "rolling: chased", "no lean asked: left"],
 )
-def test_the_rest_zone_takes_the_error_only_from_a_ball_friction_holds(speed: float, lean: float, rest_lean: float, off: float) -> None:
+def test_the_rest_zone_takes_the_error_only_from_a_ball_friction_holds(
+    speed: float, lean: float, rest_lean: float, off: float
+) -> None:
     spec = ControlSpec(rest=8.0, rest_lean=rest_lean)
     e = at_rest(np.array([5.0, 0.0]), np.array([speed, 0.0]), np.array([0.0, lean]), spec)
     assert np.hypot(*e) == pytest.approx(off)

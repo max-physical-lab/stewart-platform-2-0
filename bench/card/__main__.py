@@ -43,9 +43,18 @@ def parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("measure")
     m.add_argument("tape", nargs="+")
-    m.add_argument("--radius", type=float, required=True, help="the ball's radius, mm (as bench.ballrun's --ball: it places the ball on the plate)")
+    m.add_argument(
+        "--radius",
+        type=float,
+        required=True,
+        help="the ball's radius, mm (as bench.ballrun's --ball: it places the ball on the plate)",
+    )
     m.add_argument("--source", default="real", choices=["real", "sim"])
-    m.add_argument("--group", default="", help="the ball group of these tapes (a name for the ball: the tape does not keep the identified ball, #1000)")
+    m.add_argument(
+        "--group",
+        default="",
+        help="the ball group of these tapes (a name for the ball: the tape does not keep the identified ball, #1000)",
+    )
     m.add_argument("--variant", default="", help="default: the tape's own `ctl`")
     m.add_argument(
         "--swap-mm",
@@ -65,9 +74,15 @@ def parser() -> argparse.ArgumentParser:
         metavar="A,B",
         help="two variants that are one config (an A/A pair; the same recorded ctl under two names is found alone)",
     )
-    r.add_argument("--group", default="", help="read every record as this ball group (pool balls the files name apart: the random balls of one bench)")
+    r.add_argument(
+        "--group",
+        default="",
+        help="read every record as this ball group (pool balls the files name apart: the random balls of one bench)",
+    )
     r.add_argument("-o", "--out", type=Path)
-    pl = sub.add_parser("plan", help="trials per arm that separate a difference, from the per-trial spread the files show")
+    pl = sub.add_parser(
+        "plan", help="trials per arm that separate a difference, from the per-trial spread the files show"
+    )
     pl.add_argument("rows", nargs="+", type=Path)
     pl.add_argument("--axis", required=True)
     pl.add_argument("--delta", type=float, required=True, help="the difference to tell, in the axis's unit")
@@ -93,7 +108,9 @@ def run_report(a: argparse.Namespace, card: dict[str, Any]) -> None:
     names = [x for x in a.axes.split(",") if x] or None
     print(report(card, names, same))
     if a.out:
-        checks = {g: {s: {"aa": aa_check(c, same), "front": front(c, names)} for s, c in by.items()} for g, by in card.items()}
+        checks = {
+            g: {s: {"aa": aa_check(c, same), "front": front(c, names)} for s, c in by.items()} for g, by in card.items()
+        }
         across_all = {s: across(card, s, names) for s in {s for by in card.values() for s in by}}
         a.out.write_text(json.dumps({"card": card, "checks": checks, "across": across_all}, indent=1) + "\n")
 

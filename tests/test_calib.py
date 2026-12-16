@@ -35,7 +35,9 @@ def test_a_good_calibration_validates_and_round_trips_through_a_file(tmp_path):
 
 def test_the_working_current_defaults_to_3000_travels_in_the_config_and_changes_its_crc(tmp_path):
     c = calmodel.validate(GOOD)
-    assert c.current_ma == (3000,) * 6 and c.config().current == (3000,) * 6  # (a file without it: what the drives' flash holds)
+    assert (
+        c.current_ma == (3000,) * 6 and c.config().current == (3000,) * 6
+    )  # (a file without it: what the drives' flash holds)
     low = calmodel.validate({**GOOD, "current_ma": [1000, 1000, 1000, 500, 100, 3000]})
     assert low.config().current == (1000, 1000, 1000, 500, 100, 3000) and low.config().crc != c.config().crc
     assert calib.load(seed_cal(low, tmp_path / "c.json")) == low  # (written out and read back)
@@ -108,7 +110,11 @@ def test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_th
 
 def test_the_server_command_line_keeps_its_positional_port_and_addr(capsys):
     assert machsel.server_cli([])[:3] == (8710, "127.0.0.1", machsel.MachineSpec("emu"))
-    assert machsel.server_cli(["9000", "100.1.2.3", "--machine", "emu"])[:3] == (9000, "100.1.2.3", machsel.MachineSpec("emu"))
+    assert machsel.server_cli(["9000", "100.1.2.3", "--machine", "emu"])[:3] == (
+        9000,
+        "100.1.2.3",
+        machsel.MachineSpec("emu"),
+    )
     with pytest.raises(SystemExit):
         machsel.server_cli(["--machine", "real"])
     assert "needs the device" in capsys.readouterr().err
@@ -144,28 +150,38 @@ def test_replace_keeps_rev_until_store_write(tmp_path):
 
 def test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string():
     assert calmodel.validate({**GOOD, "meta": {"fw": "0xDEADBEEF"}}).expected_fw == 0xDEADBEEF
-    assert calmodel.validate({**GOOD, "meta": {"fw": 5}}).expected_fw == 5 and calmodel.validate(GOOD).expected_fw is None
+    assert (
+        calmodel.validate({**GOOD, "meta": {"fw": 5}}).expected_fw == 5 and calmodel.validate(GOOD).expected_fw is None
+    )
     for bad in ("zzz", -1, 2**32, True, 1.5):
         with pytest.raises(calmodel.CalibrationError, match="meta.fw"):
             calmodel.validate({**GOOD, "meta": {"fw": bad}})
 
 
 def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
-    assert machsel.server_cli(["--machine", "emu", "--scale", "0.5", "--log", "x.jsonl", "--ball", "tennis", "--booted", "--camera", "emu"]) == (
+    assert machsel.server_cli(
+        ["--machine", "emu", "--scale", "0.5", "--log", "x.jsonl", "--ball", "tennis", "--booted", "--camera", "emu"]
+    ) == (
         8710,
         "127.0.0.1",
         machsel.MachineSpec("emu"),
         Opening(0.5, "x.jsonl", "tennis", True, "emu"),
     )
     assert machsel.server_cli([])[3] == Opening() == machsel.server_cli(["--machine", "emu"])[3]
-    assert machsel.server_cli([])[3].stage_max is None  # (a deploy opens no stage unless told: modegate's stage_max refusal)
+    assert (
+        machsel.server_cli([])[3].stage_max is None
+    )  # (a deploy opens no stage unless told: modegate's stage_max refusal)
     assert machsel.server_cli(["--stage-max", "S2"])[3] == Opening(stage_max="S2")
     with pytest.raises(SystemExit):
         machsel.server_cli(["--stage-max", "S9"])  # (a stage the ladder does not have)
-    assert machsel.server_cli(["--powered"])[3] == Opening(powered=True)  # (the emulator's supply on from its launch: the browser checks start so)
+    assert machsel.server_cli(["--powered"])[3] == Opening(
+        powered=True
+    )  # (the emulator's supply on from its launch: the browser checks start so)
     with pytest.raises(SystemExit):
         machsel.server_cli(["--machine", "real:/dev/x", "--powered"])  # (a real supply is switched by `power motor on`)
-    assert machsel.server_cli(["--machine", "real:/dev/x", "--ball", "tennis"])[3].ball == "tennis"  # (a real ball is what lies on the plate)
+    assert (
+        machsel.server_cli(["--machine", "real:/dev/x", "--ball", "tennis"])[3].ball == "tennis"
+    )  # (a real ball is what lies on the plate)
 
 
 def test_turn_single_source():
@@ -176,7 +192,9 @@ def test_turn_single_source():
     for d in ("host", "ident", "vision", "tests"):
         for f in sorted((root / d).rglob("*.py")):
             for node in ast.parse(f.read_text(encoding="utf-8")).body:
-                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TURN" for t in node.targets):
+                if isinstance(node, ast.Assign) and any(
+                    isinstance(t, ast.Name) and t.id == "TURN" for t in node.targets
+                ):
                     defs.append(f.relative_to(root).as_posix())
     assert defs == ["host/link/calmodel.py"]
     assert calmodel.TURN == pytest.approx(2 * math.pi / rig_of()["gearbox"]["ratio"])

@@ -79,8 +79,12 @@ def main() -> None:
     space = json.loads((ASSETS / "motion_space.json").read_text())
     from space.signature import assets_signature
 
-    if (now := assets_signature(ASSETS)) != space["signature"]:  # a stale file would be written into the model as current
-        raise SystemExit(f"motion_space.json ({space['signature']}) is not the motion space the assets define now ({now}): run python -m space space first")
+    if (now := assets_signature(ASSETS)) != space[
+        "signature"
+    ]:  # a stale file would be written into the model as current
+        raise SystemExit(
+            f"motion_space.json ({space['signature']}) is not the motion space the assets define now ({now}): run python -m space space first"
+        )
     tmp = path.with_name("stewart.constrained.xml")  # same directory: meshdir resolves
     tmp.write_text(constrain(path.read_text(), limits, space))  # a candidate: checked before it replaces anything
     try:

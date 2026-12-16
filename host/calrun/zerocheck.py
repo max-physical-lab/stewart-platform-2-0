@@ -135,7 +135,9 @@ def run(vc) -> dict:
     not the re-zero's pose, within threshold()). Trusted only when both pass (`_mark`). Without a camera still the zeros stay doubted. Never raises."""
     s = vc.live.session
     store = calreads.store(s)
-    before = s.machine.zeros_unverified  # (the refusal this check may clear: one set after this, the slip guard's, is not it)
+    before = (
+        s.machine.zeros_unverified
+    )  # (the refusal this check may clear: one set after this, the slip guard's, is not it)
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
@@ -144,22 +146,44 @@ def run(vc) -> dict:
     except ValueError as err:
         if vc.stopping():
             return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
-        return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: no camera still ({err}): the zeros stay doubted until a camera still verifies them"}
+        return {
+            "ok": False,
+            "rev": z.get("rev"),
+            "msg": f"zero check: no camera still ({err}): the zeros stay doubted until a camera still verifies them",
+        }
     e = np.asarray(row["e_deg"], float)
     if refused := _camera_refusal(e, z):
         return refused
     why = _accuracy_refusal(row, z, e)
-    if s.machine.zeros_unverified != before:  # the slip guard refused the zeros while the still was taken: its refusal stands, nothing written
+    if (
+        s.machine.zeros_unverified != before
+    ):  # the slip guard refused the zeros while the still was taken: its refusal stands, nothing written
         return {"ok": False, "rev": z.get("rev"), "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
     if why is not None:  # safe, not verified: the zeros stay doubted (nothing written)
-        return {"ok": False, "rev": z.get("rev"), "e_deg": [round(float(x), 3) for x in e], "accurate": False, "msg": f"zeros not verified: {why}"}
+        return {
+            "ok": False,
+            "rev": z.get("rev"),
+            "e_deg": [round(float(x), 3) for x in e],
+            "accurate": False,
+            "msg": f"zeros not verified: {why}",
+        }
     try:
         adopt_rev(s, _mark(store, z))
-    except Conflict as err:  # (a newer re-zero, or the slip guard, changed the zeros since this still: the next check reads them)
+    except (
+        Conflict
+    ) as err:  # (a newer re-zero, or the slip guard, changed the zeros since this still: the next check reads them)
         return {"ok": False, "rev": z.get("rev"), "msg": f"the zeros changed since this check: {err}"}
-    if not vc.slip.clear_if(s.machine, before):  # the slip guard refused the zeros while this check ran: its refusal stands
+    if not vc.slip.clear_if(
+        s.machine, before
+    ):  # the slip guard refused the zeros while this check ran: its refusal stands
         return {"ok": False, "rev": z.get("rev"), "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
-    return {"ok": True, "rev": z.get("rev"), "e_deg": [round(float(x), 3) for x in e], "accurate": True, "msg": "zeros verified against the camera"}
+    return {
+        "ok": True,
+        "rev": z.get("rev"),
+        "e_deg": [round(float(x), 3) for x in e],
+        "accurate": True,
+        "msg": "zeros verified against the camera",
+    }
 
 
 def _camera_refusal(e, z: dict) -> dict | None:
@@ -185,7 +209,9 @@ def _plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
     from kin.crank import CrankIK  # lazy: numba
 
     try:
-        return CrankIK(rig_of()).forward(np.radians(np.asarray(row["read_deg"], float) + np.asarray(e, float)), guess=home_pose()), None
+        return CrankIK(rig_of()).forward(
+            np.radians(np.asarray(row["read_deg"], float) + np.asarray(e, float)), guess=home_pose()
+        ), None
     except ValueError as err:
         return None, str(err)
 
@@ -248,4 +274,6 @@ def _mark(store: CalStore, z: dict) -> dict:
             raise Conflict(f"the file's zeros changed since the check began (rev {rev})", "zeros")
         doc["zeros"] = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=int(doc.get("rev", 0)) + 1).to_doc()
 
-    return store.update(ACTOR, f"zeros rev {rev} verified by a still", fn, origin=origin_of("zerocheck", verb="zero.check"))
+    return store.update(
+        ACTOR, f"zeros rev {rev} verified by a still", fn, origin=origin_of("zerocheck", verb="zero.check")
+    )

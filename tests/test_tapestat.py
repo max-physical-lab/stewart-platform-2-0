@@ -20,10 +20,24 @@ GOLDEN = {
     "n": 2031,
     "peak": 96.37609372268753,
     "delay_ms": 12.599999999999994,
-    "delay_leg_ms": [12.299999999999992, 12.499999999999996, 12.899999999999995, 12.399999999999991, 12.399999999999991, 13.099999999999994],
+    "delay_leg_ms": [
+        12.299999999999992,
+        12.499999999999996,
+        12.899999999999995,
+        12.399999999999991,
+        12.399999999999991,
+        13.099999999999994,
+    ],
     "delay_legs": [0, 1, 2, 3, 4, 5],
     "rms": 0.12881291452451724,
-    "rms_leg": [0.11316024845347297, 0.1436213450678144, 0.12039386486496223, 0.14274583854746434, 0.11727026806633173, 0.13229095285987186],
+    "rms_leg": [
+        0.11316024845347297,
+        0.1436213450678144,
+        0.12039386486496223,
+        0.14274583854746434,
+        0.11727026806633173,
+        0.13229095285987186,
+    ],
     "max": 0.7497713709678422,
     "bias": 0.048290843148161545,
 }
@@ -43,13 +57,23 @@ def _run_ticks(n: int, dt: float = tape.REPLAY_DT, traj=None) -> list[dict]:
     """A running ramp of n ticks: prog k*dt, command the trajectory (default: a 10 deg/s ramp on every leg)."""
     th = np.array([[16 + 10 * k * dt] * 6 for k in range(n)]) if traj is None else traj
     return [
-        {"kind": "tick", "t": 1.0 + k * dt, "phase": "running", "prog": k * dt, "theta_cmd": th[k].tolist(), "theta_read": th[k].tolist()} for k in range(n)
+        {
+            "kind": "tick",
+            "t": 1.0 + k * dt,
+            "phase": "running",
+            "prog": k * dt,
+            "theta_cmd": th[k].tolist(),
+            "theta_read": th[k].tolist(),
+        }
+        for k in range(n)
     ]
 
 
 def test_runstat_is_tapestat():
     assert runstat.stat is tapestat.stat and runstat.MIN_PEAK == tapestat.MIN_PEAK
-    assert tapestat.MIN_PEAK == pytest.approx(360.0 / 2**18 / 1e-4)  # one encoder count per fine step: 13.7 deg/s, derived
+    assert tapestat.MIN_PEAK == pytest.approx(
+        360.0 / 2**18 / 1e-4
+    )  # one encoder count per fine step: 13.7 deg/s, derived
     assert runstat.MAX_DELAY == tapestat.MAX_DELAY == 0.060
 
 
@@ -61,7 +85,9 @@ def test_min_peak_is_a_parameter_with_the_old_default():
     t = [k * 1e-3 for k in range(100)]
     cmd = [[0.001 * k] * 6 for k in range(100)]  # 1 deg/s
     assert tapestat.stat(t, cmd, cmd)["slow"] is True
-    assert tapestat.stat(t, cmd, cmd, min_peak=0.5, min_leg=0.0)["slow"] is False  # the run gate; the per-leg gate is its own test
+    assert (
+        tapestat.stat(t, cmd, cmd, min_peak=0.5, min_leg=0.0)["slow"] is False
+    )  # the run gate; the per-leg gate is its own test
 
 
 def test_gap_table_is_unchanged():
@@ -95,7 +121,9 @@ def test_replay_label_is_hash_of_sent_bytes_with_root():
     assert tapestat.identity(original) == {"cmd_sha1": "b" * 40, "cmd_root": "b" * 40}  # no replay_of: its own root
     replay_of_it = _rec(_run_ticks(40), header={"replay_of": "b" * 40})
     body = request(replay_of_it, 600.0)
-    assert body["cmd_sha1"] == tape.command_hash(body["traj"]) and body["dt"] == tape.REPLAY_DT  # the label: the bytes sent
+    assert (
+        body["cmd_sha1"] == tape.command_hash(body["traj"]) and body["dt"] == tape.REPLAY_DT
+    )  # the label: the bytes sent
     assert body["replay_of"] == "b" * 40  # the lineage: the original's root, through the replay
     twice = _rec(_run_ticks(40), header={"replay_of": "b" * 40, "cmd_sha1": "c" * 40})
     assert tapestat.identity(twice)["cmd_root"] == "b" * 40  # a replay keeps the root it came from
@@ -115,11 +143,18 @@ def test_lossy_none_for_tape0_true_for_dropped():
     assert tapestat.lossy(_rec([], end={"dropped": 0})) is False
     assert tapestat.lossy(_rec([], end={"dropped": 2})) is True
     assert tapestat.lossy(_rec([], end={"dropped": 0, "write_error": "OSError()"})) is True
-    assert gap.drop_notes([_rec([], end={"dropped": 2}, path="x.jsonl")]) == ["NOTE: x: lossy (lines dropped or a write failed: its stat may be off)"]
+    assert gap.drop_notes([_rec([], end={"dropped": 2}, path="x.jsonl")]) == [
+        "NOTE: x: lossy (lines dropped or a write failed: its stat may be off)"
+    ]
 
 
 def test_ledger_appends_each_run_once(tmp_path):
-    rec = _rec(_run_ticks(40), header={"cmd_sha1": "e" * 40, "wall": 1.0, "machine": "emu"}, end={"dropped": 0}, path="r1.jsonl")
+    rec = _rec(
+        _run_ticks(40),
+        header={"cmd_sha1": "e" * 40, "wall": 1.0, "machine": "emu"},
+        end={"dropped": 0},
+        path="r1.jsonl",
+    )
     row = tapestat.ledger_row(rec, {"slow": True, "n": 40})
     assert row["run"] == "r1" and row["cmd_root"] == "e" * 40 and row["lossy"] is False and row["machine"] == "emu"
     led = str(tmp_path / "led.jsonl")

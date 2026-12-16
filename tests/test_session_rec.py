@@ -31,7 +31,9 @@ def test_the_length_limit_is_what_the_memory_holds():
     from host.served.realrecord import EVENTS_MAX
     from host.tapes.runlog import Recorder, SentLog
 
-    host = SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0))
+    host = SimpleNamespace(
+        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0)
+    )
     Recorder().attach(host, cast(Any, SimpleNamespace()))
     n, sent = 5000, SentLog()
     status = SimpleNamespace(t=np.zeros(6), q=np.zeros(6))
@@ -47,8 +49,13 @@ def test_the_length_limit_is_what_the_memory_holds():
     assert realsessionrec.MAX_S * HOST_HZ * per_tick + EVENTS_MAX * event < 150e6, per_tick
     # the constants the limits are derived from (realrecord.tap_limit_s: the session recording's MAX_S and a routine run's ROUTINE_MAX_S) bound what is
     # measured: TICK_BYTES is a bound (the tap now costs less; the routine length limit is the user's to move, not this test's)
-    assert realrecord.TICK_BYTES >= per_tick and realrecord.EVENT_BYTES >= event and realrecord.EVENT_BYTES <= 1.5 * event
-    assert realsessionrec.MAX_S * HOST_HZ * realrecord.TICK_BYTES + EVENTS_MAX * realrecord.EVENT_BYTES <= realrecord.TAP_BUDGET
+    assert (
+        realrecord.TICK_BYTES >= per_tick and realrecord.EVENT_BYTES >= event and realrecord.EVENT_BYTES <= 1.5 * event
+    )
+    assert (
+        realsessionrec.MAX_S * HOST_HZ * realrecord.TICK_BYTES + EVENTS_MAX * realrecord.EVENT_BYTES
+        <= realrecord.TAP_BUDGET
+    )
 
 
 @pytest.mark.usefixtures("patient_emulator")
@@ -78,14 +85,25 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                 doc = hwcrun.read(tmp_path / "runs" / "s1.json", robotjson.robot_of(realrecord_rig()))
                 assert doc["meta"]["kind"] == "session"
                 kinds = [e["kind"] for e in doc["meta"]["events"]]
-                assert kinds[0] == "rec_start" and kinds[-1] == "rec_end" and "script" in kinds  # the run between them is in the log
+                assert (
+                    kinds[0] == "rec_start" and kinds[-1] == "rec_end" and "script" in kinds
+                )  # the run between them is in the log
                 # (between the recording's start and the run's end: an event can land a millisecond before the first tick, after rec_start)
-                assert all(doc["meta"]["events"][0]["t"] <= e["t"] <= doc["t"][-1] + 1 for e in doc["meta"]["events"][1:-1])
+                assert all(
+                    doc["meta"]["events"][0]["t"] <= e["t"] <= doc["t"][-1] + 1 for e in doc["meta"]["events"][1:-1]
+                )
                 rec = tape.read(str(tmp_path / "tapes" / "s1.tape.mcap"))
-                assert rec.header["run_kind"] == "session" and (rec.end or {})["log_events"] == len(doc["meta"]["events"])
+                assert rec.header["run_kind"] == "session" and (rec.end or {})["log_events"] == len(
+                    doc["meta"]["events"]
+                )
                 assert live.recs.session_rec is None and live.session.log.observer is None  # the tap is gone
                 (m,) = runbundle.listing()  # the bundle's manifest, written beside the tape by the export
-                assert m["name"] == "s1" and m["kind"] == "session" and m["ended"] == "ended" and m["events"] == len(doc["meta"]["events"])
+                assert (
+                    m["name"] == "s1"
+                    and m["kind"] == "session"
+                    and m["ended"] == "ended"
+                    and m["events"] == len(doc["meta"]["events"])
+                )
                 assert m["tape"]["sha256"] == doc["meta"]["tape"]["sha256"] and not m.get("legacy")
             finally:
                 await off_loop(cl.close)
@@ -101,10 +119,20 @@ def test_the_catalogue_lists_a_bundle_and_a_legacy_run_and_a_delete_moves_to_the
     (runs / "old.json").write_text("{}")  # a run recorded before the manifest: listed from its files
     (runs / "new.json").write_text("{}")
     (tapes / "new.tape.jsonl.gz").write_bytes(b"x")
-    doc = {"name": "new", "label": "L", "t": [0.0, 2.5], "meta": {"kind": "session", "machine": "emu", "ended": "stopped", "events": [{}, {}]}}
+    doc = {
+        "name": "new",
+        "label": "L",
+        "t": [0.0, 2.5],
+        "meta": {"kind": "session", "machine": "emu", "ended": "stopped", "events": [{}, {}]},
+    }
     runbundle.write_manifest(tapes / "new.tape.jsonl.gz", runs / "new.json", doc, {"ticks": 9})
     got = {e["name"]: e for e in runbundle.listing()}
-    assert got["new"]["duration_s"] == 2.5 and got["new"]["events"] == 2 and got["new"]["ticks"] == 9 and got["new"]["tape_present"]
+    assert (
+        got["new"]["duration_s"] == 2.5
+        and got["new"]["events"] == 2
+        and got["new"]["ticks"] == 9
+        and got["new"]["tape_present"]
+    )
     assert got["old"]["legacy"] and got["old"]["tape_present"] is False and got["old"]["duration_s"] is None
     assert sorted(runbundle.trash("new")) == ["new.json", "new.manifest.json", "new.tape.jsonl.gz"]
     assert [e["name"] for e in runbundle.listing()] == ["old"] and not (tapes / "new.tape.jsonl.gz").exists()
@@ -113,7 +141,9 @@ def test_the_catalogue_lists_a_bundle_and_a_legacy_run_and_a_delete_moves_to_the
             runbundle.trash(bad)
 
 
-def test_a_trash_that_cannot_finish_puts_the_bundle_back_and_a_tape_under_another_stem_goes_with_its_run(tmp_path, monkeypatch):
+def test_a_trash_that_cannot_finish_puts_the_bundle_back_and_a_tape_under_another_stem_goes_with_its_run(
+    tmp_path, monkeypatch
+):
     import os
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
@@ -137,8 +167,16 @@ def test_a_trash_that_cannot_finish_puts_the_bundle_back_and_a_tape_under_anothe
         runbundle.trash("r")
     monkeypatch.undo()
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    assert (runs / "r.json").exists() and (tapes / "other-stem.tape.jsonl.gz").exists() and (tapes / "r.manifest.json").exists()  # all back
-    assert sorted(runbundle.trash("r")) == ["other-stem.tape.jsonl.gz", "r.json", "r.manifest.json"]  # the stem the manifest names
+    assert (
+        (runs / "r.json").exists()
+        and (tapes / "other-stem.tape.jsonl.gz").exists()
+        and (tapes / "r.manifest.json").exists()
+    )  # all back
+    assert sorted(runbundle.trash("r")) == [
+        "other-stem.tape.jsonl.gz",
+        "r.json",
+        "r.manifest.json",
+    ]  # the stem the manifest names
 
 
 def test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being_written(tmp_path, monkeypatch):
@@ -167,10 +205,14 @@ def test_the_runs_verbs_list_and_delete_through_the_hub_and_refuse_what_is_being
             await ws.send_str(json.dumps({"type": "runs", "action": "delete", "name": "a"}))
             got = await next_msg(ws, "runs", timeout=120)
             assert got["deleted"] == "a" and [r["name"] for r in got["runs"]] == ["b"]
-            assert not (tapes / "a.tape.jsonl.gz").exists() and list((tmp_path / "trash").glob("*-a"))  # moved, not unlinked
+            assert not (tapes / "a.tape.jsonl.gz").exists() and list(
+                (tmp_path / "trash").glob("*-a")
+            )  # moved, not unlinked
             await ws.close()  # (the lease goes with its page)
             await until(lambda: hub.lease.holder is None)
-            cl = await off_loop(hc.Client, client_url(c))  # the command line's ask (#739: the broadcast alone left it to time out)
+            cl = await off_loop(
+                hc.Client, client_url(c)
+            )  # the command line's ask (#739: the broadcast alone left it to time out)
             try:
                 await off_loop(cl.claim)
                 assert await off_loop(cl.ask, {"type": "runs", "action": "delete", "name": "b"}) == {"name": "b"}
@@ -226,7 +268,11 @@ def _no_tick_between(tmp_path, live, pairs) -> None:
     loop = {n: hwcrun.read(tmp_path / "runs" / f"{n}.json", robot)["meta"]["loop"] for pair in pairs for n in pair}
     for a, b in pairs:
         ta, tb = _ticks(tmp_path, a), _ticks(tmp_path, b)
-        assert len(ta) == loop[a]["ticks"] and loop[a]["skipped"] == 0, (a, len(ta), loop[a])  # every tick of its span is in its tape
+        assert len(ta) == loop[a]["ticks"] and loop[a]["skipped"] == 0, (
+            a,
+            len(ta),
+            loop[a],
+        )  # every tick of its span is in its tape
         # the gap is one period, and the hand-over's lock can make that tick late (b's lateness says by how much): a tick held twice
         # would give 0, one lost a second period (measured: 1.85 ms at the roll, 1.25 at the yield; 800 Hz, its first tick 0.6 ms late)
         gap = tb[0] - ta[-1]
@@ -254,8 +300,16 @@ def test_the_powered_time_records_itself_rolls_on_and_gives_the_tap_to_a_recordi
                 await off_loop(cl.power, "release", 30.0)
                 await until(lambda: live.recs.session_rec is None, 30)
                 got = {n: await off_loop(cl.wait_recorded, n, 240.0) for n in (first, second, third, "s1", fourth)}
-                assert {n: g["ended"] for n, g in got.items()} == {first: "limit", second: "yielded", third: "yielded", "s1": "ended", fourth: "off"}
-                (script,) = [m["name"] for m in cl.recorded if m.get("type") == "recorded" and m["name"] not in got]  # the routine run's own
+                assert {n: g["ended"] for n, g in got.items()} == {
+                    first: "limit",
+                    second: "yielded",
+                    third: "yielded",
+                    "s1": "ended",
+                    fourth: "off",
+                }
+                (script,) = [
+                    m["name"] for m in cl.recorded if m.get("type") == "recorded" and m["name"] not in got
+                ]  # the routine run's own
             finally:
                 await off_loop(cl.close)
         _no_tick_between(tmp_path, live, ((first, second), (second, script)))

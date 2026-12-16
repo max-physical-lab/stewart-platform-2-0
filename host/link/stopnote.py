@@ -11,7 +11,10 @@ from dataclasses import dataclass
 from typing import Any
 
 BY = "_by"  # the key a page's Stop message carries its sender in (host/served/realcmd.py admit sets it, over whatever the page sent)
-HOST = ("host", "the host itself (a guard, a calibration, a link that was lost or closed, or a fault's handling)")  # (cause, words)
+HOST = (
+    "host",
+    "the host itself (a guard, a calibration, a link that was lost or closed, or a fault's handling)",
+)  # (cause, words)
 _AUTHOR: contextvars.ContextVar[tuple[str, str] | None] = contextvars.ContextVar("stop_author", default=None)
 
 

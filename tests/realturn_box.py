@@ -23,7 +23,9 @@ from tests.livestub import session_stub
 
 LEG = 2
 SEED = 1
-MOVE = 0.3 * TURN  # rad, crank: past the G474's quarter-turn window, so its origin refuses the leg's residue (fw_turn.c AMBIGUOUS)
+MOVE = (
+    0.3 * TURN
+)  # rad, crank: past the G474's quarter-turn window, so its origin refuses the leg's residue (fw_turn.c AMBIGUOUS)
 GAP = 8000  # plant steps (0.1 ms each: 0.8 s) the drives are off before the plate moves: the G474 judges the silence at ~0.6 s (3 × 150 ms
 # no-reply, fw_cfg.h), so a shorter gap is no power loss to it (measured: state on and qok 0x3f through 0.45 s, fault with qok 0 from 0.6 s)
 SETTLE = 1500  # plant steps the unpowered plant settles after the move
@@ -71,7 +73,9 @@ class Rig:
         self.m = m
         self.keeper = Keeper(m, path)
         m.attach_gate(self.keeper)
-        self.keeper.seed(m.calib, None, proved=range(6))  # the session's boot reads are the reference (host/served/realsession.py start_keeper, boot_truth)
+        self.keeper.seed(
+            m.calib, None, proved=range(6)
+        )  # the session's boot reads are the reference (host/served/realsession.py start_keeper, boot_truth)
         self.logged: list = []
         self.started: list = []
         self.configs: list[dict] = []
@@ -97,13 +101,17 @@ class Rig:
                 enc=SimpleNamespace(qd=np.zeros(6)),
                 t=0.0,
                 camera=camera,
-                ik=SimpleNamespace(reach=lambda pose: (pose.q + zero, np.ones(6, bool))),  # model frame: the G474 frame plus the zero error
+                ik=SimpleNamespace(
+                    reach=lambda pose: (pose.q + zero, np.ones(6, bool))
+                ),  # model frame: the G474 frame plus the zero error
             ),
             calib=m.calib,
             emulator=None,
             keeper=self.keeper,
             turns=Turns(),
-            calib_path=str(Path(path).with_name("calibration.json")),  # (vouch_at_rest reads the plate IMU's calibration: none here)
+            calib_path=str(
+                Path(path).with_name("calibration.json")
+            ),  # (vouch_at_rest reads the plate IMU's calibration: none here)
             geom=None,
             start_keeper=lambda *a: self.started.append(a),
         )
@@ -130,7 +138,9 @@ def move_plate(m: CMachine, moves: dict[int, float]) -> None:
         want[leg] += rad
     put(p, place([ik.forward(want, ZERO)])[0])
     got = p.cranks()[0] - p.q0
-    assert np.abs(got - want).max() < 1e-6, f"the plate was not placed where the cranks were asked: {np.degrees(got - want).round(4)} deg off"
+    assert np.abs(got - want).max() < 1e-6, (
+        f"the plate was not placed where the cranks were asked: {np.degrees(got - want).round(4)} deg off"
+    )
 
 
 def power_gap(m: CMachine, moves: dict[int, float], gap: int = GAP) -> np.ndarray:

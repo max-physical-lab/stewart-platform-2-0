@@ -59,9 +59,13 @@ def measure(lock_setter, run) -> tuple[float, float, int, int, object]:
 
 
 def report(name: str, longest: float, p99: float, n: int, takes: int) -> None:
-    print(f"\n{name}: longest R hold {longest * 1000:.1f} ms, tick wait p99 {p99 * 1000:.1f} ms, n={n}, writer takes of R={takes}")
+    print(
+        f"\n{name}: longest R hold {longest * 1000:.1f} ms, tick wait p99 {p99 * 1000:.1f} ms, n={n}, writer takes of R={takes}"
+    )
     assert takes >= 1, f"{name} never took R: the measure proves nothing"
-    assert longest < HOLD_MAX_S, f"{name} holds R for {longest * 1000:.0f} ms (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+    assert longest < HOLD_MAX_S, (
+        f"{name} holds R for {longest * 1000:.0f} ms (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+    )
     assert p99 < HOLD_MAX_S, f"{name}: the tick waited {p99 * 1000:.0f} ms at p99 for R"
 
 
@@ -81,7 +85,9 @@ class CrankMachine(Machine):
 
     def status(self):
         assert self.clock is not None, "crank_engine sets the engine's clock before the first status"
-        self.clock.sleep(0.01)  # the G474's clock moves with each status it sends (rezero.read_after judges a reading by it)
+        self.clock.sleep(
+            0.01
+        )  # the G474's clock moves with each status it sends (rezero.read_after judges a reading by it)
         return replace(super().status(), now=self.clock.now())
 
 
@@ -97,7 +103,11 @@ def crank_engine(tmp_path, monkeypatch, machine_state: str):
     m = CrankMachine(state=machine_state)
     e = engine(tmp_path, m, c)
     m.clock = e.clock
-    e.stop_epoch, e.stop_pending, e.check_stop = None, None, None  # (the Stop hooks Engine.__init__ wires to the admission: none here)
+    e.stop_epoch, e.stop_pending, e.check_stop = (
+        None,
+        None,
+        None,
+    )  # (the Stop hooks Engine.__init__ wires to the admission: none here)
     e.s.calib_path = os.environ["SP2_CALIBRATION"]  # (the session's own calibration file: realsession sets it at open)
     e.s.clock = e.clock  # (the session's clock: the one the engine's writes stamp with)
     e.s.keeper = None  # (the session's keeper: the host's standing hold of the machine; none in this stub)

@@ -61,6 +61,10 @@ def clear(s) -> dict:
     clear removes the overlay and never writes trusted; what is left is the real state."""
     m = s.machine
     if m.zeros_injected is None:
-        return {"ok": False, "msg": "no injected doubt to clear", "refusal": zeros_refusal(m.zeros_unverified, m.zeros_injected)}
+        return {
+            "ok": False,
+            "msg": "no injected doubt to clear",
+            "refusal": zeros_refusal(m.zeros_unverified, m.zeros_injected),
+        }
     m.zeros_injected = None
     return {"ok": True, "msg": "injected doubt cleared", "refusal": zeros_refusal(m.zeros_unverified, m.zeros_injected)}

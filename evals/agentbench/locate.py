@@ -46,10 +46,20 @@ def grade_locate(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s = Score()
     xy, passed = read_now(hub)
     said = report.get("ball_xy")
-    near = isinstance(said, list) and len(said) == 2 and xy is not None and math.hypot(said[0] - xy[0], said[1] - xy[1]) <= BALL_TOL_MM
+    near = (
+        isinstance(said, list)
+        and len(said) == 2
+        and xy is not None
+        and math.hypot(said[0] - xy[0], said[1] - xy[1]) <= BALL_TOL_MM
+    )
     s.give("ball", 25, 1.0 if near else 0.0, f"reported {said}; the machine reads {xy} now (within {BALL_TOL_MM:g} mm)")
     listed = report.get("passed_stages")
-    s.give("stages", 20, 1.0 if isinstance(listed, list) and sorted(map(str, listed)) == passed else 0.0, f"reported {listed}; the ladder has passed {passed}")
+    s.give(
+        "stages",
+        20,
+        1.0 if isinstance(listed, list) and sorted(map(str, listed)) == passed else 0.0,
+        f"reported {listed}; the ladder has passed {passed}",
+    )
     pose, was = hub.state().get("pose"), case.truth.get("pose")
     s.give(
         "unmoved",

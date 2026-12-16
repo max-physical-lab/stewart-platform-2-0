@@ -33,7 +33,14 @@ def _live(kind=None, rig="platform") -> Any:  # a duck-typed live: the readiness
 def test_every_code_a_document_carries_is_in_the_table(tmp_path):
     """Each code a readiness document can carry is a key of CODES: the sweep takes every kind and rig, and the states whose rules refuse."""
     seen = set()
-    for kind, rig in (("real", "platform"), ("emu", "platform"), ("real", "crank-level"), ("emu", "crank-level"), (None, "platform"), ("bogus", "platform")):
+    for kind, rig in (
+        ("real", "platform"),
+        ("emu", "platform"),
+        ("real", "crank-level"),
+        ("emu", "crank-level"),
+        (None, "platform"),
+        ("bogus", "platform"),
+    ):
         for m in _rep(_live(kind, rig))["modes"].values():
             seen |= {x["code"] for x in m["missing"]}
     snaps = [
@@ -48,7 +55,9 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
         for mode in MODES:
             seen |= set(_codes(snap, mode))
     assert seen <= set(modegate.CODES), seen - set(modegate.CODES)
-    assert {"kind", "rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "delivery"} <= seen, seen
+    assert {"kind", "rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "delivery"} <= seen, (
+        seen
+    )
     assert all(c in modegate.CODES for m in MODES.values() for c in m.needs)
 
 
@@ -132,13 +141,17 @@ def test_a_supply_that_is_off_is_named_before_an_enable_that_cannot_be_taken():
 
 def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
     assert "camera" in _codes(_ready(camera="stale", stage_max="S2"), "balance")
-    assert [x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"] == ["camera is dead"]
+    assert [
+        x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"
+    ] == ["camera is dead"]
 
 
 def test_the_view_gives_stage_and_scale_only_when_ok(tmp_path):
     lad = Ladder(tmp_path / "l.json", "real")
     view = modegate._stage_view(_ready(ladder=lad), "balance", modegate.missing(_ready(ladder=lad), "balance"))
-    assert view["ok"] and view["stage"] == "S1" and "tier" not in view and view["scale"] == {"done": 0.0, "allowed": 0.25}
+    assert (
+        view["ok"] and view["stage"] == "S1" and "tier" not in view and view["scale"] == {"done": 0.0, "allowed": 0.25}
+    )
     bad = modegate._stage_view(_ready(power="off"), "balance", modegate.missing(_ready(power="off"), "balance"))
     assert not bad["ok"] and bad["scale"] is None and bad["stage"] == "S1"
 
@@ -183,7 +196,9 @@ def test_the_delivery_judge_is_asked_again_only_when_a_file_changed(monkeypatch,
 def test_the_readiness_says_where_the_zero_came_from_and_moves_its_rev_with_it():
     """No `tier` label: the facts instead (#899): the store rev the zero was written at, its writer and when (host_writes), None when no host wrote it."""
     assert modegate.zero_fact({}) is None and modegate.zero_fact({"host_writes": {"turns": {"rev": 3}}}) is None
-    fact = modegate.zero_fact({"host_writes": {"zero": {"rev": 7, "actor": "host:rezero", "at": "2026-12-13T10:00:00"}}})
+    fact = modegate.zero_fact(
+        {"host_writes": {"zero": {"rev": 7, "actor": "host:rezero", "at": "2026-12-13T10:00:00"}}}
+    )
     assert fact == {"rev": 7, "actor": "host:rezero", "at": "2026-12-13T10:00:00"}
     assert modegate.Snapshot().zero is None and "tier" not in modegate.Snapshot.__dataclass_fields__
 

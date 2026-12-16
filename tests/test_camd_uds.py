@@ -48,7 +48,20 @@ def subscribe(path: str):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(5)
     assert holds_within(lambda: s.connect_ex(path) == 0)  # (the file is there from `bind`, before `listen`)
-    s.sendall(json.dumps({"op": "subscribe", "head": "ball", "spec": {}, "f": 650.0, "center": [640, 480], "stamp_lag": 0.0, "queue": 16}).encode() + b"\n")
+    s.sendall(
+        json.dumps(
+            {
+                "op": "subscribe",
+                "head": "ball",
+                "spec": {},
+                "f": 650.0,
+                "center": [640, 480],
+                "stamp_lag": 0.0,
+                "queue": 16,
+            }
+        ).encode()
+        + b"\n"
+    )
     return s, s.makefile("rb")
 
 
@@ -100,7 +113,9 @@ def test_a_video_keeps_the_ball_profile_when_its_subscriber_leaves_and_board_ret
     gen = d.gen
     rd.close()
     s.close()
-    assert not holds_within(lambda: d.profile != "ball" or d.gen != gen, 1.0)  # (the camera was not reopened: the old code did, within ms)
+    assert not holds_within(
+        lambda: d.profile != "ball" or d.gen != gen, 1.0
+    )  # (the camera was not reopened: the old code did, within ms)
     assert d.home == "board"  # (the leave was heard, and its ask kept for the video's end)
     d.stop("video")
     assert d.profile == "board" and d.home is None

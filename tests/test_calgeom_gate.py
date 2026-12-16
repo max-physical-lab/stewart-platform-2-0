@@ -36,7 +36,9 @@ def measured(tmp_path) -> CalFile:
     """A store file whose four steps ran: legmap, homing, zero."""
     f = CalFile(tmp_path / "calibration.json", "real")
     f.record("can", ok(), "real")
-    f.record("legmap", ok(sections={"leg_map": {"leg_of_address": PERM, "sign_of_address": SIGN, "step_deg": 3.0}}), "real")
+    f.record(
+        "legmap", ok(sections={"leg_map": {"leg_of_address": PERM, "sign_of_address": SIGN, "step_deg": 3.0}}), "real"
+    )
     f.record("homing", ok(sections={"homing": {"turns": [0, -1, 2, 0, 0, 1]}}), "real")
     f.record("zero", ok(sections={"zero": ZERO}), "real")
     return f
@@ -74,7 +76,9 @@ def test_a_store_file_and_a_flat_file_open_the_real_machine(tmp_path):
 
 def test_geom_mismatch_refused(tmp_path):
     path = stamped(tmp_path, rig_at(crank=108.6))
-    with pytest.raises(machsel.MachineRefused, match=r"\[geom_mismatch\]") as e:  # the oscar rig (68.8) against felix's stamp (108.6)
+    with pytest.raises(
+        machsel.MachineRefused, match=r"\[geom_mismatch\]"
+    ) as e:  # the oscar rig (68.8) against felix's stamp (108.6)
         machsel.gate(REAL, path, rig_at(crank=68.8))
     assert "108.6" in str(e.value) and "68.8" in str(e.value)
     assert machsel.gate(REAL, path, rig_at(crank=108.6, shift=0.05)) is not None  # 0.05 mm is within the tolerance

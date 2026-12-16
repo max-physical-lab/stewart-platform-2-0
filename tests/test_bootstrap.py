@@ -37,13 +37,19 @@ def bootstrap(tmp_path: Path, judge: str, board: str = "") -> subprocess.Complet
         (tmp_path / "tools" / name).write_text(f"touch {tmp_path}/ran-{name}\n")
     (tmp_path / "bin").mkdir()
     (tmp_path / "board").write_text(board)
-    bodies = (("uv", f'[ "$1" = sync ] && exit 0\n{judge}\n'), ("npm", "exit 0\n"), ("jobdesk", f"cat {tmp_path}/board\n"))
+    bodies = (
+        ("uv", f'[ "$1" = sync ] && exit 0\n{judge}\n'),
+        ("npm", "exit 0\n"),
+        ("jobdesk", f"cat {tmp_path}/board\n"),
+    )
     for name, body in bodies:
         (tmp_path / "bin" / name).write_text(f"#!/bin/sh\n{body}")
         (tmp_path / "bin" / name).chmod(0o755)
     env = os.environ | {"PATH": f"{tmp_path}/bin:{os.environ['PATH']}", "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
     env["SP2_JOBDESK"] = str(tmp_path / "bin" / "jobdesk")
-    return subprocess.run(["sh", str(tmp_path / "tools" / "bootstrap.sh")], env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        ["sh", str(tmp_path / "tools" / "bootstrap.sh")], env=env, capture_output=True, text=True, timeout=60
+    )
 
 
 def test_a_judge_that_crashes_stops_the_bootstrap_before_anything_is_fetched_or_built(tmp_path: Path):
@@ -56,7 +62,11 @@ def test_a_judge_that_crashes_stops_the_bootstrap_before_anything_is_fetched_or_
 def test_with_no_fresh_set_anywhere_bootstrap_stops_and_builds_nothing(tmp_path: Path):
     """#891: it names deploy-build and the build already queued, and never starts a build of its own."""
     queued = "14390 Running    23m/1.5h 4.0c 4.0G >felix [50f58db9] deploy-prepare 868dbb178 --build-assets\n"
-    r = bootstrap(tmp_path, "echo motion_space.json is stale >&2; exit 1", queued + "14014 Running 40m/28m [50f58db9] test tests/test_ident_servo.py\n")
+    r = bootstrap(
+        tmp_path,
+        "echo motion_space.json is stale >&2; exit 1",
+        queued + "14014 Running 40m/28m [50f58db9] test tests/test_ident_servo.py\n",
+    )
     assert r.returncode == 1 and "bootstrap: ready" not in r.stdout, (r.stdout, r.stderr)
     assert "motion_space.json is stale" in r.stderr and "jobdesk deploy-build" in r.stderr, r.stderr
     assert "14390" in r.stderr and "14014" not in r.stderr, r.stderr

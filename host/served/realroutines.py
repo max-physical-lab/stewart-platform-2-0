@@ -79,21 +79,44 @@ class Registry:
     cache: OrderedDict = field(default_factory=OrderedDict)  # compiled routine id -> Built
 
     def say(self, page, msg: dict, action: str, ok: bool, **fields) -> None:
-        self.live._out({"type": "routines", "action": action, "to": page, "id": msg.get("id"), "req": msg.get("req"), "ok": ok, **fields})
+        self.live._out(
+            {
+                "type": "routines",
+                "action": action,
+                "to": page,
+                "id": msg.get("id"),
+                "req": msg.get("req"),
+                "ok": ok,
+                **fields,
+            }
+        )
 
     def _progress(self, page, msg: dict, stage: str, fraction: float | None) -> None:
         """A stage's word, to the asking page only. It has no `id` and no `ok`: it is not the answer host.client ask waits for."""
         try:
-            self.live._out({"type": "routines", "action": "progress", "to": page, "req": msg.get("req"), "stage": stage, "fraction": fraction})
+            self.live._out(
+                {
+                    "type": "routines",
+                    "action": "progress",
+                    "to": page,
+                    "req": msg.get("req"),
+                    "stage": stage,
+                    "fraction": fraction,
+                }
+            )
         except Exception as e:  # noqa: BLE001 a word of progress lost is not a failed compile
-            jsonlog.event(_LOG, logging.WARNING, "routine_progress_failed", f"routines progress not sent: {type(e).__name__}: {e}")
+            jsonlog.event(
+                _LOG, logging.WARNING, "routine_progress_failed", f"routines progress not sent: {type(e).__name__}: {e}"
+            )
 
     def _tell(self, page, msg: dict, action: str, ok: bool, **fields) -> None:
         """`say` for the compile thread: an emit that raises is logged (the bookkeeping after it must run, or the page's compiles queue for ever)."""
         try:
             self.say(page, msg, action, ok, **fields)
         except Exception as e:  # noqa: BLE001 logged, not raised: the compile thread's bookkeeping must run
-            jsonlog.event(_LOG, logging.WARNING, "routine_reply_failed", f"routines {action} not sent: {type(e).__name__}: {e}")
+            jsonlog.event(
+                _LOG, logging.WARNING, "routine_reply_failed", f"routines {action} not sent: {type(e).__name__}: {e}"
+            )
 
     def compile(self, page, msg: dict) -> None:
         gen, params = msg.get("gen"), msg.get("params")
@@ -122,7 +145,9 @@ class Registry:
             run = self.running[page]
             outcome = self._one(page, run)
             with self.lock:
-                if not run.superseded:  # (decided and sent under the lock the supersede takes: no answer follows a `superseded`)
+                if (
+                    not run.superseded
+                ):  # (decided and sent under the lock the supersede takes: no answer follows a `superseded`)
                     self._tell(page, run.msg, *outcome[:2], **outcome[2])
                 nxt = self.waiting.pop(page, None)
                 if nxt is None:
@@ -187,9 +212,19 @@ class Registry:
         with self.lock:
             hit = self.cache.get(rid) if isinstance(rid, str) else None
         if hit is None:
-            raise ValueError(f"routines save: no routine compiled as {rid!r} on this hub (compile it again; this hub keeps the last {CACHE})")
-        doc = store.save(paths.routines_dir(), name, hit.routine, hit.recipe, hit.stamp)  # RoutineError (NameTaken too): a refusal with its words
-        self.say(page, msg, "saved", True, data={"name": doc["name"], "id": doc["id"], "routine": {**doc, **routinebook.described(doc)}})
+            raise ValueError(
+                f"routines save: no routine compiled as {rid!r} on this hub (compile it again; this hub keeps the last {CACHE})"
+            )
+        doc = store.save(
+            paths.routines_dir(), name, hit.routine, hit.recipe, hit.stamp
+        )  # RoutineError (NameTaken too): a refusal with its words
+        self.say(
+            page,
+            msg,
+            "saved",
+            True,
+            data={"name": doc["name"], "id": doc["id"], "routine": {**doc, **routinebook.described(doc)}},
+        )
         self.live._out(routinebook.message())  # (every page's catalogue: the Recorder lists the routine as unrun)
 
     def get(self, page, msg: dict) -> None:

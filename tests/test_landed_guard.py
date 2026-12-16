@@ -29,7 +29,9 @@ def _plate(monkeypatch, offsets):
 
 
 def test_a_slow_plate_that_keeps_coming_closer_lands_past_the_stall_time(monkeypatch):
-    monkeypatch.setattr(realws, "STALL_S", 0.5)  # (looks come every 0.1 s: ten of them do not move it, the plate moves at every one)
+    monkeypatch.setattr(
+        realws, "STALL_S", 0.5
+    )  # (looks come every 0.1 s: ten of them do not move it, the plate moves at every one)
     _plate(monkeypatch, [12.0 - 0.2 * k for k in range(60)])
     asyncio.run(realws.landed(_live(), timeout=60.0))
 

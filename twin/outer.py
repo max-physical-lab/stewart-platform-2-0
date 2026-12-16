@@ -89,9 +89,9 @@ def outer(points: np.ndarray, pad: float, tol: float) -> np.ndarray:
     pts = np.asarray(points, float)
     hull = ConvexHull(pts)
     tri = pts[hull.simplices]
-    keep = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) > 1e-12 * ((tri - np.roll(tri, 1, axis=1)) ** 2).sum(-1).max(
-        axis=1
-    )  # a sliver of no area: its edges are its neighbours'
+    keep = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1) > 1e-12 * (
+        (tri - np.roll(tri, 1, axis=1)) ** 2
+    ).sum(-1).max(axis=1)  # a sliver of no area: its edges are its neighbours'
     tri, eq = tri[keep], hull.equations[keep]
     inside = pts[hull.vertices].mean(axis=0)
 

@@ -47,10 +47,20 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-PINS = ("git", "fw", "cfg", "calibration_sha", "rig_sha", "robot_hash", "machine")  # what a run is a run of, as its tape's header says
+PINS = (
+    "git",
+    "fw",
+    "cfg",
+    "calibration_sha",
+    "rig_sha",
+    "robot_hash",
+    "machine",
+)  # what a run is a run of, as its tape's header says
 
 
-def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None, into: Path | None = None, header: dict | None = None) -> Path:
+def write_manifest(
+    tape: Path, doc_path: Path, doc: dict, end: dict | None, into: Path | None = None, header: dict | None = None
+) -> Path:
     """The manifest of the bundle whose tape is `tape` and whose document `doc` was written to `doc_path`; written whole or not at all
     (a temporary file renamed). `end`: the tape's end line (None: a tape/0 file). `into`: the folder to write it in (default: beside the tape, where
     the catalogue reads it; an offline reader of someone else's tapes names its own, so it writes nothing there)."""
@@ -69,10 +79,18 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None, into
         "samples": len(t),
         "ticks": (end or {}).get("ticks"),
         "events": len(meta.get("events") or ()),
-        "tracking": meta.get("tracking"),  # how far the plate was from its setpoint over the script (host/base/tracking.py), else null
-        "ball": tracking.kept_ball((meta.get("ball") or {}).get("score")),  # a Balance trial's verdict (host/base/tracking.py ball_score), else null
-        "routine": meta.get("routine"),  # {name, id} of the saved routine this run played (host/served/routinerun.py), else null
-        "amp": meta.get("amp"),  # a run recorded before a routine lost its `amp` (12-07) says its dry-run multiplier here, else null
+        "tracking": meta.get(
+            "tracking"
+        ),  # how far the plate was from its setpoint over the script (host/base/tracking.py), else null
+        "ball": tracking.kept_ball(
+            (meta.get("ball") or {}).get("score")
+        ),  # a Balance trial's verdict (host/base/tracking.py ball_score), else null
+        "routine": meta.get(
+            "routine"
+        ),  # {name, id} of the saved routine this run played (host/served/routinerun.py), else null
+        "amp": meta.get(
+            "amp"
+        ),  # a run recorded before a routine lost its `amp` (12-07) says its dry-run multiplier here, else null
         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
         "doc": {"file": doc_path.name, "bytes": doc_path.stat().st_size},
     }
@@ -95,7 +113,12 @@ def manifest_fields(doc: Path) -> dict | None:
         size = doc.stat().st_size
     except (OSError, ValueError):
         return None
-    if not isinstance(m, dict) or m.get("schema") != SCHEMA or not isinstance(m.get("doc"), dict) or m["doc"].get("bytes") != size:
+    if (
+        not isinstance(m, dict)
+        or m.get("schema") != SCHEMA
+        or not isinstance(m.get("doc"), dict)
+        or m["doc"].get("bytes") != size
+    ):
         return None
     return {**m, "ball": tracking.kept_ball(m["ball"])} if "ball" in m else m
 
@@ -139,7 +162,9 @@ def trash(name: str) -> list[str]:
     if not paths.RECORD_NAME.fullmatch(name) or not doc_file(name).is_file():
         raise FileNotFoundError(f"run {name!r}: there is no such recording")
     m = manifest_fields(doc_file(name))
-    tape = paths.tapes_dir() / m["tape"]["file"] if m is not None else tape_file(name)  # (a tape exported under another stem is still the bundle's)
+    tape = (
+        paths.tapes_dir() / m["tape"]["file"] if m is not None else tape_file(name)
+    )  # (a tape exported under another stem is still the bundle's)
     parts = [f for f in (tape, manifest_file(name), doc_file(name)) if f.exists()]
     dest = durable.free_name(trash_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}")
     durable.move_all(parts, dest)

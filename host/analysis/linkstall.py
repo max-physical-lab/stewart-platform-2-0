@@ -96,7 +96,11 @@ def _record(out: Session, e: dict[str, Any], wall: float) -> None:
 def session(path: Path) -> Session | None:
     """`path` read as a REAL session, or None: another machine's log, or one with no clock to put it on the wall."""
     named = NAME.match(path.name)
-    clock = {"t": 0.0, "wall": float(calendar.timegm(time.strptime(named[1], "%Y%m%d-%H%M%S"))), "scale": 1.0} if named else None
+    clock = (
+        {"t": 0.0, "wall": float(calendar.timegm(time.strptime(named[1], "%Y%m%d-%H%M%S"))), "scale": 1.0}
+        if named
+        else None
+    )
     out: Session | None = None
     real = None
     git = ""
@@ -143,7 +147,11 @@ def _silences(of: list[Session], name: str, since: float, until: float) -> dict[
     inside = [(ms, opened) for s in of for wall, ms, opened, _ in s.silences.get(name, []) if since <= wall < until]
     n = sum(1 for ms, opened in inside if ms >= STALL_MS and not opened)
     h = _hours(of, since, until)
-    return {"n": n, "per_hour": round(n / h, 2) if h > 0 else None, "max_ms": max((ms for ms, _ in inside), default=0.0)}
+    return {
+        "n": n,
+        "per_hour": round(n / h, 2) if h > 0 else None,
+        "max_ms": max((ms for ms, _ in inside), default=0.0),
+    }
 
 
 def _by_thermal(kept: list[Session], name: str, since: float, until: float) -> dict[str, dict[str, Any]]:
@@ -198,7 +206,10 @@ def health(sessions: Iterable[Session], since: float, until: float) -> dict[str,
         "reader": _silences(kept, READER, since, until),
         "target": _silences(kept, TARGET, since, until),
         "process": _silences(kept, PROCESS, since, until),
-        "thermal": {"reader": _by_thermal(kept, READER, since, until), "process": _by_thermal(kept, PROCESS, since, until)},
+        "thermal": {
+            "reader": _by_thermal(kept, READER, since, until),
+            "process": _by_thermal(kept, PROCESS, since, until),
+        },
         "deploys": _deploys(kept, since, until),
         "ticks": _ticks(kept, since, until),
     }
@@ -233,7 +244,8 @@ def line(d: dict[str, Any]) -> str:
     ]
     th = d.get("thermal") or {}
     heat = [
-        f"    thermal level at the stall ({k}): " + (", ".join(f"{lv}: {v['n']} (max {v['max_ms']:.0f} ms)" for lv, v in th[k].items()) or "none")
+        f"    thermal level at the stall ({k}): "
+        + (", ".join(f"{lv}: {v['n']} (max {v['max_ms']:.0f} ms)" for lv, v in th[k].items()) or "none")
         for k in ("reader", "process")
         if k in th
     ]

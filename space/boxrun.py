@@ -37,7 +37,9 @@ from .project import LADDER
 from .scene import ASSETS
 from core import durable
 
-ASSET = Path(__file__).resolve().parent.parent / "design" / "box_A.json"  # written here; the committed copy was pruned in 92f2ebd1
+ASSET = (
+    Path(__file__).resolve().parent.parent / "design" / "box_A.json"
+)  # written here; the committed copy was pruned in 92f2ebd1
 PIVOT_ASSET = ASSET.with_name("box_P.json")  # the pivot frame's (--pivot): written beside box A, no reader yet
 CHUNKS = 16  # node and refine chunks per worker in a layer (even work: the slowest chunk sets the layer's time)
 BLOCK = 4  # base cells a side of a block of cells to refine sent to one worker
@@ -51,7 +53,9 @@ def _start(signature: str, home, axes, own, pivot=None) -> None:
 
     srv = server()
     if srv.signature != signature:
-        raise SystemExit(f"box: the workers' motion space is another ({srv.signature} vs {signature}): run `npm run space`")
+        raise SystemExit(
+            f"box: the workers' motion space is another ({srv.signature} vs {signature}): run `npm run space`"
+        )
     _closer = Closer(srv.space, home, axes, own, pivot)
 
 
@@ -88,7 +92,9 @@ class Pool:
         self.home = np.asarray(home, float)
         self.reach = np.array([math.floor(limit[i] / (2 * self.half[i])) for i in range(len(axes))])
         if (self.reach < 1).any():
-            raise ValueError(f"box: limit {limit} below one base cell {[round(2 * v, 3) for v in self.half]} on an axis")
+            raise ValueError(
+                f"box: limit {limit} below one base cell {[round(2 * v, 3) for v in self.half]} on an axis"
+            )
         self.level = np.full(2 * self.reach + 1, -2, np.int8)
         self.stop: dict = {}  # base key -> the stop of a node with no ball
         self.corner = np.array(list(itertools.product((0, 1), repeat=len(axes))))  # close()'s order
@@ -101,7 +107,9 @@ class Pool:
         new = np.unique(c[self.level[at] == -2], axis=0)
         k = max(1, -(-len(new) // (self.n * CHUNKS)))
         parts = [new[i : i + k] for i in range(0, len(new), k)]
-        for part, (got, checks) in zip(parts, self.ex.map(_probe, [[tuple(int(v) * self.one for v in q) for q in p] for p in parts]), strict=True):
+        for part, (got, checks) in zip(
+            parts, self.ex.map(_probe, [[tuple(int(v) * self.one for v in q) for q in p] for p in parts]), strict=True
+        ):
             for q, (v, stop) in zip(part, got, strict=True):
                 self.level[tuple(q + self.reach)] = v
                 if stop is not None:
@@ -124,7 +132,12 @@ class Pool:
                 break
             else:
                 out.append(len(jobs))
-                jobs.append((tuple(lo), [(tuple(int(v) * self.one for v in q), int(x)) for q, x in zip(c[i], lv[i], strict=True)]))
+                jobs.append(
+                    (
+                        tuple(lo),
+                        [(tuple(int(v) * self.one for v in q), int(x)) for q, x in zip(c[i], lv[i], strict=True)],
+                    )
+                )
         # the cells to refine go out in blocks of neighbours (BLOCK base cells a side): a worker's memo then
         # holds the sub-nodes they share
         order = sorted(range(len(jobs)), key=lambda j: (tuple(v // BLOCK for v in jobs[j][0]), jobs[j][0]))
@@ -149,7 +162,9 @@ def load(path: Path = ASSET) -> dict:
 
     data = json.loads(path.read_text())
     if data["signature"] != current_signature():
-        raise RuntimeError(f"{path.name} is of another motion space ({data['signature']} vs {current_signature()}): run `uv run python -m space.boxrun`")
+        raise RuntimeError(
+            f"{path.name} is of another motion space ({data['signature']} vs {current_signature()}): run `uv run python -m space.boxrun`"
+        )
     return data
 
 
@@ -183,13 +198,23 @@ def main(argv=None) -> dict:
     srv, t0 = server(), time.time()
     ms = json.loads((ASSETS / "motion_space.json").read_text())
     if ms["signature"] != srv.signature:
-        raise SystemExit(f"motion_space.json is of another motion space ({ms['signature']} vs {srv.signature}): run `npm run space`")
+        raise SystemExit(
+            f"motion_space.json is of another motion space ({ms['signature']} vs {srv.signature}): run `npm run space`"
+        )
     home, own, err = ms["home"]["pose"], not a.cover, srv.space.err
     if err is None:
         raise SystemExit("box: the motion space has no error ball (the cover needs it): run `npm run space`")
     pivot = None if a.pivot is None else [0.0, 0.0, pivot_height(a.pivot, ms)]
     with procpool.pool(n, initializer=_start, initargs=(srv.signature, home, axes, own, pivot)) as ex:
-        box = certify_box(srv.space, home, axes, limit, own, Pool(ex, n, axes, home, limit, err["e"], err["rho"], own, pivot=pivot), pivot)
+        box = certify_box(
+            srv.space,
+            home,
+            axes,
+            limit,
+            own,
+            Pool(ex, n, axes, home, limit, err["e"], err["rho"], own, pivot=pivot),
+            pivot,
+        )
     out = {
         "signature": srv.signature,
         "home": home,
@@ -204,10 +229,16 @@ def main(argv=None) -> dict:
         "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e "
         "(space/climbaudit.py), not proven: the same as the sliders' ranges",
     }
-    durable.replace_file(a.out, json.dumps(out, indent=1, ensure_ascii=False).encode("utf-8"), fullsync=False)  # a build product
+    durable.replace_file(
+        a.out, json.dumps(out, indent=1, ensure_ascii=False).encode("utf-8"), fullsync=False
+    )  # a build product
     for i, ax in enumerate(axes):
-        print(f"{ax:6} {box['lo'][i]:+8.3f} … {box['hi'][i]:+8.3f}   -: {box['faces'][ax + '-']}   +: {box['faces'][ax + '+']}")
-    print(f"-> {a.out} ({box['frame']} frame, pivot {box['pivot']}): {box['nodes']} checks, {box['cells']} cells, {time.time() - t0:.0f} s ({n} workers)")
+        print(
+            f"{ax:6} {box['lo'][i]:+8.3f} … {box['hi'][i]:+8.3f}   -: {box['faces'][ax + '-']}   +: {box['faces'][ax + '+']}"
+        )
+    print(
+        f"-> {a.out} ({box['frame']} frame, pivot {box['pivot']}): {box['nodes']} checks, {box['cells']} cells, {time.time() - t0:.0f} s ({n} workers)"
+    )
     return out
 
 

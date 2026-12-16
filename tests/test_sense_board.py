@@ -10,7 +10,10 @@ from vision.target import Target
 
 
 def _lens(cam):
-    return Lens(np.array([[cam.f * 1.01, 0, cam.cx + 4], [0, cam.f * 1.008, cam.cy - 3], [0, 0, 1.0]]), np.array([0.05, 0.03, 0.002, -0.004, -0.05]))
+    return Lens(
+        np.array([[cam.f * 1.01, 0, cam.cx + 4], [0, cam.f * 1.008, cam.cy - 3], [0, 0, 1.0]]),
+        np.array([0.05, 0.03, 0.002, -0.004, -0.05]),
+    )
 
 
 def test_lens_round_trip_through_its_distortion(rig_json):
@@ -24,7 +27,12 @@ def test_a_still_gives_its_pose_back_and_the_map_is_local(rig_json):
     cam = Camera(rig_json)
     vb = VisionBoard(rig_json, Target(), _lens(cam))
     rng = np.random.default_rng(2)
-    p = {**vb.zeros(), "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3]), "map": rng.normal(0, 0.3, 3 * vb.n), "place": [1.0, -0.5, 0.4]}
+    p = {
+        **vb.zeros(),
+        "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3]),
+        "map": rng.normal(0, 0.3, 3 * vb.n),
+        "place": [1.0, -0.5, 0.4],
+    }
     pose = np.array([12.0, -8.0, 45.0, 6.0, -4.0, 10.0])
     ids = np.arange(vb.n)
     obs = BoardObs(ids, vb.predict(pose, p, ids))

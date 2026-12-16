@@ -24,11 +24,17 @@ A_SLIP_OBS = 6000.0  # deg/s²: the lowest observed slip (stochastic). Camera-ju
 # bound (86,650) lies above it.
 A_LIM = min(A_MOTOR_BOUND, A_CLEAN_OBS)  # deg/s²: the user's cap, at the clean level, under the lowest slip
 A_LIM_NOTE = "transmission slips from 6,000 deg/s² (camera, 2026-11-29); clean at 5,000; user cap 5,000"
-A_TRIM = math.degrees(1.0)  # deg/s² (1 rad/s²): the cap's share the host's trim ramp holds (host/rules/level.py RAMP_ACC); the guard reads plan + trim
-A_PLAN = A_LIM - A_TRIM  # deg/s²: the room every plan, admission and certification is held to (4,943); a plan at it under a ramping trim stays
+A_TRIM = math.degrees(
+    1.0
+)  # deg/s² (1 rad/s²): the cap's share the host's trim ramp holds (host/rules/level.py RAMP_ACC); the guard reads plan + trim
+A_PLAN = (
+    A_LIM - A_TRIM
+)  # deg/s²: the room every plan, admission and certification is held to (4,943); a plan at it under a ramping trim stays
 # 11-30: a move planned at the full A_LIM under a Vision Follow trim read 5,057 deg/s² and the host stopped; hence this split.
 # within A_LIM (the trim adds to the plan's own acceleration at the guard, so the plan keeps this much room)
-MIN_JERK_PEAK = 10 / 3**0.5  # |u''| max over τ ∈ [0, 1] of the min-jerk profile u = 10τ³ − 15τ⁴ + 6τ⁵ (at τ = ½ ± 1/(2√3))
+MIN_JERK_PEAK = (
+    10 / 3**0.5
+)  # |u''| max over τ ∈ [0, 1] of the min-jerk profile u = 10τ³ − 15τ⁴ + 6τ⁵ (at τ = ½ ± 1/(2√3))
 CAP_ITERS = 20  # CrankCap's bisection steps on λ (lo is always the feasible end: fewer steps only leave 2⁻²⁰ of the change unused)
 
 
@@ -36,7 +42,9 @@ class Reach(Protocol):
     """The crank IK's reach (kin/crank.py CrankIK.reach): the crank angles (rad) of a pose on the branch `prev` keeps, and per leg
     whether it closes."""
 
-    def __call__(self, pose: NDArray[np.float64], prev: NDArray[np.float64] | None = None) -> tuple[NDArray[np.float64], NDArray[np.bool_]]: ...
+    def __call__(
+        self, pose: NDArray[np.float64], prev: NDArray[np.float64] | None = None
+    ) -> tuple[NDArray[np.float64], NDArray[np.bool_]]: ...
 
 
 class Reacher(Protocol):
@@ -89,7 +97,9 @@ def crank_path(ik: Reacher, poses: Iterable[ArrayLike], rate: float) -> NDArray[
     for k, pose in enumerate(poses):
         q, ok = ik.reach(np.asarray(pose, float), prev=prev)
         if not ok.all():
-            raise ValueError(f"the path leaves the crank's reach at t = {k / rate:.4f} s (leg {int(np.flatnonzero(~ok)[0])})")
+            raise ValueError(
+                f"the path leaves the crank's reach at t = {k / rate:.4f} s (leg {int(np.flatnonzero(~ok)[0])})"
+            )
         out.append(np.degrees(q))
         prev = q
     return np.array(out)
@@ -118,7 +128,9 @@ def refuse_if_over(theta_deg: ArrayLike, dt: float, what: str) -> None:
         )
 
 
-def guard_reading(dq: NDArray[np.float64], dt: float, v_prev: NDArray[np.float64], dt_prev: float) -> NDArray[np.float64]:
+def guard_reading(
+    dq: NDArray[np.float64], dt: float, v_prev: NDArray[np.float64], dt_prev: float
+) -> NDArray[np.float64]:
     """|Δv|/Δt per leg of a step dq over dt after a velocity v_prev over dt_prev: Δt = (dt + dt_prev)/2 (each velocity is the slope at
     its interval's middle), the second divided difference. With dt alone, a tick late by a period read a path 1.5× too fast."""
     return np.abs(dq / dt - v_prev) / ((dt + dt_prev) / 2)
@@ -157,8 +169,12 @@ class AccelGuard:
         self.prev_q: NDArray[np.float64] = np.zeros(6)
         self.prev_v: NDArray[np.float64] = np.zeros(6)
         self.prev_dt: float = 0.0
-        self.a: NDArray[np.float64] | None = None  # the last push's reading per leg (deg/s²; None: no reading yet), with its step:
-        self.dq: NDArray[np.float64] = np.zeros(6)  # (deg) over dt after dt_prev (s): what realrun logs past half the cap (#384)
+        self.a: NDArray[np.float64] | None = (
+            None  # the last push's reading per leg (deg/s²; None: no reading yet), with its step:
+        )
+        self.dq: NDArray[np.float64] = np.zeros(
+            6
+        )  # (deg) over dt after dt_prev (s): what realrun logs past half the cap (#384)
         self.dt = self.dt_prev = 0.0
 
     def push(self, t: float, q_rad: ArrayLike) -> None:
@@ -186,7 +202,9 @@ class CrankCap:
     is within: exact by construction. λ = 0 keeps the velocity; a step over even then is taken and the guard decides.
     reach(pose, prev) -> (q rad, ok): the platform's IK (kin.crank.CrankIK.reach); cap: rad/s² (Budget.a_crank); rate: the tick (Hz)."""
 
-    def __init__(self, reach: Reach, cap: float, rate: float):  # cap: a plan's room (A_PLAN in rad/s², by Budget.a_crank)
+    def __init__(
+        self, reach: Reach, cap: float, rate: float
+    ):  # cap: a plan's room (A_PLAN in rad/s², by Budget.a_crank)
         self.reach, self.cap, self.h = reach, float(cap), 1 / float(rate)
         self.q: NDArray[np.float64] | None = None  # the crank at the filter's pose
         self.qv: NDArray[np.float64] = np.zeros(6)  # the crank's velocity over the last step (rad/s)
@@ -208,7 +226,12 @@ class CrankCap:
         return 0.0 if self.dt <= 0 else float(guard_reading(q1 - self.q, dt, self.qv, self.dt).max())
 
     def fit(
-        self, x0: NDArray[np.float64], v0: NDArray[np.float64], x1: NDArray[np.float64], v1: NDArray[np.float64], dt: float
+        self,
+        x0: NDArray[np.float64],
+        v0: NDArray[np.float64],
+        x1: NDArray[np.float64],
+        v1: NDArray[np.float64],
+        dt: float,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """The kernel's step x0, v0 -> x1, v1 over dt, within the cap as the guard reads it (x, v)."""
         if dt <= 0 or self.q is None:

@@ -39,7 +39,10 @@ def _session(q_seen=None, fresh=True, machine=None, keeper=None, age=None):
     s = SimpleNamespace(
         host=host,
         calib=SimpleNamespace(zero_error=np.zeros(6)),
-        machine=machine or SimpleNamespace(health=lambda: [], config_ref=lambda q_ref: None, status=lambda: SimpleNamespace(q=np.zeros(6))),
+        machine=machine
+        or SimpleNamespace(
+            health=lambda: [], config_ref=lambda q_ref: None, status=lambda: SimpleNamespace(q=np.zeros(6))
+        ),
         keeper=keeper,
         log=log,
         emulator=None,
@@ -94,7 +97,9 @@ def test_said_is_logged_once_per_distinct_reason():
     t = Turns()
     t.refused = {1: "leg 1: no fresh trusted camera pose"}
     assert realturn.said(s, t, _st(q=(0, NAN, 0, 0, 0, 0))) == ["leg 1: no fresh trusted camera pose"]
-    assert realturn.said(s, t, _st(q=(0, NAN, 0, 0, 0, 0))) == ["leg 1: no fresh trusted camera pose"]  # the same look again: nothing new to say
+    assert realturn.said(s, t, _st(q=(0, NAN, 0, 0, 0, 0))) == [
+        "leg 1: no fresh trusted camera pose"
+    ]  # the same look again: nothing new to say
     assert len(_refusals(seen)) == 1
     t.bad = {3: "leg 3: relabelled, not trusted"}
     realturn.said(s, t, _st())
@@ -114,14 +119,23 @@ def test_every_leg_has_exactly_one_state_and_the_first_that_holds_wins():
     t.verified = {2}
     t.bad = {5: "leg 5: relabelled, not trusted"}
     st = _st(q=(NAN, NAN, 0.2, NAN, NAN, 0.3), back=(0, 4))
-    named = {0: math.radians(9.0), 1: math.radians(-9.0), 4: math.radians(8.0)}  # the G474's structured field (HEALTH tail), not its text
+    named = {
+        0: math.radians(9.0),
+        1: math.radians(-9.0),
+        4: math.radians(8.0),
+    }  # the G474's structured field (HEALTH tail), not its text
     got = realturn.states(t, st, named)
     assert got[0] == (realturn.Leg.REFUSED, "leg 0: no fresh trusted camera pose")  # refused beats named
-    assert got[1][0] is realturn.Leg.AMBIGUOUS and got[1][1].startswith("named ambiguous")  # named, not refused: the host is picking
+    assert got[1][0] is realturn.Leg.AMBIGUOUS and got[1][1].startswith(
+        "named ambiguous"
+    )  # named, not refused: the host is picking
     assert got[2] == (realturn.Leg.RESOLVED, "verified against the camera")
     assert got[3] == (realturn.Leg.REFUSED, "leg 3: no reference angle")
     assert got[4] == (realturn.Leg.AMBIGUOUS, "q_ref sent, the reboot is due")  # named, applied: beats back
-    assert got[5] == (realturn.Leg.REFUSED, "leg 5: relabelled, not trusted")  # a read leg that disagrees with its camera
+    assert got[5] == (
+        realturn.Leg.REFUSED,
+        "leg 5: relabelled, not trusted",
+    )  # a read leg that disagrees with its camera
     assert realturn.states(Turns(), _st(q=(NAN,) * 6, back=(1,)), {})[1] == (realturn.Leg.BACK, "")
     assert realturn.states(Turns(), _st(q=(NAN,) * 6), {})[1] == (realturn.Leg.SILENT, "")
 
@@ -147,7 +161,9 @@ def test_the_named_legs_come_from_the_health_field_whatever_the_fault_text_holds
     assert realturn.named_legs(_Health(_msg((None, d, None, None, None, None)))) == {1: d}
     assert realturn.named_legs(_Health(_msg((None,) * 6))) == {}
     assert realturn.named_legs(_Health()) == {}  # no HEALTH yet: nothing is named
-    assert realturn.named_legs(_Health(_msg(None))) == {}  # a G474 layout without the field: nothing is named from its text
+    assert (
+        realturn.named_legs(_Health(_msg(None))) == {}
+    )  # a G474 layout without the field: nothing is named from its text
     # the newest HEALTH decides: a leg taken since (its field cleared) is no longer named
     assert realturn.named_legs(_Health(_msg((None, d, None, None, None, None)), _msg((None,) * 6))) == {}
 
@@ -172,7 +188,14 @@ def test_a_state_change_is_logged_once_not_per_look():
     realturn.said(s, t, st)
     realturn.said(s, t, st)
     assert [kw["legs"] for k, kw in seen if k == "turn_states"] == [
-        [[0, "back", ""], [1, "resolved", ""], [2, "resolved", ""], [3, "resolved", ""], [4, "resolved", ""], [5, "resolved", ""]]
+        [
+            [0, "back", ""],
+            [1, "resolved", ""],
+            [2, "resolved", ""],
+            [3, "resolved", ""],
+            [4, "resolved", ""],
+            [5, "resolved", ""],
+        ]
     ]
 
 
@@ -338,7 +361,9 @@ def test_the_basis_is_the_applied_q_ref_then_the_last_pose_file(monkeypatch):
     monkeypatch.setattr(
         c,
         "read_last_pose",
-        lambda path, frame=None: c.LastPose(q=(0.7, 0.8, 0.9, 0.0, 0.0, 0.0), frame=c.Frame(sign=[1] * 6, turns=[0] * 6, cal_rev=1), seq=1, t=0.0),
+        lambda path, frame=None: c.LastPose(
+            q=(0.7, 0.8, 0.9, 0.0, 0.0, 0.0), frame=c.Frame(sign=[1] * 6, turns=[0] * 6, cal_rev=1), seq=1, t=0.0
+        ),
     )
     s, _ = _session(keeper=keeper)
     t = Turns()
@@ -360,10 +385,14 @@ def test_seed_only_after_a_camera_verified_relabel_and_agreeing_legs(monkeypatch
     last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
     monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last, doubt=()))
     seeded: list = []
-    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, angles=None, proved=(): seeded.append(angles))
+    keeper = SimpleNamespace(
+        path="/x", frame=lambda: None, seed=lambda calib, rev, angles=None, proved=(): seeded.append(angles)
+    )
     reads = last.copy()
     reads[2] = last[2] + TURN  # leg 2 relabelled by a whole turn (flipped), the others unchanged
-    s, seen = _session(keeper=keeper, machine=SimpleNamespace(health=lambda: [], status=lambda: SimpleNamespace(q=reads)))
+    s, seen = _session(
+        keeper=keeper, machine=SimpleNamespace(health=lambda: [], status=lambda: SimpleNamespace(q=reads))
+    )
     t = Turns()
     t.verified = {2}
     assert realturn.seed_recovered(s, t) is True
@@ -374,7 +403,9 @@ def test_no_seed_when_another_leg_disagrees_with_the_file(monkeypatch):
     last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
     monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last, doubt=()))
     seeded: list = []
-    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, angles=None, proved=(): seeded.append(angles))
+    keeper = SimpleNamespace(
+        path="/x", frame=lambda: None, seed=lambda calib, rev, angles=None, proved=(): seeded.append(angles)
+    )
     reads = last.copy()
     reads[2] = last[2] + TURN
     reads[4] = last[4] + TURN  # not verified, and not the same turn as the file: a doubt the keeper keeps
@@ -384,9 +415,13 @@ def test_no_seed_when_another_leg_disagrees_with_the_file(monkeypatch):
     assert realturn.seed_recovered(s, t) is False and seeded == []
 
 
-@pytest.mark.parametrize("make", [lambda t: None, lambda t: t.refused.update({1: "x"}), lambda t: t.bad.update({1: "x"})])
+@pytest.mark.parametrize(
+    "make", [lambda t: None, lambda t: t.refused.update({1: "x"}), lambda t: t.bad.update({1: "x"})]
+)
 def test_no_seed_without_a_clean_verified_recovery(make):
-    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda *a, **k: pytest.fail("seeded without a verified recovery"))
+    keeper = SimpleNamespace(
+        path="/x", frame=lambda: None, seed=lambda *a, **k: pytest.fail("seeded without a verified recovery")
+    )
     s, _ = _session(keeper=keeper)
     t = Turns()
     make(t)
@@ -435,7 +470,12 @@ def test_the_imu_judges_a_pose_once_and_asks_again_for_a_new_pose_or_a_window_it
     s, left = _imu_alone(monkeypatch, [None, 7.7, 7.7])
     t = Turns()
     t.gone = {1}
-    for moved, answers_left in [(0.0, 2), (0.0, 1), (math.radians(0.05), 1), (math.radians(0.2), 0)]:  # realturn.SAME_POSE_RAD is 0.1°
+    for moved, answers_left in [
+        (0.0, 2),
+        (0.0, 1),
+        (math.radians(0.05), 1),
+        (math.radians(0.2), 0),
+    ]:  # realturn.SAME_POSE_RAD is 0.1°
         realturn.settle(s, t, _st(q=(0, moved, 0, 0, 0, 0)))
         assert len(left) == answers_left, math.degrees(moved)
     assert 1 in t.unconfirmed

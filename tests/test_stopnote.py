@@ -37,7 +37,9 @@ def test_only_a_stopped_board_says_who():
     for state in ("on", "off", "tripped"):
         board = {"state": state, "why": None, "legs": []}
         assert stopnote.noted(board, Machine(last)) == board, state
-    assert stopnote.noted({"state": "no_board", "why": "w", "legs": []}, object())["why"] == "w"  # (no session: no link)
+    assert (
+        stopnote.noted({"state": "no_board", "why": "w", "legs": []}, object())["why"] == "w"
+    )  # (no session: no link)
     assert stopnote.noted(STOPPED, Machine(None)) == STOPPED
 
 

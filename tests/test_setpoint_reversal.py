@@ -132,7 +132,9 @@ def _settle_case(room: float, L: float, flip_v: float = 5.0, n_after: int = 8000
 
 
 @pytest.mark.parametrize("room, L, settle_max_s, overshoot_max", [(2000.0, 30.0, 0.4, 0.05), (200.0, 30.0, 1.1, 0.05)])
-def test_the_brake_stops_in_v_over_the_room_then_the_stream_settles_on_the_new_target(room, L, settle_max_s, overshoot_max):
+def test_the_brake_stops_in_v_over_the_room_then_the_stream_settles_on_the_new_target(
+    room, L, settle_max_s, overshoot_max
+):
     """Pinned from the measured filter (the regression bounds, with margin): the stop comes within a factor 1.3 of v/room (the room is the
     servo's peak, its catch-up overshoot: 1.15–1.17 measured), and the spring from rest then settles on the new target within settle_max_s
     with an overshoot past it of at most overshoot_max mm. Measured (11-30, ωn 50, the shaped approach: setpoint_kernel.shape_accel):

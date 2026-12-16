@@ -60,7 +60,9 @@ class ExtSpec:
     fov_diag: float = 102.0  # deg
     min_px: float = 4.0  # the smallest apparent diameter a detector finds
     assume_px: float | None = None  # the noise the host's filter assumes (None: max(1.5 · noise_px, 0.25))
-    fisheye: float | None = None  # full field of view (deg) along the long side of an equidistant lens (plant/fisheye.py); None: pinhole
+    fisheye: float | None = (
+        None  # full field of view (deg) along the long side of an equidistant lens (plant/fisheye.py); None: pinhole
+    )
 
     @property
     def f(self) -> float:
@@ -109,7 +111,9 @@ class ExtCam:
 
     def world(self, R, x) -> "ExtCam":
         """This mount on a plate at rotation R, origin x (mm): the camera in the world."""
-        return ExtCam(np.asarray(x, float) + np.asarray(R, float) @ self.pos, self.rot @ np.asarray(R, float).T, self.spec)
+        return ExtCam(
+            np.asarray(x, float) + np.asarray(R, float) @ self.pos, self.rot @ np.asarray(R, float).T, self.spec
+        )
 
     def project(self, P) -> tuple[np.ndarray, np.ndarray]:
         """((..., 2) pixels, (...,) depth mm) of points P (..., 3) in the camera's frame."""
@@ -184,7 +188,9 @@ class ExtRig:
         out = []
         for i, cam in enumerate(self.cams):
             ok = cam.in_view(P, radius)
-            ok &= ~(blocked_on_plate(cam.pos, P) if self.mounted else blocked_by_machine(cam.pos, P, R, x, self.machine))
+            ok &= ~(
+                blocked_on_plate(cam.pos, P) if self.mounted else blocked_by_machine(cam.pos, P, R, x, self.machine)
+            )
             for j, o in enumerate(self.cams):
                 if j != i:
                     ok &= ~blocked_by_sphere(cam.pos, P, o.pos, CAM_R)
@@ -221,7 +227,10 @@ def rim(
             aim, up = aim_radius * u + [0, 0, top + aim_height], -u if aim_radius >= radius else (0.0, 0.0, 1.0)
         else:
             e = math.radians(np.broadcast_to(np.asarray(elev, float), n)[k])
-            aim, up = pos + 1000.0 * (math.cos(e) * -u + math.sin(e) * np.array([0.0, 0, 1])), (0.0, 0.0, 1.0) if e < math.radians(85) else -u
+            aim, up = (
+                pos + 1000.0 * (math.cos(e) * -u + math.sin(e) * np.array([0.0, 0, 1])),
+                (0.0, 0.0, 1.0) if e < math.radians(85) else -u,
+            )
         cams.append(ExtCam.look(pos, aim, roll, spec, up=up))
     return ExtRig(tuple(cams))
 
@@ -245,7 +254,9 @@ def ring(
     for k in range(n):
         a = math.radians(az0 + 360.0 * k / n)
         u = np.array([math.cos(a), math.sin(a), 0.0])
-        cams.append(ExtCam.look(anchor + radius * u + [0, 0, height], anchor + aim_radius * u + [0, 0, aim_height], roll, spec))
+        cams.append(
+            ExtCam.look(anchor + radius * u + [0, 0, height], anchor + aim_radius * u + [0, 0, aim_height], roll, spec)
+        )
     return ExtRig(tuple(cams), mounted=False)
 
 
@@ -261,12 +272,22 @@ RIM_PRESETS = {
     # 30° in from the zenith; 1280x960@120 (the ball is too small at 320x240 beyond ~1.2 m), 3 USB buses
     "ext3_fish160": {"mode": "1280x960@120", "lens": "fish160", "az0": 30.0, "elev": 60.0, "roll": 0.0},
     "ext3_fish180": {"mode": "1280x960@120", "lens": "fish180", "az0": 30.0, "elev": 60.0, "roll": 0.0},
-    "ext3_fish160_up": {"mode": "1280x960@120", "lens": "fish160", "az0": 0.0, "elev": 90.0, "roll": 90.0},  # straight up
+    "ext3_fish160_up": {
+        "mode": "1280x960@120",
+        "lens": "fish160",
+        "az0": 0.0,
+        "elev": 90.0,
+        "roll": 90.0,
+    },  # straight up
 }
 
 
 def spec_of(name: str) -> ExtSpec:
-    return EXT3.mode(RIM_PRESETS[name]["mode"]).lens(RIM_PRESETS[name].get("lens", "2.4mm/102°")) if name in RIM_PRESETS else PRESETS[name]
+    return (
+        EXT3.mode(RIM_PRESETS[name]["mode"]).lens(RIM_PRESETS[name].get("lens", "2.4mm/102°"))
+        if name in RIM_PRESETS
+        else PRESETS[name]
+    )
 
 
 def preset(name: str, anchor=None) -> ExtRig:

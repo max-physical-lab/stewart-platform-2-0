@@ -20,7 +20,9 @@ FELIX_JOB = ROOT / "tools" / "felix-job.sh"
 
 
 def run_felix(s: Sandbox, *args: str, timeout: float = 240.0) -> subprocess.CompletedProcess:
-    return subprocess.run(["sh", str(FELIX_RUN), *args], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(
+        ["sh", str(FELIX_RUN), *args], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=timeout
+    )
 
 
 def test_a_finished_job_with_uncollected_outputs_keeps_its_worktree_through_the_next_run(tmp_path):
@@ -30,7 +32,9 @@ def test_a_finished_job_with_uncollected_outputs_keeps_its_worktree_through_the_
     rec.mkdir(parents=True)
     (rec / "rc").write_text("0\n")  # ended, outputs not collected, not cancelled
     (rec / "meta.json").write_text("{}\n")
-    wt = Path(f"{s.run_marker}{jid}")  # the sandbox's own run marker (tools/lane-lib.sh SP2_RUN_MARKER), not the real /tmp (#602)
+    wt = Path(
+        f"{s.run_marker}{jid}"
+    )  # the sandbox's own run marker (tools/lane-lib.sh SP2_RUN_MARKER), not the real /tmp (#602)
     wt.mkdir()
     (wt / "result.txt").write_text("the output\n")
     old = time.time() - 7200
@@ -65,7 +69,9 @@ def test_a_job_lost_to_a_reboot_shows_rerunnable_and_reruns_from_its_start(tmp_p
     until(lambda: mirror_has(s, b"tick 2\n"))
     os.killpg(p.pid, signal.SIGKILL)  # the client goes
     p.wait()
-    os.killpg(int((rec / "pgid").read_text().strip()), signal.SIGKILL)  # the machine goes: the job's group dies, no rc is written
+    os.killpg(
+        int((rec / "pgid").read_text().strip()), signal.SIGKILL
+    )  # the machine goes: the job's group dies, no rc is written
     until(lambda: not (rec / "rc").exists())
     time.sleep(0.5)
     jobs = run_felix(s, "--jobs").stdout
@@ -100,7 +106,10 @@ def test_cancel_sends_the_signal_it_was_given(tmp_path):
     cmd = f"trap 'echo got-int > {shlex.quote(str(marker))}; exit 3' INT; : > {shlex.quote(str(ready))}; while :; do sleep 0.1; done"
     jid = "c1-1"
     subprocess.run(
-        ["sh", str(FELIX_JOB), "start", jid, str(tmp_path / "run"), "HEAD", "HEAD", "1", "", cmd, cmd, "", ""], env=env, check=True, capture_output=True
+        ["sh", str(FELIX_JOB), "start", jid, str(tmp_path / "run"), "HEAD", "HEAD", "1", "", cmd, cmd, "", ""],
+        env=env,
+        check=True,
+        capture_output=True,
     )
     until(ready.exists, 30)
     subprocess.run(["sh", str(FELIX_JOB), "cancel", jid, "2"], env=env, check=True, capture_output=True)
@@ -135,7 +144,9 @@ def test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started(tmp_
     assert len(s.records()) == 1, "a refused rerun started a job anyway"
 
 
-@pytest.mark.parametrize("folder", ["jobs", "runs"])  # runs: a record from a felix-job.sh before #1064, read by a client that moved on
+@pytest.mark.parametrize(
+    "folder", ["jobs", "runs"]
+)  # runs: a record from a felix-job.sh before #1064, read by a client that moved on
 def test_attach_to_a_lost_job_exits_nonzero_and_says_it_is_lost_and_how_to_rerun(tmp_path, folder):
     """A job the machine lost (no rc, no live group) is not reported as merely `has no rc`: attach exits nonzero, names the loss, and gives the
     rerun command (nothing reruns it by itself; a reboot is not survived)."""

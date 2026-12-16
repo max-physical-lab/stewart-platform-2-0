@@ -20,7 +20,11 @@ def test_sn_spec_parses_and_prints_back():
 
 def test_sn_spec_resolves_to_the_port_that_carries_the_serial():
     spec = machsel.parse("real:sn:D6B0C1")
-    ports = [port("/dev/cu.Bluetooth", None), port("/dev/cu.usbmodem11301", "D6B0C1"), port("/dev/cu.usbmodem2", "OTHER")]
+    ports = [
+        port("/dev/cu.Bluetooth", None),
+        port("/dev/cu.usbmodem11301", "D6B0C1"),
+        port("/dev/cu.usbmodem2", "OTHER"),
+    ]
     got = machsel.resolve(spec, ports)
     assert got.device == "/dev/cu.usbmodem11301" and got.serial == "D6B0C1" and got.kind == "real"
 

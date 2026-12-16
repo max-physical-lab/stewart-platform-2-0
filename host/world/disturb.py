@@ -34,7 +34,20 @@ from host.world.response import Response, baseline
 KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
 SAMPLE = 2.5e-3  # s between the live session's samples of an open response (a host slower than 400 Hz: every tick)
-DRAWN = ("id", "kind", "on", "size", "unit", "at", "dir", "axis", "t0", "t1", "off", "say")  # what a frame says of an event
+DRAWN = (
+    "id",
+    "kind",
+    "on",
+    "size",
+    "unit",
+    "at",
+    "dir",
+    "axis",
+    "t0",
+    "t1",
+    "off",
+    "say",
+)  # what a frame says of an event
 
 
 class Disturber:
@@ -42,7 +55,9 @@ class Disturber:
 
     def __init__(self, plant, space=None):
         self.plant, self.space = plant, space  # space: a space/runtime.py Space of its own (None: not checked)
-        self.events: deque = deque()  # every event not yet ended is kept (a stream's end reaches it); _trim keeps the rest to KEEP
+        self.events: deque = (
+            deque()
+        )  # every event not yet ended is kept (a stream's end reaches it); _trim keeps the rest to KEEP
         self.n, self.t_read = 0, plant.t
         self.rd = None  # the sampler's read of the plate and the ball (host/world/readout.py; not state)
         self.grid = -1  # the SAMPLE multiple it last sampled in
@@ -51,7 +66,10 @@ class Disturber:
         self.radius = float(plant.m.geom("plate").size[0] * 1e3)
         self.tilt = 12.0  # deg: the balancer's cone; the ball's stream cap follows it
 
-    stream_cap, hit_cap = dstream.stream_cap, dstream.hit_cap  # the caps of a streamed level and of a hit, per target (the ball's: its own)
+    stream_cap, hit_cap = (
+        dstream.stream_cap,
+        dstream.hit_cap,
+    )  # the caps of a streamed level and of a hit, per target (the ball's: its own)
 
     def start(self, msg: dict, settle_ball=None) -> dict:
         """An event now (settle_ball: Balance's ball band, host/world/response.py); raises: refused, nothing changed."""
@@ -73,13 +91,22 @@ class Disturber:
             at = ev.get("at") or [0.0, 0.0]
             if all(p.ext.X[:, 0]):
                 raise Refused(f"{len(p.ext.X)} loads already act: wait for one to end")
-            ev["slot"] = p.ext.start(p.s, rows, 1, (at[0] * 1e-3, at[1] * 1e-3, p.plate_top * 1e-3), "plate" if ev["on"] == "torque" else "world", hold=stream)
+            ev["slot"] = p.ext.start(
+                p.s,
+                rows,
+                1,
+                (at[0] * 1e-3, at[1] * 1e-3, p.plate_top * 1e-3),
+                "plate" if ev["on"] == "torque" else "world",
+                hold=stream,
+            )
             t1 = None if stream else p.t + T
         ev["say"] = phrase(ev)
         ev["pulse"] = p.t
         self.n += 1
         ev.update(id=self.n, t0=p.t, t1=t1, off=None)
-        ev["response"] = Response(p.t, t1, baseline([d for t, d in self.recent if t >= p.t - WINDOW]), p.placed, settle_ball)
+        ev["response"] = Response(
+            p.t, t1, baseline([d for t, d in self.recent if t >= p.t - WINDOW]), p.placed, settle_ball
+        )
         self.events.append(ev)
         self._trim()
         return ev
@@ -88,7 +115,9 @@ class Disturber:
         """Forget the old events that do not act: the newest KEEP stay, and so does every older one still applied."""
         old = len(self.events) - KEEP
         if old > 0:
-            self.events = deque(e for i, e in enumerate(self.events) if i >= old or (self.running(e) and self._acting(e)))
+            self.events = deque(
+                e for i, e in enumerate(self.events) if i >= old or (self.running(e) and self._acting(e))
+            )
 
     def stream(self, eid, vec, end=False) -> None:
         dstream.stream(self, eid, vec, end)
@@ -170,7 +199,9 @@ class Disturber:
         for e in list(self.events)[-KEEP:]:
             live = self.running(e) and self._acting(e)
             row = {k: e[k] for k in DRAWN if k in e}
-            evs.append({**row, "live": live, "now": dstream.now(p, e) if live else None, "metrics": e["response"].metrics()})
+            evs.append(
+                {**row, "live": live, "now": dstream.now(p, e) if live else None, "metrics": e["response"].metrics()}
+            )
         return {
             "events": evs,
             "applied": applied(m, dt),

@@ -26,7 +26,15 @@ def _product(tmp_path, monkeypatch, tau=0.05):
     out = tmp_path / "ball_lag.json"
     out.write_text('{"golf": %r}\n' % tau)
     prov = tmp_path / "provenance.json"
-    provenance.record("ball_lag.json", "host.session.balllag", "npm run lag", ["host/session/balllag.py"], [stewart], balllag.lag_terms(), path=prov)
+    provenance.record(
+        "ball_lag.json",
+        "host.session.balllag",
+        "npm run lag",
+        ["host/session/balllag.py"],
+        [stewart],
+        balllag.lag_terms(),
+        path=prov,
+    )
     monkeypatch.setattr(balllag, "OUT", out)
     return out, stewart, prov
 
@@ -41,7 +49,11 @@ def _served_stubs(monkeypatch):
     from host.rules import dynamics
     from host.session import modectx, simtrial, siminproc
 
-    monkeypatch.setattr(plant_mod, "Plant", lambda ball: SimpleNamespace(signature="sig", home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0))
+    monkeypatch.setattr(
+        plant_mod,
+        "Plant",
+        lambda ball: SimpleNamespace(signature="sig", home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0),
+    )
     monkeypatch.setattr(guard, "Safety", lambda sig, background=False: "safety")
     monkeypatch.setattr(ballbody, "pivot", lambda p: np.zeros(3))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
@@ -58,7 +70,9 @@ def test_the_real_path_reads_the_lag_and_fits_nothing(tmp_path, monkeypatch):
     plant, safety = realtwin.twin_of("golf")
     assert (plant.tilt_cap, safety) == (3.0, "safety")
     live = live_stub(
-        session=session_stub(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0), host=SimpleNamespace(ik=None)),
+        session=session_stub(
+            ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0), host=SimpleNamespace(ik=None)
+        ),
         spec=SimpleNamespace(kind="real"),
     )
     assert modectx.from_real(live, 0.5).lag == pytest.approx(0.07)
@@ -70,7 +84,9 @@ def test_a_missing_product_refuses_balance_and_moves_still_run(tmp_path, monkeyp
     plant, _ = realtwin.twin_of("golf")  # moves: no refusal, the reason is logged
     assert plant is not None and "ball lag not fitted" in caplog.text
     live = live_stub(
-        session=session_stub(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0), host=SimpleNamespace(ik=None)),
+        session=session_stub(
+            ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0), host=SimpleNamespace(ik=None)
+        ),
         spec=SimpleNamespace(kind="real"),
     )
     with pytest.raises(ValueError, match="npm run lag"):

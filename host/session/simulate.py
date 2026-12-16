@@ -66,7 +66,9 @@ class OnMachine:
             spaces.clear()
             safety = spaces[p.signature] = Safety(p.signature)
         home = home_plan(safety, p.rig, HOST_HZ, host.setpoint, p.home)
-        played, self.k = admission.in_process(safety.mover, script, p.home, HOST_HZ)  # judged as served (host/safety/admission.py)
+        played, self.k = admission.in_process(
+            safety.mover, script, p.home, HOST_HZ
+        )  # judged as served (host/safety/admission.py)
         mode = self.mode = host.mode = ScriptRun(name, home, runner.next, script=played)
         if mode.script.push:
             world.script_push(runner, mode, lambda: host.mode is mode)
@@ -75,7 +77,9 @@ class OnMachine:
     def steps(self) -> Iterator[float]:
         p, host, runner = self.sim.plant, self.sim.host, self.sim.runner
         t0 = p.t
-        for k in range(1, int(FPS * (HOME_TIMEOUT_S + self.T + TAIL)) + 1):  # at absolute times: no step's rounding adds up
+        for k in range(
+            1, int(FPS * (HOME_TIMEOUT_S + self.T + TAIL)) + 1
+        ):  # at absolute times: no step's rounding adds up
             runner.advance(t0 + k / FPS)
             if host.lost or host.mode is not self.mode:
                 raise RuntimeError(f"the machine left the script: {host.lost or type(host.mode).__name__}")
@@ -136,7 +140,14 @@ class Runs:
 
 
 class Simulator:
-    def __init__(self, make=None, runs: str = "host.session.simulate:Runs", qos: int | None = None, idle: float | None = None, plays: bool = True):
+    def __init__(
+        self,
+        make=None,
+        runs: str = "host.session.simulate:Runs",
+        qos: int | None = None,
+        idle: float | None = None,
+        plays: bool = True,
+    ):
         """`make(name)`: a run's dict (default: the worker child's); `runs`: the child's class (a Runs with more to ask: host/routines/predict.py).
         `qos`: the child's class for its calls (None: host/base/worker.py DEFAULT); `idle`: s without a call after which the child ends (None: it
         stays); `plays` False: no scenario is run here."""

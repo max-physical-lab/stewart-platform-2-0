@@ -73,4 +73,8 @@ GAP: dict[str, str] = {
 
 def agent_verbs() -> set[str]:
     """The verbs a cold agent can run: exposed by the CLI, admitted by a motion-scope hold, not for a GUI connection only."""
-    return {f"{r.type}.{r.action}" if r.action else r.type for r in verbs.rows() if r.cli is not None and r.scope == "motion" and "*" not in r.gui_only}
+    return {
+        f"{r.type}.{r.action}" if r.action else r.type
+        for r in verbs.rows()
+        if r.cli is not None and r.scope == "motion" and "*" not in r.gui_only
+    }

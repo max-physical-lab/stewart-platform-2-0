@@ -19,7 +19,9 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 def test_level_is_sent_per_mille_of_the_window_and_the_window_is_the_firmwares():
     assert [fan.per_mille(x) for x in (0.0, 0.01, 0.5, 0.95, 1.0)] == [0, 10, 500, 950, 1000]
-    assert wire.FAN_LEVEL_MAX == 1000  # (fw_cfg.h FW_FAN_LEVEL_MAX: the host reads it, never copies it; the duty the level is, is the board's answer)
+    assert (
+        wire.FAN_LEVEL_MAX == 1000
+    )  # (fw_cfg.h FW_FAN_LEVEL_MAX: the host reads it, never copies it; the duty the level is, is the board's answer)
     for bad in (-0.1, 1.01):
         with pytest.raises(ValueError, match="0 <= level <= 1"):
             fan.per_mille(bad)
@@ -36,7 +38,11 @@ class _Link:
 
     def __init__(self, health_fan):
         z = (0,) * 6
-        self.seq, self.written, self._health = 0, [], [(0.0, wire.HealthMsg(1, 0, 0, 0, 0, 0, (0, 0), (0, 0), z, z, z, z, z, fan=health_fan))]
+        self.seq, self.written, self._health = (
+            0,
+            [],
+            [(0.0, wire.HealthMsg(1, 0, 0, 0, 0, 0, (0, 0), (0, 0), z, z, z, z, z, fan=health_fan))],
+        )
 
     def _next(self):
         self.seq += 1
@@ -64,7 +70,9 @@ def test_a_firmware_without_the_fan_and_a_silent_one_are_refused_in_words():
         fan.ask(cast(LinkCore, old), 500)
     assert old.written == [wire.FanCmd(1, 500)]
     with pytest.raises(ValueError, match="did not answer"):
-        fan.ask(cast(LinkCore, _Link(wire.FanState(0, 0, 0, False))), wire.FAN_QUERY)  # (it has the fan, and is not answering)
+        fan.ask(
+            cast(LinkCore, _Link(wire.FanState(0, 0, 0, False))), wire.FAN_QUERY
+        )  # (it has the fan, and is not answering)
 
 
 def test_the_verb_rows_are_a_set_and_a_free_read_with_no_power_need():
@@ -79,7 +87,9 @@ def test_the_verb_rows_are_a_set_and_a_free_read_with_no_power_need():
         False,
     )  # (no safety device: not a stop, no drive, any state)
     assert (s.args[0].name, s.args[0].lo, s.args[0].hi) == ("level", 0.0, 1.0)
-    assert verbs.allowed(s, "real") is None and verbs.allowed(s, "emu") is None  # (the same on the simulated machine and the real one)
+    assert (
+        verbs.allowed(s, "real") is None and verbs.allowed(s, "emu") is None
+    )  # (the same on the simulated machine and the real one)
 
 
 emu = cold_fixture("emu")
@@ -92,7 +102,9 @@ def test_the_emulated_g474_answers_the_fan_through_the_whole_path(emu):
     on = fan.set_level(m, 0.5)  # 145 per mille is under the kick level: the board runs 160 for a second first
     assert (on["pm"], on["applied"], on["kick"], on["level"]) == (145, 0.16, True, 0.5)
     deadline = time.monotonic() + 30
-    while fan.get(m)["kick"] and time.monotonic() < deadline:  # (the board's clock is the plant's: a second of emulated time, ~4 s at the default scale)
+    while (
+        fan.get(m)["kick"] and time.monotonic() < deadline
+    ):  # (the board's clock is the plant's: a second of emulated time, ~4 s at the default scale)
         time.sleep(0.1)
     after = fan.get(m)
     assert (after["pm"], after["applied"], after["kick"]) == (145, 0.145, False)
@@ -107,5 +119,7 @@ def test_the_emulated_g474_answers_the_fan_through_the_whole_path(emu):
         not ((h := m.health()) and h[-1][1].fan is not None and h[-1][1].fan.level == 0) and time.monotonic() < deadline
     ):  # (HEALTH comes at 10 Hz of emulated time)
         time.sleep(0.1)
-    assert m.health()[-1][1].fan == wire.FanState(0, 0, 0, False)  # HEALTH's fan tail: the capability, and the same state
+    assert m.health()[-1][1].fan == wire.FanState(
+        0, 0, 0, False
+    )  # HEALTH's fan tail: the capability, and the same state
     assert m.status().state in ("off", "stopped", "booting", "fault")  # (the fan changed nothing of the machine)

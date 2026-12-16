@@ -116,7 +116,10 @@ class _Worker:
         leg, body = (self.slots - 2) // 6, (self.slots - 2) % 6
         rr = np.where(self.slots >= 2, k["body"][np.maximum(leg, 0), body], k["rigid"])
         tag = np.where(self.slots >= 2, 10 * leg + body, -1)
-        for cls, y, ys, rp, tp in (("body", x, xs, rr, tag), ("pair", self._pairs(R, t, x), self._pairs(Rs, ts, xs), None, None)):
+        for cls, y, ys, rp, tp in (
+            ("body", x, xs, rr, tag),
+            ("pair", self._pairs(R, t, x), self._pairs(Rs, ts, xs), None, None),
+        ):
             m = ys.shape[1]
             lin, quad = self._curve3(y[0].reshape(-1, 3), y[1:].reshape(nbfall.NS - 1, -1, 3))
             need = np.linalg.norm(ys - y[0], axis=-1).max(0).ravel() - lin
@@ -145,7 +148,9 @@ class _Worker:
                     if not r.ok:
                         if walk_out:
                             return label, _stack(rows), poses, skipped, missed
-                        raise RuntimeError(f"{label}: the certified path leaves the IK at {np.round(a + u * (b - a), 3)}")
+                        raise RuntimeError(
+                            f"{label}: the certified path leaves the IK at {np.round(a + u * (b - a), 3)}"
+                        )
                 seed += 1
                 got = self.sample(P, r, n, seed)
                 poses, skipped = poses + 1, skipped + (not isinstance(got, dict))
@@ -154,7 +159,11 @@ class _Worker:
                 for cls, cols in (got if isinstance(got, dict) else {}).items():
                     lin, quad, rr, need = (np.ravel(np.asarray(x, float)) for x in cols[:4])
                     keep = need > quad  # covered by any form otherwise
-                    rows[cls].append(np.column_stack([lin, quad, rr, need, np.ravel(cols[4]), np.ravel(cols[5]), np.full(len(lin), poses)])[keep])
+                    rows[cls].append(
+                        np.column_stack(
+                            [lin, quad, rr, need, np.ravel(cols[4]), np.ravel(cols[5]), np.full(len(lin), poses)]
+                        )[keep]
+                    )
         return label, _stack(rows), poses, skipped, missed
 
 
@@ -187,9 +196,20 @@ def needed(lin, quad, r, need, times: float = 1.0) -> tuple:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("tasks", nargs="*", default=[str(tasks_path())], help="space_tasks.json files (default: the current space's)")
-    ap.add_argument("--extra", default="evals/carried.json", help="a JSON with poses: each walked toward from zero, straight and through home ('' for none)")
-    ap.add_argument("--beyond", type=float, default=1.5, help="also each task's end pose times this, walked toward from zero as far as the IK goes (0: none)")
+    ap.add_argument(
+        "tasks", nargs="*", default=[str(tasks_path())], help="space_tasks.json files (default: the current space's)"
+    )
+    ap.add_argument(
+        "--extra",
+        default="evals/carried.json",
+        help="a JSON with poses: each walked toward from zero, straight and through home ('' for none)",
+    )
+    ap.add_argument(
+        "--beyond",
+        type=float,
+        default=1.5,
+        help="also each task's end pose times this, walked toward from zero as far as the IK goes (0: none)",
+    )
     ap.add_argument("--n", type=int, default=200, help="samples per family (3·n + 12 a pose)")
     ap.add_argument("--step", type=float, default=STEP)
     ap.add_argument("--workers", type=int, default=None, help="default: space/cores.py")
@@ -215,7 +235,9 @@ def main() -> None:
             poses, skipped, missed = poses + m, skipped + sk, missed + [(lab, q) for q in miss]
             for c in CLASSES:
                 got[c].append(np.column_stack([rows[c], np.full(len(rows[c]), n)]))
-    print(f"{len(jobs)} paths, {poses} poses ({skipped} whose ball leaves the IK), {3 * a.n + 12} samples each, {time.perf_counter() - t0:.0f} s")
+    print(
+        f"{len(jobs)} paths, {poses} poses ({skipped} whose ball leaves the IK), {3 * a.n + 12} samples each, {time.perf_counter() - t0:.0f} s"
+    )
     for c in CLASSES:
         R = np.concatenate(got[c])
         now = nbfall.FORM_REACH if c == "reach" else nbfall.FORM
@@ -230,16 +252,26 @@ def main() -> None:
         )
         print(
             f"{c:<6} the geometric series' largest share used per ratio tenth: "
-            + "  ".join(f"{t / 10:.1f}:{f[b == t].max() / 3:.2f}({(b == t).sum()})" for t in range(11) if (b == t).any())
+            + "  ".join(
+                f"{t / 10:.1f}:{f[b == t].max() / 3:.2f}({(b == t).sum()})" for t in range(11) if (b == t).any()
+            )
         )
         for i in np.argsort(f)[::-1][:3]:
             lin, quad, r, need, leg, which, pose, job = R[i]
-            what = f"L{int(leg)} #{int(which)}" if c in ("joint", "reach") else f"body {int(leg)} (10·leg + body; a pair 1000×)"
-            print(f"       3×share {f[i]:.3f}: {jobs[int(job)][0][:48]} pose {int(pose)} {what} lin {lin:.4g} quad {quad:.4g} r {r:.3f} need {need:.4g}")
+            what = (
+                f"L{int(leg)} #{int(which)}"
+                if c in ("joint", "reach")
+                else f"body {int(leg)} (10·leg + body; a pair 1000×)"
+            )
+            print(
+                f"       3×share {f[i]:.3f}: {jobs[int(job)][0][:48]} pose {int(pose)} {what} lin {lin:.4g} quad {quad:.4g} r {r:.3f} need {need:.4g}"
+            )
     for lab, q in missed[:5]:
         print(f"MISSED {lab[:48]} at {q}: the ball leaves the IK, the slack passes")
     if missed or short:
-        raise SystemExit(f"{len(missed)} poses whose ball leaves the IK pass the slack; {short} rows FORM covers less than three times")
+        raise SystemExit(
+            f"{len(missed)} poses whose ball leaves the IK pass the slack; {short} rows FORM covers less than three times"
+        )
 
 
 if __name__ == "__main__":

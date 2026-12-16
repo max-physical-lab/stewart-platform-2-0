@@ -34,7 +34,11 @@ def summary(xs: list[float], res: float | None = None) -> dict:
     out: dict = {"n": len(xs), "p50_ms": None, "p99_ms": None, "max_ms": None}
     if xs:
         xs = sorted(xs)
-        out |= {"p50_ms": round(pct(xs, 50) * 1e3, 2), "p99_ms": round(pct(xs, 99) * 1e3, 2), "max_ms": round(xs[-1] * 1e3, 2)}
+        out |= {
+            "p50_ms": round(pct(xs, 50) * 1e3, 2),
+            "p99_ms": round(pct(xs, 99) * 1e3, 2),
+            "max_ms": round(xs[-1] * 1e3, 2),
+        }
     if res is not None:
         out["res_ms"] = round(res * 1e3, 2)
     return out
@@ -53,7 +57,9 @@ class LatencyMeter:
         self._streams: dict[str, _Stream] = {}
         self._lock = threading.Lock()
 
-    def heard(self, stream: str, dev: str, sample: float, received: float, off: float | None = None, lost: int = 0) -> float:
+    def heard(
+        self, stream: str, dev: str, sample: float, received: float, off: float | None = None, lost: int = 0
+    ) -> float:
         """A sample of `stream` stamped `sample` (device `dev`'s s) in at host time `received`; `off`: the device's downlink offset riding
         it (the G474's STATUS); `lost`: samples of the stream known missing before it (a seq's jump). The latency (s), NaN: no stamp."""
         with self._lock:

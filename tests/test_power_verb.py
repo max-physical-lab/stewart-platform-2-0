@@ -19,7 +19,10 @@ from tests.livestub import LeaseStub
 def platform_live(calls):
     write = lambda action, leg=None: calls.append(("session", action, leg))
     session = session_stub(
-        drive_power=write, power_rules=lambda action, leg=None: None, send_power=write, machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None)
+        drive_power=write,
+        power_rules=lambda action, leg=None: None,
+        send_power=write,
+        machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
     )
     live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: calls.append(("hold",)))
     live.stops = stops_for(live)
@@ -50,7 +53,9 @@ def test_an_unknown_action_is_refused_before_the_machine():
 
 def test_a_crank_action_goes_to_the_rig_under_its_lock_with_its_leg(monkeypatch):
     seen = []
-    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg, epoch=None: seen.append((action, leg)))
+    monkeypatch.setattr(
+        powerverb.rigverbs, "crank_power", lambda eng, action, leg, epoch=None: seen.append((action, leg))
+    )
     calls = []
     powerverb.power(crank_live(calls), {"type": "power", "action": "reboot", "leg": 3})
     powerverb.power(crank_live(calls), {"type": "power", "action": "release"})
@@ -74,8 +79,12 @@ def motor_live(*, drives, supply, **fields):
         return wire.MpwrState(on=level == powerverb.mpwr.LEVEL["on"], ms=40, dwell_ms=900)
 
     machine = SimpleNamespace(motor_power=motor_power, motor_supply=lambda: supply)
-    session = session_stub(machine=machine, host=SimpleNamespace(mode=Hold()), status=lambda: SimpleNamespace(drives=drives))
-    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=LeaseStub(holder="t"), **fields)
+    session = session_stub(
+        machine=machine, host=SimpleNamespace(mode=Hold()), status=lambda: SimpleNamespace(drives=drives)
+    )
+    live = live_stub(
+        rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=LeaseStub(holder="t"), **fields
+    )
     live.stops = stops_for(live)
     return live, sent
 
@@ -106,7 +115,9 @@ def test_a_motor_command_that_could_not_be_saved_is_done_and_says_so(tmp_path, m
 
     monkeypatch.setattr(supplywant, "replace_file", full)
     said = powerverb.motor(live, {"state": state})
-    assert sent == [powerverb.mpwr.LEVEL[state]] * 2 and said["on"] is (state == "on")  # (the switch is never held back)
+    assert sent == [powerverb.mpwr.LEVEL[state]] * 2 and said["on"] is (
+        state == "on"
+    )  # (the switch is never held back)
     assert f"motor {state} was not saved" in said["unsaved"] and "switches the motor supply on again" in said["unsaved"]
 
 
@@ -114,4 +125,13 @@ def test_power_motor_answers_the_asking_page_with_the_state_the_board_said():
     said = []
     live, _ = motor_live(drives=["off"] * 6, supply="off", _out=said.append)
     realcmd.REAL_HANDLERS["power"](live, "p1", {"type": "power", "action": "motor", "state": "ask", "id": "cli-1"})
-    assert said == [{"type": "power", "action": "motor", "to": "p1", "id": "cli-1", "ok": True, "data": {"on": False, "ms": 40, "dwell_ms": 900}}]
+    assert said == [
+        {
+            "type": "power",
+            "action": "motor",
+            "to": "p1",
+            "id": "cli-1",
+            "ok": True,
+            "data": {"on": False, "ms": 40, "dwell_ms": 900},
+        }
+    ]

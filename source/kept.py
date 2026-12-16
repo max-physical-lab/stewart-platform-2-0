@@ -58,7 +58,11 @@ def newest_accepted(cache: Path, accept: Callable[[Path], bool]) -> Path | None:
 
 
 def make(
-    product: str, files: Sequence[Path], signature: Callable[[], object], build: Callable[[], object], accept: Callable[[Path], bool] | None = None
+    product: str,
+    files: Sequence[Path],
+    signature: Callable[[], object],
+    build: Callable[[], object],
+    accept: Callable[[Path], bool] | None = None,
 ) -> bool:
     """`files`, copied from what this machine kept for this signature (True), else written by `build` (False) and kept, unless the
     signature changed while it ran. `accept(entry)`: a caller's own judge of a kept result: with none for this signature, the newest entry
@@ -75,7 +79,10 @@ def make(
         if not os.environ.get("SP2_REMAKE"):
             found, why = (entry, "the same signature was made before") if (entry / WHOLE).is_file() else (None, "")
             if found is None and accept is not None:
-                found, why = newest_accepted(cache, accept), "another signature's result, which the caller's judge takes"
+                found, why = (
+                    newest_accepted(cache, accept),
+                    "another signature's result, which the caller's judge takes",
+                )
             if found is not None:
                 for f in files:
                     _copy(found / f.name, f)

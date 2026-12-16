@@ -16,7 +16,10 @@ def _num(x: float | None) -> str:
 def table(cells: dict[str, Any]) -> list[str]:
     """One (ball, source)'s axes down and variants across: `value [lo, hi]`, `*` on the value no other is clearly worse than (the best, or tied)."""
     names, cut = list(cells), censored(cells)
-    head = [f"{n} (n={cells[n]['trials']}/{cells[n]['steps']}{f', lost {cells[n]["lost"]}' if cells[n].get('lost') else ''})" for n in names]
+    head = [
+        f"{n} (n={cells[n]['trials']}/{cells[n]['steps']}{f', lost {cells[n]["lost"]}' if cells[n].get('lost') else ''})"
+        for n in names
+    ]
     rows = ["| axis | " + " | ".join(head) + " |", "|---|" + "---|" * len(names)]
     for a in AXES:
         vals = [cells[n]["axes"].get(a.name) for n in names]
@@ -40,10 +43,16 @@ def _aa_lines(check: dict[str, Any]) -> list[str]:
     for p in check["pairs"]:
         out.append(
             f"A/A {p['a']} vs {p['b']}: "
-            + (f"SEPARATED on {', '.join(p['separated'])}" if p["separated"] else "no axis separates (the noise is inside the intervals)")
+            + (
+                f"SEPARATED on {', '.join(p['separated'])}"
+                if p["separated"]
+                else "no axis separates (the noise is inside the intervals)"
+            )
         )
     if check["valid"] is False:
-        out.append("A/A FAILED: this session's noise is larger than the intervals say; what follows about the other arms is INVALID")
+        out.append(
+            "A/A FAILED: this session's noise is larger than the intervals say; what follows about the other arms is INVALID"
+        )
     return out
 
 
@@ -70,7 +79,14 @@ def report(card: dict[str, Any], names: list[str] | None = None, same: list[tupl
             sources += [source] if source not in sources else []
             f, check = front(cells, names), aa_check(cells, same)
             tag = " (INVALID: A/A failed)" if check["valid"] is False else ""
-            out += [f"### ball {group} · {source}", "", *table(cells), "", *_aa_lines(check), f"Pareto front{tag}: {', '.join(f['front'])}"]
+            out += [
+                f"### ball {group} · {source}",
+                "",
+                *table(cells),
+                "",
+                *_aa_lines(check),
+                f"Pareto front{tag}: {', '.join(f['front'])}",
+            ]
             for v, who in f["beaten_by"].items():
                 out.append(f"- {v} is beaten by " + "; ".join(f"{w} on {', '.join(ax)}" for w, ax in who.items()))
             out.append("")
@@ -78,7 +94,9 @@ def report(card: dict[str, Any], names: list[str] | None = None, same: list[tupl
         if g:
             out += [f"### ball {group} · REAL over SIM (ratio)", ""]
             for v, row in g.items():
-                out.append(f"- {v}: " + ", ".join(f"{k} {_num(x['ratio'])}" for k, x in row.items() if x["ratio"] is not None))
+                out.append(
+                    f"- {v}: " + ", ".join(f"{k} {_num(x['ratio'])}" for k, x in row.items() if x["ratio"] is not None)
+                )
             out.append("")
     for source in sources:
         out += _across_lines(card, source, names)

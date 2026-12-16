@@ -164,7 +164,11 @@ def approach(qpos, qvel, xmat, B, HB, x, y, z, speed, dt):
     |v_z|; elsewhere the whole speed."""
     o, p, q = HB[DOF], HB[PLATE], HB[PDOF]
     if z > B[TOP] and math.sqrt(x * x + y * y) < 0.5 * (B[RP] + B[RIN]):
-        vn = (qvel[o] - qvel[q]) * xmat[p, 2] + (qvel[o + 1] - qvel[q + 1]) * xmat[p, 5] + (qvel[o + 2] - qvel[q + 2]) * xmat[p, 8]
+        vn = (
+            (qvel[o] - qvel[q]) * xmat[p, 2]
+            + (qvel[o + 1] - qvel[q + 1]) * xmat[p, 5]
+            + (qvel[o + 2] - qvel[q + 2]) * xmat[p, 8]
+        )
         return abs(vn - (qvel[q + 3] * y - qvel[q + 4] * x))  # the plate's ω (local) × r, along its z
     if qpos[HB[QADR] + 2] < B[BOX + 3] + 2.0 * speed * dt:
         return abs(qvel[o + 2])
@@ -188,7 +192,11 @@ def before(hits, qpos, qvel, xpos, xmat, solref, gct, bct, B, HB, PXG, PXB, dt, 
     pad = (
         2.0
         * dt
-        * (speed + math.sqrt(qvel[q] ** 2 + qvel[q + 1] ** 2 + qvel[q + 2] ** 2) + B[RP] * math.sqrt(qvel[q + 3] ** 2 + qvel[q + 4] ** 2 + qvel[q + 5] ** 2))
+        * (
+            speed
+            + math.sqrt(qvel[q] ** 2 + qvel[q + 1] ** 2 + qvel[q + 2] ** 2)
+            + B[RP] * math.sqrt(qvel[q + 3] ** 2 + qvel[q + 4] ** 2 + qvel[q + 5] ** 2)
+        )
     )  # two steps' closing
     inside = z > B[TOP] and math.sqrt(x * x + y * y) < B[RIN] - pad  # over the plate's inside: only the plate
     parts(hits, close and not inside, gct, bct, PXG, PXB)

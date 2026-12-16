@@ -41,8 +41,14 @@ SECS = 7.0
 SKIP = 1.0  # s: the metrics start here
 SEEDS = (1, 2, 3, 4, 5)
 OMEGAS = (25.0, 50.0, 80.0, 120.0)
-SENDERS = {"tick": None, **PAGE}  # the reference (the hand at every tick) and the page's senders (host/analysis/streamreplay.py)
-NET = (0.002, 0.003)  # s: the network's base delay and its exponential jitter's mean (one socket: arrivals keep their order)
+SENDERS = {
+    "tick": None,
+    **PAGE,
+}  # the reference (the hand at every tick) and the page's senders (host/analysis/streamreplay.py)
+NET = (
+    0.002,
+    0.003,
+)  # s: the network's base delay and its exponential jitter's mean (one socket: arrivals keep their order)
 CONDS = ("raw", "interp_arr", "interp_page", "hold")
 
 

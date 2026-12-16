@@ -31,7 +31,9 @@ from . import ellipse
 
 @dataclass(frozen=True)
 class DetectorSpec:
-    polarity: str = "bright"  # ball brighter than what is behind it ("bright"), darker ("dark"), or "either" (both searched)
+    polarity: str = (
+        "bright"  # ball brighter than what is behind it ("bright"), darker ("dark"), or "either" (both searched)
+    )
     d_min: float = 8.0  # px: apparent diameter limits of what is looked for
     d_max: float = 260.0
     scale: int = 2  # acquisition runs on the frame decimated by this
@@ -43,12 +45,20 @@ class DetectorSpec:
     track_margin: float = 0.35  # a tracked ball's apparent diameter may differ from the prior's by this fraction
     edge_sigma: float = 0.6  # px: smoothing along each ray before its edge is taken (on top of the lens' own blur)
     edge_bias: float = 0.0  # px, outward per edge: added to the fitted outline (what a bench measurement of a ball of known size gives)
-    max_round: float = 1.2  # outline's axis ratio × cos θ (θ off the axis; 1 for a sphere): a hand's 1.4 was taken for the ball
-    d_expect: float = 0.0  # px: the apparent diameter of the ball most likely there (0: none): a ball about that size is taken first
+    max_round: float = (
+        1.2  # outline's axis ratio × cos θ (θ off the axis; 1 for a sphere): a hand's 1.4 was taken for the ball
+    )
+    d_expect: float = (
+        0.0  # px: the apparent diameter of the ball most likely there (0: none): a ball about that size is taken first
+    )
 
 
-TRIPLES = np.random.default_rng(0).random((160, 3))  # the RANSAC's samples (fixed: a frame is read the same way every time)
-ALIGN = np.cos(np.radians(35))  # an edge of the outline has its gradient within this of the ray (the seed's offset bends it)
+TRIPLES = np.random.default_rng(0).random(
+    (160, 3)
+)  # the RANSAC's samples (fixed: a frame is read the same way every time)
+ALIGN = np.cos(
+    np.radians(35)
+)  # an edge of the outline has its gradient within this of the ray (the seed's offset bends it)
 GAP = np.radians(150)  # the widest arc of the outline that may be missing
 FAINT_SIGMAS = 3.0  # where a track finds no outline of strong edges (min_contrast), one is looked for in every edge over this many noise sigmas:
 # a white ball on a lit ceiling is fainter than any fixed gray floor, and dimples and lamp streaks were fitted instead (REAL 2026-12-14, #1016).
@@ -59,8 +69,12 @@ HOUGH_D = 40.0  # px: a spec whose smallest ball is at least this acquires by Ho
 # (REAL 2026-12-12). Hough by gradient direction on the frame decimated to d_min ≈ 24 px: 98.5 % of balls on random backgrounds
 # get a seed (bench/results/2026-12-12-detect/bgswap.py; 95 % at ≈ 16 px). Under it, a ball is a few px across decimated: the hats.
 NEAR = (0.75, 1.3)  # × d_expect: the sizes searched first, at min_conf
-STILL_PX = 3.0  # px: an outline within this of a spot is the spot (the detector's noise on a still outline is under 1 px)
-OTHER_CONF = 0.65  # a ball of another size needs this much: less like the one expected, more evidence. The room is full of
+STILL_PX = (
+    3.0  # px: an outline within this of a spot is the spot (the detector's noise on a still outline is under 1 px)
+)
+OTHER_CONF = (
+    0.65  # a ball of another size needs this much: less like the one expected, more evidence. The room is full of
+)
 # round things of any size (the rig's own center ring scored 0.45–0.55 REAL 2026-12-12; a ball in the open 0.75–1)
 
 
@@ -97,7 +111,9 @@ def _polar(turn: np.ndarray, a: float, b: float) -> np.ndarray:
     return 1 / np.hypot(np.cos(turn) / a, np.sin(turn) / b)
 
 
-def _ransac_circle(pts: np.ndarray, strength: np.ndarray, cx: float, cy: float, r0: float, unstretch: np.ndarray) -> np.ndarray | None:
+def _ransac_circle(
+    pts: np.ndarray, strength: np.ndarray, cx: float, cy: float, r0: float, unstretch: np.ndarray
+) -> np.ndarray | None:
     """Of the edge candidates (rays × k × 2), those on the outline of a sphere of about radius r0 about (cx, cy) that the
     most rays have one on (at most one point a ray, the nearest); None: no such outline has a third of the rays.
     `unstretch` (2 × 2) makes the sphere's ellipse at that place a circle again (`Detector._shape`)."""
@@ -117,7 +133,9 @@ def _ransac_circle(pts: np.ndarray, strength: np.ndarray, cx: float, cy: float, 
     if not ok.any():
         return None
     ux, uy, r = ux[ok], uy[ok], r[ok]
-    dist = np.abs(np.hypot(pts[None, :, :, 0] - ux[:, None, None], pts[None, :, :, 1] - uy[:, None, None]) - r[:, None, None])
+    dist = np.abs(
+        np.hypot(pts[None, :, :, 0] - ux[:, None, None], pts[None, :, :, 1] - uy[:, None, None]) - r[:, None, None]
+    )
     dist = np.where(have[None], dist, np.inf)
     tol = max(3.0, 0.07 * r0)  # (an ellipse of the roundness allowed stays inside it)
     near = dist.min(2)  # hypotheses × rays
@@ -139,13 +157,21 @@ def _decoy(det: Detection, decoys: np.ndarray | None, spots=()) -> bool:
 
 
 class Detector:
-    def __init__(self, spec: DetectorSpec = DetectorSpec(), f: float | None = None, principal: tuple[float, float] | None = None):
+    def __init__(
+        self, spec: DetectorSpec = DetectorSpec(), f: float | None = None, principal: tuple[float, float] | None = None
+    ):
         """f, principal (px): the lens (hw/camera.py): without them `px` is the ellipse's center."""
         self.spec, self.f, self.c0 = spec, f, principal
         ang = 2 * np.pi * np.arange(spec.rays) / spec.rays
         self._ang, self._cos, self._sin = ang, np.cos(ang).astype(np.float32), np.sin(ang).astype(np.float32)
 
-    def detect(self, gray: np.ndarray, prior: tuple[float, float, float] | None = None, decoys: np.ndarray | None = None, spots=()) -> Detection | None:
+    def detect(
+        self,
+        gray: np.ndarray,
+        prior: tuple[float, float, float] | None = None,
+        decoys: np.ndarray | None = None,
+        spots=(),
+    ) -> Detection | None:
         """The ball in gray (uint8, h × w); `prior` (u, v, d px: the ball where it should be now) tracks instead of searching.
         `decoys` (k × 3: u, v, d px): things known not to be the ball (the plate's printed markers where the host believes
         the plate is): a candidate centered on one (within half its diameter) and of its size (within 30 %) is dropped,
@@ -166,12 +192,24 @@ class Detector:
         floor = max(self.spec.min_conf, OTHER_CONF if e > 0 else 0.0)
         return self._best(gray, [seed for seed in seeds if seed not in near], decoys, floor, spots)
 
-    def _best(self, gray: np.ndarray, seeds: list[tuple[float, float, float]], decoys: np.ndarray | None, min_conf: float, spots=()) -> Detection | None:
+    def _best(
+        self,
+        gray: np.ndarray,
+        seeds: list[tuple[float, float, float]],
+        decoys: np.ndarray | None,
+        min_conf: float,
+        spots=(),
+    ) -> Detection | None:
         """The most confident ball the seeds refine to; the first sure one ends the search."""
         best: Detection | None = None
         for cx, cy, d in seeds:
             det = self._refine(gray, cx, cy, d, "acquire", 0.5)
-            if det is not None and det.conf >= min_conf and not _decoy(det, decoys, spots) and (best is None or det.conf > best.conf):
+            if (
+                det is not None
+                and det.conf >= min_conf
+                and not _decoy(det, decoys, spots)
+                and (best is None or det.conf > best.conf)
+            ):
                 best = det
                 if det.conf >= SURE:
                     break
@@ -184,13 +222,19 @@ class Detector:
         s, sp = self.spec.scale, self.spec
         small = cv2.resize(gray, None, fx=1 / s, fy=1 / s, interpolation=cv2.INTER_AREA) if s > 1 else gray
         k = cv2.getStructuringElement(cv2.MORPH_RECT, (_odd(sp.d_max * 1.1 / s),) * 2)
-        th8 = np.asarray(cv2.morphologyEx(small, cv2.MORPH_TOPHAT if pol == "bright" else cv2.MORPH_BLACKHAT, k), dtype=np.uint8)  # 0..255
+        th8 = np.asarray(
+            cv2.morphologyEx(small, cv2.MORPH_TOPHAT if pol == "bright" else cv2.MORPH_BLACKHAT, k), dtype=np.uint8
+        )  # 0..255
         med = _median_counts(np.bincount(th8.ravel(), minlength=256))  # == np.median of the float32 values, exact
-        dev2 = np.abs(2 * th8.astype(np.int16) - round(2 * med)).astype(np.int16, copy=False)  # 2·|th − med|: an integer, median exact too
+        dev2 = np.abs(2 * th8.astype(np.int16) - round(2 * med)).astype(
+            np.int16, copy=False
+        )  # 2·|th − med|: an integer, median exact too
         sig = 1.4826 * (_median_counts(np.bincount(dev2.ravel())) / 2.0)
         th = th8.astype(np.float32)
         mask = (th > max(med + sp.k_sigma * max(sig, 0.5), 0.5 * sp.min_contrast)).astype(np.uint8)
-        for u, v, dd in decoys if decoys is not None else ():  # known non-balls cut out first: a marker touching a ball must not join it
+        for u, v, dd in (
+            decoys if decoys is not None else ()
+        ):  # known non-balls cut out first: a marker touching a ball must not join it
             cv2.circle(mask, (int((u - 0.5) / s), int((v - 0.5) / s)), int(0.55 * dd / s) + 1, 0, -1)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         n, _, st, cen = cv2.connectedComponentsWithStats(mask, connectivity=8)
@@ -222,7 +266,10 @@ class Detector:
         )
         if found is None:
             return []
-        return [((float(x) + 0.5) * s - 0.5, (float(y) + 0.5) * s - 0.5, 2 * float(r) * s) for x, y, r in found[0][: sp.max_seeds]]
+        return [
+            ((float(x) + 0.5) * s - 0.5, (float(y) + 0.5) * s - 0.5, 2 * float(r) * s)
+            for x, y, r in found[0][: sp.max_seeds]
+        ]
 
     def _shape(self, cx: float, cy: float) -> tuple[float, float]:
         """(k, φ): a sphere's outline about image point (cx, cy) is a circle stretched k = 1/cos θ (θ off the axis) along
@@ -276,9 +323,17 @@ class Detector:
             return None
         ex, ey, a, b, phi = first  # once more, close around the ellipse found
         rad = _polar(self._ang - phi, a, b).astype(np.float32)
-        pts, strength = self._edges(grad, ex, ey, rad, (0.88, 1.12), 0.07, floor * 0.6, 1)  # (a narrow window: fainter counts)
+        pts, strength = self._edges(
+            grad, ex, ey, rad, (0.88, 1.12), 0.07, floor * 0.6, 1
+        )  # (a narrow window: fainter counts)
         pts, strength = pts[:, 0], strength[:, 0]
-        ok = np.isfinite(strength) & (pts[:, 0] >= 1 - x0) & (pts[:, 0] <= W - 2 - x0) & (pts[:, 1] >= 1 - y0) & (pts[:, 1] <= H - 2 - y0)
+        ok = (
+            np.isfinite(strength)
+            & (pts[:, 0] >= 1 - x0)
+            & (pts[:, 0] <= W - 2 - x0)
+            & (pts[:, 1] >= 1 - y0)
+            & (pts[:, 1] <= H - 2 - y0)
+        )
         if ok.sum() < max(8, sp.rays // 3):
             return None
         fit, keep = ellipse.robust(pts[ok])
@@ -293,21 +348,33 @@ class Detector:
         inside = int(((xs >= 1 - x0) & (xs <= W - 2 - x0) & (ys >= 1 - y0) & (ys <= H - 2 - y0)).sum())
         rms = float(np.sqrt(np.mean(ellipse.residual(on, fit) ** 2)))
         snr = float(np.median(strength[ok][keep]) / sig)
-        conf = float(min(keep.sum() / max(inside, 1), 1.0) * min(1.0, snr / 4) / (1 + (rms / (0.6 + 0.012 * 2 * eb)) ** 3))
+        conf = float(
+            min(keep.sum() / max(inside, 1), 1.0) * min(1.0, snr / 4) / (1 + (rms / (0.6 + 0.012 * 2 * eb)) ** 3)
+        )
         ctr = np.array([ecx + 0.5, ecy + 0.5])
         px = ctr
         if self.f is not None and self.c0 is not None:
             px = np.array(ellipse.center_of((ctr[0], ctr[1], ea, eb, phi), self.f, *self.c0))
-        return Detection(px, 2 * eb, conf, ctr, (2 * ea, 2 * eb), int(keep.sum()), inside, snr, rms, mode, float(np.degrees(phi)))
+        return Detection(
+            px, 2 * eb, conf, ctr, (2 * ea, 2 * eb), int(keep.sum()), inside, snr, rms, mode, float(np.degrees(phi))
+        )
 
     def _noise(self, grad: tuple[np.ndarray, np.ndarray], cx: float, cy: float, r0: float) -> float:
         """σ of a gradient component, from inside the ball, the one place the background cannot change, or the whole patch's
         where that is quieter (a small ball's inside is its own blurred edge)."""
-        inner, _ = self._radial(grad, cx, cy, r0 * np.linspace(0.15, 0.7, 24, dtype=np.float32)[None, :].repeat(self.spec.rays, 0))
+        inner, _ = self._radial(
+            grad, cx, cy, r0 * np.linspace(0.15, 0.7, 24, dtype=np.float32)[None, :].repeat(self.spec.rays, 0)
+        )
         return max(min(1.4826 * float(np.median(np.abs(inner))), float(np.median(np.hypot(*grad))) / 1.18), 0.3)
 
     def _first_fit(
-        self, grad: tuple[np.ndarray, np.ndarray], cx: float, cy: float, r0: float, floor: float, shape: tuple[float, float]
+        self,
+        grad: tuple[np.ndarray, np.ndarray],
+        cx: float,
+        cy: float,
+        r0: float,
+        floor: float,
+        shape: tuple[float, float],
     ) -> tuple[float, float, float, float, float] | None:
         """The ellipse near a rough seed: two candidates a ray, and the sphere's outline there (`_shape`) most rays agree on."""
         sp = self.spec
@@ -317,21 +384,38 @@ class Detector:
         turned = np.array([[np.cos(along), -np.sin(along)], [np.sin(along), np.cos(along)]])
         near = _ransac_circle(pts, strength, cx, cy, r0, turned @ np.diag([1 / stretch, 1.0]) @ turned.T)
         first = None if near is None else ellipse.fit(near)
-        if first is None or first[2] > 0.75 * sp.d_max or first[3] < 0.25 * sp.d_min or np.hypot(first[0] - cx, first[1] - cy) > r0:
+        if (
+            first is None
+            or first[2] > 0.75 * sp.d_max
+            or first[3] < 0.25 * sp.d_min
+            or np.hypot(first[0] - cx, first[1] - cy) > r0
+        ):
             return None
         return first
 
-    def _spheres_outline(self, e: tuple[float, float, float, float, float], on: np.ndarray, d0: float, tol: float) -> bool:
+    def _spheres_outline(
+        self, e: tuple[float, float, float, float, float], on: np.ndarray, d0: float, tol: float
+    ) -> bool:
         """Is the ellipse `e` (frame pixels, its edge found at `on`) a sphere's outline of about the size looked for?"""
         sp = self.spec
         ecx, ecy, ea, eb, _ = e
-        off = 1.0 if self.f is None or self.c0 is None else self.f / float(np.hypot(self.f, np.hypot(ecx + 0.5 - self.c0[0], ecy + 0.5 - self.c0[1])))  # cos θ
-        if ea / eb * off > sp.max_round or abs(2 * eb - d0) > tol * d0 or not 0.6 * sp.d_min <= 2 * eb <= 1.2 * sp.d_max:
+        off = (
+            1.0
+            if self.f is None or self.c0 is None
+            else self.f / float(np.hypot(self.f, np.hypot(ecx + 0.5 - self.c0[0], ecy + 0.5 - self.c0[1])))
+        )  # cos θ
+        if (
+            ea / eb * off > sp.max_round
+            or abs(2 * eb - d0) > tol * d0
+            or not 0.6 * sp.d_min <= 2 * eb <= 1.2 * sp.d_max
+        ):
             return False
         turns = np.sort(np.arctan2(on[:, 1] - ecy, on[:, 0] - ecx))
         return max(np.diff(turns).max(), turns[0] + 2 * np.pi - turns[-1]) <= GAP
 
-    def _radial(self, grad: tuple[np.ndarray, np.ndarray], cx: float, cy: float, r: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def _radial(
+        self, grad: tuple[np.ndarray, np.ndarray], cx: float, cy: float, r: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray]:
         """The gradient along each ray from (cx, cy) at radii r (rays × samples): (its part along the ray, its size)."""
         xs = (cx + r * self._cos[:, None]).astype(np.float32)
         ys = (cy + r * self._sin[:, None]).astype(np.float32)
@@ -339,7 +423,15 @@ class Detector:
         return gx * self._cos[:, None] + gy * self._sin[:, None], np.hypot(gx, gy)
 
     def _edges(
-        self, grad: tuple[np.ndarray, np.ndarray], cx: float, cy: float, rad: np.ndarray, span: tuple[float, float], width: float, floor: float, best: int
+        self,
+        grad: tuple[np.ndarray, np.ndarray],
+        cx: float,
+        cy: float,
+        rad: np.ndarray,
+        span: tuple[float, float],
+        width: float,
+        floor: float,
+        best: int,
     ) -> tuple[np.ndarray, np.ndarray]:
         """Per ray, the `best` likeliest places of the outline's edge within `span` × rad (rays,) of (cx, cy): (points,
         rays × best × 2; strength, rays × best, NaN where there is none). Either sign of step, along the ray; strong enough is strong enough (a background edge is not preferred

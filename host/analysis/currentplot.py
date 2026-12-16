@@ -50,7 +50,11 @@ def static_figures(rows: list[dict], criterion: dict, d: Path) -> list[Path]:
             "Crank error while holding (deg)",
             (("leg_deg", "change from the highest", "leg_deg"), ("friction_deg", "below vs above, at home", None)),
         ),
-        ("static_plate", "Plate change while holding (mm)", (("err_mm", "mean position", "err_mm"), ("drift_mm", "peak-to-peak growth", "drift_mm"))),
+        (
+            "static_plate",
+            "Plate change while holding (mm)",
+            (("err_mm", "mean position", "err_mm"), ("drift_mm", "peak-to-peak growth", "drift_mm")),
+        ),
     ):
         series = []
         for key, label, limit in keys:
@@ -67,7 +71,10 @@ def dynamic_figures(rows: list[dict], motion: str, band: tuple[float, float], cr
     freqs = [x for x in FREQS if band[0] <= x <= band[1]]
     ma = [r["ma"] for r in rows]
     added = [(f"{x:g} Hz", ma, [np.interp(x, r["f"], r["added_deg"]) for r in rows], None) for x in freqs]
-    lag = [(f"{x:g} Hz", ma, [-np.interp(x, r["f"], r["phase_deg"]) / (360.0 * x) * 1000.0 for r in rows], None) for x in freqs]
+    lag = [
+        (f"{x:g} Hz", ma, [-np.interp(x, r["f"], r["phase_deg"]) / (360.0 * x) * 1000.0 for r in rows], None)
+        for x in freqs
+    ]
     return [
         _against_current(added, "Following error added (deg)", d / f"{motion}_added_error.png", criterion["track_deg"]),
         _against_current(lag, "Lag behind the command (ms)", d / f"{motion}_lag.png"),

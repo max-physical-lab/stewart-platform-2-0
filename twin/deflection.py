@@ -164,7 +164,8 @@ def face_slack(shape, fine=None, stats=None) -> tuple[np.ndarray, np.ndarray, np
     for f in _faces(shape):
         g = next(finer) if finer is not None else None
         if g is not None and (
-            BRepAdaptor_Surface(g).GetType() != BRepAdaptor_Surface(f).GetType() or not np.allclose(_uv(g), _uv(f), atol=1e-9)
+            BRepAdaptor_Surface(g).GetType() != BRepAdaptor_Surface(f).GetType()
+            or not np.allclose(_uv(g), _uv(f), atol=1e-9)
         ):  # copies of one solid, in order
             raise ValueError("deflection: the fine tessellation's faces are not the shape's, in order")
         got = _nodes(f)
@@ -245,7 +246,9 @@ def certificate(solid, fine, dev: float, n: int) -> tuple:
     for f, g in zip(_faces(coarse), _faces(fine), strict=True):  # face_slack checked the pairing
         y = _nodes(g)
         if y is not None and len(y[1]) and ((got := _nodes(f)) is None or not len(got[1])):
-            worst = max(worst, float(fine_bound(V, F, y[0], y[1]).max()) + 2 * max(FINE, y[2]) + BRep_Tool.Tolerance_s(f))
+            worst = max(
+                worst, float(fine_bound(V, F, y[0], y[1]).max()) + 2 * max(FINE, y[2]) + BRep_Tool.Tolerance_s(f)
+            )
     return V, F, worst + dev
 
 
@@ -299,7 +302,10 @@ def detached(parts) -> list:
     """The parts' shapes copied (no triangulation: BRepBuilderAPI_Copy's default, which collision_mesh copies again), so the
     copies are the same whenever they are made and outlive any later meshing of the parts (twin/build.py runs
     collision_arrays on them in a thread, beside the mesh and export stages)."""
-    return [SimpleNamespace(id=p.id, solid=SimpleNamespace(wrapped=BRepBuilderAPI_Copy(p.solid.wrapped).Shape())) for p in parts]
+    return [
+        SimpleNamespace(id=p.id, solid=SimpleNamespace(wrapped=BRepBuilderAPI_Copy(p.solid.wrapped).Shape()))
+        for p in parts
+    ]
 
 
 def save_collision(a: dict, out, glb, key: str | None = None) -> dict:

@@ -54,7 +54,9 @@ def rows(a: np.ndarray, digits: int = 4) -> list:
 def setpoint_joints(rig: dict, cmd) -> np.ndarray:
     """The joint vector of each setpoint (n×6×6 rad), one IK branch tracked along the run (each from the
     last), unwrapped in time: the page interpolates between samples."""
-    from space.tracked_platform import Platform  # (the numba kernels: imported where a run is built)  # lazy: defers numba
+    from space.tracked_platform import (
+        Platform,
+    )  # (the numba kernels: imported where a run is built)  # lazy: defers numba
 
     P, out = Platform(rig), []
     for pose in cmd:
@@ -99,7 +101,11 @@ def run_doc(
         q=flat,
         base=[{"pose": p} for p in pose],
         meta=json_safe({"settle_mm": judge_table()["settle"], **meta}),
-        extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}},
+        extra={
+            "setpoint": setpoint,
+            "setpoint_joints": setpoint_joints,
+            **{k: v for k, v in ball.items() if v is not None},
+        },
     )
 
 
@@ -152,12 +158,16 @@ def imu_streams(rec: TapeFile, origin: float, end: float) -> dict:
     key is absent and the page draws no strip. hwc.run/1 has no streams key of its own (its schema is closed), so the series rides in meta under
     the name the schema will take; its time base is its own (200 Hz, not the frames'), so it is not a per-frame array."""
     im = imutape.of(rec)
-    t = np.round(im.t - origin, 5)  # (the document's own grid: its t is rounded to 5 digits, so the span is tested on that grid too)
+    t = np.round(
+        im.t - origin, 5
+    )  # (the document's own grid: its t is rounded to 5 digits, so the span is tested on that grid too)
     keep = (t >= 0) & (t <= round(end, 5))
     if not keep.any():
         return {}
     imu = {"t": t[keep].tolist(), "f": rows(im.f[keep], 4), "w": rows(im.w[keep], 5)}  # (g; rad/s)
-    if im.assumed:  # (no range answer in the tape: decoded at the reset ranges, a guess: said, not silently half scale, #490)
+    if (
+        im.assumed
+    ):  # (no range answer in the tape: decoded at the reset ranges, a guess: said, not silently half scale, #490)
         imu["range_assumed"] = True
     return {"streams": {"imu": imu}}
 
@@ -193,7 +203,10 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
         "lossy": tapestat.lossy(rec),
         "drawn": drawn,
         "crank_check_deg": check,
-        "header": {k: rec.header.get(k) for k in (*tape.PROVENANCE_KEYS, "mode", "dur", "to", "zero_deg", "turns", "scale", "hz", "gate")},
+        "header": {
+            k: rec.header.get(k)
+            for k in (*tape.PROVENANCE_KEYS, "mode", "dur", "to", "zero_deg", "turns", "scale", "hz", "gate")
+        },
         **imu_streams(rec, float(t[0]), float(t[-1] - t[0])),  # (the document's t starts at t[0])
     }
     doc = run_doc(
@@ -228,17 +241,31 @@ def _put_reads(doc: dict, run, idx, trim) -> None:
         doc["extra"]["read"] = reads
 
 
-def _tracking(doc: dict, run, idx: np.ndarray, pose: list, sp: np.ndarray, start: float | None, end: float | None) -> dict:
+def _tracking(
+    doc: dict, run, idx: np.ndarray, pose: list, sp: np.ndarray, start: float | None, end: float | None
+) -> dict:
     """The script's score (host/base/tracking.py) over its stretch, with the reads' age and the cranks' lag and following (`RunLog.read_cranks`); the
     document keeps the reads' age per sample and leg (`extra.read_age`, ms; null: not read yet)."""
     age = run.read_ages(idx)
     doc["extra"]["read_age"] = [[None if not np.isfinite(a) else round(float(a) * 1000, 1) for a in row] for row in age]
     lag, follow = run.read_cranks(idx)
     got = tracking.score(
-        doc["t"], pose, sp, start=start, end=end, age=_worst(age), fresh_s=rd.READ_FRESH, lag_deg=_worst(lag), follow_deg=_worst(follow), age_legs=age
+        doc["t"],
+        pose,
+        sp,
+        start=start,
+        end=end,
+        age=_worst(age),
+        fresh_s=rd.READ_FRESH,
+        lag_deg=_worst(lag),
+        follow_deg=_worst(follow),
+        age_legs=age,
     )
     if start is not None and (spans := _segments(doc["meta"])):
-        parts = (tracking.score(doc["t"], pose, sp, start=start + a, end=start + b, age=_worst(age), fresh_s=rd.READ_FRESH) for a, b in spans)
+        parts = (
+            tracking.score(doc["t"], pose, sp, start=start + a, end=start + b, age=_worst(age), fresh_s=rd.READ_FRESH)
+            for a, b in spans
+        )
         got["track_mm_by_segment"] = [p["track_mm"]["max"] if "track_mm" in p else None for p in parts]
     return got
 
@@ -296,10 +323,14 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
 
     sent = run.sent_log if sent is None else sent
     d = np.diff(run.tick_t)
-    dt = float(np.median(d[d > 0]))  # (a loop catching up under load ticks twice at one host time: no time passed, so none in the median)
+    dt = float(
+        np.median(d[d > 0])
+    )  # (a loop catching up under load ticks twice at one host time: no time passed, so none in the median)
     step = max(1, round(1 / FPS / dt))
     idx = np.arange(0, len(run.tick_t), step)
-    idx = idx[np.concatenate([[True], np.diff(run.tick_t[idx]) > 0])]  # (a document's samples are strictly later: the repeat of a time is no sample)
+    idx = idx[
+        np.concatenate([[True], np.diff(run.tick_t[idx]) > 0])
+    ]  # (a document's samples are strictly later: the repeat of a time is no sample)
     ref, aim = _measured_host(rig, meta), Aim(rig)
     trim = np.zeros(6) if trim is None else np.asarray(trim, float)
     pose, last = [], ZERO.copy()
@@ -307,7 +338,10 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
         q = run.read_q[i] + trim
         last = ref.fk(q) if np.isfinite(q).all() else last  # (a read not there yet: the pose before)
         pose.append(last)
-    qs, at = np.empty((len(pose), 6, 6)), None  # (filled as it is solved: a list of 36 floats a sample is several times the array)
+    qs, at = (
+        np.empty((len(pose), 6, 6)),
+        None,
+    )  # (filled as it is solved: a list of 36 floats a sample is several times the array)
     for k, p in enumerate(pose):
         at = aim.target(p) or at or aim.target(ZERO)
         qs[k] = at
@@ -325,16 +359,26 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
         setpoint_joints=np.round(setpoint_joints(rig, sp), joints.DIGITS),
         meta={"kind": "script", **meta, "trim": trim.tolist()},
     )
-    if (st0 := meta.get("script_t0")) is not None:  # the script's start (host s, after the way home) in the document's own t (#416)
+    if (
+        st0 := meta.get("script_t0")
+    ) is not None:  # the script's start (host s, after the way home) in the document's own t (#416)
         doc["meta"]["script_t"] = round(float(st0) - float(run.tick_t[0]), 5)
     _put_reads(doc, run, idx, trim)
-    window = (doc["meta"].get("script_t"), doc["meta"].get("script_T"))  # (the script's own stretch of the run, not the way home before it)
+    window = (
+        doc["meta"].get("script_t"),
+        doc["meta"].get("script_T"),
+    )  # (the script's own stretch of the run, not the way home before it)
     start, end = (None, None) if None in window else (window[0], window[0] + window[1])
-    doc["meta"]["tracking"] = {**_tracking(doc, run, idx, pose, sp, start, end), **loop_health(doc["meta"].get("loop"), doc["meta"].get("machine"))}
+    doc["meta"]["tracking"] = {
+        **_tracking(doc, run, idx, pose, sp, start, end),
+        **loop_health(doc["meta"].get("loop"), doc["meta"].get("machine")),
+    }
     if sent is not None:
         st, sq = sent.arrays()
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):
-            if (rows_sent := crank_reads(sq[idx])) is not None:  # (NaN for a leg with no read while the pose is lost: the reads' rule, #880)
+            if (
+                rows_sent := crank_reads(sq[idx])
+            ) is not None:  # (NaN for a leg with no read while the pose is lost: the reads' rule, #880)
                 doc["extra"]["sent"] = rows_sent  # (the samples' rows: the sent angles, rad, as the host sent them)
         else:  # the tap and the sends disagree: the run is still recorded, without the sent angles, and says so
             doc["meta"]["sent_mismatch"] = [len(st), len(run.tick_t)]
@@ -356,16 +400,22 @@ def script_doc(rec: TapeFile, run: RunLog, path: Path, rig: dict, name: str, lab
     if end.get("loop") is not None:
         meta["loop"] = end["loop"]
     logged = [e for e in rec.events if e.get("type") == "log"]
-    if end.get("log_events") is not None:  # a session recording: its event log's lines, in the document's time (s from the first tick)
+    if (
+        end.get("log_events") is not None
+    ):  # a session recording: its event log's lines, in the document's time (s from the first tick)
         meta["events"] = [{"t": round(e["t"] - t0, 5), "kind": e["what"], **e["fields"]} for e in logged]
         meta["events_dropped"] = end.get("log_events_dropped", 0)
-    sent = None if end.get("sent_samples") is None else run.sent_log or SentLog()  # (RunLog.read_tape keeps no log that is empty)
+    sent = (
+        None if end.get("sent_samples") is None else run.sent_log or SentLog()
+    )  # (RunLog.read_tape keeps no log that is empty)
     doc = script_document(rig, run, end.get("trim"), name, label, meta, sent)
     doc["meta"].update(imu_streams(rec, t0, doc["t"][-1]))  # (the document's t starts at the first tick)
     return doc
 
 
-def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None, manifest_dir: str | Path | None = None) -> dict:
+def export(
+    path: str | Path, out_dir: str | Path | None = None, name: str | None = None, manifest_dir: str | Path | None = None
+) -> dict:
     """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, tracking, problems}. The tape is read once
     (a script's by RunLog.read_tape, without its camera frames: the document has none). `problems` is always [] here: write_doc refuses a
     document hwc.run/1 does not accept (ConfigError), and nothing is written then. The tape's manifest goes beside the tape (where the catalogue reads
@@ -390,8 +440,17 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
     out = Path(out_dir) if out_dir is not None else paths.runs_dir()
     out.mkdir(parents=True, exist_ok=True)
     written = write_doc(out, doc, rig)
-    runbundle.write_manifest(p, written, doc, rec.end, None if manifest_dir is None else Path(manifest_dir), header=rec.header)
-    return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "tracking": doc["meta"].get("tracking"), "problems": []}
+    runbundle.write_manifest(
+        p, written, doc, rec.end, None if manifest_dir is None else Path(manifest_dir), header=rec.header
+    )
+    return {
+        "name": stem,
+        "path": str(written),
+        "samples": len(doc["t"]),
+        "kind": kind,
+        "tracking": doc["meta"].get("tracking"),
+        "problems": [],
+    }
 
 
 def main(argv=None) -> int:
@@ -401,7 +460,9 @@ def main(argv=None) -> int:
     ap.add_argument("--name", default=None, help="the document's name (default: the tape's own)")
     a = ap.parse_args(argv)
     res = export(a.tape, a.out, a.name)
-    print(f"{res['path']}: {res['kind']}, {res['samples']} samples, check: {'ok' if not res['problems'] else res['problems']}")
+    print(
+        f"{res['path']}: {res['kind']}, {res['samples']} samples, check: {'ok' if not res['problems'] else res['problems']}"
+    )
     return 0 if not res["problems"] else 1
 
 

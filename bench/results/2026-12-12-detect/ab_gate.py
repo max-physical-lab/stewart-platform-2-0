@@ -71,7 +71,9 @@ def replay(cam, ball, frames: list[Frame], times, sent, center: np.ndarray, gate
 
     host = Host()
     pivot = np.array([0.0, 0.0, cam.plate_top + (1 + ball.k) * radius])
-    law = Balancer(ball.k, pivot, 12.0, ControlSpec(), lag=ball_lag("tennis"))  # (12.0: the tilt cap these runs had, ControlSpec.tilt_max then)
+    law = Balancer(
+        ball.k, pivot, 12.0, ControlSpec(), lag=ball_lag("tennis")
+    )  # (12.0: the tilt cap these runs had, ControlSpec.tilt_max then)
     mode = Balance(law, ball.k, radius, cam, lag=law.lag, log=False)
     why: list = []
     judge = mode.gate.judge
@@ -96,15 +98,25 @@ def replay(cam, ball, frames: list[Frame], times, sent, center: np.ndarray, gate
 def report(old: np.ndarray, new: np.ndarray, why: list, rel: np.ndarray, t0: float, at: tuple[str, ...]) -> None:
     print(f"verdicts {dict(Counter(r for _, r, _, _ in why))}")
     big = np.flatnonzero(np.abs(new - old)[:, 3:5].max(1) > 1.0)
-    print(f"  command differs > 1 deg on {len(big)} of {len(rel)} ticks" + (f", {rel[big[0]]:.2f}..{rel[big[-1]]:.2f} s" if len(big) else ""))
+    print(
+        f"  command differs > 1 deg on {len(big)} of {len(rel)} ticks"
+        + (f", {rel[big[0]]:.2f}..{rel[big[-1]]:.2f} s" if len(big) else "")
+    )
     where = [np.searchsorted(rel, float(w)) for w in at]
-    print("  pitch (deg) without/with the gate:", "  ".join(f"{rel[i]:.2f}s {old[i, 4]:+.1f}/{new[i, 4]:+.1f}" for i in where))
+    print(
+        "  pitch (deg) without/with the gate:",
+        "  ".join(f"{rel[i]:.2f}s {old[i, 4]:+.1f}/{new[i, 4]:+.1f}" for i in where),
+    )
     for t, r, xy, h in why:
         if r != "track" and (r != "unconfirmed" or at):
-            print(f"  {r:11s} t {t - t0:7.3f}  xy ({xy[0]:6.1f}, {xy[1]:6.1f})  height {np.nan if h is None else h:6.1f}")
+            print(
+                f"  {r:11s} t {t - t0:7.3f}  xy ({xy[0]:6.1f}, {xy[1]:6.1f})  height {np.nan if h is None else h:6.1f}"
+            )
 
 
-def main(tape_path: str, calib: str, video: str, out: str | None = None, *at: str) -> None:  # at: run times to print the command at
+def main(
+    tape_path: str, calib: str, video: str, out: str | None = None, *at: str
+) -> None:  # at: run times to print the command at
     run, doc = ballrun.RunLog.read_tape(Path(tape_path))
     rig = rig_of()
     applied = Applied.load(calib)
@@ -115,11 +127,17 @@ def main(tape_path: str, calib: str, video: str, out: str | None = None, *at: st
     exp, ready = np.asarray(run.frame_truth_t, float)[keep], np.asarray(run.frame_t, float)[keep]
     lag = float(np.median(ready - exp))  # exposure to the host having it, for the video frames the tape lacks
     if video == "-":  # (already the model's pixels)
-        found = [(float(run.frame_truth_t[i]), None if run.frame_px[i] is None else np.asarray(run.frame_px[i][0]), None) for i in keep]
+        found = [
+            (float(run.frame_truth_t[i]), None if run.frame_px[i] is None else np.asarray(run.frame_px[i][0]), None)
+            for i in keep
+        ]
         to_model = np.asarray
     else:
         found = detections(Path(video), cam, ball.radius * 1000, exp)
-    frames = [Frame(t, t + lag, None if px is None else np.asarray(to_model(px)).reshape(2), np.zeros(3), d_px=d) for t, px, d in found]
+    frames = [
+        Frame(t, t + lag, None if px is None else np.asarray(to_model(px)).reshape(2), np.zeros(3), d_px=d)
+        for t, px, d in found
+    ]
     times, sent = run.tick_t, run.setpoint
     old, _ = replay(cam, ball, frames, times, sent, center, False)
     new, why = replay(cam, ball, frames, times, sent, center, True)
@@ -127,7 +145,9 @@ def main(tape_path: str, calib: str, video: str, out: str | None = None, *at: st
     print(f"video frames {len(frames)}, detections {seen} ({seen / len(frames):.1%})", end=", ")
     report(old, new, why, times - float(exp[0]), float(exp[0]), at)
     if out:
-        det = [[t, np.nan, np.nan, np.nan] if px is None else [t, *px, np.nan if d is None else d] for t, px, d in found]
+        det = [
+            [t, np.nan, np.nan, np.nan] if px is None else [t, *px, np.nan if d is None else d] for t, px, d in found
+        ]
         np.savez_compressed(out, t=times, old=old, new=new, det=np.array(det))
 
 

@@ -33,7 +33,9 @@ def report(s: Session) -> dict:
         "quiet": bool(
             silence and silence.quiet
         ),  # the host is silent now: the drives hold at the measured pose, nothing faulted or released (host/machine/silence.py)
-        "why": None if silence is None else silence.why,  # while the host is silent: what the machine does and what ends it
+        "why": None
+        if silence is None
+        else silence.why,  # while the host is silent: what the machine does and what ends it
         "next": realturn.next_commands(steps, waiting, st.back),
         "waiting": waiting,
         "mode": s.mode if s.runner.sensor_fault is None else "idle",

@@ -82,15 +82,25 @@ def _same_end(mover, poses) -> int | None:
 
 
 def test_a_clean_trajectory_passes_in_both_and_leaves_the_platform_alike(safety):
-    assert _same_end(safety.mover, HOME + 3.0 * np.sin(np.linspace(0, 6.28, 300))[:, None] * [0, 0, 1, 0.1, 0, 0]) is None
+    assert (
+        _same_end(safety.mover, HOME + 3.0 * np.sin(np.linspace(0, 6.28, 300))[:, None] * [0, 0, 1, 0.1, 0, 0]) is None
+    )
 
 
-@pytest.mark.parametrize("to", [[0, 0, -90, 0, 0, 0], [0, 0, 400, 0, 0, 0], [80, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 90]])  # a joint stop and bound stops
+@pytest.mark.parametrize(
+    "to", [[0, 0, -90, 0, 0, 0], [0, 0, 400, 0, 0, 0], [80, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 90]]
+)  # a joint stop and bound stops
 def test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample(safety, to):
     poses = _line(to, 400)
     k = _same_end(safety.mover, poses)
     assert k is not None and k > 0, "the line must leave the space somewhere after its start"
-    for cut in (k - 1, k, k + 1, k + BLOCK, k + BLOCK + 1):  # the stop at, before and after every boundary position the cut can put it in
+    for cut in (
+        k - 1,
+        k,
+        k + 1,
+        k + BLOCK,
+        k + BLOCK + 1,
+    ):  # the stop at, before and after every boundary position the cut can put it in
         assert _batched(safety.mover, poses[:cut]) == (k if cut > k else None), cut
 
 
@@ -163,9 +173,9 @@ def _edge_chain(sp, n: int, scale: float, seed: int) -> np.ndarray:
     """n solved poses of a smooth random trajectory of `scale` times the task box about home: the workspace's inside and edge."""
     rng = np.random.default_rng(seed)
     t = np.arange(4 * n) / (4 * n)
-    cand = HOME + scale * np.array([25, 25, 25, 15, 15, 20.0]) * np.sin(2 * np.pi * np.outer(t, rng.uniform(1, 40, 6)) + rng.uniform(0, 6.28, 6)) * rng.uniform(
-        0.3, 1, 6
-    )
+    cand = HOME + scale * np.array([25, 25, 25, 15, 15, 20.0]) * np.sin(
+        2 * np.pi * np.outer(t, rng.uniform(1, 40, 6)) + rng.uniform(0, 6.28, 6)
+    ) * rng.uniform(0.3, 1, 6)
     P = sp.platform()
     return np.array([p for p in cand if P.solve(p).ok][:n])
 
@@ -181,7 +191,23 @@ class _Chain:
         self.s0 = self.P.save()
         self.Q, self.RP, self.TP = np.empty((n, 6, 6)), np.empty((n, 3, 3)), np.empty((n, 3))
         ok, jump, work = np.empty(6, np.bool_), np.empty(6, np.bool_), ikwalk.scratch(self.P.depth)
-        assert prepass(self.P.args, rows, self.s0[1].copy(), self.s0[0].copy(), MAX_JOINT_STEP, self.P.depth, self.Q, self.RP, self.TP, ok, jump, work) == n
+        assert (
+            prepass(
+                self.P.args,
+                rows,
+                self.s0[1].copy(),
+                self.s0[0].copy(),
+                MAX_JOINT_STEP,
+                self.P.depth,
+                self.Q,
+                self.RP,
+                self.TP,
+                ok,
+                jump,
+                work,
+            )
+            == n
+        )
 
     def before(self, i):
         return self.s0 if i == 0 else (self.Q[i - 1].copy(), self.rows[i - 1].copy())
@@ -190,7 +216,11 @@ class _Chain:
         return [(a, min(a + BLOCK, self.n)) for a in range(0, self.n, BLOCK)]
 
     def flagged(self) -> set[int]:
-        return {a + int(i) for a, b in self.blocks() for i in np.flatnonzero(self.batch.flags(self.rows[a:b], self.Q[a:b], self.RP[a:b], self.TP[a:b]))}
+        return {
+            a + int(i)
+            for a, b in self.blocks()
+            for i in np.flatnonzero(self.batch.flags(self.rows[a:b], self.Q[a:b], self.RP[a:b], self.TP[a:b]))
+        }
 
     def stops(self) -> dict[int, str]:
         Ps, out = self.sp.platform(), {}
@@ -206,7 +236,11 @@ class _Chain:
         for a, b in self.blocks():
             Q, T = self.Q[a:b], (self.RP[a:b], self.TP[a:b])
             k = errbatch.kinematic(P, self.rows[a:b], Q, *T, sp.err)
-            Rb, _ = batch.placement.ball_states(Ball(P, k["qb"].reshape(-1, 6, 6), (k["Tb"][0].reshape(-1, 3, 3), k["Tb"][1].reshape(-1, 3)), None, None))
+            Rb, _ = batch.placement.ball_states(
+                Ball(
+                    P, k["qb"].reshape(-1, 6, 6), (k["Tb"][0].reshape(-1, 3, 3), k["Tb"][1].reshape(-1, 3)), None, None
+                )
+            )
             Rs, ts = batch.placement.ball_states(Ball(P, Q, T, None, None))
             s = condition.sigma(P, Q, T, P.legs.forward(Q))
             for j in range(a, b, 5):
@@ -215,7 +249,9 @@ class _Chain:
                 if r.get("dq") is None:
                     continue
                 assert np.array_equal(r["dq"], k["dq"][j - a]) and np.array_equal(r["ratio"], k["ratio"][j - a])
-                assert np.array_equal(batch.placement.ball_states(r["ball"])[0], Rb.reshape(b - a, 27, *Rb.shape[1:])[j - a])
+                assert np.array_equal(
+                    batch.placement.ball_states(r["ball"])[0], Rb.reshape(b - a, 27, *Rb.shape[1:])[j - a]
+                )
                 Ps.restore(self.before(j))
                 rep = Ps.solve(self.rows[j])
                 st = batch.placement.pose_state(rep)
@@ -228,16 +264,22 @@ def test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes
     chain = _Chain(safety.mover.sp, _edge_chain(safety.mover.sp, 700, scale, seed))
     flagged, stops = chain.flagged(), chain.stops()
     assert set(stops) <= flagged, "a pose check stops that the batch passes"
-    assert flagged == set(stops), "the batch flags a pose check passes (allowed, but then the exact-judgement claim is moot here)"
+    assert flagged == set(stops), (
+        "the batch flags a pose check passes (allowed, but then the exact-judgement claim is moot here)"
+    )
     chain.assert_the_quantities_are_checks()
     assert bool(stops) == (scale >= 1.6), "the edge scales reach stops, the inside none: else this says nothing"
-    assert scale < 2.2 or len(set(stops.values())) >= 2, set(stops.values())  # the farthest scale stops on more than one kind of wall
+    assert scale < 2.2 or len(set(stops.values())) >= 2, set(
+        stops.values()
+    )  # the farthest scale stops on more than one kind of wall
 
 
 def test_a_disagreement_found_on_the_way_out_falls_back_to_the_one_pose_walk(safety, monkeypatch):
     poses = _line([0, 0, -90, 0, 0, 0], 400)
     k = _serial(safety.mover, poses)
-    monkeypatch.setattr(walkbatch.Batch, "flags", lambda self, pose, q, Rp, tp: np.zeros(len(pose), np.bool_))  # a batch that passes everything
+    monkeypatch.setattr(
+        walkbatch.Batch, "flags", lambda self, pose, q, Rp, tp: np.zeros(len(pose), np.bool_)
+    )  # a batch that passes everything
     monkeypatch.setattr(walkbatch, "CANARY", 400)
     with pytest.warns(RuntimeWarning, match="disagreed"):
         assert _batched(safety.mover, poses) == k
@@ -266,7 +308,14 @@ def test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_
 
 def _smooth(n: int, amp: float) -> np.ndarray:
     t = np.linspace(0, 1, n)
-    return HOME + amp * np.sin(2 * np.pi * np.outer(t, [3, 5, 2, 4, 3, 2]) + [0, 1, 2, 3, 4, 5]) * [1, 1, 1, 0.3, 0.3, 0.3]
+    return HOME + amp * np.sin(2 * np.pi * np.outer(t, [3, 5, 2, 4, 3, 2]) + [0, 1, 2, 3, 4, 5]) * [
+        1,
+        1,
+        1,
+        0.3,
+        0.3,
+        0.3,
+    ]
 
 
 def test_every_tick_the_walk_covers_is_in_its_checkpoints_certified_ball(safety):
@@ -274,11 +323,17 @@ def test_every_tick_the_walk_covers_is_in_its_checkpoints_certified_ball(safety)
     w, got = _walk(safety, poses)
     e, rho = w.e, w.rho
     assert got is None and w.covered
-    assert sum(j - i for _, i, _, j in w.covered) > 0.9 * len(poses), "a mid-workspace trajectory is covered by the balls above e"
+    assert sum(j - i for _, i, _, j in w.covered) > 0.9 * len(poses), (
+        "a mid-workspace trajectory is covered by the balls above e"
+    )
     for level, i, c, j in w.covered:
-        assert walkcover.COVER * max(ball_measure(y - poses[c], rho) for y in poses[i:j]) <= (2**level - 1) * e  # m(y − c) ≤ E − e, by the scalar measure
+        assert (
+            walkcover.COVER * max(ball_measure(y - poses[c], rho) for y in poses[i:j]) <= (2**level - 1) * e
+        )  # m(y − c) ≤ E − e, by the scalar measure
         batch = w.batches[level]
-        assert batch is not None and not batch.stops(w.P, poses[c], w.run_.before(c)), "the checkpoint passes `check` at its own ball"
+        assert batch is not None and not batch.stops(w.P, poses[c], w.run_.before(c)), (
+            "the checkpoint passes `check` at its own ball"
+        )
     assert _serial(safety.mover, poses) is None  # (and the one-pose walk agrees on this trajectory)
 
 
@@ -294,7 +349,14 @@ def test_near_the_wall_the_walk_falls_back_to_the_ticks_and_refuses_where_the_on
 def _routine() -> rmodel.Routine:
     t = np.arange(400) * 0.01
     off = np.column_stack(
-        [4 * np.sin(2 * np.pi * 0.7 * t), 3 * np.sin(2 * np.pi * 1.3 * t), 2 * np.sin(2 * np.pi * 0.5 * t), 1.5 * np.sin(2 * np.pi * 2 * t), 0 * t, 0.5 * t / 4]
+        [
+            4 * np.sin(2 * np.pi * 0.7 * t),
+            3 * np.sin(2 * np.pi * 1.3 * t),
+            2 * np.sin(2 * np.pi * 0.5 * t),
+            1.5 * np.sin(2 * np.pi * 2 * t),
+            0 * t,
+            0.5 * t / 4,
+        ]
     )
     off[0] = 0
     return rmodel.from_offsets(off, 10_000)
@@ -306,7 +368,9 @@ def test_the_vectorised_script_side_is_the_scalar_one_bit_for_bit(safety):
     assert np.array_equal(offsets(scr, ts), np.array([scr.trajectory(float(t)) for t in ts]))
     dyn = model_for(rig_of())
     home = np.asarray(HOME, float)
-    assert crank_motion(scr, home, HOST_HZ, dyn.crank_q, dyn.crank_many) == crank_motion(scr, home, HOST_HZ, dyn.crank_q)
+    assert crank_motion(scr, home, HOST_HZ, dyn.crank_q, dyn.crank_many) == crank_motion(
+        scr, home, HOST_HZ, dyn.crank_q
+    )
     times, poses = admission.trajectory(scr, home, HOST_HZ)
     seen, want_t, want_p = set(), [], []
     for i in range(int(scr.duration * HOST_HZ) + 1):  # the sample-by-sample loop admission.trajectory was
@@ -332,13 +396,17 @@ def test_the_batch_walks_faster_than_the_caller(safety, monkeypatch):
     _batched(safety.mover, poses[:300])  # (the kernels loaded)
     t = time.perf_counter()
     assert _batched(safety.mover, poses) is None
-    assert time.perf_counter() - t < 0.8 * serial  # one thread alone is ~0.65 of it; the threads the machine has idle take the rest
+    assert (
+        time.perf_counter() - t < 0.8 * serial
+    )  # one thread alone is ~0.65 of it; the threads the machine has idle take the rest
 
 
 def test_the_vector_measure_is_the_scalar_one_row_by_row_and_the_unit_is_mm_per_rad_of_degrees():
     """#444: the cover rests on `ball_measures` (m = |Δxyz| + ρ·Σ|Δangle|, the angles in degrees, ρ in mm/rad); `ball_measure` is the scalar one."""
     rng = np.random.default_rng(0)
-    D = np.column_stack([rng.normal(0, 20, (500, 3)), rng.uniform(-400, 400, (500, 3))])  # steps with large rotations, past ±180° (an angle's wrap)
+    D = np.column_stack(
+        [rng.normal(0, 20, (500, 3)), rng.uniform(-400, 400, (500, 3))]
+    )  # steps with large rotations, past ±180° (an angle's wrap)
     for rho in (1.0, 150.0, 777.7):
         got = ball_measures(D, rho)
         assert got == pytest.approx([ball_measure(d, rho) for d in D], rel=1e-12)
@@ -362,7 +430,9 @@ def test_the_measure_bounds_how_far_a_step_moves_the_platform_and_is_exact_for_o
 
     for _ in range(400):
         c = np.concatenate([rng.normal(0, 10, 3), rng.uniform(-180, 180, 3)])
-        y = np.concatenate([c[:3] + rng.normal(0, 10, 3), rng.uniform(-180, 180, 3)])  # large rotations, the angles apart by up to 360°
+        y = np.concatenate(
+            [c[:3] + rng.normal(0, 10, 3), rng.uniform(-180, 180, 3)]
+        )  # large rotations, the angles apart by up to 360°
         assert true_measure(c, y) <= ball_measures((y - c)[None], rho)[0] * (1 + 1e-9) + 1e-9
     for _ in range(400):
         c = np.concatenate([rng.normal(0, 10, 3), rng.uniform(-80, 80, 3)])
@@ -392,7 +462,9 @@ def test_rotation_heavy_lines_are_first_refused_where_the_one_pose_walk_refuses(
         mover.reset()
         if mover.check(poses[-1], FAST) is not None:
             lines.append(poses)
-    assert len(lines) >= 8, "the lines must leave the space somewhere: else this says nothing about where the cover stops"
+    assert len(lines) >= 8, (
+        "the lines must leave the space somewhere: else this says nothing about where the cover stops"
+    )
     for k, poses in enumerate(lines[:8]):
         want = _serial(mover, poses)
         assert want is not None and _batched(mover, poses) == want, k
@@ -402,13 +474,19 @@ class _Boom(Exception):
     pass
 
 
-@pytest.mark.parametrize("level", range(walkcover.LADDER + 1))  # 0: the ticks asked with e (a block of them); above: the checkpoints of the 2e, 4e… balls
+@pytest.mark.parametrize(
+    "level", range(walkcover.LADDER + 1)
+)  # 0: the ticks asked with e (a block of them); above: the checkpoints of the 2e, 4e… balls
 def test_an_exception_in_a_walk_thread_propagates_and_never_passes_the_block(safety, monkeypatch, level):
     """#445: a block that raises on a worker thread ends the walk with that exception; it is not a block of passed ticks, and the walk is not
     redone as if it had disagreed. The platform ends where it began."""
     mover = safety.mover
-    poses = _line([0, 0, -90, 0, 0, 0], 3000)  # far from the wall the large balls cover it, nearer the small ones, at the wall its ticks are asked alone
-    _batched(mover, poses[:300])  # (the kernels loaded, and every batch's first block with them: later blocks go to the threads)
+    poses = _line(
+        [0, 0, -90, 0, 0, 0], 3000
+    )  # far from the wall the large balls cover it, nearer the small ones, at the wall its ticks are asked alone
+    _batched(
+        mover, poses[:300]
+    )  # (the kernels loaded, and every batch's first block with them: later blocks go to the threads)
     w = walkcover.Walk(mover.sp, mover.P, np.asarray(poses, float), lambda: False, None)
     target, real, seen = w.batches[level], walkbatch.Batch.flags, []
 

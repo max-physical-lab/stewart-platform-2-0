@@ -39,23 +39,36 @@ class SourceSwitch:
         self.v: np.ndarray | None = None  # its speed (rad/s per crank)
 
     switches = 0  # every switch while driven, counted for the runner's log (not reset with the rest: the log follows the count)
-    seen: dict | None = None  # the last one: {t, src (from, to), d_deg (last command - the new source, per crank), taken (offset or passed on)}
+    seen: dict | None = (
+        None  # the last one: {t, src (from, to), d_deg (last command - the new source, per crank), taken (offset or passed on)}
+    )
 
     def __call__(self, q: np.ndarray, label: tuple, on: bool, t: float) -> np.ndarray:
         """The angles to send for the tick at t: q from the source `label`, with the drives on (`on`). Not on: nothing is continued."""
         if not on:
             self.reset()
             return q
-        dt = 1 / self.rate if self.t is None else min(max(t - self.t, 0.0), 4 / self.rate)  # (a stall is not a leap: as the trim's ramp)
-        if self.last is None:  # the first tick on: the reads are the truth (host/session/host.py), nothing to be continuous with
+        dt = (
+            1 / self.rate if self.t is None else min(max(t - self.t, 0.0), 4 / self.rate)
+        )  # (a stall is not a leap: as the trim's ramp)
+        if (
+            self.last is None
+        ):  # the first tick on: the reads are the truth (host/session/host.py), nothing to be continuous with
             self.label, self.last, self.t = label, np.array(q, float), t
             return q
         if label != self.label:
             d = self.last - np.asarray(q, float)
-            taken = bool(np.abs(d).max() <= SWITCH_MAX)  # (not `<=` on NaN: a non-finite one is passed on, to the guards)
+            taken = bool(
+                np.abs(d).max() <= SWITCH_MAX
+            )  # (not `<=` on NaN: a non-finite one is passed on, to the guards)
             self.off, self.v = (d, None) if taken else (None, None)  # (a larger one is passed on, to the guards)
             self.switches += 1
-            self.seen = {"t": t, "src": [list(self.label or ()), list(label)], "d_deg": np.round(np.degrees(d), 4).tolist(), "taken": taken}
+            self.seen = {
+                "t": t,
+                "src": [list(self.label or ()), list(label)],
+                "d_deg": np.round(np.degrees(d), 4).tolist(),
+                "taken": taken,
+            }
             self.label = label
         if self.off is not None:
             self.off, self.v = ramp(self.off, None, dt, self.v)

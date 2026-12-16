@@ -98,14 +98,22 @@ def _elements(gltf: dict[str, Any], blob: bytes, acc: dict[str, Any]) -> np.ndar
     comps = COMPONENTS[acc["type"]]
     dt = np.dtype("<" + DTYPES[acc["componentType"]])
     stride = view.get("byteStride", comps * dt.itemsize)
-    return np.ndarray((acc["count"], comps), dt, buffer=blob, offset=view.get("byteOffset", 0) + acc.get("byteOffset", 0), strides=(stride, dt.itemsize))
+    return np.ndarray(
+        (acc["count"], comps),
+        dt,
+        buffer=blob,
+        offset=view.get("byteOffset", 0) + acc.get("byteOffset", 0),
+        strides=(stride, dt.itemsize),
+    )
 
 
 def quantize_normals(path: Path) -> None:
     """Rewrite every NORMAL accessor as normalized int8 (x/127, 4-byte stride); every other accessor is copied
     byte-for-byte. One bufferView per accessor, in order, so accessor i keeps index i."""
     gltf, blob = _split(path.read_bytes())
-    normal: set[int] = {p["attributes"]["NORMAL"] for m in gltf["meshes"] for p in m["primitives"] if "NORMAL" in p["attributes"]}
+    normal: set[int] = {
+        p["attributes"]["NORMAL"] for m in gltf["meshes"] for p in m["primitives"] if "NORMAL" in p["attributes"]
+    }
     chunks: list[bytes] = []
     views: list[dict[str, Any]] = []
     accessors: list[dict[str, Any]] = []
@@ -147,5 +155,9 @@ def quantize_normals(path: Path) -> None:
     js += b" " * ((-len(js)) % 4)
     total = 12 + 8 + len(js) + 8 + len(binary)
     path.write_bytes(
-        struct.pack("<III", GLB_MAGIC, GLB_VERSION, total) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(binary), b"BIN\x00") + binary
+        struct.pack("<III", GLB_MAGIC, GLB_VERSION, total)
+        + struct.pack("<I4s", len(js), b"JSON")
+        + js
+        + struct.pack("<I4s", len(binary), b"BIN\x00")
+        + binary
     )

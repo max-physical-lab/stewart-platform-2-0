@@ -47,7 +47,9 @@ def test_the_all_legs_mean_is_the_recorded_thirty_point_eight():
 def test_no_leg_fast_enough_is_no_delay_with_a_reason():
     _, t, cmd, rd, _ = _run()
     slow_legs = cmd.copy()
-    s = tapestat.stat(t, slow_legs * 0 + cmd[:, :1] * 0 + 0.0 + np.linspace(0, 1, len(t))[:, None] * np.ones(6), rd, min_peak=0.0)
+    s = tapestat.stat(
+        t, slow_legs * 0 + cmd[:, :1] * 0 + 0.0 + np.linspace(0, 1, len(t))[:, None] * np.ones(6), rd, min_peak=0.0
+    )
     assert s["slow"] is True and s["delay_ms"] is None and s["delay_legs"] == []
     assert "no leg moves" in s["delay_reason"]
 

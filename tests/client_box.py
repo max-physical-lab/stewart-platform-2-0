@@ -41,7 +41,11 @@ class Fake:
             "t": 1.0,
             "driver": self.you,
             "lease": {},
-            "host": {"mode": "idle", "pose": [0.0] * 6, "power": {"state": "off", "drives": ["off"] * 6, "fault": None, "next": ["power enable"]}},
+            "host": {
+                "mode": "idle",
+                "pose": [0.0] * 6,
+                "power": {"state": "off", "drives": ["off"] * 6, "fault": None, "next": ["power enable"]},
+            },
         }
 
     def command(self, msg, until=None, timeout=5.0):

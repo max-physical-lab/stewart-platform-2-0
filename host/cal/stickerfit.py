@@ -38,15 +38,21 @@ from host.sense import NotPlaceable
 from host.sense.board import BoardObs
 
 ACTOR = "vision:stickers"  # host/cal/calrules.py: its own section, `stickers`
-MIN_FRAMES = 8  # frames a corner must be seen in (two unknowns: the poses must differ in tilt and yaw, not only in number)
-MAX_BOARD_RMS = 1.0  # px: a frame whose board pose fits worse is not the reference this needs (motion blur, a hand on the board)
+MIN_FRAMES = (
+    8  # frames a corner must be seen in (two unknowns: the poses must differ in tilt and yaw, not only in number)
+)
+MAX_BOARD_RMS = (
+    1.0  # px: a frame whose board pose fits worse is not the reference this needs (motion blur, a hand on the board)
+)
 STEP = 0.01  # mm: the finite-difference step of a corner's x, y
 ITERS = 8
 
 
 @dataclass
 class StickerFit:
-    map: np.ndarray  # (3·4n,) the stickers' VisionBoard map: each corner's place on the plate (mm; z 0: the plate's underside)
+    map: (
+        np.ndarray
+    )  # (3·4n,) the stickers' VisionBoard map: each corner's place on the plate (mm; z 0: the plate's underside)
     rms: float  # px, over every observation of every corner
     frames: int  # frames used
     seen: np.ndarray  # (4n,) frames each corner was seen in
@@ -96,7 +102,9 @@ def board_poses(vb, p: dict, frames) -> tuple[list[np.ndarray], list[tuple[np.nd
     return poses, obs
 
 
-PROBE = np.array([[-60.0, -60.0], [60.0, -60.0], [60.0, 60.0], [-60.0, 60.0]])  # plate mm: four points that span the underside's middle
+PROBE = np.array(
+    [[-60.0, -60.0], [60.0, -60.0], [60.0, 60.0], [-60.0, 60.0]]
+)  # plate mm: four points that span the underside's middle
 
 
 def first_sight(vb, p: dict, poses, obs) -> np.ndarray:
@@ -112,8 +120,12 @@ def first_sight(vb, p: dict, poses, obs) -> np.ndarray:
             continue
         mm = np.zeros((n, 3))
         mm[:4, :2] = PROBE
-        H = cv2.getPerspectiveTransform(vb.predict(pose, {**p, "map": mm.ravel()}, slots).astype(np.float32), PROBE.astype(np.float32))
-        out[ids[new]] = cv2.perspectiveTransform(raw[new].reshape(-1, 1, 2).astype(np.float64), H.astype(np.float64)).reshape(-1, 2)
+        H = cv2.getPerspectiveTransform(
+            vb.predict(pose, {**p, "map": mm.ravel()}, slots).astype(np.float32), PROBE.astype(np.float32)
+        )
+        out[ids[new]] = cv2.perspectiveTransform(
+            raw[new].reshape(-1, 1, 2).astype(np.float64), H.astype(np.float64)
+        ).reshape(-1, 2)
         got[ids[new]] = True
     return out
 
@@ -194,11 +206,27 @@ def conflict_words(e: Conflict) -> str:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Fit where the plate's stickers are from board recordings taken with them on (host/cal/stickerfit.py).")
-    ap.add_argument("recs", nargs="+", type=Path, help="camd plate recordings (rows.jsonl and their images) with the board and the stickers in view")
-    ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's): the board's lens and camera")
+    ap = argparse.ArgumentParser(
+        description="Fit where the plate's stickers are from board recordings taken with them on (host/cal/stickerfit.py)."
+    )
+    ap.add_argument(
+        "recs",
+        nargs="+",
+        type=Path,
+        help="camd plate recordings (rows.jsonl and their images) with the board and the stickers in view",
+    )
+    ap.add_argument(
+        "--calib",
+        type=Path,
+        default=None,
+        help="the calibration store (default: the host's): the board's lens and camera",
+    )
     ap.add_argument("--rig", type=Path, default=None, help="a rig.json (default: the served rig)")
-    ap.add_argument("--write", action="store_true", help="store the fit (actor vision:stickers); without it, print the section it would store")
+    ap.add_argument(
+        "--write",
+        action="store_true",
+        help="store the fit (actor vision:stickers); without it, print the section it would store",
+    )
     a = ap.parse_args()
     rig = json.loads(rig_bytes(a.rig))
     store = CalStore(a.calib)
@@ -210,12 +238,21 @@ def main() -> None:
     poses, obs = board_poses(vb_b, p_b, [f for rec in a.recs for f in frames_of(rec, m)])
     got = fit(vb, p, poses, obs)
     print(got.report(m.ids, m.side))
-    sec = got.section(json.loads(json.dumps(GS.target_json(m))), [r.name for r in a.recs], datetime.now(UTC).isoformat(timespec="seconds"))
+    sec = got.section(
+        json.loads(json.dumps(GS.target_json(m))),
+        [r.name for r in a.recs],
+        datetime.now(UTC).isoformat(timespec="seconds"),
+    )
     if not a.write:
         print(json.dumps({"stickers": {"before": doc.get("stickers"), "after": sec}}, indent=1))
         return
     try:
-        store.update(ACTOR, f"stickers fitted from {len(a.recs)} recording(s)", lambda d: d.__setitem__("stickers", sec), expect_rev=int(doc.get("rev", 0)))
+        store.update(
+            ACTOR,
+            f"stickers fitted from {len(a.recs)} recording(s)",
+            lambda d: d.__setitem__("stickers", sec),
+            expect_rev=int(doc.get("rev", 0)),
+        )
     except Conflict as e:
         raise SystemExit(f"stickerfit: {conflict_words(e)}") from None
     print(f"stickers -> {store.path} rev {store.rev()}")

@@ -72,7 +72,9 @@ def test_a_drive_admitted_before_a_finished_stop_does_not_thaw_the_trim():
 def test_a_stop_still_pending_does_not_thaw_the_trim():
     live = _live()
     _stop(live)
-    assert live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None  # a second Stop, its token held
+    assert (
+        live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset()) is None
+    )  # a second Stop, its token held
     live.stops.thaw_if_no_stop(live.stops.epoch)
     assert live.session.host.trim_frozen is True
 

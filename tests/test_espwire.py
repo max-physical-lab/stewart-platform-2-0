@@ -104,13 +104,17 @@ def test_at_rest_the_reading_is_gravity_in_the_sensors_axes(quiet):
     b, w = moving(lambda t: pose)
     got = [reading(b, w, t) for t in (0.5, 0.51, 0.52)]
     want = AXES.T @ (rot(pose).T @ EZ)
-    assert all(np.allclose(g, want, atol=1e-4) for g in got)  # (the lever arm does not move at rest: no acceleration term)
+    assert all(
+        np.allclose(g, want, atol=1e-4) for g in got
+    )  # (the lever arm does not move at rest: no acceleration term)
 
 
 def test_a_translation_acceleration_is_the_plates_specific_force_in_the_plate_frame(quiet):
     a = np.array([300.0, -200.0, 1500.0])  # mm/s² (~0.15 g)
     rpy = [10.0, -5.0, 20.0]
-    b, w = moving(lambda t: np.r_[0.5 * a * t * t, rpy])  # x(t) = a t² / 2: a constant acceleration a, the plate turned by rpy
+    b, w = moving(
+        lambda t: np.r_[0.5 * a * t * t, rpy]
+    )  # x(t) = a t² / 2: a constant acceleration a, the plate turned by rpy
     want = AXES.T @ (rot([0, 0, 0, *rpy]).T @ (a * 1e-3 / IM.G0 + EZ))  # f = Rᵀ(a/g0 + e_z)
     got = [reading(b, w, t) for t in (0.50, 0.51, 0.52, 0.53, 0.54)]
     assert all(np.allclose(g, want, atol=1e-4) for g in got[2:])  # (the first two have no history: p̈ = 0 there)
@@ -119,9 +123,13 @@ def test_a_translation_acceleration_is_the_plates_specific_force_in_the_plate_fr
 def test_a_turn_about_the_centre_gives_the_centripetal_term_at_the_lever_arm(quiet):
     om = 3.0  # rad/s about z through the origin: the IMU's place moves on a circle of radius |r_xy|
     b, w = moving(lambda t: [0, 0, 0, 0, 0, np.degrees(om * t)])
-    want = AXES.T @ (np.cross([0, 0, om], np.cross([0, 0, om], LEVER * 1e-3)) / IM.G0 + EZ)  # ω×(ω×r)/g0 + Rᵀe_z (= e_z for a yaw)
+    want = AXES.T @ (
+        np.cross([0, 0, om], np.cross([0, 0, om], LEVER * 1e-3)) / IM.G0 + EZ
+    )  # ω×(ω×r)/g0 + Rᵀe_z (= e_z for a yaw)
     got = [reading(b, w, t) for t in (1.0, 1.01, 1.02, 1.03, 1.04, 1.05)]
-    assert all(np.allclose(g, want, atol=1e-4) for g in got[4:])  # (three centres from the fifth sample: the quadratic extrapolation)
+    assert all(
+        np.allclose(g, want, atol=1e-4) for g in got[4:]
+    )  # (three centres from the fifth sample: the quadratic extrapolation)
     assert np.linalg.norm(want - AXES.T @ EZ) > 0.1  # (the term is not small here: ~0.13 g)
 
 
@@ -196,7 +204,9 @@ def test_the_first_samples_and_those_after_a_rate_change_degrade_order_without_b
     T = 0.9 + 0.01 * np.arange(30)
     got = rates(b, w, T)[:, 0]
     assert got[0] == 0.0  # (no history)
-    assert abs(got[1] - 1.0) < 1e-3 and abs(got[2] - 1.0) < 1e-3  # (one midpoint: the backward difference; two: linear: exact for a constant rate)
+    assert (
+        abs(got[1] - 1.0) < 1e-3 and abs(got[2] - 1.0) < 1e-3
+    )  # (one midpoint: the backward difference; two: linear: exact for a constant rate)
     assert np.isfinite(got).all() and got.max() < 3.0 and got[1:].min() > 0.0  # (the 1 → 2 step's overshoot is bounded)
     assert np.allclose(got[-5:], 2.0, atol=1e-3)  # (settled)
     assert w.answer("imu 100").startswith("ok imu rate=100") and w.track == []
@@ -234,5 +244,7 @@ def test_imu_avg_and_the_accelerometer_filter_answer_as_the_firmware_does(quiet)
     assert w.answer("imu avg 6").startswith("? imu avg")  # (1200 reads a second)
     assert w.answer("imu avg 0").startswith("? imu avg") and w.answer("imu avg 17").startswith("? imu avg")
     assert w.answer("imu 500") == "ok imu rate=200"  # (clamped to the reads a second the sensor gives)
-    assert w.answer("imu 0") == "ok imu rate=0" and w.answer("imu 500") == "ok imu rate=200"  # (the stop put the average back to the default 5)
+    assert (
+        w.answer("imu 0") == "ok imu rate=0" and w.answer("imu 500") == "ok imu rate=200"
+    )  # (the stop put the average back to the default 5)
     assert w.answer("imu avg 1") == "ok imu avg=1" and w.answer("imu 500") == "ok imu rate=500"

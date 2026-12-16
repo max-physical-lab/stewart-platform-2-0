@@ -61,7 +61,9 @@ def test_the_path_is_a_clamped_spline_at_rest_at_both_ends_and_rests_on_the_last
     r = model.from_offsets(SINE, 10_000)
     assert np.allclose(r.at(0.0), 0.0) and np.allclose(r.at(0.5), r.offsets[50], atol=1e-9)
     h = 1e-6
-    assert np.abs(r.at(h) - r.at(0.0)).max() / h < 1e-3 and np.abs(r.at(1.0) - r.at(1.0 - h)).max() / h < 1e-2  # zero slope at the ends
+    assert (
+        np.abs(r.at(h) - r.at(0.0)).max() / h < 1e-3 and np.abs(r.at(1.0) - r.at(1.0 - h)).max() / h < 1e-2
+    )  # zero slope at the ends
     assert np.array_equal(r.at(5.0), r.at(1.0)) and np.array_equal(r.at(-1.0), r.at(0.0))
     s = r.script()
     assert s.duration == 1.0 and np.allclose(s.trajectory(0.3), r.at(0.3)) and s.label.startswith("routine ")
@@ -83,7 +85,17 @@ def test_the_document_carries_the_id_the_size_the_peak_and_a_small_preview():
     r = model.from_offsets(SINE, 10_000)
     st = stamp()
     d = model.meta_of("sine", r, {"gen": "x"}, st, now=1234.9)
-    assert (d["schema"], d["name"], d["id"], d["table"], d["compiled"], d["n"], d["dt_us"], d["duration_us"], d["created"]) == (
+    assert (
+        d["schema"],
+        d["name"],
+        d["id"],
+        d["table"],
+        d["compiled"],
+        d["n"],
+        d["dt_us"],
+        d["duration_us"],
+        d["created"],
+    ) == (
         "sp2.routine/2",
         "sine",
         compiled.id_of(r.id, st),
@@ -95,7 +107,11 @@ def test_the_document_carries_the_id_the_size_the_peak_and_a_small_preview():
         1234,
     )
     assert d["peak"][2] == pytest.approx(np.abs(SINE[:, 2]).max(), abs=1e-3) and d["recipe"] == {"gen": "x"}
-    assert len(d["preview"]["t"]) == len(d["preview"]["v"]) <= model.PREVIEW_POINTS and d["preview"]["t"][0] == 0.0 and d["preview"]["t"][-1] == 1.0
+    assert (
+        len(d["preview"]["t"]) == len(d["preview"]["v"]) <= model.PREVIEW_POINTS
+        and d["preview"]["t"][0] == 0.0
+        and d["preview"]["t"][-1] == 1.0
+    )
     assert model.check_meta(d) is d
 
 

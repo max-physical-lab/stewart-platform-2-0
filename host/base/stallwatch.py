@@ -43,7 +43,11 @@ SNAPSHOT_S = 0.15  # s a process stall asks for the machine's picture: over half
 FRAMES = 4  # innermost frames kept per thread
 LOOP_BEAT = 0.1  # s between the event loop's beats
 LOOP_STALL_S = 0.5  # s late: half of the 1 s a reader of /api/deploy allowed (set for lanewatch, retired 2026-12-14)
-FEEDS = ("process", "real-link", "target")  # whose stall starves the G474 or its reader: the whole process, the link reader, the TARGET stream
+FEEDS = (
+    "process",
+    "real-link",
+    "target",
+)  # whose stall starves the G474 or its reader: the whole process, the link reader, the TARGET stream
 KEPT = 256  # stalls of THREAD_STALL_S or more remembered for `over`
 
 
@@ -61,7 +65,9 @@ def stacks(skip: int) -> dict:
 def _innermost(f) -> list[str]:
     """[file:line function, innermost last] of a thread's frame: its FRAMES innermost."""
     rows: list[str] = []
-    while f is not None and len(rows) < FRAMES:  # (the frames' own fields: no source lines read, which traceback's extract does through linecache)
+    while (
+        f is not None and len(rows) < FRAMES
+    ):  # (the frames' own fields: no source lines read, which traceback's extract does through linecache)
         rows.append(f"{os.path.basename(f.f_code.co_filename)}:{f.f_lineno} {f.f_code.co_name}")
         f = f.f_back
     return rows[::-1]
@@ -141,7 +147,13 @@ class StallWatch:
     """`report(ms=, cpu_ms=, load1=, stacks=)` is called (from the watch's thread) for each stall of the process, `report(thread=, ms=, load1=, stacks=)`
     for one of a thread in `beats` while the process ran; `start()`, `stop()`."""
 
-    def __init__(self, report: Callable[..., object], period: float = PERIOD, stall_s: float = STALL_S, snapshot: Callable[[str], None] | None = None):
+    def __init__(
+        self,
+        report: Callable[..., object],
+        period: float = PERIOD,
+        stall_s: float = STALL_S,
+        snapshot: Callable[[str], None] | None = None,
+    ):
         self.report, self.period, self.stall_s, self.snapshot = report, period, stall_s, snapshot
         self.usage = Usage()
         self.n, self.max_ms = 0, 0.0
@@ -149,8 +161,12 @@ class StallWatch:
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
         self.gc = GcTimes()
-        self.beats: dict[str, Callable[[], float | None]] = {}  # thread name: the perf_counter of its last beat (None: it is not at its loop), set by the owner
-        self._held: dict[str, tuple[float, dict]] = {}  # a thread quiet past THREAD_STALL_S: its last beat, every thread's stacks as they were then
+        self.beats: dict[
+            str, Callable[[], float | None]
+        ] = {}  # thread name: the perf_counter of its last beat (None: it is not at its loop), set by the owner
+        self._held: dict[
+            str, tuple[float, dict]
+        ] = {}  # a thread quiet past THREAD_STALL_S: its last beat, every thread's stacks as they were then
         self._grace = 0.0  # perf_counter before which no thread is judged: the whole process was just held
         self._said: set[str] = set()  # held threads already reported as open
         self._looked = 0.0  # perf_counter of the last look at the beats
@@ -209,7 +225,9 @@ class StallWatch:
                 if held is not None and at != held[0]:
                     del self._held[name]
                     self._said.discard(name)
-                    ms = (now if at is None else at) - held[0]  # (no beat since: a link lost, drives off: counted to here)
+                    ms = (now if at is None else at) - held[
+                        0
+                    ]  # (no beat since: a link lost, drives off: counted to here)
                     self._silence(name, held, ms, blind_ms=round(blind * 1e3, 1))
                 elif held is None and at is not None and now >= self._grace and now - at >= THREAD_STALL_S:
                     self._held[name] = (at, stacks(me))
@@ -235,4 +253,11 @@ class StallWatch:
 
     def _silence(self, name: str, held: tuple[float, dict], secs: float, **more) -> None:
         self._keep(secs, name)
-        self.report(thread=name, ms=round(secs * 1e3, 1), load1=round(os.getloadavg()[0], 2), stacks=held[1], **more, **self.usage.since(held[0]))
+        self.report(
+            thread=name,
+            ms=round(secs * 1e3, 1),
+            load1=round(os.getloadavg()[0], 2),
+            stacks=held[1],
+            **more,
+            **self.usage.since(held[0]),
+        )

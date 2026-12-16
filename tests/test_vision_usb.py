@@ -27,7 +27,14 @@ class FakeCap:
     sets: list
 
     def __init__(self, index, modes=((1280, 960),), stamps=True, die_after=None):
-        self.sets, self.size, self.modes, self.stamps, self.k, self.die_after = [], (640, 480), modes, stamps, 0, die_after
+        self.sets, self.size, self.modes, self.stamps, self.k, self.die_after = (
+            [],
+            (640, 480),
+            modes,
+            stamps,
+            0,
+            die_after,
+        )
 
     def isOpened(self):
         return True
@@ -65,7 +72,11 @@ def test_usb_source_sets_everything_explicitly_and_refuses_a_mode_it_was_not_giv
     src = UsbSource(0, 1280, 960, 120.0, "MJPG", exposure_ms=2.0)
     props = dict(caps[0].sets)
     assert props[cv2.CAP_PROP_FOURCC] == cv2.VideoWriter.fourcc(*"MJPG") and props[cv2.CAP_PROP_BUFFERSIZE] == 1
-    assert props[cv2.CAP_PROP_FRAME_WIDTH] == 1280 and props[cv2.CAP_PROP_FRAME_HEIGHT] == 960 and props[cv2.CAP_PROP_FPS] == 120.0
+    assert (
+        props[cv2.CAP_PROP_FRAME_WIDTH] == 1280
+        and props[cv2.CAP_PROP_FRAME_HEIGHT] == 960
+        and props[cv2.CAP_PROP_FPS] == 120.0
+    )
     assert src.info["size"] == (1280, 960) and src.info["fourcc"] == "MJPG" and src.info["exposure_asked_ms"] == 2.0
     monkeypatch.setattr(cv2, "VideoCapture", lambda i: FakeCap(i, modes=((640, 480),)))
     with pytest.raises(CameraError, match="gave 640x480 for 1280x960"):

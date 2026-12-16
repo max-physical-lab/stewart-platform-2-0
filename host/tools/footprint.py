@@ -41,9 +41,13 @@ from host import jsonlog
 from host.base import worker
 
 MB = 1024 * 1024
-BUDGET_MB = 1000.0  # MB: the SIM and REAL hubs' process trees together idle (the user, 12-11: "閒置1GB以下"; camd not included)
+BUDGET_MB = (
+    1000.0  # MB: the SIM and REAL hubs' process trees together idle (the user, 12-11: "閒置1GB以下"; camd not included)
+)
 HEAVY_MB = 1500.0  # MB: the two trees together under heavy use (the user, 12-11: "高度使用1.5GB以下"): a recorded run, a compile, an inspect, the judge
-PEER_TIMEOUT_S = 1.0  # s: a sibling hub that does not answer its /api/deploy within this is left out of the sum (and named)
+PEER_TIMEOUT_S = (
+    1.0  # s: a sibling hub that does not answer its /api/deploy within this is left out of the sum (and named)
+)
 PERIOD_S = 10.0  # s between the watch's samples (the soak test's rate; a sample is a few ms)
 REPEAT_S = 600.0  # s: a tree that stays over the ceiling is said again this often
 WINDOW_S = 1800.0  # s: the floor is the lowest total over this long (a lazy worker's transient never lowers it, a leak only raises it)
@@ -148,11 +152,18 @@ def peer_total(origin: str, timeout: float = PEER_TIMEOUT_S) -> float | None:
     try:
         with urllib.request.urlopen(origin + "/api/deploy", timeout=timeout) as r:
             return float(json.load(r)["footprint"]["total_mb"])
-    except (OSError, ValueError, KeyError, TypeError):  # (urllib's errors are OSErrors; a body that is not the hub's JSON is a ValueError)
+    except (
+        OSError,
+        ValueError,
+        KeyError,
+        TypeError,
+    ):  # (urllib's errors are OSErrors; a body that is not the hub's JSON is a ValueError)
         return None
 
 
-def peers_of(origins: dict[str, str], read: Callable[[str], float | None] = peer_total) -> Callable[[], dict[str, float | None]]:
+def peers_of(
+    origins: dict[str, str], read: Callable[[str], float | None] = peer_total
+) -> Callable[[], dict[str, float | None]]:
     """The Watch's `peers`: each sibling hub's name -> its tree's MB now (None: it did not answer)."""
     return lambda: {name: read(origin) for name, origin in origins.items()}
 
@@ -177,9 +188,15 @@ class Watch:
         self.last: dict | None = None
         self._first = threading.Lock()  # one asker takes the sample before the thread's first
         self.together_mb: float | None = None  # this tree and the answering siblings' now
-        self.over_since: float | None = None  # monotonic: when the two went over the ceiling and it was last said (None: they are under)
-        self.idle_at: float | None = None  # monotonic: when the combined floor over the idle limit was last said (None: it is not)
-        self._recent: collections.deque[tuple[float, float, float]] = collections.deque()  # (monotonic, this tree, together) over the last WINDOW_S
+        self.over_since: float | None = (
+            None  # monotonic: when the two went over the ceiling and it was last said (None: they are under)
+        )
+        self.idle_at: float | None = (
+            None  # monotonic: when the combined floor over the idle limit was last said (None: it is not)
+        )
+        self._recent: collections.deque[tuple[float, float, float]] = (
+            collections.deque()
+        )  # (monotonic, this tree, together) over the last WINDOW_S
         self._since = 0.0  # monotonic of the first sample: a floor is judged only over a full window
         self.baseline: float | None = None  # the lowest floor seen (this tree)
         self._grown_at: float | None = None  # monotonic: when growth was last said (None: not growing)
@@ -205,7 +222,9 @@ class Watch:
             try:
                 self.step()
             except Exception as e:  # noqa: BLE001 a watch that cannot sample is said once per period, never a reason for the hub to stop
-                jsonlog.event(_LOG, logging.WARNING, "footprint_not_sampled", f"footprint: not sampled ({type(e).__name__}: {e})")
+                jsonlog.event(
+                    _LOG, logging.WARNING, "footprint_not_sampled", f"footprint: not sampled ({type(e).__name__}: {e})"
+                )
             self._stop.wait(self.period_s)
 
     def step(self, now: float | None = None) -> dict:
@@ -215,7 +234,12 @@ class Watch:
         total = s["total_mb"]
         theirs = self.peers()
         together = self.together_mb = total + sum(v for v in theirs.values() if v is not None)
-        who = ", ".join([f"this hub {total:.0f}", *(f"{n} {v:.0f}" if v is not None else f"{n} not read" for n, v in theirs.items())])
+        who = ", ".join(
+            [
+                f"this hub {total:.0f}",
+                *(f"{n} {v:.0f}" if v is not None else f"{n} not read" for n, v in theirs.items()),
+            ]
+        )
         if together >= self.ceiling_mb:
             if self.over_since is None or now - self.over_since >= self.repeat_s:
                 self.over_since = now

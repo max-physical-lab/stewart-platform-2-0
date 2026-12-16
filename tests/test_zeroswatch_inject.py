@@ -55,7 +55,9 @@ def test_the_hook_does_not_change_the_reads_it_is_given():
 
 def test_without_an_injection_the_look_is_unchanged():
     q, f = _reads()
-    assert zeroswatch.look_residual_deg(_cal(), ik, T, q, f, fresh=True) == zeroswatch.look_residual_deg(_cal(), ik, T, q, f, fresh=True, inject=None)
+    assert zeroswatch.look_residual_deg(_cal(), ik, T, q, f, fresh=True) == zeroswatch.look_residual_deg(
+        _cal(), ik, T, q, f, fresh=True, inject=None
+    )
 
 
 # --- how it is written ---------------------------------------------------------------------------------------------

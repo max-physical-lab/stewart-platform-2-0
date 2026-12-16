@@ -28,7 +28,9 @@ SEED_TRUTH_LEG3 = math.radians(1.4)  # the leg the bench read at +1.4 deg, the c
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True)
+    s = Session.open(
+        machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
+    )
     try:
         yield s
     finally:
@@ -53,11 +55,15 @@ def _last(s) -> c.LastPose:
 def test_no_last_q_fails_closed_then_seeds(emu):
     s = emu
     wait_booted(s)  # booted: off
-    assert s.keeper.held is not None and "no last_q — confirm landing" in s.keeper.held  # no file: held at open, never seeded by itself
+    assert (
+        s.keeper.held is not None and "no last_q — confirm landing" in s.keeper.held
+    )  # no file: held at open, never seeded by itself
     assert not os.path.exists(_path(s))
     with pytest.raises(ValueError, match="no last_q"):
         s.drive_power("enable")
-    with s.runner.lock:  # (#389) the frame says it before Enable is pressed: its code, and its words for the page (host.power.held)
+    with (
+        s.runner.lock
+    ):  # (#389) the frame says it before Enable is pressed: its code, and its words for the page (host.power.held)
         assert hostframe.can(s.host, s.machine, "emu")["enable"] == "turn_doubt"
         assert hostframe.block(s.host, s.machine.status(), s.machine.hold_enable)["power"]["held"] == s.keeper.held
     before = s.machine.status().q.copy()
@@ -68,8 +74,13 @@ def test_no_last_q_fails_closed_then_seeds(emu):
     lp = _last(s)
     f = s.keeper.frame()
     other = c.Frame(sign=f["sign"], turns=[t + 1 for t in f["turns"]], cal_rev=f["cal_rev"])
-    c.write_last_pose(_path(s), list(lp.q), other, lp.seq + 1, lp.t)  # out of band: the file's turns are not the calibration's
-    s.keeper.held, s.machine.hold_enable = None, None  # (the file was changed out of band: judged afresh, at the next Enable)
+    c.write_last_pose(
+        _path(s), list(lp.q), other, lp.seq + 1, lp.t
+    )  # out of band: the file's turns are not the calibration's
+    s.keeper.held, s.machine.hold_enable = (
+        None,
+        None,
+    )  # (the file was changed out of band: judged afresh, at the next Enable)
     with pytest.raises(ValueError, match="no last_q"):
         s.drive_power("enable")
     rezero.rezero(s, before, [0])
@@ -125,7 +136,9 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
     s.clock.sleep(0.3)
     t0 = s.calib.turns[3]
     assert abs(_read(s)[3] - SEED_TRUTH_LEG3) < math.radians(0.05)
-    s.emulator.command("fault 3 turn -1")  # the CONFIG window's whole-turn error, on the drive's count (the shaft stays)
+    s.emulator.command(
+        "fault 3 turn -1"
+    )  # the CONFIG window's whole-turn error, on the drive's count (the shaft stays)
     s.emulator.command("reboot 2")  # the MCU reset: the firmware boots from the host's CONFIG again
     assert s.wait("off", 30.0)
     s.clock.sleep(0.3)
@@ -133,15 +146,23 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
     with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
         s.drive_power("enable")
     assert s.keeper.held is not None
-    assert s.keeper.doubted == (3,)  # the leg in doubt as data (#392): the frame carries it, so the page's "Let the IMU choose" needs no words
-    assert hostframe.block(s.host, s.machine.status(), s.machine.hold_enable, s.keeper.doubted)["power"]["doubted"] == [3]
+    assert s.keeper.doubted == (
+        3,
+    )  # the leg in doubt as data (#392): the frame carries it, so the page's "Let the IMU choose" needs no words
+    assert hostframe.block(s.host, s.machine.status(), s.machine.hold_enable, s.keeper.doubted)["power"]["doubted"] == [
+        3
+    ]
     rezero.rezero(s, truth, [3], keep_fraction=True)  # the one exit: the zero apply, a commit that seeds the reference
     verify_zeros(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None and s.keeper.doubted == ()
-    assert s.calib.turns[3] == t0  # the leg's own whole turn (the one it read before the flip): the G474 goes from its flipped turn back to it
+    assert (
+        s.calib.turns[3] == t0
+    )  # the leg's own whole turn (the one it read before the flip): the G474 goes from its flipped turn back to it
     assert abs(_read(s)[3] - SEED_TRUTH_LEG3) < math.radians(0.05)
-    assert abs(_last(s).q[3] - s.machine.status().q[3]) < math.radians(0.05)  # the file holds the angles the reads now have
+    assert abs(_last(s).q[3] - s.machine.status().q[3]) < math.radians(
+        0.05
+    )  # the file holds the angles the reads now have
     s.drive_power("enable")
     assert s.wait("on", 10.0)
     s.drive_power("stop")
@@ -153,7 +174,10 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
     s = emu
     wait_booted(s)
     st = s.machine.status()
-    assert st.state in ("off", "stopped"), (st.state, st.fault)  # (rezero's own rule; its refusal does not say why the machine is not)
+    assert st.state in ("off", "stopped"), (
+        st.state,
+        st.fault,
+    )  # (rezero's own rule; its refusal does not say why the machine is not)
     before = st.q.copy()
     rezero.rezero(s, before, range(6))
     verify_zeros(s)
@@ -162,7 +186,9 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
     off = [float(x) for x in lp.q]
     off[0] += 0.4 * TURN  # the file says leg 0 stood 0.4 turn away from where it stands now
     c.write_last_pose(_path(s), off, s.keeper.frame(), lp.seq + 1, lp.t)
-    restart_keeper(s)  # (a file the keeper did not write is what a new session finds; a running one follows its own reads, #944)
+    restart_keeper(
+        s
+    )  # (a file the keeper did not write is what a new session finds; a running one follows its own reads, #944)
     s.clock.sleep(0.3)
     with pytest.raises(ValueError, match="continuity leg 0 ambiguous") as err:
         s.drive_power("enable")
@@ -192,6 +218,8 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     board_calibrated(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None
-    assert np.abs(_read(s) - before).max() < 1e-3  # the reads as they were (the whole turns move into the G474's counter: rezero's ORIGIN)
+    assert (
+        np.abs(_read(s) - before).max() < 1e-3
+    )  # the reads as they were (the whole turns move into the G474's counter: rezero's ORIGIN)
     s.drive_power("enable")
     assert s.wait("on", 10.0)

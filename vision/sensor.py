@@ -45,7 +45,10 @@ NEAR_PX, NEAR_D = 0.5, 4 / 3
 
 def _same(det: Detection, ref: tuple[float, float, float]) -> bool:
     """det is at ref = (u, v, d px), about."""
-    return bool(np.hypot(det.px[0] - ref[0], det.px[1] - ref[1]) <= NEAR_PX * ref[2] and 1 / NEAR_D <= det.d_px / ref[2] <= NEAR_D)
+    return bool(
+        np.hypot(det.px[0] - ref[0], det.px[1] - ref[1]) <= NEAR_PX * ref[2]
+        and 1 / NEAR_D <= det.d_px / ref[2] <= NEAR_D
+    )
 
 
 def _gray(g: Grab) -> np.ndarray:
@@ -78,7 +81,10 @@ class VisionSensor:
         self.stop_flag, self.ended = threading.Event(), threading.Event()
         self.error: BaseException | None = None
         self.log: deque[tuple[Frame, Detection | None]] = deque(maxlen=keep or 1)
-        self.keep, self.probe = keep, probe  # probe(gray, frame, grab): called on the thread per frame (ident/camlatency.py reads the LED from it)
+        self.keep, self.probe = (
+            keep,
+            probe,
+        )  # probe(gray, frame, grab): called on the thread per frame (ident/camlatency.py reads the LED from it)
         self.stamp = "none"
         self.anchor = Anchor()
         self.offset: float | None = None  # host clock − source clock, set at the first frame (`_anchor`)
@@ -88,7 +94,9 @@ class VisionSensor:
         self.hist: deque[tuple[float, float, float, float]] = deque(maxlen=2)  # (t, u, v, d) of the last detections
         self.streak = 0  # of those, how many in a row followed one another (CONFIRM)
         self.said: tuple[float, float, float, float] | None = None  # (t, u, v, d) of the last one told (HOLD)
-        self.spots: tuple[tuple[float, float, float], ...] = ()  # (u, v, d px) the host proved the room's (`spot`): left out of the search
+        self.spots: tuple[
+            tuple[float, float, float], ...
+        ] = ()  # (u, v, d px) the host proved the room's (`spot`): left out of the search
         self.misses: dict[tuple[float, float, float], int] = {}  # looks in a row a spot had no outline
         self.checked, self.turn = -np.inf, 0  # source s of the last look at a spot, and which is next
         self.n = dict(frames=0, found=0, acquire=0, track=0, dropped_queue=0, dropped_driver=0, reanchored=0)
@@ -163,7 +171,9 @@ class VisionSensor:
         if not spots or t - self.checked < CHECK_S:
             return
         self.checked, self.turn = t, (self.turn + 1) % len(spots)
-        self.misses = {s: n for s, n in self.misses.items() if s in spots}  # (a spot pushed out by SPOTS takes its count with it)
+        self.misses = {
+            s: n for s, n in self.misses.items() if s in spots
+        }  # (a spot pushed out by SPOTS takes its count with it)
         s = spots[self.turn]
         det = self.detector.detect(gray, s, decoys)
         if det is not None and np.hypot(det.px[0] - s[0], det.px[1] - s[1]) <= STILL_PX:
@@ -211,7 +221,9 @@ class VisionSensor:
         self.streak += 1
         here = (t, float(det.px[0]), float(det.px[1]), det.d_px)
         self.hist.append(here)
-        if self.streak < CONFIRM and not (self.said is not None and t - self.said[0] <= HOLD and _same(det, self.said[1:])):
+        if self.streak < CONFIRM and not (
+            self.said is not None and t - self.said[0] <= HOLD and _same(det, self.said[1:])
+        ):
             return None
         self.said = here
         return det
@@ -239,11 +251,16 @@ class VisionSensor:
         with self.lock:
             self.ms.append(took)
         ready = g.t_recv + self.offset if self.source.virtual else self._now()
-        t = min(max(t, self.last_t), ready)  # exposure order, and never after the arrival (host/session/host.py clamps it too)
+        t = min(
+            max(t, self.last_t), ready
+        )  # exposure order, and never after the arrival (host/session/host.py clamps it too)
         self.last_t = t
         told = self._told(t, det, prior)
         px, d_px, conf = (None, None, None) if told is None else (told.px, told.d_px, told.conf)
-        said = {"lum": float(gray[::8, ::8].mean()), "det_ms": took}  # (lum: the picture's mean, #995; det_ms: this frame's detector time, #1008)
+        said = {
+            "lum": float(gray[::8, ::8].mean()),
+            "det_ms": took,
+        }  # (lum: the picture's mean, #995; det_ms: this frame's detector time, #1008)
         f = Frame(t, ready, px, NO_TRUTH, d_px=d_px, conf=conf, det=said)
         if self.probe is not None:
             self.probe(gray, f, g)

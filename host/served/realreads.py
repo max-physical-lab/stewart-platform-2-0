@@ -20,7 +20,9 @@ def offload(live, msg: dict, page) -> bool:
     with _LOCK:
         last = vars(live).setdefault(_MARKS, {})
         if key not in verbs.observe_keys() or page in last:
-            if key not in live.policy.urgent:  # (an urgent one runs ahead of the queue: noted, its end would clear the mark of what it passed)
+            if (
+                key not in live.policy.urgent
+            ):  # (an urgent one runs ahead of the queue: noted, its end would clear the mark of what it passed)
                 last[page] = msg
             return False
     _POOL.submit(live.run_command, page, msg)

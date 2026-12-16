@@ -76,7 +76,9 @@ def test_a_demote_during_an_adoption_waits_for_it_and_closes_the_adopted_session
     monkeypatch.setattr(RealLive, "adopt", paused_adopt)
     monkeypatch.setattr(relink_mod.Relink, "request_stop", request_stop)
     live = make_live()
-    live.swap = cast(Any, SignalLock(reached, DEMOTE))  # (the relink's own acquires do not signal: only the demote thread's)
+    live.swap = cast(
+        Any, SignalLock(reached, DEMOTE)
+    )  # (the relink's own acquires do not signal: only the demote thread's)
     relink = relink_mod.Relink(live, live.spec, first=0.0)
     live.companions = [relink]
     relink.start()
@@ -183,7 +185,9 @@ def test_a_shutdown_whose_close_raises_still_lets_the_port_go(caplog):
     live.session = cast(Any, Fake(log, close_raises=True))  # a connected session, holding the port
     live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     live.end.shutdown()
-    assert any("closing the session failed: RuntimeError: close failed" in r.getMessage() for r in caplog.records)  # (the host's jsonlog record)
+    assert any(
+        "closing the session failed: RuntimeError: close failed" in r.getMessage() for r in caplog.records
+    )  # (the host's jsonlog record)
     assert log == ["closed"] and live.port.serial_token is None
     assert port_is_unmarked()
 
@@ -251,7 +255,9 @@ def test_two_retries_at_once_release_each_pending_claim_once(monkeypatch):
             errors.append(e)
 
     monkeypatch.setattr(CalStore, "release_serial", gated)
-    live.port.retry_lock = cast(Any, SignalLock(reached, "retry-second"))  # (the second retry signals that it is at the lock)
+    live.port.retry_lock = cast(
+        Any, SignalLock(reached, "retry-second")
+    )  # (the second retry signals that it is at the lock)
     first = threading.Thread(target=live.retry_pending_release, name="retry-first")
     first.start()
     assert entered.wait(WAIT)

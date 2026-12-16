@@ -41,8 +41,20 @@ NONE = (NOT_LOADED, None)
         ("real", info("on", ON6), NONE, False, "drives_on"),
         ("real", info("stopped", ON6), NONE, False, "drives_on"),
         ("real", info("enabling", OFF6), NONE, False, "drives_on"),
-        ("real", info("fault", ["off", "tripped"] + ["off"] * 4), NONE, False, "drives_on"),  # a tripped leg is running (fw_power.c)
-        ("real", {"power": {"state": "off", "drives": OFF6}}, NONE, True, "unknown_power"),  # no `energized`: not known, passes under its code
+        (
+            "real",
+            info("fault", ["off", "tripped"] + ["off"] * 4),
+            NONE,
+            False,
+            "drives_on",
+        ),  # a tripped leg is running (fw_power.c)
+        (
+            "real",
+            {"power": {"state": "off", "drives": OFF6}},
+            NONE,
+            True,
+            "unknown_power",
+        ),  # no `energized`: not known, passes under its code
         ("real", {}, NONE, True, "unknown_power"),
         ("camd", None, None, True, "ok"),
         ("camd", {"camera_in_use": True}, None, False, "camera_in_use"),
@@ -92,7 +104,9 @@ def _launchctl(monkeypatch, rc=0, out="", err="", raises=None):
 
 
 def test_label_state_running_pid(monkeypatch):
-    assert _launchctl(monkeypatch, 0, "com.stewart2.real = {\n\tactive count = 1\n\tpid = 5150\n\tstate = running\n}") == (PID, 5150)
+    assert _launchctl(
+        monkeypatch, 0, "com.stewart2.real = {\n\tactive count = 1\n\tpid = 5150\n\tstate = running\n}"
+    ) == (PID, 5150)
 
 
 def test_label_state_not_loaded_only_on_launchctls_own_rc_and_text(monkeypatch):

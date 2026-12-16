@@ -72,8 +72,12 @@ def _run(host: Host, script, n: int, moved: dict[int, np.ndarray] | None = None)
         t = k / HOST_HZ
         m.t = t
         was, m.state, lost = m.state, *script(k)
-        if was == "on" and m.state == "on" and m.sent:  # driven: the drives track the command, under it by the residual; otherwise they hold
-            m.read = m.sent[-1] - RESIDUAL * np.eye(6)[4]  # (a plate moved while stopped stays in the reads the Enable finds)
+        if (
+            was == "on" and m.state == "on" and m.sent
+        ):  # driven: the drives track the command, under it by the residual; otherwise they hold
+            m.read = (
+                m.sent[-1] - RESIDUAL * np.eye(6)[4]
+            )  # (a plate moved while stopped stays in the reads the Enable finds)
         if moved and k in moved:
             m.read = m.read + moved[k]
         r.tick(t)
@@ -106,7 +110,9 @@ def test_enable_with_the_pose_lost_sends_the_reads_the_drives_are_at(rig_json):
     moved = {120: np.radians(np.array([0, 4.0, 0, 0, 0, 0]))}
     m = _run(host, lambda k: ("stopped" if 100 <= k < 150 else "on", 100 <= k < 180), 200, moved=moved)
     first_on = m.states.index("on", 101)
-    assert np.abs(m.sent[first_on] - m.reads[first_on]).max() < np.radians(0.01)  # Enable: the cranks are where the drives read
+    assert np.abs(m.sent[first_on] - m.reads[first_on]).max() < np.radians(
+        0.01
+    )  # Enable: the cranks are where the drives read
     assert _driven_accel(m) <= A_LIM
 
 
@@ -114,7 +120,9 @@ def test_a_switch_that_is_not_a_residual_still_reaches_the_guard(rig_json):
     """A found pose 3° off the last command while driven is not a tracking residual: it is passed on, and the jump guard refuses it."""
     host = Host(rig_json)
     moved = {111: np.radians(np.array([0, 0, 0, 3.0, 0, 0]))}
-    with pytest.raises(RuntimeError, match="jumped .*source: truth"):  # the message names the source the host sent from (#361's evidence)
+    with pytest.raises(
+        RuntimeError, match="jumped .*source: truth"
+    ):  # the message names the source the host sent from (#361's evidence)
         _run(host, lambda k: ("stopped" if 100 <= k < 110 else "on", 100 <= k < 111), 130, moved=moved)
 
 

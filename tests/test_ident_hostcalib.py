@@ -44,7 +44,9 @@ def test_a_result_the_host_would_refuse_fails_its_own_gate_and_stores_nothing(tm
     f = CalFile(tmp_path / "calibration.json", "real")
     f.record("legmap", ok(sections=leg_map()), "real")
     f.record("homing", ok(sections={"homing": {"turns": [0] * 6}}), "real")
-    f.record("zero", ok(sections={"zero": [0.5, 0, 0, 0, 0, 0]}), "real")  # 29 deg of crank: a wrong turn count, not a zero
+    f.record(
+        "zero", ok(sections={"zero": [0.5, 0, 0, 0, 0, 0]}), "real"
+    )  # 29 deg of crank: a wrong turn count, not a zero
     assert f.status("zero") == "failed" and f.get("zero") is None
     bad = [c for c in f.data["steps"]["zero"]["gate"]["checks"] if not c["ok"]]
     assert bad and "host/link/calmodel.py" in bad[0]["name"] and "zero" in bad[0]["value"]
@@ -54,12 +56,23 @@ def test_real_lands_where_the_host_looks_and_status_says_what_the_host_makes_of_
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "hostcal.json"))
     path, d = bringup._paths("real", None)
     assert path == tmp_path / "hostcal.json" and d == tmp_path / "bringup"
-    assert bringup.main(["can", "--real"]) == 3  # no recording yet: it says what to record, nothing is written for the host
+    assert (
+        bringup.main(["can", "--real"]) == 3
+    )  # no recording yet: it says what to record, nothing is written for the host
     assert bringup.main(["status", "--real"]) == 0
-    assert "host/cal/calib.py:" in capsys.readouterr().out  # the host's own file name (the status line names the file it reads)
+    assert (
+        "host/cal/calib.py:" in capsys.readouterr().out
+    )  # the host's own file name (the status line names the file it reads)
 
 
-PLACEHOLDER = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6, "meta": {"placeholder": True}}
+PLACEHOLDER = {
+    "version": 1,
+    "legmap": [1, 2, 3, 4, 5, 6],
+    "sign": [1] * 6,
+    "turns": [0] * 6,
+    "zero": [0.0] * 6,
+    "meta": {"placeholder": True},
+}
 
 
 def test_can_is_not_recorded_from_a_link_of_the_flows_own(tmp_path):
@@ -101,7 +114,9 @@ def host_write(f: CalFile, actor: str, **fields) -> None:
 def test_record_does_not_revert_rezero_turns(tmp_path):
     f = built(tmp_path, "zero")
     host_write(f, "host:rezero", turns=(1, -1, 2, 0, 0, 1))  # the rezero relabelled leg 0 by a turn
-    f.record("servo", ok(sections={"servo": {"kp": 1.0}}), "real")  # homing's old section is still in the file: it must not win
+    f.record(
+        "servo", ok(sections={"servo": {"kp": 1.0}}), "real"
+    )  # homing's old section is still in the file: it must not win
     on_disk = json.loads(f.path.read_text())
     assert on_disk["turns"] == [1, -1, 2, 0, 0, 1] and on_disk["homing"]["turns"] == [0, -1, 2, 0, 0, 1]
     assert on_disk["host_writes"]["turns"]["actor"] == "host:rezero" and on_disk["servo"] == {"kp": 1.0}
@@ -116,7 +131,9 @@ def test_dependent_steps_stale_after_rezero(tmp_path):
     host_write(f, "host:rezero", zero=(0.02,) * 6)
     g = CalFile(f.path, "real")
     assert g.status("zero") == "stale"
-    for _ in range(2 * len(STEPS)):  # doing what next_step names ends: no step stays stale behind a later bring-up step's write
+    for _ in range(
+        2 * len(STEPS)
+    ):  # doing what next_step names ends: no step stays stale behind a later bring-up step's write
         if (n := g.next_step()) is None:
             break
         g.record(n, ok(sections=SECTIONS.get(n, {})), "real")
@@ -129,7 +146,9 @@ def test_record_conflicts_on_concurrent_host_write(tmp_path):
     with pytest.raises(Conflict, match="host:trim") as e:
         f.record("zero", ok(sections={"zero": ZERO}), "real")
     assert (e.value.kind, e.value.by) == ("rev", "host:trim") and calib.load(f.path).zero == (0.02,) * 6
-    f.record("servo", ok(sections={"servo": {"kp": 1.0}}), "real")  # a step that writes no host key has nothing to conflict on
+    f.record(
+        "servo", ok(sections={"servo": {"kp": 1.0}}), "real"
+    )  # a step that writes no host key has nothing to conflict on
 
 
 def test_dry_step_goes_through_the_store(tmp_path, monkeypatch):
@@ -143,7 +162,10 @@ def test_dry_step_goes_through_the_store(tmp_path, monkeypatch):
     assert bringup.dry_step(Ctx(tmp_path, "real", f), 0.25, True) == 0
     assert f.rev == rev + 1 and len(CalStore(f.path).history()) == n + 1
     on_disk = json.loads(f.path.read_text())
-    assert on_disk["servo_dry"] == {"0.25": {"ok": True, "peak_rpm": 120.0, "mode": "real"}} and on_disk["write"]["actor"] == "bringup:servo-dry"
+    assert (
+        on_disk["servo_dry"] == {"0.25": {"ok": True, "peak_rpm": 120.0, "mode": "real"}}
+        and on_disk["write"]["actor"] == "bringup:servo-dry"
+    )
 
 
 def test_a_failed_gate_still_records_a_failure_and_no_sections(tmp_path):

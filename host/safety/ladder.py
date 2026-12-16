@@ -26,7 +26,9 @@ from host.contract.modereg import MODES
 
 FIRST_SCALE = 0.25  # the scale of a stage that is not graded (docs/bringup.md §3)
 TOP = 1.0  # a graded stage is passed at this scale
-S2_BALL_MM = 20.0  # mm: S2's ball stays this near where it should rest (chosen: under one ball radius; not yet confirmed)
+S2_BALL_MM = (
+    20.0  # mm: S2's ball stays this near where it should rest (chosen: under one ball radius; not yet confirmed)
+)
 S2_HOLD_S = 3.0  # s it stays there on end (REAL 2026-12-12: runs pushed by hand held 4.5 and 6.0 s between pushes, a stuck ball 0 s)
 SCHEMA = "sp2.ladder/1"
 
@@ -96,7 +98,13 @@ def loop_health(loop: Mapping[str, Any] | None, machine: object) -> dict[str, An
         if ok
         else f"{share * 100:.2f} % of the host's ticks ran late or never (more than {ceiling * 100:g} %): the computer was loaded. Only the tracking numbers are in doubt (they may read high; the run's checks and `ok` are judged on their own): for usable numbers, run it again under another name"
     )
-    return {"loop": {**{k: loop.get(k) for k in ("ticks", "overruns", "skipped", "max_ms", "load1")}, "valid": ok, "why": why}}
+    return {
+        "loop": {
+            **{k: loop.get(k) for k in ("ticks", "overruns", "skipped", "max_ms", "load1")},
+            "valid": ok,
+            "why": why,
+        }
+    }
 
 
 S1_MIN_SECS = 10.0  # s: the shortest trial that counts (its checks read the second half of a trial this long)
@@ -223,12 +231,20 @@ def status(lad: Ladder, sig: str) -> dict[str, object]:
         "sig": sig,
         "machine": lad.machine,
         "stages": {
-            n: {"graded": st.graded, "done": lad.done(n, sig), "allowed": lad.allowed(n, sig), "passed": lad.passed(n, sig)} for n, st in STAGES.items()
+            n: {
+                "graded": st.graded,
+                "done": lad.done(n, sig),
+                "allowed": lad.allowed(n, sig),
+                "passed": lad.passed(n, sig),
+            }
+            for n, st in STAGES.items()
         },
     }
 
 
-_loaded: dict[Path, tuple[tuple[int, int, int], list[Entry]]] = {}  # store -> (its file's identity, its entries), the parse _load reuses
+_loaded: dict[
+    Path, tuple[tuple[int, int, int], list[Entry]]
+] = {}  # store -> (its file's identity, its entries), the parse _load reuses
 _loaded_lock = threading.Lock()
 
 
@@ -265,13 +281,21 @@ class Ladder:
             raise ValueError("no ladder store: the evidence has nowhere to go")
         self.store.parent.mkdir(parents=True, exist_ok=True)
         with open(self.store.with_name(self.store.name + ".lock"), "w") as lk:
-            fcntl.flock(lk, fcntl.LOCK_EX)  # (the server and a script may both add: one at a time, each rewriting the whole file)
+            fcntl.flock(
+                lk, fcntl.LOCK_EX
+            )  # (the server and a script may both add: one at a time, each rewriting the whole file)
             entries = self._load()
             entries.append(ev.to_dict())
-            durable.replace_file(self.store, json.dumps({"schema": SCHEMA, "entries": entries}, indent=1, sort_keys=True).encode())
+            durable.replace_file(
+                self.store, json.dumps({"schema": SCHEMA, "entries": entries}, indent=1, sort_keys=True).encode()
+            )
 
     def _ok(self, stage: str, sig: str) -> list[Entry]:
-        return [e for e in self._load() if e["stage"] == stage and e["sig"] == sig and e["machine"] == self.machine and e["ok"]]
+        return [
+            e
+            for e in self._load()
+            if e["stage"] == stage and e["sig"] == sig and e["machine"] == self.machine and e["ok"]
+        ]
 
     def done(self, stage: str, sig: str) -> float:
         """The largest scale of a passed trial of `stage` under this signature (0.0: none)."""

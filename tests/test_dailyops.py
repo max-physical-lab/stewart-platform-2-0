@@ -32,7 +32,10 @@ def test_suite_cpu_is_cores_times_seconds_of_the_stewart_test_tasks_of_the_last_
 
 
 def test_short_waits_count_only_tasks_of_three_minutes_or_less_inside_the_span():
-    rows = [_row(100.0, 10.0, wait_s=w) for w in (1.0, 2.0, 3.0)] + [_row(100.0, ops.SHORT_RUN_S + 1, wait_s=999.0), _row(500.0, 5.0, wait_s=77.0)]
+    rows = [_row(100.0, 10.0, wait_s=w) for w in (1.0, 2.0, 3.0)] + [
+        _row(100.0, ops.SHORT_RUN_S + 1, wait_s=999.0),
+        _row(500.0, 5.0, wait_s=77.0),
+    ]
     got = ops.short_waits(rows, 0.0, 200.0)
     assert got == {"n": 3, "median_s": 2.0, "p90_s": 3.0}
     assert ops.short_waits(rows, 600.0, 700.0) == {"n": 0, "median_s": None, "p90_s": None}
@@ -40,7 +43,10 @@ def test_short_waits_count_only_tasks_of_three_minutes_or_less_inside_the_span()
 
 def test_cloud_dollars_are_the_hourly_price_times_the_part_of_a_node_life_inside_the_span(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_JOBDESK_STATE", str(tmp_path))
-    rows = [{"usd_h": 0.5, "launched": 1000.0, "ended": 1000.0 + 7200}, {"usd_h": 1.0, "launched": 1000.0 + 3600}]  # the second is still running
+    rows = [
+        {"usd_h": 0.5, "launched": 1000.0, "ended": 1000.0 + 7200},
+        {"usd_h": 1.0, "launched": 1000.0 + 3600},
+    ]  # the second is still running
     (tmp_path / "cloud-costs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     assert ops.cloud_usd(1000.0, 1000.0 + 3600) == 0.5  # the first node's first hour
     assert ops.cloud_usd(1000.0 + 3600, 1000.0 + 7200) == 1.5  # its second hour and the running one's first
@@ -48,7 +54,10 @@ def test_cloud_dollars_are_the_hourly_price_times_the_part_of_a_node_life_inside
 
 
 def test_felix_load_reads_the_bench_samples_of_the_span_over_ssh_and_none_when_it_cannot(monkeypatch):
-    samples = "".join(json.dumps({"t": t, "dt": 5.0, "load": [v, 0, 0], "cpu": []}) + "\n" for t, v in ((10.0, 4.0), (20.0, 8.0), (30.0, 100.0)))
+    samples = "".join(
+        json.dumps({"t": t, "dt": 5.0, "load": [v, 0, 0], "cpu": []}) + "\n"
+        for t, v in ((10.0, 4.0), (20.0, 8.0), (30.0, 100.0))
+    )
     seen = []
 
     class Done:
@@ -56,7 +65,9 @@ def test_felix_load_reads_the_bench_samples_of_the_span_over_ssh_and_none_when_i
 
     monkeypatch.setattr(ops.subprocess, "run", lambda cmd, **kw: seen.append(cmd) or Done())
     assert ops.felix_load(5.0, 25.0) == {"n": 2, "median": 6.0, "p90": 8.0, "max": 8.0}
-    assert seen[0][-1].startswith("sh -c ")  # (felix's login shell is zsh: an unmatched glob would stop the script there)
+    assert seen[0][-1].startswith(
+        "sh -c "
+    )  # (felix's login shell is zsh: an unmatched glob would stop the script there)
     monkeypatch.setattr(ops.subprocess, "run", lambda cmd, **kw: (_ for _ in ()).throw(OSError("no ssh")))
     assert ops.felix_load(5.0, 25.0) is None
 
@@ -95,6 +106,11 @@ def test_issues_are_netted_per_label_over_the_last_day(labels):
         _issue(now - timedelta(hours=1), labels=()),
     ]
     got = ops.by_label(issues, since)
-    assert got["severity:high"] == [1, 1, 1] and got["audit-3"] == [1, 1, 1] and got["(no label)"] == [1, 0, 1] and "old" not in got
+    assert (
+        got["severity:high"] == [1, 1, 1]
+        and got["audit-3"] == [1, 1, 1]
+        and got["(no label)"] == [1, 0, 1]
+        and "old" not in got
+    )
     assert "severity:high 1/1/+0 (open 1)" in ops.render_labels(got)[0]
     assert "none opened" in ops.render_labels({})[0]

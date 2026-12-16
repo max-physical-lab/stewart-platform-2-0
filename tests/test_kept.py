@@ -85,7 +85,9 @@ def test_only_the_newest_used_signatures_stay(shared, tmp_path):
         terms["rate"] = rate
         run("a")
         entries = [p for p in (tmp_path / "cache" / "p.bin").iterdir() if p.is_dir()]
-        os.utime(max(entries, key=lambda p: p.stat().st_ctime), (rate, rate))  # (the order is the test's, not the clock's)
+        os.utime(
+            max(entries, key=lambda p: p.stat().st_ctime), (rate, rate)
+        )  # (the order is the test's, not the clock's)
     assert len([p for p in (tmp_path / "cache" / "p.bin").iterdir() if p.is_dir()]) == kept.KEEP
 
 

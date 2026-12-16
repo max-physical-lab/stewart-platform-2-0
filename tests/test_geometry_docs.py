@@ -23,7 +23,9 @@ def test_docs_quote_the_built_crank():
 
 def test_every_tracked_doc_and_comment_labels_the_cad_crank():
     """Every tracked .md/.py line that quotes the CAD's 68.8 mm says it is the CAD's or the STEP's (not the built 108.6 mm crank)."""
-    names = subprocess.run(["git", "-C", str(paths.ROOT), "ls-files", "*.md", "*.py"], capture_output=True, text=True, check=True).stdout.split()
+    names = subprocess.run(
+        ["git", "-C", str(paths.ROOT), "ls-files", "*.md", "*.py"], capture_output=True, text=True, check=True
+    ).stdout.split()
     bad = []
     for name in names:
         if name.startswith(EXEMPT_DIRS):

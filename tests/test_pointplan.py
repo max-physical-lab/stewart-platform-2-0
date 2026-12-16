@@ -22,7 +22,11 @@ def _walk(way, dt: float = 1e-3):
 
 @pytest.mark.parametrize(
     ("pos", "vel", "acc", "target"),
-    [((0, 0), (0, 0), (0, 0), (60, 0)), ((-40, 25), (0, 0), (0, 0), (35, -50)), ((10, -5), (120, 80), (300, -200), (-50, 40))],
+    [
+        ((0, 0), (0, 0), (0, 0), (60, 0)),
+        ((-40, 25), (0, 0), (0, 0), (35, -50)),
+        ((10, -5), (120, 80), (300, -200), (-50, 40)),
+    ],
     ids=["from rest, on an axis", "from rest, diagonal", "moving and accelerating"],
 )
 def test_the_way_keeps_its_bounds_and_ends_at_rest_on_the_target(pos, vel, acc, target) -> None:
@@ -30,11 +34,15 @@ def test_the_way_keeps_its_bounds_and_ends_at_rest_on_the_target(pos, vel, acc, 
     assert way is not None
     ts, p, v, a = _walk(way)
     assert np.allclose(p[0], pos) and np.allclose(v[0], vel) and np.allclose(a[0], acc, atol=1e-6)
-    assert np.allclose(p[-1], target, atol=1e-6) and np.allclose(v[-1], 0, atol=1e-6) and np.allclose(a[-1], 0, atol=1e-6)
+    assert (
+        np.allclose(p[-1], target, atol=1e-6) and np.allclose(v[-1], 0, atol=1e-6) and np.allclose(a[-1], 0, atol=1e-6)
+    )
     start_a = max(A_MAX, float(np.linalg.norm(acc)))  # (a start outside the bound is brought within it, not jumped)
     assert np.linalg.norm(a, axis=1).max() <= start_a * (1 + 1e-6) + 1e-6
     jerk = np.linalg.norm(np.diff(a, axis=0), axis=1) / np.diff(ts)
-    assert jerk.max() <= J_MAX * math.sqrt(2) * (1 + 1e-3)  # (per axis within its share; the vector within √2 of it at worst)
+    assert jerk.max() <= J_MAX * math.sqrt(2) * (
+        1 + 1e-3
+    )  # (per axis within its share; the vector within √2 of it at worst)
 
 
 def test_from_rest_the_way_is_a_straight_line_within_the_vector_bounds() -> None:
@@ -57,7 +65,9 @@ def test_the_balancer_walks_the_way_and_the_score_still_reads_the_target() -> No
     law(0.0, est)
     law(0.001, est)
     assert law.way is not None and law.way.duration > 0.1
-    assert np.allclose(law.goal(0.001), (60.0, 0.0))  # (the trial's score judges the ball against the target, not the way)
+    assert np.allclose(
+        law.goal(0.001), (60.0, 0.0)
+    )  # (the trial's score judges the ball against the target, not the way)
     peak = max(float(np.linalg.norm(law.way.at(t)[2])) for t in np.linspace(0, law.way.duration, 200))
     assert peak <= 0.5 * law.a_cap * (1 + 1e-6)
     law(0.002 + law.way.duration, est)
@@ -68,7 +78,9 @@ def test_the_balancer_walks_the_way_and_the_score_still_reads_the_target() -> No
 
 @pytest.mark.parametrize("cone", [3.0, 23.2])
 def test_with_a_way_planned_the_command_stays_within_its_bounds(cone: float, monkeypatch) -> None:
-    monkeypatch.setattr("tests.test_balancer.Balancer", lambda k, c, cone: Balancer(k, c, cone, ControlSpec(plan=1.0, plan_jerk=1.0)))
+    monkeypatch.setattr(
+        "tests.test_balancer.Balancer", lambda k, c, cone: Balancer(k, c, cone, ControlSpec(plan=1.0, plan_jerk=1.0))
+    )
     law, ts, a = adversarial(cone, 0)
     dt = np.diff(ts)
     v = np.diff(a, axis=0) / dt[:, None]
@@ -77,7 +89,10 @@ def test_with_a_way_planned_the_command_stays_within_its_bounds(cone: float, mon
     assert np.linalg.norm(v, axis=1).max() <= law.w_cap * (1 + 1e-9)
 
 
-@pytest.mark.parametrize("why", ["limits far too small for the state (RuckigError)", "a duration past Ruckig's bound (code -101, ValueError)"])
+@pytest.mark.parametrize(
+    "why",
+    ["limits far too small for the state (RuckigError)", "a duration past Ruckig's bound (code -101, ValueError)"],
+)
 def test_no_way_found_is_none_not_an_exception(why: str) -> None:
     if why.startswith("limits"):
         assert plan((0, 0), (800, -800), (600, 600), (70, 70), 1e-3, 1e-3, V_MAX) is None

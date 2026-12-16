@@ -22,7 +22,9 @@ def saved(live, label: str, gen: str, params: dict) -> str:
         name = e.existing
     except RoutineError as e:
         raise ValueError(f"{gen} {params}: {e}") from e
-    if store.meta(paths.routines_dir(), name)["id"] != rid:  # (the name carries 40 bits of the id: a taken name is this routine)
+    if (
+        store.meta(paths.routines_dir(), name)["id"] != rid
+    ):  # (the name carries 40 bits of the id: a taken name is this routine)
         raise ValueError(f"{gen} {params}: routine name {name!r} is taken by another routine")
     return name
 
@@ -30,10 +32,14 @@ def saved(live, label: str, gen: str, params: dict) -> str:
 def holds(poses, dwell: float, move: float) -> dict:
     """The waypoints generator's params for the plate taken through `poses` (mm, deg about home), a `move` s to each and `dwell` s held there (the pose-hold the
     camera stage and the leg mapping record: host/session/posehold.py windows says where each dwell is in script time)."""
-    return {"points": [{**dict(zip(AXES, map(float, pose), strict=True)), "move": move, "dwell": dwell} for pose in poses]}
+    return {
+        "points": [{**dict(zip(AXES, map(float, pose), strict=True)), "move": move, "dwell": dwell} for pose in poses]
+    }
 
 
 def play(hub, live, page, label: str, gen: str, params: dict, record: str) -> None:
     """Run `gen` with `params` (saved as above) and record it as `record`: the hub's script path (calrecord.Hub.script). A dry run at a smaller scale is another
     routine (the generator's own `scale`), not a multiplier on this one."""
-    hub.script(live, page, {"type": "script", "name": "routine", "routine": saved(live, label, gen, params), "record": record})
+    hub.script(
+        live, page, {"type": "script", "name": "routine", "routine": saved(live, label, gen, params), "record": record}
+    )

@@ -28,11 +28,17 @@ def test_balance_metrics_skip_the_frames_before_the_first_estimate():
     pos[:20] = np.nan  # the filter has no value until the first frame
     log = {"t": t, "pos": pos, "cmd": np.zeros((len(t), 6))}
     m = suite.balance_metrics(log)
-    assert np.isfinite(list(m.values())).all() and "hop" not in m and m["max_r"] == pytest.approx(20 * np.exp(-0.1 / 0.3), rel=0.05)
+    assert (
+        np.isfinite(list(m.values())).all()
+        and "hop" not in m
+        and m["max_r"] == pytest.approx(20 * np.exp(-0.1 / 0.3), rel=0.05)
+    )
 
 
 @pytest.mark.slow
 def test_the_command_passes_on_a_machine_with_a_hidden_drive(tmp_path):
     """Heavy (≈ 14 plants): `sh tools/lane.sh 8 uv run pytest tests/test_ident_validate.py`."""
-    r = subprocess.run([sys.executable, "-m", "ident.validate", "--selftest", "--out", str(tmp_path)], capture_output=True, text=True)
+    r = subprocess.run(
+        [sys.executable, "-m", "ident.validate", "--selftest", "--out", str(tmp_path)], capture_output=True, text=True
+    )
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-1000:]

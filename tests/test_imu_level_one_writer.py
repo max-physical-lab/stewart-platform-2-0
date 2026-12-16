@@ -13,7 +13,12 @@ KEY = "level_rad"
 
 def _sets_key(tree: ast.AST) -> bool:
     for n in ast.walk(tree):
-        if isinstance(n, ast.Subscript) and isinstance(n.ctx, ast.Store) and isinstance(n.slice, ast.Constant) and n.slice.value == KEY:
+        if (
+            isinstance(n, ast.Subscript)
+            and isinstance(n.ctx, ast.Store)
+            and isinstance(n.slice, ast.Constant)
+            and n.slice.value == KEY
+        ):
             return True
         if isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == KEY for k in n.keys):
             return True
@@ -23,6 +28,12 @@ def _sets_key(tree: ast.AST) -> bool:
 
 
 def test_only_imucal_writes_the_base_level():
-    files = subprocess.run(["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
-    writers = sorted(f for f in files if not f.startswith(("tests/", "bench/")) and _sets_key(ast.parse((ROOT / f).read_text(encoding="utf-8"))))
+    files = subprocess.run(
+        ["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.split()
+    writers = sorted(
+        f
+        for f in files
+        if not f.startswith(("tests/", "bench/")) and _sets_key(ast.parse((ROOT / f).read_text(encoding="utf-8")))
+    )
     assert writers == [OWNER], writers

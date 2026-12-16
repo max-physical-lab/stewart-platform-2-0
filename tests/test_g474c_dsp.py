@@ -41,7 +41,9 @@ def test_f5_frame_is_the_bench_frame_and_the_captured_one():
         i, rpm, acc = int(rng.integers(1, 7)), int(rng.integers(0, 3001)), int(rng.integers(0, 256))
         n = int(rng.integers(-8388607, 8388608))
         assert c.f5(i, rpm, acc, n) == frame(i, 0xF5, rpm >> 8, rpm & 0xFF, acc, *i24(n))
-    assert c.f5(1, 3000, 0, 9_000_000) == frame(1, 0xF5, 3000 >> 8, 3000 & 0xFF, 0, *i24(8388607))  # saturates, never wraps
+    assert c.f5(1, 3000, 0, 9_000_000) == frame(
+        1, 0xF5, 3000 >> 8, 3000 & 0xFF, 0, *i24(8388607)
+    )  # saturates, never wraps
 
 
 def test_one_byte_and_config_frames_are_the_bench_frames():
@@ -53,7 +55,9 @@ def test_one_byte_and_config_frames_are_the_bench_frames():
         assert c.cfg_read(i, 0x9D) == frame(i, 0x00, 0x9D)
         assert c.cfg_read(i, 0x96, 1) == frame(i, 0x00, 0x96, 1)
         for time_units, err in ((10, 12900), (0, 0), (65535, 65535)):  # 9D: on, time, errors
-            assert c.stall(i, True, time_units, err) == frame(i, 0x9D, 1, time_units >> 8, time_units & 0xFF, err >> 8, err & 0xFF)
+            assert c.stall(i, True, time_units, err) == frame(
+                i, 0x9D, 1, time_units >> 8, time_units & 0xFF, err >> 8, err & 0xFF
+            )
         for ms in (300, 0, 0xFFFFFFFF):
             assert c.silence(i, ms) == frame(i, 0x98, *ms.to_bytes(4, "big"))
 
@@ -80,7 +84,9 @@ def test_playout_under_jitter_reorder_and_silence(golden):
     for k in range(3000):
         local += 1.25e-3 + rng.normal(0, 40e-6)
         tag += 1.25e-3
-        tag_k = tag - 1.25e-3 * int(rng.integers(0, 3)) if rng.random() < 0.02 else tag  # a repeated or older tag: dropped
+        tag_k = (
+            tag - 1.25e-3 * int(rng.integers(0, 3)) if rng.random() < 0.02 else tag
+        )  # a repeated or older tag: dropped
         q = q + rng.normal(0, 1e-3, N)
         shift = float(rng.uniform(0.2e-3, 1.2e-3)) if k % 7 == 0 else 0.0
         cc.put(local - shift, tag_k, q)

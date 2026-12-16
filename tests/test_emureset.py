@@ -58,7 +58,12 @@ def test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone
     """End to end on the emulator (lane n = 2): the hub goes absent saying why, the new emulator (pingpong) is adopted, the old process ended."""
     out: list = []
     built.fresh_delivery()
-    live = reallive.build(machsel.parse("emu"), Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25"))), out.append, Lease(verbs.policy_for("emu")))
+    live = reallive.build(
+        machsel.parse("emu"),
+        Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25"))),
+        out.append,
+        Lease(verbs.policy_for("emu")),
+    )
     live.start()
     try:
         first = live.session.emulator
@@ -70,6 +75,8 @@ def test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone
             time.sleep(0.1)
         now = live.session.emulator
         assert not live.absent and now is not None and now is not first and now.ball_kind == "pingpong"
-        assert first.proc.poll() is not None and live.opening.ball == "pingpong" and not live.opening.booted  # (cold: it was not on)
+        assert (
+            first.proc.poll() is not None and live.opening.ball == "pingpong" and not live.opening.booted
+        )  # (cold: it was not on)
     finally:
         live.stop()

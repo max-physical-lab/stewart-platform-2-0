@@ -53,7 +53,11 @@ def _accessor(gltf: dict, binary: memoryview, k: int) -> np.ndarray:
     stride = view.get("byteStride", dtype.itemsize * width)
     raw = np.frombuffer(binary, np.uint8, count=(a["count"] - 1) * stride + dtype.itemsize * width, offset=start)
     rows = np.lib.stride_tricks.as_strided(raw, (a["count"], dtype.itemsize * width), (stride, 1))
-    return np.ascontiguousarray(rows).view(dtype).reshape(a["count"], width) if width > 1 else np.ascontiguousarray(rows).view(dtype).ravel()
+    return (
+        np.ascontiguousarray(rows).view(dtype).reshape(a["count"], width)
+        if width > 1
+        else np.ascontiguousarray(rows).view(dtype).ravel()
+    )
 
 
 def load_glb(path: Path) -> dict:
@@ -142,14 +146,18 @@ def _collision_arrays(path: Path, want: str | None = None, digest: bytes | None 
         raise ValueError(f"{path.name} changed while it was read (a build running?): ask again")
     with np.load(io.BytesIO(data)) as z:
         if "stamp" not in z.files or str(z["stamp"]) != (want if want is not None else _stamp(path)):
-            from twin.tessellation import STALE_STAMP  # lazy: source.closure installs its recorder at import (as _stamp)
+            from twin.tessellation import (
+                STALE_STAMP,
+            )  # lazy: source.closure installs its recorder at import (as _stamp)
 
             raise ValueError(STALE_STAMP.format(name=path.name))
         if "reversed" not in z.files or "eps" not in z.files:
             raise ValueError(f"{path.name} predates its winding or certificates: npm run build")
         F = z["F"].copy()
         F[z["reversed"]] = F[z["reversed"]][:, [0, 2, 1]]
-        return tuple(F if k == "F" else z[k] for k in ("ids", "voff", "foff", "V", "F", "S", "cvoff", "cfoff", "cV", "cF", "eps"))
+        return tuple(
+            F if k == "F" else z[k] for k in ("ids", "voff", "foff", "V", "F", "S", "cvoff", "cfoff", "cV", "cF", "eps")
+        )
 
 
 def _meshes(a: tuple) -> dict:
@@ -187,7 +195,9 @@ def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
     catalog = read("catalog.json")
     if meshes == "render":
         return Scene(load_glb(assets / "model.glb"), catalog, rig_of(assets), render=True)
-    parts = mapped_collision(assets / "collision.npz")  # the colliding parts only: the enclosed ones (collide: false) are no part's question
+    parts = mapped_collision(
+        assets / "collision.npz"
+    )  # the colliding parts only: the enclosed ones (collide: false) are no part's question
     missing = {e["id"] for e in catalog["parts"] if e.get("collide", True) is not False} - set(parts)
     if missing:  # the page's meshes are coarser than SLACK_MAX: never decide a colliding part on them
         raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): npm run build")

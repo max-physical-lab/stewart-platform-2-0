@@ -59,7 +59,9 @@ def sensor_axes(rig: dict | None = None) -> np.ndarray:
     """The sensor's axes in the plate's frame (FRAME of `candidates`): from the rig alone (its direction needs no CAD, only the azimuth)."""
     rig = rig_of() if rig is None else rig
     a = IMU.azimuth(rig)
-    return candidates(Mount(np.zeros(3), np.array([np.cos(a), np.sin(a), 0.0]), np.array([0.0, 0.0, 1.0]), "rig"))[FRAME]
+    return candidates(Mount(np.zeros(3), np.array([np.cos(a), np.sin(a), 0.0]), np.array([0.0, 0.0, 1.0]), "rig"))[
+        FRAME
+    ]
 
 
 def candidates(m: Mount) -> list[np.ndarray]:
@@ -78,7 +80,14 @@ def pick(frames: list[np.ndarray], up_plate: np.ndarray, f: np.ndarray) -> tuple
     the IMU's mean specific force there (any units: directions are compared). -> (index, each frame's rms angle, rad). Gravity alone
     cannot tell z's sign at a level plate (it reads nothing on z): the stills must tilt toward the IMU's side."""
     fu = np.asarray(f, float) / np.linalg.norm(f, axis=1, keepdims=True)
-    err = np.array([np.sqrt(np.mean(np.arccos(np.clip(np.einsum("ij,ij->i", (np.asarray(up_plate, float) @ A), fu), -1, 1)) ** 2)) for A in frames])
+    err = np.array(
+        [
+            np.sqrt(
+                np.mean(np.arccos(np.clip(np.einsum("ij,ij->i", (np.asarray(up_plate, float) @ A), fu), -1, 1)) ** 2)
+            )
+            for A in frames
+        ]
+    )
     return int(np.argmin(err)), err
 
 
@@ -126,13 +135,22 @@ def parse(text: str, cfg: Range = RESET) -> tuple[np.ndarray, np.ndarray, float,
         v = [int(x) for x in f[1:8]]
     except ValueError:
         return None
-    return (np.array(v[0:3], float) * cfg.g_per_count, np.array(v[3:6], float) * cfg.rad_per_count, v[6] / TEMP_LSB + TEMP_0, int(f[8]) * 1e-5)
+    return (
+        np.array(v[0:3], float) * cfg.g_per_count,
+        np.array(v[3:6], float) * cfg.rad_per_count,
+        v[6] / TEMP_LSB + TEMP_0,
+        int(f[8]) * 1e-5,
+    )
 
 
 def parse_cfg(text: str) -> Range | None:
     """`ok imu accel=2g gyro=250dps dlpf=3` (the answer to `imu cfg`) -> its Range; None if it is not one."""
     f = dict(kv.split("=", 1) for kv in text.split()[2:] if "=" in kv) if text.startswith("ok imu accel=") else {}
     try:
-        return Range(int(f["accel"].rstrip("g")).bit_length() - 2, (int(f["gyro"].rstrip("dps")) // 250).bit_length() - 1, int(f["dlpf"]))
+        return Range(
+            int(f["accel"].rstrip("g")).bit_length() - 2,
+            (int(f["gyro"].rstrip("dps")) // 250).bit_length() - 1,
+            int(f["dlpf"]),
+        )
     except (KeyError, ValueError):
         return None

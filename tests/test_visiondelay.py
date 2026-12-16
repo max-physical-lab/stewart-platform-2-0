@@ -37,7 +37,9 @@ def encoders(t_end=5.0, hz=67.0, zero=ZERO):
 def camera(hist_tau, rows_hz=60.0, t_end=4.5, noise_deg=0.05):  # noise_deg: the judge's per-row noise (deg)
     """Rows: the camera's arrival times and the crank angles it measured (the true angles at exposure = arrival − τ, plus noise)."""
     t_recv = np.arange(0.5, t_end, 1 / rows_hz) + RNG.uniform(-3e-4, 3e-4, int(round((t_end - 0.5) * rows_hz)))
-    theta = truth(t_recv - hist_tau) + np.radians(RNG.normal(0, noise_deg, (len(t_recv), LEGS)))  # (noise in deg, as the judge reports)
+    theta = truth(t_recv - hist_tau) + np.radians(
+        RNG.normal(0, noise_deg, (len(t_recv), LEGS))
+    )  # (noise in deg, as the judge reports)
     return t_recv, theta
 
 

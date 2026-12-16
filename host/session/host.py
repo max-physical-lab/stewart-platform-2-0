@@ -55,7 +55,9 @@ BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
 NO_POSE = "the crank angles have no platform pose"  # the reason a pose is lost, the same words every frame (host.lost; modegate reads it)
-FAR_SEEDS = tuple(np.array(s) for s in FK_SEEDS)  # poses FK also starts from when pose 0 and the last pose fail (host/base/rigdata.py)
+FAR_SEEDS = tuple(
+    np.array(s) for s in FK_SEEDS
+)  # poses FK also starts from when pose 0 and the last pose fail (host/base/rigdata.py)
 FAR_S = 0.25  # host s between those while no pose is found (each failed Newton costs; by time, not ticks: a resting tick is slow)
 NEAR_STEP = 0.01  # rad: nearest_pose's angle grid
 NEAR_BACKOFF = 0.97  # how far inside the closing fraction it draws
@@ -80,7 +82,9 @@ class Reading:
         booting) has no angle (NaN), its first read no rate."""
         qd = [
             ((q - q0) / (t - t0) if math.isfinite(t0) else 0.0) if math.isfinite(t) and not t <= t0 else qd0
-            for t, q, t0, q0, qd0 in zip(st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(), self.qd.tolist(), strict=True)
+            for t, q, t0, q0, qd0 in zip(
+                st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(), self.qd.tolist(), strict=True
+            )
         ]  # (per drive in floats: numpy's 6-wide ops cost ~4 µs)
         return Reading(st.t.copy(), st.q.copy(), np.array(qd))
 
@@ -115,13 +119,19 @@ class Host:
             raise ValueError(f"host rate {rate} Hz: need > 0")
         if belief not in BELIEFS:
             raise ValueError(f"belief {belief!r}: one of {BELIEFS}")
-        self.ik = self.cad = CrankIK(rig)  # `cad`: the CAD legs, kept when `use_ik` takes identified ones: the IMU fit and its watches are on them (#941)
+        self.ik = self.cad = CrankIK(
+            rig
+        )  # `cad`: the CAD legs, kept when `use_ik` takes identified ones: the IMU fit and its watches are on them (#941)
         self.rate, self.belief_kind = rate, belief
         self.center = self.ik.center
         self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
-        self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = None  # (pose, its crank angles, ok): the last IK with every leg closed
+        self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = (
+            None  # (pose, its crank angles, ok): the last IK with every leg closed
+        )
         self.setpoint = ZERO.copy()
-        self.switch = SourceSwitch(rate)  # the sent angles' continuity across the host's source switches (host/session/switch.py, #384)
+        self.switch = SourceSwitch(
+            rate
+        )  # the sent angles' continuity across the host's source switches (host/session/switch.py, #384)
         self.unreachable = False
         self.mode: Mode = Hold()
         self.enc: Reading | None = None
@@ -134,25 +144,44 @@ class Host:
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
         self.path = "mode"  # the last tick's command source: "mode" (the mode's pose) or "truth: …" (held at the reads, and why) (#384)
-        self.cancelled: str | None = None  # the running motion a transition into "on" dropped, and why (`resynced`); cleared by the next motion
-        self._cut: tuple[str, str] | None = None  # (the mode's name, the status's fault or state) when the machine last stopped being driven under a motion
+        self.cancelled: str | None = (
+            None  # the running motion a transition into "on" dropped, and why (`resynced`); cleared by the next motion
+        )
+        self._cut: tuple[str, str] | None = (
+            None  # (the mode's name, the status's fault or state) when the machine last stopped being driven under a motion
+        )
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
-        self.unsolved, self.far_t = 0, -math.inf  # solves in a row that found no pose; the host time of the last far seeding
-        self.clocks = Clocks(const("RISE"), const("PLAY_REBASE"))  # the devices' clocks → the host's; "g474": its reads' stamps
+        self.unsolved, self.far_t = (
+            0,
+            -math.inf,
+        )  # solves in a row that found no pose; the host time of the last far seeding
+        self.clocks = Clocks(
+            const("RISE"), const("PLAY_REBASE")
+        )  # the devices' clocks → the host's; "g474": its reads' stamps
         self.sync = self.clocks["g474"]
-        self.latency = LatencyMeter(self.clocks)  # each stream's arrival − its stamp mapped (the G474's STATUS here; the ESP's lines: realesp.Heard)
-        self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
+        self.latency = LatencyMeter(
+            self.clocks
+        )  # each stream's arrival − its stamp mapped (the G474's STATUS here; the ESP's lines: realesp.Heard)
+        self.trim: np.ndarray | None = (
+            None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
+        )
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
         self.trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
         self.trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
-        self.freeze = FreezeCell()  # a Stop froze the trim where it is (trim_frozen); the served machine's cell is bound in (StopAdmission.bind)
+        self.freeze = (
+            FreezeCell()
+        )  # a Stop froze the trim where it is (trim_frozen); the served machine's cell is bound in (StopAdmission.bind)
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
         self.legs_geom: dict | None = None  # the legs the IK was built from (`use_ik`); None: CAD's
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
         self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
         self._target: np.ndarray | None = None  # the trim's target as last computed (`trim_target`)
-        self.camera = CameraPose()  # the plate's pose the camera saw last (host/sense/campose.py): an FK seed while fresh, the lost report
-        self.lost_camera: dict | None = None  # the structured lost report: the camera's pose (mm, deg), its crank angles (deg, None: not closed), its age (s)
+        self.camera = (
+            CameraPose()
+        )  # the plate's pose the camera saw last (host/sense/campose.py): an FK seed while fresh, the lost report
+        self.lost_camera: dict | None = (
+            None  # the structured lost report: the camera's pose (mm, deg), its crank angles (deg, None: not closed), its age (s)
+        )
         self._seen: dict | None = None  # _solve_seen's record of the last lost solve, taken by tick at once
         # (the angles checked, the setpoint) the last `_keep` FK check closed on: the same bits again need no check
         self._kept: tuple[bytes, bytes] | None = None
@@ -163,7 +192,9 @@ class Host:
         A backlash (kin/lash.py LashIK) is not driven through the IK: its offset at the setpoint is part of the trim's target, so it
         moves at the trim's ramp, within the trim's share of the acceleration cap (`retrim`)."""
         if self.enc is not None:
-            raise ValueError("use_ik: the host has ticked (its reads and pose are the old legs'): set the legs before the machine runs")
+            raise ValueError(
+                "use_ik: the host has ticked (its reads and pose are the old legs'): set the legs before the machine runs"
+            )
         self.lash = ik if hasattr(ik, "offset") else None
         self.legs_geom = geom  # the calibration sections `ik` was built from: a recording keeps them, so its export has the same legs (#931)
         ik = crank_ik(ik)
@@ -234,7 +265,9 @@ class Host:
         if self.trim is None:
             return self.q
         sent = self.q - self.trim
-        if self.lost is not None or self.power != "on":  # no pose yet, or nothing driven (the angles are only held and reported): the trim is not judged
+        if (
+            self.lost is not None or self.power != "on"
+        ):  # no pose yet, or nothing driven (the angles are only held and reported): the trim is not judged
             return sent  # against a setpoint that is not where the machine is (judged, it was dropped each time the ramp crossed the toggle: a sawtooth)
         x = sent + (0.0 if self._target is None else self._target)
         key = (x.tobytes(), self.setpoint.tobytes())
@@ -247,10 +280,17 @@ class Host:
             # closed last time close again and the Newton FK is not run (a 800 Hz tick, ~25 µs of it, in every hold with a trim).
             if key != self._kept:
                 self.ik.forward(x, self.setpoint)
-        except ValueError:  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
+        except (
+            ValueError
+        ):  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
             if self.trim_frozen:  # a Stop froze it: kept where it is (dropped, the held machine moves by its whole trim one tick later: round 9 nit 9)
                 return sent
-            self.trim, self.cal, self.trim_v, self.trim_dropped = None, None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
+            self.trim, self.cal, self.trim_v, self.trim_dropped = (
+                None,
+                None,
+                None,
+                self.trim_dropped + 1,
+            )  # the machine to it again, by its whole size)
             self._kept = None
             return self._rebase(sent)
         self._kept = key
@@ -285,18 +325,26 @@ class Host:
     def retrim(self, t: float) -> None:
         """The trim toward its target (`trim_target`: the calibrated zero error, the backlash at the setpoint) ramped by
         host/rules/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
-        dt = 1 / self.rate if self.trim_t is None else min(max(t - self.trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
+        dt = (
+            1 / self.rate if self.trim_t is None else min(max(t - self.trim_t, 0.0), 4 / self.rate)
+        )  # (a stall is not a leap)
         self.trim_t = t
         want = self._target = self.trim_target()
         if self.trim_frozen and self.power == "on":  # a Stop froze the trim: brought to rest within its share (settle),
-            self.trim, self.trim_v = settle(self.trim, dt, self.trim_v)  # then it stays where it is (no ramp, no frame taken) until a NEW
+            self.trim, self.trim_v = settle(
+                self.trim, dt, self.trim_v
+            )  # then it stays where it is (no ramp, no frame taken) until a NEW
             return  # drive is installed. With nothing driven the freeze holds nothing: the frame is taken at once like any other (REAL 12-12 #563:
             # a freeze a probe left behind kept the old trim off, the zeros a slip apply wrote after it never reached `host.enc.q`)
         if self.trim is None and want is None:
             self.trim_v = None
             return
-        if self.power != "on" or self.lost is not None:  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
-            self.trim = None if want is None else np.asarray(want, float).copy()  # left unfinished at Enable crept the cranks by what it had left
+        if (
+            self.power != "on" or self.lost is not None
+        ):  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
+            self.trim = (
+                None if want is None else np.asarray(want, float).copy()
+            )  # left unfinished at Enable crept the cranks by what it had left
             self.trim_v = None  # (2026-11-27, real machine: 2-6° in 4 s)
             return
         self.trim, self.trim_v = ramp(self.trim, want, dt, self.trim_v)
@@ -368,7 +416,9 @@ class Host:
         far = ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
         if self.unsolved == 0 or self.t - self.far_t >= FAR_S:
             far, self.far_t = FAR_SEEDS, self.t
-        if (seen := self.camera.fresh(self.t)) is not None:  # the camera's pose first: the solution nearest it wins (assembly modes)
+        if (
+            seen := self.camera.fresh(self.t)
+        ) is not None:  # the camera's pose first: the solution nearest it wins (assembly modes)
             return self._solve_seen(q, seen, far)
         why = None
         for guess in (self._fk, ZERO, *far):
@@ -417,7 +467,11 @@ class Host:
             "q_deg": [round(math.degrees(a), 3) if k else None for a, k in zip(q_seen, ok, strict=True)],
             "age": round(age, 3),
         }
-        angles = f"approximately {', '.join(f'{a:.2f}' for a in self._seen['q_deg'])} deg" if ok.all() else "not reachable by every leg"
+        angles = (
+            f"approximately {', '.join(f'{a:.2f}' for a in self._seen['q_deg'])} deg"
+            if ok.all()
+            else "not reachable by every leg"
+        )
         why = f"{why}; the camera saw the plate at {', '.join(f'{v:.2f}' for v in seen[:3])} mm, {', '.join(f'{v:.2f}' for v in seen[3:])} deg ({age:.2f} s ago), whose crank angles are {angles}"
         return self._fk.copy(), why
 
@@ -437,8 +491,12 @@ class Host:
     def frame(self, f) -> None:
         """A camera frame reached the host (plant/sensor.py Frame): the mode's, if it takes frames (Mode.frame)."""
         if (frame := self.mode.frame) is not None:
-            if f.t > f.ready:  # a stamp is a clock's claim: one after the frame's arrival (a clock offset) is clamped to it, since
-                f = replace(f, t=f.ready)  # a frame cannot be exposed after it arrived (the filters would run ahead of the host)
+            if (
+                f.t > f.ready
+            ):  # a stamp is a clock's claim: one after the frame's arrival (a clock offset) is clamped to it, since
+                f = replace(
+                    f, t=f.ready
+                )  # a frame cannot be exposed after it arrived (the filters would run ahead of the host)
             frame(f, self)
 
     def pose_at(self, t: float, kind: str | None = None) -> np.ndarray:

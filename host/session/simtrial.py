@@ -65,15 +65,23 @@ class Trial:
     base: tuple = (0.0,) * 6  # mm, deg: the pose it balances about
     host_ball: Ball | None = None  # the ball the host plans with (None: the plant's; evals/perturb.py)
     host_cam: Camera | None = None  # the camera the host reads frames with (None: the sensor's)
-    zero: np.ndarray | None = None  # crank rad: the encoders' zero error hidden from the host (host/session/siminproc.py assemble)
+    zero: np.ndarray | None = (
+        None  # crank rad: the encoders' zero error hidden from the host (host/session/siminproc.py assemble)
+    )
     cam_off: np.ndarray | None = None  # the sensor's hidden offset from the rig's (host/session/siminproc.py assemble)
-    host_cal: np.ndarray | None = None  # the host's calibration (None: the machine's own, host/session/siminproc.py assemble)
-    host_ik: Any = None  # the legs the host drives (Host.use_ik; None: the nominal), set before the law is bound to them
+    host_cal: np.ndarray | None = (
+        None  # the host's calibration (None: the machine's own, host/session/siminproc.py assemble)
+    )
+    host_ik: Any = (
+        None  # the legs the host drives (Host.use_ik; None: the nominal), set before the law is bound to them
+    )
 
     def __post_init__(self):
         check_rate(self.rate)  # the Host's budget rests on the delivery measured at one rate
         if not 1 / self.rate <= self.camera.latency < HISTORY:
-            raise ValueError(f"camera latency {self.camera.latency} s: the filter needs one host tick ({1 / self.rate} s) <= latency < {HISTORY} s")
+            raise ValueError(
+                f"camera latency {self.camera.latency} s: the filter needs one host tick ({1 / self.rate} s) <= latency < {HISTORY} s"
+            )
         p = self.plant
         self.sensor = Sensor(p, self.camera, self.seed)
         read_cam = self.host_cam or self.sensor.cam  # the host's camera model: the nominal one, never the hidden offset
@@ -99,11 +107,15 @@ class Trial:
         base, approach = np.asarray(self.base, float), None
         if base.any():
             plan = plan_move(_planner(p.rig), self.rate, np.zeros(6), base, 0.5)
-            admission.move(p.rig, plan, self.rate, "the base move")  # judged as a served move is (host/safety/admission.py)
+            admission.move(
+                p.rig, plan, self.rate, "the base move"
+            )  # judged as a served move is (host/safety/admission.py)
             approach = plan, p.t
         self.t_base = p.t + (approach[0].T if approach else 0.0)
         hb: Ball = self.host_ball or p.ball  # pyright: ignore[reportAssignmentType] — a Trial has a ball
-        if hasattr(self.policy, "bound"):  # a Balancer: held to the crank on this host's IK about where it balances (control/feasible.py)
+        if hasattr(
+            self.policy, "bound"
+        ):  # a Balancer: held to the crank on this host's IK about where it balances (control/feasible.py)
             self.policy.bound(self.host.ik, base, A_PLAN, _planner(p.rig).crank_speed_max)
         self.mode = Balance(self.policy, hb.k, hb.radius_mm, read_cam, self.kf, self.lag, base=base, approach=approach)
         self.host.mode = self.mode
@@ -200,7 +212,9 @@ def fit_lag(
     return {"f": f, "gain": float(abs(z)), "phase_deg": phase / DEG, "tau": float(np.tan(-phase) / (2 * np.pi * f))}
 
 
-_LAG: dict[tuple, float] = {}  # (ball, the build products' stamp, the drive) -> tau: a rebuilt stewart XML or a refit drive is fitted anew
+_LAG: dict[
+    tuple, float
+] = {}  # (ball, the build products' stamp, the drive) -> tau: a rebuilt stewart XML or a refit drive is fitted anew
 _LAG_LOCK = threading.Lock()  # the live session's thread and the /api/ runs' fit concurrently
 
 

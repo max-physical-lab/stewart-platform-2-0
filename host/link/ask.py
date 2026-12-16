@@ -18,7 +18,16 @@ if TYPE_CHECKING:
 S = TypeVar("S")
 
 
-def ask(link: LinkCore, make: Callable[[int], object], expect: type[S], *, who: str, cmd: str, own: str, unanswered: Callable[[LinkError], str]) -> S:
+def ask(
+    link: LinkCore,
+    make: Callable[[int], object],
+    expect: type[S],
+    *,
+    who: str,
+    cmd: str,
+    own: str,
+    unanswered: Callable[[LinkError], str],
+) -> S:
     """`make(seq)` is the command; `who` prefixes every error ("fan", "power motor"); `cmd` names it in the wrong-type error (FAN); `own` is the start of a
     refusal that already names the verb; `unanswered(e)` is the words for a G474 that did not answer (a firmware without the command, or a dead link)."""
     seq = link._next()

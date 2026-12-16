@@ -55,7 +55,9 @@ def response(m: D.Motion, t: np.ndarray, w: np.ndarray, g: D.GyroFit, seg: float
     return {"axes": out, "seg_s": n / fs}
 
 
-def floor(t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float = 0.0, gyro_bw: float | None = None) -> dict:
+def floor(
+    t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float = 0.0, gyro_bw: float | None = None
+) -> dict:
     """The sensors' noise density at rest: Welch over each hold's samples (the IMU's own rate), the median over holds. -> gyro deg/s/√Hz,
     accel µg/√Hz per axis, the rate, and the tilt noise of a 1 s mean (white: density / √(2 · 1 s), the axes' rms). The gyro's band ends at
     half its filter's bandwidth `gyro_bw` (Hz; host/sense/imumount.py Range): above it the filter, not the sensor, sets the density."""
@@ -71,7 +73,9 @@ def floor(t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float =
         _, pa = welch(np.asarray(f, float)[j], 1 / dt, nperseg=n, axis=0)
         band = (fq > 2) & (fq < 0.4 / dt)
         gband = band & (fq < 0.5 * gyro_bw) if gyro_bw else band
-        gd.append(np.sqrt(np.median(pg[gband], axis=0)))  # (one-sided PSD: the datasheets' density, rms = it × √bandwidth)
+        gd.append(
+            np.sqrt(np.median(pg[gband], axis=0))
+        )  # (one-sided PSD: the datasheets' density, rms = it × √bandwidth)
         ad.append(np.sqrt(np.median(pa[band], axis=0)))
     if not gd:
         return {"holds": 0}
@@ -94,8 +98,12 @@ def _fits(m: D.Motion | list[D.Motion], t, w, A0) -> tuple[D.GyroFit, dict]:
         "k": g.k.tolist(),
         "k_sd": np.asarray(sd["k"]).tolist(),
         "rot_sd_deg": np.degrees(sd["rot"]).tolist(),
-        "excited": [bool(x) for x in (np.asarray(sd["rot"]) < 0.5 * D.ROT_TOL)],  # (a turn the data pins to under half its prior)
-        "gains_held": bool(g.gains_held),  # (not every turn pinned to GAIN_TURN_SD: the gains are the datasheet's, not fitted, #364)
+        "excited": [
+            bool(x) for x in (np.asarray(sd["rot"]) < 0.5 * D.ROT_TOL)
+        ],  # (a turn the data pins to under half its prior)
+        "gains_held": bool(
+            g.gains_held
+        ),  # (not every turn pinned to GAIN_TURN_SD: the gains are the datasheet's, not fitted, #364)
         "bias_dps": np.degrees(g.b).tolist(),
         "rms_dps": float(np.degrees(g.rms)),
         "n": g.n,
@@ -103,7 +111,16 @@ def _fits(m: D.Motion | list[D.Motion], t, w, A0) -> tuple[D.GyroFit, dict]:
 
 
 def summary(
-    motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, r_cad, A_cad: np.ndarray, spans: list | None = None, gyro_bw: float | None = None
+    motions: list[D.Motion],
+    t,
+    w,
+    f,
+    R_h: np.ndarray,
+    f_h: np.ndarray,
+    r_cad,
+    A_cad: np.ndarray,
+    spans: list | None = None,
+    gyro_bw: float | None = None,
 ) -> dict:
     """One campaign's identification: the IMU's mapped times `t`, its rate `w` (rad/s) and specific force `f` (g); the encoders'
     `motions` (each a record of its own); the holds' attitudes `R_h` and the IMU's means there `f_h`; the CAD's lever arm `r_cad` (mm,

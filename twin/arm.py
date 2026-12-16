@@ -39,7 +39,9 @@ def load(step: Path, parts: list[Part], catalog: dict) -> dict[str, Part]:
         near = sorted(cad, key=lambda rq: (rq[1].solid.center() - c).length)[:3]  # the overlap test is a boolean
         role, shared = max(((r, _shared(p, q)) for r, q in near), key=lambda x: x[1])
         if shared < SHARED * p.solid.volume:
-            raise ValueError(f"{step.name}: '{p.body}' ({p.solid.volume:.0f} mm3) sits on no CAD part of {ROLES} (best {role}: {shared:.0f} mm3 shared)")
+            raise ValueError(
+                f"{step.name}: '{p.body}' ({p.solid.volume:.0f} mm3) sits on no CAD part of {ROLES} (best {role}: {shared:.0f} mm3 shared)"
+            )
         if role in out:
             raise ValueError(f"{step.name}: two solids for {role} ('{out[role].body}', '{p.body}')")
         out[role] = replace(p, path=(step.name, *p.path[1:]))

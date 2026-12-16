@@ -74,7 +74,9 @@ class Balance:
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
         self.frames = []  # every frame that reached the host, with its reading (if log)
-        self.ball: tuple[float, np.ndarray] | None = None  # the last sighting the gate took: (exposure s, [x, y] mm on the plate)
+        self.ball: tuple[float, np.ndarray] | None = (
+            None  # the last sighting the gate took: (exposure s, [x, y] mm on the plate)
+        )
         self.seen = None  # the last of them
         self.read_mm: float | None = None  # the ball radius the last one taken was read with
         # a trial's meter: each frame that saw a ball, as (exposure s, its offset; None: the gate did not take it)
@@ -107,7 +109,9 @@ class Balance:
         state = {"ok": False} if self.ending else self.est.state()
         pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
         tracked = self.ball is not None and t - self.ball[0] <= LOST
-        pose[0] += self.nudge(t, None if self.ending or tracked else self.size.still(t))  # a ball at rest shows itself (control/ballgate.py)
+        pose[0] += self.nudge(
+            t, None if self.ending or tracked else self.size.still(t)
+        )  # a ball at rest shows itself (control/ballgate.py)
         self.levelled = self.ending and bool(np.abs(pose - self.base).max() < LEVEL_TOL)
         return pose
 
@@ -169,7 +173,9 @@ class Balance:
                 f = replace(f, xy=xy)
                 self.est.correct(f.t, f.xy)
                 if self.gain is not None:
-                    self.gain.noise = self.est.noise_var()  # (the prior weighs as much as the frames' noise says a window is worth)
+                    self.gain.noise = (
+                        self.est.noise_var()
+                    )  # (the prior weighs as much as the frames' noise says a window is worth)
                 if self.gain is not None and self.gain.frame(f.t, f.xy):
                     self._regain()
         self.seen = f

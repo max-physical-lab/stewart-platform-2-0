@@ -28,11 +28,15 @@ def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
     assert np.allclose(s.trajectory(0.0), 0) and np.allclose(s.trajectory(3.0), 0)  # from home, back to home
     assert np.abs(s.trajectory(1.2)).max() > 0.2
     w = World()
-    log = stream(w, Follow(lambda t: HOME + s.trajectory(t), s.duration).f, 3.5)  # the host's Follow on the simulated machine
+    log = stream(
+        w, Follow(lambda t: HOME + s.trajectory(t), s.duration).f, 3.5
+    )  # the host's Follow on the simulated machine
     t = log.tick_t - log.tick_t[0]
     assert np.abs(log.setpoint - (HOME + np.array([s.trajectory(min(x, 3.0)) for x in t]))).max() < 1e-6
     rig = realrecord_rig()
-    doc = tape_export.script_document(rig, log, None, "sim-excite", "sim", {"script": "routine"})  # the recording's code, on the sim's run
+    doc = tape_export.script_document(
+        rig, log, None, "sim-excite", "sim", {"script": "routine"}
+    )  # the recording's code, on the sim's run
     assert hwcrun.check(doc, robotjson.robot_of(rig)) == [] and doc["fps"] == pytest.approx(200, rel=0.05)
     assert np.allclose(np.array(doc["extra"]["setpoint"])[0], HOME, atol=1e-3)
 
@@ -46,7 +50,9 @@ def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home(
             assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
             await enable_on(a, live, 30)
             await a.send_str(json.dumps(cmd))
-            assert "not at home: Move home first" in (await next_msg(a, "refused", re="script"))["message"]  # (a booted machine rests at pose 0)
+            assert (
+                "not at home: Move home first" in (await next_msg(a, "refused", re="script"))["message"]
+            )  # (a booted machine rests at pose 0)
             await home_on(a, live)
             await a.send_str(json.dumps({"type": "script", "name": "nope"}))
             assert "saved routine" in (await next_msg(a, "refused", re="script"))["message"]
@@ -57,8 +63,12 @@ def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home(
             assert f["host"]["script"]["name"] == "routine" and f["host"]["script"]["T"] == pytest.approx(1.5, abs=0.02)
             await a.send_str(json.dumps(cmd))
             assert "running" in (await next_msg(a, "refused", re="script"))["message"]
-            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held
-            f = await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None)  # the label stays (a finished script is still Script)
+            await until(
+                lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120
+            )  # it ran its length: held
+            f = await frame_where(
+                a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None
+            )  # the label stays (a finished script is still Script)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
             await a.send_str(json.dumps({"type": "stopScript"}))
             assert "no script" in (await next_msg(a, "refused", re="stopScript"))["message"]
@@ -83,7 +93,9 @@ def test_a_routine_started_from_a_setpoint_a_hair_off_home_eases_in_and_runs_to_
             await a.send_str(json.dumps(routine_cmd(params={"secs": 1.5, "taper": 0.5})))
             await next_msg(a, "frame", timeout=60, mode="script")
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
-            assert live.session.runner.trips == 0 and live.session.status().state == "on"  # no guard trip: the run came to its end held, the drives on
+            assert (
+                live.session.runner.trips == 0 and live.session.status().state == "on"
+            )  # no guard trip: the run came to its end held, the drives on
             await a.close()
 
     run(go(), 300)
@@ -98,12 +110,23 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
             await a.send_str(json.dumps(routine_cmd()))
             await next_msg(a, "frame", timeout=60, mode="script")
             await a.send_str(json.dumps({"type": "stopScript"}))  # the lease holder's
-            await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None, 10)  # held, the label kept
+            await frame_where(
+                a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None, 10
+            )  # held, the label kept
             # (the Stop is applied: a run sent while its token is pending is refused, "send it again once it has stopped" (#502))
-            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None and not live.stops.pending(), 10)
+            await until(
+                lambda: (
+                    isinstance(live.session.host.mode, Hold) and live.started_by is None and not live.stops.pending()
+                ),
+                10,
+            )
             await a.send_str(json.dumps(routine_cmd()))
-            await frame_where(a, lambda m: m["host"]["script"] is not None, 60)  # running (the label is still the first run's)
-            await a.close()  # the leader leaves: the certified run goes on to its end and is held there (held mid-way, the setpoint's
+            await frame_where(
+                a, lambda m: m["host"]["script"] is not None, 60
+            )  # running (the label is still the first run's)
+            await (
+                a.close()
+            )  # the leader leaves: the certified run goes on to its end and is held there (held mid-way, the setpoint's
             #   speed fell to 0 in one tick): its length and the way home, not the old 10 s
             await until(lambda: live.session.mode == "idle" and live.started_by is None, 60)
 
@@ -111,7 +134,9 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
 
 
 def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # the tapes and the runs dir are read at call time (core/paths.py)
+    monkeypatch.setenv(
+        "SP2_STATE_DIR", str(tmp_path)
+    )  # the tapes and the runs dir are read at call time (core/paths.py)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
@@ -126,17 +151,27 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 await off_loop(lambda: cl.record("e1", "routine", routine=cmd["routine"]))
                 got = await off_loop(cl.wait_recorded, "e1", 180.0)
                 assert got["ended"] == "done" and got["samples"] > 100
-                doc = hwcrun.read(tmp_path / "runs" / "e1.json", robotjson.robot_of(realrecord_rig()))  # hwc's own check: a playable run
-                assert doc["meta"]["kind"] == "script" and doc["meta"]["params"]["routine"] == cmd["routine"] and "amp" not in doc["meta"]
+                doc = hwcrun.read(
+                    tmp_path / "runs" / "e1.json", robotjson.robot_of(realrecord_rig())
+                )  # hwc's own check: a playable run
+                assert (
+                    doc["meta"]["kind"] == "script"
+                    and doc["meta"]["params"]["routine"] == cmd["routine"]
+                    and "amp" not in doc["meta"]
+                )
                 assert np.allclose(doc["extra"]["setpoint"][-1], HOME, atol=0.3)  # it ends at home
                 assert [e["name"] for e in json.loads((tmp_path / "runs" / "index.json").read_text())] == ["e1"]
                 tp = tmp_path / "tapes" / "e1.tape.mcap"  # the record: the tape, the document is derived from it
                 assert tp.exists() and doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
                 assert len(RunLog.from_tape(tp).tick_t) > 100  # the tape reads back as the run it was written from
-                m = doc["meta"]  # the provenance and the loop the run was made on (realrecord.py make, ServedRecording.attach/detach)
+                m = doc[
+                    "meta"
+                ]  # the provenance and the loop the run was made on (realrecord.py make, ServedRecording.attach/detach)
                 assert {"git", "fw", "cfg", "calibration_sha", "rate", "loop"} <= set(m)
                 assert m["fw"] is not None and m["cfg"] is not None and m["rate"] > 0
-                assert set(m["loop"]) >= {"ticks", "overruns", "skipped", "mean_ms", "max_ms"} and m["loop"]["ticks"] > 0
+                assert (
+                    set(m["loop"]) >= {"ticks", "overruns", "skipped", "mean_ms", "max_ms"} and m["loop"]["ticks"] > 0
+                )
                 assert len(doc["extra"]["sent"]) == len(doc["t"]) and np.asarray(doc["extra"]["sent"]).shape[1] == 6
             finally:
                 await off_loop(cl.close)
@@ -169,7 +204,9 @@ def test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home():
             a, _ = await claimed_ws(c, hub)
             await enable_on(a, live, 30)
             await home_on(a, live)
-            await a.send_str(json.dumps(routine_cmd("wave", {"amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1})))
+            await a.send_str(
+                json.dumps(routine_cmd("wave", {"amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1}))
+            )
             f = await next_msg(a, "frame", timeout=60, mode="script")
             assert f["host"]["script"]["name"] == "routine"
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)

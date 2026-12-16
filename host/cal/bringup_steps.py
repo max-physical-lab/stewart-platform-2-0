@@ -95,7 +95,9 @@ STEPS = (
     ),
 )
 BY_ID = {s.id: s for s in STEPS}
-STEP_IDS = tuple(s.id for s in STEPS)  # the order: the runbook, `status`, `all` and the calibration file's steps all follow it
+STEP_IDS = tuple(
+    s.id for s in STEPS
+)  # the order: the runbook, `status`, `all` and the calibration file's steps all follow it
 DEPENDS = {
     "can": (),
     "h5": ("can",),

@@ -31,7 +31,10 @@ def test_tilt_cap_is_the_certified_cone_alone_and_swallows_runtimeerror_with_rea
     assert modectx.tilt_cap(NoCone()) == (0.0, "no certified cone for this plant")
     assert modectx.tilt_cap(_plant(tilt_cap=None)) == (0.0, "no certified cone for this ball")
     assert modectx.tilt_cap(_plant(tilt_cap=0.15)) == (0.15, None)
-    assert modectx.tilt_cap(_plant(tilt_cap=23.22)) == (23.22, None)  # no cap of the law's own below the cone (12° was, until 12-14)
+    assert modectx.tilt_cap(_plant(tilt_cap=23.22)) == (
+        23.22,
+        None,
+    )  # no cap of the law's own below the cone (12° was, until 12-14)
 
 
 def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
@@ -48,7 +51,9 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     from host.served import realrecord  # noqa: F401  (realrecord: the record names are its)
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
-    sess = session_stub(ready=lambda: (plant, None), ball="golf", host=SimpleNamespace(ik="ik"), runner=runner_stub(next=7.5))
+    sess = session_stub(
+        ready=lambda: (plant, None), ball="golf", host=SimpleNamespace(ik="ik"), runner=runner_stub(next=7.5)
+    )
     live = live_stub(session=sess, spec=SimpleNamespace(kind="real"))
     monkeypatch.setattr(ball_mod, "pivot", lambda p: np.zeros(3))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
@@ -96,7 +101,9 @@ def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monke
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
     _fake_applied(monkeypatch, lambda: Cal())
     measured = modectx.from_real(live, 1.0).kf
-    assert measured.meas_mm == 0.7 and measured == KFSpec(meas_mm=0.7)  # the measured noise, the filter's other terms as they are
+    assert measured.meas_mm == 0.7 and measured == KFSpec(
+        meas_mm=0.7
+    )  # the measured noise, the filter's other terms as they are
     _fake_applied(monkeypatch, lambda: SimpleNamespace(camera=lambda c: c, lag=lambda d: d, kf_noise=lambda c: None))
     assert modectx.from_real(live, 1.0).kf == modectx.KF  # not measured: the nominal filter
 
@@ -104,7 +111,9 @@ def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monke
 def test_balance_takes_the_level_off_the_filters_input():
     """A plate at the level home pushes the ball nowhere (#784): the base's lean is in `base` and off the input model."""
     level = np.array([0.0, 0.0, 0.0, 0.4, -1.6, 0.0])
-    base = home_pose() + level  # the built home (the one pose SOT owner, space/scene.py); a literal copy of its z drifts
+    base = (
+        home_pose() + level
+    )  # the built home (the one pose SOT owner, space/scene.py); a literal copy of its z drifts
     mode = Balance(lambda t, est: np.zeros(6), 0.55, 33.5, camera=None, base=base, level=level, log=False)  # pyright: ignore[reportArgumentType] — no frame here
     seen: list = []
     mode.est.predict = lambda t, u: seen.append(np.asarray(u, float))  # pyright: ignore[reportAttributeAccessIssue] — a spy on predict
@@ -162,7 +171,9 @@ def test_level_pose_is_the_stored_base_level_while_fresh_and_base_adds_it(monkey
     assert modectx.level_pose() == pytest.approx(np.zeros(6))
 
 
-def test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_never_fails_the_hello(monkeypatch, tmp_path):
+def test_hello_s_level_is_read_again_only_when_the_calibration_file_changes_and_never_fails_the_hello(
+    monkeypatch, tmp_path
+):
     path, reads = tmp_path / "calibration.json", []
     path.write_text("{}")
 

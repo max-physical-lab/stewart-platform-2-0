@@ -67,7 +67,9 @@ def pair():
 
 def _near(T: nbtree.Packed, R, t, cap=np.inf, early=False):
     pa, pb = np.empty(3), np.empty(3)
-    d = nbmesh.nearest(*T[:7], *_boxes(T), T[7][1], T[7][0], R, t, cap, early, pa, pb)  # part 1 carried into part 0's frame
+    d = nbmesh.nearest(
+        *T[:7], *_boxes(T), T[7][1], T[7][0], R, t, cap, early, pa, pb
+    )  # part 1 carried into part 0's frame
     return d, pa, pb
 
 
@@ -81,7 +83,9 @@ def test_the_distance_and_its_closest_points_are_coals(pair, reach):
         c, ca, cb = _coal_distance(bi, bk, R, t)
         if c > 1e-9:
             assert d == pytest.approx(c, abs=1e-7), (reach, s)
-            assert np.linalg.norm(pb - cb) < 1e-5 + 1e-6 * d or abs(np.linalg.norm(pa - pb) - d) < 1e-7  # the points realise d
+            assert (
+                np.linalg.norm(pb - cb) < 1e-5 + 1e-6 * d or abs(np.linalg.norm(pa - pb) - d) < 1e-7
+            )  # the points realise d
             assert np.linalg.norm(pa - pb) == pytest.approx(d, abs=1e-7)
         else:
             assert d <= 1e-9, (reach, s, c, d)
@@ -149,7 +153,9 @@ def test_a_points_distance_to_a_mesh_is_coals(pair):
 
 def test_two_triangles_that_cross_are_at_distance_zero():
     A = np.array([[-1.0, -1, 0], [1, -1, 0], [0, 1, 0]])
-    B = np.array([[0.0, -0.2, -1], [0.0, -0.2, 1], [0.0, 0.8, 0]])  # pierces A's face; no corner or edge of either is near
+    B = np.array(
+        [[0.0, -0.2, -1], [0.0, -0.2, 1], [0.0, 0.8, 0]]
+    )  # pierces A's face; no corner or edge of either is near
     pa, pb, w = np.empty(3), np.empty(3), np.empty(6)
     assert nbmesh.tri_dist(A, B, pa, pb, w) == 0.0
     assert nbmesh.tri_dist(A, B + [0, 0, 2.0], pa, pb, w) == pytest.approx(1.0)

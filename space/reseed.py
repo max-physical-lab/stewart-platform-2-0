@@ -63,11 +63,15 @@ def _jobs(results: list, pool: list, G: list, tried: set, seeds: int, rnd: int, 
             if done is None:
                 jobs.append((n, o, pool[m], g, seed))
             else:
-                log(f"round {rnd} {label(o):<9} from {name(pool[m], label)} via {g.name}: the walk of {name(done, label)} again, not run")
+                log(
+                    f"round {rnd} {label(o):<9} from {name(pool[m], label)} via {g.name}: the walk of {name(done, label)} again, not run"
+                )
     return jobs
 
 
-def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print, seeds: int = SEEDS, rounds: int = ROUNDS) -> list:
+def reseed(
+    results: list, nodes: list, G: list, run_seeded, label, log=print, seeds: int = SEEDS, rounds: int = ROUNDS
+) -> list:
     """results: one per objective ({objective, pose, crankDeg, path, …}); nodes:
     the explorers' ({pose, crankDeg, path}); run_seeded(objectives and seeds) ->
     their results, in order. -> results with each objective's best, then every

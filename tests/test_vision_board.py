@@ -27,7 +27,10 @@ def test_the_board_corners_are_found_to_a_tenth_of_a_pixel():
         ids, px = detect(t, render(t, K, DIST, R, tv, seed=k))
         e = np.linalg.norm(px - corners_px(t, K, DIST, R, tv)[ids], axis=1)
         assert len(ids) >= 0.9 * n, (len(ids), n)
-        assert np.sqrt(np.mean(e**2)) < 0.2 and e.max() < 0.6, (k, e.max())  # (0.16 frontal: the edge corners, 9 px a bit)
+        assert np.sqrt(np.mean(e**2)) < 0.2 and e.max() < 0.6, (
+            k,
+            e.max(),
+        )  # (0.16 frontal: the edge corners, 9 px a bit)
 
 
 def test_a_hidden_corner_costs_only_itself():
@@ -57,9 +60,15 @@ def test_the_lens_is_recovered_and_its_distortion_mapped_out():
     frames = [render(t, K, DIST, *_view(t, *v), ss=1, seed=i) for i, v in enumerate(views)]
     intr = calibrate(t, frames)
     assert intr.rms < 0.2 and intr.views == len(views)
-    assert np.allclose(np.diag(intr.K)[:2], np.diag(K)[:2], rtol=3e-3) and np.allclose(intr.K[:2, 2], K[:2, 2], atol=1.5)
-    cam = SimpleNamespace(w=1280, h=960, f=640.0, cx=640.0, cy=480.0)  # (hw/camera.py Camera: the principal point w/2, h/2)
-    grid = np.array([[u, v] for u in np.linspace(340, 940, 7) for v in np.linspace(180, 780, 7)])  # where the views covered well
+    assert np.allclose(np.diag(intr.K)[:2], np.diag(K)[:2], rtol=3e-3) and np.allclose(
+        intr.K[:2, 2], K[:2, 2], atol=1.5
+    )
+    cam = SimpleNamespace(
+        w=1280, h=960, f=640.0, cx=640.0, cy=480.0
+    )  # (hw/camera.py Camera: the principal point w/2, h/2)
+    grid = np.array(
+        [[u, v] for u in np.linspace(340, 940, 7) for v in np.linspace(180, 780, 7)]
+    )  # where the views covered well
     truth = to_model(Intrinsics(K, DIST, (1280, 960), 0.0, 0), grid, cam)
     e = np.linalg.norm(to_model(intr, grid, cam) - truth, axis=1)
     # model px, the worst of the grid (at the image corners it grows to px: the real recipe needs views there). Over render-noise draws

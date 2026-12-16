@@ -21,7 +21,9 @@ from plant import multirate as MR
 from plant.stepper import CBID, END, FORCE, POST, PRE, READY, RESUME, S, S_POST, S_STOP, steps
 
 BIG = 2**62
-LREC = 1 << 14  # steps of per-step peak load kept (`Stepper.lrec`, a power of two: the kernel indexes it by s & (LREC − 1))
+LREC = (
+    1 << 14
+)  # steps of per-step peak load kept (`Stepper.lrec`, a power of two: the kernel indexes it by s & (LREC − 1))
 
 
 def timestep(m: mujoco.MjModel) -> np.ndarray:
@@ -51,10 +53,14 @@ class Stepper:
         self.plant, self.bank = plant, bank
         self._bind()
         drag = plant._drag
-        self.G = np.array([plant.drive["ratio"], plant.j0, plant.drive["efficiency"], *shaft, m.opt.timestep, *plant.q0], float)
+        self.G = np.array(
+            [plant.drive["ratio"], plant.j0, plant.drive["efficiency"], *shaft, m.opt.timestep, *plant.q0], float
+        )
         self.H = np.array([bool(drag), plant._plate, *plant.a_adr, *plant.a_dof], np.int64)
         self.B, self.HB = plant.ball_consts()
-        self.fb = np.zeros(15)  # the air's force (0:3), the ball's velocity before the step (3:6), a sub-step's air (6:9),
+        self.fb = np.zeros(
+            15
+        )  # the air's force (0:3), the ball's velocity before the step (3:6), a sub-step's air (6:9),
         #   an impact's wrench on the plate (9:15, plant/impact.py)
         self.passive = np.zeros(n)
         self.lrec = np.zeros(LREC)  # step s's peak load over the drives, at s & (LREC − 1): `load_steps`
@@ -91,7 +97,15 @@ class Stepper:
         self._qacc = d.qacc
 
     def __getstate__(self) -> dict:
-        return {**self.__dict__, "md": None, "views": None, "_qacc": None, "_gate": None, "_entry": None, "_held": None}  # this process's: _bind, _call
+        return {
+            **self.__dict__,
+            "md": None,
+            "views": None,
+            "_qacc": None,
+            "_gate": None,
+            "_entry": None,
+            "_held": None,
+        }  # this process's: _bind, _call
 
     def _call(self, args: tuple) -> None:
         """steps(*args) through its compiled overload: their types (dtype, layout, read-only)
@@ -119,7 +133,15 @@ class Stepper:
             self.gate.open_all()
 
     def run(
-        self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf, post: float = np.inf, ready: float = np.inf, force: int = 0
+        self,
+        s: int,
+        s_stop: int,
+        s_post: int = BIG,
+        pre: float = np.inf,
+        end: float = np.inf,
+        post: float = np.inf,
+        ready: float = np.inf,
+        force: int = 0,
     ) -> int:
         """Steps from s while within the limits (`steps`), up to the end of a step a callback ran in: -> the step reached."""
         if self.md is None:
@@ -162,7 +184,9 @@ class Stepper:
                 *self.mr.arrays,
             )
             self._call(args)
-            if (held_s := self.mr.MF[MR.HELD_T]) != 0.0:  # steps the kernel left out at rest (plant/multirate.py): their time
+            if (
+                held_s := self.mr.MF[MR.HELD_T]
+            ) != 0.0:  # steps the kernel left out at rest (plant/multirate.py): their time
                 p.d.time += held_s
                 self.mr.MF[MR.HELD_T] = 0.0
             i = int(C[RESUME])

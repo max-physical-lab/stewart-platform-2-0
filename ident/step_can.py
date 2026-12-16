@@ -22,7 +22,10 @@ from host.emu.cmachine import CMachine
 from host.safety.powerrules import REST
 
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
-H5_WARN, H5_FELL = 0.5 * WINDOW_DEG, 2.0  # deg of spread: half the window; deg fallen (H5_PASS: host/cal/bringup_steps.py)
+H5_WARN, H5_FELL = (
+    0.5 * WINDOW_DEG,
+    2.0,
+)  # deg of spread: half the window; deg fallen (H5_PASS: host/cal/bringup_steps.py)
 
 RECIPE_CAN = (
     "Boot the machine with the supply on, plate on its blocks, then (with `m` the real Machine, host/machine/realmachine.py):\n"
@@ -64,7 +67,15 @@ def record_can(ctx: Ctx) -> None:
     addr = list(range(1, 7))
     durable.replace_file(
         ctx.path("can.json"),
-        json.dumps({**poll, "tec": 0, "rec": 0, "addresses": addr, "firmware": "simulated G474 (the C firmware, host/emu/cmachine.py)"}).encode(),
+        json.dumps(
+            {
+                **poll,
+                "tec": 0,
+                "rec": 0,
+                "addresses": addr,
+                "firmware": "simulated G474 (the C firmware, host/emu/cmachine.py)",
+            }
+        ).encode(),
     )
 
 
@@ -76,19 +87,36 @@ def analyse_can(ctx: Ctx) -> Outcome:
     o.check("firmware state", last["state"], "off or on", last["state"] in ("off", "on"))
     o.check("fault", str(last["fault"]), "none", last["fault"] is None)
     o.check("drives tripped", sum(x == "tripped" for x in last["drives"]), "== 0", "tripped" not in last["drives"])
-    o.check("six reads present", int(np.isfinite(last["t"]).sum()), "== 6", bool(np.isfinite(last["t"]).all() and np.isfinite(last["q"]).all()))
+    o.check(
+        "six reads present",
+        int(np.isfinite(last["t"]).sum()),
+        "== 6",
+        bool(np.isfinite(last["t"]).all() and np.isfinite(last["q"]).all()),
+    )
     o.under("encoder repeat over the poll (deg)", float(np.ptp(q, axis=0).max()) if len(polls) > 1 else 0.0, STILL_DEG)
     ids = d.get("addresses") or []
     o.check("six distinct drive addresses", len(set(ids)), "== 6", len(set(ids)) == 6)
     for k in ("tec", "rec"):
         v = d.get(k)
         if v is None:
-            o.check(f"bus {k.upper()}", "not reported", "== 0", True, warn=True, note="read it off the G474 CAN peripheral")
+            o.check(
+                f"bus {k.upper()}", "not reported", "== 0", True, warn=True, note="read it off the G474 CAN peripheral"
+            )
         else:
             o.check(f"bus {k.upper()}", v, "== 0", v == 0)
     o.values = {"state": last["state"], "q_deg": q[-1].tolist(), "firmware": d.get("firmware")}
-    o.sections = {"can": {"addresses": ids, "firmware": d.get("firmware"), "tec": d.get("tec"), "rec": d.get("rec"), "landing_q_deg": q[-1].tolist()}}
-    o.next = ["Next: h5 (the power-off back-drive test, hand on the supply). The CAN address <-> leg mapping is still the user's: legmap reports it."]
+    o.sections = {
+        "can": {
+            "addresses": ids,
+            "firmware": d.get("firmware"),
+            "tec": d.get("tec"),
+            "rec": d.get("rec"),
+            "landing_q_deg": q[-1].tolist(),
+        }
+    }
+    o.next = [
+        "Next: h5 (the power-off back-drive test, hand on the supply). The CAN address <-> leg mapping is still the user's: legmap reports it."
+    ]
     return o
 
 
@@ -106,7 +134,9 @@ def record_h5(ctx: Ctx) -> None:
         machine.power("enable")
         run.advance(p.t + 0.2)
         start = host.setpoint.copy()
-        target = HOME + np.r_[rng.uniform(-3, 3, 2), rng.uniform(-2, 2), rng.uniform(-0.5, 0.5, 2), 0.0]  # a repeat of "home" to a few mm
+        target = (
+            HOME + np.r_[rng.uniform(-3, 3, 2), rng.uniform(-2, 2), rng.uniform(-0.5, 0.5, 2), 0.0]
+        )  # a repeat of "home" to a few mm
         host.mode = Follow(lambda s, a=start, b=target: a + (b - a) * smoothstep(s / 1.5), 1.5)
         run.advance(p.t + 2.2)
         home.append(np.degrees(run.machine.status().q))
@@ -118,7 +148,10 @@ def record_h5(ctx: Ctx) -> None:
             run.advance(p.t + 0.25)
         landed.append(np.degrees(run.machine.status().q))
     durable.replace_file(
-        ctx.path("h5.json"), json.dumps({"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(), "creep_deg_per_h": None}).encode()
+        ctx.path("h5.json"),
+        json.dumps(
+            {"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(), "creep_deg_per_h": None}
+        ).encode(),
     )
 
 

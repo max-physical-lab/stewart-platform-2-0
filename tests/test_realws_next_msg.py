@@ -38,7 +38,9 @@ def _hello_after(app_reason):
 
 
 def test_a_hub_that_stops_on_a_fatal_error_names_its_reason():
-    with pytest.raises(AssertionError, match="the server stopped before hello: no live session: collision.npz is stale"):
+    with pytest.raises(
+        AssertionError, match="the server stopped before hello: no live session: collision.npz is stale"
+    ):
         run(_hello_after("no live session: collision.npz is stale")(), timeout=30)
 
 
@@ -75,7 +77,9 @@ def test_a_refusal_that_answers_instead_is_named_in_the_failure():
     async def route(request):
         ws = web.WebSocketResponse()
         await ws.prepare(request)
-        await ws.send_str(json.dumps({"type": "refused", "re": "script", "message": "script: not at home: Move home first"}))
+        await ws.send_str(
+            json.dumps({"type": "refused", "re": "script", "message": "script: not at home: Move home first"})
+        )
         await ws.send_str(json.dumps({"type": "frame"}))
         await ws.close()
         return ws

@@ -32,7 +32,12 @@ def test_fw_log_on_the_emulator_is_the_cores_text_and_parses(cold):
     fields = parse_log(got["text"])
     assert fields["reset"] == 0  # a cold start: the power-on reset
     assert [leg["leg"] for leg in fields["legs"]] == [0, 1, 2, 3, 4, 5]
-    assert cold.machine.status().state in ("off", "stopped", "booting", "fault")  # the drives are not on: the read was allowed
+    assert cold.machine.status().state in (
+        "off",
+        "stopped",
+        "booting",
+        "fault",
+    )  # the drives are not on: the read was allowed
 
 
 def test_a_streaming_machine_refuses_and_reads_nothing(booted):

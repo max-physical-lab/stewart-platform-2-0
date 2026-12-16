@@ -21,7 +21,11 @@ _P = re.compile(
     r"cpu: (\d+) of (\d+) ON samples \(1 kHz\) in an interrupt handler, main loop starved 30 ms or more: (\d+) times, "
     r"longest (\d+) ms, iwdg pr=(\d+) rlr=(\d+)$"
 )
-_I = re.compile(r"^I " + " ".join(rf"{k} n=(\d+) avg=(\d+) max=(\d+) sum_k=(\d+)" for k in ("can1", "can2", "usb")) + r" \(cycles; sum_k in 1024s\)$")
+_I = re.compile(
+    r"^I "
+    + " ".join(rf"{k} n=(\d+) avg=(\d+) max=(\d+) sum_k=(\d+)" for k in ("can1", "can2", "usb"))
+    + r" \(cycles; sum_k in 1024s\)$"
+)
 _L = re.compile(r"^L (\d+) (.*)$")
 
 
@@ -33,7 +37,10 @@ def _isr(rest: list[str]) -> tuple[dict, list[str]]:
     if g is None:
         raise ValueError(f"I line not in the format fw_diag.c writes: {rest[0]!r}")
     v = [int(x) for x in g.groups()]
-    return {k: dict(zip(("n", "avg", "max", "sum_k"), v[4 * q : 4 * q + 4], strict=True)) for q, k in enumerate(("can1", "can2", "usb"))}, rest[1:]
+    return {
+        k: dict(zip(("n", "avg", "max", "sum_k"), v[4 * q : 4 * q + 4], strict=True))
+        for q, k in enumerate(("can1", "can2", "usb"))
+    }, rest[1:]
 
 
 def parse_log(text: str) -> dict:
@@ -82,8 +89,15 @@ def parse_log(text: str) -> dict:
 
 # ---- what the interrupts cost: the readings of `parse_log` as counts, their shares, and the difference of two ----
 
-SOURCES = ("tick", "can1", "can2", "usb")  # the interrupt sources the board counts: the tick event (TIM2) and the three of hal_isr.h
-SINCE_BOOT = "the counters run from the boot: two readings of one boot subtract, a reboot between them leaves only the second"
+SOURCES = (
+    "tick",
+    "can1",
+    "can2",
+    "usb",
+)  # the interrupt sources the board counts: the tick event (TIM2) and the three of hal_isr.h
+SINCE_BOOT = (
+    "the counters run from the boot: two readings of one boot subtract, a reboot between them leaves only the second"
+)
 
 
 def irq_counts(parsed: dict) -> dict:
@@ -92,7 +106,9 @@ def irq_counts(parsed: dict) -> dict:
     is known to 1024 cycles). ValueError when the I line is not there: the board runs the firmware from before it (a flash brings it)."""
     isr = parsed["isr"]
     if not isr:
-        raise ValueError("no I line in this LOG!: the firmware is from before the interrupt counters (hal_isr.h); flash it to get them")
+        raise ValueError(
+            "no I line in this LOG!: the firmware is from before the interrupt counters (hal_isr.h); flash it to get them"
+        )
     t = parsed["tick"]
     n = {"tick": t["n"], **{k: isr[k]["n"] for k in SOURCES[1:]}}
     cycles = {"tick": t["n"] * t["avg"], **{k: isr[k]["sum_k"] * 1024 for k in SOURCES[1:]}}
@@ -123,12 +139,20 @@ def irq_share(counts: dict) -> dict:
 def irq_diff(before: dict, after: dict) -> dict:
     """Two `irq_counts` (before, after) -> the counts of the time between them (`max` is the worst since boot: a counter has no window).
     `restarted`: a count went down or the reset code changed, the board rebooted between them, so the second reading stands alone (SINCE_BOOT)."""
-    rebooted = after["reset"] != before["reset"] or any(after[g][k] < before[g][k] for g in ("n", "cycles") for k in SOURCES)
+    rebooted = after["reset"] != before["reset"] or any(
+        after[g][k] < before[g][k] for g in ("n", "cycles") for k in SOURCES
+    )
     rebooted = rebooted or any(after["cpu"][k] < before["cpu"][k] for k in ("on_irq", "on"))
     if rebooted:
         return {**after, "restarted": True}
     sub = {g: {k: after[g][k] - before[g][k] for k in SOURCES} for g in ("n", "cycles")}
-    return {**sub, "max": after["max"], "cpu": {k: after["cpu"][k] - before["cpu"][k] for k in ("on_irq", "on")}, "reset": after["reset"], "restarted": False}
+    return {
+        **sub,
+        "max": after["max"],
+        "cpu": {k: after["cpu"][k] - before["cpu"][k] for k in ("on_irq", "on")},
+        "reset": after["reset"],
+        "restarted": False,
+    }
 
 
 def _p(x: float | None) -> str:

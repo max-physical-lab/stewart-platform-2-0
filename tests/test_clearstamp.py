@@ -54,7 +54,13 @@ def _scene():
         "bodies": ["crank", "crank_yoke", "rod", "rod_yoke", "fork", "mount"],
         "platform": {"zero_placement": frame()},
     }
-    parts = [part(-1, 0, "static"), part(-1, -1, "platform"), part(0, 1, "L0B1"), part(0, 2, "L0B2"), part(0, 3, "L0B3")]
+    parts = [
+        part(-1, 0, "static"),
+        part(-1, -1, "platform"),
+        part(0, 1, "L0B1"),
+        part(0, 2, "L0B2"),
+        part(0, 3, "L0B3"),
+    ]
     parts += [part(0, 4, "L0B4"), part(0, 5, "L0B5"), part(0, 6, "platform"), part(1, 1, "L1B1"), part(1, 4, "L1B4")]
     parts += [part(1, 5, "L1B5"), part(2, 1, "L2B1"), part(2, 5, "L2B5"), part(3, 6, "platform")]
     pairs = [(i, k, "pair", -1, False) for i in range(len(parts)) for k in range(i + 1, len(parts))]
@@ -84,7 +90,9 @@ class _Reach:
         return np.zeros((6, 6))
 
     def solve(self, pose):
-        return SimpleNamespace(ok=True, q=np.outer(np.linspace(0.6, 1.1, 6), pose * [0.004, 0.003, 0.005, 0.01, 0.012, 0.008]))
+        return SimpleNamespace(
+            ok=True, q=np.outer(np.linspace(0.6, 1.1, 6), pose * [0.004, 0.003, 0.005, 0.01, 0.012, 0.008])
+        )
 
 
 @contextlib.contextmanager
@@ -112,7 +120,9 @@ def test_the_tables_are_versioned_with_what_they_compute(tmp_path, monkeypatch):
     for key in sorted(set(got) - {"signature", "margin"}):  # the signature is VERSION and the inputs, not a result
         a = got[key]
         h.update(key.encode() + repr(a.shape).encode() + (np.round(a, 9) + 0.0 if a.dtype.kind == "f" else a).tobytes())
-    assert len(got["names"]) >= 8 and (got["child"] == -1).any() and (got["child"] == -2).any(), "the scene exercises too little"
+    assert len(got["names"]) >= 8 and (got["child"] == -1).any() and (got["child"] == -2).any(), (
+        "the scene exercises too little"
+    )
     assert (clearstamp.VERSION, h.hexdigest()[:16]) == PIN, (
         f"the clearance tables' results changed: {PIN} -> ({clearstamp.VERSION}, {h.hexdigest()[:16]!r}). If the real tables change, "
         "bump VERSION (space/clearstamp.py) and run `npm run clearance`; either way, pin the pair in tests/test_clearstamp.py PIN"
@@ -131,7 +141,15 @@ def test_a_recorded_term_that_no_longer_holds_is_stale(tmp_path):
     """The broken variant: tables recorded under another version are refused; the same version is not."""
     path = tmp_path / "web" / "assets" / "provenance.json"
     terms = clearstamp.clearance_terms()
-    provenance.record("clearance.npz", "space clearance", "npm run clearance", [clearstamp.ROOT], [], {**terms, "version": terms["version"] - 1}, path=path)
+    provenance.record(
+        "clearance.npz",
+        "space clearance",
+        "npm run clearance",
+        [clearstamp.ROOT],
+        [],
+        {**terms, "version": terms["version"] - 1},
+        path=path,
+    )
     assert provenance.stale("clearance.npz", None, terms, path) == ["term version"]
     provenance.record("clearance.npz", "space clearance", "npm run clearance", [clearstamp.ROOT], [], terms, path=path)
     assert provenance.stale("clearance.npz", None, terms, path) == []
@@ -139,5 +157,7 @@ def test_a_recorded_term_that_no_longer_holds_is_stale(tmp_path):
 
 def test_the_term_loads_no_collision_library():
     code = f"import sys; sys.path.insert(0, {str(ROOT)!r})\nfrom space import clearstamp\nclearstamp.clearance_terms()\nprint(int('coal' in sys.modules), int('numba' in sys.modules))"
-    out = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True, cwd=ROOT).stdout.split()
+    out = subprocess.run(
+        [sys.executable, "-I", "-c", code], capture_output=True, text=True, check=True, cwd=ROOT
+    ).stdout.split()
     assert out == ["0", "0"]

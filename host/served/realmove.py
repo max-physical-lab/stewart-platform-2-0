@@ -82,19 +82,29 @@ def start(live, page, msg: dict, park: bool = False) -> None:
     if isinstance(speed, bool) or not isinstance(speed, (int, float)) or not 0 < speed <= 1:
         raise ValueError(f"speed {speed!r}: want 0 < speed <= 1 (of the fastest move)")
     target = as_pose(msg.get("target"))
-    dry = msg.get("dry") is True  # only planned and said (planned, dry): nothing is driven (the page's "how long would it take")
+    dry = (
+        msg.get("dry") is True
+    )  # only planned and said (planned, dry): nothing is driven (the page's "how long would it take")
     s = live.session
     if isinstance(s.host.mode, (Go, ScriptRun)):
         raise ValueError("still moving: Stop it, or wait for it to end")
-    s.require_on(planning=dry, settle=True)  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
-    if not dry and (why := zerogate.drive_gate(live)) is not None:  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
+    s.require_on(
+        planning=dry, settle=True
+    )  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
+    if (
+        not dry and (why := zerogate.drive_gate(live)) is not None
+    ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
         raise ValueError(f"move: {why}")
     p = s.ready()[0]
-    epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this Go, even after an Enable: `drive`)
+    epoch = (
+        live.admitted_epoch()
+    )  # (a Stop after this command was admitted voids this Go, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
     watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
-    live.planning = watch  # the frames' `certifying` meanwhile; a Stop from here on cancels it, even before the worker is made
+    live.planning = (
+        watch  # the frames' `certifying` meanwhile; a Stop from here on cancels it, even before the worker is made
+    )
     try:
         walks = watch.worker = certify.planner(p.signature)
         plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)

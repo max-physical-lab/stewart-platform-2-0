@@ -10,7 +10,9 @@ from host.served import realcmd
 from tests.livestub import real_live, session_stub
 from tests.livestub import LeaseStub
 
-REPORT = caljobs.stop_report("cal-13", "lens fit", 0.42, True, 7, 8, "calibration job cal-13 stopped at lens fit 42%: rev 7 -> 8")
+REPORT = caljobs.stop_report(
+    "cal-13", "lens fit", 0.42, True, 7, 8, "calibration job cal-13 stopped at lens fit 42%: rev 7 -> 8"
+)
 JOB_STOP = {"type": "calrun", "action": "job.stop"}
 
 
@@ -77,9 +79,17 @@ def test_every_host_builds_its_stop_admission_with_the_same_collaborators():
     import re
 
     root = pathlib.Path(__file__).resolve().parents[1] / "host"
-    sites = [str(p.relative_to(root.parent)) for p in root.rglob("*.py") if re.search(r"\bStopAdmission\(", p.read_text(encoding="utf-8"))]
-    assert sites == ["host/served/reallive.py"], f"StopAdmission is constructed at {sites}: each host must wire the same Stop collaborators"
+    sites = [
+        str(p.relative_to(root.parent))
+        for p in root.rglob("*.py")
+        if re.search(r"\bStopAdmission\(", p.read_text(encoding="utf-8"))
+    ]
+    assert sites == ["host/served/reallive.py"], (
+        f"StopAdmission is constructed at {sites}: each host must wire the same Stop collaborators"
+    )
     src = (root / "served/reallive.py").read_text(encoding="utf-8")
     call = src[src.index("self.stops = StopAdmission(") :]
     call = call[: call.index("\n        )")]
-    assert "cancel=self.end.cancel_jobs" in call, "the RealLive constructor's StopAdmission does not wire the job cancel"
+    assert "cancel=self.end.cancel_jobs" in call, (
+        "the RealLive constructor's StopAdmission does not wire the job cancel"
+    )

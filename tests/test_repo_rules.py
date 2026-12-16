@@ -41,7 +41,9 @@ SELECTED_BY = (
 
 def hwc_web() -> Path:
     """hwc's browser modules, resolved as every consumer does (`hwc path web`: lint.sh's .hwc-web link, the node resolver)."""
-    out = subprocess.run([str(Path(sys.executable).parent / "hwc"), "path", "web"], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        [str(Path(sys.executable).parent / "hwc"), "path", "web"], capture_output=True, text=True, check=True
+    ).stdout
     return Path(out.strip())
 
 
@@ -53,7 +55,11 @@ def _module_size(path: str) -> tuple[int, int]:
             return sum(isinstance(n, ast.stmt) for n in ast.walk(ast.parse(data))), MAX_PY_STMTS
         except (SyntaxError, ValueError):
             pass
-    code_lines = sum(1 for ln in data.decode(errors="replace").splitlines() if (s := ln.strip()) and not s.startswith(("//", "/*", "*", "#")))
+    code_lines = sum(
+        1
+        for ln in data.decode(errors="replace").splitlines()
+        if (s := ln.strip()) and not s.startswith(("//", "/*", "*", "#"))
+    )
     return code_lines, MAX_CODE_LINES
 
 
@@ -61,7 +67,9 @@ def test_large_modules_warn_by_ast() -> None:
     """Advisory only: warn when a module grows large (AST statements for .py, code lines otherwise); never blocks."""
     suffixes = (".py", ".js", ".mjs", ".c", ".h", ".rs", ".sh")
     files = tracked(*suffixes)
-    assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), "git ls-files found no file of some kind"
+    assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), (
+        "git ls-files found no file of some kind"
+    )
     over = {f: (n, lim) for f in files if (n_lim := _module_size(f))[0] > (lim := n_lim[1]) and (n := n_lim[0])}
     if over:
         summary = ", ".join(f"{f} ({n}>{lim})" for f, (n, lim) in sorted(over.items()))
@@ -80,7 +88,9 @@ def test_no_new_mixin_classes() -> None:
     found: dict[str, str] = {}
     for f, cs in facts.items():
         for c in cs:
-            first_party = [b for b in c["bases"] if b in defined]  # first-party: defined in this repo (stdlib/third-party bases never are)
+            first_party = [
+                b for b in c["bases"] if b in defined
+            ]  # first-party: defined in this repo (stdlib/third-party bases never are)
             if len(first_party) >= 2 or any(b.endswith("Mixin") for b in first_party):
                 found[c["name"]] = f
     new = {c: f for c, f in found.items() if c not in KNOWN_MIXINS}
@@ -95,7 +105,9 @@ def test_no_first_party_base_reads_what_its_subclass_owns() -> None:
     """Round 19 #220: a first-party base whose methods read `self.<attr>` that it does not define is a mixin in disguise (the subclass owns
     the field): the session's end was one (realend.SessionEnd read RealLive's fields). Such a base is a collaborator object the owner holds
     (`self.end = SessionEnd(self)`), or the attribute moves onto the base. The allow-list is empty; a name here needs a reason."""
-    classes = {c["name"]: c for f, cs in class_bodies([f for f in tracked(".py") if f.startswith("host/")]).items() for c in cs}
+    classes = {
+        c["name"]: c for f, cs in class_bodies([f for f in tracked(".py") if f.startswith("host/")]).items() for c in cs
+    }
     bad: dict[str, list[str]] = {}
     for name, cls in classes.items():
         for base in cls["bases"]:
@@ -105,7 +117,9 @@ def test_no_first_party_base_reads_what_its_subclass_owns() -> None:
                 missing = sorted(set(classes[base]["reads"]) - set(classes[base]["own"]) - {"__class__"})
                 if missing:
                     bad.setdefault(f"{base} (base of {name})", missing)
-    assert not bad, f"first-party bases reading attributes their subclass owns (make a collaborator the owner holds): {bad}"
+    assert not bad, (
+        f"first-party bases reading attributes their subclass owns (make a collaborator the owner holds): {bad}"
+    )
 
 
 KNOWN_SUBCLASS_READERS: dict[str, str] = {}
@@ -157,11 +171,17 @@ def test_shared_web_modules_take_no_input() -> None:
     their own directories (here, and in hwc: operator/, replay/)."""
     web = hwc_web()
     shared = [f for f in tracked(".js") if f.startswith(("web/shared/", "web/look/"))]
-    assert {"web/shared/boot.js", "web/shared/rig.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(shared)
+    assert {"web/shared/boot.js", "web/shared/rig.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(
+        shared
+    )
     # hwc's top-level operator/, replay/ and ui/ (the kit: its inputs) are its input-taking pages, as hwc's own test_repo_rules
     # lists them (PAGE_DIRS); only those top-level directories are exempt. Nothing reached from the agent page may be the kit:
     # tests/web_reach.test.mjs follows the import graph for that.
-    theirs = [p for p in web.rglob("*.js") if p.name != "agent.js" and p.relative_to(web).parts[0] not in {"operator", "replay", "ui"}]
+    theirs = [
+        p
+        for p in web.rglob("*.js")
+        if p.name != "agent.js" and p.relative_to(web).parts[0] not in {"operator", "replay", "ui"}
+    ]
     assert {"viewer.js", "parts.js", "boot.js", "fk.js"} <= {p.name for p in theirs}
     for f, text in [(f, (ROOT / f).read_text()) for f in shared] + [(str(p), p.read_text()) for p in theirs]:
         found = takes_input(text, any_listener=False)
@@ -184,9 +204,13 @@ def test_hwc_is_a_git_pin_on_main() -> None:
     detached check must not pass by skipping. A push to main is checked by CI on that very commit."""
     sources = tomllib.loads((ROOT / "pyproject.toml").read_text()).get("tool", {}).get("uv", {}).get("sources", {})
     assert "hwc" in sources, "hwc has no [tool.uv.sources] entry: it would resolve from PyPI"
-    main = subprocess.run(["git", "show", "origin/main:pyproject.toml"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    main = subprocess.run(
+        ["git", "show", "origin/main:pyproject.toml"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
     main_sources = tomllib.loads(main).get("tool", {}).get("uv", {}).get("sources", {})
-    assert "hwc" in main_sources and "path" not in main_sources["hwc"], f"hwc is a path source on origin/main: pin a git rev ({main_sources.get('hwc')})"
+    assert "hwc" in main_sources and "path" not in main_sources["hwc"], (
+        f"hwc is a path source on origin/main: pin a git rev ({main_sources.get('hwc')})"
+    )
 
 
 # the JS IK (deleted by f4a4b87: no IK in the browser); it must stay gone. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.
@@ -206,7 +230,9 @@ def imported(importer: str, spec: str) -> Path | None:
 
 def test_import_detector_sees_imports() -> None:
     text = "import a from './a.js';\nimport {\n  b,\n} from \"../b.js\"; import './c.js';\nexport * from './d.js';\n"
-    text += "const e = await import('./e.js'); <script type=\"module\" src=\"/f.js\"></script>; import * as T from 'three';"
+    text += (
+        "const e = await import('./e.js'); <script type=\"module\" src=\"/f.js\"></script>; import * as T from 'three';"
+    )
     assert IMPORT.findall(text) == ["./a.js", "../b.js", "./c.js", "./d.js", "./e.js", "/f.js", "three"]
     assert imported("web/control/x.js", "../shared/kin/platform.js") == PLATFORM
     assert imported("web/x.js", "/shared/kin/platform.js") == PLATFORM
@@ -220,7 +246,9 @@ def test_no_page_runs_ik() -> None:
     assert not PLATFORM.exists(), "kin/platform.js is back: pages do not run IK (host/rules/place.py answers)"
     users = set()
     for f in tracked(".js", ".mjs", ".html"):
-        if f.startswith("web/") and any(imported(f, spec) == PLATFORM for spec in IMPORT.findall((ROOT / f).read_text())):
+        if f.startswith("web/") and any(
+            imported(f, spec) == PLATFORM for spec in IMPORT.findall((ROOT / f).read_text())
+        ):
             users.add(f)
     assert not users, f"{sorted(users)} import kin/platform.js: pages do not run IK"
 
@@ -240,7 +268,9 @@ def agent_page_closure(hwc: Path, entry: str = "web/agent.html") -> set[Path]:
         f = todo.pop()
         if f in seen:
             continue
-        assert f.is_file(), f"the agent page's closure names {f}, which is not a file (a resolver gap, or a broken import)"
+        assert f.is_file(), (
+            f"the agent page's closure names {f}, which is not a file (a resolver gap, or a broken import)"
+        )
         seen.add(f)
         if f.suffix in (".js", ".mjs", ".html"):
             todo.extend(t for spec in IMPORT.findall(f.read_text()) if (t := resolve_import(f, spec, hwc)) is not None)
@@ -265,8 +295,14 @@ def test_agent_page_loads_no_other_pages_module() -> None:
     operator's or the replay page (here web/control, web/replay; hwc's operator/, replay/): takes_input only reads the files
     it is given, this finds which files the agent page loads."""
     hwc = hwc_web()
-    assert input_taking_page(ROOT / "web/control/x.js", hwc) == "web/control" and input_taking_page(hwc / "replay/page.js", hwc) == "hwc replay/"
-    assert input_taking_page(hwc / "operator/a.js", hwc) == "hwc operator/" and input_taking_page(hwc / "agent.js", hwc) is None
+    assert (
+        input_taking_page(ROOT / "web/control/x.js", hwc) == "web/control"
+        and input_taking_page(hwc / "replay/page.js", hwc) == "hwc replay/"
+    )
+    assert (
+        input_taking_page(hwc / "operator/a.js", hwc) == "hwc operator/"
+        and input_taking_page(hwc / "agent.js", hwc) is None
+    )
     closure = agent_page_closure(hwc)
     assert {hwc / "agent.js", hwc / "shared/boot.js", ROOT / "web/main.js", ROOT / "web/shared/boot.js"} <= closure
     reached = {str(f): page for f in sorted(closure) if (page := input_taking_page(f, hwc))}
@@ -279,14 +315,24 @@ SEARCH_NUMBER = re.compile(r"\bSEARCH`?\s+\d")  # a doc quoting the motion space
 def test_docs_name_the_search_constant_not_its_number() -> None:
     """The docs name space/space.py's SEARCH and do not quote its value, which a bump would leave stale. docs/process is a
     dated log whose captions record the version of each screenshot, so it keeps its numbers."""
-    quoted = {f: SEARCH_NUMBER.findall((ROOT / f).read_text(encoding="utf-8")) for f in tracked(".md") if not f.startswith("docs/process/")}
-    assert not {f: v for f, v in quoted.items() if v}, "quote the constant instead (space/space.py SEARCH): " + str({f: v for f, v in quoted.items() if v})
+    quoted = {
+        f: SEARCH_NUMBER.findall((ROOT / f).read_text(encoding="utf-8"))
+        for f in tracked(".md")
+        if not f.startswith("docs/process/")
+    }
+    assert not {f: v for f, v in quoted.items() if v}, "quote the constant instead (space/space.py SEARCH): " + str(
+        {f: v for f, v in quoted.items() if v}
+    )
 
 
 def test_every_measured_test_file_exists() -> None:
     """tools/test-gb.txt (the lane's per-file memory charge, tools/test-changed.sh) names only test files that exist: a
     deleted file's row charges nothing and hides that its successor was never measured (12-01: 5 of its 6 rows were gone)."""
-    rows = [ln.split() for ln in (ROOT / "tools" / "test-gb.txt").read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+    rows = [
+        ln.split()
+        for ln in (ROOT / "tools" / "test-gb.txt").read_text().splitlines()
+        if ln.strip() and not ln.startswith("#")
+    ]
     assert rows and not [r[0] for r in rows if not (ROOT / r[0]).is_file()]
 
 
@@ -300,10 +346,14 @@ def test_the_push_gate_fails_on_the_c_unit_result() -> None:
     assert "source.affected --c-units" in text
     assert "make -s -C firmware/g474 test" in text
     assert "cu=$sel" in text  # an error from the selection fails the gate
-    assert re.search(r"\[ \$py -eq 0 \] && \[ \$nd -eq 0 \] && \[ \$cu -eq 0 \] \|\| exit 1", text), "the final gate lacks $cu"
+    assert re.search(r"\[ \$py -eq 0 \] && \[ \$nd -eq 0 \] && \[ \$cu -eq 0 \] \|\| exit 1", text), (
+        "the final gate lacks $cu"
+    )
 
 
-POOL_OWNER = "core/procpool.py"  # the only module that builds a process pool: spawn, and its workers end with their parent
+POOL_OWNER = (
+    "core/procpool.py"  # the only module that builds a process pool: spawn, and its workers end with their parent
+)
 
 
 def builds_a_process_pool(call: ast.Call) -> bool:
@@ -324,7 +374,9 @@ def builds_a_process_pool(call: ast.Call) -> bool:
 
 
 def _pool_lines(rel: str, tree: ast.Module) -> list[int]:
-    return [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call) and builds_a_process_pool(node)]  # (cached by content: tests/scanfacts.py)
+    return [
+        node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call) and builds_a_process_pool(node)
+    ]  # (cached by content: tests/scanfacts.py)
 
 
 def test_process_pools_are_built_only_in_the_owner() -> None:
@@ -337,7 +389,10 @@ def test_process_pools_are_built_only_in_the_owner() -> None:
 
 
 def _importorskips(rel: str, tree: ast.Module) -> bool:
-    return any(isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip" for n in ast.walk(tree))
+    return any(
+        isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip"
+        for n in ast.walk(tree)
+    )
 
 
 def test_no_test_skips_on_a_missing_package() -> None:
@@ -361,7 +416,10 @@ def _golden_patterns(tree: ast.Module) -> list[re.Pattern[str]]:
                 parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", a.value))]
             elif isinstance(a, ast.JoinedStr):
                 parts = [
-                    re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value)) if isinstance(v, ast.Constant) and isinstance(v.value, str) else ".+" for v in a.values
+                    re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value))
+                    if isinstance(v, ast.Constant) and isinstance(v.value, str)
+                    else ".+"
+                    for v in a.values
                 ]
             else:
                 continue
@@ -429,7 +487,8 @@ def test_comments_and_docs_cite_existing_files() -> None:
 def test_the_cite_guard_sees_each_form() -> None:
     """The cite guard's own cases, planted here (not in production files): each form it must flag, and each it must let through."""
     index = Index(
-        tracked=["tests/x.py", "tests/sub/x.py", "web/control/cmd.js"], hwc=["hwc/web/shared/busy.js", "hwc/web/shared/batch.js", "hwc/web/look/busy.js"]
+        tracked=["tests/x.py", "tests/sub/x.py", "web/control/cmd.js"],
+        hwc=["hwc/web/shared/busy.js", "hwc/web/shared/batch.js", "hwc/web/look/busy.js"],
     )
     flagged = {
         "repo dir missing": ("tests/x.py", "# see host/served/gone.py\n"),

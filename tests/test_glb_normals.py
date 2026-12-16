@@ -27,8 +27,15 @@ def _parts() -> list[Part]:
     t = gp_Trsf()
     t.SetTranslation(gp_Vec(30.0, -7.0, 2.0))
     return [
-        cast(Part, SimpleNamespace(id="frame-box#0", color=None, solid=SimpleNamespace(wrapped=box))),  # the writer reads these three fields only
-        cast(Part, SimpleNamespace(id="legs-cyl#1", color=(0.2, 0.4, 0.8), solid=SimpleNamespace(wrapped=cyl.Moved(TopLoc_Location(t))))),
+        cast(
+            Part, SimpleNamespace(id="frame-box#0", color=None, solid=SimpleNamespace(wrapped=box))
+        ),  # the writer reads these three fields only
+        cast(
+            Part,
+            SimpleNamespace(
+                id="legs-cyl#1", color=(0.2, 0.4, 0.8), solid=SimpleNamespace(wrapped=cyl.Moved(TopLoc_Location(t)))
+            ),
+        ),
     ]
 
 
@@ -46,7 +53,13 @@ def _read(path):
         dt = np.dtype({5120: "<i1", 5123: "<u2", 5125: "<u4", 5126: "<f4"}[a["componentType"]])
         comps = {"SCALAR": 1, "VEC3": 3}[a["type"]]
         stride = v.get("byteStride", comps * dt.itemsize)
-        x = np.ndarray((a["count"], comps), dt, buffer=blob, offset=v.get("byteOffset", 0) + a.get("byteOffset", 0), strides=(stride, dt.itemsize))
+        x = np.ndarray(
+            (a["count"], comps),
+            dt,
+            buffer=blob,
+            offset=v.get("byteOffset", 0) + a.get("byteOffset", 0),
+            strides=(stride, dt.itemsize),
+        )
         x = x.astype(np.float64)
         return x / 127 if a.get("normalized") else x
 
@@ -90,7 +103,9 @@ def test_normals_are_int8_and_within_half_a_degree(pair):
         f, q = float_mesh[name]["NORMAL"], quant_mesh[name]["NORMAL"]
         assert f.shape == q.shape, name
         length = np.linalg.norm(q, axis=1)
-        assert np.abs(length - 1).max() < 0.01, name  # the decoded normal stays unit: the int8 rounding moves it by ≤ 0.007
+        assert np.abs(length - 1).max() < 0.01, (
+            name
+        )  # the decoded normal stays unit: the int8 rounding moves it by ≤ 0.007
         unit = q / length[:, None]
         cos = np.clip(np.sum(f * unit, axis=1), -1.0, 1.0)
         assert np.degrees(np.arccos(cos.min())) < ANGLE_DEG, name

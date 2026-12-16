@@ -80,7 +80,11 @@ def _platform(monkeypatch, events, after_check=None, after_view=None):
     live.crank = None
     # the Stops run as the command path runs them: a queued Stop is started on its own thread and runs through realcmd (stops_for's
     # defaults run nothing: a queued Stop would never reach the machine)
-    live.stops = stops_for(live, run=lambda msg: realcmd.run(live, None, msg), start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    live.stops = stops_for(
+        live,
+        run=lambda msg: realcmd.run(live, None, msg),
+        start=lambda fn: threading.Thread(target=fn, daemon=True).start(),
+    )
     live.admitted_epoch = lambda: epoch_of(live)
     real_check = live.stops.check
 
@@ -128,9 +132,13 @@ def test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_u
     powerverb.power(live, ENABLE)
     g = _g474(events)
     assert [a for a, _ in g] == ["stop", "enable", "stop"], g
-    assert g[1] == ("enable", "send_power") and g[2] == ("stop", "energize_locked"), f"the inline stop is not in the helper: {g}"
+    assert g[1] == ("enable", "send_power") and g[2] == ("stop", "energize_locked"), (
+        f"the inline stop is not in the helper: {g}"
+    )
     assert machine.state == "stopped"
-    assert not any(e[0] == "view" for e in _after(events, ("check",))), "an I/O read between the final check and the write (#242)"
+    assert not any(e[0] == "view" for e in _after(events, ("check",))), (
+        "an I/O read between the final check and the write (#242)"
+    )
 
 
 def test_a_stop_during_the_view_read_refuses_the_enable_before_any_write(monkeypatch):
@@ -148,7 +156,9 @@ def test_a_stop_during_the_view_read_refuses_the_enable_before_any_write(monkeyp
     live_ref.append(live)
     with pytest.raises(ValueError, match="Stop"):
         powerverb.power(live, ENABLE)
-    assert [e for e in events if e[0] == "G474"] == [], "the Enable reached the G474 after a Stop admitted during its read"
+    assert [e for e in events if e[0] == "G474"] == [], (
+        "the Enable reached the G474 after a Stop admitted during its read"
+    )
 
 
 def test_a_stop_after_the_write_is_stopped_inline_and_the_command_loop_is_not_needed(monkeypatch):
@@ -218,7 +228,9 @@ def _crank(monkeypatch, events, after_check=None, after_write=None):
         if after_check is not None:
             after_check()
 
-    live = live_stub(stops=None, vision=None, session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None)))
+    live = live_stub(
+        stops=None, vision=None, session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None))
+    )
     eng = SimpleNamespace(
         machine="emu:crank",
         m=machine,
@@ -269,7 +281,9 @@ def test_crank_a_stop_after_the_check_is_stopped_inline(monkeypatch):
     assert [a for a, _ in g] == ["stop", "enable", "stop"], g
     assert g[1] == ("enable", "begin_enable") and g[2] == ("stop", "begin_enable"), g
     assert machine.state == "stopped"
-    assert not any(e[0] == "view" for e in _after(events, ("check",))), "an I/O read between the final check and the write (#242)"
+    assert not any(e[0] == "view" for e in _after(events, ("check",))), (
+        "an I/O read between the final check and the write (#242)"
+    )
 
 
 def test_crank_a_stop_after_the_write_is_stopped_inline(monkeypatch):

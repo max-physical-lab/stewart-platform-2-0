@@ -65,7 +65,11 @@ def scenarios(space: dict, log=print) -> list[tuple[str, list, tuple]]:
     """(name, start pose (about zero), released legs: the others hold). A carried
     pose this space refuses is said (the earlier space certified it)."""
     home = np.array(space["home"]["pose"], float)
-    out = [(f"home, {''.join(map(str, s))} released", list(home), s) for n in range(1, 7) for s in combinations(range(6), n)]
+    out = [
+        (f"home, {''.join(map(str, s))} released", list(home), s)
+        for n in range(1, 7)
+        for s in combinations(range(6), n)
+    ]
     out.append(("power cut at zero", [0.0] * 6, ALL))
     corners = sorted({tuple(float(x) for x in np.round(c["pose"], 3)) for c in space["certified"]})
     out += [(f"power cut at {list(p)}", list(p), ALL) for p in corners]
@@ -89,7 +93,13 @@ def scenarios(space: dict, log=print) -> list[tuple[str, list, tuple]]:
             stop = walk.check(p)
             if stop is not None:
                 log(f"carried pose {p} is out of the motion space: {stop['text']}")
-            out.append((f"power cut {'at' if stop is None else 'toward'} {p} (carried)", list(p) if stop is None else list(reach(p)), ALL))
+            out.append(
+                (
+                    f"power cut {'at' if stop is None else 'toward'} {p} (carried)",
+                    list(p) if stop is None else list(reach(p)),
+                    ALL,
+                )
+            )
         for k, axis in enumerate(AXES):
             for sign in (-1, 1):
                 to = home.copy()
@@ -99,7 +109,14 @@ def scenarios(space: dict, log=print) -> list[tuple[str, list, tuple]]:
                     if deg and np.allclose(aim, to, atol=0.01):
                         continue  # z, yaw: along the axis
                     end, turn = reach(aim), f" turned {deg:.0f}°" if deg else ""
-                    out += [(f"power cut at {f:.0%} of {'+-'[sign < 0]}{axis}{turn} from home", list(home + f * (end - home)), ALL) for f in (0.5, 1.0)]
+                    out += [
+                        (
+                            f"power cut at {f:.0%} of {'+-'[sign < 0]}{axis}{turn} from home",
+                            list(home + f * (end - home)),
+                            ALL,
+                        )
+                        for f in (0.5, 1.0)
+                    ]
     finally:
         walk.close()
     return out
@@ -120,7 +137,15 @@ def _run(job) -> dict:
     """One collapse in a worker process."""
     xml, legs, at = job
     plant, f = release(xml, at, legs, T_MAX)
-    return {"poses": f.poses, "cranks": f.cranks, "lows": f.lows, "rest": f.rest, "t": f.t, "gaps": f.gaps, "qpos": f.qpos}
+    return {
+        "poses": f.poses,
+        "cranks": f.cranks,
+        "lows": f.lows,
+        "rest": f.rest,
+        "t": f.t,
+        "gaps": f.gaps,
+        "qpos": f.qpos,
+    }
 
 
 _walker: Walker | None = None
@@ -188,7 +213,17 @@ def survey(xml: Path, log=print) -> list:
         give = judge(name, f, run, m, d, body, limited, bad, missing)
         if max(f["gaps"]) > GAP_MM:
             raise RuntimeError(f"{name}: a leg's loop opened {max(f['gaps']):.2f} mm")
-        out.append({"name": name, "pose": f["poses"][-1], "cranks": f["cranks"][-1], "t": f["t"][-1], "gap": max(f["gaps"]), "rest": f["rest"], "give": give})
+        out.append(
+            {
+                "name": name,
+                "pose": f["poses"][-1],
+                "cranks": f["cranks"][-1],
+                "t": f["t"][-1],
+                "gap": max(f["gaps"]),
+                "rest": f["rest"],
+                "give": give,
+            }
+        )
     if missing:
         raise RuntimeError(
             "parts meet with no proxy covering one (add a rule in twin/proxies.py):\n"

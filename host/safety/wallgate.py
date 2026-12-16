@@ -62,7 +62,9 @@ class Work:
         self.range_space: Platform | None = None
         self.gen: object = None  # the stream under way
         got = self.stream_space.srv.signature
-        self.wrong: str | None = None if signature in (None, got) else f"the wall's motion space {got} is not the plant's {signature}"
+        self.wrong: str | None = (
+            None if signature in (None, got) else f"the wall's motion space {got} is not the plant's {signature}"
+        )
 
     def start(self, gen: object, pose: object) -> Reply | None:
         self.gen = None  # a refused start streams nothing: its targets are dropped
@@ -98,7 +100,9 @@ class Work:
         if self.range_space is None:
             self.range_space = sp.platform()
         t0 = time.perf_counter()
-        reply = yield from ranges(sp, self.range_space, np.asarray(pose, float), None if box is None else np.asarray(box, float))
+        reply = yield from ranges(
+            sp, self.range_space, np.asarray(pose, float), None if box is None else np.asarray(box, float)
+        )
         reply["us"] = round((time.perf_counter() - t0) * 1e6)
         return "ranges", key, reply
 
@@ -259,7 +263,9 @@ class WallGate:
 
     def ranges(self, key: str, pose: ArrayLike, box: ArrayLike | None = None) -> None:
         """Per axis the interval around pose (space/project.py ranges, within box: [lo, hi]), to key later."""
-        self._send(("ranges", key, np.asarray(pose, float).tolist(), None if box is None else np.asarray(box, float).tolist()))
+        self._send(
+            ("ranges", key, np.asarray(pose, float).tolist(), None if box is None else np.asarray(box, float).tolist())
+        )
 
     def poll(self) -> list[Reply]:
         """The replies that came in (streamed ones of an earlier stream dropped); a thread that ended says so once."""

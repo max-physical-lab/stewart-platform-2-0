@@ -67,7 +67,11 @@ def analyse_servo(d: Dossier) -> dict:
     p, fixed = load()
 
     def plant(kp, kv, j0, td):
-        return sim_stream(World(servo={"kp": kp, "kv": kv, "td": td - chain_delay()}, j0=j0, seed=1), stream.excite, stream.T_END + 0.5)
+        return sim_stream(
+            World(servo={"kp": kp, "kv": kv, "td": td - chain_delay()}, j0=j0, seed=1),
+            stream.excite,
+            stream.T_END + 0.5,
+        )
 
     th, f, hist = servo.indirect(run, ratio, rig, plant)
     return {
@@ -97,7 +101,10 @@ def analyse_latency(d: Dossier) -> dict:
 def analyse(d: Dossier) -> dict:
     """The machine's steps 3–4 from its dossier: the fitted drive, J0, the camera latency."""
     a = analyse_servo(d)
-    return {k: a[k] for k in ("kp", "kv", "td", "td_fit", "j0", "j0_nominal")} | {"tau": analyse_latency(d)["tau"], "rms_motor_rad": a["rms_motor_rad"]}
+    return {k: a[k] for k in ("kp", "kv", "td", "td_fit", "j0", "j0_nominal")} | {
+        "tau": analyse_latency(d)["tau"],
+        "rms_motor_rad": a["rms_motor_rad"],
+    }
 
 
 def measure(d: Dossier, td: float, tau: float, trace: tuple) -> dict[str, dict]:
@@ -127,7 +134,8 @@ def show(rep: dict) -> str:
     for case, r in rep.items():
         for m, v in sorted(r.items()):
             rows.append(
-                "%-16s %-14s %10.3f %10.3f %9.3f  %s" % (case, m, v["sim"], v["real"], v["tol"], "ok" if v["ok"] else "FAIL → " + POINTS_AT.get(m, "?"))
+                "%-16s %-14s %10.3f %10.3f %9.3f  %s"
+                % (case, m, v["sim"], v["real"], v["tol"], "ok" if v["ok"] else "FAIL → " + POINTS_AT.get(m, "?"))
             )
     return "\n".join(rows)
 
@@ -170,7 +178,10 @@ def refit_world(a: dict, perturb: dict | None = None):
 
     k = {"kp": 1.0, "kv": 1.0, "j0": 1.0, "td": 0.0, **(perturb or {})}
     return World(
-        servo={"kp": a["kp"] * k["kp"], "kv": a["kv"] * k["kv"], "td": a["td"] + k["td"]}, j0=a["j0"] * k["j0"], camera=CameraSpec(latency=a["tau"]), seed=1
+        servo={"kp": a["kp"] * k["kp"], "kv": a["kv"] * k["kv"], "td": a["td"] + k["td"]},
+        j0=a["j0"] * k["j0"],
+        camera=CameraSpec(latency=a["tau"]),
+        seed=1,
     )
 
 
@@ -182,18 +193,33 @@ def main() -> None:
     g.add_argument("--real", type=Path)
     g.add_argument("--selftest", action="store_true")
     ap.add_argument("--case", choices=list(CASES), default="mix", help="--selftest: which hidden drive")
-    ap.add_argument("--perturb", nargs="*", default=[], metavar="kp=1.4", help="scale the refit drive (td=+0.001: seconds)")
+    ap.add_argument(
+        "--perturb", nargs="*", default=[], metavar="kp=1.4", help="scale the refit drive (td=+0.001: seconds)"
+    )
     ap.add_argument("--reuse", action="store_true", help="--selftest: keep the machine's dossier already in --out")
     ap.add_argument("--out", type=Path, default=paths.out_dir("validate"))
-    ap.add_argument("--store", type=Path, default=None, help="the calibration store: the verdict goes into its validate section (calrun.step.run)")
+    ap.add_argument(
+        "--store",
+        type=Path,
+        default=None,
+        help="the calibration store: the verdict goes into its validate section (calrun.step.run)",
+    )
     a = ap.parse_args()
     perturb = {k: float(v) for k, v in (x.split("=") for x in a.perturb)}
-    if unknown := sorted(set(perturb) - {"kp", "kv", "j0", "td"}):  # (refit_world reads no other: a typo would run unperturbed, #988)
+    if unknown := sorted(
+        set(perturb) - {"kp", "kv", "j0", "td"}
+    ):  # (refit_world reads no other: a typo would run unperturbed, #988)
         ap.error(f"--perturb: no such parameter {unknown} (kp, kv, j0, td)")
     ik = _env()[1]
     with procpool.pool(workers()) as pool:
         kept = a.reuse and (a.out / "machine" / "servo.npz").exists()
-        real = Dossier(a.real) if a.real else Dossier(a.out / "machine") if kept else record(hidden(a.case), a.out / "machine", pool, ik)
+        real = (
+            Dossier(a.real)
+            if a.real
+            else Dossier(a.out / "machine")
+            if kept
+            else record(hidden(a.case), a.out / "machine", pool, ik)
+        )
         est = analyse(real)
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
         sim = record(refit_world(est, perturb), a.out / "sim", pool, ik, calibrated=False)
@@ -201,9 +227,14 @@ def main() -> None:
 
     trace = tap_trace(refit_world(est, perturb), **HOLDOUT)
     rep, ok = report(measure(sim, est["td_fit"], est["tau"], trace), measure(real, est["td_fit"], est["tau"], trace))
-    durable.replace_file(a.out / "report.json", json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1).encode())
+    durable.replace_file(
+        a.out / "report.json",
+        json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1).encode(),
+    )
     print(show(rep))
-    if a.store is not None:  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
+    if (
+        a.store is not None
+    ):  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
         from datetime import datetime, timezone
 
         verdict = {
@@ -212,7 +243,9 @@ def main() -> None:
             "dossier": str(a.real or a.out / "machine"),
             "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }
-        CalStore(a.store).update("calrun:validate", f"validate: {'PASS' if ok else 'FAIL'}", lambda d: d.__setitem__("validate", verdict))
+        CalStore(a.store).update(
+            "calrun:validate", f"validate: {'PASS' if ok else 'FAIL'}", lambda d: d.__setitem__("validate", verdict)
+        )
     print("PASS" if ok else "FAIL")
     raise SystemExit(0 if ok else 1)
 

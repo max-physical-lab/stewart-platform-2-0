@@ -27,13 +27,19 @@ def pair(tmp_path):
         a = root / "web" / "assets"
         a.mkdir(parents=True)
         (a / "delivery.json").write_text(table)
-        (a / "provenance.json").write_text(json.dumps({"delivery.json": {"code": entry}, "build": {"code": f"{entry}-build"}}))
+        (a / "provenance.json").write_text(
+            json.dumps({"delivery.json": {"code": entry}, "build": {"code": f"{entry}-build"}})
+        )
     return main, wt
 
 
 def takes_new(main: Path):
     """A judge of the main checkout that accepts the new table and refuses the old one (what the real one does for the same timing code)."""
-    return lambda m: [] if (m / "web" / "assets" / "delivery.json").read_text() == "NEW" else ["stale assets (check: delivery): the old table"]
+    return lambda m: (
+        []
+        if (m / "web" / "assets" / "delivery.json").read_text() == "NEW"
+        else ["stale assets (check: delivery): the old table"]
+    )
 
 
 def run(pair, ask):
@@ -47,7 +53,9 @@ def test_an_accepted_table_and_only_its_record_are_left_in_the_main_checkout(pai
     a = main / "web" / "assets"
     assert (a / "delivery.json").read_text() == "NEW" and "left in" in msg
     doc = json.loads((a / "provenance.json").read_text())
-    assert doc["delivery.json"] == {"code": "new"} and doc["build"] == {"code": "old-build"}  # the main checkout's other records stay its own
+    assert doc["delivery.json"] == {"code": "new"} and doc["build"] == {
+        "code": "old-build"
+    }  # the main checkout's other records stay its own
 
 
 def test_a_table_the_main_checkouts_judge_refuses_is_put_back_as_it_was(pair):
@@ -73,7 +81,9 @@ def test_a_main_checkout_that_is_fresh_already_is_not_written(pair):
     main, _ = pair
     a = main / "web" / "assets"
     seen = []
-    msg = run(pair, lambda m: seen.append(m) or [])  # the judge is asked once, before anything is written, and says fresh
+    msg = run(
+        pair, lambda m: seen.append(m) or []
+    )  # the judge is asked once, before anything is written, and says fresh
     assert (a / "delivery.json").read_text() == "OLD" and "already holds" in msg and seen == [main]
 
 
@@ -98,7 +108,10 @@ def test_the_judge_asks_only_about_the_delivery(monkeypatch, tmp_path):
         stderr = "stale assets (check: build): x\nstale assets (check: delivery, host/machine/timing.py): y\nbad delivery.json z\n"
 
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: R())
-    assert publish.judge(tmp_path) == ["stale assets (check: delivery, host/machine/timing.py): y", "bad delivery.json z"]
+    assert publish.judge(tmp_path) == [
+        "stale assets (check: delivery, host/machine/timing.py): y",
+        "bad delivery.json z",
+    ]
     R.returncode = 2
     assert "did not run" in publish.judge(tmp_path)[0]
 
@@ -112,7 +125,10 @@ def test_a_fresh_set_is_kept_whole_and_a_stale_one_is_not(tmp_path, monkeypatch)
     (tmp_path / "co" / "cad" / "out").mkdir(parents=True)
     (tmp_path / "co" / "cad" / "out" / "plate.step").write_text("step")
     sets = tmp_path / "cache" / "sets"
-    assert "not fresh" in publish.keep_set(assets, tmp_path / "co", refusals=lambda: ["stale: build"]) and not sets.exists()
+    assert (
+        "not fresh" in publish.keep_set(assets, tmp_path / "co", refusals=lambda: ["stale: build"])
+        and not sets.exists()
+    )
     publish.keep_set(assets, tmp_path / "co", refusals=list)
     publish.keep_set(assets, tmp_path / "co", refusals=list)  # the same content: one set
     [entry] = [p for p in sets.iterdir() if p.is_dir()]

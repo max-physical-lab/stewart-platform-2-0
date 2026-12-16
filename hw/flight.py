@@ -43,7 +43,9 @@ def accel(v: np.ndarray, ball: Ball, spin: np.ndarray | None = None) -> np.ndarr
     return a
 
 
-def fly(p0, v0, ball: Ball, dt: float = 1e-3, t_max: float = 3.0, z_stop: float | None = None, spin=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def fly(
+    p0, v0, ball: Ball, dt: float = 1e-3, t_max: float = 3.0, z_stop: float | None = None, spin=None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """RK4 from (p0, v0), each (N, 3) (or (3,)): (t (T,), p (T, N, 3), v (T, N, 3)).
 
     Stops at t_max, or once every throw is below z_stop while descending

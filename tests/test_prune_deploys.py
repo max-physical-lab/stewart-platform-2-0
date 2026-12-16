@@ -27,10 +27,25 @@ def test_unnamed_releases_beyond_the_newest_go_and_named_ones_stay(tmp_path):
         os.utime(deploys / n, (1_000_000 + k, 1_000_000 + k))  # sp2-…6 newest
     os.symlink("sp2-000000000000", deploys / "real")  # the oldest, named by a service: kept
     os.symlink("sp2-000000000001", deploys / "sim")
-    out = subprocess.run(["sh", str(SCRIPT), str(deploys)], capture_output=True, text=True, env={**os.environ, "SP2_DEPLOY_KEEP": "2"}, check=True)
+    out = subprocess.run(
+        ["sh", str(SCRIPT), str(deploys)],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "SP2_DEPLOY_KEEP": "2"},
+        check=True,
+    )
     left = sorted(p.name for p in deploys.iterdir())
-    assert left == ["real", "sim", "sp2-000000000000", "sp2-000000000001", "sp2-000000000005", "sp2-000000000006", "sp2-live"], left
+    assert left == [
+        "real",
+        "sim",
+        "sp2-000000000000",
+        "sp2-000000000001",
+        "sp2-000000000005",
+        "sp2-000000000006",
+        "sp2-live",
+    ], left
     assert out.stdout.count("pruned ") == 3, out.stdout
     assert not any(
-        str(deploys / n) in subprocess.run(["git", "worktree", "list"], cwd=repo, capture_output=True, text=True).stdout for n in ("sp2-000000000002",)
+        str(deploys / n) in subprocess.run(["git", "worktree", "list"], cwd=repo, capture_output=True, text=True).stdout
+        for n in ("sp2-000000000002",)
     )

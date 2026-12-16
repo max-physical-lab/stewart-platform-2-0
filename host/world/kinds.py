@@ -52,7 +52,9 @@ def _kind_on(ex: dict) -> tuple[str, str]:
     if kind not in KINDS:
         raise ValueError(f"disturb: kind {kind!r}: one of {list(KINDS)}")
     if target not in TARGETS or (kind == "rotate" and target != "plate"):
-        raise ValueError(f"disturb: {kind} on {target!r}: " + ("the plate only" if kind == "rotate" else f"one of {list(TARGETS)}"))
+        raise ValueError(
+            f"disturb: {kind} on {target!r}: " + ("the plate only" if kind == "rotate" else f"one of {list(TARGETS)}")
+        )
     return kind, "torque" if kind == "rotate" else "ball" if target == "ball" else "force"
 
 

@@ -50,7 +50,10 @@ def excite(t: float, scale: float = 1.0) -> np.ndarray:
 def _excite(t: float, h: np.ndarray) -> np.ndarray:
     f = smoothstep(t / 0.5)
     if t < T_MULTI:
-        d = sum(np.array([0, 0, z, r, p, 0.0]) * np.sin(2 * np.pi * hz * t + 0.9 * i) for i, (hz, z, r, p) in enumerate(SINES))
+        d = sum(
+            np.array([0, 0, z, r, p, 0.0]) * np.sin(2 * np.pi * hz * t + 0.9 * i)
+            for i, (hz, z, r, p) in enumerate(SINES)
+        )
         return h + f * d
     z, r, pz, pr = BIG if t < T_BIG else SMALL
     return h + np.array([0, 0, z * square(t, pz), r * square(t, pr), 0, 0])

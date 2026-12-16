@@ -71,7 +71,11 @@ def test_legs_without_an_angle_are_rebooted_then_released_to_off():
     e = engine(m)
     recover.begin(e)
     run(e)
-    assert [c for c in m.calls if c[0] == "reboot"] == [("reboot", 3), ("reboot", 4), ("reboot", 5)]  # only the ones that lost it
+    assert [c for c in m.calls if c[0] == "reboot"] == [
+        ("reboot", 3),
+        ("reboot", 4),
+        ("reboot", 5),
+    ]  # only the ones that lost it
     assert m.state == "off" and m.qok == wire.QOK_ALL
     assert e.note.startswith("recovered: off") and e.recovering is None
 

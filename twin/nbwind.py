@@ -34,7 +34,12 @@ def winding(V: np.ndarray, F: np.ndarray, P: np.ndarray) -> np.ndarray:
             lb = math.sqrt(bx * bx + by * by + bz * bz)
             lc = math.sqrt(cx * cx + cy * cy + cz * cz)
             det = ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)
-            div = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (ax * cx + ay * cy + az * cz) * lb + (bx * cx + by * cy + bz * cz) * la
+            div = (
+                la * lb * lc
+                + (ax * bx + ay * by + az * bz) * lc
+                + (ax * cx + ay * cy + az * cz) * lb
+                + (bx * cx + by * cy + bz * cz) * la
+            )
             s += 2.0 * math.atan2(det, div)
         out[q] = s / (4.0 * math.pi)
     return out

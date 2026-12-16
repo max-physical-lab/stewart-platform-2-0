@@ -43,7 +43,9 @@ def test_sim_restart_with_a_stale_whole_turn_reference_allows_the_first_enable(t
     s2 = _open(tmp_path, monkeypatch)  # a fresh emulator, booted cold again, on the same state dir
     try:
         assert s2.keeper is not None and s2.keeper.path == path
-        assert s2.keeper.held is None, s2.keeper.held  # the boot reads are the truth: the stale file does not hold the SIM
+        assert s2.keeper.held is None, (
+            s2.keeper.held
+        )  # the boot reads are the truth: the stale file does not hold the SIM
         s2.clock.sleep(5.0)
         s2.drive_power("enable")  # the first Enable after the restart: allowed
         assert s2.wait("on", 30.0)
@@ -54,7 +56,9 @@ def test_sim_restart_with_a_stale_whole_turn_reference_allows_the_first_enable(t
 def test_brand_new_state_dir_allows_the_first_enable_without_a_landing(tmp_path, monkeypatch):
     s = _open(tmp_path, monkeypatch)
     try:
-        assert (tmp_path / "state" / "last_pose.emu.json").exists()  # the reference is seeded from the boot reads at open, no file needed
+        assert (
+            tmp_path / "state" / "last_pose.emu.json"
+        ).exists()  # the reference is seeded from the boot reads at open, no file needed
         assert s.keeper is not None and s.keeper.held is None, s.keeper and s.keeper.held
         s.clock.sleep(5.0)
         s.drive_power("enable")
@@ -64,12 +68,16 @@ def test_brand_new_state_dir_allows_the_first_enable_without_a_landing(tmp_path,
 
 
 def _leg_4_moved(q):
-    q[4] -= math.radians(10.0)  # #684: the last emulator stopped with leg 4 elsewhere (the move an agent made before `sim reset`)
+    q[4] -= math.radians(
+        10.0
+    )  # #684: the last emulator stopped with leg 4 elsewhere (the move an agent made before `sim reset`)
     return q
 
 
 def _two_turns_on_every_leg(q):
-    return q + 2 * TURN  # #627: within the G474's gate on every leg, so the new plant's reads were silently labelled two turns (pose 77 mm) up
+    return (
+        q + 2 * TURN
+    )  # #627: within the G474's gate on every leg, so the new plant's reads were silently labelled two turns (pose 77 mm) up
 
 
 @pytest.mark.parametrize("left", [_leg_4_moved, _two_turns_on_every_leg])
@@ -92,7 +100,9 @@ def test_a_new_dark_emulator_is_not_judged_against_the_last_ones_legs(tmp_path, 
         dark.clock.sleep(5.0)
         dark.machine.motor_power(1)
         deadline = time.monotonic() + 90.0
-        while not dark.power_step():  # (the hub's Powerup companion's look: a waiting session opens its drives by these)
+        while (
+            not dark.power_step()
+        ):  # (the hub's Powerup companion's look: a waiting session opens its drives by these)
             assert time.monotonic() < deadline, dark.waiting
             time.sleep(0.5)
         dark.clock.sleep(5.0)

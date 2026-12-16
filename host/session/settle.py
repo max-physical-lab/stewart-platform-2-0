@@ -55,9 +55,13 @@ def settle(live, release, wait_s: float = SETTLE_WAIT_S) -> dict:
         out["after_deg"] = _deg(s.machine.status())
         out["settled"] = rested
         if not rested and any(math.isnan(x) for x in st.q):
-            out["why"] = "no encoder read yet (drives unpowered or booting): nothing holds the plate and no pose is known; the last-pose file keeps what it has"
+            out["why"] = (
+                "no encoder read yet (drives unpowered or booting): nothing holds the plate and no pose is known; the last-pose file keeps what it has"
+            )
         elif not rested:
-            out["why"] = f"the reads were not at rest after {out['waited_s']} s (or the angles are not whole): the reference holds the last pose seen"
+            out["why"] = (
+                f"the reads were not at rest after {out['waited_s']} s (or the angles are not whole): the reference holds the last pose seen"
+            )
     except (LinkError, ValueError) as e:
         out["why"] = f"{type(e).__name__}: {e}"
     return out

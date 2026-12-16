@@ -25,13 +25,17 @@ class Trial:
     xy: NDArray[np.float64]  # (n, 2) mm on the plate
     tilt_t: NDArray[np.float64]  # (m,) s, a uniform TILT_HZ grid
     tilt: NDArray[np.float64]  # (m, 2) deg: the commanded (roll, pitch) from the level the balancer started at
-    marks: tuple[tuple[float, float, float], ...]  # (t, x, y): each move of the target, on the same clock; the first target is `goal0`
+    marks: tuple[
+        tuple[float, float, float], ...
+    ]  # (t, x, y): each move of the target, on the same clock; the first target is `goal0`
     t_end: float  # s: the trial's end (a ball unseen at the end shows as a gap to it)
     cap_deg: float  # the law's tilt cap (deg): its cone
     goal0: tuple[float, float] = (0.0, 0.0)
     edge_mm: float = 140.0  # the plate's radius (rig platform.radius): a ball farther than this is off it
     seen_pct: float = 100.0  # share of the camera's frames that had the ball
-    meta: dict[str, Any] = field(default_factory=dict)  # variant, source (sim|real), ball {radius_mm, breakaway_deg, …}, seed, case
+    meta: dict[str, Any] = field(
+        default_factory=dict
+    )  # variant, source (sim|real), ball {radius_mm, breakaway_deg, …}, seed, case
 
     def to_dict(self) -> dict[str, Any]:
         """The trial as JSON (the raw record a run keeps, so it can be scored again on axes that did not exist when it ran): sightings to 0.1 ms and
@@ -101,4 +105,12 @@ def of(
 def from_log(log: dict[str, Any], marks: list[tuple[float, float, float]] | None = None, **kw: Any) -> Trial:
     """A trial of the in-process simulator (evals/scenarios.py `run`'s log: `t`, `pos` the ball's truth, `cmd` the commanded pose)."""
     t = np.asarray(log["t"], float)
-    return of(t, np.asarray(log["pos"], float)[:, :2], t, np.asarray(log["cmd"], float)[:, 3:5], marks or [], float(t[-1]), **kw)
+    return of(
+        t,
+        np.asarray(log["pos"], float)[:, :2],
+        t,
+        np.asarray(log["cmd"], float)[:, 3:5],
+        marks or [],
+        float(t[-1]),
+        **kw,
+    )

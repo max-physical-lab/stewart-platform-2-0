@@ -67,7 +67,10 @@ def profile(solid: Solid) -> dict:
         if np.hypot(d.X(), d.Y()) > AXIS_SIN:
             raise ValueError(f"cylinder r {r} not along z: not a straight hole or rim")
         x, y = p.X() + (zm - p.Z()) / d.Z() * d.X(), p.Y() + (zm - p.Z()) / d.Z() * d.Y()  # axis at mid-plate
-        c = next((c for c in circles if abs(c[0] - x) < SAME_MM and abs(c[1] - y) < SAME_MM and abs(c[2] - r) < SAME_MM), None)
+        c = next(
+            (c for c in circles if abs(c[0] - x) < SAME_MM and abs(c[1] - y) < SAME_MM and abs(c[2] - r) < SAME_MM),
+            None,
+        )
         if c is None:
             circles.append([x, y, r, f.area])
         else:
@@ -144,7 +147,9 @@ def main(argv: list[str] | None = None) -> None:
         raise ValueError(f"{a.step}: {len(solids)} solids, want the plate alone")
     out = a.out or a.step.with_suffix(".pdf")
     prof = write(solids[0], out, a.rotate)
-    print(f"Ø{2 * prof['outline'][2]:g} x {prof['thickness']:g} mm, {len(prof['holes'])} holes Ø{sorted({round(2 * h[2], 6) for h in prof['holes']})} -> {out}")
+    print(
+        f"Ø{2 * prof['outline'][2]:g} x {prof['thickness']:g} mm, {len(prof['holes'])} holes Ø{sorted({round(2 * h[2], 6) for h in prof['holes']})} -> {out}"
+    )
 
 
 if __name__ == "__main__":

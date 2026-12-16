@@ -16,7 +16,14 @@ FACTORY = {  # (code, sub) -> the bytes its read answers after the code
     (0x95, None): b"\x00\x00\x40",
     (0x4A, None): b"\x01",
 }
-WRITES = {0x8C: (1, 3), 0x82: (1, 2), 0x83: (1, 3), 0x95: (1, 4), 0x4A: (1, 2), 0x96: (2, 6)}  # code: the bytes of the frame that are the value
+WRITES = {
+    0x8C: (1, 3),
+    0x82: (1, 2),
+    0x83: (1, 3),
+    0x95: (1, 4),
+    0x4A: (1, 2),
+    0x96: (2, 6),
+}  # code: the bytes of the frame that are the value
 
 
 class SettingsWorld(CWorld):
@@ -36,7 +43,9 @@ class SettingsWorld(CWorld):
     def at_drive(self, leg: int, d: bytes):
         code, dv = d[0], self.p.drives[leg]
         if code == 0x40:
-            return lambda ta: dv.request(ta, self.reply(leg, b"\x40\x12\x01\x00\x09"))  # a real drive's: 40 12 01 00 09 + crc
+            return lambda ta: dv.request(
+                ta, self.reply(leg, b"\x40\x12\x01\x00\x09")
+            )  # a real drive's: 40 12 01 00 09 + crc
         if code == 0x00 and d[1] != 0x9D:
             key = (d[1], d[2] if d[1] == 0x96 else None)
             val = self.regs[leg].get(key, b"\xff\xff")
@@ -44,7 +53,9 @@ class SettingsWorld(CWorld):
         if code in WRITES or code == 0x01:
 
             def write(ta, code=code):
-                ok = (leg, code) not in self.refuse  # (what it answers; a drive still powering up, or with no supply, keeps nothing: drivelink.py TAKES)
+                ok = (
+                    (leg, code) not in self.refuse
+                )  # (what it answers; a drive still powering up, or with no supply, keeps nothing: drivelink.py TAKES)
                 if code == 0x01:
                     dv.request(ta, self.reply(leg, bytes([0x01, d[1], int(ok)])))
                     return

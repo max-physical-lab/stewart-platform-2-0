@@ -52,7 +52,11 @@ class ClockModel:
         return True
 
     def _theta(self) -> None:
-        self.theta = -self.up if math.isnan(self.off) or math.isnan(self.up) or abs(self.off + self.up) > self.rebase else (self.off - self.up) / 2
+        self.theta = (
+            -self.up
+            if math.isnan(self.off) or math.isnan(self.up) or abs(self.off + self.up) > self.rebase
+            else (self.off - self.up) / 2
+        )
 
     def ping(self, sent: float, dev: float, back: float) -> bool:
         """A ping written at host time `sent`, answered with the device's time `dev`, the answer in at `back`: the downlink's offset
@@ -65,7 +69,9 @@ class ClockModel:
         else:
             self.off = min(self.off + self.rise * (sent - self._ping_t), d)
         self._ping_t = sent
-        stale = self.now - self.rebase < dev <= self.now  # (the answer already taken as a one-way sample, and perhaps later ones: once)
+        stale = (
+            self.now - self.rebase < dev <= self.now
+        )  # (the answer already taken as a one-way sample, and perhaps later ones: once)
         if stale or not self.sample(back, dev):
             self._theta()
         return True

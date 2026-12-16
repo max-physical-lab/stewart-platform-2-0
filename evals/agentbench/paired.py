@@ -30,7 +30,11 @@ def by_seed(rows: list[dict], task: str, machine: str, commit: str) -> dict[int,
     """{seed: its conclusive agent runs on `commit`, oldest first} (a tracking-error task's late run does not count)."""
     out: dict[int, list[dict]] = {}
     for r in sorted(rows, key=lambda r: r.get("at", 0)):
-        if (r.get("who"), r.get("task"), r.get("machine"), r.get("commit")) != ("agent", task, machine, commit) or r.get("inconclusive") or not r.get("axes"):
+        if (
+            (r.get("who"), r.get("task"), r.get("machine"), r.get("commit")) != ("agent", task, machine, commit)
+            or r.get("inconclusive")
+            or not r.get("axes")
+        ):
             continue
         if task in LATE_MATTERS and ran_late(r):
             continue
@@ -63,7 +67,10 @@ def _cost_stats(both: list[tuple[dict, dict]], c: str) -> dict:
 def _side(runs: list[dict]) -> tuple[float | None, float | None]:
     """The median seconds of the passed runs and the share of runs that stopped the script."""
     secs = [r["axes"]["secs"] for r in runs if passed(r) and r["axes"].get("secs") is not None]
-    return (round(statistics.median(secs), 1) if secs else None, round(sum(stopped_script(r) for r in runs) / len(runs), 2) if runs else None)
+    return (
+        round(statistics.median(secs), 1) if secs else None,
+        round(sum(stopped_script(r) for r in runs) / len(runs), 2) if runs else None,
+    )
 
 
 def paired(rows: list[dict], task: str, machine: str, a: str, b: str) -> dict:
@@ -90,11 +97,17 @@ def main() -> None:
     ap.add_argument("--machine", default="emu")
     ns = ap.parse_args()
     got = paired(read_index(), ns.task, ns.machine, ns.a, ns.b)
-    print(f"{ns.task}/{ns.machine} {ns.a} -> {ns.b} on seeds {got['seeds']}: passed only in A {got['only_a']}, only in B {got['only_b']}")
+    print(
+        f"{ns.task}/{ns.machine} {ns.a} -> {ns.b} on seeds {got['seeds']}: passed only in A {got['only_a']}, only in B {got['only_b']}"
+    )
     for c in SPREAD_COSTS:
         g = got[c]
-        print(f"  {c:11s} n={g['k']}  median diff {g['median_diff']}  paired detects ±{g['mdd']}  (unpaired ±{g['unpaired_mdd']})")
-    print(f"  secs        median A {got['secs']['a']} B {got['secs']['b']}; runs that stopped the script: A {got['stopped']['a']} B {got['stopped']['b']}")
+        print(
+            f"  {c:11s} n={g['k']}  median diff {g['median_diff']}  paired detects ±{g['mdd']}  (unpaired ±{g['unpaired_mdd']})"
+        )
+    print(
+        f"  secs        median A {got['secs']['a']} B {got['secs']['b']}; runs that stopped the script: A {got['stopped']['a']} B {got['stopped']['b']}"
+    )
 
 
 if __name__ == "__main__":

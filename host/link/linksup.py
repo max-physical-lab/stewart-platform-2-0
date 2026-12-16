@@ -28,7 +28,10 @@ from .linkio import EMU_HANG, HOLD_MAX, LinkClosed, LinkError, PortOpenError, Po
 
 CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
 RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to
-IDLE_STATES = ("off", "booting")  # a loss here needs no stop: the drives are disabled, unless `booting` reports a drive on (`running`)
+IDLE_STATES = (
+    "off",
+    "booting",
+)  # a loss here needs no stop: the drives are disabled, unless `booting` reports a drive on (`running`)
 RUNNING = ("on", "enabling")  # states a connect or a close stops
 RELABEL_PACE = 0.2  # s between tries of a relabel the G474 has not taken yet (refused, or its REPLY did not come)
 log = logging.getLogger("host.link")
@@ -49,7 +52,9 @@ class Supervisor:
     def __init__(self, link: LinkCore):
         self.link = link
         self.closing = False  # set by a close (or a failed open): `run` ends
-        self._held_since: float | None = None  # wall s (the clock's) the link clock's current hold began, as the watch saw it
+        self._held_since: float | None = (
+            None  # wall s (the clock's) the link clock's current hold began, as the watch saw it
+        )
         self._held_logged = False  # it ran long enough to be in the event log (note_hold)
         self._relabel_at = 0.0  # link s before which the owed relabel is not tried again (RELABEL_PACE)
 
@@ -58,7 +63,9 @@ class Supervisor:
         STATUS has acknowledged (the newest one may predate it: the G474 may be enabling), or `force`."""
         if force or self.link.enable_seq is not None or msg is None:
             return True
-        return msg.status.state not in IDLE_STATES or running(msg)  # (stopped, fault, clearing: braked drives hear it again, harmlessly)
+        return msg.status.state not in IDLE_STATES or running(
+            msg
+        )  # (stopped, fault, clearing: braked drives hear it again, harmlessly)
 
     # ---- connect ----
     def _connect(self) -> None:
@@ -136,16 +143,23 @@ class Supervisor:
     def _handshake(self) -> None:
         link = self.link
         self._wait(
-            lambda: "the G474 sent nothing" + (f" that parses ({link.dec.bad} bad frames, last: {link.dec.last_error})" if link.dec.bad else ""),
+            lambda: (
+                "the G474 sent nothing"
+                + (f" that parses ({link.dec.bad} bad frames, last: {link.dec.last_error})" if link.dec.bad else "")
+            ),
             lambda: link.conn_status > 0,
         )
         msg = link.msg
         assert msg is not None
         st = msg.status
         if link.expect_fw is not None and msg.fw != link.expect_fw:
-            raise LinkError(f"the G474 runs firmware {msg.fw:#010x}, the calibration expects {link.expect_fw:#010x}: not driven")
+            raise LinkError(
+                f"the G474 runs firmware {msg.fw:#010x}, the calibration expects {link.expect_fw:#010x}: not driven"
+            )
         if self._foreign(msg):  # (an adoptable CRC is the G474 keeps: no CONFIG over an unsettled ORIGIN)
-            if st.state not in CONFIG_STATES or "on" in st.drives:  # (booting with drives it found on is powered too: 04 P1.1 Q2)
+            if (
+                st.state not in CONFIG_STATES or "on" in st.drives
+            ):  # (booting with drives it found on is powered too: 04 P1.1 Q2)
                 raise LinkError(
                     f"the G474 is {st.state} (drives {list(st.drives)}) and holds config {msg.cfg:#010x}, ours is "
                     f"{link.expect:#010x}: a config is not changed under power (a leg would jump a turn, or turn the wrong "
@@ -203,7 +217,9 @@ class Supervisor:
                 except Exception:  # the loss itself failed: the log has it; the G474's 250 ms is the rest
                     log.exception("link loss")
                 try:
-                    link.log.add("reader_error", why=repr(e), tb=tb)  # (after the loss: the pipe is let go whatever the log does)
+                    link.log.add(
+                        "reader_error", why=repr(e), tb=tb
+                    )  # (after the loss: the pipe is let go whatever the log does)
                 except Exception:
                     log.exception("link log")
                 wait = min(wait * 2, RECONNECT[1])
@@ -222,9 +238,13 @@ class Supervisor:
         self.note_hold()
         silent = link.clock.world_silence()  # since its world last advanced (None: the real machine, nothing to watch)
         behind = link.clock.world_behind()  # since it was last caught up with the link (the hold's hard bound)
-        if silent is not None and silent > EMU_HANG:  # its world has stopped: a dead or stopped child, the link is lost (reconnect goes on)
+        if (
+            silent is not None and silent > EMU_HANG
+        ):  # its world has stopped: a dead or stopped child, the link is lost (reconnect goes on)
             self.lose("the emulator stopped running")
-        elif behind is not None and behind > HOLD_MAX:  # it creeps, never catching up: as good as stopped for the link's budgets
+        elif (
+            behind is not None and behind > HOLD_MAX
+        ):  # it creeps, never catching up: as good as stopped for the link's budgets
             self.lose(f"the emulator stayed behind the link for {behind:.1f} s (HOLD_MAX {HOLD_MAX:g} s)")
         elif link.trouble:
             self.lose(link.trouble)
@@ -242,13 +262,21 @@ class Supervisor:
         Runs on the reader thread: `_reply` pumps the pipe for the answer, as the handshake does."""
         link = self.link
         msg = link.msg
-        if link.relabel is None or msg is None or msg.cfg != link.expect or msg.status.state != "off" or msg.qok != wire.QOK_ALL:
+        if (
+            link.relabel is None
+            or msg is None
+            or msg.cfg != link.expect
+            or msg.status.state != "off"
+            or msg.qok != wire.QOK_ALL
+        ):
             return
         now = link.clock.now()
         if now < self._relabel_at:
             return
         self._relabel_at = now + RELABEL_PACE
-        old = link.calib  # the calibration already holds the turns owed: the ORIGIN is its CRC, and nothing else changes
+        old = (
+            link.calib
+        )  # the calibration already holds the turns owed: the ORIGIN is its CRC, and nothing else changes
         seq = link._next()
         link._begin_origin(seq, old, old)
         applied = False
@@ -288,8 +316,12 @@ class Supervisor:
         declared, msg, opened = link._mark_lost(why)
         if not declared:
             return
-        if not opened:  # no pipe was ever opened (a reader that died before the first connect): the reason is the record. No stop
-            link.log.add("lost", why=why, was=None)  # (there is no pipe), no snapshot (no link to explain), no loss counted
+        if (
+            not opened
+        ):  # no pipe was ever opened (a reader that died before the first connect): the reason is the record. No stop
+            link.log.add(
+                "lost", why=why, was=None
+            )  # (there is no pipe), no snapshot (no link to explain), no loss counted
             with link.cond:
                 link.cond.notify_all()
             return
@@ -304,7 +336,10 @@ class Supervisor:
             link.log.add("lost", why=why, was=was)
             link.watch.snapshot("lost", why=why, was=was)
             if due:  # (a failed stop: the G474's own 250 ms holds it)
-                link.log.add("stop" if stop_err is None else "stop_failed", why="link lost" if stop_err is None else str(stop_err))
+                link.log.add(
+                    "stop" if stop_err is None else "stop_failed",
+                    why="link lost" if stop_err is None else str(stop_err),
+                )
         finally:  # (whatever the log does, the pipe is let go: an exclusive serial fd that leaks fails every reconnect)
             if due and stop_err is None:
                 link.clock.sleep(0.01)  # (a CDC write is on the bus before the port closes)

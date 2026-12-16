@@ -26,7 +26,12 @@ def test_reads_answer_while_another_pages_command_holds_the_command_thread(monke
         with Client(url, who="holder") as a, Client(url, who="reader") as b:
             a.command({"type": "fan", "action": "get"}, until=lambda: True)
             assert held.wait(30), "the command thread never took the blocked command"
-            asked = [STATUS, {"type": "cal", "action": "history"}, {"type": "runs", "action": "list"}, {"type": "routines", "action": "list"}]
+            asked = [
+                STATUS,
+                {"type": "cal", "action": "history"},
+                {"type": "runs", "action": "list"},
+                {"type": "routines", "action": "list"},
+            ]
             got = [b.ask(m, 15.0) for m in asked]  # (each within the 60 s the command thread is held: answered off it)
             assert not gate.is_set()
             return got
@@ -48,7 +53,9 @@ def test_a_pages_read_waits_behind_its_own_unfinished_command():
     live = type("Live", (), {"policy": policy, "run_command": lambda self, page, msg: ran_now.append(page)})()
     write, stop, mine = {"type": "cal", "action": "apply"}, {"type": "power", "action": "stop"}, dict(STATUS)
     assert not realreads.offload(live, write, 1)
-    assert not realreads.offload(live, stop, 1)  # (urgent: it runs ahead of the write, and its end must not free page 1's reads)
+    assert not realreads.offload(
+        live, stop, 1
+    )  # (urgent: it runs ahead of the write, and its end must not free page 1's reads)
     realreads.ran(live, 1, stop)
     assert not realreads.offload(live, mine, 1), "page 1's read would answer ahead of its own write"
     assert realreads.offload(live, dict(STATUS), 2), "another page's read waits for nobody"

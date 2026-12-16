@@ -74,14 +74,21 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
     # (the recording starts the ESP's stream: tests/test_imu_stream.py tests that)
     monkeypatch.setattr(realesp, "send", lambda link, text, wait=0.0: {"lines": []})
     heard = Heard(_Meter())
-    machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)), has_firmware=False, health=lambda: [])
+    machine = SimpleNamespace(
+        msg=None,
+        link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)),
+        has_firmware=False,
+        health=lambda: [],
+    )
     rec = realrecord.ServedRecording("sim-imu", "sim", {"kind": "script", "machine": "emu"})
     rec.attach(host_stub(), cast(Any, machine))
     seq, secs = 0, 2.0
     for k in range(int(secs * 200)):
         t = k / 200
         p.t = t
-        if k == 200:  # a range change one second in (the emulated sensor's own answer, then its counts at the new ranges)
+        if (
+            k == 200
+        ):  # a range change one second in (the emulated sensor's own answer, then its counts at the new ranges)
             seq += 1
             heard(t, _line(seq, wire.cfg_line(1, 1, 3)), 0)
         if k % 4 == 0:
@@ -102,7 +109,9 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
     before, after = slice(0, 150), slice(250, None)  # (away from the change: 1 s in, a sample's own time)
     g = np.array([0.0, 0.0, 1.0])
     assert np.abs(imu.f[before] - g).max() < 0.01  # RESET: ±2 g
-    assert np.abs(imu.f[after] - g).max() < 0.01  # ±4 g after `imu cfg 1 1 3`: the counts doubled per g, read at the new range
+    assert (
+        np.abs(imu.f[after] - g).max() < 0.01
+    )  # ±4 g after `imu cfg 1 1 3`: the counts doubled per g, read at the new range
     assert np.abs(imu.w).max() < 0.01  # a plate at rest: no body rate beyond the noise
 
 
@@ -139,7 +148,9 @@ def test_a_real_tape_from_an_existing_tape_plus_synthetic_imu_round_trips(monkey
     assert np.allclose(imu.t, arrive) and np.allclose(imu.stamp, np.round(stamp * 1e5) * 1e-5, atol=1e-9)
     gpc = np.array([cfg_a.g_per_count] * mid + [cfg_b.g_per_count] * (n - mid))[:, None]
     rpc = np.array([cfg_a.rad_per_count] * mid + [cfg_b.rad_per_count] * (n - mid))[:, None]
-    assert np.allclose(imu.f, np.rint(f_all / gpc) * gpc, atol=1e-12)  # the text is the counts the record made, read at the range in force
+    assert np.allclose(
+        imu.f, np.rint(f_all / gpc) * gpc, atol=1e-12
+    )  # the text is the counts the record made, read at the range in force
     assert np.allclose(imu.w, np.rint(w_all / rpc) * rpc, atol=1e-12)
     assert np.abs(imu.f - f_all).max() <= gpc.max()  # (one count of 4 g: the text's own rounding)
     assert np.abs(imu.w - w_all).max() <= rpc.max()
@@ -150,7 +161,12 @@ def test_a_real_tape_with_no_range_answer_is_marked_assumed_and_takes_the_given_
     from gravity and said (`assumed`); a given `cfg` or the tape's own answer wins, and the emulated ESP's default is its truth. The lines are the
     12-12 ball run s2-1212-h's own: at the reset ranges they read 0.5 g."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    real = ("8482 16 1312 298 87 -56", "8160 1768 1806 163 -500 -883", "8358 287 1124 373 -19 5", "7526 -1060 1288 329 665 -1509")
+    real = (
+        "8482 16 1312 298 87 -56",
+        "8160 1768 1806 163 -500 -883",
+        "8358 287 1124 373 -19 5",
+        "7526 -1060 1288 329 665 -1509",
+    )
 
     def lines(counts) -> list[dict]:
         return [_aux(10.0 + 0.005 * k, 100 + k, f"imu {counts[k % len(counts)]} 3387 2802793") for k in range(60)]
@@ -173,10 +189,16 @@ def test_a_real_tape_with_no_range_answer_is_marked_assumed_and_takes_the_given_
     assert guess.assumed and not given.assumed and not own.assumed and not emu.assumed and not forced.assumed
     assert np.allclose(guess.f, given.f) and np.allclose(guess.w, given.w) and np.allclose(own.f, given.f)
     assert 0.95 < np.median(np.linalg.norm(guess.f, axis=1)) < 1.1
-    assert np.allclose(given.f, 2 * forced.f) and np.allclose(emu.f, forced.f)  # (the emulated ESP starts at the reset ranges)
+    assert np.allclose(given.f, 2 * forced.f) and np.allclose(
+        emu.f, forced.f
+    )  # (the emulated ESP starts at the reset ranges)
     still = read("real:/dev/x", {}, lines=reset_tape)
     assert still.assumed and np.allclose(np.linalg.norm(still.f, axis=1), 1.0)
     # samples ahead of the first answer are inferred, those after it read at it
     later = [*reset_tape[:5], _aux(10.03, 200, "ok imu accel=4g gyro=500dps dlpf=3"), *wide_tape[6:]]
     both = read("real:/dev/x", {}, lines=later)
-    assert both.assumed and np.allclose(np.linalg.norm(both.f[:5], axis=1), 1.0) and 0.9 < np.linalg.norm(both.f[-1]) < 1.15
+    assert (
+        both.assumed
+        and np.allclose(np.linalg.norm(both.f[:5], axis=1), 1.0)
+        and 0.9 < np.linalg.norm(both.f[-1]) < 1.15
+    )

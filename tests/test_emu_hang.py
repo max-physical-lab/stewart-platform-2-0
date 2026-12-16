@@ -30,7 +30,9 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
         assert s.wait("stopped", 60), s.status()  # (found on at connect, stopped by the host)
         enable_at_rest(s)
         assert s.wait("on", 10), s.status()
-        while s.host.power != "on":  # (the host's tick turns the mode into Hold(measured) on its transition into on: a Follow set before it is overwritten)
+        while (
+            s.host.power != "on"
+        ):  # (the host's tick turns the mode into Hold(measured) on its transition into on: a Follow set before it is overwritten)
             s.clock.sleep(0.01)
         s.clock.sleep(0.1)
         with s.runner.lock:
@@ -39,7 +41,9 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
             qh, _ = h.ik.reach(HOME, h.q)
             last = [HOME.copy()]
 
-            def stream(tau):  # the excitation about where the platform stands (no step at its start), at the real machine's default
+            def stream(
+                tau,
+            ):  # the excitation about where the platform stands (no step at its start), at the real machine's default
                 q, _ = h.ik.reach(
                     excite(tau % 2.5, AMP), qh
                 )  # scale: inside the crank-acceleration cap (×0.6 peaks 10,134 deg/s²: the acceleration guard stopped it)
@@ -68,7 +72,9 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
             np.round(s.host.setpoint, 2).tolist(),
             [(e["kind"], e.get("why") or e.get("action")) for e in s.log.events()[-8:]],
         )
-        assert latency < 1.5, latency  # (FW_FOLLOW_WIN 0.3 s of a still read, the stream's travel in it; the real hang: 668 ms)
+        assert latency < 1.5, (
+            latency
+        )  # (FW_FOLLOW_WIN 0.3 s of a still read, the stream's travel in it; the real hang: 668 ms)
         print(f"emu frozen leg {LEG}: fault after {latency:.3f} s: {st.fault}")
         with s.runner.lock:
             s.host.mode = Hold(s.host.setpoint)

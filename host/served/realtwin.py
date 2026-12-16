@@ -17,11 +17,18 @@ def twin_of(ball: str):
     from ..safety.guard import Safety  # lazy: defers coal/numba/scipy
 
     plant = Plant(ball)
-    safety = Safety(plant.signature, background=True)  # the stream walks and the sliders' ranges in the wall's child (host/served/realwall.py)
+    safety = Safety(
+        plant.signature, background=True
+    )  # the stream walks and the sliders' ranges in the wall's child (host/served/realwall.py)
     try:
         ball_lag(ball)
     except RuntimeError as e:  # the product is missing or stale for these assets (`npm run lag` unfinished): moves do not need it; Balance reads it and is refused with this reason
-        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "ball_lag_not_fitted", f"ball lag not fitted ({e}): Balance is unavailable until it is")
+        jsonlog.event(
+            logging.getLogger(__name__),
+            logging.WARNING,
+            "ball_lag_not_fitted",
+            f"ball lag not fitted ({e}): Balance is unavailable until it is",
+        )
     except BaseException:  # (a file that does not parse: the wall's process is not left to the garbage collector, #398)
         safety.close()
         raise

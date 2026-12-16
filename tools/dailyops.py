@@ -22,7 +22,9 @@ POOL_EXIT_AT = datetime(
 SHORT_RUN_S = 180.0  # "short" tasks: the ones whose queue wait is felt (3 min)
 FELIX = "chenliangyu@100.118.39.104"
 HOUR = 3600
-SAMPLE = re.compile(r'"t": ([0-9.]+), "dt": [0-9.]+, "load": \[([0-9.]+)')  # what the ssh read keeps of each bench line: its time and the 1-minute load
+SAMPLE = re.compile(
+    r'"t": ([0-9.]+), "dt": [0-9.]+, "load": \[([0-9.]+)'
+)  # what the ssh read keeps of each bench line: its time and the 1-minute load
 
 
 def _state() -> Path:
@@ -47,7 +49,13 @@ def _p90(xs: list[float]) -> float:
 def suite_cpu(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
     """The CPU-seconds of the stewart test tasks that ended in the last 24 h (cores held x seconds run), their number, and the slowest."""
     rows = ledger() if rows is None else rows
-    mine = [r for r in rows if "stewart-platform-2-0::" in str(r.get("key", "")) and "test-one.sh" in str(r["key"]) and now - 86400 <= r["at"] <= now]
+    mine = [
+        r
+        for r in rows
+        if "stewart-platform-2-0::" in str(r.get("key", ""))
+        and "test-one.sh" in str(r["key"])
+        and now - 86400 <= r["at"] <= now
+    ]
     if not mine:
         return None
     cpu = [float(r.get("cores") or 0.0) * float(r["run_s"]) for r in mine]
@@ -61,8 +69,16 @@ def suite_cpu(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str,
 
 def short_waits(rows: list[dict[str, Any]], since: float, until: float) -> dict[str, Any]:
     """The queue wait of the tasks of SHORT_RUN_S or less that ended in [since, until)."""
-    w = [float(r["wait_s"]) for r in rows if since <= r["at"] < until and float(r["run_s"]) <= SHORT_RUN_S and r.get("wait_s") is not None]
-    return {"n": len(w), "median_s": round(statistics.median(w), 1) if w else None, "p90_s": round(_p90(w), 1) if w else None}
+    w = [
+        float(r["wait_s"])
+        for r in rows
+        if since <= r["at"] < until and float(r["run_s"]) <= SHORT_RUN_S and r.get("wait_s") is not None
+    ]
+    return {
+        "n": len(w),
+        "median_s": round(statistics.median(w), 1) if w else None,
+        "p90_s": round(_p90(w), 1) if w else None,
+    }
 
 
 def cloud_usd(since: float, until: float) -> float:
@@ -80,7 +96,9 @@ def cloud_usd(since: float, until: float) -> float:
 
 def felix_load(since: float, until: float) -> dict[str, Any] | None:
     """felix's 1-minute load over [since, until): median, p90 and max of the bench log's samples; None when felix cannot be read."""
-    days = sorted({datetime.fromtimestamp(t, UTC).strftime("%Y%m%d") for t in (since, until - 1)})  # (a file is named for the hour or the restart it began at)
+    days = sorted(
+        {datetime.fromtimestamp(t, UTC).strftime("%Y%m%d") for t in (since, until - 1)}
+    )  # (a file is named for the hour or the restart it began at)
     script = (
         "cd ~/.local/state/jobdesk/bench && for f in "
         + " ".join(f"felix-{d}T*" for d in days)
@@ -88,12 +106,24 @@ def felix_load(since: float, until: float) -> dict[str, Any] | None:
     )
     try:
         out = subprocess.run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", FELIX, "sh -c " + shlex.quote(script)], capture_output=True, text=True, timeout=60
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", FELIX, "sh -c " + shlex.quote(script)],
+            capture_output=True,
+            text=True,
+            timeout=60,
         ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return None
     loads = [float(m[2]) for m in SAMPLE.finditer(out) if since <= float(m[1]) < until]
-    return {"n": len(loads), "median": round(statistics.median(loads), 1), "p90": round(_p90(loads), 1), "max": round(max(loads), 1)} if loads else None
+    return (
+        {
+            "n": len(loads),
+            "median": round(statistics.median(loads), 1),
+            "p90": round(_p90(loads), 1),
+            "max": round(max(loads), 1),
+        }
+        if loads
+        else None
+    )
 
 
 def pool_exit(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -104,7 +134,12 @@ def pool_exit(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str,
     return {
         "cut": POOL_EXIT_AT.isoformat(),
         **{
-            k: {"hours": round((b - a) / HOUR, 1), "load1": felix_load(a, b), "short_wait": short_waits(rows, a, b), "cloud_usd": cloud_usd(a, b)}
+            k: {
+                "hours": round((b - a) / HOUR, 1),
+                "load1": felix_load(a, b),
+                "short_wait": short_waits(rows, a, b),
+                "cloud_usd": cloud_usd(a, b),
+            }
             for k, (a, b) in spans.items()
         },
     }
@@ -124,7 +159,9 @@ def by_label(issues: list[dict], since: datetime) -> dict[str, list[int]]:
                 out["open"][n] += 1
     labels = set().union(*out.values())
     return {
-        n: [out["opened"][n], out["closed"][n], out["open"][n]] for n in sorted(labels, key=lambda n: -out["open"][n]) if out["opened"][n] or out["closed"][n]
+        n: [out["opened"][n], out["closed"][n], out["open"][n]]
+        for n in sorted(labels, key=lambda n: -out["open"][n])
+        if out["opened"][n] or out["closed"][n]
     }
 
 
@@ -140,12 +177,22 @@ def render_cpu(d: dict[str, Any] | None, prev: dict[str, Any] | None, delta: Any
 def render_felix(d: dict[str, Any] | None) -> list[str]:
     if d is None:
         return ["  felix out of the jobdesk executor pool: not yet measured"]
-    out = [f"  felix out of the jobdesk executor pool (temporary) since {d['cut'][:16]}Z (before = 24 h up to it, after = since it):"]
+    out = [
+        f"  felix out of the jobdesk executor pool (temporary) since {d['cut'][:16]}Z (before = 24 h up to it, after = since it):"
+    ]
     for k in ("before", "after"):
         x = d[k]
-        ld = "load1 not read" if x["load1"] is None else f"load1 median {x['load1']['median']:g} p90 {x['load1']['p90']:g} max {x['load1']['max']:g}"
+        ld = (
+            "load1 not read"
+            if x["load1"] is None
+            else f"load1 median {x['load1']['median']:g} p90 {x['load1']['p90']:g} max {x['load1']['max']:g}"
+        )
         sw = x["short_wait"]
-        wait = "no short task" if not sw["n"] else f"short-task wait median {sw['median_s']:g} s p90 {sw['p90_s']:g} s (n {sw['n']})"
+        wait = (
+            "no short task"
+            if not sw["n"]
+            else f"short-task wait median {sw['median_s']:g} s p90 {sw['p90_s']:g} s (n {sw['n']})"
+        )
         out.append(f"    {k} ({x['hours']:g} h): {ld}; {wait}; cloud ${x['cloud_usd']:.2f}")
     return out
 
@@ -154,5 +201,6 @@ def render_labels(d: dict[str, list[int]] | None) -> list[str]:
     if not d:
         return ["    issues by label: none opened or closed in 24 h"]
     return [
-        "    issues by label, 24 h (opened/closed/net, open now): " + "; ".join(f"{n} {o}/{c}/{o - c:+d} (open {k})" for n, (o, c, k) in list(d.items())[:10])
+        "    issues by label, 24 h (opened/closed/net, open now): "
+        + "; ".join(f"{n} {o}/{c}/{o - c:+d} (open {k})" for n, (o, c, k) in list(d.items())[:10])
     ]

@@ -51,7 +51,9 @@ def _machine(spec, camera: str):
         problems += [f"stale asset: {ln.strip()} (deploy with --build-assets)" for ln in stale]
         if spec.kind == "real":
             try:
-                machsel.gate(spec, paths.calibration_path(), rig=rig)  # the geometry gate, with the rig the hub runs on (rig None: the rig problem above)
+                machsel.gate(
+                    spec, paths.calibration_path(), rig=rig
+                )  # the geometry gate, with the rig the hub runs on (rig None: the rig problem above)
             except machsel.MachineRefused as e:
                 problems.append(str(e))
             facts["calibration"] = str(paths.calibration_path())

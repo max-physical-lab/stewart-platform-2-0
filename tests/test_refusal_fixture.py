@@ -45,7 +45,9 @@ def test_a_dropped_reboot_refusal_names_its_leg():
 
 @pytest.mark.parametrize("case", COMMITTED, ids=lambda c: json.dumps(c["msg"], sort_keys=True))
 def test_the_ask_is_echoed(case):
-    assert case["refusal"].get("ask") == case["msg"]["ask"], "a refusal echoes the sequence of the ask it answers (stale refusals end nothing)"
+    assert case["refusal"].get("ask") == case["msg"]["ask"], (
+        "a refusal echoes the sequence of the ask it answers (stale refusals end nothing)"
+    )
 
 
 # the page's values are not trusted: a malformed routing key is left out of the refusal, never echoed (the schema would refuse it)

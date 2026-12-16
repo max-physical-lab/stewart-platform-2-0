@@ -28,11 +28,17 @@ START_CALLS = {
     ("host/cranklevel/rigverbs.py", "stream"),
     ("host/calrun/boardrec.py", "run"),
 }
-RECOVER_CALLS = {("host/cranklevel/rigverbs.py", "run")}  # recover.begin is an install: the choke is called right after it
+RECOVER_CALLS = {
+    ("host/cranklevel/rigverbs.py", "run")
+}  # recover.begin is an install: the choke is called right after it
 # the thaw call sites: the choke (the platform's drive and trial installs, each under its own lock) and nothing else
 THAW_CALLS = {("host/served/reallive.py", "drive"), ("host/served/realmodes.py", "install_trial")}
 # the platform's installs go through drive() or the trial install; the crank's through Engine.installed (the one choke)
-PLATFORM_DRIVE_CALLERS = {("host/served/realscripts.py", "start"), ("host/served/realmove.py", "start"), ("host/session/streamverb.py", "_platform")}
+PLATFORM_DRIVE_CALLERS = {
+    ("host/served/realscripts.py", "start"),
+    ("host/served/realmove.py", "start"),
+    ("host/session/streamverb.py", "_platform"),
+}
 
 
 def _calls(rel_path: str, attr_names: set[str]) -> set[tuple[str, str]]:
@@ -53,7 +59,10 @@ def _has_call(rel_path: str, fn_name: str, attr: str) -> bool:
     tree = ast.parse((ROOT / rel_path).read_text(encoding="utf-8"))
     for fn in ast.walk(tree):
         if isinstance(fn, ast.FunctionDef) and fn.name == fn_name:
-            return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == attr for n in ast.walk(fn))
+            return any(
+                isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == attr
+                for n in ast.walk(fn)
+            )
     return False
 
 
@@ -69,7 +78,9 @@ def test_the_recover_install_is_enumerated():
 
 def test_each_crank_install_method_calls_the_choke():
     for name in ("start_run", "start_move", "stream_target"):
-        assert _has_call("host/cranklevel/rigengine.py", name, "installed"), f"Engine.{name} installs without the choke (installed)"
+        assert _has_call("host/cranklevel/rigengine.py", name, "installed"), (
+            f"Engine.{name} installs without the choke (installed)"
+        )
     assert _has_call("host/cranklevel/rigverbs.py", "run", "installed"), "recover's install does not reach the choke"
 
 
@@ -80,7 +91,9 @@ def test_the_platform_thaws_only_at_its_install_points():
 
 def test_the_crank_choke_is_wired_by_the_served_rig():
     src = (ROOT / "host/served/realbuild.py").read_text(encoding="utf-8")
-    assert "crank.on_install = live.stops.thaw_if_no_stop" in src, "the crank rig's install hook is not the Stop admission's thaw"
+    assert "crank.on_install = live.stops.thaw_if_no_stop" in src, (
+        "the crank rig's install hook is not the Stop admission's thaw"
+    )
 
 
 # ---- behaviour: each enumerated install through its real handler and the real Engine ----
@@ -116,7 +129,9 @@ def _stop(live) -> None:
 
 
 def _run_stub(**fields):
-    return SimpleNamespace(live=False, phase="done", over=lambda t: True, scale=1.0, end=lambda *a, **k: None, t0=0.0, want=True, **fields)
+    return SimpleNamespace(
+        live=False, phase="done", over=lambda t: True, scale=1.0, end=lambda *a, **k: None, t0=0.0, want=True, **fields
+    )
 
 
 def test_a_crank_move_thaws_the_freeze(tmp_path):
@@ -184,9 +199,15 @@ DRIVE_STATE_WRITERS = {
     ("host/cranklevel/rigengine.py", "start_run"),
     ("host/cranklevel/rigengine.py", "start_move"),
     ("host/cranklevel/rigengine.py", "stream_target"),
-    ("host/safety/recover.py", "begin"),  # recover's install sets recovering; installed() follows it in rigverbs.run (the choke)
+    (
+        "host/safety/recover.py",
+        "begin",
+    ),  # recover's install sets recovering; installed() follows it in rigverbs.run (the choke)
     ("host/safety/recover.py", "step"),  # the climb sets recovering
-    ("host/calrun/calwrites.py", "_publish_trim"),  # a calibration trim's ramp install (#230: staged in trim, published under eng.lock after the Stop check)
+    (
+        "host/calrun/calwrites.py",
+        "_publish_trim",
+    ),  # a calibration trim's ramp install (#230: staged in trim, published under eng.lock after the Stop check)
 }
 
 
@@ -197,7 +218,9 @@ def _declared(name: str) -> tuple[str, ...]:
     for node in engine.body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
             assert isinstance(node.value, ast.Tuple), f"Engine.{name} is not a literal tuple"
-            return tuple(str(e.value) for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str))
+            return tuple(
+                str(e.value) for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)
+            )
     raise AssertionError(f"Engine declares no {name}")
 
 
@@ -222,7 +245,12 @@ def _value_writes(node: ast.AST) -> set[str]:
     if isinstance(node, ast.AnnAssign):
         return {t.attr for t in _assigned_attrs(node) if node.value is not None and not _is_none(node.value)}
     if isinstance(node, ast.Assign):
-        return {t.attr for tgt in node.targets for t, v in _target_values(tgt, node.value) if isinstance(t, ast.Attribute) and not _is_none(v)}
+        return {
+            t.attr
+            for tgt in node.targets
+            for t, v in _target_values(tgt, node.value)
+            if isinstance(t, ast.Attribute) and not _is_none(v)
+        }
     return {t.attr for t in _assigned_attrs(node)}
 
 
@@ -252,18 +280,32 @@ def test_every_engine_attribute_and_engine_write_is_declared():
     declared = set(drive) | set(non)
     owned = {
         t.attr
-        for t in (a for n in ast.walk(ast.parse((ROOT / "host/cranklevel/rigengine.py").read_text(encoding="utf-8"))) for a in _assigned_attrs(n))
+        for t in (
+            a
+            for n in ast.walk(ast.parse((ROOT / "host/cranklevel/rigengine.py").read_text(encoding="utf-8")))
+            for a in _assigned_attrs(n)
+        )
         if isinstance(t.value, ast.Name) and t.value.id == "self"
     }
-    written = {t.attr for tree in _host_trees().values() for n in ast.walk(tree) for t in _assigned_attrs(n) if _is_engine_base(t.value)}
+    written = {
+        t.attr
+        for tree in _host_trees().values()
+        for n in ast.walk(tree)
+        for t in _assigned_attrs(n)
+        if _is_engine_base(t.value)
+    }
     undeclared = sorted((owned | written) - declared)
-    assert not undeclared, f"Engine attributes not declared as drive or non-drive state (declare them in Engine): {undeclared}"
+    assert not undeclared, (
+        f"Engine attributes not declared as drive or non-drive state (declare them in Engine): {undeclared}"
+    )
 
 
 def test_the_drive_state_is_written_only_by_the_enumerated_installs():
     """#177: a write of a value to a declared drive-state attribute, anywhere under host/, is an install: it is listed here."""
     drive = set(_declared("DRIVE_STATE"))
-    assert {"run", "ramp_deg", "stream_rad", "recovering"} <= drive, f"the declared drive state lost a field: {sorted(drive)}"
+    assert {"run", "ramp_deg", "stream_rad", "recovering"} <= drive, (
+        f"the declared drive state lost a field: {sorted(drive)}"
+    )
     writers = {
         (str(p.relative_to(ROOT)), fn.name)
         for p, tree in _host_trees().items()

@@ -64,11 +64,9 @@ default-groups = ["dev", "bench"]
 [tool.ruff]
 target-version = "py313"
 # ruff format: the push gate checks the whole repo (tools/lint.sh; swept once 2026-12-07, #158).
-# ADR-0017: tools/complexity_gate.py counts AST statements (50 statements), not physical lines, so skip-magic-trailing-comma
-# and 200-column horizontal packing are no longer needed. With magic trailing commas re-enabled on this branch's 41 touched
-# .py files, line-length=120 pushes 6 near-500-line modules over test_repo_rules's 500-line cap (and 140 pushes 4 over),
-# while line-length=160 keeps 0 files over 500 (also near the original #158 inflection point).
-line-length = 160
+# ADR-0017 (updated 2026-12-16): tools/complexity_gate.py counts AST statements (50 statements), and test_repo_rules.py
+# uses an advisory AST statement warning instead of a 500-physical-line hard cap, so line-length=120 is used.
+line-length = 120
 extend-exclude = [".claude", "firmware", "web", "node_modules", "typings", "docs/process/449-run-latency.raw"]  # a dated probe run as it ran (raw record, not product code)
 
 [tool.ruff.lint]

@@ -103,11 +103,18 @@ def test_a_mode_idle_makes_the_starts_before_it_moot_and_not_a_power_action():
     assert w.refusal(after, POLICY) == ""
 
 
-@pytest.mark.parametrize("ending, why", [({"type": "mode", "mode": "idle"}, "mode idle"), ({"type": "power", "action": "release"}, "release")])
-def test_an_ending_command_cancels_the_certification_under_way_and_the_start_behind_it_is_refused(ending, why, monkeypatch):
+@pytest.mark.parametrize(
+    "ending, why",
+    [({"type": "mode", "mode": "idle"}, "mode idle"), ({"type": "power", "action": "release"}, "release")],
+)
+def test_an_ending_command_cancels_the_certification_under_way_and_the_start_behind_it_is_refused(
+    ending, why, monkeypatch
+):
     """A move certifying (up to 120 s) when `mode idle` or a Release comes: the Watch is cancelled with the command's words, the start's `ask` refuses with them,
     and the move queued behind is not run."""
-    monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)  # (the session's own gates are other tests')
+    monkeypatch.setattr(
+        reallive.realcmd, "admit", lambda live, msg, page: True
+    )  # (the session's own gates are other tests')
     said: list = []
     ran: list[dict] = []
     live = double_live(said.append, body={"run_command": lambda self, page, msg, epoch=None: ran.append(msg)})
@@ -122,7 +129,10 @@ def test_an_ending_command_cancels_the_certification_under_way_and_the_start_beh
     live.run_queued()
     assert ran == [ending], (ran, said)
     refused = [m["message"] for m in said if isinstance(m, dict) and m.get("type") == "refused"]
-    then = {"mode idle": "superseded by mode idle: not run", "release": "dropped: a Release came after it"}  # (urgent: the inbox drops it)
+    then = {
+        "mode idle": "superseded by mode idle: not run",
+        "release": "dropped: a Release came after it",
+    }  # (urgent: the inbox drops it)
     assert refused == [then[why]], said
     done = Call()
     done.set_result(1)

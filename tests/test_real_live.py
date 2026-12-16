@@ -56,9 +56,13 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     hello = json.loads(json.dumps(live.hello()))
     assert wire.check(hello, frame, robotjson.robot_of(live.rig)) == []
     assert (
-        {"balls", "kind", "kMax", "disturb"} <= set(hello["sim"]) and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == list(modereg.MODES)
+        {"balls", "kind", "kMax", "disturb"} <= set(hello["sim"])
+        and hello["machine"] == "emu"
+        and [m["name"] for m in hello["modes"]] == list(modereg.MODES)
     )
-    assert {n for n, m in hello["readiness"]["modes"].items() if m["ok"]} == set(modegate.RUNS) and frame["mode"] == "idle"
+    assert {n for n, m in hello["readiness"]["modes"].items() if m["ok"]} == set(modegate.RUNS) and frame[
+        "mode"
+    ] == "idle"
     q = np.asarray(frame["q"], float)  # the joint vector the pages draw: 6 legs × 6, solved on the host at base.pose
     assert q.shape == (36,) and np.isfinite(q).all() and "joints" not in frame["host"] and "drawn" not in frame["host"]
     assert len(frame["host"]["pose"]) == 6 and np.isfinite(frame["host"]["pose"]).all() and frame["driver"] is None
@@ -85,13 +89,19 @@ def test_the_gate_never_parks_the_host(session):
 
 def test_first_command_takes_a_free_lease_and_another_page_is_refused(session):
     live, out, lease = session
-    assert live.command({"type": "power", "action": "enable"}, 7) is True  # nobody holds the lease: taken (host/session/leasing.py rule 1)
+    assert (
+        live.command({"type": "power", "action": "enable"}, 7) is True
+    )  # nobody holds the lease: taken (host/session/leasing.py rule 1)
     lease.take(7, {"type": "power", "action": "enable"})  # what the hub does with a command the session took
     assert live.command({"type": "mode", "mode": "idle"}, 8) is False
     r = _wait(out, lambda m: m.get("type") == "refused" and m.get("to") == 8)
     assert r["re"] == "mode" and "page #7" in r["message"]
-    assert live.command({"type": "power", "action": "stop"}, 8) is True and live.command({"type": "stopScript"}, 8) is True
-    assert leasing.driver(live) == 7 and live.command({"type": "claim"}, 7) is True  # a claim is taken (bool: the hub's contract; admit says "claimed")
+    assert (
+        live.command({"type": "power", "action": "stop"}, 8) is True and live.command({"type": "stopScript"}, 8) is True
+    )
+    assert (
+        leasing.driver(live) == 7 and live.command({"type": "claim"}, 7) is True
+    )  # a claim is taken (bool: the hub's contract; admit says "claimed")
     lease.leave(7)
 
 
@@ -126,6 +136,9 @@ def test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes
         assert r["re"] == re and why in r["message"], (msg, r)
     n = len(out)
     assert live.command({"type": "stopScript"}, 7) is True  # nothing running: refused when it runs
-    assert "no script" in _wait(out, lambda m: m.get("type") == "refused" and m.get("re") == "stopScript", since=n)["message"]
+    assert (
+        "no script"
+        in _wait(out, lambda m: m.get("type") == "refused" and m.get("re") == "stopScript", since=n)["message"]
+    )
     assert live.thread.is_alive() and live.session.runner.ticks > 0
     lease.leave(7)

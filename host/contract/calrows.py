@@ -6,7 +6,10 @@ from __future__ import annotations
 from host.base.currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
 from host.contract.verbs import BOTH, CRANK, Verb, args
 
-LENS_SECONDS = (1, 600)  # s: a hand-held lens recording's length (calrun.lens.record; the page and the host read it from hello.verbs)
+LENS_SECONDS = (
+    1,
+    600,
+)  # s: a hand-held lens recording's length (calrun.lens.record; the page and the host read it from hello.verbs)
 LENS_SECONDS_DEFAULT = 120
 
 CAL_ROWS: tuple[Verb, ...] = (
@@ -47,7 +50,15 @@ CAL_ROWS: tuple[Verb, ...] = (
         cli="cal diff A B",
         summary="what changed from rev A to rev B: {from, to, changed: {key: {from, to}}}; `cal history` already tells the short values, and `cal history --key K` one key's",
     ),
-    Verb("cal", "job", rigs=BOTH, lease="free", observe=True, cli="cal job", summary="the current calibration job: its state and progress"),
+    Verb(
+        "cal",
+        "job",
+        rigs=BOTH,
+        lease="free",
+        observe=True,
+        cli="cal job",
+        summary="the current calibration job: its state and progress",
+    ),
     Verb(
         "cal",
         "wiring",
@@ -252,7 +263,9 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         power="off-or-stopped",
         widget="cal-zero-apply-<source>",
-        args=args("source:enum(host.calrun.calwrites:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"),
+        args=args(
+            "source:enum(host.calrun.calwrites:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"
+        ),
         cli="cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction|--no-keep-fraction]",
         summary="make legs read the given theta (host/calrun/rezero.py: the only re-zero)",
     ),

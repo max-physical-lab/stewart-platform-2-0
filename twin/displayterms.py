@@ -19,7 +19,9 @@ from source import provenance
 VERSION = 1  # the bake's output: its vertices, indices and normals layout (twin/display.mjs)
 ERROR = 0.003  # relative to each part's own extent (0.07 mm on a 22 mm bearing): the one number of the pages' draw bound (#474)
 SIMPLIFIER = "meshoptimizer@1.3.0"  # the library both the bake (node_modules) and the page's CDN load; test_display_glb pins package.json to it
-SIMPLIFY_JS = Path(hwc.__file__).parent / "web" / "shared" / "simplify.js"  # the pinned hw-console's simplifier, read where the bake reads it
+SIMPLIFY_JS = (
+    Path(hwc.__file__).parent / "web" / "shared" / "simplify.js"
+)  # the pinned hw-console's simplifier, read where the bake reads it
 
 
 def display_terms() -> dict:

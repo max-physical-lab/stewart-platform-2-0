@@ -35,7 +35,9 @@ def test_the_real_budget_is_derived_from_the_firmware_silence_and_the_worst_gap(
     """R38: the G474 holds safe after 250 ms of host silence. The budget is half of what the worst loop gap (74.8 ms) leaves of it, down to 10 ms."""
     assert REAL_WRITE_TIMEOUT == pytest.approx(0.08)
     assert REAL_WRITE_TIMEOUT == math.floor((0.250 - 0.0748) / 2 * 100) / 100
-    assert WRITE_TIMEOUT < REAL_WRITE_TIMEOUT < 0.250 - 0.0748  # more than the 5 ms of the old value, and well inside the silence budget
+    assert (
+        WRITE_TIMEOUT < REAL_WRITE_TIMEOUT < 0.250 - 0.0748
+    )  # more than the 5 ms of the old value, and well inside the silence budget
 
 
 def test_the_old_constant_keeps_its_meaning_for_everything_else():
@@ -62,7 +64,9 @@ def test_a_stall_past_the_budget_is_a_dead_link():
     core = _core(pipe)
     with pytest.raises(LinkClosed):
         core.write(wire.Target(1.0, np.zeros(6)))
-    assert core.stats["write_stall_n"] == 0 and "write_stall" not in _kinds(core)  # a write that failed is a fault, not a counted stall
+    assert core.stats["write_stall_n"] == 0 and "write_stall" not in _kinds(
+        core
+    )  # a write that failed is a fault, not a counted stall
 
 
 def test_a_write_under_the_old_five_ms_is_not_counted():

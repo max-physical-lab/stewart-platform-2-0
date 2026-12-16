@@ -38,12 +38,17 @@ def test_a_ball_that_decays_to_the_target_settles_when_the_log_says_and_ends_at_
 
 
 def test_a_step_that_overshoots_by_twelve_is_twelve_and_leaves_the_band_once():
-    path = lambda t: (float(np.interp(t, [0, 2, 3, 5, 20], [0, 0, 72, 60, 60])), 0.0)  # (to 72 at 3 s, back to the target 60 at 5 s)
+    path = lambda t: (
+        float(np.interp(t, [0, 2, 3, 5, 20], [0, 0, 72, 60, 60])),
+        0.0,
+    )  # (to 72 at 3 s, back to the target 60 at 5 s)
     rec = measure(make(path, marks=[(2.0, 60.0, 0.0)]))
     first, second = steps_of(rec)
     assert "settle_s" not in first  # (the ball sat at the target: no step)
     assert second["overshoot_mm"] == pytest.approx(12.0, abs=0.1)
-    assert second["reach_s"] == pytest.approx(50 / 72, abs=0.03) and second["settle_s"] == pytest.approx(4 / 3, abs=0.03)
+    assert second["reach_s"] == pytest.approx(50 / 72, abs=0.03) and second["settle_s"] == pytest.approx(
+        4 / 3, abs=0.03
+    )
     assert second["exits"] == 1 and second["final_mm"] == pytest.approx(0.0, abs=0.01)
 
 
@@ -111,9 +116,16 @@ def test_quantiles_have_no_nan_with_an_inf_and_the_worst_is_inf():
 
 
 def rec_of(settles, variant="a", ball=None, source="sim"):
-    steps = [{"seen": True, "secs": 5.0, "hold_s": 3.0, "slips": 0, "final_mm": 1.0, "settle_s": s, "overshoot_mm": 0.0} for s in settles]
+    steps = [
+        {"seen": True, "secs": 5.0, "hold_s": 3.0, "slips": 0, "final_mm": 1.0, "settle_s": s, "overshoot_mm": 0.0}
+        for s in settles
+    ]
     return {
-        "meta": {"variant": variant, "source": source, "ball": ball or {"radius_mm": 33.5, "roll_mm_s2": 110, "breakaway_deg": 3.9}},
+        "meta": {
+            "variant": variant,
+            "source": source,
+            "ball": ball or {"radius_mm": 33.5, "roll_mm_s2": 110, "breakaway_deg": 3.9},
+        },
         "tracking_lost": False,
         "steps": steps,
         "pushes": [],
@@ -131,7 +143,9 @@ def test_balls_are_never_pooled_and_a_group_is_the_identified_ball():
     card = build([a, b])
     assert set(card) == {ball_group(a["meta"]), ball_group(b["meta"])} and len(card) == 2
     assert ball_group({"group": "rand"}) == "rand" and ball_group({}) == "?"
-    assert stratum({"ball": {"breakaway_deg": 2.0}}) != stratum({"ball": {"breakaway_deg": 5.0}}) and stratum({}) is None
+    assert (
+        stratum({"ball": {"breakaway_deg": 2.0}}) != stratum({"ball": {"breakaway_deg": 5.0}}) and stratum({}) is None
+    )
 
 
 def cell(**vals):
@@ -139,12 +153,18 @@ def cell(**vals):
 
 
 def test_a_variant_better_on_one_axis_and_worse_on_another_is_on_the_front_with_the_other():
-    cells = {"a": cell(final_mm_p50=(2.0, 0.2), slips_per_min=(5.0, 0.5)), "b": cell(final_mm_p50=(4.0, 0.2), slips_per_min=(1.0, 0.5))}
+    cells = {
+        "a": cell(final_mm_p50=(2.0, 0.2), slips_per_min=(5.0, 0.5)),
+        "b": cell(final_mm_p50=(4.0, 0.2), slips_per_min=(1.0, 0.5)),
+    }
     assert front(cells)["front"] == ["a", "b"]
 
 
 def test_a_variant_clearly_worse_everywhere_is_beaten_and_says_by_whom_and_on_what():
-    cells = {"a": cell(final_mm_p50=(2.0, 0.2), slips_per_min=(1.0, 0.5)), "c": cell(final_mm_p50=(4.0, 0.2), slips_per_min=(5.0, 0.5))}
+    cells = {
+        "a": cell(final_mm_p50=(2.0, 0.2), slips_per_min=(1.0, 0.5)),
+        "c": cell(final_mm_p50=(4.0, 0.2), slips_per_min=(5.0, 0.5)),
+    }
     f = front(cells)
     assert f["front"] == ["a"] and f["beaten_by"] == {"c": {"a": ["final_mm_p50", "slips_per_min"]}}
 
@@ -163,14 +183,22 @@ def test_an_inf_never_beats_a_finite_value_and_two_infs_tie():
 
 
 def test_the_gap_is_the_real_value_over_the_sim_value_per_variant_on_both_machines_only():
-    card = build([rec_of([1.0, 1.0], source="sim"), rec_of([2.0, 2.0], source="real"), rec_of([1.0], variant="only-sim", source="sim")])
+    card = build(
+        [
+            rec_of([1.0, 1.0], source="sim"),
+            rec_of([2.0, 2.0], source="real"),
+            rec_of([1.0], variant="only-sim", source="sim"),
+        ]
+    )
     (group,) = card
     g = gap(card[group])
     assert list(g) == ["a"] and g["a"]["settle_s_p50"]["ratio"] == 2.0
 
 
 def test_the_report_prints_every_axis_it_has_and_the_front():
-    text = report(build([rec_of([1.0, 1.0], variant="a") for _ in range(3)] + [rec_of([5.0, 5.0], variant="b") for _ in range(3)]))
+    text = report(
+        build([rec_of([1.0, 1.0], variant="a") for _ in range(3)] + [rec_of([5.0, 5.0], variant="b") for _ in range(3)])
+    )
     assert "Pareto front" in text and "settle_s_p50" in text and "b is beaten by a" in text
 
 
@@ -185,12 +213,17 @@ def test_a_trial_survives_its_json_and_scores_the_same():
     a, b = measure(tr), measure(again)
     assert a["meta"] == b["meta"] and a["pushes"] == b["pushes"]
     for x, y in zip(a["steps"], b["steps"], strict=True):
-        assert {k: v for k, v in x.items() if k != "jitter_dps"} == pytest.approx({k: v for k, v in y.items() if k != "jitter_dps"}, abs=0.02)
+        assert {k: v for k, v in x.items() if k != "jitter_dps"} == pytest.approx(
+            {k: v for k, v in y.items() if k != "jitter_dps"}, abs=0.02
+        )
         assert x["jitter_dps"] == pytest.approx(y["jitter_dps"], rel=0.01)
 
 
 def test_a_difference_under_the_axis_resolution_is_a_tie_and_an_axis_with_no_interval_makes_no_claim():
-    a, b = cell(near_cap_pct=(0.0, 0.0)), cell(near_cap_pct=(0.4, 0.0))  # (0.4 percentage points: under the 1 % the share is read at)
+    a, b = (
+        cell(near_cap_pct=(0.0, 0.0)),
+        cell(near_cap_pct=(0.4, 0.0)),
+    )  # (0.4 percentage points: under the 1 % the share is read at)
     assert beats(a, b, (BY_NAME["near_cap_pct"],)) == [] and beats(b, a, (BY_NAME["near_cap_pct"],)) == []
     few = {"trials": 2, "steps": 8, "axes": {"push_back_s_p90": {"value": 0.2, "lo": None, "hi": None}}}
     many = {"trials": 8, "steps": 40, "axes": {"push_back_s_p90": {"value": 9.0, "lo": None, "hi": None}}}
@@ -215,7 +248,10 @@ def test_a_hole_in_the_sightings_is_the_dropout_gap_and_is_no_tracking_loss():
 def swap_trial(first_seen=1.3, start=60.0, rate=1.0, **meta):
     """A trial on a new ball: unseen until `first_seen`, then at `start` mm from the target and decaying with `rate` per s."""
     gone = float("nan")
-    return make(lambda t: (gone, gone) if t < first_seen else (start * math.exp(-rate * (t - first_seen)), 0.0), meta={"swap": True, **meta})
+    return make(
+        lambda t: (gone, gone) if t < first_seen else (start * math.exp(-rate * (t - first_seen)), 0.0),
+        meta={"swap": True, **meta},
+    )
 
 
 def test_a_trial_on_a_new_ball_is_caught_when_first_seen_and_arrives_when_it_stays_inside_the_band():
@@ -231,7 +267,9 @@ def test_a_trial_that_is_not_on_a_new_ball_has_no_swap_row_and_a_ball_never_insi
 
 
 def test_a_ball_close_to_the_target_still_has_an_arrival_time_below_the_step_minimum():
-    (row,) = measure(swap_trial(start=8.0, first_seen=0.5))["swap"]  # (under STEP_MIN_MM: step_score scores no step, the arrival is still known)
+    (row,) = measure(swap_trial(start=8.0, first_seen=0.5))[
+        "swap"
+    ]  # (under STEP_MIN_MM: step_score scores no step, the arrival is still known)
     assert row["arrive_s"] == pytest.approx(0.5, abs=0.02)
 
 
@@ -261,7 +299,9 @@ def test_swaps_are_marked_where_the_read_radius_changes_in_the_order_run():
 
 def test_the_step_axes_read_only_the_trials_that_kept_the_ball_and_the_loss_is_its_own_axis():
     kept = measure(make(lambda t: (50.0 * math.exp(-t), 0.0)))
-    lost = measure(make(lambda t: (50.0 * math.exp(-t), 0.0) if t < 10 else (500.0, 0.0)))  # (the ball is off the plate at the end)
+    lost = measure(
+        make(lambda t: (50.0 * math.exp(-t), 0.0) if t < 10 else (500.0, 0.0))
+    )  # (the ball is off the plate at the end)
     assert lost["tracking_lost"] and not kept["tracking_lost"]
     assert BY_NAME["hold_mm_p50"].value([lost]) is None and BY_NAME["slips_per_min"].value([lost]) is None
     assert BY_NAME["hold_mm_p50"].value([lost, kept]) == BY_NAME["hold_mm_p50"].value([kept])
@@ -272,7 +312,10 @@ def test_report_group_pools_records_of_different_balls(tmp_path):
     from bench.card.__main__ import main
 
     rows = tmp_path / "rows.jsonl"
-    recs = [{**measure(make(lambda t: (50.0 * math.exp(-t), 0.0), meta={"variant": "v", "ball": {"radius_mm": r}})), "n": r} for r in (22, 30, 34)]
+    recs = [
+        {**measure(make(lambda t: (50.0 * math.exp(-t), 0.0), meta={"variant": "v", "ball": {"radius_mm": r}})), "n": r}
+        for r in (22, 30, 34)
+    ]
     rows.write_text("\n".join(json.dumps(x) for x in recs) + "\n")
     out = tmp_path / "card.json"
     main(["report", str(rows), "--group", "rand", "-o", str(out)])
@@ -288,8 +331,12 @@ def lcell(lost, w=0.05, **vals):
 def test_a_variant_that_loses_the_ball_clearly_more_often_cannot_win_on_the_axes_of_the_trials_that_kept_it():
     safe = lcell(0.0, final_mm_p50=(4.0, 0.2), pass_rate=(0.9, 0.05))
     risky = lcell(0.55, final_mm_p50=(2.0, 0.2), pass_rate=(0.45, 0.05))
-    assert beats(risky, safe, tuple(BY_NAME[n] for n in ("final_mm_p50",))) == []  # (its 2 mm is of the trials it kept: not a win)
-    assert beats(safe, risky, tuple(BY_NAME[n] for n in ("final_mm_p50",))) == []  # (and the safe one is not made worse by it)
+    assert (
+        beats(risky, safe, tuple(BY_NAME[n] for n in ("final_mm_p50",))) == []
+    )  # (its 2 mm is of the trials it kept: not a win)
+    assert (
+        beats(safe, risky, tuple(BY_NAME[n] for n in ("final_mm_p50",))) == []
+    )  # (and the safe one is not made worse by it)
     f = front({"safe": safe, "risky": risky})
     assert f["front"] == ["safe"] and "risky" in f["beaten_by"]
     assert censored({"safe": safe, "risky": risky}) == {"risky"}
@@ -303,12 +350,21 @@ def test_a_loss_rate_inside_the_interval_censors_nothing():
 
 def test_an_a_a_pair_that_separates_marks_the_session_invalid_and_a_pair_that_does_not_is_valid():
     base = {"final_mm_p50": (2.0, 0.2), "slips_per_min": (1.0, 0.3)}
-    ok = {"A": {**cell(**base), "ctl": "rest=8"}, "A'": {**cell(final_mm_p50=(2.1, 0.2), slips_per_min=(1.1, 0.3)), "ctl": "rest=8"}}
+    ok = {
+        "A": {**cell(**base), "ctl": "rest=8"},
+        "A'": {**cell(final_mm_p50=(2.1, 0.2), slips_per_min=(1.1, 0.3)), "ctl": "rest=8"},
+    }
     assert aa_check(ok) == {"pairs": [{"a": "A", "b": "A'", "separated": []}], "valid": True}
-    bad = {"A": {**cell(**base), "ctl": "rest=8"}, "A'": {**cell(final_mm_p50=(5.0, 0.2), slips_per_min=(1.1, 0.3)), "ctl": "rest=8"}, "B": cell(**base)}
+    bad = {
+        "A": {**cell(**base), "ctl": "rest=8"},
+        "A'": {**cell(final_mm_p50=(5.0, 0.2), slips_per_min=(1.1, 0.3)), "ctl": "rest=8"},
+        "B": cell(**base),
+    }
     got = aa_check(bad)
     assert got["valid"] is False and got["pairs"] == [{"a": "A", "b": "A'", "separated": ["final_mm_p50"]}]
-    assert aa_check({"x": cell(**base), "y": cell(**base)})["valid"] is None  # (no ctl, no declared pair: nothing to check)
+    assert (
+        aa_check({"x": cell(**base), "y": cell(**base)})["valid"] is None
+    )  # (no ctl, no declared pair: nothing to check)
     assert aa_check({"x": cell(**base), "y": cell(**base)}, [("x", "y")])["valid"] is True
     text = report({"g": {"real": bad}})
     assert "A/A FAILED" in text and "INVALID" in text
@@ -326,7 +382,9 @@ def test_trials_needed_scales_with_the_square_of_the_spread_over_the_difference_
     n = trials_needed(1.0, 8, 1.0, 0.5)  # (half-width 1 over 8 trials, tell a difference of 1)
     assert n == math.ceil(8 * ((1.0 / Z95) * (Z95 + 0.8416 * math.sqrt(2)) / 1.0) ** 2)
     half = trials_needed(1.0, 8, 2.0, 0.5)
-    assert n is not None and half is not None and half <= math.ceil(n / 4) + 1 and trials_needed(1.0, 8, 0.5, 0.5) is None
+    assert (
+        n is not None and half is not None and half <= math.ceil(n / 4) + 1 and trials_needed(1.0, 8, 0.5, 0.5) is None
+    )
     assert trials_needed(math.inf, 8, 1.0, 0.0) is None and trials_needed(0.01, 8, 1.0, 0.0) == 3
 
 

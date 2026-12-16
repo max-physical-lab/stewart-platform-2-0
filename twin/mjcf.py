@@ -96,7 +96,9 @@ def inertial(body: dict, catalog: dict) -> dict:
     them: the gearbox output wheel and its inserts ride the crank and count.
     The rest of the drive (rotor, pulleys, belts) is not a body here: the
     plant reflects it onto the crank joint (hw/params.py)."""
-    items = [(*solid_props(p.solid.wrapped), density(catalog["parts"][p.id]["finish"]), rel) for p, _, rel in body["solids"]]
+    items = [
+        (*solid_props(p.solid.wrapped), density(catalog["parts"][p.id]["finish"]), rel) for p, _, rel in body["solids"]
+    ]
     return combine(items)
 
 
@@ -152,7 +154,16 @@ def _inertial(el, props: dict) -> None:
 def _geoms(el, body: str, meshes: dict) -> None:
     for name, (b, rel, rgba, _) in meshes.items():
         if b == body:
-            _el(el, "geom", type="mesh", mesh=name, pos=fmt_vec(rel[1]), quat=_quat(rel[0]), rgba=rgba, **{"class": "visual"})
+            _el(
+                el,
+                "geom",
+                type="mesh",
+                mesh=name,
+                pos=fmt_vec(rel[1]),
+                quat=_quat(rel[0]),
+                rgba=rgba,
+                **{"class": "visual"},
+            )
 
 
 def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
@@ -176,7 +187,14 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     world = _el(root, "worldbody")
     _el(world, "light", pos="0 0 1.5", dir="0 0 -1", directional="true")
     cam = rig["camera"]
-    _el(world, "camera", name="eye", pos=fmt_vec(cam["position"]), xyaxes=fmt_vec([*cam["right"], *cam["up"]], 1), fovy=f"{cam['fov_v_deg']:.9g}")
+    _el(
+        world,
+        "camera",
+        name="eye",
+        pos=fmt_vec(cam["position"]),
+        xyaxes=fmt_vec([*cam["right"], *cam["up"]], 1),
+        fovy=f"{cam['fov_v_deg']:.9g}",
+    )
     _geoms(world, "world", meshes)
     proxies.geoms(world, "world", px)
     eq, act = _el(root, "equality"), _el(root, "actuator")

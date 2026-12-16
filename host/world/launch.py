@@ -85,7 +85,9 @@ def _guess(mode, value, d, dz, high):
     return np.array([d / (math.cos(th) * math.sqrt(2 * lift / G))])
 
 
-def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float = 0.0, high: bool = False, v_max: float = 80.0) -> tuple[np.ndarray, float]:
+def solve(
+    H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float = 0.0, high: bool = False, v_max: float = 80.0
+) -> tuple[np.ndarray, float]:
     """(v0 (3,) m/s, miss m) of the launch from the hand H (3,) to the aim T (3,), both m;
     `azimuth` (rad) sets the plane when H is above T; no faster than v_max. Raises ValueError where
     no launch does. The launch returned is the best one flown (its miss measured, not predicted)."""
@@ -104,9 +106,11 @@ def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float =
         dz_apex = value
     u0 = _guess(mode, value, d, dz, high)
     if u0 is None:
-        what = {"apex": "the apex must be above the hand and the aim", "speed": "out of reach at this speed", "elevation": "out of reach at this elevation"}[
-            mode
-        ]
+        what = {
+            "apex": "the apex must be above the hand and the aim",
+            "speed": "out of reach at this speed",
+            "elevation": "out of reach at this elevation",
+        }[mode]
         raise ValueError(f"throw: {what}")
 
     def unpack(u):

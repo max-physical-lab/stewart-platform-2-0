@@ -76,7 +76,9 @@ class ScriptRun:
         """A script about its home: `script` is given by the real path (a routine's), else the sim's scenarios look `name` up."""
         self.name, self.script, self.home, self.t0 = name, SCENARIOS[name] if script is None else script, home_plan, t0
         self.progress = Progress(self.script.duration)
-        self.progress.last = t0 + home_plan.T  # the script clock starts where the way home ends, not at the first tick that asks for it
+        self.progress.last = (
+            t0 + home_plan.T
+        )  # the script clock starts where the way home ends, not at the first tick that asks for it
         self._init_crank(None, 0.0, 0)
 
     @classmethod
@@ -94,7 +96,11 @@ class ScriptRun:
         return run
 
     def _init_crank(self, start, dur: float, n: int) -> None:
-        self.start, self.dur, self.n = start, dur, n  # n: the run's number in its daemon's life (a client tells a new run's report from the last one's)
+        self.start, self.dur, self.n = (
+            start,
+            dur,
+            n,
+        )  # n: the run's number in its daemon's life (a client tells a new run's report from the last one's)
         self.phase, self.why = "arming", ""
         self.th0 = np.zeros(6)
         self.file: str | None = None
@@ -102,7 +108,9 @@ class ScriptRun:
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
         self._w: tape.RunWriter | None = None  # open while the run records
         self._closed_w: tape.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
-        self.tape_error = ""  # the run's file stopped being written (the writer's error): the run goes on, the record is not whole
+        self.tape_error = (
+            ""  # the run's file stopped being written (the writer's error): the run goes on, the record is not whole
+        )
 
     # ---- the platform's: the way home, then the script about it (host/served/realscripts.py, host/session/scriptverb.py)
     def elapsed(self, t: float) -> float:
@@ -119,7 +127,12 @@ class ScriptRun:
 
     def state(self, t: float) -> dict:
         """The frame's `script` (name, s into the script, its length, and the script's own label: "Routine wave" says which saved routine `routine` is)."""
-        return {"name": self.name, "elapsed": round(self.elapsed(t), 3), "T": self.script.duration, "label": self.script.label}
+        return {
+            "name": self.name,
+            "elapsed": round(self.elapsed(t), 3),
+            "T": self.script.duration,
+            "label": self.script.label,
+        }
 
     # ---- the crank-level rig's: its clock, phase and tape file (host/cranklevel/rigengine.py)
     @property
@@ -150,7 +163,19 @@ class ScriptRun:
     def recording(self) -> bool:
         return self._w is not None
 
-    def begin(self, now: float, th0: np.ndarray, directory: str, *, machine: str, scale: float, hz: float, fw=None, cfg=None, **header) -> None:
+    def begin(
+        self,
+        now: float,
+        th0: np.ndarray,
+        directory: str,
+        *,
+        machine: str,
+        scale: float,
+        hz: float,
+        fw=None,
+        cfg=None,
+        **header,
+    ) -> None:
         """The first 'on' tick: the starting pose is what the legs were holding; the file opens and its header (tape.header: the one
         builder of the provenance) says what was asked. `directory` is the tapes dir (the daemon's --runs; paths.tapes_dir() by default)."""
         st = self.start
@@ -161,7 +186,9 @@ class ScriptRun:
         self.progress.last = now
         self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"), on_error=self._tape_failed)
         self.file = self._w.path
-        extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
+        extra = (
+            {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
+        )
         if st.replay_of is not None:
             extra["replay_of"] = st.replay_of
         self._w.line(
@@ -198,7 +225,12 @@ class ScriptRun:
             k = int(x)
             th = st.traj[k] + (st.traj[k + 1] - st.traj[k]) * (x - k)
         else:
-            th = self.th0 + (st.to - self.th0) * (1 - np.cos((1 if st.mode == "arrive" else 2) * np.pi * self.prog / self.dur)) / 2
+            th = (
+                self.th0
+                + (st.to - self.th0)
+                * (1 - np.cos((1 if st.mode == "arrive" else 2) * np.pi * self.prog / self.dur))
+                / 2
+            )
         if self.prog >= self.dur:
             task = "run done"
         elif not self.want and self.rate <= 1e-6:

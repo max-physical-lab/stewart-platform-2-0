@@ -22,7 +22,9 @@ import sys
 import time
 from collections.abc import Callable
 
-EVERY_S = 10.0  # s between snapshots: a burst of stalls is one picture, and the programs cost the machine nothing to speak of
+EVERY_S = (
+    10.0  # s between snapshots: a burst of stalls is one picture, and the programs cost the machine nothing to speak of
+)
 KEEP = 4096  # usage readings kept (the watch wakes every 5 ms: 20 s)
 ROWS = {"threads": 60, "processes": 15, "vm": 30}  # of each program's output (the busiest processes are its first)
 
@@ -37,7 +39,9 @@ def core_wait() -> Callable[[], float]:
     base = (ctypes.c_uint32 * 2)()
     lib.mach_timebase_info(base)
     info, pid = (ctypes.c_uint64 * 37)(), os.getpid()  # uuid (2 words) and 35 counters
-    return lambda: 0.0 if lib.proc_pid_rusage(pid, 4, info) else (info[36] - info[2] - info[3]) * base[0] / base[1] / 1e9
+    return lambda: (
+        0.0 if lib.proc_pid_rusage(pid, 4, info) else (info[36] - info[2] - info[3]) * base[0] / base[1] / 1e9
+    )
 
 
 def thermal() -> Callable[[], int | None]:
@@ -81,7 +85,11 @@ class Usage:
 def _programs() -> dict[str, list[str]]:
     pid = str(os.getpid())
     if sys.platform == "darwin":
-        return {"threads": ["/bin/ps", "-M", "-p", pid], "processes": ["/bin/ps", "-Aro", "pid,pri,state,%cpu,time,comm"], "vm": ["/usr/bin/vm_stat"]}
+        return {
+            "threads": ["/bin/ps", "-M", "-p", pid],
+            "processes": ["/bin/ps", "-Aro", "pid,pri,state,%cpu,time,comm"],
+            "vm": ["/usr/bin/vm_stat"],
+        }
     return {
         "threads": ["/bin/ps", "-L", "-o", "tid,pri,state,pcpu,time,comm", "-p", pid],
         "processes": ["/bin/ps", "-eo", "pid,pri,state,pcpu,time,comm", "--sort=-pcpu"],
@@ -101,7 +109,9 @@ class Snapshot:
         if now - self._at < EVERY_S:
             return
         self._at = now
-        _thread.start_new_thread(self._run, (why,))  # (not Thread.start: it waits for the new thread to run, and the caller is the watch, mid-stall)
+        _thread.start_new_thread(
+            self._run, (why,)
+        )  # (not Thread.start: it waits for the new thread to run, and the caller is the watch, mid-stall)
 
     def _run(self, why: str) -> None:
         out = {}

@@ -56,8 +56,14 @@ def disturb(live, page, msg: dict) -> None:
     mode = live.session.host.mode
     policy = mode.policy if isinstance(mode, Policed) else None
     r = policy.r if isinstance(policy, Targets) else ControlSpec().target
-    band = [[float(r[0]), float(r[1])], judge_table()["settle"]] if msg["action"] == "disturb" and live.session.mode == "balance" else None
-    emu.disturb({**msg, **({"band": band} if band is not None else {})})  # (the page's message as the Disturber takes it)
+    band = (
+        [[float(r[0]), float(r[1])], judge_table()["settle"]]
+        if msg["action"] == "disturb" and live.session.mode == "balance"
+        else None
+    )
+    emu.disturb(
+        {**msg, **({"band": band} if band is not None else {})}
+    )  # (the page's message as the Disturber takes it)
 
 
 def _world(live) -> dict | None:

@@ -35,7 +35,12 @@ class SupplyWant:
         self.path = Path(path)
         self.want = recorded(self.path)
         if self.want is None:
-            jsonlog.event(_LOG, logging.ERROR, "motor_want_unread", f"{self.path} cannot be read: the motor supply is not switched on by itself")
+            jsonlog.event(
+                _LOG,
+                logging.ERROR,
+                "motor_want_unread",
+                f"{self.path} cannot be read: the motor supply is not switched on by itself",
+            )
         self._off_since: float | None = None
         self._restores: deque[float] = deque(maxlen=RESTORES_MAX)
         self._gave_up = False
@@ -48,7 +53,11 @@ class SupplyWant:
 
     def unsaved(self, state: str, why: OSError) -> str:
         """The words of an `ask` whose record was not written: what the hub's next start does instead."""
-        then = "switches the motor supply on again" if recorded(self.path) == "on" else "does not switch the motor supply on by itself"
+        then = (
+            "switches the motor supply on again"
+            if recorded(self.path) == "on"
+            else "does not switch the motor supply on by itself"
+        )
         return f"motor {state} was not saved ({why}): the hub's next start {then}"
 
     def due(self, supply: str | None, now: float) -> bool:

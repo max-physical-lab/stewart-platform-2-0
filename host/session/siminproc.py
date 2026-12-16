@@ -100,12 +100,19 @@ def assemble(
         _, tim = machine_clocks(rng)  # the G474's F5 timer (its drives' clocks are the plant's own)
         p = plant
     if usb:
-        machine, link = wired(p, tim, rng, booted=booted, level=level, keep=keep, gate=gate_of)  # a hub's machine runs for days: bounded records
+        machine, link = wired(
+            p, tim, rng, booted=booted, level=level, keep=keep, gate=gate_of
+        )  # a hub's machine runs for days: bounded records
     else:  # the lumped machine: booted lazily at its first call, as CMachine(plant=…) has always been
-        machine, link = machine_around(p, tim, 0, booted, level, keep=keep, gate=gate_of), None  # seed 0: the lumped runs' machine as it has always been
+        machine, link = (
+            machine_around(p, tim, 0, booted, level, keep=keep, gate=gate_of),
+            None,
+        )  # seed 0: the lumped runs' machine as it has always been
     host = Host(p.rig, rate, belief)
     machine.calibrate_host(host)
-    if zero is not None:  # after the host's calibration: the hidden zero error is not in it (CMachine.set_zero: before the boot)
+    if (
+        zero is not None
+    ):  # after the host's calibration: the hidden zero error is not in it (CMachine.set_zero: before the boot)
         machine.set_zero(zero)
     if sensor is not None and cam_off is not None:
         from ..sense.geometry import moved

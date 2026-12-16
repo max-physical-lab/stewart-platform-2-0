@@ -24,8 +24,12 @@ def test_origin_sets_a_cranks_whole_turn_while_off_or_stopped_and_moves_nothing(
     assert ad.cfg_crc == exp.config().crc
     go(w, 0.2)
     q1 = np.array(ad.status(w.p.t)["q"])
-    assert np.allclose(q1 - q0, np.array([1, -2, 0, 0, 3, -1]) * TURN, atol=1e-6) and np.allclose(w.p.theta, th0, atol=1e-6)
-    assert ad.origin(w.p.t, [k[0], k[1], none, none, k[4], k[5]]).ok and ad.cfg_crc == exp.config().crc  # again: the same
+    assert np.allclose(q1 - q0, np.array([1, -2, 0, 0, 3, -1]) * TURN, atol=1e-6) and np.allclose(
+        w.p.theta, th0, atol=1e-6
+    )
+    assert (
+        ad.origin(w.p.t, [k[0], k[1], none, none, k[4], k[5]]).ok and ad.cfg_crc == exp.config().crc
+    )  # again: the same
     assert ad.power(w.p.t, 0)  # Enable: holds where it stands
     stream(w, ad, lambda s: q1, 0.4)
     assert ad.state == "on", ad.status(w.p.t)["fault"]
@@ -35,4 +39,6 @@ def test_origin_sets_a_cranks_whole_turn_while_off_or_stopped_and_moves_nothing(
     assert ad.power(w.p.t, 2)
     go(w, 0.3)
     assert ad.state == "stopped" and ad.origin(w.p.t, [k[0] + 1] + [none] * 5).ok  # stopped: ok
-    assert not ad.origin(w.p.t, [41] + [none] * 5).ok and not ad.origin(w.p.t, [0, 0, 0, 0, 0, 41]).ok  # (beyond ±40 turns)
+    assert (
+        not ad.origin(w.p.t, [41] + [none] * 5).ok and not ad.origin(w.p.t, [0, 0, 0, 0, 0, 41]).ok
+    )  # (beyond ±40 turns)

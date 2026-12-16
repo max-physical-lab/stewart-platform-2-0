@@ -66,7 +66,9 @@ class Fall:
         d = plant.d
         self.lows.append([[float(d.joint(f"{j}{i}").qpos[0]) for j in ("A", "Rc", "R1")] for i in range(plant.n)])
         self.qpos.append(d.qpos.tolist())
-        self.gaps.append(max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos) for i in range(plant.n)) / MM)
+        self.gaps.append(
+            max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos) for i in range(plant.n)) / MM
+        )
 
 
 def _speeds(plant: Plant) -> tuple[float, float, float]:
@@ -98,7 +100,11 @@ def fall(plant: Plant, t_max: float = 2.0, out: Fall | None = None, until: float
                 return out
             continue
         lin, ang, tip = _speeds(plant)
-        still = still + CHUNK * plant.m.opt.timestep if lin < REST_SPEED[0] and tip < REST_SPEED[0] and ang < REST_SPEED[1] else 0.0
+        still = (
+            still + CHUNK * plant.m.opt.timestep
+            if lin < REST_SPEED[0] and tip < REST_SPEED[0] and ang < REST_SPEED[1]
+            else 0.0
+        )
         if still >= REST_S or plant.t >= end:
             out.rest = still >= REST_S
             if out.t[-1] != plant.t:

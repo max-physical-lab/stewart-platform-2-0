@@ -72,7 +72,9 @@ class Playout:
             return
         if gap <= self.hold:
             self.gaps.append(gap)
-        if self.t > self.pts[-1][0]:  # the clock has run past the newest (a pause, a late arrival): the segment starts where it holds
+        if (
+            self.t > self.pts[-1][0]
+        ):  # the clock has run past the newest (a pause, a late arrival): the segment starts where it holds
             self.pts.append((self.t, self.pts[-1][1]))
         self.pts.append((max(now, self.pts[-1][0] + BUNCH * self.spacing()), pose))
 
@@ -80,7 +82,9 @@ class Playout:
         """The line's point once the clock has moved one step of h s at host time t; None: nothing taken."""
         if not self.pts:
             return None
-        err = (t - self.delay()) - (self.t + h)  # (where a step at rate 1 would leave it: at rate 1 it then sits at t − D)
+        err = (t - self.delay()) - (
+            self.t + h
+        )  # (where a step at rate 1 would leave it: at rate 1 it then sits at t − D)
         self.t += h * (1.0 + min(WARP, max(-WARP, err / SLEW)))
         while len(self.pts) > 1 and self.pts[1][0] <= self.t:
             self.pts.pop(0)

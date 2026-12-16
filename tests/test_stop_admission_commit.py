@@ -20,7 +20,11 @@ cal_file = _cal_file_fixture
 BLOCK_S = 1.5  # a calibration write blocked this long (a disk that stalls)
 _LOCK = threading.RLock()  # the writer's lock (the runner's R, an RLock as in production): commit takes it
 LATENCY_MAX_S = 0.05  # the Stop's admission: under 50 ms, whatever the write does
-STOPS = {"power stop": {"type": "power", "action": "stop"}, "stopScript": {"type": "script", "action": "stop"}, "E-stop": {"type": "estop"}}
+STOPS = {
+    "power stop": {"type": "power", "action": "stop"},
+    "stopScript": {"type": "script", "action": "stop"},
+    "E-stop": {"type": "estop"},
+}
 
 
 def _admit_timed(stops, msg: dict) -> float:
@@ -100,7 +104,9 @@ def test_a_stop_admitted_during_the_write_is_linearized_after_it_and_the_write_c
     assert stops.commit(epoch, _LOCK, write) == "new"
     assert store["v"] == "new", "the completed write was undone"
     assert stops.epoch == epoch + 1, "the Stop was not admitted"
-    with pytest.raises(ValueError, match="Stop came"):  # a write that starts now, with the old count, is refused before it writes
+    with pytest.raises(
+        ValueError, match="Stop came"
+    ):  # a write that starts now, with the old count, is refused before it writes
         stops.commit(epoch, _LOCK, lambda: store.update(v="later"))
     assert store["v"] == "new"
 

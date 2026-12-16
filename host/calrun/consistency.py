@@ -22,8 +22,12 @@ from typing import Any
 from host.session.basicmodes import at_rest
 
 CAMERA, IMU = "camera", "imu"
-E_CRANK_DEG = 1.5 / 1.9  # the error ball E (space/error.py ERR, 1.5 mm of tip) in crank degrees (~1.9 mm of tip per crank degree)
-CREEP_DEG_S = 3.56 / 135  # the worst creep measured held: leg 0, 3.56° in 135 s with no read (host/safety/continuity.py)
+E_CRANK_DEG = (
+    1.5 / 1.9
+)  # the error ball E (space/error.py ERR, 1.5 mm of tip) in crank degrees (~1.9 mm of tip per crank degree)
+CREEP_DEG_S = (
+    3.56 / 135
+)  # the worst creep measured held: leg 0, 3.56° in 135 s with no read (host/safety/continuity.py)
 FRESH_S = E_CRANK_DEG / CREEP_DEG_S  # s (~30): the newest agreeing look's age bound at rest (the creep bound above)
 
 
@@ -31,7 +35,9 @@ class Consistency:
     def __init__(self, clock: Callable[[], float] = time.monotonic):
         self.clock = clock
         self._looks: dict[str, tuple[float, bool]] = {}  # watch -> (monotonic s, agreed) of its last look
-        self._agreed: dict[str, float] = {}  # watch -> monotonic s of its last agreeing look (one disagreeing row before a trip does not age the verdict)
+        self._agreed: dict[
+            str, float
+        ] = {}  # watch -> monotonic s of its last agreeing look (one disagreeing row before a trip does not age the verdict)
         self._excused = False  # the last admission passed a stale verdict because no watch could look then (`refusal`)
 
     def look(self, watch: str, agreed: bool) -> None:

@@ -47,7 +47,9 @@ class NameTaken(RoutineError):
 
 def check_name(name) -> str:
     if not isinstance(name, str) or not paths.RECORD_NAME.fullmatch(name) or len(name) > MAX_NAME:
-        raise RoutineError(f"routine name {name!r}: letters, digits, '_', '.' and '-' (not first), at most {MAX_NAME} characters")
+        raise RoutineError(
+            f"routine name {name!r}: letters, digits, '_', '.' and '-' (not first), at most {MAX_NAME} characters"
+        )
     return name
 
 
@@ -80,8 +82,12 @@ def read_doc(root: Path, name: str) -> dict:
     try:
         size = f.stat().st_size
     except FileNotFoundError:
-        saved = sorted(p.name.removesuffix(".routine.json") for p in root.glob("*.routine.json") if not p.name.startswith("."))
-        raise FileNotFoundError(f"routine {name!r}: there is no such routine (saved here: {', '.join(saved[:20]) or 'none'})") from None
+        saved = sorted(
+            p.name.removesuffix(".routine.json") for p in root.glob("*.routine.json") if not p.name.startswith(".")
+        )
+        raise FileNotFoundError(
+            f"routine {name!r}: there is no such routine (saved here: {', '.join(saved[:20]) or 'none'})"
+        ) from None
     if size > MAX_DOC_BYTES:
         raise RoutineError(f"routine {name!r}: its document is {size} bytes, the most read is {MAX_DOC_BYTES}")
     try:
@@ -141,7 +147,9 @@ def listing(root: Path) -> list[dict]:
     return sorted(out, key=lambda d: (d["created"], d["name"]), reverse=True)
 
 
-def save(root: Path, name: str, r: Routine, recipe: dict | None, stamp: compiled.Stamp, now: float | None = None) -> dict:
+def save(
+    root: Path, name: str, r: Routine, recipe: dict | None, stamp: compiled.Stamp, now: float | None = None
+) -> dict:
     """Save `r` compiled under `stamp` (host/routines/compiled.py stamp_of) as `name`; the document written is returned. NameTaken: the name is taken (or a
     file of it is left over), or this compiled routine (the same table under the same stamp) is already saved under another name (`existing`): it is the same
     routine whatever it is called, so it is not stored twice. The same table under another stamp is another routine and is saved."""
@@ -152,7 +160,9 @@ def save(root: Path, name: str, r: Routine, recipe: dict | None, stamp: compiled
 
 def _save(root: Path, name: str, r: Routine, recipe: dict | None, stamp: compiled.Stamp, now: float | None) -> dict:
     doc = model.meta_of(name, r, recipe, stamp, now)
-    for d in listing(root):  # (before the name: saving a routine again under its own name is the same answer as under another)
+    for d in listing(
+        root
+    ):  # (before the name: saving a routine again under its own name is the same answer as under another)
         if d.get("id") == doc["id"]:
             raise NameTaken(f"this compiled routine is already saved as {d['name']!r}", d["name"])
     for f in (doc_file(root, name), samples_file(root, name)):
@@ -164,7 +174,9 @@ def _save(root: Path, name: str, r: Routine, recipe: dict | None, stamp: compile
     except FileExistsError:
         raise NameTaken(f"routine name {name!r} was taken while it was saved", name) from None
     try:
-        durable.write_file(doc_file(root, name), lambda out: out.write(json.dumps(doc, allow_nan=False).encode()), exclusive=True)
+        durable.write_file(
+            doc_file(root, name), lambda out: out.write(json.dumps(doc, allow_nan=False).encode()), exclusive=True
+        )
     except BaseException:
         samples.unlink(missing_ok=True)  # (ours: the exclusive write above is what created it)
         raise

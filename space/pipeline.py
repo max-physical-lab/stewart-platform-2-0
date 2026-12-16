@@ -115,7 +115,11 @@ def extreme(sp, kind: str, index: int, sign: int, seed=None, do=None) -> dict:
     obj = AxisObjective(index, sign) if kind == "axis" else CrankObjective(index, sign)
     P = sp.platform()
     do, zero = do or here(sp, P), P.save()
-    kin = {"path": [np.asarray(q, float) for q in seed], "value": None, "stop": None} if seed is not None else run(climb(sp, P, obj, do=do, meshes=False))
+    kin = (
+        {"path": [np.asarray(q, float) for q in seed], "value": None, "stop": None}
+        if seed is not None
+        else run(climb(sp, P, obj, do=do, meshes=False))
+    )
     f = _walked(do, P, zero, kin["path"], step=SCAN)
     path, mesh = [*kin["path"][: f["reached"] + 1], f["pose"]], kin
     if seed is not None or f["reached"] < len(kin["path"]) - 1 or f["stop"]:
@@ -149,7 +153,11 @@ def _explore(n: int, seed: int) -> dict:
     t = time.perf_counter()
     e = explore(_space, n, seed)
     nodes = [
-        {"pose": e["nodes"][k]["pose"].tolist(), "crankDeg": e["nodes"][k]["crankDeg"].tolist(), "path": [q.tolist() for q in path_to(e["nodes"], k)]}
+        {
+            "pose": e["nodes"][k]["pose"].tolist(),
+            "crankDeg": e["nodes"][k]["crankDeg"].tolist(),
+            "path": [q.tolist() for q in path_to(e["nodes"], k)],
+        }
         for k in e["best"]
     ]
     return {"nodes": nodes, "ms": 1e3 * (time.perf_counter() - t)}
@@ -229,7 +237,12 @@ def _pool(workers: int, extremes: int, explorers: int, t0: float, kin: Space):
 
     def told(label: str, fut):
         sent.append(label)
-        fut.add_done_callback(lambda f: f.cancelled() or print(f"  [{next(done)}/{len(sent)}] {label} done at {time.perf_counter() - t0:.0f} s", flush=True))
+        fut.add_done_callback(
+            lambda f: (
+                f.cancelled()
+                or print(f"  [{next(done)}/{len(sent)}] {label} done at {time.perf_counter() - t0:.0f} s", flush=True)
+            )
+        )
         return fut
 
     def submit(label: str, fn, *args):
@@ -242,7 +255,10 @@ def _pool(workers: int, extremes: int, explorers: int, t0: float, kin: Space):
         for p in (pool, threads):
             p.shutdown(wait=not failed, cancel_futures=failed)
 
-    print(f"motion space: {workers} workers, {extremes} extreme searches, {explorers} explorers, then the home bases", flush=True)
+    print(
+        f"motion space: {workers} workers, {extremes} extreme searches, {explorers} explorers, then the home bases",
+        flush=True,
+    )
     return submit, lead, close
 
 
@@ -261,23 +277,32 @@ def motion_space(
     if workers < 1:
         raise ValueError(f"workers {workers}: want ≥ 1")
     out = Path(out)
-    budget = {"explorers": EXPLORERS if explorers is None else explorers, "explore_n": EXPLORE_N if explore_n is None else explore_n}
+    budget = {
+        "explorers": EXPLORERS if explorers is None else explorers,
+        "explore_n": EXPLORE_N if explore_n is None else explore_n,
+    }
     wide = (budget["explorers"], budget["explore_n"]) != (EXPLORERS, EXPLORE_N)
     tasks_out = Path(tasks_out) if tasks_out else tasks_path() if _is_doc(out) else out.with_suffix(".tasks.json")
     if wide and (in_assets(out) or in_assets(tasks_out)):
-        raise ValueError(f"a wider search {budget} writes nowhere in web/assets (SEARCH versions the assets' own): {out}, {tasks_out}")
+        raise ValueError(
+            f"a wider search {budget} writes nowhere in web/assets (SEARCH versions the assets' own): {out}, {tasks_out}"
+        )
     t0 = time.perf_counter()
     scene = load_scene()
     limits = json.loads(paths.joint_limits_json().read_text())
     Limits(limits_load.checked(limits), scene.rig, scene.catalog)  # stale tables: fail here, not as a broken pool
     require(scene, CLEAR)  # the clearance tables too: the search's verdicts are the host's
-    tasks: list[Task] = [(kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n) for s in (-1, 1)]
+    tasks: list[Task] = [
+        (kind, i, s) for kind, n in (("axis", 6), ("crank", len(scene.rig["legs"]))) for i in range(n) for s in (-1, 1)
+    ]
     tasks.sort(key=lambda t: t[:2] != ("axis", 5))  # yaw is the long pole: first, so it overlaps the others
     G = symmetries(scene.rig)
     submit, lead, close = _pool(workers, len(tasks), budget["explorers"], t0, Space(scene.rig))
     try:
         ext = {task: lead(_label(*task), task) for task in tasks}
-        trees = [submit(f"explorer {i + 1}", _explore, budget["explore_n"], i + 1) for i in range(budget["explorers"])]  # first 6: the assets' own
+        trees = [
+            submit(f"explorer {i + 1}", _explore, budget["explore_n"], i + 1) for i in range(budget["explorers"])
+        ]  # first 6: the assets' own
         coarse = {z: submit(f"home base z0 {z}", _base, z) for z in range(0, 65, 5)}
         bases = []
         for z, fut in coarse.items():
@@ -295,7 +320,9 @@ def motion_space(
                 flush=True,
             )
         z1 = best(bases)["z0"]
-        fine = {z1 + d: submit(f"home base z0 {z1 + d}", _base, z1 + d) for d in (-2.5, -1.25, 1.25, 2.5) if z1 + d >= 0}
+        fine = {
+            z1 + d: submit(f"home base z0 {z1 + d}", _base, z1 + d) for d in (-2.5, -1.25, 1.25, 2.5) if z1 + d >= 0
+        }
         results = []
         for task, fut in ext.items():
             try:
@@ -328,7 +355,9 @@ def motion_space(
         "area": float(fixed(h["area"], 1)),
         "worst": {"phi": h["worst"]["phi"], "stop": stop_text(h["worst"]["stop"])},
         "bases": [
-            {"z0": r["z0"], "stop": stop_text(r["stop"])} if "stop" in r else {"z0": r["z0"], "cone": _f(r["cone"]), "area": float(fixed(r["area"], 1))}
+            {"z0": r["z0"], "stop": stop_text(r["stop"])}
+            if "stop" in r
+            else {"z0": r["z0"], "cone": _f(r["cone"]), "area": float(fixed(r["area"], 1))}
             for r in bases
         ],
     }
@@ -348,7 +377,9 @@ def motion_space(
                 "stop": {"min": stop_text(lo["stop"]), "max": stop_text(hi["stop"])},
             }
         )
-    seen = [[crank_at(g, r["crankDeg"], leg) for r in results + nodes for g in G] for leg in range(len(scene.rig["legs"]))]
+    seen = [
+        [crank_at(g, r["crankDeg"], leg) for r in results + nodes for g in G] for leg in range(len(scene.rig["legs"]))
+    ]
     crank = [{"min": _f(min(q) - CRANK_MARGIN), "max": _f(max(q) + CRANK_MARGIN)} for q in seen]
     doc = {
         "signature": space_signature(scene.rig, scene.catalog, limits, CLEAR, ERR),
@@ -371,7 +402,11 @@ def motion_space(
                 "signature": doc["signature"],
                 **head,
                 "tasks": [
-                    {**{k: r[k] for k in ("value", "pose", "path", "passes", "ms")}, "task": name(r, lambda o: _label(*o)), "stop": stop_text(r["stop"])}
+                    {
+                        **{k: r[k] for k in ("value", "pose", "path", "passes", "ms")},
+                        "task": name(r, lambda o: _label(*o)),
+                        "stop": stop_text(r["stop"]),
+                    }
                     for r in results
                 ],
             }

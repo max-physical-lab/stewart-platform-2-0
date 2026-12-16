@@ -27,7 +27,13 @@ def state(s: wire.LightState) -> dict:
 def ask(link: LinkCore, level: int) -> wire.LightState:
     """One LIGHT (`level` per mille, or wire.LIGHT_QUERY to only ask) and the LIGHTST the G474 answers. ValueError: refused, not answered, or not carried."""
     return ask_link(
-        link, lambda seq: wire.LightCmd(seq, level), wire.LightState, who="light", cmd="LIGHT", own="light:", unanswered=lambda e: f"{NO_LIGHT} ({e})"
+        link,
+        lambda seq: wire.LightCmd(seq, level),
+        wire.LightState,
+        who="light",
+        cmd="LIGHT",
+        own="light:",
+        unanswered=lambda e: f"{NO_LIGHT} ({e})",
     )
 
 

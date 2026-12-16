@@ -58,10 +58,22 @@ def total(s, X, T, R, wrench, E, dt):
         r = int(X[j, OFF]) + i
         f0, f1, f2, m0, m1, m2 = T[r, 0], T[r, 1], T[r, 2], T[r, 3], T[r, 4], T[r, 5]
         if X[j, FRAME] != 0:  # the plate's frame: turned with it (R row-major, local -> world)
-            f0, f1, f2 = R[0] * f0 + R[1] * f1 + R[2] * f2, R[3] * f0 + R[4] * f1 + R[5] * f2, R[6] * f0 + R[7] * f1 + R[8] * f2
-            m0, m1, m2 = R[0] * m0 + R[1] * m1 + R[2] * m2, R[3] * m0 + R[4] * m1 + R[5] * m2, R[6] * m0 + R[7] * m1 + R[8] * m2
+            f0, f1, f2 = (
+                R[0] * f0 + R[1] * f1 + R[2] * f2,
+                R[3] * f0 + R[4] * f1 + R[5] * f2,
+                R[6] * f0 + R[7] * f1 + R[8] * f2,
+            )
+            m0, m1, m2 = (
+                R[0] * m0 + R[1] * m1 + R[2] * m2,
+                R[3] * m0 + R[4] * m1 + R[5] * m2,
+                R[6] * m0 + R[7] * m1 + R[8] * m2,
+            )
         q0, q1, q2 = X[j, PX], X[j, PY], X[j, PZ]
-        r0, r1, r2 = R[0] * q0 + R[1] * q1 + R[2] * q2, R[3] * q0 + R[4] * q1 + R[5] * q2, R[6] * q0 + R[7] * q1 + R[8] * q2
+        r0, r1, r2 = (
+            R[0] * q0 + R[1] * q1 + R[2] * q2,
+            R[3] * q0 + R[4] * q1 + R[5] * q2,
+            R[6] * q0 + R[7] * q1 + R[8] * q2,
+        )
         fx, fy, fz = fx + f0, fy + f1, fz + f2
         mx, my, mz = mx + m0 + r1 * f2 - r2 * f1, my + m1 + r2 * f0 - r0 * f2, mz + m2 + r0 * f1 - r1 * f0
         on = True
@@ -84,7 +96,11 @@ def to_xfrc(R, E, out):
     the force, and the torque about its center of mass c = origin + R·ipos: M + (origin − c) × F."""
     fx, fy, fz = E[W], E[W + 1], E[W + 2]
     q0, q1, q2 = E[IPOS], E[IPOS + 1], E[IPOS + 2]
-    d0, d1, d2 = -(R[0] * q0 + R[1] * q1 + R[2] * q2), -(R[3] * q0 + R[4] * q1 + R[5] * q2), -(R[6] * q0 + R[7] * q1 + R[8] * q2)
+    d0, d1, d2 = (
+        -(R[0] * q0 + R[1] * q1 + R[2] * q2),
+        -(R[3] * q0 + R[4] * q1 + R[5] * q2),
+        -(R[6] * q0 + R[7] * q1 + R[8] * q2),
+    )
     out[0], out[1], out[2] = fx, fy, fz
     out[3], out[4], out[5] = E[W + 3] + d1 * fz - d2 * fy, E[W + 4] + d2 * fx - d0 * fz, E[W + 5] + d0 * fy - d1 * fx
 
@@ -99,7 +115,9 @@ class External:
         self.gen = [0] * NSLOT  # each slot's profiles so far: a stale handle stops nothing
 
     # ---- profiles ----
-    def start(self, s0: int, rows: np.ndarray, k: int, point_m=(0, 0, 0), frame: str = "world", hold=False) -> tuple[int, int]:
+    def start(
+        self, s0: int, rows: np.ndarray, k: int, point_m=(0, 0, 0), frame: str = "world", hold=False
+    ) -> tuple[int, int]:
         """A profile from step s0 (rows n×6: F, M), one row per k steps: -> its handle (slot, generation)."""
         rows, point = np.asarray(rows, float).reshape(-1, NR), np.asarray(point_m, float)
         if (

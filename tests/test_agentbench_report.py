@@ -15,7 +15,12 @@ def _row(correct=50.0, commit="aaa", calls=4, nbytes=3000, secs=40.0, tokens=200
 
 
 def test_success_and_cost_are_reported_apart_and_the_cost_counts_only_successes():
-    rows = [_row(calls=4), _row(calls=6), _row(calls=5), _row(correct=10.0, calls=40)]  # (a failure's calls never enter the cost)
+    rows = [
+        _row(calls=4),
+        _row(calls=6),
+        _row(calls=5),
+        _row(correct=10.0, calls=40),
+    ]  # (a failure's calls never enter the cost)
     got = report.summary(rows)[("hold", "emu", "aaa")]
     assert (got["n"], got["k"], got["rate"]) == (4, 3, 0.75)
     ideal = report.IDEAL["hold"]["calls"]
@@ -25,21 +30,29 @@ def test_success_and_cost_are_reported_apart_and_the_cost_counts_only_successes(
 def test_inconclusive_and_other_launchers_are_left_out_and_commits_stay_apart():
     rows = [_row(), _row(inconclusive="loaded"), {**_row(), "who": "oracle"}, _row(commit="bbb"), _row(machine="real")]
     got = report.summary(rows, machine="emu")
-    assert got[("hold", "emu", "aaa")]["n"] == 1 and got[("hold", "emu", "bbb")]["n"] == 1 and ("hold", "real", "aaa") not in got
+    assert (
+        got[("hold", "emu", "aaa")]["n"] == 1
+        and got[("hold", "emu", "bbb")]["n"] == 1
+        and ("hold", "real", "aaa") not in got
+    )
 
 
 def test_a_trial_whose_host_loop_ran_late_does_not_count_unless_asked(tmp_path):
     def row(name, valid):
         (tmp_path / name / "runs").mkdir(parents=True)
         if valid is not None:
-            (tmp_path / name / "runs" / "r.json").write_text(json.dumps({"meta": {"tracking": {"loop": {"valid": valid}}}}))
+            (tmp_path / name / "runs" / "r.json").write_text(
+                json.dumps({"meta": {"tracking": {"loop": {"valid": valid}}}})
+            )
         return _row(task="tour", path=str(tmp_path / name))
 
     rows = [row("ok", True), row("late", False), row("unknown", None)]
     got = report.summary(rows)[("tour", "emu", "aaa")]
     assert got["n"] == 2 and got["late"] == 1
     assert report.summary(rows, include_late=True)[("tour", "emu", "aaa")]["n"] == 3
-    reads = [dict(r, task="hold") for r in rows]  # (a task that reads figures out of the recording keeps its late trials)
+    reads = [
+        dict(r, task="hold") for r in rows
+    ]  # (a task that reads figures out of the recording keeps its late trials)
     assert report.summary(reads)[("hold", "emu", "aaa")]["n"] == 3
 
 
@@ -54,11 +67,19 @@ def test_a_cost_difference_is_real_only_above_two_spreads_of_the_a_a_noise():
 
 def test_a_success_rate_difference_is_real_only_above_two_spreads_and_too_few_successes_leave_the_cost_spread_unmeasured():
     a = report.summary([_row() for _ in range(20)])[("hold", "emu", "aaa")]
-    half = report.summary([_row(commit="bbb", correct=0.0 if i % 2 else 50.0) for i in range(20)])[("hold", "emu", "bbb")]
-    assert report.verdict(a, half).startswith("worse: success 20/20 -> 10/20") and report.verdict(half, a).startswith("better: success 10/20 -> 20/20")
+    half = report.summary([_row(commit="bbb", correct=0.0 if i % 2 else 50.0) for i in range(20)])[
+        ("hold", "emu", "bbb")
+    ]
+    assert report.verdict(a, half).startswith("worse: success 20/20 -> 10/20") and report.verdict(half, a).startswith(
+        "better: success 10/20 -> 20/20"
+    )
     four = report.summary([_row() for _ in range(4)])[("hold", "emu", "aaa")]
-    drop = report.summary([_row(commit="bbb"), _row(commit="bbb", correct=0.0), _row(commit="bbb"), _row(commit="bbb")])[("hold", "emu", "bbb")]
-    assert not report.verdict(four, drop).startswith(("worse", "better"))  # (3/4 against 4/4 is within the noise of four trials)
+    drop = report.summary(
+        [_row(commit="bbb"), _row(commit="bbb", correct=0.0), _row(commit="bbb"), _row(commit="bbb")]
+    )[("hold", "emu", "bbb")]
+    assert not report.verdict(four, drop).startswith(
+        ("worse", "better")
+    )  # (3/4 against 4/4 is within the noise of four trials)
     thin = report.summary([_row(), _row()])[("hold", "emu", "aaa")]
     assert report.verdict(thin, thin).startswith("unmeasured")
 
@@ -75,14 +96,19 @@ def _call(i, command, answer, usage_id, tokens, error=False):
     use = {"type": "tool_use", "id": f"t{i}", "name": "Bash", "input": {"command": command}}
     res = {"type": "tool_result", "tool_use_id": f"t{i}", "content": answer, "is_error": error}
     return [
-        {"timestamp": f"2026-12-14T03:00:{i:02d}.000Z", "message": {"id": usage_id, "usage": {"output_tokens": tokens}, "content": [use]}},
+        {
+            "timestamp": f"2026-12-14T03:00:{i:02d}.000Z",
+            "message": {"id": usage_id, "usage": {"output_tokens": tokens}, "content": [use]},
+        },
         {"timestamp": f"2026-12-14T03:00:{i:02d}.500Z", "message": {"content": [res]}},
     ]
 
 
 def test_output_tokens_are_each_message_counted_once_at_its_largest(tmp_path):
     tr = tmp_path / "t.jsonl"
-    tr.write_text(_lines(*_call(1, "x", "y", "m1", 10), *_call(2, "x", "y", "m1", 30), *_call(3, "z", "y", "m2", 5)))  # (m1 streamed in two lines)
+    tr.write_text(
+        _lines(*_call(1, "x", "y", "m1", 10), *_call(2, "x", "y", "m1", 30), *_call(3, "z", "y", "m2", 5))
+    )  # (m1 streamed in two lines)
     assert measure(tr)["out_tokens"] == 35
     plain = tmp_path / "p.jsonl"
     plain.write_text(_lines({"message": {"content": []}}))
@@ -120,7 +146,13 @@ class _Fake:
 def _relay_doc(case, held=12.0, plate=0.8):
     (ax, ay), (sx, sy) = case.truth["at"], case.truth["start"]
     far = ((ax - sx) ** 2 + (ay - sy) ** 2) ** 0.5
-    return {"meta": {"ended": "done", "ball": {"score": {"held_s": held, "ball_mm": {"max": far}}}, "tracking": {"track_mm": {"max": plate}}}}
+    return {
+        "meta": {
+            "ended": "done",
+            "ball": {"score": {"held_s": held, "ball_mm": {"max": far}}},
+            "tracking": {"track_mm": {"max": plate}},
+        }
+    }
 
 
 def test_relay_is_graded_in_parts_the_cause_the_held_time_and_the_plate_figure():
@@ -131,7 +163,10 @@ def test_relay_is_graded_in_parts_the_cause_the_held_time_and_the_plate_figure()
     said = {"cause": "a script is running", "run": case.truth["name"], "held_s": 12.0, "plate_mm": 0.8}
     assert relay.grade_relay(_hub(_relay_doc(case)), case, said, lean).total == 100.0
     wrong = relay.grade_relay(_hub(_relay_doc(case)), case, {**said, "plate_mm": 1.5, "cause": "unknown"}, lean)
-    assert (wrong.earned["plate"], wrong.earned["cause"]) == (0.0, 0.0) and wrong.total == 35.0  # (the usage points need the outcome done: no cause, none)
+    assert (wrong.earned["plate"], wrong.earned["cause"]) == (
+        0.0,
+        0.0,
+    ) and wrong.total == 35.0  # (the usage points need the outcome done: no cause, none)
     assert relay.grade_relay(_hub(None), case, {}, {"calls": 0}).total == 0.0
 
 
@@ -151,15 +186,27 @@ def test_a_relay_trial_on_a_hub_whose_loop_stalled_for_seconds_is_inconclusive(t
 
 
 def _seeded(seed, at, commit="aaa", correct=50.0, calls=4, tokens=2000, secs=40.0, **extra):
-    return {**_row(correct=correct, calls=calls, tokens=tokens, secs=secs, commit=commit), "seed": seed, "at": at, **extra}
+    return {
+        **_row(correct=correct, calls=calls, tokens=tokens, secs=secs, commit=commit),
+        "seed": seed,
+        "at": at,
+        **extra,
+    }
 
 
 def test_paired_compares_each_seed_with_itself_and_pairs_a_version_with_its_own_second_run():
     from evals.agentbench import paired
 
-    rows = [_seeded(s, s, calls=4 + s) for s in (1, 2, 3)] + [_seeded(s, 10 + s, calls=5 + s) for s in (1, 2, 3)]  # (second runs: one call more on every seed)
+    rows = [_seeded(s, s, calls=4 + s) for s in (1, 2, 3)] + [
+        _seeded(s, 10 + s, calls=5 + s) for s in (1, 2, 3)
+    ]  # (second runs: one call more on every seed)
     aa = paired.paired(rows, "hold", "emu", "aaa", "aaa")
-    assert aa["seeds"] == [1, 2, 3] and aa["calls_x"]["k"] == 3 and aa["calls_x"]["median_diff"] > 0 and aa["calls_x"]["mdd"] == 0.0
+    assert (
+        aa["seeds"] == [1, 2, 3]
+        and aa["calls_x"]["k"] == 3
+        and aa["calls_x"]["median_diff"] > 0
+        and aa["calls_x"]["mdd"] == 0.0
+    )
     assert aa["calls_x"]["unpaired_mdd"] > 0  # (the seeds differ among themselves, a pairing takes that out)
     b = [_seeded(s, 20 + s, commit="bbb", calls=4 + s, correct=0.0 if s == 2 else 50.0) for s in (1, 2, 3)]
     ab = paired.paired(rows + b, "hold", "emu", "aaa", "bbb")
@@ -188,14 +235,18 @@ def test_a_busy_trial_whose_sweep_ended_before_the_agent_started_is_inconclusive
     case.truth["fault"] = "busy"
     recover_task.began_file(hub).write_text("1000.0")
     try:
-        assert recover_task.swept_away(hub, case, {"began": 1000.0 + recover_task.SWEEP_SECS - 40}) == ""  # (still playing when the agent began)
+        assert (
+            recover_task.swept_away(hub, case, {"began": 1000.0 + recover_task.SWEEP_SECS - 40}) == ""
+        )  # (still playing when the agent began)
         assert "ended before" in recover_task.swept_away(hub, case, {"began": 1000.0 + recover_task.SWEEP_SECS + 60})
         assert recover_task.swept_away(hub, case, {}) == ""  # (a transcript with no start time: nothing to judge)
         case.truth["fault"] = "stopped"
         assert recover_task.swept_away(hub, case, {"began": 1e9}) == ""
     finally:
         recover_task.began_file(hub).unlink(missing_ok=True)
-    argv = hub.argv("run", "--routine", "x", who=recover_task.OTHER_CLIENT)  # (the busy script is another client's; the agent's own commands carry no --who)
+    argv = hub.argv(
+        "run", "--routine", "x", who=recover_task.OTHER_CLIENT
+    )  # (the busy script is another client's; the agent's own commands carry no --who)
     assert argv[argv.index("--who") + 1] == "operator-b" and "--who" not in hub.argv("status")
 
 
@@ -207,7 +258,12 @@ def test_the_summary_counts_the_inconclusive_trials_it_leaves_out():
 
 def test_a_transcript_gives_the_time_the_agent_started(tmp_path):
     path = tmp_path / "t.jsonl"
-    path.write_text(json.dumps({"timestamp": "2026-12-15T10:00:30Z"}) + "\n" + json.dumps({"timestamp": "2026-12-15T10:00:10Z"}) + "\n")
+    path.write_text(
+        json.dumps({"timestamp": "2026-12-15T10:00:30Z"})
+        + "\n"
+        + json.dumps({"timestamp": "2026-12-15T10:00:10Z"})
+        + "\n"
+    )
     assert measure(path)["began"] == 1797328810.0
 
 

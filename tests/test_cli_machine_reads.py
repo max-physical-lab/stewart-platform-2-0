@@ -5,7 +5,9 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-INVOKES = re.compile(r"""-m["',\s]+host\.client(?![.\w])""")  # the command line itself (not `host.client.keeper`, not an import)
+INVOKES = re.compile(
+    r"""-m["',\s]+host\.client(?![.\w])"""
+)  # the command line itself (not `host.client.keeper`, not an import)
 
 
 def unstructured(text: str) -> list[str]:
@@ -26,7 +28,9 @@ def test_no_script_reads_the_short_reply():
 
 def test_the_guard_sees_an_unflagged_read():
     assert unstructured('C() { uv run python -m host.client --hub "$hub" "$@" 2>&1 | tail -1; }')
-    assert unstructured("s=$(uv run python -m host.client \\\n    status)") and unstructured('run([py, "-m", "host.client", "status"])')
+    assert unstructured("s=$(uv run python -m host.client \\\n    status)") and unstructured(
+        'run([py, "-m", "host.client", "status"])'
+    )
     assert not unstructured('uv run python -m host.client --hub x "$@" --full | tail -1')
     assert not unstructured("uv run python -m host.client power enable >/dev/null || exit 2")
     assert not unstructured("# uv run python -m host.client status\nuv run python -m host.client.keeper")

@@ -106,7 +106,15 @@ def test_a_session_with_its_own_twin_closes_it_and_one_with_the_hubs_leaves_it(b
 def test_a_demote_hands_the_hubs_twin_to_the_new_absent_session_and_the_shutdown_closes_it(built, monkeypatch):
     monkeypatch.setattr(RealLive, "hold", lambda self, why=None, label="idle": None)
     hub = realtwin.Twin("golf")
-    live = RealLive(cast(Any, Session.absent("first", twin=hub)), machsel.parse("real:sn:D6B0C1"), {}, lambda m: None, None, 1.0, twin=hub)
+    live = RealLive(
+        cast(Any, Session.absent("first", twin=hub)),
+        machsel.parse("real:sn:D6B0C1"),
+        {},
+        lambda m: None,
+        None,
+        1.0,
+        twin=hub,
+    )
     for n in range(3):  # a device that comes and goes: its sessions share one twin
         live.demote(f"unplugged {n}")
         assert live.session.twin is hub

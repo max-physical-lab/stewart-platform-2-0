@@ -45,7 +45,9 @@ def test_two_faults_at_once_leave_a_way_back(first: str, second: str) -> None:
             # (some refusals are the way on, not a dead end: the off-dwell says how long it wants, and an Enable is where a doubt is judged
             # and where a tripped drive shows)
             on_the_way = ("off-dwell", "turn_doubt", "the machine faulted")
-            assert not [x for x in ran if " -> " in x and not any(w in x for w in on_the_way)], f"`next` named a refused command: {ran}"
+            assert not [x for x in ran if " -> " in x and not any(w in x for w in on_the_way)], (
+                f"`next` named a refused command: {ran}"
+            )
             doc = await client(port, "move --target home")
             assert doc["ok"], doc
 

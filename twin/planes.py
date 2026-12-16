@@ -59,13 +59,19 @@ def split(meshes: list[trimesh.Trimesh], planes) -> list[trimesh.Trimesh]:
         out = []
         for m in meshes:
             if not (m.is_watertight and m.volume > 0):  # the boolean needs an outward, closed part: never guessed here
-                raise ValueError(f"a cut's input is not a closed outward solid (watertight {m.is_watertight}, volume {m.volume:.3f})")
+                raise ValueError(
+                    f"a cut's input is not a closed outward solid (watertight {m.is_watertight}, volume {m.volume:.3f})"
+                )
             for sgn in (1.0, -1.0):
                 h = _side(m, sgn * n, o)
-                if len(h.faces) == 0 or h.volume <= 1.0:  # the plane misses the part on this side (a wall face lying in the plane
+                if (
+                    len(h.faces) == 0 or h.volume <= 1.0
+                ):  # the plane misses the part on this side (a wall face lying in the plane
                     continue  # leaves a zero-volume sheet, not a solid)
                 if not h.is_watertight:  # a failed cut is an error, never a silent drop
-                    raise ValueError(f"a plane cut left an open side (watertight {h.is_watertight}, volume {h.volume:.3f} mm^3)")
+                    raise ValueError(
+                        f"a plane cut left an open side (watertight {h.is_watertight}, volume {h.volume:.3f} mm^3)"
+                    )
                 out.append(h)
         meshes = out
     return meshes
@@ -76,7 +82,10 @@ CUTS = 2  # one round: the two faces nearest the worst outside point (the slot's
 
 
 def cut_planes[K](
-    parts: dict[K, tuple[np.ndarray, np.ndarray, float]], uncut: dict[K, list[np.ndarray]], pad: float, run: Callable[..., Iterable] = map
+    parts: dict[K, tuple[np.ndarray, np.ndarray, float]],
+    uncut: dict[K, list[np.ndarray]],
+    pad: float,
+    run: Callable[..., Iterable] = map,
 ) -> dict[K, list[np.ndarray]]:
     """The convex pieces of each part (name -> (V, F, tol)) after at most one round of two plane cuts from its worst outside
     point (the uncut pieces `uncut[name]` stand when no point lies past the bound, or the cuts leave no closed side). Three
@@ -125,5 +134,7 @@ def _clean(m: trimesh.Trimesh) -> tuple[np.ndarray, np.ndarray]:
     m.update_faces(m.unique_faces())
     m.fix_normals()
     if not (m.is_watertight and m.volume > 1.0):
-        raise ValueError(f"a cut side is not a closed solid after its clean-up (watertight {m.is_watertight}, volume {m.volume:.3f})")
+        raise ValueError(
+            f"a cut side is not a closed solid after its clean-up (watertight {m.is_watertight}, volume {m.volume:.3f})"
+        )
     return np.asarray(m.vertices), np.asarray(m.faces)

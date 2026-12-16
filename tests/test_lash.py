@@ -38,7 +38,10 @@ def test_the_sides_change_is_a_ramp(rig_json):
     ik0 = CrankIK(rig_json)
     beta = np.full(6, np.radians(2.0))
     ik = MK.identified(ik0, {"legs": np.zeros(66), "lash": beta})
-    a, b = np.array([0, 0, 40, 0, 0, 0.0]), np.array([36.9, 18.0, 43.3, -6.7, -10.2, 28.2])  # (geom-1201d: leg 4 reversed there)
+    a, b = (
+        np.array([0, 0, 40, 0, 0, 0.0]),
+        np.array([36.9, 18.0, 43.3, -6.7, -10.2, 28.2]),
+    )  # (geom-1201d: leg 4 reversed there)
     P = [a + s * (b - a) for s in np.linspace(0, 1, 401)]
     L = np.array([LA.load(ik0, p) for p in P])
     flips = [i for i in range(6) if L[:, i].min() < 0 < L[:, i].max()]
@@ -69,4 +72,6 @@ def test_the_host_takes_the_backlash_into_its_trim_at_its_ramp(rig_json):
         if len(sent) > 1:
             steps.append(np.abs(sent[-1] - sent[-2]).max())
     assert np.allclose(sent[-1], lik.reach(pose)[0], atol=1e-9)
-    assert max(steps[5:]) < 0.05 * float(np.radians(2.2))  # (after the move's own first ticks: a ramp, not a step of beta/2)
+    assert max(steps[5:]) < 0.05 * float(
+        np.radians(2.2)
+    )  # (after the move's own first ticks: a ramp, not a step of beta/2)

@@ -91,7 +91,12 @@ def test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done()
     built.fresh_delivery()
     out: list = []
     lease = Lease(REAL_POLICY)
-    live = reallive.build(machsel.parse("emu"), Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25")), camera="emu", powered=True), out.append, lease)
+    live = reallive.build(
+        machsel.parse("emu"),
+        Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25")), camera="emu", powered=True),
+        out.append,
+        lease,
+    )
     live.start()
     live.gate.watch(True)
     try:
@@ -112,14 +117,18 @@ def test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done()
                 return last()
 
             def wait_for(self, pred, timeout=20.0):
-                return first_value(lambda: True if (f := self._frame) is not None and pred(f) else None, timeout, "a frame")
+                return first_value(
+                    lambda: True if (f := self._frame) is not None and pred(f) else None, timeout, "a frame"
+                )
 
             def command(self, msg, until=None, timeout=5.0):
                 assert live.command(msg, 7) is True
                 if until is not None:
                     first_value(lambda: True if until() else None, timeout, "the command's effect")
 
-        assert live.command({"type": "power", "action": "enable"}, 7) is True  # (the cold machine comes on: not what is tested)
+        assert (
+            live.command({"type": "power", "action": "enable"}, 7) is True
+        )  # (the cold machine comes on: not what is tested)
         first_value(lambda: True if power().get("state") == "on" else None, 90.0, "the drives on")
         time.sleep(1.0)  # (at rest)
         assert live.command({"type": "power", "action": "inject"}, 7) is True
@@ -127,6 +136,10 @@ def test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done()
         before = (last() or {})["host"]["link"]["enables_acked"]
         Client.power(cast(Client, Emu()), "enable", timeout=20.0)  # (returns: no Refused, no timeout)
         now = last() or {}
-        assert power().get("state") == "on" and power().get("fault") is None and now["host"]["link"]["enables_acked"] > before
+        assert (
+            power().get("state") == "on"
+            and power().get("fault") is None
+            and now["host"]["link"]["enables_acked"] > before
+        )
     finally:
         live.stop()

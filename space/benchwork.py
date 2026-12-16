@@ -81,7 +81,10 @@ class Py:
         return out
 
     def limits(self):
-        return {"table": sweep_limits(self.C), "partners": {"margin": CLEAR, "table": sweep_partners(self.C, self.spaces["design"].platform(), CLEAR)}}
+        return {
+            "table": sweep_limits(self.C),
+            "partners": {"margin": CLEAR, "table": sweep_partners(self.C, self.spaces["design"].platform(), CLEAR)},
+        }
 
     def reach(self, targets, space):
         sp, out = self.spaces[space], []
@@ -102,7 +105,14 @@ class Py:
         for to in targets:
             r = sp.segment(sp.platform(), to)
             w.append({"pose": r["pose"].tolist(), "u": r["u"], "stop": _stop(r["stop"])})
-        s = [{y["pass"]: {"value": y["value"], "stop": _stop(y["stop"])} for y in sp.slice(sp.platform(), a, sg) if "value" in y} for a, sg in slices]
+        s = [
+            {
+                y["pass"]: {"value": y["value"], "stop": _stop(y["stop"])}
+                for y in sp.slice(sp.platform(), a, sg)
+                if "value" in y
+            }
+            for a, sg in slices
+        ]
         return {"walks": w, "slices": s}
 
     def home(self, z0s, space):

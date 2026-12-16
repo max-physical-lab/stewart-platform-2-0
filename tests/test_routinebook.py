@@ -34,16 +34,24 @@ def test_state_is_ran_for_a_routine_a_run_names_by_id_and_unrun_otherwise(folder
     aid = compiled.id_of(a.id, stamp())
     runs = [run("later", aid, 30), run("plain", None, 20), run("first", aid, 10, "stopped")]  # (newest first)
     got = {d["name"]: d for d in routinebook.catalogue(runs)}
-    assert (got["a"]["state"], got["a"]["runs"], got["a"]["last"]) == ("ran", 2, {"name": "later", "at": 30, "ended": "done"})
+    assert (got["a"]["state"], got["a"]["runs"], got["a"]["last"]) == (
+        "ran",
+        2,
+        {"name": "later", "at": 30, "ended": "done"},
+    )
     assert (got["b"]["state"], got["b"]["runs"], got["b"]["last"]) == ("unrun", 0, None)
-    assert got["a"]["conditions"] == compiled.brief(stamp()) and got["a"]["conditions"].startswith("space ssssssss")  # (what it was compiled for, in a line)
+    assert got["a"]["conditions"] == compiled.brief(stamp()) and got["a"]["conditions"].startswith(
+        "space ssssssss"
+    )  # (what it was compiled for, in a line)
 
 
 def test_the_same_table_compiled_for_another_machine_is_another_routine_with_its_own_runs(folders):
     r = routine(3.0)
     root = folders / "routines"
     store.save(root, "here", r, None, stamp(space="a" * 16))
-    store.save(root, "there", r, None, stamp(space="b" * 16))  # (the same table: saved, not refused as the same routine)
+    store.save(
+        root, "there", r, None, stamp(space="b" * 16)
+    )  # (the same table: saved, not refused as the same routine)
     by = {d["name"]: d for d in routinebook.catalogue([run("r", compiled.id_of(r.id, stamp(space="b" * 16)), 1)])}
     assert (by["here"]["state"], by["there"]["state"]) == ("unrun", "ran") and by["here"]["id"] != by["there"]["id"]
 
@@ -72,7 +80,9 @@ def test_the_message_is_one_listing_of_the_runs_folder_for_both_lists(folders):
     m = routinebook.message(7)
     assert (m["type"], m["to"], m["runs"], [d["name"] for d in m["routines"]]) == ("runs", 7, [], ["a"])
     assert "to" not in routinebook.message()
-    asked = routinebook.message(7, "cli-3")  # (host.client's `runs list`: the id it asked with and ok, which its ask waits for)
+    asked = routinebook.message(
+        7, "cli-3"
+    )  # (host.client's `runs list`: the id it asked with and ok, which its ask waits for)
     assert (asked["id"], asked["ok"]) == ("cli-3", True) and "id" not in m
 
 
@@ -84,5 +94,7 @@ def test_plot_keeps_the_swing_of_a_fast_sweep_that_a_spread_of_points_would_alia
     r = Routine(np.rint(rows * 1e6).astype("<i4"), 2_500)
     p = plot(r, bins=100)
     assert len(p["t"]) == len(p["lo"]) == len(p["hi"]) == 100 and p["end"] == pytest.approx(r.duration)
-    assert max(h[0] for h in p["hi"]) > 4.5 and min(low[0] for low in p["lo"]) < -4.5  # the envelope reaches the amplitude
+    assert (
+        max(h[0] for h in p["hi"]) > 4.5 and min(low[0] for low in p["lo"]) < -4.5
+    )  # the envelope reaches the amplitude
     assert all(all(low[a] <= h[a] for a in range(6)) for low, h in zip(p["lo"], p["hi"], strict=True))

@@ -33,7 +33,10 @@ def rim_ellipse(cam, R, c, r):
     e1 = np.cross(d, [0, 0, 1.0])
     e1 /= np.linalg.norm(e1)
     e2 = np.cross(d, e1)
-    rim = [np.cos(al) * d + np.sin(al) * (np.cos(t) * e1 + np.sin(t) * e2) for t in np.linspace(0, 2 * np.pi, 64, endpoint=False)]
+    rim = [
+        np.cos(al) * d + np.sin(al) * (np.cos(t) * e1 + np.sin(t) * e2)
+        for t in np.linspace(0, 2 * np.pi, 64, endpoint=False)
+    ]
     return px, ellipse.fit(np.array([cam.pixel_of(v) for v in rim]))
 
 
@@ -80,9 +83,13 @@ def test_pixel_and_diameter_errors_are_a_fraction_of_the_filters_assumed_noise(c
     assert all(r is not None for r, _, _ in res)
     err = np.array([r.px - px for r, px, _ in res])
     derr = np.array([r.d_px - d for r, _, d in res])
-    assert np.abs(err).max() < 0.4  # px: the filters assume 0.6 rms (FlightSpec.px of the removed flight module, 3417ee79)
+    assert (
+        np.abs(err).max() < 0.4
+    )  # px: the filters assume 0.6 rms (FlightSpec.px of the removed flight module, 3417ee79)
     assert np.sqrt((err**2).mean()) < 0.2
-    assert -2.0 < derr.min() and derr.max() < 0.5  # the edge-fit bias: ≈ −1 px (docs/hardware/camera.md), no scatter beyond 0.4
+    assert (
+        -2.0 < derr.min() and derr.max() < 0.5
+    )  # the edge-fit bias: ≈ −1 px (docs/hardware/camera.md), no scatter beyond 0.4
     assert all(r.conf > 0.7 for r, _, _ in res)
 
 
@@ -97,14 +104,18 @@ def test_tracking_from_a_prior_agrees_with_acquiring(cam):
 def test_a_ball_cut_by_printed_markers_is_still_found(cam):
     on = [Case((float(a), float(b)), 20.0) for a, b in ((-80, 40), (0, 0), (40, -40), (80, 0))]  # centered on a marker
     res = detect_all(cam, synth.Imaging(), cases=on)
-    assert all(r is not None and np.hypot(*(r.px - px)) < 0.8 for r, px, _ in res)  # ≤ 0.6 px measured (an ink dot over the limb)
+    assert all(
+        r is not None and np.hypot(*(r.px - px)) < 0.8 for r, px, _ in res
+    )  # ≤ 0.6 px measured (an ink dot over the limb)
 
 
 def test_a_dark_ball_needs_the_markers_as_decoys(cam):
     im, spec = synth.Imaging(polarity="dark"), DetectorSpec(polarity="dark")
     cs = CASES[:3]
     blind = detect_all(cam, im, spec, cases=cs)
-    assert any(r is None or np.hypot(*(r.px - px)) > 5 for r, px, _ in blind)  # a printed dot is as round and as dark as it
+    assert any(
+        r is None or np.hypot(*(r.px - px)) > 5 for r, px, _ in blind
+    )  # a printed dot is as round and as dark as it
     told = detect_all(cam, im, spec, decoys=True, cases=cs)
     assert all(r is not None and np.hypot(*(r.px - px)) < 0.5 for r, px, _ in told)
 
@@ -115,7 +126,9 @@ def test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade(cam, pola
     cs = [Case((0.0, 0.0), 33.5), Case((45.0, -30.0), 33.5)]
     gate = ball_gate(cam, 33.5)
     assert gate["d_min"] >= HOUGH_D  # this ball takes the circle seeds
-    res = detect_all(cam, synth.Imaging(polarity=polarity, markers=False, glare=False), DetectorSpec(**gate), cases=cs, radius=33.5)
+    res = detect_all(
+        cam, synth.Imaging(polarity=polarity, markers=False, glare=False), DetectorSpec(**gate), cases=cs, radius=33.5
+    )
     assert all(r is not None and np.hypot(*(r.px - px)) < 1.0 and abs(r.d_px - d) < 0.02 * d for r, px, d in res)
 
 
@@ -123,7 +136,9 @@ def test_a_ball_as_big_as_a_tennis_ball_is_acquired_whatever_its_shade(cam, pola
 def test_a_detector_expecting_a_tennis_ball_finds_any_balls_size(cam, radius):
     """Ping-pong, golf, tennis, baseball: the size is read, not assumed (the host tells them apart, control/ballgate.py)."""
     cs = [Case((0.0, 0.0), radius), Case((45.0, -30.0), radius)]
-    res = detect_all(cam, synth.Imaging(markers=False, glare=False), DetectorSpec(**ball_gate(cam, 33.5)), cases=cs, radius=radius)
+    res = detect_all(
+        cam, synth.Imaging(markers=False, glare=False), DetectorSpec(**ball_gate(cam, 33.5)), cases=cs, radius=radius
+    )
     assert all(r is not None and np.hypot(*(r.px - px)) < 1.0 and abs(r.d_px - d) < 0.03 * d for r, px, d in res)
 
 
@@ -157,7 +172,15 @@ def test_the_pixel_convention_is_the_models(cam):
 def test_a_spot_of_the_room_is_left_out_and_only_that_spot(cam):
     """#630: vision/sensor.py's spots: a candidate within STILL_PX of one is dropped, the same ball a little away is not."""
     R, x = pose_rotation(0, 0, 0), cam.center
-    img = synth.render(cam, R, x, x + R @ np.array([0.0, 0.0, cam.plate_top + 60.0]), 20.0, synth.Imaging(markers=False, glare=False), np.random.default_rng(0))
+    img = synth.render(
+        cam,
+        R,
+        x,
+        x + R @ np.array([0.0, 0.0, cam.plate_top + 60.0]),
+        20.0,
+        synth.Imaging(markers=False, glare=False),
+        np.random.default_rng(0),
+    )
     det = Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy))
     found = det.detect(img)
     assert found is not None
@@ -197,7 +220,10 @@ def test_a_search_takes_no_outline_of_faint_edges_before_a_ball(cam):
     det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=200.0, polarity="either"))
     for seed in range(8):
         noise = np.random.default_rng(seed).normal(0, 1.0, u.shape)
-        before, after = (np.clip(np.rint(cv2.GaussianBlur(x.astype(np.float32), (0, 0), 1.5) + noise), 0, 255).astype(np.uint8) for x in (empty, full))
+        before, after = (
+            np.clip(np.rint(cv2.GaussianBlur(x.astype(np.float32), (0, 0), 1.5) + noise), 0, 255).astype(np.uint8)
+            for x in (empty, full)
+        )
         assert det.detect(before) is None, seed
         r = det.detect(after)
         assert r is not None and np.hypot(*(r.px - (ball + 0.5))) < 3.0, seed

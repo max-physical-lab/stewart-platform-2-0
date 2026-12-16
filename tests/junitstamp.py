@@ -25,7 +25,9 @@ import pytest
 
 from tools import estimate_history as hist
 
-OURS = pytest.StashKey[bool]()  # this run's report is the one this plugin named (a --junitxml of the caller's own is stamped by its caller)
+OURS = pytest.StashKey[
+    bool
+]()  # this run's report is the one this plugin named (a --junitxml of the caller's own is stamped by its caller)
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -51,7 +53,9 @@ def _file_of(case: ET.Element, root: Path, known: dict[str, str | None]) -> str 
     dotted = case.get("classname") or case.get("name") or ""
     if dotted not in known:
         parts = dotted.split(".")
-        known[dotted] = next((s for k in range(len(parts), 0, -1) if (root / (s := "/".join(parts[:k]) + ".py")).is_file()), None)
+        known[dotted] = next(
+            (s for k in range(len(parts), 0, -1) if (root / (s := "/".join(parts[:k]) + ".py")).is_file()), None
+        )
     return known[dotted]
 
 
@@ -86,7 +90,11 @@ def _cover(report: Path, root: Path) -> dict[str, Any] | None:
     files = sorted({f for case in top.iter("testcase") if (f := _file_of(case, root, known))})
     got = {
         "of": [st.st_size, st.st_mtime_ns],
-        "key": [fin.isdigit(), int(fin) if fin.isdigit() else 0, _instant(suite.get("timestamp", "") if suite is not None else "")],
+        "key": [
+            fin.isdigit(),
+            int(fin) if fin.isdigit() else 0,
+            _instant(suite.get("timestamp", "") if suite is not None else ""),
+        ],
         "files": files,
     }
     side.write_text(json.dumps(got))

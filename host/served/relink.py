@@ -27,7 +27,9 @@ _LOG = logging.getLogger("host.served.relink")
 
 LOOK = 1.0  # s: the least wait between tries, and before the first one
 BUG_CAP = 60.0  # s: the longest wait after a failure the relink does not name (it logs a traceback each time)
-RESTART_TRIES = 4  # a machine opened again on purpose (`restarting`) stays so for its first tries, then says why it fails
+RESTART_TRIES = (
+    4  # a machine opened again on purpose (`restarting`) stays so for its first tries, then says why it fails
+)
 
 
 class Pace:
@@ -125,8 +127,12 @@ class Relink:
             try:
                 self._adopt(session, spec, token)
             except Exception as e:  # noqa: BLE001 -- as above: an adoption that failed before installing the session is tried again
-                if self.halt.is_set() or self.live.session is session:  # stopped, or adopted (the session is RealLive's now): done
-                    _LOG.exception("relink: the adoption failed after stop() or after the session was installed: the relink ends")
+                if (
+                    self.halt.is_set() or self.live.session is session
+                ):  # stopped, or adopted (the session is RealLive's now): done
+                    _LOG.exception(
+                        "relink: the adoption failed after stop() or after the session was installed: the relink ends"
+                    )
                     return
                 wait = self._failed(e, pace, time.monotonic() - began)
                 continue
@@ -136,10 +142,14 @@ class Relink:
         """A try's failure after `spent` s: the absent machine says why and when the next try is -> the wait. One the relink does not name (#403) is
         logged with its traceback and backs off."""
         m = self.live.session.machine
-        named = isinstance(e, (machsel.MachineRefused, LinkError, owner.Owned, Conflict))  # (NoDevice is a MachineRefused: not there yet)
+        named = isinstance(
+            e, (machsel.MachineRefused, LinkError, owner.Owned, Conflict)
+        )  # (NoDevice is a MachineRefused: not there yet)
         if not named:
             _LOG.exception("relink: the open failed for a reason the relink does not name; next try backs off")
-        restarting = m.cause == "restarting" and self.tries <= RESTART_TRIES  # an emulator still starting: its failed tries are its start
+        restarting = (
+            m.cause == "restarting" and self.tries <= RESTART_TRIES
+        )  # an emulator still starting: its failed tries are its start
         wait = pace.failed(spent, named)
         m.update(f"{e} (next try in {wait:.0f} s)", "restarting" if restarting else cause_of(e))
         return wait
@@ -212,7 +222,9 @@ class Unplug:
             live.demote(str(e))
             return True
         if found.device != spec.device:
-            live.demote(f"the G474 re-enumerated: serial {spec.serial!r} is on {found.device}, the session holds {spec.device} (gone)")
+            live.demote(
+                f"the G474 re-enumerated: serial {spec.serial!r} is on {found.device}, the session holds {spec.device} (gone)"
+            )
             return True
         return False  # (the port is there: the link's own reconnect goes on)
 

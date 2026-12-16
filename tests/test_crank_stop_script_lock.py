@@ -18,10 +18,14 @@ def _live(lock: threading.Lock, running: bool, out: list, freed: threading.Event
     calls: list = []
 
     def script_stop_state(why):
-        calls.append(("script_stop", freed.is_set()))  # (the drop's state is taken only once the zero has released the lock)
+        calls.append(
+            ("script_stop", freed.is_set())
+        )  # (the drop's state is taken only once the zero has released the lock)
         return running, lambda: None
 
-    crank = SimpleNamespace(lock=lock, settle_trim=lambda: False, script_stop_state=script_stop_state, settle_refusal=lambda: None)
+    crank = SimpleNamespace(
+        lock=lock, settle_trim=lambda: False, script_stop_state=script_stop_state, settle_refusal=lambda: None
+    )
     live = live_stub(crank=crank, _out=out.append, end=SimpleNamespace(guarded=lambda fn, name: fn))
     live.stops = stops_for(live)
     return live, calls

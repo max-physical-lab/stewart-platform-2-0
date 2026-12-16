@@ -27,7 +27,9 @@ class GravityLimit(ValueError):
 
     def __init__(self, pose, legs):
         self.pose, self.legs = [float(x) for x in pose], [int(i) for i in legs]
-        super().__init__(f"gravity alone exceeds the acceleration budget of legs {self.legs} at [{', '.join(f'{x:.1f}' for x in self.pose)}]")
+        super().__init__(
+            f"gravity alone exceeds the acceleration budget of legs {self.legs} at [{', '.join(f'{x:.1f}' for x in self.pose)}]"
+        )
 
 
 @dataclass(frozen=True)

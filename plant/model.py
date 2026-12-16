@@ -59,13 +59,19 @@ def specs(i: dict) -> mujoco.MjSpec:
     for j in spec.joints:
         j.damping = np.zeros_like(j.damping)
         if j.name.startswith("A"):
-            j.armature, j.solref_friction, j.solimp_friction = d["inertia"], HOLD_SOLREF, HOLD_SOLIMP  # (frictionloss: per step, released drives only)
+            j.armature, j.solref_friction, j.solimp_friction = (
+                d["inertia"],
+                HOLD_SOLREF,
+                HOLD_SOLIMP,
+            )  # (frictionloss: per step, released drives only)
     for a in spec.actuators:
         a.set_to_motor()
         a.ctrllimited = mujoco.mjtLimited.mjLIMITED_FALSE
         a.gear[0] = d["efficiency"] * d["ratio"]
     if i["rig"] is not None:
-        overlay(spec, i["rig"])  # the identified legs' bodies, joints and bolt sites (before the CAD's visuals are split off)
+        overlay(
+            spec, i["rig"]
+        )  # the identified legs' bodies, joints and bolt sites (before the CAD's visuals are split off)
     if i["ball"] is not None:
         add_ball(spec, Ball(**i["ball"]))
         add_world(spec)  # the parts and the table it can hit
@@ -79,7 +85,9 @@ def build(i: dict, out: str, name: str | None) -> None:
 
     if name is not None and mjb.name(i) != name:
         sys.exit("plant/model.py: the code changed since the model was named: not compiled")
-    mujoco.mj_setCacheCapacity(mujoco.mj_getCache(), 0)  # MuJoCo's process-wide copy of every decoded mesh: this process compiles once
+    mujoco.mj_setCacheCapacity(
+        mujoco.mj_getCache(), 0
+    )  # MuJoCo's process-wide copy of every decoded mesh: this process compiles once
     _save(specs(i).compile(), out + ".mjb")
     meta = {"lowest": visual.world_lowest(Path(i["xml"]))}
     durable.replace_file(out + ".json", json.dumps(meta).encode(), fullsync=False)

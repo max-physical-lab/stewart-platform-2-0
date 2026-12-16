@@ -57,7 +57,9 @@ def kt_bench(fixed: dict) -> float:
     return float(np.mean(tau)) / (BENCH_MA * 1e-3)
 
 
-def torque(omega, vdc: float, kt: float, braking: bool = False, i_max: float = I_MAX, tau_cap: float = np.inf) -> np.ndarray:
+def torque(
+    omega, vdc: float, kt: float, braking: bool = False, i_max: float = I_MAX, tau_cap: float = np.inf
+) -> np.ndarray:
     """Largest |τ| (N·m) at motor speed |ω| (rad/s): accelerating (τ with ω)
     or braking (τ against it)."""
     w = np.atleast_1d(np.abs(np.asarray(omega, float)))[:, None] * POLES

@@ -51,7 +51,22 @@ def test_the_servo_reproduces_the_fit_step_for_step():
 def test_mesh_mass_properties_match_a_box():
     x, y, z = np.meshgrid([-5, 5], [-10, 10], [-20, 20], indexing="ij")
     V = np.stack([x.ravel(), y.ravel(), z.ravel()], 1).astype(float) + [1, 2, 3]
-    F = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
+    F = np.array(
+        [
+            [0, 1, 3],
+            [0, 3, 2],
+            [4, 6, 7],
+            [4, 7, 5],
+            [0, 4, 5],
+            [0, 5, 1],
+            [2, 3, 7],
+            [2, 7, 6],
+            [0, 2, 6],
+            [0, 6, 4],
+            [1, 5, 7],
+            [1, 7, 3],
+        ]
+    )
     vol, c, inertia = mesh_props(V, F)
     assert abs(vol - 8000) < 1e-6 and np.allclose(c, [1, 2, 3], atol=1e-9)
     assert np.allclose(inertia, np.diag([20**2 + 40**2, 10**2 + 40**2, 10**2 + 20**2]) * vol / 12, rtol=1e-9)
@@ -124,5 +139,7 @@ def test_the_coriolis_vector_is_the_lagrangian_form(twin):
             return dyn.model(dyn.fk(q + dq, pose))["M"]
 
         Mdq = (M(qd * d) - M(-qd * d)) / (2 * d) @ qd
-        ref = np.array([Mdq[i] - (qd @ M(np.eye(6)[i] * d) @ qd - qd @ M(-np.eye(6)[i] * d) @ qd) / (4 * d) for i in range(6)])
+        ref = np.array(
+            [Mdq[i] - (qd @ M(np.eye(6)[i] * d) @ qd - qd @ M(-np.eye(6)[i] * d) @ qd) / (4 * d) for i in range(6)]
+        )
         assert np.linalg.norm(ref - h) / np.linalg.norm(ref) < 1e-4, pose

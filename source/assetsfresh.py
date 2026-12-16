@@ -53,7 +53,9 @@ def constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
     data = json.loads(space.read_text())
     want = data["signature"]
     if texts.get("motion_space") != want:
-        raise RuntimeError(f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json ({texts.get('motion_space')} vs {want}): run `npm run space`")
+        raise RuntimeError(
+            f"{xml.name} is not constrained by {xml.parent.name}/motion_space.json ({texts.get('motion_space')} vs {want}): run `npm run space`"
+        )
     return want, np.array(data["home"]["pose"], float), data["home"].get("balance")
 
 
@@ -71,7 +73,9 @@ def display_check(assets: Path) -> None:
         raise RuntimeError(f"no {assets.name}/model_display.glb: run `npm run display`")
     if "model_display.glb" not in provenance.read(assets / "provenance.json"):
         raise RuntimeError(f"{assets.name}/model_display.glb has no provenance record: run `npm run display`")
-    provenance.check("model_display.glb", terms=provenance.terms_now("model_display.glb"), path=assets / "provenance.json")
+    provenance.check(
+        "model_display.glb", terms=provenance.terms_now("model_display.glb"), path=assets / "provenance.json"
+    )
 
 
 def built_on(assets: Path) -> str:
@@ -97,7 +101,9 @@ def collision_check(assets: Path) -> None:
 
 def signature_check(xml: Path, signature: str) -> None:
     """RuntimeError unless motion_space JSON (its `signature`) is the space the assets beside `xml` define now (space/signature.py)."""
-    from space.signature import assets_signature  # lazy: numba, scipy (the sweep's libraries; read only when this check runs)
+    from space.signature import (
+        assets_signature,
+    )  # lazy: numba, scipy (the sweep's libraries; read only when this check runs)
 
     where = f"{xml.parent.name}/motion_space.json"
     if (now := assets_signature(xml.parent)) != signature:
@@ -115,10 +121,16 @@ def delivery_check(path: Path | None = None) -> float:
         raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.session.delivery`")
     js = json.loads(path.read_text())
     now = provenance.terms_now("delivery.json", path.parent) or {}  # the judged directory's own servo, stewart and rig
-    if absent := [k for k in now if k.startswith("absent ")]:  # its timing model reads a built file the judged directory lacks: not judged
-        raise RuntimeError(f"{absent[0][len('absent ') :]} is absent, so {path.name}'s timing model cannot be judged: run `npm run assets`")
+    if absent := [
+        k for k in now if k.startswith("absent ")
+    ]:  # its timing model reads a built file the judged directory lacks: not judged
+        raise RuntimeError(
+            f"{absent[0][len('absent ') :]} is absent, so {path.name}'s timing model cannot be judged: run `npm run assets`"
+        )
     if js["timing"] != json.loads(json.dumps(now)):
-        raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`")
+        raise RuntimeError(
+            f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`"
+        )
     return js["spread"]
 
 
@@ -210,7 +222,9 @@ def repair() -> list[str]:
     if lines or not lag_code_moved():
         return lines
     print("ball lag: its fit's code changed, measuring it again", file=sys.stderr)
-    subprocess.run(["sh", "tools/lane.sh", "1", sys.executable, "-m", "host.session.balllag"], cwd=paths.ROOT, check=True)
+    subprocess.run(
+        ["sh", "tools/lane.sh", "1", sys.executable, "-m", "host.session.balllag"], cwd=paths.ROOT, check=True
+    )
     return refusals()
 
 
@@ -226,7 +240,9 @@ def _remedy() -> list[str]:
     the ten asset stages, ~1 h 40 min: the full rebuild is for stale meshes)."""
     lines = refusals()
     if _stamp_only(lines):
-        from twin import restamp  # lazy: twin.restamp assembles the whole model (cadquery, MuJoCo, coal); only the stamp-only remedy needs it
+        from twin import (
+            restamp,
+        )  # lazy: twin.restamp assembles the whole model (cadquery, MuJoCo, coal); only the stamp-only remedy needs it
 
         try:
             restamp.main([])

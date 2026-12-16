@@ -33,7 +33,15 @@ def bake(assets: Path = ASSETS) -> dict:
     if run.returncode:
         raise RuntimeError(f"display bake failed (node {BAKE.name}): {run.stderr.strip()[-2000:]}")
     stats = json.loads(run.stdout.strip().splitlines()[-1])
-    provenance.record(PRODUCT, "twin.display", "npm run display", ["twin/display.py"], [src], displayterms.display_terms(), path=assets / "provenance.json")
+    provenance.record(
+        PRODUCT,
+        "twin.display",
+        "npm run display",
+        ["twin/display.py"],
+        [src],
+        displayterms.display_terms(),
+        path=assets / "provenance.json",
+    )
     return stats
 
 

@@ -33,7 +33,9 @@ def test_a_pause_is_acted_on_at_admission_and_a_paused_machine_takes_only_what_a
     assert emuadmit.admit(live, {"type": "sim", "action": "timescale", "k": 2.0}) is True  # (paused_ok: queued)
     emutime.timescale(live, None, {"k": 2.0})
     assert c.scale == 0 and c.k == 2.0  # still paused; the resume runs at 2
-    assert emuadmit.admit(live, {"type": "power", "action": "stop"}) is True and c.scale == 2.0  # a Stop is never held back
+    assert (
+        emuadmit.admit(live, {"type": "power", "action": "stop"}) is True and c.scale == 2.0
+    )  # a Stop is never held back
     assert emutime.state(c) == {"paused": False, "k": 2.0}
     with pytest.raises(ValueError, match="true or false"):
         emuadmit.admit(live, {"type": "sim", "action": "pause", "on": 1})
@@ -51,7 +53,11 @@ def test_the_timescale_is_bounded_like_the_sims():
 def test_the_row_is_on_the_emulator_and_not_on_the_real_machine():
     for name in ("sim.pause", "sim.timescale"):
         v = verbs.find({"type": "sim", "action": name.split(".")[1]})
-        assert v is not None and verbs.allowed(v, "emu") is None and (verbs.allowed(v, "real") or "").startswith("not_on_kind")
+        assert (
+            v is not None
+            and verbs.allowed(v, "emu") is None
+            and (verbs.allowed(v, "real") or "").startswith("not_on_kind")
+        )
 
 
 def test_the_emulators_world_stops_with_the_hosts_clock():
@@ -65,7 +71,10 @@ def test_the_emulators_world_stops_with_the_hosts_clock():
         s.clock.pause(False)
         s.clock.sleep(0.2)
         after = float(max(s.status().t))
-        assert 0.15 < after - before < 0.45, (before, after)  # went on from where they stood (a running world: +0.5; a read lags a tick)
+        assert 0.15 < after - before < 0.45, (
+            before,
+            after,
+        )  # went on from where they stood (a running world: +0.5; a read lags a tick)
         assert s.status().state == "stopped" and s.runner.failed is None  # the link lived through it
     finally:
         s.close()

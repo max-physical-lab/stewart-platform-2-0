@@ -32,7 +32,9 @@ def test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read():
         on = [(q, r) for q, r, state in sent if state == "on"]
         assert len(on) > 100 and s.runner.failed is None
         assert max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read
-        assert max(np.abs(on[i][0] - on[i - 1][0]).max() for i in range(1, len(on))) < np.radians(0.05)  # no tick moves a crank
+        assert max(np.abs(on[i][0] - on[i - 1][0]).max() for i in range(1, len(on))) < np.radians(
+            0.05
+        )  # no tick moves a crank
         assert s.host.trim_dropped == 0
     finally:
         s.close()

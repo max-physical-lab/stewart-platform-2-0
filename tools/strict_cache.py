@@ -33,7 +33,14 @@ CACHE = Path.home() / ".cache" / "sp2-strict-passes"
 KEEP_S = 14 * 86400  # a pass nothing has asked for this long is dropped
 # what a pyright run reads outside the import closure: the project file (the config), the lock (the versions), the interpreter pin, the
 # stubs and the baseline trees, and the code that makes the keys (this module, the gate, the closure reader)
-INPUT_FILES = ("pyproject.toml", "uv.lock", ".python-version", "tools/strict_gate.py", "tools/strict_cache.py", "source/closure.py")
+INPUT_FILES = (
+    "pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    "tools/strict_gate.py",
+    "tools/strict_cache.py",
+    "source/closure.py",
+)
 INPUT_TREES = ("typings", ".basedpyright")
 
 
@@ -71,7 +78,9 @@ def _closure(path: str) -> list[str]:
 def _checked(path: str) -> list[str]:
     """The .py files a listed entry checks: the file itself, or every .py under a listed directory (basedpyright checks all of them)."""
     if (ROOT / path).is_dir():
-        return sorted(f.relative_to(ROOT).as_posix() for f in (ROOT / path).rglob("*.py") if "__pycache__" not in f.parts)
+        return sorted(
+            f.relative_to(ROOT).as_posix() for f in (ROOT / path).rglob("*.py") if "__pycache__" not in f.parts
+        )
     return [path]
 
 

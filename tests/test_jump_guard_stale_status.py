@@ -58,7 +58,9 @@ def test_a_stale_status_keeps_the_reference():
     r.tick(0.0)
     h.q[:] = np.radians(0.5)
     r.tick(1 / 800)
-    m.st = replace(m.st, state="fault", fault="link lost: no status for 190 ms (the G474 last said on)")  # the host's stall
+    m.st = replace(
+        m.st, state="fault", fault="link lost: no status for 190 ms (the G474 last said on)"
+    )  # the host's stall
     r.tick(0.19)
     m.st = replace(m.st, state="on", fault=None, q=np.zeros(6))  # the drives' read lags the target by 4°
     h.q[:] = np.radians(4.0)

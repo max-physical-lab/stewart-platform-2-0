@@ -39,13 +39,18 @@ class TourHub:
             return {"ok": True, "result": {"name": args[2]}}
         if args[:2] == ("routines", "get"):
             pts = self.routines.get(args[2])
-            return {"ok": pts is not None, "result": {"routine": {"recipe": {"gen": "waypoints", "params": {"points": pts}}}}}
+            return {
+                "ok": pts is not None,
+                "result": {"routine": {"recipe": {"gen": "waypoints", "params": {"points": pts}}}},
+            }
         if args[0] == "run":
             self.n += 1
             name = f"{args[2]}-{self.n}"
             pts = self.routines[args[2]]
             rec = {"track_mm": {"max": self._peak_mm(pts)}, "loop": {"valid": self.n > self.bad_until}}
-            self.listing.append({"name": name, "at": self.n, "ended": "done", "tracking": rec, "routine": {"name": args[2]}})
+            self.listing.append(
+                {"name": name, "at": self.n, "ended": "done", "tracking": rec, "routine": {"name": args[2]}}
+            )
             return {"ok": True, "result": {"recorded": {"name": name, "tracking": rec}}}
         if args[:2] == ("runs", "list"):
             return {"ok": True, "result": {"runs": self.listing}}
@@ -59,7 +64,11 @@ class TourHub:
         self.cli("routines", "compile", "waypoints", "--params", json.dumps(pts))
         self.cli("routines", "save", "mine", "--compiled", "c")
         rec = (self.cli("run", "--routine", "mine").get("result") or {})["recorded"]
-        return {"run": rec["name"], "secs": round(tour.secs_of(pts["points"]), 3), "track_mm": round(rec["tracking"]["track_mm"]["max"], 3)}
+        return {
+            "run": rec["name"],
+            "secs": round(tour.secs_of(pts["points"]), 3),
+            "track_mm": round(rec["tracking"]["track_mm"]["max"], 3),
+        }
 
 
 def _case(tol: float | None = None) -> tasks.Case:
@@ -149,6 +158,8 @@ def test_tour_replays_on_a_loaded_host_are_played_again_and_a_host_too_loaded_ma
 def test_tour_the_table_of_a_run_named_as_its_routine_is_found_though_the_short_listing_omits_the_routine():
     hub = TourHub()
     hub.routines["mine"] = [{"x": 1.0, "move": 1.0, "dwell": 0.4}]
-    hub.listing.append({"name": "mine", "ended": "done"})  # (`run --routine mine --record mine`: the listing leaves `routine` out)
+    hub.listing.append(
+        {"name": "mine", "ended": "done"}
+    )  # (`run --routine mine --record mine`: the listing leaves `routine` out)
     assert tour.plan_of(hub, "mine") == hub.routines["mine"]
     assert tour.plan_of(hub, "never-recorded") is None

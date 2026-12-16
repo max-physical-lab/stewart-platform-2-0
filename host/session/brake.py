@@ -17,7 +17,9 @@ import numpy as np
 from host.safety.accel import A_LIM
 from host.session.host import Hold
 
-BRAKE_SHARE = 0.8  # of A_LIM the brake's own deceleration takes; the rest is the curvature's and the trim's (A_TRIM) room
+BRAKE_SHARE = (
+    0.8  # of A_LIM the brake's own deceleration takes; the rest is the curvature's and the trim's (A_TRIM) room
+)
 STILL = 0.05  # deg/s: a crank slower than this is at rest (no brake: a Hold)
 
 
@@ -53,7 +55,9 @@ def stop_mode(host, label: str | None = None) -> Hold:
     q0, ok = host.ik.reach(np.asarray(x0, float), host.q)
     if not ok.all():
         return Hold(host.setpoint, label)
-    speed = float(np.abs(np.degrees(np.asarray(host.q, float) - q0)).max() / dt)  # deg/s, the fastest crank of the last tick
+    speed = float(
+        np.abs(np.degrees(np.asarray(host.q, float) - q0)).max() / dt
+    )  # deg/s, the fastest crank of the last tick
     if not speed > STILL:  # (and a NaN: held)
         return Hold(host.setpoint, label)
     return Brake(x1, (np.asarray(x1, float) - np.asarray(x0, float)) / dt, speed / (BRAKE_SHARE * A_LIM), t1, label)

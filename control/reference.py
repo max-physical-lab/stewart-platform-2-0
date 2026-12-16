@@ -19,7 +19,9 @@ from dataclasses import dataclass
 import numpy as np
 
 SHAPES = ("circle", "figure8")
-GRID = 1e-3  # s: the step the limits are sampled at (the path is smooth: its derivatives vary over a period, not a step)
+GRID = (
+    1e-3  # s: the step the limits are sampled at (the path is smooth: its derivatives vary over a period, not a step)
+)
 
 
 class Infeasible(ValueError):
@@ -95,7 +97,10 @@ def sample(path: Path, horizon: float | None = None) -> dict[str, np.ndarray]:
 def peaks(path: Path) -> dict[str, float]:
     """The largest |r|, |ṙ|, |r̈|, |r⃛| and |r⁗| over the whole path (mm, mm/s, mm/s², mm/s³, mm/s⁴)."""
     s = sample(path)
-    return {key: _peak(s[name]) for key, name in (("reach", "r"), ("speed", "v"), ("accel", "a"), ("jerk", "j"), ("jerk_rate", "jd"))}
+    return {
+        key: _peak(s[name])
+        for key, name in (("reach", "r"), ("speed", "v"), ("accel", "a"), ("jerk", "j"), ("jerk_rate", "jd"))
+    }
 
 
 def _peak(x: np.ndarray) -> float:
@@ -114,5 +119,7 @@ def check(path: Path, a_cap: float, w_cap: float, dw: float = math.inf, reach: f
         ("reach", math.inf if reach is None else reach, "mm", "the reach"),
     ):
         if p[key] > cap:
-            raise Infeasible(f"{path.shape} R {path.radius:g} mm, period {path.period:g} s: peak {key} {p[key]:.4g} {unit} > {cap:.4g} ({what})")
+            raise Infeasible(
+                f"{path.shape} R {path.radius:g} mm, period {path.period:g} s: peak {key} {p[key]:.4g} {unit} > {cap:.4g} ({what})"
+            )
     return p

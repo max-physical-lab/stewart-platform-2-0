@@ -9,12 +9,21 @@ NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 
 
 def issue(created, closed, labels, body="", state="OPEN"):
-    return {"createdAt": created, "closedAt": closed, "state": state, "body": body, "labels": {"nodes": [{"name": n} for n in labels]}}
+    return {
+        "createdAt": created,
+        "closedAt": closed,
+        "state": state,
+        "body": body,
+        "labels": {"nodes": [{"name": n} for n in labels]},
+    }
 
 
 def test_area_is_the_label_else_the_first_path_and_source_skips_severity_and_area():
     assert dr.classify(issue("", None, ["severity:mid", "area:tests", "test-health"])) == ("tests", "test-health")
-    assert dr.classify(issue("", None, ["severity:low"], "broken in `host/safety/powerview.py` and tests/x.py")) == ("host", "(no source)")
+    assert dr.classify(issue("", None, ["severity:low"], "broken in `host/safety/powerview.py` and tests/x.py")) == (
+        "host",
+        "(no source)",
+    )
     assert dr.classify(issue("", None, [])) == ("(no path)", "(no source)")
 
 

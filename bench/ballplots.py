@@ -50,7 +50,9 @@ def _sheet(**layout: float) -> tuple[Any, Any]:
     return fig, ax
 
 
-def _finish(fig: Any, ax: Any, xlabel: str, ylabel: str, keys: list[tuple[str, dict[str, Any]]], path: Path, **legend: Any) -> None:
+def _finish(
+    fig: Any, ax: Any, xlabel: str, ylabel: str, keys: list[tuple[str, dict[str, Any]]], path: Path, **legend: Any
+) -> None:
     """Grid, labels and a legend of line samples `keys` (name, line style), saved and closed."""
     plt = _plt()
     from matplotlib.lines import Line2D
@@ -60,7 +62,9 @@ def _finish(fig: Any, ax: Any, xlabel: str, ylabel: str, keys: list[tuple[str, d
     style_axes(ax, grid=True)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
-    ax.legend(handles=[Line2D([], [], label=name, **style) for name, style in keys], frameon=False, fontsize=11, **legend)
+    ax.legend(
+        handles=[Line2D([], [], label=name, **style) for name, style in keys], frameon=False, fontsize=11, **legend
+    )
     fig.savefig(path, dpi=300)
     plt.close(fig)
 
@@ -83,7 +87,15 @@ def distance(t: np.ndarray, r: np.ndarray, tilt: np.ndarray, doc: dict, path: Pa
     for move in doc.get("steps", {}).get("each", []) + doc.get("returns", {}).get("each", []):
         ax.axvline(move["t_s"], color="0.45", lw=0.7, ls=":")
     if doc.get("outside_s"):
-        ax.plot(doc["outside_s"], np.full(len(doc["outside_s"]), 150.0), marker="v", ms=5, color="black", ls="none", label="outside force")
+        ax.plot(
+            doc["outside_s"],
+            np.full(len(doc["outside_s"]), 150.0),
+            marker="v",
+            ms=5,
+            color="black",
+            ls="none",
+            label="outside force",
+        )
     ax.set_xlim(0, ts[-1])
     ax.set_ylim(0, 160)
     ax.set_xlabel("time (s)")
@@ -105,13 +117,19 @@ def session(runs: list[Run], same_clock: bool, path: Path) -> None:
     for run in runs:
         start = run.t0 - first if same_clock else end + 5.0
         end = start + float(run.ts[-1])
-        ax.plot(*gapped(start + run.ts, run.r), color="tab:orange" if run.doc.get("steps", {}).get("n") else "tab:blue", lw=0.9)
+        ax.plot(
+            *gapped(start + run.ts, run.r),
+            color="tab:orange" if run.doc.get("steps", {}).get("n") else "tab:blue",
+            lw=0.9,
+        )
         ax.text(start + run.ts[-1] / 2, 156, run.label, ha="center", va="top", fontsize=10)
         out = run.doc.get("outside_s", [])
         ax.plot(start + np.asarray(out, float), np.full(len(out), 138.0), marker="v", ms=5, color="black", ls="none")
         for stall in run.doc.get("stalls", []):
             if stall["kind"] == "fault" or (stall["ms"] or 0) >= 100:
-                ax.axvline(start + stall["t_s"], color="tab:red", lw=1.6 if stall["kind"] == "fault" else 0.8, alpha=0.6)
+                ax.axvline(
+                    start + stall["t_s"], color="tab:red", lw=1.6 if stall["kind"] == "fault" else 0.8, alpha=0.6
+                )
     ax.set_xlim(-5, end + 8)
     ax.set_ylim(0, 160)
     keys: list[tuple[str, dict[str, Any]]] = [
@@ -120,7 +138,9 @@ def session(runs: list[Run], same_clock: bool, path: Path) -> None:
         ("outside force", {"color": "black", "marker": "v", "ls": "none"}),
         ("host stall of 100 ms or more, or fault", {"color": "tab:red"}),
     ]
-    _finish(fig, ax, "time (s)", "ball to target (mm)", keys, path, loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=4)
+    _finish(
+        fig, ax, "time (s)", "ball to target (mm)", keys, path, loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=4
+    )
 
 
 def steps(runs: list[Run], tol_mm: float, path: Path) -> None:
@@ -174,7 +194,9 @@ def recoveries(runs: list[Run], rest_mm: float, path: Path) -> None:
         ("camera lost the ball", {"color": "tab:red"}),
         (f"{rest_mm:.0f} mm", {"color": "0.3", "ls": "--"}),
     ]
-    _finish(fig, ax, "time since the push passed the far mark (s)", "ball to target (mm)", keys, path, loc="upper right")
+    _finish(
+        fig, ax, "time since the push passed the far mark (s)", "ball to target (mm)", keys, path, loc="upper right"
+    )
 
 
 def miss_map(seen: list[tuple[np.ndarray, np.ndarray]], path: Path, radius_mm: float) -> None:

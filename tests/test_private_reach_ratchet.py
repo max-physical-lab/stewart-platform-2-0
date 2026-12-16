@@ -105,7 +105,12 @@ def _reaches(tree: ast.AST) -> list[int]:
         elif isinstance(node, ast.Call) and len(node.args) >= 2 and not _on_self(node.args[0]):
             callee = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", "")
             name = node.args[1]
-            if callee in ("setattr", "delattr") and isinstance(name, ast.Constant) and isinstance(name.value, str) and _private(name.value):
+            if (
+                callee in ("setattr", "delattr")
+                and isinstance(name, ast.Constant)
+                and isinstance(name.value, str)
+                and _private(name.value)
+            ):
                 out.append(node.lineno)
     return out
 
@@ -115,7 +120,11 @@ def _reach_count(rel: str, tree: ast.Module) -> list[int]:
 
 
 def _counts() -> dict[str, list[int]]:
-    files = [p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "tests").rglob("*.py")) if not ({".venv", "node_modules", "__pycache__"} & set(p.parts))]
+    files = [
+        p.relative_to(ROOT).as_posix()
+        for p in sorted((ROOT / "tests").rglob("*.py"))
+        if not ({".venv", "node_modules", "__pycache__"} & set(p.parts))
+    ]
     return {rel: lines for rel, lines in scan(__file__, files, _reach_count, data=("ALLOWED",)).items() if lines}
 
 
@@ -127,5 +136,9 @@ def test_private_reaches_only_go_down():
         if len(lines) > ALLOWED.get(f, 0)
     }
     less = {f: (len(counts.get(f, [])), n) for f, n in ALLOWED.items() if len(counts.get(f, [])) < n}
-    assert not more, f"new private-name reach from a test (call the public surface, or make the name public in its module; do not raise ALLOWED): {more}"
-    assert not less, f"lower the counts in ALLOWED (tests/test_private_reach_ratchet.py) to the new counts, (now, allowed): {less}"
+    assert not more, (
+        f"new private-name reach from a test (call the public surface, or make the name public in its module; do not raise ALLOWED): {more}"
+    )
+    assert not less, (
+        f"lower the counts in ALLOWED (tests/test_private_reach_ratchet.py) to the new counts, (now, allowed): {less}"
+    )

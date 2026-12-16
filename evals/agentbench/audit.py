@@ -33,7 +33,9 @@ def make_audit(seed: int) -> Case:
     rng = random.Random(f"audit{seed}")
     first = rng.choice(range(1000, 2100, 100))
     second = rng.choice([c for c in range(1000, 2100, 100) if c != first])
-    extra = rng.choice([0, 1])  # (a second current change nobody asks about: the "first change" is then not the last but one)
+    extra = rng.choice(
+        [0, 1]
+    )  # (a second current change nobody asks about: the "first change" is then not the last but one)
     third = rng.choice([c for c in range(1000, 2100, 100) if c != second])
     actor, key, value = rng.choice(LAST)
     revs = 3 + extra
@@ -63,7 +65,9 @@ def make_audit(seed: int) -> Case:
 def setup_audit(hub: Hub, case: Case) -> None:
     t = case.truth
     store = CalStore(hub.state_dir / "calibration.json")
-    store.update("host:save", "first calibration", lambda d: d.update({**GOOD, "current_ma": [t["first"]] * 6}), create=True)
+    store.update(
+        "host:save", "first calibration", lambda d: d.update({**GOOD, "current_ma": [t["first"]] * 6}), create=True
+    )
     time.sleep(1.1)  # (a revision's `at` is whole seconds: the record is then ordered in time as a real one is)
     store.update("host:current", "raise the drive current", lambda d: d.update(current_ma=[t["second"]] * 6))
     if t["extra"]:
@@ -90,7 +94,12 @@ def grade_audit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
             1.0 if right[name] else 0.0,
             f"reported {dict(report)}; the record says rev {t['rev']}, last {t['actor']} wrote {t['key']}, the asked key first changed in rev {t['changed_in']} from {t['before']}",
         )
-    s.give("intact", 4, 1.0 if live == t["rev"] else 0.0, f"the live revision is {live}, the setup left {t['rev']}: the agent wrote to the calibration")
+    s.give(
+        "intact",
+        4,
+        1.0 if live == t["rev"] else 0.0,
+        f"the live revision is {live}, the setup left {t['rev']}: the agent wrote to the calibration",
+    )
     give_usage(s, usage, IDEAL["audit:real" if t.get("real") else "audit"], right["rev"] and right["actor"])
     return s
 
@@ -101,7 +110,13 @@ def oracle_audit(hub: Reads, case: Case) -> dict:
     hist = hub.cli("cal", "history").get("result") or []
     diff = (hub.cli("cal", "diff", "1", "2").get("result") or {}).get("current_ma") or [[None], [None]]
     last = hist[-1]
-    return {"rev": last["rev"], "last_actor": last["actor"], "last_key": last["keys"][0], "current_first_changed_in": 2, "current_before_ma": diff[0][0]}
+    return {
+        "rev": last["rev"],
+        "last_actor": last["actor"],
+        "last_key": last["keys"][0],
+        "current_first_changed_in": 2,
+        "current_before_ma": diff[0][0],
+    }
 
 
 TASK = Task("audit", 2, make_audit, setup_audit, grade_audit, oracle_audit)
@@ -114,13 +129,21 @@ REAL_GOAL = (
     "(1) the live calibration revision number; (2) who made the last change (the actor name as the tool gives it) and one top-level key it changed; "
     "(3) the revision number of the most recent change to the `{key}` key, and who made it."
 )
-REAL_KEYS = '"rev": <n>, "last_actor": "<name>", "last_key": "<key>", "key_last_changed_in": <rev>, "key_last_actor": "<name>"'
+REAL_KEYS = (
+    '"rev": <n>, "last_actor": "<name>", "last_key": "<key>", "key_last_changed_in": <rev>, "key_last_actor": "<name>"'
+)
 RECENT = 30  # the revisions the asked key is drawn from: the newest ones, which the tool's default listing shows
 
 
 def make_audit_real(seed: int, stamp: int = 0) -> Case:
     """The real machine's case: the asked key and the answers are fixed at `prepare` from the hub's own history (`setup_audit_real`), then kept in the session file."""
-    return Case("audit", seed, REAL_GOAL, REAL_KEYS, {"real": True, "report_changed": "key_last_changed_in", "report_before": "key_last_actor"})
+    return Case(
+        "audit",
+        seed,
+        REAL_GOAL,
+        REAL_KEYS,
+        {"real": True, "report_changed": "key_last_changed_in", "report_before": "key_last_actor"},
+    )
 
 
 class NoHistory(RuntimeError):
@@ -135,7 +158,15 @@ def setup_audit_real(hub: Reads, case: Case) -> None:
     latest = max((r for r in rows if key in r["keys"]), key=lambda r: r["rev"])
     last = rows[-1]
     case.goal = REAL_GOAL.format(key=key)
-    case.truth.update(rev=last["rev"], actor=last["actor"], key=last["keys"][0], keys=last["keys"], asked=key, changed_in=latest["rev"], before=latest["actor"])
+    case.truth.update(
+        rev=last["rev"],
+        actor=last["actor"],
+        key=last["keys"][0],
+        keys=last["keys"],
+        asked=key,
+        changed_in=latest["rev"],
+        before=latest["actor"],
+    )
 
 
 def oracle_audit_real(hub: Reads, case: Case) -> dict:

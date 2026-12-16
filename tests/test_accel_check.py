@@ -37,7 +37,9 @@ def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_
     acc, k, leg = accel.peak_accel(th, 1 / HOST_HZ)
     assert not accel.plannable(acc)
     assert A_LIM == 5000.0
-    with pytest.raises(ValueError, match=rf"{acc:,.0f} deg/s² at t = {k / HOST_HZ:.4f} s \(leg {leg}\) > {accel.A_PLAN:,.0f}") as e:
+    with pytest.raises(
+        ValueError, match=rf"{acc:,.0f} deg/s² at t = {k / HOST_HZ:.4f} s \(leg {leg}\) > {accel.A_PLAN:,.0f}"
+    ) as e:
         accel.check_poses(fresh_rig(), poses, HOST_HZ, "excite")
     assert "refused, not smoothed" in str(e.value)
 
@@ -63,7 +65,9 @@ def test_the_runtime_guard_passes_a_smooth_path_and_stops_a_velocity_step():
         g.push(t, np.radians(np.full(6, 2 * np.sin(2 * np.pi * t))))
     g.reset()
     q = 0.0
-    with pytest.raises(RuntimeError, match=r"commanded crank accelerates .* deg/s² \(leg 0, t = 0\.0\d+ s\) > 5,000 deg/s²"):
+    with pytest.raises(
+        RuntimeError, match=r"commanded crank accelerates .* deg/s² \(leg 0, t = 0\.0\d+ s\) > 5,000 deg/s²"
+    ):
         for i in range(10):  # still for 5 ticks, then 10°/s: a velocity step of 8,000 deg/s² over one tick (1.25 ms)
             if i >= 5:
                 q += np.radians(10.0) / HOST_HZ
@@ -105,13 +109,19 @@ def _run(host) -> None:
     from host.served.realrun import RealRunner
 
     st = SimpleNamespace(state="on", q=np.zeros(6))
-    m = SimpleNamespace(status=lambda: st, send=lambda q, t: None, link=None, msg=None)  # (no device: ServedMachine.link, .msg)
+    m = SimpleNamespace(
+        status=lambda: st, send=lambda q, t: None, link=None, msg=None
+    )  # (no device: ServedMachine.link, .msg)
     r = RealRunner(host, m, SimpleNamespace(now=lambda: 0.0))  # pyright: ignore[reportArgumentType]  # SimpleNamespace stands in for the machine and the clock (a test double)
     for i in range(12):
         r.tick(i / HOST_HZ)
 
 
 def test_a_host_that_lets_go_sends_the_reads_without_tripping_the_guard():
-    with pytest.raises(RuntimeError, match="commanded crank accelerates"):  # the step itself is 32,000 deg/s² at the tick
+    with pytest.raises(
+        RuntimeError, match="commanded crank accelerates"
+    ):  # the step itself is 32,000 deg/s² at the tick
         _run(_Hold(rebase=False))
-    _run(_Hold(rebase=True))  # rebased: the guard's reference starts again from the reads (the jump check bounds the step)
+    _run(
+        _Hold(rebase=True)
+    )  # rebased: the guard's reference starts again from the reads (the jump check bounds the step)

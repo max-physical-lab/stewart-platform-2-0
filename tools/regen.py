@@ -20,7 +20,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERATORS = (  # (module, what it is)
-    ("tests.test_handler_registry", "the page's hello rows, in three page orders (the JS tests build their messages from them)"),
+    (
+        "tests.test_handler_registry",
+        "the page's hello rows, in three page orders (the JS tests build their messages from them)",
+    ),
     ("tests.test_verbs_parity", "the verb table as the page reads it"),
     ("tests.test_power_can_fixture", "the reboot rows and the host's give-up time the page's tests pin"),
     ("tests.test_power_states", "the power-state vocabulary and its guards"),

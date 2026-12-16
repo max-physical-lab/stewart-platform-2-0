@@ -74,7 +74,10 @@ def _value(v: str) -> float | bool | str | list[float]:
         return v == "true"
     try:
         return [finite(x) for x in v.split(",")] if "," in v else finite(v)
-    except (ValueError, argparse.ArgumentTypeError):  # (not a number, or one the wire cannot carry: the text, which the host's own type check names)
+    except (
+        ValueError,
+        argparse.ArgumentTypeError,
+    ):  # (not a number, or one the wire cannot carry: the text, which the host's own type check names)
         return v
 
 
@@ -98,7 +101,9 @@ def json_or_pairs(tokens: list[str]):
         return params(tokens)
     if len(tokens) == 1:
         return json_arg(tokens[0])
-    raise argparse.ArgumentTypeError(f"{' '.join(tokens)!r}: one JSON text or FILE, or k=v pairs (positional arguments go before the option)")
+    raise argparse.ArgumentTypeError(
+        f"{' '.join(tokens)!r}: one JSON text or FILE, or k=v pairs (positional arguments go before the option)"
+    )
 
 
 class JsonOrPairs(argparse.Action):

@@ -70,7 +70,9 @@ def test_the_first_certification_gets_the_warmed_worker(monkeypatch):
             break
         time.sleep(0.01)
     assert len(_Worker.instances) == 1, "the worker was started by the start, before any certification asks for it"
-    assert certify.planner("sig") is _Worker.instances[0], "the Run's worker is the warmed one: its build is not paid again"
+    assert certify.planner("sig") is _Worker.instances[0], (
+        "the Run's worker is the warmed one: its build is not paid again"
+    )
     assert len(_Worker.instances) == 1
 
 

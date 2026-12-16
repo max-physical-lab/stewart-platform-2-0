@@ -48,4 +48,12 @@ def ask(link: LinkCore, level: int) -> wire.MpwrState:
         health = link.health()
         return NO_MOTOR if health and health[-1][1].mpwr is None else f"the G474 did not answer ({e})"
 
-    return ask_link(link, lambda seq: wire.MpwrCmd(seq, level), wire.MpwrState, who="power motor", cmd="MPWR", own="motor power", unanswered=unanswered)
+    return ask_link(
+        link,
+        lambda seq: wire.MpwrCmd(seq, level),
+        wire.MpwrState,
+        who="power motor",
+        cmd="MPWR",
+        own="motor power",
+        unanswered=unanswered,
+    )

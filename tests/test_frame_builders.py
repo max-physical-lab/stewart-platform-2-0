@@ -47,5 +47,22 @@ def test_the_envelope_is_the_one_frame_shape():
         host={},
         sim={"x": 1},
     )
-    assert set(env) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "driver", "lease", "power_can", "machine", "board", "host", "sim"}
+    assert set(env) == {
+        "type",
+        "t",
+        "w",
+        "q",
+        "base",
+        "mode",
+        "paused",
+        "k",
+        "rt",
+        "driver",
+        "lease",
+        "power_can",
+        "machine",
+        "board",
+        "host",
+        "sim",
+    }
     assert env["type"] == "frame" and env["base"] == {"pose": [0.0] * 6}

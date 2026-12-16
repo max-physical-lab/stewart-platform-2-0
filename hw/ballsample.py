@@ -62,17 +62,35 @@ RANGES: dict[str, Range] = {
         "ping-pong ball on the PMMA plate accelerates 0.47–0.60 per g·sin θ (#1087, 16 steps of ab81-0927, per 40 s run), its shell's physics 0.60; the "
         "loss below it is not isolated (#788) and is drawn here as inertia (k = 1/0.47 − 1 = 1.13), the one term of the plant that sets that gain",
     ),
-    "restitution": Range(0.70, 0.90, "CATALOG: tennis 0.75, golf 0.80, ping-pong 0.87 (hw/ball.py), ASSUMED on the PMMA plate, not measured here"),
+    "restitution": Range(
+        0.70,
+        0.90,
+        "CATALOG: tennis 0.75, golf 0.80, ping-pong 0.87 (hw/ball.py), ASSUMED on the PMMA plate, not measured here",
+    ),
     "mu": Range(0.18, 0.5, "ASSUMED, as hw/ball.py: kinetic friction, golf 0.18 (Cross 2002) to tennis 0.5"),
-    "mu_s": Range(0.4, 0.7, "ASSUMED, as hw/ball.py: MuJoCo's contact friction, the catalog's 0.4 to tennis 0.6 and a margin; raised to mu when below it"),
+    "mu_s": Range(
+        0.4,
+        0.7,
+        "ASSUMED, as hw/ball.py: MuJoCo's contact friction, the catalog's 0.4 to tennis 0.6 and a margin; raised to mu when below it",
+    ),
     "roll_over_s": Range(
-        0.1, 0.6, "ASSUMED: rolling resistance over the breakaway length (tennis 6e-4 / 2.3e-3 = 0.26; the kinetic value itself is unmeasured)"
+        0.1,
+        0.6,
+        "ASSUMED: rolling resistance over the breakaway length (tennis 6e-4 / 2.3e-3 = 0.26; the kinetic value itself is unmeasured)",
     ),
-    "cd": Range(0.47, 0.55, "CATALOG: smooth sphere 0.47 (golf, ping-pong) to the fuzzy tennis ball 0.55 (Mehta and Pallis 2001)"),
+    "cd": Range(
+        0.47,
+        0.55,
+        "CATALOG: smooth sphere 0.47 (golf, ping-pong) to the fuzzy tennis ball 0.55 (Mehta and Pallis 2001)",
+    ),
     "softness": Range(
-        0.0, 1.0, "CATALOG: 0 the hard contact of golf and ping-pong (2000 rad/s, 1 ms at 8 m/s), 1 tennis (400 rad/s, 5 ms at 10 m/s), log-interpolated"
+        0.0,
+        1.0,
+        "CATALOG: 0 the hard contact of golf and ping-pong (2000 rad/s, 1 ms at 8 m/s), 1 tennis (400 rad/s, 5 ms at 10 m/s), log-interpolated",
     ),
-    "ex": Range(0.0, 0.1, "CATALOG: tangential restitution of a gripping impact, tennis and ping-pong 0, golf 0.1 (Cross 2002)"),
+    "ex": Range(
+        0.0, 0.1, "CATALOG: tangential restitution of a gripping impact, tennis and ping-pong 0, golf 0.1 (Cross 2002)"
+    ),
 }
 
 _HARD = (CONTACT_W, 1.0e-3, 8.0)  # contact_w, tau, tau_v of ping-pong (hw/ball.py)

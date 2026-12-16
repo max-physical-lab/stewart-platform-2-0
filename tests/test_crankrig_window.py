@@ -14,4 +14,6 @@ def test_the_status_carries_the_window_and_the_cumulative_loop_max_separately():
     eng.runner.period.observe(0.005)
     tick(eng, 50, dt=0.01)  # 0.5 s: the status refreshes (every 0.2 s, host/cranklevel/rigengine.py refresh_status)
     assert eng.snap["loop_ms_max"] >= 20.0 - 1e-9  # the cumulative still carries it
-    assert eng.snap["loop_window"]["loop_ms_max"] == 5.0 and eng.snap["loop_window"]["loops"] == 1  # the ticks do not feed the period (the runner does)
+    assert (
+        eng.snap["loop_window"]["loop_ms_max"] == 5.0 and eng.snap["loop_window"]["loops"] == 1
+    )  # the ticks do not feed the period (the runner does)

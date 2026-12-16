@@ -33,7 +33,14 @@ def primed(state="on", drives=("on",) * 6, qok=wire.QOK_ALL, pipe=None, log=None
     pipe = pipe or StubPipe()
     m = RealMachine(lambda: pipe, IDENTITY, Clock(), log or EventLog(), link_timeout=0.05)
     m.link.tp, m.link.lost, m.link.up = pipe, None, True
-    m.link.msg = wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), state, drives, None, False, 0.0, 0.0), 0xF00D, IDENTITY_CRC, ack=ack, qok=qok)
+    m.link.msg = wire.StatusMsg(
+        1,
+        Status(np.zeros(6), np.zeros(6), state, drives, None, False, 0.0, 0.0),
+        0xF00D,
+        IDENTITY_CRC,
+        ack=ack,
+        qok=qok,
+    )
     m.link.rx = m.clock.now()
     return m, pipe
 
@@ -126,11 +133,15 @@ def test_a_command_is_written_before_it_is_logged(monkeypatch):
 # ---- H-2: a stop after the prefix of a timed-out write ----
 def test_a_stop_after_a_partial_target_is_decoded_on_the_far_side():
     m, pipe = primed("on", pipe=StubPipe(partial=20))
-    m.send(np.zeros(6), 1.0)  # the write times out after 20 of its 36 bytes: the link is lost, the stop goes on the same pipe
+    m.send(
+        np.zeros(6), 1.0
+    )  # the write times out after 20 of its 36 bytes: the link is lost, the stop goes on the same pipe
     assert m.link.lost is not None
     dec = wire.Decoder()
     got = dec.feed(b"".join(pipe.written))
-    assert [type(x).__name__ for x in got] == ["PowerCmd"] and got[0].action == "stop" and dec.bad == 1  # the prefix was one bad frame
+    assert (
+        [type(x).__name__ for x in got] == ["PowerCmd"] and got[0].action == "stop" and dec.bad == 1
+    )  # the prefix was one bad frame
     assert pipe.written[-1][0] == 0  # the resync delimiter first
 
 
@@ -220,8 +231,12 @@ def test_the_raw_log_never_blocks_the_writer_of_frames_and_counts_what_it_droppe
     raw = RawLog(tmp_path / "r", Clock(), queued=queued)
     raw.file = Slow()  # pyright: ignore[reportAttributeAccessIssue]  # Full/Slow: fault-injecting file stand-ins (the test's point)
     raw.down(b"x" * 40)
-    assert writing.wait(stall)  # the writer took the first record and is held on the disk: the queue is empty, and stays unserved (#365:
-    t0 = time.monotonic()  # without this wait, a writer scheduled between the puts took a second batch and the count depended on timing)
+    assert writing.wait(
+        stall
+    )  # the writer took the first record and is held on the disk: the queue is empty, and stays unserved (#365:
+    t0 = (
+        time.monotonic()
+    )  # without this wait, a writer scheduled between the puts took a second batch and the count depended on timing)
     for _ in range(499):
         raw.down(b"x" * 40)
     assert time.monotonic() - t0 < stall  # (a slow disk costs records, never a tick: under one stall)
@@ -257,7 +272,9 @@ def test_a_loss_between_an_enable_and_the_status_that_acknowledges_it_stops_and_
     m.link.enable_seq = 7
     assert m.link.stats["enables_acked"] == 0
     m.link.on_frame(wire.StatusMsg(2, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]  # m.link.msg is typed Optional; this test's link has one
-    assert m.link.enable_seq is None and m.link.stats["enables_acked"] == 1  # (#984: the count a client tells its Enable was answered by)
+    assert (
+        m.link.enable_seq is None and m.link.stats["enables_acked"] == 1
+    )  # (#984: the count a client tells its Enable was answered by)
     m.link.on_frame(wire.StatusMsg(3, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]  # m.link.msg is typed Optional; this test's link has one
     assert m.link.stats["enables_acked"] == 1  # (one Enable, counted once)
     m.supervisor.lose("no status for 80 ms")

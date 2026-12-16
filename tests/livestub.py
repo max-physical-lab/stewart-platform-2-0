@@ -62,7 +62,9 @@ def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
     `live.session.host` and `live.vision`); its queue runs `run` (default: nothing) on `start`'s thread (default: none)."""
     from host.served.stopadmission import StopAdmission, TrimFreeze  # lazy: the served session's import is heavy
 
-    return StopAdmission(TrimFreeze(live), run=run or (lambda msg: None), answer=lambda p, m, why: None, start=start or (lambda fn: None))
+    return StopAdmission(
+        TrimFreeze(live), run=run or (lambda msg: None), answer=lambda p, m, why: None, start=start or (lambda fn: None)
+    )
 
 
 def snapshot_of(stub: Any) -> Any:
@@ -126,7 +128,10 @@ def session_stub(**fields: Any) -> Any:
     cls = type("SessionStub", (realsession.Session,), own)
     clock = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
     log = SimpleNamespace(add=lambda *a, **k: None)
-    with mock.patch.object(realsession, "rig_of", lambda: {}), mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)):
+    with (
+        mock.patch.object(realsession, "rig_of", lambda: {}),
+        mock.patch.object(realsession, "Host", lambda rig, rate: SimpleNamespace(cal=None)),
+    ):
         session = cls(SimpleNamespace(), SimpleNamespace(zero_error=np.zeros(6)), cast(Any, clock), cast(Any, log))
     base = {"runner": runner_stub(), "machine": resting_machine(), "host": None, "calib": None}
     for name, value in {**base, **fields}.items():  # (a test sets its own host, mode or close beside the shape)

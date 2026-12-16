@@ -79,7 +79,9 @@ class ReadyPush:
         self.fails = 0  # consecutive failures
         self.told = False  # the pages have the streak's notice (set only once its emit took it)
 
-    def push(self, live: Any, out: Callable[[dict], None]) -> None:  # (the live: host/served/reallive.py RealLive, read by modegate)
+    def push(
+        self, live: Any, out: Callable[[dict], None]
+    ) -> None:  # (the live: host/served/reallive.py RealLive, read by modegate)
         try:
             self._push(live, out)
         except Exception as e:  # noqa: BLE001 a bug in the failure path (_failed): counted, printed and told by _last_resort

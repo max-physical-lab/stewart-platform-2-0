@@ -16,7 +16,9 @@ from tests.waiting import holds_within
 
 def test_a_job_reports_its_progress_and_ends_done(tmp_path):
     jobs = caljobs.Jobs()
-    job = jobs.start([sys.executable, "-c", "print('PROGRESS fit 0.5'); print('PROGRESS fit 1.0'); print('ok')"], tmp_path)
+    job = jobs.start(
+        [sys.executable, "-c", "print('PROGRESS fit 0.5'); print('PROGRESS fit 1.0'); print('ok')"], tmp_path
+    )
     assert holds_within(lambda: job.state == "done")
     assert job.stage == "fit" and job.fraction == 1.0
     assert "ok" in (tmp_path / "cal-1.log").read_text()
@@ -48,7 +50,9 @@ def test_the_lens_record_refuses_a_bad_name_or_length_before_camd(tmp_path):
 def test_a_non_utf8_byte_in_the_output_does_not_wedge_the_job(tmp_path):
     """The output is decoded with errors='replace': a \\xff byte is one U+FFFD, the job ends done and its slot is free again."""
     jobs = caljobs.Jobs()
-    job = jobs.start([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\xff\\n'); sys.stdout.flush()"], tmp_path)
+    job = jobs.start(
+        [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\xff\\n'); sys.stdout.flush()"], tmp_path
+    )
     assert holds_within(lambda: job.state != "running")
     assert job.state == "done" and "\ufffd" in (tmp_path / "cal-1.log").read_text(encoding="utf-8")
     jobs.start([sys.executable, "-c", "print(1)"], tmp_path)
@@ -60,7 +64,9 @@ class _Boom:
 
 
 def test_a_reader_that_dies_ends_the_job_failed_kills_its_child_and_frees_the_slot(tmp_path, monkeypatch):
-    monkeypatch.setattr(caljobs, "PROGRESS", _Boom())  # the reader raises on the first line; the child is still sleeping
+    monkeypatch.setattr(
+        caljobs, "PROGRESS", _Boom()
+    )  # the reader raises on the first line; the child is still sleeping
     jobs = caljobs.Jobs()
     job = jobs.start([sys.executable, "-c", "print('x', flush=True); import time; time.sleep(60)"], tmp_path)
     assert holds_within(lambda: job.state != "running")
@@ -89,7 +95,10 @@ def test_stop_kills_the_job_s_session_grandchildren_included(tmp_path):
 
 def test_a_failed_job_says_what_it_printed_last(tmp_path):
     jobs = caljobs.Jobs()
-    job = jobs.start([sys.executable, "-c", "print('loading'); print('singular matrix', flush=True); import sys; sys.exit(2)"], tmp_path)
+    job = jobs.start(
+        [sys.executable, "-c", "print('loading'); print('singular matrix', flush=True); import sys; sys.exit(2)"],
+        tmp_path,
+    )
     assert holds_within(lambda: job.state != "running")
     assert job.state == "failed (2): loading | singular matrix"
 
@@ -152,7 +161,12 @@ def test_one_lens_record_at_a_time_with_measured_progress_and_a_stop_that_asks_c
     with pytest.raises(ValueError, match="under way"):
         caljobs.lens_record({"name": "lens-2", "seconds": 5})
     v = _view()
-    assert v["state"] == "running" and v["stage"] == "recording" and 0.0 <= v["fraction"] < 0.5 and v["determinate"] is True
+    assert (
+        v["state"] == "running"
+        and v["stage"] == "recording"
+        and 0.0 <= v["fraction"] < 0.5
+        and v["determinate"] is True
+    )
     stopped, _report = caljobs.stop()
     assert camd.calls[-1] == "/stop" and stopped is not None and stopped["state"] == "stopped"
     assert _view()["state"] == "stopped"

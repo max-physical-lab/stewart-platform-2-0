@@ -72,7 +72,9 @@ def ball(session) -> dict:
     sensor = session.runner.sensor
     if sensor is None:
         return {"why": "this session has no camera"}
-    if isinstance(sensor.sensor, Holdable) and not sensor.runs and (why := _in_use()) is not None:  # (a run's own stream is read as it is)
+    if (
+        isinstance(sensor.sensor, Holdable) and not sensor.runs and (why := _in_use()) is not None
+    ):  # (a run's own stream is read as it is)
         return {"why": why}
     hold = sensor.hold(run=False)
     if (why := sensor.wait_ready()) is not None:
@@ -82,7 +84,11 @@ def ball(session) -> dict:
     f = _frame(session, sensor)
     if f is None:
         return {"why": f"no frame exposed within {SEEN_S:g} s of the ask"}
-    reply: dict = {"t": round(float(f.t), 4), "age_ms": round((session.clock.now() - f.t) * 1e3), "seen": f.px is not None}
+    reply: dict = {
+        "t": round(float(f.t), 4),
+        "age_ms": round((session.clock.now() - f.t) * 1e3),
+        "seen": f.px is not None,
+    }
     if f.px is None:
         return reply
     reply["px"] = [round(float(v), 1) for v in f.px]
@@ -98,4 +104,8 @@ def _placed(cam, f: Frame, R: np.ndarray, x: np.ndarray) -> dict:
     if radius is None or not radius > 0:
         return {}
     xy = cam.backproject(f.px, R, x, radius)[:2]
-    return {"xy_mm": [round(float(v), 1) for v in xy], "radius_mm": round(float(radius), 1), "on_plate": bool(np.hypot(*xy) <= rig_of()["platform"]["radius"])}
+    return {
+        "xy_mm": [round(float(v), 1) for v in xy],
+        "radius_mm": round(float(radius), 1),
+        "on_plate": bool(np.hypot(*xy) <= rig_of()["platform"]["radius"]),
+    }

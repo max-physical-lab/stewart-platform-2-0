@@ -20,12 +20,20 @@ UV_VALUE_OPTS = frozenset(
     {"--python", "--with", "--project", "--directory", "--group", "--extra", "--index"}
 )  # uv's environment: what it runs in, not what runs
 NOISE = frozenset({"-q", "-v", "-vv", "-s", "-x", "--no-header", "-rs", "-rfE", "-rfEs", "--no-warnings"})
-PYTEST_NOISE_WITH_VALUE = frozenset({"-n", "--numprocesses", "--dist", "-p", "-W", "--maxfail", "--durations"})  # workers, dist mode, plugins: not the work
-PYTEST_ATTACHED = re.compile(r"-n(\d+|auto)|--(numprocesses|dist|maxfail|durations)=\S+")  # the attached forms of those: -n2, -nauto, --dist=load
+PYTEST_NOISE_WITH_VALUE = frozenset(
+    {"-n", "--numprocesses", "--dist", "-p", "-W", "--maxfail", "--durations"}
+)  # workers, dist mode, plugins: not the work
+PYTEST_ATTACHED = re.compile(
+    r"-n(\d+|auto)|--(numprocesses|dist|maxfail|durations)=\S+"
+)  # the attached forms of those: -n2, -nauto, --dist=load
 OUTPUT_STYLE = re.compile(r"--(tb|color)=\S+")  # how a failure is printed, not how long it takes
 PY_VALUE_OPTS = frozenset({"-W", "-X"})  # python's options that take a value, before -m
-OPERATOR_CHARS = frozenset("();<>|&")  # a word made of these alone is a shell operator: a compound runs more than one command
-_JOINED_JOB = re.compile(r"sh -c ('[^']*'(?: '[^']*')+)")  # tools/felix-run.sh quotes every word of a job inside `sh -c`; the lane records the
+OPERATOR_CHARS = frozenset(
+    "();<>|&"
+)  # a word made of these alone is a shell operator: a compound runs more than one command
+_JOINED_JOB = re.compile(
+    r"sh -c ('[^']*'(?: '[^']*')+)"
+)  # tools/felix-run.sh quotes every word of a job inside `sh -c`; the lane records the
 # argv joined, so the wrapper's quotes are gone and the words keep theirs: `sh -c 'npm' 'run' '-s' 'test:changed'`. A positional argument is never
 # quoted, so `sh -c 'echo x' /tmp/y` is a real script with its own key.
 
@@ -117,7 +125,10 @@ def _tokens(cmd: str) -> list[str]:
     return out
 
 
-TIMEOUT_LOCKF_VALUE_OPTS = {"timeout": frozenset({"-k", "-s"}), "lockf": frozenset({"-t"})}  # the options that take a value, per wrapper
+TIMEOUT_LOCKF_VALUE_OPTS = {
+    "timeout": frozenset({"-k", "-s"}),
+    "lockf": frozenset({"-t"}),
+}  # the options that take a value, per wrapper
 
 
 def _past_timeout_or_lockf(toks: list[str]) -> list[str] | None:
@@ -179,7 +190,9 @@ def _drop_noise(toks: list[str], pytest: bool) -> list[str]:
             continue
         elif pytest and PYTEST_ATTACHED.fullmatch(t):
             continue
-        elif (pytest and t in PYTEST_NOISE_WITH_VALUE) or (t == "-m" and i + 1 < len(toks) and toks[i + 1] == ""):  # -m '' selects nothing
+        elif (pytest and t in PYTEST_NOISE_WITH_VALUE) or (
+            t == "-m" and i + 1 < len(toks) and toks[i + 1] == ""
+        ):  # -m '' selects nothing
             skip = True
         else:
             out.append(t)
@@ -208,8 +221,13 @@ def _joined_job(cmd: str) -> list[str] | None:
 
 
 def _relative(t: str) -> str:
-    for base in (f"{ROOT}/", f"{hist.root()}/"):  # this checkout first: a worktree sits inside the main checkout's directory
-        if t.startswith(base):  # before the temp rule: a Linux node's run checkout is itself /tmp/sp2-run-<sha>-<pid> (#757)
+    for base in (
+        f"{ROOT}/",
+        f"{hist.root()}/",
+    ):  # this checkout first: a worktree sits inside the main checkout's directory
+        if t.startswith(
+            base
+        ):  # before the temp rule: a Linux node's run checkout is itself /tmp/sp2-run-<sha>-<pid> (#757)
             return t[len(base) :]
     if "/private/var/" in t or "/var/folders/" in t or t.startswith("/tmp/"):
         return "<tmp>"
@@ -219,8 +237,12 @@ def _relative(t: str) -> str:
 def signature(cmd: str) -> str:
     """The command as the estimate keys it. Every spelling of a pytest run is one command: `pytest <args>`."""
     toks = _strip_wrappers(_unwrap(_joined_job(cmd) or _tokens(cmd)))
-    if toks[:1] == ["sh"] and os.path.basename(toks[1] if len(toks) > 1 else "") == "pytest-run.sh":  # the repo's pytest runner: its key
-        return " ".join(_relative(t) for t in [*toks[:2], *_drop_noise(toks[2:], True)])  # stays its own, its workers (-n) are not in it
+    if (
+        toks[:1] == ["sh"] and os.path.basename(toks[1] if len(toks) > 1 else "") == "pytest-run.sh"
+    ):  # the repo's pytest runner: its key
+        return " ".join(
+            _relative(t) for t in [*toks[:2], *_drop_noise(toks[2:], True)]
+        )  # stays its own, its workers (-n) are not in it
     at = _pytest_at(toks)
     if at is not None:
         toks = ["pytest", *toks[at + 1 :]]
@@ -250,6 +272,8 @@ def family(sig: str) -> str:
         return sig
     if "-c" in toks[:3]:  # an inline script: its kind says nothing about its length, so it has only its own history
         return sig
-    if toks[:1] == ["python"] and len(toks) > 1 and toks[1].startswith("-") and toks[1] != "-m":  # python -I <script>: a script
+    if (
+        toks[:1] == ["python"] and len(toks) > 1 and toks[1].startswith("-") and toks[1] != "-m"
+    ):  # python -I <script>: a script
         return sig
     return " ".join(toks[: 3 if toks[1:2] == ["-m"] else 2])

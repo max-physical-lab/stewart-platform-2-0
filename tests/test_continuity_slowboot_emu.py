@@ -16,11 +16,15 @@ TRUTH3 = math.radians(1.4)
 
 @pytest.fixture
 def emu(tmp_path, monkeypatch):
-    reboot = Board.reboot  # a reset of a `powered` board boots the switched core (the bench's: its power-up wait), the supply as it stood
+    reboot = (
+        Board.reboot
+    )  # a reset of a `powered` board boots the switched core (the bench's: its power-up wait), the supply as it stood
     monkeypatch.setattr(Board, "reboot", lambda self, cause: reboot(self, cause, switched=True))
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True)
+    s = Session.open(
+        machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
+    )
     try:
         yield s
     finally:
@@ -37,7 +41,9 @@ def test_a_whole_turn_flip_after_a_slow_boots_first_read_is_held_not_followed(em
     s.emulator.command("fault 3 turn -1")
     s.emulator.command("reboot 2")
     assert s.wait("off", 30.0)
-    s.clock.sleep(4.0)  # (past the boot's wait and the keeper's next passes: the old code followed the flip within ~2.5 link s)
+    s.clock.sleep(
+        4.0
+    )  # (past the boot's wait and the keeper's next passes: the old code followed the flip within ~2.5 link s)
     assert s.machine.jumps >= 1, "the flip was not counted as a relabel"
     with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
         s.drive_power("enable")

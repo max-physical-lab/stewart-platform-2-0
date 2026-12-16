@@ -44,7 +44,9 @@ def test_an_invalid_leg_is_reported_as_unknown_not_as_a_pose():
 def test_no_target_is_written_while_a_leg_is_invalid_and_none_raises(state):
     m, pipe = primed(state)
     m.send(np.full(6, 0.01), 1.0)
-    m.send(np.full(6, np.nan), 1.0)  # (what the host derives from a NaN read: dropped, not a ValueError that would kill the tick)
+    m.send(
+        np.full(6, np.nan), 1.0
+    )  # (what the host derives from a NaN read: dropped, not a ValueError that would kill the tick)
     assert pipe.sent() == [] and m.stats["dropped_qok"] == 2
     assert m.link.msg is not None
     m.link.msg = wire.StatusMsg(2, m.link.msg.status, 0xF00D, IDENTITY_CRC, qok=0x3F)

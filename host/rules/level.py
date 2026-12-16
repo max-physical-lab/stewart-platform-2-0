@@ -12,7 +12,9 @@ import numpy as np
 from host.safety.accel import A_TRIM
 
 RAMP = 0.05  # rad/s per crank: the trim's speed (a 1.5° tilt's ~0.03 rad in ~0.6 s; a knocked leg's 18° in ~6 s)
-RAMP_ACC = float(np.radians(A_TRIM))  # rad/s² per crank (1, 57 deg/s²): the trim's acceleration, its share of the cap (host/safety/accel.py
+RAMP_ACC = float(
+    np.radians(A_TRIM)
+)  # rad/s² per crank (1, 57 deg/s²): the trim's acceleration, its share of the cap (host/safety/accel.py
 # A_TRIM; plans get A_PLAN, the rest), so a trim under any mode's motion stays within the guard (11-30, real machine: a trim that started at full speed
 # in one tick, stepped per tick rather than per second, read 8,015 deg/s² through the ticks' jitter and the host stopped)
 
@@ -24,8 +26,12 @@ def ramp(cur, want, dt: float, v=None):
         return None, None
     if cur is not None and want is not None and (v is None or not np.any(v)):
         w = np.asarray(want, float)
-        if np.isfinite(w).all() and np.array_equal(cur, w):  # on the target at rest (a held trim, every tick): the step below returns the target
-            return w.copy(), np.zeros_like(w)  # and zero speed, bit for bit (err 0: over holds); the 14 small arrays it builds are not needed
+        if np.isfinite(w).all() and np.array_equal(
+            cur, w
+        ):  # on the target at rest (a held trim, every tick): the step below returns the target
+            return w.copy(), np.zeros_like(
+                w
+            )  # and zero speed, bit for bit (err 0: over holds); the 14 small arrays it builds are not needed
     c = np.zeros_like(want) if cur is None else np.asarray(cur, float)
     w = np.zeros_like(c) if want is None else np.asarray(want, float)
     v0 = np.zeros_like(c) if v is None else np.asarray(v, float)

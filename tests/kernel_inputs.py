@@ -82,7 +82,9 @@ def _kf_state(m: Mix):
     else:
         sc = (m.span(0.1, 300.0), m.span(0.1, 300.0), m.span(0.1, 300.0))
         L = [[m.span(-1.0, 1.0) * sc[j] for j in range(3)] for _ in range(3)]
-        P = np.array([[(L[i][0] * L[j][0] + L[i][1] * L[j][1]) + L[i][2] * L[j][2] for j in range(3)] for i in range(3)])
+        P = np.array(
+            [[(L[i][0] * L[j][0] + L[i][1] * L[j][1]) + L[i][2] * L[j][2] for j in range(3)] for i in range(3)]
+        )
     return x, P
 
 
@@ -201,8 +203,23 @@ def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21, twin=None) -> dict:
             nz = R[:, 2]
             strided = not nz.flags.c_contiguous
             args = (c["eye"], c["cover_n"], c["cover_t"], nz, c["plate_t"], c["idx"], c["idx2"])
-            px = ck.project(c["p"], *args, 20, c["dirv"], c["right"], c["up"], c["cx"], c["cy"], c["f"], np.empty(2), strided).copy()
-            d = ck.diameter(c["p"], *args, c["dirv"], c["right"], c["up"], c["cx"], c["cy"], c["f"], px[0], px[1], c["radius"], strided)
+            px = ck.project(
+                c["p"], *args, 20, c["dirv"], c["right"], c["up"], c["cx"], c["cy"], c["f"], np.empty(2), strided
+            ).copy()
+            d = ck.diameter(
+                c["p"],
+                *args,
+                c["dirv"],
+                c["right"],
+                c["up"],
+                c["cx"],
+                c["cy"],
+                c["f"],
+                px[0],
+                px[1],
+                c["radius"],
+                strided,
+            )
             pt = ck.point(
                 c["eye"],
                 c["cover_n"],
@@ -277,7 +294,11 @@ def sp_pack(m: Mix, J=None):
     V = np.array([[m.span(-1.0, 1.0) for _ in range(N)] for _ in range(N)])
     VA = np.array(
         [
-            [((V[0][i] * A[0][j] + V[1][i] * A[1][j]) + (V[2][i] * A[2][j] + V[3][i] * A[3][j])) + (V[4][i] * A[4][j] + V[5][i] * A[5][j]) for j in range(N)]
+            [
+                ((V[0][i] * A[0][j] + V[1][i] * A[1][j]) + (V[2][i] * A[2][j] + V[3][i] * A[3][j]))
+                + (V[4][i] * A[4][j] + V[5][i] * A[5][j])
+                for j in range(N)
+            ]
             for i in range(N)
         ]
     )
@@ -288,7 +309,12 @@ def sp_pack(m: Mix, J=None):
 def sp_catch_up(m: Mix, k: int = 600):
     """The servo's catch-up y(t) (k × 6): a polynomial that rises to 1 with an overshoot, no exp or cos."""
     sh = [m.span(0.1, 0.4) for _ in range(6)]
-    return np.array([[1.0 - ((1.0 - s) * (1.0 - s)) * (1.0 + 3.0 * s) + sh[j] * (s * (1.0 - s)) for j in range(6)] for s in (t / (k - 1) for t in range(k))])
+    return np.array(
+        [
+            [1.0 - ((1.0 - s) * (1.0 - s)) * (1.0 + 3.0 * s) + sh[j] * (s * (1.0 - s)) for j in range(6)]
+            for s in (t / (k - 1) for t in range(k))
+        ]
+    )
 
 
 SP_W, SP_C, SP_AC = (
@@ -312,7 +338,16 @@ def _sp_retarget(m: Mix, x, v, braking: bool):
 
 def _sp_over(J, v) -> float:
     """The fastest crank rate in units of the ceiling, |J v|∞ / W, summed in a fixed order (the kernel's `over` to within its own sum order)."""
-    return max(abs(((J[i][0] * v[0] + J[i][1] * v[1]) + (J[i][2] * v[2] + J[i][3] * v[3])) + (J[i][4] * v[4] + J[i][5] * v[5])) for i in range(6)) / SP_W
+    return (
+        max(
+            abs(
+                ((J[i][0] * v[0] + J[i][1] * v[1]) + (J[i][2] * v[2] + J[i][3] * v[3]))
+                + (J[i][4] * v[4] + J[i][5] * v[5])
+            )
+            for i in range(6)
+        )
+        / SP_W
+    )
 
 
 def _sp_check(twin, j: int, got, args) -> None:

@@ -217,7 +217,12 @@ def pieces(X, T, W, N, C, vstart, vtri, Y, F, ty, dy, tau, depth, limit, worst, 
         while n < limit:
             h, hb = -1, -np.inf  # the loosest leaf not final
             for i in range(n):
-                if info[i, 1] > max(floor, info[i, 4]) + tau and lev[i] < depth and 2 * cnt[i] <= VMAX and info[i, 1] > hb:
+                if (
+                    info[i, 1] > max(floor, info[i, 4]) + tau
+                    and lev[i] < depth
+                    and 2 * cnt[i] <= VMAX
+                    and info[i, 1] > hb
+                ):
                     h, hb = i, info[i, 1]
             if h < 0:
                 break
@@ -226,7 +231,10 @@ def pieces(X, T, W, N, C, vstart, vtri, Y, F, ty, dy, tau, depth, limit, worst, 
             if _shared(T, cand[kb], cand[k2], sh) < 2:  # not neighbours: kb's edge neighbour nearer by tau
                 ks = kb
                 for k in range(nc):
-                    if _shared(T, cand[kb], cand[k], sh) == 2 and _dist(P[iv, 0], P[iv, 1], P[iv, 2], W, cand[k]) < info[h, 1] - tau:
+                    if (
+                        _shared(T, cand[kb], cand[k], sh) == 2
+                        and _dist(P[iv, 0], P[iv, 1], P[iv, 2], W, cand[k]) < info[h, 1] - tau
+                    ):
                         ks = k
                         break
                 k2 = ks

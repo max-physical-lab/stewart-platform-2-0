@@ -38,7 +38,9 @@ PRIMITIVES = {
     "persist_zero",  # an injected writer (Engine.persist_zero, the fold's relabel): called through an attribute, so it is named here (#214)
 }
 STORE_METHODS = {"update", "commit", "begin", "restore"}  # a write only on a store receiver (dict.update is not one)
-STORE_RECEIVER = re.compile(r"store|\bs\b|\bst\b|\b_?cs\b|CalStore")  # (`self._cs.restore`: a store held on an attribute, #214)
+STORE_RECEIVER = re.compile(
+    r"store|\bs\b|\bst\b|\b_?cs\b|CalStore"
+)  # (`self._cs.restore`: a store held on an attribute, #214)
 # the admission: a call to `.commit(` on the Stop admission (a store's commit is a write, not this)
 GUARD_CALLS = {"commit"}
 # guarded entry points: a call that hands them `epoch=` passes the admission on (each entry point is itself scanned)
@@ -64,7 +66,10 @@ EXEMPT = {
         "host/calrun/caltrim.py",
         "update_with_retry",
     ): "the optimistic store write of save_snapshot, called WITHOUT the runner lock (round 19 #217). Known crash window (#232): between this write and the compare-and-publish the file holds the stale zero while host.cal holds the committed one, so a crash there restarts on the stale zero; no test covers it",
-    ("host/calrun/caltrim.py", "_drain"): "the caltrim worker's loop: it runs save_snapshot (exempt above), and nothing else",
+    (
+        "host/calrun/caltrim.py",
+        "_drain",
+    ): "the caltrim worker's loop: it runs save_snapshot (exempt above), and nothing else",
     (
         "host/calrun/rezero.py",
         "_undo_failed",
@@ -73,10 +78,16 @@ EXEMPT = {
         "host/calrun/zerocheck.py",
         "run",
     ): "the zero check, by a still taken after a re-zero: marks the zeros verified; no leg moves and no zero or current is written",
-    ("host/cal/calfile.py", "record"): "the bring-up tool's own file writer (host/cal/calfile.py, run by hand): not the served machine",
+    (
+        "host/cal/calfile.py",
+        "record",
+    ): "the bring-up tool's own file writer (host/cal/calfile.py, run by hand): not the served machine",
     ("host/cal/calfile.py", "set_section"): "the bring-up tool's own file writer (as record)",
     ("host/tools/calcli.py", "main"): "the operator CLI's dispatch (its writes are the cmd_* functions above)",
-    ("host/calrun/rezero.py", "_hold"): "rezero's journal hold after an unknown outcome: recovery of a commit already attempted",
+    (
+        "host/calrun/rezero.py",
+        "_hold",
+    ): "rezero's journal hold after an unknown outcome: recovery of a commit already attempted",
     ("host/calrun/reconcile.py", "reconcile"): "the next open settles a journal entry: a recovery, not a command",
     (
         "host/calrun/zerocheck.py",
@@ -98,14 +109,26 @@ EXEMPT = {
         "host/calrun/boardcal.py",
         "write_lens",
     ): "the lens fit's section, written by the fit job's child process (caljobs): a Stop kills the job (caljobs.stop, from the Stop run), and no zero or current is written",
-    ("host/calrun/boardcal.py", "main"): "the board fit's CLI (the child process of caljobs): the same as write_lens, killed by a Stop",
-    ("host/calrun/skipwatch.py", "main"): "the baseline fit's CLI (the child process of caljobs): writes the model section only; killed by a Stop",
+    (
+        "host/calrun/boardcal.py",
+        "main",
+    ): "the board fit's CLI (the child process of caljobs): the same as write_lens, killed by a Stop",
+    (
+        "host/calrun/skipwatch.py",
+        "main",
+    ): "the baseline fit's CLI (the child process of caljobs): writes the model section only; killed by a Stop",
     (
         "host/cal/stickerfit.py",
         "main",
     ): "the stickers fit's CLI (the child process of caljobs, calrun.fit stickers): writes the stickers section only; killed by a Stop",
-    ("host/cal/calib.py", "write_host"): "a test-facing host write (the store write it makes is store_write): no host/ caller, six tests call it",
-    ("host/cal/calib.py", "store_write"): "the store write helper: its host/ callers are calwrites' trim write and calcurrent's two, each in a guarded writer",
+    (
+        "host/cal/calib.py",
+        "write_host",
+    ): "a test-facing host write (the store write it makes is store_write): no host/ caller, six tests call it",
+    (
+        "host/cal/calib.py",
+        "store_write",
+    ): "the store write helper: its host/ callers are calwrites' trim write and calcurrent's two, each in a guarded writer",
     ("host/cal/calfile.py", "_write"): "the bringup file's store write (a bring-up tool, not the served machine)",
     (
         "host/tools/calcli.py",
@@ -206,11 +229,17 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     ),
     ("host/rules/applied.py", "trim"): (
         "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it",
-        (("host/rules/applied.py", "trim", "def trim("), ("host/rules/applied.py", "trim", "host.cal = self.zero.copy()")),
+        (
+            ("host/rules/applied.py", "trim", "def trim("),
+            ("host/rules/applied.py", "trim", "host.cal = self.zero.copy()"),
+        ),
     ),
     ("host/cranklevel/rigfold.py", "_persist"): (
         "the fold's worker (fold_zero starts it on the tick, #255): it calls the injected persist_zero (a writer by name) and then begin_enable under the lock with the fold's start epoch",
-        (("host/cranklevel/rigfold.py", "_persist", "def _persist("), ("host/cranklevel/rigfold.py", "_persist", "eng.persist_zero(eng")),
+        (
+            ("host/cranklevel/rigfold.py", "_persist", "def _persist("),
+            ("host/cranklevel/rigfold.py", "_persist", "eng.persist_zero(eng"),
+        ),
     ),
     ("host/calrun/zerostate.py", "trust_by_board"): (
         "the vision calibration's trust near home, on the vision thread after the calibrate job (visioncal._proof): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
@@ -221,11 +250,17 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     ),
     ("host/calrun/zerocheck.py", "run"): (
         "runs on the vision thread (visioncal.py:236), moves no leg; its only store write is _mark",
-        (("host/camera/visioncal.py", "_run", "zerocheck.run(self)"), ("host/calrun/zerocheck.py", "run", "_mark(store")),
+        (
+            ("host/camera/visioncal.py", "_run", "zerocheck.run(self)"),
+            ("host/calrun/zerocheck.py", "run", "_mark(store"),
+        ),
     ),
     ("host/calrun/zerocheck.py", "_mark"): (
         "writes only the zeros' verified marker (doc['zeros'] only), rev-guarded by Conflict; no zero or current key",
-        (("host/calrun/zerocheck.py", "_mark", "raise Conflict("), ("host/calrun/zerocheck.py", "_mark", "store.update(")),
+        (
+            ("host/calrun/zerocheck.py", "_mark", "raise Conflict("),
+            ("host/calrun/zerocheck.py", "_mark", "store.update("),
+        ),
     ),
     ("host/calrun/rezero.py", "_hold"): (
         "journal hold after an unknown outcome: reached from rezero (rezero.py:246) and from reconcile at startup (rezero.py:462)",
@@ -245,7 +280,10 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     ),
     ("host/cal/calfile.py", "set_section"): (
         "bring-up writer: no host/ call (grep), run by hand",
-        (("host/cal/calfile.py", "set_section", "def set_section("), ("host/cal/calfile.py", "set_section", "self._write(")),
+        (
+            ("host/cal/calfile.py", "set_section", "def set_section("),
+            ("host/cal/calfile.py", "set_section", "self._write("),
+        ),
     ),
     ("host/cal/calfile.py", "_write"): (
         "the bring-up file's store path, reached only from record and set_section",
@@ -285,14 +323,19 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
         assert key in EXEMPT, f"{key} is proven but not exempt"
         assert gp.proven(kind, *key, guarded, done, writers), f"{key}: the {kind} proof does not hold"
         done.add(key)
-    assert set(EXEMPT) == set(PROVEN) | set(PENDING), f"exempt without a proof or a pending entry: {sorted(set(EXEMPT) - set(PROVEN) - set(PENDING))}"
+    assert set(EXEMPT) == set(PROVEN) | set(PENDING), (
+        f"exempt without a proof or a pending entry: {sorted(set(EXEMPT) - set(PROVEN) - set(PENDING))}"
+    )
     for key, (reason, refs) in PENDING.items():
         assert not any(
-            gp.proven(k, *key, guarded, done, writers) for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine", "sections")
+            gp.proven(k, *key, guarded, done, writers)
+            for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine", "sections")
         ), f"{key} now has a proof: move it from PENDING to PROVEN"
         assert reason and refs, f"{key}: a pending entry needs a reason and at least one cited check"
         for path, unit, token in refs:
-            assert any(token in src for src in unit_sources(path, unit)), f"{key}: {path} {unit} does not contain {token!r} (the call or name the reason cites)"
+            assert any(token in src for src in unit_sources(path, unit)), (
+                f"{key}: {path} {unit} does not contain {token!r} (the call or name the reason cites)"
+            )
 
 
 def writers_by_unit() -> dict[tuple[str, str], bool]:
@@ -307,7 +350,9 @@ def writers_by_unit() -> dict[tuple[str, str], bool]:
             facts = {name: direct(node) for name, node in units.items()}
             for name in units:
                 prim, guard = closed(name, facts, frozenset(), guarded_names)
-                if prim or name in PRIMITIVES:  # (a unit that IS a primitive writes by definition, whatever its body calls: caltrim.trim, #214)
+                if (
+                    prim or name in PRIMITIVES
+                ):  # (a unit that IS a primitive writes by definition, whatever its body calls: caltrim.trim, #214)
                     found[(rel, name)] = guard
         names = frozenset(n for (_, n), g in found.items() if g)
         if names == guarded_names:
@@ -369,14 +414,23 @@ def _guards(sub: ast.Call, name: str, on_store: bool) -> bool:
 
 
 def _is_alias(sub: ast.AST) -> bool:
-    return isinstance(sub, ast.Assign) and isinstance(sub.value, ast.Name) and sub.value.id in PRIMITIVES and isinstance(sub.targets[0], ast.Name)
+    return (
+        isinstance(sub, ast.Assign)
+        and isinstance(sub.value, ast.Name)
+        and sub.value.id in PRIMITIVES
+        and isinstance(sub.targets[0], ast.Name)
+    )
 
 
-def closed(name: str, facts: dict, seen: frozenset[str], guarded_names: frozenset[str] = frozenset()) -> tuple[bool, bool]:
+def closed(
+    name: str, facts: dict, seen: frozenset[str], guarded_names: frozenset[str] = frozenset()
+) -> tuple[bool, bool]:
     """A unit's writes, with its same-module callees' (transitively; `seen` cuts a cycle), and its guard: its own, or a callee's that it hands
     its `epoch` to. A callee in this module is judged by its own guard; one in another module counts only by name, when it is guarded
     (`guarded_names`); a caller that passes no epoch is not guarded by its callee."""
-    if name in seen or name not in facts:  # (`seen` is the call path: a cycle ends, a shared helper is judged on every path)
+    if (
+        name in seen or name not in facts
+    ):  # (`seen` is the call path: a cycle ends, a shared helper is judged on every path)
         return False, False
     prim, guard, callees = facts[name]
     path = seen | {name}
@@ -440,7 +494,11 @@ def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function()
     rows = []
     for f in ("tests/verb_rows.json", "tests/verb_rows_crank.json", "tests/verb_rows_platform.json"):
         rows += json.loads((ROOT / f).read_text())
-    writers = {r["action"] for r in rows if r.get("type") == "calrun" and r.get("action") in {"zero.apply", "trim", "restore", "current", "vision.apply"}}
+    writers = {
+        r["action"]
+        for r in rows
+        if r.get("type") == "calrun" and r.get("action") in {"zero.apply", "trim", "restore", "current", "vision.apply"}
+    }
     assert writers == {"zero.apply", "trim", "restore", "current", "vision.apply"}, writers
     src = (ROOT / "host/calrun/calhandlers.py").read_text()
     for action in writers:

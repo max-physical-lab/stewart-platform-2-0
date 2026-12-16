@@ -51,7 +51,15 @@ def _trim(path) -> None:
 
 
 def _note(pid: int, started, token: str = "t-other") -> dict:
-    return {"pid": pid, "label": "host.server other", "device": "/dev/x", "since": time.time(), "started": started, "token": token, "git": None}
+    return {
+        "pid": pid,
+        "label": "host.server other",
+        "device": "/dev/x",
+        "since": time.time(),
+        "started": started,
+        "token": token,
+        "git": None,
+    }
 
 
 def _live_child() -> subprocess.Popen:
@@ -70,7 +78,9 @@ def test_each_claim_has_its_own_token_and_a_release_removes_only_its_own(tmp_pat
     path = _cal(tmp_path)
     marker = CalStore(path).held_path()
     a = CalStore(path).claim_serial("/dev/x", "host.server A")
-    b = CalStore(path).claim_serial("/dev/x", "host.server B")  # this process's newer claim takes over the marker and the note
+    b = CalStore(path).claim_serial(
+        "/dev/x", "host.server B"
+    )  # this process's newer claim takes over the marker and the note
     assert a != b and json.loads(marker.read_text())["token"] == b and (owner.read() or {}).get("token") == b
     CalStore(path).release_serial(a)  # the older claim's release: a no-op for the newer one
     assert json.loads(marker.read_text())["token"] == b and (owner.read() or {}).get("token") == b
@@ -233,7 +243,9 @@ def test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path(tmp_path, 
         _write_serial_note(_note(child.pid, psutil.Process(child.pid).create_time()))  # a live holder: the serial note
         with pytest.raises(Conflict) as e:
             _trim(path)
-        assert e.value.kind == "held" and str(marker) in str(e.value) and "host.server other" in str(e.value)  # the path and the holder
+        assert (
+            e.value.kind == "held" and str(marker) in str(e.value) and "host.server other" in str(e.value)
+        )  # the path and the holder
         assert marker.exists() and CalStore(path).rev() == 1  # nothing cleared, nothing landed
     finally:
         marker.unlink(missing_ok=True)

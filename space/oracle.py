@@ -61,7 +61,9 @@ def ball(pose, center, err, n: int, seed: int = 0) -> tuple[np.ndarray, list]:
         p = pose.copy()
         p[:3] += dc
         if a:
-            p[3:] = pose[3:] + np.degrees(wrap(np.radians(euler_of(rot(np.asarray(w, float) / np.linalg.norm(w), a) @ R0) - pose[3:])))
+            p[3:] = pose[3:] + np.degrees(
+                wrap(np.radians(euler_of(rot(np.asarray(w, float) / np.linalg.norm(w), a) @ R0) - pose[3:]))
+            )
         return p
 
     out, tags = [], []
@@ -90,7 +92,9 @@ def certified(doc: dict, tasks: dict) -> list:
     cone = doc["home"]["cone"]
     for k in range(24):
         phi = 2 * math.pi * k / 24
-        out.append((f"home cone φ {15 * k}°", [z, home, home + [0, 0, 0, cone * math.cos(phi), cone * math.sin(phi), 0]]))
+        out.append(
+            (f"home cone φ {15 * k}°", [z, home, home + [0, 0, 0, cone * math.cos(phi), cone * math.sin(phi), 0]])
+        )
     for name, b in doc["home"].get("balance", {}).get("balls", {}).items():
         c, n = np.array([0, 0, b["pivot"]]), doc["home"]["balance"]["directions"]
         for k in range(n):
@@ -115,7 +119,11 @@ class Oracle:
         worst = math.inf
         for k, (r, tag, x) in enumerate(zip(P.solve_many(X), tags, X, strict=True)):
             if not r.ok:
-                return f"{tag} {np.round(x - P.last(), 4).tolist()}: leaves the IK (legs {np.flatnonzero(~r.legs_ok).tolist()})", worst, k + 1
+                return (
+                    f"{tag} {np.round(x - P.last(), 4).tolist()}: leaves the IK (legs {np.flatnonzero(~r.legs_ok).tolist()})",
+                    worst,
+                    k + 1,
+                )
             rep = self.C.check(self.C.placement.pose_state(r), CLEAR, self.limits)
             if rep["collisions"] or rep["near"]:
                 x_ = (rep["collisions"] or rep["near"])[0]
@@ -158,6 +166,8 @@ class Oracle:
                     if not P.solve(a + u * (b - a)).ok:
                         return f"at {np.round(a + u * (b - a), 3).tolist()}: the path leaves the IK", worst, total
                 last = s == len(pts) - 1 and j == m
-                if (last or s > skip and not end) and (why := check(b if j == m else a + u1 * (b - a), n_end if last else n)):
+                if (last or s > skip and not end) and (
+                    why := check(b if j == m else a + u1 * (b - a), n_end if last else n)
+                ):
                     return why, worst, total
         return None, worst, total

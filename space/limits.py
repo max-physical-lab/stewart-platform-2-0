@@ -29,7 +29,11 @@ from core.rig import zero_placement_of
 from source.jitcache import fresh
 
 from . import terms
-from .terms import SLACK_RULE, STEP, TOL  # (space/terms.py: the sweep's constants, read by the judge without this module)
+from .terms import (
+    SLACK_RULE,
+    STEP,
+    TOL,
+)  # (space/terms.py: the sweep's constants, read by the judge without this module)
 from .ik import njit
 from .jsjson import fixed, stringify
 from .legkin import compose, farthest, screw
@@ -57,7 +61,14 @@ def _fixed(a, d: int = 6) -> list:
 
 def leg_signature(rig: dict) -> str:
     """What the sweep depends on: each leg's joint axes and body membership."""
-    return fnv(stringify([[[_fixed([*j["point"], *j["dir"]]) for j in g["joints"]], [g["bodies"][b] for b in rig["bodies"]]] for g in rig["legs"]]))
+    return fnv(
+        stringify(
+            [
+                [[_fixed([*j["point"], *j["dir"]]) for j in g["joints"]], [g["bodies"][b] for b in rig["bodies"]]]
+                for g in rig["legs"]
+            ]
+        )
+    )
 
 
 def slacked(assets: Path | None = None) -> list:
@@ -158,8 +169,14 @@ def sweep_limits(C, log=lambda leg, r: None, which=lambda leg, j: True) -> list:
             if not which(leg, j):
                 row.append(None)
                 continue
-            sub = C.subset(lambda A, B, kind, leg=leg, j=j: A["m"].leg == leg == B["m"].leg and sorted((A["m"].chain, B["m"].chain)) == [j, j + 1])
-            hit = lambda q, leg=leg, j=j, sub=sub: (C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"] or [None])[0]
+            sub = C.subset(
+                lambda A, B, kind, leg=leg, j=j: (
+                    A["m"].leg == leg == B["m"].leg and sorted((A["m"].chain, B["m"].chain)) == [j, j + 1]
+                )
+            )
+            hit = lambda q, leg=leg, j=j, sub=sub: (
+                C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"] or [None]
+            )[0]
             if hit(0):
                 raise RuntimeError(f"leg {leg} joint {name} collides at its CAD angle")
             r = {"joint": name, "min": march(hit, 0.0, -1), "max": march(hit, 0.0, +1)}
@@ -185,7 +202,11 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
             if j not in joints or not which(leg, j):
                 row.append(None)
                 continue
-            sub = C.subset(lambda A, B, kind, leg=leg, j=j: (lambda d: bool(d and not d[2] and d[0] == leg and d[1] == j))(decider(A["m"], B["m"], rig)))
+            sub = C.subset(
+                lambda A, B, kind, leg=leg, j=j: (lambda d: bool(d and not d[2] and d[0] == leg and d[1] == j))(
+                    decider(A["m"], B["m"], rig)
+                )
+            )
 
             def hit(q, sub=sub, j=j, leg=leg):
                 rep = C.check(partner_state(rig, zero, leg, j, q), margin=margin, subset=sub)
@@ -193,7 +214,9 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
 
             q0 = zero.leg_q[leg][j] / DEG
             if hit(q0):
-                raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero (+ each pair's slack on the meshes, ≤ {terms.SLACK:g})")
+                raise RuntimeError(
+                    f"leg {leg} {name} partners are closer than {margin} mm at zero (+ each pair's slack on the meshes, ≤ {terms.SLACK:g})"
+                )
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
             radius = farthest(
@@ -215,11 +238,15 @@ class Limits:
 
     def __init__(self, data: dict, rig: dict, catalog: dict | None = None):
         if data["signature"] != leg_signature(rig):
-            raise ValueError("joint_limits.json was swept for different leg geometry: run `npm run space` (it sweeps the limits first)")
+            raise ValueError(
+                "joint_limits.json was swept for different leg geometry: run `npm run space` (it sweeps the limits first)"
+            )
         self.table, self.extra = data["table"], None
         if catalog is not None and data.get("partners"):
             if data["partners"]["signature"] != partner_signature(rig, catalog):
-                raise ValueError("joint_limits.json partners were swept for another assembly: run `npm run space` (it sweeps the limits first)")
+                raise ValueError(
+                    "joint_limits.json partners were swept for another assembly: run `npm run space` (it sweeps the limits first)"
+                )
             self.extra = data["partners"]["table"]
         self.partners = self.extra is not None
         self.margin = data["partners"]["margin"] if self.partners else None
@@ -266,7 +293,16 @@ class Limits:
                 lim = self._past(row, d, s)
                 if lim:
                     out.append(
-                        {"kind": "joint", "leg": leg, "joint": row["joint"], "qDeg": d, "limitDeg": lim["q"], "slackDeg": s, "a": lim["a"], "b": lim["b"]}
+                        {
+                            "kind": "joint",
+                            "leg": leg,
+                            "joint": row["joint"],
+                            "qDeg": d,
+                            "limitDeg": lim["q"],
+                            "slackDeg": s,
+                            "a": lim["a"],
+                            "b": lim["b"],
+                        }
                     )
                 far = partners and self.extra and self._past(self.extra[leg][j], d, s)
                 if far:

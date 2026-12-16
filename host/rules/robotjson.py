@@ -29,13 +29,23 @@ HOME_VIEW = [-60, 25, 900, [0, 0, 60]]
 def robot_of(rig: dict[str, Any]) -> dict[str, Any]:
     n = len(rig["bodies"])
     joints: list[dict[str, Any]] = []
-    bodies: list[dict[str, Any]] = [{"name": "base", "parent": -1, "attach": "base", "joint": None, "ids": list(rig["platform"]["ids"])}]
+    bodies: list[dict[str, Any]] = [
+        {"name": "base", "parent": -1, "attach": "base", "joint": None, "ids": list(rig["platform"]["ids"])}
+    ]
     mimics: list[dict[str, Any]] = []
     for i, leg in enumerate(rig["legs"]):
         for k, j in enumerate(leg["joints"]):
             index = i * n + k
             joints.append(
-                {"name": f"{(j.get('name') or f'j{k}').lower()}{i}", "index": index, "type": "hinge", "range": None, "qpos0": 0, "home": 0, "actuator": None}
+                {
+                    "name": f"{(j.get('name') or f'j{k}').lower()}{i}",
+                    "index": index,
+                    "type": "hinge",
+                    "range": None,
+                    "qpos0": 0,
+                    "home": 0,
+                    "actuator": None,
+                }
             )
             body: dict[str, Any] = {
                 "name": f"{rig['bodies'][k]}_{i}",

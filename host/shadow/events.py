@@ -90,7 +90,18 @@ def event(t: float, msg) -> Event | None:
         return Target(t, float(msg.tag), np.asarray(msg.q, float))
     if isinstance(msg, wire.StatusMsg):
         s = msg.status
-        return Status(t, msg.seq, float(s.now), np.asarray(s.t, float), np.asarray(s.q, float), msg.qok, s.state, tuple(s.drives), s.fault, float(s.off))
+        return Status(
+            t,
+            msg.seq,
+            float(s.now),
+            np.asarray(s.t, float),
+            np.asarray(s.q, float),
+            msg.qok,
+            s.state,
+            tuple(s.drives),
+            s.fault,
+            float(s.off),
+        )
     if isinstance(msg, wire.PowerCmd):
         return Power(t, msg.seq, msg.action, msg.leg)
     if isinstance(msg, wire.Reply):

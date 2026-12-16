@@ -22,7 +22,9 @@ class Script:
     trajectory: Callable[[float], np.ndarray]
     duration: float
     push: tuple[tuple, float, float] | None = None
-    many: Callable[[NDArray[np.float64]], NDArray[np.float64]] | None = None  # trajectory at an array of times (m,) -> (m, 6): the same values, one call
+    many: Callable[[NDArray[np.float64]], NDArray[np.float64]] | None = (
+        None  # trajectory at an array of times (m,) -> (m, 6): the same values, one call
+    )
 
 
 def offsets(script: Script, times: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -65,7 +67,9 @@ FINE = 8  # samples per host tick for a script's continuous peaks: the central s
 def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> dict[str, float]:
     """{peak: `script`'s fastest crank (deg/s), cap: min(vmax, the host's ceiling) (vmax 0 or None: the ceiling), k: the slow-down to it (≥ 1)}.
     The ceiling is the planner's (host/rules/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
-    if vmax is not None and not 0 <= vmax < math.inf:  # 0: the ceiling; a negative or non-finite cap would certify with no limit
+    if (
+        vmax is not None and not 0 <= vmax < math.inf
+    ):  # 0: the ceiling; a negative or non-finite cap would certify with no limit
         raise ValueError(f"speed: vmax must be a finite number >= 0 deg/s (0: the host's ceiling), got {vmax!r}")
 
     from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
@@ -77,7 +81,9 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
         raise ValueError(f"speed: cap {cap!r} deg/s is not positive")
     peak, acc = crank_motion(script, home, rate, dyn.crank_q, dyn.crank_many)
     if not (math.isfinite(peak) and math.isfinite(acc)):  # max() below would read a NaN as "no slow-down" (k = 1)
-        raise ValueError(f"speed: {script.label}: non-finite crank motion (peak {peak!r} deg/s, acceleration {acc!r} deg/s²)")
+        raise ValueError(
+            f"speed: {script.label}: non-finite crank motion (peak {peak!r} deg/s, acceleration {acc!r} deg/s²)"
+        )
     # 2026-11-30: the speed rule alone certified scripts: the acceleration cap is the script's too. Slowing by k divides the
     # continuous peaks by k and k² exactly (the same path in k times the time)
     return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap, float(np.sqrt(acc / A_PLAN))), "accel": acc}
@@ -89,4 +95,10 @@ def stretched(script: Script, k: float) -> Script:
         return script
     push = None if script.push is None else (script.push[0], script.push[1] * k, script.push[2] * k)
     many = None if script.many is None else (lambda ts, m=script.many: m(ts / k))
-    return Script(f"{script.label} (×{k:.2f} slower: the speed cap)", lambda t: script.trajectory(t / k), script.duration * k, push, many)
+    return Script(
+        f"{script.label} (×{k:.2f} slower: the speed cap)",
+        lambda t: script.trajectory(t / k),
+        script.duration * k,
+        push,
+        many,
+    )

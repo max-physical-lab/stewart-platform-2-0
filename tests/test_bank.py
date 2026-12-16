@@ -70,11 +70,21 @@ def _frame(rng, dv, t, log, tag):
         dv.zero(t) if rng.integers(2) else dv.clear(t)
     elif k == 7:
         if rng.integers(2):
-            dv.set_stall(t, float(rng.choice([0.0, 0.05, 0.4])), float(rng.choice([0.0, 0.01])), lambda tr: log.append((tag, "stall", tr)))
+            dv.set_stall(
+                t,
+                float(rng.choice([0.0, 0.05, 0.4])),
+                float(rng.choice([0.0, 0.01])),
+                lambda tr: log.append((tag, "stall", tr)),
+            )
         else:
             dv.set_silence(t, float(rng.choice([0.0, 3e-3, 0.02])), lambda tr: log.append((tag, "silence", tr)))
     elif k == 8:
-        dv.request(t, lambda ts: log.append((tag, "req", ts, dv.read_pos(), dv.read_err(), dv.read_abs(), dv.enabled, dv.tripped, dv.stall_config())))
+        dv.request(
+            t,
+            lambda ts: log.append(
+                (tag, "req", ts, dv.read_pos(), dv.read_err(), dv.read_abs(), dv.enabled, dv.tripped, dv.stall_config())
+            ),
+        )
     else:
         dv.poll(t)
 
@@ -165,7 +175,9 @@ def test_the_ceiling_mirror_is_the_reference_bit_for_bit(table):
     braking), the dq table's interior and its nodes, its end (held), and the form with no table, over a grid of commands and speeds.
     The step-by-step test above reaches these only through a whole drive; a mirror that drifts here is found here, first."""
     P, fixed = servo_ref.load()
-    p = servo_ref.with_vdc(P, fixed, servo_ref.MACHINE_VDC) if table else P  # (the plant's servo: with_vdc gives it the dq tables)
+    p = (
+        servo_ref.with_vdc(P, fixed, servo_ref.MACHINE_VDC) if table else P
+    )  # (the plant's servo: with_vdc gives it the dq tables)
     assert ("dq" in p) == table
     packed = K.pack(p)
     if table:

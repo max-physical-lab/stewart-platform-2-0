@@ -27,7 +27,9 @@ from functools import cache
 from .repoindex import PKG
 
 FILES = ("pyproject.toml", "uv.lock")
-SMOKE = ("tests/test_repo_rules.py",)  # what a change to a lint or type-check setting runs, besides the tests that name the file
+SMOKE = (
+    "tests/test_repo_rules.py",
+)  # what a change to a lint or type-check setting runs, besides the tests that name the file
 IMPORT_NAMES = {
     "opencv-python": ("cv2",),
     "opencv-python-headless": ("cv2",),
@@ -44,8 +46,12 @@ IMPORT_NAMES = {
     "protobuf": ("google",),
     "msgpack-python": ("msgpack",),
 }
-PATHS = {"hwc": ("web/*.js", "web/*.mjs", "web/*.html", "deploy/*.sh", "tools/*.sh")}  # fnmatch ('*' crosses '/'): files a package shapes with no import of it
-DECLARED = {"hwc": "hwc-dependency"}  # a pseudo path a test file names in SELECTED_BY = (…) to be selected by that package's change
+PATHS = {
+    "hwc": ("web/*.js", "web/*.mjs", "web/*.html", "deploy/*.sh", "tools/*.sh")
+}  # fnmatch ('*' crosses '/'): files a package shapes with no import of it
+DECLARED = {
+    "hwc": "hwc-dependency"
+}  # a pseudo path a test file names in SELECTED_BY = (…) to be selected by that package's change
 DEPENDENCY = (
     ("project", "dependencies"),
     ("project", "optional-dependencies"),
@@ -76,7 +82,9 @@ class Impact:
 
     def touched(self, repo_files) -> set[str]:
         """The pseudo and repo paths these packages change: PKG + each import name, DECLARED's, and PATHS' files."""
-        out = {PKG + n for p in self.packages for n in import_names(p)} | {DECLARED[p] for p in self.packages if p in DECLARED}
+        out = {PKG + n for p in self.packages for n in import_names(p)} | {
+            DECLARED[p] for p in self.packages if p in DECLARED
+        }
         return out | {f for p in self.packages for g in PATHS.get(p, ()) for f in repo_files if fnmatch.fnmatch(f, g)}
 
 
@@ -121,7 +129,10 @@ def _requirements(doc: dict) -> set[tuple[str, str, str]]:
         **{k: uv.get(k, []) for k in ("dev-dependencies", "override-dependencies", "constraint-dependencies")},
     }
     out = {
-        (where, norm(m.group()), r) for where, reqs in lists.items() for r in reqs if isinstance(r, str) and (m := re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", r))
+        (where, norm(m.group()), r)
+        for where, reqs in lists.items()
+        for r in reqs
+        if isinstance(r, str) and (m := re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", r))
     }
     return out | {("source", norm(k), json.dumps(v, sort_keys=True)) for k, v in uv.get("sources", {}).items()}
 

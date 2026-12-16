@@ -119,7 +119,8 @@ def ladder(sp) -> list:
 
         e, rho = sp.err["e"], sp.err["rho"]
         sp._ladder = [sp] + [
-            Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2**j, "rho": rho}, prober=sp.prober) for j in range(1, LADDER + 1)
+            Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2**j, "rho": rho}, prober=sp.prober)
+            for j in range(1, LADDER + 1)
         ]
     return sp._ladder
 
@@ -203,7 +204,9 @@ SLIDE = 2  # rounds over the axes after the line stops (a corner, then the next 
 MOVED = 1e-6  # mm, deg: a walk that got no farther than this did not move
 
 
-def slide(segment: Callable[[ArrayLike], tuple[NDArray[np.float64], str | None]], to: ArrayLike, rho: float) -> list[tuple[NDArray[np.float64], str | None]]:
+def slide(
+    segment: Callable[[ArrayLike], tuple[NDArray[np.float64], str | None]], to: ArrayLike, rho: float
+) -> list[tuple[NDArray[np.float64], str | None]]:
     """segment(aim) -> (pose, stop text | None): a walk from the platform's pose, leaving it at
     the walk's end. The straight line to `to`; where it stops short, the rest one axis at a time,
     the largest first in the error ball's measure (mm, deg·rho·π/180), each from where the last

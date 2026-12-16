@@ -27,7 +27,14 @@ COLUMNS = (
     Param("phase", "num", 0.0, "deg", -360.0, 360.0, "phase at the start"),
 )
 SCHEMA = (
-    Param("components", "table", [{c.key: c.default for c in COLUMNS}], doc="one row per swept sine", columns=COLUMNS, max_rows=32),
+    Param(
+        "components",
+        "table",
+        [{c.key: c.default for c in COLUMNS}],
+        doc="one row per swept sine",
+        columns=COLUMNS,
+        max_rows=32,
+    ),
     Param("secs", "num", 20.0, "s", 1.0, 600.0, "length of every sweep (they share it)"),
     Param("ramp", "num", 2.0, "s", 0.1, 300.0, "fade in and out (at most half the length)"),
 )

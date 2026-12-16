@@ -34,9 +34,13 @@ REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 def fakes(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, label="idle": None)  # (the stand-in session has no runner)
+    monkeypatch.setattr(
+        RealLive, "hold", lambda self, why=None, label="idle": None
+    )  # (the stand-in session has no runner)
     monkeypatch.setattr(relink_mod, "LOOK", 3600.0)  # (no try is made: the hub is never started)
-    monkeypatch.setattr(reallive.certify, "planner", lambda signature: None)  # (the warm-up an adoption starts: no child here)
+    monkeypatch.setattr(
+        reallive.certify, "planner", lambda signature: None
+    )  # (the warm-up an adoption starts: no child here)
 
 
 def _names(live) -> list[str]:
@@ -48,7 +52,14 @@ def _fake_session(**fields: Any) -> Any:
 
 
 def _absent_hub() -> RealLive:
-    return realbuild.absent(REAL, Opening(), lambda m: None, None, machsel.NoDevice("no USB device with serial 'D6B0C1' is plugged in"), Twin("golf"))
+    return realbuild.absent(
+        REAL,
+        Opening(),
+        lambda m: None,
+        None,
+        machsel.NoDevice("no USB device with serial 'D6B0C1' is plugged in"),
+        Twin("golf"),
+    )
 
 
 def _close(live: RealLive) -> None:
@@ -62,12 +73,24 @@ def test_a_platform_hub_that_started_absent_has_its_parts_and_serves_cal_vision(
     try:
         assert isinstance(live.vision, visioncal.VisionCal) and isinstance(live.wall, RealWall)
         names = _names(live)
-        for want in ("VisionCal", "RealWall", "Powerup", "Unplug", "Relink", "_Judge", "TiltWatch"):  # the tilt watch runs on REAL (#992, #1030)
+        for want in (
+            "VisionCal",
+            "RealWall",
+            "Powerup",
+            "Unplug",
+            "Relink",
+            "_Judge",
+            "TiltWatch",
+        ):  # the tilt watch runs on REAL (#992, #1030)
             assert names.count(want) == 1, names
-        assert live.tilt is not None and live.tilt in live.companions  # (a platform hub's watch is attached: not only its class exists)
+        assert (
+            live.tilt is not None and live.tilt in live.companions
+        )  # (a platform hub's watch is attached: not only its class exists)
         assert "SlipWatch" not in names  # (one IMU detector on the hub: the slip sentinel is gone)
         assert live.rig_kind == "platform" and live.rig_parts and all(c in live.companions for c in live.rig_parts)
-        assert isinstance(visioncal.verb(live, {"action": "vision"}), dict)  # served: the refusal was "this machine has no vision calibration"
+        assert isinstance(
+            visioncal.verb(live, {"action": "vision"}), dict
+        )  # served: the refusal was "this machine has no vision calibration"
     finally:
         _close(live)
 
@@ -85,7 +108,10 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
     from tests.built import fresh_rig
 
     r = fresh_rig()
-    ik, cal = CrankIK(r), dataclasses.replace(imucal.ideal(r), r_mm=np.zeros(3))  # (the lever arm is stored: the look needs it)
+    ik, cal = (
+        CrankIK(r),
+        dataclasses.replace(imucal.ideal(r), r_mm=np.zeros(3)),
+    )  # (the lever arm is stored: the look needs it)
     q_enc = np.zeros(6)
     q_plate = q_enc.copy()
     q_plate[0] = np.radians(10.0)
@@ -94,22 +120,31 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
     live = _absent_hub()
     try:
         fake = _fake_session(  # (session_stub's surface; the plate, its IMU and the encoders are the fields the watch reads)
-            mode="idle", machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik, cad=ik, mode=Hold())
+            mode="idle",
+            machine=machine,
+            calib=SimpleNamespace(zero_error=np.zeros(6)),
+            host=SimpleNamespace(ik=ik, cad=ik, mode=Hold()),
         )
         hub: Any = live  # (the hub's type does not admit a stand-in session: it is set through Any)
         hub.session = fake
         monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
         monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
         monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: False)
-        monkeypatch.setattr(tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1))))
+        monkeypatch.setattr(
+            tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1)))
+        )
         monkeypatch.setattr(realesp, "streaming", lambda m: False)
         monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
-        monkeypatch.setattr(tiltwatch.zerocheck, "owe", lambda s, why: setattr(s.machine, "zeros_unverified", why))  # (the file write is zerocheck's)
+        monkeypatch.setattr(
+            tiltwatch.zerocheck, "owe", lambda s, why: setattr(s.machine, "zeros_unverified", why)
+        )  # (the file write is zerocheck's)
         tilt = live.tilt
         assert tilt is not None  # (the attach: without it the hub has no watch and this fails here)
         assert [tilt.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"]
         assert "tilt watch" in str(zerogate.gate(live))  # Enable is refused on the zeros the watch doubted
-        assert tilt.snapshot()["status"] == "doubt"  # (the frame's cal block carries this snapshot, and the page's alarm reads it)
+        assert (
+            tilt.snapshot()["status"] == "doubt"
+        )  # (the frame's cal block carries this snapshot, and the page's alarm reads it)
     finally:
         _close(live)
 
@@ -119,7 +154,14 @@ def test_the_hubs_stage_cap_is_its_openings_and_the_readiness_reads_it():
     from host.session import modegate
 
     for opening, want in ((Opening(stage_max="S2"), "S2"), (Opening(), None)):
-        live = realbuild.absent(REAL, opening, lambda m: None, None, machsel.NoDevice("no USB device with serial 'D6B0C1' is plugged in"), Twin("golf"))
+        live = realbuild.absent(
+            REAL,
+            opening,
+            lambda m: None,
+            None,
+            machsel.NoDevice("no USB device with serial 'D6B0C1' is plugged in"),
+            Twin("golf"),
+        )
         try:
             as_live: Any = live  # (the readiness protocol's view of it)
             assert live.stage_max == want and modegate.snapshot(as_live).stage_max == want
@@ -133,8 +175,12 @@ def test_an_adopted_session_runs_with_the_hubs_parts_and_a_demote_and_an_adopt_a
         before, vision, wall = sorted(_names(live)), live.vision, live.wall
         for _ in range(3):
             live.adopt(_fake_session(), REAL, None)
-            assert sorted(_names(live)) == before and live.vision is vision and live.wall is wall  # (the Relink stays until a demote swaps it)
-            assert isinstance(visioncal.verb(live, {"action": "vision"}), dict)  # a hub that started absent and adopted: cal.vision is served (#413)
+            assert (
+                sorted(_names(live)) == before and live.vision is vision and live.wall is wall
+            )  # (the Relink stays until a demote swaps it)
+            assert isinstance(
+                visioncal.verb(live, {"action": "vision"}), dict
+            )  # a hub that started absent and adopted: cal.vision is served (#413)
             live.demote("the cable was pulled (test)")
             assert sorted(_names(live)) == before and live.vision is vision and live.wall is wall
         assert len([c for c in live.companions if isinstance(c, Powerup)]) == 1

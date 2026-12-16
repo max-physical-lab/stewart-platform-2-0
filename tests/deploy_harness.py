@@ -13,7 +13,9 @@ SWITCH_MARK = "== switch =="
 
 def ops_sh() -> str:
     """hw-console's shell tools (hwc/ops/sh), found the way every script of this repo finds them (tools/plat.sh)."""
-    return subprocess.run(["sh", "-c", f'. "{ROOT}/tools/plat.sh" && printf %s "$HWC_OPS_SH"'], capture_output=True, text=True, check=True).stdout
+    return subprocess.run(
+        ["sh", "-c", f'. "{ROOT}/tools/plat.sh" && printf %s "$HWC_OPS_SH"'], capture_output=True, text=True, check=True
+    ).stdout
 
 
 def shims(tmp: Path, **scripts: str) -> dict:
@@ -24,7 +26,9 @@ def shims(tmp: Path, **scripts: str) -> dict:
         f = b / name
         f.write_text(f'#!/bin/sh\necho "{name} $*" >> {tmp}/calls\n{body}\n')
         f.chmod(0o755)
-        parsed = subprocess.run(["sh", "-n", str(f)], capture_output=True, text=True)  # a stub that does not parse fails here, not as a deploy's exit code
+        parsed = subprocess.run(
+            ["sh", "-n", str(f)], capture_output=True, text=True
+        )  # a stub that does not parse fails here, not as a deploy's exit code
         if parsed.returncode != 0:
             raise AssertionError(f"stub {name} does not parse: {parsed.stderr.strip()}")
     return {**os.environ, "PATH": f"{b}:{os.environ['PATH']}"}
@@ -45,10 +49,18 @@ def harvest(tmp: Path, out: str = "", rc: int = 0, linked: bool = False):
     (dep / "web").mkdir(parents=True)
     (dep / "cad").mkdir()
     (dep / "tools").mkdir()
-    (dep / "tools/assets-pull.sh").write_text("exit 0\n")  # (deploy/ops.json repair_cmd runs it first; the verdict is the stubbed judge's)
+    (dep / "tools/assets-pull.sh").write_text(
+        "exit 0\n"
+    )  # (deploy/ops.json repair_cmd runs it first; the verdict is the stubbed judge's)
     uv = f"case \"$*\" in *assetsfresh*) echo '{out}' >&2; exit {rc};; esac\nexit 0"
     env = {**shims(tmp, uv=uv), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
-    return subprocess.run(["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"], env=env, capture_output=True, text=True, timeout=30), dep
+    return subprocess.run(
+        ["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+    ), dep
 
 
 def _twin_checkout(twin: Path, git: tuple[str, ...]) -> None:
@@ -73,11 +85,15 @@ def _bare_remote(tmp: Path, git: tuple[str, ...], reject_push: bool) -> Path:
 
 def _tool_stubs(repo: Path, tmp: Path, felix_copy: str) -> None:
     """The repo's tools the asset build runs: stubs. `felix_copy`: felix_deploy's."""
-    (repo / "tools").mkdir()  # the table's build_cmd: the node link and the lane (which just runs its command); `npm` is a shim
+    (
+        repo / "tools"
+    ).mkdir()  # the table's build_cmd: the node link and the lane (which just runs its command); `npm` is a shim
     (repo / "tools/felix-venv.sh").write_text("exit 0\n")
     (repo / "tools/lane.sh").write_text('shift\nexec "$@"\n')
     placed = f': > "web/assets/{felix_copy}"' if felix_copy else ":"
-    (repo / "tools/assets-pull.sh").write_text(f'echo "assets-pull $*" >> {tmp}/calls\n[ "$*" != "--repairable felix" ] || {placed}\n')
+    (repo / "tools/assets-pull.sh").write_text(
+        f'echo "assets-pull $*" >> {tmp}/calls\n[ "$*" != "--repairable felix" ] || {placed}\n'
+    )
 
 
 def felix_deploy(
@@ -117,26 +133,40 @@ def felix_deploy(
     repo, deploys = tmp / "repo", tmp / "deploy"
     (repo / "web/assets").mkdir(parents=True)
     (repo / "web/assets/rig.json").write_text("{}")
-    (repo / "deploy").mkdir()  # the staged checkout has the deploy files it runs: the ops table and the hooks (the environment, the launch)
-    shutil.copy(ROOT / "uv.lock", repo / "uv.lock")  # hwc ops deploy keys the release's environment by its uv.lock (venv.sh, #497): no lock, no deploy
+    (
+        repo / "deploy"
+    ).mkdir()  # the staged checkout has the deploy files it runs: the ops table and the hooks (the environment, the launch)
+    shutil.copy(
+        ROOT / "uv.lock", repo / "uv.lock"
+    )  # hwc ops deploy keys the release's environment by its uv.lock (venv.sh, #497): no lock, no deploy
     shutil.copy(DEPLOY / "ops.json", repo / "deploy" / "ops.json")
-    shutil.copy(DEPLOY / "camd.command", repo / "deploy" / "camd.command")  # the launcher a live deploy writes (deploy/hooks/launcher.sh, #548)
+    shutil.copy(
+        DEPLOY / "camd.command", repo / "deploy" / "camd.command"
+    )  # the launcher a live deploy writes (deploy/hooks/launcher.sh, #548)
     shutil.copytree(DEPLOY / "hooks", repo / "deploy" / "hooks")
     _tool_stubs(repo, tmp, felix_copy)
     subprocess.run([*git, "init", "-q", str(repo)], check=True)
     subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
     subprocess.run([*git, "-C", str(repo), "commit", "-qm", "the commit to deploy"], check=True)
-    subprocess.run([*git, "-C", str(repo), "remote", "add", "origin", str(_bare_remote(tmp, git, reject_push))], check=True)
-    sha12 = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run(
+        [*git, "-C", str(repo), "remote", "add", "origin", str(_bare_remote(tmp, git, reject_push))], check=True
+    )
+    sha12 = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
     deploys.mkdir()
     if live:
         _twin_checkout(deploys / "sp2-live", git)
     if link:
         (deploys / svc).symlink_to(link)
-    if env_file is not None and not (tmp / f"state/env/{svc}.env").exists():  # the service's environment file (sp2-host.sh needs it)
+    if (
+        env_file is not None and not (tmp / f"state/env/{svc}.env").exists()
+    ):  # the service's environment file (sp2-host.sh needs it)
         (tmp / "state/env").mkdir(parents=True, exist_ok=True)
         (tmp / f"state/env/{svc}.env").write_text(env_file)
-    stray = 'echo stray > "$PWD/stray.txt"' if dirty else ":"  # an untracked file in the staged checkout: git status is not clean
+    stray = (
+        'echo stray > "$PWD/stray.txt"' if dirty else ":"
+    )  # an untracked file in the staged checkout: git status is not clean
     uv = (
         f'case "$1" in sync) {stray}; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; : > "$UV_PROJECT_ENVIRONMENT/bin/python"; chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"; exit 0;; esac\n'
         f'case "$*" in *"hwc path ops"*) echo "{ops_sh()}"; exit 0;; esac\n'  # the environment's hwc names its shell tools: the release gets a copy
@@ -149,12 +179,18 @@ def felix_deploy(
     )
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
     answer = sha12 if answers is True else answers or None
-    probe = "/status" if svc == "camd" else "/api/deploy"  # the path the service answers its sha on (deploy/ops.json probe)
+    probe = (
+        "/status" if svc == "camd" else "/api/deploy"
+    )  # the path the service answers its sha on (deploy/ops.json probe)
     # what answers follows the symlink: the new version while it points at the new checkout (or nowhere: the simsha query), else the previous
     # checkout's HEAD when prev_answers (a rollback that answers), else nothing (a previous version that does not answer)
     new_ans = f"'{answer}'" if answer else "''"
     prev_ans = f'"$(git -C "{deploys}/$cur" rev-parse --short=12 HEAD)"' if prev_answers else "''"
-    camd = f'case "$*" in *":8751/status"*) kill -0 {camd_pid} 2>/dev/null && exit 7; echo \'{{"sha": "{sha12}"}}\'; exit 0;; esac\n' if camd_pid else ""
+    camd = (
+        f'case "$*" in *":8751/status"*) kill -0 {camd_pid} 2>/dev/null && exit 7; echo \'{{"sha": "{sha12}"}}\'; exit 0;; esac\n'
+        if camd_pid
+        else ""
+    )
     curl = (
         camd + f'case "$*" in *"{probe}"*) ;; *) exit 7;; esac\n'
         f'cur=$(readlink "{deploys}/{svc}" 2>/dev/null)\n'
@@ -199,7 +235,9 @@ def _run_build(tmp, env, repo, build_args):
         f'wait) env -u SP2_KEPT_BY_JUDGE -u UV_PROJECT_ENVIRONMENT sh {script} --full "$(cat {tmp}/asked)";; esac',
     )["PATH"]
     env = env | {"SP2_JOBDESK": f"{jd.split(os.pathsep)[0]}/jobdesk", "JOBDESK_TASK": "outer"}
-    return subprocess.run(["sh", str(script), *build_args], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
+    return subprocess.run(
+        ["sh", str(script), *build_args], env=env, capture_output=True, text=True, timeout=120, cwd=repo
+    )
 
 
 def _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args, build_args=None):
@@ -209,7 +247,9 @@ def _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prep
         return _run_build(tmp, env, repo, build_args), deploys, sha12
 
     def run(*a: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), *a], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
+        return subprocess.run(
+            ["sh", str(DEPLOY / "deploy-felix.sh"), *a], env=env, capture_output=True, text=True, timeout=120, cwd=repo
+        )
 
     if prepare:
         prepared = run("--prepare-only", "HEAD", *prepare_args)

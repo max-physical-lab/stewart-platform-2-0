@@ -66,7 +66,9 @@ def _waited_out(m: CMachine, since: int) -> bool:
 @pytest.fixture
 def machine():
     """One machine per test (#523): a failure in one test is that test's own, not a cascade through the next ones' state."""
-    return CMachine(None, seed=1)  # (booted on at pose 0: its own supply switched on through the same path, cmachine._supply_on)
+    return CMachine(
+        None, seed=1
+    )  # (booted on at pose 0: its own supply switched on through the same path, cmachine._supply_on)
 
 
 def _cycled(m: CMachine) -> int:
@@ -93,7 +95,9 @@ def test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command(
     assert len(m.world.sent) == n  # not one frame to a drive whose supply is off: no read, no heartbeat
     assert all(dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives)
     m.motor_power(wire.MPWR_ON)
-    assert m.status().state == "booting" and m.status().fault is None  # at once: the G474's own boot, not a fault the host must recover from
+    assert (
+        m.status().state == "booting" and m.status().fault is None
+    )  # at once: the G474's own boot, not a fault the host must recover from
     t_on, states = m.plant.t, []
     enabled_at: dict[int, float] = {}
 
@@ -109,19 +113,27 @@ def test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command(
     st = m.status()
     assert st.state == "off" and st.fault is None and m.qok == 0b111111 and all(d == "off" for d in st.drives)
     assert set(states) == {"booting", "off"}  # one boot: no fault on the way, whatever order the drives came up in
-    assert sorted(enabled_at) == list(range(6)) and len({round(t, 3) for t in enabled_at.values()}) > 1  # every drive powered up enabled, each at its own time
-    assert not any(dv.enabled for dv in m.world.p.drives)  # and the G474 disabled each (it holds none: nothing was adopted)
+    assert (
+        sorted(enabled_at) == list(range(6)) and len({round(t, 3) for t in enabled_at.values()}) > 1
+    )  # every drive powered up enabled, each at its own time
+    assert not any(
+        dv.enabled for dv in m.world.p.drives
+    )  # and the G474 disabled each (it holds none: nothing was adopted)
     for ident, sent in _frames(m, n).items():
         assert sent.get(0xF3) == 1 and sent.get(0x92) == 1, (ident, sent)  # disabled once, its origin taken once
         assert 0xF5 not in sent and 0xF7 not in sent, (ident, sent)  # never moved, never held
-    assert np.abs(np.array(st.q) - m.truth()).max() < np.radians(0.2)  # the angles are the cranks' (the whole turn nearest the one each had)
+    assert np.abs(np.array(st.q) - m.truth()).max() < np.radians(
+        0.2
+    )  # the angles are the cranks' (the whole turn nearest the one each had)
 
 
 def test_the_origins_of_a_power_up_stand_and_the_machine_enables(machine):
     """The bench of 12-11: a drive booted before its power-up ended lost its origin 1.4 s later (its count went from its raw angle to 0 under it)."""
     m = machine
     _cycled(m)
-    _run(m, UP_MAX + 0.1)  # (its own power-up; the origins must be there by UP_MAX and then stand while the drives' power-ups end)
+    _run(
+        m, UP_MAX + 0.1
+    )  # (its own power-up; the origins must be there by UP_MAX and then stand while the drives' power-ups end)
     assert m.status().state == "off" and m.qok == 0b111111
     _run(m, 3.0)
     st = m.status()
@@ -146,7 +158,9 @@ def test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them(machine
     _run(m, UP_MAX + 0.6)
     st = m.status()
     assert st.state == "off" and st.fault is None and m.qok == 0b111111
-    assert np.abs(np.array(st.q) - m.truth()).max() < np.radians(0.2) and np.abs(m.truth() - before).max() < np.radians(1.0)  # (the gearboxes held it)
+    assert np.abs(np.array(st.q) - m.truth()).max() < np.radians(0.2) and np.abs(m.truth() - before).max() < np.radians(
+        1.0
+    )  # (the gearboxes held it)
 
 
 def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
@@ -162,7 +176,9 @@ def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
     n = len(m.world.sent)
     _run(m, emu_world.UP_READY[1] + 0.3)  # (past every time of the power-ups that were under way; inside the off-dwell)
     assert len(m.world.sent) == n and m.status().state == "fault"  # the G474 asks nothing more
-    assert all(dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives)  # and no drive finished a power-up whose supply was cut
+    assert all(
+        dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives
+    )  # and no drive finished a power-up whose supply was cut
     with pytest.raises(ValueError, match="refused"):
         m.motor_power(wire.MPWR_ON)  # (inside the off-dwell)
     _run(m, mpwr.DWELL_S)
@@ -178,12 +194,16 @@ def test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_reco
     _cycled(m)
     n = len(m.world.sent)
     _run(m, emu_world.UP_ENABLE[1] + 0.05)
-    assert any(dv.enabled and dv.supply is Supply.STARTING for dv in m.world.p.drives)  # (a drive said enabled; its power-up has not ended)
+    assert any(
+        dv.enabled and dv.supply is Supply.STARTING for dv in m.world.p.drives
+    )  # (a drive said enabled; its power-up has not ended)
     m.motor_power(wire.MPWR_OFF)
     _run(m, mpwr.DWELL_S + 0.05)
     st = m.status()
     assert st.state == "fault" and "motor power off" in (st.fault or "")
-    assert all(dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives)  # (no drive finished a power-up whose supply was cut)
+    assert all(
+        dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives
+    )  # (no drive finished a power-up whose supply was cut)
     for ident, sent in _frames(m, n).items():
         assert not ({0xF5, 0xF7} & set(sent)), (ident, sent)  # (nothing written that moves or holds a drive)
     m.motor_power(wire.MPWR_ON)
@@ -216,7 +236,9 @@ def test_a_drive_with_no_supply_takes_no_enable_zero_or_hold_and_the_power_up_ga
                 ready_at[i] = m.plant.t - t_on
 
     _run(m, 0.05, watch)
-    assert all(dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives)  # (the frames sent to the dark drives changed nothing; none answers yet)
+    assert all(
+        dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives
+    )  # (the frames sent to the dark drives changed nothing; none answers yet)
     _run(m, emu_world.UP_READY[1] + 0.1, watch)
     assert all(dv.supply is Supply.READY for dv in m.world.p.drives)  # (each drive that answered has its supply)
     assert sorted(ready_at) == list(range(6))
@@ -241,7 +263,9 @@ def test_a_drive_still_powering_up_answers_and_keeps_nothing_it_is_sent(machine)
     dv.set_stall(t, stall[0] + 1.0, stall[1] + 1.0, answered.append)
     dv.f5(t, dv.read_pos() + F5_STEP, 300, 0)
     _run(m, 0.1)  # (a taken F5 is there by then: 1 rad at 300 RPM is 32 ms)
-    assert len(answered) == 1 and abs(dv.theta - stood) < F5_STEP / 20  # (it answered the write; enabled, it did not go where the F5 said)
+    assert (
+        len(answered) == 1 and abs(dv.theta - stood) < F5_STEP / 20
+    )  # (it answered the write; enabled, it did not go where the F5 said)
     dv.f3(m.plant.t, False)
     _run(m, 0.05)
     assert not dv.enabled  # (the F3 0 reads back 0, as on the bench)
@@ -276,7 +300,11 @@ def fresh_session(tmp_path, monkeypatch):
     s = Session.open(
         machsel.parse("emu"),
         scale=SCALE,
-        emu={"plant": "crude", "seed": 3, "unpowered": True},  # (the bench as it starts: the G474 up, its motor supply's switch off)
+        emu={
+            "plant": "crude",
+            "seed": 3,
+            "unpowered": True,
+        },  # (the bench as it starts: the G474 up, its motor supply's switch off)
         prepare=False,
         twin=twin,
         unpowered_ok=True,
@@ -383,7 +411,9 @@ def test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_sta
         assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
         s.emulator.command("reboot 2")
         assert _wait_for(lambda: _supply(s) == "off", 10), "the reset did not open the switch"
-        assert _wait_for(lambda: _supply(s) == "on", 10 + 2 * mpwr.DWELL_S / SCALE), "the supply asked on was not restored"
+        assert _wait_for(lambda: _supply(s) == "on", 10 + 2 * mpwr.DWELL_S / SCALE), (
+            "the supply asked on was not restored"
+        )
         assert s.wait("off", 30), s.machine.status()
         assert _wait_for(lambda: bool(np.isfinite(s.machine.status().q).all()), 30)
         _verb(s, "off")
@@ -400,14 +430,20 @@ def test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_
 
     b = emu_board.build(seed=3, plant="crude", powered=True)
     w, app = b.world, b.app
-    assert all(dv.supply is Supply.READY and not dv.mute for dv in w.p.drives)  # (fed and answering at once: no 2.5 s power-up to wait out)
+    assert all(
+        dv.supply is Supply.READY and not dv.mute for dv in w.p.drives
+    )  # (fed and answering at once: no 2.5 s power-up to wait out)
     t = w.p.t
     emu_board.run_to(b, t + 0.1)
-    assert app.status(0.0)["fault"] is None or "motor power off" not in str(app.status(0.0)["fault"])  # the core reads its switch as ON
+    assert app.status(0.0)["fault"] is None or "motor power off" not in str(
+        app.status(0.0)["fault"]
+    )  # the core reads its switch as ON
     app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_OFF)))
     w.emit()
     emu_board.run_to(b, w.p.t + 0.3)
-    assert all(dv.supply is Supply.DARK for dv in w.p.drives)  # `power motor off` is no longer a no-op: the drives are dark
+    assert all(
+        dv.supply is Supply.DARK for dv in w.p.drives
+    )  # `power motor off` is no longer a no-op: the drives are dark
     assert "motor power off" in str(app.status(0.0)["fault"])
     emu_board.run_to(b, w.p.t + mpwr.DWELL_S + 0.05)
     app.rx(w.p.t, wire.encode(wire.MpwrCmd(2, wire.MPWR_ON)))
@@ -433,7 +469,11 @@ def test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled(m
     assert m.status().state == "off" and m.qok == 63
 
 
-@pytest.mark.parametrize(("driving", "asked"), [(Hold(label="move"), [wire.MPWR_ON]), (object(), [])], ids=["a finished move's hold", "driving"])
+@pytest.mark.parametrize(
+    ("driving", "asked"),
+    [(Hold(label="move"), [wire.MPWR_ON]), (object(), [])],
+    ids=["a finished move's hold", "driving"],
+)
 def test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called(driving, asked):
     """#1086: a finished move's hold keeps the label `move`, and that name alone kept a supply asked on from coming back."""
     sent: list[int] = []

@@ -33,10 +33,14 @@ def test_a_g474_status_stream_is_tabled_on_the_clock_it_feeds():
     for i in range(2000):  # 2 s at 1 kHz: the G474 70 s ahead, 1 ms each way, every 10th 4 ms late
         t = 10.0 + i * 1e-3
         late = 0.004 if i % 10 == 5 else 0.0
-        m.heard("status", "g474", t + 70.0 + 0.001, t + 0.002 + late, off=70.001)  # sent at host t + 1 ms: θ 70 s; down 1 ms
+        m.heard(
+            "status", "g474", t + 70.0 + 0.001, t + 0.002 + late, off=70.001
+        )  # sent at host t + 1 ms: θ 70 s; down 1 ms
     row = m.table()["status"]
     assert row["dev"] == "g474" and row["n"] == 2000 and not row["floor"] and row["lost"] == 0
-    assert row["p50_ms"] == pytest.approx(1.0, abs=0.01) and row["max_ms"] == pytest.approx(5.0, abs=0.01)  # absolute: off and up both 1 ms
+    assert row["p50_ms"] == pytest.approx(1.0, abs=0.01) and row["max_ms"] == pytest.approx(
+        5.0, abs=0.01
+    )  # absolute: off and up both 1 ms
     assert row["drift_ppm"] == pytest.approx(0.0, abs=1.0)
 
 
@@ -62,7 +66,9 @@ def test_the_imu_stamp_is_placed_past_its_100_s_wrap_and_a_reader_stall_does_not
     assert m.table()["imu"]["max_ms"] == pytest.approx(0.0, abs=0.02)  # one-way: above the floor, which is every line's
     _stream(hear, esp, 53.0, 1.0, late=lambda t: 54.2 - t)  # a stall: the second's lines all in at 54.2
     assert m.model("esp").now == pytest.approx(esp(53.999), abs=1e-5)
-    assert m.table()["imu"]["max_ms"] == pytest.approx(1200 - 1.5 - RISE * 1.2e3, abs=0.02)  # less the floor and the leak over the stall
+    assert m.table()["imu"]["max_ms"] == pytest.approx(
+        1200 - 1.5 - RISE * 1.2e3, abs=0.02
+    )  # less the floor and the leak over the stall
 
 
 def test_a_boot_line_begins_the_esps_clock_anew():
@@ -71,7 +77,9 @@ def test_a_boot_line_begins_the_esps_clock_anew():
     _stream(hear, lambda t: t + 5000.0, 10.0, 1.0)  # up 5000 s
     hear(20.0, _line("boot"), 0)
     _stream(hear, lambda t: t - 20.0 + 0.3, 20.0, 1.0)  # restarted at host 19.7
-    assert m.model("esp").now == pytest.approx(0.3 + 0.999, abs=1e-5) and m.model("esp").theta == pytest.approx(-19.7 - 0.0015, abs=1e-5)
+    assert m.model("esp").now == pytest.approx(0.3 + 0.999, abs=1e-5) and m.model("esp").theta == pytest.approx(
+        -19.7 - 0.0015, abs=1e-5
+    )
 
 
 def test_a_pong_that_goes_back_is_a_restart_whose_boot_line_was_lost():

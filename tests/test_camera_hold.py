@@ -56,11 +56,23 @@ class Camd:
                 self.conns.append(conn)
             time.sleep(self.delay)
             try:
-                conn.sendall(json.dumps({"op": "ok", "info": {"size": [1280, 960]}, "clock": "monotonic"}).encode() + b"\n")
+                conn.sendall(
+                    json.dumps({"op": "ok", "info": {"size": [1280, 960]}, "clock": "monotonic"}).encode() + b"\n"
+                )
                 k = 0
                 while True:
                     now = time.monotonic()
-                    line = {"k": k, "t": now, "ready": now, "px": [100.0, 50.0], "d_px": 20.0, "conf": 0.9, "mode": "track", "drop_q": 0, "drop_drv": 0}
+                    line = {
+                        "k": k,
+                        "t": now,
+                        "ready": now,
+                        "px": [100.0, 50.0],
+                        "d_px": 20.0,
+                        "conf": 0.9,
+                        "mode": "track",
+                        "drop_q": 0,
+                        "drop_drv": 0,
+                    }
                     conn.sendall((json.dumps(line) + "\n").encode())
                     k += 1
                     time.sleep(0.01)
@@ -115,9 +127,13 @@ def test_acquire_opens_it_and_release_closes_it_and_again():
     s.acquire()
     assert until(lambda: s.phase == "live") and camd.opened == 1
     assert until(lambda: len(s.update()) > 0), "frames flow while held"
-    assert set(s.report()["open_s"]) == {"ok_s", "first_frame_s"}, "the open is timed (camd's answer, the first frame): the profile switch's measure"
+    assert set(s.report()["open_s"]) == {"ok_s", "first_frame_s"}, (
+        "the open is timed (camd's answer, the first frame): the profile switch's measure"
+    )
     s.release()
-    assert s.phase == "idle" and until(lambda: camd.left == 1), "camd sees the subscriber leave (it takes the camera back to the board rate)"
+    assert s.phase == "idle" and until(lambda: camd.left == 1), (
+        "camd sees the subscriber leave (it takes the camera back to the board rate)"
+    )
     assert s.update() == [] and s.error is None, "a release is not a fault"
     s.acquire()
     assert until(lambda: s.phase == "live") and camd.opened == 2
@@ -237,7 +253,9 @@ def test_a_hold_is_released_once_however_many_ends_say_so():
 def test_wait_ready_says_why_it_is_not():
     rs = RealSensor(lazy(os.path.join(tempfile.mkdtemp(), "no-camd.sock")), cast(Any, None), time.monotonic)
     hold = rs.hold()
-    assert "FileNotFoundError" in str(rs.wait_ready()), "an open that failed: its reason, at once, not after the timeout"
+    assert "FileNotFoundError" in str(rs.wait_ready()), (
+        "an open that failed: its reason, at once, not after the timeout"
+    )
     hold.release()
     camd = Camd(delay=OPEN_S)
     rs2 = RealSensor(lazy(camd), cast(Any, None), time.monotonic)

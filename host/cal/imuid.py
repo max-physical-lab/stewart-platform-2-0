@@ -37,7 +37,9 @@ LEVEL_SYSTEMATIC_DEG = 0.5  # deg: what the level moves between records the form
 GATE_TURN_SD_DEG = 0.5  # deg: a turn the data pins to better than this (the prior's sd is ROT_TOL 5°)
 GATE_RUN_SCATTER_DEG = 1.0  # deg: the runs' own mounts agree to this (the largest turn's sd over runs)
 GATE_PREDICT_MG = 8.0  # mg: a run's stills predicted from the others' fit to this rms (≈ 0.46°; the in-sample rms of the real records: 1.1–2.6 mg)
-GATE_LEAN_DEG = float(np.degrees(D.ROT_TOL))  # deg: a board further from the CAD's than its prior says is a different board or a wrong frame
+GATE_LEAN_DEG = float(
+    np.degrees(D.ROT_TOL)
+)  # deg: a board further from the CAD's than its prior says is a different board or a wrong frame
 AXES = ("x", "y", "z")
 
 
@@ -56,7 +58,9 @@ def _rotvec(A_cad: np.ndarray, A: np.ndarray) -> np.ndarray:
     return Rotation.from_matrix(A_cad.T @ A).as_rotvec()
 
 
-def stills(motions: Sequence[D.Motion], t: np.ndarray, f: np.ndarray, tau: float) -> list[tuple[np.ndarray, np.ndarray]]:
+def stills(
+    motions: Sequence[D.Motion], t: np.ndarray, f: np.ndarray, tau: float
+) -> list[tuple[np.ndarray, np.ndarray]]:
     """Per motion: (attitudes (n, 3, 3), the IMU's mean specific force at each (n, 3)) over its stills."""
     out = []
     for m in motions:
@@ -141,7 +145,11 @@ def _gyro_doc(g: D.GyroFit) -> dict:
 def _lean(turns: np.ndarray, sd_formal: np.ndarray, scatter: np.ndarray, n_runs: int) -> dict:
     sd = np.sqrt(np.degrees(sd_formal) ** 2 + np.nan_to_num(scatter) ** 2 / max(1, n_runs) + SYSTEMATIC_DEG**2)
     return {
-        "board_deg": {"about_plate_x": float(np.degrees(turns[0])), "about_plate_y": float(np.degrees(turns[1])), "about_plate_z": float(np.degrees(turns[2]))},
+        "board_deg": {
+            "about_plate_x": float(np.degrees(turns[0])),
+            "about_plate_y": float(np.degrees(turns[1])),
+            "about_plate_z": float(np.degrees(turns[2])),
+        },
         "board_sd_deg": sd.tolist(),
         "board_sd_formal_deg": np.degrees(sd_formal).tolist(),
         "board_scatter_deg": scatter.tolist(),
@@ -156,14 +164,20 @@ def _motion_reasons(rot_sd: np.ndarray, scatter: np.ndarray, n_runs: int, turns:
     reasons = []
     if not np.all(np.degrees(rot_sd) < GATE_TURN_SD_DEG):
         sd = np.round(np.degrees(rot_sd), 2).tolist()
-        reasons.append(f"a turn of the mount is not pinned by the motion (sd {sd}° ≥ {GATE_TURN_SD_DEG}°): the runs do not turn the plate about every axis")
+        reasons.append(
+            f"a turn of the mount is not pinned by the motion (sd {sd}° ≥ {GATE_TURN_SD_DEG}°): the runs do not turn the plate about every axis"
+        )
     if n_runs < 2:
         reasons.append("one run: no run-to-run check")
     elif float(np.nanmax(scatter)) > GATE_RUN_SCATTER_DEG:
-        reasons.append(f"the runs' mounts disagree by {np.round(scatter, 2).tolist()}° (sd over runs) > {GATE_RUN_SCATTER_DEG}°")
+        reasons.append(
+            f"the runs' mounts disagree by {np.round(scatter, 2).tolist()}° (sd over runs) > {GATE_RUN_SCATTER_DEG}°"
+        )
     total = float(np.degrees(np.linalg.norm(turns)))
     if total > GATE_LEAN_DEG:
-        reasons.append(f"the board is {total:.1f}° from the CAD's frame (> {GATE_LEAN_DEG:.0f}°, the prior): another board or frame")
+        reasons.append(
+            f"the board is {total:.1f}° from the CAD's frame (> {GATE_LEAN_DEG:.0f}°, the prior): another board or frame"
+        )
     return reasons
 
 
@@ -213,7 +227,12 @@ def identify(motions: Sequence[D.Motion], t: np.ndarray, w: np.ndarray, f: np.nd
     turns = _plate_turns(A_cad, _rotvec(A_cad, g.A))
     scatter = np.std([r["turns_deg"] for r in runs], axis=0, ddof=1) if len(runs) > 1 else np.full(3, np.nan)
     reasons = _motion_reasons(rot_sd, scatter, len(runs), turns)
-    doc: dict = {"gyro": _gyro_doc(g), "runs": runs, "stills": int(len(R)), "lean": _lean(turns, _plate_sd(A_cad, rot_sd), scatter, len(runs))}
+    doc: dict = {
+        "gyro": _gyro_doc(g),
+        "runs": runs,
+        "stills": int(len(R)),
+        "lean": _lean(turns, _plate_sd(A_cad, rot_sd), scatter, len(runs)),
+    }
     if len(R) >= MIN_STILLS:
         doc["static"] = _static(per, R, fm, g, A_cad, reasons)
         doc["lean"]["base_level_deg"] = doc["static"]["level_deg"]
@@ -268,7 +287,9 @@ def _static(per, R, fm, g: D.GyroFit, A_cad: np.ndarray, reasons: list) -> dict:
         runs.append(float(np.sqrt(np.mean((pred - fi) ** 2)) * 1e3))
     out["left_out_rms_mg"] = runs
     if runs and max(runs) > GATE_PREDICT_MG:
-        reasons.append(f"a run's stills are predicted from the others' fit to {max(runs):.1f} mg rms (> {GATE_PREDICT_MG} mg)")
+        reasons.append(
+            f"a run's stills are predicted from the others' fit to {max(runs):.1f} mg rms (> {GATE_PREDICT_MG} mg)"
+        )
     return out
 
 

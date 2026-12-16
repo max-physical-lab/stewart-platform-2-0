@@ -70,10 +70,14 @@ def from_real(live, scale: float, ctl: dict | None = None) -> ModeContext:
     cam = Camera(rig) if applied is None else applied.camera(Camera(rig))
     ball = BALLS[ball_name]
     try:
-        lag = ball_lag(ball_name)  # the drives' (the build product's; the camera's latency is already in the frames' stamps)
+        lag = ball_lag(
+            ball_name
+        )  # the drives' (the build product's; the camera's latency is already in the frames' stamps)
     except RuntimeError as e:
         raise ValueError(f"ball lag: {e}") from e  # Balance is refused with the reason (nothing started)
-    noise = None if applied is None else applied.kf_noise(cam)  # the camera step's measured noise, or None: the nominal filter
+    noise = (
+        None if applied is None else applied.kf_noise(cam)
+    )  # the camera step's measured noise, or None: the nominal filter
     kf = replace(KF if noise is None else replace(KF, meas_mm=noise.meas_mm), **filt)
     return ModeContext(
         kind="real",

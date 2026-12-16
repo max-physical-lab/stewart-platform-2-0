@@ -74,8 +74,12 @@ def effective(rig: dict, run, pose=HOME) -> float:
 
     d = drive(rig, load()[1]["j0"])
     eta_n2 = d["efficiency"] * d["ratio"] ** 2
-    parts = (d["inertia"] - eta_n2 * load()[1]["j0"]) / eta_n2  # the armature the rotor does not account for, motor side
-    M = model_for(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)  # one compiled model per rig (1.5 s to compile)
+    parts = (
+        d["inertia"] - eta_n2 * load()[1]["j0"]
+    ) / eta_n2  # the armature the rotor does not account for, motor side
+    M = model_for(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(
+        M_N
+    )  # one compiled model per rig (1.5 s to compile)
     dq = np.diff(run.sent, axis=0)
     edge = dq[np.linalg.norm(dq, axis=1) > 0.2 * np.linalg.norm(dq, axis=1).max()]
     R = edge.T @ edge
@@ -108,7 +112,10 @@ class Problem:
     def raw(self, x) -> np.ndarray:
         n, P = self.n, scaled(self.P0, *x[:4])
         return np.concatenate(
-            [simulate(P, self.run.tick_t, xc, self.v_cap, x[4 + i], x[4 + n + i], tr, y[0], out, HOLD) - y for i, (tr, y, xc, out) in enumerate(self.legs)]
+            [
+                simulate(P, self.run.tick_t, xc, self.v_cap, x[4 + i], x[4 + n + i], tr, y[0], out, HOLD) - y
+                for i, (tr, y, xc, out) in enumerate(self.legs)
+            ]
         )
 
     def res(self, x) -> np.ndarray:
@@ -123,7 +130,9 @@ def _solve(pr: Problem, x: np.ndarray, free: np.ndarray):
         y[free] = z
         return pr.res(y)
 
-    sol = least_squares(f, x[free], bounds=(pr.lo[free], pr.hi[free]), x_scale=pr.scale[free], diff_step=1e-4, max_nfev=80)  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
+    sol = least_squares(
+        f, x[free], bounds=(pr.lo[free], pr.hi[free]), x_scale=pr.scale[free], diff_step=1e-4, max_nfev=80
+    )  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
     r = sol.fun
     J = np.asarray(sol.jac, float)  # the default dense jac (the stub types it sparse|LinearOperator|dense)
     cov = np.linalg.pinv(J.T @ J) * float(r @ r) / max(len(r) - len(free), 1)
@@ -150,7 +159,16 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
     rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in pairwise(cuts)])
     kp, kv, c_acc, c_brk = (float(v) for v in x[:4])
-    return Fit(kp, kv, c_acc, c_brk, x[4 : 4 + n], x[4 + n :], {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "td": sd2[1 : 1 + n], "gamma": sd2[1 + n :]}, rms)
+    return Fit(
+        kp,
+        kv,
+        c_acc,
+        c_brk,
+        x[4 : 4 + n],
+        x[4 + n :],
+        {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "td": sd2[1 : 1 + n], "gamma": sd2[1 + n :]},
+        rms,
+    )
 
 
 def params(f: Fit, rig: dict, run) -> np.ndarray:
@@ -161,7 +179,9 @@ def params(f: Fit, rig: dict, run) -> np.ndarray:
     return np.array([f.kp, f.kv * (j0 + jr) / j0, j0, float(f.td.mean())])
 
 
-def indirect(run, ratio: float, rig: dict, plant, sims: int = 6, tol: float = 1e-3, cap: float = 0.1) -> tuple[np.ndarray, Fit, list]:
+def indirect(
+    run, ratio: float, rig: dict, plant, sims: int = 6, tol: float = 1e-3, cap: float = 0.1
+) -> tuple[np.ndarray, Fit, list]:
     """Indirect inference (Gouriéroux, Monfort & Renault 1993): the decoupled fit `fit` (the auxiliary estimator) is biased on the
     simulated machine by a smooth map f, and f(θ_true) = θ̂ exactly when the simulator reproduces the measured run's process. So θ*
     solves g(θ) = f(θ) − θ̂ = 0, found by Broyden's good method in scaled coordinates u = (log J0, log kp, log kv, td / θ̂.td).

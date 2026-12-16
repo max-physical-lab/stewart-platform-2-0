@@ -96,7 +96,9 @@ def test_the_pool_is_spawn_and_runs_its_initializer_after_die_with_parent(monkey
     made = {}
     monkeypatch.setattr(procpool, "ProcessPoolExecutor", lambda n, **kw: made.update(n=n, **kw))
     procpool.pool(3, initializer=print, initargs=("x",))
-    assert made["n"] == 3 and made["mp_context"].get_start_method() == "spawn" and made["initargs"][:2] == (print, ("x",))
+    assert (
+        made["n"] == 3 and made["mp_context"].get_start_method() == "spawn" and made["initargs"][:2] == (print, ("x",))
+    )
 
 
 _SHARE = """

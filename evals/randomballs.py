@@ -60,8 +60,17 @@ def trial(job: tuple) -> dict:
     truth = resolve(spec)
     level, camera = draw(seed)
     control = replace(ControlSpec(), **overrides(ctl))
-    case = {"kind": "steps", "at": START, "every": every, "to": [disturbance(i) for i in range(n)], "duration": START + n * every, "level": level}
-    m, log = run(case, ball, camera=camera, kf=replace(KFSpec(), **overrides(kf)), control=control, seed=seed, truth=truth)
+    case = {
+        "kind": "steps",
+        "at": START,
+        "every": every,
+        "to": [disturbance(i) for i in range(n)],
+        "duration": START + n * every,
+        "level": level,
+    }
+    m, log = run(
+        case, ball, camera=camera, kf=replace(KFSpec(), **overrides(kf)), control=control, seed=seed, truth=truth
+    )
     marks = [(0.0, *control.target), *((START + i * every, x, y) for i, (x, y) in enumerate(case["to"]))]
     score = step_score(log["t"], log["pos"], marks)
     passed = not m["lost"] and score["n"] > 0 and score["settled"] == score["n"]
@@ -72,10 +81,19 @@ def trial(job: tuple) -> dict:
         "seed": seed,
         "ball": named,
         "group": "rand" if spec.startswith("rand") else spec,
-        "swap": spec.startswith("rand"),  # a random ball is a new ball to a controller that starts every trial knowing none
+        "swap": spec.startswith(
+            "rand"
+        ),  # a random ball is a new ball to a controller that starts every trial knowing none
         **prov,
     }
-    raw = from_log(log, marks[1:], goal0=control.target, cap_deg=log["cone"], edge_mm=float(rig_of()["platform"]["radius"]), meta=meta)
+    raw = from_log(
+        log,
+        marks[1:],
+        goal0=control.target,
+        cap_deg=log["cone"],
+        edge_mm=float(rig_of()["platform"]["radius"]),
+        meta=meta,
+    )
     return {
         "seed": seed,
         "spec": spec,
@@ -108,7 +126,9 @@ def summary(trials: list[dict]) -> dict:
         "final_mm_p90": round(float(np.percentile(finals, 90)), 1) if finals else None,
         "overshoot_mm_p90": round(float(np.percentile(overs, 90)), 1) if overs else None,
         "failed": [
-            {"seed": t["seed"], **t["ball"], "settled": f"{t['score']['settled']}/{t['score']['n']}", "lost": t["lost"]} for t in trials if not t["passed"]
+            {"seed": t["seed"], **t["ball"], "settled": f"{t['score']['settled']}/{t['score']['n']}", "lost": t["lost"]}
+            for t in trials
+            if not t["passed"]
         ],
     }
 
@@ -118,7 +138,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("-n", type=int, default=40)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes")
-    ap.add_argument("--truth", default="", help="one ball spec (hw/ballsample.py) for every trial; default: rand:<seed>, a different ball each")
+    ap.add_argument(
+        "--truth",
+        default="",
+        help="one ball spec (hw/ballsample.py) for every trial; default: rand:<seed>, a different ball each",
+    )
     ap.add_argument("--ball", default=BENCH, choices=sorted(BALLS), help="the ball the host believes")
     ap.add_argument("--steps", type=count, default=6)
     ap.add_argument("--every", type=float, default=4.0)
@@ -128,11 +152,21 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     prov = provenance(a.out.name)
-    jobs = [(s, a.truth or f"rand:{s}", a.ball, a.steps, a.every, a.ctl, a.kf, prov) for s in range(a.seed, a.seed + a.n)]
+    jobs = [
+        (s, a.truth or f"rand:{s}", a.ball, a.steps, a.every, a.ctl, a.kf, prov) for s in range(a.seed, a.seed + a.n)
+    ]
     with procpool.pool(a.j or workers()) as ex:
         trials = list(ex.map(trial, jobs))
     total = summary(trials)
-    opts = {"truth": a.truth or "rand", "ball": a.ball, "steps": a.steps, "every": a.every, "ctl": a.ctl, "kf": a.kf, "seed": a.seed}
+    opts = {
+        "truth": a.truth or "rand",
+        "ball": a.ball,
+        "steps": a.steps,
+        "every": a.every,
+        "ctl": a.ctl,
+        "kf": a.kf,
+        "seed": a.seed,
+    }
     (a.out / "randomballs.json").write_text(json.dumps({**opts, "summary": total, "trials": trials}))
     print(json.dumps({k: v for k, v in total.items() if k != "failed"}))
     for f in total["failed"]:

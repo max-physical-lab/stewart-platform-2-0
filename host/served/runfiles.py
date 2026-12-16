@@ -28,7 +28,9 @@ _LOG = logging.getLogger(__name__)
 IDLE_S = 1.0  # s a child is kept after its last word: nobody waits on one (below the worker's MIN_IDLE_S, which is for a child whose build an operator
 # waits for). A save retires its child itself, before the next export may start
 SAVE_JOIN_S = 150.0  # s the shutdown waits for the run exports in flight: the lock's wait (EXPORT_WAIT_S) and a 90 s run's own export (~10 s) with room
-EXPORT_WAIT_S = 120.0  # s a save waits for the other hub's export before going ahead beside it: a 90 s run's export takes ~10 s
+EXPORT_WAIT_S = (
+    120.0  # s a save waits for the other hub's export before going ahead beside it: a 90 s run's export takes ~10 s
+)
 _RUNFILES_LOCK = threading.Lock()
 _RUNFILES: Worker | None = None
 
@@ -124,7 +126,9 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
             rec.events_dropped,
         )
         saver = threading.Thread(target=_save, args=(live, rec.name, ended, args), name="run export", daemon=True)
-        live.recs.savers[:] = [t for t in live.recs.savers if t.is_alive()] + [saver]  # (the shutdown joins them: a recording is not a daemon's to lose)
+        live.recs.savers[:] = [t for t in live.recs.savers if t.is_alive()] + [
+            saver
+        ]  # (the shutdown joins them: a recording is not a daemon's to lose)
         saver.start()
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live.recs.saving.discard(rec.name)
@@ -154,7 +158,12 @@ def _make_in_turn(args: tuple) -> dict[str, object]:
         with flock(paths.state_dir() / "export.lock", EXPORT_WAIT_S, f"{os.getpid()} run export"):
             return make_files()
     except LockBusy as e:
-        event(_LOG, logging.WARNING, "export_lock_busy", f"another export still holds the lock after {EXPORT_WAIT_S:g} s ({e}): writing beside it")
+        event(
+            _LOG,
+            logging.WARNING,
+            "export_lock_busy",
+            f"another export still holds the lock after {EXPORT_WAIT_S:g} s ({e}): writing beside it",
+        )
         return make_files()
 
 

@@ -93,12 +93,16 @@ def with_vdc(p: dict, fixed: dict, vdc: float) -> dict:
     w = np.linspace(0.0, DQ_RPM * RPM, DQ_N)
     kt, cap, j0 = kt_bench(fixed), fixed["tau_max"], fixed["j0"]
     acc = _by_rows(lambda x: torque(x, vdc, kt, tau_cap=cap), w) / j0
-    scale = _by_rows(lambda x: torque(x, vdc, kt, braking=True), w) / _by_rows(lambda x: torque(x, fixed["bench_vdc"], kt, braking=True), w)
+    scale = _by_rows(lambda x: torque(x, vdc, kt, braking=True), w) / _by_rows(
+        lambda x: torque(x, fixed["bench_vdc"], kt, braking=True), w
+    )
     brk = np.minimum(p["pbrk"] / np.maximum(w, 1e-6) * scale, p["amax"])
     return {**p, "vdc": vdc, "dq": (float(w[1]), acc.tolist(), brk.tolist())}
 
 
-DQ_BLOCK = 64  # speeds per block in with_vdc: torque is row by row, so blocks give the same bits (tests/test_servo_vdc.py)
+DQ_BLOCK = (
+    64  # speeds per block in with_vdc: torque is row by row, so blocks give the same bits (tests/test_servo_vdc.py)
+)
 
 
 def _by_rows(f, w: np.ndarray) -> np.ndarray:

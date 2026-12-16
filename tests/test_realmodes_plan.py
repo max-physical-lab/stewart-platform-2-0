@@ -18,7 +18,18 @@ def ready(**kw):
 
 def passed_s1(store, scale=0.25):
     Ladder(store, "real").add(
-        Evidence(stage="S1", mode="balance", machine="real", scale=scale, secs=12.0, ended="done", ok=True, checks=[], sig=SIG, at="2026-11-29T00:00:00Z")
+        Evidence(
+            stage="S1",
+            mode="balance",
+            machine="real",
+            scale=scale,
+            secs=12.0,
+            ended="done",
+            ok=True,
+            checks=[],
+            sig=SIG,
+            at="2026-11-29T00:00:00Z",
+        )
     )
 
 
@@ -51,7 +62,9 @@ def test_a_scale_above_the_allowance_is_refused_with_the_allowance(tmp_path):
 
 
 def test_s2_needs_no_earlier_pass_and_takes_any_scale(tmp_path):
-    snap = ready(camera="live", ladder=Ladder(tmp_path / "l.json", "real"), stage_max="S2")  # (no evidence at all, #623)
+    snap = ready(
+        camera="live", ladder=Ladder(tmp_path / "l.json", "real"), stage_max="S2"
+    )  # (no evidence at all, #623)
     for msg, scale in (({}, 1.0), ({"scale": 0.4}, 0.4)):  # (none named: all of the certified cap)
         p = realmodes.plan(snap, {"mode": "balance", "secs": 10.0, **msg})
         assert p.stage == "S2" and p.scale == p.request.scale == pytest.approx(scale)
@@ -93,7 +106,11 @@ def test_the_ladder_status_the_hub_answers(tmp_path):
     passed_s1(tmp_path / "l.json", 0.25)
     doc: dict[str, Any] = status(Ladder(tmp_path / "l.json", "real"), SIG)
     assert doc["sig"] == SIG and doc["machine"] == "real" and set(doc["stages"]) == {"S1", "S2"}
-    assert doc["stages"]["S1"]["passed"] and not doc["stages"]["S2"]["passed"] and doc["stages"]["S2"]["allowed"] == pytest.approx(1.0)
+    assert (
+        doc["stages"]["S1"]["passed"]
+        and not doc["stages"]["S2"]["passed"]
+        and doc["stages"]["S2"]["allowed"] == pytest.approx(1.0)
+    )
 
 
 def test_finish_keeps_a_done_trial_and_no_other(tmp_path):
@@ -107,7 +124,9 @@ def test_finish_keeps_a_done_trial_and_no_other(tmp_path):
         m.sample(i * 0.1, (0.1, 0, 0, 0, 0, 0))
     store = tmp_path / "ladder.emu.json"
     stopped = realmodes.finish(tr, m, "stopped", SIG, "emu", store, 0.0)
-    assert stopped is not None and stopped.ok is False and stopped.ended == "stopped"  # judged; a stopped trial is no evidence
+    assert (
+        stopped is not None and stopped.ok is False and stopped.ended == "stopped"
+    )  # judged; a stopped trial is no evidence
     assert not store.exists()
     ev = realmodes.finish(tr, m, "done", SIG, "emu", store, 0.0)
     assert ev is not None and ev.ok and Ladder(store, "emu").passed("S1", SIG)

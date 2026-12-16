@@ -108,7 +108,11 @@ def test_a_compile_is_answered_later_to_its_page_with_the_routine_and_its_check(
     assert (got["to"], got["id"], got["req"], got["ok"]) == (7, "cli-1", 1, True)
     d = got["data"]
     assert (
-        d["n"] == 51 and d["dt_us"] == 10_000 and d["check"]["ampMax"] == pytest.approx(A_PLAN / 20_000, abs=1e-3) and len(d["id"]) == 64 and d["preview"]["t"]
+        d["n"] == 51
+        and d["dt_us"] == 10_000
+        and d["check"]["ampMax"] == pytest.approx(A_PLAN / 20_000, abs=1e-3)
+        and len(d["id"]) == 64
+        and d["preview"]["t"]
     )  # (the acceleration binds: min(1, cap/peak 2, A_PLAN/accel))
 
 
@@ -135,7 +139,10 @@ def test_nothing_is_answered_for_a_request_after_it_was_told_superseded(reg):
     until(lambda: len(reg.w.calls) == 2, "2 runs")
     reg.w.answer(1)
     idle(reg)
-    assert [(m["req"], m["action"]) for m in reg.out if m["action"] != "progress"] == [(1, "superseded"), (2, "compiled")]
+    assert [(m["req"], m["action"]) for m in reg.out if m["action"] != "progress"] == [
+        (1, "superseded"),
+        (2, "compiled"),
+    ]
 
 
 def test_pages_do_not_supersede_each_other(reg):
@@ -219,7 +226,9 @@ def test_save_stores_exactly_the_compiled_routine_and_get_and_delete_read_and_mo
     assert "to" not in told[-1] and [(d["name"], d["state"]) for d in told[-1]["routines"]] == [("wobble", "unrun")]
     reg.list(7, {"id": "cli-12"})  # (the CLI's `routines list`: the catalogue, answered like get)
     (listed,) = answers(reg, "listed")
-    assert listed["id"] == "cli-12" and [(d["name"], d["state"]) for d in listed["data"]["routines"]] == [("wobble", "unrun")]
+    assert listed["id"] == "cli-12" and [(d["name"], d["state"]) for d in listed["data"]["routines"]] == [
+        ("wobble", "unrun")
+    ]
     reg.get(7, {"name": "wobble", "id": "cli-10"})
     assert answers(reg, "got")[0]["data"]["routine"]["recipe"]["gen"] == "sweep"
     with pytest.raises(ValueError, match="already saved|taken"):
@@ -289,10 +298,16 @@ def test_the_worker_job_never_reads_the_cancel_mark_as_its_own_cancel(monkeypatc
         [0, 0, 0, 0, 0, 0],
         800.0,
     )
-    assert seen == {"cancelled": False} and got["check"]["bad"] is None and got["dt_us"] == 10_000 and got["samples"].dtype == np.dtype("<i4")
+    assert (
+        seen == {"cancelled": False}
+        and got["check"]["bad"] is None
+        and got["dt_us"] == 10_000
+        and got["samples"].dtype == np.dtype("<i4")
+    )
     assert got["recipe"]["gen"] == "waypoints" and got["roundtrip"] == pytest.approx(0.0, abs=0.01)
     assert (
-        routine_compile.compile_routine("waypoints", got["recipe"]["params"]).routine.id == Routine(got["samples"], got["dt_us"]).id
+        routine_compile.compile_routine("waypoints", got["recipe"]["params"]).routine.id
+        == Routine(got["samples"], got["dt_us"]).id
     )  # (the worker's table is the core's)
 
 
@@ -304,10 +319,16 @@ def test_two_threads_asking_at_once_leave_one_compile_under_way_and_the_newest_w
         reg.compile(7, msg(k))
 
     ts = [threading.Thread(target=ask, args=(k,)) for k in range(8)]
-    [t.start() for t in ts]
-    [t.join() for t in ts]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
     until(lambda: reg.w.calls, "one is under way")
-    assert len(reg.w.calls) == 1 and len(answers(reg, "superseded")) == 7 and len({m["req"] for m in answers(reg, "superseded")}) == 7
+    assert (
+        len(reg.w.calls) == 1
+        and len(answers(reg, "superseded")) == 7
+        and len({m["req"] for m in answers(reg, "superseded")}) == 7
+    )
     reg.w.answer(0)
     until(lambda: len(reg.w.calls) == 2, "the last waiting one runs")
     reg.w.answer(1)

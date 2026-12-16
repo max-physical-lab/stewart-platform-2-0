@@ -11,13 +11,18 @@ import time
 from collections.abc import Callable
 from typing import TypeVar
 
-from hwc.ops.jsonlog import event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
+from hwc.ops.jsonlog import (
+    event,
+)  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
 from .avsource import AvSource
 from .source import CameraError, Source, UsbSource
 
 T = TypeVar("T")
-CV2, AV = "cv2", "av:"  # --capture: OpenCV (camd's capture), or AVFoundation asked for a pixel format (vision/avsource.py)
+CV2, AV = (
+    "cv2",
+    "av:",
+)  # --capture: OpenCV (camd's capture), or AVFoundation asked for a pixel format (vision/avsource.py)
 CAMERA_RETRY_S = 5.0  # s between tries while no camera is there: a waiting state, not an exit (#527)
 _LOG = logging.getLogger("vision.camd")  # (the daemon's log name: its camera_wait lines keep it)
 

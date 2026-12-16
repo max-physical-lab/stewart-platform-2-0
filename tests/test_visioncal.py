@@ -33,7 +33,14 @@ def _tripping(monkeypatch, store, **fields) -> tuple:
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
     machine = resting_machine(zeros_unverified=None, zeros_injected=None)
-    session = session_stub(applied=SimpleNamespace(geom=None), machine=machine, calib_path=str(store), geom=None, host=host_stub(mode=None), **fields)
+    session = session_stub(
+        applied=SimpleNamespace(geom=None),
+        machine=machine,
+        calib_path=str(store),
+        geom=None,
+        host=host_stub(mode=None),
+        **fields,
+    )
     held: list = []
     return live_stub(session=session, hold=held.append), held
 
@@ -45,7 +52,14 @@ class Judge:
     def call(self, name, still, geom=None):
         self.calls += 1
         return SimpleNamespace(
-            result=lambda: {"e_deg": list(self.e), "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [], "q_rad": still["q"], "mono": still["mono"]}
+            result=lambda: {
+                "e_deg": list(self.e),
+                "rms_px": self.rms_px,
+                "corners": len(still["ids"]),
+                "bad": [],
+                "q_rad": still["q"],
+                "mono": still["mono"],
+            }
         )
 
     def close(self):
@@ -120,14 +134,18 @@ class FakeStream:
 
     def __init__(self, *, on_row, **kw):
         self.on_row, self.stopped, self.error, self.counts = on_row, False, None, {"rows": 0}
-        self.reads = SimpleNamespace(error=None)  # (the real VisionStream always has its reads: the verb reports their error)
+        self.reads = SimpleNamespace(
+            error=None
+        )  # (the real VisionStream always has its reads: the verb reports their error)
         self._stop = threading.Event()
         FakeStream.instances.append(self)
 
     def start(self):
         def run():
             while not self._stop.wait(0.02):
-                self.on_row({"at": time.time(), "ok": True, "e_deg": list(FakeStream.E), "trusted": True, "rms_px": 0.3})
+                self.on_row(
+                    {"at": time.time(), "ok": True, "e_deg": list(FakeStream.E), "trusted": True, "rms_px": 0.3}
+                )
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -148,7 +166,9 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     live = live_stub(vision=vc)
     vc.start()
     try:
-        assert not vc.on and vc.stream is not None  # the stream from the start (the slip guard reads its rows, #374); Live off keeps none
+        assert (
+            not vc.on and vc.stream is not None
+        )  # the stream from the start (the slip guard reads its rows, #374); Live off keeps none
         time.sleep(0.1)
         assert len(vc.rows) == 0
         snap = visioncal.verb(live, {"type": "cal", "action": "vision.measure"})
@@ -162,7 +182,9 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
         visioncal.verb(live, {"type": "cal", "action": "vision.live", "on": False})
         n = len(vc.rows)
         time.sleep(0.1)
-        assert len(vc.rows) == n and not FakeStream.instances[-1].stopped and vc.stream is not None  # (the guard's stream runs on, nothing kept)
+        assert (
+            len(vc.rows) == n and not FakeStream.instances[-1].stopped and vc.stream is not None
+        )  # (the guard's stream runs on, nothing kept)
         snap = visioncal.verb(live, {"type": "cal", "action": "vision", "since": since})
         assert snap["live"] is False and all(r["at"] > since for r in snap["rows"]) and snap["last"] == vc.rows[-1]
     finally:
@@ -227,16 +249,27 @@ def test_calibrate_arms_the_issuer_and_epoch_before_the_thread_is_woken(store, t
 @pytest.mark.parametrize(
     "out, proof",
     [
-        ({"ok": False, "msg": "the two stills disagree"}, None),  # (#1183: a failed Calibrate trusted the zeros and cleared the slip guard's refusal)
+        (
+            {"ok": False, "msg": "the two stills disagree"},
+            None,
+        ),  # (#1183: a failed Calibrate trusted the zeros and cleared the slip guard's refusal)
         ({"ok": True, "msg": "re-zeroed", "by": "board", "near": True}, "board"),
-        ({"ok": True, "msg": "re-zeroed", "by": "stickers", "near": True}, "board"),  # (#1030: near home the stickers judge as the board does)
-        ({"ok": True, "msg": "re-zeroed", "by": "board", "near": False}, "check"),  # (#1208: away from home, whole turns only: the check judges)
+        (
+            {"ok": True, "msg": "re-zeroed", "by": "stickers", "near": True},
+            "board",
+        ),  # (#1030: near home the stickers judge as the board does)
+        (
+            {"ok": True, "msg": "re-zeroed", "by": "board", "near": False},
+            "check",
+        ),  # (#1208: away from home, whole turns only: the check judges)
     ],
 )
 def test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home(store, tmp_path, monkeypatch, out, proof):
     seen = []
     monkeypatch.setattr(visionzero, "calibrate", lambda vc, issuer=None, epoch=None: out)
-    monkeypatch.setattr(visioncal.zerostate, "trust_by_board", lambda vc: seen.append("board") or {"ok": True, "msg": "trusted"})
+    monkeypatch.setattr(
+        visioncal.zerostate, "trust_by_board", lambda vc: seen.append("board") or {"ok": True, "msg": "trusted"}
+    )
     monkeypatch.setattr(zerocheck, "run", lambda vc: seen.append("check") or {"ok": True, "msg": "verified"})
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=_CountingJudge())
     vc.start()
@@ -259,7 +292,9 @@ def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monk
         return {"ok": True, "msg": "held"}
 
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
-    monkeypatch.setattr(zerocheck, "run", lambda vc: {"ok": True, "msg": "no zeros to check"})  # (the job's own check: not under test here)
+    monkeypatch.setattr(
+        zerocheck, "run", lambda vc: {"ok": True, "msg": "no zeros to check"}
+    )  # (the job's own check: not under test here)
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)  # no worker given: its own
 
     class _Own(_CountingJudge):
@@ -268,7 +303,9 @@ def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monk
             super().close()
 
     own = _Own()
-    monkeypatch.setattr(visionwork, "Worker", lambda spec, rig, idle=None: own)  # (the judge the VisionCal builds for itself, and so closes)
+    monkeypatch.setattr(
+        visionwork, "Worker", lambda spec, rig, idle=None: own
+    )  # (the judge the VisionCal builds for itself, and so closes)
     vc.start()
     vc.calibrate()
     assert entered.wait(5)
@@ -312,13 +349,23 @@ def test_an_injected_judge_is_not_closed_by_stop(store, tmp_path):
 
 
 def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch):
-    still = {"e_deg": [5.0, 0.0, 0.0, 0.0, 0.0, 0.0], "read_deg": [0.0] * 6, "ok": True, "trusted": True, "plate": home_pose().tolist()}  # (near home)
+    still = {
+        "e_deg": [5.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        "read_deg": [0.0] * 6,
+        "ok": True,
+        "trusted": True,
+        "plate": home_pose().tolist(),
+    }  # (near home)
     monkeypatch.setattr(visionzero, "trusted_still", lambda vc, label: dict(still))
     zeros = []
     monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", lambda *a, **k: zeros.append(a))
-    machine = SimpleNamespace(status=lambda: SimpleNamespace(q=[0.0] * 6))  # (every leg reads: no wait before the stills)
+    machine = SimpleNamespace(
+        status=lambda: SimpleNamespace(q=[0.0] * 6)
+    )  # (every leg reads: no wait before the stills)
     calib = SimpleNamespace(rev=1, legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
-    session = SimpleNamespace(calib=calib, turns=realturn.Turns(), machine=machine, clock=SimpleNamespace(now=lambda: 0.0))
+    session = SimpleNamespace(
+        calib=calib, turns=realturn.Turns(), machine=machine, clock=SimpleNamespace(now=lambda: 0.0)
+    )
     live = live_stub(session=session, stops=None)  # (no Stop admission)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)
@@ -326,7 +373,9 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     assert out["ok"] is False and "nothing was written" in out["msg"] and zeros == []
 
 
-def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_only_the_trip(tmp_path, store, monkeypatch):
+def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_only_the_trip(
+    tmp_path, store, monkeypatch
+):
     """#374 review: the page's Live off must not turn the slip guard off (B3), nor may the always-on stream fill the log (B4: 430 B a row,
     10.6 rows/s); a trip turns Follow off, which would trim the loose crank back (B2)."""
     live, held = _tripping(monkeypatch, store)
@@ -335,7 +384,9 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
     vc.start()
     try:
         until(lambda: held and not vc.follow.on)  # (the stream thread holds, then turns Follow off: waited for both)
-        assert "legs [2]" in held[0] and "legs [2] slipped" in live.session.machine.zeros_unverified and not vc.follow.on  # (held first, #1120)
+        assert (
+            "legs [2]" in held[0] and "legs [2] slipped" in live.session.machine.zeros_unverified and not vc.follow.on
+        )  # (held first, #1120)
         assert len(vc.rows) == 0 and vc.snapshot()["slip"]["legs"] == [2]
         time.sleep(0.1)
         logged = [json.loads(x) for x in (tmp_path / visioncal.LOG).read_text().splitlines()]
@@ -350,8 +401,14 @@ def test_after_a_trip_a_failed_sticker_calibrate_leaves_enable_refused(tmp_path,
     from host.machine.machine import zeros_refusal
     from tests.calfixtures import write_cal_file
 
-    store = write_cal_file(tmp_path, monkeypatch)  # (a whole calibration: the trip's marker and a trust are real writes to it)
-    monkeypatch.setattr(visionzero, "calibrate", lambda vc, issuer=None, epoch=None: {"ok": False, "msg": "the two stills disagree by 3.10°", "by": "stickers"})
+    store = write_cal_file(
+        tmp_path, monkeypatch
+    )  # (a whole calibration: the trip's marker and a trust are real writes to it)
+    monkeypatch.setattr(
+        visionzero,
+        "calibrate",
+        lambda vc, issuer=None, epoch=None: {"ok": False, "msg": "the two stills disagree by 3.10°", "by": "stickers"},
+    )
     live, held = _tripping(monkeypatch, store, calib=SimpleNamespace(rev=-1))
     vc, machine = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge()), live.session.machine
     vc.start()
@@ -363,7 +420,11 @@ def test_after_a_trip_a_failed_sticker_calibrate_leaves_enable_refused(tmp_path,
         until(lambda: vc.check is not None)
     finally:
         vc.stop()
-    assert (vc.check or {}).get("ok") is False and machine.zeros_unverified == refusal and zeros_refusal(refusal, machine.zeros_injected)
+    assert (
+        (vc.check or {}).get("ok") is False
+        and machine.zeros_unverified == refusal
+        and zeros_refusal(refusal, machine.zeros_injected)
+    )
     assert CalStore(store).read().get("zeros", {}).get("state") != "trusted"
 
 

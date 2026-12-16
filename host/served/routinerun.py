@@ -25,7 +25,9 @@ from host.rules.scriptmath import Script
 from . import realrecord, runbundle
 
 NAME = "routine"  # the script name a command gives
-MAX_S = realrecord.tap_limit_s(realrecord.TAP_BUDGET - realrecord.EVENTS_MAX * realrecord.EVENT_BYTES, HOST_HZ, realrecord.TICK_BYTES)
+MAX_S = realrecord.tap_limit_s(
+    realrecord.TAP_BUDGET - realrecord.EVENTS_MAX * realrecord.EVENT_BYTES, HOST_HZ, realrecord.TICK_BYTES
+)
 ROUTINE_MAX_S = float(int(MAX_S))  # s of routine one recorded run holds in memory (docs: realrecord.tap_limit_s)
 
 
@@ -36,8 +38,12 @@ class Loaded:
     name: str
     id: str
     routine: Routine
-    stamp: dict | None  # its conditions and verdict (host/routines/compiled.py); None: saved before routines carried them
-    recipe: dict | None = None  # the generator and parameters that made it: never read to run it, only to label the score's segments
+    stamp: (
+        dict | None
+    )  # its conditions and verdict (host/routines/compiled.py); None: saved before routines carried them
+    recipe: dict | None = (
+        None  # the generator and parameters that made it: never read to run it, only to label the score's segments
+    )
 
     @property
     def params(self) -> dict:
@@ -76,7 +82,9 @@ def refuse(loaded: Loaded) -> None:
             f"acceleration {got['accel']:.0f} deg/s²): plan a gentler routine (a smaller amplitude or a lower frequency; a routine is never run slower than it was made): not run"
         )
     if loaded.routine.duration > ROUTINE_MAX_S:
-        raise ValueError(f"{loaded.script().label}: {loaded.routine.duration:.1f} s of routine: a recorded run holds at most {ROUTINE_MAX_S:.0f} s: not run")
+        raise ValueError(
+            f"{loaded.script().label}: {loaded.routine.duration:.1f} s of routine: a recorded run holds at most {ROUTINE_MAX_S:.0f} s: not run"
+        )
 
 
 def run_name(routine: str, now: float | None = None) -> str:

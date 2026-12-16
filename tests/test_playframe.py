@@ -20,7 +20,12 @@ def doc(name="p1", machine="emu", with_read=True, script=True):
     ex = {"setpoint": [[0, 0, i / 100, 0, 0, 0] for i in range(N)], "setpoint_joints": [LEG] * N}
     if with_read:
         ex["read"] = [[i / 1000] * 6 for i in range(N)]
-    meta = {"kind": "script", "machine": machine, "routine": {"name": "wob", "id": "x"}, **({"script_t": 0.5, "script_T": 1.0} if script else {})}
+    meta = {
+        "kind": "script",
+        "machine": machine,
+        "routine": {"name": "wob", "id": "x"},
+        **({"script_t": 0.5, "script_T": 1.0} if script else {}),
+    }
     return {
         "name": name,
         "t": t,
@@ -38,7 +43,24 @@ def write(d):
 
 
 def test_a_playback_frame_has_every_key_of_a_live_frame_and_of_its_host_block():
-    live = {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "driver", "lease", "power_can", "machine", "board", "shadow", "host"}
+    live = {
+        "type",
+        "t",
+        "w",
+        "q",
+        "base",
+        "mode",
+        "paused",
+        "k",
+        "rt",
+        "driver",
+        "lease",
+        "power_can",
+        "machine",
+        "board",
+        "shadow",
+        "host",
+    }
     host = {
         "t",
         "mode",
@@ -80,7 +102,13 @@ def test_a_playback_frame_has_every_key_of_a_live_frame_and_of_its_host_block():
 
 def test_the_frames_are_the_live_rate_in_the_runs_own_time_and_a_slice_is_a_slice():
     all_ = playframe.frames(doc(), "emu")
-    assert all_["T"] == 2.0 and all_["hz"] == 30 and len(all_["frames"]) == 61 and all_["frames"][0]["t"] == 0 and all_["frames"][-1]["t"] == 2.0
+    assert (
+        all_["T"] == 2.0
+        and all_["hz"] == 30
+        and len(all_["frames"]) == 61
+        and all_["frames"][0]["t"] == 0
+        and all_["frames"][-1]["t"] == 2.0
+    )
     part = playframe.frames(doc(), "emu", t0=0.5, t1=1.0)["frames"]
     assert part[0]["t"] == 0.5 and part[-1]["t"] == 1.0 and len(part) == 16
     assert playframe.frames(doc(), "emu", t=0.7)["frames"][0]["t"] == 0.7
@@ -91,9 +119,13 @@ def test_the_script_clock_is_on_the_way_home_in_the_routine_and_at_its_end():
     assert by[0.2]["script"] == {"name": "wob", "elapsed": 0.0, "T": 1.0}  # (the way home: the host's elapsed is 0)
     assert by[1.0]["script"]["elapsed"] == 0.5 and by[2.0]["script"]["elapsed"] == 1.0
     assert by[1.0]["mode"] == "script"
-    bare = playframe.frames(doc(script=False), "emu", t=1.0)["frames"][0]  # (no routine's window: a session's frames say none)
+    bare = playframe.frames(doc(script=False), "emu", t=1.0)["frames"][
+        0
+    ]  # (no routine's window: a session's frames say none)
     assert bare["host"]["script"] is None and bare["mode"] == "idle"
-    assert playframe.frames(doc(with_read=False), "emu", t=1.0)["frames"][0]["host"]["q"] is None  # (a run exported before extra.read: not made up)
+    assert (
+        playframe.frames(doc(with_read=False), "emu", t=1.0)["frames"][0]["host"]["q"] is None
+    )  # (a run exported before extra.read: not made up)
 
 
 @pytest.mark.parametrize("kw", [{"t": 3.0}, {"t": -1.0}, {"t0": 1.5, "t1": 1.0}, {"t": float("nan")}])
@@ -107,7 +139,10 @@ def test_a_hub_plays_only_its_own_kinds_runs_and_says_why(tmp_path, monkeypatch)
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     write(doc("sim-run", "emu"))
     write(doc("real-run", "real:/dev/ttyACM0"))
-    assert playframe.load("sim-run", "emu")["name"] == "sim-run" and playframe.load("real-run", "real")["name"] == "real-run"
+    assert (
+        playframe.load("sim-run", "emu")["name"] == "sim-run"
+        and playframe.load("real-run", "real")["name"] == "real-run"
+    )
     for name, hub in (("sim-run", "real"), ("real-run", "emu")):
         with pytest.raises(playframe.PlayError) as e:
             playframe.load(name, hub)

@@ -27,7 +27,9 @@ from tests.test_verbs_parity import example
 SELECTED_BY = ("*.py", "tests/fixtures/verbs.json")  # any handler can start refusing a field of its own row
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 PAGE = 7
-FIELD_REFUSAL = re.compile(r"\bunknown [\w, ]+ \(takes ")  # host/world/actions.py check_fields: a field the action does not take
+FIELD_REFUSAL = re.compile(
+    r"\bunknown [\w, ]+ \(takes "
+)  # host/world/actions.py check_fields: a field the action does not take
 SETTLE_S = 0.04  # a refusal reaches the page's list from the command's own thread
 
 
@@ -38,7 +40,9 @@ def _rows() -> list:
 def _message(row) -> dict:
     argv, _ = example(row)
     msg = cli.message(cli.parser().parse_args(argv))
-    if row.type == "sim" and "a" in msg:  # (the usage line's `k=v`, sampled as a=1: a ball action's own first field instead, or none)
+    if (
+        row.type == "sim" and "a" in msg
+    ):  # (the usage line's `k=v`, sampled as a=1: a ball action's own first field instead, or none)
         keys = BALL_KEYS.get(row.action, ())
         value = msg.pop("a")
         if keys:  # (an action that takes no field is sent with none)
@@ -72,7 +76,11 @@ def _refusals(live, out: list, msg: dict) -> list[str]:
     except Exception as e:  # a handler that raises is a refusal the page would see as an error
         return [f"{type(e).__name__}: {e}"]
     time.sleep(SETTLE_S)
-    return [str(m.get("message") or m.get("why") or m) for m in list(out)[since:] if m.get("type") == "refused" and m.get("re") == msg.get("type")]
+    return [
+        str(m.get("message") or m.get("why") or m)
+        for m in list(out)[since:]
+        if m.get("type") == "refused" and m.get("re") == msg.get("type")
+    ]
 
 
 @pytest.mark.parametrize("envelope", ["cli", "page"])

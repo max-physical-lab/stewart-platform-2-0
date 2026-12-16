@@ -14,7 +14,9 @@ TILT = [0.0, 0.0, 36.0, 5.0, -3.0, 0.0]  # x y z mm, roll pitch yaw deg
 
 
 def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(monkeypatch):
-    monkeypatch.setattr(camproxy, "CAMD", "http://127.0.0.1:1")  # (no camera: a camd on this machine is not the emulator's)
+    monkeypatch.setattr(
+        camproxy, "CAMD", "http://127.0.0.1:1"
+    )  # (no camera: a camd on this machine is not the emulator's)
 
     def session(url: str, machine) -> tuple:
         with Client(url, who="driver") as a, Client(url, who="watcher") as b:

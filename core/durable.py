@@ -13,6 +13,24 @@ tests/test_durable.py scans production code for any rename over a file: none, in
 
 stdlib only (plus hwc.ops, which is): the shell tools and the real-machine path both import it."""
 
-from hwc.ops.durable import DEFAULT_MODE, AtomicWriter, free_name, fsync_dir, move_all, replace_file, replace_path, write_file
+from hwc.ops.durable import (
+    DEFAULT_MODE,
+    AtomicWriter,
+    free_name,
+    fsync_dir,
+    move_all,
+    replace_file,
+    replace_path,
+    write_file,
+)
 
-__all__ = ["AtomicWriter", "DEFAULT_MODE", "free_name", "fsync_dir", "move_all", "replace_file", "replace_path", "write_file"]
+__all__ = [
+    "AtomicWriter",
+    "DEFAULT_MODE",
+    "free_name",
+    "fsync_dir",
+    "move_all",
+    "replace_file",
+    "replace_path",
+    "write_file",
+]

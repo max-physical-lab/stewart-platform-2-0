@@ -22,4 +22,6 @@ def fade(t: float, secs: float, ramp: float) -> float:
 
 def check_ramp(secs: float, ramp: float) -> None:
     if not secs > 0 or not 0 < ramp <= secs / 2:
-        raise ValueError(f"secs {secs!r}, ramp {ramp!r}: want secs > 0, 0 < ramp ≤ secs/2 (it starts and ends at rest on home)")
+        raise ValueError(
+            f"secs {secs!r}, ramp {ramp!r}: want secs > 0, 0 < ramp ≤ secs/2 (it starts and ends at rest on home)"
+        )

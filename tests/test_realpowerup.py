@@ -41,7 +41,9 @@ def _s(waiting: Waiting | None, reprobe, st: Status | None = None, keeper: bool 
     s = session_stub(
         waiting=waiting,
         reprobe=reprobe,
-        machine=SimpleNamespace(status=lambda: st, lost=None, power=lambda action, leg=None: sent.append(action), health=lambda: []),
+        machine=SimpleNamespace(
+            status=lambda: st, lost=None, power=lambda action, leg=None: sent.append(action), health=lambda: []
+        ),
         host=host,
         keeper=object() if keeper else None,
         turns=realturn.Turns(),
@@ -63,17 +65,26 @@ def test_a_look_at_drives_that_still_give_no_read_keeps_the_session_waiting():
 
     s = _s(Waiting(LEGS, "first", FINISH), reprobe)
     assert power_step(s) is False
-    assert s.waiting is not None and s.waiting.legs == LEGS and "no reply to command 3" in s.waiting.why and s.started == []  # (the keeper waits for the reads)
+    assert (
+        s.waiting is not None
+        and s.waiting.legs == LEGS
+        and "no reply to command 3" in s.waiting.why
+        and s.started == []
+    )  # (the keeper waits for the reads)
 
 
 def test_the_look_that_finds_every_leg_reading_finishes_the_open():
     s = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS)
     assert power_step(s) is True
-    assert s.waiting is None and s.started == [FINISH] and [k for k, _ in s.logged] == ["drives_ready"]  # (the keeper: what the open did after ready)
+    assert (
+        s.waiting is None and s.started == [FINISH] and [k for k, _ in s.logged] == ["drives_ready"]
+    )  # (the keeper: what the open did after ready)
 
 
 def test_the_fault_the_silent_legs_left_is_settled_by_a_stop_and_another_fault_state_is_not_touched():
-    fault = Status(np.zeros(6), np.zeros(6), state="fault", drives=("off",) * 6, fault="legs [0]: no reply 3× 150 ms (§6)")
+    fault = Status(
+        np.zeros(6), np.zeros(6), state="fault", drives=("off",) * 6, fault="legs [0]: no reply 3× 150 ms (§6)"
+    )
     s = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS, fault)
     assert power_step(s) is True and s.sent == ["stop"] and s.started == [FINISH]
     s = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS)  # (off: nothing to settle)
@@ -90,7 +101,9 @@ def test_a_look_at_a_g474_that_reports_the_returns_says_so_and_the_powerup_looks
     """#412: a G474 with the drive heartbeat (Status.back not None) reports the drives that come back, so a look is a status read: the waiting
     says it (Waiting.heartbeat) and the Powerup's pace is FAST_PERIOD; a G474 without it is looked at every PERIOD."""
     dark = Status(np.zeros(6), np.full(6, NAN), state="off", drives=("off",) * 6, fault=None, back=())
-    s = _s(Waiting(LEGS, "first", FINISH), lambda: [], dark)  # (the reprobe found no drive reported back: it sent nothing)
+    s = _s(
+        Waiting(LEGS, "first", FINISH), lambda: [], dark
+    )  # (the reprobe found no drive reported back: it sent nothing)
     assert not s.waiting.heartbeat and power_step(s) is False and s.waiting.heartbeat and s.sent == []
     old = Status(np.zeros(6), np.full(6, NAN), state="off", drives=("off",) * 6, fault=None)
     s_old = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS, old)
@@ -108,7 +121,10 @@ def test_a_session_that_is_not_waiting_is_ready_and_nothing_is_done():
 def test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look_once(caplog):
     waiting = Waiting(LEGS, "first", FINISH)
     s = SimpleNamespace(
-        supply=None, waiting=waiting, await_turns=lambda: False, power_step=lambda: (_ for _ in ()).throw(RuntimeError("the link went down meanwhile"))
+        supply=None,
+        waiting=waiting,
+        await_turns=lambda: False,
+        power_step=lambda: (_ for _ in ()).throw(RuntimeError("the link went down meanwhile")),
     )
     live = live_stub(snapshot=lambda: (s, None))
     p = Powerup(cast(Any, live), period=0.01)
@@ -129,14 +145,18 @@ def test_the_powerup_thread_looks_each_period_and_ends_when_stopped():
         assert holds_within(lambda: len(seen) >= 3)
     finally:
         p.stop()
-    assert not p.is_alive() and realpowerup.PERIOD <= 1.0  # (a look about each second at most: an unanswered reboot costs the G474's 0.5 s)
+    assert (
+        not p.is_alive() and realpowerup.PERIOD <= 1.0
+    )  # (a look about each second at most: an unanswered reboot costs the G474's 0.5 s)
 
 
 def _waiting_on_view(monkeypatch, motor: str) -> Any:
     """A waiting session whose reads give a dark machine with its supply's switch `motor`."""
     view = View("fault", ("off",) * 6, qok=0, unread=tuple(LEGS), motor=motor)
     monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
-    return session_stub(waiting=Waiting(LEGS, "x", FINISH), machine=SimpleNamespace(status=lambda: SimpleNamespace(back=None)))
+    return session_stub(
+        waiting=Waiting(LEGS, "x", FINISH), machine=SimpleNamespace(status=lambda: SimpleNamespace(back=None))
+    )
 
 
 def test_with_the_supply_switched_off_a_release_is_done_and_the_other_verbs_name_the_switch(monkeypatch):
@@ -192,16 +212,26 @@ def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a
 def test_a_reboot_of_a_leg_whose_drive_answers_is_let_through_while_waiting():
     from host.served.realreprobe import refuse_while_waiting
 
-    refuse_while_waiting(Waiting(LEGS, "x", FINISH), "reboot", leg=3, back=(3,))  # its drive is back: the operator's reboot of it is let through
+    refuse_while_waiting(
+        Waiting(LEGS, "x", FINISH), "reboot", leg=3, back=(3,)
+    )  # its drive is back: the operator's reboot of it is let through
     with pytest.raises(Refused) as e:
-        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "reboot", leg=4, back=(3,))  # a leg whose drive is not back: still waiting
+        refuse_while_waiting(
+            Waiting(LEGS, "x", FINISH), "reboot", leg=4, back=(3,)
+        )  # a leg whose drive is not back: still waiting
     assert e.value.code == "no_motor_power"
     with pytest.raises(Refused):
-        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "reboot", leg=3, back=None)  # no heartbeat report: nothing is exempt
+        refuse_while_waiting(
+            Waiting(LEGS, "x", FINISH), "reboot", leg=3, back=None
+        )  # no heartbeat report: nothing is exempt
     with pytest.raises(Refused):
-        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "reboot", leg=None, back=(3,))  # a reboot without a leg is never exempt
+        refuse_while_waiting(
+            Waiting(LEGS, "x", FINISH), "reboot", leg=None, back=(3,)
+        )  # a reboot without a leg is never exempt
     with pytest.raises(Refused):
-        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "release", leg=3, back=(3,))  # only a reboot is exempt, never a release
+        refuse_while_waiting(
+            Waiting(LEGS, "x", FINISH), "release", leg=3, back=(3,)
+        )  # only a reboot is exempt, never a release
 
 
 @pytest.fixture
@@ -223,10 +253,15 @@ def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_ena
                 m.power("reboot", 2)
             assert m.link.lost is None and m.silent_reboots == n  # (up: the next period asks again)
         said = [e for e in m.log.events() if e["kind"] == "no_reply"]
-        assert [e["times"] for e in said] == [1, 2]  # (the 1st and the 2nd, not every one: the event ring is 5000 events)
+        assert [e["times"] for e in said] == [
+            1,
+            2,
+        ]  # (the 1st and the 2nd, not every one: the event ring is 5000 events)
         with pytest.raises(Unanswered):
             m.power("enable")
-        assert holds_within(lambda: m.link.lost is not None)  # (an enable that nobody answered: the link is declared lost)
+        assert holds_within(
+            lambda: m.link.lost is not None
+        )  # (an enable that nobody answered: the link is declared lost)
     finally:
         m.close()
 

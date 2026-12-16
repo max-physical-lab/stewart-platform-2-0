@@ -18,7 +18,17 @@ from typing import Callable
 from . import linkrx, stopnote, wire
 from .calmodel import Calib
 from .faulttext import FaultText
-from .linkio import FW_SILENCE_S, REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
+from .linkio import (
+    FW_SILENCE_S,
+    REAL_LOCK_WAIT,
+    WRITE_STALL_S,
+    Clock,
+    EventLog,
+    LinkBusy,
+    LinkClosed,
+    LinkError,
+    Transport,
+)
 from .lagwatch import LagWatch, flush
 from .linkwatch import LinkWatch
 from .rtt import Rtt
@@ -53,16 +63,29 @@ SLOW_WRITE_LINE = 0.02  # s: a slow write over this is also its own `slow_write`
 class LinkCore:
     lock_wait = REAL_LOCK_WAIT  # s a write waits for another thread's: the real port's write budget; machsel gives the emulator EMU_LOCK_WAIT
     idle = False  # the tick rests (host/served/realrun.py): the reader batches
-    wake_tick: Callable[[], None] = staticmethod(lambda: None)  # the runner's, set as it starts: an Enable wakes the resting tick
+    wake_tick: Callable[[], None] = staticmethod(
+        lambda: None
+    )  # the runner's, set as it starts: an Enable wakes the resting tick
 
-    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float):
+    def __init__(
+        self,
+        connect: Callable[[], Transport],
+        calib: Calib,
+        clock: Clock | None,
+        log: EventLog | None,
+        link_timeout: float,
+    ):
         self.connect, self.calib = connect, calib
         self.clock = clock or Clock()
         self.log = log or EventLog(clock=self.clock)
         self.link_timeout = link_timeout
         self.expect = calib.config().crc  # the config CRC the G474 must report
-        self.expect_was: int | None = None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
-        self.relabel: tuple[int, ...] | None = None  # the whole turns the G474 still owes (its ORIGIN's fate unknown, or a restored calibration's):
+        self.expect_was: int | None = (
+            None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
+        )
+        self.relabel: tuple[int, ...] | None = (
+            None  # the whole turns the G474 still owes (its ORIGIN's fate unknown, or a restored calibration's):
+        )
         # an ORIGIN once it is off with every angle (linksup._relabel); a CONFIG never moves a leg that has its angle (fw_config.c, #524)
         # the CONFIG's q_ref (#517): the keeper's last pose; None: home (calib.home_crank)
         self.boot_ref: Callable[[Calib], tuple[float, ...] | None] | None = None
@@ -71,8 +94,12 @@ class LinkCore:
         )  # CRCs a calibration journal says the G474 may hold (host/calrun/rezero.py journal_crcs): taken as they are, reconcile decides
         self.expect_fw = calib.expected_fw  # the firmware hash it must report, if the calibration names one
         self.lock, self.wlock = threading.Lock(), threading.Lock()  # state; writes
-        self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/machine/realdiag.py)
-        self.beat_at: float | None = None  # perf_counter of the reader's last turn (None: the link is down), for the stall watch (host/base/stallwatch.py)
+        self.pump_lock = (
+            threading.Lock()
+        )  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/machine/realdiag.py)
+        self.beat_at: float | None = (
+            None  # perf_counter of the reader's last turn (None: the link is down), for the stall watch (host/base/stallwatch.py)
+        )
         self.cond = threading.Condition(self.lock)
         self.tp: Transport | None = None
         self.dec = wire.Decoder()
@@ -87,23 +114,41 @@ class LinkCore:
         # driven_jumps: those seen with the drives on, per leg (#929: no CONFIG or ORIGIN re-labels a leg then)
         self.jumps, self.driven_jumps = 0, (0,) * wire.N
         self.turns = TurnJumps(wire.N)  # each leg's reads judged for a whole-turn relabel (host/link/turnjump.py)
-        self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
-        self.lagwatch = LagWatch()  # how late the STATUS are read, and the least STATUS arrival − its G474 time (all connections)
-        self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
-        self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
+        self.tgt_last, self.tgt_changed, self.tgt_changed_g = (
+            -1,
+            -math.inf,
+            math.nan,
+        )  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
+        self.lagwatch = (
+            LagWatch()
+        )  # how late the STATUS are read, and the least STATUS arrival − its G474 time (all connections)
+        self.trouble: str | None = (
+            None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
+        )
+        self.enable_seq: int | None = (
+            None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
+        )
         self.stopped: stopnote.Stop | None = None  # who stopped the machine and when, since it was last driven (#777)
         self.seq = 0  # the next command's
         self.waiting: set[int] = set()  # seqs whose REPLY somebody waits for; any other REPLY is logged and dropped
-        self.replies: dict[int, wire.Answer] = {}  # (a FAN is answered by a FanState, an MPWR by a MpwrState, or a Reply that refuses it)
+        self.replies: dict[
+            int, wire.Answer
+        ] = {}  # (a FAN is answered by a FanState, an MPWR by a MpwrState, or a Reply that refuses it)
         self.fw: int | None = None
         self.last_state: str | None = None
         self.fault = FaultText()
         self.cfg_sent, self.cfg_seq, self.cfg_note = -math.inf, -1, ""
         self.rx_seq: int | None = None
         self.bad_done = 0  # unparseable frames on earlier connections
-        self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
-        self.aux_rx: deque = deque(maxlen=AUX_KEEP)  # (host s, AuxLine): the ESP32-C3's lines through the G474, oldest first
-        self.aux_seq: int | None = None  # the last AUXLINE's seq: a jump is lines the G474's USB could not take (stats aux_lost)
+        self.health_rx: deque = deque(
+            maxlen=HEALTH_KEEP
+        )  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
+        self.aux_rx: deque = deque(
+            maxlen=AUX_KEEP
+        )  # (host s, AuxLine): the ESP32-C3's lines through the G474, oldest first
+        self.aux_seq: int | None = (
+            None  # the last AUXLINE's seq: a jump is lines the G474's USB could not take (stats aux_lost)
+        )
         self.on_aux: Callable[[float, wire.AuxLine, int], None] | None = (
             None  # (now, AuxLine, lost) for each line, on the reader thread after it is filed (realesp.Heard: the ESP's clock)
         )
@@ -125,11 +170,22 @@ class LinkCore:
             "lag_flushes": 0,  # times the input was thrown away because the reader was not catching up (host/link/lagwatch.py)
             "enables_acked": 0,  # the Enables the G474 has processed (STATUS.ack passed their seq): a client tells its Enable was answered by this rising (#984)
         }  # write stalls past WRITE_STALL_S: counted, never a fault
-        self.gap, self.inject = TargetGap(), TargetFault()  # the TARGETs while on: their worst gap (/api/deploy `loop`, under _stats_lock), `link inject`
-        self.slow = SlowWrites(self.log, self.clock, SLOW_WRITE, SLOW_WRITE_LINE)  # (#495: counted per second, not a line each)
-        self.watch = LinkWatch(self.log, self.health, self.stats_snapshot)  # what explains a fault afterwards (host/link/linkwatch.py)
-        self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/link/rtt.py)
-        self._bad_crc: int | None = None  # the G474's rejected-frame count at the last health frame (X47b: corroboration)
+        self.gap, self.inject = (
+            TargetGap(),
+            TargetFault(),
+        )  # the TARGETs while on: their worst gap (/api/deploy `loop`, under _stats_lock), `link inject`
+        self.slow = SlowWrites(
+            self.log, self.clock, SLOW_WRITE, SLOW_WRITE_LINE
+        )  # (#495: counted per second, not a line each)
+        self.watch = LinkWatch(
+            self.log, self.health, self.stats_snapshot
+        )  # what explains a fault afterwards (host/link/linkwatch.py)
+        self.rtt = (
+            Rtt()
+        )  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/link/rtt.py)
+        self._bad_crc: int | None = (
+            None  # the G474's rejected-frame count at the last health frame (X47b: corroboration)
+        )
 
     def holds(self, cfg: int) -> bool:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
@@ -154,7 +210,14 @@ class LinkCore:
         """A new pipe: the connection's state starts empty; the handshake runs on it next."""
         with self.lock:
             self.bad_done += self.dec.bad
-            self.tp, self.dec, self.conn_status, self.rx_seq, self.waiting, self.replies = tp, wire.Decoder(), 0, None, set(), {}
+            self.tp, self.dec, self.conn_status, self.rx_seq, self.waiting, self.replies = (
+                tp,
+                wire.Decoder(),
+                0,
+                None,
+                set(),
+                {},
+            )
             self.up, self.deaf, self.trouble, self.cfg_note = False, False, None, ""
             self.enable_seq = None
             self.rtt.reset()  # X47b: a new connection re-aligns the TARGET count and drops the old seqs (host/link/rtt.py)
@@ -246,7 +309,9 @@ class LinkCore:
         with self.cond:
             self.waiting.add(seq)
             self.calib, self.expect, self.expect_was = new, new.config().crc, old.config().crc
-            self.cfg_sent = self.clock.now()  # (a STATUS before the G474 has applied it must not look like a reset to send our CONFIG over)
+            self.cfg_sent = (
+                self.clock.now()
+            )  # (a STATUS before the G474 has applied it must not look like a reset to send our CONFIG over)
 
     def end_origin(self, old: Calib, applied: bool) -> None:
         """The ORIGIN is answered: refused keeps `old`; applied owes nothing; lost in flight owes its turns again (an ORIGIN is absolute: harmless)."""
@@ -283,12 +348,18 @@ class LinkCore:
             data = b"\x00" + data
         if not self.wlock.acquire(timeout=self.lock_wait):
             raise LinkBusy(f"write lock held past {self.lock_wait * 1e3:.0f} ms")
-        if self.tp is not tp:  # the pipe changed while this frame waited for the lock: never write to a closed port (#273)
+        if (
+            self.tp is not tp
+        ):  # the pipe changed while this frame waited for the lock: never write to a closed port (#273)
             self.wlock.release()
             if self.tp is None:  # let go (a loss or a close): the link is down
                 raise LinkClosed("pipe let go before the write")
-            raise LinkBusy("the pipe was replaced while this frame waited: not sent")  # a new connection is up: not a loss of it
-        rtt_seq = msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None  # X47b: the seq the ack will name
+            raise LinkBusy(
+                "the pipe was replaced while this frame waited: not sent"
+            )  # a new connection is up: not a loss of it
+        rtt_seq = (
+            msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None
+        )  # X47b: the seq the ack will name
         # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before
         # this thread returns: recorded after, that STATUS counts a TARGET the meter has not seen (a false reset, measured on the logs).
         t_rtt = self.clock.now()
@@ -306,13 +377,17 @@ class LinkCore:
             self.wlock.release()
             if not done and rtt_seq is not None:
                 self.rtt.ack.discard(rtt_seq)  # the command never left: no ack can come
-            if done and slow > WRITE_STALL_S:  # a stall the write budget rode out (X43): counted in the status and the log, not a fault
+            if (
+                done and slow > WRITE_STALL_S
+            ):  # a stall the write budget rode out (X43): counted in the status and the log, not a fault
                 ms = round(slow * 1e3, 2)
                 with self._stats_lock:
                     self.stats["write_stall_n"] += 1
                     self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], ms)
                 self.log.add("write_stall", ms=ms, msg=type(msg).__name__)
-            self.slow.note(slow, type(msg).__name__, t_rtt)  # (counted per window; over SLOW_WRITE_LINE also its own line: host/link/slowwrite.py)
+            self.slow.note(
+                slow, type(msg).__name__, t_rtt
+            )  # (counted per window; over SLOW_WRITE_LINE also its own line: host/link/slowwrite.py)
             if self.log.raw is not None:  # (also a write that failed: what was tried is data; `down` never raises)
                 self.log.raw.down(data)
 
@@ -322,9 +397,18 @@ class LinkCore:
         self.cfg_sent, self.cfg_seq = self.clock.now(), seq
         if wait:
             self.waiting.add(seq)
-        ref = self.boot_ref(self.calib) if self.boot_ref is not None else None  # every CONFIG carries a reference (#517)
+        ref = (
+            self.boot_ref(self.calib) if self.boot_ref is not None else None
+        )  # every CONFIG carries a reference (#517)
         self.write(self.calib.config(seq, ref or self.calib.home_crank()))
-        self.log.add("config", seq=seq, cfg=self.expect, legmap=list(self.calib.legmap), sign=list(self.calib.sign), turns=list(self.calib.turns))
+        self.log.add(
+            "config",
+            seq=seq,
+            cfg=self.expect,
+            legmap=list(self.calib.legmap),
+            sign=list(self.calib.sign),
+            turns=list(self.calib.turns),
+        )
         return seq
 
     def _await_reply(self, seq: int) -> wire.Reply:
@@ -388,12 +472,16 @@ class LinkCore:
             gap = now - self.rx
             miss = (m.seq - self.rx_seq - 1) & 0xFFFF if self.rx_seq is not None else 0
             self.rx_seq, self.rx, self.msg = m.seq, now, m
-            enable_acked = self.enable_seq is not None and (m.ack - self.enable_seq) & 0xFFFF < 0x8000  # it was processed: this STATUS shows what came of it
+            enable_acked = (
+                self.enable_seq is not None and (m.ack - self.enable_seq) & 0xFFFF < 0x8000
+            )  # it was processed: this STATUS shows what came of it
             if enable_acked:
                 self.enable_seq = None
             self.conn_status += 1
             with self._stats_lock:
-                self.stats["enables_acked"] += enable_acked  # (after self.msg above: a reader of the count reads the status after it, never one before)
+                self.stats["enables_acked"] += (
+                    enable_acked  # (after self.msg above: a reader of the count reads the status after it, never one before)
+                )
                 if math.isfinite(gap):
                     self.stats["max_gap"] = max(self.stats["max_gap"], gap)
                 if 0 < miss < 1000:
@@ -420,7 +508,12 @@ class LinkCore:
             self.jumps += 1
             if driven:
                 self.driven_jumps = tuple(n + any(i == leg for leg, _ in got) for i, n in enumerate(self.driven_jumps))
-            self.log.add("turn_jump", legs=[i for i, _ in got], was=[round(w, 4) for _, w in got], q=[round(float(m.status.q[i]), 4) for i, _ in got])
+            self.log.add(
+                "turn_jump",
+                legs=[i for i, _ in got],
+                was=[round(w, 4) for _, w in got],
+                q=[round(float(m.status.q[i]), 4) for i, _ in got],
+            )
 
     def supervise_status(self, m: wire.StatusMsg, now: float) -> None:
         """Runtime rules on a STATUS (the supervisor adds the loss): the CONFIG resend of a G474 that reset, the firmware it runs."""
@@ -428,14 +521,20 @@ class LinkCore:
         if not self.holds(m.cfg):
             # a dark start (#512): no wiring is held, so nothing is re-mapped under the drives' power-up (fw_config takes it while booting)
             unconfigured = m.cfg == NO_CONFIG
-            if st.state in CONFIG_STATES and ("on" not in st.drives or unconfigured):  # (booting with drives it found on is powered: never under power, Q2)
+            if st.state in CONFIG_STATES and (
+                "on" not in st.drives or unconfigured
+            ):  # (booting with drives it found on is powered: never under power, Q2)
                 if now - self.cfg_sent > CONFIG_RESEND:  # it reset (booting/off, another CRC): it takes ours now
                     try:
                         self._send_config(wait=False)
                     except (LinkClosed, LinkError):
                         pass  # the supervisor sees it; a busy lock (LinkBusy) is retried at the next STATUS
-            elif not self.dark(m) and not self.cfg_note.startswith("powered:"):  # (a dark start holds no wiring: nothing to say about power)
-                self.cfg_note = f"powered: the G474 is {st.state} and holds config {m.cfg:#010x}, not sent again under power"
+            elif not self.dark(m) and not self.cfg_note.startswith(
+                "powered:"
+            ):  # (a dark start holds no wiring: nothing to say about power)
+                self.cfg_note = (
+                    f"powered: the G474 is {st.state} and holds config {m.cfg:#010x}, not sent again under power"
+                )
                 self.log.add("config_mismatch_powered", state=st.state, cfg=m.cfg, expect=self.expect)
         if self.expect_fw is not None and m.fw != self.expect_fw:
             self.trouble = f"the G474 now runs firmware {m.fw:#010x}, the calibration expects {self.expect_fw:#010x}"
@@ -466,14 +565,23 @@ class LinkCore:
         if n >= DEAF_FRAMES:
             self.deaf = True
             self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing, or drops what it hears"
-            self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state, late=round(now - made, 4))
+            self.log.add(
+                "deaf",
+                tgt=m.tgt,
+                sent=n,
+                stalled=round(now - self.tgt_changed, 4),
+                state=m.status.state,
+                late=round(now - made, 4),
+            )
 
     @property
     def lag(self) -> float:  # s: how far behind real time the newest STATUS was read (host/link/lagwatch.py)
         return self.lagwatch.lag
 
     @property
-    def blind(self) -> bool:  # read later than the link's own timeout after the G474 sent it: a judgment from it (no reply, no ack) is not a finding
+    def blind(
+        self,
+    ) -> bool:  # read later than the link's own timeout after the G474 sent it: a judgment from it (no reply, no ack) is not a finding
         return self.lag > self.link_timeout
 
     def _catch_up(self) -> None:

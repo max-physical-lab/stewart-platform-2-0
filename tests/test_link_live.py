@@ -59,7 +59,9 @@ def test_a_silent_g474_is_a_loss_within_a_few_timeouts(make):
         t0 = time.monotonic()
         g.mute = True
         assert holds_within(lambda: m.link.lost is not None, 500 * LINK_TIMEOUT)  # hang guard: 500 link timeouts
-        assert time.monotonic() - t0 < 5 * LINK_TIMEOUT  # 250 ms: the timeout, the reader's 50 ms period, this computer's threads
+        assert (
+            time.monotonic() - t0 < 5 * LINK_TIMEOUT
+        )  # 250 ms: the timeout, the reader's 50 ms period, this computer's threads
         assert holds_within(lambda: "stop" in g.powers and g.state == "stopped")
     finally:
         m.close()
@@ -69,7 +71,10 @@ def test_a_silent_g474_is_a_loss_within_a_few_timeouts(make):
 def g474_process():
     """A scripted G474 in its own process (it does not share this process's GIL, as the real one does not): its pty device."""
     proc = subprocess.Popen(
-        [sys.executable, "-m", "tests.fake_g474_proc", "800"], stdout=subprocess.PIPE, text=True, cwd=Path(__file__).resolve().parent.parent
+        [sys.executable, "-m", "tests.fake_g474_proc", "800"],
+        stdout=subprocess.PIPE,
+        text=True,
+        cwd=Path(__file__).resolve().parent.parent,
     )
     assert proc.stdout is not None
     device = proc.stdout.readline().strip()
@@ -86,7 +91,11 @@ def test_a_cpu_bound_thread_in_the_host_does_not_make_the_link_lose_a_healthy_g4
     clock = Clock()
     device = g474_process
     m = RealMachine(
-        lambda: FdTransport(os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)), IDENTITY, clock, EventLog(clock=clock), link_timeout=LINK_TIMEOUT
+        lambda: FdTransport(os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)),
+        IDENTITY,
+        clock,
+        EventLog(clock=clock),
+        link_timeout=LINK_TIMEOUT,
     ).open()
     old = sys.getswitchinterval()
     sys.setswitchinterval(5e-4)
@@ -105,7 +114,10 @@ def test_a_cpu_bound_thread_in_the_host_does_not_make_the_link_lose_a_healthy_g4
         with Sender(m) as snd:
             for b in burners:
                 b.start()
-            faults, end = 0, time.monotonic() + 120  # a hang guard: the loop ends on the count, not on a clock (a slow runner sends fewer in 3 s)
+            faults, end = (
+                0,
+                time.monotonic() + 120,
+            )  # a hang guard: the loop ends on the count, not on a clock (a slow runner sends fewer in 3 s)
             while m.stats["sent"] <= 1500 and time.monotonic() < end:
                 faults += m.status().state == "fault"
                 time.sleep(0.001)
@@ -148,7 +160,9 @@ def test_a_command_the_g474_does_not_process_is_told_apart_from_a_lost_reply(mak
     m = machine(g, link_timeout=2.0).open()
     try:
         g.deaf = True
-        with pytest.raises(Unanswered, match="no reply.*never processed"):  # (STATUS flowed: realsession.py reprobe tells it apart; the note says which)
+        with pytest.raises(
+            Unanswered, match="no reply.*never processed"
+        ):  # (STATUS flowed: realsession.py reprobe tells it apart; the note says which)
             m.power("enable")
         assert "never processed" in m.log.events("no_reply")[0]["note"] and m.link.lost
     finally:
@@ -158,7 +172,9 @@ def test_a_command_the_g474_does_not_process_is_told_apart_from_a_lost_reply(mak
     try:
         g2.refuse["enable"] = "enable: x"
         orig_put = g2._put
-        g2._put = lambda msg: None if isinstance(msg, wire.Reply) else orig_put(msg)  # processed (ack) but the REPLY is lost
+        g2._put = lambda msg: (
+            None if isinstance(msg, wire.Reply) else orig_put(msg)
+        )  # processed (ack) but the REPLY is lost
         with pytest.raises(LinkError, match="no reply"):
             m2.power("enable")
         assert "REPLY did not arrive" in m2.log.events("no_reply")[0]["note"]
@@ -172,14 +188,20 @@ def test_the_raw_log_of_a_live_run_holds_every_target_sent_and_the_status_stream
     m = machine(g, link_timeout=0.5, log=clock_log).open()
     try:
         with Sender(m):
-            assert holds_within(lambda: m.stats["sent"] > 100, 60)  # wait on the count, not a window: a stalled host sends less per second
+            assert holds_within(
+                lambda: m.stats["sent"] > 100, 60
+            )  # wait on the count, not a window: a stalled host sends less per second
         sent = m.stats["sent"]
-        failed = sum(1 for e in m.log.events("lost") if e["why"].startswith("write:"))  # a TARGET whose write failed is in the raw log, not in sent
+        failed = sum(
+            1 for e in m.log.events("lost") if e["why"].startswith("write:")
+        )  # a TARGET whose write failed is in the raw log, not in sent
     finally:
         m.close()
     got = list(replay(tmp_path / "link.jsonl.raw"))
     downs = [x for _, d, x in got if d == DOWN]
     ups = [x for _, d, x in got if d == UP]
     assert sum(isinstance(x, wire.Target) for x in downs) == sent + failed and sent > 100
-    assert any(isinstance(x, wire.ConfigCmd) for x in downs)  # (the fake starts with another CRC: the CONFIG is in the log, too)
+    assert any(
+        isinstance(x, wire.ConfigCmd) for x in downs
+    )  # (the fake starts with another CRC: the CONFIG is in the log, too)
     assert sum(isinstance(x, wire.StatusMsg) for x in ups) == m.stats["status"] > 100

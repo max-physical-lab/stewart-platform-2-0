@@ -37,7 +37,9 @@ def full(seen: dict[int, tuple[float, float]]) -> np.ndarray:
 
 
 def test_a_row_has_the_fixed_id_set_and_comes_back_with_the_seen_corners():
-    c, _ = cam_on([pack_row(2.0, 2.02, full({0: (640.0, 480.0), 17: (100.0, 50.0)})), pack_row(2.01, 2.03, full({}))], now=1.525)
+    c, _ = cam_on(
+        [pack_row(2.0, 2.02, full({0: (640.0, 480.0), 17: (100.0, 50.0)})), pack_row(2.01, 2.03, full({}))], now=1.525
+    )
     f = frames(c, 2)
     assert len(f) == 2
     assert f[0].t == pytest.approx(1.5) and f[0].ready == pytest.approx(1.52)

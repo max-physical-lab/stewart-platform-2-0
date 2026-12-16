@@ -79,7 +79,9 @@ class Runner:
             self.events.pop(0)[1](p)
         link = self.link
         if p.t >= self.next - 1e-12:
-            if self.on_tick:  # a Python entry the tick makes anyway, before it (the setpoint it reads is the last tick's)
+            if (
+                self.on_tick
+            ):  # a Python entry the tick makes anyway, before it (the setpoint it reads is the last tick's)
                 keep = [fn for fn in self.on_tick if fn(p) is not False]
                 if len(keep) != len(self.on_tick):
                     self.on_tick = keep
@@ -124,6 +126,11 @@ class Runner:
         step this one, its work before it done: one kernel call with the steps after it; the work
         after it, `_post`, is due only when the limits stop the run there)."""
         link, cam = self.link, self.sensor
-        pre = min(self.machine.idle_until(), self.next - 1e-12, self.events[0][0] if self.events else math.inf, math.inf if link is None else link.wake)
+        pre = min(
+            self.machine.idle_until(),
+            self.next - 1e-12,
+            self.events[0][0] if self.events else math.inf,
+            math.inf if link is None else link.wake,
+        )
         post, ready = (math.inf, math.inf) if cam is None else cam.idle_until()
         self.machine.plant.run(pre=pre, end=end, post=post, ready=ready, force=force)

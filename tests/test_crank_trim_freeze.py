@@ -56,7 +56,9 @@ def test_a_crank_trim_after_a_stop_is_refused_and_moves_nothing():
     assert np.allclose(eng.zero_deg, 0.0)
 
 
-def test_a_stop_admitted_during_the_crank_trims_write_voids_the_trim_and_the_stop_settles_the_running_ramp(tmp_path, monkeypatch):
+def test_a_stop_admitted_during_the_crank_trims_write_voids_the_trim_and_the_stop_settles_the_running_ramp(
+    tmp_path, monkeypatch
+):
     """#264, the rollback contract (as #196, #207, #209, #212): a Stop admitted while the store write runs voids the trim. Its write is undone
     once (one write, one undo), no new ramp starts, and the memory zero stays. The running ramp (a trim held before this one) is the Stop's to
     settle: the Stop's settlement writes its applied zero and leaves memory and file consistent."""
@@ -74,7 +76,16 @@ def test_a_stop_admitted_during_the_crank_trims_write_voids_the_trim_and_the_sto
         run_live=lambda: False,
         log=lambda *a: None,
     )
-    ramp = {"c0_deg": eng.c_deg.copy(), "dq_deg": np.zeros(6), "T": 1.0, "t0": None, "legs": [], "th_deg": None, "trim": True, "theta_deg": eng.c_deg + 0.5}
+    ramp = {
+        "c0_deg": eng.c_deg.copy(),
+        "dq_deg": np.zeros(6),
+        "T": 1.0,
+        "t0": None,
+        "legs": [],
+        "th_deg": None,
+        "trim": True,
+        "theta_deg": eng.c_deg + 0.5,
+    }
     eng.ramp_deg = ramp  # a trim ramp under way before this command
     written: list[str] = []
 
@@ -87,7 +98,9 @@ def test_a_stop_admitted_during_the_crank_trims_write_voids_the_trim_and_the_sto
     monkeypatch.setattr(calwrites, "save_zero", save_zero)
     with pytest.raises(Refused, match="Stop"):
         calwrites.trim(eng, 0, 1.0, stops=live.stops, epoch=live.stops.epoch)
-    assert len(written) == 2 and written[0] == "trim id1 +1" and written[1].startswith("trim rolled back"), f"one write and one undo expected: {written}"
+    assert len(written) == 2 and written[0] == "trim id1 +1" and written[1].startswith("trim rolled back"), (
+        f"one write and one undo expected: {written}"
+    )
     assert eng.ramp_deg is ramp, "a voided trim started or dropped a ramp"
     assert np.allclose(eng.zero_deg, 0.0), "the memory zero moved although the trim was voided"
     pend = trimsettle.settle_trim(eng)  # staged under the lock (#254), written by save() after it is released

@@ -37,20 +37,64 @@ def figures(res: dict, out: Path) -> None:
         va="bottom",
         bbox={"fc": "white", "alpha": 0.85, "lw": 0.5},
     )
-    finish(fig, ax, out, "plant-vs-rigid", "Plant vs rigid model, sway", r"Time $t$ (ms)", r"Offset from home (mm)", fontsize=8, loc="upper right")
+    finish(
+        fig,
+        ax,
+        out,
+        "plant-vs-rigid",
+        "Plant vs rigid model, sway",
+        r"Time $t$ (ms)",
+        r"Offset from home (mm)",
+        fontsize=8,
+        loc="upper right",
+    )
 
     fig, ax = fig_ax()
     for c, (name, r) in zip(TAB, res["roll"].items(), strict=False):
         ts = np.array(r["t"])
         ax.plot(ts * 1e3, r["s"], "o", ms=2.5, color=c, label=f"{name}, simulated")
-        ax.plot(ts * 1e3, 0.5 * r["want"] * ts**2 * 1e3, "-", color=c, lw=1.0, label=rf"{name}, $\frac{{1}}{{2}}at^2$, $a$ = {r['want']:.3f} m/s$^2$")
-    finish(fig, ax, out, "ball-roll", r"Rolling down a 5$^\circ$ tilt", r"Time $t$ (ms)", r"Downhill distance $s$ (mm)", fontsize=8, loc="upper left")
+        ax.plot(
+            ts * 1e3,
+            0.5 * r["want"] * ts**2 * 1e3,
+            "-",
+            color=c,
+            lw=1.0,
+            label=rf"{name}, $\frac{{1}}{{2}}at^2$, $a$ = {r['want']:.3f} m/s$^2$",
+        )
+    finish(
+        fig,
+        ax,
+        out,
+        "ball-roll",
+        r"Rolling down a 5$^\circ$ tilt",
+        r"Time $t$ (ms)",
+        r"Downhill distance $s$ (mm)",
+        fontsize=8,
+        loc="upper left",
+    )
 
     fig, ax = fig_ax()
     for c, (name, r) in zip(TAB, res["bounce"].items(), strict=False):
-        ax.plot(np.array(r["t"]) * 1e3, r["gap"], "-", color=c, lw=1.2, label=f"{name}: e = {r['e']:.3f} (set {r['target']})")
+        ax.plot(
+            np.array(r["t"]) * 1e3,
+            r["gap"],
+            "-",
+            color=c,
+            lw=1.2,
+            label=f"{name}: e = {r['e']:.3f} (set {r['target']})",
+        )
         ax.axhline(r["target"] ** 2 * 30, color=c, lw=0.8, ls=":")
-    finish(fig, ax, out, "ball-bounce", r"30 mm drop (dotted: $e^2h$)", r"Time $t$ (ms)", r"Gap under the ball (mm)", fontsize=8, loc="upper right")
+    finish(
+        fig,
+        ax,
+        out,
+        "ball-bounce",
+        r"30 mm drop (dotted: $e^2h$)",
+        r"Time $t$ (ms)",
+        r"Gap under the ball (mm)",
+        fontsize=8,
+        loc="upper right",
+    )
 
 
 def sensing_figure(r: dict, out: Path) -> None:
@@ -61,13 +105,30 @@ def sensing_figure(r: dict, out: Path) -> None:
     fr = np.array(tr["frames"])
     fig, ax = fig_ax()
     ax.plot(t, tr["pos"], "-", color="k", lw=1.6, label="ball (truth)")
-    ax.plot(fr[:, 1] * 1e3, fr[:, 2], ".", color=TAB[1], ms=3, label=rf"frame, when it arrives ({r['latency'] * 1e3:.0f} ms late)")
+    ax.plot(
+        fr[:, 1] * 1e3,
+        fr[:, 2],
+        ".",
+        color=TAB[1],
+        ms=3,
+        label=rf"frame, when it arrives ({r['latency'] * 1e3:.0f} ms late)",
+    )
     ax.plot(t, tr["est"], "--", color=TAB[0], lw=1.2, label="Kalman estimate (now)")
     ax.set_xlim(600, 1100)
     win = (t >= 600) & (t <= 1100)
     y = np.array(tr["pos"])[win]
     ax.set_ylim(y.min() - 2, y.max() + 2)
-    finish(fig, ax, out, "sensing", f"Camera + filter, {r['ball']} ball", r"Time $t$ (ms)", r"Ball $x$ on the plate (mm)", fontsize=8, loc="best")
+    finish(
+        fig,
+        ax,
+        out,
+        "sensing",
+        f"Camera + filter, {r['ball']} ball",
+        r"Time $t$ (ms)",
+        r"Ball $x$ on the plate (mm)",
+        fontsize=8,
+        loc="best",
+    )
 
 
 def scenario_figure(res: dict, out: Path, ball: str = "golf") -> None:
@@ -109,4 +170,13 @@ def montecarlo_figure(res: dict, out: Path) -> None:
         ax.plot(ok, np.full(len(ok), i) + np.linspace(-0.25, 0.25, len(ok)), "o", ms=2.5, color=c)
         labels.append(f"{kind}\n{len(ok)}/{len(rs)}")
     ax.set_yticks(range(len(kinds)), labels)
-    finish(fig, ax, out, "balance-montecarlo", f"Monte Carlo, {len(res['trials'])} trials", r"Settle time to 5 mm (ms)", "Disturbance", legend=False)
+    finish(
+        fig,
+        ax,
+        out,
+        "balance-montecarlo",
+        f"Monte Carlo, {len(res['trials'])} trials",
+        r"Settle time to 5 mm (ms)",
+        "Disturbance",
+        legend=False,
+    )

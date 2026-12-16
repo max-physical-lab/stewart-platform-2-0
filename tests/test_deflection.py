@@ -95,7 +95,9 @@ def test_the_leaves_bound_a_fine_triangle_past_its_nodes():
     _, dn = covered(X, T, Y)
     assert (d - dn[Tf].max(1).repeat(40)).max() > 0.01  # the nodes' argument fails here (0.013 mm past them)
     W = X[T]
-    over = max(float((point_triangle(c[:, None], W[:, 0], W[:, 1], W[:, 2]) - w).min(1).max()) for c in np.array_split(P, 64))
+    over = max(
+        float((point_triangle(c[:, None], W[:, 0], W[:, 1], W[:, 2]) - w).min(1).max()) for c in np.array_split(P, 64)
+    )
     assert over <= 1e-12, f"a fine triangle's point {over:.5f} mm past every triangle's bound"
 
 
@@ -229,7 +231,10 @@ def test_the_stamp_is_the_whole_glbs_digest_and_a_changed_mesh_is_refused(tmp_pa
         F=np.zeros((0, 3), np.int64),
         S=np.zeros(0),
     )
-    for load in (load_collision, mapped_collision):  # its own build's: past the stamp (the arrays here predate the winding), not stale
+    for load in (
+        load_collision,
+        mapped_collision,
+    ):  # its own build's: past the stamp (the arrays here predate the winding), not stale
         with pytest.raises(ValueError, match="predates"):
             load(tmp_path / "collision.npz")
     for at in (0, len(body) // 2, len(body) - 1):  # a changed byte anywhere in the mesh
@@ -244,7 +249,9 @@ def test_a_collision_file_that_changes_under_its_build_is_not_stored_under_the_o
     from space import scene
 
     monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
-    monkeypatch.setattr(scene.hashlib, "file_digest", lambda f, _alg: scene.hashlib.sha256(b"before a rebuild"))  # named, then rebuilt
+    monkeypatch.setattr(
+        scene.hashlib, "file_digest", lambda f, _alg: scene.hashlib.sha256(b"before a rebuild")
+    )  # named, then rebuilt
     with pytest.raises(ValueError, match="changed while it was read"):
         scene.mapped_collision(ASSETS / "collision.npz")
     assert not [d for d in (tmp_path / "arrays").glob("collision-meshes-*") if d.is_dir()]

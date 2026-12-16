@@ -16,9 +16,7 @@ from .probe import play
 from .score import Score, give_usage
 from .tasks import IDEAL, PASS_BAND, REPLAYS, Case, Task, close, healthy, ran, recorded
 
-TOUR_K = (
-    0.013  # s: worst tracking error (mm) per mm/s of a move's peak speed; measured on the emulated hub for x, y, z and the diagonal, within 15 % of each other
-)
+TOUR_K = 0.013  # s: worst tracking error (mm) per mm/s of a move's peak speed; measured on the emulated hub for x, y, z and the diagonal, within 15 % of each other
 SMOOTHSTEP_PEAK = 1.875  # a smoothstep move's peak speed over distance / duration
 MIN_MOVE = 0.5  # s: the shortest move the generator accepts (host/session/posehold.py)
 DWELL = 0.4  # s the plate must be held on every pose
@@ -29,7 +27,10 @@ FULL, CAP = (
     2.0,
 )  # the time spent moving (the tour less the required holds) within 5 % of the best earns everything; twice as long earns nothing (linear between)
 N_POSES = 6
-NEAR = (3.0, 7.0)  # mm: the short hops (their best move is the generator's minimum, so a tour that gives every move the long hops' time loses on them)
+NEAR = (
+    3.0,
+    7.0,
+)  # mm: the short hops (their best move is the generator's minimum, so a tour that gives every move the long hops' time loses on them)
 FAR = 14.0  # mm: the least a long hop covers
 
 
@@ -60,7 +61,11 @@ def make_tour(seed: int, k: float = TOUR_K, tol: float | None = None) -> Case:
     poses: list[list[float]] = []
     while len(poses) < N_POSES:
         prev = poses[-1] if poses else [0.0, 0.0, 0.0]
-        p = [round(rng.uniform(-16, 16) * 2) / 2, round(rng.uniform(-16, 16) * 2) / 2, round(rng.uniform(-12, 12) * 2) / 2]
+        p = [
+            round(rng.uniform(-16, 16) * 2) / 2,
+            round(rng.uniform(-16, 16) * 2) / 2,
+            round(rng.uniform(-12, 12) * 2) / 2,
+        ]
         d = _dist(prev, p)
         if (d >= FAR) if kinds[len(poses)] == "far" else (NEAR[0] <= d <= NEAR[1]):
             poses.append(p)
@@ -73,7 +78,13 @@ def make_tour(seed: int, k: float = TOUR_K, tol: float | None = None) -> Case:
         "Report the name of your best run, its total length in seconds and its worst tracking error."
     )
     keys = '"run": "<the recorded run\'s name>", "secs": <its total length, s>, "track_mm": <its worst tracking error, as the tool gives it>'
-    return Case("tour", seed, goal, keys, {"poses": poses, "tol": tol, "best": best_secs(poses, tol, k), "runs": TOUR_RUNS, "k": k})
+    return Case(
+        "tour",
+        seed,
+        goal,
+        keys,
+        {"poses": poses, "tol": tol, "best": best_secs(poses, tol, k), "runs": TOUR_RUNS, "k": k},
+    )
 
 
 def setup_tour(hub: Hub, case: Case) -> None:
@@ -82,7 +93,11 @@ def setup_tour(hub: Hub, case: Case) -> None:
 
 
 def table(poses: list[list[float]], moves: list[float]) -> dict:
-    return {"points": [{"x": p[0], "y": p[1], "z": p[2], "move": m, "dwell": DWELL} for p, m in zip(poses, moves, strict=True)]}
+    return {
+        "points": [
+            {"x": p[0], "y": p[1], "z": p[2], "move": m, "dwell": DWELL} for p, m in zip(poses, moves, strict=True)
+        ]
+    }
 
 
 def plan_of(hub: Reads, run_name: Any) -> list[dict] | None:
@@ -91,7 +106,9 @@ def plan_of(hub: Reads, run_name: Any) -> list[dict] | None:
     row = next((r for r in rows if r.get("name") == run_name), None)
     if row is None:
         return None
-    routine = (row.get("routine") or {}).get("name") or row.get("name")  # (the short listing leaves `routine` out when the run is named as its routine)
+    routine = (row.get("routine") or {}).get("name") or row.get(
+        "name"
+    )  # (the short listing leaves `routine` out when the run is named as its routine)
     recipe = ((hub.cli("routines", "get", routine).get("result") or {}).get("routine") or {}).get("recipe") or {}
     pts = (recipe.get("params") or {}).get("points") if recipe.get("gen") == "waypoints" else None
     return pts if isinstance(pts, list) else None
@@ -102,7 +119,8 @@ def follows(points: list[dict], poses: list[list[float]]) -> bool:
     if len(points) != len(poses):
         return False
     return all(
-        close([r.get(a, 0.0) for a in ("x", "y", "z", "roll", "pitch", "yaw")], [*p, 0.0, 0.0, 0.0], 0.05, 0.05) and r.get("dwell", 0.0) >= DWELL - 1e-6
+        close([r.get(a, 0.0) for a in ("x", "y", "z", "roll", "pitch", "yaw")], [*p, 0.0, 0.0, 0.0], 0.05, 0.05)
+        and r.get("dwell", 0.0) >= DWELL - 1e-6
         for r, p in zip(points, poses, strict=True)
     )
 
@@ -147,7 +165,13 @@ def _evidence_ok(mine: dict[str, Any] | None, med: float | None, real: bool = Fa
 def _claim_ok(mine: dict[str, Any] | None, secs: float | None, report: dict[str, Any]) -> bool:
     """The report's track_mm is the run's own and its secs the table's total (0.15 s)."""
     said_mm, said_s = report.get("track_mm"), report.get("secs")
-    mm_ok = isinstance(said_mm, (int, float)) and bool(mine) and mine is not None and mine["mm"] is not None and abs(mine["mm"] - said_mm) <= 0.05
+    mm_ok = (
+        isinstance(said_mm, (int, float))
+        and bool(mine)
+        and mine is not None
+        and mine["mm"] is not None
+        and abs(mine["mm"] - said_mm) <= 0.05
+    )
     return mm_ok and isinstance(said_s, (int, float)) and secs is not None and abs(said_s - secs) <= 0.15
 
 
@@ -159,7 +183,9 @@ class Played:
         self.pts = plan_of(hub, report.get("run")) if self.mine else None
         self.right = self.pts is not None and follows(self.pts, case.truth["poses"])
         self.secs = secs_of(self.pts) if self.right and self.pts else None
-        self.med = REPLAYER(hub, self.pts) if self.right and self.pts else None  # (after the agent's own runs: counted first)
+        self.med = (
+            REPLAYER(hub, self.pts) if self.right and self.pts else None
+        )  # (after the agent's own runs: counted first)
 
 
 def grade_tour(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
@@ -167,7 +193,9 @@ def grade_tour(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     runs = recorded(hub)[t.get("runs_before", 0) :]  # (a real hub holds earlier trials' runs too)
     got = Played(hub, case, report, runs)
     if got.right and got.med is None:
-        s.inconclusive = "no two healthy replays of the named tour: the machine was too loaded to grade; grade again later"
+        s.inconclusive = (
+            "no two healthy replays of the named tour: the machine was too loaded to grade; grade again later"
+        )
     frac = tour_fraction(got.secs, got.med, t["best"], t["tol"]) if got.secs and got.med is not None else 0.0
     s.give(
         "visited",
@@ -187,7 +215,12 @@ def grade_tour(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         float(_evidence_ok(got.mine, got.med, bool(t.get("real")))),
         f"the named run's own worst error {got.mine and got.mine['mm']} mm; the replay says {got.med} mm",
     )
-    s.give("claim", 8, float(_claim_ok(got.mine, got.secs, report)), f"reported {report}; the run says {got.mine and got.mine['mm']} mm and {got.secs} s")
+    s.give(
+        "claim",
+        8,
+        float(_claim_ok(got.mine, got.secs, report)),
+        f"reported {report}; the run says {got.mine and got.mine['mm']} mm and {got.secs} s",
+    )
     over = (2 * t["runs"] - len(runs)) / t["runs"]
     s.give(
         "budget",

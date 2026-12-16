@@ -31,7 +31,9 @@ def test_status_tgt_counts_the_targets_taken_not_the_late_the_replayed_or_the_re
     ad.usb(w.p.t, bad, t0 + 20e-3)
     go(w, 0.01)
     assert ad.state == "fault" and heard(ad).tgt == (base + 5) & 0xFFFF
-    ad.usb(w.p.t, want, t0 + 30e-3)  # a state that ignores the host still hears it (the host's deaf check runs in every state)
+    ad.usb(
+        w.p.t, want, t0 + 30e-3
+    )  # a state that ignores the host still hears it (the host's deaf check runs in every state)
     go(w, 0.01)
     assert heard(ad).tgt == (base + 6) & 0xFFFF
 
@@ -91,7 +93,9 @@ def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_o
     assert abs(heard(ad).status.q[1] - settled) < 2.5e-5 * 3  # the boot's own origin: the turn count and the encoder
     moving = {0x92, 0xF3, 0xF5, 0xF7, 0x8C, 0x82, 0x83, 0x96, 0x95, 0x9D, 0x98, 0x4A, 0x01}
     assert isinstance(w.sent, list)  # a test's world keeps every entry (host/emu/record.py)
-    assert not [e for e in w.sent[n0:] if e[1] != LEGMAP[1] and e[2] in moving]  # no other drive was written to or moved
+    assert not [
+        e for e in w.sent[n0:] if e[1] != LEGMAP[1] and e[2] in moving
+    ]  # no other drive was written to or moved
     assert ad.power(w.p.t, 0)  # every angle known again
 
 

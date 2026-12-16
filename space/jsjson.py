@@ -77,7 +77,9 @@ def pretty(x, indent: int = 1, at: int = 0) -> str:
     if isinstance(x, Mapping):
         if not x:
             return "{}"
-        body = ",\n".join(f"{inner}{json.dumps(k, ensure_ascii=False)}: {pretty(v, indent, at + 1)}" for k, v in x.items())
+        body = ",\n".join(
+            f"{inner}{json.dumps(k, ensure_ascii=False)}: {pretty(v, indent, at + 1)}" for k, v in x.items()
+        )
         return "{\n" + body + "\n" + pad + "}"
     if isinstance(x, (list, tuple, np.ndarray)):
         x = x.tolist() if isinstance(x, np.ndarray) else x

@@ -20,7 +20,15 @@ def _stub(d: Path, name: str, body: str) -> None:
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
 
-def _run(tmp_path: Path, settle_answer: str, flasher_rc: int = 0, loaded: bool = True, power: str = "off", bootstrap_rc: int = 0, fault: str = "null"):
+def _run(
+    tmp_path: Path,
+    settle_answer: str,
+    flasher_rc: int = 0,
+    loaded: bool = True,
+    power: str = "off",
+    bootstrap_rc: int = 0,
+    fault: str = "null",
+):
     bindir, log = tmp_path / "bin", tmp_path / "calls.log"
     bindir.mkdir()
     # uv: `fw settle` answers what the test says (a non-zero exit with no words: no hub), `status` says the machine is up
@@ -47,7 +55,15 @@ def _run(tmp_path: Path, settle_answer: str, flasher_rc: int = 0, loaded: bool =
         "HOME": str(tmp_path),
         "SP2_STATE_DIR": str(tmp_path / "state"),
     }
-    p = subprocess.run(["sh", str(ROOT / "tools/fw-flash.sh"), "fw.bin"], capture_output=True, text=True, env=env, cwd=ROOT, timeout=60, check=False)
+    p = subprocess.run(
+        ["sh", str(ROOT / "tools/fw-flash.sh"), "fw.bin"],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=ROOT,
+        timeout=60,
+        check=False,
+    )
     return p, log.read_text().splitlines() if log.exists() else []
 
 
@@ -66,7 +82,11 @@ def test_drives_off_are_not_moved(tmp_path):
 
 def _kinds(calls: list[str]) -> list[str]:
     """The calls that matter, in order: the hub's stop, the flash, the hub's start."""
-    return [c.split()[1] if c.startswith("launchctl") else "flash" for c in calls if c.startswith("flash") or c.split()[1:2] in (["bootout"], ["bootstrap"])]
+    return [
+        c.split()[1] if c.startswith("launchctl") else "flash"
+        for c in calls
+        if c.startswith("flash") or c.split()[1:2] in (["bootout"], ["bootstrap"])
+    ]
 
 
 def test_no_live_hub_still_flashes_and_says_it_did_not_settle(tmp_path):
@@ -173,7 +193,9 @@ def test_no_keeper_and_a_lost_link_are_answers_not_errors():
 def test_booting_with_no_drive_on_is_not_released_and_no_encoder_read_says_so():
     """2026-12-14 REAL flash (#1116): the machine was booting with the drives unpowered (every angle NaN); `fw settle` asked for a release, which was Refused while the wait holds legs."""
     released = []
-    got = settle.settle(_live("booting", _Keeper(False), drives=("off",) * 6, q=[float("nan")] * 6), lambda: released.append(1))
+    got = settle.settle(
+        _live("booting", _Keeper(False), drives=("off",) * 6, q=[float("nan")] * 6), lambda: released.append(1)
+    )
     assert not released and not got["released"] and not got["settled"] and "no encoder read" in got["why"]
 
 

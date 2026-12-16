@@ -37,7 +37,16 @@ def plan(card: dict[str, Any], axis: str, delta: float, power: float = 0.8) -> l
             for variant, c in cells.items():
                 x = c["axes"].get(axis)
                 if x is None or x["lo"] is None or x["hi"] is None:
-                    rows.append({"ball": group, "source": source, "variant": variant, "n0": x["n"] if x else 0, "half_width": None, "per_arm": None})
+                    rows.append(
+                        {
+                            "ball": group,
+                            "source": source,
+                            "variant": variant,
+                            "n0": x["n"] if x else 0,
+                            "half_width": None,
+                            "per_arm": None,
+                        }
+                    )
                     continue
                 h = (x["hi"] - x["lo"]) / 2
                 rows.append(
@@ -56,13 +65,17 @@ def plan(card: dict[str, Any], axis: str, delta: float, power: float = 0.8) -> l
 def text(rows: list[dict[str, Any]], axis: str, delta: float, power: float) -> str:
     """The plan as lines: per cell, what the data shows and what `delta` needs; and the most any cell needs (the trials to run per arm)."""
     ax = BY_NAME[axis]
-    out: list[str] = [f"trials per arm to separate {delta:g} {ax.unit} on {axis} at {power:.0%} power (resolution {ax.floor:g}):"]
+    out: list[str] = [
+        f"trials per arm to separate {delta:g} {ax.unit} on {axis} at {power:.0%} power (resolution {ax.floor:g}):"
+    ]
     for r in rows:
         who = f"{r['ball']} · {r['source']} · {r['variant']}"
         if r["half_width"] is None:
             out.append(f"- {who}: {r['n0']} trials: too few for an interval, run at least 3 first")
         elif r["per_arm"] is None:
-            out.append(f"- {who}: {delta:g} is within the axis's resolution or its spread is not finite: cannot be told")
+            out.append(
+                f"- {who}: {delta:g} is within the axis's resolution or its spread is not finite: cannot be told"
+            )
         else:
             out.append(f"- {who}: {r['n0']} trials, half-width {r['half_width']:.3g} → {r['per_arm']} per arm")
     need = [r["per_arm"] for r in rows if r["per_arm"] is not None]

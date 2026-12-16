@@ -46,7 +46,11 @@ def test_a_small_margin_is_a_failed_probe_line():
 
 
 def test_the_board_in_view_check_is_its_own_line():
-    checks = [SimpleNamespace(name="board in view at both poses", value=1, limit="== 2", ok=False, warn=False, note="no board")]
+    checks = [
+        SimpleNamespace(
+            name="board in view at both poses", value=1, limit="== 2", ok=False, warn=False, note="no board"
+        )
+    ]
     lines = WM.compare(_values(range(6)), LEGMAP, checks)
     assert "board in view at both poses" in _failed(lines)
 
@@ -57,7 +61,14 @@ def test_no_analysed_legmap_is_one_failing_line():
 
 
 def _no_motion(*failing):
-    names = ["link up", "firmware hash", "CONFIG crc", "fault", "encoders still", "FDCAN1 (PD0 rx, PD1 tx, IDs 4–6) drives"]
+    names = [
+        "link up",
+        "firmware hash",
+        "CONFIG crc",
+        "fault",
+        "encoders still",
+        "FDCAN1 (PD0 rx, PD1 tx, IDs 4–6) drives",
+    ]
     names += [f"ID {i + 1} (leg {i})" for i in range(6)] + [f"ID {i + 1} (leg {i}) vs last rest" for i in range(6)]
     return [{"name": n, "ok": n not in failing, "warn": False, "value": "", "expect": "", "wire": ""} for n in names]
 
@@ -67,7 +78,11 @@ def test_a_swaps_failing_last_rest_lines_carry_over_and_the_move_proceeds():
     resolves those: it proceeds, and carries them as warnings."""
     blocking, carried = WM.gate(_no_motion("ID 4 (leg 3) vs last rest", "ID 5 (leg 4) vs last rest", "encoders still"))
     assert blocking == []
-    assert {x["name"].split(": ", 1)[1] for x in carried} == {"ID 4 (leg 3) vs last rest", "ID 5 (leg 4) vs last rest", "encoders still"}
+    assert {x["name"].split(": ", 1)[1] for x in carried} == {
+        "ID 4 (leg 3) vs last rest",
+        "ID 5 (leg 4) vs last rest",
+        "encoders still",
+    }
     assert all(x["ok"] and x["warn"] for x in carried)
 
 
@@ -85,7 +100,10 @@ def test_link_fault_crc_and_bus_lines_refuse():
 # ---- run() against a fake hub: every way out of the energized part releases, and the exit code says what happened ----
 
 
-OK_LINES = [{"name": n, "ok": True, "warn": False, "value": "", "expect": "", "wire": ""} for n in ("link up", "ID 1 (leg 0)", "ID 1 (leg 0) vs last rest")]
+OK_LINES = [
+    {"name": n, "ok": True, "warn": False, "value": "", "expect": "", "wire": ""}
+    for n in ("link up", "ID 1 (leg 0)", "ID 1 (leg 0) vs last rest")
+]
 
 
 ROUTINE_ID = "0123456789abcdef"  # (the id the fake hub gives a compiled routine; saved as `legmap-<its first 10>`)
@@ -101,13 +119,28 @@ class FakeHub(Client):
     verb the probe calls that the Client does not have fails here, and one the fake lacks is the Client's own (#441)."""
 
     def __init__(
-        self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=(), braking=(), state="off", enable_applied: bool | str = False
+        self,
+        wiring=None,
+        enable_raises=None,
+        release_raises=(),
+        ended="done",
+        after_off=(),
+        braking=(),
+        state="off",
+        enable_applied: bool | str = False,
     ):
         self.calls, self.state, self.pending, self.braking, self.moving, self.now = [], state, [], braking, [], False
         self.records: list[tuple[str, str, dict]] = []  # (name, script, params) of each `record`
-        self.enable_applied = enable_applied  # (a refused Enable the board took: its reply lost, the hub says "no reply")
+        self.enable_applied = (
+            enable_applied  # (a refused Enable the board took: its reply lost, the hub says "no reply")
+        )
         self.wiring = {"lines": OK_LINES} if wiring is None else wiring
-        self.enable_raises, self.release_raises, self.ended, self.after_off = enable_raises, list(release_raises), ended, [list(x) for x in after_off]
+        self.enable_raises, self.release_raises, self.ended, self.after_off = (
+            enable_raises,
+            list(release_raises),
+            ended,
+            [list(x) for x in after_off],
+        )
 
     def __call__(self, url, timeout=30.0, who=None):  # (stands for hc.Client)
         return self
@@ -170,7 +203,9 @@ class FakeHub(Client):
         if self.release_raises:
             err = self.release_raises.pop(0)
             if isinstance(err, Refused):
-                self.moving = [True]  # (the next frame may read moving after any refusal: the host's crank reads are not the firmware's)
+                self.moving = [
+                    True
+                ]  # (the next frame may read moving after any refusal: the host's crank reads are not the firmware's)
             raise err
         self.state = "released"
 
@@ -214,9 +249,13 @@ def test_a_clean_probe_passes_and_ends_released(monkeypatch, tmp_path):
     hub = FakeHub()
     lines, code = _run(monkeypatch, tmp_path, hub)
     assert code == WM.PASS and _off(hub) and hub.calls.count("release") == 1
-    assert hub.calls.index("stop") < hub.calls.index("release")  # (stopped first: a settling crank does not refuse the release)
+    assert hub.calls.index("stop") < hub.calls.index(
+        "release"
+    )  # (stopped first: a settling crank does not refuse the release)
     assert any(x["name"] == "released" and x["ok"] for x in lines)
-    assert [(script, p) for _, script, p in hub.records] == [("routine", {"routine": f"legmap-{ROUTINE_ID[:10]}"})]  # (the probe plays the saved routine)
+    assert [(script, p) for _, script, p in hub.records] == [
+        ("routine", {"routine": f"legmap-{ROUTINE_ID[:10]}"})
+    ]  # (the probe plays the saved routine)
 
 
 def test_the_release_waits_for_the_cranks_to_rest_after_the_stop(monkeypatch, tmp_path):
@@ -232,7 +271,9 @@ def test_a_probe_the_camera_does_not_explain_fails(monkeypatch, tmp_path):
     assert code == WM.FAIL and _failed(lines) == {"each command matches its leg's camera change (sigma)"}
 
 
-@pytest.mark.parametrize("err", [TimeoutError("enable did not take effect"), ConnectionError("link closed"), KeyboardInterrupt()])
+@pytest.mark.parametrize(
+    "err", [TimeoutError("enable did not take effect"), ConnectionError("link closed"), KeyboardInterrupt()]
+)
 def test_an_enable_that_raises_is_still_released_and_fails_the_run(monkeypatch, tmp_path, err):
     hub = FakeHub(enable_raises=err)
     lines, code = _run(monkeypatch, tmp_path, hub)
@@ -242,7 +283,9 @@ def test_an_enable_that_raises_is_still_released_and_fails_the_run(monkeypatch, 
 def test_an_enable_the_hub_refuses_is_a_refusal_and_needs_no_release(monkeypatch, tmp_path):
     hub = FakeHub(enable_raises=Refused("enable: not now", re="power"))
     lines, code = _run(monkeypatch, tmp_path, hub)
-    assert code == WM.REFUSED and _failed(lines) == {"enable"} and "release" not in hub.calls and "record" not in hub.calls
+    assert (
+        code == WM.REFUSED and _failed(lines) == {"enable"} and "release" not in hub.calls and "record" not in hub.calls
+    )
 
 
 def test_a_release_lost_on_the_link_is_asked_again(monkeypatch, tmp_path):
@@ -257,7 +300,9 @@ def test_a_release_lost_on_the_link_is_asked_again(monkeypatch, tmp_path):
 
 def test_a_release_the_hub_refuses_is_not_asked_again(monkeypatch, tmp_path):
     """A refusal may ask for a confirmation (a G474 flashed before #678, over legs with no crank angle); asking again would confirm it."""
-    hub = FakeHub(release_raises=[Refused("release: Stop and support it, then Release again within 10 s to confirm", re="power")])
+    hub = FakeHub(
+        release_raises=[Refused("release: Stop and support it, then Release again within 10 s to confirm", re="power")]
+    )
     lines, code = _run(monkeypatch, tmp_path, hub)
     assert code == WM.FAIL and _failed(lines) == {"released"} and hub.calls.count("release") == 1
     assert "Refused" in next(x["value"] for x in lines if x["name"] == "released")
@@ -276,7 +321,9 @@ def test_off_that_turns_to_fault_is_released_again_from_the_fault(monkeypatch, t
 def test_a_state_on_its_way_is_waited_out_before_the_release(monkeypatch, tmp_path):
     hub = FakeHub(ended="clearing")
     lines, code = _run(monkeypatch, tmp_path, hub)
-    assert code == WM.FAIL and _failed(lines) == {"probe ran to its end"} and hub.calls.count("release") == 1 and _off(hub)
+    assert (
+        code == WM.FAIL and _failed(lines) == {"probe ran to its end"} and hub.calls.count("release") == 1 and _off(hub)
+    )
 
 
 def test_an_enable_refused_for_no_reply_that_the_board_took_is_released_and_fails(monkeypatch, tmp_path):
@@ -344,7 +391,9 @@ def test_a_ctrl_c_in_the_pause_between_tries_is_one_failed_try(monkeypatch, tmp_
 
     hub = FakeHub(release_raises=[TimeoutError("no answer")])
     _, code = _run(monkeypatch, tmp_path, hub, sleep=sleep)
-    assert code == WM.PASS and hub.calls.count("release") == 2 and _off(hub) and pauses.count(1.0) == 2  # (a second between tries)
+    assert (
+        code == WM.PASS and hub.calls.count("release") == 2 and _off(hub) and pauses.count(1.0) == 2
+    )  # (a second between tries)
 
 
 @pytest.mark.parametrize("wiring", [{"ok": False}, {"lines": []}])

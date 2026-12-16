@@ -35,7 +35,11 @@ def test_the_range_is_where_the_kernels_step_settles_without_ringing():
         assert np.all(np.abs(np.imag(ev)) < 1e-9) and np.all((np.real(ev) >= -1e-12) & (np.real(ev) < 1)), h
     assert np.real(np.linalg.eigvals(_step_matrix(streamband.H_MAX + 0.02))).min() < 0
     edge = 2 * np.sqrt(2) - 2
-    assert np.abs(np.linalg.eigvals(_step_matrix(edge - 1e-3))).max() < 1 < np.abs(np.linalg.eigvals(_step_matrix(edge + 1e-3))).max()
+    assert (
+        np.abs(np.linalg.eigvals(_step_matrix(edge - 1e-3))).max()
+        < 1
+        < np.abs(np.linalg.eigvals(_step_matrix(edge + 1e-3))).max()
+    )
     assert streamband.OMEGA_MAX == streamband.H_MAX * HOST_HZ == 400.0
     assert OMEGA / HOST_HZ < streamband.H_MAX  # the default's tick is one step
 
@@ -48,7 +52,9 @@ def test_check_refuses_what_is_outside_the_range(bad):
 
 
 def _filter(omega: float, start=None) -> StreamFilter:
-    return StreamFilter(CrankBudget(1e6, 1e9), np.zeros(6) if start is None else start, omega=omega)  # a budget that never binds: the spring alone
+    return StreamFilter(
+        CrankBudget(1e6, 1e9), np.zeros(6) if start is None else start, omega=omega
+    )  # a budget that never binds: the spring alone
 
 
 def test_a_late_tick_at_the_top_bandwidth_is_substepped_and_never_rings():
@@ -76,10 +82,14 @@ def test_a_higher_bandwidth_reaches_a_held_target_sooner():
 
 
 def _platform(mode, rec=None):
-    session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 3.0), require_on=lambda *a, **k: None)
+    session = session_stub(
+        host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 3.0), require_on=lambda *a, **k: None
+    )
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
-    live = live_stub(recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0)
+    live = live_stub(
+        recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0
+    )
     live.stops = stops_for(live)
     return live, walked
 
@@ -93,7 +103,9 @@ def test_a_running_platform_stream_takes_omega_and_records_it_and_the_frame_says
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0], "ask": 3, "omega": 120})
     assert mode.filter.omega == 120.0 and walked == [[0.1, 0, 0, 0, 0, 0]]
     assert rec.arrivals[-1]["omega"] == 120.0 and mode.state(0.0)["omega"] == 120.0
-    streamverb.stream(live, 1, {"type": "stream", "target": [0.2, 0, 0, 0, 0, 0], "ask": 4})  # left out: the filter keeps its own
+    streamverb.stream(
+        live, 1, {"type": "stream", "target": [0.2, 0, 0, 0, 0, 0], "ask": 4}
+    )  # left out: the filter keeps its own
     assert mode.filter.omega == 120.0 and rec.arrivals[-1]["omega"] is None
 
 
@@ -115,16 +127,36 @@ def test_a_platform_stream_starts_on_the_omega_it_asked_for(monkeypatch):
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: _filter(OMEGA, start))
     seen = {}
     plant = SimpleNamespace(rig={})
-    session = session_stub(host=SimpleNamespace(mode=object(), setpoint=since), require_on=lambda *a, **k: None, ready=lambda: (plant, None))
-    session.runner.rate, session.runner.next = 800.0, 0.0  # (the stream's filter is sized on the runner's rate and starts at its next tick)
+    session = session_stub(
+        host=SimpleNamespace(mode=object(), setpoint=since),
+        require_on=lambda *a, **k: None,
+        ready=lambda: (plant, None),
+    )
+    session.runner.rate, session.runner.next = (
+        800.0,
+        0.0,
+    )  # (the stream's filter is sized on the runner's rate and starts at its next tick)
     wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: None, stream=lambda t: None)
-    live = live_stub(crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode))
+    live = live_stub(
+        crank=None,
+        session=session,
+        wall=wall,
+        admitted_epoch=lambda: 0,
+        drive=lambda page, mode, *a, **k: seen.update(mode=mode),
+    )
     streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0], "omega": 30})
     assert seen["mode"].filter.omega == 30.0
 
 
 def _crank_engine() -> Any:  # (the Engine's fields stream_target reads, no more)
-    return SimpleNamespace(ramp_deg=None, run_live=lambda: False, c_deg=np.zeros(6), zero_deg=np.zeros(6), stream_rad=None, installed=lambda epoch: None)
+    return SimpleNamespace(
+        ramp_deg=None,
+        run_live=lambda: False,
+        c_deg=np.zeros(6),
+        zero_deg=np.zeros(6),
+        stream_rad=None,
+        installed=lambda epoch: None,
+    )
 
 
 def test_the_crank_rigs_stream_takes_omega_and_refuses_one_out_of_range():

@@ -41,7 +41,9 @@ def sweep(repo: str) -> list[dict]:
             for n in range(start, start + BATCH)
         )
         proc = subprocess.run(
-            ["gh", "api", "graphql", "-f", f'query=query{{repository(owner:"{owner}",name:"{name}"){{{want}}}}}'], capture_output=True, text=True
+            ["gh", "api", "graphql", "-f", f'query=query{{repository(owner:"{owner}",name:"{name}"){{{want}}}}}'],
+            capture_output=True,
+            text=True,
         )
         if not proc.stdout.strip():
             sys.exit(f"debtreport: gh returned nothing: {proc.stderr[-500:]}")
@@ -78,10 +80,18 @@ def tally(issues: list[dict], since: datetime) -> tuple[Counter, Counter, int]:
 
 def net_lines(ref: str, since: datetime) -> dict[str, tuple[int, int]]:
     """-> {top folder: (added, deleted)} of code files between the newest commit before `since` and ref."""
-    base = subprocess.run(["git", "rev-list", "-1", f"--before={since.isoformat()}", ref], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    base = subprocess.run(
+        ["git", "rev-list", "-1", f"--before={since.isoformat()}", ref],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
     if not base:
         sys.exit(f"debtreport: {ref} has no commit older than {since:%Y-%m-%d %H:%M}")
-    numstat = subprocess.run(["git", "diff", "--numstat", base, ref], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    numstat = subprocess.run(
+        ["git", "diff", "--numstat", base, ref], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
     zones: dict[str, list[int]] = {}
     for line in numstat.splitlines():
         add, dele, path = line.split("\t", 2)
@@ -94,7 +104,10 @@ def net_lines(ref: str, since: datetime) -> dict[str, tuple[int, int]]:
 
 
 def render(hours: int, opened: Counter, closed: Counter, open_now: int, lines: dict[str, tuple[int, int]]) -> str:
-    out = [f"Debt report, last {hours} h: issues opened {sum(opened.values())}, closed {sum(closed.values())}, open now {open_now}", ""]
+    out = [
+        f"Debt report, last {hours} h: issues opened {sum(opened.values())}, closed {sum(closed.values())}, open now {open_now}",
+        "",
+    ]
     by_area: dict[str, list[int]] = {}
     for kind, counter in ((0, opened), (1, closed)):
         for (area, _), n in counter.items():

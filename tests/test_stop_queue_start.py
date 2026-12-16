@@ -42,7 +42,9 @@ def test_the_queue_serves_the_next_stop_after_a_failed_start():
 
 def test_a_failed_start_gives_the_admission_its_token_back():
     applied: list[dict] = []
-    adm = StopAdmission(trim=cast(Any, _NoTrim()), run=lambda m: applied.append(m), answer=lambda p, m, why: None, start=_failing_start)
+    adm = StopAdmission(
+        trim=cast(Any, _NoTrim()), run=lambda m: applied.append(m), answer=lambda p, m, why: None, start=_failing_start
+    )
     adm.take_token()  # the Stop's token, taken with its epoch bump at admission (StopAdmission.admit)
     adm.submit_stop("stop", 1, {"type": "power", "action": "stop"})
     assert len(applied) == 1, "the Stop's state was not applied"

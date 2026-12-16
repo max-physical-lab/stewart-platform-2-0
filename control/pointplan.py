@@ -43,14 +43,21 @@ def plan(pos, vel, acc, target, a_max: float, j_max: float, v_max: float) -> Poi
     share = np.full(2, 1 / math.sqrt(2)) if n < 1e-9 else np.abs(d) / n
     share = np.maximum(share, _FLOOR)
     inp = InputParameter(2)
-    inp.current_position, inp.current_velocity, inp.current_acceleration = list(pos), list(np.asarray(vel, float)), list(np.asarray(acc, float))
+    inp.current_position, inp.current_velocity, inp.current_acceleration = (
+        list(pos),
+        list(np.asarray(vel, float)),
+        list(np.asarray(acc, float)),
+    )
     inp.target_position, inp.target_velocity, inp.target_acceleration = list(target), [0.0, 0.0], [0.0, 0.0]
     inp.max_velocity, inp.max_acceleration, inp.max_jerk = list(v_max * share), list(a_max * share), list(j_max * share)
     inp.synchronization = Synchronization.Phase
     traj = Trajectory(2)
     try:
         ok = Ruckig(2).calculate(inp, traj) in (Result.Working, Result.Finished)
-    except (RuckigError, ValueError):  # no way found (ValueError: a code the binding's Result does not name, -101 ErrorTrajectoryDuration)
+    except (
+        RuckigError,
+        ValueError,
+    ):  # no way found (ValueError: a code the binding's Result does not name, -101 ErrorTrajectoryDuration)
         ok = False
     if not ok:
         return None

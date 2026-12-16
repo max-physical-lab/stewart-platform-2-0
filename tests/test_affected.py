@@ -144,7 +144,10 @@ def test_a_rebuilt_product_is_changed_until_a_passing_run_stamps_it(repo):
     assert pick(repo) == ["test_data.py"]
     affected.stamp()
     assert pick(repo) == []
-    assert "?? .pytest_cache" not in subprocess.run(["git", "status", "--short"], cwd=repo, capture_output=True, text=True).stdout  # the stamp is not a change
+    assert (
+        "?? .pytest_cache"
+        not in subprocess.run(["git", "status", "--short"], cwd=repo, capture_output=True, text=True).stdout
+    )  # the stamp is not a change
 
 
 def test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones_importing_its_users(repo):
@@ -157,7 +160,11 @@ def test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones
 
 def test_a_change_to_hwc_alone_selects_the_tests_that_import_it_or_run_web_code(repo):
     (repo / "uv.lock").write_text((repo / "uv.lock").read_text().replace("#aaa", "#bbb"))
-    assert pick(repo) == ["test_hwc.py", "test_js.py", "test_viewer.py"]  # test_js runs a node script that imports the web lib module under web/
+    assert pick(repo) == [
+        "test_hwc.py",
+        "test_js.py",
+        "test_viewer.py",
+    ]  # test_js runs a node script that imports the web lib module under web/
 
 
 def test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test(repo, monkeypatch):
@@ -188,7 +195,9 @@ def test_the_c_unit_tests_run_when_the_g474_firmware_changes(repo):
 
 def run_c_units(*args: str) -> int:
     """The CLI's exit code, from the real checkout's history (fixed commits: c5c74051 changed firmware/g474)."""
-    return subprocess.run([sys.executable, "-m", "source.affected", "--c-units", *args], cwd=affected.ROOT, capture_output=True, text=True).returncode
+    return subprocess.run(
+        [sys.executable, "-m", "source.affected", "--c-units", *args], cwd=affected.ROOT, capture_output=True, text=True
+    ).returncode
 
 
 def test_c_units_cli_exit_codes_are_selected_not_selected_and_error() -> None:
@@ -201,7 +210,9 @@ def test_c_units_cli_exit_codes_are_selected_not_selected_and_error() -> None:
 
 def run_heavy(*args: str) -> int:
     """The CLI's exit code for `--heavy` on these test files (paths from the checkout's root)."""
-    return subprocess.run([sys.executable, "-m", "source.affected", "--heavy", *args], cwd=affected.ROOT, capture_output=True, text=True).returncode
+    return subprocess.run(
+        [sys.executable, "-m", "source.affected", "--heavy", *args], cwd=affected.ROOT, capture_output=True, text=True
+    ).returncode
 
 
 def test_heavy_cli_exit_codes_are_heavy_light_and_error() -> None:
@@ -218,7 +229,12 @@ def test_a_web_control_change_selects_a_test_that_declares_it(repo):
     (repo / "web/control/panels").mkdir(parents=True)
     (repo / "web/control/panels/camera.js").write_text("export const c = 1;\n")
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "scan"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "scan"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
     (repo / "web/control/panels/camera.js").write_text("export const c = 2;\n")
     assert pick(repo) == ["test_page_contract.py"]
 

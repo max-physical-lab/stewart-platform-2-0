@@ -56,7 +56,9 @@ def _template_repo() -> Path:
     (tmpl / "plant" / "visual.py").write_text("")  # lets tools/lane.sh size lanes identically to the real checkout
 
     def git(*args: str) -> None:
-        subprocess.run(["git", "-C", str(tmpl), *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["git", "-C", str(tmpl), *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
 
     git("init", "-q", "-b", "main")
     git("config", "user.name", "sp2-test")
@@ -89,7 +91,9 @@ class Sandbox:
             SP2_FELIX_HEARTBEAT_S="100000",
             SP2_ATTACH_GIVEUP_S="20",
             TMPDIR=str(tmp / "tmp"),
-            SP2_RUN_MARKER=str(tmp / "tmp" / "sp2-run-"),  # (its own run worktrees: a parallel sandbox's sweep never reaches them, #602)
+            SP2_RUN_MARKER=str(
+                tmp / "tmp" / "sp2-run-"
+            ),  # (its own run worktrees: a parallel sandbox's sweep never reaches them, #602)
             HOME=str(self.home),
             PATH=f"{self.bin}:{os.environ['PATH']}",
             FAKE_VENV=str(tmp / "venv"),
@@ -131,7 +135,12 @@ def until(pred, t: float = 60.0) -> None:
 
 def start_client(s: Sandbox, cmd: str) -> tuple[subprocess.Popen, Out]:
     p = subprocess.Popen(
-        ["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", cmd], cwd=s.client, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True
+        ["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", cmd],
+        cwd=s.client,
+        env=s.env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
     )
     return p, Out(p)
 
@@ -153,7 +162,9 @@ def test_the_clients_origin_main_goes_with_the_run_and_is_never_wound_back(tmp_p
 
     def git(where: Path, *args: str) -> str:
         me = ["-c", "user.name=sp2-test", "-c", "user.email=sp2-test@local"]
-        return subprocess.run(["git", "-C", str(where), *me, *args], check=True, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-C", str(where), *me, *args], check=True, capture_output=True, text=True
+        ).stdout.strip()
 
     git(s.repo, "remote", "set-url", "origin", str(tmp_path / "nowhere"))
     older = git(s.client, "rev-parse", "HEAD")
@@ -161,7 +172,12 @@ def test_the_clients_origin_main_goes_with_the_run_and_is_never_wound_back(tmp_p
     for mine in (later, older):  # a newer one is brought; an older one does not take it back
         git(s.client, "update-ref", "refs/remotes/origin/main", mine)
         r = subprocess.run(
-            ["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", "git rev-parse origin/main"], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=240
+            ["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", "git rev-parse origin/main"],
+            cwd=s.client,
+            env=s.env,
+            capture_output=True,
+            text=True,
+            timeout=240,
         )
         said = [x for x in r.stderr.splitlines() if "origin/main" in x]
         assert r.returncode == 0 and later in r.stdout, (r.stdout, said)
@@ -181,7 +197,9 @@ def test_the_job_outlives_its_client_and_attach_returns_the_rest_once(tmp_path):
     log = (rec / "log").read_bytes()
     assert log.count(b"tick 30\n") == 1
     gc = subprocess.run(["sh", str(FELIX_GC), "-n"], cwd=s.client, env=s.env, capture_output=True, text=True)
-    assert "busy (job running or outputs not collected)" in gc.stdout, gc.stdout + gc.stderr  # finished, not collected: kept
+    assert "busy (job running or outputs not collected)" in gc.stdout, (
+        gc.stdout + gc.stderr
+    )  # finished, not collected: kept
     jobs = subprocess.run(["sh", str(FELIX_RUN), "--jobs"], cwd=s.client, env=s.env, capture_output=True, text=True)
     assert f"{rec.name}  done 0  " in jobs.stdout, jobs.stdout
     a = subprocess.run(["sh", str(FELIX_RUN), "--attach", rec.name], cwd=s.client, env=s.env, capture_output=True)
@@ -240,9 +258,14 @@ def test_a_follow_pass_starts_only_wc_and_sleep(tmp_path):
     env = {**os.environ, "HOME": str(home)}
     job = ["sh", str(ROOT / "tools" / "felix-job.sh")]
     subprocess.run(
-        [*job, "start", "fo-1", "/nonexistent", "deadbeef", "deadbee", "1", "", "sleep 4", "sleep 4", "", ""], check=True, env=env, capture_output=True
+        [*job, "start", "fo-1", "/nonexistent", "deadbeef", "deadbee", "1", "", "sleep 4", "sleep 4", "", ""],
+        check=True,
+        env=env,
+        capture_output=True,
     )
-    followed = subprocess.run([*job, "follow", "fo-1", "0"], env=env | {"PATH": f"{shims}:{env['PATH']}"}, capture_output=True, timeout=30)
+    followed = subprocess.run(
+        [*job, "follow", "fo-1", "0"], env=env | {"PATH": f"{shims}:{env['PATH']}"}, capture_output=True, timeout=30
+    )
     assert followed.returncode == 0
     said = calls.read_text().split()
     passes = said.count("sleep")
@@ -257,13 +280,33 @@ def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path
     cmd = 'cd x\nmake\tall "quoted" back\\slash'
     env = {**os.environ, "HOME": str(home)}
     subprocess.run(
-        ["sh", str(ROOT / "tools" / "felix-job.sh"), "start", "rr-1", "/nonexistent", "deadbeef", "deadbee", "1", "", cmd, "true", "", ""],
+        [
+            "sh",
+            str(ROOT / "tools" / "felix-job.sh"),
+            "start",
+            "rr-1",
+            "/nonexistent",
+            "deadbeef",
+            "deadbee",
+            "1",
+            "",
+            cmd,
+            "true",
+            "",
+            "",
+        ],
         check=True,
         env=env,
         capture_output=True,
         text=True,
     )
-    meta = subprocess.run(["sh", str(ROOT / "tools" / "felix-job.sh"), "meta", "rr-1"], check=True, env=env, capture_output=True, text=True).stdout
+    meta = subprocess.run(
+        ["sh", str(ROOT / "tools" / "felix-job.sh"), "meta", "rr-1"],
+        check=True,
+        env=env,
+        capture_output=True,
+        text=True,
+    ).stdout
     assert json.loads(meta)["cmd"] == cmd
 
 
@@ -272,7 +315,12 @@ def test_a_run_links_the_node_modules_keyed_by_its_package_lock_not_felix_mains(
     s = Sandbox(tmp_path)
     (tmp_path / "node" / "node_modules").mkdir(parents=True)
     r = subprocess.run(
-        ["sh", str(FELIX_RUN), "1", "HEAD", "echo link=$(readlink node_modules)"], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=120
+        ["sh", str(FELIX_RUN), "1", "HEAD", "echo link=$(readlink node_modules)"],
+        cwd=s.client,
+        env=s.env,
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     assert r.returncode == 0, r.stderr
     assert f"link={tmp_path / 'node' / 'node_modules'}" in r.stdout
@@ -284,7 +332,11 @@ def test_shipped_assets_send_only_what_differs_from_felix_mains_into_a_copy_of_t
     (s.bin / "uv").write_text("#!/bin/sh\nexit 1\n")  # no asset signature on either side: the run ships
     (s.bin / "uv").chmod(0o755)
     for top, record in ((s.repo, "main"), (s.client, "here")):
-        for name, text in (("web/assets/same.bin", "same"), ("web/assets/delivery.json", record), ("cad/out/part.step", "step")):
+        for name, text in (
+            ("web/assets/same.bin", "same"),
+            ("web/assets/delivery.json", record),
+            ("cad/out/part.step", "step"),
+        ):
             (top / name).parent.mkdir(parents=True, exist_ok=True)
             (top / name).write_text(text + "\n")
     (s.repo / "web" / "assets" / "only-main.json").write_text("x\n")
@@ -300,8 +352,13 @@ def test_shipped_assets_send_only_what_differs_from_felix_mains_into_a_copy_of_t
     )
     assert r.returncode == 0, r.stderr
     assert "shipped 2 file(s) that differ" in r.stderr, r.stderr
-    assert "cad/out/part.step\nweb/assets/delivery.json\nweb/assets/only here.json\nweb/assets/same.bin\nhere\nnew\n" in r.stdout, r.stdout
-    assert (s.repo / "web" / "assets" / "same.bin").read_text() == "same\n"  # the job wrote its own copy, not felix main's
+    assert (
+        "cad/out/part.step\nweb/assets/delivery.json\nweb/assets/only here.json\nweb/assets/same.bin\nhere\nnew\n"
+        in r.stdout
+    ), r.stdout
+    assert (
+        s.repo / "web" / "assets" / "same.bin"
+    ).read_text() == "same\n"  # the job wrote its own copy, not felix main's
 
 
 def gone(pidfile: Path) -> bool:
@@ -328,11 +385,16 @@ def test_a_cut_git_transfer_takes_everything_it_started(tmp_path, form):
             script = f"CUT={shlex.quote(cut[1])}\npush_cap={seconds}\n{within[0]}\nout=$(within {command} 2>&1)"
         else:  # felix-run sends it as text: `ssh_ <mac> "... $capped git fetch ..."`
             script = f"out=$(perl -e {shlex.quote(cut[1])} {seconds} {command} 2>&1)"
-        env = os.environ | {"GIT_SSH_COMMAND": f"echo $$ > {tmp_path}/ssh.pid; exec sleep 30; :", "GIT_SSH_VARIANT": "ssh"}
+        env = os.environ | {
+            "GIT_SSH_COMMAND": f"echo $$ > {tmp_path}/ssh.pid; exec sleep 30; :",
+            "GIT_SSH_VARIANT": "ssh",
+        }
         return subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True, timeout=20)
 
     assert run(1, f"git -C {tmp_path} fetch -q ssh://h/x main").returncode == 124 and gone(tmp_path / "ssh.pid")
-    r = run(10, f"sh -c 'sleep 30 & echo $! > {tmp_path}/left.pid; exit 3'")  # the parent ends first: what it left goes with it
+    r = run(
+        10, f"sh -c 'sleep 30 & echo $! > {tmp_path}/left.pid; exit 3'"
+    )  # the parent ends first: what it left goes with it
     assert r.returncode == 3 and gone(tmp_path / "left.pid")
 
 
@@ -340,10 +402,19 @@ def test_a_send_says_where_its_time_went_in_one_line_of_named_steps(tmp_path):
     """The `send steps (s):` line (jobdesk keeps it in its ledger): once per launched job, every step named in order with its seconds."""
     s = Sandbox(tmp_path)
     (tmp_path / "node" / "node_modules").mkdir(parents=True)
-    r = subprocess.run(["sh", str(FELIX_RUN), "1", "HEAD", "true"], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=120)
+    r = subprocess.run(
+        ["sh", str(FELIX_RUN), "1", "HEAD", "true"],
+        cwd=s.client,
+        env=s.env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     assert r.returncode == 0, r.stderr
     lines = [x for x in r.stderr.splitlines() if x.startswith("felix-run: send steps (s):")]
     assert len(lines) == 1, r.stderr
     names = [kv.split("=")[0] for kv in lines[0].split(":", 2)[2].split()]
-    assert names == ["hold", "main", "sweep", "push", "worktree", "main_push", "products", "venv", "node", "start"], lines[0]
+    assert names == ["hold", "main", "sweep", "push", "worktree", "main_push", "products", "venv", "node", "start"], (
+        lines[0]
+    )
     assert all(re.fullmatch(r"\d+\.\d", kv.split("=")[1]) for kv in lines[0].split(":", 2)[2].split()), lines[0]

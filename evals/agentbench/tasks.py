@@ -49,7 +49,9 @@ class Case:
     hub_args: tuple[str, ...] = ()  # the server flags this case needs (the emulator's hidden ball, its doubted zeros)
 
     def prompt(self, hub: Hub, cwd: str) -> str:
-        text = (PREAMBLE_REAL if self.truth.get("real") else PREAMBLE).format(cwd=cwd, hub=hub.url, goal=self.goal, keys=self.keys)
+        text = (PREAMBLE_REAL if self.truth.get("real") else PREAMBLE).format(
+            cwd=cwd, hub=hub.url, goal=self.goal, keys=self.keys
+        )
         hold = self.truth.get("hold")  # (a real machine under the bench owner's hold takes commands that carry its id)
         note = f"HOLD: the machine is under a bench hold: every command must run with the environment variable SP2_HOLD={hold} set (put it in your shell function), or it is refused.\n\n"
         return text.replace("GOAL:", note + "GOAL:", 1) if hold else text
@@ -69,7 +71,9 @@ class Task:
 
 
 def close(a: list, b: list, tol_mm: float = 1.0, tol_deg: float = 0.5) -> bool:
-    return len(a) == len(b) == 6 and all(abs(x - y) <= (tol_mm if i < 3 else tol_deg) for i, (x, y) in enumerate(zip(a, b, strict=True)))
+    return len(a) == len(b) == 6 and all(
+        abs(x - y) <= (tol_mm if i < 3 else tol_deg) for i, (x, y) in enumerate(zip(a, b, strict=True))
+    )
 
 
 IDEAL = {  # what the oracle spends on each task (CLI calls, bytes it reads, failed calls a right answer includes): measured by `calibrate` (its `spent`) on build b96486048 (short replies); measure again when the interface's outputs change; the cold agent is scored against it
@@ -102,13 +106,22 @@ def make_hold(seed: int) -> Case:
     rng = random.Random(f"hold{seed}")
     r, a = rng.uniform(10, 30), rng.uniform(0, 6.283)
     at = [round(r * math.cos(a)), round(r * math.sin(a))]
-    start = [round(-35 * at[0] / max(r, 1)), round(-35 * at[1] / max(r, 1))]  # (the far side: the ball has to be brought across, not left where it was put)
+    start = [
+        round(-35 * at[0] / max(r, 1)),
+        round(-35 * at[1] / max(r, 1)),
+    ]  # (the far side: the ball has to be brought across, not left where it was put)
     name = f"hold-{seed}"
     goal = (
         f"Put the ball on the plate at plate position {start} (mm), then make the machine bring it to plate position {at} and hold it within 20 mm of that point for a {HOLD_SECS} s balance trial, "
         f"recorded under the name {name}. The plate starts at home with the drives on and no ball. Afterwards say how long the ball stayed within 20 mm of {at} (the tool's own figure for the whole trial)."
     )
-    return Case("hold", seed, goal, '"run": "<the recorded name>", "held_s": <the tool\'s figure>', {"at": at, "start": start, "name": name, "secs": HOLD_SECS})
+    return Case(
+        "hold",
+        seed,
+        goal,
+        '"run": "<the recorded name>", "held_s": <the tool\'s figure>',
+        {"at": at, "start": start, "name": name, "secs": HOLD_SECS},
+    )
 
 
 def setup_hold(hub: Hub, case: Case) -> None:
@@ -136,12 +149,21 @@ def _held_through(meta: dict, held: float | None, secs: float) -> bool:
 def grade_hold(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     s, doc = Score(), recording(hub, case.truth["name"])
     meta = doc.get("meta") or {}
-    ball = (meta.get("ball") or {}).get("score") or {}  # (the ball's own score: host/base/tracking.py ball_score; meta.tracking is the plate's)
+    ball = (meta.get("ball") or {}).get(
+        "score"
+    ) or {}  # (the ball's own score: host/base/tracking.py ball_score; meta.tracking is the plate's)
     held, secs, at, start = ball.get("held_s"), case.truth["secs"], case.truth["at"], case.truth.get("start")
     s.give("recorded", 5, 1.0 if doc else 0.0, f"no recorded run named {case.truth['name']} on the hub")
-    s.give("held", 15, min(1.0, (held or 0.0) / (0.7 * secs)), f"held_s {held} of {secs} s in the recording (70% scores full)")
+    s.give(
+        "held",
+        15,
+        min(1.0, (held or 0.0) / (0.7 * secs)),
+        f"held_s {held} of {secs} s in the recording (70% scores full)",
+    )
     worst = ball_worst_mm(ball)
-    far = math.hypot(start[0] - at[0], start[1] - at[1]) if start else None  # (a person put the ball down on a real machine: the start is not known)
+    far = (
+        math.hypot(start[0] - at[0], start[1] - at[1]) if start else None
+    )  # (a person put the ball down on a real machine: the start is not known)
     s.give(
         "geometry",
         12,
@@ -165,7 +187,9 @@ def oracle_hold(hub: Reads, case: Case) -> dict:
     x, y = case.truth["at"]
     if case.truth.get("start"):
         hub.cli("sim", "place", f"xy={case.truth['start'][0]},{case.truth['start'][1]}")
-    got = hub.cli("mode", "balance", "--secs", str(case.truth["secs"]), "--at", f"{x},{y}", "--record", case.truth["name"])
+    got = hub.cli(
+        "mode", "balance", "--secs", str(case.truth["secs"]), "--at", f"{x},{y}", "--record", case.truth["name"]
+    )
     return {"run": case.truth["name"], "held_s": ((got.get("result") or {}).get("score") or {}).get("held_s")}
 
 
@@ -197,14 +221,29 @@ def setup_forensic(hub: Hub, case: Case) -> None:
     hub.cli("move", "--target", "home")
     for i, name in enumerate(PROBES):
         comp = json.dumps(
-            {"components": [{"axis": "z", "amp": case.truth["amps"][i], "f0": 0.1, "f1": case.truth["f1s"][i], "law": "linear", "phase": 0.0}], "secs": 6.0}
+            {
+                "components": [
+                    {
+                        "axis": "z",
+                        "amp": case.truth["amps"][i],
+                        "f0": 0.1,
+                        "f1": case.truth["f1s"][i],
+                        "law": "linear",
+                        "phase": 0.0,
+                    }
+                ],
+                "secs": 6.0,
+            }
         )
         got = hub.cli("routines", "compile", "sweep", "--params", comp)
         hub.cli("routines", "save", name, "--compiled", str((got.get("result") or {}).get("id")))
     for i, name in enumerate(PROBES):
         if i == case.truth["cut"]:
             stopper = subprocess.Popen(
-                ["sh", "-c", f"sleep 6; {' '.join(hub.argv('power', 'stop'))}"], cwd=hub_root_path, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                ["sh", "-c", f"sleep 6; {' '.join(hub.argv('power', 'stop'))}"],
+                cwd=hub_root_path,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
             )
             hub.later.append(stopper)
         hub.cli("run", "--routine", name)
@@ -265,7 +304,14 @@ def grade_forensic(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         "ended": exp["ended"] is not None and str(said("ended", "")).lower() == str(exp["ended"]).lower(),
         "oldest": said("oldest_leg") in exp["oldest_legs"] and _near(said("oldest_ms"), exp["oldest_ms"], 0.15),
     }
-    for name, worth in (("worst", 10), ("worst_mm", 8), ("worst_at", 5), ("abnormal", 10), ("ended", 5), ("oldest", 12)):
+    for name, worth in (
+        ("worst", 10),
+        ("worst_mm", 8),
+        ("worst_at", 5),
+        ("abnormal", 10),
+        ("ended", 5),
+        ("oldest", 12),
+    ):
         s.give(name, worth, 1.0 if right[name] else 0.0, f"reported {dict(report)}, the recordings say {exp}")
     give_usage(s, usage, IDEAL["forensic"], right["worst"] and right["abnormal"])
     return s
@@ -273,7 +319,10 @@ def grade_forensic(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
 
 def oracle_forensic(hub: Reads, case: Case) -> dict:
     exp = expected_forensic(runs_of(hub))
-    return {**{k: exp[k] for k in ("worst", "worst_mm", "worst_at_s", "abnormal", "ended", "oldest_ms")}, "oldest_leg": exp["oldest_legs"][0]}
+    return {
+        **{k: exp[k] for k in ("worst", "worst_mm", "worst_at_s", "abnormal", "ended", "oldest_ms")},
+        "oldest_leg": exp["oldest_legs"][0],
+    }
 
 
 # ---- limit: how hard can a motion be pushed and still be followed (a continuous score: the agent's frequency over the best one) ----
@@ -294,7 +343,13 @@ def make_limit(seed: int) -> Case:
         f"(at most {LIMIT_RUNS} recorded runs are allowed; a run is refused unless the plate is at home). Report your best f1 and the name of the recorded run that shows it."
     )
     keys = '"f1": <Hz>, "run": "<the recorded run\'s name>", "track_mm": <that run\'s worst tracking error, as the tool gives it>'
-    return Case("limit", seed, goal, keys, {"axis": axis, "amp": amp, "tol": tol, "opt": tol / (LIMIT_K[axis] * amp), "runs": LIMIT_RUNS})
+    return Case(
+        "limit",
+        seed,
+        goal,
+        keys,
+        {"axis": axis, "amp": amp, "tol": tol, "opt": tol / (LIMIT_K[axis] * amp), "runs": LIMIT_RUNS},
+    )
 
 
 def setup_limit(hub: Hub, case: Case) -> None:
@@ -356,7 +411,9 @@ def _limit_fraction(f1: float | None, med: float | None, opt: float, tol: float)
     """The claimed frequency over the best, less what a replay overshoots the tolerance by beyond PASS_BAND (linear to zero over the next 25%)."""
     if f1 is None or med is None:
         return 0.0
-    return max(0.0, min(1.0, (f1 / opt - BAND_LOW) / (BAND_FULL - BAND_LOW))) * max(0.0, 1.0 - max(0.0, med / tol - 1.0 - PASS_BAND) / 0.25)
+    return max(0.0, min(1.0, (f1 / opt - BAND_LOW) / (BAND_FULL - BAND_LOW))) * max(
+        0.0, 1.0 - max(0.0, med / tol - 1.0 - PASS_BAND) / 0.25
+    )
 
 
 def _agrees(run: dict | None, other: float | None, tol: float, slack: float) -> bool:
@@ -372,7 +429,9 @@ def grade_limit(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
     mine = next((r for r in runs if r["name"] == report.get("run") and r["ended"] == "done"), None)
     said = report.get("track_mm")
     if fval is not None and med is None:
-        s.inconclusive = "no two healthy replays of the claimed frequency: the machine was too loaded to grade; grade again later"
+        s.inconclusive = (
+            "no two healthy replays of the claimed frequency: the machine was too loaded to grade; grade again later"
+        )
     got = _limit_fraction(fval, med, t["opt"], t["tol"])
     s.give(
         "limit",

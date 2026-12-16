@@ -23,9 +23,15 @@ def _verdict(src: str, name: str) -> tuple[bool, bool]:
         # a same-module helper's primitive is the caller's write (closure over callees)
         ("def w():\n    helper()\ndef helper():\n    save_zero()\n", (True, False)),
         # the guard reached through a helper the caller hands its epoch to
-        ("def w(epoch):\n    g(epoch)\ndef g(epoch):\n    stops.commit(epoch, self_lock, lambda: 0)\n    save_zero()\n", (True, True)),
+        (
+            "def w(epoch):\n    g(epoch)\ndef g(epoch):\n    stops.commit(epoch, self_lock, lambda: 0)\n    save_zero()\n",
+            (True, True),
+        ),
         # a caller that passes no epoch is not guarded by its callee's commit
-        ("def w(epoch):\n    g()\ndef g(epoch):\n    stops.commit(epoch, self_lock, lambda: 0)\n    save_zero()\n", (True, False)),
+        (
+            "def w(epoch):\n    g()\ndef g(epoch):\n    stops.commit(epoch, self_lock, lambda: 0)\n    save_zero()\n",
+            (True, False),
+        ),
         # an injected writer called through an attribute (Engine.persist_zero, #214) is a write
         ("def w(eng):\n    eng.persist_zero(eng, [0], [0.0])\n", (True, False)),
         # a store held on an attribute (self._cs) is a store receiver (#214)

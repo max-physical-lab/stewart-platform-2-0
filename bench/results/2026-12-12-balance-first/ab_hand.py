@@ -33,7 +33,11 @@ def main() -> None:
     t0 = float(run.frame_truth_t[keep][0])
     times, sent = run.tick_t, run.setpoint
     frames = sorted(
-        (Frame(float(run.frame_truth_t[i]), float(run.frame_t[i]), np.asarray(run.frame_px[i][0]), np.zeros(3)) for i in keep if run.frame_px[i] is not None),
+        (
+            Frame(float(run.frame_truth_t[i]), float(run.frame_t[i]), np.asarray(run.frame_px[i][0]), np.zeros(3))
+            for i in keep
+            if run.frame_px[i] is not None
+        ),
         key=lambda f: f.ready,
     )
 
@@ -45,12 +49,20 @@ def main() -> None:
             return pose_rotation(*pose[3:]), center + pose[:3]
 
     host = Host()
-    on_hand = [f for f in frames if 6.55 <= f.t - t0 <= 6.72 and f.px is not None and cam.backproject(f.px, *host.belief(f.t), radius)[0] < -40]
+    on_hand = [
+        f
+        for f in frames
+        if 6.55 <= f.t - t0 <= 6.72 and f.px is not None and cam.backproject(f.px, *host.belief(f.t), radius)[0] < -40
+    ]
 
     def replay(dropped: list[Frame]) -> np.ndarray:
         pivot = np.array([0.0, 0.0, cam.plate_top + (1 + ball.k) * radius])
-        law = Balancer(ball.k, pivot, 12.0, ControlSpec(), lag=ball_lag("tennis"))  # (12.0: the tilt cap these runs had, ControlSpec.tilt_max then)
-        mode = Balance(law, ball.k, radius, cam, lag=law.lag, log=False)  # (this calibration has no measured camera noise: the default filter, as on the run)
+        law = Balancer(
+            ball.k, pivot, 12.0, ControlSpec(), lag=ball_lag("tennis")
+        )  # (12.0: the tilt cap these runs had, ControlSpec.tilt_max then)
+        mode = Balance(
+            law, ball.k, radius, cam, lag=law.lag, log=False
+        )  # (this calibration has no measured camera noise: the default filter, as on the run)
         skip, out, j = {id(f) for f in dropped}, np.zeros((len(times), 6)), 0
         for i in range(1, len(times)):
             host.setpoint = sent[i - 1]
@@ -65,7 +77,9 @@ def main() -> None:
     rel = times - t0
     before = (rel >= 2.5) & (rel < 6.5)
     print(f"detections on the hand: {len(on_hand)} ({on_hand[0].t - t0:.3f}..{on_hand[-1].t - t0:.3f} s)")
-    print(f"replayed minus recorded command, 2.5..6.5 s: rms {np.sqrt(((with_hand - sent)[before, 3:5] ** 2).mean()):.3f} deg")
+    print(
+        f"replayed minus recorded command, 2.5..6.5 s: rms {np.sqrt(((with_hand - sent)[before, 3:5] ** 2).mean()):.3f} deg"
+    )
     print("    t  pitch (deg): recorded  with the hand  without")
     for when in (6.55, 6.65, 6.75, 6.85, 6.95, 7.05, 7.15, 7.25, 7.35):
         i = int(np.searchsorted(rel, when))

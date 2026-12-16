@@ -64,7 +64,9 @@ class Machine(MachineStub):
         self.state, self.q, self.calls, self.msg = state, np.zeros(6) if q is None else q, [], None
         self.calib: calmodel.Calib | None = None
         self.expect, self.cfg_sent = 0, 0.0
-        self.zeros_unverified: str | None = None  # (RealMachine's field: a re-zero's publish snapshots it, host/calrun/rezero.py)
+        self.zeros_unverified: str | None = (
+            None  # (RealMachine's field: a re-zero's publish snapshots it, host/calrun/rezero.py)
+        )
 
     def status(self):
         drives = ("on",) * 6 if self.state == "on" else ("off",) * 6
@@ -101,7 +103,9 @@ def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
     e.zero_deg = np.degrees(c.zero_error)
     e.machine = "stub"
     e.c_deg, e.ramp_deg, e.run, e.enabling, e.recovering = np.zeros(6), None, None, None, None
-    e.tails = TailRunner(lambda err: None)  # (Engine.__init__: the worker that runs a tick's Stop I/O after the lock, #269)
+    e.tails = TailRunner(
+        lambda err: None
+    )  # (Engine.__init__: the worker that runs a tick's Stop I/O after the lock, #269)
     e.last_stat, e.snap, e.note, e.task, e.rebased = 0.0, {}, "", "idle", 0
     e.runner = SimpleNamespace(period=LoopStats(200.0))
     e.th_now = lambda: e.theta(np.degrees(m.status().q))
@@ -123,7 +127,10 @@ def test_trim_within_max_zero_saves_zero_only(tmp_path, cal_file):
     assert changed == {"zero", "write", "host_writes", "rev"}
     assert after["zero"][0] == pytest.approx(math.radians(e.zero_deg[0])) and abs(after["zero"][0]) <= calmodel.MAX_ZERO
     assert "trim_pending" not in after
-    assert after["host_writes"]["zero"]["actor"] == "host:trim" and after["host_writes"]["turns"] == before["host_writes"]["turns"]
+    assert (
+        after["host_writes"]["zero"]["actor"] == "host:trim"
+        and after["host_writes"]["turns"] == before["host_writes"]["turns"]
+    )
 
 
 def test_trim_beyond_max_zero_persisted_pending(tmp_path, cal_file):
@@ -132,17 +139,31 @@ def test_trim_beyond_max_zero_persisted_pending(tmp_path, cal_file):
     assert trim_deg(e, 0, 20.0)  # 20° of theta moves leg 0's zero beyond MAX_ZERO (0.2 rad)
     doc = file_of(cal_file)
     tp = doc["trim_pending"]
-    assert tp["legs"] == [0] and tp["zero"][0] == pytest.approx(math.radians(e.zero_deg[0])) and abs(tp["zero"][0]) > calmodel.MAX_ZERO
+    assert (
+        tp["legs"] == [0]
+        and tp["zero"][0] == pytest.approx(math.radians(e.zero_deg[0]))
+        and abs(tp["zero"][0]) > calmodel.MAX_ZERO
+    )
     assert tp["base_rev"] == doc["rev"] - 1  # (the last trim's base: one rev per step)
-    assert all(abs(z) <= calmodel.MAX_ZERO for z in doc["zero"])  # the file keeps its last zero in range (the last step that was)
+    assert all(
+        abs(z) <= calmodel.MAX_ZERO for z in doc["zero"]
+    )  # the file keeps its last zero in range (the last step that was)
     assert CalStore(cal_file).read()["trim_pending"] == tp  # (reloaded, the same)
     assert not (tmp_path / "zero-unbounded.json").exists()
-    assert e.s.calib.zero[0] == pytest.approx(math.radians(e.zero_deg[0])) and e.s.calib.rev == doc["rev"]  # memory holds it too
+    assert (
+        e.s.calib.zero[0] == pytest.approx(math.radians(e.zero_deg[0])) and e.s.calib.rev == doc["rev"]
+    )  # memory holds it too
 
 
 def test_trim_stamps_the_geometry_of_the_session(tmp_path, cal_file):
     """apply_trim writes through the store with the session's rig geometry: the saved zero is stamped with it."""
-    geom = {"ratio": 16.0, "crank_len_mm": [108.6] * 6, "pivot": [[0.0] * 3] * 6, "lower": [[0.0] * 3] * 6, "rig_sha": "t"}
+    geom = {
+        "ratio": 16.0,
+        "crank_len_mm": [108.6] * 6,
+        "pivot": [[0.0] * 3] * 6,
+        "lower": [[0.0] * 3] * 6,
+        "rig_sha": "t",
+    }
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     e.s.geom = geom
     assert verb(calwrites.trim, e, 0, 2.0)["ok"]
@@ -155,7 +176,9 @@ def test_trim_back_within_limit_removes_the_pending_leg(tmp_path, cal_file):
     assert "trim_pending" in file_of(cal_file)
     assert trim_deg(e, 0, -20.0)  # back to zero for leg 0
     doc = file_of(cal_file)
-    assert "trim_pending" not in doc and doc["zero"][0] == pytest.approx(GOOD["zero"][0])  # back where it was, and written
+    assert "trim_pending" not in doc and doc["zero"][0] == pytest.approx(
+        GOOD["zero"][0]
+    )  # back where it was, and written
 
 
 def test_a_fold_with_no_zero_writer_stops_and_says_why(tmp_path, cal_file):
@@ -194,7 +217,9 @@ def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
 
 def test_apply_current_keeps_sections(tmp_path, cal_file):
     """A bring-up file (its sections and signoff) takes a working current: only current_ma changes."""
-    CalStore(cal_file).update("bringup:can", "can", lambda d: d.update(can={"addresses": [1, 2, 3, 4, 5, 6]}, h5={"ok": True}))
+    CalStore(cal_file).update(
+        "bringup:can", "can", lambda d: d.update(can={"addresses": [1, 2, 3, 4, 5, 6]}, h5={"ok": True})
+    )
     before = file_of(cal_file)
     m = Machine(state="off")
     e = engine(tmp_path, m, calib.load(cal_file))
@@ -221,7 +246,9 @@ def test_trim_conflict_leaves_memory_unchanged(tmp_path, cal_file):
     assert e.s.host.cal is host_before and e.ramp_deg is None
 
 
-def test_a_trim_ramps_from_the_command_of_the_moment_it_publishes_not_the_one_it_staged(tmp_path, cal_file, monkeypatch):
+def test_a_trim_ramps_from_the_command_of_the_moment_it_publishes_not_the_one_it_staged(
+    tmp_path, cal_file, monkeypatch
+):
     """#1147: the store write runs outside the engine's lock; a stream that moves the command meanwhile must not be stepped back by the ramp."""
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     real_save = calwrites.save_zero
@@ -233,7 +260,9 @@ def test_a_trim_ramps_from_the_command_of_the_moment_it_publishes_not_the_one_it
 
     monkeypatch.setattr(calwrites, "save_zero", save_while_the_stream_moves)
     assert verb(calwrites.trim, e, 0, 2.0)["ok"]
-    assert e.ramp_deg is not None and e.c_deg is not None and np.allclose(e.ramp_deg["c0_deg"], e.c_deg)  # starts where the command is, not 3 deg behind it
+    assert (
+        e.ramp_deg is not None and e.c_deg is not None and np.allclose(e.ramp_deg["c0_deg"], e.c_deg)
+    )  # starts where the command is, not 3 deg behind it
 
 
 def test_trim_lock_busy_returns_retry_message(tmp_path, cal_file):
@@ -320,7 +349,9 @@ def test_a_crank_trim_waits_for_the_admission_lock_as_well_as_the_engines(tmp_pa
     live.admitted_epoch = lambda: 0
     done: list = []
     live.stops.lock.acquire()  # a Stop's admission is under way
-    th = threading.Thread(target=lambda: done.append(calwrites.crank_write(live, "trim", {"leg": 0, "deg": 2.0})), daemon=True)
+    th = threading.Thread(
+        target=lambda: done.append(calwrites.crank_write(live, "trim", {"leg": 0, "deg": 2.0})), daemon=True
+    )
     th.start()
     th.join(0.3)
     assert not done, "the crank trim wrote while a Stop's admission held the admission lock"

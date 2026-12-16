@@ -44,7 +44,9 @@ def go(c, pose) -> None:
         raise RuntimeError(f"the move ended short of {[round(x, 2) for x in target]}: {got.get('why')}")
 
 
-BUSY_WAIT_S = 2 * 3 * (4.0 + 2.0)  # s: the hub's own zero check holds the vision thread for up to host/calrun/trusted.py TRIES stills of
+BUSY_WAIT_S = (
+    2 * 3 * (4.0 + 2.0)
+)  # s: the hub's own zero check holds the vision thread for up to host/calrun/trusted.py TRIES stills of
 # host/camera/visionacquire.py ACQUIRE_S each plus their judging (~2 s), doubled; a still asked meanwhile is refused "busy": asked again until then
 
 

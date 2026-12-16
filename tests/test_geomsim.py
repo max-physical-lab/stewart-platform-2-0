@@ -59,7 +59,12 @@ def _plate_pose(plant, theta: np.ndarray) -> np.ndarray:
         out = []
         for i in range(6):
             tip, up = d.site(f"tip{i}"), d.site(f"up{i}")
-            out += [tip.xpos - up.xpos, (Rotation.from_matrix(up.xmat.reshape(3, 3)).inv() * Rotation.from_matrix(tip.xmat.reshape(3, 3))).as_rotvec()]
+            out += [
+                tip.xpos - up.xpos,
+                (
+                    Rotation.from_matrix(up.xmat.reshape(3, 3)).inv() * Rotation.from_matrix(tip.xmat.reshape(3, 3))
+                ).as_rotvec(),
+            ]
         return np.concatenate(out)
 
     x0 = np.concatenate([d.qpos[free], d.qpos[plate_adr : plate_adr + 3], np.zeros(3)])
@@ -107,7 +112,9 @@ def test_backlash_readings_are_the_host_frame_encoders_at_the_plate_pose():
         assert np.abs(plant.off).max() > np.radians(0.05)  # (the offset is there: the check is not vacuous)
         assert np.allclose(readings + plant.encoder0, host.reach(p)[0], atol=1e-9)
         assert plant._stepper is not None
-        assert np.allclose(plant._stepper.G[Q0 : Q0 + 6], plant.q0 + plant.off)  # the drive's shaft reference is the encoder's
+        assert np.allclose(
+            plant._stepper.G[Q0 : Q0 + 6], plant.q0 + plant.off
+        )  # the drive's shaft reference is the encoder's
 
 
 def test_emulator_host_frame_is_the_identified_encoder_frame():
@@ -122,9 +129,14 @@ def test_emulator_host_frame_is_the_identified_encoder_frame():
     assert np.allclose(np.array(cad.calib.zero), -cad.err, atol=1e-12)
 
 
-def _store(path: Path, rig: dict, d: np.ndarray, *, lash: np.ndarray | None = None, accepted: bool = True, stamp: bool = True) -> None:
+def _store(
+    path: Path, rig: dict, d: np.ndarray, *, lash: np.ndarray | None = None, accepted: bool = True, stamp: bool = True
+) -> None:
     """A calibration store as REAL writes it: the geometric identification (mech and geomfit sections) and the rig's geometry stamp."""
-    doc = {"mech": {"legs": d.tolist(), "names": list(MK.NAMES)}, "geomfit": {"accepted": accepted, "at": "2026-12-01T00:00:00"}}
+    doc = {
+        "mech": {"legs": d.tolist(), "names": list(MK.NAMES)},
+        "geomfit": {"accepted": accepted, "at": "2026-12-01T00:00:00"},
+    }
     if lash is not None:
         doc["mech"] |= {"lash": lash.tolist(), "lash_band": LA.BAND}
     if stamp:
@@ -178,7 +190,9 @@ def test_refusals_say_what_to_do(tmp_path):
     _store(store, rig, d, lash=np.radians(np.ones(6)))
     other = json.loads(json.dumps(rig))
     other["legs"][0]["crank_len"] += 0.5
-    with pytest.raises(ValueError, match="will not start.*another rig.json"):  # the emulator and the SIM hub both start from load_or_refuse
+    with pytest.raises(
+        ValueError, match="will not start.*another rig.json"
+    ):  # the emulator and the SIM hub both start from load_or_refuse
         GSIM.load_or_refuse(other, store)
     _store(store, rig, d, stamp=False)
     with pytest.raises(ValueError, match="no geometry stamp"):

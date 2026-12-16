@@ -23,7 +23,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SUPPRESSION = re.compile(r"#\s*(pyright|type):\s*ignore(\[[^\]]*\])?(.*)")
 NOQA = re.compile(r"#\s*noqa\b(:\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?(.*)")
-REASON = re.compile(r"[A-Za-z一-鿿]{2,}")  # a reason has words; separators (#, —, --, :, parentheses) alone do not count
+REASON = re.compile(
+    r"[A-Za-z一-鿿]{2,}"
+)  # a reason has words; separators (#, —, --, :, parentheses) alone do not count
 # Sites another session is reworking: they keep their suppressions until it lands. Empty: none is pending.
 # Remove an entry when its line is fixed; a new entry needs the coordinator's word.
 PENDING: set[str] = set()
@@ -31,7 +33,11 @@ PENDING: set[str] = set()
 
 def python_files() -> list[str]:
     out = subprocess.run(
-        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     return sorted(f for f in out.splitlines() if (ROOT / f).is_file())
 
@@ -45,7 +51,11 @@ def _parse(comment: str) -> tuple[str, str, str] | None:
     n = NOQA.search(comment)  # ruff reads a noqa anywhere in the comment, so the gate does too
     if n:
         rule = (n.group(1) or "").lstrip(": ").strip()
-        return f"noqa: {rule}", rule, comment[: n.start()] + n.group(2)  # the reason may stand before the noqa or after its codes
+        return (
+            f"noqa: {rule}",
+            rule,
+            comment[: n.start()] + n.group(2),
+        )  # the reason may stand before the noqa or after its codes
     return None
 
 
@@ -64,7 +74,9 @@ def problems(path: str) -> list[str]:
             continue
         label, rule, reason = parsed
         if not rule:
-            found.append(f"{path}:{line}: suppression names no rule: write [rule] after the ignore, or the code after noqa")
+            found.append(
+                f"{path}:{line}: suppression names no rule: write [rule] after the ignore, or the code after noqa"
+            )
         elif not REASON.search(reason):
             found.append(f"{path}:{line}: suppression {label} has no reason on its line")
     return found

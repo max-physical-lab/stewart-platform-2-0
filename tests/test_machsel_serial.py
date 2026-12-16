@@ -42,4 +42,6 @@ def test_the_old_name_is_not_needed_and_another_device_is_never_taken():
 
 def test_a_device_path_is_not_looked_up_by_serial():
     spec = machsel.parse("real:/dev/cu.usbmodem101")
-    assert machsel.resolve(spec, ports=[Port("/dev/cu.usbmodem11301", SN)]).device == "/dev/cu.usbmodem101"  # the path as given
+    assert (
+        machsel.resolve(spec, ports=[Port("/dev/cu.usbmodem11301", SN)]).device == "/dev/cu.usbmodem101"
+    )  # the path as given

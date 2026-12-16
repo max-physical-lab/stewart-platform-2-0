@@ -11,19 +11,30 @@ from typing import Any
 
 from host.safety.boardstate import STATES  # (what each board state means and the way on: the page's words, one table)
 
-BALL_REST_MM_S = 1.0  # mm/s across the plate: under it (and under BALL_REST_VZ_MM_S up or down) the ball counts as at rest
+BALL_REST_MM_S = (
+    1.0  # mm/s across the plate: under it (and under BALL_REST_VZ_MM_S up or down) the ball counts as at rest
+)
 BALL_REST_VZ_MM_S = 5.0  # mm/s: the contact's jitter under a ball lying on a held plate reads up to 2.8 up and down (emulator, 2026-12-14; across 0.007), and 5 mm/s is a 1.3 µm hop
 BALL_REST_HOLD_S = 0.5  # s (frame time) the ball must stay under BALL_REST_MM_S for `wait ball_at_rest`: a bounce's apex is slow for an instant
 PARK_THEN = "after `after_s` s with the machine unused: moves to the park pose, then releases the drives"
 POSE_DIGITS = 3  # mm and deg: the machine's own resolution is far coarser
-SHOWN = ("move", "script", "stream", "limit", "recording", "park")  # the host block's keys an agent sees while they are not null
+SHOWN = (
+    "move",
+    "script",
+    "stream",
+    "limit",
+    "recording",
+    "park",
+)  # the host block's keys an agent sees while they are not null
 
 
 def busy_why(h: dict) -> str | None:
     """What motion is under way, in words: a script, a move, a stream still moving, or a balance trial (None: nothing moves; the mode alone stays
     after a motion has ended). `status` and `readiness` say this."""
     if script := h.get("script"):
-        left = f", {max(script['T'] - script['elapsed'], 0.0):.0f} s left" if "T" in script and "elapsed" in script else ""
+        left = (
+            f", {max(script['T'] - script['elapsed'], 0.0):.0f} s left" if "T" in script and "elapsed" in script else ""
+        )
         return f"{script.get('label') or script.get('name') or 'a script'} is running{left}"
     if h.get("move"):
         return "a move is under way"
@@ -100,11 +111,17 @@ class RestHold:
 def rest_blocker(frame: dict) -> tuple[str, str] | None:
     """Why a rest cannot come, as (error code, words): there is no ball (it left, or none was placed), or the world is paused (frame time stands still)."""
     if gone := ball_left(frame):
-        return "no_ball", f"there is no ball to rest: it left the world {gone['ago_s']:g} s before the last frame ({gone['why']}); `sim place` puts one back"
+        return (
+            "no_ball",
+            f"there is no ball to rest: it left the world {gone['ago_s']:g} s before the last frame ({gone['why']}); `sim place` puts one back",
+        )
     if not ((frame.get("sim") or {}).get("ball") or {}).get("pos"):
         return "no_ball", "there is no ball on the machine: `sim place` puts one"
     if frame.get("paused"):
-        return "paused", "the world is paused: frame time stands still, so a rest cannot be timed (`sim pause` resumes it)"
+        return (
+            "paused",
+            "the world is paused: frame time stands still, so a rest cannot be timed (`sim pause` resumes it)",
+        )
     return None
 
 
@@ -133,16 +150,24 @@ def way_out(frame: dict, me: int | None = None, mine: str | None = None) -> str 
     name = lease.get("who")
     h = frame["host"]
     what = busy_why(h)
-    if script := h.get("script"):  # (the stop is every page's, and says what it costs: cold agents waited 2 minutes not knowing they might, #1156)
+    if script := h.get(
+        "script"
+    ):  # (the stop is every page's, and says what it costs: cold agents waited 2 minutes not knowing they might, #1156)
         what = f"{what}, started {script['elapsed']:.0f} s ago" if "elapsed" in script else what
         stop = "`stop-script` (any page may send it; the plate brakes and holds, the rest of that script is not run)"
     else:
         stop = "`power stop` (any page may send it; what that page drives brakes and holds)"
     # (three relay agents saw the holder's id in their own paths and still could not tell whether it was theirs: the line says it, #1156)
     if mine is not None and name == mine:
-        head, past = f"holder: your own client (page #{page}, started by an earlier command of yours)", f"it is yours: {stop} ends it, or `wait idle`"
+        head, past = (
+            f"holder: your own client (page #{page}, started by an earlier command of yours)",
+            f"it is yours: {stop} ends it, or `wait idle`",
+        )
     elif mine is not None and name:
-        head, past = f"holder: another client (page #{page}, `{name}`)", f"wait for it (`wait idle`); {stop}, and that ends their run"
+        head, past = (
+            f"holder: another client (page #{page}, `{name}`)",
+            f"wait for it (`wait idle`); {stop}, and that ends their run",
+        )
     else:
         who = f", `{name}`" if name else ""
         own = "an earlier command of yours that still runs is such a page"
@@ -157,16 +182,28 @@ def _around(frame: dict) -> dict[str, Any]:
     out: dict[str, Any] = {}
     sim = frame.get("sim") or {}
     if pos := (sim.get("ball") or {}).get("pos"):
-        out["ball"] = [round(float(x), 1) for x in pos]  # world mm: x, y are the plate's mm while it is level, z is the ball's centre height
+        out["ball"] = [
+            round(float(x), 1) for x in pos
+        ]  # world mm: x, y are the plate's mm while it is level, z is the ball's centre height
         if (vel := sim["ball"].get("vel")) is not None:
             out["ball_mm_s"] = round(math.hypot(*map(float, vel)), 1)
             out["ball_at_rest"] = ball_at_rest(frame)
     elif sim.get("gone"):
-        out["ball_gone"] = sim["gone"]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
-    if (board := frame.get("board") or {}).get("state") in ("stopped", "tripped"):  # (the drives are braked, not off: what that is and the way on)
+        out["ball_gone"] = sim[
+            "gone"
+        ]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
+    if (board := frame.get("board") or {}).get("state") in (
+        "stopped",
+        "tripped",
+    ):  # (the drives are braked, not off: what that is and the way on)
         stopped = board["state"] == "stopped"
-        why = board.get("why") or (STOPPED if stopped else f"{STATES['tripped']['means']}; next: {STATES['tripped']['next']}")
-        out["stopped"] = {"cause": board.get("cause", "unknown") if stopped else "trip", "why": why}  # (cause: agent, playground, host, trip)
+        why = board.get("why") or (
+            STOPPED if stopped else f"{STATES['tripped']['means']}; next: {STATES['tripped']['next']}"
+        )
+        out["stopped"] = {
+            "cause": board.get("cause", "unknown") if stopped else "trip",
+            "why": why,
+        }  # (cause: agent, playground, host, trip)
     return out
 
 
@@ -175,7 +212,11 @@ def _tilt(frame: dict) -> dict | None:
     w = (frame.get("cal") or {}).get("tilt") or {}
     if w.get("status", "ok") == "ok":
         return None
-    said = (("status", w["status"]), ("residual_deg", (w.get("last") or {}).get("residual_deg")), ("next", w.get("next")))
+    said = (
+        ("status", w["status"]),
+        ("residual_deg", (w.get("last") or {}).get("residual_deg")),
+        ("next", w.get("next")),
+    )
     return {k: v for k, v in said if v is not None}
 
 
@@ -211,12 +252,18 @@ def digest(frame: dict, hello: dict | None = None, me: int | None = None, mine: 
     out.update(_reference(hello or {}))
     if len(set(drives)) > 1:  # (six alike say nothing the state does not)
         out["drives"] = drives
-    if p.get("motor") is not None:  # (the drives' supply switch as the G474 last said it; absent: a firmware without one)
+    if (
+        p.get("motor") is not None
+    ):  # (the drives' supply switch as the G474 last said it; absent: a firmware without one)
         out["motor"] = p["motor"]
     out["fault"] = p["fault"]
-    out["next"] = list(p.get("next", []))  # the power verbs that take now, in the order back to `on` (host/safety/powerrules.py next_steps)
+    out["next"] = list(
+        p.get("next", [])
+    )  # the power verbs that take now, in the order back to `on` (host/safety/powerrules.py next_steps)
     if p.get("waiting"):
-        out["waiting"] = p["waiting"]  # why the drives are not back and each leg's state (host/served/realturn.py waiting_view); its commands are in `next`
+        out["waiting"] = p[
+            "waiting"
+        ]  # why the drives are not back and each leg's state (host/served/realturn.py waiting_view); its commands are in `next`
     if p.get("held"):
         out["held"] = p["held"]
     out.update(_facts(h))

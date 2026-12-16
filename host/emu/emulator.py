@@ -77,16 +77,31 @@ PTY_HELD = 512
 class Emulator:
     def __init__(self, board: B.Board, clock: Clock, cam=None, world=None, room=lambda: UP_HELD):
         self.board, self.clock, self.cam = board, clock, cam  # cam: a host/emu/camwire.py CamWire, or None
-        self.room = room  # bytes the host's side takes now without a loss (pty_room: what the pty's queue has left of PTY_HELD)
-        self.world = world  # a host/emu/worldwire.py WorldWire (the disturbances, the world report), or None (the crude plant)
-        self.wires = [x for x in (cam, world) if x is not None]  # each: next_event() (the world stops there), pump() after
-        self.base, self.c0 = board.world.p.t, clock.linear()  # plant s and link s at serving's start (the mapping both ways: _plant_now, stamp)
+        self.room = (
+            room  # bytes the host's side takes now without a loss (pty_room: what the pty's queue has left of PTY_HELD)
+        )
+        self.world = (
+            world  # a host/emu/worldwire.py WorldWire (the disturbances, the world report), or None (the crude plant)
+        )
+        self.wires = [
+            x for x in (cam, world) if x is not None
+        ]  # each: next_event() (the world stops there), pump() after
+        self.base, self.c0 = (
+            board.world.p.t,
+            clock.linear(),
+        )  # plant s and link s at serving's start (the mapping both ways: _plant_now, stamp)
         self.mute = self.deaf = False
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
         self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
         self._rx_lock, self._rx_buf, self._rx_last = threading.Lock(), bytearray(), -math.inf  # the receive (`_drain`)
-        self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
-        self.window = [board.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
+        self.pending = (
+            bytearray()
+        )  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
+        self.window = [
+            board.world.p.t,
+            time.perf_counter(),
+            0.0,
+        ]  # since the last pace(): plant s at its start, wall at its start, wall s waited
         self.timing = PassTiming()  # the pass gaps and the lag, cumulative (reported in every EMU_WORLD line: pace())
         self.idled, self.mark = (
             0.0,
@@ -111,7 +126,11 @@ class Emulator:
         t, wall = self.board.world.p.t, time.perf_counter()
         sim, dt, waited = t - self.window[0], wall - self.window[1], self.window[2]
         self.window = [t, wall, 0.0]
-        return {"rt": sim / dt if dt > 0 else 0.0, "rtMax": sim / (dt - waited) if dt - waited > 0 else None, "timing": self.timing.report()}
+        return {
+            "rt": sim / dt if dt > 0 else 0.0,
+            "rtMax": sim / (dt - waited) if dt - waited > 0 else None,
+            "timing": self.timing.report(),
+        }
 
     def command(self, line: str) -> None:
         """`fault <leg> <kind> [off]` or `reboot <cause>`, applied by the serving thread."""
@@ -127,7 +146,9 @@ class Emulator:
             self.board.app.set_ec(int(a[1]), int(a[2]), int(a[3]))
         elif a[0] == "reboot":
             self.board.reboot(int(a[1]))
-        elif a[0] == "ball":  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
+        elif (
+            a[0] == "ball"
+        ):  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
             act, msg = parse_ball(line)
             try:
                 if self.cam is None:
@@ -138,7 +159,11 @@ class Emulator:
             print("EMU_BALL " + json.dumps(reply), flush=True)
         elif a[0] == "disturb":  # one EMU_DISTURB line answers it (host/emu/worldwire.py)
             msg = json.loads(line.split(maxsplit=1)[1])
-            reply = {"refused": "the crude plant has no world to disturb (--plant mujoco)"} if self.world is None else self.world.command(msg)
+            reply = (
+                {"refused": "the crude plant has no world to disturb (--plant mujoco)"}
+                if self.world is None
+                else self.world.command(msg)
+            )
             print("EMU_DISTURB " + json.dumps(reply), flush=True)
         else:
             raise ValueError(
@@ -177,7 +202,9 @@ class Emulator:
         want = self._plant_now() if want is None else want
         if ghost:
             ghost.feed(w.p.t)
-        w.advance(min([want if until is None else min(want, until), w.p.t + CHUNK, *(x.next_event() for x in self.wires)]))
+        w.advance(
+            min([want if until is None else min(want, until), w.p.t + CHUNK, *(x.next_event() for x in self.wires)])
+        )
         w.emit()
         for x in self.wires:
             x.pump()
@@ -192,11 +219,15 @@ class Emulator:
                 self._apply(self.cmds.get())
             self._ring()
             self._forgive()
-            want = self._plant_now()  # (before the drain: whatever the host wrote by now is in the inbox before the world passes it)
+            want = (
+                self._plant_now()
+            )  # (before the drain: whatever the host wrote by now is in the inbox before the world passes it)
             self._drain(tp, rx)
             inbox.extend(self._take(rx, 0.0))
             was = self.board.world.p.t
-            behind = self._advance(inbox[0][0] if inbox else None, want=want)  # one CHUNK at most, never past the next packet
+            behind = self._advance(
+                inbox[0][0] if inbox else None, want=want
+            )  # one CHUNK at most, never past the next packet
             self.timing.lag(behind)
             self._deliver(inbox, stalled=self.board.world.p.t <= was, want=want)
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
@@ -206,10 +237,14 @@ class Emulator:
                 # as usb_cdc.c: before a host has written (a stand-in holds the legs, or nobody yet) nothing waits for one
                 if self.board.ghost is not None or not self.stats["down"]:
                     fit = b"" if self.pending else whole_frames(out, self.room())
-                    self.stats["dropped_up"] += len(out) - len(fit)  # (nobody reads: a real G474 does not wait for the PC either)
+                    self.stats["dropped_up"] += len(out) - len(
+                        fit
+                    )  # (nobody reads: a real G474 does not wait for the PC either)
                     out = fit
                 self.pending += out
-            if self.pending and (room := self.room()) > 0:  # (a pty takes ~1 KB at a time: LOG!'s 2.8 KB was cut at 1022 bytes when the rest was dropped)
+            if (
+                self.pending and (room := self.room()) > 0
+            ):  # (a pty takes ~1 KB at a time: LOG!'s 2.8 KB was cut at 1022 bytes when the rest was dropped)
                 try:
                     n = tp.write_some(self.pending[:room])
                     del self.pending[:n]
@@ -275,7 +310,9 @@ class Emulator:
                     frame = bytes(self._rx_buf[: i + 1])
                     del self._rx_buf[: i + 1]
                     rx.put((self.stamp(frame[:-1], got), frame))
-                if len(self._rx_buf) > 2 * wire.MAX_FRAME:  # (no delimiter in a frame's length: noise, passed on as it came)
+                if (
+                    len(self._rx_buf) > 2 * wire.MAX_FRAME
+                ):  # (no delimiter in a frame's length: noise, passed on as it came)
                     rx.put((self.stamp(b"", got), bytes(self._rx_buf)))
                     self._rx_buf.clear()
 
@@ -352,12 +389,31 @@ def _parse(argv) -> argparse.Namespace:
         action="store_true",
         help="the motor supply's switch (MPWR) is ON from the boot, the drives fed and answering; the default is the bench's: switch off, every drive dark until the host's `power motor on` (#511). `power motor off|on` act as on the bench either way (#594)",
     )
-    ap.add_argument("--addr", default=None, help="the drive ID on each leg, comma-separated (default 1..6): a wiring other than the identity one, by ID")
-    ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")
-    ap.add_argument("--clock", default=None, help="the host's shared clock file (host/link/linkio.py Clock path): its link time, its pauses")
-    ap.add_argument("--camera-fd", type=int, default=None, help="write the camera's frames to this fd (host/emu/camwire.py; mujoco plant)")
+    ap.add_argument(
+        "--addr",
+        default=None,
+        help="the drive ID on each leg, comma-separated (default 1..6): a wiring other than the identity one, by ID",
+    )
+    ap.add_argument(
+        "--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)"
+    )
+    ap.add_argument(
+        "--clock",
+        default=None,
+        help="the host's shared clock file (host/link/linkio.py Clock path): its link time, its pauses",
+    )
+    ap.add_argument(
+        "--camera-fd",
+        type=int,
+        default=None,
+        help="write the camera's frames to this fd (host/emu/camwire.py; mujoco plant)",
+    )
     ap.add_argument("--camera-truth", action="store_true", help="(tests) each row with the ball's true x, y")
-    ap.add_argument("--camera-marks", action="store_true", help="the camera's rows are the board's corners (host/emu/markwire.py), not the ball")
+    ap.add_argument(
+        "--camera-marks",
+        action="store_true",
+        help="the camera's rows are the board's corners (host/emu/markwire.py), not the ball",
+    )
     ap.add_argument(
         "--geometry",
         default="identified",
@@ -402,7 +458,9 @@ def main(argv=None) -> None:
     clock = Clock(args.timescale, args.clock)
     cam = None
     plant = board.world.p
-    plant = plant.plant if isinstance(plant, MujocoPlant) else plant  # (the MuJoCo adapter's plant; the crude plant is its own)
+    plant = (
+        plant.plant if isinstance(plant, MujocoPlant) else plant
+    )  # (the MuJoCo adapter's plant; the crude plant is its own)
     if args.camera_fd is not None and args.camera_marks:
         from host.emu.markwire import MarkWire  # lazy: defers cv2/numba
 
@@ -435,7 +493,9 @@ def main(argv=None) -> None:
     emu.publish()  # the hub's cap has its first world before the device is announced
     print(f"EMU_DEVICE={device}", flush=True)
     print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
-    sys.setswitchinterval(5e-4)  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/realrun.py does the same)
+    sys.setswitchinterval(
+        5e-4
+    )  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/realrun.py does the same)
     try:
         emu.serve(tp, stop)
     finally:

@@ -86,7 +86,11 @@ def test_the_query_meets_only_clear_cells(setup):
         for _ in range(10):
             qa, qb = rng.uniform(-math.pi, math.pi, 2)
             ha, hb = rng.uniform(0, 0.05, 2)
-            want = all(c == cl.CLEAR for c, a0, b0, s in leaves if a0 <= qa + ha and qa - ha <= a0 + s and b0 <= qb + hb and qb - hb <= b0 + s)
+            want = all(
+                c == cl.CLEAR
+                for c, a0, b0, s in leaves
+                if a0 <= qa + ha and qa - ha <= a0 + s and b0 <= qb + hb and qb - hb <= b0 + s
+            )
             inside = -math.pi <= qa - ha and qa + ha <= math.pi and -math.pi <= qb - hb and qb + hb <= math.pi
             assert clear(T.root[t], T.child, qa, qb, ha, hb, *stack) == (want and inside)
 
@@ -131,7 +135,11 @@ def test_each_input_the_tables_read_is_in_the_signature(monkeypatch):
     joint = rig2["legs"][0]["joints"][0]
     joint["point"] = list(np.asarray(joint["point"], float) + 1e-3)
     base = signature(rig, cat, CLEAR)
-    changed = {"margin": signature(rig, cat, CLEAR + 0.01), "catalog": signature(rig, cat2, CLEAR), "rig": signature(rig2, cat, CLEAR)}
+    changed = {
+        "margin": signature(rig, cat, CLEAR + 0.01),
+        "catalog": signature(rig, cat2, CLEAR),
+        "rig": signature(rig2, cat, CLEAR),
+    }
     with monkeypatch.context() as m:
         m.setattr(cleartables, "mesh_key", lambda: "another-meshes")
         changed["meshes"] = signature(rig, cat, CLEAR)

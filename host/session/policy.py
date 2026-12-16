@@ -25,7 +25,9 @@ from host.contract import verbs
 REAL_POLICY = verbs.policy_for("real")
 DRIVES = REAL_POLICY.drives
 refusal = verbs.refusal  # the one refusal shape (host/contract/verbs.py), re-exported for the machines' callers
-KINDS = verbs.message_types()  # every type of every kind: one not on this kind is refused by verbs.allowed, naming where it is
+KINDS = (
+    verbs.message_types()
+)  # every type of every kind: one not on this kind is refused by verbs.allowed, naming where it is
 CERTIFY_S = 120.0  # s one certification call's worker may say nothing before it is called stuck (its walk tells its progress: worker.CallFuture.answer; its trajectory's check, its way home: host/served/realscripts.py, each)
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
@@ -47,7 +49,9 @@ def admit_common(live, msg, page, kind: str, rig: str, policy: Policy, device: D
         return _no(live, msg, page, kind, f"unknown command {k!r}")
     v = verbs.find(msg)
     if why := (
-        verbs.allowed(v, kind, rig) or leasing.gui_refusal(live, msg, page) or (k == "claim" and v is None and f"claim: no action {act!r} (none, or take)")
+        verbs.allowed(v, kind, rig)
+        or leasing.gui_refusal(live, msg, page)
+        or (k == "claim" and v is None and f"claim: no action {act!r} (none, or take)")
     ):
         return _no(live, msg, page, kind, why)
     try:
@@ -66,7 +70,9 @@ def _admit_driver(live, msg, page, kind: str, policy: Policy):
         return _no(live, msg, page, kind, why) if (why := leasing.admit_hold(live, msg, page)) else "claimed"
     if why := leasing.held_refusal(live, msg, page, policy):
         return _no(live, msg, page, kind, why)
-    if k == "claim":  # before the pause: a claim moves nothing; the hub gives the page the lease (host/session/leasing.py)
+    if (
+        k == "claim"
+    ):  # before the pause: a claim moves nothing; the hub gives the page the lease (host/session/leasing.py)
         return leasing.admit_claim(live, msg, page)
     if not leasing.leads(live, msg, page, policy):
         return _no(live, msg, page, kind, leasing.not_leading(live, msg))

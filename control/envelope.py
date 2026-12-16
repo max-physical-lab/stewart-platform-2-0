@@ -115,7 +115,9 @@ def _start(signature: str) -> None:
     global _space
     _space = Space()
     if _space.signature != signature:
-        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' ({signature} vs {_space.signature}): run `npm run space`")
+        raise SystemExit(
+            f"{ASSET.name} is of another motion space than the assets' ({signature} vs {_space.signature}): run `npm run space`"
+        )
 
 
 def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's verdict is its own
@@ -197,10 +199,17 @@ def main() -> None:
         pivots[name] = c
     t0 = time.time()
     if current_signature() != signature:  # here first, cheaply: in a worker it only breaks the pool
-        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' ({signature} vs {current_signature()}): run `npm run space`")
+        raise SystemExit(
+            f"{ASSET.name} is of another motion space than the assets' ({signature} vs {current_signature()}): run `npm run space`"
+        )
 
     def made_of() -> list:  # the caps are a function of this: made once per signature on this machine (source/kept.py)
-        files = [paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH]  # the plant's
+        files = [
+            paths.ASSETS / "stewart.xml",
+            paths.rig_json(),
+            paths.ASSETS / "servo.json",
+            materials.PATH,
+        ]  # the plant's
         at = {name: [float(x) for x in c] for name, c in pivots.items()}
         return [signature, home, at, provenance.digests(files), provenance.code(["control/envelope.py"])]
 
@@ -222,7 +231,9 @@ def main() -> None:
     if _space_of(data) != (signature, home):
         raise SystemExit(f"{ASSET.name} changed while the caps were walked: run `npm run space`")
     data["home"]["balance"] = {"wall": FAST, "directions": DIRECTIONS, "refine": REFINE, "step": STEP, "balls": balls}
-    durable.replace_file(ASSET, json.dumps(data, indent=1, ensure_ascii=False).encode("utf-8"), fullsync=False)  # a build product
+    durable.replace_file(
+        ASSET, json.dumps(data, indent=1, ensure_ascii=False).encode("utf-8"), fullsync=False
+    )  # a build product
     print(f"-> {ASSET} home.balance in {time.time() - t0:.0f} s ({a.workers} workers)")
 
 

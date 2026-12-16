@@ -32,13 +32,17 @@ from host.calrun.calreads import store
 from host.rules import zeros, zeroswatch
 from host.sense import imumount as IM
 
-POLL_S = consistency.FRESH_S - imuwindow.SECS  # s between looks (~29): an agreeing look and its window keep the verdict fresh (~3 % of the ESP's time)
+POLL_S = (
+    consistency.FRESH_S - imuwindow.SECS
+)  # s between looks (~29): an agreeing look and its window keep the verdict fresh (~3 % of the ESP's time)
 CONFIRM_S = 10.0  # s to the next look while the watch holds over the threshold: CONFIRM_HOLDS looks come in about 30 s
 # Powered, the drives hold the plate and a leg can creep under load (fault-holds-power keeps the supply on): the doubt must come within
 # consistency.FRESH_S (the rest creep bound, #1120) of the residual crossing THRESHOLD_DEG: one poll, CONFIRM_HOLDS - 1 confirmations, each look SECS
 # long. ~7 s: one look is ~14 % of the ESP's time while powered. Unpowered nothing holds the plate against a drive; the admission's fresh verdict
 # (host/calrun/consistency.py) asks for a look before anything drives.
-POWERED_POLL_S = consistency.FRESH_S - (zeroswatch.CONFIRM_HOLDS - 1) * CONFIRM_S - zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
+POWERED_POLL_S = (
+    consistency.FRESH_S - (zeroswatch.CONFIRM_HOLDS - 1) * CONFIRM_S - zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
+)
 LOG = "tiltwatch.jsonl"
 STALE, SKIPPED = "stale", "skipped"  # the watch's own statuses besides zeroswatch's (ok, suspect, doubt, unclosed)
 REMEASURE = "uv run python -m host.analysis.imurec level NAME  # moves the platform (~1 min of stills)"  # until then a stale calibration judges nothing
@@ -52,7 +56,9 @@ def samples(machine: Any, between: Callable[[], None] | None = None) -> tuple[np
     texts, _ = imuwindow.read_texts(machine, between)
     got = [p for p in (IM.parse(t, IM.RANGE) for t in texts) if p is not None]
     if len(got) < imuwindow.MIN_SAMPLES:
-        raise ValueError(f"tilt watch: {len(got)} IMU samples in {imuwindow.SECS:g} s (≥ {imuwindow.MIN_SAMPLES} wanted)")
+        raise ValueError(
+            f"tilt watch: {len(got)} IMU samples in {imuwindow.SECS:g} s (≥ {imuwindow.MIN_SAMPLES} wanted)"
+        )
     t = np.unwrap(np.array([p[3] for p in got], float), period=imuturn.STAMP_WRAP)
     f = np.array([p[0] for p in got], float)
     t, first = np.unique(t, return_index=True)  # strictly increasing for the look: a repeated stamp is one sample
@@ -111,7 +117,13 @@ class TiltWatch:
             self.watch, self.status = zeroswatch.Watch(), "ok"
 
     def snapshot(self) -> dict:
-        out = {"on": self.on, "status": self.status, "streak": self.watch.streak, "error": self.error, "last": self.last}
+        out = {
+            "on": self.on,
+            "status": self.status,
+            "streak": self.watch.streak,
+            "error": self.error,
+            "last": self.last,
+        }
         todo = {zeroswatch.DOUBT: zeros.REMEDIES[zeros.DOUBT][1], STALE: REMEASURE}.get(self.status)
         return {**out, "next": todo} if todo else out
 
@@ -153,12 +165,16 @@ class TiltWatch:
         st = s.machine.status()
         if (why := restwindow.due(self.live, st)) is not None:
             return self._skip(why)
-        if imucal.stale(store(s).history()):  # the zeros changed since the IMU was measured: the change would read as tilt
+        if imucal.stale(
+            store(s).history()
+        ):  # the zeros changed since the IMU was measured: the change would read as tilt
             self.status = STALE
             return self._skip(STALE)
         try:
             got = window(s, st)
-        except Refused as e:  # (a stream in other ranges, a stream's tail: a reason no look was taken, counted with the others)
+        except (
+            Refused
+        ) as e:  # (a stream in other ranges, a stream's tail: a reason no look was taken, counted with the others)
             return self._skip(str(e))
         if isinstance(got, str):
             return self._skip(got)
@@ -170,12 +186,28 @@ class TiltWatch:
         self.watch, status = zeroswatch.step(self.watch, res)
         self.status = status
         self.live.consistency.look(consistency.IMU, status == zeroswatch.OK)
-        self.last = {"at": time.time(), "residual_deg": None if math.isinf(res) else round(res, 4), "status": status, "streak": self.watch.streak}
+        self.last = {
+            "at": time.time(),
+            "residual_deg": None if math.isinf(res) else round(res, 4),
+            "status": status,
+            "streak": self.watch.streak,
+        }
         # the residual's direction (deg about the plate's x, y) and whether the drives held the plate (the firmware's state, each drive's, the motor supply): what
         # decomposes a residual afterwards (#1085: a park look's 1.35° could not be told from a lean without them)
         turn_row = None if turn is None else [round(float(x), 4) for x in turn]
-        self._log({**self.last, "turn_deg": turn_row, "state": st.state, "drives": list(st.drives), "supply": s.machine.motor_supply(), "q": q.tolist()})
-        if status == zeroswatch.DOUBT and s.machine.zeros_unverified is None:  # (already doubted: the zero check owns the clear)
+        self._log(
+            {
+                **self.last,
+                "turn_deg": turn_row,
+                "state": st.state,
+                "drives": list(st.drives),
+                "supply": s.machine.motor_supply(),
+                "q": q.tolist(),
+            }
+        )
+        if (
+            status == zeroswatch.DOUBT and s.machine.zeros_unverified is None
+        ):  # (already doubted: the zero check owns the clear)
             self._doubt(s, res)
         return status
 
@@ -197,7 +229,9 @@ class TiltWatch:
         self.doubts += 1
         jsonlog.event(logging.getLogger(__name__), logging.WARNING, "tilt_doubt", why)
         zerocheck.owe(s, why)  # the zeros doubted: Enable refused at once, and the file remembers it
-        if s.machine.motor_supply() == "on":  # fault-holds-power: powered, the plate holds where it is (never a release)
+        if (
+            s.machine.motor_supply() == "on"
+        ):  # fault-holds-power: powered, the plate holds where it is (never a release)
             self.live.hold(why)
 
 

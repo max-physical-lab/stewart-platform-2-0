@@ -49,7 +49,9 @@ def _ceiling(w: int, h: int, seed: int, level: float) -> np.ndarray:
     return level * (1 + 0.25 * (u / w - 0.5) - 0.15 * (v / h - 0.5) + 0.12 * low)
 
 
-def _sphere(cam: Camera, R: np.ndarray, c: np.ndarray, r: float, img: np.ndarray, dark: bool, im: Imaging, ss: int = 3) -> None:
+def _sphere(
+    cam: Camera, R: np.ndarray, c: np.ndarray, r: float, img: np.ndarray, dark: bool, im: Imaging, ss: int = 3
+) -> None:
     """Composite one sphere (center c, radius r, mm) into img (float 0..1) by `ss`² rays a pixel."""
     px = cam.project(c, R)
     half = float(cam.diameter(c, R, r, px)) / 2 * 1.3 + 4

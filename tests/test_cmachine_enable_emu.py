@@ -108,12 +108,16 @@ def test_a_trial_machine_holds_enable_on_a_turn_disagreement(monkeypatch):
 
 
 def test_a_trial_machine_with_no_disagreement_boots_on_through_the_gate():
-    sim = assemble(np.random.default_rng(1), usb=False, level=(1.5, -1.0))  # (a hidden mis-level moves the reads, not the turn)
+    sim = assemble(
+        np.random.default_rng(1), usb=False, level=(1.5, -1.0)
+    )  # (a hidden mis-level moves the reads, not the turn)
     m = sim.machine
     assert m.status().state == "on"
     assert m.gate is not None
     ref = c.read_last_pose(m.gate.path, _frame(m))
-    assert ref is not None and np.abs(np.array(ref.q) - m.truth()).max() < TURN / 4  # the reference is where the machine stood (it has settled since)
+    assert (
+        ref is not None and np.abs(np.array(ref.q) - m.truth()).max() < TURN / 4
+    )  # the reference is where the machine stood (it has settled since)
 
 
 def test_the_sweep_scores_a_held_boot_as_refused_not_as_an_exception(monkeypatch):

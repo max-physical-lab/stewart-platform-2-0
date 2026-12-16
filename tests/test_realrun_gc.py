@@ -39,7 +39,9 @@ def test_a_runner_start_leaves_the_collector_alone():
 @pytest.mark.usefixtures("fresh_heap")
 def test_settle_freezes_once_and_only_where_the_server_enabled_it():
     built = []
-    assert heap.settle(lambda: built.append(1)) is False and built == [] and gc.get_freeze_count() == 0  # a library user: no-op
+    assert (
+        heap.settle(lambda: built.append(1)) is False and built == [] and gc.get_freeze_count() == 0
+    )  # a library user: no-op
     heap.enable()
     long_lived = [[i] for i in range(50_000)]  # the heap the process keeps (modules, the collider's scene)
     assert heap.settle(lambda: built.append(1)) is True and built == [1]
@@ -66,7 +68,9 @@ def test_no_full_collection_runs_by_itself_while_the_drives_follow():
         for i in range(600_000):  # long-lived containers: many times what would start a full collection
             keep.append([i])
         assert gc.get_stats()[2]["collections"] == full
-        m.st = replace(m.st, state="fault", fault="link lost")  # the host's own stale read while the G474 still plays: still held
+        m.st = replace(
+            m.st, state="fault", fault="link lost"
+        )  # the host's own stale read while the G474 still plays: still held
         r.tick(0.19)
         assert gc.get_threshold()[2] == heap.NEVER
         m.st, m.g474 = replace(m.st, state="stopped"), "stopped"

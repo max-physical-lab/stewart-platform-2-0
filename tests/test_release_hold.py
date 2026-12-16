@@ -9,7 +9,10 @@ from plant.plant import Plant
 from space.scene import home_pose
 from space.trajectory import place
 
-POSES = {"home": [0, 0, 0, 0, 0, 0], "yaw+15": [0, 0, 0, 0, 0, 15.0]}  # (yaw +15°: the measured bound's own pose, its largest load)
+POSES = {
+    "home": [0, 0, 0, 0, 0, 0],
+    "yaw+15": [0, 0, 0, 0, 0, 15.0],
+}  # (yaw +15°: the measured bound's own pose, its largest load)
 
 
 def _released(off, **kw) -> np.ndarray:

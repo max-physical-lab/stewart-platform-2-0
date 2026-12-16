@@ -19,11 +19,18 @@ def test_a_second_pull_of_the_checkout_waits_for_the_first(tmp_path):
     lock = b.repo / "design" / "out" / ".assets-pull.lock"
     lock.parent.mkdir(parents=True)
     held, release = tmp_path / "lock-held", tmp_path / "lock-release"
-    holder = subprocess.Popen(["sh", str(LOCKF), "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {release} ]; do sleep 0.05; done"])
+    holder = subprocess.Popen(
+        ["sh", str(LOCKF), "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {release} ]; do sleep 0.05; done"]
+    )
     try:
         path_appears(held, 20)
         p = subprocess.Popen(
-            ["sh", str(b.t / "tools" / "assets-pull.sh"), "felix"], cwd=b.repo, env=b.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            ["sh", str(b.t / "tools" / "assets-pull.sh"), "felix"],
+            cwd=b.repo,
+            env=b.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         )
         with pytest.raises(subprocess.TimeoutExpired):
             p.wait(timeout=1.5)  # blocked on the lock
@@ -53,7 +60,12 @@ def test_a_lock_error_other_than_busy_stops_at_once(tmp_path):
         r.stdout,
         r.stderr,
     )  # (lockf's own text on Darwin, the shim's on Linux)
-    assert "not judged" in r.stderr and "waiting" not in r.stderr and "after" not in r.stderr and "still holds" not in r.stderr, r.stderr
+    assert (
+        "not judged" in r.stderr
+        and "waiting" not in r.stderr
+        and "after" not in r.stderr
+        and "still holds" not in r.stderr
+    ), r.stderr
     assert is_stale(b) and staged(b) == [] and b.ssh_calls() == []
 
 
@@ -65,8 +77,17 @@ def test_a_wait_that_is_not_a_non_negative_integer_is_refused_up_front(tmp_path,
     mark_stale(b)
     remote_copy(b)
     r = pull(b, SP2_ASSETS_PULL_WAIT_S=wait)
-    assert r.returncode == 73 and "SP2_ASSETS_PULL_WAIT_S must be a non-negative integer" in r.stderr and "not judged" in r.stderr, (r.stdout, r.stderr)
-    assert is_stale(b) and b.ssh_calls() == [] and staged(b) == [] and not (b.repo / "design" / "out" / ".assets-pull.lock").exists()
+    assert (
+        r.returncode == 73
+        and "SP2_ASSETS_PULL_WAIT_S must be a non-negative integer" in r.stderr
+        and "not judged" in r.stderr
+    ), (r.stdout, r.stderr)
+    assert (
+        is_stale(b)
+        and b.ssh_calls() == []
+        and staged(b) == []
+        and not (b.repo / "design" / "out" / ".assets-pull.lock").exists()
+    )
     (tmp_path / "fresh").mkdir()
     fresh = Box(tmp_path / "fresh")  # local assets fresh: still refused, the value is checked before the judging
     remote_copy(fresh)
@@ -81,7 +102,10 @@ def test_an_unwritable_tmpdir_is_reported_as_the_lock_marker_before_the_lock_is_
     mark_stale(b)
     remote_copy(b)
     r = pull(b, TMPDIR=str(tmp_path / "no-such-tmpdir"))
-    assert r.returncode == 73 and f"cannot create the lock marker in {tmp_path / 'no-such-tmpdir'}" in r.stderr, (r.stdout, r.stderr)
+    assert r.returncode == 73 and f"cannot create the lock marker in {tmp_path / 'no-such-tmpdir'}" in r.stderr, (
+        r.stdout,
+        r.stderr,
+    )
     assert "cannot take the lock" not in r.stderr and "lockf status" not in r.stderr, r.stderr
     assert is_stale(b) and b.ssh_calls() == [] and staged(b) == []
     assert not (b.repo / "design" / "out" / ".assets-pull.lock").exists()  # lockf never ran
@@ -128,7 +152,10 @@ def test_a_fresh_local_copy_is_judged_without_taking_the_lock(tmp_path):
         r = pull(b)
     finally:
         release_pull_lock(b, holder)
-    assert r.returncode == 0 and r.stdout == "" and "waiting" not in r.stderr and b.ssh_calls() == [], (r.stdout, r.stderr)
+    assert r.returncode == 0 and r.stdout == "" and "waiting" not in r.stderr and b.ssh_calls() == [], (
+        r.stdout,
+        r.stderr,
+    )
 
 
 def test_a_run_whose_lock_file_cannot_be_opened_is_refused_with_exit_73_and_no_job(tmp_path):
@@ -150,6 +177,11 @@ def test_a_run_whose_lock_file_cannot_be_opened_is_refused_with_exit_73_and_no_j
         os.chmod(lock, 0o644)
     for r in (dry, real):
         assert r.returncode == 73 and "refused (exit 73)" in r.stderr and "place:" not in r.stdout, (r.stdout, r.stderr)
-        assert "cannot take the lock" in r.stderr and "not judged" in r.stderr and "no fresh copy" not in r.stderr, r.stderr
-    assert not (b.repo / "ran-marker").exists() and b.stub_args() == [] and b.ssh_calls() == [], (real.stdout, real.stderr)
+        assert "cannot take the lock" in r.stderr and "not judged" in r.stderr and "no fresh copy" not in r.stderr, (
+            r.stderr
+        )
+    assert not (b.repo / "ran-marker").exists() and b.stub_args() == [] and b.ssh_calls() == [], (
+        real.stdout,
+        real.stderr,
+    )
     assert is_stale(b)

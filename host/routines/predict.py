@@ -16,7 +16,9 @@ from host.base.worker import UTILITY
 from host.routines import generators
 from host.session import simulate
 
-RUNS = "host.routines.predict:Runs"  # the simulator's child, when it predicts too (host/server.py hands it to the mount)
+RUNS = (
+    "host.routines.predict:Runs"  # the simulator's child, when it predicts too (host/server.py hands it to the mount)
+)
 REAL_RUNS = "host.routines.predict:RealRuns"  # the real hub's: the same run, with what its recordings read above it
 IDLE_S = 120.0  # s the real hub's child is kept after its last prediction: its memory is back between a compile session's and the next
 # mm a recorded real move's worst has read above this prediction, 95th percentile: 112 moves of 40 recordings (all but two of a calibration fault;
@@ -89,4 +91,10 @@ def predict(gen: str, params: dict, spaces: dict | None = None) -> dict:
         if "track_mm" in got:  # (a segment shorter than two samples has no score)
             most = {"track_mm_max": got["track_mm"]["max"], "track_deg_max": got["track_deg"]["max"]}
             segments.append({"n": n, "s": [round(a * on.k, 3), round(b * on.k, 3)], **most})
-    return {"duration_s": round(on.T, 3), "k": on.k, "track_mm": whole["track_mm"], "track_deg": whole["track_deg"], "segments": segments}
+    return {
+        "duration_s": round(on.T, 3),
+        "k": on.k,
+        "track_mm": whole["track_mm"],
+        "track_deg": whole["track_deg"],
+        "segments": segments,
+    }

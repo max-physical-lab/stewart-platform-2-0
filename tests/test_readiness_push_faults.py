@@ -38,7 +38,9 @@ def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
         live.stop_loops()
         thread.join(5)
     kinds = [m["type"] for m in out]
-    assert "fatal" not in kinds and not [m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")], kinds
+    assert "fatal" not in kinds and not [
+        m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")
+    ], kinds
     assert kinds.count("frame") >= 10, kinds
 
 
@@ -273,7 +275,10 @@ class _StrNotStr(Exception):
         return 42  # type: ignore[return-value]  # a fault-injected __str__ that returns a non-str (the test's point)
 
 
-@pytest.mark.parametrize(("exc", "line"), [(_FmtHostile(), "readiness: _FmtHostile: detail"), (_StrNotStr(), "readiness: _StrNotStr: (no text)")])
+@pytest.mark.parametrize(
+    ("exc", "line"),
+    [(_FmtHostile(), "readiness: _FmtHostile: detail"), (_StrNotStr(), "readiness: _StrNotStr: (no text)")],
+)
 def test_a_text_that_cannot_be_formatted_is_still_printed_and_told(exc, line, monkeypatch, caplog):
     """BLOCK 2: _text is guarded whole: a str subclass whose __format__ raises, or a __str__ returning no str, is printed and told."""
     live = readiness_live(readiness_session("on"))
@@ -282,7 +287,9 @@ def test_a_text_that_cannot_be_formatted_is_still_printed_and_told(exc, line, mo
     for _ in range(readypush.READY_FAILS):
         live.ready.push(live, out.append)
     assert line in caplog.text
-    assert live.ready.fails == readypush.READY_FAILS and out[-1]["type"] == "error" and out[-1]["message"].startswith(line)
+    assert (
+        live.ready.fails == readypush.READY_FAILS and out[-1]["type"] == "error" and out[-1]["message"].startswith(line)
+    )
 
 
 @pytest.mark.parametrize("texts", ["letters", "alternating"])
@@ -293,7 +300,11 @@ def test_stderr_is_bounded_whatever_the_text_does(texts, monkeypatch, caplog):
 
     def report(readiness_live, _revs):
         k = next(calls)
-        msg = "".join(rng.choice(string.ascii_lowercase) for _ in range(12)) if texts == "letters" else ("alpha" if k % 2 else "beta")
+        msg = (
+            "".join(rng.choice(string.ascii_lowercase) for _ in range(12))
+            if texts == "letters"
+            else ("alpha" if k % 2 else "beta")
+        )
         raise RuntimeError(msg)
 
     live = readiness_live(readiness_session("on"))

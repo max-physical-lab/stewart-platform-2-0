@@ -11,12 +11,20 @@ from . import wirefan, wireamb, wirempwr
 from .wireframe import WireError
 from .wiremsg import RESETS, HealthMsg
 
-_HEALTH = struct.Struct("<H5I30I4B")  # seq, the core's five counts, asks/misses/skips/slips/giveups (6 each), tec (2), rec (2)
+_HEALTH = struct.Struct(
+    "<H5I30I4B"
+)  # seq, the core's five counts, asks/misses/skips/slips/giveups (6 each), tec (2), rec (2)
 _HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
 _HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
-_HEALTH_AUX = struct.Struct("<7I")  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
-_HEALTH_DOWN = struct.Struct("<4I")  # HEALTH tail: the downlink frames dropped by cause (fw_wire.c): bad COBS, bad CRC, overrun, other
-_HEALTH_QUIET = struct.Struct("<IBH")  # HEALTH tail (last): host silences begun, quiet now 0/1, the longest come back from (ms) (#945, #953)
+_HEALTH_AUX = struct.Struct(
+    "<7I"
+)  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
+_HEALTH_DOWN = struct.Struct(
+    "<4I"
+)  # HEALTH tail: the downlink frames dropped by cause (fw_wire.c): bad COBS, bad CRC, overrun, other
+_HEALTH_QUIET = struct.Struct(
+    "<IBH"
+)  # HEALTH tail (last): host silences begun, quiet now 0/1, the longest come back from (ms) (#945, #953)
 
 
 def encode_body(msg: HealthMsg) -> bytes:
@@ -43,11 +51,17 @@ def encode_body(msg: HealthMsg) -> bytes:
                 body += _HEALTH_AUX.pack(*msg.aux)
                 if msg.fan is not None:
                     body += wirefan.tail(msg.fan)
-                    if msg.mpwr is not None:  # (the motor tail follows the fan's; a motor state without a fan tail is no layout)
+                    if (
+                        msg.mpwr is not None
+                    ):  # (the motor tail follows the fan's; a motor state without a fan tail is no layout)
                         body += wirempwr.tail(msg.mpwr)
-                        if msg.ambiguous is not None:  # (the ambiguity tail follows the motor's: no layout without the one before it)
+                        if (
+                            msg.ambiguous is not None
+                        ):  # (the ambiguity tail follows the motor's: no layout without the one before it)
                             body += wireamb.tail(msg.ambiguous)
-                            if msg.down is not None:  # (the downlink tail follows the ambiguity's: no layout without the one before it)
+                            if (
+                                msg.down is not None
+                            ):  # (the downlink tail follows the ambiguity's: no layout without the one before it)
                                 body += _HEALTH_DOWN.pack(*msg.down)
                                 if msg.quiet is not None:  # (the host-silence tail follows the downlink's)
                                     body += _HEALTH_QUIET.pack(*msg.quiet)

@@ -58,7 +58,9 @@ class Meter:
         self.bad = False  # a non-finite pose: no check may pass on it
         self.lost = False
         self.lost_resets = 0  # pose samples without a pose, after the ball was first seen
-        self.off: list[tuple[float, float, float]] = []  # (s from t0, dx, dy mm from where the ball should rest) of every frame that had it
+        self.off: list[
+            tuple[float, float, float]
+        ] = []  # (s from t0, dx, dy mm from where the ball should rest) of every frame that had it
         self.unread: list[float] = []  # (s from t0) of every frame that saw a ball the gate did not take
         self.end = trial.t0 + trial.secs  # link s the trial ended at (`close`: earlier when it was stopped)
         self._ball: dict[str, Any] | None = None
@@ -109,13 +111,17 @@ class Meter:
         (tracking.ball_score's `unseen_s` without `unread`: a sighting the gate did not take is no sight of the ball here): not by when a tick
         looked, which a late frame reads as unseen (#652)."""
         first = self._first_seen()
-        score = {} if first is None else tracking.ball_score(self.off, self.end - self.trial.t0, S2_BALL_MM, start=first)
+        score = (
+            {} if first is None else tracking.ball_score(self.off, self.end - self.trial.t0, S2_BALL_MM, start=first)
+        )
         return 1.0 - score["unseen_s"] / score["secs"] if score.get("secs") else 0.0
 
     def summary(self, ended: str, overrun: float) -> Summary:
         """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
         worst = math.inf if self.bad else self.dev
-        half = tracking.ball_score(self.off, self.trial.secs, S2_BALL_MM, start=self.trial.secs / 2)  # (the ladder judges the second half)
+        half = tracking.ball_score(
+            self.off, self.trial.secs, S2_BALL_MM, start=self.trial.secs / 2
+        )  # (the ladder judges the second half)
         return {
             "ended": ended,
             "secs": self.trial.secs,

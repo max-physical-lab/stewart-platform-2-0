@@ -19,7 +19,9 @@ from host.session import powerverb
 from host.served.realstops import StopQueue
 from tests.livestub import LeaseStub
 
-HANG_GUARD_S = 60 * REPLY_TIMEOUT  # a stuck queue, not a speed claim: 30 s of awake wall time (tests/waiting.py), 15 times the two silent runs the batch needs
+HANG_GUARD_S = (
+    60 * REPLY_TIMEOUT
+)  # a stuck queue, not a speed claim: 30 s of awake wall time (tests/waiting.py), 15 times the two silent runs the batch needs
 STOP_SCRIPT = {"type": "stopScript"}
 POWER_STOP = {"type": "power", "action": "stop"}
 
@@ -45,8 +47,14 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
 
     monkeypatch.setattr(reallive.realcmd, "run", fake_run)
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
-    monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"type": "refused", "to": page, "re": msg["type"], "message": why})
-    live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn})  # (the constructor's own queue, Stop counts and events)
+    monkeypatch.setattr(
+        reallive.realcmd,
+        "refused",
+        lambda msg, why, page: {"type": "refused", "to": page, "re": msg["type"], "message": why},
+    )
+    live: Any = double_live(
+        said.append, body={"_guarded": lambda self, fn, name: fn}
+    )  # (the constructor's own queue, Stop counts and events)
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live.lease = LeaseStub(holder=None, clock=lambda: 0.0, last=0.0)
@@ -110,7 +118,9 @@ def test_a_stop_that_lands_while_a_stop_of_its_kind_runs_gets_a_call_of_its_own(
             state["moving"] = False
         return None
 
-    q = StopQueue(run=run, answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    q = StopQueue(
+        run=run, answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start()
+    )
     q.submit(("power", "stop"), 1, POWER_STOP)
     assert a_checked.wait(2)
     state["moving"] = True  # a drive is admitted after A's check
@@ -134,7 +144,9 @@ def test_a_start_admitted_after_a_power_stop_is_held_by_its_trailing_hold():
         state["mode"] = "hold"  # live.hold(), the trailing hold
         return None
 
-    q = StopQueue(run=run, answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    q = StopQueue(
+        run=run, answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start()
+    )
     q.submit(("power", "stop"), 1, POWER_STOP)
     assert started.wait(2)
     state["mode"] = "move"  # admitted after the stop: not refused by it
@@ -153,7 +165,9 @@ def test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts
     for page in range(1, 101):
         assert live.command(POWER_STOP, page) is True
     _drain(live, timeout=HANG_GUARD_S)
-    assert not live.stops.queue.busy, "the flood was answered inside the hang guard (the old batch ran 100 silent calls in turn)"
+    assert not live.stops.queue.busy, (
+        "the flood was answered inside the hang guard (the old batch ran 100 silent calls in turn)"
+    )
     assert sorted(m["to"] for m in said) == list(range(1, 101)), "every page got its answer"
     assert len(ran) <= 2, f"{len(ran)} silent runs for 100 stops: at most one running and one waiting"
 
@@ -206,7 +220,11 @@ def test_a_stop_whose_run_raises_is_answered_and_the_queue_goes_on():
             raise RuntimeError("a bug in the run")
         return None
 
-    q = StopQueue(run=run, answer=lambda p, m, why: answered.append((p, why)), start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    q = StopQueue(
+        run=run,
+        answer=lambda p, m, why: answered.append((p, why)),
+        start=lambda fn: threading.Thread(target=fn, daemon=True).start(),
+    )
     q.submit(("power", "stop"), 1, POWER_STOP)
     budget = Budget(2)
     while not budget.out() and q.busy:
@@ -282,7 +300,9 @@ def test_a_submit_racing_a_returning_loop_never_runs_a_second_loop_beside_the_fi
     class _Hooked(StopQueue):  # the queue whose lock fires the hook (a subclass: its own lock, set at its construction)
         def __init__(self) -> None:
             super().__init__(run, lambda p, m, w: None, start)
-            self._lock = _HookLock(self, lambda: (self.submit("A", None, {"k": "A"}), self.submit("B", None, {"k": "B"})))
+            self._lock = _HookLock(
+                self, lambda: (self.submit("A", None, {"k": "A"}), self.submit("B", None, {"k": "B"}))
+            )
 
     q: Any = _Hooked()
     q.submit("P", None, {"k": "P"})
@@ -300,7 +320,11 @@ def test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose(m
     FLUSH_WAIT_S, #907): the E-stop and the Script Stop run on their own threads and reach the G474 meanwhile."""
     entered, written, returned = threading.Event(), threading.Event(), threading.Event()
     sent: list = []
-    flush = lambda: (entered.set(), written.wait(4 * HANG_GUARD_S), returned.set())  # (a write that outlasts every wait below)
+    flush = lambda: (
+        entered.set(),
+        written.wait(4 * HANG_GUARD_S),
+        returned.set(),
+    )  # (a write that outlasts every wait below)
     session = session_stub(
         keeper=SimpleNamespace(flush=flush),
         drive_power=lambda action, leg=None: sent.append(action),
@@ -308,14 +332,20 @@ def test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose(m
     )
     quiet = lambda self, *a, **k: None  # (the platform hold has its own tests)
     live: Any = double_live(
-        lambda msg: None, body={"_guarded": lambda self, fn, name: fn, "hold": quiet, "hold_locked": quiet, "hold_after": quiet}, session=session
+        lambda msg: None,
+        body={"_guarded": lambda self, fn, name: fn, "hold": quiet, "hold_locked": quiet, "hold_after": quiet},
+        session=session,
     )
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live.lease = LeaseStub(holder=None, clock=lambda: 0.0, last=0.0)
     live.crank = None
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
-    monkeypatch.setattr(reallive.realcmd, "run", lambda live, page, msg: powerverb.power(live, msg) if msg["type"] == "power" else sent.append(msg["type"]))
+    monkeypatch.setattr(
+        reallive.realcmd,
+        "run",
+        lambda live, page, msg: powerverb.power(live, msg) if msg["type"] == "power" else sent.append(msg["type"]),
+    )
     commands = threading.Thread(target=live.commands_body, daemon=True)
     commands.start()
     try:
@@ -326,7 +356,9 @@ def test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose(m
         budget = Budget(HANG_GUARD_S)
         while not budget.out() and not {"stop", "stopScript"} <= set(sent):
             time.sleep(0.005)
-        assert {"stop", "stopScript"} <= set(sent) and not returned.is_set(), sent  # (both reached the G474 with the write still going)
+        assert {"stop", "stopScript"} <= set(sent) and not returned.is_set(), (
+            sent
+        )  # (both reached the G474 with the write still going)
     finally:
         written.set()
         live.stop_loops()

@@ -29,7 +29,9 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
     Enable is taken again under the lock, with the Stop count the fold started under, so a Stop during the fold refuses it. The tick sees the
     machine stopped meanwhile and does not fold twice."""
     start = ("fold zero of legs", legs, "zero", eng.zero_deg[legs].round(2).tolist())
-    epoch = None if eng.stop_epoch is None else eng.stop_epoch()  # (a Stop admitted during the fold refuses the Enable below)
+    epoch = (
+        None if eng.stop_epoch is None else eng.stop_epoch()
+    )  # (a Stop admitted during the fold refuses the Enable below)
     after = eng.stop_state("whole turn of the zero")
     stopped = threading.Event()
     _run_stop_io(eng, lambda: (eng.log(*start), after()), stopped)
@@ -39,7 +41,9 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
         eng.task = f"fold failed (stopped): {e}"
         _run_stop_io(eng, lambda err=e: eng.log("fold failed:", err), threading.Event())
         return
-    worker = threading.Thread(target=_persist, args=(eng, list(legs), theta, epoch, stopped), name="rigfold", daemon=True)
+    worker = threading.Thread(
+        target=_persist, args=(eng, list(legs), theta, epoch, stopped), name="rigfold", daemon=True
+    )
     _folds[id(eng)] = worker
     worker.start()
 
@@ -63,7 +67,9 @@ def _run_stop_io(eng: Engine, io, done: threading.Event) -> None:
 def _persist(eng: Engine, legs: list[int], theta: list[float], epoch: int | None, stopped: threading.Event) -> None:
     """The fold's worker (outside the engine's lock): once the Stop's I/O has gone out (`stopped`), the relabel through the writer, then the
     Enable under the lock (after any Stop I/O still pending, which begin_enable refuses). Log lines are written off the lock."""
-    if not stopped.wait(stoptail.TAIL_WAIT):  # (#270: the machine is stopped before the relabel writes; a Stop I/O that never finishes ends the fold, stopped)
+    if not stopped.wait(
+        stoptail.TAIL_WAIT
+    ):  # (#270: the machine is stopped before the relabel writes; a Stop I/O that never finishes ends the fold, stopped)
         eng.log("fold failed:", "the Stop's I/O did not finish")
         with eng.lock:
             eng.task = "fold failed (stopped): the Stop's I/O did not finish"
@@ -86,7 +92,10 @@ def _persist(eng: Engine, legs: list[int], theta: list[float], epoch: int | None
     with eng.lock:
         try:
             eng.begin_enable(epoch)
-        except (ValueError, Refused) as e:  # (a Stop came during the fold: the machine stays stopped, as that Stop left it)
+        except (
+            ValueError,
+            Refused,
+        ) as e:  # (a Stop came during the fold: the machine stays stopped, as that Stop left it)
             refused = e
             eng.task = f"folded; enable refused: {e}"
     if refused is not None:

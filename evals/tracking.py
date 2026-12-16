@@ -109,7 +109,9 @@ def _summary(ts: list[dict]) -> dict:
 
 def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict]) -> dict:
     """Per mode and per shape: track_rms (mm) over the trials flown, the paired difference after − before, and the refusals."""
-    summary = {shape: _summary([t for t in trials if shape == "all" or t["shape"] == shape]) for shape in ("all", *SHAPES)}
+    summary = {
+        shape: _summary([t for t in trials if shape == "all" or t["shape"] == shape]) for shape in ("all", *SHAPES)
+    }
     return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "trials": trials, "summary": summary}
 
 

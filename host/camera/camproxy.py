@@ -26,9 +26,7 @@ STATUS_TTL = 1.0  # s: health() asks camd at most this often (calreads.status an
 STREAM_CLIENTS = 2  # stream clients served at once; a third gets 503
 STREAM_QUERY = "/stream?fps=10&w=640"
 UP_TIMEOUT = 5.0  # s: camd silent this long (a stalled camera) ends the stream, so a gone client's slot is freed and the page's retry finds one
-WRITE_TIMEOUT = (
-    5.0  # s: a page that takes no bytes this long (asleep, off Wi-Fi: no reset, so TCP's retries would hold the write for minutes) ends its stream (#395)
-)
+WRITE_TIMEOUT = 5.0  # s: a page that takes no bytes this long (asleep, off Wi-Fi: no reset, so TCP's retries would hold the write for minutes) ends its stream (#395)
 _cache: dict = {"t": -1e9, "v": {"camera": "down"}}
 _cache_lock = threading.Lock()
 _streams = threading.BoundedSemaphore(STREAM_CLIENTS)
@@ -148,7 +146,9 @@ async def stream(request: web.Request) -> web.StreamResponse:
             try:
                 await asyncio.wait_for(resp.write(chunk), WRITE_TIMEOUT)
             except TimeoutError:  # the page stopped reading with no reset: its connection is dropped (a close would wait on the unsent bytes)
-                if request.transport is not None:  # (camd's silence is a TimeoutError too, from read1: it ends the stream below, the page kept)
+                if (
+                    request.transport is not None
+                ):  # (camd's silence is a TimeoutError too, from read1: it ends the stream below, the page kept)
                     request.transport.abort()
                 break
     except (OSError, http.client.HTTPException):
@@ -161,4 +161,8 @@ async def stream(request: web.Request) -> web.StreamResponse:
 
 def handlers() -> dict[tuple[str, str], Callable]:
     """/api/camera/*'s (path, method) -> handler (host/server.py registers them)."""
-    return {("/api/camera/status", "GET"): status, ("/api/camera/snap", "GET"): snap, ("/api/camera/stream", "GET"): stream}
+    return {
+        ("/api/camera/status", "GET"): status,
+        ("/api/camera/snap", "GET"): snap,
+        ("/api/camera/stream", "GET"): stream,
+    }

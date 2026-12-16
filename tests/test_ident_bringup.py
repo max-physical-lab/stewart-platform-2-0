@@ -72,11 +72,19 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
     home = rng.uniform(-20, 20, (10, 6))
     blocks = rng.uniform(15, 25, 6)  # where the plate comes to rest, whatever pose it fell from
     drop = lambda spread: blocks + rng.uniform(-spread, spread, (10, 6)) / 2
-    for land, want in ((drop(0.4), True), (drop(8.0), False), (home + 0.3, False)):  # tight blocks; loose blocks; it never fell
-        c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": land.tolist(), "creep_deg_per_h": None}))
+    for land, want in (
+        (drop(0.4), True),
+        (drop(8.0), False),
+        (home + 0.3, False),
+    ):  # tight blocks; loose blocks; it never fell
+        c.path("h5.json").write_text(
+            json.dumps({"home_deg": home.tolist(), "landing_deg": land.tolist(), "creep_deg_per_h": None})
+        )
         assert analyse_h5(c).ok == want
     tight = drop(0.4)  # the landing H5 writes, in degrees: the mean of its repeats
-    c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": tight.tolist(), "creep_deg_per_h": None}))
+    c.path("h5.json").write_text(
+        json.dumps({"home_deg": home.tolist(), "landing_deg": tight.tolist(), "creep_deg_per_h": None})
+    )
     assert np.allclose(analyse_h5(c).sections["homing"]["landing_deg"], tight.mean(0))
 
 
@@ -90,7 +98,9 @@ def test_the_homing_step_writes_no_second_landing(tmp_path, rig_json):
     px = pixels(C.HOME, Camera(rig_json))
     c.path("homing.json").write_text(json.dumps({"q_read_rad": q.tolist(), "px": px.tolist(), "frames": 3}))
     o = analyse_homing(c)
-    assert not [k for k in o.sections["homing"] if k.startswith("landing")]  # H5 owns the landing (landing_deg); this step only reads it
+    assert not [
+        k for k in o.sections["homing"] if k.startswith("landing")
+    ]  # H5 owns the landing (landing_deg); this step only reads it
 
 
 def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_decide(tmp_path, rig_json):
@@ -114,8 +124,14 @@ def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_dec
         px[a] = [pixels(p, cam) + rng.normal(0, 0.03, (k, 2)) for p in poses]
     np.savez_compressed(c.path("legmap.npz"), px=px, step_deg=STEP_DEG)
     o = analyse_legmap(c)
-    assert o.ok and o.sections["leg_map"]["leg_of_address"] == perm.tolist() and o.sections["leg_map"]["sign_of_address"] == sign.tolist()
-    assert "confirmed" not in o.sections["leg_map"] and not any(k.warn for k in o.checks)  # no human sign-off: the camera checks decide
+    assert (
+        o.ok
+        and o.sections["leg_map"]["leg_of_address"] == perm.tolist()
+        and o.sections["leg_map"]["sign_of_address"] == sign.tolist()
+    )
+    assert "confirmed" not in o.sections["leg_map"] and not any(
+        k.warn for k in o.checks
+    )  # no human sign-off: the camera checks decide
     px[1] = px[0]  # two addresses that move the same leg
     np.savez_compressed(c.path("legmap.npz"), px=px, step_deg=STEP_DEG)
     assert not analyse_legmap(c).ok
@@ -143,7 +159,9 @@ def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, ex
     for name in ("latency.npz", "latency_2.npz", "latency_3.npz"):
         run.save(c.path(name))
     k = iter(range(10))
-    monkeypatch.setattr(latency, "estimate", lambda *a, **kw: {"tau": tau + 1e-4 * next(k), "sd": 1e-5, "rms_px": 0.3, "frames": 400})
+    monkeypatch.setattr(
+        latency, "estimate", lambda *a, **kw: {"tau": tau + 1e-4 * next(k), "sd": 1e-5, "rms_px": 0.3, "frames": 400}
+    )
     o = analyse_latency(c)
     assert o.ok == expect
     if not expect:
@@ -180,16 +198,28 @@ def test_applied_gives_the_host_and_the_sim_only_what_was_fitted(tmp_path, rig_j
     cam0 = Camera(rig_json)
     cam = ap.camera(cam0)
     assert cam.eye[0] == pytest.approx(cam0.eye[0] + 1.0) and cam is not cam0
-    assert ap.stamp(0.025) == pytest.approx(0.025 - 0.023)  # what the host stamps frames with: the early end of the repeats
+    assert ap.stamp(0.025) == pytest.approx(
+        0.025 - 0.023
+    )  # what the host stamps frames with: the early end of the repeats
     w = world_of(ap)
-    assert w.servo == {"kp": 100.0, "kv": 2.0, "td": 0.004} and w.j0 == 3e-5 and w.camera.latency == 0.023 and w.camera.noise_px == 0.4
+    assert (
+        w.servo == {"kp": 100.0, "kv": 2.0, "td": 0.004}
+        and w.j0 == 3e-5
+        and w.camera.latency == 0.023
+        and w.camera.noise_px == 0.4
+    )
     assert w.zero.sum() == 0 and w.cam is not None  # (the refit sim has no zero error: the host trims it away)
     ph = ap.placeholders()
     assert "drive kp, kv, td, J0, ceilings" not in ph and "camera latency" not in ph
     assert "rim cameras: mounts (jig fit)" in ph  # never built: flagged (the ball fits left with the ball modes)
     (tmp_path / "x").mkdir()
     empty = make_applied(tmp_path / "x", upto=None)
-    assert empty.zero is None and empty.camera(cam0) is cam0 and empty.servo is None and "encoder zero error" in empty.placeholders()
+    assert (
+        empty.zero is None
+        and empty.camera(cam0) is cam0
+        and empty.servo is None
+        and "encoder zero error" in empty.placeholders()
+    )
 
 
 def test_the_cli_says_what_is_missing_and_what_cannot_run_yet(tmp_path, capsys):
@@ -223,8 +253,14 @@ def test_zero_reads_two_stills_and_gates_on_what_they_leave(tmp_path, rig_json):
     np.savez_compressed(c.path("zero_stills.npz"), e_deg=np.degrees(np.stack([z + 0.001, z - 0.001])))
     o = analyse_zero(c)
     assert o.ok, [x for x in o.checks if not x.ok]
-    assert np.degrees(np.abs(np.array(o.sections["zero"]) - z)).max() < 0.01 and set(o.sections) == {"zero", "zero_cov", "vision_zero"}
-    np.savez_compressed(c.path("zero_stills.npz"), e_deg=np.degrees(np.stack([z, z + np.r_[0.03, np.zeros(5)]])))  # a leg 1.7 deg apart: the plate moved
+    assert np.degrees(np.abs(np.array(o.sections["zero"]) - z)).max() < 0.01 and set(o.sections) == {
+        "zero",
+        "zero_cov",
+        "vision_zero",
+    }
+    np.savez_compressed(
+        c.path("zero_stills.npz"), e_deg=np.degrees(np.stack([z, z + np.r_[0.03, np.zeros(5)]]))
+    )  # a leg 1.7 deg apart: the plate moved
     bad = analyse_zero(c)
     assert not bad.ok and "agree" in bad.checks[1].name and not bad.sections
     np.savez_compressed(c.path("zero_stills.npz"), e_deg=np.degrees(z)[None])  # one still
@@ -243,7 +279,12 @@ def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(
     truth = X.moved(cam0, d)
     poses = np.array(C.CAM_POSES)
     k = len(pixels(C.HOME, truth))  # the board's corners
-    px = np.array([pixels(p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.005, 3)], truth) + rng.normal(0, 0.03, (k, 2)) for p in poses])
+    px = np.array(
+        [
+            pixels(p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.005, 3)], truth) + rng.normal(0, 0.03, (k, 2))
+            for p in poses
+        ]
+    )
     np.savez_compressed(c.path("camera_holds.npz"), poses=poses, px=px, frames=np.full(len(poses), 78))
     ft = np.arange(0.1, 3.0, 1 / 120)
     still = RunLog(

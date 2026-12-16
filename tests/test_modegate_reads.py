@@ -37,7 +37,12 @@ def _codes(doc: Any, mode: str = "balance") -> list[str]:
 
 
 def _cal(tmp_path: Path, steps: list[str], zero: list[float] | None = None) -> None:
-    doc = {"version": 1, "kind": "real", "seq": 1, "steps": {k: {"status": "done", "seq": i + 1} for i, k in enumerate(steps)}}
+    doc = {
+        "version": 1,
+        "kind": "real",
+        "seq": 1,
+        "steps": {k: {"status": "done", "seq": i + 1} for i, k in enumerate(steps)},
+    }
     if zero is not None:
         doc["zero"] = zero
     (tmp_path / "calibration.json").write_text(json.dumps(doc))
@@ -125,7 +130,20 @@ def test_the_ladder_evidence_is_read_again_when_its_file_changes(tmp_path):
     path = tmp_path / "ladder.json"
     lad = Ladder(path, "real")
     assert lad.done("S2", "abc") == 0.0
-    lad.add(Evidence(stage="S2", mode="balance", machine="real", scale=1.0, secs=20.0, ended="done", ok=True, checks=[], sig="abc", at="2026-12-02T00:00:00Z"))
+    lad.add(
+        Evidence(
+            stage="S2",
+            mode="balance",
+            machine="real",
+            scale=1.0,
+            secs=20.0,
+            ended="done",
+            ok=True,
+            checks=[],
+            sig="abc",
+            at="2026-12-02T00:00:00Z",
+        )
+    )
     assert lad.done("S2", "abc") == 1.0  # written by this process: the cache is refreshed by the write
     path.write_text(json.dumps({"schema": ladder.SCHEMA, "entries": []}))
     st = os.stat(path)

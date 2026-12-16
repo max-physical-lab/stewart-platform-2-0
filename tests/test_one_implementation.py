@@ -16,8 +16,25 @@ import pytest
 from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
-SELECTED_BY = ("*.py",)  # the AST scan reads every production module: any Python change can move a definition (source/affected.py)
-PKGS = ("core", "kin", "hw", "host", "plant", "control", "evals", "space", "twin", "ident", "bench", "vision", "mech", "tools")
+SELECTED_BY = (
+    "*.py",
+)  # the AST scan reads every production module: any Python change can move a definition (source/affected.py)
+PKGS = (
+    "core",
+    "kin",
+    "hw",
+    "host",
+    "plant",
+    "control",
+    "evals",
+    "space",
+    "twin",
+    "ident",
+    "bench",
+    "vision",
+    "mech",
+    "tools",
+)
 
 
 CODE_TEXTS = ("sp2.tape/1",)  # the code strings `_files_with` may ask about: each is a fact of every file
@@ -34,7 +51,9 @@ def _module_level_names(tree: ast.Module) -> list[str]:
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)):
             out.add(node.name)
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        targets = (
+            node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        )
         out |= {n.id for t in targets for n in ast.walk(t) if isinstance(n, ast.Name)}
     return sorted(out)
 
@@ -45,7 +64,10 @@ def _num_check(tree: ast.Module) -> bool:
     return any(
         isinstance(n, ast.FunctionDef)
         and n.name == "_num"
-        and any(isinstance(c, ast.Call) and getattr(c.func, "id", getattr(c.func, "attr", None)) == "is_number" for c in ast.walk(n))
+        and any(
+            isinstance(c, ast.Call) and getattr(c.func, "id", getattr(c.func, "attr", None)) == "is_number"
+            for c in ast.walk(n)
+        )
         for n in tree.body
     )
 
@@ -77,14 +99,21 @@ def _run_writer(tree: ast.Module) -> bool:
 def _code_strings(tree: ast.Module) -> list[str]:
     """Every string constant except docstrings and other bare expression statements (a mention is not code)."""
     bare = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
-    return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in bare]
+    return [
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in bare
+    ]
 
 
 def _opens_serial(tree: ast.Module) -> bool:
     """serial.Serial(...) or serial_for_url(...) (host/link/linkio.py is the one owner)."""
     return any(
         isinstance(n, ast.Call)
-        and ((isinstance(n.func, ast.Attribute) and n.func.attr == "Serial") or (isinstance(n.func, ast.Name) and n.func.id == "serial_for_url"))
+        and (
+            (isinstance(n.func, ast.Attribute) and n.func.attr == "Serial")
+            or (isinstance(n.func, ast.Name) and n.func.id == "serial_for_url")
+        )
         for n in ast.walk(tree)
     )
 
@@ -92,7 +121,9 @@ def _opens_serial(tree: ast.Module) -> bool:
 def _inline_wrap(tree: ast.Module) -> bool:
     """arctan2(sin(x), cos(x)) with one x (np.* or math.*, any module prefix)."""
     for n in ast.walk(tree):
-        if isinstance(n, ast.Call) and _callee(n.func) in {"arctan2", "atan2"} and len(n.args) == 2:  # np.arctan2 and math.atan2
+        if (
+            isinstance(n, ast.Call) and _callee(n.func) in {"arctan2", "atan2"} and len(n.args) == 2
+        ):  # np.arctan2 and math.atan2
             s, c = n.args
             if (
                 isinstance(s, ast.Call)
@@ -114,14 +145,22 @@ def _mode_values(tree: ast.Module) -> list[str | None]:
     for n in (x for x in ast.walk(tree) if isinstance(x, ast.Assign)):
         for t in n.targets:
             pairs = (
-                list(zip(t.elts, n.value.elts if isinstance(n.value, ast.Tuple) else [n.value] * len(t.elts), strict=False))  # (a starred target takes several)
+                list(
+                    zip(
+                        t.elts,
+                        n.value.elts if isinstance(n.value, ast.Tuple) else [n.value] * len(t.elts),
+                        strict=False,
+                    )
+                )  # (a starred target takes several)
                 if isinstance(t, ast.Tuple)
                 else [(t, n.value)]
             )
             out += [
                 _callee(value.func) if isinstance(value, ast.Call) else None
                 for target, value in pairs
-                if isinstance(target, ast.Attribute) and target.attr == "mode" and _callee(target.value) in ("host", "h")
+                if isinstance(target, ast.Attribute)
+                and target.attr == "mode"
+                and _callee(target.value) in ("host", "h")
             ]
     return out
 
@@ -138,7 +177,13 @@ def _file_facts(rel: str, tree: ast.Module) -> dict[str, Any]:
         "inline_wrap": _inline_wrap(tree),
         "power": any(isinstance(n, ast.FunctionDef) and n.name == "power" for n in tree.body),
         "modes": _mode_values(tree),
-        "calls": sorted({n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in CALLED}),
+        "calls": sorted(
+            {
+                n.func.attr
+                for n in ast.walk(tree)
+                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in CALLED
+            }
+        ),
     }
 
 
@@ -199,7 +244,9 @@ def _files_with(text: str) -> set[str]:
 def _range_tables() -> set[str]:
     """Files of the control page that define a throw/aim range table (one spec, owned by the host)."""
     return {
-        p.relative_to(ROOT).as_posix() for p in (ROOT / "web" / "control").rglob("*.js") if "RANGE = {" in p.read_text() or "ENVELOPES = {" in p.read_text()
+        p.relative_to(ROOT).as_posix()
+        for p in (ROOT / "web" / "control").rglob("*.js")
+        if "RANGE = {" in p.read_text() or "ENVELOPES = {" in p.read_text()
     }
 
 
@@ -312,19 +359,36 @@ WRAP_COPIES: dict[str, str] = {
     "space/nbclear.py": "numba kernel: the floor form q - 2π·floor((q+π)/2π), not atan2; cannot call core.angle.wrap",
     "kin/crankkernel.py": "numba kernel: atan2 of the two parts (@njit), cannot call core.angle.wrap",
 }
-RODRIGUES_COPIES: dict[str, str] = {"space/ik.py": "numba kernel: rot_into writes the rotation into R in place (@njit), cannot call core.rot.rot"}
+RODRIGUES_COPIES: dict[str, str] = {
+    "space/ik.py": "numba kernel: rot_into writes the rotation into R in place (@njit), cannot call core.rot.rot"
+}
 ROLES: list[tuple[str, set[str], set[str], str]] = [
-    ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/cal/calib.py"}, set(), "calib-writer"),
+    (
+        "calibration: calib.save is retired (calstore.update writes)",
+        _defs("save") & {"host/cal/calib.py"},
+        set(),
+        "calib-writer",
+    ),
     ("serial port: one opener (host/link/linkio.py)", _having("serial"), {"host/link/linkio.py"}, "serial-opener"),
     ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk", "min_jerk_u"), {"core/profile.py"}, "min-jerk"),
     ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, "smoothstep"),
-    ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", *RODRIGUES_COPIES}, "rodrigues"),
+    (
+        "geometry: one Rodrigues",
+        _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"),
+        {"core/rot.py", *RODRIGUES_COPIES},
+        "rodrigues",
+    ),
     ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", *WRAP_COPIES}, "wrap"),
     ("message: one JSON-number check", _json_number_checks(), {"host/base/refused.py"}, "is-number"),
     ("refusal: one class", _defs("Refused"), {"host/base/refused.py"}, "refused"),
     ("stream: one filter", _defs("StreamFilter"), {"host/rules/setpoint.py"}, "stream-filter"),
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/rules/planning.py"}, "move-planner"),
-    ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/session/scriptrun.py"}, "script-runner"),
+    (
+        "script: one runner",
+        {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")},
+        {"host/session/scriptrun.py"},
+        "script-runner",
+    ),
     ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rules/rigmap.py"}, "rig-map"),
     (
         "engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate",
@@ -333,10 +397,20 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
         "one-engine",
     ),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, "tape-format"),
-    ("record: hwc.run/1 is built and written in one place", _having("run_writer"), {"host/served/tape_export.py"}, "run-format"),
+    (
+        "record: hwc.run/1 is built and written in one place",
+        _having("run_writer"),
+        {"host/served/tape_export.py"},
+        "run-format",
+    ),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, "crankik"),
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, "pose-rotation"),
-    ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"}, "rpy-convention"),
+    (
+        "pose: one Rz·Ry·Rx forward and one inverse (the kernels)",
+        _defs("rpy_matrix", "euler_rpy"),
+        {"kin/crankkernel.py"},
+        "rpy-convention",
+    ),
     (
         "drive: the acceleration ceiling has one reference (hw/servo.py) and one numba mirror (plant/kernel.py)",
         _defs("ceiling"),
@@ -360,7 +434,9 @@ def test_role_has_one_owner(concept: str, got: set[str], owner: set[str]) -> Non
 
 # The inline angle wrap atan2(sin(x), cos(x)) with one x: core/angle.py wrap is its one owner. A numba kernel cannot call it (wrap is
 # plain Python), so each kernel that writes the form keeps its own, allow-listed here with the reason.
-INLINE_WRAP_KERNELS: dict[str, str] = {"space/ik.py": "numba kernel (@njit inline): cannot call core.angle.wrap, a plain-Python function"}
+INLINE_WRAP_KERNELS: dict[str, str] = {
+    "space/ik.py": "numba kernel (@njit inline): cannot call core.angle.wrap, a plain-Python function"
+}
 
 
 def _inline_wraps() -> set[str]:
@@ -411,9 +487,21 @@ MOTION_INSTALLS = {
     "host/served/reallive.py": "Live.drive: stream, move, park, script",
     "host/served/realmodes.py": "the balance trial",
 }
-DRIVERS = {"host/session/streamverb.py", "host/served/realmove.py", "host/served/realscripts.py"}  # the callers of Live.drive: the three kinds
-ENGINE_STARTS = {"host/cranklevel/rigverbs.py", "host/calrun/boardrec.py"}  # the crank-level rig's engine: its verbs, and its board record
-STOPS = {"host/served/realhold.py", "host/served/realrun.py", "host/served/realsession.py", "host/served/realwall.py"}  # a Hold or a brake only
+DRIVERS = {
+    "host/session/streamverb.py",
+    "host/served/realmove.py",
+    "host/served/realscripts.py",
+}  # the callers of Live.drive: the three kinds
+ENGINE_STARTS = {
+    "host/cranklevel/rigverbs.py",
+    "host/calrun/boardrec.py",
+}  # the crank-level rig's engine: its verbs, and its board record
+STOPS = {
+    "host/served/realhold.py",
+    "host/served/realrun.py",
+    "host/served/realsession.py",
+    "host/served/realwall.py",
+}  # a Hold or a brake only
 SIMULATED = {
     "bench/simreplay.py",
     "evals/validate.py",

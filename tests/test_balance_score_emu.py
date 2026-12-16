@@ -31,10 +31,16 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
                 await off_loop(cl.claim)
                 await enable_when_allowed(cl)
                 await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
-                await off_loop(cl.command, {"type": "sim", "action": "drop", "xy": [0, 0], "height": 0, "v": [0, 0]})  # (a ball, set down)
+                await off_loop(
+                    cl.command, {"type": "sim", "action": "drop", "xy": [0, 0], "height": 0, "v": [0, 0]}
+                )  # (a ball, set down)
                 try:
-                    out: dict[str, Any] = await off_loop(run_trial, cl, {"type": "mode", "mode": "balance", "secs": 10, "record": "score1"}, 60.0)
-                except Fail as e:  # (a check may fail on a loaded computer's overrun: the score is measured all the same)
+                    out: dict[str, Any] = await off_loop(
+                        run_trial, cl, {"type": "mode", "mode": "balance", "secs": 10, "record": "score1"}, 60.0
+                    )
+                except (
+                    Fail
+                ) as e:  # (a check may fail on a loaded computer's overrun: the score is measured all the same)
                     out = cast(dict[str, Any], e.result)
             finally:
                 await off_loop(cl.close)
@@ -42,9 +48,16 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
         assert "score" not in out["trial"] and out["trial"]["ended"] == "done"
         assert score["secs"] == 10.0 and score["samples"] > 100 and score["tol"] == {"mm": 20}
         assert 0.0 <= score["ball_mm"]["rms"] <= score["ball_mm"]["max"] and score["held_s"] >= 3.0
-        for meta in (tape.header_of(str(runbundle.tape_file("score1")))["meta"], json.loads(realrecord.doc_path("score1").read_text())["meta"]):
+        for meta in (
+            tape.header_of(str(runbundle.tape_file("score1")))["meta"],
+            json.loads(realrecord.doc_path("score1").read_text())["meta"],
+        ):
             ball = meta["ball"]
-            assert ball["score"] == score == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"])
+            assert (
+                ball["score"]
+                == score
+                == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"])
+            )
 
     run(go(), 500)
 

@@ -15,7 +15,11 @@ from host.cal.calibrate import HOME
 from .ctx import Ctx
 
 STEP_DEG = 3.0  # deg of crank: the legmap step (others held, <= 1 A on the real drive)
-COS_MIN, GAP_MIN, CONFUSABLE_MIN = 0.97, 0.15, 20.0  # a leg's column explains the step; its runner-up is this far below; legs this far apart (deg)
+COS_MIN, GAP_MIN, CONFUSABLE_MIN = (
+    0.97,
+    0.15,
+    20.0,
+)  # a leg's column explains the step; its runner-up is this far below; legs this far apart (deg)
 SIZE = (0.6, 1.4)  # the plate's response against the model's for 3 deg: a drive that did not move is not a mapping
 TURN_WARN = 0.16  # of a turn: bringup.md §1.1's measured reach with the unknown zero error (refuse at turns.AMBIGUOUS)
 RECIPE_LEG = (
@@ -71,7 +75,13 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
     ik, cam = ctx.ik, Camera(ctx.rig)
     o = Outcome(runs=["runs/legmap_probe.npz"])
     seen = np.isfinite(px).sum(axis=(1, 2)) >= 6
-    o.check("board in view at both poses", int(seen.sum()), "== 2", bool(seen.all()), note="the board must be in view at home and at the probe")
+    o.check(
+        "board in view at both poses",
+        int(seen.sum()),
+        "== 2",
+        bool(seen.all()),
+        note="the board must be in view at home and at the probe",
+    )
     if not seen.all():
         return o
     home = pose_from_pixels(px[0], cam, None, poses[0])[0]
@@ -82,7 +92,9 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
     except ValueError as e:
         o.check("the probe separates the six legs", 0, f">= {LP.MARGIN_MIN}", False, note=str(e))
         return o
-    o.check("the probe separates the six legs (margin)", round(margin, 3), f">= {LP.MARGIN_MIN}", margin >= LP.MARGIN_MIN)
+    o.check(
+        "the probe separates the six legs (margin)", round(margin, 3), f">= {LP.MARGIN_MIN}", margin >= LP.MARGIN_MIN
+    )
     resid = float(np.abs(dq_cmd - dq_obs[perm]).max() / LP.SIGMA_RAD)
     o.check("each command matches its leg's camera change (sigma)", round(resid, 2), "<= 6", resid <= 6)
     signs = [int(np.sign(dq_cmd[i]) == np.sign(dq_obs[perm[i]])) * 2 - 1 for i in range(6)]
@@ -93,7 +105,9 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
 
 
 def analyse_legmap(ctx: Ctx) -> Outcome:
-    if ctx.path("legmap_probe.npz").exists():  # the platform rig's legmap: one pose move (host/cal/legmap_pose.py), no per-leg move
+    if ctx.path(
+        "legmap_probe.npz"
+    ).exists():  # the platform rig's legmap: one pose move (host/cal/legmap_pose.py), no per-leg move
         return analyse_legmap_probe(ctx, ctx.path("legmap_probe.npz"))
     from hw.camera import Camera  # lazy: defers numba
 
@@ -153,7 +167,13 @@ def record_homing(ctx: Ctx) -> None:
     px = [f for f in r.frame_px if f is not None]
     durable.replace_file(
         ctx.path("homing.json"),
-        json.dumps({"q_read_rad": run.machine.status().q.tolist(), "px": mean_seen(px[len(px) // 3 :]).tolist() if px else None, "frames": len(px)}).encode(),
+        json.dumps(
+            {
+                "q_read_rad": run.machine.status().q.tolist(),
+                "px": mean_seen(px[len(px) // 3 :]).tolist() if px else None,
+                "frames": len(px),
+            }
+        ).encode(),
     )
 
 
@@ -195,12 +215,22 @@ def analyse_homing(ctx: Ctx) -> Outcome:
         bool((k_c == k_a).all()),
         note="a disagreement: refuse to enable and say which leg",
     )
-    o.under("turn margin, worst leg (of a turn)", float(margin.max()), TURN_WARN, warn_at=turns.AMBIGUOUS - 1e-9, note=f"refused at {turns.AMBIGUOUS}")
+    o.under(
+        "turn margin, worst leg (of a turn)",
+        float(margin.max()),
+        TURN_WARN,
+        warn_at=turns.AMBIGUOUS - 1e-9,
+        note=f"refused at {turns.AMBIGUOUS}",
+    )
     if "landing_deg" in old:
         off = float(np.abs(np.degrees(q) - np.array(old["landing_deg"])).max())
         o.under("boot cranks vs H5's landing (deg)", off, 0.5 * 11.25, warn_at=11.25, note="A's window is +-11.25 deg")
     o.values = {"k": k_c.tolist(), "margin": margin.tolist(), "q_deg": np.degrees(q).tolist()}
     # the landing is H5's (homing.landing_deg, deg, the mean of its repeats): this step reads it (above) and writes no second landing; its own reading stays in the run record, not the calibration
-    o.sections = {"homing": {**old, "option": "A+C", "turns": k_a.tolist(), "turn_margin": margin.tolist(), "turn_rad": turn}}
-    o.next = ["Next: level (coarse, 7 Balance holds with a ball at the centre of the plate; ~2 min). Camera first if C was marginal."]
+    o.sections = {
+        "homing": {**old, "option": "A+C", "turns": k_a.tolist(), "turn_margin": margin.tolist(), "turn_rad": turn}
+    }
+    o.next = [
+        "Next: level (coarse, 7 Balance holds with a ball at the centre of the plate; ~2 min). Camera first if C was marginal."
+    ]
     return o

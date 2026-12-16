@@ -62,7 +62,15 @@ class _Camd:
         with self.lock:
             for _ in range(n):
                 self.seq += 1
-                self.queue.append({"seq": self.seq, "mono": float(self.seq), "wall": float(self.seq), "ids": list(range(N_IDS)), "px": [[1.0, 2.0]] * N_IDS})
+                self.queue.append(
+                    {
+                        "seq": self.seq,
+                        "mono": float(self.seq),
+                        "wall": float(self.seq),
+                        "ids": list(range(N_IDS)),
+                        "px": [[1.0, 2.0]] * N_IDS,
+                    }
+                )
 
     def fetch(self, since, wait):
         if since is None:
@@ -78,12 +86,16 @@ def _burst(burst, w, camd, rows, held, guard, stream, live) -> None:
     """One burst of detections: judged by a child started for it, the guard trips, and the quiet spell after ends that child."""
     first = w.proc
     camd.send(guard.k + 2)
-    assert holds_within(lambda: len(rows) >= burst * (guard.k + 2), 60), f"burst {burst}: the detections were not judged ({stream.counts})"
+    assert holds_within(lambda: len(rows) >= burst * (guard.k + 2), 60), (
+        f"burst {burst}: the detections were not judged ({stream.counts})"
+    )
     assert holds_within(lambda: len(held) == burst, 10)
     assert guard.tripped and guard.tripped["legs"] == [0], f"burst {burst}: the slip guard did not trip"
     old = w.proc
     assert old is not first and old is not None
-    assert holds_within(lambda: not old.is_alive(), 60) and w.retired  # (the quiet spell ends the child: the next burst starts another)
+    assert (
+        holds_within(lambda: not old.is_alive(), 60) and w.retired
+    )  # (the quiet spell ends the child: the next burst starts another)
     live.session.machine.zeros_unverified = None  # (the zero check that clears a trip: host/calrun/zerocheck.py)
 
 
@@ -92,7 +104,10 @@ def test_the_slip_guard_trips_through_a_judge_that_starts_with_the_detections_an
     w = Worker("test_judge_lazy:SlippedJudge", idle=IDLE)
     camd, rows, held = _Camd(), [], []
     live = live_stub(
-        session=SimpleNamespace(machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), host=SimpleNamespace(mode=None)), hold=held.append
+        session=SimpleNamespace(
+            machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None), host=SimpleNamespace(mode=None)
+        ),
+        hold=held.append,
     )
     guard = SlipGuard(cast(Any, live))
 

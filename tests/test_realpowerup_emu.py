@@ -92,13 +92,23 @@ def _measure_the_wait(s: Session, twin: Twin, looks: list[float], capsys) -> Non
     built, link, session_id = twin.built, s.machine.link, id(s)
     assert _wait_for(lambda: len(looks) >= 6, 120)  # warm: the first looks fill the caches
     gc.collect()
-    (cpu0, rss0), (ecpu0, ersss0), n0, o0, t0 = _cost(me), _cost(emu), len(looks), len(gc.get_objects()), time.monotonic()
+    (cpu0, rss0), (ecpu0, ersss0), n0, o0, t0 = (
+        _cost(me),
+        _cost(emu),
+        len(looks),
+        len(gc.get_objects()),
+        time.monotonic(),
+    )
     assert _wait_for(lambda: len(looks) >= n0 + LOOKS, 120), "the looks did not come"
     wall = time.monotonic() - t0
     gc.collect()
     (cpu1, rss1), (ecpu1, ersss1), o1 = _cost(me), _cost(emu), len(gc.get_objects())
-    assert s.waiting is not None and id(s) == session_id and s.machine.link is link and twin.built is built  # no reopen, no new twin
-    assert s.machine.stats["losses"] == 0 and s.machine.stats["reconnects"] == 0  # the link never dropped across the unanswered looks
+    assert (
+        s.waiting is not None and id(s) == session_id and s.machine.link is link and twin.built is built
+    )  # no reopen, no new twin
+    assert (
+        s.machine.stats["losses"] == 0 and s.machine.stats["reconnects"] == 0
+    )  # the link never dropped across the unanswered looks
     host_cpu, emu_cpu = (cpu1 - cpu0) / wall, (ecpu1 - ecpu0) / wall
     growth = (rss1 - rss0) / 1e6, (ersss1 - ersss0) / 1e6, o1 - o0
     with capsys.disabled():
@@ -119,11 +129,19 @@ def _power_returns(s: Session, twin: Twin, n_looks: int, capsys) -> None:
     assert _wait_for(lambda: s.waiting is None, 30), "the power came back and the session never finished its open"
     latency = time.monotonic() - on_at
     with capsys.disabled():
-        print(f"power on -> drivable: {latency:.2f} s wall ({latency * SCALE:.2f} s link), after {n_looks} looks, same session, link and twin")
-    assert latency * SCALE + realpowerup.PERIOD < LATENCY_BOUND, latency  # (the G474's recovery is link time, the look's wait is the period)
+        print(
+            f"power on -> drivable: {latency:.2f} s wall ({latency * SCALE:.2f} s link), after {n_looks} looks, same session, link and twin"
+        )
+    assert latency * SCALE + realpowerup.PERIOD < LATENCY_BOUND, (
+        latency
+    )  # (the G474's recovery is link time, the look's wait is the period)
     assert id(s) == session_id and s.machine.link is link and twin.built is built and s.machine.stats["reconnects"] == 0
-    assert s.keeper is not None and s.keeper.thread is not None  # the open's remaining step is done: the keeper started with the reads
-    assert s.wait("off", 30), s.machine.status()  # (the switch's own boot ends in off: no fault to settle, nothing to release, #511)
+    assert (
+        s.keeper is not None and s.keeper.thread is not None
+    )  # the open's remaining step is done: the keeper started with the reads
+    assert s.wait("off", 30), (
+        s.machine.status()
+    )  # (the switch's own boot ends in off: no fault to settle, nothing to release, #511)
     assert s.machine.status().fault is None
     enable_at_rest(s)
     assert s.wait("on", 30), s.machine.status()
@@ -131,7 +149,9 @@ def _power_returns(s: Session, twin: Twin, n_looks: int, capsys) -> None:
 
 def test_waiting_costs_no_growth_and_the_power_makes_it_drivable_within_the_bound(waiting_session, capsys):
     s, twin = waiting_session
-    assert s.waiting is not None and s.waiting.legs == list(range(6)) and s.machine.lost is None  # (connected: waiting, not absent, not lost)
+    assert (
+        s.waiting is not None and s.waiting.legs == list(range(6)) and s.machine.lost is None
+    )  # (connected: waiting, not absent, not lost)
     assert s.keeper is not None and s.keeper.thread is None  # (the keeper starts with the reads)
     assert s.machine.status().state in ("fault", "off", "booting")
     live = live_stub(snapshot=lambda: (s, None))
@@ -170,7 +190,9 @@ def test_the_host_asks_no_drive_while_dark_and_reboots_none_when_the_supply_come
         return real_power(action, leg)
 
     s.machine.power = power
-    assert s.machine.status().back == () and s.waiting is not None and s.waiting.heartbeat  # (the G474 has the heartbeat; no drive is back)
+    assert (
+        s.machine.status().back == () and s.waiting is not None and s.waiting.heartbeat
+    )  # (the G474 has the heartbeat; no drive is back)
     live = live_stub(snapshot=lambda: (s, None))
     looks: list[float] = []
     real_step = s.power_step
@@ -178,7 +200,9 @@ def test_the_host_asks_no_drive_while_dark_and_reboots_none_when_the_supply_come
     p = Powerup(cast(Any, live))
     p.start()
     try:
-        assert _wait_for(lambda: len(looks) >= 8, 60) and sent == []  # (eight looks of an unpowered machine: nothing asked of any drive)
+        assert (
+            _wait_for(lambda: len(looks) >= 8, 60) and sent == []
+        )  # (eight looks of an unpowered machine: nothing asked of any drive)
         _power_on(s)  # (the supply comes: each drive answers at its own time, the G474 reports each as it does)
         assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
         assert not any(action == "reboot" for action, _ in sent), (

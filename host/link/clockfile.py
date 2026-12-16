@@ -22,10 +22,14 @@ import threading
 import time
 
 RECORD = 4  # float64s per record: the version and three values
-RECORD_LOCK_WAIT = 0.01  # wall s a write waits for a record's lock. A critical section is a few microseconds; 10 ms absorbs a holder
+RECORD_LOCK_WAIT = (
+    0.01  # wall s a write waits for a record's lock. A critical section is a few microseconds; 10 ms absorbs a holder
+)
 # the scheduler descheduled for a while (about 8 tick periods of 1.25 ms) and stays well under the link's silence bound (LINK_TIMEOUT 50 ms),
 # so a waiter never holds up the watch for a link timeout. A longer hold is a stopped holder: the last value stands.
-RECORD_FIRST_WAIT = 1.0  # wall s a record never read before is waited for, then it raises (a stopped writer that never wrote it)
+RECORD_FIRST_WAIT = (
+    1.0  # wall s a record never read before is waited for, then it raises (a stopped writer that never wrote it)
+)
 LOCK_POLL = 0.0001  # wall s between tries for the lock (a holder's critical section is microseconds)
 
 
@@ -36,7 +40,9 @@ class Records:
         import numpy as np
 
         self.path, self.owner = path, True
-        self._mu = threading.RLock()  # this process's threads; flock excludes the other processes (and the other objects here)
+        self._mu = (
+            threading.RLock()
+        )  # this process's threads; flock excludes the other processes (and the other objects here)
         self._last: dict[int, tuple] = {}  # the last value read of each record
         if path is None:
             self.arr, self._fd = np.zeros(n), None
@@ -68,7 +74,9 @@ class Records:
         with self._mu:
             if self._fd is None:
                 return tuple(self.view[at : at + RECORD].tolist())
-            wait = 0.0 if at in self._last else RECORD_FIRST_WAIT  # (one try once a value is known: the module docstring)
+            wait = (
+                0.0 if at in self._last else RECORD_FIRST_WAIT
+            )  # (one try once a value is known: the module docstring)
             if self._lock(wait):
                 try:
                     vals = tuple(self.view[at : at + RECORD].tolist())
@@ -118,7 +126,9 @@ class Records:
             finally:
                 if self._fd is not None:
                     fcntl.flock(self._fd, fcntl.LOCK_UN)
-            self._last[at] = tuple(self.view[at : at + RECORD].tolist())  # (this object's own writes are its last values too)
+            self._last[at] = tuple(
+                self.view[at : at + RECORD].tolist()
+            )  # (this object's own writes are its last values too)
             return True
 
     def detach(self) -> None:

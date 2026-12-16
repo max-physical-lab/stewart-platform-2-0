@@ -49,7 +49,10 @@ class LagWatch:
         self.floor, self.window, self.give_up = floor, window, give_up
         self.mark: tuple[float, float] | None = None  # (link time, lag) at the last look
         self.stuck = 0  # looks in a row that found it stuck
-        self.least, self.g = math.nan, math.nan  # s: the least STATUS arrival − its G474 time (all connections), and the last G474 time
+        self.least, self.g = (
+            math.nan,
+            math.nan,
+        )  # s: the least STATUS arrival − its G474 time (all connections), and the last G474 time
         self.lag, self.act = 0.0, ""  # the newest STATUS's lag, and what the last look asked for that nobody took yet
 
     def made(self, g: float, now: float) -> float:

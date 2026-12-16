@@ -103,10 +103,14 @@ Handlers = dict[tuple[str, str], Handler]  # (path, method) -> the handler a mou
 
 
 def _simulate(c: MountCtx) -> Handlers:
-    simulate.add_routes(c.app, predict.simulator(c.machine.kind == verbs.REAL))  # the simulator's state (its child process, host/session/simulate.py)
+    simulate.add_routes(
+        c.app, predict.simulator(c.machine.kind == verbs.REAL)
+    )  # the simulator's state (its child process, host/session/simulate.py)
     return {
         ("/api/simulate", "GET"): inspect.handler("simulate", lambda a, _body: a[simulate.SIMULATOR].scenarios()),
-        ("/api/simulate", "POST"): inspect.handler("simulate", lambda a, body: predict.post(a[simulate.SIMULATOR], body)),
+        ("/api/simulate", "POST"): inspect.handler(
+            "simulate", lambda a, body: predict.post(a[simulate.SIMULATOR], body)
+        ),
     }
 
 
@@ -122,7 +126,9 @@ def _tapes(c: MountCtx) -> Handlers:
         f = runbundle.tape_file(name)
         if not f.is_file():
             raise web.HTTPNotFound(text=f"no tape {name!r} on this hub")
-        return web.FileResponse(f, headers={"Content-Type": "application/gzip" if f.suffix == ".gz" else "application/octet-stream"})
+        return web.FileResponse(
+            f, headers={"Content-Type": "application/gzip" if f.suffix == ".gz" else "application/octet-stream"}
+        )
 
     return {("/tapes/{name}", "GET"): tape}
 
@@ -137,17 +143,25 @@ def _place(c: MountCtx) -> Handlers:
 MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "robot": lambda c: {("/api/robot", "GET"): robot},  # {id, robot_hash}
     "deploy": lambda c: {
-        ("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.rig_kind, c.app, c.siblings, warm=c.prewarm)
+        ("/api/deploy", "GET"): deployinfo.handler(
+            c.machine, lambda: c.app[HUB].live, c.rig_kind, c.app, c.siblings, warm=c.prewarm
+        )
     },  # what this server is
-    "hubs": lambda c: {("/api/hubs", "GET"): hubs.handler()},  # the machines' hubs as they answer now (the page's switcher)
-    "monitor": lambda c: {("/ws/monitor", "GET"): monitorfeed.handler()},  # the real hub's frames, one way, for the monitor page (host/tools/monitorfeed.py)
+    "hubs": lambda c: {
+        ("/api/hubs", "GET"): hubs.handler()
+    },  # the machines' hubs as they answer now (the page's switcher)
+    "monitor": lambda c: {
+        ("/ws/monitor", "GET"): monitorfeed.handler()
+    },  # the real hub's frames, one way, for the monitor page (host/tools/monitorfeed.py)
     "runsframes": lambda c: {
         ("/api/runs/{name}/frames", "GET"): playframe.handler(c.machine.kind)
     },  # a run as the frames the Recorder's playback feeds the page (host/served/playframe.py)
     "runsinfo": lambda c: {
         ("/api/runs", "GET"): runsinfo.handler(c.machine.kind)
     },  # this hub's recorded runs, for the routines page's data view (host/tools/runsinfo.py)
-    "latency": lambda c: {("/api/latency", "GET"): latencyinfo.handler(lambda: c.app[HUB].live)},  # each stream's arrival latency (host/clock)
+    "latency": lambda c: {
+        ("/api/latency", "GET"): latencyinfo.handler(lambda: c.app[HUB].live)
+    },  # each stream's arrival latency (host/clock)
     "inspect": lambda c: inspect.handlers(c.app),  # the pages' geometry questions (host/tools/inspect.py)
     "tapes": _tapes,  # /tapes/<name>: a run's tape (runs tape NAME --out F)
     "place": _place,  # /api/place: the joints at a pose (host/rules/place.py: the pages run no IK)
@@ -189,18 +203,26 @@ def make_app(
     machine = machine or machsel.MachineSpec()
     allowed = os.environ.get(ALLOW_ENV, "") if allow is None else allow
     sibs = hubs.siblings(port)
-    app = hwc_app(config(machine, opening), allow=Allow.parse(allowed, bind, ALLOW_HINT, siblings=sibs), prewarm=prewarm)
+    app = hwc_app(
+        config(machine, opening), allow=Allow.parse(allowed, bind, ALLOW_HINT, siblings=sibs), prewarm=prewarm
+    )
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
-    ctx = MountCtx(app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs, siblings=tuple(sibs), prewarm=prewarm)
-    for name in routetable.mounts(machine.kind):  # the table's order; what a kind has no business serving is not in its rows
+    ctx = MountCtx(
+        app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs, siblings=tuple(sibs), prewarm=prewarm
+    )
+    for name in routetable.mounts(
+        machine.kind
+    ):  # the table's order; what a kind has no business serving is not in its rows
         if name in STATIC_MOUNTS:
             STATIC_MOUNTS[name](ctx)
         else:
             _register(app, routetable.rows(machine.kind, name), MOUNTS[name](ctx))
     app.router.add_get("/", index)
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
-    app.router.add_get("/{name:.+}", gzipped.handler(WEB, min_size=1024, keep=16))  # the page's JS/CSS/vendor, gzipped (three: 2.3 MB → 0.47 MB)
+    app.router.add_get(
+        "/{name:.+}", gzipped.handler(WEB, min_size=1024, keep=16)
+    )  # the page's JS/CSS/vendor, gzipped (three: 2.3 MB → 0.47 MB)
     return app
 
 
@@ -219,8 +241,12 @@ def _spawn_children_skip_this_main() -> None:
 def main() -> None:
     _spawn_children_skip_this_main()  # first: a child spawned from here on imports its own target, not this module
     jsonlog.configure()  # the host's one log format (host/jsonlog.py): every log line from here on is a JSON object on stderr
-    check = "--check" in sys.argv  # would this checkout serve? (host/tools/preflight.py; the deploy's step 5) — then exit
-    port, host, spec, opening = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
+    check = (
+        "--check" in sys.argv
+    )  # would this checkout serve? (host/tools/preflight.py; the deploy's step 5) — then exit
+    port, host, spec, opening = machsel.server_cli(
+        [a for a in sys.argv[1:] if a != "--check"]
+    )  # felix's deploy binds its Tailscale address
     # before any thread starts: a REAL hub's threads take the interactive class (a GIL holder is not queued behind other work, #1111), a SIM hub's stay below it
     threadqos.install(spec.kind)
     if check:
@@ -237,7 +263,11 @@ def main() -> None:
         "serving",
         f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html, routines: /script.html)",
     )
-    lifecycle.serve_with_signals(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening, port=port), host, port)
+    lifecycle.serve_with_signals(
+        make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening, port=port),
+        host,
+        port,
+    )
 
 
 if __name__ == "__main__":

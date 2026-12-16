@@ -53,7 +53,9 @@ def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_
             assert (await next_msg(a, "hold", action="release"))["data"] is None
             await asyncio.sleep(1.0)  # (the watchdog's passes: WATCH_HZ)
             assert not (tmp_path / holding.FILE).exists()
-            assert live.session.status().state == "on"  # the end of work holds; the idle park counts (host/served/idlepark.py)
+            assert (
+                live.session.status().state == "on"
+            )  # the end of work holds; the idle park counts (host/served/idlepark.py)
             assert (said := live.idle.view(live.session) or {}).get("after_s") == idlepark.PARK_AFTER, said
 
             await say(a, type="hold", why="left behind", ttl_s=8, id="cli-4")
@@ -93,7 +95,9 @@ def test_the_keeper_holds_while_its_command_runs_and_lets_go_after(tmp_path, mon
                 f"import os, time; assert os.environ['{holding.ENV}'] == 'h9'; time.sleep(8)",
             )
             await until(lambda: (tmp_path / holding.FILE).exists(), 90)
-            assert (await (await c.get("/api/deploy")).json())["hold"]["why"].startswith(sys.executable)  # no --why: the command says it
+            assert (await (await c.get("/api/deploy")).json())["hold"]["why"].startswith(
+                sys.executable
+            )  # no --why: the command says it
             assert await asyncio.wait_for(holder.wait(), 90) == 0
             assert not (tmp_path / holding.FILE).exists()
 
@@ -148,7 +152,11 @@ def test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_resul
             assert (await next_msg(a, "hold"))["data"]["scope"] == "motion"
             await say(a, type="claim")
             await enable_on(a, live)  # (enable is a motion verb: the machine is on)
-            for msg in ({"type": "power", "action": "release"}, {"type": "power", "action": "motor", "to": "off"}, {"type": "calrun", "action": "zero.apply"}):
+            for msg in (
+                {"type": "power", "action": "release"},
+                {"type": "power", "action": "motor", "to": "off"},
+                {"type": "calrun", "action": "zero.apply"},
+            ):
                 await say(a, **msg)
                 no = await next_msg(a, "refused")
                 name = msg["type"] + "." + msg["action"]
@@ -158,7 +166,9 @@ def test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_resul
             await until(lambda: live.session.status().state == "stopped")
             await say(a, type="hold", action="renew", id="cli-2")
             assert (await next_msg(a, "hold", action="renew"))["ok"]
-            await say(a, type="hold", why="a wider one", who="agent", id="cli-3")  # (the same id asking for the bench: not widened)
+            await say(
+                a, type="hold", why="a wider one", who="agent", id="cli-3"
+            )  # (the same id asking for the bench: not widened)
             assert "cannot become bench" in (await next_msg(a, "refused"))["message"]
             await a.close()
 

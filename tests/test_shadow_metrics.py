@@ -13,7 +13,16 @@ QOK = 0x3F
 
 def status(t, stamp, q, qok=QOK, state="on"):
     return Status(
-        t, 0, t, np.full(6, stamp, float) if np.isscalar(stamp) else np.asarray(stamp, float), np.asarray(q, float), qok, state, ("on",) * 6, None, 0.0
+        t,
+        0,
+        t,
+        np.full(6, stamp, float) if np.isscalar(stamp) else np.asarray(stamp, float),
+        np.asarray(q, float),
+        qok,
+        state,
+        ("on",) * 6,
+        None,
+        0.0,
     )
 
 
@@ -57,7 +66,12 @@ def test_window_delay_is_tapestats_and_rms_per_leg():
         w.add(status(tk, tk, np.full(6, real[k])), 0.0, lambda tau, k=k: np.full(6, shadow[k]), None)
     rows = w.samples.between(0, 2.0)
     got = mx.window(rows, 0, 2.0)
-    ref = tapestat.stat(t[: len(rows)], np.degrees(np.tile(shadow[: len(rows), None], 6)), np.degrees(np.tile(real[: len(rows), None], 6)), min_peak=10)
+    ref = tapestat.stat(
+        t[: len(rows)],
+        np.degrees(np.tile(shadow[: len(rows), None], 6)),
+        np.degrees(np.tile(real[: len(rows), None], 6)),
+        min_peak=10,
+    )
     assert got["delay_ms"] == ref["delay_ms"] and abs(got["delay_ms"] - 8.0) < 0.3
     e = real[: len(rows)] - shadow[: len(rows)]
     assert np.allclose(got["q"], np.sqrt(np.mean(e**2))) and got["n"] == 6 * len(rows)
@@ -95,14 +109,28 @@ def test_legs_read_in_turn_still_give_the_pose_and_the_delay():
 
 def test_the_card_is_the_median_and_p90_window_and_counts_what_each_part_was_measured_on():
     win = [
-        {"q": [k * 1e-3] * 6, "max": k * 2e-3, "bias": -k * 1e-4, "pose": [k * 0.1] * 6 if k < 4 else None, "delay_ms": float(k) if k % 2 else None}
+        {
+            "q": [k * 1e-3] * 6,
+            "max": k * 2e-3,
+            "bias": -k * 1e-4,
+            "pose": [k * 0.1] * 6 if k < 4 else None,
+            "delay_ms": float(k) if k % 2 else None,
+        }
         for k in range(1, 11)
     ]
     c = mx.card(win)
-    assert c["windows"] == 10 and c["q_median"] == pytest.approx([5.5e-3] * 6) and c["q_p90"] == pytest.approx([9.1e-3] * 6)
+    assert (
+        c["windows"] == 10
+        and c["q_median"] == pytest.approx([5.5e-3] * 6)
+        and c["q_p90"] == pytest.approx([9.1e-3] * 6)
+    )
     assert c["max"] == pytest.approx(0.02) and c["bias_median"] == pytest.approx(-5.5e-4)
     assert c["pose_windows"] == 3 and c["pose_median"] == pytest.approx([0.2] * 6)
-    assert c["delay_windows"] == 5 and c["delay_ms_median"] == pytest.approx(5.0) and c["delay_ms_p90"] == pytest.approx(8.2)
+    assert (
+        c["delay_windows"] == 5
+        and c["delay_ms_median"] == pytest.approx(5.0)
+        and c["delay_ms_p90"] == pytest.approx(8.2)
+    )
     assert c["q_windows"] == [10] * 6
     assert mx.card([])["q_median"] is None
 
@@ -111,7 +139,11 @@ def test_a_leg_unscored_in_some_windows_is_summed_over_the_windows_that_scored_i
     """per_leg_rms gives None for a leg with no scored reading in a window; the card took the whole log's replay down with it (#1076)."""
     win = [{"q": [k * 1e-3, None if k % 2 else k * 1e-3, None, *[k * 1e-3] * 3]} for k in range(1, 11)]
     c = mx.card(win)
-    assert c["q_median"][0] == pytest.approx(5.5e-3) and c["q_median"][1] == pytest.approx(6e-3) and c["q_median"][2] is None
+    assert (
+        c["q_median"][0] == pytest.approx(5.5e-3)
+        and c["q_median"][1] == pytest.approx(6e-3)
+        and c["q_median"][2] is None
+    )
     assert c["q_p90"][1] == pytest.approx(9.2e-3) and c["q_windows"] == [10, 5, 0, 10, 10, 10]
     text = mx.card_text(c, {"skipped": 0, "masked": {}}, {"calibration": {"rev": 1}, "rig": {"sha": "0" * 64}})
     assert "median 5.50 6.00 - 5.50 5.50 5.50;" in text and "(windows per leg 10 5 0 10 10 10)" in text, text

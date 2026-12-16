@@ -58,7 +58,14 @@ def test_whole_turn_is_the_nearest_turn_and_the_offset_it_leaves():
     assert k == 1 and off == pytest.approx(0.3 * TURN)
     k, off = c.whole_turn(0.0, -0.7 * TURN, TURN)
     assert k == -1 and off == pytest.approx(0.3 * TURN)
-    for frac in (-2.4, -0.49, -0.26, 0.26, 0.49, 2.6):  # off the ties: the offset is always within half a turn, and the angle is k turns + offset
+    for frac in (
+        -2.4,
+        -0.49,
+        -0.26,
+        0.26,
+        0.49,
+        2.6,
+    ):  # off the ties: the offset is always within half a turn, and the angle is k turns + offset
         k, off = c.whole_turn(0.7, 0.7 + frac * TURN, TURN)
         assert abs(off) <= TURN / 2 and off == pytest.approx(frac * TURN - k * TURN)
 
@@ -95,7 +102,9 @@ def test_write_then_read_round_trips(tmp_path):
 def test_the_last_pose_is_written_through_the_durable_writer(tmp_path, monkeypatch):
     seen = []
     real = durable.replace_file
-    monkeypatch.setattr(durable, "replace_file", lambda path, data, **kw: (seen.append(str(path)), real(path, data, **kw)))
+    monkeypatch.setattr(
+        durable, "replace_file", lambda path, data, **kw: (seen.append(str(path)), real(path, data, **kw))
+    )
     p = str(tmp_path / "last_pose.json")
     c.write_last_pose(p, [0.1] * 6, FRAME, 3, 1.0)
     lp = c.read_last_pose(p, FRAME)
@@ -131,8 +140,14 @@ def test_no_last_q_is_unknown(tmp_path):
     assert c.read_last_pose(str(p), FRAME) is None  # not finite
     c.write_last_pose(str(p), [0.1] * 6, FRAME, 1, 1.0)
     assert c.read_last_pose(str(p), FRAME) is not None
-    assert c.read_last_pose(str(p), c.Frame(sign=FRAME["sign"], turns=[0, -1, -1, -1, 0, 0], cal_rev=FRAME["cal_rev"])) is None  # turns edited out of band
-    assert c.read_last_pose(str(p), c.Frame(sign=[1, 1, 1, 1, 1, -1], turns=FRAME["turns"], cal_rev=FRAME["cal_rev"])) is None
+    assert (
+        c.read_last_pose(str(p), c.Frame(sign=FRAME["sign"], turns=[0, -1, -1, -1, 0, 0], cal_rev=FRAME["cal_rev"]))
+        is None
+    )  # turns edited out of band
+    assert (
+        c.read_last_pose(str(p), c.Frame(sign=[1, 1, 1, 1, 1, -1], turns=FRAME["turns"], cal_rev=FRAME["cal_rev"]))
+        is None
+    )
     assert (
         c.read_last_pose(str(p), c.Frame(sign=FRAME["sign"], turns=FRAME["turns"], cal_rev=99)) is not None
     )  # a new revision of the same sign/turns is still the same frame
@@ -161,7 +176,9 @@ def test_write_discipline_pacer_is_at_most_half_a_hertz():
     p, q, now, writes = Pacer(), [0.0] * 6, 0.0, []
     assert p.due(now, q)  # the first one
     p.wrote(now, q)
-    for i in range(1, 2001):  # 100 s at 20 Hz, a leg creeping 0.1 deg per tick: always moved enough, rate-limited by the period alone
+    for i in range(
+        1, 2001
+    ):  # 100 s at 20 Hz, a leg creeping 0.1 deg per tick: always moved enough, rate-limited by the period alone
         now, q = i * 0.05, [i * math.radians(0.1)] + [0.0] * 5
         if p.due(now, q):
             p.wrote(now, q)
@@ -189,11 +206,20 @@ def test_the_periodic_path_never_writes_over_a_bad_reference_nor_seeds_a_missing
     last = c.read_last_pose(p, FRAME)
     assert c.reference_ok(last, q, TURN, hold_pending=False)
     flipped = [q[0], q[1], q[2], q[3] - TURN, q[4], q[5]]  # leg 3 relabelled a whole turn low (the bench, 2026-11-28)
-    assert not c.reference_ok(last, flipped, TURN, hold_pending=True) and not c.reference_ok(last, flipped, TURN, hold_pending=False)
-    assert not c.reference_ok(last, q, TURN, hold_pending=True)  # a hold not yet resolved: nothing written even where q agrees
-    assert not c.reference_ok(last, [q[0], q[1], q[2], q[3] + 0.3 * TURN, q[4], q[5]], TURN, hold_pending=False)  # ambiguous
+    assert not c.reference_ok(last, flipped, TURN, hold_pending=True) and not c.reference_ok(
+        last, flipped, TURN, hold_pending=False
+    )
     assert not c.reference_ok(
-        c.read_last_pose(p, c.Frame(sign=FRAME["sign"], turns=[0] * 6, cal_rev=FRAME["cal_rev"])), q, TURN, hold_pending=False
+        last, q, TURN, hold_pending=True
+    )  # a hold not yet resolved: nothing written even where q agrees
+    assert not c.reference_ok(
+        last, [q[0], q[1], q[2], q[3] + 0.3 * TURN, q[4], q[5]], TURN, hold_pending=False
+    )  # ambiguous
+    assert not c.reference_ok(
+        c.read_last_pose(p, c.Frame(sign=FRAME["sign"], turns=[0] * 6, cal_rev=FRAME["cal_rev"])),
+        q,
+        TURN,
+        hold_pending=False,
     )  # another frame
     again = c.read_last_pose(p, FRAME)
     assert again is not None and again.q == tuple(q)  # nothing replaced it
@@ -218,14 +244,32 @@ def test_write_refuses_a_non_finite_value_before_any_file(tmp_path):
 @pytest.mark.parametrize(
     "body",
     [
-        {"v": 1, "t": 0, "seq": 1e400, "frame": FRAME, "q_rad": [0.0] * 6},  # json reads 1e400 as inf: int(inf) is an OverflowError
+        {
+            "v": 1,
+            "t": 0,
+            "seq": 1e400,
+            "frame": FRAME,
+            "q_rad": [0.0] * 6,
+        },  # json reads 1e400 as inf: int(inf) is an OverflowError
         {"v": 1, "t": 0, "seq": 0, "frame": FRAME, "q_rad": [0.0] * 5},  # fewer q than sign / turns
         {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "sign": [1] * 5}, "q_rad": [0.0] * 6},
         {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "turns": [0] * 7}, "q_rad": [0.0] * 6},
-        {"v": 1, "t": 0, "seq": 0, "frame": None, "q_rad": [0.0] * 6},  # not a mapping: fail closed, never an AttributeError
+        {
+            "v": 1,
+            "t": 0,
+            "seq": 0,
+            "frame": None,
+            "q_rad": [0.0] * 6,
+        },  # not a mapping: fail closed, never an AttributeError
         {"v": 1, "t": 0, "seq": 0, "frame": 5, "q_rad": [0.0] * 6},
         {"v": 1, "t": 0, "seq": 0, "frame": "abc", "q_rad": [0.0] * 6},
-        {"v": 1, "t": 0, "seq": 0, "frame": [["sign", [1] * 6], ["turns", [0] * 6]], "q_rad": [0.0] * 6},  # a list of pairs is never written
+        {
+            "v": 1,
+            "t": 0,
+            "seq": 0,
+            "frame": [["sign", [1] * 6], ["turns", [0] * 6]],
+            "q_rad": [0.0] * 6,
+        },  # a list of pairs is never written
     ],
 )
 def test_a_malformed_file_is_unknown(tmp_path, body):
@@ -316,7 +360,9 @@ def test_a_leg_unknown_in_between_or_a_reset_is_judged_by_the_step_alone():
     core.track(_status([0.0] * 6, 1.1, qok=0x3E))  # leg 0 unknown (a silent drive: the firmware may re-origin it)
     core.track(_status([TURN] + [0.0] * 5, 5.0))  # 4 s later a whole turn: a relabel, however long it took
     assert core.jumps == 1
-    core.track(_status([TURN, 0.6 * TURN, 0, 0, 0, 0], 0.5))  # the stamps went back (a G474 reset) and leg 1 stepped 0.6 turn
+    core.track(
+        _status([TURN, 0.6 * TURN, 0, 0, 0, 0], 0.5)
+    )  # the stamps went back (a G474 reset) and leg 1 stepped 0.6 turn
     assert core.jumps == 2
 
 
@@ -324,9 +370,13 @@ def test_a_move_across_a_stretch_the_host_did_not_judge_is_motion_not_a_relabel(
     """#334, the bench 2026-12-04: a move of 16 deg in 0.44 s on leg 0 while the host judged no STATUS of it (lost, or another leg's angle
     unknown) was counted a relabel: the continuity reference froze for the session, and after a fault Enable was held for a rezero."""
     core, step = _core(), math.radians(15.9)
-    core.track(_status([0.0] * 6, 8.0))  # (the leg's first read: it is unsettled for turnjump.SETTLE, and the bench's was long past that)
+    core.track(
+        _status([0.0] * 6, 8.0)
+    )  # (the leg's first read: it is unsettled for turnjump.SETTLE, and the bench's was long past that)
     core.track(_status([0.0] * 6, 10.0))
-    core.track(_status([0.0] * 5 + [9.0], 10.1, qok=0x1F))  # leg 5 unknown: leg 0 still has a read (the others' stretch)
+    core.track(
+        _status([0.0] * 5 + [9.0], 10.1, qok=0x1F)
+    )  # leg 5 unknown: leg 0 still has a read (the others' stretch)
     core.track(_status([step] + [0.0] * 5, 10.44))
     assert core.jumps == 0
     core.track(_status([2 * step] + [0.0] * 5, 10.88))  # STATUS lost for 0.44 s (the stamps say so): the same

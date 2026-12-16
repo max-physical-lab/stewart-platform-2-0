@@ -44,14 +44,19 @@ def _noop(s, live) -> None:
 
 
 def _landing_zero(s, live):
-    return calwrites.zero_from_truth(s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
+    return calwrites.zero_from_truth(
+        s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch
+    )
 
 
 def _check_setup(s, live) -> None:
     """A zero to check: a platform zero that changes the stored zero makes one unverified (one that writes it back unchanged keeps the verdict); the
     check must find it pending (else the measure proves nothing)."""
     CalStore(Path(os.environ["SP2_CALIBRATION"])).update(
-        "host:rezero", "a stored zero off by a little", lambda d: d["zero"].__setitem__(0, d["zero"][0] + 1e-3), create=True
+        "host:rezero",
+        "a stored zero off by a little",
+        lambda d: d["zero"].__setitem__(0, d["zero"][0] + 1e-3),
+        create=True,
     )
     s.calib = replace(
         s.calib, rev=CalStore(Path(os.environ["SP2_CALIBRATION"])).rev()

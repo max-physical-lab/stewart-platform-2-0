@@ -35,7 +35,9 @@ from host.session.scriptrun import ScriptRun
 from ..tapes.jsonsafe import json_safe
 from host.base.buildid import BUILD
 
-FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
+FRAME_HZ = (
+    30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
+)
 
 
 def mode_of(s) -> str:
@@ -48,11 +50,15 @@ def mode_of(s) -> str:
 
 def hello(live) -> dict:
     """hwc/1's required keys and this machine's own; `sim` on the emulated machine."""
-    from host.session import hostframe  # the platform's frame math: loaded where it is used, see realbuild.build  # lazy: defers coal/mujoco/numba/scipy
+    from host.session import (
+        hostframe,
+    )  # the platform's frame math: loaded where it is used, see realbuild.build  # lazy: defers coal/mujoco/numba/scipy
 
     s, machine_spec = live.snapshot()
     plant, safety = s.ready()
-    cap, _ = tilt_cap(plant)  # the certified cone; 0.0 without one yet: no tilt is offered to Balance; moves are unaffected
+    cap, _ = tilt_cap(
+        plant
+    )  # the certified cone; 0.0 without one yet: no tilt is offered to Balance; moves are unaffected
     return hostframe.hello_of(
         hostframe.HelloView(
             robot=robotjson.robot_of(live.rig),
@@ -84,7 +90,11 @@ def _sim_hello(live, s, plant, tilt_max: float) -> dict:
     return {} if sim is None else {"sim": sim}
 
 
-_MODE_STATES = (("script", ScriptRun), ("move", Go), ("stream", Stream))  # (stream: its filter's bandwidth, what the follow knob set, #390)
+_MODE_STATES = (
+    ("script", ScriptRun),
+    ("move", Go),
+    ("stream", Stream),
+)  # (stream: its filter's bandwidth, what the follow knob set, #390)
 
 
 def mode_states(h) -> dict:
@@ -101,29 +111,46 @@ def frame(live) -> dict:
     plant = s.ready()[0]
     h, run = s.host, s.runner
     with run.lock:
-        link = dict(s.machine.stats)  # (before the status: a count that says an Enable was processed is never read beside a status from before it, #984)
+        link = dict(
+            s.machine.stats
+        )  # (before the status: a count that says an Enable was processed is never read beside a status from before it, #984)
         st = s.machine.status()
-        motor = s.machine.motor_supply()  # the G474's motor supply switch as its last HEALTH said (None: no switch to tell)
+        motor = (
+            s.machine.motor_supply()
+        )  # the G474's motor supply switch as its last HEALTH said (None: no switch to tell)
         quiet = s.machine.host_silence()  # what the host's silence did, as its last HEALTH said (None: no tail to tell)
-        keeper = s.keeper  # (the whole-turn continuity: host/safety/lastpose.py; a session without one holds no legs in doubt)
-        blk = hostframe.block(h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted, motor=motor, silence=quiet)
+        keeper = (
+            s.keeper
+        )  # (the whole-turn continuity: host/safety/lastpose.py; a session without one holds no legs in doubt)
+        blk = hostframe.block(
+            h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted, motor=motor, silence=quiet
+        )
         can = hostframe.can(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
-        blk["power"]["next"] = hostframe.next_steps(h, s.machine, spec.kind, live.rig_kind, run.failed, recal=hostframe.recal_legs(s.calib, keeper))
+        blk["power"]["next"] = hostframe.next_steps(
+            h, s.machine, spec.kind, live.rig_kind, run.failed, recal=hostframe.recal_legs(s.calib, keeper)
+        )
         t, mode, failed = run.clock.now(), mode_of(s), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         states = mode_states(h)
         tripped = run.tripped
         board = stopnote.noted(
-            boardstate.classify(facts(s.machine, is_absent, st, lost, failed, "idle" if at_rest(s) else mode, h.lost, tripped, motor)), s.machine
+            boardstate.classify(
+                facts(s.machine, is_absent, st, lost, failed, "idle" if at_rest(s) else mode, h.lost, tripped, motor)
+            ),
+            s.machine,
         )
-    waiting = realturn.waiting_view(s)  # (off the tick's lock as the joints are: it solves the camera's pose; Session.report reads it the same way)
+    waiting = realturn.waiting_view(
+        s
+    )  # (off the tick's lock as the joints are: it solves the camera's pose; Session.report reads it the same way)
     blk["power"]["next"] = realturn.next_commands(blk["power"]["next"], waiting, st.back)
     blk["power"]["waiting"] = waiting
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
     drawn = blk["pose"]
-    if blk["lost"] and blk["q"] is not None:  # no pose: draw the nearest one the encoders' angles close on, not the stale pose
+    if (
+        blk["lost"] and blk["q"] is not None
+    ):  # no pose: draw the nearest one the encoders' angles close on, not the stale pose
         near = h.nearest_pose(np.asarray(blk["q"], float))
         drawn = near.tolist() if near is not None else drawn
     j = d.target(drawn)
@@ -177,7 +204,15 @@ def _cal_block(live) -> dict:
 
 
 def facts(
-    m, absent: bool, st, lost: str | None, failed: str | None, mode: str, pose_lost: str | None, tripped: str | None = None, motor=None
+    m,
+    absent: bool,
+    st,
+    lost: str | None,
+    failed: str | None,
+    mode: str,
+    pose_lost: str | None,
+    tripped: str | None = None,
+    motor=None,
 ) -> boardstate.Facts:
     """The board state's facts now (host/safety/boardstate.py), under the tick's lock: `m` the session's machine (the one `st` was read
     from: a swap meanwhile is the next frame's), `st` its status, `lost` its link."""
@@ -204,7 +239,13 @@ def machine(spec, lost: str | None, absent: bool = False) -> dict:
     (real:sn:). `absent`: no device behind the session yet (host/machine/absent.py); its `why` is the retry's last word."""
     if absent:
         return {"kind": spec.kind, "link": "no_device", "why": lost, "device": None, "sn": spec.serial}
-    return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device, "sn": spec.serial}
+    return {
+        "kind": spec.kind,
+        "link": "connected" if lost is None else "link_down",
+        "why": lost,
+        "device": spec.device,
+        "sn": spec.serial,
+    }
 
 
 def _planning(live) -> dict | None:

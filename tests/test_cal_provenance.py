@@ -27,7 +27,9 @@ def test_store_write_records_the_origin_it_is_given_or_its_actor(tmp_path):
     doc = s.update("host:trim", "asked", lambda d: d.update(zero=[0.1] * 6), origin=asked)
     assert doc["write"]["origin"] == asked
     assert _index(path)["asked"]["origin"] == asked
-    doc = s.update("ident:geom", "job", lambda d: d.update(geomfit={"x": 1}))  # no origin given: the actor is the source
+    doc = s.update(
+        "ident:geom", "job", lambda d: d.update(geomfit={"x": 1})
+    )  # no origin given: the actor is the source
     assert doc["write"]["origin"] == origin_of("ident:geom")
     assert _index(path)["job"]["origin"]["source"] == "ident:geom"
 

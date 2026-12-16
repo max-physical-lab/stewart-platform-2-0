@@ -24,16 +24,35 @@ OLD_SIM = dict(
 )
 OLD_REAL = dict(OLD_SIM, drives=OLD_SIM["drives"] | {"record"}, free={STOP}, pausing=set(), refusal_action=set())
 OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), STOP, REL, SS}
-OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
+OLD_KINDS = {
+    "mode",
+    "stream",
+    "move",
+    "script",
+    "stopScript",
+    "ranges",
+    "return",
+    "rally",
+    "power",
+    "sim",
+    "claim",
+    "record",
+}
 # every difference is on purpose. (field, kind) -> (added, removed)
-TAKE = ("claim", "take")  # a person's takeover, every connection may send it (gui_only decides, host/session/leasing.py)
+TAKE = (
+    "claim",
+    "take",
+)  # a person's takeover, every connection may send it (gui_only decides, host/session/leasing.py)
 READY = ("readiness", "get")  # every page's, paused too
 VISION, VISION_LIVE, VISION_MEASURE = (
     ("cal", "vision"),
     ("cal", "vision.live"),
     ("cal", "vision.measure"),
 )  # 11-30: the machines', free (host/camera/visioncal.py)
-JOB_STOP = ("calrun", "job.stop")  # 12-02: a Stop of the calibration job or the lens record, every page's (host/calrun/caljobs.py stop)
+JOB_STOP = (
+    "calrun",
+    "job.stop",
+)  # 12-02: a Stop of the calibration job or the lens record, every page's (host/calrun/caljobs.py stop)
 REC = (
     ("rec", "start"),
     ("rec", "end"),
@@ -47,8 +66,15 @@ ROUTINES_FREE = (
     ("routines", "delete"),
     ("runs", "delete"),
 )  # 12-06/07: the routines page's compile (answered later, to its page), reads, save and delete, and the runs' delete: free (data only: no lease, no power state; `data` rows)
-HOLD = (("hold", None), ("hold", "renew"), ("hold", "release"))  # 12-13: the hold on the bench (host/session/holding.py): free, a claim of its own
-VISION_STILL = ("cal", "vision.still")  # 12-01: one raw still for the geometric identification (free: it reads the camera and the encoders)
+HOLD = (
+    ("hold", None),
+    ("hold", "renew"),
+    ("hold", "release"),
+)  # 12-13: the hold on the bench (host/session/holding.py): free, a claim of its own
+VISION_STILL = (
+    "cal",
+    "vision.still",
+)  # 12-01: one raw still for the geometric identification (free: it reads the camera and the encoders)
 DELIBERATE = {
     ("free", "real"): (
         {
@@ -64,7 +90,10 @@ DELIBERATE = {
             ("cal", "wiring"),
             ("ladder", "status"),
             ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/realesp.py)
-            ("sense", None),  # the plate IMU, the ball and the camera's health: a read at any time (host/served/realsense.py)
+            (
+                "sense",
+                None,
+            ),  # the plate IMU, the ball and the camera's health: a read at any time (host/served/realsense.py)
             ("fan", "get"),  # the fan's state as the G474 answers it: a read (host/machine/fan.py)
             ("light", "get"),  # the lamp's level as the G474 answers it: a read (host/machine/light.py)
             VISION,
@@ -83,7 +112,23 @@ DELIBERATE = {
         {"record"},
     ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12); link: the TARGET fault (#1118)
     ("with_action", "real"): (
-        {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "light", "cal", "ladder", "rec", "runs", "routines", "hold", "link"},
+        {
+            "claim",
+            "readiness",
+            "script",
+            "calrun",
+            "fw",
+            "esp",
+            "fan",
+            "light",
+            "cal",
+            "ladder",
+            "rec",
+            "runs",
+            "routines",
+            "hold",
+            "link",
+        },
         {"sim"},
     ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder
 }
@@ -97,7 +142,10 @@ def _diff(field: str, kind: str, old: dict) -> tuple[set, set]:
 def test_derived_policy_equals_previous_except_listed():
     for field in OLD_REAL:
         assert _diff(field, "real", OLD_REAL) == DELIBERATE.get((field, "real"), (set(), set())), field
-    emu, real = verbs.policy_for("emu"), verbs.policy_for("real")  # the emulator's: the real machine's and its world (host/emu/emutime.py, emuworld.py)
+    emu, real = (
+        verbs.policy_for("emu"),
+        verbs.policy_for("real"),
+    )  # the emulator's: the real machine's and its world (host/emu/emutime.py, emuworld.py)
     assert emu.pausing == {("sim", "pause")} and not real.pausing and emu.with_action - real.with_action == {"sim"}
     assert emu.free - real.free == {("sim", "preview")} and real.free <= emu.free
     assert (emu.urgent, emu.coalesced, emu.drives) == (real.urgent, real.coalesced, real.drives)
@@ -151,7 +199,9 @@ def test_rows_unique_and_type_level_flags_are_uniform():
     for t in {v.type for v in rows}:
         assert len({(v.drives, v.coalesced) for v in rows if v.type == t}) == 1, t
     assert all(v.lease in ("free", "lease") for v in rows)
-    assert all(t in verbs.ARG_TYPES for v in rows for a in v.args for t in a.type.split("|"))  # a rig-typed argument names each of its types
+    assert all(
+        t in verbs.ARG_TYPES for v in rows for a in v.args for t in a.type.split("|")
+    )  # a rig-typed argument names each of its types
 
 
 def test_every_verb_has_a_handler_on_its_kind():
@@ -159,7 +209,14 @@ def test_every_verb_has_a_handler_on_its_kind():
     every handler names a verb (tests/test_handler_registry.py checks the handlers themselves)."""
     from host.served import realcmd
 
-    acted = {"claim", "claim.take", "sim.pause", "hold", "hold.renew", "hold.release"}  # acted on at admission (the lease, the hold; a pause): no handler
+    acted = {
+        "claim",
+        "claim.take",
+        "sim.pause",
+        "hold",
+        "hold.renew",
+        "hold.release",
+    }  # acted on at admission (the lease, the hold; a pause): no handler
     table, kinds = realcmd.REAL_HANDLERS, ("emu", "real")
     for kind in kinds:
         names = {v.name for v in verbs.on(kind)}
@@ -174,9 +231,13 @@ def test_allowed_names_where_a_verb_is():
     assert pause is not None and verbs.allowed(pause, "real", "platform").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]  # allowed() is None for an allowed verb; the assertion wants the refusal text, so None fails here
     assert verbs.allowed(pause, "emu", "platform") is None
     stream = verbs.find({"type": "stream", "target": [0] * 6})
-    assert verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu", "crank-level") is None  # every kind, both rigs
+    assert (
+        verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu", "crank-level") is None
+    )  # every kind, both rigs
     assert verbs.find({"type": "power", "action": "jump"}) is None and verbs.allowed(None, "real") is None
-    assert verbs.find({"type": "move", "action": "x"}) is verbs.find({"type": "move"})  # (no action in a type without one)
+    assert verbs.find({"type": "move", "action": "x"}) is verbs.find(
+        {"type": "move"}
+    )  # (no action in a type without one)
 
 
 def test_hello_verbs_filtered_by_kind_and_rig():
@@ -185,9 +246,13 @@ def test_hello_verbs_filtered_by_kind_and_rig():
     assert ("stream", None) in emu and ("stream", None) in real  # stream is every kind's
     assert ("sim", "pause") in emu and ("sim", "pause") not in real  # the simulated world: the emulator's alone
     crank = verbs.hello_verbs("real", "crank-level")
-    assert [v for v in crank if v["type"] == "move"] and not [v for v in crank if v["type"] == "mode"]  # move is on both rigs
+    assert [v for v in crank if v["type"] == "move"] and not [
+        v for v in crank if v["type"] == "mode"
+    ]  # move is on both rigs
     rel = next(v for v in verbs.hello_verbs("real") if v["action"] == "release")
-    assert not rel.get("args") and "guiOnly" not in rel  # (no forced release: a release has no pose guard to force, 12-01)
+    assert (
+        not rel.get("args") and "guiOnly" not in rel
+    )  # (no forced release: a release has no pose guard to force, 12-01)
 
 
 def test_verbs_imports_nothing_heavy():
@@ -226,7 +291,9 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
     assert row is not None
     pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}[("mode", None)]
     assert pub["valueDefaults"] == {"mode": {"balance": {"secs": 20.0}}}
-    assert "secs" not in pub.get("bounds", {})  # the (0, TRIAL_MAX_S] bound is realmodes.parse's alone (an inclusive row bound cannot say it)
+    assert "secs" not in pub.get(
+        "bounds", {}
+    )  # the (0, TRIAL_MAX_S] bound is realmodes.parse's alone (an inclusive row bound cannot say it)
     assert "defaults" not in pub  # a value default is per mode: the stream mode's message does not carry it
     assert verbtable.BALANCE_MIN_S == S1_MIN_SECS  # the help says how short a trial can still pass
     assert verbtable.BALANCE_TRIAL_S >= S1_MIN_SECS  # the default trial is one S1 can judge
@@ -234,7 +301,9 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
 
 
 @pytest.mark.parametrize("mode", ["balance", "stream"])
-@pytest.mark.parametrize("secs, ok", [(0.5, True), (120.0, True), (0.0, False), (-1.0, False), (120.5, False), (float("nan"), False)])
+@pytest.mark.parametrize(
+    "secs, ok", [(0.5, True), (120.0, True), (0.0, False), (-1.0, False), (120.5, False), (float("nan"), False)]
+)
 def test_the_host_alone_bounds_secs_to_a_trial_for_every_mode(mode, secs, ok):
     """Pins the bound's one owner: a (0, TRIAL_MAX_S] trial, on balance and on stream, from realmodes.parse (the page sends what it is given)."""
     from host.served import realmodes
@@ -253,7 +322,9 @@ def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
     from host.session import modegate
 
     ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
-    msg = json.loads((ROOT / "tests" / "fixtures" / "balance_press.json").read_text())  # the page's message (control_balance_press.test.mjs pins it)
+    msg = json.loads(
+        (ROOT / "tests" / "fixtures" / "balance_press.json").read_text()
+    )  # the page's message (control_balance_press.test.mjs pins it)
     p = realmodes.plan(ready, msg)
     assert (p.stage, p.request.secs) == ("S1", 20.0)
 
@@ -261,13 +332,22 @@ def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
 def test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone():
     """One source for the default: `mode balance` without --secs sends the row's trial seconds, as the page's Balance press does; a
     stream mode's message is left as it is."""
-    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance"}) == {
+    assert verbs.with_value_defaults(
+        verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance"}
+    ) == {
         "type": "mode",
         "mode": "balance",
         "secs": verbtable.BALANCE_TRIAL_S,
     }
-    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "stream"}), {"type": "mode", "mode": "stream"}) == {"type": "mode", "mode": "stream"}
-    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance", "secs": 5.0})["secs"] == 5.0
+    assert verbs.with_value_defaults(
+        verbs.find({"type": "mode", "mode": "stream"}), {"type": "mode", "mode": "stream"}
+    ) == {"type": "mode", "mode": "stream"}
+    assert (
+        verbs.with_value_defaults(
+            verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance", "secs": 5.0}
+        )["secs"]
+        == 5.0
+    )
 
 
 def test_the_cli_message_fills_the_balance_trial_and_leaves_a_stream_message_alone():
@@ -276,5 +356,9 @@ def test_the_cli_message_fills_the_balance_trial_and_leaves_a_stream_message_alo
     from host.client import cli
 
     ap = cli.parser()
-    assert cli.message(ap.parse_args(["mode", "balance"])) == {"type": "mode", "mode": "balance", "secs": verbtable.BALANCE_TRIAL_S}
+    assert cli.message(ap.parse_args(["mode", "balance"])) == {
+        "type": "mode",
+        "mode": "balance",
+        "secs": verbtable.BALANCE_TRIAL_S,
+    }
     assert cli.message(ap.parse_args(["mode", "stream"])) == {"type": "mode", "mode": "stream"}

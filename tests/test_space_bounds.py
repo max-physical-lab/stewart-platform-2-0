@@ -52,7 +52,20 @@ def test_the_lowest_point_bound_holds_where_the_lowest_point_changes():
 def _box(lo, hi):
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     V = np.array([[(hi if i & m else lo)[a] for a, m in enumerate((1, 2, 4))] for i in range(8)])
-    F = [(0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4), (2, 6, 3), (3, 6, 7), (0, 4, 2), (2, 4, 6), (1, 3, 5), (3, 7, 5)]
+    F = [
+        (0, 2, 1),
+        (1, 2, 3),
+        (4, 5, 6),
+        (5, 7, 6),
+        (0, 1, 4),
+        (1, 5, 4),
+        (2, 6, 3),
+        (3, 6, 7),
+        (0, 4, 2),
+        (2, 4, 6),
+        (1, 3, 5),
+        (3, 7, 5),
+    ]
     return V, np.array(F)
 
 
@@ -97,7 +110,14 @@ def test_two_triangles_closest_points_are_coals():
         n = np.empty(3)
         ok = tri_tri(A, B, n)
         res = coal.DistanceResult()
-        coal.distance(bvh(A, np.array([[0, 1, 2]])), coal.Transform3s(), bvh(B, np.array([[0, 1, 2]])), coal.Transform3s(), coal.DistanceRequest(), res)
+        coal.distance(
+            bvh(A, np.array([[0, 1, 2]])),
+            coal.Transform3s(),
+            bvh(B, np.array([[0, 1, 2]])),
+            coal.Transform3s(),
+            coal.DistanceRequest(),
+            res,
+        )
         if not ok:
             assert res.min_distance <= 1e-9
             continue
@@ -116,9 +136,20 @@ def _least(e, rho, base, need=False):
         t.append(C - S @ C + e * w[:3])
     T = nbtree.pack([nbtree.build(*U), nbtree.build(*BLOCK)])
     if need:  # the full walk started from the early one's bound (a probe's need)
-        return nbtree.need(*T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, 0.0, len(T[1]) - T[7][1])
+        return nbtree.need(
+            *T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, 0.0, len(T[1]) - T[7][1]
+        )
     return nbtree.least(
-        *T[:7], T[7][1], T[7][0], np.ascontiguousarray(R), np.ascontiguousarray(t), base, False, 0.0, len(T[1]) - T[7][1], np.empty(2, np.int64)
+        *T[:7],
+        T[7][1],
+        T[7][0],
+        np.ascontiguousarray(R),
+        np.ascontiguousarray(t),
+        base,
+        False,
+        0.0,
+        len(T[1]) - T[7][1],
+        np.empty(2, np.int64),
     )
 
 
@@ -142,7 +173,10 @@ def _ball_w(n, seed=0):
     lam, u, v = rng.uniform(size=n), rng.normal(size=(n, 3)), rng.normal(size=(n, 3))
     s = rng.uniform(size=n) ** 0.1
     return np.hstack(
-        [(s * lam)[:, None] * u / np.linalg.norm(u, axis=1, keepdims=True), (s * (1 - lam))[:, None] * v / np.linalg.norm(v, axis=1, keepdims=True)]
+        [
+            (s * lam)[:, None] * u / np.linalg.norm(u, axis=1, keepdims=True),
+            (s * (1 - lam))[:, None] * v / np.linalg.norm(v, axis=1, keepdims=True),
+        ]
     )
 
 

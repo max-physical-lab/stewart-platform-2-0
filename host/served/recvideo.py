@@ -32,7 +32,10 @@ class Video:
 
         try:
             camd_post(path)
-        except (OSError, ValueError) as e:  # camd down or refusing (an HTTPError is an OSError): said, the run goes on without its video
+        except (
+            OSError,
+            ValueError,
+        ) as e:  # camd down or refusing (an HTTPError is an OSError): said, the run goes on without its video
             jsonlog.event(_LOG, logging.WARNING, "video_refused", f"video {self.name}: {path}: {type(e).__name__}: {e}")
             return False
         return True

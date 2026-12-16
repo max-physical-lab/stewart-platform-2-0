@@ -36,18 +36,33 @@ from host.base.refused import Refused
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 from host.cranklevel.stoptail import TailRunner
 from host.cranklevel import stopstate
-from host.cranklevel.stopstate import Tail  # a Stop's or a release's I/O, run after the engine's lock is released (#267, #274)
+from host.cranklevel.stopstate import (
+    Tail,
+)  # a Stop's or a release's I/O, run after the engine's lock is released (#267, #274)
 
 
 class Engine:
-    stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
-    settle_error: str | None = None  # why the last Stop's trim zero was not saved (trimsettle.settle_trim); None: it was, or there was no trim
-    tails: TailRunner | None = None  # the stop worker of a tick's Stop I/O (set by __init__; None: such an engine built outside __init__ runs it inline) (#269)
-    release_pending = (
-        False  # a release's G474 call and its log are not out yet (stopstate.release_state): the tick sends reads, no command; Enable waits (#274)
+    stream_rad: StreamFilter | None = (
+        None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
     )
+    settle_error: str | None = (
+        None  # why the last Stop's trim zero was not saved (trimsettle.settle_trim); None: it was, or there was no trim
+    )
+    tails: TailRunner | None = (
+        None  # the stop worker of a tick's Stop I/O (set by __init__; None: such an engine built outside __init__ runs it inline) (#269)
+    )
+    release_pending = False  # a release's G474 call and its log are not out yet (stopstate.release_state): the tick sends reads, no command; Enable waits (#274)
 
-    def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None, make_run=None, settle=None):
+    def __init__(
+        self,
+        session,
+        runs_dir: str,
+        machine: str = "",
+        link_log: str = "",
+        persist_zero=None,
+        make_run=None,
+        settle=None,
+    ):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made.
         `persist_zero(eng, legs, theta_deg)`: the one writer of a whole-turn fold's zero (host/calrun/calwrites.py fold_zero_apply); the
         engine does not write calibration itself, and a fold without one fails safe (host/cranklevel/rigfold.py).
@@ -58,18 +73,34 @@ class Engine:
         self.persist_zero = persist_zero
         self.settle = settle
         self.make_run = make_run
-        self.tails = TailRunner(lambda e: self.log("stop I/O failed:", repr(e)))  # the tick's Stop I/O, run after R (#269)
+        self.tails = TailRunner(
+            lambda e: self.log("stop I/O failed:", repr(e))
+        )  # the tick's Stop I/O, run after R (#269)
         self.runner = session.runner  # the one tick and its timing (host/served/realrun.py: period)
-        self.lock = session.runner.lock  # the verbs and the page take the runner's lock between its ticks (host/served/realrun.py: the one tick)
-        self.mode = None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick
+        self.lock = (
+            session.runner.lock
+        )  # the verbs and the page take the runner's lock between its ticks (host/served/realrun.py: the one tick)
+        self.mode = (
+            None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick
+        )
         self.setpoint = None
-        self.zero_deg = np.degrees(session.calib.zero_error)  # deg per leg: the encoders' zero error (taken out of reads and sends)
+        self.zero_deg = np.degrees(
+            session.calib.zero_error
+        )  # deg per leg: the encoders' zero error (taken out of reads and sends)
         self.c_deg: np.ndarray | None = None  # the raw command (deg) while enabled
         self.ramp_deg: dict | None = None  # a min-jerk move or trim: {c0_deg, dq_deg, T, t0, legs, th_deg, trim}
         self.enabling: float | None = None  # link s the Enable was asked at
-        self.recovering: tuple[float, float] | None = None  # (since, last rung) while `recover` climbs (host/safety/recover.py)
-        self.last_stat, self.rebased, self.held_deg = 0.0, 0, None  # rebased: the times the command let go (realrun's guard); held_deg: below
-        self.note = ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
+        self.recovering: tuple[float, float] | None = (
+            None  # (since, last rung) while `recover` climbs (host/safety/recover.py)
+        )
+        self.last_stat, self.rebased, self.held_deg = (
+            0.0,
+            0,
+            None,
+        )  # rebased: the times the command let go (realrun's guard); held_deg: below
+        self.note = (
+            ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
+        )
         self.task = "idle"
         self.run: Any = None  # the crank-level run (make_run's ScriptRun), None between runs
         self.run_seq = 0
@@ -140,7 +171,9 @@ class Engine:
             calibration_sha=self._calib_sha,
             hz=self.runner.rate,
         )
-        self.s.log.add("run", phase="running", to=np.asarray(run.start.to).tolist(), dur=run.dur, th0=th0.tolist(), file=run.file)
+        self.s.log.add(
+            "run", phase="running", to=np.asarray(run.start.to).tolist(), dur=run.dur, th0=th0.tolist(), file=run.file
+        )
 
     def run_end(self, phase: str, why: str = "") -> None:
         self.run_end_state(phase, why)()
@@ -192,7 +225,9 @@ class Engine:
             raise Refused("a move or a run is under way: stop it first")
         if self.c_deg is None:
             raise Refused("the machine is not on: enable it first")
-        target = np.radians(to_crank("crank", np.broadcast_to(np.asarray(th, float), (6,))) - self.zero_deg)  # (the command's frame, rad)
+        target = np.radians(
+            to_crank("crank", np.broadcast_to(np.asarray(th, float), (6,))) - self.zero_deg
+        )  # (the command's frame, rad)
         if self.stream_rad is None:
             self.stream_rad = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_PLAN), start=np.radians(self.c_deg))
             self.stream_rad.reset(np.radians(self.c_deg))
@@ -263,7 +298,9 @@ class Engine:
         """Refuses a Stop whose trim zero could not be saved: said after the machine is stopped (the Stop's effect stands), so the page is
         told the file is behind the memory zero (round 7 P5)."""
         if self.settle_error is not None:
-            raise ValueError(f"Stop: the machine is stopped, but the trim's zero was not saved ({self.settle_error}); the zero in memory is the applied one")
+            raise ValueError(
+                f"Stop: the machine is stopped, but the trim's zero was not saved ({self.settle_error}); the zero in memory is the applied one"
+            )
 
     def script_stop_state(self, why: str) -> tuple[bool, Tail]:
         """stopScript's state under the lock, O(1), and the I/O for after it (stopstate.script_stop_state, #267)."""
@@ -315,7 +352,15 @@ class Engine:
             raise Refused("a run is under way")
         c0, dq, T = self.move_plan(legs, th6, speed)
         self.stream_rad = None  # a move takes the legs: the stream is over
-        self.ramp_deg = {"c0_deg": c0, "dq_deg": dq, "T": T, "t0": None, "legs": legs, "th_deg": th6.tolist(), "trim": False}  # t0: its first tick
+        self.ramp_deg = {
+            "c0_deg": c0,
+            "dq_deg": dq,
+            "T": T,
+            "t0": None,
+            "legs": legs,
+            "th_deg": th6.tolist(),
+            "trim": False,
+        }  # t0: its first tick
         self.task = f"move {legs} -> {fmt(th6)}"
         self.log("move", legs, "->", fmt(th6), "raw delta", dq.round(1).tolist(), "T", round(T, 1))
         self.installed(epoch)
@@ -367,7 +412,9 @@ class Engine:
             self.stop_after_lock(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
         else:
             self._record_tick(t, st, r, c, run, th_cmd)
-        return np.radians(c), False  # (a stop: the last command again, whatever the legs read: no step, the drives are told stop)
+        return np.radians(
+            c
+        ), False  # (a stop: the last command again, whatever the legs read: no step, the drives are told stop)
 
     def _record_tick(self, t: float, st, r, c, run, th_cmd) -> None:
         """A tick that stayed within its limits: the run's file takes it, and a run ends `done` at its last tick."""
@@ -398,17 +445,23 @@ class Engine:
         Returns the run's target theta when a run stepped."""
         th_cmd = None
         if run and run.active:
-            th_cmd, self.task = run.step(t)  # the tick's time, as the ramp and the guard read it: clock.now() mid-tick adds its jitter (#387)
+            th_cmd, self.task = run.step(
+                t
+            )  # the tick's time, as the ramp and the guard read it: clock.now() mid-tick adds its jitter (#387)
             self.c_deg = to_crank("crank", th_cmd) - self.zero_deg
         if self.stream_rad is not None and self.ramp_deg is None and not (run and run.live) and self.c_deg is not None:
-            self.c_deg = np.degrees(self.stream_rad.at(t))  # a stream: the one filter's pose (rad → deg), limited by the rig's budget
+            self.c_deg = np.degrees(
+                self.stream_rad.at(t)
+            )  # a stream: the one filter's pose (rad → deg), limited by the rig's budget
         if self.ramp_deg:
             self._ramp_tick(t, self.ramp_deg, r)
         return th_cmd
 
     def _ramp_tick(self, t: float, ramp: dict, r) -> None:
         """One tick of the min-jerk move or trim `ramp` (ramp_deg); the ramp ends at its last tick."""
-        if ramp["t0"] is None:  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
+        if (
+            ramp["t0"] is None
+        ):  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
             ramp["t0"] = t  # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration
         u = min(1.0, max(t - ramp["t0"], 0.0) / ramp["T"])
         self.c_deg = ramp["c0_deg"] + ramp["dq_deg"] * min_jerk(u)[0]
@@ -428,7 +481,9 @@ class Engine:
         return None
 
     def _tick_off(self, t: float, st, r) -> np.ndarray:
-        if self.c_deg is not None:  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)
+        if (
+            self.c_deg is not None
+        ):  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)
             if self.task != "releasing":
                 self.stop_after_lock(f"state {st.state}: {st.fault}")
         self.c_deg = self.held_deg = None  # (the drives not on: a pending stop's hold is over)
@@ -453,7 +508,9 @@ class Engine:
             self.do_stop("the rig is closing")
 
     def refresh_status(self, st, r) -> None:
-        if self.clock.now() - self.last_stat >= 0.2:  # the page's legs block (host/cranklevel/rigfold.py snapshot), five times a second
+        if (
+            self.clock.now() - self.last_stat >= 0.2
+        ):  # the page's legs block (host/cranklevel/rigfold.py snapshot), five times a second
             self.last_stat, self.snap = self.clock.now(), snapshot(self, st, r)
 
 

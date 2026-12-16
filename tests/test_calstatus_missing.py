@@ -21,7 +21,12 @@ class Store:
 
 def full() -> dict:
     """A file with every required part present (the values' shapes, not their meaning: `missing` only asks presence)."""
-    return {"legmap": list(range(1, calmodel.N + 1)), "sign": [1] * calmodel.N, "turns": [0] * calmodel.N, "zero": [0.0] * calmodel.N}
+    return {
+        "legmap": list(range(1, calmodel.N + 1)),
+        "sign": [1] * calmodel.N,
+        "turns": [0] * calmodel.N,
+        "zero": [0.0] * calmodel.N,
+    }
 
 
 def test_every_required_part_names_the_step_that_makes_it() -> None:

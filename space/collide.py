@@ -43,7 +43,9 @@ from . import terms  # SLACK is read at call time: space/terms.py is its one sou
 from .terms import CLEAR, ZONE  # (space/terms.py: the judge reads these without this module)
 
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
-ROOM = 4096  # triangle pairs a contact query has room for at first (nbmesh.touching counts what does not fit: asked again)
+ROOM = (
+    4096  # triangle pairs a contact query has room for at first (nbmesh.touching counts what does not fit: asked again)
+)
 _NONE = np.zeros((0, 3))
 _NONE.flags.writeable = False
 I3, Z3 = np.eye(3), np.zeros(3)
@@ -68,12 +70,18 @@ class Collider:
             raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
         self._probe = None  # this collider's one Probe (space/probe.py Probe.of)
         loaded = [
-            self._part(e, scene, rest, classify, place, cache) for e in scene.catalog["parts"] if e.get("collide") is not False
+            self._part(e, scene, rest, classify, place, cache)
+            for e in scene.catalog["parts"]
+            if e.get("collide") is not False
         ]  # (gearbox internals: enclosed by a tested part)
         self.parts = [part for part, _ in loaded]
-        built = [tree for _, tree in loaded]  # each part's tree (a cache's: in memory), when the machine's mapped copy is not used
+        built = [
+            tree for _, tree in loaded
+        ]  # each part's tree (a cache's: in memory), when the machine's mapped copy is not used
         P = self.parts
-        self.T, self.B = self._trees(built, [(p["V"], p["F"]) for p in P], cache is not None)  # the parts' triangle trees and their nodes' oriented boxes
+        self.T, self.B = self._trees(
+            built, [(p["V"], p["F"]) for p in P], cache is not None
+        )  # the parts' triangle trees and their nodes' oriented boxes
         self._restR = np.array([p["rest"][0] for p in P]).reshape(-1, 3, 3)
         self._restt = np.array([p["rest"][1] for p in P]).reshape(-1, 3)
         self._moved = any(e["id"] in rest for e in scene.catalog["parts"])
@@ -81,10 +89,14 @@ class Collider:
         self.slot = np.array([p["slot"] for p in P])
         lo, hi = np.array([p["V"].min(0) for p in P]), np.array([p["V"].max(0) for p in P])
         self.corners = np.stack(
-            [np.stack([np.where([a, b, c], hi[n], lo[n]) for a in (0, 1) for b in (0, 1) for c in (0, 1)]) for n in range(len(P))]
+            [
+                np.stack([np.where([a, b, c], hi[n], lo[n]) for a in (0, 1) for b in (0, 1) for c in (0, 1)])
+                for n in range(len(P))
+            ]
         )  # parts×8×3
         self.joints = [
-            [(bearing(g, n), np.array(j["dir"], float) / np.linalg.norm(j["dir"])) for n, j in enumerate(g["joints"])] for g in rig["legs"]
+            [(bearing(g, n), np.array(j["dir"], float) / np.linalg.norm(j["dir"])) for n, j in enumerate(g["joints"])]
+            for g in rig["legs"]
         ]  # each bearing zone's center, axis
         for p in P:  # joints whose zone holds the whole part: it can only touch the far side in there
             m = p["m"]
@@ -131,7 +143,10 @@ class Collider:
         p, w = self.joints[leg][j]
         v = V - p
         a = v @ w
-        return bool((np.abs(a) <= self.zone["axial"]).all() and (np.linalg.norm(v - a[:, None] * w, axis=1) <= self.zone["radial"]).all())
+        return bool(
+            (np.abs(a) <= self.zone["axial"]).all()
+            and (np.linalg.norm(v - a[:, None] * w, axis=1) <= self.zone["radial"]).all()
+        )
 
     @staticmethod
     def _trees(built: list, meshes: list, cached: bool) -> tuple[nbtree.Packed, nbobb.Boxes]:
@@ -242,7 +257,10 @@ class Collider:
             raise ValueError(f"within: margin {margin} < 0")
         Rr, tr = self.rel(i, k, R, t)
         T = self.T
-        return nbmesh.nearest(*T[:7], *self.B, T[7][k], T[7][i], Rr, tr, float(margin), True, np.empty(3), np.empty(3)) <= margin
+        return (
+            nbmesh.nearest(*T[:7], *self.B, T[7][k], T[7][i], Rr, tr, float(margin), True, np.empty(3), np.empty(3))
+            <= margin
+        )
 
     def pair(self, n, R, t, state, margin):
         """Pair n -> a collision {a, b, kind, count, segs, center[, leg, bearing]},
@@ -277,7 +295,9 @@ class Collider:
 
     def subset(self, only) -> np.ndarray:
         """Indices of the pairs only(A, B, kind) keeps (for check's `subset`)."""
-        return np.array([n for n, (i, k, kind, _, _) in enumerate(self.pairs) if only(self.parts[i], self.parts[k], kind)], int)
+        return np.array(
+            [n for n, (i, k, kind, _, _) in enumerate(self.pairs) if only(self.parts[i], self.parts[k], kind)], int
+        )
 
     def check(self, state, margin: float = CLEAR, limits=None, subset=None):
         """The full report at a placement state -> {collisions, near (closest
@@ -300,4 +320,8 @@ class Collider:
         if limits is not None:
             collisions += limits.violations(state.leg_q, partners=partners)
         near.sort(key=lambda r: r["d"])
-        return {"collisions": collisions, "near": near, "min_clearance": 0.0 if collisions else near[0]["d"] if near else np.inf}
+        return {
+            "collisions": collisions,
+            "near": near,
+            "min_clearance": 0.0 if collisions else near[0]["d"] if near else np.inf,
+        }

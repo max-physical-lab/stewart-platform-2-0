@@ -19,7 +19,9 @@ def _imported(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             yield node
         for field in ("body", "orelse", "finalbody", "handlers", "cases"):
-            todo.extend(getattr(node, field, ()))  # (c) statement nodes differ in their fields (Try: handlers; Match: cases)
+            todo.extend(
+                getattr(node, field, ())
+            )  # (c) statement nodes differ in their fields (Try: handlers; Match: cases)
 
 
 def named(node, pkg) -> list[str]:
@@ -85,7 +87,12 @@ class _Strip(ast.NodeTransformer):
     @staticmethod
     def _doc(node):
         b = node.body
-        if b and isinstance(b[0], ast.Expr) and isinstance(b[0].value, ast.Constant) and isinstance(b[0].value.value, str):
+        if (
+            b
+            and isinstance(b[0], ast.Expr)
+            and isinstance(b[0].value, ast.Constant)
+            and isinstance(b[0].value.value, str)
+        ):
             node.body = b[1:] or [ast.Pass()]
 
     def visit_Module(self, node):

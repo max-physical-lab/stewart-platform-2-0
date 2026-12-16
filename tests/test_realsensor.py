@@ -73,7 +73,9 @@ def test_report_is_the_sensors_with_the_state_and_fault():
     clk = ManualClock()
     s = RealSensor(Fake(), NO_CAM, clk)
     r = s.report()
-    assert r["source"] == "fake" and r["state"] == "live" and r["fault"] is None and r["frames"] == 0  # (since the open)
+    assert (
+        r["source"] == "fake" and r["state"] == "live" and r["fault"] is None and r["frames"] == 0
+    )  # (since the open)
     clk.t = 2.0
     assert s.report()["state"] == "stale" and s.report()["age_s"] == 2.0
     s.close()
@@ -213,7 +215,9 @@ def test_the_runner_shows_the_sensor_each_ticks_frames_and_the_measured_plate():
     """#630, #638, #666: the room's spots are judged against where the encoders say the plate is (vision/still.py)."""
     host, sensor = StubHost(FrameMode()), LookSensor()
     at = np.array([1.0, 2.0, 3.0, 0.0, 0.0, 0.0])
-    cast(Any, host).__dict__.update(t=0.0, center=np.array([0.0, 0.0, 10.0]), reads=lambda t, base: (at - np.asarray(base), np.zeros(6)))
+    cast(Any, host).__dict__.update(
+        t=0.0, center=np.array([0.0, 0.0, 10.0]), reads=lambda t, base: (at - np.asarray(base), np.zeros(6))
+    )
     runner(host, sensor).tick(0.0)
     ((frames, plate),) = sensor.shown
     R, x = plate()
@@ -244,7 +248,9 @@ class SpotSensor:
 def test_an_outline_with_no_diameter_is_no_spot_to_tell():
     """A proven-still outline whose frame has no diameter (`d_px` None) is not told to the sensor: a spot is a px and a diameter."""
     s = RealSensor(SpotSensor(), NO_CAM, ManualClock())
-    cast(Any, s).still = SimpleNamespace(look=lambda t, px, R, x: np.array([5.0, 6.0]))  # (everything is proven still: the diameter decides)
+    cast(Any, s).still = SimpleNamespace(
+        look=lambda t, px, R, x: np.array([5.0, 6.0])
+    )  # (everything is proven still: the diameter decides)
 
     frames = [SimpleNamespace(t=0.0, px=(1.0, 1.0), d_px=None), SimpleNamespace(t=0.1, px=(1.0, 1.0), d_px=12.0)]
     s.look(cast(Any, frames), lambda: (np.eye(3), np.zeros(3)))

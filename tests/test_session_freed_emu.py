@@ -97,7 +97,9 @@ def test_failed_opens_on_the_hubs_twin_build_it_once_and_leave_nothing_else_aliv
     for _ in range(3):
         with pytest.raises(NotReady):
             realsession.Session.opened(machsel.parse("emu"), Opening(scale=0.25), twin)
-        assert _alive({k: v for k, v in refs.items() if k != "plant"}) == []  # (the twin's plant is the hub's: it stays)
+        assert (
+            _alive({k: v for k, v in refs.items() if k != "plant"}) == []
+        )  # (the twin's plant is the hub's: it stays)
     assert built == ["golf"] and twin.built is not None
     failing[0] = False
     s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=0.25), twin)

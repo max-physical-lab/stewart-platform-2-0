@@ -62,7 +62,11 @@ def _count(ident: int, data: np.ndarray) -> int:
     for i in range(14, -1, -1):
         bits[k] = (crc >> i) & 1
         k += 1
-    n, last, run = 0, -1, 0  # stuffed length: a bit of the opposite level after every five alike; the stuff bit counts toward the next run
+    n, last, run = (
+        0,
+        -1,
+        0,
+    )  # stuffed length: a bit of the opposite level after every five alike; the stuff bit counts toward the next run
     for j in range(k):
         b = bits[j]
         n += 1
@@ -80,7 +84,9 @@ def frame_bits(ident: int, data: bytes) -> int:
     """Bits a classic frame with a standard 11-bit id and these data bytes (DLC = len(data), 0..8) occupies on the wire,
     stuff bits included, from SOF through the intermission."""
     if not (0 <= ident < 0x800 and len(data) <= 8):
-        raise ValueError(f"a standard CAN frame: id < 0x800 and at most 8 data bytes (got {ident:#x}, {len(data)} bytes)")
+        raise ValueError(
+            f"a standard CAN frame: id < 0x800 and at most 8 data bytes (got {ident:#x}, {len(data)} bytes)"
+        )
     return _count(ident, np.frombuffer(bytes(data), np.uint8))
 
 

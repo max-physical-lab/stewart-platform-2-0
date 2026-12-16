@@ -85,14 +85,18 @@ def test_a_snap_while_idle_gets_a_frame_decoded_for_it():
     src = CountingSrc()
     c = camd.Camd(lambda p: src, Target())
     try:
-        time.sleep(0.2)  # the head detected at once; its next detection is about a second on, and nothing decodes in between
+        time.sleep(
+            0.2
+        )  # the head detected at once; its next detection is about a second on, and nothing decodes in between
         t0, seq0 = time.monotonic(), c.frame_seq
         jpg = c.snap()
         dt = time.monotonic() - t0
     finally:
         src.close()
     assert jpg[:2] == b"\xff\xd8"
-    assert dt < 0.5 and c.frame_seq > seq0  # a frame decoded for it: about one frame time, not the head's next due (#491)
+    assert (
+        dt < 0.5 and c.frame_seq > seq0
+    )  # a frame decoded for it: about one frame time, not the head's next due (#491)
 
 
 def test_a_stream_tap_gets_every_frame_decoded():
@@ -166,7 +170,11 @@ def test_the_hub_client_reuses_one_connection_and_redoes_one_camd_closed_while_i
         assert camproxy.fetch("/status")[0] == 200
         assert _held_sock() is first  # one connection for both calls
         assert camproxy.fetch("/drop-after")[0] == 200
-        assert camproxy.fetch("/status") == (200, b'{"camera": "ok"}', "application/json")  # the dropped one is redone, once
+        assert camproxy.fetch("/status") == (
+            200,
+            b'{"camera": "ok"}',
+            "application/json",
+        )  # the dropped one is redone, once
         assert _held_sock() is not first
     finally:
         camproxy.drop_conn()
@@ -210,7 +218,14 @@ def test_the_stream_asks_for_the_full_rate_only_while_its_owner_needs_it():
         return {"head": 0, "gap": 0, "dets": []}
 
     reads = SimpleNamespace(start=lambda: None, stop=lambda: None)
-    s = visionstream.VisionStream(reads=cast(Any, reads), store_path="", on_row=lambda r: None, worker=cast(Any, None), fetch=fetch, full=lambda: need[0])
+    s = visionstream.VisionStream(
+        reads=cast(Any, reads),
+        store_path="",
+        on_row=lambda r: None,
+        worker=cast(Any, None),
+        fetch=fetch,
+        full=lambda: need[0],
+    )
     s.start()
     try:
         assert holds_within(lambda: len(asked) > 2, 2.0)
@@ -223,9 +238,16 @@ def test_the_stream_asks_for_the_full_rate_only_while_its_owner_needs_it():
 
 def _cal(tmp_path, emulated=False, state="off", drives=("off",) * 6, waiting=None, lost=None, absent=False):
     machine = AbsentMachine("no board") if absent else None
-    session = SimpleNamespace(machine=machine, waiting=waiting, host=SimpleNamespace(lost=lost), status=lambda: SimpleNamespace(state=state, drives=drives))
+    session = SimpleNamespace(
+        machine=machine,
+        waiting=waiting,
+        host=SimpleNamespace(lost=lost),
+        status=lambda: SimpleNamespace(state=state, drives=drives),
+    )
     live = live_stub(session=session)
-    return visioncal.VisionCal(live, {}, store_path=str(tmp_path / "c.json"), log_dir=tmp_path, worker=SimpleNamespace(), emulated=emulated)
+    return visioncal.VisionCal(
+        live, {}, store_path=str(tmp_path / "c.json"), log_dir=tmp_path, worker=SimpleNamespace(), emulated=emulated
+    )
 
 
 def test_the_full_rate_is_asked_for_by_live_a_tap_power_or_a_pose_that_is_wanted(tmp_path):

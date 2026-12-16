@@ -96,5 +96,17 @@ def draw(seed: int = 0, case: str = "mix", latency: float = 0.025) -> Truth:
         "e": float(rng.uniform(0.95, 1.05)) * 0.75,
         "mu": float(rng.uniform(0.7, 1.3)) * 0.6,
     }
-    tape = {"distance": wall["distance"] + float(rng.normal(0, 2)) * 1e-3, "azimuth": wall["azimuth"] + float(rng.normal(0, 0.5))}
-    return Truth(seed, case, w, tuple(int(i) for i in rng.permutation(6)), tuple(int(s) for s in rng.choice([-1, 1], 6)), balls, wall, tape)
+    tape = {
+        "distance": wall["distance"] + float(rng.normal(0, 2)) * 1e-3,
+        "azimuth": wall["azimuth"] + float(rng.normal(0, 0.5)),
+    }
+    return Truth(
+        seed,
+        case,
+        w,
+        tuple(int(i) for i in rng.permutation(6)),
+        tuple(int(s) for s in rng.choice([-1, 1], 6)),
+        balls,
+        wall,
+        tape,
+    )

@@ -40,7 +40,9 @@ def limited(m, d) -> set[str]:
 
 def test_the_model_is_constrained_by_the_current_motion_space(mjcf_path, motion_space_json):
     texts = {t.get("name"): t.get("data") for t in ET.parse(mjcf_path).iter("text")}
-    assert texts.get("motion_space") == motion_space_json["signature"], "stewart.xml is not constrained by motion_space.json: run `npm run space`"
+    assert texts.get("motion_space") == motion_space_json["signature"], (
+        "stewart.xml is not constrained by motion_space.json: run `npm run space`"
+    )
 
 
 def test_joint_ranges_are_the_swept_table(model, joint_limits_json):
@@ -67,14 +69,18 @@ def test_servo_ctrlrange_is_the_crank_envelope(model, motion_space_json):
 
 
 def test_feasible_poses_touch_no_limit(model, platform_ik):
-    sols = platform_ik([[0, 0, -18, 0, 0, 0], [0, 0, 0, 15, 0, 0], [0, 0, 0, -9, 0, 0], [12, -8, 10, 6, -5, 15]])["solved"]
+    sols = platform_ik([[0, 0, -18, 0, 0, 0], [0, 0, 0, 15, 0, 0], [0, 0, 0, -9, 0, 0], [12, -8, 10, 6, -5, 15]])[
+        "solved"
+    ]
     for sol in sols:
         assert sol["ok"]
         d = settle(model, sol["crankDeg"])
         assert not limited(model, d), sol["pose"]
 
 
-PAST_DEG = 1.0  # how far past its R1 stop the IK must take a leg for the test's pose (a hair past is the stop's own tolerance)
+PAST_DEG = (
+    1.0  # how far past its R1 stop the IK must take a leg for the test's pose (a hair past is the stop's own tolerance)
+)
 
 
 def _past(sol, table, by: float = 0.0) -> set[str]:
@@ -82,7 +88,11 @@ def _past(sol, table, by: float = 0.0) -> set[str]:
     return {
         f"R1{leg}"
         for leg, q in enumerate(sol["q"])
-        if (row := table[leg][2]) and ((row["max"] and math.degrees(q[2]) > row["max"]["q"] + by) or (row["min"] and math.degrees(q[2]) < row["min"]["q"] - by))
+        if (row := table[leg][2])
+        and (
+            (row["max"] and math.degrees(q[2]) > row["max"]["q"] + by)
+            or (row["min"] and math.degrees(q[2]) < row["min"]["q"] - by)
+        )
     }
 
 

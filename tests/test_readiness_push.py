@@ -65,7 +65,9 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
     monkeypatch.setattr(
         modegate,
         "snapshot",
-        lambda readiness_live: modegate.Snapshot(kind="real", rig="platform", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"),
+        lambda readiness_live: modegate.Snapshot(
+            kind="real", rig="platform", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"
+        ),
     )
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
     out: list[dict] = []
@@ -101,7 +103,9 @@ def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
     monkeypatch.setattr(modectx, "tilt_cap", lambda plant: (0.2, None))
     out: list[dict] = []
-    session = readiness_session("on", sensor=SimpleNamespace(fault=None, state="live"), built=True)  # a live camera: Balance is S2
+    session = readiness_session(
+        "on", sensor=SimpleNamespace(fault=None, state="live"), built=True
+    )  # a live camera: Balance is S2
     live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = session
@@ -242,6 +246,8 @@ def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, caplog
         live.stop_loops()
         thread.join(5)
     kinds = [m["type"] for m in out]
-    assert "fatal" not in kinds and not [m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")], kinds
+    assert "fatal" not in kinds and not [
+        m for m in out if m["type"] == "error" and not m["message"].startswith("readiness")
+    ], kinds
     assert kinds.count("readiness") == 1 and sum(k == "frame" for k in kinds) >= 10
     assert caplog.text.count("readiness: RuntimeError: emit broke") == 1

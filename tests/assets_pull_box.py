@@ -9,12 +9,23 @@ from tests.waiting import path_appears
 
 
 def pull(b: Box, *args: str, source: str = "felix", **env: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["sh", str(b.t / "tools" / "assets-pull.sh"), *args, source], cwd=b.repo, env=b.env | env, capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        ["sh", str(b.t / "tools" / "assets-pull.sh"), *args, source],
+        cwd=b.repo,
+        env=b.env | env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
 
 
 def staged(b: Box) -> list[Path]:
     """The staging dirs left under design/out (the lock file is there too, and is not one)."""
-    return sorted(p for p in (b.repo / "design" / "out").glob(".assets-pull.*") if p.is_dir()) if (b.repo / "design" / "out").exists() else []
+    return (
+        sorted(p for p in (b.repo / "design" / "out").glob(".assets-pull.*") if p.is_dir())
+        if (b.repo / "design" / "out").exists()
+        else []
+    )
 
 
 def peer_checkout(b: Box) -> Path:
@@ -30,7 +41,9 @@ def peer_checkout(b: Box) -> Path:
     return peer
 
 
-LOCKF = Path(__file__).resolve().parent.parent / "tools" / "lockf.sh"  # the lock helper every tool takes its locks through
+LOCKF = (
+    Path(__file__).resolve().parent.parent / "tools" / "lockf.sh"
+)  # the lock helper every tool takes its locks through
 
 
 def hold_pull_lock(b: Box) -> subprocess.Popen[bytes]:
@@ -38,7 +51,17 @@ def hold_pull_lock(b: Box) -> subprocess.Popen[bytes]:
     lock = b.repo / "design" / "out" / ".assets-pull.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     held = b.t / "lock-held"
-    holder = subprocess.Popen(["sh", str(LOCKF), "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {b.t / 'lock-release'} ]; do sleep 0.05; done"])
+    holder = subprocess.Popen(
+        [
+            "sh",
+            str(LOCKF),
+            "-k",
+            str(lock),
+            "sh",
+            "-c",
+            f"touch {held}; while [ ! -e {b.t / 'lock-release'} ]; do sleep 0.05; done",
+        ]
+    )
     path_appears(held, 20)
     return holder
 

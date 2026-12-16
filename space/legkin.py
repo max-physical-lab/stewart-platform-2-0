@@ -47,7 +47,12 @@ def screw(p, w, q):
 def rot_dist(A, B):
     """Angle (rad) between rotations A and B (atan2 form: exact near 0)."""
     M = A @ np.swapaxes(B, -1, -2)
-    s = np.sqrt((M[..., 2, 1] - M[..., 1, 2]) ** 2 + (M[..., 0, 2] - M[..., 2, 0]) ** 2 + (M[..., 1, 0] - M[..., 0, 1]) ** 2) / 2
+    s = (
+        np.sqrt(
+            (M[..., 2, 1] - M[..., 1, 2]) ** 2 + (M[..., 0, 2] - M[..., 2, 0]) ** 2 + (M[..., 1, 0] - M[..., 0, 1]) ** 2
+        )
+        / 2
+    )
     return np.arctan2(s, (M[..., 0, 0] + M[..., 1, 1] + M[..., 2, 2] - 1) / 2)
 
 
@@ -98,7 +103,19 @@ class Legs:
         self.ref = np.where((np.abs(self.W[:, 5] @ x) < 0.9)[:, None], x, [0.0, 1, 0])
 
     def _args(self):
-        return (self.P, self.W, self.lower, self.upper, self.d0, self.rod, self.pivot, self.c, self.e1, self.e2, self.ref)
+        return (
+            self.P,
+            self.W,
+            self.lower,
+            self.upper,
+            self.d0,
+            self.rod,
+            self.pivot,
+            self.c,
+            self.e1,
+            self.e2,
+            self.ref,
+        )
 
     def forward(self, q):
         """Joint vectors (…×6 legs×6) -> body transforms (R …×6×6×3×3, t …×6×6×3)."""
@@ -114,7 +131,16 @@ class Legs:
         (6×6) -> (q 6×6, ok 6). A simulated leg's own low, closed within its
         softness, is placed as it is (evals/contacts.py)."""
         q, ok = np.empty((6, 6)), np.empty(6, np.bool_)
-        ik.gimbals(self.P, self.W, self.ref, np.ascontiguousarray(low, float), np.ascontiguousarray(Tt[0], float), np.ascontiguousarray(prev, float), q, ok)
+        ik.gimbals(
+            self.P,
+            self.W,
+            self.ref,
+            np.ascontiguousarray(low, float),
+            np.ascontiguousarray(Tt[0], float),
+            np.ascontiguousarray(prev, float),
+            q,
+            ok,
+        )
         return q, ok
 
     def solve(self, Tt, prev, branch):

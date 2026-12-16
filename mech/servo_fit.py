@@ -140,7 +140,15 @@ def segments(d: dict) -> list[dict]:
         m = (d["t"] >= t1 - 0.003) & (d["t"] < min(nxt[0], t1 + WINDOW))
         tt, pp = d["t"][m], d["p"][m]
         if prev is not None and len(tt) > 20 and abs(tgt - prev) > 1:
-            out.append({"t0": t1, "t": tt - t1, "p": (pp - pp[0]) * RAD, "cmd": (0.0, v, slew, (tgt - prev) * RAD), "size": abs(tgt - prev) * RAD})
+            out.append(
+                {
+                    "t0": t1,
+                    "t": tt - t1,
+                    "p": (pp - pp[0]) * RAD,
+                    "cmd": (0.0, v, slew, (tgt - prev) * RAD),
+                    "size": abs(tgt - prev) * RAD,
+                }
+            )
         prev = tgt
     return out
 
@@ -247,10 +255,21 @@ def main(argv: list[str]) -> None:
             "rms_rel": rms(sol.fun),
             "acc_steps_rms_rel": {"nominal (ff=1, acc=1)": val[(1.0, 1.0)], "fitted": val[(ff, acc)]},
         },
-        "dq": {**DQ.implied_vdc(bench["evidence"]["tw_n4"], bench["tau_max"], kt), "kt": kt, "source": "hw/motor_dq.py", "datasheet": DQ.datasheet()},
+        "dq": {
+            **DQ.implied_vdc(bench["evidence"]["tw_n4"], bench["tau_max"], kt),
+            "kt": kt,
+            "source": "hw/motor_dq.py",
+            "datasheet": DQ.datasheet(),
+        },
         "track": track(p),
         "track_acc_limited": track(p, "track_acc_limited"),
-        "parity": {"cmd": list(map(float, s["cmd"])), "t_end": 0.05, "theta": th[::10].tolist(), "omega": om[::10].tolist(), "every": 10},
+        "parity": {
+            "cmd": list(map(float, s["cmd"])),
+            "t_end": 0.05,
+            "theta": th[::10].tolist(),
+            "omega": om[::10].tolist(),
+            "every": 10,
+        },
     }
     OUT.write_text(json.dumps(out, indent=1))
     print(json.dumps({k: out[k] for k in ("params", "fit", "dq")}, indent=1))

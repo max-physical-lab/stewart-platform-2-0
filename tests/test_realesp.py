@@ -62,7 +62,14 @@ def test_recent_lines_are_the_last_n_oldest_first():
 
 def test_a_gap_in_the_g474s_line_count_is_counted_lost_and_a_restart_is_not():
     prev, lost = None, 0
-    for seq in (5, 6, 9, 0, 0xFFFF, 1):  # 7 and 8 lost; 0 and 0xFFFF go back (a restart); 0xFFFF -> 1 wraps past 0, one lost
+    for seq in (
+        5,
+        6,
+        9,
+        0,
+        0xFFFF,
+        1,
+    ):  # 7 and 8 lost; 0 and 0xFFFF go back (a restart); 0xFFFF -> 1 wraps past 0, one lost
         lost += aux_lost(prev, seq)
         prev = seq
     assert lost == 3

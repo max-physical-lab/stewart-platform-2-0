@@ -23,7 +23,11 @@ from host.tapes.jsonsafe import json_safe
 from host.tapes.tapename import MCAP
 
 PROFILE = "sp2.tape"  # the container's profile; the tape's schema version rides in the /env message (the header line's `schema`)
-_PLAIN = {"header": "env", "end": "end", "stat": "stat"}  # the lines that are not samples: one topic each, no schema of fields
+_PLAIN = {
+    "header": "env",
+    "end": "end",
+    "stat": "stat",
+}  # the lines that are not samples: one topic each, no schema of fields
 _TOPIC_OF = {s.line: s.topic for s in src.EVENT_SOURCES}
 _LINE_OF = {s.topic: s.line for s in src.EVENT_SOURCES}
 _SCHEMAS = {s.topic: s.schema() for s in src.SOURCES}
@@ -40,14 +44,20 @@ class _Out:
     def _channel(self, topic: str) -> int:
         if (cid := self.channels.get(topic)) is None:
             schema = _SCHEMAS.get(topic, {"type": "object", "title": topic})
-            sid = self.writer.register_schema(name=f"sp2/{topic}", encoding="jsonschema", data=json.dumps(schema).encode())
-            cid = self.channels[topic] = self.writer.register_channel(topic=f"/{topic}", message_encoding="json", schema_id=sid)
+            sid = self.writer.register_schema(
+                name=f"sp2/{topic}", encoding="jsonschema", data=json.dumps(schema).encode()
+            )
+            cid = self.channels[topic] = self.writer.register_channel(
+                topic=f"/{topic}", message_encoding="json", schema_id=sid
+            )
         return cid
 
     def _write(self, topic: str, payload: dict, sequence: int) -> None:
         try:
             data = json.dumps(payload, allow_nan=False).encode()
-        except ValueError:  # a NaN or inf: null, as JSON has it (the check costs a pass only for the lines that have one)
+        except (
+            ValueError
+        ):  # a NaN or inf: null, as JSON has it (the check costs a pass only for the lines that have one)
             data = json.dumps(json_safe(payload), allow_nan=False).encode()
         ns = self.ns or 0
         self.writer.add_message(self._channel(topic), log_time=ns, publish_time=ns, data=data, sequence=sequence)
@@ -95,7 +105,9 @@ class Stream:
         self.out = _Out(self.writer)
 
     def add(self, line: dict) -> None:
-        if line.get("kind") == "header":  # what the run ran on, kept with it (host/tapes/pins.py): before the first chunk, so a cut file keeps it
+        if (
+            line.get("kind") == "header"
+        ):  # what the run ran on, kept with it (host/tapes/pins.py): before the first chunk, so a cut file keeps it
             for name, data in pins.found(line):
                 self.writer.add_attachment(create_time=0, log_time=0, name=name, media_type=pins.MEDIA, data=data)
         self.out.add(line)
@@ -135,7 +147,9 @@ def lines(path: str | Path) -> Iterator[dict]:
     with open(path, "rb") as f:
         tick: dict | None = None  # an /encoder message waiting for its /command
         sequence = -1
-        for _, channel, message in _until_cut(NonSeekingReader(f, validate_crcs=True).iter_messages(log_time_order=False)):
+        for _, channel, message in _until_cut(
+            NonSeekingReader(f, validate_crcs=True).iter_messages(log_time_order=False)
+        ):
             topic, d = channel.topic.removeprefix("/"), json.loads(message.data)
             if tick is not None:
                 if topic == src.COMMAND.topic and message.sequence == sequence:

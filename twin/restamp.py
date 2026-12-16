@@ -40,7 +40,11 @@ def restamp(parts, path: Path) -> str:
             raise ValueError(f"restamp: {k} differs from {path.name}'s: the meshes changed, npm run build")
     key = str(old["key"]) if "key" in old else hashlib.sha256(path.read_bytes()).hexdigest()[:16]
     durable.write_file(
-        path, lambda fh: np.savez_compressed(fh, stamp=np.array(collision_stamp(path.parent / "model.glb")), key=np.array(key), **new), fullsync=False
+        path,
+        lambda fh: np.savez_compressed(
+            fh, stamp=np.array(collision_stamp(path.parent / "model.glb")), key=np.array(key), **new
+        ),
+        fullsync=False,
     )
     return key
 

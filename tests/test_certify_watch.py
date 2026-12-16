@@ -47,7 +47,9 @@ def test_an_unmeasured_stage_shows_its_name_and_no_percent():
     w.attach(cast(Any, Call()))
     w.progress("certifying the way", 1.0)
     w.progress("timing the move", None)
-    assert w.state() == {"kind": "move", "name": "move", "stage": "timing the move", "percent": 99}, "the percent reached so far stays"
+    assert w.state() == {"kind": "move", "name": "move", "stage": "timing the move", "percent": 99}, (
+        "the percent reached so far stays"
+    )
 
 
 def test_a_word_from_the_call_before_does_not_move_the_new_call(monkeypatch):

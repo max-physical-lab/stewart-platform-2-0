@@ -33,7 +33,9 @@ class NotPinned(LookupError):
 
 def _calibration_here(sha: str) -> bytes | None:
     """The calibration whose bytes have sha256 `sha`: the file the host loads, else a rev of its history (each checked against `sha`)."""
-    from host.cal.calstore import CalStore  # lazy: the store's module brings the link's calibration model; a tape reader needs it only here
+    from host.cal.calstore import (
+        CalStore,
+    )  # lazy: the store's module brings the link's calibration model; a tape reader needs it only here
 
     store = CalStore()
     try:
@@ -114,7 +116,9 @@ class Record:
         """The input's bytes (None: the header says the run had no such file); NotPinned when the header does not say, or nothing has them."""
         key = SHA_KEY[name]
         if key not in self.header:
-            raise NotPinned(f"{self.path.name}: its header names no {name} ({key}): a record from before it was kept; give the file to read it with")
+            raise NotPinned(
+                f"{self.path.name}: its header names no {name} ({key}): a record from before it was kept; give the file to read it with"
+            )
         if (sha := self.header[key]) is None:
             return None
         if (data := self.attached.get(name)) is not None and calhist.digest(data) == sha:

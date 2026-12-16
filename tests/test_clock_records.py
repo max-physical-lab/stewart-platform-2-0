@@ -29,7 +29,11 @@ def test_a_reader_never_sees_a_writers_record_torn(tmp_path):
     writer, reader = Records(path, 8), Records(path, 8)
     stop = threading.Event()
     failures: list = []
-    counts = {"written": 0, "refused": 0, "checked": 0}  # a refused write is the contract (write returns False past its wait): counted, not a failure
+    counts = {
+        "written": 0,
+        "refused": 0,
+        "checked": 0,
+    }  # a refused write is the contract (write returns False past its wait): counted, not a failure
 
     def write() -> None:
         k = 0
@@ -71,7 +75,9 @@ def test_a_read_past_the_bound_returns_the_last_value_read_not_zeros(tmp_path):
     try:
         t0 = time.monotonic()
         assert reader.read(4) == (1.0, 7.0, 8.0, 9.0)
-        assert time.monotonic() - t0 < clockfile.RECORD_FIRST_WAIT  # (one try: a known record never waits on a held lock; a waiting read would take that long)
+        assert (
+            time.monotonic() - t0 < clockfile.RECORD_FIRST_WAIT
+        )  # (one try: a known record never waits on a held lock; a waiting read would take that long)
         assert writer.write(4, (0.0, 0.0, 0.0), wait=0.0) is False  # a write the lock keeps out says so
     finally:
         fcntl.flock(holder, fcntl.LOCK_UN)

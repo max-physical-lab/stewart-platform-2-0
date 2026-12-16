@@ -28,7 +28,12 @@ WINDOW = 5  # looks a judgement of the hold is made over (0.5 s)
 HELD_SHARE = 0.5  # of a window's looks found held: the emulator is behind for good (a hiccup is one or none of them; only an emulator that stays AHEAD behind is found held look after look)
 HEADROOM = 0.9  # of the emulator's capacity the link runs at (at 0.25 asked of 0.26 it was never held, 12-13)
 STEP = 0.1  # the share a raise must gain to be made (the capacity reads a little differently every half second)
-RESTING = ("off", "on", "stopped", "fault")  # the machine's states that go nowhere by themselves (not booting, enabling, clearing...)
+RESTING = (
+    "off",
+    "on",
+    "stopped",
+    "fault",
+)  # the machine's states that go nowhere by themselves (not booting, enabling, clearing...)
 _LOG = logging.getLogger("host.served.emurate")
 
 
@@ -37,7 +42,12 @@ def idle(live) -> bool:
     nobody touched sits enabled and held as often as released, or dark and waiting for `power motor on`: both are the SIM's normal idle, #589; a claim
     brings the user's rate back at once, and the power-up's dwell then runs at it)."""
     s = live.session
-    if s.emulator is None or live.lease.holder is not None or live.started_by is not None or live.recs.recording is not None:
+    if (
+        s.emulator is None
+        or live.lease.holder is not None
+        or live.started_by is not None
+        or live.recs.recording is not None
+    ):
         return False
     if not at_rest(s):
         return False
@@ -75,7 +85,9 @@ class RateGovernor:
             clock = self.live.session.clock
             if clock.scale > 0:  # (a pause the user set while it was slowed stays)
                 clock.govern(clock.k)
-            jsonlog.event(_LOG, logging.INFO, "emu_idle_end", f"emulated machine: link time back at the user's rate ({why})")
+            jsonlog.event(
+                _LOG, logging.INFO, "emu_idle_end", f"emulated machine: link time back at the user's rate ({why})"
+            )
 
     def look(self, now: float) -> None:
         """One look at the machine at monotonic time `now`."""
@@ -102,7 +114,10 @@ class RateGovernor:
                 self.slowed = True
                 self._held.clear()
                 jsonlog.event(
-                    _LOG, logging.INFO, "emu_idle_begin", f"emulated machine: idle for {self.idle_s:g} s, link time slowed to {self.k:g} of the wall's"
+                    _LOG,
+                    logging.INFO,
+                    "emu_idle_begin",
+                    f"emulated machine: idle for {self.idle_s:g} s, link time slowed to {self.k:g} of the wall's",
                 )
             else:
                 self._follow(clock)
@@ -119,7 +134,9 @@ class RateGovernor:
             return
         scale, fits = clock.scale, max(HEADROOM * capacity, self.k)
         if held:
-            to = min(clock.k, fits, max(HEADROOM * scale, self.k))  # (held at `scale`: it cannot run that, whatever it says)
+            to = min(
+                clock.k, fits, max(HEADROOM * scale, self.k)
+            )  # (held at `scale`: it cannot run that, whatever it says)
             if to >= scale:
                 return
         else:
@@ -128,7 +145,10 @@ class RateGovernor:
                 return
         clock.govern(to)
         jsonlog.event(
-            _LOG, logging.INFO, "emu_rate", f"emulated machine: link time at {to:.3g} of the wall's (asked {clock.k:g}, the emulator runs {capacity:.3g})"
+            _LOG,
+            logging.INFO,
+            "emu_rate",
+            f"emulated machine: link time at {to:.3g} of the wall's (asked {clock.k:g}, the emulator runs {capacity:.3g})",
         )
 
     def _run(self) -> None:
@@ -136,4 +156,9 @@ class RateGovernor:
             try:
                 self.look(time.monotonic())
             except Exception as e:  # noqa: BLE001 -- a look that failed (a session swap, a clock file): said, tried again
-                jsonlog.event(_LOG, logging.WARNING, "emu_rate_look_failed", f"emulated machine rate look failed: {type(e).__name__}: {e}")
+                jsonlog.event(
+                    _LOG,
+                    logging.WARNING,
+                    "emu_rate_look_failed",
+                    f"emulated machine rate look failed: {type(e).__name__}: {e}",
+                )

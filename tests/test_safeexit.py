@@ -22,7 +22,9 @@ def fake_env(tmp: Path, rc: int = 0, delay: float = 0.0, reply: str = "parked") 
     bindir, log = tmp / "bin", tmp / "uv.log"
     bindir.mkdir()
     uv = bindir / "uv"
-    uv.write_text(f'#!/bin/sh\ntouch "{log}.sending"\nsleep {delay}\necho "$PWD|$PYTHONPATH|$*" >> "{log}"\necho \'{reply}\'\nexit {rc}\n')
+    uv.write_text(
+        f'#!/bin/sh\ntouch "{log}.sending"\nsleep {delay}\necho "$PWD|$PYTHONPATH|$*" >> "{log}"\necho \'{reply}\'\nexit {rc}\n'
+    )
     uv.chmod(0o755)
     return {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"}, log
 
@@ -71,7 +73,13 @@ def test_failing_command_under_errexit(tmp_path):
 def test_sigterm_parks_once(tmp_path):
     env, log = fake_env(tmp_path)
     ready = tmp_path / "ready"
-    p = subprocess.Popen(script(f'touch "{ready}"\nwhile :; do sleep 0.1; done'), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen(
+        script(f'touch "{ready}"\nwhile :; do sleep 0.1; done'),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     try:
         deadline = time.monotonic() + 20
         while not ready.exists():
@@ -98,7 +106,12 @@ def test_a_second_signal_does_not_cut_the_park_short(tmp_path, second):
     env, log = fake_env(tmp_path, delay=1.0)
     ready = tmp_path / "ready"
     p = subprocess.Popen(
-        script(f'touch "{ready}"\nwhile :; do sleep 0.1; done'), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True
+        script(f'touch "{ready}"\nwhile :; do sleep 0.1; done'),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
     )
     try:
         _started(p, ready)
@@ -113,7 +126,9 @@ def test_a_second_signal_does_not_cut_the_park_short(tmp_path, second):
 
 
 @pytest.mark.parametrize(
-    ("body", "rc", "client", "want"), [("true", 0, 4, 4), ("exit 7", 7, 3, 7), ("true", 0, 2, 2)], ids=["no hub: 0 -> 4", "timeout: 7 kept", "refused: 0 -> 2"]
+    ("body", "rc", "client", "want"),
+    [("true", 0, 4, 4), ("exit 7", 7, 3, 7), ("true", 0, 2, 2)],
+    ids=["no hub: 0 -> 4", "timeout: 7 kept", "refused: 0 -> 2"],
 )
 def test_a_park_the_hub_did_not_confirm_is_said_and_not_swallowed(tmp_path, body, rc, client, want):
     env, log = fake_env(tmp_path, rc=client)

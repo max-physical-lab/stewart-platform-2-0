@@ -23,5 +23,12 @@ def test_a_failed_run_without_node_modules_names_the_command(tmp_path, rc, modul
         (bin_dir / tool).write_text(f"#!/bin/sh\n{body}\n")
         (bin_dir / tool).chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
-    done = subprocess.run(["sh", "tools/node-test.sh", "tests/a.test.mjs"], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+    done = subprocess.run(
+        ["sh", "tools/node-test.sh", "tests/a.test.mjs"],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
     assert done.returncode == rc and ("npm run bootstrap" in done.stderr) is hinted, done.stderr

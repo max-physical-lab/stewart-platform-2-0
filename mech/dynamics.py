@@ -57,7 +57,9 @@ class Dynamics:
 
     def __init__(self, P: Platform, mech: Mech):
         self.P, self.mech = P, mech
-        self._kin = CrankIK(P.rig)  # the analytic leg Jacobian: the same leg equation crank_q solves (kin/crankkernel.py)
+        self._kin = CrankIK(
+            P.rig
+        )  # the analytic leg Jacobian: the same leg equation crank_q solves (kin/crankkernel.py)
         props = [b for leg in mech.legs for b in leg] + [mech.platform]
         self.m = np.array([b.m for b in props])
         self.c = np.array([b.c for b in props])  # mm, CAD

@@ -17,7 +17,9 @@ from scipy.spatial import ConvexHull
 
 from .nbwind import inside
 
-_SOLIDS: dict[str, trimesh.Trimesh] = {}  # a part's merged, consistently wound mesh, by its arrays' content (one build asks per piece)
+_SOLIDS: dict[
+    str, trimesh.Trimesh
+] = {}  # a part's merged, consistently wound mesh, by its arrays' content (one build asks per piece)
 
 
 def solid(pts: np.ndarray, faces: np.ndarray) -> trimesh.Trimesh:
@@ -62,7 +64,9 @@ def overhang_point(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> tup
     mesh = solid(pts, faces)
     hull = ConvexHull(grown)
     samples = surface_points(grown, hull.simplices)
-    outside = samples[~inside(mesh.vertices, mesh.faces, samples)]  # the winding number (twin/nbwind.py), not trimesh's ray test
+    outside = samples[
+        ~inside(mesh.vertices, mesh.faces, samples)
+    ]  # the winding number (twin/nbwind.py), not trimesh's ray test
     if len(outside) == 0:
         return 0.0, None
     _, dist, _ = trimesh.proximity.closest_point(mesh, outside)  # the exact distance to the part's surface
@@ -86,7 +90,15 @@ def uncovered(grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray) -> fl
     return float(best.max())
 
 
-def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray, flagged: list) -> None:
+def flag_fat(
+    nm: str | None,
+    rule,
+    pieces: list[np.ndarray],
+    grown: list[np.ndarray],
+    pts: np.ndarray,
+    faces: np.ndarray,
+    flagged: list,
+) -> None:
     """Note the proxy `nm` if a grown piece overhangs its part past PAD + TOL (unless its Rule is fat_ok: its clearance is
     measured). `pieces` are the raw convex pieces (the screen); `grown` is what the proxy is made of."""
     from .proxies import PAD  # twin/proxies.py imports this module  # lazy: breaks import cycle

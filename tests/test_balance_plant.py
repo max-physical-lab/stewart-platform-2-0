@@ -90,7 +90,9 @@ def test_an_unplaced_ball_stays_out_of_the_world():
 def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_json):
     p = Plant("golf")
     rec = motion_space_json["home"]["balance"]["balls"]["golf"]
-    assert p.tilt_cap is not None and 0 < p.tilt_cap == rec["cap"]  # motion_space JSON home.balance: the cap certified at home
+    assert (
+        p.tilt_cap is not None and 0 < p.tilt_cap == rec["cap"]
+    )  # motion_space JSON home.balance: the cap certified at home
     c = pivot(p)[2]
 
     def balls(pivot=c, cap=9.0, cone=9.0, sampled=9.03):
@@ -99,9 +101,15 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_j
     assert p._certified_cap(balls(c + 5e-7)) == 9.0
     with pytest.raises(RuntimeError, match="npm run space"):  # the ball changed since: its cap is not certified
         p._certified_cap(balls(c + 1e-3))
-    with pytest.raises(RuntimeError, match="control.envelope"):  # sampled between azimuths only: over the cone it covers
+    with pytest.raises(
+        RuntimeError, match="control.envelope"
+    ):  # sampled between azimuths only: over the cone it covers
         p._certified_cap({"balls": {"golf": {"pivot": c, "cap": 9.0}}})
-    for bad in (balls(cone=8.9), balls(sampled=8.99), balls(cap=0.0, cone=0.0)):  # not the cone's cap, above the sampled, none
+    for bad in (
+        balls(cone=8.9),
+        balls(sampled=8.99),
+        balls(cap=0.0, cone=0.0),
+    ):  # not the cone's cap, above the sampled, none
         with pytest.raises(RuntimeError, match="certified cap"):
             p._certified_cap(bad)
     with pytest.raises(RuntimeError, match="no home.balance"):

@@ -33,13 +33,21 @@ DRIVE_SILENCE_OFFSET_S = 0.0026
 # single-turn angle and a 0x92 is not taken; at the end it loads its power-up state over whatever it was sent: its count 0 where the shaft stands, enabled.
 UP_ANSWER = (0.79, 0.81)
 UP_ENABLE = (1.015, 1.035)
-UP_GAP = (1.44, 1.46)  # s from "says enabled" to the power-up's end, drawn from the time it says enabled (bench 12-11: 1.46 s at most; #522)
-UP_READY = (UP_ENABLE[0] + UP_GAP[0], UP_ENABLE[1] + UP_GAP[1])  # s from the supply: the span in which a power-up ends (what a test waits past)
+UP_GAP = (
+    1.44,
+    1.46,
+)  # s from "says enabled" to the power-up's end, drawn from the time it says enabled (bench 12-11: 1.46 s at most; #522)
+UP_READY = (
+    UP_ENABLE[0] + UP_GAP[0],
+    UP_ENABLE[1] + UP_GAP[1],
+)  # s from the supply: the span in which a power-up ends (what a test waits past)
 UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
 # A frame nobody acknowledges (no drive on its bus has its supply: the first 0.79 s after the switch goes on, #522) is retransmitted by the
 # controller and holds the FIFO behind it; the port cancels a FIFO stuck this long (firmware/g474/include/board.h BOARD_TX_STUCK_S, hal_can_irq.c).
 TX_STUCK_S = 0.020
-TEC_PASSIVE = 128  # an unacknowledged transmitter's error counter stops here: error-passive, never bus-off (ISO 11898-1)
+TEC_PASSIVE = (
+    128  # an unacknowledged transmitter's error counter stops here: error-passive, never bus-off (ISO 11898-1)
+)
 
 
 def _counts(x: float) -> bytes:
@@ -101,19 +109,28 @@ class World:
         if cal is not None:
             self.fw.set_cal(cal.abs_zero, cal.land)
         self.now = 0.0
-        self.stuck: list[list[tuple[int, bytes]]] = [[] for _ in self.buses]  # per bus: (id, data) of the frames no drive has acknowledged
+        self.stuck: list[list[tuple[int, bytes]]] = [
+            [] for _ in self.buses
+        ]  # per bus: (id, data) of the frames no drive has acknowledged
         self.stuck_since = [math.inf] * len(self.buses)
         self.tec = [0] * len(self.buses)  # the transmit error counter the port reports (the G474's ECR)
         self.jitter, self.rng = jitter, np.random.default_rng(seed)
-        self._up, self._supply = np.random.default_rng([UP_SEED, seed]), 0  # the drives' power-up times (motor), and which switching they belong to
-        self._pin = self._pin_now()  # the motor supply's pin as the firmware last drove it (None: a firmware with no pin, the bare core)
+        self._up, self._supply = (
+            np.random.default_rng([UP_SEED, seed]),
+            0,
+        )  # the drives' power-up times (motor), and which switching they belong to
+        self._pin = (
+            self._pin_now()
+        )  # the motor supply's pin as the firmware last drove it (None: a firmware with no pin, the bare core)
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
     def emit(self) -> None:
         for bus, ident, data, t in self.fw.pop():
             self.sent.append((bus, ident, data[0]))
             self._send(bus, ident, data, t)
-        if (pin := self._pin_now()) != self._pin:  # the gate follows the pin: an MPWR the firmware took, or its reset (the pin's boot level is OFF)
+        if (
+            (pin := self._pin_now()) != self._pin
+        ):  # the gate follows the pin: an MPWR the firmware took, or its reset (the pin's boot level is OFF)
             self._pin = pin
             self.motor(bool(pin))
 
@@ -140,7 +157,9 @@ class World:
                 if not self.stuck[bus]:
                     self.stuck_since[bus] = ta
                     self._set_tec(bus, TEC_PASSIVE)
-                self.stuck[bus].append((ident, data))  # (retransmitted until acknowledged; the ones behind it wait: _retransmit)
+                self.stuck[bus].append(
+                    (ident, data)
+                )  # (retransmitted until acknowledged; the ones behind it wait: _retransmit)
                 return
             self.fw.tx_done(bus, ta)
             if self.tec[bus]:
@@ -180,7 +199,12 @@ class World:
             frame = c.make(self.addr[leg], body)
             # the firmware takes a reply as the leg its CONFIG says that drive ID is (`believed`): a swapped `addr` under a CONFIG that still
             # says identity makes the reply name the wrong leg, as the bench's would
-            bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, self.believed.index(self.addr[leg]), frame, tr))
+            bus.send(
+                ts + self._late(),
+                self.addr[leg],
+                frame,
+                lambda tr: self.fw.can_rx(self.now, self.believed.index(self.addr[leg]), frame, tr),
+            )
             # (no bus_busy here: the board learns of a reply only at its last bit, in can_rx; the wire's busy mark is the core's to set)
 
         return served
@@ -213,10 +237,17 @@ class World:
                 dv.request(ta, self.reply(leg, cfg))
             elif code == 0x9D:
                 units, cnt = (d[2] << 8) | d[3], (d[4] << 8) | d[5]
-                dv.set_stall(ta, math.radians(cnt / 100), 0.202 if units == 10 else units * 0.0202, self.reply(leg, bytes([0x9D, 1])))
+                dv.set_stall(
+                    ta,
+                    math.radians(cnt / 100),
+                    0.202 if units == 10 else units * 0.0202,
+                    self.reply(leg, bytes([0x9D, 1])),
+                )
             elif code == 0x98:
                 ms = int.from_bytes(d[1:5], "big")
-                dv.set_silence(ta, (ms / 1e3 + DRIVE_SILENCE_OFFSET_S) if ms else 0.0, self.reply(leg, bytes([0x98, 1])))
+                dv.set_silence(
+                    ta, (ms / 1e3 + DRIVE_SILENCE_OFFSET_S) if ms else 0.0, self.reply(leg, bytes([0x98, 1]))
+                )
             else:
                 raise AssertionError(f"a frame the model has no drive for: {d.hex()}")
 

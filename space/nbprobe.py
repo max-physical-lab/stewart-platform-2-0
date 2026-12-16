@@ -184,7 +184,9 @@ def first(
             continue
         if gap > -math.inf:
             Ri, ti = inverse(Rr, tr)
-            more = min(pad[i] + pad[k], within(pc, pr, pn, i, k, Rr, tr, b, rr), within(pc, pr, pn, k, i, Ri, ti, b, rr))
+            more = min(
+                pad[i] + pad[k], within(pc, pr, pn, i, k, Rr, tr, b, rr), within(pc, pr, pn, k, i, Ri, ti, b, rr)
+            )
             if gap >= be + more:
                 continue
         if least(TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots[k], roots[i], Rr, tr, be, True, rr, nodes[k], leaf) >= be:

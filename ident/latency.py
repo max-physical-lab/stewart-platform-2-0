@@ -31,7 +31,19 @@ FINE = 1 / 400  # s: the encoder track's grid
 def excite(t: float) -> np.ndarray:
     """A pose (mm, deg) about home at s after the start: three incommensurate sines, faded in over 1 s (no jump)."""
     f = smoothstep(t)
-    return f * (HOME + np.array([0.0, 0.0, 0.0, 6 * np.sin(2 * np.pi * 2.3 * t), 5 * np.sin(2 * np.pi * 1.7 * t + 0.7), 4 * np.sin(2 * np.pi * 1.1 * t + 1.9)]))
+    return f * (
+        HOME
+        + np.array(
+            [
+                0.0,
+                0.0,
+                0.0,
+                6 * np.sin(2 * np.pi * 2.3 * t),
+                5 * np.sin(2 * np.pi * 1.7 * t + 0.7),
+                4 * np.sin(2 * np.pi * 1.1 * t + 1.9),
+            ]
+        )
+    )
 
 
 def track(run, ik: CrankIK, trim=None) -> tuple[np.ndarray, np.ndarray]:
@@ -67,8 +79,15 @@ def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: fl
     is at an edge of `span`, or the cost has no minimum there."""
     grid, poses = track(run, ik, trim)
     pred = predict(poses, cam, local)
-    keep = [(t, px) for t, px in zip(run.frame_t, run.frame_px, strict=True) if px is not None and t > grid[0] + skip + span[1] and t < grid[-1]]
-    ts, obs = np.array([t for t, _ in keep]), np.array([px for _, px in keep])  # (F,), (F, N, 2): NaN where a corner is unseen
+    keep = [
+        (t, px)
+        for t, px in zip(run.frame_t, run.frame_px, strict=True)
+        if px is not None and t > grid[0] + skip + span[1] and t < grid[-1]
+    ]
+    ts, obs = (
+        np.array([t for t, _ in keep]),
+        np.array([px for _, px in keep]),
+    )  # (F,), (F, N, 2): NaN where a corner is unseen
     seen = np.isfinite(obs)
     n_seen = int(seen.sum())
     m_seen = int(seen.any(0).any(-1).sum())  # the corners with any coordinate seen: the offsets taken out
@@ -89,7 +108,9 @@ def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: fl
         k = int(np.argmin(y))
         v = parabola_vertex(y, k)
         if v is None:
-            raise NoMinimum(f"no minimum of the fit at τ = {x[k]:g} s inside [{span[0]:g}, {span[1]:g}] s: check the clocks and the motion")
+            raise NoMinimum(
+                f"no minimum of the fit at τ = {x[k]:g} s inside [{span[0]:g}, {span[1]:g}] s: check the clocks and the motion"
+            )
         return k, v
 
     i, _ = vertex(taus, c)
@@ -100,5 +121,12 @@ def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: fl
     h = fine[1] - fine[0]
     tau = fine[j] + h * v
     curv = (a - 2 * b + d) / h**2  # d²cost/dτ²
-    sigma2 = b / max(n_seen - m_seen * 2 - 1, 1)  # residual variance, px² (per coordinate seen, less the offsets taken out)
-    return {"tau": float(tau), "sd": float(np.sqrt(2 * sigma2 / curv)), "rms_px": float(np.sqrt(sigma2)), "frames": len(ts)}
+    sigma2 = b / max(
+        n_seen - m_seen * 2 - 1, 1
+    )  # residual variance, px² (per coordinate seen, less the offsets taken out)
+    return {
+        "tau": float(tau),
+        "sd": float(np.sqrt(2 * sigma2 / curv)),
+        "rms_px": float(np.sqrt(sigma2)),
+        "frames": len(ts),
+    }

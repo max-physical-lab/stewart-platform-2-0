@@ -23,7 +23,10 @@ from host.tapes import tape as _tape
 def holds(frame_t, frame_px, t0: float, poses, dwell: float, move: float) -> tuple[np.ndarray, np.ndarray]:
     """(px (n, N, 2), frames (n,)) of each pose's dwell: its frames' mean corner pixels (mid-dwell is not used: all the frames of the
     dwell), the frames that arrived between t0 + a and t0 + b for the dwell (a, b) in script time."""
-    from host.sense.marker import N_IDS, mean_seen  # the marker module loads the camera model: only when collecting  # lazy: defers cv2/numba
+    from host.sense.marker import (
+        N_IDS,
+        mean_seen,
+    )  # the marker module loads the camera model: only when collecting  # lazy: defers cv2/numba
 
     n = len(poses)
     px = np.full((n, N_IDS, 2), np.nan)
@@ -42,11 +45,15 @@ MIN_FRAMES = 20  # the landed plate's frames the homing document needs (ident/st
 def homing_doc(read_q, frame_px) -> dict:
     """The homing file of the landing state (ident/step_homing.py analyse_homing): the encoders' mean crank angles (rad) and the board's
     mean corners over the frames seen, NaN where a corner was not. ValueError under MIN_FRAMES frames: the board is not in view."""
-    from host.sense.marker import mean_seen  # the marker module loads the camera model: only when collecting  # lazy: defers cv2/numba
+    from host.sense.marker import (
+        mean_seen,
+    )  # the marker module loads the camera model: only when collecting  # lazy: defers cv2/numba
 
     px = [p for p in frame_px if p is not None]
     if len(px) < MIN_FRAMES:
-        raise ValueError(f"homing: {len(px)} frames with the board in view (want {MIN_FRAMES}): the board is not in view on the plate")
+        raise ValueError(
+            f"homing: {len(px)} frames with the board in view (want {MIN_FRAMES}): the board is not in view on the plate"
+        )
     q = np.asarray(read_q, float)
     return {"q_read_rad": q.mean(axis=0).tolist(), "px": mean_seen(px).tolist(), "frames": len(px)}
 
@@ -65,18 +72,24 @@ def collect_holds(tape: str, dest) -> str:
     m = _tape.run_meta(rec.header)
     t0, played = m.get("script_t0"), m.get("routine")
     if not isinstance(played, dict) or t0 is None:
-        raise ValueError(f"collect {tape}: not a routine recording with its script time 0 (its header: {sorted(rec.header)})")
+        raise ValueError(
+            f"collect {tape}: not a routine recording with its script time 0 (its header: {sorted(rec.header)})"
+        )
     try:
         doc = store.meta(paths.routines_dir(), played["name"])
     except FileNotFoundError as e:
         raise ValueError(f"collect {tape}: {e}") from e
     recipe = doc.get("recipe") or {}
     if doc["id"] != played["id"] or recipe.get("gen") != "waypoints":
-        raise ValueError(f"collect {tape}: its routine {played['name']!r} is not the waypoints routine that was recorded")
+        raise ValueError(
+            f"collect {tape}: its routine {played['name']!r} is not the waypoints routine that was recorded"
+        )
     pts = recipe["params"]["points"]
     dwell, move = pts[0]["dwell"], pts[0]["move"]
     if any(r["dwell"] != dwell or r["move"] != move for r in pts):
-        raise ValueError(f"collect {tape}: the poses are not each reached in one move and held one dwell (the windows say where a dwell is)")
+        raise ValueError(
+            f"collect {tape}: the poses are not each reached in one move and held one dwell (the windows say where a dwell is)"
+        )
     offsets = np.array([[r[a] for a in AXES] for r in pts], float)
     run = RunLog.from_tape(tape)
     px, count = holds(run.frame_t, run.frame_px, float(t0), offsets, float(dwell), float(move))

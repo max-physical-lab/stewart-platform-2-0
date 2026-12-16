@@ -36,9 +36,15 @@ GRID = 0.005  # s: the encoders' poses' grid (each leg read at ~100 Hz: interpol
 
 def load_imu(d: Path, cfg: IM.Range) -> dict:
     """The tap's lines: (link s arrival, stamp, f g, w rad/s, °C) of every `imu` sample line."""
-    off = max(r["t"] - r["mono"] for r in map(json.loads, (d / "clock.jsonl").read_text().splitlines()) if r.get("t") is not None)
+    off = max(
+        r["t"] - r["mono"]
+        for r in map(json.loads, (d / "clock.jsonl").read_text().splitlines())
+        if r.get("t") is not None
+    )
     lines, last = [], None
-    for ln in (d / "imu.jsonl").read_text().splitlines():  # (in the tap's order; a line again, or one from before, by the 16-bit seq: dropped)
+    for ln in (
+        (d / "imu.jsonl").read_text().splitlines()
+    ):  # (in the tap's order; a line again, or one from before, by the 16-bit seq: dropped)
         r = json.loads(ln)
         if last is not None and not 0 < (r["seq"] - last) % SEQ_MOD < SEQ_MOD // 2:
             continue
@@ -103,7 +109,9 @@ def board_of(hdr: dict, rig: dict, holds: list[dict]):
     return vb, p
 
 
-def hold_data(ik, d: Path, imu: dict, tmap: np.ndarray, tau: float, vb=None, values=None, errors: list | None = None) -> tuple:
+def hold_data(
+    ik, d: Path, imu: dict, tmap: np.ndarray, tau: float, vb=None, values=None, errors: list | None = None
+) -> tuple:
     """Per hold with a still: (R encoders, IMU mean f, R camera or None, the hold's span in link s). A still the camera cannot place is
     None, and what it raised is kept in `errors` (every one failing says the board model, not the stills: #501's 12-05 record, whose store
     named no target, failed 40 of 40 on an index error that was swallowed)."""
@@ -113,7 +121,10 @@ def hold_data(ik, d: Path, imu: dict, tmap: np.ndarray, tau: float, vb=None, val
     for r in map(json.loads, (d / "holds.jsonl").read_text().splitlines()):
         if "q" not in r:
             continue
-        a, b = r["mono0"] + imu["off"], r["mono1"] + imu["off"]  # the hold's own span (a camera still's `mono` is its one exposure: no span)
+        a, b = (
+            r["mono0"] + imu["off"],
+            r["mono1"] + imu["off"],
+        )  # the hold's own span (a camera still's `mono` is its one exposure: no span)
         j = (tmap >= a + tau) & (tmap <= b + tau)
         if j.sum() < 50:
             continue
@@ -124,7 +135,9 @@ def hold_data(ik, d: Path, imu: dict, tmap: np.ndarray, tau: float, vb=None, val
         cam = None
         if vb is not None and r.get("ids"):
             try:
-                cam = D.rotations(vb.estimate(BoardObs(np.asarray(r["ids"]), np.asarray(r["px"], float)), values)[0][None])[0]
+                cam = D.rotations(
+                    vb.estimate(BoardObs(np.asarray(r["ids"]), np.asarray(r["px"], float)), values)[0][None]
+                )[0]
             except Exception as e:  # noqa: BLE001 a still the camera cannot place: no camera tilt for it, and why
                 cam = None
                 if errors is not None:
@@ -152,8 +165,16 @@ def camera_summary(hdr: dict, R_cam: list, errors: list[str]) -> dict:
     """What the camera did with the holds' stills: placed, failed, the first reason; every one failing is said on stderr (#501)."""
     seen = sum(c is not None for c in R_cam)
     if errors and not seen:
-        print(f"imuana: the camera placed none of {len(errors)} stills ({errors[0]}): the board model is not the record's board", file=sys.stderr)
-    return {"placed": seen, "failed": len(errors), "first_error": errors[0] if errors else None, "board": "named" if hdr.get("target") else "store's"}
+        print(
+            f"imuana: the camera placed none of {len(errors)} stills ({errors[0]}): the board model is not the record's board",
+            file=sys.stderr,
+        )
+    return {
+        "placed": seen,
+        "failed": len(errors),
+        "first_error": errors[0] if errors else None,
+        "board": "named" if hdr.get("target") else "store's",
+    }
 
 
 def analyse(d: Path) -> dict:
@@ -209,12 +230,16 @@ def level(d: Path) -> dict:
     hdr = json.loads((d / "header.json").read_text())
     sec = hdr["store"].get(imucal.KEY)
     if sec is None:
-        raise ValueError(f"no `{imucal.KEY}` section in the record's store: identify the mount first (imurec calibrate)")
+        raise ValueError(
+            f"no `{imucal.KEY}` section in the record's store: identify the mount first (imurec calibrate)"
+        )
     cfg = next((c for c in map(IM.parse_cfg, hdr.get("cfg", [])) if c is not None), IM.Range(*hdr["range"]))
     imu = load_imu(d, cfg)
     t = D.host_times(imu["stamp"], imu["arrive"])
     R, f, _, _ = hold_data(GS.ik(hdr["store"], rig_of()), d, imu, t, float(sec["gyro"]["tau_s"]), None, None)
-    return imuid.level_from_stills(R, f, np.asarray(sec["A"], float).reshape(3, 3), np.asarray(sec["accel"]["k"], float))
+    return imuid.level_from_stills(
+        R, f, np.asarray(sec["A"], float).reshape(3, 3), np.asarray(sec["accel"]["k"], float)
+    )
 
 
 def synthetic(secs: float) -> dict:
@@ -260,7 +285,9 @@ def headline(doc: dict) -> str:
             f"k {np.round(s['k'], 4).tolist()}, bias {np.round(s['bias_g'], 4).tolist()} g, tilt vs encoders rms "
             f"{np.sqrt(np.mean(np.square(s['tilt_vs_encoders_deg']))):.3f}°"
         )
-        out.append(f"lever: r {np.round(doc['lever']['r_mm'], 1).tolist()} mm, {np.round(doc['lever']['vs_cad_mm'], 1).tolist()} from the CAD's")
+        out.append(
+            f"lever: r {np.round(doc['lever']['r_mm'], 1).tolist()} mm, {np.round(doc['lever']['vs_cad_mm'], 1).tolist()} from the CAD's"
+        )
     if "floor" in doc and doc["floor"].get("holds"):
         fl = doc["floor"]
         out.append(

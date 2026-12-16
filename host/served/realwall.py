@@ -21,7 +21,9 @@ POLL_S = 0.005  # s: a certified pose is handed on within this (a stream walk co
 class RealWall:
     def __init__(self, live):
         self.live = live
-        self.lock = threading.Lock()  # the Safety's gate is not thread-safe: the command thread sends, this thread polls
+        self.lock = (
+            threading.Lock()
+        )  # the Safety's gate is not thread-safe: the command thread sends, this thread polls
         self.mode = None  # the Stream mode the wall's stream feeds (host/session/streammode.py), None: no stream
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -71,7 +73,9 @@ class RealWall:
                 got = []
                 while (p := self.safety.poll()) is not None:
                     got.append(p)
-                replies = self.safety.drain()  # the wire's messages (host/safety/guard.py drain): the same words as the simulated session's
+                replies = (
+                    self.safety.drain()
+                )  # the wire's messages (host/safety/guard.py drain): the same words as the simulated session's
             for p in got:
                 self._hand(p)
             for msg in replies:
@@ -101,7 +105,9 @@ class RealWall:
         """A wall reply, already in its wire form (Safety.drain): an error also ends a stream the gate left (the host holds)."""
         if msg["type"] == "error":
             s = self.live.session
-            if not self.safety.anchored and self.mode is not None:  # Safety.poll left the stream: the host holds where it is
+            if (
+                not self.safety.anchored and self.mode is not None
+            ):  # Safety.poll left the stream: the host holds where it is
                 with s.runner.lock:
                     if s.host.mode is self.mode:
                         s.host.mode = stop_mode(s.host)

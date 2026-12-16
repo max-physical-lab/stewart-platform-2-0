@@ -45,7 +45,9 @@ def latency_of(doc: dict) -> tuple[float, float] | None:
     lat = doc.get("latency")
     if isinstance(lat, dict) and lat.get("tau_use") is not None:
         sd = lat.get("sd")
-        return float(lat["tau_use"]), float(sd) if isinstance(sd, (int, float)) and not isinstance(sd, bool) else math.nan
+        return float(lat["tau_use"]), float(sd) if isinstance(sd, (int, float)) and not isinstance(
+            sd, bool
+        ) else math.nan
     return None
 
 
@@ -57,7 +59,10 @@ PLACEHOLDERS = {
     "camera pose, focal scale, principal point": ("camera", "the rig's pinhole (rig.json camera)"),
     "camera noise": ("camera", "0.3 px"),
     "leg table and signs signed off": ("legmap", "the CAD's order"),
-    "rolling dead band (level.FLOOR)": (None, "0.03 deg assumed [open] 8 #4: a tilt ladder of 0.05-0.2 deg on the real ball"),
+    "rolling dead band (level.FLOOR)": (
+        None,
+        "0.03 deg assumed [open] 8 #4: a tilt ladder of 0.05-0.2 deg on the real ball",
+    ),
     "back-drive friction, belt compliance, plate mass": (None, "0 / CAD [open] 8 #6: not extracted from the logs yet"),
     "lens distortion, acrylic index and thickness": (None, "a distortion-free pinhole + the rig's slabs [open] 8 #9"),
     "rim cameras: mounts (jig fit)": (None, "the CAD's [open] 8 #8, H1/H2: no rim cameras or jig on the machine"),
@@ -79,13 +84,17 @@ class Applied:
     wall: dict | None = None
     model: dict | None = None  # board.model, when the baseline is done and the model is neither stale nor a twin's case
     lens: dict | None = None  # the lens section the model was fitted through (vision/intrinsics json)
-    geom: dict | None = None  # the accepted geometric identification's sections {sense, mech, geomfit} (host/cal/geomstore.py): the legs the
+    geom: dict | None = (
+        None  # the accepted geometric identification's sections {sense, mech, geomfit} (host/cal/geomstore.py): the legs the
+    )
     # host drives and the vision judge reads (`legs_ik`); None: CAD's
     stickers: dict | None = (
         None  # where the plate's stickers are (host/cal/stickerfit.py, geomstore.stickers): the judge places the plate by them with the board off (#1030)
     )
     done: tuple = ()  # the steps whose results are in here
-    rev: int | None = None  # the store's rev these sections were read at (`cal status`'s applied rev: a write after it leaves the file ahead)
+    rev: int | None = (
+        None  # the store's rev these sections were read at (`cal status`'s applied rev: a write after it leaves the file ahead)
+    )
 
     @classmethod
     def load(cls, path, log=None) -> Applied:
@@ -97,7 +106,9 @@ class Applied:
             path = Path(path)
             if not path.exists():
                 return cls()
-            if (kind := _kind(path)) is None:  # a flat file (the hubs' store: host/link/calmodel.py's, no bring-up steps)
+            if (
+                kind := _kind(path)
+            ) is None:  # a flat file (the hubs' store: host/link/calmodel.py's, no bring-up steps)
                 ap = cls._flat(json.loads(path.read_text()))
                 if log is not None:
                     log.add("applied", text=ap.describe())
@@ -120,9 +131,18 @@ class Applied:
         its axis on REAL (2026-12-12)."""
         model = (doc.get("board") or {}).get("model")
         lens = doc.get("lens")
-        ok = isinstance(model, dict) and isinstance(lens, dict) and not model.get("stale") and not model.get("twin_suspect")
-        lat = latency_of(doc)  # (the camera's latency, the lamp's or the vision's; else the frames are stamped at their arrival)
-        z = _zero_of(doc)  # (the encoders' zero: the vision zero's record, host/camera/visionzero.py, which REAL trims by)
+        ok = (
+            isinstance(model, dict)
+            and isinstance(lens, dict)
+            and not model.get("stale")
+            and not model.get("twin_suspect")
+        )
+        lat = latency_of(
+            doc
+        )  # (the camera's latency, the lamp's or the vision's; else the frames are stamped at their arrival)
+        z = _zero_of(
+            doc
+        )  # (the encoders' zero: the vision zero's record, host/camera/visionzero.py, which REAL trims by)
         has_zero = z is not None and bool(z.any())
         return cls(
             zero=z if has_zero else None,
@@ -139,7 +159,9 @@ class Applied:
     @classmethod
     def _from(cls, f) -> Applied:
         d = f.data
-        ok = {s for s in STEPS if f.status(s) == "done"}  # (the store's other steps, e.g. baseline, are not bring-up steps)
+        ok = {
+            s for s in STEPS if f.status(s) == "done"
+        }  # (the store's other steps, e.g. baseline, are not bring-up steps)
         pick = lambda step, key: d.get(key) if step in ok else None
         sv = pick("servo", "servo")
         cam, lat = pick("camera", "camera"), pick("latency", "latency")
@@ -193,7 +215,9 @@ class Applied:
             from host.cal.boardstore import mounted  # lazy: defers cv2
 
             m = mounted(self.model)  # (a new board on the plate: the camera through its slabs, boardstore.mounted)
-            return BoardCal.of_baseline(m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover).camera(cam)
+            return BoardCal.of_baseline(
+                m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover
+            ).camera(cam)
         return cam if self.cam_delta is None else moved(cam, self.cam_delta)
 
     def _board_lens(self):

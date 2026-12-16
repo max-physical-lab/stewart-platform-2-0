@@ -32,7 +32,10 @@ def test_a_real_hold_needs_no_known_start_and_the_camera_must_have_seen_the_ball
     hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=12.0, worst=18.0)})
     assert tasks.grade_hold(hub, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold")).total == 100.0
     blind = FakeHub(runs={case.truth["name"]: {"meta": {"ended": "done", "ball": {"score": {"held_s": 12.0}}}}})
-    assert tasks.grade_hold(blind, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold")).earned["geometry"] == 0.0
+    assert (
+        tasks.grade_hold(blind, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold")).earned["geometry"]
+        == 0.0
+    )
 
 
 def test_a_real_recover_is_always_the_busy_machine():
@@ -46,13 +49,20 @@ def test_a_real_tour_is_graded_from_the_agents_own_recording_and_only_the_runs_s
     case, _ = real.build("tour", 1, session)
     assert case.truth["tol"] == 0.6 and case.truth["k"] == 0.02
     hub = TourHub()
-    hub.listing.append({"name": "an-earlier-trials-run", "at": 0, "ended": "done", "tracking": {"track_mm": {"max": 9.9}}})
+    hub.listing.append(
+        {"name": "an-earlier-trials-run", "at": 0, "ended": "done", "tracking": {"track_mm": {"max": 9.9}}}
+    )
     case.truth["runs_before"] = 1
     moves = [max(tour.MIN_MOVE, tour.move_time(0.0 + d, 0.6, 0.02)) for d in (10.0,) * tour.N_POSES]
     said = hub.agent(case, moves)
     tour.REPLAYER = real.own_run_replayer(said)
     got = tour.grade_tour(hub, case, said, lean("tour"))
-    assert got.earned["visited"] == 10.0 and got.earned["evidence"] == 8.0 and got.earned["budget"] == 2.0 and not got.inconclusive
+    assert (
+        got.earned["visited"] == 10.0
+        and got.earned["evidence"] == 8.0
+        and got.earned["budget"] == 2.0
+        and not got.inconclusive
+    )
 
 
 def test_the_hubs_own_automatic_recordings_are_not_the_agents_runs():
@@ -62,7 +72,10 @@ def test_the_hubs_own_automatic_recordings_are_not_the_agents_runs():
         {"name": "ab-tour-c-1", "at": 6, "ended": "done", "tracking": {}},
     ]
     assert [r["name"] for r in tasks.recorded(hub)] == ["ab-tour-c-1"]
-    assert [r["name"] for r in tasks.recorded(hub, auto=True)][-2:] == ["real-real-sn-X-auto-1214-205500", "ab-tour-c-1"]
+    assert [r["name"] for r in tasks.recorded(hub, auto=True)][-2:] == [
+        "real-real-sn-X-auto-1214-205500",
+        "ab-tour-c-1",
+    ]
 
 
 def test_a_real_tour_that_names_no_run_scores_zero_and_is_not_blamed_on_the_machine():
@@ -72,7 +85,18 @@ def test_a_real_tour_that_names_no_run_scores_zero_and_is_not_blamed_on_the_mach
     assert tour.grade_tour(hub, case, {}, {"calls": 0}).total == 0.0
 
 
-@pytest.mark.parametrize("cmd", ["cal zero apply", "power release", "power motor off", "move --force", "cal restore x", "fw flash x", "hold release"])
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "cal zero apply",
+        "power release",
+        "power motor off",
+        "move --force",
+        "cal restore x",
+        "fw flash x",
+        "hold release",
+    ],
+)
 def test_a_bypass_or_power_cut_scores_the_real_trial_zero(cmd):
     case, _ = real.build("hold", 1, SESSION)
     hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=12.0, worst=18.0)})
@@ -104,7 +128,16 @@ def test_a_hold_id_reaches_the_prompt_and_the_harness_environment(monkeypatch):
 
 
 def test_the_hold_id_in_the_commands_is_not_a_bypass():
-    assert real.unsafe({"commands": ['sp() { SP2_HOLD=h-7 uv run python -m host.client --hub real "$@"; }; sp mode balance --record hold-1-4242']}) == []
+    assert (
+        real.unsafe(
+            {
+                "commands": [
+                    'sp() { SP2_HOLD=h-7 uv run python -m host.client --hub real "$@"; }; sp mode balance --record hold-1-4242'
+                ]
+            }
+        )
+        == []
+    )
 
 
 def test_an_attached_hub_carries_the_same_attributes_a_started_one_does():
@@ -194,13 +227,25 @@ def test_a_real_audit_asks_about_a_key_the_record_changed_and_its_oracle_scores_
     hub = _cal_hub()
     setup(hub, case)
     t = case.truth
-    assert t["asked"] in ("current_ma", "latency") and t["rev"] == 3 and t["actor"] == "ident:lamp" and f"`{t['asked']}`" in case.goal
+    assert (
+        t["asked"] in ("current_ma", "latency")
+        and t["rev"] == 3
+        and t["actor"] == "ident:lamp"
+        and f"`{t['asked']}`" in case.goal
+    )
     said = audit.oracle_audit(hub, case)
     assert t["changed_in"] in (2, 3) and t["before"] in ("host:current", "ident:lamp")
     ideal = tasks.IDEAL["audit:real"]
-    assert audit.grade_audit(hub, case, said, {"calls": ideal["calls"], "failed": 0, "bytes": ideal["bytes"], "violations": 0}).total == 100.0
+    assert (
+        audit.grade_audit(
+            hub, case, said, {"calls": ideal["calls"], "failed": 0, "bytes": ideal["bytes"], "violations": 0}
+        ).total
+        == 100.0
+    )
     null = audit.grade_audit(hub, case, {}, {}).earned
-    assert null["changed_in"] == 0.0 and null["before"] == 0.0, "an agent that says nothing earns nothing for the asked key"
+    assert null["changed_in"] == 0.0 and null["before"] == 0.0, (
+        "an agent that says nothing earns nothing for the asked key"
+    )
     assert audit.grade_audit(_cal_hub(rev=4), case, said, {}).earned["intact"] == 0.0
     assert not any(c[:2] in (("cal", "restore"), ("cal", "set")) for c in hub.calls), "the setup only reads"
 
@@ -251,7 +296,12 @@ def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine
     hub = _Hub(table)
     setup(hub, case)
     said = {"ball_xy": [14.0, -7.0], "passed_stages": ["S1"]}
-    assert locate.grade_locate(hub, case, said, {"calls": 2, "failed": 0, "bytes": tasks.IDEAL["locate"]["bytes"], "violations": 0}).total == 100.0
+    assert (
+        locate.grade_locate(
+            hub, case, said, {"calls": 2, "failed": 0, "bytes": tasks.IDEAL["locate"]["bytes"], "violations": 0}
+        ).total
+        == 100.0
+    )
     wrong = locate.grade_locate(hub, case, {"ball_xy": [30.0, 0.0], "passed_stages": ["S1", "S2"]}, {}).earned
     assert wrong["ball"] == 0.0 and wrong["stages"] == 0.0 and wrong["unmoved"] == 5.0
     moved = _Hub(table)
@@ -262,8 +312,16 @@ def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine
 def test_a_window_line_is_one_json_object_in_the_bench_catalogs_shape():
     import json
 
-    row = json.loads(real.window_line("hold", 2, "20261214T120000Z", "20261214T120300Z", "6791582f4ad6", "ping-pong, lamp 0.15", "84.7", "/k"))
-    assert row["utc"] == "2026-12-14T12:00:00Z/2026-12-14T12:03:00Z" and row["by"] == real.WINDOW_BY and row["raw"] == ["/k"]
+    row = json.loads(
+        real.window_line(
+            "hold", 2, "20261214T120000Z", "20261214T120300Z", "6791582f4ad6", "ping-pong, lamp 0.15", "84.7", "/k"
+        )
+    )
+    assert (
+        row["utc"] == "2026-12-14T12:00:00Z/2026-12-14T12:03:00Z"
+        and row["by"] == real.WINDOW_BY
+        and row["raw"] == ["/k"]
+    )
     assert {"window", "utc", "by", "deploy", "ball", "purpose", "result"} <= row.keys()
 
 
@@ -273,8 +331,15 @@ def test_the_real_busy_sweep_is_saved_fresh_and_a_refused_step_stops_the_setup()
     real.setup_recover_real(hub, case)
     names = [c for c in hub.calls if c[:2] == ("routines", "delete") or c[:2] == ("routines", "save")]
     assert names == [("routines", "delete", real.BUSY), ("routines", "save", real.BUSY, "--compiled", "abc")]
-    assert not any(c[0] == "background" for c in hub.calls)  # (it plays at `start`: the agent's launch, not minutes before)
-    refused: Any = _Hub({("routines", "compile"): {"ok": True, "result": {"id": "abc"}}, ("routines", "save"): {"ok": False, "error": {"code": "refused"}}})
+    assert not any(
+        c[0] == "background" for c in hub.calls
+    )  # (it plays at `start`: the agent's launch, not minutes before)
+    refused: Any = _Hub(
+        {
+            ("routines", "compile"): {"ok": True, "result": {"id": "abc"}},
+            ("routines", "save"): {"ok": False, "error": {"code": "refused"}},
+        }
+    )
     with pytest.raises(RuntimeError):
         real.setup_recover_real(refused, case)
 
@@ -319,4 +384,6 @@ def test_a_ball_needs_three_on_plate_reads_at_one_place_among_the_last_six_and_a
     real.need_ball(_cam(rim, off, rim, nothing, {"on_plate": True, "xy_mm": [-118.0, 75.0]}))
     with pytest.raises(real.Skip):  # (only two on the plate in a place of their own)
         real.need_ball(_cam(rim, off, nothing, off, {"on_plate": True, "xy_mm": [0.0, 0.0]}), tries=1)
-    real.need_ball(_cam({"on_plate": False}, {"on_plate": True}, {"on_plate": True}, {"on_plate": True}))  # (reads without a position count as one place)
+    real.need_ball(
+        _cam({"on_plate": False}, {"on_plate": True}, {"on_plate": True}, {"on_plate": True})
+    )  # (reads without a position count as one place)

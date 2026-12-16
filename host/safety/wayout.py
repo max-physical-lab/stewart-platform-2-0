@@ -102,7 +102,9 @@ def closing(best: Deficits, now: Deficits, rim: dict[PairKey, float] | None = No
         elif v > best[k] + tol:
             if k[0] == "pair" and rim is not None and v > rim[k]:
                 m = rim[k]
-                return f"{what} reads deeper ({v - m:.3f} mm in, at most {max(0.0, best[k] + tol - m):.3f}: a lower bound)"
+                return (
+                    f"{what} reads deeper ({v - m:.3f} mm in, at most {max(0.0, best[k] + tol - m):.3f}: a lower bound)"
+                )
             unit = "mm short" if k[0] == "pair" else "deg past"
             return f"{what} closes in ({v:.3f} {unit}, at most {best[k] + tol:.3f})"
     return None
@@ -148,7 +150,9 @@ class Exit:
             self.best = {k: min(best[k], v) if k in best else v - CLOSING[k[0] == "joint"] for k, v in now.items()}
         return None
 
-    def _remember(self, held: set[tuple[str, str]], d: dict[tuple[str, str], float], past: dict[tuple[str, str], float]) -> None:
+    def _remember(
+        self, held: set[tuple[str, str]], d: dict[tuple[str, str], float], past: dict[tuple[str, str], float]
+    ) -> None:
         """This sample's clearance, depth and joint, kept for the next one. A joint that came back at this sample starts its pair's depth afresh:
         the depth it had while the joint was past the range is not the bound the pair is judged by from here on (`_coming_off`)."""
         back = {k for k in held if self.past.get(k) and not past[k]}

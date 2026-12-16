@@ -37,7 +37,9 @@ def test_an_emulated_machines_stall_is_the_test_computers_load():
 
 def test_the_stall_watch_keeps_a_silent_link_reader_and_not_the_tick_thread():
     quiet = time.perf_counter()
-    w = StallWatch(lambda **kw: None, stall_s=60.0)  # (a loaded test computer's own late passes would restart the grace: #1200)
+    w = StallWatch(
+        lambda **kw: None, stall_s=60.0
+    )  # (a loaded test computer's own late passes would restart the grace: #1200)
     w.beats = {"real-link": lambda: quiet, "host-tick": lambda: quiet}
     w.start()
     try:
@@ -113,7 +115,9 @@ def test_a_verdict_that_went_stale_while_the_start_was_certified_refuses_the_ins
     assert zerogate.drive_gate(live) is None
     now[0] += consistency.FRESH_S + 1
     why = zerogate.drive_gate(live, installing=True)
-    assert why is not None and "not freshly checked" in why and not asked, "refused from memory: nothing is asked for under the lock"
+    assert why is not None and "not freshly checked" in why and not asked, (
+        "refused from memory: nothing is asked for under the lock"
+    )
 
 
 def test_an_install_keeps_the_admissions_excuse_where_no_watch_can_look(monkeypatch):

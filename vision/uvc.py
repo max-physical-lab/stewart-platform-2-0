@@ -33,15 +33,23 @@ class UvcError(RuntimeError):
 
 
 def binary() -> str:
-    for cand in (os.environ.get("SP2_UVC_UTIL"), shutil.which("uvc-util"), str(Path.home() / ".local" / "bin" / "uvc-util")):
+    for cand in (
+        os.environ.get("SP2_UVC_UTIL"),
+        shutil.which("uvc-util"),
+        str(Path.home() / ".local" / "bin" / "uvc-util"),
+    ):
         if cand and os.access(cand, os.X_OK):
             return cand
-    raise UvcError("no uvc-util (build jtfrey/uvc-util into ~/.local/bin, or set SP2_UVC_UTIL): the camera's exposure cannot be set from macOS without it")
+    raise UvcError(
+        "no uvc-util (build jtfrey/uvc-util into ~/.local/bin, or set SP2_UVC_UTIL): the camera's exposure cannot be set from macOS without it"
+    )
 
 
 def _run(device: str, *args: str) -> str:
     try:
-        done = subprocess.run([binary(), "-V", device, *args], capture_output=True, text=True, timeout=TIMEOUT_S, check=False)
+        done = subprocess.run(
+            [binary(), "-V", device, *args], capture_output=True, text=True, timeout=TIMEOUT_S, check=False
+        )
     except subprocess.TimeoutExpired as e:
         raise UvcError(f"uvc-util {' '.join(args)}: no answer in {TIMEOUT_S:g} s") from e
     if done.returncode != 0:
@@ -78,7 +86,9 @@ def apply(exposure_ms: float | None, gain: float | None, device: str = DECXIN) -
     if gain is not None:
         _run(device, "-s", f"gain={gain:g}")
     got = read(device)
-    if exposure_ms is not None and (got["auto_exposure_mode"] != MANUAL or abs(got["exposure_ms"] - exposure_ms) > 0.5 * UNIT_S * 1e3 + 1e-9):
+    if exposure_ms is not None and (
+        got["auto_exposure_mode"] != MANUAL or abs(got["exposure_ms"] - exposure_ms) > 0.5 * UNIT_S * 1e3 + 1e-9
+    ):
         raise UvcError(
             f"the camera did not take the exposure: asked manual {exposure_ms:g} ms, it says mode {got['auto_exposure_mode']}, {got['exposure_ms']:g} ms"
         )
@@ -87,7 +97,9 @@ def apply(exposure_ms: float | None, gain: float | None, device: str = DECXIN) -
     return {**got, "source": "uvc-util", "device": device}
 
 
-def open_source(open_camera: Callable[[float | None, float], Any], exposure_ms: float | None, gain: float | None, fps: float) -> Any:
+def open_source(
+    open_camera: Callable[[float | None, float], Any], exposure_ms: float | None, gain: float | None, fps: float
+) -> Any:
     """The camera from `open_camera(exposure_ms, fps)` with the exposure and gain asked for. Off macOS the exposure goes through the opener (V4L2 takes it; gain is not offered
     there and asking for it is an error); on macOS the opener gets None and the requests go through uvc-util after the open, the camera's answer kept in `src.info['uvc']`.
     The device is `$SP2_UVC_ID` (vendor:product), else the DECXIN."""

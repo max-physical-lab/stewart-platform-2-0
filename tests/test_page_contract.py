@@ -76,7 +76,9 @@ def session():
     live.gate.watch(True)
     try:
         stall = Stall()
-        while not any(m.get("type") == "frame" and "sim" in m for m in list(out)):  # the emulator's first world report is in
+        while not any(
+            m.get("type") == "frame" and "sim" in m for m in list(out)
+        ):  # the emulator's first world report is in
             stall.tick(len(out), "no frame with the simulated world")
             time.sleep(0.05)
         frame = next(m for m in list(out) if m.get("type") == "frame" and "sim" in m)
@@ -91,7 +93,9 @@ def test_hello_and_frame_pass_hwcs_contract(session, rig_json):
     assert wire.check(hello, frame, robot) == []
     assert not validate_robot(robot), "host/rules/robotjson.py must read the rig as a valid hwc.robot/1"
     assert hello["proto"] == "hwc/1" and hello["scene"] == "default" and len(hello["joints"]) == len(frame["q"]) == 36
-    assert [m["name"] for m in hello["modes"]] == list(MODES) and hello["mode"] in MODES and frame["mode"] == hello["mode"]
+    assert (
+        [m["name"] for m in hello["modes"]] == list(MODES) and hello["mode"] in MODES and frame["mode"] == hello["mode"]
+    )
     assert len(frame["base"]["pose"]) == 6 and frame["paused"] is False and frame["k"] == hello["k"]
 
 
@@ -126,7 +130,9 @@ def test_a_running_script_frame_matches_the_schema(session):
     since = len(out)
     assert live.command({"type": "power", "action": "enable"}, 7) is True  # a script runs on enabled drives
     stall = Stall()
-    while (state := live.session.machine.status().state) != "on":  # the live machine starts cold: Enable is answered before the drives are on
+    while (
+        state := live.session.machine.status().state
+    ) != "on":  # the live machine starts cold: Enable is answered before the drives are on
         stall.tick(
             state, f"the drives did not come on (stuck at {state!r}; hold: {live.session.machine.hold_enable!r})"
         )  # keyed on the state: frames keep arriving whether or not the drives come on
@@ -172,7 +178,9 @@ def test_the_pages_enumerations_are_the_hosts(session):
         "Promise.all([import('./web/control/plan.js'), import('./web/control/catch/throwspec.js')])"
         ".then(([a, b]) => { const hello = JSON.parse(process.argv[1]); console.log(JSON.stringify({ modes: a.modeNames(hello), by: b.BY })); })"
     )
-    out = subprocess.run(["node", "-e", js, json.dumps({"modes": hello["modes"]})], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["node", "-e", js, json.dumps({"modes": hello["modes"]})], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
     page = json.loads(out)
     assert page["modes"] == list(MODES)
     assert set(page["by"]) == set(launch.LAUNCH_MODES) | {"rest"}
@@ -189,8 +197,33 @@ def _deref(doc: dict, node: dict) -> dict:
 
 # the language's own members, which a page may read off a value that names no keys (a new one fails until it is listed)
 MEMBERS = {
-    "array": {"at", "every", "filter", "find", "forEach", "includes", "indexOf", "join", "length", "map", "reduce", "slice", "some"},
-    "string": {"at", "includes", "indexOf", "length", "replace", "slice", "split", "startsWith", "toLowerCase", "toUpperCase"},
+    "array": {
+        "at",
+        "every",
+        "filter",
+        "find",
+        "forEach",
+        "includes",
+        "indexOf",
+        "join",
+        "length",
+        "map",
+        "reduce",
+        "slice",
+        "some",
+    },
+    "string": {
+        "at",
+        "includes",
+        "indexOf",
+        "length",
+        "replace",
+        "slice",
+        "split",
+        "startsWith",
+        "toLowerCase",
+        "toUpperCase",
+    },
 }
 
 
@@ -221,8 +254,14 @@ def _named(path: str) -> bool:
     head, *rest = path.split(".")
     if head == "hello":
         wire = schemas.load("wire")
-        return not rest or _exists(SCHEMA, SCHEMA["$defs"]["hello_ext"], rest) or _exists(wire, wire["$defs"]["hello"], rest)
-    return (head == "host" and bool(rest) and rest[0] in DOM_HOST) or _exists(SCHEMA, SCHEMA["$defs"]["frame_ext"], [head, *rest])
+        return (
+            not rest
+            or _exists(SCHEMA, SCHEMA["$defs"]["hello_ext"], rest)
+            or _exists(wire, wire["$defs"]["hello"], rest)
+        )
+    return (head == "host" and bool(rest) and rest[0] in DOM_HOST) or _exists(
+        SCHEMA, SCHEMA["$defs"]["frame_ext"], [head, *rest]
+    )
 
 
 @pytest.fixture(scope="module")
@@ -242,7 +281,10 @@ def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract(page_reads):
 @pytest.mark.parametrize(
     ("file", "path"),
     [
-        ("web/control/power.js", "host.power.held"),  # web/control/page.js hands f.host.power to the card, which keeps it as p0 (#811)
+        (
+            "web/control/power.js",
+            "host.power.held",
+        ),  # web/control/page.js hands f.host.power to the card, which keeps it as p0 (#811)
         ("web/control/power/motor.js", "host.power.motor"),  # and on to another file's function
         ("web/control/scriptcard.js", "host.script.elapsed"),  # a name bound to a nullable block
     ],

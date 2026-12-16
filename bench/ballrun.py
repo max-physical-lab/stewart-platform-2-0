@@ -34,7 +34,11 @@ from kin.crank import pose_rotation
 from kin.tilt import lean
 
 BALL_REST, FAR, HOLD = 20.0, 30.0, 0.3  # mm, mm, s (the ball's rest radius: REST is the crank's, rad/s, powerrules.py)
-KICK, KICK_S, RIM_S = 0.05, 0.15, 1.0  # m/s past what the plate could give, s of the line each side, s not counted after the rim
+KICK, KICK_S, RIM_S = (
+    0.05,
+    0.15,
+    1.0,
+)  # m/s past what the plate could give, s of the line each side, s not counted after the rim
 ROLL = 5 / 7 * G_M  # m/s2 per sin(tilt): the most a rolling ball gets (a solid one; a tennis ball gets 3/5 g)
 
 
@@ -46,7 +50,9 @@ def ball_frames(run: RunLog, tau: float) -> np.ndarray:
     return np.array([i for i, px in enumerate(run.frame_px) if px is not None or abs(late[i] - tau) > 1e-5], int)
 
 
-def ball_path(run: RunLog, cam: Camera, center: np.ndarray, radius_mm: float, keep: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def ball_path(
+    run: RunLog, cam: Camera, center: np.ndarray, radius_mm: float, keep: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Per ball frame `keep`: its exposure time, the ball's centre on the plate (mm, NaN: unseen) and the pose setpoint (mm, deg)."""
     t = np.asarray(run.frame_truth_t, float)[keep]
     pose = run.setpoint[np.minimum(np.searchsorted(run.tick_t, t), len(run.tick_t) - 1)]
@@ -114,11 +120,21 @@ def outside_force(t: np.ndarray, xy: np.ndarray, pose: np.ndarray, reach_mm: flo
     x, tilt, plate = t - t[0], _tilt(q), q[:, :2] / 1000.0
     a, b, i = np.searchsorted(t, t - KICK_S), np.searchsorted(t, t + KICK_S, side="right"), np.arange(len(t))
     jumps = np.r_[0, np.cumsum((np.diff(t) < 0.03) & (np.linalg.norm(np.diff(p, axis=0), axis=1) > 0.03))]
-    i = i[(i - a >= 4) & (b - i >= 5) & (x - x[a] >= 0.6 * KICK_S) & (x[b - 1] - x >= 0.6 * KICK_S) & (jumps[b - 1] == jumps[a])]
+    i = i[
+        (i - a >= 4)
+        & (b - i >= 5)
+        & (x - x[a] >= 0.6 * KICK_S)
+        & (x[b - 1] - x >= 0.6 * KICK_S)
+        & (jumps[b - 1] == jumps[a])
+    ]
     a, b, run = a[i], b[i], np.r_[0.0, np.cumsum(x)]
-    dt = (run[b] - run[i]) / (b - i) - (run[i + 1] - run[a]) / (i + 1 - a)  # (from the one window's mean time to the other's)
+    dt = (run[b] - run[i]) / (b - i) - (run[i + 1] - run[a]) / (
+        i + 1 - a
+    )  # (from the one window's mean time to the other's)
     steep = np.array([tilt[s:e].max() for s, e in zip(np.searchsorted(t, t[i] - 0.2), b, strict=True)])
-    cap = ROLL * np.sin(np.radians(steep)) * dt + np.linalg.norm(_slopes(x, plate, i, b) - _slopes(x, plate, a, i + 1), axis=1)
+    cap = ROLL * np.sin(np.radians(steep)) * dt + np.linalg.norm(
+        _slopes(x, plate, i, b) - _slopes(x, plate, a, i + 1), axis=1
+    )
     hit = np.linalg.norm(_slopes(x, p, i, b) - _slopes(x, p, a, i + 1), axis=1) > cap + KICK
     at = t[i][hit]
     rim = np.hypot(*(p[i][hit] * 1000.0).T) > reach_mm
@@ -151,7 +167,12 @@ def returns(events: list[dict[str, Any]], t0: float, ts: np.ndarray, r: np.ndarr
         k = next((k for k in range(a, b) if rests(ts[:b], r[:b], k)), None)
         peak = float(r[a : b if k is None else k + 1].max())
         out.append(
-            {"t_s": round(when, 2), "start_mm": round(float(r[a])), "peak_mm": round(peak), "back_s": None if k is None else round(float(ts[k]) - when, 2)}
+            {
+                "t_s": round(when, 2),
+                "start_mm": round(float(r[a])),
+                "peak_mm": round(peak),
+                "back_s": None if k is None else round(float(ts[k]) - when, 2),
+            }
         )
     back = [x["back_s"] for x in out if x["back_s"] is not None]
     return {
@@ -170,7 +191,10 @@ def _tilt(pose: np.ndarray) -> np.ndarray:
 
 def _jumps(ts: np.ndarray, off: np.ndarray, cuts: list[float]) -> int:
     """Frames that moved over 30 mm within 30 ms (no ball does), counted between target moves: the offset from the target jumps with the target."""
-    return sum(int(((np.diff(ts[a:b]) < 0.03) & (np.hypot(*np.diff(off[a:b], axis=0).T) > 30.0)).sum()) for a, b in between(ts, cuts))
+    return sum(
+        int(((np.diff(ts[a:b]) < 0.03) & (np.hypot(*np.diff(off[a:b], axis=0).T) > 30.0)).sum())
+        for a, b in between(ts, cuts)
+    )
 
 
 def summary(t: np.ndarray, off: np.ndarray, pose: np.ndarray, cuts: list[float] | None = None) -> dict[str, Any]:
@@ -213,7 +237,9 @@ def _quiet(ts: np.ndarray, r: np.ndarray, spans: list[tuple[int, int]]) -> dict[
     }
 
 
-def _push(since: np.ndarray, tilt: np.ndarray, ts: np.ndarray, r: np.ndarray, i: int, k: int, back: bool) -> dict[str, Any]:
+def _push(
+    since: np.ndarray, tilt: np.ndarray, ts: np.ndarray, r: np.ndarray, i: int, k: int, back: bool
+) -> dict[str, Any]:
     """One push's row: from the sighting `i` past FAR to `k` where it rests again (`back`; not: back_s is None)."""
     w = (since >= ts[i]) & (since <= ts[k])
     return {
@@ -242,7 +268,15 @@ def placed(t: np.ndarray, xy: np.ndarray) -> np.ndarray:
 
 def _spread(values: list[float]) -> dict[str, float]:
     a = np.array(values)
-    return {} if not len(a) else {"median": round(float(np.median(a)), 2), "p90": round(float(np.percentile(a, 90)), 2), "max": float(a.max())}
+    return (
+        {}
+        if not len(a)
+        else {
+            "median": round(float(np.median(a)), 2),
+            "p90": round(float(np.percentile(a, 90)), 2),
+            "max": float(a.max()),
+        }
+    )
 
 
 def _every(docs: list[dict[str, Any]], *keys: str) -> list[dict[str, Any]]:
@@ -301,9 +335,13 @@ def read_ball(name: str, cam: Camera, center: np.ndarray, radius_mm: float) -> B
     return BallTape(file, run, document, keep, t, xy, pose, marks)
 
 
-def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tuple[ballplots.Run, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list]]:
+def analyse(
+    name: str, cam: Camera, rig: dict[str, Any], radius_mm: float
+) -> tuple[ballplots.Run, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list]]:
     """One tape read back: its `Run` (with the report), and (frame times, ball positions, offsets to the target, poses, pixels)."""
-    file, run, document, keep, t, xy, pose, marks = read_ball(name, cam, np.asarray(rig["platform"]["center"], float), radius_mm)
+    file, run, document, keep, t, xy, pose, marks = read_ball(
+        name, cam, np.asarray(rig["platform"]["center"], float), radius_mm
+    )
     off = xy - goals_at(t, marks)
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*off[ok].T)
@@ -317,10 +355,18 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
         doc["returns"] = returns(document.events, float(t[0]), t[ok] - t[0], np.hypot(*xy[ok].T))
         doc["steps"] = goal_steps(t, xy, marks, kicks)
     add_stalls(doc, document.events, t)
-    return ballplots.Run(file.name.split(".")[0], float(t[0]), ts, r, doc), (t, xy, off, pose, [run.frame_px[i] for i in keep])
+    return ballplots.Run(file.name.split(".")[0], float(t[0]), ts, r, doc), (
+        t,
+        xy,
+        off,
+        pose,
+        [run.frame_px[i] for i in keep],
+    )
 
 
-def goal_steps(t: np.ndarray, xy: np.ndarray, marks: list[tuple[float, float, float]], kicks: np.ndarray) -> dict[str, Any]:
+def goal_steps(
+    t: np.ndarray, xy: np.ndarray, marks: list[tuple[float, float, float]], kicks: np.ndarray
+) -> dict[str, Any]:
     """host/base/tracking.py step_score of the run, each step with when (s into it) something outside first pushed the ball."""
     ok = np.isfinite(xy[:, 0])
     steps = tracking.step_score(t[ok], xy[ok], marks)
@@ -348,8 +394,17 @@ def names(patterns: list[str]) -> list[str]:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="bench.ballrun", description="Recorded Balance runs read back.")
-    ap.add_argument("tape", nargs="+", help="tape files, record names or patterns of them; several are also pooled (all.json and the session figures)")
-    ap.add_argument("-o", "--out", type=Path, help="write summary.json and the figures here (and the annotated video, when there is one)")
+    ap.add_argument(
+        "tape",
+        nargs="+",
+        help="tape files, record names or patterns of them; several are also pooled (all.json and the session figures)",
+    )
+    ap.add_argument(
+        "-o",
+        "--out",
+        type=Path,
+        help="write summary.json and the figures here (and the annotated video, when there is one)",
+    )
     ap.add_argument("--video", type=Path, help="camd's video of the run (default: <board dir>/<name> when it is there)")
     inputs.add_args(ap)
     ap.add_argument("--ball", default="tennis", choices=list(BALLS))
@@ -371,7 +426,9 @@ def main(argv: list[str] | None = None) -> None:
         write_session(runs, seen, float(rig["platform"]["radius"]), a.out)
 
 
-def write_run(run: ballplots.Run, data: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list], out: Path, video: Path | None) -> None:
+def write_run(
+    run: ballplots.Run, data: tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, list], out: Path, video: Path | None
+) -> None:
     """One run's summary.json, distance figure and, when camd's video of it is there, the annotated video."""
     t, xy, off, pose, pixels = data
     out.mkdir(parents=True, exist_ok=True)
@@ -382,7 +439,9 @@ def write_run(run: ballplots.Run, data: tuple[np.ndarray, np.ndarray, np.ndarray
         ballvideo.annotate(video, t, xy, pose, pixels, out)
 
 
-def write_session(runs: list[ballplots.Run], seen: list[tuple[np.ndarray, np.ndarray]], radius_mm: float, out: Path) -> None:
+def write_session(
+    runs: list[ballplots.Run], seen: list[tuple[np.ndarray, np.ndarray]], radius_mm: float, out: Path
+) -> None:
     """The figures over all the runs: every goal step, every push and, for several runs, the session, where the detector missed and the pooled numbers."""
     docs = [r.doc for r in runs]
     out.mkdir(parents=True, exist_ok=True)

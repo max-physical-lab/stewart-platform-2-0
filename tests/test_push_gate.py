@@ -20,7 +20,9 @@ def push(tmp_path, *, remote="origin", url="url", origin=None, ref="refs/heads/m
         subprocess.run(["git", "-C", str(tmp_path / "repo"), "config", "remote.origin.url", origin], check=True)
     fake = tmp_path / "bin" / "jobdesk"
     fake.parent.mkdir(exist_ok=True)
-    fake.write_text(f'#!/bin/sh\necho "$@" >>"{tmp_path}/asked"\necho "lint has not passed on tree 123: no run of it is on record"\nexit {lint_rc}\n')
+    fake.write_text(
+        f'#!/bin/sh\necho "$@" >>"{tmp_path}/asked"\necho "lint has not passed on tree 123: no run of it is on record"\nexit {lint_rc}\n'
+    )
     fake.chmod(0o755)
     base = {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "SP2_PUSH_UNLINTED"}
     r = subprocess.run(
@@ -46,13 +48,25 @@ def test_a_linted_tree_goes(tmp_path):
     assert r.returncode == 0 and asked == f"passed lint {SHA}\n"
 
 
-@pytest.mark.parametrize("theirs, extra, goes", [("b.txt", False, True), ("a.txt", False, False), ("b.txt", True, False)])
+@pytest.mark.parametrize(
+    "theirs, extra, goes", [("b.txt", False, True), ("a.txt", False, False), ("b.txt", True, False)]
+)
 def test_a_linted_change_replayed_onto_a_moved_main_goes_only_unchanged_and_apart(tmp_path, theirs, extra, goes):
-    repo, env = tmp_path / "repo", {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "SP2_PUSH_UNLINTED"}
+    repo, env = (
+        tmp_path / "repo",
+        {k: v for k, v in os.environ.items() if not k.startswith("GIT_") and k != "SP2_PUSH_UNLINTED"},
+    )
     env |= {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
 
     def git(*args):
-        return subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=repo, env=env, check=True, capture_output=True, text=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", *args],
+            cwd=repo,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
 
     def commit(name, line):
         path = repo / name
@@ -118,7 +132,10 @@ def test_the_bypass_is_logged(tmp_path):
 @pytest.mark.parametrize("hooks, on", [(None, False), ("elsewhere", False), ("tools/hooks", True)])
 def test_bootstrap_says_ready_only_in_a_clone_whose_gate_is_on(tmp_path, hooks, on):
     repo, fake = tmp_path / "repo", tmp_path / "bin"
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+    }
     subprocess.run(["git", "init", "-q", str(repo)], check=True, env=env)
     for name in ("tools/bootstrap.sh", "tools/hooks/pre-push"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
@@ -129,8 +146,16 @@ def test_bootstrap_says_ready_only_in_a_clone_whose_gate_is_on(tmp_path, hooks, 
         (fake / tool).chmod(0o755)
     if hooks:
         subprocess.run(["git", "config", "core.hooksPath", hooks], cwd=repo, check=True, env=env)
-    r = subprocess.run(["sh", "tools/bootstrap.sh"], cwd=repo, env=env | {"PATH": f"{fake}{os.pathsep}{env['PATH']}"}, capture_output=True, text=True)
-    assert (r.returncode, "bootstrap: ready" in r.stdout, "push gate is off" in r.stderr) == ((0, True, False) if on else (1, False, True)), r.stderr
+    r = subprocess.run(
+        ["sh", "tools/bootstrap.sh"],
+        cwd=repo,
+        env=env | {"PATH": f"{fake}{os.pathsep}{env['PATH']}"},
+        capture_output=True,
+        text=True,
+    )
+    assert (r.returncode, "bootstrap: ready" in r.stdout, "push gate is off" in r.stderr) == (
+        (0, True, False) if on else (1, False, True)
+    ), r.stderr
 
 
 def test_npm_ci_installs_the_hook():

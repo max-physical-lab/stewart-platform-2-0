@@ -50,8 +50,12 @@ def test_every_proxy_pair_collides_or_is_proven(model, rig_json, joint_limits_js
     why = apart(model, rig_json, joint_limits_json["table"])
     kin, n = rig_json["bodies"], len(rig_json["legs"])
     one = {frozenset((f"{a}{i}", f"{b}{i}")) for i in range(n) for a, b in zip(["drive", *kin[:-1]], kin, strict=True)}
-    rigid = {frozenset((f"mount{i}", "plate")) for i in range(n)} | {frozenset(("frame", f"drive{i}")) for i in range(n)}
-    rigid |= {frozenset((f"{k}{a}", f"{k}{b}")) for k in ("mount", "drive") for a, b in itertools.combinations(range(n), 2)}
+    rigid = {frozenset((f"mount{i}", "plate")) for i in range(n)} | {
+        frozenset(("frame", f"drive{i}")) for i in range(n)
+    }
+    rigid |= {
+        frozenset((f"{k}{a}", f"{k}{b}")) for k in ("mount", "drive") for a, b in itertools.combinations(range(n), 2)
+    }
     assert {frozenset(k) for k in why} == one | rigid
     assert all(why[k].startswith("one joint, ") == (frozenset(k) in one) for k in why), why
     assert all(why[k] == "rigid together (rel_dof 0)" for k in why if frozenset(k) in rigid)
@@ -87,5 +91,7 @@ def test_commanded_motion_meets_no_proxy(motion_space_json):
         p.f5(p.ratio * q, 3000.0, 0)
         for _ in range(12):
             p.step()
-            touched |= {(names[c.geom1], names[c.geom2]) for c in p.d.contact[: p.d.ncon] if part[c.geom1] and part[c.geom2]}
+            touched |= {
+                (names[c.geom1], names[c.geom2]) for c in p.d.contact[: p.d.ncon] if part[c.geom1] and part[c.geom2]
+            }
     assert not touched, sorted(touched)[:8]

@@ -42,24 +42,41 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
             cl = await off_loop(hc.Client, client_url(c))
             try:
                 hello = cl.hello()
-                assert [g["name"] for g in hello["generators"]] == ["sweep", "waypoints", "brown", "wave", "excite"] and hello["routinesDir"] == str(
-                    tmp_path / "routines"
-                )
+                assert [g["name"] for g in hello["generators"]] == [
+                    "sweep",
+                    "waypoints",
+                    "brown",
+                    "wave",
+                    "excite",
+                ] and hello["routinesDir"] == str(tmp_path / "routines")
                 await off_loop(cl.claim)
                 done = await off_loop(lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0))
-                assert done["check"]["bad"] is None and done["check"]["k"] == 1.0 and done["check"]["ampMax"] == 1.0 and done["n"] > 100
-                assert done["compiled"]["conditions"]["space"] == live.session.ready()[0].signature and done["conditions"].startswith(
-                    "space "
-                )  # (stamped, in a line)
+                assert (
+                    done["check"]["bad"] is None
+                    and done["check"]["k"] == 1.0
+                    and done["check"]["ampMax"] == 1.0
+                    and done["n"] > 100
+                )
+                assert done["compiled"]["conditions"]["space"] == live.session.ready()[0].signature and done[
+                    "conditions"
+                ].startswith("space ")  # (stamped, in a line)
                 assert done["id"] != done["table"]  # (the compiled routine's id covers the stamp, not the table alone)
                 with pytest.raises(hc.Refused, match="points"):
-                    await off_loop(lambda: cl.ask(compile_msg("waypoints", {"points": []}), 60.0))  # (a compile that fails is an answer, raised by ask)
-                await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift", "compiled": done["id"]}))
+                    await off_loop(
+                        lambda: cl.ask(compile_msg("waypoints", {"points": []}), 60.0)
+                    )  # (a compile that fails is an answer, raised by ask)
+                await off_loop(
+                    lambda: cl.ask({"type": "routines", "action": "save", "name": "lift", "compiled": done["id"]})
+                )
                 with pytest.raises(hc.Refused, match="already saved"):
-                    await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift2", "compiled": done["id"]}))
+                    await off_loop(
+                        lambda: cl.ask({"type": "routines", "action": "save", "name": "lift2", "compiled": done["id"]})
+                    )
                 got = await off_loop(lambda: cl.ask({"type": "routines", "action": "get", "name": "lift"}))
                 assert (
-                    got["routine"]["id"] == done["id"] and got["routine"]["recipe"]["gen"] == "waypoints" and got["routine"]["conditions"] == done["conditions"]
+                    got["routine"]["id"] == done["id"]
+                    and got["routine"]["recipe"]["gen"] == "waypoints"
+                    and got["routine"]["conditions"] == done["conditions"]
                 )
                 await enable_when_allowed(cl)
                 with pytest.raises(
@@ -70,7 +87,9 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
                 await move_home(cl, live)
                 for bad, why in (({"routine": "nothing"}, "no such routine"), ({"routine": None}, "routine name")):
                     with pytest.raises(hc.Refused, match=why):
-                        await off_loop(lambda b=bad: cl.command({"type": "script", "name": "routine", "routine": "lift", **b}))
+                        await off_loop(
+                            lambda b=bad: cl.command({"type": "script", "name": "routine", "routine": "lift", **b})
+                        )
                 seen["home"] = np.asarray(live.session.ready()[0].home, float)
                 began = time.monotonic()  # (the press to the host's first tick of it: nothing is walked or planned, so it is the ws and the install)
                 await off_loop(
@@ -88,7 +107,9 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
                     and max(parts) == first["tracking"]["track_mm"]["max"]
                 ), first
                 await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift"}))
-                await until(lambda: len(cl.recorded) == 2, 180)  # (the second one, unnamed: filed under <routine>-<stamp>)
+                await until(
+                    lambda: len(cl.recorded) == 2, 180
+                )  # (the second one, unnamed: filed under <routine>-<stamp>)
             finally:
                 await off_loop(cl.close)
 
@@ -97,11 +118,23 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
     assert "lift-a" in runs and len(runs) == 2
     a = runs["lift-a"]
     other = next(e for n, e in runs.items() if n != "lift-a")
-    assert a["routine"]["name"] == "lift" and a["amp"] is None and other["amp"] is None and a["routine"]["id"] == other["routine"]["id"]
+    assert (
+        a["routine"]["name"] == "lift"
+        and a["amp"] is None
+        and other["amp"] is None
+        and a["routine"]["id"] == other["routine"]["id"]
+    )
     assert other["name"].startswith("lift-") and a["kind"] == "script"
     header = json.loads((tmp_path / "state" / "runs" / "lift-a.json").read_text())["meta"]
-    assert header["routine"] == a["routine"] and "amp" not in header and "name" not in header["params"] and "samples" not in header["params"]
-    assert seen["run_s"] < 1.0, f"a Run walks and plans nothing, yet took {seen['run_s']:.2f} s to start"  # (a walk is seconds: this is the regression guard)
+    assert (
+        header["routine"] == a["routine"]
+        and "amp" not in header
+        and "name" not in header["params"]
+        and "samples" not in header["params"]
+    )
+    assert seen["run_s"] < 1.0, (
+        f"a Run walks and plans nothing, yet took {seen['run_s']:.2f} s to start"
+    )  # (a walk is seconds: this is the regression guard)
     print(f"RUN-LATENCY press to ScriptRun installed: {seen['run_s'] * 1000:.0f} ms")
     _ticks_are_the_compile_walks(tmp_path, seen["home"])
 
@@ -126,7 +159,9 @@ def _ticks_are_the_compile_walks(tmp_path, home):
 
 
 @pytest.mark.timing  # a latency claim: a run walks and plans nothing, a refusal walks nothing (a speed)
-def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompile_is_a_new_routine_beside_it(tmp_path, monkeypatch):
+def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompile_is_a_new_routine_beside_it(
+    tmp_path, monkeypatch
+):
     """The stamp is the whole check at a Run: a machine whose stamped conditions differ (here the rig and drive fit) is refused in words, at once, with no walk
     (the certify worker is not asked: it would raise) and nothing changed; compiling again on that machine makes a new routine (another id, the same table)
     and the old one is as it was; the new one runs."""
@@ -140,10 +175,16 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
             try:
                 await off_loop(cl.claim)
                 old = await off_loop(lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0))
-                await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift", "compiled": old["id"]}))
+                await off_loop(
+                    lambda: cl.ask({"type": "routines", "action": "save", "name": "lift", "compiled": old["id"]})
+                )
                 files = {f.name: f.read_bytes() for f in (tmp_path / "routines").iterdir() if f.name != ".lock"}
-                await enable_when_allowed(cl)  # (asked from away from home: a routine that cannot run says so before anyone would move for it)
-                monkeypatch.setattr(compiled, "rig_hash", lambda: "f" * 64)  # this machine's rig or drive fit is not the one the routine was stamped under
+                await enable_when_allowed(
+                    cl
+                )  # (asked from away from home: a routine that cannot run says so before anyone would move for it)
+                monkeypatch.setattr(
+                    compiled, "rig_hash", lambda: "f" * 64
+                )  # this machine's rig or drive fit is not the one the routine was stamped under
                 real_worker = certify.planner
 
                 def no_walk(sig):
@@ -153,9 +194,14 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                 mode = live.session.host.mode
                 began = time.monotonic()
                 with pytest.raises(
-                    hc.Refused, match=r"compiled for another machine \(rig or drive fit: stamped .*, this machine ffffffff\): recompile"
+                    hc.Refused,
+                    match=r"compiled for another machine \(rig or drive fit: stamped .*, this machine ffffffff\): recompile",
                 ) as refused:
-                    await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift"}, until=lambda: False, timeout=5.0))
+                    await off_loop(
+                        lambda: cl.command(
+                            {"type": "script", "name": "routine", "routine": "lift"}, until=lambda: False, timeout=5.0
+                        )
+                    )
                 seen["refuse_s"] = time.monotonic() - began
                 assert live.session.host.mode is mode and not isinstance(mode, ScriptRun), refused  # nothing started
                 monkeypatch.setattr(certify, "planner", real_worker)  # (a compile is the one walker)
@@ -164,11 +210,23 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                     lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0)
                 )  # (the recompile on this machine, whose conditions are now different)
                 monkeypatch.setattr(certify, "planner", no_walk)
-                assert new["table"] == old["table"] and new["id"] != old["id"] and new["conditions"] != old["conditions"]
-                await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift-b", "compiled": new["id"]}))
-                assert files.items() <= {f.name: f.read_bytes() for f in (tmp_path / "routines").iterdir()}.items()  # the old one, byte for byte
-                listing = {d["name"]: d["conditions"] for d in (await off_loop(lambda: cl.ask({"type": "routines", "action": "list"})))["routines"]}
-                assert listing == {"lift": old["conditions"], "lift-b": new["conditions"]}  # (each says what it was compiled for)
+                assert (
+                    new["table"] == old["table"] and new["id"] != old["id"] and new["conditions"] != old["conditions"]
+                )
+                await off_loop(
+                    lambda: cl.ask({"type": "routines", "action": "save", "name": "lift-b", "compiled": new["id"]})
+                )
+                assert (
+                    files.items() <= {f.name: f.read_bytes() for f in (tmp_path / "routines").iterdir()}.items()
+                )  # the old one, byte for byte
+                listing = {
+                    d["name"]: d["conditions"]
+                    for d in (await off_loop(lambda: cl.ask({"type": "routines", "action": "list"})))["routines"]
+                }
+                assert listing == {
+                    "lift": old["conditions"],
+                    "lift-b": new["conditions"],
+                }  # (each says what it was compiled for)
                 await off_loop(
                     lambda: cl.command(
                         {"type": "script", "name": "routine", "routine": "lift-b", "record": "lift-b-run"},
@@ -176,9 +234,13 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                         timeout=5.0,
                     )
                 )
-                monkeypatch.setattr(certify, "planner", real_worker)  # (the run's file is written by that worker, after the run: not part of a start)
+                monkeypatch.setattr(
+                    certify, "planner", real_worker
+                )  # (the run's file is written by that worker, after the run: not part of a start)
                 assert (await off_loop(cl.wait_recorded, "lift-b-run", 180.0))["ended"] == "done"
-                with pytest.raises(hc.Refused, match="compiled for another machine"):  # the old one is still the old machine's
+                with pytest.raises(
+                    hc.Refused, match="compiled for another machine"
+                ):  # the old one is still the old machine's
                     await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift"}))
             finally:
                 await off_loop(cl.close)
@@ -188,7 +250,9 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
     print(f"REFUSE-LATENCY press to the host's refusal: {seen['refuse_s'] * 1000:.0f} ms")
 
 
-def test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed(tmp_path, monkeypatch):
+def test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compile_and_refused_by_the_run_not_slowed(
+    tmp_path, monkeypatch
+):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_ROUTINES_DIR", str(tmp_path / "routines"))
 
@@ -198,13 +262,21 @@ def test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compi
             try:
                 await off_loop(cl.claim)
                 done = await off_loop(lambda: cl.ask(compile_msg("sweep", FAST), 120.0))
-                assert done["check"]["k"] > 1.0 and done["check"]["ampMax"] < 1.0  # (the page is told, and by how much to scale the amplitudes)
-                await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "buzz", "compiled": done["id"]}))
+                assert (
+                    done["check"]["k"] > 1.0 and done["check"]["ampMax"] < 1.0
+                )  # (the page is told, and by how much to scale the amplitudes)
+                await off_loop(
+                    lambda: cl.ask({"type": "routines", "action": "save", "name": "buzz", "compiled": done["id"]})
+                )
                 await enable_when_allowed(cl)
                 await move_home(cl, live)
                 mode = live.session.host.mode
                 with pytest.raises(hc.Refused, match="gentler"):
-                    await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "buzz"}, until=lambda: False, timeout=120.0))
+                    await off_loop(
+                        lambda: cl.command(
+                            {"type": "script", "name": "routine", "routine": "buzz"}, until=lambda: False, timeout=120.0
+                        )
+                    )
                 assert live.session.host.mode is mode and not isinstance(mode, ScriptRun)  # nothing started
             finally:
                 await off_loop(cl.close)
@@ -223,7 +295,9 @@ def test_run_takes_the_plate_home_first_by_the_move_home_path(tmp_path, monkeypa
             try:
                 await off_loop(cl.claim)
                 done = await off_loop(lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0))
-                await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift", "compiled": done["id"]}))
+                await off_loop(
+                    lambda: cl.ask({"type": "routines", "action": "save", "name": "lift", "compiled": done["id"]})
+                )
                 await enable_when_allowed(cl)
             finally:
                 await off_loop(cl.close)
@@ -233,4 +307,6 @@ def test_run_takes_the_plate_home_first_by_the_move_home_path(tmp_path, monkeypa
 
     run(go(), 500)
     said = json.loads(capsys.readouterr().out)
-    assert said["ok"] and said["result"]["done"] == "lift" and said["result"]["moved_home_first"]["outcome"] == "done", said
+    assert (
+        said["ok"] and said["result"]["done"] == "lift" and said["result"]["moved_home_first"]["outcome"] == "done"
+    ), said

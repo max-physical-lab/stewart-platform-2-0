@@ -157,7 +157,9 @@ class Probe:
 
     def _probe(self, state, margin, limits, err, fast):
         if err is not None and limits is None:
-            raise ValueError("probe: the operational error needs the joint tables (limits): adjacent bodies have no slack without them")
+            raise ValueError(
+                "probe: the operational error needs the joint tables (limits): adjacent bodies have no slack without them"
+            )
         if fast and err is None:
             raise ValueError("probe: fast is the error ball's bounds (err)")
         if not margin > 0:
@@ -172,13 +174,28 @@ class Probe:
         fixed = self.bolted_hit(margin)
         if fixed:
             return fixed
-        D = self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"]) if err else None
+        D = (
+            self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"])
+            if err
+            else None
+        )
         R, t = C.placed(state)
         among = self._among(key := (limits is not None, partners))
-        if D is not None:  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
+        if (
+            D is not None
+        ):  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
             if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
                 raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
-            n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, on / 2 + D.pad, C.I, C.K, self._out, *self._groups[key].args)
+            n = boxed(
+                np.ascontiguousarray(R),
+                np.ascontiguousarray(t),
+                C.corners,
+                on / 2 + D.pad,
+                C.I,
+                C.K,
+                self._out,
+                *self._groups[key].args,
+            )
             cand = self._out[:n].copy()
             if fast:
                 return self._bounded(cand, B, D, state.leg_q, err["dq"])
@@ -341,7 +358,13 @@ class Probe:
         distance, the slab along its closest points, the triangle trees."""
         C = self.C
         i, k, kind = C.pairs[n][:3]
-        out = lambda typ, need=None: {"type": typ, "kind": kind, "a": C.names[i], "b": C.names[k], **({"need": need} if need is not None else {})}
+        out = lambda typ, need=None: {
+            "type": typ,
+            "kind": kind,
+            "a": C.names[i],
+            "b": C.names[k],
+            **({"need": need} if need is not None else {}),
+        }
         known = None if np.isnan(self.seen_ax[n][0]) else self.seen_ax[n].copy()
         d, axis = self.nearest(n, R, t, base + more + REACH)
         self.remember(n, min(d, base + more + REACH), axis if axis is not None else known, R, t)

@@ -40,7 +40,9 @@ CHUNK = 4  # samples along one direction before it is taken anew
 MAX_SAMPLES = 400  # 60 mm / deg of descent at most
 TOWARD = 1e-3  # the target's weight among directions that shrink the deficits equally
 
-Sides = list[tuple[Deficits, Deficits] | None]  # per axis: the deficits a step either side (None: a side leaves the legs' reach)
+Sides = list[
+    tuple[Deficits, Deficits] | None
+]  # per axis: the deficits a step either side (None: a side leaves the legs' reach)
 
 
 def _what(k: Key) -> str:
@@ -78,7 +80,11 @@ def direction(
         seen.update({key: grad[i].copy() for i, key in enumerate(keys) if reads[i]})
         gone = [key for key in seen if key not in keys]  # off now: may not go back along its gradient
         if gone:
-            keys, grad, reads = keys + gone, np.vstack([grad, [seen[k] for k in gone]]), np.r_[reads, [True] * len(gone)]
+            keys, grad, reads = (
+                keys + gone,
+                np.vstack([grad, [seen[k] for k in gone]]),
+                np.r_[reads, [True] * len(gone)],
+            )
     rests = [key in now and reads[i] and (key[0] == "joint" or (key[1], key[2]) in held) for i, key in enumerate(keys)]
     if not any(rests):  # off what it rests on: toward the space, every deficit falling
         rests = [key in now and reads[i] for i, key in enumerate(keys)]
@@ -151,7 +157,9 @@ def descend(
         rep = r
         if why := rule.feed(rep):
             raise ValueError(f"the way out found does not leave what it rests on: {why} after {n} samples")
-        return rule.clear and m.check(y, FAST) is None  # in the space (the fast wall's: safety.outside), the error ball too
+        return (
+            rule.clear and m.check(y, FAST) is None
+        )  # in the space (the fast wall's: safety.outside), the error ball too
 
     while rule.held or rep["joints"]:  # off what it rests on first
         if n >= MAX_SAMPLES:
@@ -161,7 +169,11 @@ def descend(
         u, rate = direction(m, x, now, margin, target, rule.held or set(), seen)
         if rate >= 0:
             worst = sorted(now, key=lambda k: now[k], reverse=True)[:3]
-            raise ValueError("no direction leaves what it rests on (" + ", ".join(f"{_what(k)} {now[k]:.3f}" for k in worst) + f") after {n} samples")
+            raise ValueError(
+                "no direction leaves what it rests on ("
+                + ", ".join(f"{_what(k)} {now[k]:.3f}" for k in worst)
+                + f") after {n} samples"
+            )
         for _ in range(CHUNK):
             x = x + u
             if sample(x):
@@ -206,12 +218,18 @@ def route(
 
 
 def _route(
-    mover: Space, a: NDArray[np.float64], b: NDArray[np.float64], progress: Callable[[str, float], None], cancelled: Callable[[], bool]
+    mover: Space,
+    a: NDArray[np.float64],
+    b: NDArray[np.float64],
+    progress: Callable[[str, float], None],
+    cancelled: Callable[[], bool],
 ) -> list[NDArray[np.float64]]:
     first: str | None = None
     orders: list[tuple[tuple[int, ...], ...] | None] = [None, *itertools.permutations(GROUPS)]
     for i, order in enumerate(orders):
-        stage = "in the space, to the target" + (f" (one axis group at a time: order {i} of {len(orders) - 1})" if i else "")
+        stage = "in the space, to the target" + (
+            f" (one axis group at a time: order {i} of {len(orders) - 1})" if i else ""
+        )
         seq: list[NDArray[np.float64]] = []
         if order is None:
             seq = [b]
@@ -231,7 +249,13 @@ def _route(
     raise ValueError(f"the way out leaves the motion space again ({first}), by any order of its axes")
 
 
-def _walk(mover: Space, a: NDArray[np.float64], seq: list[NDArray[np.float64]], progress: Callable[[float], None], cancelled: Callable[[], bool]) -> str | None:
+def _walk(
+    mover: Space,
+    a: NDArray[np.float64],
+    seq: list[NDArray[np.float64]],
+    progress: Callable[[float], None],
+    cancelled: Callable[[], bool],
+) -> str | None:
     """The polyline a → seq on the meshes, PIECES a segment; its first stop's text, or None."""
     n, x = len(seq) * PIECES, a
     for j, w in enumerate(seq):

@@ -52,9 +52,7 @@ SEGMENT = 32 << 20
 BATCH = 512  # records the raw writer joins into one write at most
 QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
 EVENT_QUEUE = 4096  # event lines the event log's writer may be behind by (events are tens a second, so a disk stalled for minutes) before it drops, counted
-CLOSE_WAIT = (
-    5.0  # s the event log's close waits for its writer, once to hand it the end and once to join it: a writer still stuck then is abandoned, its queue counted
-)
+CLOSE_WAIT = 5.0  # s the event log's close waits for its writer, once to hand it the end and once to join it: a writer still stuck then is abandoned, its queue counted
 
 
 _LOG = logging.getLogger("host.link")
@@ -65,7 +63,11 @@ def io_error(owner: str, what: str, e: Exception) -> None:
     dropped) record the same drop when the stderr is gone too."""
     try:
         jsonlog.event(
-            _LOG, logging.ERROR, "log_write_failed", f"host.link: {owner} {what}: {e!r}; its records are counted as dropped from here on", owner=owner
+            _LOG,
+            logging.ERROR,
+            "log_write_failed",
+            f"host.link: {owner} {what}: {e!r}; its records are counted as dropped from here on",
+            owner=owner,
         )
     except OSError:  # the stderr is gone: the counts record the drop
         pass
@@ -111,7 +113,14 @@ class RawLog:
     one thread. `add` never raises: a full queue drops the record (`dropped`), a write error (`errors`, the first one on stderr)
     closes the file and every later record is dropped. `close()` writes what is queued first."""
 
-    def __init__(self, path: str | Path, clock: Clock, segment: int = SEGMENT, queued: int = QUEUE, opened: Callable[[int], None] | None = None):
+    def __init__(
+        self,
+        path: str | Path,
+        clock: Clock,
+        segment: int = SEGMENT,
+        queued: int = QUEUE,
+        opened: Callable[[int], None] | None = None,
+    ):
         """`opened(n)`: told each segment as it opens (never raises)."""
         self.base, self.clock, self.segment, self.opened = Path(path), clock, segment, opened
         self.base.parent.mkdir(parents=True, exist_ok=True)
@@ -119,8 +128,12 @@ class RawLog:
         self._count_lock = threading.Lock()  # leaf lock: guards `dropped` and `errors` across producers and writer
         self.dropped = self.errors = 0
         old = segments(self.base)
-        self.n = max((number(self.base, p.name) or 0 for p in old), default=-1) + 1  # (a restart appends new segments after the old ones)
-        self.packers: list[threading.Thread] = []  # the closed segments being compressed, off the writer: the queue holds only ~4 s
+        self.n = (
+            max((number(self.base, p.name) or 0 for p in old), default=-1) + 1
+        )  # (a restart appends new segments after the old ones)
+        self.packers: list[
+            threading.Thread
+        ] = []  # the closed segments being compressed, off the writer: the queue holds only ~4 s
         self._rotate()
         self._pack(sweep, self.base.parent)
         self.q: queue.Queue = queue.Queue(queued)
@@ -181,7 +194,10 @@ class RawLog:
         for r in recs:
             if chunk and size + len(r) > self.segment:
                 self._write(b"".join(chunk), len(chunk))
-                chunk, size = [], 0  # (the next write starts a segment: _write rotates, r alone being past this one's end)
+                chunk, size = (
+                    [],
+                    0,
+                )  # (the next write starts a segment: _write rotates, r alone being past this one's end)
             chunk.append(r)
             size += len(r)
         if chunk:
@@ -205,7 +221,9 @@ class RawLog:
             io_error("the raw log", "cannot write", e)
             try:
                 self.file.close()
-            except OSError:  # the file failed on the write above (its error is said there): a close that fails too changes nothing
+            except (
+                OSError
+            ):  # the file failed on the write above (its error is said there): a close that fails too changes nothing
                 pass
             self.file = None
 
@@ -270,7 +288,9 @@ def read_raw(base: str | Path) -> Iterator[tuple[float, int, bytes]]:
     segs = segments(base)
     moved = {n for name in storage.moved(base.parent) if (n := number(base, name)) is not None}
     if lost := sorted(moved - {number(base, p.name) for p in segs}):  # (a partial replay would read as a quiet link)
-        raise FileNotFoundError(f"{base}: segments {lost[:5]} were moved to the offload disk and are not readable: mount it, or run on felix")
+        raise FileNotFoundError(
+            f"{base}: segments {lost[:5]} were moved to the offload disk and are not readable: mount it, or run on felix"
+        )
     for seg in segs:
         data = _read(seg)
         at = 0
@@ -306,15 +326,26 @@ class EventLog:
 
     calib_rev: int | None = None  # the rev its last `calibration` line named
 
-    def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False, raw_segment: int = SEGMENT):
+    def __init__(
+        self,
+        path: str | Path | None = None,
+        clock: Clock | None = None,
+        keep: int = 5000,
+        raw: bool = False,
+        raw_segment: int = SEGMENT,
+    ):
         if clock is None:
-            from .linkio import Clock  # linkio re-exports this module's classes: it cannot be imported at the top  # lazy: breaks import cycle
+            from .linkio import (
+                Clock,
+            )  # linkio re-exports this module's classes: it cannot be imported at the top  # lazy: breaks import cycle
 
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file: IO[str] | None = None  # the event file (its one writer is `_write_loop`); None: none, or it failed
         self.raw, self.errors, self.failed = None, 0, False
-        self.q: queue.Queue[str | None] = queue.Queue(EVENT_QUEUE)  # (the lines the writer thread has yet to write; empty with no file)
+        self.q: queue.Queue[str | None] = queue.Queue(
+            EVENT_QUEUE
+        )  # (the lines the writer thread has yet to write; empty with no file)
         self.thread: threading.Thread | None = None
         self.observer: Callable[[dict], None] | None = (
             None  # one callback(ev) told every event after it is kept (a session recording's tee: host/served/realsessionrec.py); never raises out
@@ -363,7 +394,9 @@ class EventLog:
             try:
                 seen(ev)
             except Exception as e:  # noqa: BLE001 the safety path logs: an observer's failure is never the logger's
-                jsonlog.event(_LOG, logging.ERROR, "observer_failed", f"host.link: the event log's observer failed: {e!r}")
+                jsonlog.event(
+                    _LOG, logging.ERROR, "observer_failed", f"host.link: the event log's observer failed: {e!r}"
+                )
         return ev
 
     def health(self) -> dict:
@@ -406,7 +439,9 @@ class EventLog:
                 io_error("the event log", "cannot write", e)
                 try:
                     file.close()
-                except OSError:  # the file failed on the write above (said there): a close that fails too changes nothing
+                except (
+                    OSError
+                ):  # the file failed on the write above (said there): a close that fails too changes nothing
                     pass
 
     def _abandon(self) -> None:
@@ -425,13 +460,17 @@ class EventLog:
         except queue.Full:  # (a producer filled the room meanwhile: its lines are the writer's to find when it wakes; close does not wait for it)
             pass
         if lost:
-            io_error("the event log", f"stuck: {lost} queued line(s) not written", OSError("writer did not end within close"))
+            io_error(
+                "the event log", f"stuck: {lost} queued line(s) not written", OSError("writer did not end within close")
+            )
 
     def close(self) -> None:
         thread = self.thread
         if thread is not None and thread.is_alive():
             try:
-                self.q.put(None, timeout=CLOSE_WAIT)  # (waits only while the writer is behind: close is not on the tick)
+                self.q.put(
+                    None, timeout=CLOSE_WAIT
+                )  # (waits only while the writer is behind: close is not on the tick)
             except queue.Full:
                 pass
             thread.join(CLOSE_WAIT)

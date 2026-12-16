@@ -50,7 +50,9 @@ def spin_findings(src: Path) -> list[str]:
             if not SPIN.search(body):
                 continue
             if (path.name, name) not in ALLOWED:
-                bad.append(f"{path.name}:{name}: a spin that waits for a person; end in hal_halt() (hal_halt.c) so the IWDG resets the chip")
+                bad.append(
+                    f"{path.name}:{name}: a spin that waits for a person; end in hal_halt() (hal_halt.c) so the IWDG resets the chip"
+                )
             elif path.name == "main.c" and ((dog := body.find("watchdog_init();")) < 0 or SPIN.search(body[:dog])):
                 bad.append("main.c:main: a spin before watchdog_init(): the chip waits for a person there")
     return bad
@@ -60,7 +62,9 @@ def fault_findings(src: Path) -> list[str]:
     body = functions(code((src / "hal_stall.c").read_text())).get("hard_fault_c")
     if body is not None and re.search(r"\bhal_halt\s*\(\s*\)\s*;\s*$", body):
         return []
-    return ["hal_stall.c:hard_fault_c does not end in hal_halt(): a fault before watchdog_init spins with no watchdog (#808)"]
+    return [
+        "hal_stall.c:hard_fault_c does not end in hal_halt(): a fault before watchdog_init spins with no watchdog (#808)"
+    ]
 
 
 def init_findings(src: Path, name: str) -> list[str]:
@@ -70,7 +74,9 @@ def init_findings(src: Path, name: str) -> list[str]:
         bad.append(f"{name}: fail() is not hal_halt()")
     if not re.search(r"\bfail\(\);", text):
         bad.append(f"{name}: no init refusal calls fail()")
-    for fn, body in functions(text).items():  # (the init functions: those that call fail(); a tx path's `!= HAL_OK` is its own business)
+    for fn, body in functions(
+        text
+    ).items():  # (the init functions: those that call fail(); a tx path's `!= HAL_OK` is its own business)
         checks = len(re.findall(r"!=\s*HAL_OK\s*\)|!fw_bittime_choose\(", body))
         calls = len(re.findall(r"\bfail\(\);", body))
         if calls and calls < checks:
@@ -116,18 +122,28 @@ def test_a_fault_handler_that_spins_is_caught(copy: Path) -> None:  # the state 
 
 
 def test_a_fault_handler_that_returns_is_caught(copy: Path) -> None:
-    mutate(copy / "hal_stall.c", "    hal_halt();\n}\n\n__attribute__((naked)) void HardFault_Handler", "}\n\n__attribute__((naked)) void HardFault_Handler")
+    mutate(
+        copy / "hal_stall.c",
+        "    hal_halt();\n}\n\n__attribute__((naked)) void HardFault_Handler",
+        "}\n\n__attribute__((naked)) void HardFault_Handler",
+    )
     assert any("hard_fault_c" in f for f in findings(copy))
 
 
 @pytest.mark.parametrize("spin", ["for (;;) {\n    }", "while (1) {\n    }", "while(true){}"])
 def test_a_spin_before_the_dog_in_main_is_caught(copy: Path, spin: str) -> None:
-    mutate(copy / "main.c", "    hal_aux_init();\n    watchdog_init();", f"    hal_aux_init();\n    {spin}\n    watchdog_init();")
+    mutate(
+        copy / "main.c",
+        "    hal_aux_init();\n    watchdog_init();",
+        f"    hal_aux_init();\n    {spin}\n    watchdog_init();",
+    )
     assert any("before watchdog_init" in f for f in findings(copy))
 
 
 def test_a_spin_in_another_function_of_a_file_that_may_spin_is_caught(copy: Path) -> None:
-    mutate(copy / "main.c", "int main(void) {", "static void stuck(void) {\n    for (;;) {\n    }\n}\n\nint main(void) {")
+    mutate(
+        copy / "main.c", "int main(void) {", "static void stuck(void) {\n    for (;;) {\n    }\n}\n\nint main(void) {"
+    )
     assert any("main.c:stuck" in f for f in findings(copy))
 
 
@@ -136,7 +152,9 @@ def test_a_new_file_with_a_spin_is_caught(copy: Path) -> None:
     assert any("hal_new.c:init" in f for f in findings(copy))
 
 
-def test_an_init_refusal_that_goes_on_is_caught(copy: Path) -> None:  # the call replaced by nothing (the guard once only read the definition of fail)
+def test_an_init_refusal_that_goes_on_is_caught(
+    copy: Path,
+) -> None:  # the call replaced by nothing (the guard once only read the definition of fail)
     mutate(copy / "hal_clock.c", "RCC_OscConfig(&osc) != HAL_OK) fail();", "RCC_OscConfig(&osc) != HAL_OK) {}")
     assert any("hal_clock.c" in f for f in findings(copy))
 
@@ -168,7 +186,13 @@ def test_the_halt_writes_the_dogs_period_before_it_starts_it() -> None:
 
 
 @pytest.mark.parametrize(
-    "old,new", [("IWDG->PR = pr;", ""), ("IWDG->KR = 0xAAAAU;", ""), ("IWDG->KR = 0x5555U;", ""), ("        dog_wait(1U); /* PVU */\n", "")]
+    "old,new",
+    [
+        ("IWDG->PR = pr;", ""),
+        ("IWDG->KR = 0xAAAAU;", ""),
+        ("IWDG->KR = 0x5555U;", ""),
+        ("        dog_wait(1U); /* PVU */\n", ""),
+    ],
 )
 def test_a_halt_that_leaves_the_dogs_period_alone_is_caught(copy: Path, old: str, new: str) -> None:
     mutate(copy / "hal_halt.c", old, new)
@@ -180,7 +204,10 @@ def test_a_halt_that_leaves_the_dogs_period_alone_is_caught(copy: Path, old: str
 def test_a_dog_with_the_wrong_period_is_caught(copy: Path, old: str, new: str) -> None:
     """The inits' dog at 512 ms would reset a healthy slow boot (a boot loop the breaker would send to DFU); the halt's at 8.2 s would make a failed init wait 16 times longer."""
     mutate(copy / "hal_halt.c", old, new)
-    assert not (re.search(r"dog_start\(\s*0U\s*\)", _wrapper(copy, "hal_dog_arm")) and re.search(r"dog_start\(\s*4U\s*\)", _wrapper(copy, "hal_dog_boot")))
+    assert not (
+        re.search(r"dog_start\(\s*0U\s*\)", _wrapper(copy, "hal_dog_arm"))
+        and re.search(r"dog_start\(\s*4U\s*\)", _wrapper(copy, "hal_dog_boot"))
+    )
 
 
 def boot_dog_findings(src: Path) -> list[str]:
@@ -188,7 +215,9 @@ def boot_dog_findings(src: Path) -> list[str]:
     body = functions(code((src / "main.c").read_text())).get("main", "")
     at = [body.find(x) for x in ("dfu_if_asked(reset);", "hal_dog_boot();", "HAL_Init();", "hal_clock_init();")]
     if min(at) < 0 or at != sorted(at):
-        return ["main.c:main: hal_dog_boot() is not between dfu_if_asked() and the first init (#834): a hang there is a dead board"]
+        return [
+            "main.c:main: hal_dog_boot() is not between dfu_if_asked() and the first init (#834): a hang there is a dead board"
+        ]
     return []
 
 

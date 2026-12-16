@@ -110,21 +110,30 @@ class Plant:
         gc.collect()
         rig_cad = rig_of(xml.parent)
         self.encoder0 = np.zeros(6) if mech is None else MK.pose0(rig_cad, mech)
-        if mech is None:  # CAD's legs; a backlash on them (lash alone) is in the encoders' readings, the host's IK stays CAD's reach
+        if (
+            mech is None
+        ):  # CAD's legs; a backlash on them (lash alone) is in the encoders' readings, the host's IK stays CAD's reach
             self.host_ik = CrankIK(rig_cad) if lash is None else LashIK(CrankIK(rig_cad), lash)
         else:
             self.host_ik = MK.identified(CrankIK(rig_cad), {"legs": mech, "lash": lash})
         rig = rig_cad if mech is None else MK.identified_rig(rig_cad, mech)
-        self.signature, self.home, envelope = admit(xml)  # home: mm, deg, about pose 0; refused when the assets are stale (plant/fresh.py)
+        self.signature, self.home, envelope = admit(
+            xml
+        )  # home: mm, deg, about pose 0; refused when the assets are stale (plant/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
-        self.servo_p = {**(p if vdc is None else with_vdc(p, fixed, vdc)), **(servo or {})}  # servo: ident/sim.py's hidden drive
+        self.servo_p = {
+            **(p if vdc is None else with_vdc(p, fixed, vdc)),
+            **(servo or {}),
+        }  # servo: ident/sim.py's hidden drive
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
         self.ball = resolve(ball) if isinstance(ball, str) else ball
         # the model (plant/model.py), compiled once in a process of its own and loaded here (plant/mjb.py): no compile's memory in this one
         c = mjb.compiled(model.inputs(xml, dt, self.drive, self.ball, rig if mech is not None else None))
         self.m = c.m
-        self.table = place_table(self.m, c.lowest)  # before any MjData: it computes the world's geoms once (lowest: the full model's world body)
+        self.table = place_table(
+            self.m, c.lowest
+        )  # before any MjData: it computes the world's geoms once (lowest: the full model's world body)
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
         self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id
         self._drag = Drag(self.m, self.ball) if self.ball else None
@@ -136,12 +145,16 @@ class Plant:
         if lash is not None:
             assert isinstance(self.host_ik, LashIK)  # (mech given: kin/mech.py `identified` wraps it)
             self._lash = self.host_ik
-        self.off = np.zeros(self.n)  # rad: the encoders read the cranks less this (the backlash at the plate's pose, `sync_backlash`)
+        self.off = np.zeros(
+            self.n
+        )  # rad: the encoders read the cranks less this (the backlash at the plate's pose, `sync_backlash`)
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
         self.ext = External(self.m)  # the world's loads (plant/loads.py)
-        self.world = BallWorld(self.m, self.d, self.ball, self.table, self.plate_top, self._drag)  # the ball's contact state and constants
+        self.world = BallWorld(
+            self.m, self.d, self.ball, self.table, self.plate_top, self._drag
+        )  # the ball's contact state and constants
         self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
         abs0 = np.zeros(self.n) if abs0 is None else abs0
         clocks = [None] * self.n if clocks is None else clocks  # (period, phase) each: clocked drives (CAN)
@@ -154,7 +167,12 @@ class Plant:
             dv.enabled = powered
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a script's push
-        self.s, self.alpha, self.load, self.hold = 0, np.zeros(self.n), np.zeros(self.n), hold  # load: peak |α|/ceiling since take_load()
+        self.s, self.alpha, self.load, self.hold = (
+            0,
+            np.zeros(self.n),
+            np.zeros(self.n),
+            hold,
+        )  # load: peak |α|/ceiling since take_load()
         self._stepper = (
             Stepper(
                 self,
@@ -348,7 +366,10 @@ class Plant:
         """Plant STEP in Python: the reference plant/stepper.py is checked against (fast=False)."""
         t, N, d, hits = self.t, self.drive["ratio"], self.d, self.world.hits
         self.sync_backlash()
-        q, qd = (d.qpos[self.a_adr] - self.q0 - self.off).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow
+        q, qd = (
+            (d.qpos[self.a_adr] - self.q0 - self.off).tolist(),
+            d.qvel[self.a_dof].tolist(),
+        )  # floats: numpy scalars are slow
         passive = None  # motor N·m: a disabled drive's detent (not in alpha)
         frl = self.m.dof_frictionloss
         for i, dv in enumerate(self.drives):
@@ -391,7 +412,9 @@ class Plant:
             for j in range(k):
                 if dg:  # (j > 0 only with a drag: k = 1 without)
                     rolling.substep(j, hits, d.qpos, d.qvel, B, HB, self.push, fb, self.m.opt.gravity, d.xfrc_applied)
-                fired = dg and impact.strike(hits, d.qpos, d.qvel, self.m.geom_condim, d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15])
+                fired = dg and impact.strike(
+                    hits, d.qpos, d.qvel, self.m.geom_condim, d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15]
+                )
                 mujoco.mj_step(self.m, d)
                 if fired:  # the plate's reaction was this step's only (plant/impact.py)
                     d.xfrc_applied[self._plate] -= fb[9:15]

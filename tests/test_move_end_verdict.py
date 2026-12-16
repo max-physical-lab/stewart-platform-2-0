@@ -19,7 +19,12 @@ def _live(monkeypatch, log: list):
     go.park = False
     live.session = session_stub(
         host=SimpleNamespace(ticks=(), mode=go, setpoint=None, t=1.0, trim=None),
-        runner=SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0, clock=SimpleNamespace(now=lambda: 2.0)),
+        runner=SimpleNamespace(
+            lock=threading.RLock(),
+            since=lambda mark: {"overruns": 0, "ticks": 1},
+            mark=lambda: 0,
+            clock=SimpleNamespace(now=lambda: 2.0),
+        ),
         mode="move",
         log=SimpleNamespace(add=lambda kind, **f: log.append(kind)),
     )

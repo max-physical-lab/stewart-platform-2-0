@@ -68,7 +68,13 @@ STATES: dict[str, dict[str, str]] = {
         "means": "the host refuses to drive this machine (its calibration gate or firmware identity)",
         "next": "read why; fix it, the hub retries",
     },
-    "restarting": {"layer": "connection", "title": "restarting", "tone": "cool", "means": "the hub opens its machine again on purpose", "next": "wait"},
+    "restarting": {
+        "layer": "connection",
+        "title": "restarting",
+        "tone": "cool",
+        "means": "the hub opens its machine again on purpose",
+        "next": "wait",
+    },
     "no_answer": {
         "layer": "connection",
         "title": "no answer",
@@ -111,8 +117,20 @@ STATES: dict[str, dict[str, str]] = {
         "means": "the firmware stopped on a fault (a drive tripped or went silent); the other legs hold",
         "next": "Clear the tripped legs, or Release then Enable",
     },
-    "enabling": {"layer": "board", "title": "enabling", "tone": "hot", "means": "each drive is zeroed where it stands and enabled", "next": "wait"},
-    "clearing": {"layer": "board", "title": "clearing", "tone": "hot", "means": "a tripped drive re-enables itself", "next": "wait"},
+    "enabling": {
+        "layer": "board",
+        "title": "enabling",
+        "tone": "hot",
+        "means": "each drive is zeroed where it stands and enabled",
+        "next": "wait",
+    },
+    "clearing": {
+        "layer": "board",
+        "title": "clearing",
+        "tone": "hot",
+        "means": "a tripped drive re-enables itself",
+        "next": "wait",
+    },
     "pose_unknown": {
         "layer": "position",
         "title": "pose unknown",
@@ -141,7 +159,13 @@ STATES: dict[str, dict[str, str]] = {
         "means": "a calibration write's outcome is unknown: Enable is held",
         "next": "restart the server (its open reconciles it)",
     },
-    "off": {"layer": "ready", "title": "off", "tone": "cool", "means": "the drives are off and every check passes: Enable may be pressed", "next": "Enable"},
+    "off": {
+        "layer": "ready",
+        "title": "off",
+        "tone": "cool",
+        "means": "the drives are off and every check passes: Enable may be pressed",
+        "next": "Enable",
+    },
     "tripped": {
         "layer": "ready",
         "title": "guard trip",
@@ -149,12 +173,30 @@ STATES: dict[str, dict[str, str]] = {
         "means": "a runtime guard (the acceleration cap or the jump check) stopped the drives: braked and holding; the hub serves on",
         "next": "read why, then Enable resumes",
     },
-    "stopped": {"layer": "ready", "title": "stopped", "tone": "hot", "means": "braked and holding (F7)", "next": "Enable resumes, Release lets it down"},
-    "on": {"layer": "ready", "title": "on", "tone": "fine", "means": "enabled, holding where it stands; no mode drives it", "next": "pick a mode"},
+    "stopped": {
+        "layer": "ready",
+        "title": "stopped",
+        "tone": "hot",
+        "means": "braked and holding (F7)",
+        "next": "Enable resumes, Release lets it down",
+    },
+    "on": {
+        "layer": "ready",
+        "title": "on",
+        "tone": "fine",
+        "means": "enabled, holding where it stands; no mode drives it",
+        "next": "pick a mode",
+    },
     "running": {"layer": "ready", "title": "running", "tone": "live", "means": "enabled, a mode drives it", "next": ""},
 }
 LAYERS = ("host", "connection", "drives", "board", "position", "ready")
-_ABSENT = {"no_board": "no_board", "port_held": "port_held", "refused": "refused", "restarting": "restarting", "no_answer": "no_answer"}
+_ABSENT = {
+    "no_board": "no_board",
+    "port_held": "port_held",
+    "refused": "refused",
+    "restarting": "restarting",
+    "no_answer": "no_answer",
+}
 
 
 @dataclass(frozen=True)
@@ -172,8 +214,12 @@ class Facts:
     qok: int = QOK_ALL
     held: str | None = None  # the machine's Enable hold (`turn_doubt: …` or `cal_pending: …`)
     mode: str = "idle"  # the host's mode
-    tripped: str | None = None  # the runner's last guard trip, until the drives are on again (host/served/realrun.py _trip)
-    motor: str | None = None  # the G474's motor supply switch as its last HEALTH said: 'on' / 'off' (None: no switch to tell, e.g. an older firmware)
+    tripped: str | None = (
+        None  # the runner's last guard trip, until the drives are on again (host/served/realrun.py _trip)
+    )
+    motor: str | None = (
+        None  # the G474's motor supply switch as its last HEALTH said: 'on' / 'off' (None: no switch to tell, e.g. an older firmware)
+    )
 
 
 Board = dict[str, str | list[int] | None]  # frame.board: {state, why, legs}
@@ -191,7 +237,9 @@ def classify(f: Facts) -> Board:
         return _absent(f)
     if f.link_lost:
         return _out("link_down", f.link_lost)
-    if f.unread and f.state != "booting":  # (booting: no reads yet, by design) the drives' layer comes before the firmware's word for it
+    if (
+        f.unread and f.state != "booting"
+    ):  # (booting: no reads yet, by design) the drives' layer comes before the firmware's word for it
         return _drives(f.unread, f.fault, f.motor)
     return _firmware(f) or _position(f) or _ready(f)
 

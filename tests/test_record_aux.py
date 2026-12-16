@@ -36,13 +36,20 @@ def _recording(monkeypatch, tmp_path):
     host = host_stub(t=10.0)
     # (the recording starts the ESP's stream: tests/test_imu_stream.py tests that)
     monkeypatch.setattr(realesp, "send", lambda link, text, wait=0.0: {"lines": []})
-    machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)), has_firmware=False, health=lambda: [])
+    machine = SimpleNamespace(
+        msg=None,
+        link=SimpleNamespace(on_aux=heard, clock=SimpleNamespace(now=lambda: 0.0)),
+        has_firmware=False,
+        health=lambda: [],
+    )
     return heard, host, machine, realrecord.ServedRecording("aux1", "aux test", {"kind": "script", "machine": "real"})
 
 
 def test_the_lines_while_tapped_are_kept_with_the_ranges_in_force_and_none_after(monkeypatch, tmp_path):
     heard, host, machine, rec = _recording(monkeypatch, tmp_path)
-    heard(9.0, _line(1, "ok imu accel=4g gyro=500dps dlpf=3"), 0)  # (before the recording: its ranges are kept, the line is not)
+    heard(
+        9.0, _line(1, "ok imu accel=4g gyro=500dps dlpf=3"), 0
+    )  # (before the recording: its ranges are kept, the line is not)
     heard(9.1, _line(2, "ok imu rate=200"), 0)  # (a rate answer is not the ranges)
     rec.attach(host, cast(Any, machine))
     assert rec.meta["imu_cfg"] == "ok imu accel=4g gyro=500dps dlpf=3" and heard.tap is not None
@@ -79,7 +86,11 @@ def test_the_tape_carries_them_as_aux_events_and_counts_them(monkeypatch, tmp_pa
     p = write_run(tmp_path / "aux1.tape.mcap", hdr, rec.run(), trim=None, loop=None, ended="done", events=events)
     lines = list(lineio.lines(p))
     aux = [x for x in lines if x.get("type") == "aux"]
-    assert [a["seq"] for a in aux] == [0, 1, 2] and aux[1]["text"].startswith("imu 1 ") and abs(aux[2]["t"] - 10.002) < 1e-9
+    assert (
+        [a["seq"] for a in aux] == [0, 1, 2]
+        and aux[1]["text"].startswith("imu 1 ")
+        and abs(aux[2]["t"] - 10.002) < 1e-9
+    )
     end = lines[-1]
     assert end["kind"] == "end" and end["aux"] == 3 and end["log_events"] == 0
 
@@ -95,7 +106,11 @@ def test_past_aux_max_the_lines_are_counted_not_kept(monkeypatch, tmp_path):
 
 def test_a_kept_line_costs_what_aux_bytes_says():
     """AUX_BYTES (the reserve AUX_MAX of them take, on top of TAP_BUDGET) is the measured size of one kept tuple, rounded up."""
-    t = (1234.5678, 12345, "imu -12345 -12345 -12345 -12345 -12345 -12345 23456 1234567")  # (the longest an imu line is)
+    t = (
+        1234.5678,
+        12345,
+        "imu -12345 -12345 -12345 -12345 -12345 -12345 23456 1234567",
+    )  # (the longest an imu line is)
     size = sum(sys.getsizeof(x) for x in (t, *t)) + 8  # (and the list's pointer)
     assert size <= realrecord.AUX_BYTES <= 1.3 * size, size
 
@@ -113,7 +128,9 @@ def test_a_second_recording_is_refused_the_lines_and_never_unhooks_the_first(mon
     except RuntimeError as e:
         assert "another recording" in str(e)
     heard(10.1, _line(2, "imu 0 0 0 0 0 0 0 1234567"), 0)
-    assert [x[1] for x in first.aux] == [2]  # (the tap is still the first's: it took the line the second's refusal left it)
+    assert [x[1] for x in first.aux] == [
+        2
+    ]  # (the tap is still the first's: it took the line the second's refusal left it)
     heard.tap = lambda now, m: None  # (a hook that is not this recording's: its detach leaves it)
     other = heard.tap
     first.detach()

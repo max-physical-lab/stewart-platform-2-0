@@ -61,7 +61,11 @@ def bound(D, i, k, base):
     k's, or both carried in the world, whichever is least (the pieces' bound of space/nbscreen.py)."""
     R, t = D.rel(i, k)
     (Ri, ti), rr = nb.inverse(R, t), float(max(D.rr[i], D.rr[k]))
-    return min(D.pad[i] + D.pad[k], nb.within(D.pc, D.pr, D.pn, i, k, R, t, base, rr), nb.within(D.pc, D.pr, D.pn, k, i, Ri, ti, base, rr))
+    return min(
+        D.pad[i] + D.pad[k],
+        nb.within(D.pc, D.pr, D.pn, i, k, R, t, base, rr),
+        nb.within(D.pc, D.pr, D.pn, k, i, Ri, ti, base, rr),
+    )
 
 
 def at_base(tw, base):
@@ -101,7 +105,9 @@ def test_a_pose_the_machine_admits_has_every_extreme_of_its_ball_in_the_design_s
     was seen before), and each of its twelve extremes clear of the design's
     clearance; past the boundary, refused without the memo too."""
     m, C = tw["machine"], tw["C"]
-    far = m.segment(m.platform(), [0, -2 * tw["rig"]["platform"]["radius"], 0, 0, 0, 0])  # a target beyond any boundary the rig allows
+    far = m.segment(
+        m.platform(), [0, -2 * tw["rig"]["platform"]["radius"], 0, 0, 0, 0]
+    )  # a target beyond any boundary the rig allows
     assert far["stop"], "the walk along −y reaches no boundary"
     ym = far["pose"][1]
     alone = Space(tw["rig"], Collider(tw["scene"]), tw["limits"], err=ERR)

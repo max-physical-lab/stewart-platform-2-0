@@ -74,7 +74,11 @@ def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
     for _ in range(H5_REPEATS):
         _home(sess)
         calrecord.start(
-            SimpleNamespace(session=sess, admitted_epoch=lambda: None, stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False)),
+            SimpleNamespace(
+                session=sess,
+                admitted_epoch=lambda: None,
+                stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False),
+            ),
             None,
             {"step": "h5"},
         )
@@ -82,7 +86,9 @@ def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
     # the plant's gearbox holds a released plate (hw/params.py HOLD, measured on REAL 12-05 e5-1205b, #297): released at home it does not
     # fall, as the machine did not, so H5 says homing A (land on the blocks) is out; the spread is computed, not judged here
     fell = [c for c in o.checks if c.name.startswith("plate fell")]
-    assert len(fell) == 1 and not fell[0].ok and isinstance(f := fell[0].value, float) and f < 0.1, fell[0].value if fell else None
+    assert len(fell) == 1 and not fell[0].ok and isinstance(f := fell[0].value, float) and f < 0.1, (
+        fell[0].value if fell else None
+    )
     spread = [c for c in o.checks if c.name == "landing spread, worst leg (deg)"]
     assert len(spread) == 1 and isinstance(v := spread[0].value, float) and math.isfinite(v)
     rest = [c for c in o.checks if c not in spread + fell]

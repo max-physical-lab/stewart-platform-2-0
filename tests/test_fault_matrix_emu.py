@@ -93,7 +93,9 @@ async def follow_next(port: int, clock, s: dict) -> tuple[dict, list[str]]:
         doc = await client(port, command)
         ran.append(command if doc["ok"] else f"{command} -> {doc['error']['code']}: {doc['error']['message']}")
         sent = clock.now()
-        s = await settled(port, clock, HEAL_S, lambda s, sent=sent: s["power"] not in TRANSIENT and clock.now() >= sent + HURT_S)
+        s = await settled(
+            port, clock, HEAL_S, lambda s, sent=sent: s["power"] not in TRANSIENT and clock.now() >= sent + HURT_S
+        )
         print(f"STEP {ran[-1]} => {json.dumps(seen(s), ensure_ascii=False)}", flush=True)
         now = (ran[-1], s["power"], s["fault"], tuple(s["next"]))
         if left.count(now) >= 2:
@@ -106,7 +108,9 @@ async def inject(live, port: int, lines: list[str]) -> None:
     for line in lines:
         if line.startswith("cli:"):
             doc, wall = await client(port, line.removeprefix("cli:")), Budget(60.0)
-            while not doc["ok"] and "off-dwell" in doc["error"]["message"] and not wall.out():  # (the supply stays off 3 s at least)
+            while (
+                not doc["ok"] and "off-dwell" in doc["error"]["message"] and not wall.out()
+            ):  # (the supply stays off 3 s at least)
                 await asyncio.sleep(1.0)
                 doc = await client(port, line.removeprefix("cli:"))
             assert doc["ok"], f"{line}: {doc}"
@@ -131,7 +135,9 @@ async def cell(name: str) -> dict:
         await inject(live, port, mend)
         t0 = clock.now()
         # (a fault shows a moment after its cause: a cell that must stay healthy is watched a while, one that faulted the whole window)
-        s = await settled(port, clock, HEAL_S if not healthy(during) else 5.0, lambda s: not healthy(during) and healthy(s))
+        s = await settled(
+            port, clock, HEAL_S if not healthy(during) else 5.0, lambda s: not healthy(during) and healthy(s)
+        )
         alone = healthy(s)
         after = seen(s)
         s, ran = await follow_next(port, clock, s)
@@ -162,5 +168,7 @@ def test_an_agent_that_follows_next_gets_the_machine_back(name):
     assert not refused, f"{name}: `next` named a command that was refused (#678, #680): {refused}"
     for s in (row["during"], row["after_removal"]):
         if s["power"] != "on" or s.get("fault"):
-            assert s.get("fault") or s.get("lost") or s.get("waiting") or s["power"] in ("off", "stopped"), f"{name}: no cause said: {s}"
+            assert s.get("fault") or s.get("lost") or s.get("waiting") or s["power"] in ("off", "stopped"), (
+                f"{name}: no cause said: {s}"
+            )
             assert s.get("next") or s["power"] in TRANSIENT, f"{name}: no command named: {s}"

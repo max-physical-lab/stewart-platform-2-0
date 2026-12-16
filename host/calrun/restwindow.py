@@ -21,7 +21,9 @@ from host.machine import realesp
 from host.session.basicmodes import at_rest
 
 STILL_DEG = 0.1  # crank deg: the reads may not move more than this across the window
-REUSE_S = 2 * realesp.STREAM_LIVE_S  # s: one window also answers a claim made just after it at the same reads (REAL 12-13: tripped on it)
+REUSE_S = (
+    2 * realesp.STREAM_LIVE_S
+)  # s: one window also answers a claim made just after it at the same reads (REAL 12-13: tripped on it)
 
 
 def due(live: Any, st: Any) -> str | None:
@@ -51,7 +53,9 @@ def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tu
     if state is None:
         return "no ESP"
     if state == realesp.TAIL:
-        return "stream"  # (a stalled or ended stream: the next look asks again, as a claim's window is reused meanwhile)
+        return (
+            "stream"  # (a stalled or ended stream: the next look asks again, as a claim's window is reused meanwhile)
+        )
     gate = (
         realesp.stream_gate(s.machine) if state == realesp.OFF else None
     )  # (a recording that begins inside this read waits for it: host/served/recimu.py, #541)
@@ -64,7 +68,9 @@ def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tu
             gate.release()
     q1 = np.asarray(s.machine.status().q, float) + s.calib.zero_error
     qs.append(q1)
-    if np.degrees(np.nanmax(np.abs(np.array(qs) - q0), initial=0.0)) > STILL_DEG:  # (a leg with no read is not one that moved)
+    if (
+        np.degrees(np.nanmax(np.abs(np.array(qs) - q0), initial=0.0)) > STILL_DEG
+    ):  # (a leg with no read is not one that moved)
         return "moved"
     return out, q1
 
@@ -86,4 +92,6 @@ def rest_tilt(s: Any) -> float | None:
     if isinstance(held, str):
         return None
     cal, q1, f = held
-    return slipsolve.tilt_rms(s.host.cad, cal, [slipsolve.Obs.of(cal, q1, f)])  # (on the CAD legs, as the IMU's fit: #941)
+    return slipsolve.tilt_rms(
+        s.host.cad, cal, [slipsolve.Obs.of(cal, q1, f)]
+    )  # (on the CAD legs, as the IMU's fit: #941)

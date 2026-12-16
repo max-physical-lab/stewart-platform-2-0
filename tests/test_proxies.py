@@ -45,7 +45,9 @@ def _stepped(R, base=10.0004):
     z 30, turned by R; a triangle soup of the two boxes, faces outward."""
     box = np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], float)
     h = ConvexHull(box)
-    f = np.array([s if np.cross(*box[s[1:]] - box[s[0]]) @ (box[s].mean(0) - 0.5) > 0 else s[::-1] for s in h.simplices])
+    f = np.array(
+        [s if np.cross(*box[s[1:]] - box[s[0]]) @ (box[s].mean(0) - 0.5) > 0 else s[::-1] for s in h.simplices]
+    )
     lower, upper = box * [40, 20, base], box * [10, 20, 30 - base] + [0, 0, base]
     return np.vstack([lower, upper]) @ R.T, np.vstack([f, f + 8])
 
@@ -111,7 +113,9 @@ def test_end_plate_a_is_three_slabs_that_hold_the_part(name, cad_parts):
     assert sum(ConvexHull(p).volume for p in cut) / part.solid.volume < 1.8 < ConvexHull(V).volume / part.solid.volume
     grown = [outer(p, PAD, rule.tol) for p in cut]
     assert all(ConvexHull(g).volume > 0 for g in grown)
-    assert _held(V, F, grown) and _held(V, np.repeat(np.arange(len(V))[:, None], 3, axis=1), grown)  # triangles; vertices
+    assert _held(V, F, grown) and _held(
+        V, np.repeat(np.arange(len(V))[:, None], 3, axis=1), grown
+    )  # triangles; vertices
 
 
 def _lattice_box(nx, ny, nz):
@@ -129,7 +133,10 @@ def _lattice_box(nx, ny, nz):
         for side in (0, n[ax]):
             for i in range(n[u]):
                 for j in range(n[w]):
-                    q = [[side if k == ax else (i + a if k == u else j + b) for k in range(3)] for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))]
+                    q = [
+                        [side if k == ax else (i + a if k == u else j + b) for k in range(3)]
+                        for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))
+                    ]
                     a, b, c, d = (v(tuple(p)) for p in q)
                     tri += [[a, b, c], [a, c, d]]
     pts = np.array(sorted(ids, key=ids.__getitem__), float)
@@ -155,7 +162,9 @@ def _box(lo, hi, fan=False):
     for ax in range(3):
         u, w = (ax + 1) % 3, (ax + 2) % 3
         for side in (0, 1):
-            q = [sum(b << (2 - k) for k, b in ((ax, side), (u, a), (w, c))) for a, c in ((0, 0), (1, 0), (1, 1), (0, 1))]
+            q = [
+                sum(b << (2 - k) for k, b in ((ax, side), (u, a), (w, c))) for a, c in ((0, 0), (1, 0), (1, 1), (0, 1))
+            ]
             if fan and ax == 0 and side == 1:
                 pts.append(list((np.asarray(pts[q[0]]) + pts[q[2]]) / 2))
                 tri += [[q[i], q[(i + 1) % 4], 8] for i in range(4)]
@@ -182,7 +191,9 @@ def test_fatness_is_the_hulls_volume_over_the_parts():
 
     assert fatness(*_box([0, 0, 0], [2, 3, 4])) == pytest.approx(1.0)
     pts, faces = _stepped(np.eye(3), base=10.0)  # an L: 40×20×10 base, 10×20×20 prong (the hull adds a wedge)
-    assert fatness(pts, faces) == pytest.approx((40 * 20 * 10 + 10 * 20 * 20 + 0.5 * 30 * 20 * 20) / (40 * 20 * 10 + 10 * 20 * 20))
+    assert fatness(pts, faces) == pytest.approx(
+        (40 * 20 * 10 + 10 * 20 * 20 + 0.5 * 30 * 20 * 20) / (40 * 20 * 10 + 10 * 20 * 20)
+    )
 
 
 LATER = {"crank_hub", "gear_output"}  # parts the build installs over the plain STEP's (twin/build.py assemble)

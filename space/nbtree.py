@@ -90,11 +90,27 @@ def build(V, F) -> dict:
     order, lo, hi, left, right = (np.empty(m, np.int64), *(np.empty(2 * m, np.int64) for _ in range(4)))
     c, r = np.empty((2 * m, 3)), np.empty(2 * m)
     n = _build(tri, np.ascontiguousarray(tri.mean(1)), order, lo, hi, left, right, c, r)
-    return {"pts": tri[order].reshape(-1, 3), "order": order, "lo": lo[:n], "hi": hi[:n], "left": left[:n], "right": right[:n], "c": c[:n], "r": r[:n]}
+    return {
+        "pts": tri[order].reshape(-1, 3),
+        "order": order,
+        "lo": lo[:n],
+        "hi": hi[:n],
+        "left": left[:n],
+        "right": right[:n],
+        "c": c[:n],
+        "r": r[:n],
+    }
 
 
 Packed = tuple[
-    NDArray[np.float64], NDArray[np.int64], NDArray[np.int64], NDArray[np.int64], NDArray[np.int64], NDArray[np.float64], NDArray[np.float64], NDArray[np.int64]
+    NDArray[np.float64],
+    NDArray[np.int64],
+    NDArray[np.int64],
+    NDArray[np.int64],
+    NDArray[np.int64],
+    NDArray[np.float64],
+    NDArray[np.float64],
+    NDArray[np.int64],
 ]  # pack's eight arrays
 
 

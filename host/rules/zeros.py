@@ -25,8 +25,14 @@ MIGRATED_UNVERIFIED = "migrated: the zeros were not verified by a camera still a
 DOUBT = "doubt"
 INJECTED = "injected"
 REMEDIES: dict[str, tuple[str, str]] = {
-    DOUBT: ("place the board and run the board vision calibration (calrun.vision.apply)", "uv run python -m host.client cal vision-apply"),
-    INJECTED: ("run `cal zeros-clear` (calrun.zeros.clear): this doubt is injected, and only that clears it", "uv run python -m host.client cal zeros-clear"),
+    DOUBT: (
+        "place the board and run the board vision calibration (calrun.vision.apply)",
+        "uv run python -m host.client cal vision-apply",
+    ),
+    INJECTED: (
+        "run `cal zeros-clear` (calrun.zeros.clear): this doubt is injected, and only that clears it",
+        "uv run python -m host.client cal zeros-clear",
+    ),
 }
 # The text Enable and status show for a doubted zero (the agentbench grader imports it): {reason} is the doubt's reason, {remedy} its kind's remedy.
 REFUSAL = "enable refused: zeros doubted ({reason}): {remedy}"
@@ -36,16 +42,22 @@ REFUSAL = "enable refused: zeros doubted ({reason}): {remedy}"
 class Zeros:
     state: str
     source: str | None = None  # trusted: the writer (SOURCES)
-    rev: int | None = None  # trusted: the store rev of the verifying write; doubted: the zero marker's rev (may be None)
+    rev: int | None = (
+        None  # trusted: the store rev of the verifying write; doubted: the zero marker's rev (may be None)
+    )
     reason: str = ""  # doubted: why, as the detector said it
     legs: tuple[int, ...] = ()  # doubted: the legs the detector named (the remedy does not depend on them)
-    pose_deg: tuple[float, ...] | None = None  # doubted: the crank read the zeros were taken at (a camera still at that pose agrees with itself)
+    pose_deg: tuple[float, ...] | None = (
+        None  # doubted: the crank read the zeros were taken at (a camera still at that pose agrees with itself)
+    )
     kind: str = DOUBT  # doubted: which kind of doubt (REMEDIES): its remedy is the refusal's
 
     def __post_init__(self) -> None:
         if self.state == TRUSTED:
             if self.source not in SOURCES or self.rev is None:
-                raise ValueError("trusted zeros name their source and rev: only a camera still verifying the board calibration trusts zeros")
+                raise ValueError(
+                    "trusted zeros name their source and rev: only a camera still verifying the board calibration trusts zeros"
+                )
             if self.reason or self.legs or self.pose_deg is not None:
                 raise ValueError("trusted zeros carry no doubt reason")
         elif self.state == DOUBTED:

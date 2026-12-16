@@ -28,7 +28,9 @@ def text_of(raw: bytes) -> str:
 
 
 def _text_part(chunk: bytes) -> bytes:
-    for i in range(max(0, len(chunk) - WINDOW), len(chunk)):  # the smallest suffix that is a whole frame: what precedes it is text
+    for i in range(
+        max(0, len(chunk) - WINDOW), len(chunk)
+    ):  # the smallest suffix that is a whole frame: what precedes it is text
         try:
             wire.decode(chunk[i:])
         except (wire.WireError, ValueError):

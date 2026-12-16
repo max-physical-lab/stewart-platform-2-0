@@ -24,14 +24,18 @@ _LOG = logging.getLogger("host.calrun.calhandlers")
 def read(live, page, msg: dict) -> None:
     """cal.* (the reads, free): the same file on every machine; the vision ones are the camera companion's (host/camera/visioncal.py)."""
     if str(msg.get("action")).startswith("vision"):
-        from host.camera import visioncal  # the vision calibration: the served machine's companion, host/served/realbuild.py  # lazy: defers aiohttp/numba
+        from host.camera import (
+            visioncal,
+        )  # the vision calibration: the served machine's companion, host/served/realbuild.py  # lazy: defers aiohttp/numba
 
         calreads.answer(live, page, msg, visioncal.verb(live, msg))
     elif msg.get("action") == "wiring":
         calreads.answer(live, page, msg, wiring(live))
     else:
         out = calreads.read(msg, kind=None if live.spec is None else live.spec.kind)
-        if isinstance(out, dict) and msg.get("action") == "status":  # (what the drives are booted with: a trial is not in the file)
+        if (
+            isinstance(out, dict) and msg.get("action") == "status"
+        ):  # (what the drives are booted with: a trial is not in the file)
             from host.camera import visioncal  # lazy: the camera's module (the board's sighting, read-only)
 
             s = live.crank.s if live.crank is not None else live.session
@@ -55,7 +59,9 @@ def wiring(live) -> dict:
         rest = W.rest_reference(s.keeper.path, calib) if s.keeper is not None else "this session keeps no last pose"
         lines = W.check(s.machine, calib, s.clock.sleep, rest=rest)
         for x in lines:
-            if not x.get("checked", True):  # (said in the log too: a check that did not judge must leave a trace of why)
+            if not x.get(
+                "checked", True
+            ):  # (said in the log too: a check that did not judge must leave a trace of why)
                 jsonlog.event(_LOG, logging.INFO, "wiring_not_judged", f"{x['name']}: {x['value']}")
     except CalibrationError as e:
         lines = [
@@ -91,7 +97,9 @@ def drive_current(live, page, msg: dict) -> None:
     """calrun.current: the drives' working current, both rigs (host/calrun/calcurrent.py)."""
     who, client = issuer(live, page)
     org = origin_of("current", verb="calrun.current", who=who, client=client)
-    calreads.answer(live, page, msg, calcurrent.apply(live, msg, org, epoch=live.admitted_epoch(), page=page))  # (a later Stop voids it)
+    calreads.answer(
+        live, page, msg, calcurrent.apply(live, msg, org, epoch=live.admitted_epoch(), page=page)
+    )  # (a later Stop voids it)
 
 
 def vision_apply(live, page, msg: dict) -> None:
@@ -101,7 +109,9 @@ def vision_apply(live, page, msg: dict) -> None:
     vc = live.vision
     if vc is None:
         raise ValueError("calrun.vision.apply: this machine has no vision calibration (no camera)")
-    vc.calibrate(*issuer(live, page), epoch=live.admitted_epoch())  # (a Stop admitted after this command cancels the job: visionzero._voided)
+    vc.calibrate(
+        *issuer(live, page), epoch=live.admitted_epoch()
+    )  # (a Stop admitted after this command cancels the job: visionzero._voided)
     calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
 
 
@@ -112,9 +122,13 @@ def vision_follow(live, page, msg: dict) -> None:
     vc = live.vision
     if vc is None:
         raise ValueError("calrun.vision.follow: this machine has no vision calibration (no camera)")
-    if msg["on"] and live.crank is not None:  # (Follow trims the platform rig's zero: on the crank-level rig it is not built, and refused, not run)
+    if (
+        msg["on"] and live.crank is not None
+    ):  # (Follow trims the platform rig's zero: on the crank-level rig it is not built, and refused, not run)
         raise ValueError("calrun.vision.follow: Follow is the platform rig's (the crank-level rig has no vision trim)")
-    epoch = live.admitted_epoch()  # (a Stop admitted after this command voids its turning Follow on: StopAdmission.commit)
+    epoch = (
+        live.admitted_epoch()
+    )  # (a Stop admitted after this command voids its turning Follow on: StopAdmission.commit)
     who = issuer(live, page)
     if msg["on"]:
         live.stops.follow_on(vc.set_follow, *who, epoch)
@@ -125,7 +139,12 @@ def vision_follow(live, page, msg: dict) -> None:
 
 def restore(live, page, msg: dict) -> None:
     who, client = issuer(live, page)
-    calreads.answer(live, page, msg, calwrites.restore(live, msg, origin_of("restore", verb="calrun.restore", who=who, client=client)))
+    calreads.answer(
+        live,
+        page,
+        msg,
+        calwrites.restore(live, msg, origin_of("restore", verb="calrun.restore", who=who, client=client)),
+    )
 
 
 def lens_record(live, page, msg: dict) -> None:
@@ -149,7 +168,9 @@ def job_stop(live, page, msg: dict) -> None:
 
     view, report = caljobs.stop()
     calreads.answer(live, page, msg, view)
-    if report is not None:  # the one place a stopped job is reported: the same sender a Stop's cancel uses (host/served/realend.py)
+    if (
+        report is not None
+    ):  # the one place a stopped job is reported: the same sender a Stop's cancel uses (host/served/realend.py)
         live.end.send_job_stopped(report)
 
 
@@ -160,13 +181,17 @@ def fit(live, page, msg: dict) -> None:
 
 
 def step_run(live, page, msg: dict) -> None:
-    from host.calrun import caljobs  # a bring-up step's analysis, as a job: caljobs.step_run  # lazy: defers aiohttp/numba
+    from host.calrun import (
+        caljobs,
+    )  # a bring-up step's analysis, as a job: caljobs.step_run  # lazy: defers aiohttp/numba
 
     calreads.answer(live, page, msg, caljobs.step_run(str(msg["step"]), str(msg["name"])))
 
 
 def board_record(live, page, msg: dict) -> None:
-    from host.calrun import boardrec  # the board record: its own module, loaded when one is asked for  # lazy: defers aiohttp/numba
+    from host.calrun import (
+        boardrec,
+    )  # the board record: its own module, loaded when one is asked for  # lazy: defers aiohttp/numba
 
     calreads.answer(live, page, msg, boardrec.start(live, msg))
 
@@ -176,7 +201,9 @@ def record(hub):
 
     def handler(live, page, msg: dict) -> None:
         got = calrecord.start(live, page, msg, hub)
-        if isinstance(got, Future):  # (a collect: the reply is sent when the tape has been read, off the command thread)
+        if isinstance(
+            got, Future
+        ):  # (a collect: the reply is sent when the tape has been read, off the command thread)
             calreads.answer_later(live, page, msg, got)
         else:
             calreads.answer(live, page, msg, got)
@@ -185,7 +212,9 @@ def record(hub):
 
 
 def tilt_watch(live, page, msg: dict) -> None:
-    from host.calrun import tiltwatch  # the IMU tilt watch's arming; the watcher is the platform rig's companion  # lazy: defers scipy
+    from host.calrun import (
+        tiltwatch,
+    )  # the IMU tilt watch's arming; the watcher is the platform rig's companion  # lazy: defers scipy
 
     calreads.answer(live, page, msg, tiltwatch.verb(live, msg))
 

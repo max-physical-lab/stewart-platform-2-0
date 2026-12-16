@@ -35,11 +35,15 @@ def read_texts(machine, between: Callable[[], None] | None = None) -> tuple[list
     window leaves too few samples: the caller refuses it."""
     state = realesp.stream_state(machine) or realesp.OFF  # (no ESP link: the in-process simulator answers `esp` itself)
     if state == realesp.TAIL:
-        raise Refused("imu: a recording holds the stream (or it has just ended) and it is not delivering: not read, not changed")
+        raise Refused(
+            "imu: a recording holds the stream (or it has just ended) and it is not delivering: not read, not changed"
+        )
     listening = state == realesp.FLOWING
     if listening and (heard := realesp.stream_ranges(machine)) != IM.RANGE:
         said = "no `imu cfg` answer heard" if heard is None else f"heard {heard}"
-        raise Refused(f"imu: the stream running is not known to be in the ranges the reads are scaled for ({IM.RANGE}; {said}): not read, not changed")
+        raise Refused(
+            f"imu: the stream running is not known to be in the ranges the reads are scaled for ({IM.RANGE}; {said}): not read, not changed"
+        )
     if not listening:
         machine.esp(IM.RANGE.command)
     texts: list[str] = []
@@ -48,7 +52,9 @@ def read_texts(machine, between: Callable[[], None] | None = None) -> tuple[list
         for _ in range(WINDOWS):
             got = take(machine, listening, SECS)
             texts += [ln["text"] for ln in got["lines"]]
-            reads.append((sum(IM.parse(ln["text"], IM.RANGE) is not None for ln in got["lines"]), int(got.get("lost", 0))))
+            reads.append(
+                (sum(IM.parse(ln["text"], IM.RANGE) is not None for ln in got["lines"]), int(got.get("lost", 0)))
+            )
             if between is not None:
                 between()
             if sum(n for n, _ in reads) >= MIN_SAMPLES:

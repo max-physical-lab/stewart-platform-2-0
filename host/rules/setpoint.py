@@ -49,7 +49,9 @@ from host.rules.streamparts import Budget, GravityLimit, Local
 
 from host.rules.setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
-OMEGA = streamband.OMEGA  # rad/s: the default bandwidth (host/rules/streamband.py: its derivation, the range a client may set)
+OMEGA = (
+    streamband.OMEGA
+)  # rad/s: the default bandwidth (host/rules/streamband.py: its derivation, the range a client may set)
 # s: the longest gap a tick integrates. A stalled tick is integrated in substeps (at) up to this: the filter's time stays the tick's, so the
 # commanded crank's velocity is the one the runtime guard reads (host/safety/accel.py AccelGuard). Held to 10 ms, a tick 15 ms late while
 # streaming read as a velocity jump the guard stopped the host on: 5,064-5,826 deg/s² at ωn 50 (#393). Past 250 ms of silence the G474
@@ -62,7 +64,15 @@ REFRESH = 8e-3
 
 
 class StreamFilter:
-    def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None, crank: CrankCap | None = None, hold: float = HOLD_MAX):
+    def __init__(
+        self,
+        budget: Budget,
+        start=None,
+        omega: float = OMEGA,
+        holds=None,
+        crank: CrankCap | None = None,
+        hold: float = HOLD_MAX,
+    ):
         """holds(pose) -> bool: gravity leaves the drives room there (StreamBudget.holds on a model of its
         own): after a refusal a new target is taken only where it holds (None: every one). hold: the playout's longest delay (s,
         host/rules/playout.py HOLD_MAX; 0: every target a step, as before #390). crank: each step read as
@@ -157,7 +167,9 @@ class StreamFilter:
         n = max(1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9))
         for k in range(1, n + 1):
             # the playout's clock is the host's, MAX_DT or not: held to it, a 1 s stall left the targets played 0.7-1 s late, caught up at WARP
-            self._aim(self.last - real + k * real / n, real / n)  # (before the refresh: a gravity refusal there takes the target over)
+            self._aim(
+                self.last - real + k * real / n, real / n
+            )  # (before the refresh: a gravity refusal there takes the target over)
             self._refresh(self.last - dt + k * dt / n)
             L = self.local
             assert L is not None  # _refresh raises where it has none
@@ -179,7 +191,9 @@ class StreamFilter:
             return
         if not self.blocked and np.array_equal(pose, self.goal):
             return
-        if self.moving() and float(self.v @ (pose - self.x)) < 0:  # a flip: the new target is behind the stream's motion
+        if (
+            self.moving() and float(self.v @ (pose - self.x)) < 0
+        ):  # a flip: the new target is behind the stream's motion
             self.braking = True
         self.blocked, self.goal = False, pose
         if self.last is None or self.play.hold <= 0:

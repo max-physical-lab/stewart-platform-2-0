@@ -29,10 +29,10 @@ class Waiting:
 
     legs: list[int]
     why: str
-    finish: tuple | None  # None: the session already ran (await_turns): its keeper is started, and is only asked to check
-    heartbeat: bool = (
-        False  # the G474 reports the drives that come back (Status.back): a look costs nothing, so the Powerup looks often (realpowerup.FAST_PERIOD)
-    )
+    finish: (
+        tuple | None
+    )  # None: the session already ran (await_turns): its keeper is started, and is only asked to check
+    heartbeat: bool = False  # the G474 reports the drives that come back (Status.back): a look costs nothing, so the Powerup looks often (realpowerup.FAST_PERIOD)
 
 
 def refuse_while_waiting(w: Waiting | None, action: str, leg: int | None = None, back: tuple | None = None) -> None:
@@ -75,7 +75,9 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
         s.clock.sleep(0.01)
     st = s.machine.status()
     silent = _silent(st)
-    if st.state not in ("fault", "off") or not silent:  # (off: released with a leg left unread, the G474 reboots it there too)
+    if (
+        st.state not in ("fault", "off") or not silent
+    ):  # (off: released with a leg left unread, the G474 reboots it there too)
         return []
     st, silent = _returned(s, st, ping_wait)
     if st.state not in ("fault", "off") or not silent:
@@ -94,10 +96,12 @@ def _recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]
     (host/served/realturn.py): only those the host can stand behind are rebooted, with the q_ref they were given; the others as before."""
     named, picks = _named_picks(s, st, silent)
     sent = [p.leg for p in picks if p.accepted]
-    if any(st.drives[i] != "off" for i in silent) or (
-        sent and st.state != "off"
+    if (
+        any(st.drives[i] != "off" for i in silent) or (sent and st.state != "off")
     ):  # (a silent leg's own drive came up enabled: off first, the G474 refuses to reboot THAT leg while it holds torque; CONFIG q_ref is taken off only)
-        _drives_off(s, off_wait)  # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
+        _drives_off(
+            s, off_wait
+        )  # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
         # release is refused while a leg's boot failed, so waiting for every drive off while a leg is still to come back was a deadlock, bench 12-11)
     if picks:
         sent = realturn.send(s, s.turns, picks, s.clock.now())
@@ -111,7 +115,9 @@ def _named_picks(s, st, silent: list[int]):
     named = [i for i in silent if i in delta]
     if not named:
         return named, []
-    s.turns.gone |= set(range(len(st.q)))  # a shaft moved unpowered: a leg whole turns off reads inside the G474's window, unnamed (REAL 12-13, #751)
+    s.turns.gone |= set(
+        range(len(st.q))
+    )  # a shaft moved unpowered: a leg whole turns off reads inside the G474's window, unnamed (REAL 12-13, #751)
     return named, realturn.decide(s, s.turns, delta, named, s.clock.now())
 
 
@@ -120,10 +126,13 @@ def _reboot(s, legs: list[int], silent: list[int]) -> list[int]:
     for i in legs:
         try:
             s.machine.power("reboot", i)
-        except Unanswered as e:  # STATUS flows but the reboot goes unanswered: it waits on a silent drive (no motor power); a link
+        except (
+            Unanswered
+        ) as e:  # STATUS flows but the reboot goes unanswered: it waits on a silent drive (no motor power); a link
             # that dropped under it stays a LinkError (the board's silence, no_answer)
             raise NotReady(
-                f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)", silent
+                f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)",
+                silent,
             ) from e
     return legs
 
@@ -136,7 +145,9 @@ def _drives_off(s, off_wait: float) -> None:
         if _settled_off(s.machine, s.clock, off_wait):
             return
         if attempt == 1:
-            raise LinkError(f"reprobe: the drives did not go off within {off_wait:g} s ({list(s.machine.status().drives)}; {s.machine.status().fault})")
+            raise LinkError(
+                f"reprobe: the drives did not go off within {off_wait:g} s ({list(s.machine.status().drives)}; {s.machine.status().fault})"
+            )
         s.log.add("reprobe_stop", drives=list(s.machine.status().drives), fault=s.machine.status().fault)
         _stop_if_on(s.machine)
         s.clock.sleep(0.3)  # (F7 brakes to rest in ~0.1 s: servo42d-model id3 §2)
@@ -157,7 +168,9 @@ def _release(machine) -> None:
     try:
         machine.power("release")
     except ValueError as e:
-        if "not while off" not in str(e):  # (the G474's word for: nothing to release; the caller judges the drives it reads)
+        if "not while off" not in str(
+            e
+        ):  # (the G474's word for: nothing to release; the caller judges the drives it reads)
             raise
 
 
@@ -195,7 +208,12 @@ def await_turns(s) -> bool:
     s.turns = realturn.Turns()
     if s.keeper is not None:
         s.keeper.paused = True
-    s.waiting = Waiting(_silent(st), f"the G474 names legs {ambiguous} ambiguous: their drives came back over a moved shaft", None, st.back is not None)
+    s.waiting = Waiting(
+        _silent(st),
+        f"the G474 names legs {ambiguous} ambiguous: their drives came back over a moved shaft",
+        None,
+        st.back is not None,
+    )
     s.log.add("waiting_for_turns", legs=ambiguous, why=s.waiting.why)
     return True
 
@@ -216,9 +234,13 @@ def power_step(s) -> bool:
     st = s.machine.status()
     with s.runner.lock:
         why = missing(st, s.host.enc, s.machine.lost)
-    realturn.settle(s, s.turns, st)  # the legs that read again: checked against the camera's whole turn (host/served/realturn.py)
+    realturn.settle(
+        s, s.turns, st
+    )  # the legs that read again: checked against the camera's whole turn (host/served/realturn.py)
     refusals = realturn.said(s, s.turns, st)  # (said once per distinct reason, not per look)
-    if why or s.turns.bad or s.turns.unconfirmed:  # a read the camera disagrees with, or one it has not confirmed, is no drive (host/served/realturn.py settle)
+    if (
+        why or s.turns.bad or s.turns.unconfirmed
+    ):  # a read the camera disagrees with, or one it has not confirmed, is no drive (host/served/realturn.py settle)
         s.waiting = Waiting(w.legs, "; ".join(why + refusals), w.finish, st.back is not None)
         return False
     if (
@@ -227,9 +249,13 @@ def power_step(s) -> bool:
         s.machine.power(
             "stop"
         )  # #276; a trip or a boot failure stays a fault). Brake and hold is never the wrong thing to ask. Enable, Release and Clear follow from stopped.
-    realturn.seed_recovered(s, s.turns)  # a whole turn the host recovered and verified against the camera: the keeper's reference is the reads now
+    realturn.seed_recovered(
+        s, s.turns
+    )  # a whole turn the host recovered and verified against the camera: the keeper's reference is the reads now
     s.turns = realturn.Turns()
-    if s.keeper is not None:  # (before Enable may be asked: a G474 that lost its turns while the drives were off is held here)
+    if (
+        s.keeper is not None
+    ):  # (before Enable may be asked: a G474 that lost its turns while the drives were off is held here)
         if w.finish is None:
             s.keeper.check()
             s.keeper.paused = False
@@ -237,5 +263,10 @@ def power_step(s) -> bool:
             s.start_keeper(*w.finish)
     s.waiting = None
     s.log.add("drives_ready", legs=w.legs)
-    jsonlog.event(_log, logging.INFO, "drives_ready", f"the motor power is back: every leg reads, the machine is drivable (it was waiting on legs {w.legs})")
+    jsonlog.event(
+        _log,
+        logging.INFO,
+        "drives_ready",
+        f"the motor power is back: every leg reads, the machine is drivable (it was waiting on legs {w.legs})",
+    )
     return True

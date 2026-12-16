@@ -21,7 +21,9 @@ def env(tmp: Path, **extra: str) -> dict:
 
 
 def lane(tmp: Path, *args: str, cwd: Path = ROOT, **extra: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["sh", str(LANE), *args], env=env(tmp, **extra), cwd=cwd, capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        ["sh", str(LANE), *args], env=env(tmp, **extra), cwd=cwd, capture_output=True, text=True, timeout=60
+    )
 
 
 def handed(tmp: Path) -> str:
@@ -77,7 +79,18 @@ def test_a_lane_inside_a_job_runs_no_more_processes_than_the_job_has_cores(tmp_p
     """#877, 12-13: a job granted 2 cores built with 4 workers (build_cmd's `lane.sh 4`), and REAL balance trials beside it overran.
     Both pool sizings read what the lane hands down."""
     sizes = "from core import procpool; from space import cores; print(procpool.size(8), cores.workers())"
-    r = lane(tmp_path, "-m", "0.5", "4", sys.executable, "-c", sizes, SP2_LANE_HELD="8", SP2_WORKERS="2", PYTHONPATH=str(ROOT))
+    r = lane(
+        tmp_path,
+        "-m",
+        "0.5",
+        "4",
+        sys.executable,
+        "-c",
+        sizes,
+        SP2_LANE_HELD="8",
+        SP2_WORKERS="2",
+        PYTHONPATH=str(ROOT),
+    )
     assert r.returncode == 0 and r.stdout.split() == ["2", "2"], (r.stdout, r.stderr)
 
 
@@ -108,7 +121,10 @@ def test_room_is_one_line_from_jobdesk_and_starts_nothing(tmp_path, fit, line):
     assert jobdesk_calls(tmp_path) == ["fit -c 2 -m 1"]
 
 
-@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["-m"], ["-m", "1"], ["-m", "x", "1", "true"], ["1", "-m", "1", "true"]])
+@pytest.mark.parametrize(
+    "args",
+    [[], ["0", "true"], ["x", "true"], ["2"], ["-m"], ["-m", "1"], ["-m", "x", "1", "true"], ["1", "-m", "1", "true"]],
+)
 def test_usage(tmp_path, args):
     r = lane(tmp_path, *args, SP2_LANE_GB="1")
     assert r.returncode == 2, r.stderr

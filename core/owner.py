@@ -19,7 +19,9 @@ class Note(_owner.Note):
     """hwc's Note bound to this repo: its note lives in `<state>/run/` (paths.run_dir, read at each use) and records this checkout's HEAD."""
 
     def __init__(self, name: str, thing: str):
-        super().__init__(name, thing, run_dir=paths.run_dir, repo_root=paths.ROOT)  # thing: how a refusal names the device ("the serial port")
+        super().__init__(
+            name, thing, run_dir=paths.run_dir, repo_root=paths.ROOT
+        )  # thing: how a refusal names the device ("the serial port")
 
 
 SERIAL = Note("serial", "the serial port is")

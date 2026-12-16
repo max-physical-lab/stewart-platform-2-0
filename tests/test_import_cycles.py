@@ -59,7 +59,9 @@ def _import_facts(rel: str, tree: ast.Module) -> dict[str, Any]:
     """One module's imports as dotted names (before they are resolved against the repo's modules) and its run-time import calls whose target
     is not a literal: a pure function of its text and path (tests/scanfacts.py caches it by content)."""
     parts = rel.removesuffix(".py").split("/")
-    pkg = parts[:-1]  # (the package a relative import resolves against: a module's own, a package's own for its __init__)
+    pkg = parts[
+        :-1
+    ]  # (the package a relative import resolves against: a module's own, a package's own for its __init__)
     targets: list[str] = []
     for node in _runtime_nodes(tree):
         if isinstance(node, ast.Import):
@@ -118,7 +120,10 @@ def _is_import_call(node: ast.AST) -> bool:
         return False
     f = node.func
     return (isinstance(f, ast.Name) and f.id in {"import_module", "__import__"}) or (
-        isinstance(f, ast.Attribute) and f.attr == "import_module" and isinstance(f.value, ast.Name) and f.value.id == "importlib"
+        isinstance(f, ast.Attribute)
+        and f.attr == "import_module"
+        and isinstance(f.value, ast.Name)
+        and f.value.id == "importlib"
     )
 
 
@@ -194,7 +199,9 @@ def test_no_import_cycle_beyond_the_measured_ones():
     assert not new, (
         f"new import cycle(s) among first-party modules (function-level imports count): break them at their owner, or list each with its reason in tests/test_import_cycles.py CYCLES: {new}"
     )
-    assert not gone, f"a listed cycle is broken: remove it from CYCLES in tests/test_import_cycles.py (the list only shrinks): {gone}"
+    assert not gone, (
+        f"a listed cycle is broken: remove it from CYCLES in tests/test_import_cycles.py (the list only shrinks): {gone}"
+    )
 
 
 def test_dynamic_imports_are_listed():
@@ -203,4 +210,6 @@ def test_dynamic_imports_are_listed():
     found = dynamic_imports()
     new = {f: n for f, n in found.items() if DYNAMIC_IMPORTS.get(f) != n}
     gone = {f: n for f, n in DYNAMIC_IMPORTS.items() if found.get(f) != n}
-    assert not new and not gone, f"run-time import sites changed (list them in DYNAMIC_IMPORTS with the reason, or remove them): new {new}, gone {gone}"
+    assert not new and not gone, (
+        f"run-time import sites changed (list them in DYNAMIC_IMPORTS with the reason, or remove them): new {new}, gone {gone}"
+    )

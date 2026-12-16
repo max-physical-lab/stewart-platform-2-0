@@ -35,8 +35,13 @@ def test_a_run_is_f_of_the_saved_routine_alone_and_its_params_carry_no_table():
     assert got.id == rid != r.id and got.routine.n == r.n and got.stamp == st
     assert np.array_equal(got.routine.samples, r.samples)  # (the table as it was saved: nothing scales it)
     assert got.params == {"routine": "wobble", "id": rid, "n": 101, "dt_us": 10_000}
-    assert "name" not in got.params  # (s.log.add("script", name=name, **params): a `name` key is a TypeError after the drive)
-    assert got.meta == {"routine": {"name": "wobble", "id": rid}, "recipe": {"gen": "sweep"}}  # (the recipe labels the score only: not in params, not run)
+    assert (
+        "name" not in got.params
+    )  # (s.log.add("script", name=name, **params): a `name` key is a TypeError after the drive)
+    assert got.meta == {
+        "routine": {"name": "wobble", "id": rid},
+        "recipe": {"gen": "sweep"},
+    }  # (the recipe labels the score only: not in params, not run)
 
 
 def test_a_routine_saved_before_routines_carried_their_conditions_loads_without_a_stamp_and_is_never_run():
@@ -95,8 +100,13 @@ def test_the_longest_run_is_what_the_recording_holds():
     """ROUTINE_MAX_S from the one derivation (realrecord.tap_limit_s) over the same budget the session recording's limit is held to."""
     from host.base.rate import HOST_HZ
 
-    assert routinerun.ROUTINE_MAX_S * HOST_HZ * realrecord.TICK_BYTES + realrecord.EVENTS_MAX * realrecord.EVENT_BYTES <= realrecord.TAP_BUDGET
-    assert (routinerun.ROUTINE_MAX_S + 1) * HOST_HZ * realrecord.TICK_BYTES + realrecord.EVENTS_MAX * realrecord.EVENT_BYTES > realrecord.TAP_BUDGET
+    assert (
+        routinerun.ROUTINE_MAX_S * HOST_HZ * realrecord.TICK_BYTES + realrecord.EVENTS_MAX * realrecord.EVENT_BYTES
+        <= realrecord.TAP_BUDGET
+    )
+    assert (
+        routinerun.ROUTINE_MAX_S + 1
+    ) * HOST_HZ * realrecord.TICK_BYTES + realrecord.EVENTS_MAX * realrecord.EVENT_BYTES > realrecord.TAP_BUDGET
     assert realrecord.tap_limit_s(150e6, 800.0, 1000.0) == pytest.approx(187.5)
 
 
@@ -118,6 +128,9 @@ def test_the_crank_level_rig_refuses_a_routine_instead_of_playing_something_else
     from host.cranklevel import rigverbs
     from host.cranklevel.rigverbs import Refused
 
-    for args in ({"name": "routine", "routine": "wobble"}, {"name": "arrive", "routine": "wobble"}):  # (never `arrive` under a routine's name)
+    for args in (
+        {"name": "routine", "routine": "wobble"},
+        {"name": "arrive", "routine": "wobble"},
+    ):  # (never `arrive` under a routine's name)
         with pytest.raises(Refused, match="platform rig"):
             rigverbs.script(None, args, 0)  # type: ignore[arg-type]  # (refused before the engine is touched)

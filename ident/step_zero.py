@@ -38,7 +38,12 @@ def analyse_zero(ctx: Ctx) -> Outcome:
     if len(e_deg) != N_STILLS:
         return o
     spread = float(np.abs(e_deg[0] - e_deg[1]).max())
-    o.under("two stills agree, worst leg (deg)", spread, AGREE_DEG, note="above: the plate or the board moved between them; take them again")
+    o.under(
+        "two stills agree, worst leg (deg)",
+        spread,
+        AGREE_DEG,
+        note="above: the plate or the board moved between them; take them again",
+    )
     if spread > AGREE_DEG:
         return o
     cal = cal_of(e_deg)
@@ -57,7 +62,19 @@ def analyse_zero(ctx: Ctx) -> Outcome:
     )
     worst = float(np.degrees(np.abs(z)).max())
     o.check("zero error plausible (largest, deg)", worst, "<= 3.4 (2 sigma of the prior)", worst <= 3.4, warn=True)
-    o.values = {**c, "zero_deg": np.degrees(z).tolist(), "sd_deg": sd.tolist(), "stills": N_STILLS, "spread_deg": spread}
-    o.sections = {"zero": z.tolist(), "zero_cov": cov.tolist(), "vision_zero": {"stills": N_STILLS, "spread_deg": spread, **c}}
-    o.next = ["Next: servo. Dry runs first (scale 0.25, then 0.5), check the peak motor speed; plate level, hand on the supply, 0x9D at 129 deg."]
+    o.values = {
+        **c,
+        "zero_deg": np.degrees(z).tolist(),
+        "sd_deg": sd.tolist(),
+        "stills": N_STILLS,
+        "spread_deg": spread,
+    }
+    o.sections = {
+        "zero": z.tolist(),
+        "zero_cov": cov.tolist(),
+        "vision_zero": {"stills": N_STILLS, "spread_deg": spread, **c},
+    }
+    o.next = [
+        "Next: servo. Dry runs first (scale 0.25, then 0.5), check the peak motor speed; plate level, hand on the supply, 0x9D at 129 deg."
+    ]
     return o

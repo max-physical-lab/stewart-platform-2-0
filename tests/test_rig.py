@@ -180,7 +180,10 @@ def flushed_hub(parts, catalog, built_parts):
     hub = replace(built_parts["crank/hub"], solid=_translated(built_parts["crank/hub"].solid, -a_k * at))  # flush
     c = hub.solid.center()
     names = {pid: x["name"] for pid, x in catalog["parts"].items()}
-    k = min(range(6), key=lambda i: (next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub").solid.center() - c).length)
+    k = min(
+        range(6),
+        key=lambda i: (next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub").solid.center() - c).length,
+    )
     a_pt, a_dir = (np.asarray(v, float) for v in catalog["legs"][k]["A"])
     return hub, a_pt, a_dir
 
@@ -303,7 +306,14 @@ def test_each_leg_names_its_can_address_and_the_bus_the_host_splits(rig):
     ids = [leg["motor_id"] for leg in rig["legs"]]
     assert ids == list(range(1, len(rig["legs"]) + 1))
     assert [sum(i in s for s in spans) for i in ids] == [1] * len(ids)  # each ID on exactly one bus
-    assert [next(b for b, s in enumerate(spans) if i in s) for i in ids] == [0, 0, 0, 1, 1, 1]  # FDCAN2: legs 0-2; FDCAN1: legs 3-5
+    assert [next(b for b, s in enumerate(spans) if i in s) for i in ids] == [
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+    ]  # FDCAN2: legs 0-2; FDCAN1: legs 3-5
 
 
 def test_flat_slab_optics():

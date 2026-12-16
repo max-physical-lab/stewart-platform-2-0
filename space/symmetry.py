@@ -66,10 +66,14 @@ def symmetries(rig: dict, log=print) -> list[Symmetry]:
                 # by direction first (the CAD's six are 30° apart): the lines all lie in one
                 # plane and cross, so by distance alone a leg 2 mm off reads 1.5 mm off another
                 j = min(
-                    range(len(axes)), key=lambda n: (False, off[n][0]) if off[n][1] <= AXIS_TOL[1] else (True, off[n][1])
+                    range(len(axes)),
+                    key=lambda n: (False, off[n][0]) if off[n][1] <= AXIS_TOL[1] else (True, off[n][1]),
                 )  # none along it: the least turned
                 if off[j][1] > AXIS_TOL[1]:
-                    why = why or f"leg {len(leg)}'s crank axis turns {np.degrees(np.arccos(1 - off[j][1])):.1f}° off any leg's"
+                    why = (
+                        why
+                        or f"leg {len(leg)}'s crank axis turns {np.degrees(np.arccos(1 - off[j][1])):.1f}° off any leg's"
+                    )
                 elif off[j][0] > AXIS_TOL[0]:
                     why = why or f"leg {len(leg)}'s crank axis lands {off[j][0]:.2f} mm off leg {j}'s"
                 leg.append(j)

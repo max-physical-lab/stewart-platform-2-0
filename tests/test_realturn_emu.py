@@ -21,7 +21,22 @@ from host.safety.turnres import AGREE
 from host.served import realreprobe
 from host.served.realpowerup import FAST_PERIOD, Powerup
 from host.served.realturn import waiting_view
-from tests.realturn_box import GAP, LEG, LOOKS, MOVE, SEED, SETTLE, PlantCamera, Rig, boot_machine, look_once, move_plate, power_back, power_gap, recover_turn
+from tests.realturn_box import (
+    GAP,
+    LEG,
+    LOOKS,
+    MOVE,
+    SEED,
+    SETTLE,
+    PlantCamera,
+    Rig,
+    boot_machine,
+    look_once,
+    move_plate,
+    power_back,
+    power_gap,
+    recover_turn,
+)
 
 
 def test_an_unpowered_plate_holds_through_a_power_gap_and_a_moved_one_is_placed_where_it_is_asked(tmp_path):
@@ -46,16 +61,22 @@ def test_a_plate_moved_on_one_leg_during_the_power_gap_recovers_its_whole_turn_w
     rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED))
     before = power_gap(m, {LEG: MOVE})
     moved = float(m.truth()[LEG] - before[LEG])
-    assert abs(moved) > 0.25 * TURN, f"the plate moved {moved / TURN:.3f} turn: not past the G474's window, so no ambiguity to recover"
+    assert abs(moved) > 0.25 * TURN, (
+        f"the plate moved {moved / TURN:.3f} turn: not past the G474's window, so no ambiguity to recover"
+    )
     t_on = power_back(rig)
     looks = recover_turn(rig)
     latency = rig.m.plant.t - t_on
     print(f"power on to drivable: {latency:.2f} plant s, {looks + 1} looks")
     named = [cfg for cfg in rig.configs if LEG in cfg]
     assert named, "the host sent no q_ref for the leg the G474 refused"
-    assert abs(named[0][LEG] - m.truth()[LEG]) <= AGREE  # the q_ref is the camera's crank: the plant's moved value, within the margin
+    assert (
+        abs(named[0][LEG] - m.truth()[LEG]) <= AGREE
+    )  # the q_ref is the camera's crank: the plant's moved value, within the margin
     assert LEG in rig.reboots, "the leg was not rebooted after its q_ref"
-    assert rig.kinds("turn_seeded") == 1 and rig.started, "the keeper's reference was not re-seeded from the verified reads"
+    assert rig.kinds("turn_seeded") == 1 and rig.started, (
+        "the keeper's reference was not re-seeded from the verified reads"
+    )
     assert all(np.isfinite(m.status().q)), "not every leg reads when the session is ready"
     assert latency < 10.0, f"power on to drivable took {latency:.2f} plant s"
 
@@ -127,7 +148,9 @@ def test_a_leg_a_whole_turn_off_beside_a_named_one_is_not_trusted(tmp_path):
     for _ in range(3 * LOOKS):
         look()
     assert rig.s.waiting is not None, "the session became drivable with a leg a whole turn off"
-    assert abs(float(m.status().q[other] - m.truth()[other])) > 0.5 * TURN, "the G474 did not take the leg on the wrong turn: nothing tested"
+    assert abs(float(m.status().q[other] - m.truth()[other])) > 0.5 * TURN, (
+        "the G474 did not take the leg on the wrong turn: nothing tested"
+    )
     assert other in rig.s.turns.bad, (rig.s.turns.bad, rig.s.turns.unconfirmed)
     assert waiting_view(rig.s)["next"] == ["cal vision-apply"]  # pyright: ignore[reportOptionalSubscript] — the wait is asserted above
 

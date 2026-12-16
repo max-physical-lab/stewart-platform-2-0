@@ -79,7 +79,9 @@ def test_certified_poses_reach_the_stream_in_order_and_a_target_goes_to_the_wall
     live.session.host.mode = mode
     w.anchor(mode, np.zeros(6))
     w.stream([1, 0, 0, 0, 0, 0])
-    assert [list(x) for x in sf.sent] == [[1, 0, 0, 0, 0, 0]] and mode.got == []  # nothing followed before the wall answers
+    assert [list(x) for x in sf.sent] == [
+        [1, 0, 0, 0, 0, 0]
+    ] and mode.got == []  # nothing followed before the wall answers
     sf.chain.extend([np.array([0.5, 0, 0, 0, 0, 0]), np.array([1.0, 0, 0, 0, 0, 0])])
     _tick(w)
     assert mode.got == [[0.5, 0, 0, 0, 0, 0], [1.0, 0, 0, 0, 0, 0]]
@@ -142,10 +144,15 @@ def test_the_wall_thread_runs_under_the_sessions_guard_and_its_death_ends_the_se
 
     live, _ = _live(Raising())
     died: list[str] = []
-    live.end = SimpleNamespace(guarded=lambda fn, name: guarded(fn, lambda e: died.append(f"the {name} thread died: {type(e).__name__}: {e}")))
+    live.end = SimpleNamespace(
+        guarded=lambda fn, name: guarded(fn, lambda e: died.append(f"the {name} thread died: {type(e).__name__}: {e}"))
+    )
     w = RealWall(live)
     try:
-        threading.excepthook, hook = (lambda args: None), threading.excepthook  # (the re-raised traceback is the guard's design: not printed here)
+        threading.excepthook, hook = (
+            (lambda args: None),
+            threading.excepthook,
+        )  # (the re-raised traceback is the guard's design: not printed here)
         w.start()
         for t in [t for t in threading.enumerate() if t.name == "real-wall"]:  # (by name: the thread is the wall's own)
             t.join(3.0)

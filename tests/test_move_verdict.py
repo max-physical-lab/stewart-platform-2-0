@@ -22,7 +22,9 @@ def test_a_move_that_ends_on_stale_reads_is_not_done_and_is_not_parked_by_itself
 
             assert go(low)["outcome"] == "done" and a.frame(fresh=True)["host"]["moved"]["outcome"] == "done"
             assert live.idle.pinned is None
-            monkeypatch.setattr(realmove, "READ_FRESH", -1.0, raising=False)  # (every read is past the limit; the client's own rule still says done)
+            monkeypatch.setattr(
+                realmove, "READ_FRESH", -1.0, raising=False
+            )  # (every read is past the limit; the client's own rule still says done)
             assert go(home)["outcome"] == "stale"
             a.wait_for(lambda f: "ended stale" in (f["host"]["park"] or {}).get("why_not", ""), 10.0)
             assert live.idle.pinned.startswith("the last move ended stale")

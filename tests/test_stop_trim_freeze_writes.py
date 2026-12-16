@@ -59,7 +59,9 @@ def test_a_stop_admitted_during_an_increments_write_is_admitted_at_once_and_the_
     live = live_stub(session=session_stub(host=host, calib=SimpleNamespace(rev=None)), vision=None)
     live.stops = stops_for(live)
     caltrim.trim(live, 0, 2.0, epoch=live.stops.epoch)
-    assert seen["admitted_during_write"] is True, "a Stop waited for the increment's write: the admission lock was held over the write"
+    assert seen["admitted_during_write"] is True, (
+        "a Stop waited for the increment's write: the admission lock was held over the write"
+    )
     assert host.cal is not None, "the increment was not kept although it was linearized before the Stop's hold"
     assert done.wait(5), "the Stop was never admitted"
 
@@ -81,7 +83,9 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
     live = real_live(session, lambda msg: None)
     live.policy = verbs.policy_for("real")
     live.vision = None
-    live.stops.queue = StopQueue(run=lambda msg: None, answer=lambda p, m, why: None, start=lambda fn: None)  # (the Stop's call is not the test's)
+    live.stops.queue = StopQueue(
+        run=lambda msg: None, answer=lambda p, m, why: None, start=lambda fn: None
+    )  # (the Stop's call is not the test's)
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     runner_lock.acquire()  # a drive's install (or a zero) holds the runner's lock
     try:
@@ -89,7 +93,9 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
         t.start()
         t.join(30)  # the runner's lock stays held until finally: a Stop that waited for it would still be alive here
         assert not t.is_alive(), "the Stop's admission waited for the runner's lock"
-        assert host.trim_frozen is True and live.stops.epoch == 1, "the Stop was not admitted and frozen while the runner's lock was held"
+        assert host.trim_frozen is True and live.stops.epoch == 1, (
+            "the Stop was not admitted and frozen while the runner's lock was held"
+        )
     finally:
         runner_lock.release()
 
@@ -101,7 +107,14 @@ def _real(h, *, ready=None):
     def unready():
         raise RuntimeError("probe: not ready")
 
-    s = session_stub(host=h, mode="idle", require_on=lambda *a, **k: None, ready=ready or unready, machine=None, close=lambda stop=False: None)
+    s = session_stub(
+        host=h,
+        mode="idle",
+        require_on=lambda *a, **k: None,
+        ready=ready or unready,
+        machine=None,
+        close=lambda stop=False: None,
+    )
     live = real_live(s, lambda msg: None)
     live.vision = None
     live.lease = _Lease()  # (a lease is a weak key: leasing.py)
@@ -123,7 +136,9 @@ def test_a_hold_that_is_not_a_stop_leaves_the_freeze_as_it_is(rig_json):
     live.hold("page #1 no longer leads (the lease is None)")  # the watchdog's, no Stop
     assert h.trim_frozen is False, "a watchdog hold froze an unfrozen trim (only a Stop may)"
     run(h, 200, Hold(h.setpoint.copy()))
-    assert h.trim is not None and np.abs(h.trim).max() > 0, "a held machine's trim does not repair after a non-Stop hold"
+    assert h.trim is not None and np.abs(h.trim).max() > 0, (
+        "a held machine's trim does not repair after a non-Stop hold"
+    )
 
     h.trim_frozen = True  # a Stop's freeze, then a watchdog hold
     live.hold("the watchdog again")
@@ -193,12 +208,16 @@ def test_the_script_stop_and_the_platform_power_stop_each_freeze_the_trim(rig_js
 
     h, _ = drive_host(rig_json, 0.05)
     live = _real(h)
-    cast(Any, h).mode = SimpleNamespace(label="script")  # a mode that moves the host (anything but a Hold): the Stop holds it
+    cast(Any, h).mode = SimpleNamespace(
+        label="script"
+    )  # a mode that moves the host (anything but a Hold): the Stop holds it
     realscripts.stop(live)
     assert h.trim_frozen is True, "stopScript's hold did not freeze the trim"
 
     h.trim_frozen = False
-    live.session.drive_power = lambda action, leg=None: None  # the platform rig's power action (its G474 answer is not the test's)
+    live.session.drive_power = lambda action, leg=None: (
+        None
+    )  # the platform rig's power action (its G474 answer is not the test's)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
     powerverb.power(live, {"type": "power", "action": "release"})
     assert h.trim_frozen is False, "a release (not a Stop) froze the trim"
@@ -223,7 +242,9 @@ def test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero(rig_json, monkeyp
 
     monkeypatch.setattr(h.ik, "forward", no_pose)
     after = tick_run(h, 30, Hold(h.setpoint.copy()))
-    jump = np.abs(np.array(after) - before[-1]).max()  # (the whole series: the drop moved the machine one tick later, not at once)
+    jump = np.abs(
+        np.array(after) - before[-1]
+    ).max()  # (the whole series: the drop moved the machine one tick later, not at once)
     assert jump < 1e-9, f"a frozen trim dropped at a no-pose tick moved the held machine by {jump:.4f} rad"
     assert h.trim is not None, "a frozen trim was cleared"
     assert h.trim_frozen is True
@@ -253,7 +274,9 @@ def test_a_drive_admitted_before_a_stop_that_has_finished_does_not_thaw_the_free
     h = SimpleNamespace(trim_frozen=False, t=0.0, setpoint=np.zeros(6), trim=None, cal=None)
     live = make_live(cast(Any, h))
     e0 = live.stops.epoch
-    live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # admitted: freezes, bumps the epoch, takes a token
+    live.stops.admit(
+        "stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset()
+    )  # admitted: freezes, bumps the epoch, takes a token
     live.stops.give_token()  # applied: no token pending
     assert live.stops.tokens == 0 and live.stops.epoch == e0 + 1 and h.trim_frozen is True
     live.stops.thaw_if_no_stop(e0)
@@ -272,7 +295,14 @@ def test_a_frozen_trim_of_a_driven_machine_stays_when_its_pose_is_lost():
         h.lost, h.trim, h.trim_v, h.trim_t = lost, held.copy(), None, None
         h.trim_target = lambda: want.copy()
         h.retrim(1.0)
-        assert h.trim is not None and np.allclose(h.trim, held), f"lost={lost!r}: the frozen trim moved to {np.degrees(h.trim)}"
-    h.power, h.lost, h.trim, h.trim_t = "off", None, held.copy(), None  # the control (#563): nothing driven, the frozen trim follows the zero
+        assert h.trim is not None and np.allclose(h.trim, held), (
+            f"lost={lost!r}: the frozen trim moved to {np.degrees(h.trim)}"
+        )
+    h.power, h.lost, h.trim, h.trim_t = (
+        "off",
+        None,
+        held.copy(),
+        None,
+    )  # the control (#563): nothing driven, the frozen trim follows the zero
     h.retrim(2.0)
     assert h.trim is not None and np.allclose(h.trim, want)

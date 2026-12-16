@@ -63,7 +63,9 @@ class StreamBudget:
         # 0.5 is the share held back for chatter: chosen, not measured (the chatter torque actually taken is unmeasured).
         self.W = min(B.w_max, 0.5 * B.a_max / B.chatter, np.sqrt(0.5 * B.p_max / (B.ratio * B.chatter)))
         self.C = B.chatter * self.W
-        self.a_crank = B.a_crank  # the transmission's cap: the stream's crank acceleration too, not only the drives' room
+        self.a_crank = (
+            B.a_crank
+        )  # the transmission's cap: the stream's crank acceleration too, not only the drives' room
         self.half = 0.5 * min(B.a_max, B.p_max / (B.ratio * self.W))
         if ACC != 0:
             raise ValueError("stream budget: catch_up models F5 acc = 0 (the drive's FF idle)")

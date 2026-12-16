@@ -34,7 +34,9 @@ CACHE = Path(os.environ.get("SP2_DECOMP_CACHE", Path.home() / ".cache" / "sp2-de
 
 
 def _key(pts: np.ndarray, faces: np.ndarray, max_pieces: int) -> str:
-    h = hashlib.sha256(json.dumps({"coacd": version("coacd"), "max_pieces": max_pieces, **PARAMS}, sort_keys=True).encode())
+    h = hashlib.sha256(
+        json.dumps({"coacd": version("coacd"), "max_pieces": max_pieces, **PARAMS}, sort_keys=True).encode()
+    )
     h.update(np.ascontiguousarray(pts, float).tobytes())
     h.update(np.ascontiguousarray(faces, np.int64).tobytes())
     return h.hexdigest()[:32]
@@ -43,7 +45,12 @@ def _key(pts: np.ndarray, faces: np.ndarray, max_pieces: int) -> str:
 def _run(job) -> list[np.ndarray]:
     """One decomposition (a pool worker: top level, picklable)."""
     pts, faces, max_pieces = job
-    parts = coacd.run_coacd(coacd.Mesh(np.asarray(pts, float), np.asarray(faces, int)), threshold=THRESHOLD, max_convex_hull=max_pieces, seed=SEED)
+    parts = coacd.run_coacd(
+        coacd.Mesh(np.asarray(pts, float), np.asarray(faces, int)),
+        threshold=THRESHOLD,
+        max_convex_hull=max_pieces,
+        seed=SEED,
+    )
     return [np.asarray(v, float) for v, _ in parts]
 
 

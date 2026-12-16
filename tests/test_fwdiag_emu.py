@@ -35,7 +35,9 @@ def test_usb_counts_the_packets_before_the_word_as_the_board_does():
 
 
 def test_the_history_is_the_cores_console_lines_as_the_ring_keeps_them():
-    app = AppC(0.0, reset=3)  # a watchdog reset: the core says why on its console at boot (fw_app.c: "E watchdog reset")
+    app = AppC(
+        0.0, reset=3
+    )  # a watchdog reset: the core says why on its console at boot (fw_app.c: "E watchdog reset")
     console = app.console()
     assert console == "E watchdog reset\n"
     got = parse_log(log_of(app, 0.0))

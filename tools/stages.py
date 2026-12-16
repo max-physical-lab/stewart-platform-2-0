@@ -37,7 +37,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes; core.proc: the group kill both runners share)
 
-OUT = Path(os.environ.get("SP2_STAGES_DIR") or ROOT / "design" / "out" / "stages")  # a test points it at its tmp dir (#320)
+OUT = Path(
+    os.environ.get("SP2_STAGES_DIR") or ROOT / "design" / "out" / "stages"
+)  # a test points it at its tmp dir (#320)
 STALLED_RC = 124
 LOG_RC = 74  # EX_IOERR: the job ran, its log could not be written
 DUP_RC = 17
@@ -45,7 +47,14 @@ DUP_RC = 17
 from core.proc import kill_group, leader_start
 from jobreg import _now, duplicates, jobs_table, register, same_tree  # beside this file: tools/ is not a package
 from stage_status import Status, _slug  # the status file (tools/stage_status.py)
-from stage_pump import drain, kill, pump_stream, reap_orphans, same_open_file, std_fds_valid  # the process side (tools/stage_pump.py)
+from stage_pump import (
+    drain,
+    kill,
+    pump_stream,
+    reap_orphans,
+    same_open_file,
+    std_fds_valid,
+)  # the process side (tools/stage_pump.py)
 import jobrec
 import estimate
 import estimate_history
@@ -62,7 +71,13 @@ SPACE = [  # the motion space and what is derived from it (was `npm run space`, 
 ]
 PIPELINES = {
     "space": SPACE,
-    "assets": ["npm run build", "npm run display", "npm run servo", *SPACE, "npm run delivery"],  # (was `npm run assets`)
+    "assets": [
+        "npm run build",
+        "npm run display",
+        "npm run servo",
+        *SPACE,
+        "npm run delivery",
+    ],  # (was `npm run assets`)
     "test": [
         "uv run pytest -q -rs -m '' -n auto --dist worksteal",  # (was `npm test`: pytest && node)
         "sh tools/node-test.sh --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
@@ -79,7 +94,9 @@ def tree_info(pid: int) -> tuple[float, bool]:
     """(CPU seconds used so far by `pid` and all its descendants, whether any of them is stopped: the lane's memory watchdog SIGSTOPs
     a job's tree, and a paused job is neither hung nor busy). (0, False) when it is gone."""
     try:
-        txt = subprocess.run(["ps", "-axo", "pid=,ppid=,stat=,time="], capture_output=True, text=True, timeout=10).stdout
+        txt = subprocess.run(
+            ["ps", "-axo", "pid=,ppid=,stat=,time="], capture_output=True, text=True, timeout=10
+        ).stdout
     except (OSError, subprocess.SubprocessError):
         return 0.0, False
     kids: dict[int, list[int]] = {}
@@ -117,11 +134,15 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
     t0 = time.monotonic()
     s.update(state="running", started=_now(), bytes=0, cpu_s=0.0, silent_s=0.0)
     interrupted: list[int] = []
-    log_errors: list[str] = []  # (the log's write, close and pipe errors: the job is still drained, and the stage fails)
+    log_errors: list[
+        str
+    ] = []  # (the log's write, close and pipe errors: the job is still drained, and the stage fails)
     std_fds_valid()
     fh = open(log, "wb")
     try:
-        merged = same_open_file(1, 2)  # the caller ran 2>&1 (or both are one terminal): one pipe keeps the job's own order
+        merged = same_open_file(
+            1, 2
+        )  # the caller ran 2>&1 (or both are one terminal): one pipe keeps the job's own order
         proc = subprocess.Popen(
             ["sh", "-c", s["cmd"]],
             cwd=cwd,
@@ -134,10 +155,15 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
         # leaves reap_orphans what it needs: the group, and the leader's start time (a pid is reused, the start time is not).
         s.update(pid=proc.pid, pgid=proc.pid, leader_started=leader_start(proc.pid))
         st.save()
-        counted = [0]  # bytes through the pumps: the job's output, whether or not the log took it (so a busy job is not a stalled one)
+        counted = [
+            0
+        ]  # bytes through the pumps: the job's output, whether or not the log took it (so a busy job is not a stalled one)
         lock = threading.Lock()  # (the pumps share the log and the count)
         streams = [(proc.stdout, 1)] if merged else [(proc.stdout, 1), (proc.stderr, 2)]
-        pumps = [threading.Thread(target=pump_stream, args=(src, fd, fh, counted, lock, log_errors), daemon=True) for src, fd in streams]
+        pumps = [
+            threading.Thread(target=pump_stream, args=(src, fd, fh, counted, lock, log_errors), daemon=True)
+            for src, fd in streams
+        ]
         for pump in pumps:
             pump.start()
 
@@ -164,7 +190,15 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                 silent = now - last_progress
                 s.update(bytes=size, cpu_s=round(cpu, 1), silent_s=round(silent, 1), elapsed_s=round(now - t0, 1))
                 st.save()
-                what = "writing" if grew_log else "PAUSED (SIGSTOP)" if paused else "silent, busy" if grew_cpu else "silent, idle"
+                what = (
+                    "writing"
+                    if grew_log
+                    else "PAUSED (SIGSTOP)"
+                    if paused
+                    else "silent, busy"
+                    if grew_cpu
+                    else "silent, idle"
+                )
                 say(
                     f"[{st.data['name']}] {s['n']}/{len(st.data['stages'])} {s['cmd']}  {now - t0:.0f}s  out {size}B  cpu {cpu:.0f}s  {what}  (idle {silent:.0f}s)"
                 )
@@ -174,13 +208,17 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                     proc.wait()
                     for pump in pumps:
                         pump.join(PUMP_JOIN_S)
-                    say(f"[{st.data['name']}] STALLED: {s['cmd']} wrote nothing and used no CPU for {silent:.0f}s: killed")
+                    say(
+                        f"[{st.data['name']}] STALLED: {s['cmd']} wrote nothing and used no CPU for {silent:.0f}s: killed"
+                    )
                     rc = STALLED_RC
                     break
         finally:
             for sg, h in old.items():
                 signal.signal(sg, h)
-            kill_group(proc.pid, proc)  # (this runner never leaves its stage's group behind: nor a grandchild it started)
+            kill_group(
+                proc.pid, proc
+            )  # (this runner never leaves its stage's group behind: nor a grandchild it started)
         drain(pumps, lock, log_errors, PUMP_JOIN_S)
     finally:
         try:
@@ -229,7 +267,8 @@ def run(
         same = same_tree(j, cwd, st.data) and not allow_dup
         say(
             f"[{name}] {'REFUSED' if same else 'WARNING'}: pid {j['pid']} already runs `{ident}` (commit {j.get('commit')}, since "
-            f"{time.time() - j['started']:.0f}s ago, in {j['cwd']}); status {j['status']}" + ("" if not same else "  (SP2_ALLOW_DUP=1 to run it anyway)")
+            f"{time.time() - j['started']:.0f}s ago, in {j['cwd']}); status {j['status']}"
+            + ("" if not same else "  (SP2_ALLOW_DUP=1 to run it anyway)")
         )
         if same:
             return DUP_RC
@@ -257,9 +296,22 @@ def run(
                 say(f"[{name}] not resumed: {why}")
                 return jobrec.STALE_RC
             prefix, lane = jobrec.rerun()
-            rec = jobrec.start(name, sha, cwd, out / "status.json", prefix, lane, st.data["stages"], first, rid=record_id, resume_of=resume_of)
+            rec = jobrec.start(
+                name,
+                sha,
+                cwd,
+                out / "status.json",
+                prefix,
+                lane,
+                st.data["stages"],
+                first,
+                rid=record_id,
+                resume_of=resume_of,
+            )
         rc = run_stages(st, cmds, out, first, tick, stall_min, cwd, rec=rec, carry=carry)
-    except BaseException:  # an exception ends the run for good: its record says failed, not running (else every resume relaunches it)
+    except (
+        BaseException
+    ):  # an exception ends the run for good: its record says failed, not running (else every resume relaunches it)
         jobrec.finish(rec, "failed")
         raise
     finally:
@@ -309,7 +361,9 @@ def run_stages(
         if s["state"] == "running":
             s["state"] = "done" if rc == 0 else "failed"
         if rc != 0 or s["elapsed_s"] > 60 or len(cmds) > 1:  # (a quick one-command job says nothing)
-            say(f"[{name}] {s['n']}/{len(cmds)} {s['cmd']}: {s['state']} rc={rc} in {s['elapsed_s']:.0f}s  ({s['log']})")
+            say(
+                f"[{name}] {s['n']}/{len(cmds)} {s['cmd']}: {s['state']} rc={rc} in {s['elapsed_s']:.0f}s  ({s['log']})"
+            )
         jobrec.progress(rec, st.data["stages"])
         if rc != 0:
             st.data.update(state=s["state"], failed=s["n"], ended=_now())
@@ -329,7 +383,11 @@ def show(name: str, out: Path) -> int:
     d = json.loads(p.read_text())
     print(f"{d['name']}  {d['state']}  commit {d['commit']}{'+dirty' if d['dirty'] else ''}  runner pid {d['pid']}")
     for s in d["stages"]:
-        extra = f"  out {s.get('bytes', 0)}B cpu {s.get('cpu_s', 0)}s silent {s.get('silent_s', 0)}s" if s["state"] == "running" else ""
+        extra = (
+            f"  out {s.get('bytes', 0)}B cpu {s.get('cpu_s', 0)}s silent {s.get('silent_s', 0)}s"
+            if s["state"] == "running"
+            else ""
+        )
         print(f"  {s['n']:>2} {s['state']:<11} {s.get('elapsed_s', 0):>8.0f}s  {s['cmd']}{extra}")
         if s["state"] == "running" and "started" in s:
             print(f"      {estimate.progress(s['cmd'], time.time() - s['started'])}")
@@ -346,9 +404,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("verb", choices=("run", "exec", "status", "list", "ps", "jobs", "resume"))
     ap.add_argument("name", nargs="?")
     ap.add_argument("--from", dest="first", type=int, default=1)
-    ap.add_argument("--stall", type=float, default=30.0, help="minutes without log growth and CPU before a stage is killed")
+    ap.add_argument(
+        "--stall", type=float, default=30.0, help="minutes without log growth and CPU before a stage is killed"
+    )
     ap.add_argument("--tick", type=float, default=30.0, help="seconds between heartbeats")
-    ap.add_argument("--resume-of", help="(internal) the interrupted record this run resumes: its finished stages are kept")
+    ap.add_argument(
+        "--resume-of", help="(internal) the interrupted record this run resumes: its finished stages are kept"
+    )
     ap.add_argument("--record-id", help="(internal) the record this run writes: a resume's queued one")
     ap.add_argument("--dry", action="store_true", help="resume: say what would be relaunched, change nothing")
     ap.add_argument("--json", action="store_true", help="jobs: machine-readable")
@@ -381,7 +443,18 @@ def main(argv: list[str] | None = None) -> int:
     out = OUT / a.name
     if a.verb == "status":
         return show(a.name, out)
-    return run(a.name, PIPELINES[a.name], out, a.first, a.tick, a.stall, allow_dup=allow, record=True, resume_of=a.resume_of, record_id=a.record_id)
+    return run(
+        a.name,
+        PIPELINES[a.name],
+        out,
+        a.first,
+        a.tick,
+        a.stall,
+        allow_dup=allow,
+        record=True,
+        resume_of=a.resume_of,
+        record_id=a.record_id,
+    )
 
 
 if __name__ == "__main__":

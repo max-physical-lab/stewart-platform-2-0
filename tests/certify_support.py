@@ -28,7 +28,13 @@ class FakeWorker:
     running: int | None = None  # (no child: a cancelled call's restart after GRACE sees nothing running)
 
     def __init__(self, work: dict, after=None):
-        self.work, self.after, self.ids, self.calls, self.cancelled = work, after or (lambda name, f: None), iter(range(1, 10**6)), [], []
+        self.work, self.after, self.ids, self.calls, self.cancelled = (
+            work,
+            after or (lambda name, f: None),
+            iter(range(1, 10**6)),
+            [],
+            [],
+        )
 
     def call(self, name, *args, progress=None):
         f = Call()
@@ -52,7 +58,9 @@ class FakeWorker:
 
 
 PLAN = SimpleNamespace(T=2.0, Tmin=1.0, binding="speed")
-TWIN_RIG = {"twin": "rig"}  # the session twin's rig (identified when calibrated): the way home is planned on it, not on rig JSON
+TWIN_RIG = {
+    "twin": "rig"
+}  # the session twin's rig (identified when calibrated): the way home is planned on it, not on rig JSON
 
 
 def work_of(record_frames: list, live_ref: dict):

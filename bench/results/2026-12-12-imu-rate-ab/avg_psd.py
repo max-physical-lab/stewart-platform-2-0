@@ -93,7 +93,10 @@ def main():
             cfg = IM.parse_cfg(next((x for x in a if x.startswith("ok imu accel=")), "")) or IM.Range(1, 1, 3)
             row = {"cond": name, "said": a + b + r, "counts": [n0, n1]} | analyse(lines, cfg)
             res.append(row)
-            print(json.dumps({k: row[k] for k in ("cond", "lines", "fs_hz", "gaps", "dt_ms", "accel_rms", "gyro_rms")}), flush=True)
+            print(
+                json.dumps({k: row[k] for k in ("cond", "lines", "fs_hz", "gaps", "dt_ms", "accel_rms", "gyro_rms")}),
+                flush=True,
+            )
             json.dump(res, open(outp, "w"), indent=1)
     finally:
         esp(c, "imu 0")

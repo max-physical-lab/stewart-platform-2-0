@@ -32,7 +32,16 @@ class Reads:
     _rd_of = None  # (d.qpos, d.qvel, lag) it was made from
     _ballids: tuple | None = None  # the ball's and plate's addresses (`_ball_ids`), looked up on first use
 
-    def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, mr: Macro, plate: int, center: np.ndarray, plate_top: float, ball: Ball | None):
+    def __init__(
+        self,
+        m: mujoco.MjModel,
+        d: mujoco.MjData,
+        mr: Macro,
+        plate: int,
+        center: np.ndarray,
+        plate_top: float,
+        ball: Ball | None,
+    ):
         """m, d: Plant's, shared (read only here). mr: its macro (plant/macro.py: d is `lag` s behind the clock within one).
         plate: the plate body's id. center: mm, the platform center in the plate frame's pose zero. plate_top: mm above the
         plate body origin. ball: the ball (None: no ball, ball_state raises)."""
@@ -49,7 +58,9 @@ class Reads:
         self.synced = True
 
     def __getstate__(self) -> dict:
-        return {k: v for k, v in self.__dict__.items() if k not in ("_rd", "_rd_of")}  # a pickled plant leaves its scratch reads
+        return {
+            k: v for k, v in self.__dict__.items() if k not in ("_rd", "_rd_of")
+        }  # a pickled plant leaves its scratch reads
 
     def view(self) -> mujoco.MjData:
         """An MjData whose body poses and velocities are those of the current qpos, qvel: `d` itself right
@@ -63,7 +74,12 @@ class Reads:
         r = self._rd
         if r is None:
             r = self._rd = mujoco.MjData(self.m)
-        elif (o := self._rd_of) and o[2] == lag and np.array_equal(o[1], self.d.qvel) and np.array_equal(o[0], self.d.qpos):
+        elif (
+            (o := self._rd_of)
+            and o[2] == lag
+            and np.array_equal(o[1], self.d.qvel)
+            and np.array_equal(o[0], self.d.qpos)
+        ):
             return r
         r.qpos[:], r.qvel[:] = self.d.qpos, self.d.qvel
         self._rd_of = (self.d.qpos.copy(), self.d.qvel.copy(), lag)
@@ -76,7 +92,10 @@ class Reads:
 
     def plate_frame(self) -> tuple[np.ndarray, np.ndarray]:
         """(R, origin m) of the plate body; origin = the platform center."""
-        rd, pb = self.view(), self._plate  # (by id: the same rows as by name, without the name's lookup and view object)
+        rd, pb = (
+            self.view(),
+            self._plate,
+        )  # (by id: the same rows as by name, without the name's lookup and view object)
         return rd.xmat[pb].reshape(3, 3).copy(), rd.xpos[pb].copy()
 
     def pose(self) -> np.ndarray:
@@ -114,4 +133,10 @@ class Reads:
         w_plate, v_plate = vp[:3], vp[3:] + np.array([a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0])
         # a free joint's angular velocity is in the ball's own (rotating) frame
         w_ball = rd.xmat[bb].reshape(3, 3) @ rd.qvel[da + 3 : da + 6]
-        return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate), "world": p / MM, "world_vel": v / MM}
+        return {
+            "pos": local,
+            "vel": R.T @ (v - v_plate) / MM,
+            "spin": R.T @ (w_ball - w_plate),
+            "world": p / MM,
+            "world_vel": v / MM,
+        }

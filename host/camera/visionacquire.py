@@ -35,7 +35,16 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
             got = camdfeed.detections(since, POLL_WAIT)
             for d in got["dets"][: frames - len(rows)]:
                 since = d["seq"]
-                rows.append({"t": d["mono"], "mono": d["mono"], "ids": d["ids"], "px": d["px"], "sids": d.get("sids") or [], "spx": d.get("spx") or []})
+                rows.append(
+                    {
+                        "t": d["mono"],
+                        "mono": d["mono"],
+                        "ids": d["ids"],
+                        "px": d["px"],
+                        "sids": d.get("sids") or [],
+                        "spx": d.get("spx") or [],
+                    }
+                )
                 if on_frame is not None:  # (the caller's progress: frame k of `frames`)
                     on_frame(len(rows))
         reads.feed_once()  # the last frame's exposure needs the reads after it
@@ -48,13 +57,25 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
         q, _ = reads.at([r["mono"] - tau])
         if np.isfinite(q).all():
             r["q"] = q[0].tolist()
-    found = stills(rows) or stills(rows, "stickers")  # (the board's corners when it is on, else the stickers', #1030: host/cal/geomjudge.py target)
+    found = stills(rows) or stills(
+        rows, "stickers"
+    )  # (the board's corners when it is on, else the stickers', #1030: host/cal/geomjudge.py target)
     if not found:
         paired = sum("q" in r for r in rows)
         return _missed(rows, paired, None if paired else reads.why(rows[-1]["mono"] - tau))
     s = max(found, key=lambda s: s.frames)
     ik, pk = KEYS[s.target]
-    return {"q": s.q.tolist(), "ids": [], "px": [], "sids": [], "spx": [], ik: s.ids.tolist(), pk: s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
+    return {
+        "q": s.q.tolist(),
+        "ids": [],
+        "px": [],
+        "sids": [],
+        "spx": [],
+        ik: s.ids.tolist(),
+        pk: s.px.tolist(),
+        "mono": float(s.t[1]),
+        "frames": s.frames,
+    }
 
 
 def _missed(rows: list[dict], paired: int, reads_why: str | None = None) -> dict:

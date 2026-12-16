@@ -13,7 +13,15 @@ NAME, VERSION = "wave", 1
 DOC = "A golden-ratio sum of sines per axis, seeded phases, faded in and out"
 PHI = (1 + 5**0.5) / 2
 SCHEMA = (
-    Param("amp", "vec6", [5.0] * 6, "mm, deg", 0.0, 100.0, "each axis's peak (x y z mm, roll pitch yaw deg); one number is every axis"),
+    Param(
+        "amp",
+        "vec6",
+        [5.0] * 6,
+        "mm, deg",
+        0.0,
+        100.0,
+        "each axis's peak (x y z mm, roll pitch yaw deg); one number is every axis",
+    ),
     Param("hz", "num", 0.3, "Hz", 0.001, 20.0, "the lowest line; the others are hz·φⁱ"),
     Param("secs", "num", 20.0, "s", 1.0, 600.0, "length"),
     Param("mix", "int", 3, "", 1, 6, "how many lines per axis"),

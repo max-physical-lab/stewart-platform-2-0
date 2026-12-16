@@ -27,7 +27,9 @@ def _go(f) -> threading.Thread:
     return t
 
 
-def test_after_install_threads_and_pool_workers_are_interactive_a_low_one_keeps_its_class_and_a_running_one_is_named(caplog):
+def test_after_install_threads_and_pool_workers_are_interactive_a_low_one_keeps_its_class_and_a_running_one_is_named(
+    caplog,
+):
     got, stop = {}, threading.Event()
     early = threading.Thread(target=stop.wait, name="before-the-hook")
     early.start()

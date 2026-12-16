@@ -33,7 +33,12 @@ def test_where_is_read_from_the_disks_and_resolve_opens_the_copy_that_is_there(t
     _put(offload, "tapes/b.tape.mcap", b"b")
     _put(offload, "tapes/c.tape.mcap", b"c")  # retention moved it
     (state / "RETAINED.sha256").write_text(f"{_sha(b'c')}  tapes/c.tape.mcap\n")
-    want = {"tapes/a.tape.mcap": "local", "tapes/b.tape.mcap": "both", "tapes/c.tape.mcap": "offload", "tapes/none.tape.mcap": "missing"}
+    want = {
+        "tapes/a.tape.mcap": "local",
+        "tapes/b.tape.mcap": "both",
+        "tapes/c.tape.mcap": "offload",
+        "tapes/none.tape.mcap": "missing",
+    }
     assert {rel: storage.locate(rel, state, offload).where for rel in want} == want
     assert storage.resolve("tapes/c.tape.mcap", state, offload) == offload / "tapes/c.tape.mcap"
     assert storage.resolve("tapes/b.tape.mcap", state, offload) == state / "tapes/b.tape.mcap"  # the local file first
@@ -46,7 +51,9 @@ def test_a_moved_record_with_the_drive_unmounted_says_so_and_names_its_hash(tmp_
     state = tmp_path / "state"
     state.mkdir()
     (state / "links").mkdir()
-    (state / "links" / "ARCHIVED.sha256").write_text(f"{_sha(b'r')}  links/link-1.jsonl.raw.0\n")  # the older ledger name
+    (state / "links" / "ARCHIVED.sha256").write_text(
+        f"{_sha(b'r')}  links/link-1.jsonl.raw.0\n"
+    )  # the older ledger name
     assert storage.locate("links/link-1.jsonl.raw.0", state, tmp_path / "gone").where == "offline"
     with pytest.raises(FileNotFoundError, match=f"not mounted.*{_sha(b'r')}|{_sha(b'r')}.*not mounted"):
         storage.resolve("links/link-1.jsonl.raw.0", state, tmp_path / "gone")
@@ -69,7 +76,14 @@ def test_the_catalog_says_where_each_record_is_and_finds_it_on_the_drive_once_it
     for root, name in ((state, "here-1"), (state, "both-1"), (offload, "both-1"), (offload, "moved-1")):
         folder = root / "tapes"
         folder.mkdir(parents=True, exist_ok=True)
-        head = {"kind": "header", "schema": tape.SCHEMA, "git": "abc", "fw": 7, "machine": "emu", "meta": {"mode": "balance"}}
+        head = {
+            "kind": "header",
+            "schema": tape.SCHEMA,
+            "git": "abc",
+            "fw": 7,
+            "machine": "emu",
+            "meta": {"mode": "balance"},
+        }
         path = mcaptape.write(folder / f"{name}.mcap", [head]).rename(folder / f"{name}.tape.mcap")
         os.utime(path, (now, now))
     sha = _sha((offload / "tapes" / "moved-1.tape.mcap").read_bytes())

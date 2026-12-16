@@ -45,7 +45,10 @@ from vision import sensor as vision_sensor
 from vision.sensor import VisionSensor
 from vision.source import Grab, Source, Want, always, packets
 
-GAP_S, JUMP_PX = 0.6, 60.0  # truth: gaps up to this are filled from both sides; a point this far from its neighbors' median is dropped
+GAP_S, JUMP_PX = (
+    0.6,
+    60.0,
+)  # truth: gaps up to this are filled from both sides; a point this far from its neighbors' median is dropped
 ACQUIRE_STEP_S = 0.5
 SEARCH_EVERY = 4  # the search is scored at 30 Hz of a 120 fps recording
 BLOCK_S, DRAWS = 0.5, 2000  # a group's intervals: block bootstrap
@@ -88,7 +91,15 @@ def full(jpeg: np.ndarray) -> np.ndarray:
 def save(out: Path, name: str, clip: Clip) -> None:
     out.mkdir(parents=True, exist_ok=True)
     ends = np.cumsum([len(j) for j in clip.jpeg])
-    np.savez(out / f"{name}.npz", jpeg=np.concatenate(clip.jpeg), ends=ends, t=clip.t, truth=clip.truth, radius=np.array(clip.radius), gone=clip.gone)
+    np.savez(
+        out / f"{name}.npz",
+        jpeg=np.concatenate(clip.jpeg),
+        ends=ends,
+        t=clip.t,
+        truth=clip.truth,
+        radius=np.array(clip.radius),
+        gone=clip.gone,
+    )
     (out / "calibration.json").write_bytes(paths.calibration_path().read_bytes())
     known = int((np.isfinite(clip.truth[:, 0]) & ~clip.gone).sum())
     print(f"{name}: {len(clip.jpeg)} frames, ball known in {known}, gone in {int(clip.gone.sum())}")
@@ -115,7 +126,9 @@ def truth_of(t: np.ndarray, at: np.ndarray, px: np.ndarray) -> np.ndarray:
 
 def placed(truth: np.ndarray, where: np.ndarray, raw: str | None) -> np.ndarray:
     """`truth` with the frames `where` holding the hand-given point `raw` (raw full-size px "u,v"; None: not known)."""
-    truth[where] = np.nan if raw is None else scene(paths.calibration_path()).to_model([float(x) for x in raw.split(",")])[0]
+    truth[where] = (
+        np.nan if raw is None else scene(paths.calibration_path()).to_model([float(x) for x in raw.split(",")])[0]
+    )
     return truth
 
 
@@ -129,12 +142,18 @@ def span(video: Path, at: float, secs: float) -> tuple[list[np.ndarray], np.ndar
     return frames, mono[lo : lo + len(frames)]
 
 
-def cut(name: str, clip: str, at: float, secs: float, radius: float, gone_s: float, ignore: str | None, still: str | None) -> None:
-    b = br.read_ball(name, scene(paths.calibration_path()).cam, np.asarray(rig_of()["platform"]["center"], float), radius)
+def cut(
+    name: str, clip: str, at: float, secs: float, radius: float, gone_s: float, ignore: str | None, still: str | None
+) -> None:
+    b = br.read_ball(
+        name, scene(paths.calibration_path()).cam, np.asarray(rig_of()["platform"]["center"], float), radius
+    )
     seen = [(x, b.run.frame_px[i][0]) for x, i in zip(b.t, b.keep, strict=True) if b.run.frame_px[i] is not None]
     video = paths.board_dir() / name  # (with --still the tape still sets the clock)
     frames, mono = span(video, at, secs)
-    offset = ballvideo.clock_offset(np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()]), b.t)
+    offset = ballvideo.clock_offset(
+        np.array([json.loads(x)["mono"] for x in (video / "rows.jsonl").read_text().splitlines()]), b.t
+    )
     t = mono - offset
     if still is None:
         truth = truth_of(t, np.array([x for x, _ in seen]), np.array([p for _, p in seen], float))
@@ -153,7 +172,11 @@ def empty(src: Path, clip: str, at: float, secs: float, ignore: str | None) -> N
         frames = [np.fromfile(p, np.uint8) for p in sorted(src.glob("*.jpg"))]
         t = np.arange(len(frames)) / 30
     gone = np.ones(len(frames), bool)
-    save(clips_dir(), clip, Clip(frames, t, placed(np.zeros((len(t), 2)), gone, ignore), BALLS[BENCH].radius * 1000, gone))
+    save(
+        clips_dir(),
+        clip,
+        Clip(frames, t, placed(np.zeros((len(t), 2)), gone, ignore), BALLS[BENCH].radius * 1000, gone),
+    )
 
 
 class ClipSource(Source):
@@ -326,7 +349,11 @@ def groups(results: dict[str, dict], base: dict[str, dict] | None) -> list[str]:
         err = [e for r in got for e in r["err_px"]]
         acq = f"acquire p95 {np.percentile(waits, 95):.2f} s" if waits else "acquire -"
         wrong = sum(r["acquire"]["wrong_first"] for r in got)
-        out.append(f"{name:14s} ({len(clips)}) " + " | ".join(cells) + f" | {acq} wrong {wrong} | err {np.median(err) if err else float('nan'):.2f} px")
+        out.append(
+            f"{name:14s} ({len(clips)}) "
+            + " | ".join(cells)
+            + f" | {acq} wrong {wrong} | err {np.median(err) if err else float('nan'):.2f} px"
+        )
     return out
 
 
@@ -352,11 +379,15 @@ def sheet(out: Path, cols: int = 6, rows: int = 5) -> None:
         tiles = []
         for i in np.linspace(0, len(clip.jpeg) - 1, cols * rows).astype(int):
             tile = cv2.cvtColor(cv2.resize(full(clip.jpeg[i]), (640, 480)), cv2.COLOR_GRAY2BGR)
-            if not clip.gone[i] and np.isfinite(clip.truth[i, 0]):  # (model px on a raw picture: off by the lens's distortion there, a few px)
+            if not clip.gone[i] and np.isfinite(
+                clip.truth[i, 0]
+            ):  # (model px on a raw picture: off by the lens's distortion there, a few px)
                 cv2.circle(tile, (int(clip.truth[i, 0] / 2), int(clip.truth[i, 1] / 2)), int(d / 4), (0, 255, 255), 1)
             cv2.putText(tile, f"{clip.t[i]:.2f}", (6, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 0), 1)
             tiles.append(cv2.resize(tile, (320, 240)))
-        cv2.imwrite(str(out / f"{path.stem}.jpg"), np.vstack([np.hstack(tiles[k * cols : (k + 1) * cols]) for k in range(rows)]))
+        cv2.imwrite(
+            str(out / f"{path.stem}.jpg"), np.vstack([np.hstack(tiles[k * cols : (k + 1) * cols]) for k in range(rows)])
+        )
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -374,11 +405,16 @@ def main(argv: list[str] | None = None) -> None:
     for p in (c, e):
         p.add_argument("--at", type=float, default=0.0, help="s into the recording")
         p.add_argument("--secs", type=float, default=3.0)
-        p.add_argument("--ignore", help="raw full-size px u,v of what is left of a ball not to be found: a reading there is not judged")
+        p.add_argument(
+            "--ignore",
+            help="raw full-size px u,v of what is left of a ball not to be found: a reading there is not judged",
+        )
     s = sub.add_parser("score", help="every clip")
     s.add_argument("--detect", type=Path, help="another detect.py to score (A/B)")
     s.add_argument("--confirm", type=int, help="VisionSensor's CONFIRM instead of its own")
-    s.add_argument("--base", type=Path, help="an earlier -o file: each rate's change from it, with the interval of the change")
+    s.add_argument(
+        "--base", type=Path, help="an earlier -o file: each rate's change from it, with the interval of the change"
+    )
     s.add_argument("-o", "--out", type=Path)
     h = sub.add_parser("sheet", help="the clips' truth, drawn")
     h.add_argument("-o", "--out", type=Path, required=True)

@@ -27,19 +27,27 @@ def fake():
 
 def _machine(fake, calib=IDENTITY, **kw):
     clock = Clock()
-    return RealMachine(fake.connect, calib, clock, EventLog(clock=clock), link_timeout=kw.pop("link_timeout", TIMEOUT), **kw)
+    return RealMachine(
+        fake.connect, calib, clock, EventLog(clock=clock), link_timeout=kw.pop("link_timeout", TIMEOUT), **kw
+    )
 
 
 def test_open_sends_the_calibrations_config_and_waits_for_a_status_that_holds_it(fake):
     calib = Calib((2, 1, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 0, 0, 3), (0.0,) * 6)
     m = _machine(fake, calib).open()
     try:
-        assert fake.configs[-1].addr == calib.legmap and fake.configs[-1].sign == calib.sign and fake.configs[-1].turns == calib.turns
+        assert (
+            fake.configs[-1].addr == calib.legmap
+            and fake.configs[-1].sign == calib.sign
+            and fake.configs[-1].turns == calib.turns
+        )
         assert fake.cfg == calib.config().crc == m.expect
         st = m.status()
         assert st.state == "off" and st.fault is None and m.link.fw == 0xF00D
         kinds = [e["kind"] for e in m.log.events()]
-        assert kinds[0] == "connect" and kinds.index("firmware") < kinds.index("config") < kinds.index("up")  # (the config only after a STATUS)
+        assert kinds[0] == "connect" and kinds.index("firmware") < kinds.index("config") < kinds.index(
+            "up"
+        )  # (the config only after a STATUS)
     finally:
         m.close()
 
@@ -86,18 +94,24 @@ def test_silence_is_a_loss_the_host_stops_the_drives_reports_a_fault_and_reconne
         assert holds_within(lambda: m.status().state == "fault", 5)
         st = m.status()
         assert st.fault and "link lost" in st.fault and "last said on" in st.fault and not st.clearable
-        assert holds_within(lambda: "stop" in fake.powers and fake.state == "stopped")  # the explicit stop got there: braked, holding
+        assert holds_within(
+            lambda: "stop" in fake.powers and fake.state == "stopped"
+        )  # the explicit stop got there: braked, holding
         assert "release" not in fake.powers and "stop" in [e["kind"] for e in m.log.events()]
         sent = m.stats["sent"]
         m.send(np.zeros(6), 1.0)
         assert m.stats["sent"] == sent and m.stats["dropped"] > 0  # nothing is written to a lost link
         with pytest.raises(LinkError, match="link is down"):
             m.power("enable")
-        with pytest.raises(LinkError, match="not sent.*cannot be confirmed"):  # (a release is no done thing while nobody answers)
+        with pytest.raises(
+            LinkError, match="not sent.*cannot be confirmed"
+        ):  # (a release is no done thing while nobody answers)
             m.power("release")
         fake.mute = False  # it comes back
         assert holds_within(lambda: m.status().fault is None, 10)
-        assert m.status().state == "stopped" and m.stats["reconnects"] == 1 and m.stats["losses"] == 1  # not enabled again by itself
+        assert (
+            m.status().state == "stopped" and m.stats["reconnects"] == 1 and m.stats["losses"] == 1
+        )  # not enabled again by itself
         assert [e["kind"] for e in m.log.events() if e["kind"] in ("lost", "up")][-2:] == ["lost", "up"]
     finally:
         m.close()
@@ -154,7 +168,9 @@ def test_a_quiet_stream_of_garbage_is_not_a_machine(fake):
 
     th = threading.Thread(target=noise, daemon=True)
     th.start()
-    m = RealMachine(lambda: FdTransport(os.open(path, os.O_RDWR | os.O_NOCTTY)), IDENTITY, Clock(), link_timeout=TIMEOUT)
+    m = RealMachine(
+        lambda: FdTransport(os.open(path, os.O_RDWR | os.O_NOCTTY)), IDENTITY, Clock(), link_timeout=TIMEOUT
+    )
     with pytest.raises(LinkError):
         m.open()
     stop = True
@@ -166,7 +182,9 @@ def test_a_quiet_stream_of_garbage_is_not_a_machine(fake):
 def test_the_same_link_over_pyserial(fake):
     """The real path: pyserial opening the device (here a pty), as it opens the G474's CDC port."""
     clock = Clock()
-    m = RealMachine(lambda: SerialTransport(fake.device), IDENTITY, clock, EventLog(clock=clock), link_timeout=TIMEOUT).open()
+    m = RealMachine(
+        lambda: SerialTransport(fake.device), IDENTITY, clock, EventLog(clock=clock), link_timeout=TIMEOUT
+    ).open()
     try:
         m.power("enable")
         assert holds_within(lambda: m.status().state == "on")

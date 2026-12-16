@@ -20,7 +20,9 @@ from host.sense import imumount as IM
 from host.served import realball
 from host.tapes import imutape
 
-FRESH_S = const("READ_FRESH")  # s: a sample heard this recently answers a read as it is: the age the G474 trusts a read at (fw_cfg.h)
+FRESH_S = const(
+    "READ_FRESH"
+)  # s: a sample heard this recently answers a read as it is: the age the G474 trusts a read at (fw_cfg.h)
 WAIT_S = 0.3  # s an asked sample is listened for (the ESP answers in about 1 ms; the rest is the link)
 _ASKING = threading.Lock()
 
@@ -72,7 +74,9 @@ def imu(session) -> dict:
     text, age = got
     heard = link.on_aux
     ranges = IM.parse_cfg(heard.cfg or "") if isinstance(heard, realesp.Heard) else None
-    ranges = ranges or imutape.by_gravity([IM.parse(text)])  # (no range answer heard: the two ranges anything sets differ by 2 in |g|)
+    ranges = ranges or imutape.by_gravity(
+        [IM.parse(text)]
+    )  # (no range answer heard: the two ranges anything sets differ by 2 in |g|)
     if (sample := IM.parse(text, ranges)) is None:
         return {"why": f"not a sample: {text}"}
     f, w, temp, _stamp = sample
@@ -85,8 +89,15 @@ def camera() -> dict:
 
 
 def sense(live, page, msg: dict) -> None:
-    data, took = {}, {}  # (took_ms: the hub's time on each, so a slow reply says which sensor cost it, or that it was not the hub)
-    for name, read in (("imu", lambda: imu(live.session)), ("ball", lambda: realball.ball(live.session)), ("camera", camera)):
+    data, took = (
+        {},
+        {},
+    )  # (took_ms: the hub's time on each, so a slow reply says which sensor cost it, or that it was not the hub)
+    for name, read in (
+        ("imu", lambda: imu(live.session)),
+        ("ball", lambda: realball.ball(live.session)),
+        ("camera", camera),
+    ):
         began = time.perf_counter()
         data[name] = read()
         took[name] = round((time.perf_counter() - began) * 1000)

@@ -25,7 +25,9 @@ def test_a_voided_crank_trim_rolls_the_file_zero_back_byte_for_byte(tmp_path, ca
     def write(base, zero, reason, geom=None, origin=None):
         calls.append(reason)
         doc = real(base, zero, reason, geom, origin)
-        if len(calls) == 1:  # the trim's write: a Stop is admitted DURING it (after the precheck, before the publish, #264)
+        if (
+            len(calls) == 1
+        ):  # the trim's write: a Stop is admitted DURING it (after the precheck, before the publish, #264)
             stop = {"type": "power", "action": "stop"}
             stops.admit(id(stop), "stop", True, stop, frozenset())
         return doc

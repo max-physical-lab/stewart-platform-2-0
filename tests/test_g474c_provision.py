@@ -55,7 +55,9 @@ def test_the_hardened_boot_provisions_before_anything_moves_a_drive_and_no_frame
         assert r[(0x8C, None)] == b"\x00\x00" and r[(0x82, None)] == b"\x05" and r[(0x83, None)] == bytes([0x0B, 0xB8])
         assert r[(0x95, None)] == b"\x01\x00\xc8" and r[(0x4A, None)] == b"\x00" and r[(0x96, 1)] == b"\x00\x00\x00\x00"
         mine = [code for _, ident, code in w.sent if ident == w.addr[leg]]
-        assert mine.index(0x8C) < min(mine.index(x) for x in LATE if x in mine)  # ack mode off before the first command that moves it
+        assert mine.index(0x8C) < min(
+            mine.index(x) for x in LATE if x in mine
+        )  # ack mode off before the first command that moves it
         assert 0x98 in mine and 0x9D in mine and 0x01 in mine and mine.count(0x8C) == 1
 
 
@@ -64,7 +66,9 @@ def test_a_drive_that_keeps_its_settings_is_not_written_again():
     run(w, 0.4)
     w2 = build(True, regs=w.regs)
     run(w2, 0.4)
-    assert w2.snap()["state"] == "off" and w2.writes == [0] * 6  # (C4: a flash write for nothing leaves the drive deaf for 5 ms)
+    assert (
+        w2.snap()["state"] == "off" and w2.writes == [0] * 6
+    )  # (C4: a flash write for nothing leaves the drive deaf for 5 ms)
 
 
 def test_a_drive_that_refuses_a_setting_is_a_fault_naming_it_not_an_off_machine():

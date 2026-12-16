@@ -27,9 +27,7 @@ from host.tapes.tapeout import write_run
 from hw.camera import Frame
 from vision.sensor import NO_TRUTH
 
-PX_TOL = (
-    0.05  # px: a frame's pixels against the twin's pose reprojected independently (the pose is the reads' linear interpolation through the FK: ~5 µm, 0.03 px)
-)
+PX_TOL = 0.05  # px: a frame's pixels against the twin's pose reprojected independently (the pose is the reads' linear interpolation through the FK: ~5 µm, 0.03 px)
 POSE_TOL = 0.02  # mm and deg: the pose recovered from the tape's pixels (Gauss-Newton on the camera model) against the pose the tape holds (1e-4 px rounding)
 LEGS = 6
 
@@ -125,7 +123,13 @@ def test_a_frame_with_a_ball_keeps_its_ball_pixel_and_gets_the_pose(monkeypatch,
     run = dataclasses.replace(run, frame_px=[*run.frame_px[:3], np.array([[100.0, 200.0]]), *run.frame_px[4:]])
     out, meta = simcam.virtual_frames(run)
     px3, px4 = out.frame_px[3], out.frame_px[4]
-    assert px3 is not None and px3.shape == (1, 2) and out.frame_pose[3] is not None and px4 is not None and px4.shape == (MR.N_IDS, 2)
+    assert (
+        px3 is not None
+        and px3.shape == (1, 2)
+        and out.frame_pose[3] is not None
+        and px4 is not None
+        and px4.shape == (MR.N_IDS, 2)
+    )
     assert meta["frames"] == len(exp) and out.frame_simulated
 
 
@@ -153,8 +157,16 @@ def test_the_tape_is_add_only_an_old_frame_event_still_reads(tmp_path):
     )
     lines = list(lineio.lines(p))
     news = [x for x in lines if x.get("type") == "frame"]
-    assert {"kind", "type", "t_ready", "t_exp", "px"} <= set(news[0]) and set(news[0]) - {"kind", "type", "t_ready", "t_exp", "px"} == {"pose", "simulated"}
-    assert news[0]["pose"] is None and news[0]["simulated"] is False  # (a run nobody made virtual: no pose, not simulated)
+    assert {"kind", "type", "t_ready", "t_exp", "px"} <= set(news[0]) and set(news[0]) - {
+        "kind",
+        "type",
+        "t_ready",
+        "t_exp",
+        "px",
+    } == {"pose", "simulated"}
+    assert (
+        news[0]["pose"] is None and news[0]["simulated"] is False
+    )  # (a run nobody made virtual: no pose, not simulated)
     old = tmp_path / "old.tape.jsonl.gz"  # a tape from before #423: the same lines without the two new keys
     with gzip.open(old, "wt") as f:
         for x in lines:
@@ -177,7 +189,15 @@ class _Judge:
     def call(self, name, still, geom=None):
         f: Future = Future()
         f.set_result(
-            {"e_deg": [0.0] * 6, "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [], "q_rad": [0.0] * 6, "mono": 0.0, "plate": list(self.pose)}
+            {
+                "e_deg": [0.0] * 6,
+                "rms_px": self.rms_px,
+                "corners": len(still["ids"]),
+                "bad": [],
+                "q_rad": [0.0] * 6,
+                "mono": 0.0,
+                "plate": list(self.pose),
+            }
         )
         return f
 
@@ -230,7 +250,13 @@ def _recording(monkeypatch, tmp_path, machine="real:/dev/x"):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "cafe"})
     host = SimpleNamespace(
-        tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=1000.0, trim=None, legs_geom=None
+        tick=lambda t, st: np.zeros(6),
+        frame=lambda f: None,
+        setpoint=np.zeros(6),
+        sync=SimpleNamespace(theta=0.0),
+        t=1000.0,
+        trim=None,
+        legs_geom=None,
     )  # (legs_geom None: CAD's legs, no mechanism section to record, host/served/realrecord.py _legs_meta)
     mach = SimpleNamespace(msg=None, link=None, has_firmware=False, health=lambda: [])
     return host, mach, realrecord.ServedRecording("cam1", "cam test", {"kind": "script", "machine": machine})
@@ -256,13 +282,25 @@ def test_a_real_recording_keeps_camds_detections_as_frames_in_the_tape(monkeypat
     frames, back = _read(tmp_path / "tapes" / "cam1.tape.mcap")
     assert len(frames) == 2 and [f["simulated"] for f in frames] == [False, False]
     f0, f1 = frames
-    assert abs(f0["t_ready"] - 1002.0) < 1e-9 and abs(f0["t_exp"] - 1001.97) < 1e-9  # (link s; the exposure is the arrival less τ)
+    assert (
+        abs(f0["t_ready"] - 1002.0) < 1e-9 and abs(f0["t_exp"] - 1001.97) < 1e-9
+    )  # (link s; the exposure is the arrival less τ)
     assert f0["pose"] == list(pose)
     px = np.array([[np.nan if c is None else c for c in r] for r in f0["px"]], float)
-    assert px.shape == (MR.N_IDS, 2) and np.isfinite(px[:60]).all() and np.isnan(px[60:]).all() and px[5].tolist() == [105.0, 210.0]
-    assert f1["pose"] is None and np.isfinite(np.array([[np.nan if c is None else c for c in r] for r in f1["px"]], float)).any()
+    assert (
+        px.shape == (MR.N_IDS, 2)
+        and np.isfinite(px[:60]).all()
+        and np.isnan(px[60:]).all()
+        and px[5].tolist() == [105.0, 210.0]
+    )
+    assert (
+        f1["pose"] is None
+        and np.isfinite(np.array([[np.nan if c is None else c for c in r] for r in f1["px"]], float)).any()
+    )
     assert back.frame_simulated is False and back.frame_pose[0] is not None and back.frame_pose[1] is None
-    assert tape.read(str(tmp_path / "tapes" / "cam1.tape.mcap")).header["meta"]["camera"]["source"] == "camd"  # (no virtual camera made on a real tape)
+    assert (
+        tape.read(str(tmp_path / "tapes" / "cam1.tape.mcap")).header["meta"]["camera"]["source"] == "camd"
+    )  # (no virtual camera made on a real tape)
 
 
 def test_a_ball_head_run_does_not_keep_the_board_streams_empty_detections(monkeypatch, tmp_path):
@@ -275,13 +313,19 @@ def test_a_ball_head_run_does_not_keep_the_board_streams_empty_detections(monkey
     s.submit(_det(1, 2.0, ids=[]))
     s.collect()
     assert rec.cam_frames == 1  # (no ball head yet: an empty board detection is a frame, as ever)
-    host.frame(Frame(1002.48, 1002.5, np.array([320.0, 240.0]), NO_TRUTH))  # a ball head's frame, through the host's own path
+    host.frame(
+        Frame(1002.48, 1002.5, np.array([320.0, 240.0]), NO_TRUTH)
+    )  # a ball head's frame, through the host's own path
     s.submit(_det(2, 2.6, ids=[]))
     s.submit(_det(3, 2.7, ids=[3, 4]))
     s.collect()
     rec.detach()
     assert rec.cam_frames == 2 and rec.meta["camera_empty_skipped"] == 1
-    assert [px is None for px in rec.run().frame_px] == [True, False, False]  # the early empty, the ball's frame, the board's corners
+    assert [px is None for px in rec.run().frame_px] == [
+        True,
+        False,
+        False,
+    ]  # the early empty, the ball's frame, the board's corners
 
 
 def test_a_poor_fit_is_a_frame_without_a_pose(monkeypatch, tmp_path):
@@ -299,7 +343,9 @@ def test_a_simulated_machine_takes_no_detections_and_a_second_recording_is_refus
     s = _stream(_Judge((0.0,) * 6))
     host, mach, rec = _recording(monkeypatch, tmp_path, machine="emu")
     rec.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
-    assert s.tap is None and "camera" not in rec.meta  # (SIM's camd, if any, is not its camera: its frames are made when the tape is)
+    assert (
+        s.tap is None and "camera" not in rec.meta
+    )  # (SIM's camd, if any, is not its camera: its frames are made when the tape is)
     rec.detach()
     host, mach, first = _recording(monkeypatch, tmp_path)
     first.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
@@ -331,5 +377,7 @@ def test_a_kept_frame_costs_what_cam_bytes_says():
     px = MR.pad(np.arange(137), np.zeros((137, 2)), MR.N_IDS)
     pose = np.zeros(6)
     t = (1234.5, px, 1234.4, pose)
-    size = sys.getsizeof(t) + sys.getsizeof(px) + sys.getsizeof(pose) + 2 * 24 + 8  # (an array owning its data reports it)
+    size = (
+        sys.getsizeof(t) + sys.getsizeof(px) + sys.getsizeof(pose) + 2 * 24 + 8
+    )  # (an array owning its data reports it)
     assert size <= realrecord.CAM_BYTES <= 1.3 * size, size

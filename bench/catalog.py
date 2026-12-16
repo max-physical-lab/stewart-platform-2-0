@@ -31,7 +31,9 @@ from host.tapes import tape, tapename
 Row = dict[str, Any]
 LINK = re.compile(r"link-(\d{8}-\d{6})\.jsonl$")
 PINS = ("git", "fw", "cfg", "calibration_sha", "rig_sha", "robot_hash", "machine")
-LINK_HEAD = 40  # lines: a link log says what it is (its session and firmware events) before its first health lines fill it
+LINK_HEAD = (
+    40  # lines: a link log says what it is (its session and firmware events) before its first health lines fill it
+)
 
 
 def _json_lines(path: Path) -> Iterator[Row]:
@@ -102,7 +104,13 @@ def _records(root: Path) -> Iterator[Row]:
             row = _link(path, link[1]) if link else _tape(path)
         except Exception as e:  # noqa: BLE001 (a torn or foreign file is listed with what was wrong: a catalogue that stops at it hides the rest)
             at = path.stat()
-            row = {"kind": "link" if link else "tape", "name": path.name, "start": at.st_mtime, "end": at.st_mtime, "error": f"{type(e).__name__}: {e}"}
+            row = {
+                "kind": "link" if link else "tape",
+                "name": path.name,
+                "start": at.st_mtime,
+                "end": at.st_mtime,
+                "error": f"{type(e).__name__}: {e}",
+            }
         yield {**row, "path": str(path), "rel": str(path.relative_to(root))}
 
 
@@ -130,7 +138,13 @@ def _note(row: Row, trials: dict[str, Row], windows: list[tuple[float, float, Ro
     w = next((w for start, end, w in windows if row["start"] <= end and row["end"] >= start), None)
     if w is None:
         return row
-    return {**row, "window": w.get("window"), "purpose": w.get("purpose"), "ball": w.get("ball"), "who": row.get("who") or w.get("by")}
+    return {
+        **row,
+        "window": w.get("window"),
+        "purpose": w.get("purpose"),
+        "ball": w.get("ball"),
+        "who": row.get("who") or w.get("by"),
+    }
 
 
 def _where(in_roots: set[int]) -> str:
@@ -141,13 +155,20 @@ def rows(roots: list[Path]) -> list[Row]:
     """Every record under `roots` (the state dir first, then its copies), oldest first, with what was noted about it. A record kept in two roots
     is one row (the first root's file), `where` both."""
     windows = [w for root in roots for w in _windows(root)]
-    trials = {Path(str(t["path"])).name: t for root in roots for t in _json_lines(root / "agentbench" / "index.jsonl") if t.get("path")}
+    trials = {
+        Path(str(t["path"])).name: t
+        for root in roots
+        for t in _json_lines(root / "agentbench" / "index.jsonl")
+        if t.get("path")
+    }
     found: dict[str, tuple[Row, set[int]]] = {}
     for i, root in enumerate(roots):
         for r in _records(root):
             found.setdefault(r["rel"], (r, set()))[1].add(i)
     hashes = storage.ledger(roots[0], roots[1] if len(roots) > 1 else None) if roots else {}
-    out = [{**_note(r, trials, windows), "where": _where(at), "sha256": hashes.get(r["rel"])} for r, at in found.values()]
+    out = [
+        {**_note(r, trials, windows), "where": _where(at), "sha256": hashes.get(r["rel"])} for r, at in found.values()
+    ]
     return sorted(out, key=lambda r: r["start"])
 
 
@@ -186,8 +207,15 @@ def line(r: Row) -> str:
 
 
 def main(argv: list[str] | None = None) -> None:
-    ap = argparse.ArgumentParser(prog="python -m bench.catalog", description="every record kept on disk, by what it was a run of")
-    ap.add_argument("--root", action="append", default=[], help="the state dir, then copies of it (default: the state dir and the offload disk's copy)")
+    ap = argparse.ArgumentParser(
+        prog="python -m bench.catalog", description="every record kept on disk, by what it was a run of"
+    )
+    ap.add_argument(
+        "--root",
+        action="append",
+        default=[],
+        help="the state dir, then copies of it (default: the state dir and the offload disk's copy)",
+    )
     ap.add_argument("--no-offload", action="store_true", help="do not read the offload disk")
     ap.add_argument("--commit")
     ap.add_argument("--fw", type=int)
@@ -198,7 +226,10 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--json", action="store_true", help="one JSON object a line, every field")
     a = ap.parse_args(argv)
     offload = None if a.no_offload else storage.offload_root()
-    roots = [Path(x).expanduser() for x in a.root] or [paths.state_dir(), *([offload] if offload is not None and offload.is_dir() else [])]
+    roots = [Path(x).expanduser() for x in a.root] or [
+        paths.state_dir(),
+        *([offload] if offload is not None and offload.is_dir() else []),
+    ]
     for r in select(rows(roots), a):
         print(json.dumps(r) if a.json else line(r))
 

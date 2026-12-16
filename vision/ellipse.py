@@ -68,7 +68,9 @@ def center_of(e: tuple[float, float, float, float, float], f: float, cx0: float,
     Q[:2, :2] = M
     Q[:2, 2] = Q[2, :2] = -M @ ce
     Q[2, 2] = ce @ M @ ce - 1
-    axis = np.linalg.eigh(Q)[1][:, 0]  # signature (+, +, −): the single negative eigenvalue (ascending: first) is the axis'
+    axis = np.linalg.eigh(Q)[1][
+        :, 0
+    ]  # signature (+, +, −): the single negative eigenvalue (ascending: first) is the axis'
     if abs(axis[2]) < 1e-6:
         return cx, cy
     return float(cx0 + f * axis[0] / axis[2]), float(cy0 + f * axis[1] / axis[2])

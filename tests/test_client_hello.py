@@ -2,7 +2,14 @@
 
 from host.client.asks import hello_said
 
-HELLO = {"machine": "emu", "kind": "emu", "home": [0] * 6, "modes": ["idle"], "build": "b1", "machineInfo": {"rig": "platform"}}
+HELLO = {
+    "machine": "emu",
+    "kind": "emu",
+    "home": [0] * 6,
+    "modes": ["idle"],
+    "build": "b1",
+    "machineInfo": {"rig": "platform"},
+}
 PAGES = {"generators": {}, "joints": [1], "verbs": [{"type": "move"}]}  # (what only the pages read)
 
 

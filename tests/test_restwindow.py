@@ -45,14 +45,19 @@ def plate(monkeypatch, rig, q_reported, g_reads, mode="idle"):
     monkeypatch.setattr(restwindow, "store", lambda s: SimpleNamespace(read=lambda: {}))
     monkeypatch.setattr(restwindow.imucal, "of", lambda doc: cal)
     monkeypatch.setattr(restwindow.imucal, "stale", lambda history: False)
-    monkeypatch.setattr(restwindow.imuturn, "gravity", lambda m, c, between=None: (between and between(), np.asarray(g_reads, float))[1])
+    monkeypatch.setattr(
+        restwindow.imuturn, "gravity", lambda m, c, between=None: (between and between(), np.asarray(g_reads, float))[1]
+    )
     monkeypatch.setattr(realesp, "streaming", lambda m: False)
     monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
     monkeypatch.setattr(SG.calreads, "store", lambda s: SimpleNamespace(history=lambda: []))
     return live_stub(session=session), status
 
 
-@pytest.mark.parametrize("tilt,slip,seen", [(0, 5.0, True), (5, 5.0, True), (10, 5.0, False), (15, 5.0, False), (20, 5.0, False), (20, 22.5, True)])
+@pytest.mark.parametrize(
+    "tilt,slip,seen",
+    [(0, 5.0, True), (5, 5.0, True), (10, 5.0, False), (15, 5.0, False), (20, 5.0, False), (20, 22.5, True)],
+)
 def test_the_tilt_floor_for_a_one_leg_slip_rises_with_the_plates_tilt(rig, tilt, slip, seen):
     """#543: the tolerance grows with the measured tilt (Obs.weight), so the same slip shows less: 5° is 2.2° level and 0.4° at 20° (the docstring's numbers)."""
     from space.scene import home_pose
@@ -62,7 +67,9 @@ def test_the_tilt_floor_for_a_one_leg_slip_rises_with_the_plates_tilt(rig, tilt,
     pose[3] = tilt
     truth, ok = ik.reach(pose)
     assert ok.all()
-    g = imucal.plate_vertical(ik, cal.up, truth)  # (the plate-frame vertical: what `Obs.of` makes from the sensor's reading)
+    g = imucal.plate_vertical(
+        ik, cal.up, truth
+    )  # (the plate-frame vertical: what `Obs.of` makes from the sensor's reading)
     resid = []
     for leg in range(6):
         reads = truth.copy()
@@ -80,7 +87,9 @@ def test_rest_tilt_holds_one_window_off_the_wire_against_the_calibrated_reads(mo
     lines = [{"text": f"imu {x} {y} {z} 0 0 0 0 {1000 * k:07d}"} for k in range(100)]
     status = SimpleNamespace(q=truth - zero)  # (G474 frame: the calibrated reads are these plus the zero error)
     machine = SimpleNamespace(status=lambda: status, link=None, esp=lambda cmd, wait=None: {"lines": lines})
-    s = SimpleNamespace(machine=machine, calib=SimpleNamespace(zero_error=zero), host=SimpleNamespace(ik=rig[0], cad=rig[0]))
+    s = SimpleNamespace(
+        machine=machine, calib=SimpleNamespace(zero_error=zero), host=SimpleNamespace(ik=rig[0], cad=rig[0])
+    )
     monkeypatch.setattr(restwindow, "store", lambda s: SimpleNamespace(read=lambda: {}))
     monkeypatch.setattr(restwindow.imucal, "of", lambda doc: rig[1])
     monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
@@ -132,7 +141,9 @@ def test_the_claim_is_judged_against_the_gravity_at_rest_the_reads_fit_and_the_c
 def test_a_claim_while_anything_drives_is_unjudged(monkeypatch, rig):
     q = np.zeros(6)
     live, _ = plate(monkeypatch, rig, q, sensor_g(rig, q), mode="run")
-    assert SG.SlipGuard(live).imu_tilts(np.array([0, 0, 15.0, 0, 0, 0])) is None  # (anything driving owns the plate: the claim stands unjudged)
+    assert (
+        SG.SlipGuard(live).imu_tilts(np.array([0, 0, 15.0, 0, 0, 0])) is None
+    )  # (anything driving owns the plate: the claim stands unjudged)
 
 
 def test_a_second_claim_is_answered_from_the_window_while_its_stream_still_reads_as_running(monkeypatch, rig):

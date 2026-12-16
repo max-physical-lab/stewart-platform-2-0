@@ -15,10 +15,14 @@ ROOT = Path(__file__).resolve().parent.parent
 )
 def test_nothing_selected_in_the_default_tier_runs_the_slow_tests(tmp_path, default, slow, rc, runs):
     uv = tmp_path / "uv"  # stands for `uv run pytest`: the slow run is the one with -m
-    uv.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/calls"\ncase " $* " in *" -m "*) exit {slow} ;; esac\nexit {default}\n')
+    uv.write_text(
+        f'#!/bin/sh\necho "$*" >> "{tmp_path}/calls"\ncase " $* " in *" -m "*) exit {slow} ;; esac\nexit {default}\n'
+    )
     uv.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"}
-    done = subprocess.run(["sh", str(ROOT / "tools/test-one.sh"), "tests/test_x.py"], env=env, capture_output=True, text=True, timeout=60)
+    done = subprocess.run(
+        ["sh", str(ROOT / "tools/test-one.sh"), "tests/test_x.py"], env=env, capture_output=True, text=True, timeout=60
+    )
     calls = (tmp_path / "calls").read_text().splitlines()
     assert (done.returncode, len(calls)) == (rc, runs)
     # the exact selector of the second run: timing tests stay in their lane (#507), so `-m slow` alone would be wrong

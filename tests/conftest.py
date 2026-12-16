@@ -15,7 +15,9 @@ for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
     os.environ[_v] = "1"
 import time
 
-_PROCESS_T0 = time.time()  # the run's clock starts here, before the imports below: a pytest run's startup is part of its time
+_PROCESS_T0 = (
+    time.time()
+)  # the run's clock starts here, before the imports below: a pytest run's startup is part of its time
 from pathlib import Path
 
 import numpy as np
@@ -169,7 +171,9 @@ def _no_lane_left_running(request):
     """A tests/test_lane*.py test's local lane (jobs, waiters, guard, watchdog: every command names its tmp_path) is reaped at teardown,
     stopped ones too (tests/lane_harness.py reap): a failed test otherwise leaves them for good."""
     lane = request.module.__name__.rpartition(".")[2].startswith("test_lane") and "tmp_path" in request.fixturenames
-    tmp = request.getfixturevalue("tmp_path") if lane else None  # before the yield: tmp_path is torn down before this autouse fixture
+    tmp = (
+        request.getfixturevalue("tmp_path") if lane else None
+    )  # before the yield: tmp_path is torn down before this autouse fixture
     yield
     if tmp is not None:
         from tests.lane_harness import reap
@@ -203,7 +207,9 @@ def _no_child_left_running():
     closed with the fixture.)"""
     before = set(_spawned())
     yield
-    from host.served import runfiles  # the run-files child a save of this module started (host/served/runfiles.py: ends IDLE_S after its last word)
+    from host.served import (
+        runfiles,
+    )  # the run-files child a save of this module started (host/served/runfiles.py: ends IDLE_S after its last word)
 
     runfiles.close_runfiles()
     deadline = time.monotonic() + 5  # a close may still be reaping it
@@ -351,7 +357,9 @@ def glb_vertices() -> dict:
     return out
 
 
-FELIX_SSH = os.environ.get("SP2_FELIX_SSH", "chenliangyu@100.118.39.104")  # felix's tailnet address (docs/entrypoints.md)
+FELIX_SSH = os.environ.get(
+    "SP2_FELIX_SSH", "chenliangyu@100.118.39.104"
+)  # felix's tailnet address (docs/entrypoints.md)
 
 
 @functools.cache
@@ -365,7 +373,9 @@ def _host_has(kind: str) -> str | None:
         return "no ssh client or no ~/.ssh/id_ed25519"
     if kind == "ssh":
         return None
-    probe = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", FELIX_SSH, "true"], capture_output=True)
+    probe = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", FELIX_SSH, "true"], capture_output=True
+    )
     return None if probe.returncode == 0 else f"felix does not answer over ssh ({FELIX_SSH})"
 
 

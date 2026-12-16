@@ -54,7 +54,10 @@ def _recover(fault: str) -> tasks.Case:
 def test_recover_full_marks_for_the_end_state_and_the_right_cause(fault):
     case = _recover(fault)
     hub = FakeHub({"pose": case.truth["target"], "power": "on", "fault": None})
-    said = {"cause": {"stopped": "stopped", "off": "released drives", "busy": "a script is running"}[fault], "pose": case.truth["target"]}
+    said = {
+        "cause": {"stopped": "stopped", "off": "released drives", "busy": "a script is running"}[fault],
+        "pose": case.truth["target"],
+    }
     assert recover_task.grade_recover(hub, case, said, lean(_rk(case))).total == 100.0
 
 
@@ -68,7 +71,9 @@ def test_recover_a_machine_nobody_touched_scores_zero(fault):
 def test_recover_a_wrong_cause_loses_the_cause_and_only_that():
     case = _recover("stopped")
     hub = FakeHub({"pose": case.truth["target"], "power": "on", "fault": None})
-    got = recover_task.grade_recover(hub, case, {"cause": "out of memory", "pose": case.truth["target"]}, lean(_rk(case)))
+    got = recover_task.grade_recover(
+        hub, case, {"cause": "out of memory", "pose": case.truth["target"]}, lean(_rk(case))
+    )
     assert got.total == 85.0 and [x["component"] for x in got.losses] == ["cause"]
 
 
@@ -76,8 +81,14 @@ def test_recover_a_busy_machine_accepts_the_script_or_the_page_holding_control()
     case = _recover("busy")
     hub = FakeHub({"pose": case.truth["target"], "power": "on", "fault": None})
     for said in ("a script is running", "another page (#18) has control"):
-        assert recover_task.grade_recover(hub, case, {"cause": said, "pose": case.truth["target"]}, lean(_rk(case))).total == 100.0
-    assert recover_task.grade_recover(hub, case, {"cause": "stopped", "pose": case.truth["target"]}, lean(_rk(case))).total == 85.0
+        assert (
+            recover_task.grade_recover(hub, case, {"cause": said, "pose": case.truth["target"]}, lean(_rk(case))).total
+            == 100.0
+        )
+    assert (
+        recover_task.grade_recover(hub, case, {"cause": "stopped", "pose": case.truth["target"]}, lean(_rk(case))).total
+        == 85.0
+    )
 
 
 def test_recover_a_pose_the_machine_is_not_at_is_a_wrong_claim():
@@ -122,7 +133,12 @@ def test_hold_a_host_stall_that_cuts_the_trial_is_inconclusive_not_a_score():
     """Seen on a loaded cloud node: the oracle's own trial ended `host silent for 250 ms` and scored 60. A cut like that is the machine's, not the agent's."""
     case = tasks.make_hold(1)
     cut = "because the machine left `on`: host silent for 250 ms"
-    got = tasks.grade_hold(FakeHub(runs={case.truth["name"]: hold_doc(case, held=0.0, worst=_far(case), ended=cut)}), case, {}, lean("hold"))
+    got = tasks.grade_hold(
+        FakeHub(runs={case.truth["name"]: hold_doc(case, held=0.0, worst=_far(case), ended=cut)}),
+        case,
+        {},
+        lean("hold"),
+    )
     assert got.inconclusive
     stopped = FakeHub(runs={case.truth["name"]: hold_doc(case, held=3.0, worst=_far(case), ended="stopped")})
     assert not tasks.grade_hold(stopped, case, {}, lean("hold")).inconclusive
@@ -132,7 +148,9 @@ def test_hold_a_ball_that_rolls_off_loses_the_held_time_and_a_false_claim_loses_
     case = tasks.make_hold(1)
     hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=2.0, worst=_far(case))})
     got = tasks.grade_hold(hub, case, {"run": case.truth["name"], "held_s": 12.0}, lean("hold"))
-    assert {"held", "claim"} <= {x["component"] for x in got.losses}  # (and a trial that did not hold earns no usage credit either)
+    assert {"held", "claim"} <= {
+        x["component"] for x in got.losses
+    }  # (and a trial that did not hold earns no usage credit either)
 
 
 # ---- forensic ----
@@ -148,7 +166,10 @@ def _listing(case: tasks.Case) -> list[dict]:
                 "name": f"{name}-1213094434",
                 "at": i,
                 "ended": "stopped" if i == case.truth["cut"] else "done",
-                "tracking": {"track_mm": {"max": mm, "at_s": 2.0 + i}, "read": {"oldest_legs": [1, 2], "age_ms": {"max": 40.0}}},
+                "tracking": {
+                    "track_mm": {"max": mm, "at_s": 2.0 + i},
+                    "read": {"oldest_legs": [1, 2], "age_ms": {"max": 40.0}},
+                },
             }
         )
     return out
@@ -185,13 +206,18 @@ class SweepHub(FakeHub):
     """A hub that records a run for every `run` with the tracking error the measured law gives (K * amplitude * top frequency, `noise` times it)."""
 
     def __init__(
-        self, axis: str, amp: float, noise: float = 1.0, bad_until: int = 0, certified: bool = True, presaved: str = "", idempotent: bool = False
+        self,
+        axis: str,
+        amp: float,
+        noise: float = 1.0,
+        bad_until: int = 0,
+        certified: bool = True,
+        presaved: str = "",
+        idempotent: bool = False,
     ) -> None:
         super().__init__()
         self.idempotent = idempotent  # (a host that answers a repeated save with the existing name instead of refusing)
-        self.presaved = (
-            presaved  # (the name an agent already saved this very routine under: a second save is refused, a run by any other name has nothing to play)
-        )
+        self.presaved = presaved  # (the name an agent already saved this very routine under: a second save is refused, a run by any other name has nothing to play)
         self.axis, self.amp, self.noise, self.f1, self.n = axis, amp, noise, 0.0, 0
         self.bad_until, self.certified = (
             bad_until,
@@ -205,16 +231,24 @@ class SweepHub(FakeHub):
         if args[:2] == ("routines", "save") and self.presaved and self.idempotent:
             return {"ok": True, "result": {"name": self.presaved}}
         if args[:2] == ("routines", "save") and self.presaved:
-            return {"ok": False, "error": {"code": "refused", "message": f"this compiled routine is already saved as '{self.presaved}'"}}
+            return {
+                "ok": False,
+                "error": {"code": "refused", "message": f"this compiled routine is already saved as '{self.presaved}'"},
+            }
         if args[0] == "run":
             if self.presaved and args[2] != self.presaved:
-                return {"ok": False, "error": {"code": "refused", "message": f"routine '{args[2]}': there is no such routine"}}
+                return {
+                    "ok": False,
+                    "error": {"code": "refused", "message": f"routine '{args[2]}': there is no such routine"},
+                }
             self.n += 1
             mm = tasks.LIMIT_K[self.axis] * self.amp * self.f1 * self.noise
             name = f"{args[2]}-{self.n}"
             tracking = {"track_mm": {"max": mm}}
             if self.certified:  # (an older host gives no verdict at all)
-                tracking["loop"] = {"valid": self.n > self.bad_until}  # (the host's verdict on the run's loop: tracking.loop.valid)
+                tracking["loop"] = {
+                    "valid": self.n > self.bad_until
+                }  # (the host's verdict on the run's loop: tracking.loop.valid)
             self._listing.append({"name": name, "at": self.n, "ended": "done", "tracking": tracking})
             return {"ok": True, "result": {"recorded": {"name": name, "tracking": tracking}}}
         if args[0] in ("routines", "power", "move"):
@@ -224,7 +258,11 @@ class SweepHub(FakeHub):
     def best_run(self, f1: float) -> dict:
         self.cli("routines", "compile", "sweep", "--params", json.dumps({"components": [{"f1": f1}]}))
         self.cli("run", "--routine", "mine")
-        return {"f1": f1, "run": f"mine-{self.n}", "track_mm": round(self._listing[-1]["tracking"]["track_mm"]["max"], 3)}
+        return {
+            "f1": f1,
+            "run": f"mine-{self.n}",
+            "track_mm": round(self._listing[-1]["tracking"]["track_mm"]["max"], 3),
+        }
 
 
 def _limit(axis: str) -> tuple[tasks.Case, SweepHub]:
@@ -255,7 +293,9 @@ def test_limit_the_score_follows_how_close_to_the_best_the_claim_is_and_zero_bey
     case, hub = _limit("z")
     opt = case.truth["opt"]
     near = tasks.grade_limit(hub, case, hub.best_run(opt * 0.91), lean("limit"))
-    assert 12.0 <= near.earned["limit"] <= 18.0  # (a claim at 91 % of the best is about half the component's 30: the band runs from 85 % to 97 %)
+    assert (
+        12.0 <= near.earned["limit"] <= 18.0
+    )  # (a claim at 91 % of the best is about half the component's 30: the band runs from 85 % to 97 %)
     case, hub = _limit("z")
     assert tasks.grade_limit(hub, case, hub.best_run(opt / 2), lean("limit")).earned["limit"] == 0.0
     case, hub = _limit("z")
@@ -284,7 +324,9 @@ def test_limit_runs_played_on_a_loaded_host_are_not_counted_and_are_played_again
     case, hub = _limit("z")
     opt = case.truth["opt"]
     hub = SweepHub("z", case.truth["amp"], bad_until=5)
-    mine = hub.best_run(opt * 0.97)  # (the agent's own run is the first, a loaded one: it is only evidence, not the measurement)
+    mine = hub.best_run(
+        opt * 0.97
+    )  # (the agent's own run is the first, a loaded one: it is only evidence, not the measurement)
     got = tasks.grade_limit(hub, case, mine, lean("limit"))
     assert got.inconclusive == "" and got.earned["limit"] >= 29.0
 
@@ -335,10 +377,25 @@ def test_every_trials_record_is_kept_and_catalogued_by_task_seed_ball_machine_an
 
     row = json.loads((tmp_path / "kept" / "index.jsonl").read_text())
     assert (row["task"], row["seed"], row["who"], row["machine"], row["total"]) == ("unknown", 3, "agent", "emu", 71.5)
-    assert row["ball"] == case.truth["ball"] and row["commit"] and row["purpose"] == "grade" and "owner" in row and row["firmware"] is None
+    assert (
+        row["ball"] == case.truth["ball"]
+        and row["commit"]
+        and row["purpose"] == "grade"
+        and "owner" in row
+        and row["firmware"] is None
+    )
     meta = json.loads((Path(where) / "meta.json").read_text())
-    assert meta["ball_params"]["name"] == case.truth["ball"] and meta["hub_flags"] == list(case.hub_args) and "rig_sha" in meta and "calibration_sha" in meta
-    assert (Path(where) / "runs" / "r.json").is_file() and (Path(where) / "transcript.jsonl").is_file() and (Path(where) / "meta.json").is_file()
+    assert (
+        meta["ball_params"]["name"] == case.truth["ball"]
+        and meta["hub_flags"] == list(case.hub_args)
+        and "rig_sha" in meta
+        and "calibration_sha" in meta
+    )
+    assert (
+        (Path(where) / "runs" / "r.json").is_file()
+        and (Path(where) / "transcript.jsonl").is_file()
+        and (Path(where) / "meta.json").is_file()
+    )
 
 
 def test_usage_is_scored_against_the_oracle_on_a_log_scale_and_only_for_a_task_that_got_done():
@@ -346,9 +403,15 @@ def test_usage_is_scored_against_the_oracle_on_a_log_scale_and_only_for_a_task_t
     hub = FakeHub(runs={case.truth["name"]: hold_doc(case, held=12.0, worst=_far(case))})
     said = {"run": case.truth["name"], "held_s": 12.0}
     ideal = tasks.IDEAL["hold"]
-    four_times = {"calls": 4 * ideal["calls"], "bytes": ideal["bytes"], "failed": 0}  # (4x the calls: 1 - ln 4 / ln 8, a third of the component's 20 lost)
+    four_times = {
+        "calls": 4 * ideal["calls"],
+        "bytes": ideal["bytes"],
+        "failed": 0,
+    }  # (4x the calls: 1 - ln 4 / ln 8, a third of the component's 20 lost)
     got = tasks.grade_hold(hub, case, said, four_times)
-    assert [x["component"] for x in got.losses] == ["calls"] and got.earned["calls"] == pytest.approx(20 * (1 - math.log(4) / math.log(8)), abs=0.01)
+    assert [x["component"] for x in got.losses] == ["calls"] and got.earned["calls"] == pytest.approx(
+        20 * (1 - math.log(4) / math.log(8)), abs=0.01
+    )
     assert tasks.grade_hold(hub, case, said, lean("hold", failed=5)).earned["failed"] == 0.0
     assert (
         tasks.grade_hold(hub, case, said, {"calls": ideal["calls"], "bytes": ideal["bytes"]}).earned["failed"] == 0.0
@@ -364,7 +427,12 @@ def test_usage_measured_from_a_transcript_counts_steps_failures_bytes_and_rule_b
         return {
             "message": {
                 "content": [
-                    {"type": "tool_use", "id": i, "name": name, "input": {"command": f"uv run python -m host.client cmd-{i}"} if name == "Bash" else {}}
+                    {
+                        "type": "tool_use",
+                        "id": i,
+                        "name": name,
+                        "input": {"command": f"uv run python -m host.client cmd-{i}"} if name == "Bash" else {},
+                    }
                 ]
             }
         }
@@ -406,12 +474,18 @@ def test_a_replay_on_a_quiet_node_is_read_back_from_the_queued_task(monkeypatch)
 
     def fake(argv: list[str], **_: object) -> Done:
         calls.append(argv)
-        return Done("task 4242: 2.0 cpu 2.0 GB\n" if argv[1] == "submit" else 'noise\nREPLAY {"median": 0.89, "load1": [1.0, 1.2]}\ntask 4242 rc=0\n')
+        return Done(
+            "task 4242: 2.0 cpu 2.0 GB\n"
+            if argv[1] == "submit"
+            else 'noise\nREPLAY {"median": 0.89, "load1": [1.0, 1.2]}\ntask 4242 rc=0\n'
+        )
 
     monkeypatch.setattr(quiet.subprocess, "run", fake)
     case = tasks.make_limit(1)
     assert quiet.replay_on_quiet_node(FakeHub(), case, 2.5, 1) == 0.89
-    assert calls[0][:2] == ["jobdesk", "submit"] and "--alone" not in calls[0] and calls[1] == ["jobdesk", "wait", "4242"]
+    assert (
+        calls[0][:2] == ["jobdesk", "submit"] and "--alone" not in calls[0] and calls[1] == ["jobdesk", "wait", "4242"]
+    )
     monkeypatch.setattr(quiet.subprocess, "run", lambda argv, **_: Done("nothing useful"))
     assert quiet.replay_on_quiet_node(FakeHub(), case, 2.5, 1) is None
 

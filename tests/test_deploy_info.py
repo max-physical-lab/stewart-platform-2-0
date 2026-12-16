@@ -39,7 +39,10 @@ def test_the_served_sha_and_camds_are_one_parse():
     got = describe.parse_describe(provenance.commit())[0]
     assert (
         got is None
-        or got == subprocess.run(["git", "-C", str(provenance.ROOT), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
+        or got
+        == subprocess.run(
+            ["git", "-C", str(provenance.ROOT), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True
+        ).stdout.strip()
     )
 
 
@@ -60,7 +63,9 @@ def test_api_deploy_sim_has_no_power(monkeypatch, tmp_path):
             r = await c.get("/api/deploy")
             assert r.status == 200
             d = await r.json()
-            assert d["schema"] == "sp2.deploy/1" and d["service"] == "sim" and "power" not in d and "claim" not in d  # (nobody drove it yet)
+            assert (
+                d["schema"] == "sp2.deploy/1" and d["service"] == "sim" and "power" not in d and "claim" not in d
+            )  # (nobody drove it yet)
             assert d["machine"] == {"kind": "emu", "device": None, "rig": "platform"} and d["calibration"] is None
             assert d["state_dir"] == str(tmp_path) and d["uptime_s"] >= 0
             assert d["sha"] is None or (len(d["sha"]) == 12 and d["sha"] in d["git"])
@@ -117,7 +122,11 @@ def test_real_calibration_fact(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.delenv("SP2_CALIBRATION", raising=False)
     assert deployinfo.calibration(machsel.parse("emu")) is None
-    assert deployinfo.calibration(machsel.parse("real:/dev/x")) == {"path": str(tmp_path / "calibration.json"), "sha256": None, "rev": None}
+    assert deployinfo.calibration(machsel.parse("real:/dev/x")) == {
+        "path": str(tmp_path / "calibration.json"),
+        "sha256": None,
+        "rev": None,
+    }
     (tmp_path / "calibration.json").write_text('{"rev": 7}')
     c = deployinfo.calibration(machsel.parse("real:/dev/x"))
     assert c is not None and c["rev"] == 7 and len(c["sha256"]) == 64
@@ -136,7 +145,9 @@ def test_api_deploy_emu_reports_power_off():
             assert d["energized"] is False  # served with the power, from the same predicate
             assert len(d["power"]["drives"]) == 6
             assert 0 <= d["loop"]["target_gap_ms"] < 250  # what jobdesk admits other work by (host/link/targetgap.py)
-            ticks, over, skipped = (d["loop"][k] for k in ("ticks", "overruns", "skipped"))  # what jobdesk's bench log takes the share from
+            ticks, over, skipped = (
+                d["loop"][k] for k in ("ticks", "overruns", "skipped")
+            )  # what jobdesk's bench log takes the share from
             assert ticks >= 0 and 0 <= over <= ticks and skipped >= 0
             ticks0 = ticks
             await asyncio.sleep(0.5)
@@ -167,7 +178,9 @@ def test_api_deploy_serves_the_hubs_process_tree_and_runs_its_watch(monkeypatch,
         async with TestClient(TestServer(make_app())) as c:
             d = await (await c.get("/api/deploy")).json()
             fp = d["footprint"]
-            assert fp["processes"][0]["role"] == "hub" and fp["total_mb"] > 0  # (a tree is served alone: the limits are the hubs' together, the watch's)
+            assert (
+                fp["processes"][0]["role"] == "hub" and fp["total_mb"] > 0
+            )  # (a tree is served alone: the limits are the hubs' together, the watch's)
             assert d["schema"] == "sp2.deploy/1" and "uptime_s" in d  # (the hwc facts are all still there)
 
     asyncio.run(go())
@@ -254,7 +267,9 @@ def test_the_hold_is_read_at_every_request_not_frozen_at_the_first(monkeypatch, 
             assert (await (await c.get("/api/deploy")).json())["hold"] is None  # (the first request: nobody holds)
             holding.take(holding.record_path(), "a3-smoke", "chenliangyu", "a window")
             held = (await (await c.get("/api/deploy")).json())["hold"]
-            assert held and held["who"] == "chenliangyu" and "id" not in held  # (the id is not for everybody: Hold.public)
+            assert (
+                held and held["who"] == "chenliangyu" and "id" not in held
+            )  # (the id is not for everybody: Hold.public)
             holding.release(holding.record_path(), "a3-smoke")
             assert (await (await c.get("/api/deploy")).json())["hold"] is None
 
@@ -273,7 +288,10 @@ def test_the_stall_window_is_served_only_while_it_runs(monkeypatch, tmp_path):
 
     async def go():
         async with TestClient(TestServer(_deploy_app(warm=False))) as c:
-            assert (await (await c.get("/api/deploy")).json())["hold_off"] == {"s": 48.0, "why": "the host stalled 469 ms (real-link) 12 s ago"}
+            assert (await (await c.get("/api/deploy")).json())["hold_off"] == {
+                "s": 48.0,
+                "why": "the host stalled 469 ms (real-link) 12 s ago",
+            }
             off[0] = None
             assert "hold_off" not in await (await c.get("/api/deploy")).json()
 

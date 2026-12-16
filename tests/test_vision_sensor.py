@@ -104,7 +104,13 @@ class Gone:
 def test_a_spot_the_host_names_is_left_out_and_forgotten_once_its_outline_is_gone(cam, detector, kept):
     """#630, #638: the lamp stays a spot while it shines; a spot with no outline for GONE looks is forgotten."""
     n = int((GONE + 2) * CHECK_S / 0.04)
-    s = VisionSensor(ListSource([Grab(blank(), 1.0 + 0.04 * k, None, k) for k in range(n)]), cam, cast(Any, detector()), queue_max=n, autostart=False)
+    s = VisionSensor(
+        ListSource([Grab(blank(), 1.0 + 0.04 * k, None, k) for k in range(n)]),
+        cam,
+        cast(Any, detector()),
+        queue_max=n,
+        autostart=False,
+    )
     s.spot((200.0, 100.0), 40.0)
     s.start()
     frames = drain(s, n)
@@ -130,7 +136,13 @@ def test_a_spot_is_forgotten_at_exactly_its_gone_th_look_without_an_outline(cam)
     seen_counts = set()
     for n in range(1, 21):
         det = Counting()
-        s = VisionSensor(ListSource([Grab(blank(), 1.0 + 0.25 * k, None, k) for k in range(n)]), cam, cast(Any, det), queue_max=n, autostart=False)
+        s = VisionSensor(
+            ListSource([Grab(blank(), 1.0 + 0.25 * k, None, k) for k in range(n)]),
+            cam,
+            cast(Any, det),
+            queue_max=n,
+            autostart=False,
+        )
         s.spot((200.0, 100.0), 40.0)
         s.start()
         drain(s, n)
@@ -171,12 +183,21 @@ class Seen:
         ((60.0, 62.0, 64.0), (False, True, True)),  # one ball, moving: told from the second frame
         ((60.0, 200.0, 90.0, 250.0, 20.0), (False,) * 5),  # an outline here and there is never a ball
         ((60.0, None, 61.0), (False, False, True)),  # a frame missed (under MAX_GAP) does not start over
-        ((60.0, 61.0, 200.0, 62.0, None, 63.0), (False, True, False, True, False, True)),  # the ball just told is told at once
+        (
+            (60.0, 61.0, 200.0, 62.0, None, 63.0),
+            (False, True, False, True, False, True),
+        ),  # the ball just told is told at once
     ],
 )
 def test_a_ball_is_told_only_once_it_has_been_there_frames_in_a_row(cam, script, told):
     n = len(script)
-    s = VisionSensor(ListSource([Grab(blank(), 1 + k / 120, None, k) for k in range(n)]), cam, cast(Any, Seen(script)), queue_max=n, autostart=False)
+    s = VisionSensor(
+        ListSource([Grab(blank(), 1 + k / 120, None, k) for k in range(n)]),
+        cam,
+        cast(Any, Seen(script)),
+        queue_max=n,
+        autostart=False,
+    )
     s.start()
     frames = drain(s, n)
     s.stop()
@@ -208,7 +229,9 @@ def blank(h=240, w=320):
 def test_a_frame_without_a_ball_is_a_frame_without_a_pixel(cam):
     s = VisionSensor(ListSource([Grab(blank(), 1.0, None, 0)]), cam)
     (f,) = drain(s, 1)
-    assert f.px is None and f.d_px is None and f.t == f.ready == 1.0  # no driver stamp: the host's receive time, recorded
+    assert (
+        f.px is None and f.d_px is None and f.t == f.ready == 1.0
+    )  # no driver stamp: the host's receive time, recorded
     assert s.report()["stamp"] == "host"
 
 
@@ -266,7 +289,9 @@ def test_a_host_clock_that_starts_over_is_followed_not_kept_on_the_old_anchor(ca
 
 def test_a_paused_host_clock_costs_the_latency_nothing_when_it_runs_again(cam):
     src, host = Stepper(), {"shift": 50.0, "frozen": None}
-    s = VisionSensor(src, cam, clock=lambda: host["frozen"] if host["frozen"] is not None else src.s + host["shift"], autostart=False)
+    s = VisionSensor(
+        src, cam, clock=lambda: host["frozen"] if host["frozen"] is not None else src.s + host["shift"], autostart=False
+    )
     pushed(s, src, 3)
     host["frozen"] = src.s + host["shift"]  # Pause: the plant's time stands, the camera goes on (0.25 s: past JUMP_S)
     pushed(s, src, 30)
@@ -320,7 +345,9 @@ def test_the_camera_option_is_validated_at_start_up():
 
 def test_threads_do_not_outlive_their_sensor(cam, clip):
     before = threading.active_count()
-    s = VisionSensor(VideoSource(str(clip[0]), pace="clock", clock=lambda: 0.0), cam)  # waits on a clock that never moves
+    s = VisionSensor(
+        VideoSource(str(clip[0]), pace="clock", clock=lambda: 0.0), cam
+    )  # waits on a clock that never moves
     time.sleep(0.05)
     s.stop()
     assert threading.active_count() <= before

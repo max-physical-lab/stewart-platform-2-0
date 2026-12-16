@@ -122,7 +122,11 @@ def test_aimed_releases_and_the_verified_label(plant):
     assert rel.p[1] == pytest.approx(T[1] + 30 + 3000, abs=1) and aim["miss"] < 0.25
     drop = pitch.release(plant, {"xy": [30, 20], "height": 25, "v": [50, -50]})[0]
     assert pitch.verified(plant, drop)
-    for beyond in ({"xy": [80, 0], "height": 25, "v": [0, 0]}, {"xy": [0, 0], "height": 300, "v": [0, 0]}, {"xy": [0, 0], "height": 25, "v": [150, 0]}):
+    for beyond in (
+        {"xy": [80, 0], "height": 25, "v": [0, 0]},
+        {"xy": [0, 0], "height": 300, "v": [0, 0]},
+        {"xy": [0, 0], "height": 25, "v": [150, 0]},
+    ):
         assert not pitch.verified(plant, pitch.release(plant, beyond)[0])  # beyond Balance's drops: labelled, thrown
     assert not pitch.verified(plant, rel)
 
@@ -143,7 +147,9 @@ def test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused(plant):
     b = plant.ball_state()
     assert info is not None
     assert np.allclose(b["world"], [1000, 0, 800]) and np.allclose(b["world_vel"], [-2000, 0, 1000])
-    assert np.allclose(b["spin"], [0, 10, 0], atol=1e-6) and info["speed"] == pytest.approx(math.hypot(2000, 1000), abs=0.1)
+    assert np.allclose(b["spin"], [0, 10, 0], atol=1e-6) and info["speed"] == pytest.approx(
+        math.hypot(2000, 1000), abs=0.1
+    )
     plant.run(plant.s + 20)  # in flight far out: the parts out of the world (plant/hit.py)
     plant.flush()  # MuJoCo at the clock (a throw flushes before it keeps the state: plant/macro.py)
     was, contact = plant.ball_state()["world"], plant.contact()
@@ -152,7 +158,9 @@ def test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused(plant):
         world.ball(plant, None, rng, "throw", {"p": inside.tolist(), "v": [0, 0, 0]})
     assert np.allclose(plant.ball_state()["world"], was)  # as it was, its contact state too
     assert (
-        (plant.hits == contact[0]).all() and contact[0][3] == 0 and not (plant.m.geom_contype[plant.world.px[0]] & PARTS).any()
+        (plant.hits == contact[0]).all()
+        and contact[0][3] == 0
+        and not (plant.m.geom_contype[plant.world.px[0]] & PARTS).any()
     )  # the parts out of the ball's world
     plant.park_ball()
     with pytest.raises(ValueError, match="inside the machine"):

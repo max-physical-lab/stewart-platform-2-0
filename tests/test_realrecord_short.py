@@ -61,7 +61,9 @@ def _recording(ticks: list[float]) -> realrecord.ServedRecording:
     rec = realrecord.ServedRecording("short554", "short", {"kind": "script", "machine": "real:/dev/x"})
     rec.attach(host, machine)
     for t in ticks:
-        host.tick(t, SimpleNamespace(t=np.full(6, t), q=np.full(6, 0.1)))  # (a status: six per leg, as the Recorder's stamp column takes them)
+        host.tick(
+            t, SimpleNamespace(t=np.full(6, t), q=np.full(6, 0.1))
+        )  # (a status: six per leg, as the Recorder's stamp column takes them)
     return rec
 
 
@@ -90,7 +92,9 @@ def test_a_recording_with_no_sample_period_is_refused_and_nothing_is_written(tmp
     assert [m["type"] for m in live.out] == ["error"], live.out
     assert "fewer than two ticks" in live.out[0]["message"] and "nothing written" in live.out[0]["message"], live.out
     assert not live.recs.saving
-    with pytest.raises(Refused, match="fewer than two ticks"):  # (the client's wait ends with the hub's words at once, #890)
+    with pytest.raises(
+        Refused, match="fewer than two ticks"
+    ):  # (the client's wait ends with the hub's words at once, #890)
         _heard(live).wait_recorded("short554", 1.0)
     assert not any(tmp_path.rglob("*.gz")) and not any(tmp_path.rglob("*.json")), "a tape or a document was written"
 
@@ -104,8 +108,12 @@ def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeyp
     runfiles.save_soon(live, _recording([0.5, 0.505]), "stopped")
     _wait_for_output(live)
     assert worker.calls == ["make", "retire, lock held"]  # the child is gone before the next export may start
-    assert worker.meta["rig"] == "platform"  # the hub's rig goes into the tape, not an environment variable read in the child (#861)
-    assert live.out == [{"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}], live.out
+    assert (
+        worker.meta["rig"] == "platform"
+    )  # the hub's rig goes into the tape, not an environment variable read in the child (#861)
+    assert live.out == [
+        {"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}
+    ], live.out
     assert _heard(live).wait_recorded("short554", 1.0)["path"] == "made.json"
     assert not live.recs.saving
 
@@ -135,7 +143,9 @@ def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch)
     with flock(tmp_path / "export.lock", 1.0, "a stuck export"):
         runfiles.save_soon(live, _recording([0.5, 0.505]), "stopped")
         _wait_for_output(live)
-        assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], live.out  # (held by the stuck one)
+        assert worker.calls == ["make", "retire, lock held"] and [m["type"] for m in live.out] == ["recorded"], (
+            live.out
+        )  # (held by the stuck one)
 
 
 def test_the_shutdown_waits_for_a_run_export_in_flight():

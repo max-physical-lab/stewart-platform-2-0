@@ -90,7 +90,9 @@ def _solid_names(step: Path, reader: STEPCAFControl_Reader) -> list:
 def _color(colors: XCAFDoc_ColorTool, shape=None, label=None) -> RGB | None:
     c = Quantity_Color()
     for kind in (XCAFDoc_ColorSurf, XCAFDoc_ColorGen):
-        if (shape is not None and colors.GetColor(shape, kind, c)) or (label is not None and XCAFDoc_ColorTool.GetColor_s(label, kind, c)):
+        if (shape is not None and colors.GetColor(shape, kind, c)) or (
+            label is not None and XCAFDoc_ColorTool.GetColor_s(label, kind, c)
+        ):
             return (round(c.Red(), 4), round(c.Green(), 4), round(c.Blue(), 4))
     return None
 
@@ -124,7 +126,9 @@ def load_parts(step: Path, ns: str = "") -> list[Part]:
         while exp.More():
             s = exp.Current()
             body = next((n for shp, n in named if shp.IsPartner(s)), "")
-            out.append(Part(idx, path, Solid(TopoDS.Solid(s.Moved(loc))), _color(colors, shape=s) or color, j, body, ns))
+            out.append(
+                Part(idx, path, Solid(TopoDS.Solid(s.Moved(loc))), _color(colors, shape=s) or color, j, body, ns)
+            )
             exp.Next()
             j += 1
 

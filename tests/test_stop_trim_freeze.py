@@ -60,7 +60,10 @@ class _Live:
 
 
 def test_a_trim_whose_stop_came_after_its_admission_changes_no_zero():
-    live = live_stub(session=session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None)), vision=None)
+    live = live_stub(
+        session=session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None)),
+        vision=None,
+    )
     live.stops = stops_for(live)
     epoch = live.stops.admitted_epoch(None)  # the command's admission
     live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop lands after it
@@ -112,7 +115,9 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     TrimFreeze(live).close_and_freeze()  # the Stop's admission hook: Follow closed, the trim frozen
     assert h.trim_frozen is True
     with pytest.raises(ValueError, match="froze the trim"):
-        caltrim.trim(live, 2, 0.5)  # refused while frozen, with or without an epoch (round 9 decision 4: the freeze is checked on every trim)
+        caltrim.trim(
+            live, 2, 0.5
+        )  # refused while frozen, with or without an epoch (round 9 decision 4: the freeze is checked on every trim)
     caltrim.flush()
     sent = run(h, 800, hold)
     moved = np.degrees(np.abs(sent[-1] - sent[0]).max())
@@ -147,7 +152,9 @@ def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
     stub.snapshot = snapshot_of(stub)
     reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock
     run(h, 200, drive)
-    assert h.trim is not None and np.abs(h.trim).max() > 0, "a new drive did not move the trim: the freeze outlived its Stop"
+    assert h.trim is not None and np.abs(h.trim).max() > 0, (
+        "a new drive did not move the trim: the freeze outlived its Stop"
+    )
 
 
 def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
@@ -189,10 +196,14 @@ def test_a_new_drive_after_a_stop_then_the_stops_trailing_hold_leaves_the_trim_f
     run(h, 5, drive)
     live.drive("page", drive, None)  # a new drive admitted after the Stop: its install thaws the trim
     run(h, 5, drive)
-    reallive.RealLive.hold(cast(Any, live), stopped=True)  # the Stop's trailing hold (round 9 decision 4: the flag is what freezes)
+    reallive.RealLive.hold(
+        cast(Any, live), stopped=True
+    )  # the Stop's trailing hold (round 9 decision 4: the flag is what freezes)
     assert h.trim_frozen is True, "the Stop's trailing hold did not re-assert the freeze"
     sent = run(h, 800, Hold(h.setpoint.copy()))
-    assert np.abs(sent[-1] - sent[100]).max() < 1e-9, "the held machine moved after a Stop's hold"  # (after the trim's settle: 50 ms, #347)
+    assert np.abs(sent[-1] - sent[100]).max() < 1e-9, (
+        "the held machine moved after a Stop's hold"
+    )  # (after the trim's settle: 50 ms, #347)
     assert np.abs(sent[-1] - sent[0]).max() <= RAMP**2 / (2 * RAMP_ACC) + 1e-9, "the frozen trim moved past its settle"
 
 
@@ -219,7 +230,9 @@ def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
 
     h, _ = drive_host(rig_json, 0.05)
     h.trim_frozen = True
-    plant = SimpleNamespace(home=np.zeros(6), m=SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.1, 0.1, 0.01])))
+    plant = SimpleNamespace(
+        home=np.zeros(6), m=SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.1, 0.1, 0.01]))
+    )
     live = make_live(h, ready=lambda: (plant,))
     p = Plan(Request("balance", 1.0, 1.0, None, "home"), "S1", 1.0)
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)

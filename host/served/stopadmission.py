@@ -63,13 +63,19 @@ class StopAdmission:
         cancel: Callable[[], None] | None = None,
     ):
         self.lock = threading.Lock()  # the admission lock: every field below is read and written under it
-        self._cancel = cancel  # a Stop's cancel of the calibration jobs under way (after its run; under no lock: see run_stop)
-        self.freeze = FreezeCell()  # the trim's freeze: one cell for the served machine, bound into each session it opens (bind)
+        self._cancel = (
+            cancel  # a Stop's cancel of the calibration jobs under way (after its run; under no lock: see run_stop)
+        )
+        self.freeze = (
+            FreezeCell()
+        )  # the trim's freeze: one cell for the served machine, bound into each session it opens (bind)
         self.epoch = 0
         self.tokens = 0
         self.admitted: dict[int, int] = {}
         self._trim = trim
-        self.queue = StopQueue(run=self.run_stop, answer=answer, start=start)  # the Stops' calls: each run gives its token back
+        self.queue = StopQueue(
+            run=self.run_stop, answer=answer, start=start
+        )  # the Stops' calls: each run gives its token back
         self._run = run
 
     def bind(self, session) -> None:
@@ -77,7 +83,9 @@ class StopAdmission:
         (round 12 #145). No session (RealLive starts with none while none is up), or one without a host (host None), has none to bind."""
         host = None if session is None else session.host
         if host is not None:
-            self.freeze.value = self.freeze.value or host.trim_frozen  # (a freeze the session already holds is kept: a bind never thaws)
+            self.freeze.value = (
+                self.freeze.value or host.trim_frozen
+            )  # (a freeze the session already holds is kept: a bind never thaws)
             host.freeze = self.freeze
 
     def submit_stop(self, kind: Any, page: Any, msg: dict) -> None:
@@ -90,7 +98,9 @@ class StopAdmission:
         driving command is admitted at once, and the calibration jobs under way are cancelled on a thread of their own (`cancel`): a camd that
         does not answer for seconds (the lens record's stop) delays nothing but that thread (round 18 #211)."""
         try:
-            with stopnote.author(msg.get(stopnote.BY)):  # (the record of what stopped the machine names who pressed it, #777)
+            with stopnote.author(
+                msg.get(stopnote.BY)
+            ):  # (the record of what stopped the machine names who pressed it, #777)
                 return self._run(msg)
         finally:
             self.give_token()
@@ -193,7 +203,9 @@ class StopAdmission:
         with self.lock:
             self.check(epoch)
             if self._trim.frozen():
-                raise ValueError("calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on")
+                raise ValueError(
+                    "calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on"
+                )
             set_follow(True, who, client)
 
     def thaw_if_no_stop(self, epoch: int) -> None:

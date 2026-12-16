@@ -69,7 +69,9 @@ def plate_target(square: float = SQUARE, design: float = SQUARE) -> Target:
     n = 2 * int(np.ceil(PLATE_R / design))
     d = cv2.aruco.getPredefinedDictionary(DICT)
     if n * n // 2 > len(d.bytesList):
-        raise ValueError(f"{design} mm squares need {n * n // 2} markers: the dictionary has {len(d.bytesList)} (use a larger square)")
+        raise ValueError(
+            f"{design} mm squares need {n * n // 2} markers: the dictionary has {len(d.bytesList)} (use a larger square)"
+        )
     return Target(squares=(n, n), square=square, marker=MARKER_RATIO * square, dictionary=DICT, plate=design)
 
 
@@ -96,8 +98,12 @@ def ink(target: Target) -> list[tuple[float, float, float, float]]:
     s, m = target.square, float(target.marker)
     board = target.board()
     d = cv2.aruco.getPredefinedDictionary(target.dictionary)
-    pr = printed(target.design())  # which squares are printed is the layout's (the design square); the geometry below is the measured print's
-    probe = board.generateImage((nx * 16, ny * 16), marginSize=0, borderBits=1)  # 16 px a square: the squares' own colour at an inset point
+    pr = printed(
+        target.design()
+    )  # which squares are printed is the layout's (the design square); the geometry below is the measured print's
+    probe = board.generateImage(
+        (nx * 16, ny * 16), marginSize=0, borderBits=1
+    )  # 16 px a square: the squares' own colour at an inset point
     ids = iter(np.asarray(board.getIds()).ravel().tolist())
     half, out = target.size() / 2, []
     for j in range(ny):
@@ -116,7 +122,9 @@ def ink(target: Target) -> list[tuple[float, float, float, float]]:
     return out
 
 
-def marker_ink(d: cv2.aruco.Dictionary, mid: int, x: float, y: float, side: float) -> list[tuple[float, float, float, float]]:
+def marker_ink(
+    d: cv2.aruco.Dictionary, mid: int, x: float, y: float, side: float
+) -> list[tuple[float, float, float, float]]:
     """The black rectangles (x, y, w, h; mm) of marker `mid` whose black square has its top-left corner at (x, y) and side `side`: a row's black run is one
     rectangle."""
     bits = d.markerSize + 2  # modules across a marker, border included
@@ -193,7 +201,16 @@ def check_png(target: Target, ppm: float = 6.0) -> np.ndarray:
         cv2.circle(img, pix((x, y)), int(HOLE_D / 2 * ppm), red, 2)
     cv2.line(img, (0, c), (n, c), (255, 130, 0), 1)
     cv2.line(img, (c, 0), (c, n), (255, 130, 0), 1)
-    cv2.putText(img, "face the camera sees: x right, y down, 270 mm", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1, cv2.LINE_AA)
+    cv2.putText(
+        img,
+        "face the camera sees: x right, y down, 270 mm",
+        (10, 24),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.6,
+        (0, 0, 0),
+        1,
+        cv2.LINE_AA,
+    )
     return img
 
 
@@ -217,7 +234,13 @@ def a3_pdf(target: Target, path: Path, printer_scale: float = 1.0) -> None:
     ax.set_ylim(H / 2 + H / 2 / k, H / 2 - H / 2 / k)  # y down, as the artwork's frame
     ax.set_axis_off()
     ax.add_collection(
-        PatchCollection([Rectangle((cx + x, cy + y), w, h) for x, y, w, h in ink(target)], facecolor="black", edgecolor="none", linewidth=0, antialiased=False)
+        PatchCollection(
+            [Rectangle((cx + x, cy + y), w, h) for x, y, w, h in ink(target)],
+            facecolor="black",
+            edgecolor="none",
+            linewidth=0,
+            antialiased=False,
+        )
     )
     grey = {"color": "#888888", "lw": 0.3}
     phi = np.degrees(np.arccos(FLAT_D / PLATE_R))
@@ -232,7 +255,12 @@ def a3_pdf(target: Target, path: Path, printer_scale: float = 1.0) -> None:
         ax.plot(cx + PLATE_R * np.cos(arc), cy + PLATE_R * np.sin(arc), **grey)
     for x, y in HOLES:
         ax.add_patch(Circle((cx + x, cy + y), HOLE_D / 2, fill=False, edgecolor="#888888", linewidth=0.3))
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # centre ticks outside the plate: join opposite ones to find the centre
+    for dx, dy in (
+        (1, 0),
+        (-1, 0),
+        (0, 1),
+        (0, -1),
+    ):  # centre ticks outside the plate: join opposite ones to find the centre
         ax.plot([cx + dx * 129, cx + dx * 136], [cy + dy * 129, cy + dy * 136], color="black", lw=0.5)
     ax.plot([cx - 50, cx + 50], [H - 30, H - 30], color="black", lw=0.8)
     for x in (cx - 50, cx + 50):

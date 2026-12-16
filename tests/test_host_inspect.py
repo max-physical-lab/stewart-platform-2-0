@@ -15,7 +15,14 @@ from space.heat import FADE, Heat
 from space.report import Inspector
 from space.terms import CLEAR
 
-CLASH = [0, 0, -60, 0, 0, 55]  # the even legs: clamps and rod end plates × the moving plate, mount plates × rod-yoke clamps; rod end plates 1.26 mm off it;
+CLASH = [
+    0,
+    0,
+    -60,
+    0,
+    0,
+    55,
+]  # the even legs: clamps and rod end plates × the moving plate, mount plates × rod-yoke clamps; rod end plates 1.26 mm off it;
 # the counts below are the built CAD's: re-read them off the report after a CAD change.
 
 
@@ -30,7 +37,11 @@ def test_a_report_names_its_findings_and_where_they_are(ins):
     rep = ins.report(CLASH)
     pairs = {(c["a"], c["b"]) for c in rep["collisions"]}
     assert len(rep["collisions"]) == 9 and ("legs/leg_0/mount/plate_lower", "legs/leg_0/rod_yoke/clamp_a") in pairs
-    assert rep["minClearance"] == 0 and {c["kind"] for c in rep["collisions"]} == {"self", "leg-plate"} and all(len(c["at"]) == 3 for c in rep["collisions"])
+    assert (
+        rep["minClearance"] == 0
+        and {c["kind"] for c in rep["collisions"]} == {"self", "leg-plate"}
+        and all(len(c["at"]) == 3 for c in rep["collisions"])
+    )
     assert [round(n["d"], 2) for n in rep["near"]] == [1.26] * 3
     named = {x for c in rep["collisions"] + rep["near"] for x in (c["a"], c["b"])}
     assert {ins.id_of[n] for n in named} == set(rep["place"])  # every part it names is placed, by catalog id
@@ -42,7 +53,9 @@ def test_a_report_names_its_findings_and_where_they_are(ins):
 
 def test_a_joint_turned_alone_meets_what_its_table_stops_it_at(ins):
     rep = ins.joint(0, "R1", -90)
-    assert {(c["a"], c["b"]) for c in rep["collisions"]} >= {("legs/leg_0/crank_yoke/clamp_a", "legs/leg_0/rod/end_plate_a")}
+    assert {(c["a"], c["b"]) for c in rep["collisions"]} >= {
+        ("legs/leg_0/crank_yoke/clamp_a", "legs/leg_0/rod/end_plate_a")
+    }
     assert not ins.joint(0, "R1", 0)["collisions"]
     assert len(rep["state"]) == len(ins.C.placement.slot)  # the page draws every part where it is
     with pytest.raises(ValueError, match="unknown joint"):
@@ -175,5 +188,10 @@ def test_the_answer_body_is_json_dumps_byte_for_byte_though_written_in_pieces():
     from host.tools import inspect as I
 
     big = 'a"\\é+/=' * I.BIG  # escapes at every piece edge (the unit is 7 characters; BIG is not a multiple of it)
-    for case in ({"pos": big, "d": "", "n": [1, "q", big]}, [big], {"k": {"n": 1}, "m": [1, "q"]}, {"x": None, "y": True, 3: "z"}):
+    for case in (
+        {"pos": big, "d": "", "n": [1, "q", big]},
+        [big],
+        {"k": {"n": 1}, "m": [1, "q"]},
+        {"x": None, "y": True, 3: "z"},
+    ):
         assert I.encode(case) == json.dumps(case, allow_nan=False).encode()

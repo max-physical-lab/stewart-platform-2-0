@@ -24,15 +24,23 @@ def gen(request):
 def test_a_generator_is_a_module_with_the_whole_interface(gen):
     assert generators.GENERATORS[gen.NAME] is gen and isinstance(gen.VERSION, int) and gen.DOC and gen.SCHEMA
     assert len({p.key for p in gen.SCHEMA}) == len(gen.SCHEMA) and all(isinstance(p, Param) for p in gen.SCHEMA)
-    assert json.loads(json.dumps(describe(gen.SCHEMA))) == describe(gen.SCHEMA)  # plain JSON, what the hello message carries
+    assert json.loads(json.dumps(describe(gen.SCHEMA))) == describe(
+        gen.SCHEMA
+    )  # plain JSON, what the hello message carries
 
 
 def test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path(gen):
     c = C.compile_routine(gen.NAME, {})
     r = c.routine
-    assert r.samples[0].tolist() == [0] * 6 and r.duration > 0 and c.recipe == {"gen": gen.NAME, "gen_ver": gen.VERSION, "params": defaults(gen.SCHEMA)}
+    assert (
+        r.samples[0].tolist() == [0] * 6
+        and r.duration > 0
+        and c.recipe == {"gen": gen.NAME, "gen_ver": gen.VERSION, "params": defaults(gen.SCHEMA)}
+    )
     assert c.roundtrip < 0.05 and np.isfinite(r.offsets).all()
-    assert r.dt_us == C.dt_for(gen.f_max(c.recipe["params"]))  # the spacing is the generator's frequency's, not a free choice
+    assert r.dt_us == C.dt_for(
+        gen.f_max(c.recipe["params"])
+    )  # the spacing is the generator's frequency's, not a free choice
 
 
 def test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it(gen):
@@ -137,7 +145,9 @@ def test_the_phase_is_the_integral_of_the_frequency_in_closed_form_and_log_meets
     lg = phase_fn([row(f0=0.5, f1=3.0, law="log")], T)(t)[:, 0]
     L = np.log(3.0 / 0.5)
     assert np.allclose(lg, 2 * np.pi * 0.5 * T * np.expm1(L * t / T) / L)
-    near = phase_fn([row(f0=1.0, f1=1.0 + 1e-7, law="log")], T)(t)[:, 0]  # 0/0 in the naive formula; here finite and the plain sine's
+    near = phase_fn([row(f0=1.0, f1=1.0 + 1e-7, law="log")], T)(t)[
+        :, 0
+    ]  # 0/0 in the naive formula; here finite and the plain sine's
     assert np.isfinite(near).all() and np.allclose(near, 2 * np.pi * 1.0 * t, atol=1e-5)
     assert np.allclose(phase_fn([row(f0=1.0, f1=1.0 + 1e-12, law="log")], T)(t)[:, 0], 2 * np.pi * t)
 
@@ -179,14 +189,19 @@ def test_the_longest_a_routine_may_be_is_refused_by_name():
 
 # ---- the waypoints
 
-POINTS = [{"x": 3.0, "z": 5.0, "roll": 2.0, "move": 1.0, "dwell": 0.5}, {"x": -2.0, "y": 1.0, "yaw": -4.0, "move": 0.8, "dwell": 1.0}]
+POINTS = [
+    {"x": 3.0, "z": 5.0, "roll": 2.0, "move": 1.0, "dwell": 0.5},
+    {"x": -2.0, "y": 1.0, "yaw": -4.0, "move": 0.8, "dwell": 1.0},
+]
 
 
 def test_waypoints_start_at_home_move_to_each_pose_and_end_held_on_the_last():
     r = C.compile_routine("waypoints", {"points": POINTS}).routine
     assert r.duration == pytest.approx(1.0 + 0.5 + 0.8 + 1.0)
     assert r.at(0.0).tolist() == [0.0] * 6
-    assert np.allclose(r.at(1.2), [3, 0, 5, 2, 0, 0], atol=1e-3) and np.allclose(r.at(r.duration), [-2, 1, 0, 0, 0, -4], atol=1e-3)
+    assert np.allclose(r.at(1.2), [3, 0, 5, 2, 0, 0], atol=1e-3) and np.allclose(
+        r.at(r.duration), [-2, 1, 0, 0, 0, -4], atol=1e-3
+    )
     assert r.dt_us == 10_000
 
 
@@ -211,8 +226,14 @@ def test_brown_is_the_hubs_own_brown_sampled_and_the_same_seed_is_the_same_routi
     ideal = brown(2.0, 0.5, 10.0, 3, 1.0)
     t = np.arange(0, 10.0, 0.37)
     assert np.abs(c.routine.at(t) - np.array([ideal.trajectory(float(x)) for x in t])).max() < 2e-3
-    assert C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 3, "ramp": 1.0}).routine.id == c.routine.id
-    assert C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 4, "ramp": 1.0}).routine.id != c.routine.id
+    assert (
+        C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 3, "ramp": 1.0}).routine.id
+        == c.routine.id
+    )
+    assert (
+        C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 4, "ramp": 1.0}).routine.id
+        != c.routine.id
+    )
 
 
 def test_a_huge_integer_is_a_refusal_not_an_overflow():
@@ -237,7 +258,11 @@ def test_the_compile_verb_names_every_generator_to_a_cold_agent():
 def test_the_compile_help_says_the_frame_of_a_pose_and_how_one_run_sizes_every_move():
     """A cold agent wrote an absolute z and lost a recorded run, and spent three runs finding a tour's move times."""
     said = generators_help()
-    assert "offsets from home" in said and "not the absolute pose `move --target` takes" in said and "in proportion" in said
+    assert (
+        "offsets from home" in said
+        and "not the absolute pose `move --target` takes" in said
+        and "in proportion" in said
+    )
 
 
 def test_the_help_says_each_default_and_range_once_and_its_table_defaults_compile_to_the_declared_ones():
@@ -250,6 +275,9 @@ def test_the_help_says_each_default_and_range_once_and_its_table_defaults_compil
                 continue
             line = next(x for x in said.splitlines() if x.strip().startswith(f"{p['key']}="))
             printed, _ = json.JSONDecoder().raw_decode(line.strip().split("=", 1)[1])
-            assert [{c["key"]: c["default"] for c in p["columns"]} | row for row in printed] == p["default"], (g["name"], line)
+            assert [{c["key"]: c["default"] for c in p["columns"]} | row for row in printed] == p["default"], (
+                g["name"],
+                line,
+            )
             tables += 1
     assert tables >= 2

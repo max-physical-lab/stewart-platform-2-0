@@ -90,7 +90,9 @@ class Walker:
         if not margin > 0:
             raise ValueError("runs want a margin > 0 (mm)")
         enforced, handled = set(enforced), {_key(a, b) for a, b in handled}
-        stops = lambda h: h["joint"] not in enforced if h["kind"] == "joint" else h["d"] == 0 and _key(h["a"], h["b"]) not in handled
+        stops = lambda h: (
+            h["joint"] not in enforced if h["kind"] == "joint" else h["d"] == 0 and _key(h["a"], h["b"]) not in handled
+        )
         self.P.reset()
         prev = self.P.solve(samples[0]["pose"]).q  # where not ok: the state it kept
         out = []
@@ -101,7 +103,10 @@ class Walker:
                 st = self.state(s["pose"], np.asarray([q[:3] for q in s["q"]], float), prev)
             prev = st.leg_q
             rep = self.C.check(st, margin=margin, limits=self.limits)
-            hits = [c if c["kind"] == "joint" else {"a": c["a"], "b": c["b"], "kind": c["kind"], "d": 0.0} for c in rep["collisions"]]
+            hits = [
+                c if c["kind"] == "joint" else {"a": c["a"], "b": c["b"], "kind": c["kind"], "d": 0.0}
+                for c in rep["collisions"]
+            ]
             hits += [{"a": n["a"], "b": n["b"], "kind": n["kind"], "d": float(n["d"])} for n in rep["near"]]
             out.append({"hits": hits})
             if any(map(stops, hits)):

@@ -7,7 +7,10 @@ import pytest
 
 from host.contract import verbs
 
-SELECTED_BY = ("*.py", "tests/fixtures/verbs.json")  # the parser's rows and the fixture derive from the verb table; the subcommand scan reads host/
+SELECTED_BY = (
+    "*.py",
+    "tests/fixtures/verbs.json",
+)  # the parser's rows and the fixture derive from the verb table; the subcommand scan reads host/
 
 
 def test_cli_none_has_reason():
@@ -46,7 +49,9 @@ def example(row) -> tuple[list[str], dict]:
     def sample(a):
         if a.type == "enum":
             return a.choices()[0], a.choices()[0]
-        if a.lo is not None:  # a bounded argument (verbs.Arg): a sample inside its bounds (the CLI refuses the rest, as the host does)
+        if (
+            a.lo is not None
+        ):  # a bounded argument (verbs.Arg): a sample inside its bounds (the CLI refuses the rest, as the host does)
             mid = round((a.lo + a.hi) / 2, 3) if a.type == "num" else int(a.lo)
             return str(mid), mid if a.type != "ma6" else [mid] * 6
         return SAMPLE[a.type]
@@ -106,7 +111,9 @@ def test_no_handwritten_subcommands():
 
     root = Path(__file__).resolve().parents[1]
     out = sorted(str(f.relative_to(root)) for f in (root / "host").rglob("*.py") if "add_parser(" in f.read_text())
-    assert out == sorted(["host/tools/calcli.py", "host/calrun/skipwatch.py", "host/analysis/currentsweep.py", "host/client/cli.py"]), out
+    assert out == sorted(
+        ["host/tools/calcli.py", "host/calrun/skipwatch.py", "host/analysis/currentsweep.py", "host/client/cli.py"]
+    ), out
 
 
 def test_gui_only_has_no_flag():
@@ -131,7 +138,10 @@ def test_every_route_is_listed():
         api = {p for p in paths if p.startswith("/api/")}
         listed = {r.path for r in ROUTES if kind in r.kinds and r.path.startswith("/api/")}
         assert api == listed, (kind, api ^ listed)
-        assert not [p for p in paths if p and p not in api and not p.startswith(static)], (kind, paths - api)  # ("": the web/ catch-all)
+        assert not [p for p in paths if p and p not in api and not p.startswith(static)], (
+            kind,
+            paths - api,
+        )  # ("": the web/ catch-all)
 
 
 FIXTURE = "tests/fixtures/verbs.json"  # the table, for tests/control_verbs.test.mjs (node reads no Python)

@@ -28,7 +28,11 @@ def _production_files():
 def _bindings(tree: ast.AST):
     """What the module binds: `import os as o` -> o is os; `from os import replace as r` -> r is os.replace; `from os import *` -> the
     names os/shutil move with, bare. Returns (module aliases, from-imported names, star-imported modules)."""
-    modules, names, stars = {"os": "os", "shutil": "shutil"}, {}, set()  # (the bare names count even unimported: getattr(os, ...))
+    modules, names, stars = (
+        {"os": "os", "shutil": "shutil"},
+        {},
+        set(),
+    )  # (the bare names count even unimported: getattr(os, ...))
     for n in ast.walk(tree):
         if isinstance(n, ast.Import):
             for a in n.names:
@@ -63,7 +67,11 @@ def _rename_calls(tree: ast.AST):
                 yield n
             elif recv in modules and _is_move(modules[recv], f.attr):
                 yield n
-            elif f.attr == "replace" and recv != "dataclasses" and (any(k.arg == "target" for k in n.keywords) or (len(n.args) == 1 and not n.keywords)):
+            elif (
+                f.attr == "replace"
+                and recv != "dataclasses"
+                and (any(k.arg == "target" for k in n.keywords) or (len(n.args) == 1 and not n.keywords))
+            ):
                 yield n
         elif isinstance(f, ast.Name):
             if f.id in names and _is_move(*names[f.id]):
@@ -72,7 +80,11 @@ def _rename_calls(tree: ast.AST):
                 yield n
             elif f.id == "getattr" and len(n.args) == 2 and isinstance(n.args[0], ast.Name) and n.args[0].id in modules:
                 name = n.args[1]
-                if isinstance(name, ast.Constant) and isinstance(name.value, str) and _is_move(modules[n.args[0].id], name.value):
+                if (
+                    isinstance(name, ast.Constant)
+                    and isinstance(name.value, str)
+                    and _is_move(modules[n.args[0].id], name.value)
+                ):
                     yield n
 
 
@@ -81,7 +93,9 @@ def test_one_atomic_replace_implementation():
     for rel in _production_files():
         tree = ast.parse((ROOT / rel).read_text(), str(rel))
         hits += [f"{rel.as_posix()}:{n.lineno}" for n in _rename_calls(tree)]
-    assert hits == [], "rename over a file in this repo (use durable.replace_file / write_file / AtomicWriter): " + ", ".join(hits)
+    assert hits == [], (
+        "rename over a file in this repo (use durable.replace_file / write_file / AtomicWriter): " + ", ".join(hits)
+    )
 
 
 @pytest.mark.parametrize(
@@ -112,4 +126,6 @@ def test_core_durable_is_hwcs_writer():
 
     for name in durable.__all__:
         assert getattr(durable, name) is getattr(impl, name), name
-    assert "os.replace" not in Path(durable.__file__).read_text()  # (nothing here renames: the guard above has no exemption)
+    assert (
+        "os.replace" not in Path(durable.__file__).read_text()
+    )  # (nothing here renames: the guard above has no exemption)

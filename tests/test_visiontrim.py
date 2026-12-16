@@ -17,7 +17,9 @@ RATE = 15.0  # camd's detections, Hz
 
 
 def _session(host):
-    return session_stub(host=host, calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6))  # (rev None: the emulator's)
+    return session_stub(
+        host=host, calib=calmodel.Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6)
+    )  # (rev None: the emulator's)
 
 
 def _row(t, e_deg, trusted=True):
@@ -32,8 +34,12 @@ def _sweep(knock: float | None, follow: bool, seed: int = 5, noise: float = 0.1)
     m.calibrate_host(host)
     truth = np.array(host.cal, float)
     run = Runner(host, m)
-    run.advance(m.plant.t + 4.0)  # (the fixture's supply is on at the boot; its drives take 3.1-3.3 s to power up, #576)
-    vt = VT.VisionTrim(real_live(_session(host), lambda m: None), clock=lambda: m.plant.t)  # (a real session's trim commits through live.stops)
+    run.advance(
+        m.plant.t + 4.0
+    )  # (the fixture's supply is on at the boot; its drives take 3.1-3.3 s to power up, #576)
+    vt = VT.VisionTrim(
+        real_live(_session(host), lambda m: None), clock=lambda: m.plant.t
+    )  # (a real session's trim commits through live.stops)
     vt.set_on(follow)
     rng = np.random.default_rng(seed)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * np.sin(np.pi * min(t, 2.0) / 2)], 1.0)
@@ -81,7 +87,9 @@ def test_rows_exposed_before_an_increment_wait_and_untrusted_rows_are_not_counte
         vt.consume(_row(1.0 + k * 0.01, [1.0, 0, 0, 0, 0, 0]))
     assert calls == [(0, pytest.approx(-1.0))]
     clock[0] = 2.0  # (the increment's instant: what came before it is measured against the old zero)
-    vt._estimate(np.tile([1.0, 0, 0, 0, 0, 0], (VT.N, 1)), 0)  # (one more, at clock 2.0; the stop count it was batched under)
+    vt._estimate(
+        np.tile([1.0, 0, 0, 0, 0, 0], (VT.N, 1)), 0
+    )  # (one more, at clock 2.0; the stop count it was batched under)
     n = len(calls)
     for _ in range(VT.N):
         vt.consume(_row(2.0 + VT.SETTLE / 2, [1.0, 0, 0, 0, 0, 0]))  # inside SETTLE: not counted

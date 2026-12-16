@@ -28,7 +28,9 @@ _HELD: dict = {}
 def _index(rel: str):
     tree = ast.parse((ROOT / rel).read_text())
     parents = {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
-    units: list[ast.FunctionDef | ast.AsyncFunctionDef] = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    units: list[ast.FunctionDef | ast.AsyncFunctionDef] = [
+        n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+    ]
     for n in tree.body:
         if isinstance(n, ast.ClassDef):
             units += [s for s in n.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))]
@@ -41,7 +43,9 @@ def _all_files() -> tuple[str, ...]:
 
 
 def _is_lock_with(node) -> bool:
-    return isinstance(node, ast.With) and any(ast.unparse(i.context_expr).split(".")[-1].endswith("lock") for i in node.items)
+    return isinstance(node, ast.With) and any(
+        ast.unparse(i.context_expr).split(".")[-1].endswith("lock") for i in node.items
+    )
 
 
 def _unit_of(rel: str, node: ast.expr) -> str:
@@ -60,14 +64,22 @@ def _locked_here(rel: str, node: ast.AST) -> bool:
         cur = parents[cur]
         if _is_lock_with(cur):
             return True
-        if isinstance(cur, ast.Call) and isinstance(cur.func, ast.Attribute) and cur.func.attr == "commit" and node is not cur.func:
+        if (
+            isinstance(cur, ast.Call)
+            and isinstance(cur.func, ast.Attribute)
+            and cur.func.attr == "commit"
+            and node is not cur.func
+        ):
             return True
     return False
 
 
 def _imports_module(rel: str, base: str) -> bool:
     return any(
-        (isinstance(n, ast.ImportFrom) and (any(a.name == base for a in n.names) or (n.module or "").split(".")[-1] == base))
+        (
+            isinstance(n, ast.ImportFrom)
+            and (any(a.name == base for a in n.names) or (n.module or "").split(".")[-1] == base)
+        )
         or (isinstance(n, ast.Import) and any(a.name.split(".")[-1] == base for a in n.names))
         for n in ast.walk(_index(rel)[0])
     )
@@ -104,7 +116,10 @@ def _bare_names(rel: str, def_rel: str, name: str) -> set[str]:
 
 
 def _is_method(def_rel: str, name: str) -> bool:
-    return any(isinstance(c, ast.ClassDef) and any(getattr(s, "name", None) == name for s in c.body) for c in _index(def_rel)[0].body)
+    return any(
+        isinstance(c, ast.ClassDef) and any(getattr(s, "name", None) == name for s in c.body)
+        for c in _index(def_rel)[0].body
+    )
 
 
 def _module_refs(def_rel: str, name: str) -> list[tuple[str, str, bool]]:
@@ -114,7 +129,12 @@ def _module_refs(def_rel: str, name: str) -> list[tuple[str, str, bool]]:
         tree = _index(rel)[0]
         al, bare = _aliases(rel, def_rel), _bare_names(rel, def_rel, name)
         for n in ast.walk(tree):
-            if isinstance(n, ast.Attribute) and n.attr == name and isinstance(n.ctx, ast.Load) and (method or ast.unparse(n.value) in al):
+            if (
+                isinstance(n, ast.Attribute)
+                and n.attr == name
+                and isinstance(n.ctx, ast.Load)
+                and (method or ast.unparse(n.value) in al)
+            ):
                 out.append((rel, _unit_of(rel, n), _locked_here(rel, n)))
             elif isinstance(n, ast.Name) and n.id in bare and isinstance(n.ctx, ast.Load) and not method:
                 out.append((rel, _unit_of(rel, n), _locked_here(rel, n)))
@@ -187,13 +207,19 @@ def _p_offline(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool
         bool(rs)
         and is_cli
         and all(r == rel or r in tools for r, _, _ in rs)
-        or (rel.startswith("host/tools/") and bool(rs) and all(r.startswith("host/tools/") or r == rel for r, _, _ in rs))
+        or (
+            rel.startswith("host/tools/")
+            and bool(rs)
+            and all(r.startswith("host/tools/") or r == rel for r, _, _ in rs)
+        )
     )
 
 
 def _p_publish(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
     rs = refs(rel, name)
-    return bool(rs) and all(e != "<module>" and any(_is_lock_with(n) for n in ast.walk(_unit_node(r, e))) for r, e, _ in rs)
+    return bool(rs) and all(
+        e != "<module>" and any(_is_lock_with(n) for n in ast.walk(_unit_node(r, e))) for r, e, _ in rs
+    )
 
 
 def _p_delegates(rel: str, name: str, guarded: frozenset, done: frozenset, writers: frozenset | None = None) -> bool:
@@ -208,13 +234,22 @@ def _p_non_machine(rel: str, name: str, guarded: frozenset, done: frozenset) -> 
     return "tau" in text and not any(w in text for w in ("zero", "current"))
 
 
-MEASURED = {"'latency'", "imucal.KEY"}  # the camera's stamp lag and the plate IMU's section: no motion command reads a zero or current there
+MEASURED = {
+    "'latency'",
+    "imucal.KEY",
+}  # the camera's stamp lag and the plate IMU's section: no motion command reads a zero or current there
 
 
 def _p_sections(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
     nodes = list(ast.walk(_index(rel)[0]))
     doc = [n for n in nodes if isinstance(n, ast.Subscript) and ast.unparse(n.value) == "d"]
-    mutators = [n for n in nodes if isinstance(n, ast.Attribute) and ast.unparse(n.value) == "d" and n.attr in ("update", "setdefault", "pop", "clear")]
+    mutators = [
+        n
+        for n in nodes
+        if isinstance(n, ast.Attribute)
+        and ast.unparse(n.value) == "d"
+        and n.attr in ("update", "setdefault", "pop", "clear")
+    ]
     return bool(doc) and not mutators and all(ast.unparse(n.slice) in MEASURED for n in doc)
 
 
@@ -236,7 +271,9 @@ def proven(kind: str, rel: str, name: str, guarded, done, writers=None) -> bool:
     if check is None:
         return False
     if kind == "delegates":
-        return _p_delegates(rel, name, frozenset(guarded), frozenset(done), None if writers is None else frozenset(writers))
+        return _p_delegates(
+            rel, name, frozenset(guarded), frozenset(done), None if writers is None else frozenset(writers)
+        )
     return check(rel, name, frozenset(guarded), frozenset(done))
 
 

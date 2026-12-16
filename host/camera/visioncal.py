@@ -52,11 +52,22 @@ from host.rules.applied import TAU_NOMINAL, latency_of
 ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log
 LOG = "visionlog.jsonl"
 IDLE = 0.2  # s: the thread's wait while nothing is asked
-STILL_FRAMES = (FRAMES, 48)  # a still's frames (cal.vision.still): camd's 15 Hz takes 48 in 3.2 s, inside acquire's ACQUIRE_S
+STILL_FRAMES = (
+    FRAMES,
+    48,
+)  # a still's frames (cal.vision.still): camd's 15 Hz takes 48 in 3.2 s, inside acquire's ACQUIRE_S
 
 
 class VisionCal:
-    def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None, emulated: bool = False):
+    def __init__(
+        self,
+        live,
+        rig: dict,
+        store_path: str | None = None,
+        log_dir: Path | None = None,
+        worker=None,
+        emulated: bool = False,
+    ):
         self.live, self.emulated = live, emulated
         self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (set_follow, calibrate)
         self.epoch: int | None = None  # the Stop count the last calibrate was admitted under (visionzero._voided)
@@ -65,14 +76,22 @@ class VisionCal:
         self.on = False
         self.slip = SlipGuard(live)  # every recorded row judged for a crank slipped past its encoder (#374)
         self.stream: VisionStream | None = None  # Live's rows (set_live)
-        self.tau: tuple[float, float] = _stored_tau(self.store_path)  # the camera's offset (s, 1σ): the store's, else nominal and unknown
+        self.tau: tuple[float, float] = _stored_tau(
+            self.store_path
+        )  # the camera's offset (s, 1σ): the store's, else nominal and unknown
         self.busy = False  # a measurement is being taken
         self.progress: dict | None = None  # {job, step, k, n} while the thread works (the page's bar), else None
-        self.result: dict | None = None  # the last calibrate job's outcome (host/camera/visionzero.py), {at, ok, msg, …}
-        self.check: dict | None = None  # the last zero check's outcome (host/calrun/zerocheck.py run), {at, ok, msg, by, …} (#432)
+        self.result: dict | None = (
+            None  # the last calibrate job's outcome (host/camera/visionzero.py), {at, ok, msg, …}
+        )
+        self.check: dict | None = (
+            None  # the last zero check's outcome (host/calrun/zerocheck.py run), {at, ok, msg, by, …} (#432)
+        )
         self._job = "measure"  # what the next ask runs: measure | calibrate
         self.rows: deque[dict] = deque(maxlen=ROWS)
-        self.follow = VisionTrim(live)  # Follow: Live's trusted rows corrected into the legs' zeros as they come (host/camera/visiontrim.py)
+        self.follow = VisionTrim(
+            live
+        )  # Follow: Live's trusted rows corrected into the legs' zeros as they come (host/camera/visiontrim.py)
         self._asked = threading.Event()
         self._stop = threading.Event()
         self._rig, self._worker, self._own_worker = (
@@ -176,7 +195,9 @@ class VisionCal:
         if on:
             self._ensure_stream()
         else:
-            self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it; the stream is not touched, nor made after a stop())
+            self.follow.set_on(
+                False
+            )  # (Follow corrects from Live's rows: none without it; the stream is not touched, nor made after a stop())
         self.on = bool(on)
 
     def set_follow(self, on: bool, who: str | None = None, client: str | None = None) -> None:
@@ -259,7 +280,9 @@ class VisionCal:
                 "s": self.tau[0],
                 "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
             },
-            "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error, "counts": dict(st.counts)},
+            "stream": None
+            if (st := self.stream) is None
+            else {"error": st.error or st.reads.error, "counts": dict(st.counts)},
         }
 
     def _run(self) -> None:
@@ -304,16 +327,34 @@ class VisionCal:
         ok = bool(out.get("ok"))
         level = logging.INFO if ok else logging.WARNING
         jsonlog.event(
-            logging.getLogger(__name__), level, "zero_check", f"vision: zero check {'passed' if ok else 'not passed'}: {out.get('msg', '')}", by=out.get("by")
+            logging.getLogger(__name__),
+            level,
+            "zero_check",
+            f"vision: zero check {'passed' if ok else 'not passed'}: {out.get('msg', '')}",
+            by=out.get("by"),
         )
 
     def one(self) -> dict:
         """A measurement's row (never raises: what went wrong is its `why`)."""
-        row: dict = {"at": time.time(), "ok": False, "why": None, "e_deg": None, "rms_deg": None, "rms_px": None, "corners": 0, "trusted": False}
+        row: dict = {
+            "at": time.time(),
+            "ok": False,
+            "why": None,
+            "e_deg": None,
+            "rms_deg": None,
+            "rms_px": None,
+            "corners": 0,
+            "trusted": False,
+        }
         try:
             geom = applied_geom(self.live)
-            if geom is None and not isinstance(CalStore(Path(self.store_path)).read().get("board", {}).get("model"), dict):
-                return {**row, "why": "no vision model: the session drives no identification and the store has no board model"}
+            if geom is None and not isinstance(
+                CalStore(Path(self.store_path)).read().get("board", {}).get("model"), dict
+            ):
+                return {
+                    **row,
+                    "why": "no vision model: the session drives no identification and the store has no board model",
+                }
             label = (self.progress or {}).get("step") or "still"
             st = acquire(self.live, on_frame=lambda k: self.step(label, k, FRAMES), tau=self.tau[0])
             if "q" not in st:
@@ -397,7 +438,13 @@ def board_view(live) -> dict:
     st = live.vision.stream if live.vision is not None else None
     last = None if st is None else st.sighting
     if last is None:
-        return {"in_view": None, "corners": None, "need": MIN_IDS, "age_s": None, "why": "the camera has made no detection (no camera, or not streaming)"}
+        return {
+            "in_view": None,
+            "corners": None,
+            "need": MIN_IDS,
+            "age_s": None,
+            "why": "the camera has made no detection (no camera, or not streaming)",
+        }
     age = time.monotonic() - last["mono"]
     return {
         "in_view": last["corners"] >= MIN_IDS and age <= BOARD_FRESH_S,

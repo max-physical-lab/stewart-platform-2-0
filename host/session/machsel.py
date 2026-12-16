@@ -34,7 +34,9 @@ from host.machine.realmachine import RealMachine
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
 
-EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
+EMU_LINK_TIMEOUT = (
+    0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
+)
 # emulator steps MuJoCo in Python: flat out it ran 0.37 plant s per wall s on oscar (73 % in the stepper) for the 0.25 a test's clock asks,
 # and 0.14 once a script's certify worker took a core: it fell behind, and 50 ms of silence declared its pace a lost link (the hub's
 # scripts never ran). 0.4 is what every emulated session's tests had passed by hand.
@@ -64,7 +66,9 @@ class NoDevice(MachineRefused):
 class MachineSpec:
     kind: str = "emu"
     device: str | None = None  # the port, as the spec gave it (real:<device>) or as resolved from `serial`
-    serial: str | None = None  # the G474's USB serial number (real:sn:<serial>): the port is found at open, wherever the USB put it
+    serial: str | None = (
+        None  # the G474's USB serial number (real:sn:<serial>): the port is found at open, wherever the USB put it
+    )
 
     def __str__(self) -> str:
         if self.serial is not None:
@@ -77,7 +81,9 @@ def parse(text: str | None) -> MachineSpec:
     text = (text or "emu").strip()
     kind, _, device = text.partition(":")
     if kind not in KINDS:
-        raise ValueError(f"--machine {text!r}: one of emu, real:<device>, real:sn:<serial> (e.g. real:/dev/cu.usbmodem1101)")
+        raise ValueError(
+            f"--machine {text!r}: one of emu, real:<device>, real:sn:<serial> (e.g. real:/dev/cu.usbmodem1101)"
+        )
     if kind == "real" and device.startswith("sn:"):
         serial = device[3:]
         if not serial:
@@ -102,7 +108,9 @@ def resolve(spec: MachineSpec, ports=None) -> MachineSpec:
     for p in ports:
         if p.serial_number == spec.serial:
             return MachineSpec(spec.kind, p.device, spec.serial)
-    raise NoDevice(f"no USB device with serial {spec.serial!r} is plugged in: connect the G474, or serve it by port (real:<device>)")
+    raise NoDevice(
+        f"no USB device with serial {spec.serial!r} is plugged in: connect the G474, or serve it by port (real:<device>)"
+    )
 
 
 def add_argument(ap) -> None:
@@ -127,8 +135,15 @@ def _ball_spec(text: str) -> str:
 
 def add_real_arguments(ap) -> None:
     ap.add_argument("--scale", type=float, default=1.0, help="link seconds per wall second (emu only; real is 1)")
-    ap.add_argument("--log", default=None, help="event log (JSON lines; the raw wire bytes go beside it as <log>.raw.<n>)")
-    ap.add_argument("--ball", default=BENCH, choices=sorted(BALLS), help="Balance's ball: the emulator's, or the one laid on the real plate")
+    ap.add_argument(
+        "--log", default=None, help="event log (JSON lines; the raw wire bytes go beside it as <log>.raw.<n>)"
+    )
+    ap.add_argument(
+        "--ball",
+        default=BENCH,
+        choices=sorted(BALLS),
+        help="Balance's ball: the emulator's, or the one laid on the real plate",
+    )
     ap.add_argument(
         "--truth-ball",
         default=None,
@@ -137,7 +152,11 @@ def add_real_arguments(ap) -> None:
         help="the emulator's physical ball when the host should not know it (emu only): rand:<seed> or <name>:field=value[,..] (hw/ballsample.py); --ball stays what the host believes",
     )
     ap.add_argument("--booted", action="store_true", help="the emulator on at pose 0, not cold on its stops (emu only)")
-    ap.add_argument("--powered", action="store_true", help="the emulator's motor supply on from its launch, the drives cold (emu only; default: off, #511)")
+    ap.add_argument(
+        "--powered",
+        action="store_true",
+        help="the emulator's motor supply on from its launch, the drives cold (emu only; default: off, #511)",
+    )
 
 
 def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
@@ -145,14 +164,19 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
     (port, addr, spec, how its session is opened: host/rules/opening.py); SystemExit with usage on a bad one. --booted and --powered are the
     emulator's. --camera: the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none).
     --stage-max: the furthest ladder stage (host/safety/ladder.py STAGES) this deploy opens, default none (host/session/modegate.py refuses every stage mode)."""
-    ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
+    ap = argparse.ArgumentParser(
+        prog="python -m host.server", description="The pages' server (and, with --machine, the real link)"
+    )
     ap.add_argument("port", nargs="?", type=int, default=paths.port("dev"))
     ap.add_argument("addr", nargs="?", default="127.0.0.1", help="felix's deploy binds its Tailscale IP")
     add_argument(ap)
     add_real_arguments(ap)
     ap.add_argument("--camera", default=None, help="where the ball is seen from (see above)")
     ap.add_argument(
-        "--stage-max", default=None, choices=sorted(STAGES), help="the furthest ladder stage this deploy opens (default none: only the S0 modes run)"
+        "--stage-max",
+        default=None,
+        choices=sorted(STAGES),
+        help="the furthest ladder stage this deploy opens (default none: only the S0 modes run)",
     )
     ap.add_argument(
         "--zeros-doubted",
@@ -175,7 +199,17 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
         args.port,
         args.addr,
         spec,
-        Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none", args.stage_max, args.powered, args.truth_ball, args.zeros_doubted),
+        Opening(
+            args.scale,
+            args.log,
+            args.ball,
+            args.booted,
+            args.camera or "none",
+            args.stage_max,
+            args.powered,
+            args.truth_ball,
+            args.zeros_doubted,
+        ),
     )
 
 
@@ -186,7 +220,9 @@ def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
         return calmodel.IDENTITY
     try:
         p = Path(path) if path else calibration.default_path()
-        data = p.read_bytes() if p.is_file() else b""  # one read: the calibration and its geometry stamp are judged on the same bytes
+        data = (
+            p.read_bytes() if p.is_file() else b""
+        )  # one read: the calibration and its geometry stamp are judged on the same bytes
         calib = calibration.load(p, data=data)  # (no file: load refuses before the bytes are parsed)
         warns = calgeom.check_geom(json.loads(data), rig)
     except (CalibrationError, OSError) as e:
@@ -219,7 +255,15 @@ def open_machine(
         raise
 
 
-def _open_link(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None, device: str | None, link_timeout: float | None, adoptable: frozenset[int]):
+def _open_link(
+    spec: MachineSpec,
+    calib: Calib,
+    clock: Clock,
+    log: EventLog | None,
+    device: str | None,
+    link_timeout: float | None,
+    adoptable: frozenset[int],
+):
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
     if rtenv.enabled(spec.kind):
@@ -228,7 +272,10 @@ def _open_link(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | No
         rt_machine = RtMachine(device, calib, rtenv.daemon_bin(), clock, log, link_timeout=link_timeout)
         rt_machine.adoptable = adoptable
         if spec.kind == "real":
-            lp = cont.read_last_pose(str(paths.state_dir() / "last_pose.json"), {"sign": list(calib.sign), "turns": list(calib.turns), "cal_rev": calib.rev})
+            lp = cont.read_last_pose(
+                str(paths.state_dir() / "last_pose.json"),
+                {"sign": list(calib.sign), "turns": list(calib.turns), "cal_rev": calib.rev},
+            )
             if lp is not None:
                 rt_machine.boot_ref = lambda _c, q=lp.q: q
         rt_machine.open()

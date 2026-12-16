@@ -166,7 +166,14 @@ def _abt(A, B, i, j):
 
 @njit()
 def _rot_dist(A, B):
-    s = math.sqrt((_abt(A, B, 2, 1) - _abt(A, B, 1, 2)) ** 2 + (_abt(A, B, 0, 2) - _abt(A, B, 2, 0)) ** 2 + (_abt(A, B, 1, 0) - _abt(A, B, 0, 1)) ** 2) / 2
+    s = (
+        math.sqrt(
+            (_abt(A, B, 2, 1) - _abt(A, B, 1, 2)) ** 2
+            + (_abt(A, B, 0, 2) - _abt(A, B, 2, 0)) ** 2
+            + (_abt(A, B, 1, 0) - _abt(A, B, 0, 1)) ** 2
+        )
+        / 2
+    )
     return math.atan2(s, (_abt(A, B, 0, 0) + _abt(A, B, 1, 1) + _abt(A, B, 2, 2) - 1) / 2)
 
 

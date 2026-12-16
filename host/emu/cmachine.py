@@ -55,13 +55,21 @@ class _PlantClock:
 
 
 class CMachine:
-    has_firmware = True  # the C firmware writes its HEALTH frames (fw_app.c, 10 Hz); health() hands them over as the link does
-    hold_enable: str | None = None  # the Enable hold (host/machine/machine.py check_enable): the whole-turn check's, or a caller's; None: nothing holds it
-    enable_check: Callable[[], None] | None = None  # the whole-turn check: the Keeper (host/safety/lastpose.py) built on this machine sets it
+    has_firmware = (
+        True  # the C firmware writes its HEALTH frames (fw_app.c, 10 Hz); health() hands them over as the link does
+    )
+    hold_enable: str | None = (
+        None  # the Enable hold (host/machine/machine.py check_enable): the whole-turn check's, or a caller's; None: nothing holds it
+    )
+    enable_check: Callable[[], None] | None = (
+        None  # the whole-turn check: the Keeper (host/safety/lastpose.py) built on this machine sets it
+    )
     boot_ref: Callable[[Calib], tuple[float, ...] | None] | None = (
         None  # the CONFIG reference the Keeper names (the simulated G474 sends no CONFIG: unused here)
     )
-    gate: BootReference | None = None  # that same Keeper, for the boot's seed (attach_gate; None: no gate, as before #343)
+    gate: BootReference | None = (
+        None  # that same Keeper, for the boot's seed (attach_gate; None: no gate, as before #343)
+    )
     link = None  # (ServedMachine.link: the USB link to a device; the in-process simulator has none)
 
     def __init__(
@@ -92,42 +100,67 @@ class CMachine:
             if plant_kw:
                 raise ValueError(f"CMachine: Plant arguments {sorted(plant_kw)} with a plant already built")
             if booted and plant.s:
-                raise ValueError(f"CMachine: the plant has run {plant.s} steps; a booted one starts at rest at pose 0 (or booted=False)")
+                raise ValueError(
+                    f"CMachine: the plant has run {plant.s} steps; a booted one starts at rest at pose 0 (or booted=False)"
+                )
             mp = MujocoPlant.around(plant, self.log)
             abs0 = np.array([dv.abs0 for dv in plant.drives])
         self.plant, self.abs0 = mp.plant, abs0  # plant/plant.py Plant: what a Runner steps and reads
         self.err = B.zero_error(abs0)  # the encoders' zero error the host knows: q = crank + err
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self.config_calib()
-        self.t_app = mp.t  # the G474's boot: its motor supply is off from here, and the off-dwell counts from it (_supply_on)
-        self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None, drives_switched=True)  # (dark: _supply_on)
+        self.t_app = (
+            mp.t
+        )  # the G474's boot: its motor supply is off from here, and the off-dwell counts from it (_supply_on)
+        self.app = A.AppC(
+            mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None, drives_switched=True
+        )  # (dark: _supply_on)
         self.world = SettingsWorld(
-            abs0, None, None, clocks, fw=self.app, addr=addr, believed=IDENTITY.legmap, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep
+            abs0,
+            None,
+            None,
+            clocks,
+            fw=self.app,
+            addr=addr,
+            believed=IDENTITY.legmap,
+            plant=lambda _: mp,
+            log=self.log,
+            jitter=jitter,
+            seed=seed,
+            keep=keep,
         )
         self.board = B.Board(self.world, self.app, self.calib, self.err, None, {"fifo": B.FIFO, "lib": None})
         self.seq = 0
         self.down = None if not usb else usb_m.Pipe(usb_m.Draws(np.random.default_rng(rng.integers(2**63))))
         self.jitter = np.random.default_rng(rng.integers(2**63)) if usb else None  # the PC tick's σ (usb.TICK_JITTER)
         self.boot_on, self.configured = booted, False  # (`_up`: booted on at the first call that needs the firmware)
-        self._health: deque = deque(maxlen=4096)  # (host s, HealthMsg) the C firmware wrote, handed over by _messages (health())
+        self._health: deque = deque(
+            maxlen=4096
+        )  # (host s, HealthMsg) the C firmware wrote, handed over by _messages (health())
 
     def config_calib(self) -> Calib:
         """The CONFIG: the zero error the host knows and the homing turns in that same frame (q = crank + err - hidden zero: a hidden zero error moved the
         magnets, and the single-turn read follows it; the whole turns do not, as a calibration made at the mis-levelled pose has them, #442)."""
         abs0 = np.array([dv.abs0 for dv in self.plant.drives])
         self.plant.sync_backlash()  # the boot reads what the encoders read: the backlash at this pose (#308: `off` is 0 until the plant first runs)
-        land = self.plant.cranks()[0] - self.plant.q0 - self.plant.off  # (the encoders' angles: the cranks less the backlash)
+        land = (
+            self.plant.cranks()[0] - self.plant.q0 - self.plant.off
+        )  # (the encoders' angles: the cranks less the backlash)
         return Calib(
             IDENTITY.legmap,
             IDENTITY.sign,
-            tuple(int(k) for k in B.homing_turns(abs0, land, self.err - self.zero)),  # (in the host's frame: its zero less the hidden one the magnets moved by)
+            tuple(
+                int(k) for k in B.homing_turns(abs0, land, self.err - self.zero)
+            ),  # (in the host's frame: its zero less the hidden one the magnets moved by)
             tuple(float(z - e) for z, e in zip(self.plant.encoder0, self.err, strict=True)),
         )
 
     def set_zero(self, zero) -> None:
         """A zero error hidden from the host (crank rad a leg: q = crank − zero), before the machine boots."""
         if self.configured:
-            raise ValueError("CMachine.set_zero: only before the machine boots (the magnets move with it; a booted G474 would see a jump)")
+            raise ValueError(
+                "CMachine.set_zero: only before the machine boots (the magnets move with it; a booted G474 would see a jump)"
+            )
         self.zero = np.asarray(zero, float)
         for dv, a, z in zip(self.plant.drives, self.abs0, self.zero, strict=True):
             dv.abs0 = (a - self.plant.ratio * z) % (2 * math.pi)
@@ -324,7 +357,12 @@ class CMachine:
     def fields(self) -> tuple:
         self._up()
         st = self.app.status(self.plant.t)
-        return wire.STATES[st["state"]], tuple(DRIVE_NAME[d] for d in st["drives"]), (st["fault"] or None) if st["has_fault"] else None, st["clearable"]
+        return (
+            wire.STATES[st["state"]],
+            tuple(DRIVE_NAME[d] for d in st["drives"]),
+            (st["fault"] or None) if st["has_fault"] else None,
+            st["clearable"],
+        )
 
     def status(self) -> Status:
         self._up()
@@ -392,14 +430,24 @@ class CMachine:
     def idle_until(self) -> float:
         """Nothing before then: the firmware's wake, a bus frame due, a USB frame in, the stand-in's next frame."""
         self._up()
-        due = [self.app.next_wake, *(b.next for b in self.world.buses), math.inf if self.down is None else self.down.next]
+        due = [
+            self.app.next_wake,
+            *(b.next for b in self.world.buses),
+            math.inf if self.down is None else self.down.next,
+        ]
         if self.board.ghost is not None:
             due.append(self.board.ghost.next_due())
         return min(due)
 
 
 def machine_around(
-    plant, tim, seed: int, booted: bool = True, level: tuple | None = None, keep: int | None = None, gate: Callable[[CMachine], BootReference] | None = None
+    plant,
+    tim,
+    seed: int,
+    booted: bool = True,
+    level: tuple | None = None,
+    keep: int | None = None,
+    gate: Callable[[CMachine], BootReference] | None = None,
 ) -> CMachine:
     """The C machine around `plant` (not stepped; its boot is the first call that needs the firmware, unless the caller boots it), its
     F5 timer `tim`, and `seed` for what the machine draws (its bus clocks). `level`: (roll, pitch) deg of pose 0's hidden mis-level

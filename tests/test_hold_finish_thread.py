@@ -74,5 +74,7 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     closed = realmodes.close_finishers(live)
     assert len(closed) == 1, "the close did not hand back the finish it must join"
     trial_ends()
-    assert ran_on[-1] is threading.current_thread(), "after the close a finish was started on a new thread (after the join)"
+    assert ran_on[-1] is threading.current_thread(), (
+        "after the close a finish was started on a new thread (after the join)"
+    )
     assert len(live.finish_threads) == 1, "a finish thread was tracked after the list was closed"

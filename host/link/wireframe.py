@@ -5,7 +5,9 @@ from __future__ import annotations
 import struct
 from binascii import crc_hqx
 
-from cobs import cobs as _cobs  # the C codec (pinned in pyproject.toml, #494): 0.12-0.22 us a frame; the pure-Python walk took 2.5-6 us
+from cobs import (
+    cobs as _cobs,
+)  # the C codec (pinned in pyproject.toml, #494): 0.12-0.22 us a frame; the pure-Python walk took 2.5-6 us
 
 MAX_FRAME = 512  # bytes of a frame before COBS
 

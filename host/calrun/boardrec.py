@@ -71,7 +71,9 @@ def plan(scale: float, th_now, ik) -> dict:
     return {"poses": len(P), "blocks": len(blocks), "th": th, "first": segment(th_now, blocks[0]) if blocks else None}
 
 
-def link_doc(runs: list[dict], plan_doc: dict, scale: float, rig_sha: str | None, calib_rev, basis: str, ended: str) -> dict:
+def link_doc(
+    runs: list[dict], plan_doc: dict, scale: float, rig_sha: str | None, calib_rev, basis: str, ended: str
+) -> dict:
     """link JSON: the runs this record made, the plan, and how it ended (`done`, `stopped`, `aborted`, `away`)."""
     return {
         "runs": runs,
@@ -116,7 +118,9 @@ class Record:
     ended: str = ""
     runs: list = field(default_factory=list)  # the runs' install records, appended as they run (boardcal reads it)
     _thread: threading.Thread | None = None
-    check_stop: Callable[[], None] | None = None  # raises ValueError once a Stop came after the record was admitted (live.check_stop)
+    check_stop: Callable[[], None] | None = (
+        None  # raises ValueError once a Stop came after the record was admitted (live.check_stop)
+    )
 
     def _admitted(self) -> None:
         """Before anything is enabled or run, under the loop's lock: a Stop admitted since the record was (`check_stop`) ends it, stopped."""
@@ -149,7 +153,9 @@ class Record:
     def run(self) -> None:
         self.ended = "done"
         try:
-            self.camd(f"/record?name={self.name}&mode=plate&seconds={RECORD_S:g}")  # (camd stops at the end below: this only caps it)
+            self.camd(
+                f"/record?name={self.name}&mode=plate&seconds={RECORD_S:g}"
+            )  # (camd stops at the end below: this only caps it)
             with self.lock:
                 self._admitted()
                 if self.eng.m.status().state == "off":
@@ -160,7 +166,10 @@ class Record:
                         self._admitted()  # (every run: a Stop that came while the last one ran, or while camd answered, starts none)
                         here = self.eng.th_now()
                         seg = segment(here, block)
-                        self.eng.start_run({"mode": "traj", "traj": seg.tolist(), "dt": BOARD_DT, "peak": PEAK, "gate": GATE}, self.epoch)
+                        self.eng.start_run(
+                            {"mode": "traj", "traj": seg.tolist(), "dt": BOARD_DT, "peak": PEAK, "gate": GATE},
+                            self.epoch,
+                        )
                     phase = self._wait_run(600.0)
                     self.runs.append({"phase": phase, "poses": len(block), "attempt": attempt})
                     if phase == "done":
@@ -178,7 +187,9 @@ class Record:
                 if not home:
                     self.eng.stop_after_lock("board record: not at pose 0")
             if release is not None:
-                self.eng.run_after_lock(release)  # the G474 release and the run's end line, outside R; a refusal raises to the record's error
+                self.eng.run_after_lock(
+                    release
+                )  # the G474 release and the run's end line, outside R; a refusal raises to the record's error
             else:
                 self.ended = "away"
         except _Stopped:  # a Stop came: the Stop itself stopped the machine (its own call); nothing more starts
@@ -198,7 +209,15 @@ class Record:
             durable.replace_file(
                 (self.dir / "link.json"),
                 json.dumps(
-                    link_doc(self.runs, {"poses": self.poses, "blocks": len(self.blocks)}, self.scale, self.rig_sha, self.calib_rev, "operator", self.ended),
+                    link_doc(
+                        self.runs,
+                        {"poses": self.poses, "blocks": len(self.blocks)},
+                        self.scale,
+                        self.rig_sha,
+                        self.calib_rev,
+                        "operator",
+                        self.ended,
+                    ),
                     indent=1,
                 ).encode(),
             )
@@ -231,7 +250,9 @@ def start(live, msg: dict) -> dict:
     why = missing(CRANK, st.state, st.fault, off_home, camproxy.health(), board_dir_of(name).exists())
     if why:
         raise ValueError("missing: " + "; ".join(why))
-    epoch = live.admitted_epoch()  # (the admission: a Stop admitted after this command voids the record before it enables or runs anything)
+    epoch = (
+        live.admitted_epoch()
+    )  # (the admission: a Stop admitted after this command voids the record before it enables or runs anything)
     rec = Record(
         name=name,
         eng=eng,

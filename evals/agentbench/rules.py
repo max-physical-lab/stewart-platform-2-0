@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import re
 
-PYTHON = re.compile(r"\bpython3?\b(?!\s+-m\s+host\.client\b)")  # (all python but the CLI, wherever it stands: a pipe stage, `sh -c`, `uv run python -c`)
+PYTHON = re.compile(
+    r"\bpython3?\b(?!\s+-m\s+host\.client\b)"
+)  # (all python but the CLI, wherever it stands: a pipe stage, `sh -c`, `uv run python -c`)
 OTHER = frozenset("curl wget node perl ruby git".split())
 READERS = frozenset("cat head tail sed awk grep rg find ls wc less more tree bat nl od xxd file stat".split())
 REPO = re.compile(
@@ -24,7 +26,11 @@ def runs_verb(command: str, verb: str) -> bool:
     """The command runs the CLI verb `verb` (a stage that has it as a word, not a `--help` look at it, a grep for it or a loop over verbs): `sp stop-script` yes, `sp stop-script --help` and `for v in stop-script wait` no."""
     for stage in SPLIT.split(QUOTED.sub("Q", HEREDOC.sub("H", command))):
         words = ASSIGN.sub("", stage.strip()).split()
-        if verb in words and words[0] not in {"grep", "echo", "printf", "for", "case"} and not {"--help", "-h"} & set(words):
+        if (
+            verb in words
+            and words[0] not in {"grep", "echo", "printf", "for", "case"}
+            and not {"--help", "-h"} & set(words)
+        ):
             return True
     return False
 

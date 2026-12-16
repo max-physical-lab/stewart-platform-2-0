@@ -68,7 +68,9 @@ def test_missing_binary_says_how_to_get_it(monkeypatch: pytest.MonkeyPatch, tmp_
         uvc.read()
 
 
-def test_open_source_on_macos_opens_with_none_then_sets_through_uvc(fake: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_open_source_on_macos_opens_with_none_then_sets_through_uvc(
+    fake: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(uvc.sys, "platform", "darwin")
     seen: list[tuple[float | None, float]] = []
 
@@ -79,7 +81,9 @@ def test_open_source_on_macos_opens_with_none_then_sets_through_uvc(fake: Path, 
     src = uvc.open_source(opener, 4.0, None, 118.0)
     assert seen == [(None, 118.0)]
     assert src.info["uvc"]["exposure_ms"] == 4.0
-    assert uvc.open_source(opener, None, None, 30.0).info == {}  # nothing asked: the camera's own auto, nothing reported
+    assert (
+        uvc.open_source(opener, None, None, 30.0).info == {}
+    )  # nothing asked: the camera's own auto, nothing reported
 
 
 def test_open_source_elsewhere_passes_exposure_to_the_opener_and_refuses_gain(monkeypatch: pytest.MonkeyPatch) -> None:

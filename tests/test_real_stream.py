@@ -88,9 +88,17 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: crank_filter(start))
     seen = {}
     wall = SimpleNamespace(
-        mode=None, anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()), stream=lambda t: seen.update(walked=np.asarray(t).tolist())
+        mode=None,
+        anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()),
+        stream=lambda t: seen.update(walked=np.asarray(t).tolist()),
     )
-    live = live_stub(crank=None, session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode))
+    live = live_stub(
+        crank=None,
+        session=session_at(since),
+        wall=wall,
+        admitted_epoch=lambda: 0,
+        drive=lambda page, mode, *a, **k: seen.update(mode=mode),
+    )
     streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0]})
     assert seen["anchor"] == since.tolist() and seen["walked"] == [2.0, 0, 30, 0, 0, 0]
     assert isinstance(seen["mode"], Stream) and np.allclose(seen["mode"].filter.x, since)
@@ -111,7 +119,9 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     )
     live.stops = stops_for(live)
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
-    assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(mode.filter.target, 0)  # (the mode moves when the wall answers)
+    assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(
+        mode.filter.target, 0
+    )  # (the mode moves when the wall answers)
 
 
 def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
@@ -120,15 +130,22 @@ def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
     from host.served.realrecord import ServedRecording
 
     mode = Stream(crank_filter(), t0=0.0)
-    session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 12.5), require_on=lambda *a, **k: None)
+    session = session_stub(
+        host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 12.5), require_on=lambda *a, **k: None
+    )
     wall = SimpleNamespace(mode=mode, stream=lambda t: None)
     rec = ServedRecording("r390", "session", {})
-    live = live_stub(recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0)
+    live = live_stub(
+        recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0
+    )
     live.stops = stops_for(live)
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0], "ask": 7})
     live.recs.session_rec = None
     streamverb.stream(live, 1, {"type": "stream", "target": [0.2, 0, 0, 0, 0, 0], "ask": 8})
-    assert rec.arrivals == [{"t": 12.5, "kind": "stream_in", "ask": 7, "target": [0.1, 0, 0, 0, 0, 0], "omega": None}] and rec.events == []
+    assert (
+        rec.arrivals == [{"t": 12.5, "kind": "stream_in", "ask": 7, "target": [0.1, 0, 0, 0, 0, 0], "omega": None}]
+        and rec.events == []
+    )
 
 
 def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
@@ -151,7 +168,11 @@ def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
 @pytest.mark.parametrize(
     ("start", "target", "flip"),
     [
-        ([-1.21, 0.85, 1.76, 2.06, -9.82, 1.15], [0, 0, 5, 0, 0, 0], None),  # where the emu machine rested, to home z + 5
+        (
+            [-1.21, 0.85, 1.76, 2.06, -9.82, 1.15],
+            [0, 0, 5, 0, 0, 0],
+            None,
+        ),  # where the emu machine rested, to home z + 5
         ([0, 0, 0, 0, 0, 0], [20, 0, 0, 0, 0, 10], None),
         ([0, 0, 0, 0, 0, 0], [-20, 15, -10, 8, -8, 15], [20, -15, 10, -8, 8, -15]),  # flipped mid-way: the brake
     ],

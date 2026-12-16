@@ -42,7 +42,9 @@ def _gltf(path):
 
 @pytest.fixture
 def assets(tmp_path):
-    assert shutil.which("node") is not None, "node is not installed (the display bake runs it): install it (brew install node)"
+    assert shutil.which("node") is not None, (
+        "node is not installed (the display bake runs it): install it (brew install node)"
+    )
     glb.write_glb(_parts(), tmp_path / "model.glb")
     stats = display.bake(tmp_path)
     return tmp_path, stats
@@ -85,13 +87,18 @@ def test_the_bake_is_deterministic(assets, tmp_path):
     again.mkdir()
     shutil.copy(path / "model.glb", again / "model.glb")
     display.bake(again)
-    assert hashlib.sha256((path / "model_display.glb").read_bytes()).digest() == hashlib.sha256((again / "model_display.glb").read_bytes()).digest()
+    assert (
+        hashlib.sha256((path / "model_display.glb").read_bytes()).digest()
+        == hashlib.sha256((again / "model_display.glb").read_bytes()).digest()
+    )
 
 
 def test_a_fresh_display_model_passes_and_a_changed_model_refuses_it(assets):
     path, _ = assets
     assetsfresh.display_check(path)
-    glb.write_glb(_parts(radius=21.0), path / "model.glb")  # the model was rebuilt: its display copy is what it was made from
+    glb.write_glb(
+        _parts(radius=21.0), path / "model.glb"
+    )  # the model was rebuilt: its display copy is what it was made from
     with pytest.raises(RuntimeError, match="model_display.glb is stale"):
         assetsfresh.display_check(path)
 

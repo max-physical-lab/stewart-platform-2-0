@@ -29,7 +29,9 @@ from tests.test_calwrites import Machine, engine
 from tests.emufix import powered
 from tests.livestub import live_stub
 
-HOLD_MAX_S = 0.050  # one R hold of a writer, the tick's stall bound (docs/pitfalls.md: a tick stall over ~50 ms faults the G474)
+HOLD_MAX_S = (
+    0.050  # one R hold of a writer, the tick's stall bound (docs/pitfalls.md: a tick stall over ~50 ms faults the G474)
+)
 TICKS = 200
 
 
@@ -116,14 +118,18 @@ def make_live(s) -> SimpleNamespace:
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     write_cal_file(tmp_path, monkeypatch)
-    s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True)
+    s = Session.open(
+        machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
+    )
     try:
         assert s.wait(("off", "stopped"), 30), s.status()
         s.clock.sleep(2.0)
         # the emulator takes its calibration from the emulator (no rev): the store file this session writes is the one the test seeded, and it
         # is made to hold the session's calibration (the two must agree, as in the field: a rollback writes the session's legs back)
         doc = CalStore(Path(os.environ["SP2_CALIBRATION"])).update(
-            "host:save", "the emulator's calibration", lambda d: d.update(turns=list(s.calib.turns), zero=list(s.calib.zero))
+            "host:save",
+            "the emulator's calibration",
+            lambda d: d.update(turns=list(s.calib.turns), zero=list(s.calib.zero)),
         )
         s.calib = replace(s.calib, rev=doc["rev"])
         yield s
@@ -158,7 +164,9 @@ class FakeVC:
 
 
 def platform_zero(s, live):
-    return calwrites.platform_zero(live, {"type": "calrun", "source": "landing", "legs": [0], "expect_rev": s.calib.rev, "keep_fraction": True})
+    return calwrites.platform_zero(
+        live, {"type": "calrun", "source": "landing", "legs": [0], "expect_rev": s.calib.rev, "keep_fraction": True}
+    )
 
 
 def vision_apply(s, live):
@@ -186,7 +194,12 @@ def rezero_direct(s, live):
     return rezero.rezero(s, before, [1])
 
 
-PLATFORM_WRITERS = {"platform_zero": platform_zero, "vision_apply": vision_apply, "platform_trim": platform_trim, "rezero_direct": rezero_direct}
+PLATFORM_WRITERS = {
+    "platform_zero": platform_zero,
+    "vision_apply": vision_apply,
+    "platform_trim": platform_trim,
+    "rezero_direct": rezero_direct,
+}
 
 
 @pytest.mark.parametrize("name", sorted(PLATFORM_WRITERS))
@@ -216,8 +229,12 @@ def test_platform_writer_holds_the_runner_lock_for_o1_only(emu, name):
     s.runner.lock = lock.inner
     longest = max(lock.holds or [0.0])
     p99 = float(np.percentile(waits, 99)) if waits else math.inf
-    print(f"\n{name}: wall {wall:.3f} s, longest R hold {longest * 1000:.1f} ms, tick wait p99 {p99 * 1000:.1f} ms, n={len(waits)}")
-    assert longest < HOLD_MAX_S, f"{name} holds R for {longest * 1000:.0f} ms (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+    print(
+        f"\n{name}: wall {wall:.3f} s, longest R hold {longest * 1000:.1f} ms, tick wait p99 {p99 * 1000:.1f} ms, n={len(waits)}"
+    )
+    assert longest < HOLD_MAX_S, (
+        f"{name} holds R for {longest * 1000:.0f} ms (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+    )
     assert p99 < HOLD_MAX_S, f"{name}: the tick waited {p99 * 1000:.0f} ms at p99 for R"
 
 
@@ -236,7 +253,10 @@ def test_crank_writers_hold_the_engine_lock_for_o1_only(tmp_path, monkeypatch):
     monkeypatch.setattr(calibio, "store_write", slow)
     c = calib.load(Path(os.environ["SP2_CALIBRATION"]))
     holds = {}
-    for name, run in (("crank_trim", lambda e: calwrites.trim(e, 0, 2.0)), ("crank_current", lambda e: calcurrent.write(e.s, e.m, e.lock, [1000.0] * 6))):
+    for name, run in (
+        ("crank_trim", lambda e: calwrites.trim(e, 0, 2.0)),
+        ("crank_current", lambda e: calcurrent.write(e.s, e.m, e.lock, [1000.0] * 6)),
+    ):
         m = Machine(state="off" if name == "crank_current" else "on")
         e = engine(tmp_path, m, c)
         rec = Measured(e.lock)
@@ -312,7 +332,9 @@ def _phase(monkeypatch, phase: str, action) -> None:
 def test_operator_trim_landing_in_the_staged_phase_is_kept(emu, monkeypatch, phase):
     s = emu
     live = make_live(s)
-    monkeypatch.setattr(caltrim, "post_job", lambda job: None)  # the trim stays unsaved (its save is the background thread's): an input the stage cannot see
+    monkeypatch.setattr(
+        caltrim, "post_job", lambda job: None
+    )  # the trim stays unsaved (its save is the background thread's): an input the stage cannot see
     trims = []
 
     def trim() -> None:
@@ -323,9 +345,13 @@ def test_operator_trim_landing_in_the_staged_phase_is_kept(emu, monkeypatch, pha
     else:
         _phase(monkeypatch, phase, trim)
     rev = s.calib.rev
-    out = calwrites.zero_from_truth(s, [0], None, rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
+    out = calwrites.zero_from_truth(
+        s, [0], None, rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch
+    )
     assert trims, f"the trim did not land in phase {phase}"
-    expected = out["zero"][0] - math.radians(TRIM_DEG)  # the zero the re-zero made, with the operator's increment on top (a trim is -deg on the zero)
+    expected = out["zero"][0] - math.radians(
+        TRIM_DEG
+    )  # the zero the re-zero made, with the operator's increment on top (a trim is -deg on the zero)
     assert s.host.cal[0] == pytest.approx(expected, abs=1e-9), f"phase {phase}: the trim was lost or overwritten"
 
 
@@ -333,7 +359,9 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
     s = emu
     live = make_live(s)
     before = _cal_path().read_bytes()
-    held = getattr(s.machine, "hold_enable", None)  # (the emulator has no last-pose reference: its Enable hold is there before any Stop)
+    held = getattr(
+        s.machine, "hold_enable", None
+    )  # (the emulator has no last-pose reference: its Enable hold is there before any Stop)
     msg = {"type": "power", "action": "stop"}
 
     def stop() -> None:
@@ -341,7 +369,9 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
 
     _hook(monkeypatch, "still", stop)  # the Stop comes during the first still: nothing has been journaled or moved
     with pytest.raises(ValueError):
-        calwrites.zero_from_truth(s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
+        calwrites.zero_from_truth(
+            s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch
+        )
     assert _cal_path().read_bytes() == before, "a discarded re-zero wrote the store"
     assert getattr(s.machine, "hold_enable", None) == held, "the discard set an Enable hold"
 
@@ -358,8 +388,12 @@ def test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back(emu
 
     _hook(monkeypatch, "read_after", stop)  # after ORIGIN (journaled, relabelled), before the publish
     with pytest.raises(ValueError):
-        calwrites.zero_from_truth(s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
+        calwrites.zero_from_truth(
+            s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch
+        )
     doc = CalStore(_cal_path()).read()
-    assert tuple(doc["turns"]) == tuple(before["turns"]) and tuple(doc["zero"]) == pytest.approx(tuple(before["zero"])), "the file kept the discarded re-zero"
+    assert tuple(doc["turns"]) == tuple(before["turns"]) and tuple(doc["zero"]) == pytest.approx(
+        tuple(before["zero"])
+    ), "the file kept the discarded re-zero"
     assert "pending" not in doc, "the journal was left open"
     assert tuple(s.calib.turns) == tuple(before["turns"]) and getattr(s.machine, "hold_enable", None) == held

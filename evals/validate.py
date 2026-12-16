@@ -58,7 +58,13 @@ def rigid_trace(scenario: str, home, rate: float = HOST_HZ, log_every: float = 5
     the model does: the first servo step at or after each 1/rate tick], log: [{t,
     pose}] (t from the settle's end), dt, home, settle, start (the script's start
     on the log's clock)}: another plant can be fed the very same commands."""
-    sc, home, zero, start, settle = sim_scenarios.SCENARIOS[scenario], np.asarray(home, float), np.zeros(6), APPROACH + HOLD, 0.3
+    sc, home, zero, start, settle = (
+        sim_scenarios.SCENARIOS[scenario],
+        np.asarray(home, float),
+        np.zeros(6),
+        APPROACH + HOLD,
+        0.3,
+    )
     if sc.push:
         raise ValueError(f"scenario {scenario}: need one without a push")
 
@@ -70,7 +76,15 @@ def rigid_trace(scenario: str, home, rate: float = HOST_HZ, log_every: float = 5
 
     s, servo = load_scene(meshes="render"), load()[0]  # the rigid model's masses: the render meshes
     res = simulate(
-        Platform(s.rig), mech_model(s.meshes, s.catalog, s.rig), servo, zero, run, start + sc.duration, settle=settle, log_every=log_every, rate=rate
+        Platform(s.rig),
+        mech_model(s.meshes, s.catalog, s.rig),
+        servo,
+        zero,
+        run,
+        start + sc.duration,
+        settle=settle,
+        log_every=log_every,
+        rate=rate,
     )
     targets, step, nxt = [], 0, 0.0
     while step * servo["dt"] <= settle + start + sc.duration + 1e-12:
@@ -119,7 +133,9 @@ def replay(trace: dict, p: Plant) -> tuple[np.ndarray, int]:
     poses, limited = [], 0
     while len(poses) < len(times):
         s = p.s
-        if k < len(targets) and round(targets[k][0] / dt) == s:  # (the rigid model's tick: the first servo step at or after it)
+        if (
+            k < len(targets) and round(targets[k][0] / dt) == s
+        ):  # (the rigid model's tick: the first servo step at or after it)
             q = ik.solve(targets[k][1], q)
             p.f5(p.ratio * (q - p.q0), RIGID_SPEED, 0)
             k += 1

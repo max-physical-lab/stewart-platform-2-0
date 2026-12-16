@@ -43,8 +43,15 @@ def read(path: Path) -> tuple[float, list[dict]]:
             c = on.mean(0) if not np.allclose(on[0], on[-1]) else on[1:].mean(0)
             r = np.linalg.norm(on - c, axis=1).mean()
             t = np.linspace(0, 1, 64)[:, None]
-            curve = np.vstack([(1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t**2 * p[2] + t**3 * p[3] for p in segs[1:]])
-            out.append({"c": c - w / 2, "r": r, "err": np.abs(np.linalg.norm(curve - c, axis=1) - r).max(), "closed": closed})
+            curve = np.vstack(
+                [
+                    (1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t**2 * p[2] + t**3 * p[3]
+                    for p in segs[1:]
+                ]
+            )
+            out.append(
+                {"c": c - w / 2, "r": r, "err": np.abs(np.linalg.norm(curve - c, axis=1) - r).max(), "closed": closed}
+            )
             segs, nums, closed = [], [], False
         elif tok == "h":
             closed = True
@@ -77,7 +84,10 @@ def test_profile_of_a_flat_plate():
 @pytest.mark.parametrize(
     "cut, gate",
     [
-        (Pos(10, 20, 13) * Cylinder(1.8, 3, align=(Align.CENTER, Align.CENTER, Align.MIN)), "planar faces"),  # blind hole
+        (
+            Pos(10, 20, 13) * Cylinder(1.8, 3, align=(Align.CENTER, Align.CENTER, Align.MIN)),
+            "planar faces",
+        ),  # blind hole
         (Pos(0, 0, 14) * Box(20, 20, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)), "planar faces"),  # pocket
         (Pos(50, 0, 10) * Cylinder(4, 6, align=(Align.CENTER, Align.CENTER, Align.MIN)), "through-cut"),  # rim notch
     ],

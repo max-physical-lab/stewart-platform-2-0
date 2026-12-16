@@ -12,11 +12,15 @@ def homing(live, page, msg: dict) -> dict:
     """The landing state: refused unless the drives are off and the session has a camera; then the tap runs HOMING_S s and homing JSON is
     written from it (calmarks.homing_doc). `page` and `msg` are the recorder's; the capture is the same for any page."""
     from host.calrun import calmarks  # lazy: keeps host.server startup unchanged
-    from host.tapes.runlog import Recorder  # the tap the other recordings use (host/tapes/runlog.py)  # lazy: defers cv2/numba
+    from host.tapes.runlog import (
+        Recorder,
+    )  # the tap the other recordings use (host/tapes/runlog.py)  # lazy: defers cv2/numba
 
     s = session_of(live)
     if s.status().state != "off":
-        raise ValueError(f"homing: the machine is {s.status().state}: the drives must be off (the plate rests on the blocks: H5 released it)")
+        raise ValueError(
+            f"homing: the machine is {s.status().state}: the drives must be off (the plate rests on the blocks: H5 released it)"
+        )
     need_camera(live)
     tap = Recorder()
     with s.runner.lock:

@@ -81,7 +81,9 @@ def kinematic(P: Platform, pose, q, Rp, tp, err) -> dict:
     states}. Its judgements are slack's (a leg out of reach or past its branch, a ratio ≥ 1, a reach residual's fall), then condition.first's."""
     X = states(pose, P.center, err)
     Tb, r = P._attempt(X, q[:, None], P.branches)
-    bad = (r["flip"] | (np.abs(wrap(r["q"] - q[:, None])).max(-1) > MAX_JOINT_STEP)).any((-1, -2)) | ~r["ok"].all((-1, -2))
+    bad = (r["flip"] | (np.abs(wrap(r["q"] - q[:, None])).max(-1) > MAX_JOINT_STEP)).any((-1, -2)) | ~r["ok"].all(
+        (-1, -2)
+    )
     d = wrap(r["q"] - q[:, None])
     c = curves(d)
     k = ratios(c, d, err)
@@ -90,7 +92,18 @@ def kinematic(P: Platform, pose, q, Rp, tp, err) -> dict:
     ikpose.targets(np.ascontiguousarray(pose), P.center, *P.mounts, np.empty((n, 3, 3)), np.empty((n, 3)), Rt0, tt0)
     r0 = np.empty((n, 6, 3))
     reach_many(
-        (P.legs.P, P.legs.W, P.legs.lower, P.legs.upper, P.legs.d0, P.legs.rod, P.legs.pivot, P.legs.c, P.legs.e1, P.legs.e2),
+        (
+            P.legs.P,
+            P.legs.W,
+            P.legs.lower,
+            P.legs.upper,
+            P.legs.d0,
+            P.legs.rod,
+            P.legs.pivot,
+            P.legs.c,
+            P.legs.e1,
+            P.legs.e2,
+        ),
         Rt0,
         tt0,
         np.ascontiguousarray(q),

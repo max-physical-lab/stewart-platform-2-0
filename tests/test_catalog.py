@@ -11,7 +11,15 @@ from host.tapes import mcaptape, tape
 
 
 def _tape(folder, name, machine, git, ended):
-    head = {"kind": "header", "schema": tape.SCHEMA, "git": git, "fw": 7, "machine": machine, "label": "trial", "meta": {"mode": "balance"}}
+    head = {
+        "kind": "header",
+        "schema": tape.SCHEMA,
+        "git": git,
+        "fw": 7,
+        "machine": machine,
+        "label": "trial",
+        "meta": {"mode": "balance"},
+    }
     folder.mkdir(parents=True, exist_ok=True)
     path = mcaptape.write(folder / f"{name}.mcap", [head])
     path = path.rename(folder / f"{name}.tape.mcap")
@@ -25,14 +33,28 @@ def test_records_are_found_by_commit_machine_and_the_window_that_made_them(tmp_p
     _tape(tmp_path / "tapes", "emu-1", "emu", "def456", now)
     _tape(tmp_path / "agentbench" / "tour-1" / "tapes", "bench-1", "emu", "def456", now)
     utc = lambda t: time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(t))
-    window = {"window": "w1", "utc": f"{utc(now - 600)}/{utc(now + 600)}", "by": "bench agent", "ball": "tennis", "purpose": "swap trial"}
+    window = {
+        "window": "w1",
+        "utc": f"{utc(now - 600)}/{utc(now + 600)}",
+        "by": "bench agent",
+        "ball": "tennis",
+        "purpose": "swap trial",
+    }
     (tmp_path / "windows.jsonl").write_text(json.dumps(window) + "\n")
-    index = {"path": "/elsewhere/agentbench/tour-1", "purpose": "grade", "who": "agent", "ball": "rand:3", "task": "tour"}
+    index = {
+        "path": "/elsewhere/agentbench/tour-1",
+        "purpose": "grade",
+        "who": "agent",
+        "ball": "rand:3",
+        "task": "tour",
+    }
     (tmp_path / "agentbench" / "index.jsonl").write_text(json.dumps(index) + "\n")
     links = tmp_path / "links"
     links.mkdir()
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime(now - 100))  # the hub names its log in UTC
-    (links / f"link-{stamp}.jsonl").write_text(json.dumps({"kind": "session", "machine": "real:sn:1"}) + "\n" + '{"kind": "torn')
+    (links / f"link-{stamp}.jsonl").write_text(
+        json.dumps({"kind": "session", "machine": "real:sn:1"}) + "\n" + '{"kind": "torn'
+    )
     for n in (0, 2):  # segment 1 is gone: the row says so
         (links / f"link-{stamp}.jsonl.raw.{n}.gz").write_bytes(b"z" * 100)
     os.utime(links / f"link-{stamp}.jsonl", (now, now))

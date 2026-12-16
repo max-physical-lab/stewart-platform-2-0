@@ -35,11 +35,23 @@ from core import paths
 
 Arr = NDArray[np.float64]
 LEVELS = (0.0, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
-DWELL, SETTLE = 1.6, 0.6  # s per level, and the part of it the picture is given to settle (the lamp's switch, the camera's own adaptation)
-SAT_GRAY, KNEE_SAT = 250, 0.05  # a pixel at or above SAT_GRAY is clipped; a picture with KNEE_SAT of them no longer measures the lamp
+DWELL, SETTLE = (
+    1.6,
+    0.6,
+)  # s per level, and the part of it the picture is given to settle (the lamp's switch, the camera's own adaptation)
+SAT_GRAY, KNEE_SAT = (
+    250,
+    0.05,
+)  # a pixel at or above SAT_GRAY is clipped; a picture with KNEE_SAT of them no longer measures the lamp
 FLAT_GRAY = 8.0  # gray levels dark -> full below which the lamp barely changes the picture
-DRIFT_MAX, HYST_MAX = 0.01, 0.03  # a plateau's drift, and the up/down difference, above which the pipeline (auto exposure) is in the curve
-BANDING_MIN, BANDING_X = 1.0, 3.0  # banding above max(BANDING_MIN, BANDING_X * the dark level's noise) gray is flicker the camera sees
+DRIFT_MAX, HYST_MAX = (
+    0.01,
+    0.03,
+)  # a plateau's drift, and the up/down difference, above which the pipeline (auto exposure) is in the curve
+BANDING_MIN, BANDING_X = (
+    1.0,
+    3.0,
+)  # banding above max(BANDING_MIN, BANDING_X * the dark level's noise) gray is flicker the camera sees
 LUT_STEPS = 21  # brightness 0, 0.05 ... 1
 
 
@@ -113,7 +125,9 @@ def fit(levels: list[float], gray: Arr, sats: Arr) -> dict[str, Any]:
     clipped = np.flatnonzero(sats >= KNEE_SAT)
     top = int(clipped[0]) - 1 if len(clipped) else len(levels) - 1
     if top < 2:
-        raise RuntimeError(f"fewer than 3 unclipped levels ({levels[: top + 1]}): lower the lamp's reach or the exposure before measuring")
+        raise RuntimeError(
+            f"fewer than 3 unclipped levels ({levels[: top + 1]}): lower the lamp's reach or the exposure before measuring"
+        )
     lv, g = np.array(levels[: top + 1]), gray[: top + 1]
     b = (g - g[0]) / (g[-1] - g[0]) if g[-1] > g[0] else np.zeros_like(g)
     use = (lv >= 0.1) & (b > 0.02)
@@ -135,7 +149,9 @@ def verdicts(got: list[dict[str, Any]], dark: list[dict[str, Any]], span: float)
     worst = max(got, key=lambda p: p["banding"])
     flags: list[str] = []
     if span < FLAT_GRAY:
-        flags.append(f"flat: the lamp barely changes the picture ({span:.1f} gray levels dark -> full; auto exposure, or the ROI does not see the lamp)")
+        flags.append(
+            f"flat: the lamp barely changes the picture ({span:.1f} gray levels dark -> full; auto exposure, or the ROI does not see the lamp)"
+        )
     if worst["banding"] > max(BANDING_MIN, BANDING_X * floor):
         flags.append(
             f"flicker: row banding {worst['banding']:.2f} gray at duty {worst['level']:g} (dark level {floor:.2f}): the PWM is seen by the exposure; raise BOARD_LIGHT_PWM_HZ"
@@ -158,7 +174,15 @@ def analyze(dwells: list[Dwell], mono: Arr, rows: Arr, sat: Arr) -> dict[str, An
     sats = np.array([np.mean([p["sat"] for p in by[lv]]) for lv in levels])
     shape = fit(levels, gray, sats)
     flags, floor, hyst = verdicts(got, by[levels[0]], float(gray[-1] - gray[0]))
-    return {"levels": got, "dark": float(gray[0]), "full": float(gray[-1]), "hysteresis": hyst, "banding_floor": floor, "flags": flags, **shape}
+    return {
+        "levels": got,
+        "dark": float(gray[0]),
+        "full": float(gray[-1]),
+        "hysteresis": hyst,
+        "banding_floor": floor,
+        "flags": flags,
+        **shape,
+    }
 
 
 def lines(c: dict[str, Any]) -> list[str]:
@@ -180,7 +204,13 @@ def plot(c: dict[str, Any], path: Path) -> None:
     fig, ax, _ = ps.create_figure()
     for pas, mk in (("up", "o"), ("down", "s")):
         pts = sorted((p["level"], p["gray"]) for p in c["levels"] if p["pass"] == pas)
-        ax.plot([x for x, _ in pts], [y for _, y in pts], mk, mfc="none" if pas == "down" else "C%d" % (pas == "down"), label=pas)
+        ax.plot(
+            [x for x, _ in pts],
+            [y for _, y in pts],
+            mk,
+            mfc="none" if pas == "down" else "C%d" % (pas == "down"),
+            label=pas,
+        )
     if c["knee"] is not None:
         ax.axvline(c["knee"], ls="--", lw=1.0, color="k")
     ax.set_xlabel("PWM duty")
@@ -227,7 +257,9 @@ def sweep(hub: str, roi: tuple[int, int, int, int] | None, passes: int = 2, save
     return finish(d, marks, roi, save)
 
 
-def finish(d: Path, marks: list[tuple[float, float, float]], roi: tuple[int, int, int, int] | None, save: bool) -> dict[str, Any]:
+def finish(
+    d: Path, marks: list[tuple[float, float, float]], roi: tuple[int, int, int, int] | None, save: bool
+) -> dict[str, Any]:
     mono, rows, sat = read_video(d, roi)
     curve = analyze(marks_to_dwells(marks), mono, rows, sat)
     curve["roi"] = roi
@@ -255,12 +287,16 @@ def main() -> int:
     a.add_argument("dir", type=Path)
     for p in (s, a):
         p.add_argument("--roi", help="x0,y0,x1,y1 px (default: the whole picture)")
-        p.add_argument("--save", action="store_true", help="also write the curve to the state directory (a lampcurve JSON file)")
+        p.add_argument(
+            "--save", action="store_true", help="also write the curve to the state directory (a lampcurve JSON file)"
+        )
     ns = ap.parse_args()
     if ns.cmd == "sweep":
         curve = sweep(ns.hub, _roi(ns.roi), ns.passes, ns.save)
     else:
-        curve = finish(ns.dir, [tuple(m) for m in json.loads((ns.dir / "marks.json").read_text())], _roi(ns.roi), ns.save)
+        curve = finish(
+            ns.dir, [tuple(m) for m in json.loads((ns.dir / "marks.json").read_text())], _roi(ns.roi), ns.save
+        )
     print("\n".join(lines(curve)))
     return 2 if any(f.startswith(("flat", "flicker")) for f in curve["flags"]) else 3 if curve["flags"] else 0
 

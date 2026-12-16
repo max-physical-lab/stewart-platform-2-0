@@ -17,7 +17,11 @@ from host.served import runbundle
 
 def add_arguments(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("name", nargs="?", help="default: <step>-<MMDD-HHMMSS>")
-    ap.add_argument("--overwrite", action="store_true", help="a name in use: its old files move to <state>/trash and it is recorded again")
+    ap.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="a name in use: its old files move to <state>/trash and it is recorded again",
+    )
 
 
 def _files(folder: Path, records: Iterable[str]) -> list[Path]:
@@ -37,7 +41,9 @@ def settle(
     """The campaign's name, free to record under; SystemExit with the ways out. `records_of(name)`: the hub recordings it will make."""
     if name is None:
         base = f"{step}-{time.strftime('%m%d-%H%M%S')}"
-        name = next(n for n in (base, *(f"{base}-{k}" for k in range(2, 100))) if not _files(folder_of(n), records_of(n)))
+        name = next(
+            n for n in (base, *(f"{base}-{k}" for k in range(2, 100))) if not _files(folder_of(n), records_of(n))
+        )
     records = list(records_of(name))
     if bad := [r for r in (name, *records) if not paths.RECORD_NAME.fullmatch(r)]:
         raise SystemExit(

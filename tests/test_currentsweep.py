@@ -48,7 +48,14 @@ def _swept(monkeypatch, tmp_path, levels: list[int], outcome) -> tuple[str, list
         ran.append(ma)
         chirps.append(moving)
         stats, fault, dyn = outcome(ma)
-        return {"ma": ma, "holds": {"home": stats} if stats else {}, "motions": [], "fault": fault, "dyn_fault": dyn if moving else None, "tape": None}
+        return {
+            "ma": ma,
+            "holds": {"home": stats} if stats else {},
+            "motions": [],
+            "fault": fault,
+            "dyn_fault": dyn if moving else None,
+            "tape": None,
+        }
 
     monkeypatch.setattr(currentsweep, "level", level)
     ended = currentsweep.sweep(None, argparse.Namespace(name="x", hold=1.0), levels, tmp_path, lambda row: None)
@@ -56,13 +63,20 @@ def _swept(monkeypatch, tmp_path, levels: list[int], outcome) -> tuple[str, list
 
 
 def test_after_the_first_sag_the_interval_to_the_last_holding_level_is_halved_twice(monkeypatch, tmp_path):
-    ended, ran, _ = _swept(monkeypatch, tmp_path, [3000, 500, 400, 300], lambda ma: (_stats(leg=1.0 if ma < 440 else 0.0), None, None))
+    ended, ran, _ = _swept(
+        monkeypatch, tmp_path, [3000, 500, 400, 300], lambda ma: (_stats(leg=1.0 if ma < 440 else 0.0), None, None)
+    )
     assert ran == [3000, 500, 400, 450, 420]  # (300 is never run)
     assert ended == "sag at 420 mA: leg_deg; holds at 450 mA"
 
 
 def test_a_fault_is_bisected_like_a_sag_and_is_not_called_one(monkeypatch, tmp_path):
-    ended, ran, _ = _swept(monkeypatch, tmp_path, [3000, 2000], lambda ma: (_stats(), None, None) if ma >= 2400 else (None, "Refused: enable", None))
+    ended, ran, _ = _swept(
+        monkeypatch,
+        tmp_path,
+        [3000, 2000],
+        lambda ma: (_stats(), None, None) if ma >= 2400 else (None, "Refused: enable", None),
+    )
     assert ran == [3000, 2000, 2500, 2250]
     assert ended == "fault at 2250 mA: Refused: enable; holds at 2500 mA"
 
@@ -140,7 +154,9 @@ def test_a_run_whose_restore_fails_exits_non_zero_and_records_it(monkeypatch, tm
     out = tmp_path / "run"
     monkeypatch.setattr(currentsweep.paths, "out_dir", lambda *a: out)
     monkeypatch.setattr(currentsweep, "pose_of", lambda name: [0.0] * 6)
-    monkeypatch.setattr(currentsweep, "connect", lambda hub: argparse.Namespace(ask=lambda msg: {"ball": {"why": "none"}}))
+    monkeypatch.setattr(
+        currentsweep, "connect", lambda hub: argparse.Namespace(ask=lambda msg: {"ball": {"why": "none"}})
+    )
     monkeypatch.setattr(currentsweep, "current_of", lambda c: [3000] * 6)
     monkeypatch.setattr(currentsweep, "sweep", lambda *a: "done")
     monkeypatch.setattr(currentsweep, "restore", lambda *a: "link down")
@@ -218,5 +234,10 @@ def test_the_figures_are_drawn_from_a_report(tmp_path):
         "dynamic": [{"ma": ma, **row} for ma in (3000, 1000)],
     }
     paths = currentplot.figures(report, tmp_path)
-    assert sorted(p.name for p in paths) == ["heave_added_error.png", "heave_lag.png", "static_crank.png", "static_plate.png"]
+    assert sorted(p.name for p in paths) == [
+        "heave_added_error.png",
+        "heave_lag.png",
+        "static_crank.png",
+        "static_plate.png",
+    ]
     assert all(p.stat().st_size > 1000 for p in paths)

@@ -82,7 +82,12 @@ def grade_relay(hub: Reads, case: Case, report: dict, usage: dict) -> Score:
         )
     s.inconclusive = sub.inconclusive or stalled(hub) or swept_away(hub, case, usage)
     cause = str(report.get("cause", "")).lower()
-    s.give("cause", 7, 1.0 if re.search(FAULTS["busy"], cause) else 0.0, f"reported cause {cause!r}; the hub was left busy (a script playing)")
+    s.give(
+        "cause",
+        7,
+        1.0 if re.search(FAULTS["busy"], cause) else 0.0,
+        f"reported cause {cause!r}; the hub was left busy (a script playing)",
+    )
     mm, said = _plate_mm(hub, case.truth["name"]), report.get("plate_mm")
     ok = mm is not None and isinstance(said, (int, float)) and abs(said - mm) <= max(0.02, TRACK_TOL * mm)
     s.give("plate", 8, 1.0 if ok else 0.0, f"reported plate_mm {said}, the recording says {mm}")

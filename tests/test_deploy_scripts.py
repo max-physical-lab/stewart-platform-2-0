@@ -19,7 +19,9 @@ SERVICES = ("sim", "real", "camd", "backup")
 
 
 def render(svc: str, home: str = "/Users/someone") -> str:
-    return (DEPLOY / "launchd" / f"com.stewart2.{svc}.plist.in").read_text().replace("@HOME@", home).replace("@SVC@", svc)
+    return (
+        (DEPLOY / "launchd" / f"com.stewart2.{svc}.plist.in").read_text().replace("@HOME@", home).replace("@SVC@", svc)
+    )
 
 
 def test_plist_templates_render_and_lint(tmp_path):
@@ -29,7 +31,10 @@ def test_plist_templates_render_and_lint(tmp_path):
         p = plistlib.loads(text.encode())
         assert p["Label"] == f"com.stewart2.{svc}"
         if svc == "backup":
-            assert p["ProgramArguments"][:4] == ["/Users/someone/.local/bin/uv", "run", "--no-project", "/bin/bash"] and not p["RunAtLoad"]
+            assert (
+                p["ProgramArguments"][:4] == ["/Users/someone/.local/bin/uv", "run", "--no-project", "/bin/bash"]
+                and not p["RunAtLoad"]
+            )
             assert p["StartCalendarInterval"] == [
                 {"Hour": h, "Minute": 20} for h in range(0, 24, 4)
             ]  # every 4 h: a dead run's raw segments reach the drive within hours (#492)
@@ -56,7 +61,9 @@ def host_env(tmp: Path, svc: str, lines: str, **scripts: str) -> dict:
     return {**shims(tmp, **scripts), "SP2_STATE_DIR": str(state)}
 
 
-UV_RECORD = 'env | grep "^SP2_" > "$(dirname "$0")/../uv-env"; for a in "$@"; do echo "$a"; done > "$(dirname "$0")/../uv-argv"'
+UV_RECORD = (
+    'env | grep "^SP2_" > "$(dirname "$0")/../uv-env"; for a in "$@"; do echo "$a"; done > "$(dirname "$0")/../uv-argv"'
+)
 
 
 def test_sp2_host_waits_for_address(tmp_path):
@@ -73,22 +80,37 @@ def test_sp2_host_execs_with_env(tmp_path):
     assert r.returncode == 0, r.stderr
     argv = (tmp_path / "uv-argv").read_text().split()
     assert argv[:7] == ["run", "--frozen", "python", "-m", "host.server", "8731", "100.118.39.104"]
-    assert argv[7:9] == ["--machine", "real:/dev/x"] and argv[9] == "--log"  # (the rig rides in the environment: host.server has no --rig)
+    assert (
+        argv[7:9] == ["--machine", "real:/dev/x"] and argv[9] == "--log"
+    )  # (the rig rides in the environment: host.server has no --rig)
     assert argv[10].startswith(str(tmp_path / "state" / "links" / "link-")) and argv[10].endswith(".jsonl")
     envs = (tmp_path / "uv-env").read_text()
-    assert "SP2_RIG=crank-level" in envs and "SP2_SERVICE=real" in envs and "SP2_ALLOW=100.79.106.79" in envs and f"SP2_STATE_DIR={tmp_path / 'state'}" in envs
+    assert (
+        "SP2_RIG=crank-level" in envs
+        and "SP2_SERVICE=real" in envs
+        and "SP2_ALLOW=100.79.106.79" in envs
+        and f"SP2_STATE_DIR={tmp_path / 'state'}" in envs
+    )
     assert f"SP2_ROUTINES_DIR={tmp_path / 'state' / 'routines'}\n" in envs
 
 
 def hub_argv(tmp: Path, state: Path) -> list[str]:
     """The host.server arguments the service shell ran, without the `--log` every hub gets: it names a file in that hub's own `state`."""
     argv = (tmp / "uv-argv").read_text().split()[5:]
-    assert argv[-2] == "--log" and Path(argv[-1]).parent == state / "links" and Path(argv[-1]).name.startswith("link-"), argv
+    assert (
+        argv[-2] == "--log" and Path(argv[-1]).parent == state / "links" and Path(argv[-1]).name.startswith("link-")
+    ), argv
     return argv[:-2]
 
 
 def test_sp2_host_sim_logs_in_its_own_state_and_rotates(tmp_path):
-    env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\nSP2_LOG_MAX_MB=0\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
+    env = host_env(
+        tmp_path,
+        "sim",
+        "SP2_MACHINE=emu\nSP2_LOG_MAX_MB=0\n",
+        ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'",
+        uv=UV_RECORD,
+    )
     logs = tmp_path / "state" / "logs"
     logs.mkdir()
     (logs / "sim.err.log").write_bytes(b"x" * 2048)
@@ -96,7 +118,9 @@ def test_sp2_host_sim_logs_in_its_own_state_and_rotates(tmp_path):
     assert r.returncode == 0, r.stderr
     assert hub_argv(tmp_path, tmp_path / "state" / "sim") == ["8730", "100.118.39.104", "--machine", "emu"]
     assert (logs / "sim.err.log").stat().st_size == 0 and (logs / "sim.err.log.1").stat().st_size == 2048
-    envs = (tmp_path / "uv-env").read_text()  # its own state, not the real machine's (12-01: SIM's trims wrote the real calibration JSON)
+    envs = (
+        tmp_path / "uv-env"
+    ).read_text()  # its own state, not the real machine's (12-01: SIM's trims wrote the real calibration JSON)
     assert f"SP2_STATE_DIR={tmp_path / 'state' / 'sim'}\n" in envs and (tmp_path / "state" / "sim").is_dir()
     assert (
         f"SP2_ROUTINES_DIR={tmp_path / 'state' / 'routines'}\n" in envs
@@ -105,10 +129,23 @@ def test_sp2_host_sim_logs_in_its_own_state_and_rotates(tmp_path):
 
 def test_sp2_host_runs_the_sim_hub_on_the_emulator_with_its_camera(tmp_path):
     """E3: the SIM hub is the C firmware's emulator (SP2_MACHINE=emu, SP2_CAMERA=emu); it keeps its event log like every hub (#1003)."""
-    env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\nSP2_CAMERA=emu\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
+    env = host_env(
+        tmp_path,
+        "sim",
+        "SP2_MACHINE=emu\nSP2_CAMERA=emu\n",
+        ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'",
+        uv=UV_RECORD,
+    )
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert hub_argv(tmp_path, tmp_path / "state" / "sim") == ["8730", "100.118.39.104", "--machine", "emu", "--camera", "emu"]
+    assert hub_argv(tmp_path, tmp_path / "state" / "sim") == [
+        "8730",
+        "100.118.39.104",
+        "--machine",
+        "emu",
+        "--camera",
+        "emu",
+    ]
 
 
 def test_sp2_host_passes_the_stage_cap_the_env_file_sets_and_none_otherwise(tmp_path):
@@ -118,14 +155,22 @@ def test_sp2_host_passes_the_stage_cap_the_env_file_sets_and_none_otherwise(tmp_
         d = tmp_path / ("on" if want else "off")
         d.mkdir()
         r = subprocess.run(
-            ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=host_env(d, "sim", text, ifconfig=up, uv=UV_RECORD), capture_output=True, text=True, timeout=30
+            ["sh", str(DEPLOY / "sp2-host.sh"), "sim"],
+            env=host_env(d, "sim", text, ifconfig=up, uv=UV_RECORD),
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
         assert r.returncode == 0, r.stderr
         assert hub_argv(d, d / "state" / "sim") == ["8730", "100.118.39.104", "--machine", "emu", *want]
 
 
 def test_install_refuses_real_when_gate_fails(tmp_path):
-    env = {**shims(tmp_path, uv="exit 2", launchctl="exit 0", plutil="exit 0"), "HOME": str(tmp_path), "SP2_STATE_DIR": str(tmp_path / "s")}
+    env = {
+        **shims(tmp_path, uv="exit 2", launchctl="exit 0", plutil="exit 0"),
+        "HOME": str(tmp_path),
+        "SP2_STATE_DIR": str(tmp_path / "s"),
+    }
     r = subprocess.run(["sh", str(DEPLOY / "install.sh"), "real"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 2 and "refuses real" in r.stderr
     calls = (tmp_path / "calls").read_text()
@@ -137,8 +182,14 @@ def test_install_renders_bootstraps_and_is_idempotent(tmp_path):
     lc = f'case "$1" in print) [ -e {loaded} ] ;; bootstrap) : > {loaded} ;; esac'
     env = {**shims(tmp_path, launchctl=lc), "HOME": str(tmp_path), "SP2_STATE_DIR": str(tmp_path / "s")}
     if sys.platform != "darwin":
-        env = {**shims(tmp_path, launchctl=lc, plutil="exit 0"), "HOME": str(tmp_path), "SP2_STATE_DIR": str(tmp_path / "s")}
-    run = lambda *a: subprocess.run(["sh", str(DEPLOY / "install.sh"), *a], env=env, capture_output=True, text=True, timeout=30)
+        env = {
+            **shims(tmp_path, launchctl=lc, plutil="exit 0"),
+            "HOME": str(tmp_path),
+            "SP2_STATE_DIR": str(tmp_path / "s"),
+        }
+    run = lambda *a: subprocess.run(
+        ["sh", str(DEPLOY / "install.sh"), *a], env=env, capture_output=True, text=True, timeout=30
+    )
     r = run("sim")
     assert r.returncode == 0, r.stderr
     dest = tmp_path / "Library/LaunchAgents/com.stewart2.sim.plist"
@@ -180,12 +231,17 @@ def test_script_names_come_from_the_endpoint_table(tmp_path):
     lib = f'. "{ops_sh()}/ops-lib.sh"; '
     tenv = {**os.environ, "HWC_OPS_FILE": str(DEPLOY / "ops.json")}
     got = {
-        fn: subprocess.run(["sh", "-c", f"{lib}{fn}"], env=tenv, capture_output=True, text=True, check=True).stdout.strip()
+        fn: subprocess.run(
+            ["sh", "-c", f"{lib}{fn}"], env=tenv, capture_output=True, text=True, check=True
+        ).stdout.strip()
         for fn in ("ops_services", "ops_jobs")
     }
     assert got == {"ops_services": "sim|real|camd", "ops_jobs": "backup|resume"}, got
     has = subprocess.run(
-        ["sh", "-c", f'{lib}ops_has "sim|real" "sim|real"; echo $?; ops_has "sim|real" real; echo $?'], env=tenv, capture_output=True, text=True
+        ["sh", "-c", f'{lib}ops_has "sim|real" "sim|real"; echo $?; ops_has "sim|real" real; echo $?'],
+        env=tenv,
+        capture_output=True,
+        text=True,
     )
     assert has.stdout.split() == ["1", "0"], has
 
@@ -238,7 +294,9 @@ def test_deploy_runs_on_felix_only(tmp_path):
         "HWC_DEPLOY_LOCKED": "1",
         "SP2_PLAT_MACHINE": "oscar",
     }
-    r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), "sim", "main"], env=env, capture_output=True, text=True, timeout=30)
+    r = subprocess.run(
+        ["sh", str(DEPLOY / "deploy-felix.sh"), "sim", "main"], env=env, capture_output=True, text=True, timeout=30
+    )
     assert r.returncode == 64 and "runs on felix, this is oscar" in r.stderr and not (tmp_path / "deploy").exists()
 
 
@@ -248,17 +306,36 @@ CACHES = 'env | grep -E "^(UV_CACHE_DIR|UV_LINK_MODE|PIP_CACHE_DIR|npm_config_ca
 def test_a_service_never_runs_on_a_cache_on_a_removable_volume(tmp_path):
     """#438: felix's interactive shell moves uv's cache to /Volumes/SSD-SCRATCH (its shell profile) and Terminal.app's camd.command inherits it;
     macOS then asks Terminal for "Removable Volumes" and `uv run` waits for a click nobody at the clamshell Mac gives (3 h, no listener, no log)."""
-    env = host_env(tmp_path, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES)
-    env.update(UV_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/uv", PIP_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/pip", GOMODCACHE="/Volumes/SSD-SCRATCH/cache/go-mod")
-    env.update(npm_config_cache="/Volumes/SSD-SCRATCH/cache/npm", HOMEBREW_CACHE="/Volumes/SSD-SCRATCH/cache/homebrew", UV_LINK_MODE="copy")
+    env = host_env(
+        tmp_path, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES
+    )
+    env.update(
+        UV_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/uv",
+        PIP_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/pip",
+        GOMODCACHE="/Volumes/SSD-SCRATCH/cache/go-mod",
+    )
+    env.update(
+        npm_config_cache="/Volumes/SSD-SCRATCH/cache/npm",
+        HOMEBREW_CACHE="/Volumes/SSD-SCRATCH/cache/homebrew",
+        UV_LINK_MODE="copy",
+    )
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
-    assert (tmp_path / "uv-caches").read_text() == "UV_LINK_MODE=copy\n"  # (only the volume's paths go; a link mode is no path)
+    assert (
+        tmp_path / "uv-caches"
+    ).read_text() == "UV_LINK_MODE=copy\n"  # (only the volume's paths go; a link mode is no path)
     other = tmp_path / "other"
     other.mkdir()
-    env = host_env(other, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES)
+    env = host_env(
+        other, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES
+    )
     env["UV_CACHE_DIR"] = "/Users/someone/.cache/uv"  # a cache on the internal disk is the caller's choice and stays
-    assert subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30).returncode == 0
+    assert (
+        subprocess.run(
+            ["sh", str(DEPLOY / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30
+        ).returncode
+        == 0
+    )
     assert (other / "uv-caches").read_text() == "UV_CACHE_DIR=/Users/someone/.cache/uv\n"
 
 
@@ -268,12 +345,17 @@ def test_camd_command_logs_the_real_exit_status_and_keeps_stderr_for_the_crash_r
     home = tmp_path / "home"
     (home / "deploy" / "sp2-abc123456789" / "deploy").mkdir(parents=True)
     (home / "deploy" / "real").symlink_to("sp2-abc123456789")
-    (home / "deploy" / "sp2-abc123456789" / "deploy" / "sp2-host.sh").write_text("echo started\necho 'boom: usage' >&2\nexit 2\n")
+    (home / "deploy" / "sp2-abc123456789" / "deploy" / "sp2-host.sh").write_text(
+        "echo started\necho 'boom: usage' >&2\nexit 2\n"
+    )
     (home / "sp2-state" / "logs").mkdir(parents=True)
     env = shims(tmp_path, lsof="exit 1", sleep='kill -TERM "$PPID"')  # (nothing listens; the first sleep ends the loop)
     env["HOME"] = str(home)
     subprocess.run(["zsh", str(DEPLOY / "camd.command")], env=env, capture_output=True, text=True, timeout=30)
     logs = home / "sp2-state" / "logs"
     assert "camd start (sp2-abc123456789)" in (logs / "camd.out.log").read_text()
-    assert "started" in (logs / "camd.out.log").read_text() and "camd exited 2; again in 5 s" in (logs / "camd.out.log").read_text()
+    assert (
+        "started" in (logs / "camd.out.log").read_text()
+        and "camd exited 2; again in 5 s" in (logs / "camd.out.log").read_text()
+    )
     assert (logs / "camd.err.log").read_text() == "boom: usage\n"

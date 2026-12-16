@@ -63,7 +63,9 @@ def test_a_jobdesk_that_fails_is_named_when_its_job_runs_here(tmp_path):
     assert placed.returncode == 0 and "jobdesk place failed" not in placed.stderr, placed.stderr
     (tmp_path / "noplace").touch()
     broken = b.run("-m", "0.5", "2", "true")
-    assert broken.returncode == 0 and "jobdesk place failed (no machine answered); running here" in broken.stderr, broken.stderr
+    assert broken.returncode == 0 and "jobdesk place failed (no machine answered); running here" in broken.stderr, (
+        broken.stderr
+    )
     assert jobdesk_calls(tmp_path)[-1].startswith("exec ")  # (in this machine's own queue, as any job here)
 
 
@@ -108,7 +110,9 @@ def test_pinned_jobs_never_leave(tmp_path):
         ({"SP2_PLACE": "local"}, ("true",)),
     ):
         assert place(b.run("--dry", "-m", "0.5", "2", *args, **extra)) == "here", (extra, args)
-    assert place(b.run("--dry", "-m", "0.5", "2", "uv", "run", "pytest", "-q", "tests/x.py")) == "oscar"  # a named file, not marked timing: movable
+    assert (
+        place(b.run("--dry", "-m", "0.5", "2", "uv", "run", "pytest", "-q", "tests/x.py")) == "oscar"
+    )  # a named file, not marked timing: movable
     assert not any(c.startswith("place ") for c in jobdesk_calls(tmp_path)[:-1])  # (only the last, movable one asked)
 
 
@@ -137,9 +141,15 @@ def test_a_forced_place_skips_the_asking(tmp_path):
     assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=felix" and b.ssh_calls() == []
     assert not any(c.startswith("place ") for c in jobdesk_calls(tmp_path))
     (b.repo / "a.txt").write_text("changed\n")
-    assert b.run("-m", "0.5", "2", "true", SP2_PLACE="felix").returncode == 0  # a dirty tree from oscar: a snapshot commit
-    assert b.run("-m", "0.5", "2", "true", SP2_PLACE="oscar", SP2_PLAT_MACHINE="felix").returncode == 69  # from felix it cannot be sent
-    assert b.run("-m", "0.5", "2", "true", SP2_PLACE="oscar", SP2_PLAT_MACHINE="oscar").returncode == 0  # the Mac it is on: the lane here
+    assert (
+        b.run("-m", "0.5", "2", "true", SP2_PLACE="felix").returncode == 0
+    )  # a dirty tree from oscar: a snapshot commit
+    assert (
+        b.run("-m", "0.5", "2", "true", SP2_PLACE="oscar", SP2_PLAT_MACHINE="felix").returncode == 69
+    )  # from felix it cannot be sent
+    assert (
+        b.run("-m", "0.5", "2", "true", SP2_PLACE="oscar", SP2_PLAT_MACHINE="oscar").returncode == 0
+    )  # the Mac it is on: the lane here
 
 
 def felix_run(b: Box, *args: str, **extra: str) -> subprocess.CompletedProcess[str]:
@@ -152,7 +162,14 @@ case "$*" in *lockf*) echo held; cat >/dev/null ;; *"git fetch"*|*"worktree add"
 exit 0
 """,
     )
-    return subprocess.run(["sh", str(ROOT / "tools" / "felix-run.sh"), *args], cwd=b.repo, env=b.env | extra, capture_output=True, text=True, timeout=60)
+    return subprocess.run(
+        ["sh", str(ROOT / "tools" / "felix-run.sh"), *args],
+        cwd=b.repo,
+        env=b.env | extra,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
 
 
 def sshes(b: Box) -> list[str]:
@@ -163,7 +180,9 @@ def sshes(b: Box) -> list[str]:
 def test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing(tmp_path):
     b = Box(tmp_path)
     r = felix_run(b, "-i", "design/out/nope.json", "2", "HEAD", "true")
-    assert r.returncode == 2 and "no such file" in r.stderr and sshes(b) == []  # before anything is started on the other Mac
+    assert (
+        r.returncode == 2 and "no such file" in r.stderr and sshes(b) == []
+    )  # before anything is started on the other Mac
     r = felix_run(b, "-i", "../x", "2", "HEAD", "true")
     assert r.returncode == 2 and sshes(b) == []
     marker = tmp_path / "started"
@@ -192,9 +211,13 @@ def test_timing_and_serving_from_oscar_go_to_felix_and_the_env_var_no_longer_pin
     b = Box(tmp_path)
     assert place(b.run("--dry", "2", "uv", "run", "pytest", "-m", "timing", "tests/x.py")) == "felix"
     assert place(b.run("--dry", "2", "uv", "run", "python", "-m", "host.server")) == "felix"
-    assert place(b.run("--dry", "-m", "0.5", "2", "true", SP2_HEAVY_HERE="1")) == "felix"  # (a movable job: felix first, as without it)
+    assert (
+        place(b.run("--dry", "-m", "0.5", "2", "true", SP2_HEAVY_HERE="1")) == "felix"
+    )  # (a movable job: felix first, as without it)
     assert place(b.run("--dry", "-m", "0.5", "2", "true", SP2_PLACE="local")) == "here"
-    assert place(b.run("--dry", "-m", "0.5", "2", "true", SP2_PLAT_MACHINE="felix")) == "here"  # felix runs its own jobs (fits: no ssh)
+    assert (
+        place(b.run("--dry", "-m", "0.5", "2", "true", SP2_PLAT_MACHINE="felix")) == "here"
+    )  # felix runs its own jobs (fits: no ssh)
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo hi")
     assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=felix", r.stderr
 
@@ -204,7 +227,9 @@ def test_a_dirty_tree_is_shipped_as_a_snapshot_commit_and_the_ref_is_removed(tmp
     (b.repo / "wip.py").write_text("x = 1\n")  # untracked
     r = b.run("-m", "0.5", "2", "true")
     assert r.returncode == 0, r.stderr
-    ref = next(a for a in b.stub_args() if a.startswith("ARG:") and len(a) == 44)[4:]  # the 40-hex snapshot sha, not HEAD
+    ref = next(a for a in b.stub_args() if a.startswith("ARG:") and len(a) == 44)[
+        4:
+    ]  # the 40-hex snapshot sha, not HEAD
     out = lambda *a: subprocess.run(["git", *a], cwd=b.repo, env=b.env, capture_output=True, text=True).stdout
     assert ref != out("rev-parse", "HEAD").strip()
     assert out("show", f"{ref}:wip.py") == "x = 1\n"
@@ -229,7 +254,9 @@ def test_a_command_declared_to_read_no_built_product_has_none_pulled_for_it(tmp_
     b = Box(tmp_path)
     mark_stale(b)
     remote_copy(b)
-    r = b.run("-m", "0.5", "2", "sh", "-c", "sh tools/lint.sh", SP2_ASSETS="0")  # as jobdesk sends it (.jobdesk.toml `assets = false`)
+    r = b.run(
+        "-m", "0.5", "2", "sh", "-c", "sh tools/lint.sh", SP2_ASSETS="0"
+    )  # as jobdesk sends it (.jobdesk.toml `assets = false`)
     assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=felix", (r.stderr, b.stub_args())
     assert not [c for c in b.ssh_calls() if "tar -c" in c], b.ssh_calls()
     assert is_stale(b)
@@ -241,7 +268,9 @@ def test_stale_assets_here_and_no_fresh_copy_on_felix_the_job_runs_here_and_says
     mark_stale(b)
     remote_copy(b, stale=True)
     r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert place(r) == "here" and "assets stale here, no fresh copy on felix" in r.stdout and b.stub_args() == [], r.stdout
+    assert place(r) == "here" and "assets stale here, no fresh copy on felix" in r.stdout and b.stub_args() == [], (
+        r.stdout
+    )
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
     assert r.returncode == 0 and (tmp_path / "ran").exists() and b.stub_args() == [], r.stderr
     assert is_stale(b)  # kept: nothing fresh to take
@@ -264,7 +293,9 @@ def test_a_node_gets_products_the_checkout_did_not_have(tmp_path):
     remote_copy(b)
     r = b.run("-m", "0.5", "2", "sh", "-c", "true", SP2_PLACE="aws1")
     assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=aws1", (r.stderr, b.stub_args())
-    assert not is_stale(b) and (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n"  # nothing on this Mac: felix's
+    assert (
+        not is_stale(b) and (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n"
+    )  # nothing on this Mac: felix's
 
     mark_stale(b)
     kept = tmp_path / "cache" / "sets" / "a1"

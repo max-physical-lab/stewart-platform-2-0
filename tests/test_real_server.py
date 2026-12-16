@@ -46,7 +46,9 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
             await b.send_str(json.dumps({"type": "power", "action": "enable"}))
             assert "another page" in (await next_msg(b, "refused"))["message"]
             assert hub.lease.holder == ha["you"]
-            await frame_where(a, lambda m: m["driver"] == ha["you"])  # (the pumped page has older frames queued: the first from the claim on says who leads)
+            await frame_where(
+                a, lambda m: m["driver"] == ha["you"]
+            )  # (the pumped page has older frames queued: the first from the claim on says who leads)
 
             live.drive(ha["you"], Follow(lambda t: live.session.host.setpoint))  # A's mode is running
             assert not isinstance(live.session.host.mode, Hold)
@@ -82,7 +84,9 @@ def test_a_host_that_died_is_not_rebuilt_by_the_next_page():
             await next_msg(ws, "hello", 120)
             first = hub.live
             assert isinstance(first, reallive.RealLive)
-            first.session.runner.failed = "RuntimeError: a mode's bug"  # what host/served/realrun.py says when the tick dies
+            first.session.runner.failed = (
+                "RuntimeError: a mode's bug"  # what host/served/realrun.py says when the tick dies
+            )
             e = await next_msg(ws, "error")
             assert e["fatal"] and "Restart the server" in e["message"]
             await ws.close()

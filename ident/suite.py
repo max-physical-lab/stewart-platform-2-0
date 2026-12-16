@@ -53,7 +53,9 @@ def _ring(t: float) -> np.ndarray:
     return np.array([0.0, 0.0, z * square(t, pz), r * square(t, pr), 0.0, 0.0])
 
 
-EXTRA = {"ring": (_ring, 2.0)}  # name -> (trajectory about home, seconds): suite-only scripts, beside host/session/scenarios.py
+EXTRA = {
+    "ring": (_ring, 2.0)
+}  # name -> (trajectory about home, seconds): suite-only scripts, beside host/session/scenarios.py
 
 
 def scripted(name: str):
@@ -101,7 +103,9 @@ def script_metrics(run, marks, cam, setpoint_of_t, ratio: float, td: float, late
         pose, _ = pose_from_pixels(px, cam, marks, sp, sd_px)
         err.append(pose - sp)
     e = np.array(err)
-    e = e - e.mean(0)  # the motion's error: a constant offset is the camera zero's residual (its own step gates it), which no refit carries
+    e = (
+        e - e.mean(0)
+    )  # the motion's error: a constant offset is the camera zero's residual (its own step gates it), which no refit carries
     return {
         "crank_rms_deg": rms,
         "crank_max_deg": mx,
@@ -137,5 +141,11 @@ def compare(sim: dict, real: dict, case: str | None = None) -> dict:
     for k in sim.keys() & real.keys():
         rel, floor = CASE_TOL.get((case or "", k), TOL[k])
         lim = max(rel * abs(real[k]), floor)
-        out[k] = {"sim": sim[k], "real": real[k], "diff": sim[k] - real[k], "tol": lim, "ok": abs(sim[k] - real[k]) <= lim}
+        out[k] = {
+            "sim": sim[k],
+            "real": real[k],
+            "diff": sim[k] - real[k],
+            "tol": lim,
+            "ok": abs(sim[k] - real[k]) <= lim,
+        }
     return out

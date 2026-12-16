@@ -162,7 +162,9 @@ def test_a_bounce_off_the_table_between_looks_is_seen():
     assert p.ball is not None
     assert p.ball_state()["world"][2] * 1e-3 > p.table + p.ball.radius + world.TABLE_M  # now in the air
     assert world.fell(p) and not p.placed
-    assert p.gone is not None and "reached the table" in p.gone["why"] and p.gone["t"] > 0 and len(p.gone["at"]) == 3  # (said: when, where, why)
+    assert (
+        p.gone is not None and "reached the table" in p.gone["why"] and p.gone["t"] > 0 and len(p.gone["at"]) == 3
+    )  # (said: when, where, why)
     p.place_ball((0, 0))
     assert p.gone is None  # (put back: nothing is gone)
 
@@ -185,6 +187,8 @@ def test_fast_and_python_steps_agree_through_sub_stepped_impacts(start):
         for name in ("qpos", "qvel", "xfrc_applied"):
             assert bits(getattr(ref.d, name), getattr(fast.d, name)), (s, name)
         assert bits(ref.hits, fast.hits) and bits(ref.m.geom_solref, fast.m.geom_solref), s
-        assert np.array_equal(ref.m.geom_contype, fast.m.geom_contype) and np.array_equal(ref.m.body_contype, fast.m.body_contype)
+        assert np.array_equal(ref.m.geom_contype, fast.m.geom_contype) and np.array_equal(
+            ref.m.body_contype, fast.m.body_contype
+        )
     assert fast.hits[0] > 2 * CONTACT_W  # it went through a stiffened, sub-stepped contact
     assert start[0][0] < 100 or fast.hits[3] == 1  # off the rim: among the parts

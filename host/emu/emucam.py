@@ -30,7 +30,15 @@ QUEUE = 64  # frames: half a second at 120 fps
 
 
 class EmuCam:
-    def __init__(self, fd: int, cam, theta: Callable[[], float], now: Callable[[], float], truth: bool = False, autostart: bool = True):
+    def __init__(
+        self,
+        fd: int,
+        cam,
+        theta: Callable[[], float],
+        now: Callable[[], float],
+        truth: bool = False,
+        autostart: bool = True,
+    ):
         """fd: the pipe's read end; cam: hw.camera.Camera (the host's model of the camera); theta(): G474 − host s;
         now(): the host's clock; truth: rows carry the ball's true x, y (the emulator ran with --camera-truth)."""
         self.fd, self.cam, self.theta, self.now, self.truth = fd, cam, theta, now, truth
@@ -41,7 +49,9 @@ class EmuCam:
         self.stats = {"rows": 0, "dropped": 0}
         self.lat: deque[float] = deque(maxlen=1000)  # ready − t, s (host clock, before clamping)
         self.stop_flag = threading.Event()
-        self.wake_r, self.wake_w = os.pipe()  # stop() writes here: the reader's select returns, so a reader waiting on a quiet pipe ends
+        self.wake_r, self.wake_w = (
+            os.pipe()
+        )  # stop() writes here: the reader's select returns, so a reader waiting on a quiet pipe ends
         self._fds_closed = False
         self.thread = threading.Thread(target=self._run, name="emucam", daemon=True)
         if autostart:
@@ -114,4 +124,9 @@ class EmuCam:
             if not self.stop_flag.is_set():
                 self.error = e
             else:
-                jsonlog.event(logging.getLogger(__name__), logging.WARNING, "reader_ended", f"emucam: reader ended while stopping ({type(e).__name__}: {e})")
+                jsonlog.event(
+                    logging.getLogger(__name__),
+                    logging.WARNING,
+                    "reader_ended",
+                    f"emucam: reader ended while stopping ({type(e).__name__}: {e})",
+                )

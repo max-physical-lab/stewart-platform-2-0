@@ -27,7 +27,10 @@ from host.analysis.streamana import arrivals
 from host.served import runbundle
 from host.tapes import tape
 
-SENDERS = {"drag60": (1 / 60, 0.002, 0.03), "slider30": (1 / 30, 0.004, 0.0)}  # (interval s, send jitter s, share of frames dropped)
+SENDERS = {
+    "drag60": (1 / 60, 0.002, 0.03),
+    "slider30": (1 / 30, 0.004, 0.0),
+}  # (interval s, send jitter s, share of frames dropped)
 FADE = 0.5  # s: a smooth hand's fade-in from rest
 
 
@@ -68,7 +71,9 @@ def from_tape(path: str) -> tuple[np.ndarray, np.ndarray]:
 def play(c, t: np.ndarray, targets: np.ndarray, name: str, hold: float = 1.0, omega: float | None = None) -> dict:
     """Under `rec start name`: each target sent as a `stream` command at its time (s from now; with `omega`, rad/s), then `hold` s, then
     `rec end`."""
-    extra = {} if omega is None else {"omega": float(omega)}  # (each with `ask`, counted from 1 as the page counts its commands: the
+    extra = (
+        {} if omega is None else {"omega": float(omega)}
+    )  # (each with `ask`, counted from 1 as the page counts its commands: the
     # host's stream_in keeps it, so streamana's ask_gaps counts what the inbox coalesced; host/client/api.py send adds none)
     c.command({"type": "rec", "action": "start", "name": name})
     t0 = time.perf_counter()

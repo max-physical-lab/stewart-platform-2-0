@@ -312,8 +312,17 @@ def winding(p, V, F, out):
             ax, ay, az = V[F[f, 0], 0] - p[n, 0], V[F[f, 0], 1] - p[n, 1], V[F[f, 0], 2] - p[n, 2]
             bx, by, bz = V[F[f, 1], 0] - p[n, 0], V[F[f, 1], 1] - p[n, 1], V[F[f, 1], 2] - p[n, 2]
             cx, cy, cz = V[F[f, 2], 0] - p[n, 0], V[F[f, 2], 1] - p[n, 1], V[F[f, 2], 2] - p[n, 2]
-            la, lb, lc = math.sqrt(ax * ax + ay * ay + az * az), math.sqrt(bx * bx + by * by + bz * bz), math.sqrt(cx * cx + cy * cy + cz * cz)
+            la, lb, lc = (
+                math.sqrt(ax * ax + ay * ay + az * az),
+                math.sqrt(bx * bx + by * by + bz * bz),
+                math.sqrt(cx * cx + cy * cy + cz * cz),
+            )
             num = ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
-            den = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (ax * cx + ay * cy + az * cz) * lb + (bx * cx + by * cy + bz * cz) * la
+            den = (
+                la * lb * lc
+                + (ax * bx + ay * by + az * bz) * lc
+                + (ax * cx + ay * cy + az * cz) * lb
+                + (bx * cx + by * cy + bz * cz) * la
+            )
             w += math.atan2(num, den)
         out[n] = w / (2 * math.pi)

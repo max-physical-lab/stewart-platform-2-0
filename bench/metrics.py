@@ -18,7 +18,11 @@ COUNTS_PER_DEG = CPR / 360
 def load(path: Path) -> dict:
     with gzip.open(path, "rt") as f:
         d = json.load(f)
-    pos = [(t, int.from_bytes(bytes.fromhex(h)[1:7], "big", signed=True)) for t, _, h in d["frames"] if h.startswith("31") and len(h) == 16]
+    pos = [
+        (t, int.from_bytes(bytes.fromhex(h)[1:7], "big", signed=True))
+        for t, _, h in d["frames"]
+        if h.startswith("31") and len(h) == 16
+    ]
     a = np.array(pos, dtype=float).reshape(-1, 2)
     t0 = a[0, 0] if len(a) else (d["sends"][0][0] if d["sends"] else 0)
     d["t0"] = t0

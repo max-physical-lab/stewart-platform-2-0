@@ -27,7 +27,14 @@ def stays(cmd):
 def writers():
     """Every way the steps of the pipelines that make products are typed: the step, and behind an npm script its own command and module."""
     found = set()
-    todo = [*stages.SPACE, *stages.PIPELINES["assets"], "npm run assets", "npm run space", "npm run fw:build", "npm run vendor:three"]
+    todo = [
+        *stages.SPACE,
+        *stages.PIPELINES["assets"],
+        "npm run assets",
+        "npm run space",
+        "npm run fw:build",
+        "npm run vendor:three",
+    ]
     while todo:
         cmd = todo.pop()
         found.add(cmd)
@@ -40,7 +47,11 @@ def writers():
 
 # The firmware builds as typed by hand: a flash reads .pio/build of the checkout it is run from (an old image was flashed once
 # after `pio run` went to a node).
-FIRMWARE = ["pio run -d firmware/g474 -e drg_st10", "platformio run -d firmware/esp32c3-link", "sh tools/pio.sh run -d firmware/g474"]
+FIRMWARE = [
+    "pio run -d firmware/g474 -e drg_st10",
+    "platformio run -d firmware/esp32c3-link",
+    "sh tools/pio.sh run -d firmware/g474",
+]
 FIRMWARE += ["sh tools/fw-build.sh", "cd firmware/g474 && ~/.platformio/penv/bin/pio run"]
 
 
@@ -49,7 +60,9 @@ def test_a_command_that_writes_products_stays_on_the_machine_that_sends_it(cmd):
     assert stays(cmd), f"{cmd!r} writes into its checkout: add it to the here-rule in .jobdesk.toml"
 
 
-@pytest.mark.parametrize("cmd", ["uv run python -m space space --workers 8", "uv run python -m space space out/ms.json"])
+@pytest.mark.parametrize(
+    "cmd", ["uv run python -m space space --workers 8", "uv run python -m space space out/ms.json"]
+)
 def test_a_search_that_writes_into_the_checkout_stays(cmd):
     assert stays(cmd)
 
@@ -64,8 +77,20 @@ def test_the_tasks_that_judge_this_checkouts_products_run_here(name):
 
 @pytest.mark.parametrize(
     "cmd",
-    ["npm run lint", "npm run serve", "npm run test", "uv run python -m space reach", "uv run python -m space.cores", "uv run python -m host.server"]
-    + ["sh tools/test-one.sh tests/test_delivery.py", "sh tools/lint.sh", "make -C firmware/g474 test", "sh tools/pio.sh --version"]
+    [
+        "npm run lint",
+        "npm run serve",
+        "npm run test",
+        "uv run python -m space reach",
+        "uv run python -m space.cores",
+        "uv run python -m host.server",
+    ]
+    + [
+        "sh tools/test-one.sh tests/test_delivery.py",
+        "sh tools/lint.sh",
+        "make -C firmware/g474 test",
+        "sh tools/pio.sh --version",
+    ]
     + ["uv run python -m space space /tmp/ms.json", "uv run python -m space space --workers 8 /tmp/ms.json"],
 )
 def test_a_command_that_only_reads_is_placed_freely(cmd):
@@ -76,8 +101,13 @@ def test_rtf_around_the_timing_tests_needs_no_bench_machine_but_a_measured_numbe
     def needs(cmd):
         return {n for r in RULES if re.search(r["match"], cmd) for n in r.get("needs", [])}
 
-    assert "hardware" not in needs("sh tools/rtf.sh uv run pytest -q -p no:cacheprovider -m timing tests/test_linkio.py")
-    for cmd in ("sh tools/rtf.sh uv run python -m evals.fidelity", "sh tools/rtf.sh uv run pytest -m 'not timing' tests/test_linkio.py"):
+    assert "hardware" not in needs(
+        "sh tools/rtf.sh uv run pytest -q -p no:cacheprovider -m timing tests/test_linkio.py"
+    )
+    for cmd in (
+        "sh tools/rtf.sh uv run python -m evals.fidelity",
+        "sh tools/rtf.sh uv run pytest -m 'not timing' tests/test_linkio.py",
+    ):
         assert "hardware" in needs(cmd), cmd
 
 
@@ -86,7 +116,10 @@ def test_rtf_around_the_timing_tests_needs_no_bench_machine_but_a_measured_numbe
     [
         ("sh deploy/deploy-felix.sh sim abc123", True),
         ("sh deploy/deploy-felix.sh --prepare-only abc123 --assets-from /x", True),
-        ("sh deploy/deploy-felix.sh --prepare-only abc123 --build-assets", False),  # hours long: it would sit on the kept cores
+        (
+            "sh deploy/deploy-felix.sh --prepare-only abc123 --build-assets",
+            False,
+        ),  # hours long: it would sit on the kept cores
         ("npm run lint", False),
     ],
 )
@@ -97,14 +130,20 @@ def test_only_a_deploy_without_a_build_may_use_what_is_kept_for_the_bench(cmd, s
 @pytest.mark.parametrize(
     ("cmd", "over"),
     [
-        ("sh deploy/deploy-felix.sh real abc123", True),  # 切換：felix 不在執行池時照常經 lane 進 felix 的佇列（jobdesk `over`）
+        (
+            "sh deploy/deploy-felix.sh real abc123",
+            True,
+        ),  # 切換：felix 不在執行池時照常經 lane 進 felix 的佇列（jobdesk `over`）
         ("uv run --frozen python -m host.client.keeper -- sh bench/x.sh", True),  # 實機的 run
         ("sh tools/fw-flash.sh firmware/g474/build/fw.bin", True),
         ("uv run python ident/camlatency.py --hub real", True),
         ("sh tools/test-one.sh tests/test_fw_flash.py", False),  # 測試燒錄的程式不是燒錄
         ("uv run python -m bench.ballrun x -o /tmp/y", False),  # sp2-state 的分析取回輸入，不用逃生口
         ("sh deploy/deploy-felix.sh --prepare-only abc123", True),
-        ("sh deploy/deploy-felix.sh --prepare-only abc123 --build-assets", False),  # 在 felix 上建置是重運算：它等 felix 回到池裡
+        (
+            "sh deploy/deploy-felix.sh --prepare-only abc123 --build-assets",
+            False,
+        ),  # 在 felix 上建置是重運算：它等 felix 回到池裡
         ("sh deploy/deploy-felix.sh --build-assets abc123", False),
         ("npm run lint", False),
     ],
@@ -137,7 +176,10 @@ def test_a_test_of_what_only_a_mac_does_runs_on_a_mac(path):
     assert any("darwin" in r.get("needs", []) for r in RULES if re.search(r["match"], f"sh tools/test-one.sh {path}"))
 
 
-@pytest.mark.parametrize(("cmd", "size"), [("npm run assets", (2, 3)), ("uv run python tools/stages.py run space", (4, 0)), ("npm run lint", (0, 0))])
+@pytest.mark.parametrize(
+    ("cmd", "size"),
+    [("npm run assets", (2, 3)), ("uv run python tools/stages.py run space", (4, 0)), ("npm run lint", (0, 0))],
+)
 def test_a_product_build_is_never_sized_by_one_core_of_history(cmd, size):
     hit = [r for r in RULES if re.search(r["match"], cmd)]
     assert tuple(max((r.get(k, 0) for r in hit), default=0) for k in ("cpu", "gb")) == size

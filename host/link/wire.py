@@ -236,7 +236,9 @@ def _encode_health(msg: HealthMsg) -> bytes:
 def _encode_target(msg: Target) -> bytes:
     q = np.asarray(msg.q, float)
     if q.shape != (N,) or not np.isfinite(q).all():
-        raise WireError(f"target: six finite crank angles, not {q.tolist()}")  # (a NaN or inf never goes down to a drive)
+        raise WireError(
+            f"target: six finite crank angles, not {q.tolist()}"
+        )  # (a NaN or inf never goes down to a drive)
     return frame(T_TARGET, _TARGET.pack(_us(msg.tag), *q))
 
 
@@ -256,9 +258,13 @@ def _encode_power(msg: PowerCmd) -> bytes:
 def _encode_config(msg: ConfigCmd) -> bytes:
     body = _SEQ.pack(msg.seq) + CONFIG_WIRING.pack(*msg.addr, *msg.sign, *msg.turns, *msg.current)
     if msg.q_ref is not None:  # wire rev 2's tail: mask u8, q_ref 6 x f32 (0 where the mask is clear)
-        if len(msg.q_ref) != N or any(x is not None and not (math.isfinite(x) and abs(x) <= QREF_MAX) for x in msg.q_ref):
+        if len(msg.q_ref) != N or any(
+            x is not None and not (math.isfinite(x) and abs(x) <= QREF_MAX) for x in msg.q_ref
+        ):
             raise WireError(f"config q_ref: {N} entries, each None or finite within +-{QREF_MAX:.3g} rad")
-        body += _CONFIG_REF.pack(sum(1 << i for i, x in enumerate(msg.q_ref) if x is not None), *(0.0 if x is None else x for x in msg.q_ref))
+        body += _CONFIG_REF.pack(
+            sum(1 << i for i, x in enumerate(msg.q_ref) if x is not None), *(0.0 if x is None else x for x in msg.q_ref)
+        )
     return frame(T_CONFIG, body)
 
 
@@ -269,7 +275,9 @@ def _encode_origin(msg: OriginCmd) -> bytes:
 def _encode_status(msg: StatusMsg) -> bytes:
     st = msg.status
     flags = 1 if st.clearable else 0
-    if st.back is not None:  # (the drive heartbeat: bit ST_PINGS says it runs, the bits above are the legs back; None writes the layout before #412)
+    if (
+        st.back is not None
+    ):  # (the drive heartbeat: bit ST_PINGS says it runs, the bits above are the legs back; None writes the layout before #412)
         if any(not 0 <= i < N for i in st.back):
             raise WireError(f"status: back legs {st.back!r} are not in 0-{N - 1}")
         flags |= ST_PINGS | sum(1 << (ST_BACK_SHIFT + i) for i in set(st.back))

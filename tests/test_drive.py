@@ -96,7 +96,9 @@ def test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move(how):
 def test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped():
     s = Shaft()
     t = _tripped(s)
-    assert t == pytest.approx(s.d.td + STALL[1] + STALL_SENT - servo()[0]["td"], abs=1e-3)  # 23° just after the F5 starts, 202 ms in a row
+    assert t == pytest.approx(
+        s.d.td + STALL[1] + STALL_SENT - servo()[0]["td"], abs=1e-3
+    )  # 23° just after the F5 starts, 202 ms in a row
     lag = s.d.read_err()
     assert lag == pytest.approx(-10.0, abs=1e-9)  # 0x39 = shaft − reference: negative, frozen
     s.run(3.0)

@@ -16,7 +16,9 @@ from tests.livestub import LeaseStub
 def _live(clock: Clock, **over):
     st = SimpleNamespace(state="off", drives=("off",) * 6)
     host = SimpleNamespace(mode=Hold())
-    session = SimpleNamespace(clock=clock, emulator=object(), waiting=None, mode="idle", host=host, status=lambda: st, st=st)
+    session = SimpleNamespace(
+        clock=clock, emulator=object(), waiting=None, mode="idle", host=host, status=lambda: st, st=st
+    )
     live = live_stub(session=session, lease=LeaseStub(holder=None), started_by=None)
     for k, v in over.items():
         setattr(live, k, v)

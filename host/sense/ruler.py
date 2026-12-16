@@ -21,7 +21,10 @@ from kin.crank import pose_rotation
 
 from . import NotPlaceable
 
-PLATE, TOP = "platform/moving_plate", "frame/top_plate"  # catalog names: the moving plate (its underside), the base's top plate (its face)
+PLATE, TOP = (
+    "platform/moving_plate",
+    "frame/top_plate",
+)  # catalog names: the moving plate (its underside), the base's top plate (its face)
 
 
 @dataclass(frozen=True)
@@ -46,11 +49,15 @@ class PlateGap:
         self.top = float(box[TOP][1][2])  # the top plate's upper face (mm, base frame)
         self.center = np.asarray(center, float)
         under = float(box[PLATE][0][2]) + float(zero_placement_of(rig)["t"][2])  # the underside's z at pose 0
-        self.arm = np.array([0.0, 0.0, under - self.center[2]])  # centre -> the underside below it, in the plate's frame
+        self.arm = np.array(
+            [0.0, 0.0, under - self.center[2]]
+        )  # centre -> the underside below it, in the plate's frame
 
     @classmethod
     def of_assets(cls, assets: Path, center: np.ndarray) -> PlateGap:
-        return cls(json.loads((assets / "rig.json").read_text()), json.loads((assets / "catalog.json").read_text()), center)
+        return cls(
+            json.loads((assets / "rig.json").read_text()), json.loads((assets / "catalog.json").read_text()), center
+        )
 
     # ---- the blocks: none ----
     def sizes(self) -> dict[str, int]:

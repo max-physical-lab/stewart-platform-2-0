@@ -21,7 +21,9 @@ def fresh(monkeypatch):
 def test_a_fit_is_refused_while_a_lens_record_runs(fresh, monkeypatch):
     lens = fresh.LENS
     lens.name, lens.seconds, lens.t0, lens.ended = "lens-a", 100, time.monotonic(), ""
-    monkeypatch.setattr(fresh, "JOBS", type("J", (), {"start": lambda *a, **k: (_ for _ in ()).throw(AssertionError("started"))})())
+    monkeypatch.setattr(
+        fresh, "JOBS", type("J", (), {"start": lambda *a, **k: (_ for _ in ()).throw(AssertionError("started"))})()
+    )
     with pytest.raises(ValueError, match="lens record lens-a is under way"):
         fresh.fit("lens", "rec1")
 

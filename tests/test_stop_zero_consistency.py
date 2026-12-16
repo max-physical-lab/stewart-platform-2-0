@@ -46,10 +46,18 @@ def _session(cal_path):
     m = _Machine(c)
     host = SimpleNamespace(cal=None, trim_frozen=False)
     session = session_stub(
-        machine=m, calib_path=cal_path, geom=None, keeper=None, calib=c, host=host, clock=SimpleNamespace(sleep=lambda s: None)
+        machine=m,
+        calib_path=cal_path,
+        geom=None,
+        keeper=None,
+        calib=c,
+        host=host,
+        clock=SimpleNamespace(sleep=lambda s: None),
     )  # (runner and log: the served session's surface)
     live = live_stub(session=session, vision=None)
-    live.stops = StopAdmission(TrimFreeze(live), run=lambda msg: None, answer=lambda p, mm, why: None, start=lambda fn: None)
+    live.stops = StopAdmission(
+        TrimFreeze(live), run=lambda msg: None, answer=lambda p, mm, why: None, start=lambda fn: None
+    )
     return session, live
 
 
@@ -82,10 +90,14 @@ def test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consisten
     m.on_origin = stop_once  # a Stop admitted after the check, before the publish
     stops = live.stops
     with pytest.raises(ValueError):
-        calwrites.zero_from_truth(session, [0], [0.0] * 6, session.calib.rev, False, "manual", 10.0, stops=stops, epoch=stops.epoch)
+        calwrites.zero_from_truth(
+            session, [0], [0.0] * 6, session.calib.rev, False, "manual", 10.0, stops=stops, epoch=stops.epoch
+        )
     doc = CalStore(cal_file).read()
     assert "pending" not in doc, "the journal is still open"
-    assert doc["turns"] == before["turns"] and np.allclose(doc["zero"], before["zero"]), "the file kept the discarded zero"
+    assert doc["turns"] == before["turns"] and np.allclose(doc["zero"], before["zero"]), (
+        "the file kept the discarded zero"
+    )
     assert session.calib.rev == doc["rev"], "the session's calibration rev does not follow the file"
     assert stops.epoch == 1, "the Stop was not admitted"
 
@@ -98,7 +110,9 @@ def test_a_zero_admitted_before_a_stop_is_refused_before_it_moves(cal_file, monk
     epoch = live.stops.epoch
     live.stops.admit(1, "stop", True, STOP, frozenset())
     with pytest.raises(ValueError, match="Stop came"):
-        calwrites.zero_from_truth(session, [0], [0.0] * 6, session.calib.rev, False, "manual", 10.0, stops=live.stops, epoch=epoch)
+        calwrites.zero_from_truth(
+            session, [0], [0.0] * 6, session.calib.rev, False, "manual", 10.0, stops=live.stops, epoch=epoch
+        )
     assert session.machine.origins == [], "the G474 was told to relabel after a Stop"
     assert CalStore(cal_file).rev() == before and session.machine.hold_enable is None
 
@@ -162,7 +176,9 @@ def test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros(c
 
     def commit_then_stop(self, op_id, *a, **k):
         doc = real_commit(self, op_id, *a, **k)
-        live.stops.admit(1, "stop", True, STOP, frozenset())  # the Stop lands between the file's write and the publish's check
+        live.stops.admit(
+            1, "stop", True, STOP, frozenset()
+        )  # the Stop lands between the file's write and the publish's check
         return doc
 
     monkeypatch.setattr(CalStore, "commit", commit_then_stop)
@@ -170,7 +186,9 @@ def test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros(c
     with pytest.raises(ValueError, match="Stop came"):
         rezero.rezero(session, np.radians([0.1, 0, 0, 0, 0, 0]), [0], path=cal_file, stops=live.stops, epoch=epoch)
     assert session.host.cal is None, "host.cal kept the voided zero"
-    assert session.machine.zeros_unverified == _file_zeros_pending(cal_file), "the machine and the file disagree on the zeros check"
+    assert session.machine.zeros_unverified == _file_zeros_pending(cal_file), (
+        "the machine and the file disagree on the zeros check"
+    )
     assert CalStore(cal_file).read().get("zeros") == pre_zeros, "the file's zeros marker was not restored"
 
 
@@ -187,6 +205,8 @@ def test_repro_207_a_publish_that_fails_after_host_cal_is_set_is_reverted_in_ful
     with pytest.raises(RuntimeError, match="caller's publish"):
         rezero.rezero(session, np.radians([0.1, 0, 0, 0, 0, 0]), [0], path=cal_file, publish_hook=boom)
     assert session.host.cal is None, "host.cal kept the reverted zero"
-    assert session.machine.zeros_unverified == _file_zeros_pending(cal_file), "the machine and the file disagree on the zeros check"
+    assert session.machine.zeros_unverified == _file_zeros_pending(cal_file), (
+        "the machine and the file disagree on the zeros check"
+    )
     assert CalStore(cal_file).read().get("zeros") == pre_zeros, "the file's zeros marker was not restored"
     assert session.machine.hold_enable is None

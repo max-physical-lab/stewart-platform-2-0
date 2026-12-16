@@ -119,7 +119,9 @@ RULES = {
     "fork_b": Rule(["fork/half_b"], "hull"),
     # planes (was decomp: 48 pieces bridged the clamp slot, the overlap 0.48 mm): 0.33 mm worst overlap with a same-leg clamp
     # over the certified poses, still open (xfail in tests/test_contacts.py)
-    "mount_lower": Rule(["mount/plate_lower"], "planes"),  # the yoke's clamps reach its underside; a hull was 1.82x (1.38x in pieces)
+    "mount_lower": Rule(
+        ["mount/plate_lower"], "planes"
+    ),  # the yoke's clamps reach its underside; a hull was 1.82x (1.38x in pieces)
     # uncovered until the 108.6 mm crank: leg 1's crank_yoke/clamp_b met leg 2's mount/core (contacts.py, a drag at
     # the plate's edge). Hulls 1.21× and 1.82× the parts (under FAT): every part of the mount has a proxy
     "mount_core": Rule(["mount/core"], "hull"),
@@ -127,11 +129,21 @@ RULES = {
 }
 # role -> Rule; a part matched by a `*` pattern gets a proxy of its own,
 # named after it (frame/walls/wall_0: px_wall_0)
-FRAME = {"top_plate": Rule(["frame/top_plate"], "slab"), "cover": Rule(["frame/cover"], "hull"), "wall": Rule(["frame/walls/*"], "slab")}
+FRAME = {
+    "top_plate": Rule(["frame/top_plate"], "slab"),
+    "cover": Rule(["frame/cover"], "hull"),
+    "wall": Rule(["frame/walls/*"], "slab"),
+}
 # every proxy contact: as stiff as the R1 stop (space/constrain.py LIMIT_SOLREF,
 # MuJoCo's default solimp); μ ASSUMED (printed PLA on PLA and aluminium). The ball's
 # geom has priority 1 (hw/ball.py): its own parameters win where it hits a proxy
-CONTACT = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001", "friction": "0.3 0.005 0.0001"}
+CONTACT = {
+    "condim": "3",
+    "margin": "0",
+    "solref": "0.002 1",
+    "solimp": "0.9 0.95 0.001",
+    "friction": "0.3 0.005 0.0001",
+}
 DYN = 4  # the proxies' contype and conaffinity bit (the plate cylinder's too): the ball's is 1, the
 # parts' and table's for the ball PARTS 2 (plant/hit.py), so neither meets a proxy through it
 RGBA = "1 0.4 0.1 0.3"
@@ -178,7 +190,9 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
             pts += [tri.Node(k).Transformed(tr).Coord() for k in range(1, tri.NbNodes() + 1)]
             for k in range(1, tri.NbTriangles() + 1):
                 a, b, c = tri.Triangle(k).Get()
-                tris.append([base + a - 1, base + c - 1, base + b - 1] if turn else [base + a - 1, base + b - 1, base + c - 1])
+                tris.append(
+                    [base + a - 1, base + c - 1, base + b - 1] if turn else [base + a - 1, base + b - 1, base + c - 1]
+                )
         ex.Next()
     if not pts:
         raise ValueError(f"part {part.id} has no triangulation")
@@ -215,12 +229,25 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     where = {p.id: (body, p, rel) for body, b in bodies.items() for p, _, rel in b["solids"]}
     jobs = _jobs(rig, names)
     out, flagged = {}, []
-    dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape in ("decomp", "planes")}
-    pieces = dict(zip(dec, convex_pieces_many([(pts, faces, MAX_PIECES) for _, _, pts, faces in dec.values()]), strict=True))  # pass 1: one batch
-    workers = procpool.size(len(jobs))  # the parts and the jobs are independent: one worker process each, in order (core/procpool.py)
+    dec = {
+        nm: _mesh(nm, wanted, where, names, mesh_of)
+        for nm, _, rule, wanted in jobs
+        if rule.shape in ("decomp", "planes")
+    }
+    pieces = dict(
+        zip(dec, convex_pieces_many([(pts, faces, MAX_PIECES) for _, _, pts, faces in dec.values()]), strict=True)
+    )  # pass 1: one batch
+    workers = procpool.size(
+        len(jobs)
+    )  # the parts and the jobs are independent: one worker process each, in order (core/procpool.py)
     with procpool.pool(workers) if workers > 1 else nullcontext() as ex:
         run = ex.map if ex is not None else map
-        pieces |= cut_planes({nm: (dec[nm][2], dec[nm][3], rule.tol) for nm, _, rule, _ in jobs if rule.shape == "planes"}, pieces, PAD, run)
+        pieces |= cut_planes(
+            {nm: (dec[nm][2], dec[nm][3], rule.tol) for nm, _, rule, _ in jobs if rule.shape == "planes"},
+            pieces,
+            PAD,
+            run,
+        )
         specs = []
         for nm, g, rule, wanted in jobs:
             body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
@@ -236,7 +263,11 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
 def _jobs(rig: dict, names: dict) -> list:
     """(geom name, its leg or None, rule, the catalog names of its parts): every leg's rules, then the frame's (a wildcard rule
     covers each matching part on its own)."""
-    jobs = [(name(role, g["index"]), g, rule, [f"legs/leg_{g['index']}/{w}" for w in rule.parts]) for g in rig["legs"] for role, rule in RULES.items()]
+    jobs = [
+        (name(role, g["index"]), g, rule, [f"legs/leg_{g['index']}/{w}" for w in rule.parts])
+        for g in rig["legs"]
+        for role, rule in RULES.items()
+    ]
     for role, rule in FRAME.items():
         each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]
         jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
@@ -250,7 +281,9 @@ def _job_task(spec: tuple) -> tuple[dict, list]:
     return _job_geoms(nm, g, rule, frame, body, ids, pts, faces, pieces, flagged), flagged
 
 
-def _job_geoms(nm: str, g: dict | None, rule, frame, body: str, ids: list, pts, faces, pieces: list | None, flagged: list) -> dict:
+def _job_geoms(
+    nm: str, g: dict | None, rule, frame, body: str, ids: list, pts, faces, pieces: list | None, flagged: list
+) -> dict:
     """The geoms of one job: one per convex piece (`<nm>.<k>`) for a decomposed or cut part, a slab, or a split or stepped hull;
     otherwise the job's single hull. `pieces`: a decomposed or cut part's convex pieces; `frame`: its body's frame."""
     px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
@@ -299,8 +332,23 @@ def geoms(parent: ET.Element, body: str, proxies: dict) -> None:
         at = parent
         if body == "world":
             want = static(px)
-            at = next((b for b in parent.findall("body") if b.get("name") == want), None) or ET.SubElement(parent, "body", name=want)
-        ET.SubElement(at, "geom", {"type": "mesh", "mesh": nm, "name": nm, "contype": str(DYN), "conaffinity": str(DYN), "group": "3", "rgba": RGBA, **CONTACT})
+            at = next((b for b in parent.findall("body") if b.get("name") == want), None) or ET.SubElement(
+                parent, "body", name=want
+            )
+        ET.SubElement(
+            at,
+            "geom",
+            {
+                "type": "mesh",
+                "mesh": nm,
+                "name": nm,
+                "contype": str(DYN),
+                "conaffinity": str(DYN),
+                "group": "3",
+                "rgba": RGBA,
+                **CONTACT,
+            },
+        )
 
 
 def static(px: dict) -> str:

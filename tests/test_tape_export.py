@@ -62,7 +62,9 @@ def test_legs_tape0_exports_valid_doc(tmp_path):
     res = tape_export.export(src, tmp_path / "runs")
     assert res["kind"] == "legs-run" and res["problems"] == [] and res["samples"] > 2000
     doc = json.loads(Path(res["path"]).read_text())
-    assert doc["meta"]["drawn"] == "verified crank mapping" and doc["meta"]["crank_check_deg"] == pytest.approx(0.0, abs=1e-9)
+    assert doc["meta"]["drawn"] == "verified crank mapping" and doc["meta"]["crank_check_deg"] == pytest.approx(
+        0.0, abs=1e-9
+    )
     assert doc["meta"]["kind"] == "tape-legs" and doc["meta"]["tape"]["schema"] == tape.LEGACY
     assert len(doc["extra"]["theta_read"]) == res["samples"] and np.asarray(doc["extra"]["err"]).shape[1] == 6
 
@@ -122,16 +124,29 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     rig = rig_of()
     n = 1000
     run = served_run(n)
-    meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": n}}
+    meta = {
+        "script": "excite",
+        "params": {"secs": 5.0},
+        "machine": "emu",
+        "rate": 200.0,
+        "fw": 1,
+        "cfg": 2,
+        "ended": "done",
+        "loop": {"ticks": n},
+    }
     realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     made = json.loads((tmp_path / "runs" / "syn1.json").read_text())
     res = tape_export.export(tmp_path / "tapes" / "syn1.tape.mcap", tmp_path / "exported")
     assert res["kind"] == "script" and res["problems"] == []
     exported = json.loads(Path(res["path"]).read_text())
     assert exported == made
-    own = {k: v for k, v in made["meta"].items() if k not in ("kind", "trim")}  # the meta make gave the tape-less document
+    own = {
+        k: v for k, v in made["meta"].items() if k not in ("kind", "trim")
+    }  # the meta make gave the tape-less document
     direct = tape_export.script_document(rig, run, None, "syn1", "synthetic", own)
-    assert json.loads(json.dumps(direct, default=np.ndarray.tolist)) == made  # nothing the document uses is lost on the way through the tape
+    assert (
+        json.loads(json.dumps(direct, default=np.ndarray.tolist)) == made
+    )  # nothing the document uses is lost on the way through the tape
     assert hwcrun.check(made, robotjson.robot_of(rig)) == []
 
 
@@ -200,7 +215,9 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
     }
     assert before_the_tape <= m.keys() and m["tape"]["schema"] == tape.SCHEMA
     assert (m["mode"], m["stage"], m["scale"], m["script_t0"]) == ("balance", "s2", 0.5, 52.5)
-    assert m["script_t"] == round(52.5 - float(run.tick_t[0]), 5)  # the start in the document's own t (#416), beside the host s
+    assert m["script_t"] == round(
+        52.5 - float(run.tick_t[0]), 5
+    )  # the start in the document's own t (#416), beside the host s
     assert m["sent_mismatch"] == [0, len(run.tick_t)]
 
 
@@ -210,7 +227,9 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
     own t, #416), and `settle_mm` (the replay's band: every run carries the judge's settle)."""
     from hw.drop import judge_table
 
-    p = write_run(tmp_path / "old1.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
+    p = write_run(
+        tmp_path / "old1.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done"
+    )
     res = tape_export.export(p, tmp_path / "runs")
     doc = json.loads(Path(res["path"]).read_text())
     m = doc["meta"]
@@ -219,10 +238,22 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
 
     # the tracking is the summary of the document's own samples (a reader of the file gets the same number: #633), and the export says it too
     tracked = m.pop("tracking")
-    read = tracked.pop("read")  # (the reads' age: from the tape's stamps; its numbers are pinned in tests/test_runlog_reads.py)
-    again = score(doc["t"], [b["pose"] for b in doc["base"]], doc["extra"]["setpoint"], age=tape_export.read_age_s(doc), fresh_s=READ_FRESH)
-    assert again.pop("read")["stale_share"] == read["stale_share"] > 0 and tracked == again  # (no script_T in this old header: the whole run)
-    assert {"limit_ms", "age_ms", "stale_share", "legs_ms", "lag_deg", "follow_deg"} <= read.keys() and len(read["legs_ms"]) == 6
+    read = tracked.pop(
+        "read"
+    )  # (the reads' age: from the tape's stamps; its numbers are pinned in tests/test_runlog_reads.py)
+    again = score(
+        doc["t"],
+        [b["pose"] for b in doc["base"]],
+        doc["extra"]["setpoint"],
+        age=tape_export.read_age_s(doc),
+        fresh_s=READ_FRESH,
+    )
+    assert (
+        again.pop("read")["stale_share"] == read["stale_share"] > 0 and tracked == again
+    )  # (no script_T in this old header: the whole run)
+    assert {"limit_ms", "age_ms", "stale_share", "legs_ms", "lag_deg", "follow_deg"} <= read.keys() and len(
+        read["legs_ms"]
+    ) == 6
     assert np.asarray(doc["extra"]["read_age"]).shape == (len(doc["t"]), 6)
     assert m == {
         "calibration_sha": "cafe",
@@ -247,7 +278,15 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
 def test_a_tape_without_meta_with_an_empty_sender_keeps_the_sent_mismatch(tmp_path):
     """The pre-meta form of a run whose sender sent nothing (sent=[], the tape's `sent_samples` 0): the export's meta says sent_mismatch
     [0, N], as the served document 9666fcab's make wrote for it did (its sent=[] against N ticks)."""
-    p = write_run(tmp_path / "old2.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", sent=[])
+    p = write_run(
+        tmp_path / "old2.tape.mcap",
+        LEGACY_HEADER,
+        served_run(1000),
+        trim=None,
+        loop={"ticks": 1000},
+        ended="done",
+        sent=[],
+    )
     doc = json.loads(Path(tape_export.export(p, tmp_path / "runs")["path"]).read_text())
     assert doc["meta"]["sent_mismatch"] == [0, 1000]
 
@@ -288,7 +327,9 @@ def test_numpy_and_nan_in_the_meta_reach_the_document_as_json(tmp_path, monkeypa
     }
     realrecord.make(served_run(1000), None, "npy1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
     m = json.loads((tmp_path / "runs" / "npy1.json").read_text())["meta"]
-    assert m["params"] == {"n": 3, "w": [1.0, None]} and m["loop"] == {"ticks": 1000, "late": None} and m["scale"] == 0.5
+    assert (
+        m["params"] == {"n": 3, "w": [1.0, None]} and m["loop"] == {"ticks": 1000, "late": None} and m["scale"] == 0.5
+    )
 
 
 def test_unknown_run_kind_refused_with_list(tmp_path):
@@ -315,8 +356,18 @@ def test_stream_arrivals_are_tape_events_of_their_own_and_stay_out_of_the_docume
     """#390: a session recording's stream targets (realrecord.ServedRecording.arrived) are written as `stream_in` events with their link time,
     ask and target, counted apart on the end line; the document's `meta.events` (the replay page's list) holds the log's lines only."""
     log = {"t": 52.6, "kind": "mode", "mode": "stream"}
-    arr = [{"t": 52.6 + k / 60, "kind": "stream_in", "ask": 10 + k, "target": [0.1 * k, 0, 0, 0, 0, 0]} for k in range(3)]
-    p = write_run(tmp_path / "s.tape.mcap", LEGACY_HEADER, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", events=[log, *arr])
+    arr = [
+        {"t": 52.6 + k / 60, "kind": "stream_in", "ask": 10 + k, "target": [0.1 * k, 0, 0, 0, 0, 0]} for k in range(3)
+    ]
+    p = write_run(
+        tmp_path / "s.tape.mcap",
+        LEGACY_HEADER,
+        served_run(1000),
+        trim=None,
+        loop={"ticks": 1000},
+        ended="done",
+        events=[log, *arr],
+    )
     lines = list(lineio.lines(p))
     got = [x for x in lines if x.get("type") == "stream_in"]
     assert [(x["ask"], x["target"][0]) for x in got] == [(10, 0.0), (11, 0.1), (12, 0.2)]
@@ -336,7 +387,10 @@ def test_the_reads_of_a_document_hold_no_nan_a_row_not_read_yet_is_the_nearest_t
 def test_the_score_is_over_the_scripts_own_stretch_not_the_way_home_before_it(tmp_path):
     """meta.script_t (the script's start in the document's t) and meta.script_T (its length) are the window the tracking is scored over: a recording
     that has them is scored inside [script_t, script_t + script_T], and the score says so (secs, samples)."""
-    header = {**LEGACY_HEADER, "meta": {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "script_t0": 52.5, "script_T": 1.0}}
+    header = {
+        **LEGACY_HEADER,
+        "meta": {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "script_t0": 52.5, "script_T": 1.0},
+    }
     p = write_run(tmp_path / "win1.tape.mcap", header, served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
     res = tape_export.export(p, tmp_path / "runs")
     doc = json.loads(Path(res["path"]).read_text())
@@ -368,7 +422,9 @@ def test_a_run_that_ends_with_a_leg_unread_is_still_written(tmp_path, monkeypatc
     run = served_run(1000)
     run.read_q[900:, 2] = np.nan
     sent = run.read_q.copy()
-    doc = tape_export.script_document(rig, run, None, "lost", "lost", {}, sent=cast(Any, SimpleNamespace(arrays=lambda: (run.tick_t, sent))))
+    doc = tape_export.script_document(
+        rig, run, None, "lost", "lost", {}, sent=cast(Any, SimpleNamespace(arrays=lambda: (run.tick_t, sent)))
+    )
     (tmp_path / "runs").mkdir()
     tape_export.write_doc(tmp_path / "runs", doc, rig)  # (refuses a NaN anywhere in q, base or extra)
     assert np.isfinite(doc["extra"]["sent"]).all()
@@ -383,7 +439,9 @@ def test_a_runs_tracking_says_whether_its_numbers_count():
     assert over["valid"] is False and "ran late" in over["why"]  # (a tick never run counts as a late one)
     at = {**loop, "overruns": int(EMU_LATE_MAX * 10_000)}
     assert loop_health(at, "emu")["loop"]["valid"] is True
-    assert loop_health({**at, "overruns": at["overruns"] + 1}, "emu")["loop"]["valid"] is False  # (the emulator's ceiling is the lower one)
+    assert (
+        loop_health({**at, "overruns": at["overruns"] + 1}, "emu")["loop"]["valid"] is False
+    )  # (the emulator's ceiling is the lower one)
     assert loop_health(loop, "emu")["loop"]["valid"] is False
     assert loop_health(None, "emu") == loop_health({"ticks": 0}, "emu") == loop_health({"ticks": 5}, "emu") == {}
 

@@ -73,7 +73,9 @@ def lengthen(parts: list[Part], catalog: dict, target: float) -> list[Part]:
         info = leg_rig(by_name, root, g["A"])
         d = target - info["crank_len"]
         if abs(d) < TOL_MM:
-            raise ValueError(f"leg {i}: the CAD's crank is already {info['crank_len']:.3f} mm: delete cad/hardware.json")
+            raise ValueError(
+                f"leg {i}: the CAD's crank is already {info['crank_len']:.3f} mm: delete cad/hardware.json"
+            )
         if d < 0:
             raise ValueError(f"leg {i}: crank_len {target} mm is shorter than the CAD's {info['crank_len']:.3f} mm")
         axis = (np.asarray(info["lower"]) - np.asarray(info["pivot"])) / info["crank_len"]
@@ -107,9 +109,16 @@ def raise_rest(parts: list[Part], catalog: dict, deg: float) -> list[Part]:
         root = f"legs/leg_{i}"
         info = leg_rig(by_name, root, g["A"])
         a_pt, a_dir = (np.asarray(v, float) for v in g["A"])
-        up = np.sign(np.cross(a_dir, np.asarray(info["lower"]) - np.asarray(info["pivot"]))[2])  # turning +about A: up or down
+        up = np.sign(
+            np.cross(a_dir, np.asarray(info["lower"]) - np.asarray(info["pivot"]))[2]
+        )  # turning +about A: up or down
         if up == 0:
             raise ValueError(f"leg {i}: the crank is vertical at the CAD angle; no up to raise it towards")
-        chain = tuple(f"{root}/{b}/" for b in BODIES)  # the hub too: its clamp holds the shaft, they turn as one (lengthen leaves it: it sits on A)
-        out = [replace(p, solid=_rotated(p.solid, a_pt, a_dir, up * deg)) if names[p.id].startswith(chain) else p for p in out]
+        chain = tuple(
+            f"{root}/{b}/" for b in BODIES
+        )  # the hub too: its clamp holds the shaft, they turn as one (lengthen leaves it: it sits on A)
+        out = [
+            replace(p, solid=_rotated(p.solid, a_pt, a_dir, up * deg)) if names[p.id].startswith(chain) else p
+            for p in out
+        ]
     return out

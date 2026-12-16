@@ -49,12 +49,21 @@ def test_every_stamped_condition_is_compared_and_a_difference_is_a_refusal_namin
     st = stamp()
     assert compiled.refusal(st, now_of(st)) is None
     why = compiled.refusal(st, change(now_of(st)))
-    assert why is not None and why.startswith("compiled for another machine") and word in why and why.endswith("recompile")
+    assert (
+        why is not None and why.startswith("compiled for another machine") and word in why and why.endswith("recompile")
+    )
 
 
 def test_every_condition_is_in_the_id_so_another_setup_is_another_routine():
     r, ids = routine(), set()
-    for k, v in (("space", "x" * 16), ("rig", "x" * 64), ("rate", 400.0), ("home", [1.0, 0, 30.0, 0, 0, 0]), ("accel_cap", 4000.0), ("judge", "x" * 64)):
+    for k, v in (
+        ("space", "x" * 16),
+        ("rig", "x" * 64),
+        ("rate", 400.0),
+        ("home", [1.0, 0, 30.0, 0, 0, 0]),
+        ("accel_cap", 4000.0),
+        ("judge", "x" * 64),
+    ):
         st = stamp()
         st["conditions"][k] = v
         ids.add(compiled.id_of(r.id, st))
@@ -76,7 +85,9 @@ def test_a_routine_without_a_stamp_is_never_run_and_says_so():
 
 def test_the_brief_is_one_line_of_the_stamped_conditions():
     b = compiled.brief(stamp(space="3fa9c1d2" + "0" * 8, rate=800.0, cap=1370.4))
-    home_text = "(" + ", ".join(f"{round(float(x), 2):g}" for x in HOME) + ")"  # (the brief's own rendering of a pose: the words are the page's)
+    home_text = (
+        "(" + ", ".join(f"{round(float(x), 2):g}" for x in HOME) + ")"
+    )  # (the brief's own rendering of a pose: the words are the page's)
     assert b.startswith(f"space 3fa9c1d2 · rig rrrrrrrr · 800 Hz · home {home_text} · caps ") and "\n" not in b
 
 
@@ -105,12 +116,21 @@ def test_a_stored_routine_is_never_written_over_and_a_recompile_is_saved_beside_
     with pytest.raises(store.NameTaken):
         store.save(tmp_path, "a", r, {"gen": "x"}, stamp(space="b" * 16))  # (no edit path: the same name is refused)
     with pytest.raises(store.NameTaken, match="already saved as 'a'"):
-        store.save(tmp_path, "b", r, {"gen": "x"}, stamp(space="a" * 16))  # (the same compiled routine is not stored twice)
+        store.save(
+            tmp_path, "b", r, {"gen": "x"}, stamp(space="a" * 16)
+        )  # (the same compiled routine is not stored twice)
     assert {f.name: f.read_bytes() for f in tmp_path.iterdir() if f.name != ".lock"} == files
-    second = store.save(tmp_path, "b", r, {"gen": "x"}, stamp(space="b" * 16))  # (another setup: another routine, saved beside the first)
+    second = store.save(
+        tmp_path, "b", r, {"gen": "x"}, stamp(space="b" * 16)
+    )  # (another setup: another routine, saved beside the first)
     assert first["table"] == second["table"] and first["id"] != second["id"]
-    assert {d["name"]: d["compiled"]["conditions"]["space"] for d in store.listing(tmp_path)} == {"a": "a" * 16, "b": "b" * 16}
-    assert store.load(tmp_path, "a")[0] == first and (tmp_path / "a.samples.bin").read_bytes() == files["a.samples.bin"]  # (the old one is as it was)
+    assert {d["name"]: d["compiled"]["conditions"]["space"] for d in store.listing(tmp_path)} == {
+        "a": "a" * 16,
+        "b": "b" * 16,
+    }
+    assert (
+        store.load(tmp_path, "a")[0] == first and (tmp_path / "a.samples.bin").read_bytes() == files["a.samples.bin"]
+    )  # (the old one is as it was)
 
 
 def test_an_edited_table_or_verdict_or_condition_does_not_load_and_so_never_reuses_a_verdict(tmp_path):

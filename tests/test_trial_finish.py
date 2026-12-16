@@ -18,7 +18,9 @@ from tests.livestub import LeaseStub
 
 def _live(emitted: list, since=None) -> Any:
     host = SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None)
-    runner = SimpleNamespace(lock=threading.RLock(), since=since or (lambda mark: {"overruns": 0, "ticks": 1}), mark=lambda: 0)
+    runner = SimpleNamespace(
+        lock=threading.RLock(), since=since or (lambda mark: {"overruns": 0, "ticks": 1}), mark=lambda: 0
+    )
     live: Any = real_live(None, emitted.append)
     live.session = session_stub(host=host, runner=runner, mode="trial")
     live.trials.trial = SimpleNamespace(over=lambda t: False, stage="S1", mode="balance", record=None, ctl="")
@@ -52,7 +54,13 @@ def test_the_trial_signature_and_kind_are_read_under_the_lock(monkeypatch):
     """Nit (a): hold() reads the trial's signature and the machine's kind under the runner's lock. The runner's own read (outside the lock,
     before the thread is made) replaces them, as a quick new trial would; the finish must still get the trial's own."""
     seen: list = []
-    monkeypatch.setattr(realmodes, "finish", lambda tr, mt, ended, sig, kind, store, overrun: seen.append((sig, kind)) or SimpleNamespace(ok=True, checks=[]))
+    monkeypatch.setattr(
+        realmodes,
+        "finish",
+        lambda tr, mt, ended, sig, kind, store, overrun: (
+            seen.append((sig, kind)) or SimpleNamespace(ok=True, checks=[])
+        ),
+    )
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
     emitted: list[dict] = []
     holder: dict = {}

@@ -105,14 +105,31 @@ def _sent(sent) -> Iterator[dict]:
 
 def _logs(events) -> Iterator[dict]:
     for ev in [] if events is None else events:
-        if ev["kind"] == "aux":  # an ESP line as the link filed it (host/served/realrecord.py _aux): raw, parsed by host/sense/imumount.py
+        if (
+            ev["kind"] == "aux"
+        ):  # an ESP line as the link filed it (host/served/realrecord.py _aux): raw, parsed by host/sense/imumount.py
             yield {"kind": "event", "type": "aux", "t": json_safe(ev["t"]), "seq": ev["seq"], "text": ev["text"]}
             continue
-        if ev["kind"] == "stream_in":  # a stream target as it arrived (host/served/realrecord.py arrived): its own type, not a log line
-            yield {"kind": "event", "type": "stream_in", "t": json_safe(ev["t"]), "ask": ev["ask"], "target": json_safe(ev["target"]), "omega": ev.get("omega")}
+        if (
+            ev["kind"] == "stream_in"
+        ):  # a stream target as it arrived (host/served/realrecord.py arrived): its own type, not a log line
+            yield {
+                "kind": "event",
+                "type": "stream_in",
+                "t": json_safe(ev["t"]),
+                "ask": ev["ask"],
+                "target": json_safe(ev["target"]),
+                "omega": ev.get("omega"),
+            }
             continue
         fields = {k: v for k, v in ev.items() if k not in ("t", "kind")}
-        yield {"kind": "event", "type": "log", "t": json_safe(ev["t"]), "what": ev["kind"], "fields": json_safe(json.loads(json.dumps(fields, default=str)))}
+        yield {
+            "kind": "event",
+            "type": "log",
+            "t": json_safe(ev["t"]),
+            "what": ev["kind"],
+            "fields": json_safe(json.loads(json.dumps(fields, default=str))),
+        }
 
 
 def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, events=None, events_dropped=0) -> Path:
@@ -120,7 +137,9 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, ev
     per camera frame and HEALTH frame; the runner's sent samples when given; the session's event-log lines when given; the end line (`ended`, the loop over the run, the trim).
     Written through core/durable.py as a stream (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced
     (a recording is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
-    from host.tapes import mcaptape  # lazy: only the process that writes a tape loads the mcap package (the hub's run-files child)
+    from host.tapes import (
+        mcaptape,
+    )  # lazy: only the process that writes a tape loads the mcap package (the hub's run-files child)
 
     end = {
         "kind": "end",

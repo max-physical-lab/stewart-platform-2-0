@@ -48,7 +48,10 @@ TORQUE_SHARE = 0.8
 PARK_POSE = (0.0, 0.0, 135.0, 0.0, 0.0, 0.0)
 # Newton from pose 0 does not reach the high poses (the park pose: #1085): these heights cover the reach, 138 above the park pose's 135.
 FK_SEEDS = tuple((0.0, 0.0, z, 0.0, 0.0, 0.0) for z in (40.0, 80.0, 120.0, 138.0))
-FK_STARTS = ((0.0,) * 6, *FK_SEEDS)  # pose 0 and the far seeds: the starts an FK that is a function of q alone takes (kin/crank.py forward_unique)
+FK_STARTS = (
+    (0.0,) * 6,
+    *FK_SEEDS,
+)  # pose 0 and the far seeds: the starts an FK that is a function of q alone takes (kin/crank.py forward_unique)
 PARK_TOL = (1.0, 0.5)  # mm, deg: the measured pose this near PARK_POSE is parked (chosen)
 RUN_PEAK = 600.0  # deg/s: chosen, no derivation (the physical candidate is the drive's rpm_max x RPM / N, host/rules/plan.py; not applied)
 TRIM_PEAK = 60.0

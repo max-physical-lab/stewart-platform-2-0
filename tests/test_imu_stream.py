@@ -21,7 +21,10 @@ from tests.manualclock import ManualClock
 from tests.livestub import host_stub
 
 REPLY_S = 0.3  # the G474's REPLY for a line the link queued (the send waits this long)
-CFG, CFG_OK = "imu cfg 1 1 3", "ok imu accel=4g gyro=500dps dlpf=3"  # the ranges a recording sets (#490) and the ESP's answer
+CFG, CFG_OK = (
+    "imu cfg 1 1 3",
+    "ok imu accel=4g gyro=500dps dlpf=3",
+)  # the ranges a recording sets (#490) and the ESP's answer
 
 
 class _Meter:
@@ -130,7 +133,9 @@ def test_a_recording_starts_the_stream_off_the_tick_and_its_tape_holds_the_sampl
     path = _tape(tmp_path / "tapes" / "imu-start.tape.mcap", rec, "real:/dev/x")
     back = imutape.read(path)
     assert len(back) == n > 0 and not back.simulated
-    assert np.abs(back.f[:, 2] - 1.0).max() < 0.01 and not back.assumed  # gravity on z: read at the ranges the recording set and holds
+    assert (
+        np.abs(back.f[:, 2] - 1.0).max() < 0.01 and not back.assumed
+    )  # gravity on z: read at the ranges the recording set and holds
 
 
 def test_a_stream_that_is_on_is_left_on(monkeypatch, tmp_path):
@@ -164,7 +169,11 @@ def test_a_stream_on_whose_ranges_were_never_heard_is_told_them_and_left_on(monk
     cast(Any, rec.imu).starter.join()
     rec.detach()
     cast(Any, rec.imu).settle()
-    assert sent == [CFG] and esp.wire.rate == 200 and rec.meta["imu_stream"] == {"was": "on", "started": False, "cfg": CFG_OK}
+    assert (
+        sent == [CFG]
+        and esp.wire.rate == 200
+        and rec.meta["imu_stream"] == {"was": "on", "started": False, "cfg": CFG_OK}
+    )
     assert [x for _, _, x in rec.aux] == [CFG_OK] and esp.heard.cfg == CFG_OK
     esp.heard(9.5, SimpleNamespace(seq=9, text="boot"), 0)
     assert esp.heard.cfg is None
@@ -180,7 +189,10 @@ def test_a_refused_start_records_with_no_samples_and_says_why(monkeypatch, tmp_p
     cast(Any, rec.imu).settle()
     rec.detach()
     cast(Any, rec.imu).settle()
-    assert rec.meta["imu_stream"]["refused"].startswith("esp: transmit buffer is full") and "cfg_refused" in rec.meta["imu_stream"]
+    assert (
+        rec.meta["imu_stream"]["refused"].startswith("esp: transmit buffer is full")
+        and "cfg_refused" in rec.meta["imu_stream"]
+    )
     assert "started" in rec.meta["imu_stream"] and not rec.meta["imu_stream"]["started"]
     assert sent == [CFG, "imu 200"]  # (no `imu 0`: nothing was started)
 
@@ -230,7 +242,9 @@ def _started(esp, sent, name: str) -> Any:
     return rec
 
 
-def test_a_recording_that_takes_over_with_no_tick_between_keeps_the_stream_on_and_the_last_one_out_turns_it_off(monkeypatch, tmp_path):
+def test_a_recording_that_takes_over_with_no_tick_between_keeps_the_stream_on_and_the_last_one_out_turns_it_off(
+    monkeypatch, tmp_path
+):
     """#1004: the automatic recording's next segment, or the explicit one it gives the tap to, attaches under the same lock as the last one
     detaches (host/served/realsessionrec.py handover pins the stream over it): nothing is sent between them, the stream stays on, the one
     that follows says it shares it, and the last one out turns it off."""
@@ -245,7 +259,10 @@ def test_a_recording_that_takes_over_with_no_tick_between_keeps_the_stream_on_an
     cast(Any, a.imu).settle()
     time.sleep(REPLY_S)  # (a stop, had one been sent, would have been answered by now)
     assert sent == [CFG, "imu 200"] and esp.wire.rate == 200, "the stream was turned off between two recordings"
-    assert b.meta["imu_stream"] == {"was": "on", "started": False, "shared": True} and "stopped" not in a.meta["imu_stream"]
+    assert (
+        b.meta["imu_stream"] == {"was": "on", "started": False, "shared": True}
+        and "stopped" not in a.meta["imu_stream"]
+    )
     b.detach()
     cast(Any, b.imu).settle()
     assert sent == [CFG, "imu 200", "imu 0"] and esp.wire.rate == 0 and b.meta["imu_stream"]["stopped"] is True

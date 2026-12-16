@@ -23,7 +23,9 @@ from .crank import ZERO, CrankIK
 
 NAMES = ("px", "py", "pz", "a1", "a2", "z", "c", "L", "ux", "uy", "uz")
 NL = len(NAMES)
-SD = np.array([1.0, 1.0, 1.0, np.radians(1.0), np.radians(1.0), np.radians(5.0), 0.5, 1.0, 1.0, 1.0, 1.0])  # the prior: machining
+SD = np.array(
+    [1.0, 1.0, 1.0, np.radians(1.0), np.radians(1.0), np.radians(5.0), 0.5, 1.0, 1.0, 1.0, 1.0]
+)  # the prior: machining
 
 
 def index(leg: int, name: str) -> int:
@@ -39,7 +41,9 @@ def ik_of(ik0: CrankIK, d) -> CrankIK:
         if d[i, 3] or d[i, 4]:
             R = rotvec(d[i, 3] * ik0.e1[i] + d[i, 4] * ik0.e2[i])
             w[i], e1[i], e2[i] = R @ w[i], R @ e1[i], R @ e2[i]
-        if d[i, 5]:  # the zero: CAD's crank angle q + z is the encoders' q along e1' = e1 cos z + e2 sin z (e2' = w x e1')
+        if d[
+            i, 5
+        ]:  # the zero: CAD's crank angle q + z is the encoders' q along e1' = e1 cos z + e2 sin z (e2' = w x e1')
             cz, sz = np.cos(d[i, 5]), np.sin(d[i, 5])
             e1[i], e2[i] = cz * e1[i] + sz * e2[i], cz * e2[i] - sz * e1[i]
     ik.w, ik.e1, ik.e2 = w, e1, e2

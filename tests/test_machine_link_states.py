@@ -20,7 +20,9 @@ from host.served.reallive import RealLive
 
 def absent_live(emitted: list):
     spec = machsel.parse("real:sn:D6B0C1")
-    return RealLive(Session.absent("no USB device with serial 'D6B0C1' is plugged in"), spec, {}, emitted.append, None, 1.0)
+    return RealLive(
+        Session.absent("no USB device with serial 'D6B0C1' is plugged in"), spec, {}, emitted.append, None, 1.0
+    )
 
 
 def test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and_read():
@@ -36,7 +38,10 @@ def test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and
 def test_no_device_names_no_power_verb():
     """#684: while the hub opens the machine again every power verb is refused (no_device), so frame.power.next names none."""
     for rig in ("platform", "crank-level"):
-        assert hostframe.next_steps(None, AbsentMachine("sim.reset: a new emulator is starting", "restarting"), "emu", rig) == []
+        assert (
+            hostframe.next_steps(None, AbsentMachine("sim.reset: a new emulator is starting", "restarting"), "emu", rig)
+            == []
+        )
 
 
 def test_the_frames_say_no_device_while_absent_and_connected_once_adopted():
@@ -65,7 +70,12 @@ def test_retries_until_the_device_is_there_and_takes_it_over(monkeypatch):
         except StopIteration:
             return machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
 
-    fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=SimpleNamespace(), close=lambda stop=True: None)
+    fresh = SimpleNamespace(
+        log=SimpleNamespace(add=lambda *a, **k: None),
+        host=None,
+        machine=SimpleNamespace(),
+        close=lambda stop=True: None,
+    )
     monkeypatch.setattr(machsel, "resolve", resolve)
     monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)

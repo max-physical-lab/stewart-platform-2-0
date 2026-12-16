@@ -158,4 +158,6 @@ def incoming(conn: socket.socket, got: bytearray):
 
 def start(camd: Camd) -> None:
     """The ball head's socket (run/camd.sock under the state dir, 0600) on its own thread."""
-    threading.Thread(target=UdsServer(camd, str(paths.run_dir() / "camd.sock")).serve, daemon=True, name="uds-serve").start()
+    threading.Thread(
+        target=UdsServer(camd, str(paths.run_dir() / "camd.sock")).serve, daemon=True, name="uds-serve"
+    ).start()

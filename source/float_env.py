@@ -30,7 +30,11 @@ def _blas() -> str:
 
     try:
         name = np.show_config(mode="dicts")["Build Dependencies"]["blas"]["name"]
-    except (AttributeError, KeyError, TypeError):  # an exotic numpy build: the key still has to exist (a missing key, or a shape it does not have)
+    except (
+        AttributeError,
+        KeyError,
+        TypeError,
+    ):  # an exotic numpy build: the key still has to exist (a missing key, or a shape it does not have)
         name = "unknown"
     name = str(name).lower()
     return "openblas" if "openblas" in name else re.sub(r"[^a-z0-9]+", "", name) or "unknown"

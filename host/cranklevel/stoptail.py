@@ -11,9 +11,7 @@ from typing import Callable
 
 Tail = Callable[[], None]
 
-TAIL_WAIT = (
-    10.0  # s a caller waits for the stop worker's queued I/O (a Stop's G474 write is ms; one blocked longer is stuck, not slow): then it fails, it never hangs
-)
+TAIL_WAIT = 10.0  # s a caller waits for the stop worker's queued I/O (a Stop's G474 write is ms; one blocked longer is stuck, not slow): then it fails, it never hangs
 
 
 class TailRunner:

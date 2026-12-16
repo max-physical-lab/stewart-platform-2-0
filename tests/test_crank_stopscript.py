@@ -30,10 +30,20 @@ def _live(eng):
 
 def test_a_move_is_held_where_its_command_is(monkeypatch):
     e = _engine([10.0] * 6)
-    e.ramp_deg = {"c0_deg": np.zeros(6), "dq_deg": np.ones(6), "T": 1.0, "t0": None, "legs": [0], "th_deg": [1.0] * 6, "trim": False}
+    e.ramp_deg = {
+        "c0_deg": np.zeros(6),
+        "dq_deg": np.ones(6),
+        "T": 1.0,
+        "t0": None,
+        "legs": [0],
+        "th_deg": [1.0] * 6,
+        "trim": False,
+    }
     assert e.script_stop("the script was stopped") is True
     assert e.ramp_deg is None and np.array_equal(e.c_deg, [10.0] * 6), "dropped; the command reached stays"
-    assert e.tick_command(0.0, np.zeros(6), None) is None and np.array_equal(e.c_deg, [10.0] * 6), "the next tick sends the same command"
+    assert e.tick_command(0.0, np.zeros(6), None) is None and np.array_equal(e.c_deg, [10.0] * 6), (
+        "the next tick sends the same command"
+    )
 
 
 def test_a_stream_is_held_where_its_command_is():
@@ -52,7 +62,15 @@ def test_nothing_driving_is_refused_as_a_stop_with_nothing_to_stop(monkeypatch):
 
 def test_a_stopscript_on_a_move_is_answered_not_refused(monkeypatch):
     e = _engine([3.0] * 6)
-    e.ramp_deg = {"c0_deg": np.zeros(6), "dq_deg": np.ones(6), "T": 1.0, "t0": None, "legs": [0], "th_deg": [1.0] * 6, "trim": False}
+    e.ramp_deg = {
+        "c0_deg": np.zeros(6),
+        "dq_deg": np.ones(6),
+        "T": 1.0,
+        "t0": None,
+        "legs": [0],
+        "th_deg": [1.0] * 6,
+        "trim": False,
+    }
     scriptverb.stop_script(_live(e), 2, {"type": "stopScript"})  # must not raise
     assert e.ramp_deg is None
 
@@ -67,7 +85,9 @@ def test_a_trim_admitted_before_a_stop_writes_nothing_and_moves_nothing(monkeypa
     monkeypatch.setattr(calwrites, "save_zero", no_save)
     e = _engine([10.0] * 6)
     e.m = SimpleNamespace(status=lambda: SimpleNamespace(state="on"))
-    e.s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6))  # (the staging reads the file's zero: calwrites._stage_trim, #268)
+    e.s = SimpleNamespace(
+        calib=SimpleNamespace(rev=1, zero=(0.0,) * 6)
+    )  # (the staging reads the file's zero: calwrites._stage_trim, #268)
     e.log = lambda *a: None
     e.lock = threading.RLock()
     from tests.livestub import stops_for
@@ -88,7 +108,9 @@ def test_a_stop_mid_trim_restores_the_applied_zero_and_holds_the_command(monkeyp
     from host.calrun import calwrites, trimsettle
 
     saved: list = []
-    monkeypatch.setattr(calwrites, "save_zero", lambda base, zero, *a, **k: saved.append(np.degrees(np.asarray(zero))) or base)
+    monkeypatch.setattr(
+        calwrites, "save_zero", lambda base, zero, *a, **k: saved.append(np.degrees(np.asarray(zero))) or base
+    )
     e = _engine([10.0] * 6)
     e.s = SimpleNamespace(calib=SimpleNamespace(zero_error=np.zeros(6)), geom=None)
     e.m = SimpleNamespace(calib=None)

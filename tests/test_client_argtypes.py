@@ -80,7 +80,9 @@ def test_a_number_the_wire_cannot_carry_is_a_usage_error(text):
     for parse in (argtypes.floats(2), argtypes.TYPES["num"], argtypes.rig_target):
         with pytest.raises((argparse.ArgumentTypeError, ValueError)):
             parse(text)
-    assert argtypes.params([f"x={text}"]) == {"x": text}  # (a pair that is no finite number stays the text; the host's type check names it)
+    assert argtypes.params([f"x={text}"]) == {
+        "x": text
+    }  # (a pair that is no finite number stays the text; the host's type check names it)
 
 
 def test_a_json_argument_is_given_in_place_or_in_a_file(tmp_path):
@@ -134,7 +136,13 @@ def test_a_command_handed_over_as_one_word_is_read_as_its_words(capsys):
     """zsh does not split a variable: two cold agents' loops over commands sent each as the command's name, ten refusals."""
     heads = {"sim", "mode", "status"}
     assert unsplit(["--hub", "emu:1", "sim place", "xy=0,0"], heads) == ["--hub", "emu:1", "sim", "place", "xy=0,0"]
-    assert unsplit(["--hub=emu:1", "--timeout", "5", "mode --help"], heads) == ["--hub=emu:1", "--timeout", "5", "mode", "--help"]
+    assert unsplit(["--hub=emu:1", "--timeout", "5", "mode --help"], heads) == [
+        "--hub=emu:1",
+        "--timeout",
+        "5",
+        "mode",
+        "--help",
+    ]
     for left in (["--hub", "a b", "status"], ["sim", "place a"], ["no such"], ["status"], [], ["--hub"]):
         assert unsplit(left, heads) == left  # (only the command's own word, and only one that starts with a command)
     with pytest.raises(SystemExit) as e:
@@ -168,7 +176,11 @@ def test_a_listing_says_usage_and_the_scores_fields_come_with_full(capsys):
     assert "result.score" not in _help(capsys, "script", "pause", "--help", "--full")  # (it returns no score)
     assert "level [roll, pitch]" in _help(capsys, "status", "--help")
     ball = _help(capsys, "mode", "--help")
-    assert "held_s = longest stretch" in ball and "untracked_s" not in ball and "untracked_s" in _help(capsys, "mode", "--help", "--full")
+    assert (
+        "held_s = longest stretch" in ball
+        and "untracked_s" not in ball
+        and "untracked_s" in _help(capsys, "mode", "--help", "--full")
+    )
 
 
 def test_run_and_compile_help_give_a_command_line_way_to_a_routine_on_any_hub(capsys):

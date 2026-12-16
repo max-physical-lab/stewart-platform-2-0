@@ -16,5 +16,7 @@ def _plist() -> dict:
 
 def test_the_real_hub_runs_at_nice_zero_and_interactive():
     d = _plist()
-    assert d.get("Nice") == 0, d.get("Nice")  # explicit: the hub must never inherit a caller's nice (the retired legs daemon ran at 5)
+    assert d.get("Nice") == 0, d.get(
+        "Nice"
+    )  # explicit: the hub must never inherit a caller's nice (the retired legs daemon ran at 5)
     assert d.get("ProcessType") == "Interactive", d.get("ProcessType")

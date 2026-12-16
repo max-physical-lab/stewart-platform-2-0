@@ -7,7 +7,14 @@ space) validates its actions against them.
 
 from collections.abc import Mapping
 
-BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand: the emulator's `sim` actions (the verb table reads it)
+BALL_ACTIONS = (
+    "place",
+    "drop",
+    "throw",
+    "flick",
+    "push",
+    "remove",
+)  # the world's hand: the emulator's `sim` actions (the verb table reads it)
 DISTURB_ACTIONS = ("disturb", "stream")  # the world's disturbances (host/world/disturb.py)
 
 PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)

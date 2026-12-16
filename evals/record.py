@@ -52,7 +52,11 @@ def plate_top() -> float:
 
 def record(ball: str, name: str) -> dict:
     m, log = run(NAMED[name], ball, seed=1)
-    frames = [[round(f.t - (log["t0"]), 5), round(f.ready - log["t0"], 5), *np.round(f.xy, 4).tolist()] for f in log["frames"] if f.xy is not None]
+    frames = [
+        [round(f.t - (log["t0"]), 5), round(f.ready - log["t0"], 5), *np.round(f.xy, 4).tolist()]
+        for f in log["frames"]
+        if f.xy is not None
+    ]
     rig = rig_of()
     return run_doc(
         rig,

@@ -19,7 +19,9 @@ def waypoints(poses, moves, dwells) -> Script:
     if P.ndim != 2 or P.shape[1] != 6 or not len(P):
         raise ValueError(f"waypoints: poses: (n, 6) mm and deg about home, not shape {P.shape}")
     if mv.shape != (len(P),) or dw.shape != (len(P),):
-        raise ValueError(f"waypoints: a move and a dwell for each of the {len(P)} poses, not shapes {mv.shape} and {dw.shape}")
+        raise ValueError(
+            f"waypoints: a move and a dwell for each of the {len(P)} poses, not shapes {mv.shape} and {dw.shape}"
+        )
     if not (np.isfinite(P).all() and np.isfinite(mv).all() and np.isfinite(dw).all()):
         raise ValueError("waypoints: poses, moves and dwells: finite numbers")
     if (mv < MIN_MOVE).any():
@@ -31,7 +33,9 @@ def waypoints(poses, moves, dwells) -> Script:
     home = np.zeros(6)
 
     def trajectory(t: float) -> np.ndarray:
-        k = min(max(int(np.searchsorted(starts, t, side="right")) - 1, 0), len(P) - 1)  # the pose this time is for (the last is held after the end)
+        k = min(
+            max(int(np.searchsorted(starts, t, side="right")) - 1, 0), len(P) - 1
+        )  # the pose this time is for (the last is held after the end)
         prev = P[k - 1] if k else home
         return prev + (P[k] - prev) * smoothstep((t - starts[k]) / mv[k])
 

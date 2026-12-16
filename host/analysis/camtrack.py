@@ -57,7 +57,10 @@ def compare(t_recv: np.ndarray, theta: np.ndarray, read_at) -> dict:
     doc: dict = {"tau_hub": lag.as_dict()}
     if not lag.ok:
         return doc
-    fits = [_fit(t_recv, theta, read_at, tau) for tau in np.arange(lag.tau - REFINE_S, lag.tau + REFINE_S + STEP_S / 2, STEP_S)]
+    fits = [
+        _fit(t_recv, theta, read_at, tau)
+        for tau in np.arange(lag.tau - REFINE_S, lag.tau + REFINE_S + STEP_S / 2, STEP_S)
+    ]
     tau, sse, ok, q, coef = min(fits, key=lambda f: sum(f[1]))
     th = theta[ok]
     legs = []
@@ -125,7 +128,9 @@ def frames(cam_dir: Path, off: float, every: int = 1) -> tuple[np.ndarray, list]
     """camd's rows of a recording: (link s of arrival (N,), [(ids, px)]), every `every`-th frame with corners."""
     rows = [json.loads(x) for x in (cam_dir / "rows.jsonl").read_text().splitlines()]
     rows = [r for r in rows if r.get("ids")][::every]
-    return np.array([r["mono"] + off for r in rows]), [(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2)) for r in rows]
+    return np.array([r["mono"] + off for r in rows]), [
+        (np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2)) for r in rows
+    ]
 
 
 def motion(work, geom, row: dict, off: float, tau0: float, every: int) -> dict:
@@ -141,8 +146,13 @@ def motion(work, geom, row: dict, off: float, tau0: float, every: int) -> dict:
     read_at = reader(t, q)
     t_recv, obs = frames(OUT / row["tag"][-40:], off, every)
     moving = np.flatnonzero(np.abs(np.gradient(q, t, axis=0)).max(axis=1) > MOVING)
-    if len(moving):  # only the frames while the cranks move: a still crank carries no τ, and a motion that faulted keeps recording at rest
-        a, b = t[moving[0]] + tau0, t[moving[-1]] + tau0  # (12-05 follow-1205c: 23 s of motion in 200 s of recording read "velocity barely changes")
+    if len(
+        moving
+    ):  # only the frames while the cranks move: a still crank carries no τ, and a motion that faulted keeps recording at rest
+        a, b = (
+            t[moving[0]] + tau0,
+            t[moving[-1]] + tau0,
+        )  # (12-05 follow-1205c: 23 s of motion in 200 s of recording read "velocity barely changes")
         keep = [k for k, x in enumerate(t_recv) if a <= x <= b]
         t_recv, obs = t_recv[keep], [obs[k] for k in keep]
     q0, _ = read_at(t_recv - tau0)
@@ -173,10 +183,17 @@ def motion(work, geom, row: dict, off: float, tau0: float, every: int) -> dict:
 def analyse(d: Path, every: int = 1) -> dict:
     from core.rig import rig_of  # lazy: the rig
     from host.camera.visionwork import VisionWork  # lazy: cv2, numba
-    from host.rules.applied import Applied, latency_of  # lazy: the hub's reading of the store (its identification, its latency)
+    from host.rules.applied import (
+        Applied,
+        latency_of,
+    )  # lazy: the hub's reading of the store (its identification, its latency)
 
     hdr = json.loads((d / "header.json").read_text())
-    off = max(r["t"] - r["mono"] for r in map(json.loads, (d / "clock.jsonl").read_text().splitlines()) if r.get("t") is not None)
+    off = max(
+        r["t"] - r["mono"]
+        for r in map(json.loads, (d / "clock.jsonl").read_text().splitlines())
+        if r.get("t") is not None
+    )
     store = hdr["store"]
     tau0 = (latency_of(store) or (0.0, 0.0))[0]
     work = VisionWork(rig_of())
@@ -184,7 +201,9 @@ def analyse(d: Path, every: int = 1) -> dict:
         path = Path(tmp) / "calibration.json"
         path.write_text(json.dumps(store))
         geom = Applied.load(path).geom  # (the identification the hub drove and judged by when the record was taken)
-        if geom is None:  # the judge takes only an accepted identification (visionwork): a record without one is not analysed, and says so
+        if (
+            geom is None
+        ):  # the judge takes only an accepted identification (visionwork): a record without one is not analysed, and says so
             return {
                 "record": d.name,
                 "tau0_s": tau0,
@@ -199,11 +218,15 @@ def analyse(d: Path, every: int = 1) -> dict:
 
 
 def headline(doc: dict) -> str:
-    lines = [f"camtrack {doc['record']}: judge {doc['judge']}, τ0 {doc['tau0_s'] * 1e3:.1f} ms, {len(doc['motions'])} motions"]
+    lines = [
+        f"camtrack {doc['record']}: judge {doc['judge']}, τ0 {doc['tau0_s'] * 1e3:.1f} ms, {len(doc['motions'])} motions"
+    ]
     for m in doc["motions"]:
         hub = m.get("tau_hub") or {}
         if not m.get("legs"):
-            lines.append(f"  {m['i']:2d} {m['script']:6s} {m['frames_judged']}/{m['frames_seen']} judged: {hub.get('why') if hub else 'no frames'}")
+            lines.append(
+                f"  {m['i']:2d} {m['script']:6s} {m['frames_judged']}/{m['frames_seen']} judged: {hub.get('why') if hub else 'no frames'}"
+            )
             continue
         lines.append(
             f"  {m['i']:2d} {m['script']:6s} τ {m['tau_s'] * 1e3:6.1f} ms (hub's {hub['tau'] * 1e3:.1f}±{hub['sd'] * 1e3:.1f}), const {[round(x['const_deg'], 2) for x in m['legs']]}°, "

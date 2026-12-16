@@ -52,7 +52,12 @@ def ball_gate(cam: Camera, radius_mm: float) -> dict:
     def seen(r: float) -> float:
         return cam.diameter(cam.center + np.array([0.0, 0.0, cam.plate_top + r]), np.eye(3), r)
 
-    return dict(d_min=GATE[0] * seen(min(BALL_MM[0], radius_mm)), d_max=GATE[1] * seen(max(BALL_MM[1], radius_mm)), d_expect=seen(radius_mm), polarity="either")
+    return dict(
+        d_min=GATE[0] * seen(min(BALL_MM[0], radius_mm)),
+        d_max=GATE[1] * seen(max(BALL_MM[1], radius_mm)),
+        d_expect=seen(radius_mm),
+        polarity="either",
+    )
 
 
 def parse(spec: str) -> tuple[str, str]:
@@ -69,13 +74,31 @@ def parse(spec: str) -> tuple[str, str]:
 
 def add_arguments(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--camera", default="usb:0", help="usb:<index> | video:<file> | camd[:<socket>]")
-    ap.add_argument("--cam-size", default="1280x960", help="usb: WxH asked of the driver (an error if it answers otherwise)")
+    ap.add_argument(
+        "--cam-size", default="1280x960", help="usb: WxH asked of the driver (an error if it answers otherwise)"
+    )
     ap.add_argument("--cam-fps", type=float, default=DEFAULTS["fps"])
-    ap.add_argument("--cam-fourcc", default=DEFAULTS["fourcc"], help="usb: MJPG | YUY2 | GREY (the mode the camera offers 120 fps in)")
-    ap.add_argument("--cam-exposure-ms", type=float, default=None, help="usb: manual exposure (else the camera's auto: never, for motion)")
-    ap.add_argument("--stamp-lag", type=float, default=0.0, help="s: exposure -> the stamp, as ident.camlatency measured (0: uncompensated)")
+    ap.add_argument(
+        "--cam-fourcc",
+        default=DEFAULTS["fourcc"],
+        help="usb: MJPG | YUY2 | GREY (the mode the camera offers 120 fps in)",
+    )
+    ap.add_argument(
+        "--cam-exposure-ms",
+        type=float,
+        default=None,
+        help="usb: manual exposure (else the camera's auto: never, for motion)",
+    )
+    ap.add_argument(
+        "--stamp-lag",
+        type=float,
+        default=0.0,
+        help="s: exposure -> the stamp, as ident.camlatency measured (0: uncompensated)",
+    )
     ap.add_argument("--polarity", default=DEFAULTS["polarity"], choices=("bright", "dark", "either"))
-    ap.add_argument("--edge-bias", type=float, default=0.0, help="px per edge added to the fitted outline (bench-measured)")
+    ap.add_argument(
+        "--edge-bias", type=float, default=0.0, help="px per edge added to the fitted outline (bench-measured)"
+    )
     ap.add_argument("--min-conf", type=float, default=DEFAULTS["min_conf"])
 
 
@@ -101,15 +124,26 @@ def open_source(spec: str, clock: Callable[[], float] | None = None, **o) -> Sou
         camowner.refuse_if_owned(f"--camera {spec}", "use /api/camera/snap or the camd tap")
         return UsbSource(int(arg), o["width"], o["height"], o["fps"], o["fourcc"], o["exposure_ms"])
     if kind == "video":
-        return VideoSource(arg, o["fps"] if o["fps"] != DEFAULTS["fps"] else None, pace="clock" if clock else "virtual", clock=clock)
+        return VideoSource(
+            arg, o["fps"] if o["fps"] != DEFAULTS["fps"] else None, pace="clock" if clock else "virtual", clock=clock
+        )
     raise ValueError("camd is a socket, not a source (sensor() builds its RemoteSensor)")
 
 
 def _spec(o: dict) -> DetectorSpec:
-    return DetectorSpec(polarity=o["polarity"], edge_bias=o["edge_bias"], min_conf=o["min_conf"], d_min=o["d_min"], d_max=o["d_max"], d_expect=o["d_expect"])
+    return DetectorSpec(
+        polarity=o["polarity"],
+        edge_bias=o["edge_bias"],
+        min_conf=o["min_conf"],
+        d_min=o["d_min"],
+        d_max=o["d_max"],
+        d_expect=o["d_expect"],
+    )
 
 
-def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, decoys=None, px_map=None, lazy: bool = False, **o) -> VisionSensor | RemoteSensor:
+def sensor(
+    spec: str, cam: Camera, clock: Callable[[], float] | None = None, decoys=None, px_map=None, lazy: bool = False, **o
+) -> VisionSensor | RemoteSensor:
     """The `VisionSensor` for usb:/video:, the `RemoteSensor` for camd: `clock`: the host's (s), else the source's own. Options:
     `DEFAULTS`' keys. Decoys are the host's pose's business: the camd sensor has none. `px_map` (camd only, the host's camera):
     raw pixels -> the model's ideal pixels. `lazy` (camd only): no subscription until it is acquired (RemoteSensor)."""
@@ -118,10 +152,20 @@ def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, dec
         raise ValueError(f"{spec}: lazy is the camd sensor's (a usb: or video: source opens when it is made)")
     if kind == "camd":
         if decoys is not None:
-            raise ValueError("camd: decoys need the host pose, which camd does not get; drop the decoys, or use a usb: or video: sensor for them")
+            raise ValueError(
+                "camd: decoys need the host pose, which camd does not get; drop the decoys, or use a usb: or video: sensor for them"
+            )
         o = {**DEFAULTS, **o}
         return RemoteSensor(
-            arg or str(paths.run_dir() / "camd.sock"), _spec(o), cam.f, cam.w, cam.h, stamp_lag=o["stamp_lag"], clock=clock, px_map=px_map, lazy=lazy
+            arg or str(paths.run_dir() / "camd.sock"),
+            _spec(o),
+            cam.f,
+            cam.w,
+            cam.h,
+            stamp_lag=o["stamp_lag"],
+            clock=clock,
+            px_map=px_map,
+            lazy=lazy,
         )
     if px_map is not None:
         raise ValueError(f"{spec}: a pixel map is the camd sensor's")

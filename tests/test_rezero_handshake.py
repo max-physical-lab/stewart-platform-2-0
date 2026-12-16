@@ -15,7 +15,9 @@ NEW = Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0,) * 6)
 
 @pytest.fixture
 def stopped_on_new():
-    g = FakeG474(state="stopped", cfg=NEW.config().crc)  # the G474 holds the new frame: ORIGIN applied, the file never got it
+    g = FakeG474(
+        state="stopped", cfg=NEW.config().crc
+    )  # the G474 holds the new frame: ORIGIN applied, the file never got it
     yield g
     g.close()
 

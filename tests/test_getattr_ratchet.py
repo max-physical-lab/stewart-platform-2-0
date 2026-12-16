@@ -13,7 +13,22 @@ from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # the AST scan reads every production module (source/affected.py)
-PKGS = ("core", "kin", "host", "plant", "control", "evals", "space", "twin", "ident", "bench", "vision", "mech", "tools", "source")
+PKGS = (
+    "core",
+    "kin",
+    "host",
+    "plant",
+    "control",
+    "evals",
+    "space",
+    "twin",
+    "ident",
+    "bench",
+    "vision",
+    "mech",
+    "tools",
+    "source",
+)
 ALLOWED = {  # file -> the (c) calls it keeps
     "evals/scenarios.py": 1,  # a policy from outside may have `attach`
     "host/tools/calcli.py": 1,  # argparse: `--by` exists on some subcommands only
@@ -27,13 +42,19 @@ def _getattr_calls(rel: str, tree: ast.Module) -> list[int]:
     return [
         node.lineno
         for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" and len(node.args) == 3
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "getattr"
+        and len(node.args) == 3
     ]
 
 
 def _counts() -> dict[str, list[int]]:
     files = [
-        p.relative_to(ROOT).as_posix() for pkg in PKGS for p in sorted((ROOT / pkg).rglob("*.py")) if not ({".venv", "node_modules", "tests"} & set(p.parts))
+        p.relative_to(ROOT).as_posix()
+        for pkg in PKGS
+        for p in sorted((ROOT / pkg).rglob("*.py"))
+        if not ({".venv", "node_modules", "tests"} & set(p.parts))
     ]
     return {rel: lines for rel, lines in scan(__file__, files, _getattr_calls, data=("ALLOWED",)).items() if lines}
 
@@ -41,11 +62,15 @@ def _counts() -> dict[str, list[int]]:
 def test_getattr_defaults_only_go_down():
     counts = _counts()
     more = {
-        f"{f}:{','.join(map(str, lines))}": f"{len(lines)} calls, allowed {ALLOWED.get(f, 0)}" for f, lines in counts.items() if len(lines) > ALLOWED.get(f, 0)
+        f"{f}:{','.join(map(str, lines))}": f"{len(lines)} calls, allowed {ALLOWED.get(f, 0)}"
+        for f, lines in counts.items()
+        if len(lines) > ALLOWED.get(f, 0)
     }
     less = {f: (len(counts.get(f, [])), n) for f, n in ALLOWED.items() if len(counts.get(f, [])) < n}
     assert not more, (
         f"a new three-argument getattr(obj, name, default) hides a missing attribute: set the attribute where the object is built, or if absence is "
         f"legitimate add `# (c) why` on the call and raise ALLOWED in tests/test_getattr_ratchet.py: {more}"
     )
-    assert not less, f"lower the allowance in ALLOWED (tests/test_getattr_ratchet.py) to the new counts, (now, allowed): {less}"
+    assert not less, (
+        f"lower the allowance in ALLOWED (tests/test_getattr_ratchet.py) to the new counts, (now, allowed): {less}"
+    )

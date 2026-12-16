@@ -21,14 +21,18 @@ from hwc.serve.access import LOCAL, Allow
 
 from .camd import BadRequest, Busy, Camd, Unavailable
 
-ALLOW_ENV = "SP2_ALLOW"  # who besides this machine may ask (deploy/ops.json `allow`, set by the service wrapper; unset: nobody)
+ALLOW_ENV = (
+    "SP2_ALLOW"  # who besides this machine may ask (deploy/ops.json `allow`, set by the service wrapper; unset: nobody)
+)
 GET_PATHS = ("/status", "/detections", "/snap", "/stream")
 WAIT_DEFAULT = 0.0  # s: a /detections call without wait= answers at once
 POST_PATHS = ("/record", "/stop", "/profile")
 STREAM_MAX = 3  # concurrent /stream clients (§6.5): a fourth gets 503
 STREAM_FPS = 5.0  # the most a stream client gets a second (§6.5); a request above it is capped
 STREAM_W, STREAM_H, STREAM_Q = 640, 480, 70  # the frame size and JPEG quality (§6.5)
-KEEPALIVE_IDLE_S = 30.0  # s: an idle keep-alive connection is closed, and its thread with it (#491: the hub polls on one connection)
+KEEPALIVE_IDLE_S = (
+    30.0  # s: an idle keep-alive connection is closed, and its thread with it (#491: the hub polls on one connection)
+)
 
 
 def _num(q: dict, key: str, default: float) -> float:
@@ -61,13 +65,19 @@ class _Base(BaseHTTPRequestHandler):
     def parse_request(self) -> bool:
         if not super().parse_request():
             return False
-        asked = SimpleNamespace(host=self.headers.get("Host", ""), headers=self.headers, remote=self.client_address[0])  # what Allow.why reads of a request
+        asked = SimpleNamespace(
+            host=self.headers.get("Host", ""), headers=self.headers, remote=self.client_address[0]
+        )  # what Allow.why reads of a request
         if why := self.allow.why(cast(Any, asked)):
-            self.close_connection = True  # (a refused request's body, if any, is not read: the connection does not go on)
+            self.close_connection = (
+                True  # (a refused request's body, if any, is not read: the connection does not go on)
+            )
             self._send(403, {"ok": False, "msg": why})
             return False
         body = self.headers.get("Content-Length", "")
-        if body.isdigit() and int(body):  # no handler reads a request's body: read it, or the next request on this connection is wrong
+        if body.isdigit() and int(
+            body
+        ):  # no handler reads a request's body: read it, or the next request on this connection is wrong
             self.rfile.read(int(body))
         return True
 
@@ -89,11 +99,15 @@ def _frames(handler: BaseHTTPRequestHandler, camd: Camd, fps: float) -> None:
     try:
         due = 0.0
         while (g := tap.read()) is not None:
-            if time.monotonic() < due or g.image is None:  # (not decoded: it came before this client's tap; the next one is)
+            if (
+                time.monotonic() < due or g.image is None
+            ):  # (not decoded: it came before this client's tap; the next one is)
                 continue
             due = time.monotonic() + 1.0 / fps
             body = _jpeg(g.image)
-            handler.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(body) + body + b"\r\n")
+            handler.wfile.write(
+                b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(body) + body + b"\r\n"
+            )
     finally:
         camd.untap(tap)
 
@@ -106,9 +120,15 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[_Base]:
                 return self._send(405, {"ok": False, "msg": f"{u.path} is POST"})
             if u.path not in GET_PATHS:
                 return self._send(
-                    404, {"ok": False, "msg": "GET /status | /detections?since=&wait=&watch= | /snap | /stream?fps=&w= ; POST /record /stop /profile"}
+                    404,
+                    {
+                        "ok": False,
+                        "msg": "GET /status | /detections?since=&wait=&watch= | /snap | /stream?fps=&w= ; POST /record /stop /profile",
+                    },
                 )
-            q = {k: v[0] for k, v in parse_qs(u.query).items()}  # (one value a key: parse_qs gives lists, and a list is no number)
+            q = {
+                k: v[0] for k, v in parse_qs(u.query).items()
+            }  # (one value a key: parse_qs gives lists, and a list is no number)
             try:
                 if u.path == "/snap":
                     return self._send(200, camd.snap(), "image/jpeg")
@@ -117,7 +137,9 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[_Base]:
                 if u.path == "/detections":
                     since = None if "since" not in q else _int(q, "since")
                     return self._send(200, camd.detections(since, _num(q, "wait", WAIT_DEFAULT), q.get("watch") != "0"))
-                return self._send(503 if camd.dead else 200, camd.health())  # dead: 503 with camera "dead" and the error
+                return self._send(
+                    503 if camd.dead else 200, camd.health()
+                )  # dead: 503 with camera "dead" and the error
             except Unavailable as e:
                 return self._send(503, {"ok": False, "msg": str(e)})
             except BadRequest as e:
@@ -128,7 +150,10 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[_Base]:
             if u.path in GET_PATHS:
                 return self._send(405, {"ok": False, "msg": f"{u.path} is GET"})
             if u.path not in POST_PATHS:
-                return self._send(404, {"ok": False, "msg": "POST /record?name=&mode=plate|lens|video&seconds= | /stop | /profile?name="})
+                return self._send(
+                    404,
+                    {"ok": False, "msg": "POST /record?name=&mode=plate|lens|video&seconds= | /stop | /profile?name="},
+                )
             q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             try:
                 if u.path == "/record":

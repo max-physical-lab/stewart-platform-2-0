@@ -100,7 +100,12 @@ def estimate(cmd: str, machine: str | None = None, runs: list[dict] | None = Non
     ok = _ok_runs(hist.load() if runs is None else runs)
     exact = [r for r in ok if r["sig"] == sig]
     kin = [r for r in ok if family(r["sig"]) == fam]
-    tiers = [([r for r in exact if r["machine"] == me], "exact"), (exact, "exact"), ([r for r in kin if r["machine"] == me], "family"), (kin, "family")]
+    tiers = [
+        ([r for r in exact if r["machine"] == me], "exact"),
+        (exact, "exact"),
+        ([r for r in kin if r["machine"] == me], "family"),
+        (kin, "family"),
+    ]
     here = len(tiers[0][0])
     for xs, basis in tiers:  # the first tier with enough runs
         if len(xs) >= MIN_N:
@@ -136,7 +141,9 @@ def progress(cmd: str, elapsed_s: float, machine: str | None = None, runs: list[
         return f"running {fmt(elapsed_s)} (no estimate yet)"
     if elapsed_s > e.p90:
         return f"running {fmt(elapsed_s)}: past the p90 of {fmt(e.p90)} (est ~{fmt(e.median)}); slower than nearly every recent run, check the log and the CPU before calling it stuck"
-    return f"running {fmt(elapsed_s)} of ~{fmt(e.median)} (p90 {fmt(e.p90)}): ~{fmt(max(0.0, e.median - elapsed_s))} left"
+    return (
+        f"running {fmt(elapsed_s)} of ~{fmt(e.median)} (p90 {fmt(e.p90)}): ~{fmt(max(0.0, e.median - elapsed_s))} left"
+    )
 
 
 def pipeline_line(name: str, cmds: list[str], machine: str | None = None, runs: list[dict] | None = None) -> str:
@@ -187,11 +194,15 @@ def deploy_runs(log: Path) -> list[dict]:
 def deploy_lines(svc: str, assets: bool, log: Path | None = None) -> list[str]:
     """The deploy's time from the deploys that went live with the same service on this Mac; with --assets also the build."""
     log = log or Path(os.environ.get("SP2_STATE_DIR") or Path.home() / "sp2-state") / "deploy.log"
-    walls = [d["t1"] - d["t0"] for d in deploy_runs(log) if d.get("svc") == svc and d.get("end") == "live" and "building" not in d["phases"] and "t1" in d][
-        -SAMPLES:
-    ]
+    walls = [
+        d["t1"] - d["t0"]
+        for d in deploy_runs(log)
+        if d.get("svc") == svc and d.get("end") == "live" and "building" not in d["phases"] and "t1" in d
+    ][-SAMPLES:]
     out = (
-        [f"deploy[{svc}] est. ~{fmt(statistics.median(walls))} (p90 {fmt(p90(walls))}, {len(walls)} deploys on {hist.machine()})"]
+        [
+            f"deploy[{svc}] est. ~{fmt(statistics.median(walls))} (p90 {fmt(p90(walls))}, {len(walls)} deploys on {hist.machine()})"
+        ]
         if walls
         else [f"deploy[{svc}] no history on {hist.machine()} yet; this deploy sets it"]
     )

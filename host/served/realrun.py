@@ -92,34 +92,54 @@ class RealRunner:
         """sensor: the camera on the tick (host/served/realsensor.py RealSensor; None: no camera), its frames in before each tick."""
         self.host, self.machine, self.clock, self.rate, self.log = host, machine, clock, rate, log
         self.sensor = sensor
-        self.doubt: Callable[[], None] = lambda: None  # raises GuardTrip when a leg's turn went unknown under drive (host/safety/lastpose.py)
+        self.doubt: Callable[[], None] = lambda: (
+            None
+        )  # raises GuardTrip when a leg's turn went unknown under drive (host/safety/lastpose.py)
         self.sensor_fault: str | None = None  # the camera's first fault: kept; the host holds at once (_look)
         self.lock = threading.RLock()
         self.next = clock.now()  # link s of the next tick
         self.ticks = self.overruns = self.skipped = 0
-        self.late_by: dict[str, int] = dict.fromkeys(LATE_BY, 0)  # the overruns, by what held the tick before (`late_cause`)
+        self.late_by: dict[str, int] = dict.fromkeys(
+            LATE_BY, 0
+        )  # the overruns, by what held the tick before (`late_cause`)
         self.late = np.zeros(KEEP)
         self.idle = False  # the last tick found the machine resting (`resting`): the next one is IDLE_PERIOD away
         self.wake = threading.Event()  # set by the link as an Enable goes out: the idle wait ends there
-        self.period = LoopStats(rate)  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
+        self.period = LoopStats(
+            rate
+        )  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
         self.failed: str | None = None
         self.tripped: str | None = None  # the last guard trip's why (`_trip`): kept until the drives are on again
         self.trips = 0  # guard trips in this runner's life
         self.trips_held = 0  # of which the session's watchdog has held on (host/served/realhold.py _new_trip)
-        self._halt = False  # a trip's stop is sent and the G474 still says `on`: nothing is sent until it says otherwise
-        self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
+        self._halt = (
+            False  # a trip's stop is sent and the G474 still says `on`: nothing is sent until it says otherwise
+        )
+        self._sent: np.ndarray | None = (
+            None  # the last angles sent while the drives were on (the jump guard's reference)
+        )
         self._sent_t = 0.0  # and the link time they were sent at
         self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
-        self._trim_deg: np.ndarray | None = None  # the host's trim at the last tick (deg): its step goes into `cmd_step`
+        self._trim_deg: np.ndarray | None = (
+            None  # the host's trim at the last tick (deg): its step goes into `cmd_step`
+        )
         self._switches = 0  # the host's source switches (host/session/switch.py) already logged
         self.roles_of: object | None = None  # the host the two protocol checks below were made on (attach replaces it)
         self._is_switch = self._is_step = False
-        self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
-        self.sent_log: SentLog | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
+        self.accel = (
+            AccelGuard()
+        )  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
+        self.sent_log: SentLog | None = (
+            None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
+        )
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
-        self.stalls = StallWatch(self._stalled, snapshot=Snapshot(self._stalled).take)  # run gaps (#342) and silences (#945): who held it, or was it run
-        self.beat_at: float | None = None  # perf_counter of the tick thread's last turn (the stall watch's, as link.beat_at)
+        self.stalls = StallWatch(
+            self._stalled, snapshot=Snapshot(self._stalled).take
+        )  # run gaps (#342) and silences (#945): who held it, or was it run
+        self.beat_at: float | None = (
+            None  # perf_counter of the tick thread's last turn (the stall watch's, as link.beat_at)
+        )
 
     def attach(self, host) -> None:
         """The one tick's host from now on (the platform's Host, or a rig's own host object with the same `tick(t, status)`, `frame`, `mode`
@@ -158,7 +178,10 @@ class RealRunner:
 
     def _stalled(self, **fields) -> None:
         if self.log is not None:
-            self.log.add("stall_context" if "context" in fields else "thread_stall" if "thread" in fields else "process_stall", **fields)
+            self.log.add(
+                "stall_context" if "context" in fields else "thread_stall" if "thread" in fields else "process_stall",
+                **fields,
+            )
 
     @staticmethod
     def late_cause(waited: float, worked: float, period: float) -> str:
@@ -212,16 +235,22 @@ class RealRunner:
                 break
             self.beat_at = time.perf_counter()
             now = self.clock.now()
-            full = step == period  # (not a resting interval, nor one a wake cut: the period statistics and overruns are of the full rate)
+            full = (
+                step == period
+            )  # (not a resting interval, nor one a wake cut: the period statistics and overruns are of the full rate)
             if prev is not None and full:
                 self.period.observe(now - prev)
             prev = now
-            if (why := self.machine.reader_failed) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
+            if (
+                why := self.machine.reader_failed
+            ) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
                 raise RuntimeError(why)
             with self.lock:
                 got = self.clock.now()  # the tick's time is this one, taken with the lock: the status is read after it, so no STATUS is newer than the
                 try:  # tick that handles it (`now` above is the schedule's and the period's; a tick that waited for the lock stamped its STATUS early
-                    self.tick(got)  # by the wait, which pulled the clock fit's uplink minimum that far below the truth for minutes: #782)
+                    self.tick(
+                        got
+                    )  # by the wait, which pulled the clock fit's uplink minimum that far below the truth for minutes: #782)
                 except GuardTrip as e:
                     self._trip(e)
             done = self.clock.now()
@@ -242,7 +271,9 @@ class RealRunner:
         except LinkError:
             self.skipped += 1
             return
-        heap.powered(st.state in ("enabling", "on") or self._said(st) in ("enabling", "on"))  # (either word: a stale link reads `fault` while they follow)
+        heap.powered(
+            st.state in ("enabling", "on") or self._said(st) in ("enabling", "on")
+        )  # (either word: a stale link reads `fault` while they follow)
         self._pace(self.resting(st))
         if (sensor := self.sensor) is not None:
             poll_sensor(self, sensor)
@@ -250,12 +281,16 @@ class RealRunner:
         q = self.host.tick(t, st)
         if self._halting(st):
             return
-        if st.state == "on":  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
+        if (
+            st.state == "on"
+        ):  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
             if self._sent is None:  # on again (after a trip: its fault is cleared by this Enable)
                 self.tripped = None
             ref, what = (self._sent, "the last tick's") if self._sent is not None else (st.q, "the drives' read")
             gap = np.abs(np.asarray(q, float) - ref).max()
-            ticks = min(max(1.0, (t - self._sent_t) * self.rate), FW_HOLD * self.rate) if self._sent is not None else 1.0
+            ticks = (
+                min(max(1.0, (t - self._sent_t) * self.rate), FW_HOLD * self.rate) if self._sent is not None else 1.0
+            )
             if not gap <= (
                 JUMP * ticks if self._sent is not None else ENABLE_GAP
             ):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
@@ -265,12 +300,16 @@ class RealRunner:
                     f"source: {self.host.path if isinstance(self.host, StepSource) else None})"
                 )
             self._sent, self._sent_t = np.asarray(q, float).copy(), t
-            if (n := self.host.rebased) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
+            if (
+                n := self.host.rebased
+            ) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
                 self._rebased = n  # reads, a step the jump check above bounds; the guard's velocity reference starts again from them
                 self.accel.reset()
             self.note_switch()
             try:
-                self.accel.push(t, q)  # raises past the cap: a trip (`_trip`: the drives told to stop), not a smoothed angle
+                self.accel.push(
+                    t, q
+                )  # raises past the cap: a trip (`_trip`: the drives told to stop), not a smoothed angle
             finally:
                 self.note_step(t, q)
         elif self._said(st) != "on":  # the G474 says its drives do not follow: the next Enable starts over
@@ -300,7 +339,11 @@ class RealRunner:
         Protocol inspects every member each call (µs, twice a tick); a host's attributes are set in its __init__, so the answer does not change."""
         host = self.host
         if host is not self.roles_of:
-            self.roles_of, self._is_switch, self._is_step = host, isinstance(host, SwitchSource), isinstance(host, StepSource)
+            self.roles_of, self._is_switch, self._is_step = (
+                host,
+                isinstance(host, SwitchSource),
+                isinstance(host, StepSource),
+            )
         return self._is_switch, self._is_step
 
     def note_switch(self) -> None:

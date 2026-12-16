@@ -19,7 +19,11 @@ def platform_live(mode=None):
 
 
 def crank_live(calls):
-    crank = SimpleNamespace(lock=threading.Lock(), note=None, script_stop_state=lambda why: (calls.append(("script_stop", why)) or True, lambda: None))
+    crank = SimpleNamespace(
+        lock=threading.Lock(),
+        note=None,
+        script_stop_state=lambda why: (calls.append(("script_stop", why)) or True, lambda: None),
+    )
     crank.settle_trim = lambda: False  # (the Engine's Stop writer: no trim ramp in these stubs)
     crank.settle_refusal = lambda: None  # (a zero not saved: never in these stubs)
     return live_stub(
@@ -40,14 +44,18 @@ def test_a_crank_script_goes_to_the_engine_and_is_filed_there(monkeypatch):
 
 
 def test_a_crank_script_refuses_a_record_before_anything_runs(monkeypatch):
-    monkeypatch.setattr(scriptverb.rigverbs, "script", lambda eng, msg, epoch=None: pytest.fail("the engine must not be told"))
+    monkeypatch.setattr(
+        scriptverb.rigverbs, "script", lambda eng, msg, epoch=None: pytest.fail("the engine must not be told")
+    )
     with pytest.raises(ValueError, match="record is the platform's"):
         scriptverb.script(crank_live([]), 1, {"type": "script", "name": "arrive", "record": "x"})
 
 
 def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(monkeypatch):
     seen = []
-    monkeypatch.setattr(realcmd.realscripts, "start", lambda live, page, loaded, rec: seen.append((page, loaded.name, rec and rec.name)))
+    monkeypatch.setattr(
+        realcmd.realscripts, "start", lambda live, page, loaded, rec: seen.append((page, loaded.name, rec and rec.name))
+    )
     monkeypatch.setattr(realcmd.realmodes, "refuse_second_tap", lambda live, rec: None)
     live = platform_live()
     live.spec = "emu"
@@ -55,11 +63,15 @@ def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(
     realcmd.script(live, 3, cmd)
     assert seen == [(3, cmd["routine"], "r1")]
     with pytest.raises(ValueError, match=r"saved routine.*`run --routine sway`"):
-        realcmd.script(live, 3, {"type": "script", "name": "sway"})  # (a name that is not a routine is not a platform script)
+        realcmd.script(
+            live, 3, {"type": "script", "name": "sway"}
+        )  # (a name that is not a routine is not a platform script)
     with pytest.raises(ValueError, match="saved routine"):
         realcmd.script(live, 3, {"type": "script"})  # (neither a name nor a routine)
     seen.clear()
-    bare = {k: v for k, v in routine_cmd(record="r2").items() if k != "name"}  # `run --routine NAME`: the routine says what runs
+    bare = {
+        k: v for k, v in routine_cmd(record="r2").items() if k != "name"
+    }  # `run --routine NAME`: the routine says what runs
     realcmd.script(live, 3, bare)
     assert seen == [(3, bare["routine"], "r2")]
     # a session recording is on: its tape holds an unnamed run (one bundle, no second tap); `record` still asks for a bundle of its own

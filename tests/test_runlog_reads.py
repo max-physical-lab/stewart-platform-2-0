@@ -30,14 +30,18 @@ def run_of(follow_rad: float = 0.0):
 def test_a_reads_age_is_the_time_since_it_was_taken():
     age = run_of().read_ages()
     assert age[0, 0] == pytest.approx(0.0, abs=1e-9)
-    assert age[EVERY - 1, 3] == pytest.approx((EVERY - 1) * DT)  # the tick before the next read: nearly a whole interval old
+    assert age[EVERY - 1, 3] == pytest.approx(
+        (EVERY - 1) * DT
+    )  # the tick before the next read: nearly a whole interval old
     assert age[EVERY, 3] == pytest.approx(0.0, abs=1e-9)
     assert np.array_equal(run_of().read_ages(np.array([EVERY - 1]))[0], age[EVERY - 1])
 
 
 def test_a_read_that_is_late_is_the_lag_not_the_following():
     lag, follow = run_of().read_cranks(np.arange(N))
-    k = EVERY - 1  # the command moved 1 rad/s for (EVERY - 1) ticks while the read aged; the read is the command of its own tick
+    k = (
+        EVERY - 1
+    )  # the command moved 1 rad/s for (EVERY - 1) ticks while the read aged; the read is the command of its own tick
     assert np.degrees((EVERY - 1) * DT) == pytest.approx(lag[k, 0])
     assert follow.max() == pytest.approx(0.0, abs=1e-9)
 
@@ -50,10 +54,17 @@ def test_a_drive_that_stood_off_its_command_is_the_following():
 
 def test_a_drive_not_read_yet_has_no_age():
     run = run_of()
-    late = (np.maximum((np.arange(N) // EVERY) * EVERY, 10) * DT + 7.0)[:, None] * np.ones(6)  # (the first read is taken at tick 10)
+    late = (np.maximum((np.arange(N) // EVERY) * EVERY, 10) * DT + 7.0)[:, None] * np.ones(
+        6
+    )  # (the first read is taken at tick 10)
     run = replace(run, stamp=np.where(np.arange(N)[:, None] < 10, np.nan, late))
     lag, follow = run.read_cranks(np.arange(N))
-    assert np.isnan(run.read_ages()[:10]).all() and np.isnan(lag[:10]).all() and np.isnan(follow[:10]).all() and np.isfinite(follow[10:]).all()
+    assert (
+        np.isnan(run.read_ages()[:10]).all()
+        and np.isnan(lag[:10]).all()
+        and np.isnan(follow[:10]).all()
+        and np.isfinite(follow[10:]).all()
+    )
 
 
 def test_the_score_reads_the_ages_against_the_limit():
@@ -62,7 +73,11 @@ def test_the_score_reads_the_ages_against_the_limit():
     age = np.where(t < 1, 0.01, 0.3)
     sc = tracking.score(t, pose, sp, age=age, fresh_s=0.1, lag_deg=age * 100, follow_deg=np.full(len(t), 0.5))
     assert sc["read"]["limit_ms"] == 100.0 and sc["read"]["stale_share"] == 0.5
-    assert sc["read"]["age_ms"]["max"] == 300.0 and sc["read"]["lag_deg"]["max"] == 30.0 and sc["read"]["follow_deg"] == {"max": 0.5, "rms": 0.5}
+    assert (
+        sc["read"]["age_ms"]["max"] == 300.0
+        and sc["read"]["lag_deg"]["max"] == 30.0
+        and sc["read"]["follow_deg"] == {"max": 0.5, "rms": 0.5}
+    )
     assert "read" not in tracking.score(t, pose, sp)  # (no ages given: no field)
     bare = tracking.score(t, pose, sp, age=age, fresh_s=0.1)["read"]
     assert set(bare) == {"limit_ms", "age_ms", "stale_share"}
@@ -75,7 +90,10 @@ def test_one_stale_sample_in_a_long_window_is_not_rounded_away():
     age[n // 2] = 0.3
     still = np.zeros((n, 6))
     assert tracking.score(np.arange(n) / 200, still, still, age=age, fresh_s=0.1)["read"]["stale_share"] == 1e-4
-    assert tracking.score(np.arange(n) / 200, still, still, age=np.full(n, 0.01), fresh_s=0.1)["read"]["stale_share"] == 0.0
+    assert (
+        tracking.score(np.arange(n) / 200, still, still, age=np.full(n, 0.01), fresh_s=0.1)["read"]["stale_share"]
+        == 0.0
+    )
 
 
 def test_a_spike_is_a_late_read_when_the_command_moved_more_than_the_read_stood_off():
@@ -90,7 +108,9 @@ def test_a_spike_is_a_late_read_when_the_command_moved_more_than_the_read_stood_
         "meta": {},
     }
     (late,) = score_tapes.spikes(doc, run, n=1)
-    assert (late["cause"], late["leg"], late["mm"]) == ("late read", 1, 9.0) and late["follow_deg"] == pytest.approx(0.0, abs=0.1)
+    assert (late["cause"], late["leg"], late["mm"]) == ("late read", 1, 9.0) and late["follow_deg"] == pytest.approx(
+        0.0, abs=0.1
+    )
     off = run_of(follow_rad=0.5)  # the same tick, but the drives stood 0.5 rad off their commands: not followed
     (lost,) = score_tapes.spikes(doc, off, n=1)
     assert lost["cause"] == "not followed"
@@ -104,7 +124,11 @@ def test_a_tape_that_cannot_be_read_is_a_row_that_says_so(tmp_path, monkeypatch)
     from host.served import tape_export
 
     path = tmp_path / "legs.tape.jsonl.gz"
-    lines = [{"kind": "header", "name": "legs", "machine": "real", "run_kind": "legs-run"}, {"kind": "tick", "t": 0.0}, {"kind": "end"}]
+    lines = [
+        {"kind": "header", "name": "legs", "machine": "real", "run_kind": "legs-run"},
+        {"kind": "tick", "t": 0.0},
+        {"kind": "end"},
+    ]
     path.write_bytes(gzip.compress("\n".join(json.dumps(x) for x in lines).encode()))
     doc = tmp_path / "doc.json"
     doc.write_text("{}")

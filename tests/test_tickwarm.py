@@ -41,7 +41,9 @@ def test_a_balance_trial_loads_nothing_once_it_is_commanded(tmp_path, monkeypatc
             await until(lambda: hub.lease.holder == me)
             await enable_on(a, live, 60)
             await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
-            await a.send_str(json.dumps({"type": "sim", "action": "drop", "xy": [20, -10], "height": 0, "v": [0, 0]}))  # a ball, or no frame is looked at
+            await a.send_str(
+                json.dumps({"type": "sim", "action": "drop", "xy": [20, -10], "height": 0, "v": [0, 0]})
+            )  # a ball, or no frame is looked at
             loaded, commanded[0] = set(sys.modules), True
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             t = await next_msg(a, "trial", timeout=120)

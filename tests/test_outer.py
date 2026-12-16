@@ -66,10 +66,14 @@ def test_the_closest_point_on_triangles_is_exact():
     u[u.sum(-1) > 1] = 1 - u[u.sum(-1) > 1]
     a, b, c = (tri[:, k][:, None] for k in range(3))
     sample = (a + u[..., :1] * (b - a) + u[..., 1:] * (c - a)).reshape(-1, 3)
-    sample = np.vstack([sample, *(tri[:, k] + s * (tri[:, (k + 1) % 3] - tri[:, k]) for k in range(3) for s in np.linspace(0, 1, 200))])
+    sample = np.vstack(
+        [sample, *(tri[:, k] + s * (tri[:, (k + 1) % 3] - tri[:, k]) for k in range(3) for s in np.linspace(0, 1, 200))]
+    )
     brute = np.sqrt(((p[:, None] - sample[None]) ** 2).sum(-1).min(axis=1))
     exact = np.linalg.norm(closest(p, tri) - p, axis=1)
-    assert (exact <= brute + 1e-9).all() and (brute - exact).max() < 0.2  # never farther than a sample; samples ~0.1 apart
+    assert (exact <= brute + 1e-9).all() and (
+        brute - exact
+    ).max() < 0.2  # never farther than a sample; samples ~0.1 apart
     assert np.isclose(np.linalg.norm(closest(np.array([[0.5, 5.0, 0.0]]), tri[:1]) - [0.5, 5.0, 0.0]), 5.0)
 
 

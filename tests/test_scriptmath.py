@@ -22,7 +22,9 @@ def test_a_stretched_script_is_the_same_path_in_more_time():
     k = scriptmath.stretched(s, 2.5)
     assert k.duration == pytest.approx(20) and np.allclose(k.trajectory(5.0), s.trajectory(2.0))
     assert scriptmath.stretched(s, 1.0) is s
-    lin = scriptmath.crank_motion(wave.wave([0, 0, 1, 0, 0, 0], 1, 4, ramp=1), np.zeros(6), 200, lambda p: np.radians(p[2]) * np.ones(6))[0]
+    lin = scriptmath.crank_motion(
+        wave.wave([0, 0, 1, 0, 0, 0], 1, 4, ramp=1), np.zeros(6), 200, lambda p: np.radians(p[2]) * np.ones(6)
+    )[0]
     assert 0 < lin < 2 * np.pi * 1 * 1.05  # a 1 Hz, 1° sine: at most 2π deg/s
 
 
@@ -38,7 +40,9 @@ def test_a_stretched_script_keeps_its_push_in_the_same_window_scaled_by_k():
 def test_the_speed_rule_slows_a_fast_script_to_the_ceiling():
     fast = wave.wave([0, 0, 15, 8, 0, 0], 16, 3, 1, 0, 1)
     got = scriptmath.speed(fast, HOME, 200, None)
-    assert got["peak"] > got["cap"] > 0 and got["k"] >= got["peak"] / got["cap"] * (1 - 1e-12)  # (more where acceleration binds)
+    assert got["peak"] > got["cap"] > 0 and got["k"] >= got["peak"] / got["cap"] * (
+        1 - 1e-12
+    )  # (more where acceleration binds)
     slow = scriptmath.speed(scriptmath.stretched(fast, got["k"]), HOME, 200, None)
     assert slow["peak"] <= got["cap"] * 1.02 and slow["k"] == pytest.approx(1.0, abs=0.02)
 
@@ -48,7 +52,9 @@ def test_a_negative_or_non_finite_vmax_is_refused_not_certified_with_no_limit():
     for bad in (-10, -1e-9, float("nan"), float("inf")):
         with pytest.raises(ValueError):
             scriptmath.speed(fast, HOME, 200, bad)
-    assert scriptmath.speed(fast, HOME, 200, 0.0)["cap"] == scriptmath.speed(fast, HOME, 200, None)["cap"]  # 0: the host's ceiling
+    assert (
+        scriptmath.speed(fast, HOME, 200, 0.0)["cap"] == scriptmath.speed(fast, HOME, 200, None)["cap"]
+    )  # 0: the host's ceiling
 
 
 def test_a_nan_pose_is_refused_as_out_of_reach_not_slowed_by_one():
@@ -81,7 +87,9 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
 
     fast = wave.wave([0, 0, 15, 8, 0, 0], 4, 3, 1, 0, 1)
     got = scriptmath.speed(fast, HOME, HOST_HZ, None)
-    assert got["accel"] > accel.A_PLAN and got["k"] == pytest.approx(np.sqrt(got["accel"] / accel.A_PLAN))  # acceleration binds
+    assert got["accel"] > accel.A_PLAN and got["k"] == pytest.approx(
+        np.sqrt(got["accel"] / accel.A_PLAN)
+    )  # acceleration binds
     slow, crank_q = scriptmath.stretched(fast, got["k"]), Dynamics(rig_of()).crank_q
     for phase in (0.0, 0.37, 0.81):  # where the ticks fall on the script's clock
         g, t = accel.AccelGuard(), 0.0

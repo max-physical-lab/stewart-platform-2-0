@@ -38,7 +38,9 @@ FW_SILENCE_S = const(
     "USB_QUIET"
 )  # s: past this much host silence the firmware reports host_quiet and holds (fw_cfg.h FW_USB_QUIET; it holds at the measured pose for as long as the silence lasts, #945, #953)
 WORST_LOOP_GAP_S = 0.0748  # the worst loop gap of the Master's window (11:26–11:30): the faulted run, 74.8 ms; re-derive when a worse gap is seen
-REAL_WRITE_TIMEOUT = math.floor((FW_SILENCE_S - WORST_LOOP_GAP_S) / 2 * 100) / 100  # 0.08 s: half the rest of the budget, down to 10 ms (the half is a
+REAL_WRITE_TIMEOUT = (
+    math.floor((FW_SILENCE_S - WORST_LOOP_GAP_S) / 2 * 100) / 100
+)  # 0.08 s: half the rest of the budget, down to 10 ms (the half is a
 # safety factor, not derived: no stall-derived margin is computed yet)
 WRITE_STALL_S = WRITE_TIMEOUT  # a write slower than this is counted (write_stall_n, write_stall_max_ms in the link's status and log), not a fault
 GATHER_S = 0.0005  # s a read that ends mid-frame waits for the rest of the frame (#634). USB CDC hands over 64 bytes at a time, ~0.12 ms apart (felix raw
@@ -157,7 +159,9 @@ class Clock:
         if not scale > 0:
             raise ValueError(f"clock scale {scale}: need > 0")
         self.path, self.k, self._mono = path, float(scale), mono
-        self._lock = threading.Lock()  # this process's writers (set_scale, a rebase); each record still has one writer across processes
+        self._lock = (
+            threading.Lock()
+        )  # this process's writers (set_scale, a rebase); each record still has one writer across processes
         self.recs = Records(path, _N)
         self.owner = self.recs.owner
         self._last = -math.inf  # the last link time this process returned: now() never goes back
@@ -214,16 +218,24 @@ class Clock:
         """Link seconds since the clock was made, held while the emulator's world is behind (see the class docstring)."""
         with self._lock:  # (a rebase in another thread of this process must not interleave)
             m = self._mono()
-            (link0, wall0, scale), progress = self._both()  # (one lock for both records: the tick reads the clock several times)
+            (link0, wall0, scale), progress = (
+                self._both()
+            )  # (one lock for both records: the tick reads the clock several times)
             lin = link0 + (m - wall0) * scale
             cap = _cap_of(progress, m)
             t = lin if cap is None else min(lin, cap)
             holding = _pinned(lin, cap)
-            if self.owner and cap is None and self._held:  # released: the segment restarts at the held time, so the release does not jump
+            if (
+                self.owner and cap is None and self._held
+            ):  # released: the segment restarts at the held time, so the release does not jump
                 t = self._last
-                holding = not self.recs.write(0, (t, m, scale))  # (a restart the lock kept out is retried on the next call)
+                holding = not self.recs.write(
+                    0, (t, m, scale)
+                )  # (a restart the lock kept out is retried on the next call)
             elif self.owner and cap is not None and lin - t > REBASE_LAG:
-                self.recs.write(0, (t, m, scale))  # the hub: the cap held the time, so the segment restarts at it (a stall's time is not repaid)
+                self.recs.write(
+                    0, (t, m, scale)
+                )  # the hub: the cap held the time, so the segment restarts at it (a stall's time is not repaid)
             t = max(t, self._last)
             self._held = holding
             self._last = t
@@ -299,7 +311,9 @@ class Clock:
         with self._lock:
             m = self._mono()
             if not self.recs.write(0, (self._capped(m), m, scale)):
-                raise OSError("clock: the segment stayed locked past its wait (a stopped process holds it): the scale is not set")
+                raise OSError(
+                    "clock: the segment stayed locked past its wait (a stopped process holds it): the scale is not set"
+                )
 
     def rate(self, k: float) -> None:
         """Run at `k` (> 0): from now, or from the resume while paused (sim.timescale)."""
@@ -357,12 +371,16 @@ def write_within(fd: int, data, budget: float, name: str) -> None:
         while view:
             _, ready, _ = select.select([], [fd], [], max(deadline - time.monotonic(), 0.0))
             if not ready:
-                raise LinkClosed(f"{name}: write stuck ({len(view)} of {len(data)} bytes not taken in {1e3 * budget:.0f} ms)")
+                raise LinkClosed(
+                    f"{name}: write stuck ({len(view)} of {len(data)} bytes not taken in {1e3 * budget:.0f} ms)"
+                )
             try:
                 view = view[os.write(fd, view) :]
             except BlockingIOError:
                 if time.monotonic() >= deadline:
-                    raise LinkClosed(f"{name}: write stuck ({len(view)} of {len(data)} bytes would block past {1e3 * budget:.0f} ms)") from None
+                    raise LinkClosed(
+                        f"{name}: write stuck ({len(view)} of {len(data)} bytes would block past {1e3 * budget:.0f} ms)"
+                    ) from None
     except LinkClosed:
         raise
     except (OSError, ValueError, TypeError) as e:  # (TypeError: a fd of None; ValueError: a negative one)
@@ -378,12 +396,19 @@ class SerialTransport:
 
         self._serial = serial
         try:
-            self.port = open_serial(device, baud, timeout=0)  # (pyserial's write is not used: write_within below keeps the budget)
+            self.port = open_serial(
+                device, baud, timeout=0
+            )  # (pyserial's write is not used: write_within below keeps the budget)
         except (OSError, serial.SerialException) as e:
             busy = "exclusively lock" in str(e) or e.errno in (errno.EBUSY, errno.EAGAIN)
             gone = e.errno in (errno.ENOENT, errno.ENXIO, errno.ENODEV)
             raise PortUnavailable(
-                f"{device}: " + (f"already open in another process ({e}; {owner.holder(device)}): only one host may drive the G474" if busy else str(e)),
+                f"{device}: "
+                + (
+                    f"already open in another process ({e}; {owner.holder(device)}): only one host may drive the G474"
+                    if busy
+                    else str(e)
+                ),
                 busy=busy,
                 gone=gone,
             ) from e
@@ -397,7 +422,13 @@ class SerialTransport:
         import serial
 
         tp = cls.__new__(cls)
-        tp._serial, tp.port, tp.device, tp._wrote, tp.write_timeout = serial, port, device, time.monotonic(), REAL_WRITE_TIMEOUT
+        tp._serial, tp.port, tp.device, tp._wrote, tp.write_timeout = (
+            serial,
+            port,
+            device,
+            time.monotonic(),
+            REAL_WRITE_TIMEOUT,
+        )
         return tp
 
     def read(self, timeout: float) -> bytes:
@@ -406,16 +437,27 @@ class SerialTransport:
             if not ready:
                 return b""
             data = self.port.read(self.port.in_waiting or 1)
-            if data and data[-1] and len(data) < FULL_READ:  # no 0x00 delimiter at the end: the frame's other packets are still coming
+            if (
+                data and data[-1] and len(data) < FULL_READ
+            ):  # no 0x00 delimiter at the end: the frame's other packets are still coming
                 time.sleep(GATHER_S)
                 data += self.port.read(self.port.in_waiting)
-        except (OSError, ValueError, TypeError, self._serial.SerialException) as e:  # (TypeError: select on a fileno() that is no int, #414)
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            self._serial.SerialException,
+        ) as e:  # (TypeError: select on a fileno() that is no int, #414)
             raise LinkClosed(f"{self.device}: {e}") from e
         if not data:  # readable, nothing there: the device went (a CDC port hangs up that way)
             raise LinkClosed(f"{self.device}: hung up")
         return data
 
-    def flush_input(self) -> None:  # throw away what the port received and the host has not read (the reader is behind: host/link/lagwatch.py)
+    def flush_input(
+        self,
+    ) -> (
+        None
+    ):  # throw away what the port received and the host has not read (the reader is behind: host/link/lagwatch.py)
         self.port.reset_input_buffer()
 
     def write(self, data: bytes) -> None:
@@ -428,10 +470,10 @@ class SerialTransport:
         try:
             write_within(fd, data, self.write_timeout, self.device)
         except LinkClosed as e:
-            t1 = (
-                time.monotonic()
-            )  # which side stalled: the host (a long gap since the last write ended: the thread was not running) or the device (the write itself waited)
-            raise LinkClosed(f"{e} (the write waited {1e3 * (t1 - t0):.1f} ms, {1e3 * (t0 - self._wrote):.1f} ms after the previous one ended)") from e
+            t1 = time.monotonic()  # which side stalled: the host (a long gap since the last write ended: the thread was not running) or the device (the write itself waited)
+            raise LinkClosed(
+                f"{e} (the write waited {1e3 * (t1 - t0):.1f} ms, {1e3 * (t0 - self._wrote):.1f} ms after the previous one ended)"
+            ) from e
         self._wrote = time.monotonic()
 
     def close(self) -> None:

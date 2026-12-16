@@ -22,7 +22,13 @@ def _by_name(p) -> dict:
     mujoco.mj_objectVelocity(p.m, rd, mujoco.mjtObj.mjOBJ_XBODY, p.m.body("plate").id, vp, 0)
     w_plate, v_plate = vp[:3], vp[3:] + np.cross(vp[:3], q - x)
     w_ball = rd.body("ball").xmat.reshape(3, 3) @ rd.qvel[j.dofadr[0] + 3 : j.dofadr[0] + 6]
-    return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate), "world": q / MM, "world_vel": v / MM}
+    return {
+        "pos": local,
+        "vel": R.T @ (v - v_plate) / MM,
+        "spin": R.T @ (w_ball - w_plate),
+        "world": q / MM,
+        "world_vel": v / MM,
+    }
 
 
 def test_ball_state_is_its_lookup_by_name():

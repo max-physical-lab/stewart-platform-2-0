@@ -47,7 +47,11 @@ def test_a_status_round_trips_with_its_nans_text_and_flags():
     g = got.status
     assert (g.state, g.drives, g.fault, g.clearable) == (st.state, st.drives, st.fault, True)
     assert np.isnan(g.t[2]) and np.isnan(g.q[2]) and np.allclose(g.t[[0, 1, 3]], st.t[[0, 1, 3]], atol=1e-6)
-    assert np.abs(g.q - st.q)[[0, 1, 3, 4, 5]].max() < 3e-8 and g.now == pytest.approx(st.now, abs=1e-6) and g.off == pytest.approx(-3.25)
+    assert (
+        np.abs(g.q - st.q)[[0, 1, 3, 4, 5]].max() < 3e-8
+        and g.now == pytest.approx(st.now, abs=1e-6)
+        and g.off == pytest.approx(-3.25)
+    )
     none = _roundtrip(wire.StatusMsg(1, _status(now=math.nan, off=math.nan, fault=None, clearable=False))).status
     assert math.isnan(none.now) and math.isnan(none.off) and none.fault is None and not none.clearable
 
@@ -72,10 +76,16 @@ def test_power_config_and_reply_round_trip():
     for action in wire.ACTIONS:
         cmd = wire.PowerCmd(7, action, 2 if action in wire.LEG_ACTIONS else None)
         assert _roundtrip(cmd) == cmd
-    cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40), (3000, 1000, 100, 2500, 1500, 3000))
-    assert _roundtrip(cfg) == cfg and cfg.crc == wire.config_crc(cfg.addr, cfg.sign, cfg.turns, cfg.current) != IDENTITY.config().crc
+    cfg = wire.ConfigCmd(
+        9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40), (3000, 1000, 100, 2500, 1500, 3000)
+    )
     assert (
-        wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns, (1000,) * 6).crc != wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns).crc
+        _roundtrip(cfg) == cfg
+        and cfg.crc == wire.config_crc(cfg.addr, cfg.sign, cfg.turns, cfg.current) != IDENTITY.config().crc
+    )
+    assert (
+        wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns, (1000,) * 6).crc
+        != wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns).crc
     )  # (the current is in the CRC: another current is another config)
     origin = wire.OriginCmd(5, (2, wire.NO_TURN, -7, 40, wire.NO_TURN, 0))
     assert _roundtrip(origin) == origin
@@ -88,12 +98,19 @@ def test_power_config_and_reply_round_trip():
 def test_config_q_ref_is_a_tail_the_legacy_frame_does_not_have():
     base = ((3, 1, 2, 4, 5, 6), (1,) * 6, (0, -1, -1, -1, 0, -1), (1000,) * 6)
     legacy = wire.ConfigCmd(9, *base)
-    assert legacy.q_ref is None and wire.ConfigCmd(9, *base, (None,) * 6) == legacy  # nothing named = the old frame, byte for byte
+    assert (
+        legacy.q_ref is None and wire.ConfigCmd(9, *base, (None,) * 6) == legacy
+    )  # nothing named = the old frame, byte for byte
     assert wire.encode(wire.ConfigCmd(9, *base, (None,) * 6)) == wire.encode(legacy)
     ref = wire.ConfigCmd(9, *base, (0.5, None, -0.25, None, 1.0, None))
     assert _roundtrip(ref) == ref and ref.crc == legacy.crc  # not part of the wiring's identity
     assert len(wire.encode(ref)) == len(wire.encode(legacy)) + 25 and _roundtrip(legacy).q_ref is None
-    for bad in ((math.nan,) + (None,) * 5, (math.inf,) + (None,) * 5, (wire.QREF_MAX * 1.01,) + (None,) * 5, (0.0,) * 5):
+    for bad in (
+        (math.nan,) + (None,) * 5,
+        (math.inf,) + (None,) * 5,
+        (wire.QREF_MAX * 1.01,) + (None,) * 5,
+        (0.0,) * 5,
+    ):
         with pytest.raises(wire.WireError):
             wire.encode(wire.ConfigCmd(9, *base, bad))
     head = struct.pack("<H6B6b6h6H", 9, *base[0], *base[1], *base[2], *base[3])
@@ -126,7 +143,9 @@ def test_cobs_round_trips_every_awkward_length_and_zeros():
         assert wire.cobs_decode(wire.cobs_encode(data)) == data
 
 
-def _old_cobs_encode(data: bytes) -> bytes:  # the pure-Python codec host/link/wireframe.py had until #494: the oracle, kept only here
+def _old_cobs_encode(
+    data: bytes,
+) -> bytes:  # the pure-Python codec host/link/wireframe.py had until #494: the oracle, kept only here
     out, block, start, full = bytearray(), bytearray(), 1, False
     for b in data:
         full = False
@@ -176,19 +195,31 @@ def test_the_c_cobs_is_bit_equal_to_the_pure_python_codec_it_replaced():
     rng = random.Random(494)
     for _ in range(4000):
         if rng.random() < 0.3:
-            runs = [bytes([rng.randrange(1, 256)]) * rng.choice([252, 253, 254, 255, 256, 507, 508, 509]) for _ in range(rng.randrange(1, 4))]
+            runs = [
+                bytes([rng.randrange(1, 256)]) * rng.choice([252, 253, 254, 255, 256, 507, 508, 509])
+                for _ in range(rng.randrange(1, 4))
+            ]
             data = b"\x00".join(runs) if rng.random() < 0.7 else b"".join(runs)
         else:
-            data = bytes(rng.choice([0, 0, 0, 1, 255, 254, 253]) if rng.random() < 0.5 else rng.randrange(256) for _ in range(rng.randrange(0, 700)))
+            data = bytes(
+                rng.choice([0, 0, 0, 1, 255, 254, 253]) if rng.random() < 0.5 else rng.randrange(256)
+                for _ in range(rng.randrange(0, 700))
+            )
         enc = _old_cobs_encode(data)
         assert wire.cobs_encode(data) == enc and wire.cobs_decode(enc) == _old_cobs_decode(enc) == data
-        raw = bytes(rng.randrange(256) if rng.random() < 0.7 else rng.choice([0, 1, 2, 254, 255]) for _ in range(rng.randrange(0, 40)))
+        raw = bytes(
+            rng.randrange(256) if rng.random() < 0.7 else rng.choice([0, 1, 2, 254, 255])
+            for _ in range(rng.randrange(0, 40))
+        )
         assert _outcome(wire.cobs_decode, raw) == _outcome(_old_cobs_decode, raw)
         assert _outcome(wire.cobs_decode, enc + b"\x01") == _outcome(_old_cobs_decode, enc + b"\x01")
 
 
 def test_a_stream_split_anywhere_gives_the_same_frames():
-    msgs = [wire.Target(i * 1.25e-3, np.full(6, 0.01 * i)) for i in range(20)] + [wire.StatusMsg(1, _status(), 5, 6), wire.PowerCmd(1, "stop")]
+    msgs = [wire.Target(i * 1.25e-3, np.full(6, 0.01 * i)) for i in range(20)] + [
+        wire.StatusMsg(1, _status(), 5, 6),
+        wire.PowerCmd(1, "stop"),
+    ]
     blob = b"".join(wire.encode(m) for m in msgs)
     whole = wire.Decoder().feed(blob)
     for cut in (1, 2, 3, 7, 50, len(blob) - 1):
@@ -222,6 +253,13 @@ def test_pure_noise_without_a_delimiter_is_dropped_not_buffered_forever():
 def test_the_codecs_names_are_the_firmwares():
     """The states, actions, resets and types are read from the headers (host/link/fwcfg.py enum); the drives' names are written in the
     wire's own order, so their set is pinned to fw_dv's."""
-    assert wire.STATES[:2] == ("booting", "off") and set(wire.ACTIONS) == {"enable", "release", "stop", "clear", "reboot", "inject"}
+    assert wire.STATES[:2] == ("booting", "off") and set(wire.ACTIONS) == {
+        "enable",
+        "release",
+        "stop",
+        "clear",
+        "reboot",
+        "inject",
+    }
     assert (wire.T_TARGET, wire.T_STATUS, wire.T_HEALTH) == (0x01, 0x81, 0x83) and wire.RESETS[3] == "watchdog"
     assert set(wire.DRIVES) == {n for n, _ in fwcfg.enum("fw_core.h", "DV_OFF", "DV_")}

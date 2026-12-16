@@ -22,7 +22,12 @@ def test_each_label_is_the_mode_name_capitalised():
 def test_groups_and_needs():
     assert {n for n, m in MODES.items() if m.group == "Auto"} == {n for n, m in MODES.items() if m.homing}
     assert all(m.summary for m in MODES.values()) and not any(m.needs for n, m in MODES.items() if not m.homing)
-    assert [m["name"] for m in hello_modes()] == list(MODES) and set(hello_modes()[0]) == {"name", "label", "group", "summary"}
+    assert [m["name"] for m in hello_modes()] == list(MODES) and set(hello_modes()[0]) == {
+        "name",
+        "label",
+        "group",
+        "summary",
+    }
 
 
 def test_a_spec_is_frozen_and_homing_is_off_by_default():
@@ -49,7 +54,8 @@ def test_the_readiness_codes_have_no_ext():
     from host.session.modegate import CODES
 
     assert (
-        {"rig", "power", "pose", "lease", "busy", "step", "camera", "ball", "tilt_cap", "planner", "stage_max", "lag"} <= set(CODES)
+        {"rig", "power", "pose", "lease", "busy", "step", "camera", "ball", "tilt_cap", "planner", "stage_max", "lag"}
+        <= set(CODES)
         and "ext" not in CODES
         and "signoff" not in CODES
     )

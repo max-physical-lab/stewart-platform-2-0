@@ -16,9 +16,7 @@ from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and it
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
-BALANCE_MIN_S = (
-    10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
-)
+BALANCE_MIN_S = 10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
 EMU_LATE_PCT = 0.2  # %: the emulator's (EMU_LATE_MAX x 100: the same test pins it)
 BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills it; must be >= S1_MIN_SECS, host/safety/ladder.py: tests/test_verbs.py pins it)
@@ -31,10 +29,14 @@ def _power(action: str, **kw) -> Verb:
 
 def _sim(action: str, **kw) -> Verb:
     kw.setdefault("args", args("params?:params"))  # the CLI's k=v (host/client/cli.py: msg.update)
-    kw.setdefault("open_args", True)  # the page's fields are the world's (host/world/disturb.py, host/world/pitch.py): passed as given
+    kw.setdefault(
+        "open_args", True
+    )  # the page's fields are the world's (host/world/disturb.py, host/world/pitch.py): passed as given
     kw.setdefault("cli", f"sim {action} [k=v …]")
     kw.setdefault("kinds", SIMULATED)
-    kw.setdefault("summary", SIM_HELP[action])  # what it takes and does (host/world/actions.py: the fields the hand accepts)
+    kw.setdefault(
+        "summary", SIM_HELP[action]
+    )  # what it takes and does (host/world/actions.py: the fields the hand accepts)
     return Verb("sim", action, route_by_action=True, **kw)
 
 
@@ -78,7 +80,11 @@ _ROWS: tuple[Verb, ...] = (
                 "why:str who?:str ttl_s?:num[1,1800] scope?:enum(host.contract.verbs:SCOPES)",
                 "take the bench for this connection's hold: others' commands are refused while it lives; scope motion: its own connections may send only the motion, observe and routine verbs",
             ),
-            ("renew", "ttl_s?:num[1,1800]", "carry the hold on (a holder that stops renewing loses it, and the drives are released)"),
+            (
+                "renew",
+                "ttl_s?:num[1,1800]",
+                "carry the hold on (a holder that stops renewing loses it, and the drives are released)",
+            ),
             ("release", "", "let the bench go: the drives are released"),
         )
     ),
@@ -112,7 +118,15 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); with the drives already off (after `park`, say) it is refused `not while off`: the machine is as released as it gets",
     ),
-    _power("stop", lease="free", urgent=True, stop_now=True, stop=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
+    _power(
+        "stop",
+        lease="free",
+        urgent=True,
+        stop_now=True,
+        stop=True,
+        paused_ok=True,
+        summary="brake and hold (every page's, never refused here)",
+    ),
     _power("clear", summary="clear stall trips"),
     Verb(  # an agent's way to rehearse the recovery (#953): no widget, the Power card does not draw it
         "power",
@@ -158,8 +172,12 @@ _ROWS: tuple[Verb, ...] = (
         power="on",
         args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str at?:xy ctl?:str"),
         client_opts=(
-            ClientOpt("disturb", "num", "timed balance trial: every S s push the ball off with `target`, then bring it back"),
-            ClientOpt("steps", "num", "timed balance trial: every S s send the ball to the next point and hold it there"),
+            ClientOpt(
+                "disturb", "num", "timed balance trial: every S s push the ball off with `target`, then bring it back"
+            ),
+            ClientOpt(
+                "steps", "num", "timed balance trial: every S s send the ball to the next point and hold it there"
+            ),
         ),
         widget="bar.modes",
         value_defaults=(("mode", "balance", "secs", BALANCE_TRIAL_S),),
@@ -244,7 +262,9 @@ _ROWS: tuple[Verb, ...] = (
         power="on",
         crank_power="on-or-stopped",
         rigs=BOTH,
-        args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str record?:slug routine?:slug"),
+        args=args(
+            "name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str record?:slug routine?:slug"
+        ),
         widget="script.run",
         cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME] [--cmd-sha1 H] [--replay-of H]",
         summary=f"run a script: the platform runs a saved routine as it was compiled (`run NAME`; a different amplitude is a different routine: `routines compile`, then `routines save NAME --compiled ID`; a routine starts from home: when the plate is elsewhere (a run ends at its last pose) `host.client run` first takes it there as `move --target home` does (`result.moved_home_first`: that move's outcome, T and pose; a move refused or short, or a Stop on the way, ends it with no run; the page's Run asks for Move home), and it must be compiled for this machine, else refused; nothing is planned at the press; always recorded, under `--record ID` or a stamped name (`runs get` takes that name, not the routine's); never slowed; its counts is no above {BALANCE_OVERRUN_PCT:g} % of the host's ticks late (emulator {EMU_LATE_PCT:g} %): a loaded computer, run it again), or on the crank-level rig arrive, roundtrip, or a sampled traj (a stopped machine is enabled first; refused while a run is under way)",
@@ -258,7 +278,15 @@ _ROWS: tuple[Verb, ...] = (
         cli="script pause",
         summary="pause the run (holds where it stands; the one script clock on both rigs)",
     ),
-    Verb("script", "resume", drives=True, power="on", rigs=BOTH, cli="script resume", summary="resume the run (the one script clock on both rigs)"),
+    Verb(
+        "script",
+        "resume",
+        drives=True,
+        power="on",
+        rigs=BOTH,
+        cli="script resume",
+        summary="resume the run (the one script clock on both rigs)",
+    ),
     Verb(
         "rec",
         "start",
@@ -302,7 +330,9 @@ _ROWS: tuple[Verb, ...] = (
     # ---- the simulated world ----
     # (on the emulated machine too: pause and timescale act on its shared link clock (host/emu/emutime.py); the hand's ball actions and the
     # disturbances and a throw's preview go to the emulator's world (host/emu/emuworld.py); reset and kind open a new emulator (host/emu/emureset.py))
-    _sim("pause", pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
+    _sim(
+        "pause", pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"
+    ),
     _sim("timescale", paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),
     _sim("preview", lease="free", paused_ok=True, widget="pitcher.preview"),
     *(_sim(a, widget=f"pitcher.{a}") for a in BALL_ACTIONS),
@@ -383,7 +413,15 @@ _ROWS: tuple[Verb, ...] = (
         cli="light set LEVEL",
         summary="the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send",
     ),
-    Verb("light", "get", rigs=BOTH, lease="free", widget="light.get", cli="light get", summary="the lamp's level as the G474 reports it"),
+    Verb(
+        "light",
+        "get",
+        rigs=BOTH,
+        lease="free",
+        widget="light.get",
+        cli="light get",
+        summary="the lamp's level as the G474 reports it",
+    ),
     # ---- a fault on the hub's TARGET stream, for the bench (host/link/targetgap.py TargetFault): what the G474 does on a bad link, the hub still running ----
     Verb(
         "link",
@@ -420,7 +458,14 @@ BENCH_ONLY = frozenset(
         *(v.name for v in CAL_ROWS if v.type == "calrun" and not v.stop),
     }
 )
-assert BENCH_ONLY <= {v.name for v in _ROWS}, sorted(BENCH_ONLY - {v.name for v in _ROWS})  # (a name that matches no row guards nothing)
+assert BENCH_ONLY <= {v.name for v in _ROWS}, sorted(
+    BENCH_ONLY - {v.name for v in _ROWS}
+)  # (a name that matches no row guards nothing)
 VERBS: tuple[Verb, ...] = tuple(
-    replace(v, needs_device=v.needs_device or v.type in NEEDS_DEVICE_TYPES, scope="bench" if v.name in BENCH_ONLY else v.scope) for v in _ROWS
+    replace(
+        v,
+        needs_device=v.needs_device or v.type in NEEDS_DEVICE_TYPES,
+        scope="bench" if v.name in BENCH_ONLY else v.scope,
+    )
+    for v in _ROWS
 )

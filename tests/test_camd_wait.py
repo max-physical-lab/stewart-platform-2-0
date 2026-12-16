@@ -35,7 +35,9 @@ def test_a_missing_camera_is_waited_for_and_found_later(caplog):
         assert "did not open" in _events(caplog, "camera_wait")[0].getMessage()
         assert len(_events(caplog, "camera_found")) == 1  # one line when it ended
     finally:
-        d.gen += 1  # a deliberate close, not a camera death: else its grab thread logs "fatal" into the next test (#1023)
+        d.gen += (
+            1  # a deliberate close, not a camera death: else its grab thread logs "fatal" into the next test (#1023)
+        )
         d.src.close()
 
 

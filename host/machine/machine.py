@@ -113,7 +113,11 @@ class MachineView(Protocol):
 
     def motor_supply(self) -> str | None: ...  # 'on' / 'off' as the board last said it; None: no switch
 
-    def host_silence(self) -> HostSilence | None: ...  # what the host's silence did, as the board last said it (host/machine/silence.py); None: no HEALTH tail
+    def host_silence(
+        self,
+    ) -> (
+        HostSilence | None
+    ): ...  # what the host's silence did, as the board last said it (host/machine/silence.py); None: no HEALTH tail
 
     @property
     def qok(self) -> int: ...  # STATUS.qok: bit i set = leg i's angle is valid
@@ -122,10 +126,16 @@ class MachineView(Protocol):
     def lost(self) -> str | None: ...  # why the link is down; None while it is up
 
     @property
-    def hold_enable(self) -> str | None: ...  # why Enable is held (the calibration journal, the whole-turn check); None when nothing holds it
+    def hold_enable(
+        self,
+    ) -> (
+        str | None
+    ): ...  # why Enable is held (the calibration journal, the whole-turn check); None when nothing holds it
 
     @property
-    def has_firmware(self) -> bool: ...  # True: a G474 answers (its health() frames are the machine's); the simulation has none
+    def has_firmware(
+        self,
+    ) -> bool: ...  # True: a G474 answers (its health() frames are the machine's); the simulation has none
 
     def health(self) -> list: ...  # [(host s, wire.HealthMsg)] the G474's diagnostic frames, oldest first
 

@@ -28,9 +28,26 @@ from host.tapes import tape as _tape
 from host.tapes.columns import DET, Floats, Frames, det_columns, det_row
 
 
-FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
-LEG_FIELDS = ("asks", "misses", "skips", "slips", "giveups")  # each leg's, six each; giveups: the reader gave up on a read (lifetime)
-BUS_FIELDS = ("tec0", "tec1", "rec0", "rec1")  # each CAN bus's FDCAN error counters (now, not lifetime: TEC 0-255, REC 0-127)
+FIELDS = (
+    "f5_deferred",
+    "f5_clipped",
+    "stray",
+    "bad_crc",
+    "tx_refused",
+)  # the core's lifetime counters, one each per frame
+LEG_FIELDS = (
+    "asks",
+    "misses",
+    "skips",
+    "slips",
+    "giveups",
+)  # each leg's, six each; giveups: the reader gave up on a read (lifetime)
+BUS_FIELDS = (
+    "tec0",
+    "tec1",
+    "rec0",
+    "rec1",
+)  # each CAN bus's FDCAN error counters (now, not lifetime: TEC 0-255, REC 0-127)
 
 
 @dataclass
@@ -48,13 +65,22 @@ class Health:
     def of(cls, frames: list) -> Health:
         t = np.array([x[0] for x in frames], float)  # (a G474 with no frame yet in the run: present, empty)
         core = {f: np.array([getattr(m, f) for _, m in frames], np.uint32) for f in FIELDS}
-        core |= {f"{k}{b}": np.array([getattr(m, k)[b] for _, m in frames], np.uint32) for k in ("tec", "rec") for b in range(2)}
+        core |= {
+            f"{k}{b}": np.array([getattr(m, k)[b] for _, m in frames], np.uint32)
+            for k in ("tec", "rec")
+            for b in range(2)
+        }
         leg = {f: np.array([getattr(m, f) for _, m in frames], np.uint32).reshape(len(frames), 6) for f in LEG_FIELDS}
         return cls(True, t, core, leg)
 
     @classmethod
     def absent(cls) -> Health:
-        return cls(False, np.zeros(0), {f: np.zeros(0, np.uint32) for f in FIELDS + BUS_FIELDS}, {f: np.zeros((0, 6), np.uint32) for f in LEG_FIELDS})
+        return cls(
+            False,
+            np.zeros(0),
+            {f: np.zeros(0, np.uint32) for f in FIELDS + BUS_FIELDS},
+            {f: np.zeros((0, 6), np.uint32) for f in LEG_FIELDS},
+        )
 
 
 @dataclass
@@ -62,25 +88,37 @@ class RunLog:
     tick_t: np.ndarray  # host s, per tick
     sent: np.ndarray  # (n, 6) crank rad sent
     setpoint: np.ndarray  # (n, 6) mm, deg: the host's pose setpoint
-    stamp: np.ndarray  # (n, 6) G474 s each drive's last read was taken: what identifies a read (it moves only on a new one)
-    theta: np.ndarray  # (n,) s: the clock fit's G474 time − host time at each tick (it moves every STATUS: not an identity)
+    stamp: (
+        np.ndarray
+    )  # (n, 6) G474 s each drive's last read was taken: what identifies a read (it moves only on a new one)
+    theta: (
+        np.ndarray
+    )  # (n,) s: the clock fit's G474 time − host time at each tick (it moves every STATUS: not an identity)
     read_q: np.ndarray  # (n, 6) crank rad read (as the encoders say: the host's trim not applied)
     frame_t: np.ndarray  # host s each camera frame arrived
-    frame_px: Sequence[np.ndarray | None]  # per frame, pixels (k, 2) or None (not seen): a list, or the Recorder's columns (host/tapes/columns.py)
+    frame_px: Sequence[
+        np.ndarray | None
+    ]  # per frame, pixels (k, 2) or None (not seen): a list, or the Recorder's columns (host/tapes/columns.py)
     health: Health  # the G474's HEALTH frames over the run (required: a run says what its machine reported, or that it has no firmware)
     frame_truth_t: np.ndarray = field(
         default_factory=lambda: np.zeros(0)
     )  # the exposure time (host s): the simulated camera's true one; REAL's, arrival − τ (meta.camera.tau_s)
     meta: dict = field(default_factory=dict)
     exact: bool = True  # False: a legacy file, which kept only `stamp − theta` (as `stamp`, theta 0): a read is a jump (rd.LEGACY_JUMP)
-    sent_log: SentLog | None = None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
-    trim: np.ndarray | None = None  # (6,) crank rad: the host's trim at the run's end (a tape's `end`; None: none kept). The host's angles are read_q + trim
+    sent_log: SentLog | None = (
+        None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
+    )
+    trim: np.ndarray | None = (
+        None  # (6,) crank rad: the host's trim at the run's end (a tape's `end`; None: none kept). The host's angles are read_q + trim
+    )
     frame_pose: Sequence[np.ndarray | None] = field(
         default_factory=list
     )  # per frame, the plate pose (6, mm and deg, the host's frame) it carries: REAL's, the camera's own measurement (camd's
     # pixels through the judge); SIM's, the twin's at the exposure (host/served/simcam.py). None: none for that frame; empty list: none kept (#423)
     frame_simulated: bool = False  # the frames are the simulated machine's (their pixels and pose are the twin's, not a camera's): the tape's `simulated`
-    frame_det: np.ndarray = field(default_factory=lambda: np.zeros((0, len(DET))))  # per frame, what the detector said (columns.DET), NaN: not
+    frame_det: np.ndarray = field(
+        default_factory=lambda: np.zeros((0, len(DET)))
+    )  # per frame, what the detector said (columns.DET), NaN: not
 
     def host_reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """`reads` in the host's frame (read_q + trim: what the hub drives, judges and shows; host/session/host.py tick). The trim is the run's
@@ -129,13 +167,20 @@ class RunLog:
     @classmethod
     def load(cls, path) -> RunLog:
         d = np.load(Path(path))
-        px = [None if np.isnan(p).all() else p for p in d["frame_px"]]  # (the board's ids stay put: NaN is an unseen corner)
+        px = [
+            None if np.isnan(p).all() else p for p in d["frame_px"]
+        ]  # (the board's ids stay put: NaN is an unseen corner)
         exact = "stamp" in d.files
         stamp, theta = (d["stamp"], d["theta"]) if exact else (d["read_t"], np.zeros(len(d["tick_t"])))
         # (a file from before the bus counters or the giveups has no h_tec0 / h_giveups: it says it has none, not zeros)
         ok = "h_present" in d.files and "h_tec0" in d.files and "h_giveups" in d.files
         health = (
-            Health(bool(d["h_present"]), d["h_t"], {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS})
+            Health(
+                bool(d["h_present"]),
+                d["h_t"],
+                {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS},
+                {f: d[f"h_{f}"] for f in LEG_FIELDS},
+            )
             if ok
             else Health.absent()
         )
@@ -161,7 +206,9 @@ class RunLog:
         return dataclasses.replace(
             self,
             frame_px=PackedList(self.frame_px) if isinstance(self.frame_px, list) else self.frame_px,
-            frame_pose=(PackedList(self.frame_pose) if isinstance(self.frame_pose, list) else self.frame_pose) if self.frame_pose else [],
+            frame_pose=(PackedList(self.frame_pose) if isinstance(self.frame_pose, list) else self.frame_pose)
+            if self.frame_pose
+            else [],
         )
 
     def unwire(self) -> RunLog:
@@ -214,7 +261,9 @@ class RunLog:
         aged (|sent now − sent when it was read|); `follow`, how far that read stood from the angle sent when it was taken (the read's age taken out:
         the drive's own following error, the servo's delay included). NaN before a drive's first read."""
         age = self.read_ages(ticks)
-        taken = np.searchsorted(self.tick_t, self.tick_t[ticks][:, None] - age, side="right") - 1  # the tick each newest read was taken at
+        taken = (
+            np.searchsorted(self.tick_t, self.tick_t[ticks][:, None] - age, side="right") - 1
+        )  # the tick each newest read was taken at
         taken = np.clip(taken, 0, None)
         legs = np.arange(self.sent.shape[1])
         then = self.sent[taken, legs]
@@ -297,9 +346,7 @@ class Recorder:
         self._t, self._theta = Floats(), Floats()  # per tick: host s, the clock fit's theta
         self._cols = {k: Floats() for k in ("sent", "setpoint", "stamp", "read_q")}  # per tick, six each (see run)
         self.frames = Frames()  # per camera frame: arrival, exposure, pixels, plate pose (host/tapes/columns.py)
-        self.ball_head = (
-            False  # the host's own frames carried a ball (not the board's corners) in this run: the ball head is on (host/served/realrecord.py cam_tap)
-        )
+        self.ball_head = False  # the host's own frames carried a ball (not the board's corners) in this run: the ball head is on (host/served/realrecord.py cam_tap)
 
     def ticks(self) -> int:
         return len(self._t.a)
@@ -326,7 +373,9 @@ class Recorder:
 
         def frame_(f):
             marks = f.marks if isinstance(f, MarkFrame) else None
-            if isinstance(f, MarkFrame) and f.ids is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (host/sense/marker.py)
+            if (
+                isinstance(f, MarkFrame) and f.ids is not None
+            ):  # the board: its seen corners at their ChArUco ids, NaN elsewhere (host/sense/marker.py)
                 px = None if marks is None else pad(f.ids, marks)
             else:
                 px = marks if marks is not None else (None if f.px is None else np.asarray(f.px)[None])
@@ -345,7 +394,11 @@ class Recorder:
 
     def run(self, **meta) -> RunLog:
         t = self._t.arr()
-        health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
+        health = (
+            Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]])
+            if self.machine.has_firmware
+            else Health.absent()
+        )
         px, pose = self.frames.view()
         return RunLog(
             t,
@@ -390,14 +443,18 @@ class _Columns:
 def _frame_fields(frame_events: list[dict]) -> dict:
     """The camera frames of a read tape as RunLog's fields: arrival, exposure, pixels, pose (none kept: an empty list), simulated."""
     truth = [e["t_exp"] for e in frame_events]
-    pose = [None if e.get("pose") is None else _nan(e["pose"]) for e in frame_events]  # (a tape from before #423 has none)
+    pose = [
+        None if e.get("pose") is None else _nan(e["pose"]) for e in frame_events
+    ]  # (a tape from before #423 has none)
     return {
         "frame_t": np.array([e["t_ready"] for e in frame_events], float),
         "frame_px": [None if e["px"] is None else _nan(e["px"]) for e in frame_events],
         "frame_truth_t": np.array(truth, float) if frame_events and all(t is not None for t in truth) else np.zeros(0),
         "frame_pose": pose if any(p is not None for p in pose) else [],
         "frame_simulated": bool(frame_events) and all(e.get("simulated") for e in frame_events),
-        "frame_det": np.array([det_row(e.get("d_px"), e.get("conf"), e) for e in frame_events], float).reshape(-1, len(DET)),
+        "frame_det": np.array([det_row(e.get("d_px"), e.get("conf"), e) for e in frame_events], float).reshape(
+            -1, len(DET)
+        ),
     }
 
 
@@ -408,7 +465,10 @@ def _num(c) -> float:
 def _nan(rows) -> np.ndarray:
     """A tape's rows of numbers (a null is NaN: the tape keeps what the run had) as an array."""
     return np.array(
-        [[np.nan if c is None else c for c in p] for p in rows] if rows and isinstance(rows[0], list) else [np.nan if c is None else c for c in rows], float
+        [[np.nan if c is None else c for c in p] for p in rows]
+        if rows and isinstance(rows[0], list)
+        else [np.nan if c is None else c for c in rows],
+        float,
     )
 
 

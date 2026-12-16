@@ -44,19 +44,36 @@ class DiagRefused(ValueError):
 
 class RealMachine:
     def __init__(
-        self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None, log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT
+        self,
+        connect: Callable[[], Transport],
+        calib: Calib,
+        clock: Clock | None = None,
+        log: EventLog | None = None,
+        link_timeout: float = LINK_TIMEOUT,
     ):
         self.link = LinkCore(connect, calib, clock, log, link_timeout)
         self.supervisor = Supervisor(self.link)
-        self.boot_ref: Callable[[Calib], tuple[float, ...] | None] | None = None  # the CONFIG's reference (#517): the keeper's (lastpose.py); None: home
+        self.boot_ref: Callable[[Calib], tuple[float, ...] | None] | None = (
+            None  # the CONFIG's reference (#517): the keeper's (lastpose.py); None: home
+        )
         self.link.boot_ref = lambda calib: self.boot_ref(calib) if self.boot_ref is not None else None
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
         self.silent_reboots = 0  # consecutive reboots the G474 did not answer (a leg whose drive has no power): the log says the 1st, 2nd, 4th ...
-        self.reader_failed: str | None = None  # the reader thread's death (host/base/threadguard.py): the host's tick ends the session on it
-        self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/calrun/rezero.py)
-        self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/calrun/zerocheck.py): Enable and driving are refused
-        self.zeros_injected: str | None = None  # a live test's doubt (calrun.zeros.inject, host/calrun/zerostate.py): refused as a real one, never in the store
-        self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/safety/lastpose.py: the whole-turn check)
+        self.reader_failed: str | None = (
+            None  # the reader thread's death (host/base/threadguard.py): the host's tick ends the session on it
+        )
+        self.hold_enable: str | None = (
+            None  # set when the calibration journal holds an operation whose outcome is unknown (host/calrun/rezero.py)
+        )
+        self.zeros_unverified: str | None = (
+            None  # set after a re-zero until a still checks it (host/calrun/zerocheck.py): Enable and driving are refused
+        )
+        self.zeros_injected: str | None = (
+            None  # a live test's doubt (calrun.zeros.inject, host/calrun/zerostate.py): refused as a real one, never in the store
+        )
+        self.enable_check: Callable[[], None] | None = (
+            None  # called at each Enable, before the hold (host/safety/lastpose.py: the whole-turn check)
+        )
 
     def adopt(self, calib: Calib) -> bool:
         """Take `calib` as this machine's calibration, if and only if the G474 reports its CRC (ORIGIN applied, the host died before the file
@@ -87,7 +104,9 @@ class RealMachine:
             link.log.add("open_failed", why=str(e))
             link.log.close()
             raise
-        self.thread = threading.Thread(target=guarded(self.supervisor.run, self._reader_died), name="real-link", daemon=True)
+        self.thread = threading.Thread(
+            target=guarded(self.supervisor.run, self._reader_died), name="real-link", daemon=True
+        )
         self.thread.start()
         return self
 
@@ -95,7 +114,9 @@ class RealMachine:
         """Stop the drives that are running (braked and holding: never released) and let the link go."""
         link = self.link
         msg = link.msg
-        if stop and link.tp is not None and (running(msg) or link.enable_seq is not None):  # (before `closing`: a loss that
+        if (
+            stop and link.tp is not None and (running(msg) or link.enable_seq is not None)
+        ):  # (before `closing`: a loss that
             try:  # the reader declares meanwhile skips its own stop once `closing` is set, and the pipe would be dropped unstopped)
                 link.write(wire.PowerCmd(link._next(), "stop"), resync=True)
                 link.clock.sleep(0.01)  # (the write is on the bus before the port closes)
@@ -194,21 +215,33 @@ class RealMachine:
         link = self.link
         q = np.asarray(q, float)
         msg = link.msg
-        if msg is not None and msg.qok != wire.QOK_ALL:  # a leg's position is unknown: nothing derived from the reads is a target
+        if (
+            msg is not None and msg.qok != wire.QOK_ALL
+        ):  # a leg's position is unknown: nothing derived from the reads is a target
             link._count("dropped_qok")
             return
         if q.shape != (wire.N,) or not np.isfinite(q).all() or np.abs(q).max() > Q_MAX:
-            link._count("bad_q")  # (the host follows the encoders while it is not driving, and a booting machine has none)
+            link._count(
+                "bad_q"
+            )  # (the host follows the encoders while it is not driving, and a booting machine has none)
             if msg is not None and msg.status.state == "on":
-                raise ValueError(f"crank angles {np.round(q, 3).tolist()} are not a pose (|q| > {Q_MAX} rad or not finite)")
+                raise ValueError(
+                    f"crank angles {np.round(q, 3).tolist()} are not a pose (|q| > {Q_MAX} rad or not finite)"
+                )
             return
         now = link.clock.now()
         if link.lost is not None or msg is None or not link.holds(msg.cfg) or now - link.rx > link.link_timeout:
-            link._count("dropped")  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
+            link._count(
+                "dropped"
+            )  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
             return
         try:
-            link.inject.write(wire.Target(now if t is None else t, q), now, msg.status.state == "on", link.write, link.target_sent)
-        except LinkBusy:  # not sent: the next tick sends the next target; a holder that overran its budget declares its own loss
+            link.inject.write(
+                wire.Target(now if t is None else t, q), now, msg.status.state == "on", link.write, link.target_sent
+            )
+        except (
+            LinkBusy
+        ):  # not sent: the next tick sends the next target; a holder that overran its budget declares its own loss
             link._count("dropped")
         except LinkClosed as e:
             self.supervisor.lose(f"write: {e}")
@@ -223,13 +256,16 @@ class RealMachine:
         # A STATUS older than link_timeout is not a fault here: the reader decides whether it is a loss once it has drained the pipe (host/link/linksup.py
         # watch); a host stalled by its own work finds a backlog, not silence (#417: a 49 ms stall cut a motion). Nothing is sent meanwhile (`send`): a hold.
         if lost is not None:
-            return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
+            return replace(
+                st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})"
+            )
         if not link.holds(msg.cfg) and not link.dark(msg):  # (a dark start says its own fault: motor power off)
             return replace(
                 st,
                 state="fault",
                 clearable=False,
-                fault=link.cfg_note or f"the G474 holds config {msg.cfg:#010x}, ours is {link.expect:#010x}: sending it again",
+                fault=link.cfg_note
+                or f"the G474 holds config {msg.cfg:#010x}, ours is {link.expect:#010x}: sending it again",
             )
         return st
 
@@ -252,13 +288,19 @@ class RealMachine:
         if action not in wire.ACTIONS:
             raise ValueError(f"power {action!r}: one of {', '.join(wire.ACTIONS)}")
         if (leg is not None) != (action in wire.LEG_ACTIONS) or (leg is not None and not 0 <= leg < wire.N):
-            raise ValueError(f"power {action}: " + ("needs a leg 0-5" if action in wire.LEG_ACTIONS else "takes no leg"))
+            raise ValueError(
+                f"power {action}: " + ("needs a leg 0-5" if action in wire.LEG_ACTIONS else "takes no leg")
+            )
         if action == "stop":
             return self._stop()
         if action == "enable":
-            check_enable(self)  # the Enable gate (host/machine/machine.py): the whole-turn check, then the hold; CMachine.power runs the same
+            check_enable(
+                self
+            )  # the Enable gate (host/machine/machine.py): the whole-turn check, then the hold; CMachine.power runs the same
         if action == "enable" and (why := zeros_refusal(self.zeros_unverified, self.zeros_injected)):
-            raise ValueError(f"enable: {why}")  # (a real doubt: the hub's own check clears it; an injected one: calrun.zeros.clear)
+            raise ValueError(
+                f"enable: {why}"
+            )  # (a real doubt: the hub's own check clears it; an injected one: calrun.zeros.clear)
         self._require_live(f"power {action}")
         msg = self.link.msg
         assert msg is not None
@@ -271,7 +313,9 @@ class RealMachine:
     def set_calib(self, new) -> None:
         """The calibration the host holds from now (a `calrun.current`: the file's new keys). Its CONFIG is expected from now on, and an off
         G474 holding another is sent ours at once (the supervision: cfg_sent in the past)."""
-        if tuple(new.turns) != tuple(self.link.calib.turns):  # a whole-turn change is a relabel: its ORIGIN is owed (linksup._relabel), a CONFIG
+        if tuple(new.turns) != tuple(
+            self.link.calib.turns
+        ):  # a whole-turn change is a relabel: its ORIGIN is owed (linksup._relabel), a CONFIG
             self.link.relabel = tuple(new.turns)  # keeps the angles of the legs that have them (fw_config.c, #524)
         self.link._expect_calib(new, cfg_sent=-1e9)
 
@@ -293,7 +337,9 @@ class RealMachine:
         ok = False
         try:
             link.write(wire.OriginCmd(seq, tuple(turns.get(i, wire.NO_TURN) for i in range(wire.N))))
-            link.log.add("origin", seq=seq, turns=dict(turns), cfg=link.expect, **(origin or {}))  # (origin: who asked, host/cal/calstore.py origin_of)
+            link.log.add(
+                "origin", seq=seq, turns=dict(turns), cfg=link.expect, **(origin or {})
+            )  # (origin: who asked, host/cal/calstore.py origin_of)
             rep = link._await_reply(seq)
             link.log.add("reply", action="origin", seq=seq, ok=rep.ok, text=rep.text)
             ok = rep.ok
@@ -332,7 +378,9 @@ class RealMachine:
         link._mark_waiting(seq)
         try:
             link.write(link.calib.config(seq, ref))
-            link.log.add("config", seq=seq, q_ref={str(i): round(float(x), 6) for i, x in q_ref.items()}, cfg=link.expect)
+            link.log.add(
+                "config", seq=seq, q_ref={str(i): round(float(x), 6) for i, x in q_ref.items()}, cfg=link.expect
+            )
             rep = link._await_reply(seq)
         except LinkBusy as e:  # not sent: refused, the link stays up
             link._unmark_waiting(seq)
@@ -354,26 +402,34 @@ class RealMachine:
         link = self.link
         msg, now = link.msg, link.clock.now()
         if link.lost is not None:
-            raise LinkError(f"{what}: the link is down ({link.lost}): not sent, and what the drives do cannot be confirmed until the host has reconnected")
+            raise LinkError(
+                f"{what}: the link is down ({link.lost}): not sent, and what the drives do cannot be confirmed until the host has reconnected"
+            )
         if link.deaf:
             raise LinkError(f"{what}: the G474 is not applying our TARGETs ({link.trouble or 'deaf'})")
         if msg is None or not link.holds(msg.cfg):
             raise LinkError(f"{what}: the G474 does not hold our config yet ({link.cfg_note or 'sending it'})")
         if now - link.rx > link.link_timeout:
-            raise LinkError(f"{what}: the G474's status is {(now - link.rx) * 1e3:.0f} ms old (> {link.link_timeout * 1e3:.0f} ms)")
+            raise LinkError(
+                f"{what}: the G474's status is {(now - link.rx) * 1e3:.0f} ms old (> {link.link_timeout * 1e3:.0f} ms)"
+            )
 
     def write_power(self, action: str, leg: int | None = None) -> None:
         link = self.link
         seq = link._next()
         link._mark_waiting(seq)
         if action == "enable":
-            link.set_enable_pending(seq)  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
+            link.set_enable_pending(
+                seq
+            )  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
         try:
             link.write(wire.PowerCmd(seq, action, leg), resync=action == "stop")
         except LinkBusy as e:  # not sent, and the pipe is not known to have failed
             link._unmark_waiting(seq)
             link.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
-            if action == "stop":  # a stop is never refused: the loss writes it again and lets the pipe go (no TARGETs: the G474 holds after 250 ms)
+            if (
+                action == "stop"
+            ):  # a stop is never refused: the loss writes it again and lets the pipe go (no TARGETs: the G474 holds after 250 ms)
                 self.supervisor.lose(f"power stop not sent: {e}", force_stop=True)
                 raise LinkError(f"link lost: power stop not sent ({e})") from e
             raise LinkError(f"power {action}: not sent ({e})") from e  # any other command: refused, the link stays up
@@ -388,13 +444,21 @@ class RealMachine:
         except LinkError as e:
             if link.lost is None:  # the link looks alive (STATUS flows) and the command was not answered
                 note = link.ack_note(seq)
-                if action != "reboot":  # (a reboot acts on one disabled leg, nothing drives: asked again, host/served/realpowerup.py)
+                if (
+                    action != "reboot"
+                ):  # (a reboot acts on one disabled leg, nothing drives: asked again, host/served/realpowerup.py)
                     link.log.add("no_reply", action=action, seq=seq, note=note, blind=link.blind)
-                    if not link.blind or action == "enable":  # (a host that reads the G474 late has no finding in a missing reply; the G474 holds by itself)
-                        self.supervisor.lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
+                    if (
+                        not link.blind or action == "enable"
+                    ):  # (a host that reads the G474 late has no finding in a missing reply; the G474 holds by itself)
+                        self.supervisor.lose(
+                            f"no reply to power {action}: {note}", force_stop=action == "enable"
+                        )  # (it may have been enabling)
                 else:
                     self.silent_reboots += 1
-                    if self.silent_reboots & (self.silent_reboots - 1) == 0:  # (said at the 1st, 2nd, 4th, 8th ...: the event ring keeps its history)
+                    if (
+                        self.silent_reboots & (self.silent_reboots - 1) == 0
+                    ):  # (said at the 1st, 2nd, 4th, 8th ...: the event ring keeps its history)
                         link.log.add("no_reply", action=action, seq=seq, note=note, times=self.silent_reboots)
                 raise Unanswered(f"power {action}: {e}: {note}") from e
             raise LinkError(f"power {action}: {e}") from e
@@ -408,7 +472,9 @@ class RealMachine:
         """`stop` goes out whenever a pipe is open, a loss in progress included (brake and hold is never the wrong thing to say)."""
         link = self.link
         if link.tp is None:
-            raise LinkError(f"power stop: no pipe to the G474 ({link.lost}); it holds by itself while the host is silent (T_release lets it go)")
+            raise LinkError(
+                f"power stop: no pipe to the G474 ({link.lost}); it holds by itself while the host is silent (T_release lets it go)"
+            )
         if link.lost is None:
             self.write_power("stop")
             return
@@ -419,8 +485,12 @@ class RealMachine:
             raise LinkError(f"power stop: {e}") from e
         except LinkBusy as e:  # (the loss in progress holds the line: it writes its own stop and lets the pipe go)
             link.log.add("stop_failed", why=str(e))
-            raise LinkError(f"link lost ({link.lost}): this stop not sent ({e}); the loss writes its own stop, and the G474 holds after 250 ms") from e
-        link.log.add("stop", why=f"operator, link lost ({link.lost})")  # (no answer is waited for: the pipe is being dropped)
+            raise LinkError(
+                f"link lost ({link.lost}): this stop not sent ({e}); the loss writes its own stop, and the G474 holds after 250 ms"
+            ) from e
+        link.log.add(
+            "stop", why=f"operator, link lost ({link.lost})"
+        )  # (no answer is waited for: the pipe is being dropped)
 
     # ---- the ESP32-C3 behind the G474 (esp.send, esp.lines: host/machine/realesp.py) ----
     def esp(self, text: str, wait: float = 0.5) -> dict:
@@ -474,7 +544,10 @@ class RealMachine:
         except LinkError as e:
             raise DiagRefused("no_link", str(e)) from e
         if st.state == "on" or "on" in st.drives:
-            raise DiagRefused("streaming", f"the drives are {st.state} {list(st.drives)}: Release first (the console is read with the drives off)")
+            raise DiagRefused(
+                "streaming",
+                f"the drives are {st.state} {list(st.drives)}: Release first (the console is read with the drives off)",
+            )
         if link.tp is None or link.lost is not None:
             raise DiagRefused("no_link", str(link.lost or "not connected"))
         if not link.pump_lock.acquire(timeout=REPLY_TIMEOUT):

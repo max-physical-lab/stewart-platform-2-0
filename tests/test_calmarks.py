@@ -17,7 +17,9 @@ def test_each_dwell_gets_its_own_corners_and_counts():
     frame_t, frame_px = [], []
     for k, (a, b) in enumerate(windows(2, dwell, move)):
         for t in np.arange(t0 + a + 0.01, t0 + b, 0.1):
-            px = pad([k + 1, 5], [[100.0 + k, 50.0], [200.0 + k, 60.0]])  # corner k+1 is pose k's, corner 5 the same in both
+            px = pad(
+                [k + 1, 5], [[100.0 + k, 50.0], [200.0 + k, 60.0]]
+            )  # corner k+1 is pose k's, corner 5 the same in both
             frame_t.append(t)
             frame_px.append(px)
     frame_t.append(t0 + 0.2)  # a move frame: in no dwell

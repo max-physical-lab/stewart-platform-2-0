@@ -59,7 +59,9 @@ def test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and
     assert s.wait("off", 10.0), (s.status().state, s.status().fault)
     _refused(s)
 
-    rezero.rezero(s, _read(s), [3], keep_fraction=True)  # a landing-type zero of another leg proves nothing about leg 0 (#935)
+    rezero.rezero(
+        s, _read(s), [3], keep_fraction=True
+    )  # a landing-type zero of another leg proves nothing about leg 0 (#935)
     s.clock.sleep(0.3)
     _refused(s)
     restart_keeper(s)

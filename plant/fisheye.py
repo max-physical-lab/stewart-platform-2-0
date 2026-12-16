@@ -51,4 +51,10 @@ def in_image(c: np.ndarray, f: float, w: int, h: int, deg: float) -> np.ndarray:
     """The vector's pixel is inside the sensor and inside the image circle (θ ≤ θmax)."""
     uv = project(c, f, w, h)
     with np.errstate(invalid="ignore"):
-        return (angle(c) <= math.radians(deg / 2)) & (uv[..., 0] >= 0) & (uv[..., 0] <= w) & (uv[..., 1] >= 0) & (uv[..., 1] <= h)
+        return (
+            (angle(c) <= math.radians(deg / 2))
+            & (uv[..., 0] >= 0)
+            & (uv[..., 0] <= w)
+            & (uv[..., 1] >= 0)
+            & (uv[..., 1] <= h)
+        )

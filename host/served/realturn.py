@@ -68,15 +68,25 @@ class Turns:
         self.expect: dict[int, float] = {}
         self.verified: set[int] = set()
         self.refused: dict[int, str] = {}  # a leg not relabelled: the pick's reason (pruned once the leg is not silent)
-        self.bad: dict[int, str] = {}  # a relabelled leg whose angle disagrees with its camera: kept until the session ends
+        self.bad: dict[
+            int, str
+        ] = {}  # a relabelled leg whose angle disagrees with its camera: kept until the session ends
         self.said: tuple[str, ...] = ()
         self.seen: tuple = ()
         self.looked: tuple = ()  # what the last logged reprobe found: (fault, drives, silent legs) (host/served/realreprobe.py)
-        self.gone: set[int] = set()  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
-        self.unconfirmed: dict[int, str] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh pose or a landing confirms it
-        self.slipped: dict[int, str] = {}  # a leg relabelled off the camera (turnres.Pick.slip): unconfirmed once it reads, until a re-zero
+        self.gone: set[int] = (
+            set()
+        )  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
+        self.unconfirmed: dict[
+            int, str
+        ] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh pose or a landing confirms it
+        self.slipped: dict[
+            int, str
+        ] = {}  # a leg relabelled off the camera (turnres.Pick.slip): unconfirmed once it reads, until a re-zero
         self.rezeroing = False  # a camera re-zero is under way (host/camera/visionzero.py): a disagreeing leg may be relabelled (turnres.pick)
-        self.rested: np.ndarray | None = None  # the reads the plate IMU last judged (vouch_at_rest: one gravity window per pose)
+        self.rested: np.ndarray | None = (
+            None  # the reads the plate IMU last judged (vouch_at_rest: one gravity window per pose)
+        )
 
     def confirm(self, legs) -> list[int]:
         """A re-zero of what these legs read (a landing zero at home: host/calrun/calwrites.py platform_zero, at its publish; a camera re-zero:
@@ -117,7 +127,12 @@ def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, st
         elif leg in turns.refused:
             out[leg] = (Leg.REFUSED, turns.refused[leg])
         elif leg in named:
-            out[leg] = (Leg.AMBIGUOUS, "q_ref sent, the reboot is due" if leg in turns.applied else "named ambiguous: the host is picking its turn")
+            out[leg] = (
+                Leg.AMBIGUOUS,
+                "q_ref sent, the reboot is due"
+                if leg in turns.applied
+                else "named ambiguous: the host is picking its turn",
+            )
         elif leg in back:
             out[leg] = (Leg.BACK, "")
         else:
@@ -136,14 +151,20 @@ def waiting_view(s) -> dict | None:
     if w is None:
         return None
     states_ = states(s.turns, s.machine.status(), named_legs(s.machine))
-    said_in_why = {leg for leg, (_, why) in states_.items() if why and why.partition(": ")[2] in w.why}  # (said once: not again per leg)
+    said_in_why = {
+        leg for leg, (_, why) in states_.items() if why and why.partition(": ")[2] in w.why
+    }  # (said once: not again per leg)
     legs = {
-        str(leg): f"{st.value}: {'see why' if leg in said_in_why else why}" if why else st.value for leg, (st, why) in states_.items() if st is not Leg.RESOLVED
+        str(leg): f"{st.value}: {'see why' if leg in said_in_why else why}" if why else st.value
+        for leg, (st, why) in states_.items()
+        if st is not Leg.RESOLVED
     }
     needs = any(st in (Leg.AMBIGUOUS, Leg.UNCONFIRMED, Leg.REFUSED) for st, _ in states_.values())
     out = [CAMERA_NEXT] if needs and camera_crank(s) is None else []
     if not out and s.turns.bad:
-        out = [CAMERA_NEXT if camera_crank(s) is None else "cal vision-apply"]  # (a read the camera disagrees with: re-zeroed from the camera, with its pose)
+        out = [
+            CAMERA_NEXT if camera_crank(s) is None else "cal vision-apply"
+        ]  # (a read the camera disagrees with: re-zeroed from the camera, with its pose)
     return {"legs": list(w.legs), "why": w.why, "turns": legs, "next": out}
 
 
@@ -215,8 +236,13 @@ def send(s, turns: Turns, picks: list[Pick], now: float) -> list[int]:
     if took:
         try:
             s.machine.config_ref(dict(took))
-        except (ValueError, LinkError) as e:  # the G474's words, or no answer (it may have taken the q_ref: the relabel is checked when the leg reads)
-            refused.update({leg: f"leg {leg}: the G474 refused its q_ref ({e})" for leg, _ in took})  # refused and paced: the next try waits RETRY_S
+        except (
+            ValueError,
+            LinkError,
+        ) as e:  # the G474's words, or no answer (it may have taken the q_ref: the relabel is checked when the leg reads)
+            refused.update(
+                {leg: f"leg {leg}: the G474 refused its q_ref ({e})" for leg, _ in took}
+            )  # refused and paced: the next try waits RETRY_S
             took = []
         else:
             _gave(turns, took, {p.leg: p.why for p in picks if p.slip is not None})
@@ -245,7 +271,9 @@ def settle(s, turns: Turns, st) -> None:
     need = _to_check(turns, st)
     cam = camera_crank(s) if any(leg not in turns.applied for leg in need) else None
     for leg in need:
-        if leg in turns.slipped:  # read on the encoder's turn, off the camera: only a re-zero (Turns.confirm) settles it
+        if (
+            leg in turns.slipped
+        ):  # read on the encoder's turn, off the camera: only a re-zero (Turns.confirm) settles it
             turns.applied.pop(leg, None)
             turns.expect.pop(leg, None)
             turns.attempts.pop(leg, None)
@@ -272,10 +300,18 @@ def vouch_at_rest(s, turns: Turns, st) -> None:
     ending with the tilt and the residues as they were; so with two or more legs the reference marks as jumped under drive (#929) nothing is
     vouched. Either witness silent: nothing changes, the legs stay unconfirmed."""
     reads = np.asarray(st.q, float)
-    if s.keeper is None or not np.isfinite(reads).all() or (turns.rested is not None and np.abs(reads - turns.rested).max() < SAME_POSE_RAD):
+    if (
+        s.keeper is None
+        or not np.isfinite(reads).all()
+        or (turns.rested is not None and np.abs(reads - turns.rested).max() < SAME_POSE_RAD)
+    ):
         return
     last = c.read_last_pose(s.keeper.path, s.keeper.frame())
-    if last is None or len(last.doubt) > 1 or any(v.holds for i, v in enumerate(c.classify(last.q, st.q, TURN)) if i not in turns.verified):
+    if (
+        last is None
+        or len(last.doubt) > 1
+        or any(v.holds for i, v in enumerate(c.classify(last.q, st.q, TURN)) if i not in turns.verified)
+    ):
         return  # (a leg already given its turn differs from the last pose by design; the IMU's tilt below is over every read, it included)
     from host.calrun import restwindow, slipsolve  # lazy: defers scipy
 
@@ -284,11 +320,21 @@ def vouch_at_rest(s, turns: Turns, st) -> None:
         return
     turns.rested = reads
     if tilt > slipsolve.CLEAN_DEG:
-        jsonlog.event(_LOG, logging.WARNING, "turns_not_vouched", f"whole-turn recovery: the plate IMU puts the reads {tilt:.2f}° off: not confirmed")
+        jsonlog.event(
+            _LOG,
+            logging.WARNING,
+            "turns_not_vouched",
+            f"whole-turn recovery: the plate IMU puts the reads {tilt:.2f}° off: not confirmed",
+        )
         return
     legs = turns.confirm(list(turns.unconfirmed))
     s.log.add("turns_vouched", legs=legs, tilt_deg=round(tilt, 3))
-    jsonlog.event(_LOG, logging.INFO, "turns_vouched", f"whole-turn recovery: legs {legs} continue the last pose and fit the plate IMU ({tilt:.2f}°)")
+    jsonlog.event(
+        _LOG,
+        logging.INFO,
+        "turns_vouched",
+        f"whole-turn recovery: legs {legs} continue the last pose and fit the plate IMU ({tilt:.2f}°)",
+    )
 
 
 def gated(s) -> bool:
@@ -316,7 +362,11 @@ def _camera_gap(s, leg: int, cam: np.ndarray | None) -> str:
     age = s.host.camera.age(s.host.t)
     if age is None:
         return "the camera has given no pose in this session"
-    return "the camera's last pose is newer than the host's last tick" if age < 0 else "the camera's last pose is older than the freshness limit"
+    return (
+        "the camera's last pose is newer than the host's last tick"
+        if age < 0
+        else "the camera's last pose is older than the freshness limit"
+    )
 
 
 def _to_check(turns: Turns, st) -> list[int]:
@@ -324,7 +374,10 @@ def _to_check(turns: Turns, st) -> list[int]:
     return [
         leg
         for leg in range(len(st.q))
-        if math.isfinite(st.q[leg]) and leg not in turns.verified and leg not in turns.bad and (leg in turns.applied or leg in turns.gone)
+        if math.isfinite(st.q[leg])
+        and leg not in turns.verified
+        and leg not in turns.bad
+        and (leg in turns.applied or leg in turns.gone)
     ]
 
 
@@ -347,7 +400,9 @@ def _judge(turns: Turns, leg: int, read: float, ref: float) -> None:
         turns.verified.add(leg)
         turns.refused.pop(leg, None)
     else:
-        turns.bad[leg] = f"leg {leg}: reads {math.degrees(read):.1f}°, {math.degrees(gap):+.2f}° from the camera's (> {turnres.AGREE_DEG:.2f}°): not trusted"
+        turns.bad[leg] = (
+            f"leg {leg}: reads {math.degrees(read):.1f}°, {math.degrees(gap):+.2f}° from the camera's (> {turnres.AGREE_DEG:.2f}°): not trusted"
+        )
 
 
 def said(s, turns: Turns, st) -> list[str]:
@@ -362,8 +417,15 @@ def said(s, turns: Turns, st) -> list[str]:
     if words != turns.said:
         turns.said = words
         s.log.add("turn_refused", why=list(words))
-        jsonlog.event(_LOG, logging.INFO, "turn_refused", "whole-turn recovery: " + ("; ".join(words) if words else "nothing refused"))
-    seen = tuple((leg, state.value, why) for leg, (state, why) in sorted(states(turns, st, named_legs(s.machine)).items()))
+        jsonlog.event(
+            _LOG,
+            logging.INFO,
+            "turn_refused",
+            "whole-turn recovery: " + ("; ".join(words) if words else "nothing refused"),
+        )
+    seen = tuple(
+        (leg, state.value, why) for leg, (state, why) in sorted(states(turns, st, named_legs(s.machine)).items())
+    )
     if seen != turns.seen:
         # (logged only while a leg is in doubt, now or at the last look: a plain power-up of every leg is not a recovery and writes nothing)
         if any(v != Leg.RESOLVED.value for _, v, _ in seen + turns.seen):
@@ -392,7 +454,9 @@ def seed_recovered(s, turns: Turns) -> bool:
         return False
     last = c.read_last_pose(keeper.path, keeper.frame())
     if last is None or set(last.doubt) - turns.verified:
-        return False  # (a leg that jumped under drive needs its own proof: its read agrees with the file either way, #929)
+        return (
+            False  # (a leg that jumped under drive needs its own proof: its read agrees with the file either way, #929)
+        )
     reads = np.asarray(s.machine.status().q, float)
     verdicts = c.classify(last.q, reads.tolist(), TURN)
     if any(v.kind != "ok" for i, v in enumerate(verdicts) if i not in turns.verified):

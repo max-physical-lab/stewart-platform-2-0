@@ -29,7 +29,9 @@ class Heap:
         self.lock = threading.Lock()
         self.enabled = False
         self.settled = False
-        self.held: tuple[int, int, int] | None = None  # the collector's thresholds as they were, while the drives follow
+        self.held: tuple[int, int, int] | None = (
+            None  # the collector's thresholds as they were, while the drives follow
+        )
 
     def powered(self, on: bool) -> None:
         """The drives follow (`on`) or do not: the full collection is held off while they do. Called every tick: a change only acts."""

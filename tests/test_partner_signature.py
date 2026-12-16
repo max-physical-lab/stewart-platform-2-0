@@ -21,4 +21,6 @@ def test_the_partner_signature_reads_the_zero_placement(monkeypatch):
     moved["platform"]["zero_placement"]["t"] = [0.0, 0.0, 6.0]
     assert limits.partner_signature(moved, {"parts": []}) != a  # the placement is part of what is signed
     with pytest.raises(RuntimeError, match="zero_placement"):
-        limits.partner_signature(_rig("home"), {"parts": []})  # a rig built before the rename: refused, with the rebuild command
+        limits.partner_signature(
+            _rig("home"), {"parts": []}
+        )  # a rig built before the rename: refused, with the rebuild command

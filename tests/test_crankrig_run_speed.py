@@ -73,7 +73,9 @@ def test_the_engine_steps_a_run_on_the_ticks_time_not_a_jittered_clock(tmp_path)
     from host.cranklevel.rigengine import Engine
 
     rng = np.random.default_rng(0)
-    jittered = SimpleNamespace(now=lambda: t + float(rng.uniform(0.0, 0.004)))  # mid-tick reads: up to 4 ms past the tick
+    jittered = SimpleNamespace(
+        now=lambda: t + float(rng.uniform(0.0, 0.004))
+    )  # mid-tick reads: up to 4 ms past the tick
     eng = SimpleNamespace(clock=jittered, task="", c_deg=None, zero_deg=np.zeros(6), stream_rad=None, ramp_deg=None)
     for d in ("a", "b"):
         (tmp_path / d).mkdir()

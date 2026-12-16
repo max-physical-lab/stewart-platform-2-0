@@ -30,7 +30,9 @@ def test_a_zero_written_after_the_snapshot_is_not_overwritten_by_it(cal_file, mo
     first = []
 
     def operator_then_trim(path, geom, put, reason, origin, rev):
-        if not first:  # the operator's zero.apply: its file write lands after the snapshot, its publish (under the lock) later
+        if (
+            not first
+        ):  # the operator's zero.apply: its file write lands after the snapshot, its publish (under the lock) later
             first.append(1)
             doc = CalStore(path).update("host:trim", "operator zero", calib.trim_put(operator, calhist.now()))
 
@@ -49,4 +51,6 @@ def test_a_zero_written_after_the_snapshot_is_not_overwritten_by_it(cal_file, mo
     caltrim.save_snapshot(psess, "trim", origin_of("trim", verb="calrun.trim"))
     first[1].join(5)
     assert np.allclose(np.asarray(host.cal, float), 0.2), "the operator's zero was not published"
-    assert np.allclose(np.asarray(CalStore(cal_file).read()["zero"], float), 0.2), "the stale snapshot overwrote the operator's zero in the file"
+    assert np.allclose(np.asarray(CalStore(cal_file).read()["zero"], float), 0.2), (
+        "the stale snapshot overwrote the operator's zero in the file"
+    )

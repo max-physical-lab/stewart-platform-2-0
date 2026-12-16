@@ -24,8 +24,12 @@ def script(live, page, msg: dict) -> None:
         _pause(live, rig, action)
         return
     if msg.get("record") is not None:
-        raise ValueError("script: record is the platform's; the crank-level rig's runs are filed by the engine (runs_dir)")
-    epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the run, even when it waited on the lock: check_stop)
+        raise ValueError(
+            "script: record is the platform's; the crank-level rig's runs are filed by the engine (runs_dir)"
+        )
+    epoch = (
+        live.admitted_epoch()
+    )  # (a Stop admitted after this command voids the run, even when it waited on the lock: check_stop)
     with live.crank.lock:
         live.stops.check(epoch)
         if (why := zerogate.drive_gate(live)) is not None:  # (the platform's gate: SC9, #1110)
@@ -37,7 +41,9 @@ def _stop_script_locked(live):
     """The stop under the engine's lock: the trim's settle and the drop's state (never skipped), both O(1). Returns (the settle to save, the
     drop's I/O): `_finish_stop` runs them after the lock is released (#254, #267)."""
     try:
-        pend = live.crank.settle_trim()  # before the drop: the zero the trim applied, under the same lock as the Stop (never raises)
+        pend = (
+            live.crank.settle_trim()
+        )  # before the drop: the zero the trim applied, under the same lock as the Stop (never raises)
     finally:
         ran, tail = live.crank.script_stop_state("the script was stopped")  # the drop is never skipped (round 7 P5)
     if not ran and not pend:
@@ -66,8 +72,14 @@ def stop_script(live, page, msg: dict) -> None:
         return
     live.stops.take_token()  # the thread's own: pending until the stop is applied (it gives it back)
     try:
-        threading.Thread(target=live.end.guarded(lambda: _stop_script_later(live), "crank-stop-script"), daemon=True, name="crank-stop-script").start()
-    except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
+        threading.Thread(
+            target=live.end.guarded(lambda: _stop_script_later(live), "crank-stop-script"),
+            daemon=True,
+            name="crank-stop-script",
+        ).start()
+    except (
+        BaseException
+    ):  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
         live.stops.give_token()
         raise
 

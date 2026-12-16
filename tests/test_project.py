@@ -38,7 +38,9 @@ def safety():
 
 def test_ranges_hold_the_pose(home_ranges):
     lo, hi = np.array(home_ranges["lo"]), np.array(home_ranges["hi"])
-    assert (lo < home()).all() and (home() < hi).all() and all(home_ranges["why"]["lo"]) and all(home_ranges["why"]["hi"])
+    assert (
+        (lo < home()).all() and (home() < hi).all() and all(home_ranges["why"]["lo"]) and all(home_ranges["why"]["hi"])
+    )
 
 
 @pytest.mark.parametrize("k", AXES)
@@ -65,7 +67,9 @@ def test_project_is_the_stream_walk(raw, home_ranges):
     assert r["stop"] and abs(r["pose"][3] - home_ranges["hi"][3]) < 0.02
 
 
-DISCONNECTED = np.array([25.743, 6.799, 31.329, -9.754, -17.094, -28.927])  # roll+: the FAST wall at 14.17°, free again from 20.22° to
+DISCONNECTED = np.array(
+    [25.743, 6.799, 31.329, -9.754, -17.094, -28.927]
+)  # roll+: the FAST wall at 14.17°, free again from 20.22° to
 # 30.57° (a random search over the built geometry, the 108.6 mm crank; the 2026-10 pose [-14.374, 24.0, 32.029, …] is connected now)
 
 

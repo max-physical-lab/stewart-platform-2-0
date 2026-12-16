@@ -25,7 +25,13 @@ def _env(tmp: Path, rc: int = 0) -> dict:
     uv = fake / "uv"
     uv.write_text(FAKE_UV)
     uv.chmod(uv.stat().st_mode | stat.S_IXUSR)
-    return {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "FAKE_UV_LOG": str(tmp / "uv.log"), "FAKE_UV_RC": str(rc), "SP2_FELIX_SYNC_S": "30"}
+    return {
+        **os.environ,
+        "PATH": f"{fake}:{os.environ['PATH']}",
+        "FAKE_UV_LOG": str(tmp / "uv.log"),
+        "FAKE_UV_RC": str(rc),
+        "SP2_FELIX_SYNC_S": "30",
+    }
 
 
 def _checkout(tmp: Path, lock: str = "version = 1\n") -> Path:
@@ -96,7 +102,9 @@ def test_a_new_lock_is_a_new_venv_and_the_old_one_is_kept(tmp_path):
     old = Path(_run(["ensure", str(cache)], co, env).stdout.strip())
     (co / "uv.lock").write_text("version = 9\n")
     new = Path(_run(["ensure", str(cache)], co, env).stdout.strip())
-    assert old != new and (old / ".sp2-stamp").exists() and (new / ".sp2-stamp").exists()  # no delete: the old one waits for gc (felix-run runs it)
+    assert (
+        old != new and (old / ".sp2-stamp").exists() and (new / ".sp2-stamp").exists()
+    )  # no delete: the old one waits for gc (felix-run runs it)
 
 
 def test_gc_removes_unused_idle_venvs_keeps_a_used_one_and_report_removes_nothing(tmp_path):
@@ -112,7 +120,12 @@ def test_gc_removes_unused_idle_venvs_keeps_a_used_one_and_report_removes_nothin
     os.utime(used, (past, past))
     (used / ".sp2-used").write_text("")  # used now: its directory is old, its last use is not
     out = _run(["gc", str(cache), "2", "--report"], tmp_path, _env(tmp_path))
-    assert out.returncode == 0 and str(old) in out.stdout and "would be removed" in out.stdout and str(used) not in out.stdout
+    assert (
+        out.returncode == 0
+        and str(old) in out.stdout
+        and "would be removed" in out.stdout
+        and str(used) not in out.stdout
+    )
     assert old.exists()
     out = _run(["gc", str(cache), "2"], tmp_path, _env(tmp_path))
     assert out.returncode == 0 and f"removed {old}" in out.stdout
@@ -137,7 +150,13 @@ def _node_env(tmp: Path, rc: int = 0) -> dict:
     npm = fake / "npm"
     npm.write_text(FAKE_NPM)
     npm.chmod(npm.stat().st_mode | stat.S_IXUSR)
-    return {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "FAKE_NPM_LOG": str(tmp / "npm.log"), "FAKE_NPM_RC": str(rc), "SP2_FELIX_SYNC_S": "30"}
+    return {
+        **os.environ,
+        "PATH": f"{fake}:{os.environ['PATH']}",
+        "FAKE_NPM_LOG": str(tmp / "npm.log"),
+        "FAKE_NPM_RC": str(rc),
+        "SP2_FELIX_SYNC_S": "30",
+    }
 
 
 def _node_checkout(tmp: Path, lock: str = '{"lockfileVersion": 3}\n') -> Path:
@@ -168,7 +187,9 @@ def test_link_node_points_a_checkout_at_the_keyed_node_modules_and_keeps_a_real_
     (own / "package-lock.json").write_text('{"lockfileVersion": 3}\n')
     (own / "node_modules").mkdir()
     _run(["link-node", str(cache)], own, env)
-    assert not (own / "node_modules").is_symlink() and not list((own / "node_modules").iterdir())  # its own directory: untouched, nothing linked inside
+    assert not (own / "node_modules").is_symlink() and not list(
+        (own / "node_modules").iterdir()
+    )  # its own directory: untouched, nothing linked inside
 
 
 def test_the_deploy_asset_build_links_node_modules_first():
@@ -180,7 +201,9 @@ def test_the_deploy_asset_build_links_node_modules_first():
 def test_the_node_key_is_the_package_lock(tmp_path):
     co, cache = _node_checkout(tmp_path), tmp_path / "sp2-node"
     venv = Path(_run(["ensure-node", str(cache)], co, _node_env(tmp_path)).stdout.strip())
-    assert venv.name == _run(["key", "package-lock.json"], co, _env(tmp_path)).stdout.strip()  # keyed by the lock, not uv.lock
+    assert (
+        venv.name == _run(["key", "package-lock.json"], co, _env(tmp_path)).stdout.strip()
+    )  # keyed by the lock, not uv.lock
     assert venv.parent == cache and (venv / "node_modules" / ".package-lock.json").exists()
 
 
@@ -192,7 +215,9 @@ def test_a_node_build_is_stamped_and_the_next_ensure_node_is_present_with_no_npm
     venv = Path(first.stdout.strip())
     assert (venv / ".sp2-stamp").read_text().strip() == venv.name
     second = _run(["ensure-node", str(cache)], co, env)
-    assert second.returncode == 0 and "present" in second.stderr and _npm_builds(tmp_path) == 1  # a matching stamp: no rebuild
+    assert (
+        second.returncode == 0 and "present" in second.stderr and _npm_builds(tmp_path) == 1
+    )  # a matching stamp: no rebuild
     assert second.stdout.strip() == str(venv)
 
 
@@ -245,7 +270,9 @@ def _alive(pid: int) -> bool:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("Z", "")
+    return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[
+        :1
+    ] not in ("Z", "")
 
 
 def _hung(tmp_path):
@@ -271,7 +298,12 @@ def test_a_build_killed_with_its_callers_group_takes_the_install_along(tmp_path)
 
     co, cache, hang, env = _hung(tmp_path)
     p = subprocess.Popen(
-        ["sh", SCRIPT, "ensure-node", str(cache)], cwd=co, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
+        ["sh", SCRIPT, "ensure-node", str(cache)],
+        cwd=co,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
     )
     end = time.time() + 20
     while not Path(f"{hang}.child").exists():

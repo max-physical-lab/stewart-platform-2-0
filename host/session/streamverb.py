@@ -19,7 +19,9 @@ from host.session.streammode import Stream
 
 def stream(live, page, msg: dict) -> None:
     if rig_kind_of(live) == verbs.CRANK:
-        epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the stream, even when it waited on the lock: check_stop)
+        epoch = (
+            live.admitted_epoch()
+        )  # (a Stop admitted after this command voids the stream, even when it waited on the lock: check_stop)
         with live.crank.lock:
             live.stops.check(epoch)
             if (why := zerogate.drive_gate(live)) is not None:  # (the platform's gate: SC9, #1110)
@@ -46,14 +48,20 @@ def _platform(live, page, msg: dict) -> None:
         rec.arrived(round(s.clock.now(), 6), msg.get("ask"), target.tolist(), omega)
     if wall is None:
         raise ValueError("stream: this rig has no motion space to walk (the crank-level rig)")
-    epoch = live.admitted_epoch()  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)
-    with s.runner.lock:  # (the retarget under the runner's lock too: lock order runner -> wall, as realwall._follow takes it)
+    epoch = (
+        live.admitted_epoch()
+    )  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)
+    with (
+        s.runner.lock
+    ):  # (the retarget under the runner's lock too: lock order runner -> wall, as realwall._follow takes it)
         running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
         if running:
             live.stops.check(epoch)
             s.require_on()  # (a re-target drives too: not on a machine that left `on` or whose pose is lost; under the lock, so no settling)
             wall.stream(target)
-            if omega is not None:  # (after the walk took the target: a refused one changes nothing; the tick reads it under this lock)
+            if (
+                omega is not None
+            ):  # (after the walk took the target: a refused one changes nothing; the tick reads it under this lock)
                 s.host.mode.filter.omega = omega
             return
     s.require_on(settle=True)
@@ -65,14 +73,19 @@ def _platform(live, page, msg: dict) -> None:
         filt.omega = omega
     mode = Stream(filt, s.runner.next)  # holds at `since` until the wall's first certified pose
     wall.anchor(mode, since)
-    live.drive(page, mode, None, since, epoch)  # (the mode's own label: the frames say Stream, and a Hold after it keeps it)
+    live.drive(
+        page, mode, None, since, epoch
+    )  # (the mode's own label: the frames say Stream, and a Hold after it keeps it)
     wall.stream(target)
 
 
 def _filter(session, since):
     """The simulation's stream filter at `since` (its dynamics model loaded here, in the command thread, never in the tick's), refused
     where its budget does not hold: past reach, or where gravity alone takes a drive's room (the filter would have no answer to start on)."""
-    from host.rules.streambudget import GravityLimit, stream_filter  # a simulator: loaded when a stream starts, not at import
+    from host.rules.streambudget import (
+        GravityLimit,
+        stream_filter,
+    )  # a simulator: loaded when a stream starts, not at import
 
     filt = stream_filter(session.ready()[0].rig, session.runner.rate, since)
     try:

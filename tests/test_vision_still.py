@@ -106,9 +106,13 @@ def test_jitter_inside_STILL_PX_is_still_and_a_step_past_it_starts_over():
     """The detector's noise on a still outline (under 1 px) keeps it still; an outline that steps 5 px each few frames is a different outline every time."""
     angles = [0.0] * 5 + list(np.linspace(0, 10, HZ // 2)) + [10.0] * (4 * HZ)
     px0 = seen((0.0, 0.0), *plate(0.0))
-    wobble = [px0 + np.array([2.0 * (k % 2), 0.0]) for k in range(len(angles))]  # 0 or 2 px from the first: within STILL_PX of it
+    wobble = [
+        px0 + np.array([2.0 * (k % 2), 0.0]) for k in range(len(angles))
+    ]  # 0 or 2 px from the first: within STILL_PX of it
     assert run([plate(a) for a in angles], wobble)
-    walking = [px0 + np.array([5.0 * (k // 3 % 2), 0.0]) for k in range(len(angles))]  # 5 px steps every 3 frames: never 1 s in one place
+    walking = [
+        px0 + np.array([5.0 * (k // 3 % 2), 0.0]) for k in range(len(angles))
+    ]  # 5 px steps every 3 frames: never 1 s in one place
     assert run([plate(a) for a in angles], walking) == []
 
 
@@ -118,7 +122,9 @@ def test_an_outline_is_the_rooms_at_exactly_still_s_and_not_a_moment_before():
 
     def at(t: float):
         still = Still(CAM, R_MM)
-        for k in range(int((t - GAP_S / 2) / (GAP_S / 2)) + 1):  # (looks as a camera gives them: no gap to start over at)
+        for k in range(
+            int((t - GAP_S / 2) / (GAP_S / 2)) + 1
+        ):  # (looks as a camera gives them: no gap to start over at)
             still.look(k * GAP_S / 2, px, *plate(0.0))
         still.look(t - 0.02, px, *plate(1.5))  # (in two steps: one of 3° would be a jump of the belief, past JUMP_PX)
         return still.look(t, px, *plate(3.0))
@@ -200,7 +206,9 @@ def test_the_ride_is_the_measured_plates_not_the_commands():
     level = np.r_[HOME, 0.0, 0.0, 0.0]
     px = seen((0.0, 0.0), *plate(0.0))
     assert drive(lambda t: read_host(level, t), [px] * (3 * HZ)) == []
-    assert drive(lambda t: read_host(np.r_[HOME, 12.0 * min(t, 1.0), 0.0, 0.0], t), [px] * (3 * HZ))  # (the plate did ride: the room's)
+    assert drive(
+        lambda t: read_host(np.r_[HOME, 12.0 * min(t, 1.0), 0.0, 0.0], t), [px] * (3 * HZ)
+    )  # (the plate did ride: the room's)
 
 
 def test_reads_too_old_to_say_where_the_plate_is_prove_nothing():

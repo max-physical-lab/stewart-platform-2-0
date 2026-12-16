@@ -4,19 +4,34 @@ version may set, and the store's own. The judge of host/cal/calstore.py's writes
 from __future__ import annotations
 
 HOST_KEYS = ("legmap", "sign", "turns", "zero", "current_ma")
-STORE_KEYS = ("rev", "write", "host_writes", "geom")  # (the store's own: an actor's change to `geom` is counted, see update)
+STORE_KEYS = (
+    "rev",
+    "write",
+    "host_writes",
+    "geom",
+)  # (the store's own: an actor's change to `geom` is counted, see update)
 _CREATED = {*HOST_KEYS, "meta", "version"}  # (what a first version of the file may set)
 # actor prefix -> the top-level keys that actor may change (longest prefix wins; None = all but _DENY)
 ACTOR_KEYS: dict[str, frozenset[str] | None] = {
-    "host:save": frozenset({*HOST_KEYS, "meta", "version"}),  # a whole host calibration as a test seed (tests/calfixtures.py seed_cal)
+    "host:save": frozenset(
+        {*HOST_KEYS, "meta", "version"}
+    ),  # a whole host calibration as a test seed (tests/calfixtures.py seed_cal)
     "host:rezero": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}),
-    "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}),  # (trim_pending: commit folds it, as rezero does)
-    "host:zerocheck": frozenset({"zeros"}),  # the still that verifies a re-zero (host/calrun/zerocheck.py): its own key, no other
-    "host:zeros": frozenset({"zeros"}),  # the trusted state the verified board calibration writes (host/calrun/zerocheck.py _mark): its own key
+    "host:reconcile": frozenset(
+        {"turns", "zero", "pending", "last_abort", "trim_pending", "zeros"}
+    ),  # (trim_pending: commit folds it, as rezero does)
+    "host:zerocheck": frozenset(
+        {"zeros"}
+    ),  # the still that verifies a re-zero (host/calrun/zerocheck.py): its own key, no other
+    "host:zeros": frozenset(
+        {"zeros"}
+    ),  # the trusted state the verified board calibration writes (host/calrun/zerocheck.py _mark): its own key
     "host:trim": frozenset({"zero", "trim_pending"}),
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,
-    "calrun:validate": frozenset({"validate"}),  # the sim-vs-real gate (ident/validate.py): its own section, no host key
+    "calrun:validate": frozenset(
+        {"validate"}
+    ),  # the sim-vs-real gate (ident/validate.py): its own section, no host key
     "cal:restamp": frozenset({"geom"}),
     "cal:trim-discard": frozenset({"trim_pending"}),
     "cal:restore": None,
@@ -26,14 +41,20 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "boardcal:selfcal": frozenset({"board", "steps"}),
     "skipwatch:baseline": frozenset({"board", "steps"}),
     "import:skip-baseline": frozenset({"lens", "board", "steps"}),
-    "ident:geom": frozenset({"sense", "mech", "geomfit"}),  # the geometric identification (the retired fit; geomstore.py): its own sections
-    "ident:lamp": frozenset({"latency"}),  # the camera's stamp lag, measured by switching the lamp (ident/camlatency.py lamp): its own section
+    "ident:geom": frozenset(
+        {"sense", "mech", "geomfit"}
+    ),  # the geometric identification (the retired fit; geomstore.py): its own sections
+    "ident:lamp": frozenset(
+        {"latency"}
+    ),  # the camera's stamp lag, measured by switching the lamp (ident/camlatency.py lamp): its own section
     "ident:imu": frozenset({"imu"}),
     "vision:stickers": frozenset(
         {"stickers"}
     ),  # where the plate's stickers are (host/cal/stickerfit.py; geomstore.py stickers): its own section  # the plate IMU's identified mount, gains, biases and the base's level (host/cal/imucal.py): its own section
 }
-_DENY = {"bringup:": frozenset({"pending", "trim_pending"})}  # bring-up writes its own sections, host keys and meta only
+_DENY = {
+    "bringup:": frozenset({"pending", "trim_pending"})
+}  # bring-up writes its own sections, host keys and meta only
 PARTIAL_OK = (
     "bringup:",
     "cal:restore",

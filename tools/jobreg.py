@@ -31,13 +31,27 @@ def live_jobs() -> list[dict]:
 def register(name: str, ident: str, out: Path, cwd: Path, prov: dict) -> Path:
     REG.mkdir(parents=True, exist_ok=True)
     f = REG / f"{os.getpid()}.json"
-    f.write_text(json.dumps({"pid": os.getpid(), "name": name, "cmd": ident, "cwd": str(cwd), "status": str(out / "status.json"), "started": _now(), **prov}))
+    f.write_text(
+        json.dumps(
+            {
+                "pid": os.getpid(),
+                "name": name,
+                "cmd": ident,
+                "cwd": str(cwd),
+                "status": str(out / "status.json"),
+                "started": _now(),
+                **prov,
+            }
+        )
+    )
     return f
 
 
 def same_tree(job: dict, cwd: Path, prov: dict) -> bool:
     """Does a running job work on the tree at `cwd` (`prov`)? The same commit, and the same folder or both trees clean (#887)."""
-    return job.get("commit") == prov["commit"] and (job.get("cwd") == str(cwd) or not (prov["dirty"] or job.get("dirty")))
+    return job.get("commit") == prov["commit"] and (
+        job.get("cwd") == str(cwd) or not (prov["dirty"] or job.get("dirty"))
+    )
 
 
 def duplicates(ident: str) -> list[dict]:
@@ -52,8 +66,14 @@ def jobs_table() -> int:
         try:
             d = json.loads(Path(j["status"]).read_text())
             cur = next((x for x in d["stages"] if x["state"] == "running"), None)
-            now = f"stage {cur['n']}/{len(d['stages'])} {cur['elapsed_s']:.0f}s idle {cur['silent_s']:.0f}s" if cur else d["state"]
+            now = (
+                f"stage {cur['n']}/{len(d['stages'])} {cur['elapsed_s']:.0f}s idle {cur['silent_s']:.0f}s"
+                if cur
+                else d["state"]
+            )
         except (OSError, ValueError, KeyError):
             now = "(no status)"
-        print(f"pid {j['pid']:>6}  {time.time() - j['started']:>7.0f}s  {j.get('commit', '?')}  {j['cmd'][:70]}  {now}  {j['cwd']}")
+        print(
+            f"pid {j['pid']:>6}  {time.time() - j['started']:>7.0f}s  {j.get('commit', '?')}  {j['cmd'][:70]}  {now}  {j['cwd']}"
+        )
     return 0

@@ -92,7 +92,10 @@ def _clock_call(c: ast.Call, k: Clocks) -> bool | None:
 
 def _reads(node: ast.AST, k: Clocks, tainted: dict[str, bool]) -> bool:
     """A clock read inside `node`, or a name held from one (`tainted`)."""
-    return any((isinstance(c, ast.Call) and _clock_call(c, k) is not None) or (isinstance(c, ast.Name) and c.id in tainted) for c in ast.walk(node))
+    return any(
+        (isinstance(c, ast.Call) and _clock_call(c, k) is not None) or (isinstance(c, ast.Name) and c.id in tainted)
+        for c in ast.walk(node)
+    )
 
 
 def _scaled(node: ast.AST) -> bool:
@@ -104,9 +107,16 @@ def _scaled(node: ast.AST) -> bool:
 def _is_ns(node: ast.AST, k: Clocks, tainted: dict[str, bool]) -> bool:
     """A reading in nanoseconds: it holds a nanosecond clock or name, and no scaling in it brings it to seconds."""
     for b in ast.walk(node):
-        if isinstance(b, ast.BinOp) and isinstance(b.op, (ast.Div, ast.FloorDiv, ast.Mult)) and (_scaled(b.left) or _scaled(b.right)):
+        if (
+            isinstance(b, ast.BinOp)
+            and isinstance(b.op, (ast.Div, ast.FloorDiv, ast.Mult))
+            and (_scaled(b.left) or _scaled(b.right))
+        ):
             return False
-    return any((isinstance(c, ast.Call) and _clock_call(c, k) is True) or (isinstance(c, ast.Name) and tainted.get(c.id)) for c in ast.walk(node))
+    return any(
+        (isinstance(c, ast.Call) and _clock_call(c, k) is True) or (isinstance(c, ast.Name) and tainted.get(c.id))
+        for c in ast.walk(node)
+    )
 
 
 def _tainted(fn: ast.AST, k: Clocks) -> dict[str, bool]:
@@ -181,7 +191,9 @@ def _sub_second(test: ast.AST, k: Clocks, tainted: dict[str, bool], consts: dict
         if not isinstance(c, ast.Compare):
             continue
         operands = [c.left, *c.comparators]
-        for op, lhs, rhs in zip(c.ops, operands, operands[1:], strict=False):  # one pair per operator (operands has one more)
+        for op, lhs, rhs in zip(
+            c.ops, operands, operands[1:], strict=False
+        ):  # one pair per operator (operands has one more)
             if not isinstance(op, (ast.Lt, ast.LtE, ast.Gt, ast.GtE)):
                 continue
             reading, limit = (lhs, rhs) if isinstance(op, (ast.Lt, ast.LtE)) != failing else (rhs, lhs)
@@ -200,7 +212,10 @@ def _fails(node: ast.If) -> bool:
                 if isinstance(e, ast.Name) and e.id == "AssertionError":
                     return True
             if isinstance(s, ast.Call) and (
-                isinstance(s.func, ast.Attribute) and s.func.attr == "fail" or isinstance(s.func, ast.Name) and s.func.id == "fail"
+                isinstance(s.func, ast.Attribute)
+                and s.func.attr == "fail"
+                or isinstance(s.func, ast.Name)
+                and s.func.id == "fail"
             ):
                 return True
     return False
@@ -208,7 +223,11 @@ def _fails(node: ast.If) -> bool:
 
 def _checks(fn: ast.AST) -> list[tuple[int, ast.AST, bool]]:
     """(line, test, failing) of each assert in `fn` and each if that fails (see _fails)."""
-    return [(n.lineno, n.test, isinstance(n, ast.If)) for n in ast.walk(fn) if isinstance(n, ast.Assert) or (isinstance(n, ast.If) and _fails(n))]
+    return [
+        (n.lineno, n.test, isinstance(n, ast.If))
+        for n in ast.walk(fn)
+        if isinstance(n, ast.Assert) or (isinstance(n, ast.If) and _fails(n))
+    ]
 
 
 def _timing(node: ast.AST) -> bool:
@@ -217,7 +236,12 @@ def _timing(node: ast.AST) -> bool:
 
 def _module_timing(body: list[ast.stmt]) -> bool:
     """A `pytestmark = ...mark.timing...` statement in a module or class body."""
-    return any(isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in s.targets) and _timing(s.value) for s in body)
+    return any(
+        isinstance(s, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in s.targets)
+        and _timing(s.value)
+        for s in body
+    )
 
 
 def _exempt_functions(tree: ast.Module) -> set[int]:
@@ -239,7 +263,11 @@ def _sub_second_wall_asserts(tree: ast.Module) -> list[int]:
     exempt = _exempt_functions(tree)
     lines: set[int] = set()
     for fn in ast.walk(tree):
-        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) or id(fn) in exempt or any(_timing(d) for d in fn.decorator_list):
+        if (
+            not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+            or id(fn) in exempt
+            or any(_timing(d) for d in fn.decorator_list)
+        ):
             continue
         tainted = _tainted(fn, k)
         lines |= {line for line, test, failing in _checks(fn) if _sub_second(test, k, tainted, consts, failing)}
@@ -247,7 +275,9 @@ def _sub_second_wall_asserts(tree: ast.Module) -> list[int]:
 
 
 def _wall_lines(rel: str, tree: ast.Module) -> list[int]:
-    return _sub_second_wall_asserts(tree)  # (a pure function of the module's text: tests/scanfacts.py caches it by content)
+    return _sub_second_wall_asserts(
+        tree
+    )  # (a pure function of the module's text: tests/scanfacts.py caches it by content)
 
 
 def test_wall_clock_limits_under_a_second_are_timing_tests() -> None:

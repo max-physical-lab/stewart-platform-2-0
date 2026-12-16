@@ -14,7 +14,9 @@ from host.served import realsession
 from host.link.linkio import LinkError
 from host.served.realsession import Session
 
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
+SCALE = float(
+    os.environ.get("SP2_EMU_SCALE", "0.25")
+)  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
 
 
 class Late:

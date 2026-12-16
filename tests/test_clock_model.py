@@ -115,4 +115,6 @@ def test_a_device_that_restarts_between_pings_starts_its_downlink_again():
     assert m.theta == pytest.approx(500.0, abs=1e-6)
     m.ping(200.0, 2.001, 200.002)  # restarted: its clock at 2 s
     assert m.theta == pytest.approx(-198.0, abs=1e-6)
-    assert not m.ping(201.0, float("nan"), 201.002) and not m.ping(202.0, 4.0, 201.9)  # no time; an answer before its ping
+    assert not m.ping(201.0, float("nan"), 201.002) and not m.ping(
+        202.0, 4.0, 201.9
+    )  # no time; an answer before its ping

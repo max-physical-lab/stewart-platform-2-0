@@ -29,7 +29,9 @@ class _Machine(MachineStub):
         self.sent.append((action, leg))
 
     def status(self):
-        return Status(np.zeros(6), np.zeros(6), "stopped" if not self.sent or self.sent[-1][0] != "enable" else "on", now=0.0)
+        return Status(
+            np.zeros(6), np.zeros(6), "stopped" if not self.sent or self.sent[-1][0] != "enable" else "on", now=0.0
+        )
 
 
 def _marking(real_power, action: str, entered: threading.Event, finished: threading.Event):
@@ -57,7 +59,11 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
         setattr(session, name, MethodType(getattr(Session, name), session))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
     monkeypatch.setattr(
-        powerview, "view", lambda host, machine, failed=None, lock=None: (lock is None or (lock.acquire(), lock.release())) and powerview.View("off")
+        powerview,
+        "view",
+        lambda host, machine, failed=None, lock=None: (
+            (lock is None or (lock.acquire(), lock.release())) and powerview.View("off")
+        ),
     )
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
     monkeypatch.setattr(zerogate, "gate", lambda live_: None)
@@ -86,7 +92,9 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
     loop.start()  # the command loop dequeues the Enable: it waits for R inside powerverb
     wait_until(entered.is_set, 5, "the command loop never dequeued the Enable")
     assert live.command({"type": "power", "action": "stop"}, 1) is True  # the Stop comes after the Enable was dequeued
-    wait_until(lambda: any(a == "stop" for a, _ in machine.sent), 5, "the Stop's G474 stop never went out")  # its hold waits for R
+    wait_until(
+        lambda: any(a == "stop" for a, _ in machine.sent), 5, "the Stop's G474 stop never went out"
+    )  # its hold waits for R
     zero_gate.set()  # R frees: the Enable runs its check under R
     wait_until(finished.is_set, 5, "the Enable did not finish once R freed")
     live.stop_loops()
@@ -127,4 +135,6 @@ def test_the_h5_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch
     live.stops.give_token()
     with pytest.raises(ValueError, match="Stop"):
         calrecord.h5(live, 1, {"type": "calrun", "action": "record"})
-    assert [a for a, _ in machine.sent if a == "enable"] == [], f"the H5 Enable reached the G474 after a Stop: {machine.sent}"
+    assert [a for a, _ in machine.sent if a == "enable"] == [], (
+        f"the H5 Enable reached the G474 after a Stop: {machine.sent}"
+    )

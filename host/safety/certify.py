@@ -95,7 +95,10 @@ class Watch:
             if gen is not None and gen != self._gen:
                 return
             if fraction is None:
-                self.at = {"stage": stage, **({"percent": self._peak} if self._peak is not None else {})}  # (the percent so far stays)
+                self.at = {
+                    "stage": stage,
+                    **({"percent": self._peak} if self._peak is not None else {}),
+                }  # (the percent so far stays)
                 return
             lo, hi = self._share
             name, pct = at(stage, lo + (hi - lo) * min(max(fraction, 0.0), 1.0))

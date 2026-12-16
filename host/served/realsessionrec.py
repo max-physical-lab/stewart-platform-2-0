@@ -26,8 +26,14 @@ from . import realrecord, recimu, runfiles
 
 MAX_S = 120.0  # s: the longest session recording. The tap keeps its rows in memory until the files are made; tests/test_session_rec.py derives it from the
 # measured bytes a tick at the host rate (HOST_HZ × MAX_S × bytes < 150 MB), so a forgotten Stop does not grow without end.
-AUTO_MACHINES = ("real",)  # the machines whose powered time records itself: the bench's (the emulator's runs are made again at will)
-AUTO, OFF, YIELDED = "auto", "off", "yielded"  # the automatic recording's name part, and how its segments end besides the limit
+AUTO_MACHINES = (
+    "real",
+)  # the machines whose powered time records itself: the bench's (the emulator's runs are made again at will)
+AUTO, OFF, YIELDED = (
+    "auto",
+    "off",
+    "yielded",
+)  # the automatic recording's name part, and how its segments end besides the limit
 RETRY_S = MAX_S  # s: an automatic recording that could not attach is tried again after this (told each time, not each watchdog pass)
 
 
@@ -50,7 +56,9 @@ def verb(live, page, msg: dict) -> None:
     if msg.get("action") == "start":
         start(live, msg.get("name"), msg.get("label"), leasing.owner_meta(live, page))
     elif auto(live.recs.session_rec):
-        raise ValueError(f"rec end: no session recording is on (the automatic one, {live.recs.session_rec.name}, records while the drives are on)")
+        raise ValueError(
+            f"rec end: no session recording is on (the automatic one, {live.recs.session_rec.name}, records while the drives are on)"
+        )
     elif not finish(live, "ended"):  # (the verb table has these two rows)
         raise ValueError("rec end: no session recording is on")
 
@@ -69,7 +77,9 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
         if live.recs.session_rec is not None and not auto(live.recs.session_rec):
             raise ValueError(f"rec start: the session recording {live.recs.session_rec.name} is on")
         if live.recs.recording is not None:
-            raise ValueError(f"rec start: the recording {live.recs.recording.name} of the run under way holds the tap: it ends with the run")
+            raise ValueError(
+                f"rec start: the recording {live.recs.recording.name} of the run under way holds the tap: it ends with the run"
+            )
         yield_auto(live, rec, given)
         rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
         live.recs.session_rec = rec
@@ -91,7 +101,10 @@ def finish(live, ended: str) -> bool:
 def _take(live, ended: str) -> tuple | None:
     """Under the tick's lock: the session recording off the tap (None: none was on). Returns what `_save` needs, after the lock."""
     s = live.session
-    rec, live.recs.session_rec = live.recs.session_rec, None  # (cleared first: a step that raises never leaves the recording on)
+    rec, live.recs.session_rec = (
+        live.recs.session_rec,
+        None,
+    )  # (cleared first: a step that raises never leaves the recording on)
     if rec is None:
         return None
     failed: list[str] = []
@@ -105,7 +118,12 @@ def _take(live, ended: str) -> tuple | None:
 
 def _save(live, rec, ended: str, failed: list[str]) -> None:
     if failed:
-        live._out({"type": "error", "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); its files hold what was recorded"})
+        live._out(
+            {
+                "type": "error",
+                "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); its files hold what was recorded",
+            }
+        )
     runfiles.save_soon(live, rec, ended)
 
 
@@ -115,7 +133,9 @@ def handover(live, s):
     automatic one off the tap; it is saved here, once the lock is let go (also when the install then failed: the rows it holds are kept)."""
     given: list[tuple] = []
     try:
-        with recimu.pinned(s.machine):  # (the ESP's IMU stream: the one that leaves keeps it on for the next, host/served/recimu.py)
+        with recimu.pinned(
+            s.machine
+        ):  # (the ESP's IMU stream: the one that leaves keeps it on for the next, host/served/recimu.py)
             yield given
     finally:
         for taken in given:
@@ -146,19 +166,31 @@ def watch(live) -> None:
             _auto(live, rec)
         except Exception as e:  # noqa: BLE001 a recording that fails never holds the machine (the watchdog's own failure would): told once per RETRY_S
             live.recs.auto_retry_t = time.monotonic() + RETRY_S
-            live._out({"type": "error", "message": f"automatic recording: {type(e).__name__}: {e}; tried again in {RETRY_S:g} s"})
+            live._out(
+                {
+                    "type": "error",
+                    "message": f"automatic recording: {type(e).__name__}: {e}; tried again in {RETRY_S:g} s",
+                }
+            )
 
 
 def _powered(live) -> bool:
     """The drives of a machine that records itself are on (#1004)."""
-    return not live.absent and live.rig_kind == PLATFORM and str(live.spec).split(":")[0] in AUTO_MACHINES and live.session.machine.status().state == "on"
+    return (
+        not live.absent
+        and live.rig_kind == PLATFORM
+        and str(live.spec).split(":")[0] in AUTO_MACHINES
+        and live.session.machine.status().state == "on"
+    )
 
 
 def _auto(live, last) -> None:
     """The next automatic segment: started, or rolled on from `last` (ended at the limit under the same lock, so no tick falls between them)."""
     s = live.session
     name = _free_name(live)
-    rec = realrecord.ServedRecording(name, f"{live.spec} machine: powered", {"kind": "session", "machine": str(live.spec), AUTO: True})
+    rec = realrecord.ServedRecording(
+        name, f"{live.spec} machine: powered", {"kind": "session", "machine": str(live.spec), AUTO: True}
+    )
     with handover(live, s) as given, live.swap, s.runner.lock:
         if live.absent or live.session is not s or live.recs.session_rec is not last or live.recs.recording is not None:
             return  # (a recording began, or the device went, since the look above: the next pass looks again)

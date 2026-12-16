@@ -27,5 +27,9 @@ def of(health: list) -> HostSilence | None:
     if not health or health[-1][1].quiet is None:
         return None
     episodes, now, longest_ms = health[-1][1].quiet
-    why = "host silent: the drives hold at the measured pose (not released); the next TARGET from the host resumes" if now == 1 else None
+    why = (
+        "host silent: the drives hold at the measured pose (not released); the next TARGET from the host resumes"
+        if now == 1
+        else None
+    )
     return HostSilence(now == 1, episodes, longest_ms / 1e3, why)

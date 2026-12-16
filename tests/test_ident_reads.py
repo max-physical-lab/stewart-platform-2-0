@@ -21,7 +21,9 @@ def synthetic(n_s: float = 20.0, gaps=(0.011, 0.023), follow: bool = True) -> Ru
     """A run on 800 Hz ticks: leg 0 read at alternating `gaps` (G474 s), theta drifting on every tick; leg 1 repeats its angle from 10 s on when not `follow`."""
     t = np.arange(0, n_s, TICK)
     stamps = np.cumsum(np.resize(gaps, int(n_s / min(gaps)))) + 0.5
-    k = np.searchsorted(stamps, t + 0.5, side="right") - 1  # the newest read at or before each tick (G474 clock = host + 0.5)
+    k = (
+        np.searchsorted(stamps, t + 0.5, side="right") - 1
+    )  # the newest read at or before each tick (G474 clock = host + 0.5)
     s0 = np.where(k >= 0, stamps[np.clip(k, 0, None)], np.nan)
     sent = 0.05 * np.sin(2 * np.pi * 1.0 * t)
     q0 = np.interp(s0, t + 0.5, sent)
@@ -29,7 +31,9 @@ def synthetic(n_s: float = 20.0, gaps=(0.011, 0.023), follow: bool = True) -> Ru
     stamp = np.column_stack([s0] * 6)  # (a drive that stops following still answers: new stamps, one angle)
     theta = 0.5 + np.cumsum(np.random.default_rng(0).normal(0, 2e-7, len(t)))  # every STATUS: a new theta
     q = np.column_stack([q0, q1] + [q0] * 4)
-    return RunLog(t, np.repeat(sent[:, None], 6, 1), np.zeros((len(t), 6)), stamp, theta, q, np.zeros(0), [], Health.absent())
+    return RunLog(
+        t, np.repeat(sent[:, None], 6, 1), np.zeros((len(t), 6)), stamp, theta, q, np.zeros(0), [], Health.absent()
+    )
 
 
 def test_a_read_is_a_new_stamp_not_a_new_host_time():
@@ -56,7 +60,9 @@ def test_the_boards_recorded_run_reads_59hz_alternating_11_23():
     assert c["alternating"] > 0.9
     near = (np.abs(d - 11) < 2) | (np.abs(d - 23) < 3)
     assert near.mean() > 0.9
-    assert sum(np.sum(np.diff(run.read_t[:, i]) > 0) for i in range(6)) > 4 * len(d)  # what `diff(read_t) > 0` counted as reads
+    assert sum(np.sum(np.diff(run.read_t[:, i]) > 0) for i in range(6)) > 4 * len(
+        d
+    )  # what `diff(read_t) > 0` counted as reads
 
 
 def test_co_simulation_and_recorded_run_are_one_function():
@@ -70,7 +76,9 @@ def test_old_files_roundtrip(tmp_path):
     run = synthetic()
     run.save(tmp_path / "new.npz")
     back = RunLog.load(tmp_path / "new.npz")
-    assert back.exact and np.array_equal(back.stamp, run.stamp, equal_nan=True) and np.array_equal(back.theta, run.theta)
+    assert (
+        back.exact and np.array_equal(back.stamp, run.stamp, equal_nan=True) and np.array_equal(back.theta, run.theta)
+    )
     np.savez_compressed(
         tmp_path / "old.npz",
         tick_t=run.tick_t,
@@ -109,7 +117,9 @@ def test_follow_stalls_replays_the_firmwares_check():
     assert ok.follow_stalls(0) == [] and ok.follow_stalls(1) == []
     assert frozen.follow_stalls(0) == []
     hits = frozen.follow_stalls(1)
-    assert hits and 10.0 + reads.FOLLOW_WIN < hits[0] < 10.0 + reads.FOLLOW_WIN + 0.05  # the window, then the first read after it
+    assert (
+        hits and 10.0 + reads.FOLLOW_WIN < hits[0] < 10.0 + reads.FOLLOW_WIN + 0.05
+    )  # the window, then the first read after it
 
 
 def test_follow_stalls_spares_a_lagged_drive_that_follows_a_swing():
@@ -131,7 +141,9 @@ def test_thresholds_are_the_firmwares():
     for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
         assert getattr(reads, name) == float(value)
-    from host.session.host import AGE_MAX  # (host/session/host.py is stamped: its copy of FW_READ_FRESH is checked here, not changed)
+    from host.session.host import (
+        AGE_MAX,
+    )  # (host/session/host.py is stamped: its copy of FW_READ_FRESH is checked here, not changed)
 
     assert AGE_MAX == reads.READ_FRESH
 
@@ -145,7 +157,15 @@ def test_the_headers_constants_are_read_as_c_reads_them_and_the_rest_refused(tmp
     )
     got = [fwcfg.const(n, cfg) for n in ("A", "B", "C", "D", "I", "F")]
     assert got == [0.3, 2e-3, 0.6, 0.0, 0.5, 7.0]  # (1/2: C's int quotient)
-    for bad in ("E", "G", "H", "J", "K", "L", "N"):  # suffixed, empty, undefined, a macro call, a cast, a cycle, split over lines
+    for bad in (
+        "E",
+        "G",
+        "H",
+        "J",
+        "K",
+        "L",
+        "N",
+    ):  # suffixed, empty, undefined, a macro call, a cast, a cycle, split over lines
         with pytest.raises(KeyError):
             fwcfg.const(bad, cfg)
 

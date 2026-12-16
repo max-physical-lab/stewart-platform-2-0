@@ -58,7 +58,9 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     d = Dossier(ctx.runs)
     miss = [
         n
-        for n in [f"script_{s}.npz" for s in SCRIPTS] + [f"balance_{b}.npz" for b in BALANCE] + ["tap2.npz", "servo.npz", "latency.npz"]
+        for n in [f"script_{s}.npz" for s in SCRIPTS]
+        + [f"balance_{b}.npz" for b in BALANCE]
+        + ["tap2.npz", "servo.npz", "latency.npz"]
         if not ctx.path(n).exists()
     ]
     if miss:
@@ -69,12 +71,20 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     if sv is None or lat is None:
         raise NeedsData("validate fits its refit machine from the servo and latency steps: run them (passing) first")
     est = {"kp": sv["kp"], "kv": sv["kv"], "td_fit": sv["td_fit"], "j0": sv["j0"], "tau": lat["tau"]}
-    cal = Cal(np.asarray(ctx.cal.get("zero")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("vision_zero", {}).get("stills", 0))
+    cal = Cal(
+        np.asarray(ctx.cal.get("zero")),
+        np.asarray(ctx.cal.get("zero_cov")),
+        ctx.cal.get("vision_zero", {}).get("stills", 0),
+    )
     d.put_cal(cal)  # (the dossier's cal JSON: what the host trimmed by)
     from .sim import tap_trace, world_of  # lazy: defers coal/mujoco/numba/scipy
 
     w = replace(world_of(ap), seed=1)
-    jobs = [("tap2", "tap2", w, None)] + [("script", n, w, None) for n in SCRIPTS] + [("balance", n, w, None) for n in BALANCE]
+    jobs = (
+        [("tap2", "tap2", w, None)]
+        + [("script", n, w, None) for n in SCRIPTS]
+        + [("balance", n, w, None) for n in BALANCE]
+    )
     sim = Dossier(ctx.dir / "refit")
     for (kind, name, _, _), res in zip(jobs, ctx.pool.map(refit_run, jobs), strict=True):
         if kind == "balance":
@@ -87,13 +97,23 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     bad = [(c, m, v) for c, r in rep.items() for m, v in sorted(r.items()) if not v["ok"]]
     o.check("metrics inside suite.TOL", n - len(bad), f"== {n}", not bad)
     for c, m, v in bad:
-        o.check(f"{c} {m}", f"sim {v['sim']:.3f} vs machine {v['real']:.3f}", f"tol {v['tol']:.3f}", False, note="points at: " + V.POINTS_AT.get(m, "?"))
+        o.check(
+            f"{c} {m}",
+            f"sim {v['sim']:.3f} vs machine {v['real']:.3f}",
+            f"tol {v['tol']:.3f}",
+            False,
+            note="points at: " + V.POINTS_AT.get(m, "?"),
+        )
     o.values = {"n": n, "failed": [f"{c}:{m}" for c, m, _ in bad], "report": rep}
     o.sections = {"validation": {"ok": ok, "metrics": n, "failed": [f"{c}:{m}" for c, m, _ in bad]}}
     o.next = (
-        ["The sim is refit and validated against this machine: RL (phase 3) may train on `world_of(ap)` with the randomization of §7."]
+        [
+            "The sim is refit and validated against this machine: RL (phase 3) may train on `world_of(ap)` with the randomization of §7."
+        ]
         if ok
-        else ["A metric is outside its tolerance: the step it points at is redone, then validate again. Do not train on this sim."]
+        else [
+            "A metric is outside its tolerance: the step it points at is redone, then validate again. Do not train on this sim."
+        ]
     )
     durable.replace_file(ctx.dir / "validation_report.json", json.dumps(rep, default=float, indent=1).encode())
     return o

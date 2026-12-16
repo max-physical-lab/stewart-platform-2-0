@@ -28,7 +28,12 @@ def _visual(g) -> bool:
 
 def _drop(spec: mujoco.MjSpec, gone: list, names_geoms: bool) -> None:
     """Delete these geoms and the meshes no geom left uses (and, names_geoms, what names a geom)."""
-    for el in [*(spec.pairs if names_geoms else ()), *(spec.excludes if names_geoms else ()), *(spec.sensors if names_geoms else ()), *gone]:
+    for el in [
+        *(spec.pairs if names_geoms else ()),
+        *(spec.excludes if names_geoms else ()),
+        *(spec.sensors if names_geoms else ()),
+        *gone,
+    ]:
         spec.delete(el)
     used = {g.meshname for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH}
     for m in [m for m in spec.meshes if m.name not in used]:

@@ -81,7 +81,11 @@ class FakeSession:
 
 def live_of(sess):
     # (no Stop count: a command admitted with none checks nothing; the H5 Enable goes through the Stop check, `stops.check`)
-    return SimpleNamespace(session=sess, admitted_epoch=lambda: None, stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False))
+    return SimpleNamespace(
+        session=sess,
+        admitted_epoch=lambda: None,
+        stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False),
+    )
 
 
 def test_the_table_covers_every_bring_up_step_once():
@@ -123,7 +127,9 @@ def test_h5_appends_one_repeat_per_call_and_ident_reads_the_file(cal):
         assert isinstance(out, dict) and out["repeats"] == k and out["of"] == H5_REPEATS
     assert sess.state == "off"  # released after each repeat
     o = analyse_h5(Ctx(dir=cal.parent, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
-    assert [c.name for c in o.checks if c.name == "repeats"] and not next(c for c in o.checks if c.name == "repeats").ok  # two of ten
+    assert [c.name for c in o.checks if c.name == "repeats"] and not next(
+        c for c in o.checks if c.name == "repeats"
+    ).ok  # two of ten
 
 
 def test_h5_refuses_a_plate_that_is_not_at_home(cal):
@@ -177,7 +183,9 @@ def no_read(monkeypatch):
 def test_a_collect_hands_the_tape_to_the_run_files_child(cal, tmp_path, msg, name, holds):
     (tmp_path / f"{name}.tape.mcap").write_bytes(b"x")
     asked, pending = [], Future()
-    hub = calrecord.Hub(script=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: asked.append(a) or pending)
+    hub = calrecord.Hub(
+        script=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: asked.append(a) or pending
+    )
     assert calrecord.start(live_of(FakeSession()), None, msg | {"collect": True}, hub) is pending
     assert asked == [(str(tmp_path / f"{name}.tape.mcap"), str(cal / f"{name}.npz"), holds)]
 
@@ -188,14 +196,20 @@ def test_a_collect_is_answered_when_the_tape_has_been_read(cal, tmp_path):
     queue = iter(pending)
     hub = calrecord.Hub(script=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: next(queue))
     sent, refused = [], []
-    live = live_stub(**vars(live_of(FakeSession())), _out=sent.append, tell_refused=lambda page, msg, why: refused.append((page, msg["id"], why)))
+    live = live_stub(
+        **vars(live_of(FakeSession())),
+        _out=sent.append,
+        tell_refused=lambda page, msg, why: refused.append((page, msg["id"], why)),
+    )
     handler = calhandlers.record(hub)
     msg = {"type": "calrun", "action": "record", "step": "servo", "collect": True}
     handler(live, 7, msg | {"id": "a"})
     handler(live, 7, msg | {"id": "b"})
     assert sent == [] and refused == []  # the command thread is free while the tape is read
     pending[0].set_result({"file": "servo.npz"})
-    assert sent == [{"type": "calrun", "action": "record", "to": 7, "id": "a", "ok": True, "data": {"file": "servo.npz"}}]
+    assert sent == [
+        {"type": "calrun", "action": "record", "to": 7, "id": "a", "ok": True, "data": {"file": "servo.npz"}}
+    ]
     pending[1].set_exception(ValueError("collect: a torn tape"))
     assert refused == [(7, "b", "collect: a torn tape")] and len(sent) == 1
 

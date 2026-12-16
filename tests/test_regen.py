@@ -13,7 +13,10 @@ from tools import regen
 
 ROOT = Path(__file__).resolve().parents[1]
 
-SELECTED_BY = ("tools/regen.py", ".gitattributes")  # (the generators' own files are judged by the lint step, `regen --check`)
+SELECTED_BY = (
+    "tools/regen.py",
+    ".gitattributes",
+)  # (the generators' own files are judged by the lint step, `regen --check`)
 
 
 @pytest.fixture
@@ -34,7 +37,9 @@ def test_a_missing_or_different_file_is_stale_and_write_makes_it_current(fake):
     assert regen.write(root) == ["a/one.json", "two.txt"] and regen.stale(root) == []
     mod.text["two.txt"] = "changed\n"
     assert regen.stale(root) == ["two.txt"] and regen.write(root) == ["two.txt"]
-    assert (root / "a/one.json").read_text() == "1\n" and regen.write(root) == []  # (an unchanged file is not rewritten)
+    assert (root / "a/one.json").read_text() == "1\n" and regen.write(
+        root
+    ) == []  # (an unchanged file is not rewritten)
 
 
 def test_check_is_one_line_naming_the_files_and_the_command_and_changes_nothing(fake, capsys, monkeypatch):
@@ -58,11 +63,15 @@ def test_two_generators_may_not_write_one_file(monkeypatch):
 
 def test_gitattributes_names_exactly_the_generated_files():
     lines = [x.split() for x in (ROOT / ".gitattributes").read_text().splitlines() if x and not x.startswith("#")]
-    assert {x[0] for x in lines if "merge=regen" in x} == set(regen.generate()), "a file in tools/regen.py's table needs a line in .gitattributes"
+    assert {x[0] for x in lines if "merge=regen" in x} == set(regen.generate()), (
+        "a file in tools/regen.py's table needs a line in .gitattributes"
+    )
 
 
 def git(cwd, *args):
-    return subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        ["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout
 
 
 def test_the_merge_driver_keeps_a_rebase_from_stopping_on_a_generated_file(tmp_path):
@@ -80,4 +89,6 @@ def test_the_merge_driver_keeps_a_rebase_from_stopping_on_a_generated_file(tmp_p
     git(tmp_path, "commit", "-qam", "main edits it")
     git(tmp_path, "checkout", "-q", "work")
     git(tmp_path, "rebase", "main")  # (without the driver this stops with a conflict)
-    assert (tmp_path / "gen.json").read_text() == "[1, 3]\n"  # (the side already there; regen writes the right text after)
+    assert (
+        tmp_path / "gen.json"
+    ).read_text() == "[1, 3]\n"  # (the side already there; regen writes the right text after)

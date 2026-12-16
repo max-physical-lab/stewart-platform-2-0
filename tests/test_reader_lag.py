@@ -69,7 +69,9 @@ def test_the_recording_is_a_move_the_board_ran_on_time_and_the_host_read_13_s_la
         for a, b in pairwise(moving)
         if b.status.t[0] - a.status.t[0] > 0.001  # (two reads a tick apart divide a quantum by almost nothing)
     )
-    assert math.radians(30) < speed < math.radians(400), f"the crank moved, at no speed it could not: {math.degrees(speed):.0f} deg/s"
+    assert math.radians(30) < speed < math.radians(400), (
+        f"the crank moved, at no speed it could not: {math.degrees(speed):.0f} deg/s"
+    )
     assert max(abs(float(b.status.q[0]) - float(a.status.q[0])) for a, b in pairwise(moving)) >= TURN / 2
 
 
@@ -81,7 +83,9 @@ def test_motion_across_lost_status_is_no_turn_jump():
 def test_a_stop_is_not_called_unheard_while_the_reads_are_behind():
     core, _ = replay(until=UNANSWERED)
     note = core.ack_note(STOP_SEQ)
-    assert "never processed" not in note, note  # (the G474 had processed it: the first STATUS after the reconnect said ack 196)
+    assert "never processed" not in note, (
+        note
+    )  # (the G474 had processed it: the first STATUS after the reconnect said ack 196)
 
 
 def test_the_link_reports_how_far_behind_it_reads():

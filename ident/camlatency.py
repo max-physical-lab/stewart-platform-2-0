@@ -73,7 +73,14 @@ class SerialFlasher:
     ):
         owner.refuse_if_owned("ident.camlatency", "that port is the G474's: the LED board is another", device=port)
 
-        self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = open_serial(port, baud), on, off, delay, delay_sd, clock
+        self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = (
+            open_serial(port, baud),
+            on,
+            off,
+            delay,
+            delay_sd,
+            clock,
+        )
 
     def set(self, on: bool) -> float:
         t = self.clock()
@@ -112,7 +119,9 @@ def verdict(tau: float, sd: float) -> str:
     return "PASS"
 
 
-def estimate(t_on, ready, stamp, level, b0: float, b1: float, tf: float, delay: float = 0.0, delay_sd: float = 0.0) -> Result:
+def estimate(
+    t_on, ready, stamp, level, b0: float, b1: float, tf: float, delay: float = 0.0, delay_sd: float = 0.0
+) -> Result:
     """τ from the flashes' command times `t_on` and the frames' arrival `ready`, stamp, pixel `level` (each sorted by arrival);
     b0, b1: the dark and lit baselines. Module doc."""
     ready, stamp, level = (np.asarray(a, float) for a in (ready, stamp, level))
@@ -129,9 +138,16 @@ def estimate(t_on, ready, stamp, level, b0: float, b1: float, tf: float, delay: 
     if len(dr) < 3:
         raise RuntimeError(f"only {len(dr)} usable flashes of {len(t_on)}: the LED is not seen (ROI, level, exposure)")
     n = len(dr)
-    sd = 1.4826 * float(np.median(np.abs(np.array(dr) - np.median(dr))))  # robust per-flash scatter (≈ Tf/√12 + jitter, quiet)
-    se = float(np.hypot(1.2533 * sd / np.sqrt(n), delay_sd))  # the median's standard error, and the flasher's declared delay
-    tau, tau_s = float(np.median(dr)) - tf / 2, float(np.median(ds)) - tf / 2  # medians: a flash that met a stalled thread is an outlier
+    sd = 1.4826 * float(
+        np.median(np.abs(np.array(dr) - np.median(dr)))
+    )  # robust per-flash scatter (≈ Tf/√12 + jitter, quiet)
+    se = float(
+        np.hypot(1.2533 * sd / np.sqrt(n), delay_sd)
+    )  # the median's standard error, and the flasher's declared delay
+    tau, tau_s = (
+        float(np.median(dr)) - tf / 2,
+        float(np.median(ds)) - tf / 2,
+    )  # medians: a flash that met a stalled thread is an outlier
     return Result(n, bad, tau, tau_s, sd, se, tf, verdict(tau, se))
 
 
@@ -176,7 +192,12 @@ class Probe:
         self.roi, self.rows, self.stamp_lag = roi, [], stamp_lag
 
     def __call__(self, gray, frame, grab) -> None:
-        x0, y0, x1, y1 = self.roi or (gray.shape[1] // 4, gray.shape[0] // 4, 3 * gray.shape[1] // 4, 3 * gray.shape[0] // 4)
+        x0, y0, x1, y1 = self.roi or (
+            gray.shape[1] // 4,
+            gray.shape[0] // 4,
+            3 * gray.shape[1] // 4,
+            3 * gray.shape[0] // 4,
+        )
         self.rows.append((frame.ready, frame.t + self.stamp_lag, float(gray[y0:y1, x0:x1].mean())))
 
     def arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -250,10 +271,21 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
         res = of_video(d, marks)
         if profile == "board":  # (H7 is Return's need, on the ball stream: the board's is corrected for, not gated)
             res = replace(res, verdict="PASS")
-        record = {"verdict": res.verdict, "tau": res.tau_stamp, "sd": res.se, "n": res.n, "profile": profile, "frame_s": res.tf}
-        record["marks"] = marks  # (with video.avi and rows.jsonl: what `of_video` needs to compute the record again, #1056)
+        record = {
+            "verdict": res.verdict,
+            "tau": res.tau_stamp,
+            "sd": res.se,
+            "n": res.n,
+            "profile": profile,
+            "frame_s": res.tf,
+        }
+        record["marks"] = (
+            marks  # (with video.avi and rows.jsonl: what `of_video` needs to compute the record again, #1056)
+        )
         (d / "latency.json").write_text(json.dumps(record, indent=1))
-        if save and not res.verdict.startswith("STOP"):  # (the hub holds the calibration: it stores the record, host/calrun/caladopt.py)
+        if save and not res.verdict.startswith(
+            "STOP"
+        ):  # (the hub holds the calibration: it stores the record, host/calrun/caladopt.py)
             print(c.ask({"type": "calrun", "action": "adopt", "kind": "latency", "name": name}, timeout=30.0))
     return res
 
@@ -269,7 +301,12 @@ def shake(dirs: list[Path]) -> dict:
     local = local_of(cam)
     taus = [latency.estimate(Dossier(d).run("latency"), ik, cam, local)["tau"] for d in dirs]
     sd = float(np.std(taus, ddof=1)) if len(taus) > 1 else float("nan")
-    return {"taus": taus, "tau": float(np.mean(taus)), "sd": sd, "verdict": verdict(float(np.mean(taus)), sd if sd == sd else 0.0)}
+    return {
+        "taus": taus,
+        "tau": float(np.mean(taus)),
+        "sd": sd,
+        "verdict": verdict(float(np.mean(taus)), sd if sd == sd else 0.0),
+    }
 
 
 def _code(v: str) -> int:
@@ -295,7 +332,12 @@ def _args() -> argparse.Namespace:
     lp.add_argument("--hub", default="real")
     lp.add_argument("--n", type=int, default=40)
     lp.add_argument("--save", action="store_true")
-    lp.add_argument("--profile", choices=("board", "ball"), default="board", help="camd's camera mode to measure (the two are stored apart)")
+    lp.add_argument(
+        "--profile",
+        choices=("board", "ball"),
+        default="board",
+        help="camd's camera mode to measure (the two are stored apart)",
+    )
     s = sub.add_parser("shake")
     s.add_argument("dirs", nargs="+", type=Path)
     return ap.parse_args()
@@ -332,7 +374,10 @@ def main() -> int:
         if not a.serial:
             sys.exit("--serial PORT (the LED board), or --selftest")
         flasher = SerialFlasher(a.serial, delay=a.delay_ms / 1e3, delay_sd=a.delay_sd_ms / 1e3)
-        src = cli.open_source(a.camera, **{k: v for k, v in cli.options(a).items() if k in ("width", "height", "fps", "fourcc", "exposure_ms")})
+        src = cli.open_source(
+            a.camera,
+            **{k: v for k, v in cli.options(a).items() if k in ("width", "height", "fps", "fourcc", "exposure_ms")},
+        )
     sensor = VisionSensor(src, cam, probe=probe)
     try:
         time.sleep(0.5)

@@ -65,7 +65,9 @@ def test_the_meters_record_gives_the_same_score_after_a_trip_through_a_file():
     m.close(109.0)  # (stopped before its 12 s: the window ends there)
     ball = json.loads(json.dumps(m.ball()))
     assert ball["secs"] == 9.0 and len(ball["unread"]) == 100
-    assert ball["score"] == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"])
+    assert ball["score"] == tracking.ball_score(
+        ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"]
+    )
 
 
 def test_a_ball_exactly_at_the_tolerance_is_inside_it():
@@ -83,11 +85,15 @@ def test_a_ball_seen_and_not_taken_is_untracked_not_unseen():
     s = tracking.ball_score(taken, 10.0, 20.0, unread=unread)
     assert (s["unseen_s"], s["untracked_s"]) == (0.0, 2.0)
     assert (s["held_s"], s["samples"]) == (4.0, len(taken))
-    half = tracking.ball_score(taken, 10.0, 20.0, unread=[t for t in unread if t < 5.0])  # (the second second: nothing saw it)
+    half = tracking.ball_score(
+        taken, 10.0, 20.0, unread=[t for t in unread if t < 5.0]
+    )  # (the second second: nothing saw it)
     assert (half["unseen_s"], half["untracked_s"]) == (1.05, 0.95)
     late = tracking.ball_score(taken, 10.0, 20.0, start=6.0, unread=unread)  # (frames before the window are not in it)
     assert (late["unseen_s"], late["untracked_s"]) == (0.0, 0.0)
-    after = tracking.ball_score([row for row in taken if row[0] < 4.0], 10.0, 20.0, unread=[12.0])  # (nor one past the window's end)
+    after = tracking.ball_score(
+        [row for row in taken if row[0] < 4.0], 10.0, 20.0, unread=[12.0]
+    )  # (nor one past the window's end)
     assert (after["unseen_s"], after["untracked_s"]) == (6.05, 0.0)
 
 
@@ -107,9 +113,13 @@ def test_a_balance_tells_the_meter_of_a_sighting_its_gate_did_not_take(rig_json)
     told: list = []
     bal.on_sight = lambda t, off: told.append((round(t, 3), off is not None))
     bal.pose(0.0, host)
-    for i, up in enumerate([0.0] * 30 + [120.0, 0.0], start=1):  # (resting, one frame high over the plate, resting again)
+    for i, up in enumerate(
+        [0.0] * 30 + [120.0, 0.0], start=1
+    ):  # (resting, one frame high over the plate, resting again)
         p = x + np.array([20.0, -10.0, cam.plate_top + golf.radius_mm + up])
-        bal.frame(Frame(i * 0.01, i * 0.01, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, golf.radius_mm)), host)
+        bal.frame(
+            Frame(i * 0.01, i * 0.01, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, golf.radius_mm)), host
+        )
     bal.frame(Frame(0.33, 0.33, None, np.zeros(2)), host)  # (no ball in the frame: nothing to tell)
     assert [took for _, took in told[-3:]] == [True, False, True] and len(told) == 32
 
@@ -122,5 +132,7 @@ def test_the_balls_distance_does_not_share_the_plates_name():
     """#1155: `recorded.tracking.track_mm` is the plate's tracking error; the ball's distance, under the same name, was read as it by a cold agent."""
     got = tracking.ball_score([(0.0, 30.0, 0.0), (0.1, 3.0, 4.0)], 0.2, 20.0)
     assert got["ball_mm"]["max"] == 30.0 and "track_mm" not in got
-    assert tracking.kept_ball({"track_mm": {"max": 9.0}, "held_s": 1.0}) == {"ball_mm": {"max": 9.0}, "held_s": 1.0}, "a record kept before the rename"
+    assert tracking.kept_ball({"track_mm": {"max": 9.0}, "held_s": 1.0}) == {"ball_mm": {"max": 9.0}, "held_s": 1.0}, (
+        "a record kept before the rename"
+    )
     assert tracking.kept_ball(None) is None

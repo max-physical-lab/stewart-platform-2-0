@@ -58,7 +58,12 @@ TEE_SKIP = frozenset(
     {"ticks"}
 )  # the jitter summary a session's close logs, not an event (the tape's tick times are the ticks' own: their spacing is the jitter)
 RESERVED = {"index"}  # the run list's own file (index JSON)
-TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
+TAPE_OWNED = (
+    *tape.PROVENANCE_KEYS,
+    "rate",
+    "ended",
+    "loop",
+)  # written at the header's top level or the end line, not in `meta`
 
 
 def camera_of(live):
@@ -87,25 +92,45 @@ class ServedRecording:
 
     def __init__(self, name: str, label: str, meta: dict, video_s: float | None = None):
         if not paths.RECORD_NAME.match(name) or name in RESERVED:
-            raise ValueError(f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}")
+            raise ValueError(
+                f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}"
+            )
         if runbundle.tape_file(name).exists() or doc_path(name).exists():
             raise ValueError(f"record name {name!r}: a recording of that name is there: choose another")
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self.t0 = 0.0  # host s the tap began (the frame's elapsed time)
         self._tap, self._host = Recorder(), None
-        self.sent = SentLog()  # (link s, crank angles sent) per tick, while the run is on (host/served/realrun.py sent_log)
-        self.events: list[dict] = []  # the session's event-log lines while tapped (attach(log=)): what the machine was asked and said, in link s
+        self.sent = (
+            SentLog()
+        )  # (link s, crank angles sent) per tick, while the run is on (host/served/realrun.py sent_log)
+        self.events: list[
+            dict
+        ] = []  # the session's event-log lines while tapped (attach(log=)): what the machine was asked and said, in link s
         self.events_dropped = 0  # lines past EVENTS_MAX (counted, never silent)
-        self.arrivals: list[dict] = []  # the stream targets as they arrived (`arrived`); written to the tape only, never the document's events
-        self.aux: list[tuple[float, int, str]] = []  # the ESP's AUX lines as the link filed them (host s, seq, text: the plate IMU's raw samples,
+        self.arrivals: list[
+            dict
+        ] = []  # the stream targets as they arrived (`arrived`); written to the tape only, never the document's events
+        self.aux: list[
+            tuple[float, int, str]
+        ] = []  # the ESP's AUX lines as the link filed them (host s, seq, text: the plate IMU's raw samples,
         # its `imu cfg` answers, its boots), while tapped (`_aux`); written to the tape only (#423)
-        self._heard = None  # the link's AUX listener (host/machine/realesp.py Heard) this recording taps, while attached
-        self._stream, self._at = None, None  # the vision stream (host/camera/visionstream.py: where camd's detections reach the hub) this recording taps, while
+        self._heard = (
+            None  # the link's AUX listener (host/machine/realesp.py Heard) this recording taps, while attached
+        )
+        self._stream, self._at = (
+            None,
+            None,
+        )  # the vision stream (host/camera/visionstream.py: where camd's detections reach the hub) this recording taps, while
         # attached, and the link clock's monotonic -> link s (the runner's): camd's frames are on the host's monotonic clock, the tape's times are link s
         self.cam_frames = 0  # camd's detections kept (`cam_tap`)
-        self.video_s, self._video = video_s, None  # camd's video of the run while it is on, at most video_s long (host/served/recvideo.py); None: none
+        self.video_s, self._video = (
+            video_s,
+            None,
+        )  # camd's video of the run while it is on, at most video_s long (host/served/recvideo.py); None: none
         self._runner, self._mark, self._log = None, None, None
-        self.imu: recimu.ImuStream | None = None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
+        self.imu: recimu.ImuStream | None = (
+            None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
+        )
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
 
     def ticks(self) -> int:
@@ -186,9 +211,13 @@ class ServedRecording:
                 self._log, log.observer = log, self._tee
             self._tap.attach(host, machine)
             link = machine.link  # (None: no device)
-            heard = None if link is None else link.on_aux  # (the link's realesp.Heard: the real and the emulated machine alike, realsession.py hear)
+            heard = (
+                None if link is None else link.on_aux
+            )  # (the link's realesp.Heard: the real and the emulated machine alike, realsession.py hear)
             if heard is not None and hasattr(heard, "tap"):
-                if heard.tap is not None:  # (one recording at a time: the session's gates; a second would take the first's lines)
+                if (
+                    heard.tap is not None
+                ):  # (one recording at a time: the session's gates; a second would take the first's lines)
                     raise RuntimeError("another recording holds the ESP's AUX lines")
                 self.meta["imu_cfg"] = (
                     heard.cfg
@@ -197,7 +226,11 @@ class ServedRecording:
             if camera is not None and runner is not None and not self.simulated():
                 if camera.tap is not None:  # (one recording at a time, as the AUX lines')
                     raise RuntimeError("another recording holds the camera's detections")
-                self.meta["camera"] = {"source": "camd", "tau_s": camera.tau, "tau_sd_s": None if math.isnan(camera.tau_sd) else camera.tau_sd}
+                self.meta["camera"] = {
+                    "source": "camd",
+                    "tau_s": camera.tau,
+                    "tau_sd_s": None if math.isnan(camera.tau_sd) else camera.tau_sd,
+                }
                 self._stream, self._at, camera.tap = camera, runner.clock.at_monotonic, self.cam_tap
                 self._start_video()
             if runner is not None:
@@ -211,7 +244,9 @@ class ServedRecording:
 
     def _unwind(self, host) -> None:
         """Undo what attach installed, in reverse: the tap's wrappers, the log's observer, the runner's sent log."""
-        host.__dict__.pop("tick", None)  # (as detach: the tap's wrappers were instance attributes over the class's methods)
+        host.__dict__.pop(
+            "tick", None
+        )  # (as detach: the tap's wrappers were instance attributes over the class's methods)
         host.__dict__.pop("frame", None)
         if self._log is not None:
             self._log.observer, self._log = None, None
@@ -329,6 +364,16 @@ def make(
         label=label,
         meta=run_meta,
     )
-    write_run(tpath, hdr, run, trim=trim, loop=json_safe(meta.get("loop")), ended=meta.get("ended"), sent=sent, events=events, events_dropped=events_dropped)
+    write_run(
+        tpath,
+        hdr,
+        run,
+        trim=trim,
+        loop=json_safe(meta.get("loop")),
+        ended=meta.get("ended"),
+        sent=sent,
+        events=events,
+        events_dropped=events_dropped,
+    )
     res = export(tpath, out_dir, name)
     return {"name": name, "path": res["path"], "samples": res["samples"], "tracking": res["tracking"]}

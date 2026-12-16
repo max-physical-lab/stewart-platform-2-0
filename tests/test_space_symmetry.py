@@ -150,7 +150,12 @@ def test_reseed_climbs_an_objective_again_from_an_image_that_beats_it(scene):
     from space.reseed import EPS, reseed
 
     G, zero = symmetries(scene.rig), [0.0] * 6
-    r = lambda o, x: {"objective": o, "pose": [x, 0, 20, 0, 0, 0], "crankDeg": [0.0] * 6, "path": [zero, [x, 0, 20, 0, 0, 0]]}
+    r = lambda o, x: {
+        "objective": o,
+        "pose": [x, 0, 20, 0, 0, 0],
+        "crankDeg": [0.0] * 6,
+        "path": [zero, [x, 0, 20, 0, 0, 0]],
+    }
     plus, minus = r(("axis", 0, 1), 10.0), r(("axis", 0, -1), -10.0 + EPS + 1)
     calls = []
 
@@ -170,7 +175,12 @@ def test_reseed_does_not_walk_a_seed_again(scene):
 
     G, zero = symmetries(scene.rig), [0.0] * 6
     mirror = next(g for g in G if g.name == "mirror 0°")
-    r = lambda o, x: {"objective": o, "pose": [x, 0, 20, 0, 0, 0], "crankDeg": [0.0] * 6, "path": [zero, [x, 0, 20, 0, 0, 0]]}
+    r = lambda o, x: {
+        "objective": o,
+        "pose": [x, 0, 20, 0, 0, 0],
+        "crankDeg": [0.0] * 6,
+        "path": [zero, [x, 0, 20, 0, 0, 0]],
+    }
     plus, minus = r(("axis", 0, 1), 10.0), r(("axis", 0, -1), -10.0 + EPS + 1)
     minus["walk"] = [mirror.pose(p) for p in plus["path"]]
     calls, said = [], []
@@ -196,14 +206,19 @@ def test_reseed_returns_what_it_replaced_and_every_seeded_result(scene):
 
     zero = [0.0] * 6
     at = lambda pose: {"pose": pose, "crankDeg": [0.0] * 6, "path": [zero, pose], "stop": None}
-    minus_y, plus_x = {"objective": ("axis", 1, -1), **at([0, -10, 0, 0, 0, 0])}, {"objective": ("axis", 0, 1), **at([50, 0, 0, 0, 0, 0])}
+    minus_y, plus_x = (
+        {"objective": ("axis", 1, -1), **at([0, -10, 0, 0, 0, 0])},
+        {"objective": ("axis", 0, 1), **at([50, 0, 0, 0, 0, 0])},
+    )
     calls = []
 
     def run(jobs):
         calls.extend(jobs)
         return [{**at([0, -60, 0, 0, 0, 0]), "value": -60, "ms": 0.0} for _ in jobs]
 
-    out = reseed([minus_y, plus_x], [], symmetries(scene.rig), run, lambda o: str(o), log=lambda *_: None, seeds=1, rounds=1)
+    out = reseed(
+        [minus_y, plus_x], [], symmetries(scene.rig), run, lambda o: str(o), log=lambda *_: None, seeds=1, rounds=1
+    )
     assert any(o == ("axis", 1, -1) for o, _ in calls)  # +x's images reach farther for −y than −10
     assert any(r is minus_y for r in out) and any(r is plus_x for r in out)
     assert any(r["pose"][1] == -60 for r in out) and len(out) >= 3

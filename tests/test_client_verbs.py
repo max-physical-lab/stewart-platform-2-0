@@ -23,4 +23,6 @@ def test_verbs_fit_one_screen_and_what_they_say_of_a_command_is_its_row():
         if r.get("cli"):
             head = r["cli"].split()[0]
             assert head in listing, r["cli"]
-            assert not r.get("stop") or " ".join(r["cli"].split()[1:2]).strip("[") in listing, r["cli"]  # (a stop by its full name)
+            assert not r.get("stop") or " ".join(r["cli"].split()[1:2]).strip("[") in listing, r[
+                "cli"
+            ]  # (a stop by its full name)

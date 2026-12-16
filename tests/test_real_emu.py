@@ -43,7 +43,11 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     assert s.host.lost is None and s.host.power == "off"
     # the encoders' zero error is the emulator's (its calibration), taken out of the reads: the plate lies as it landed, level and centred
     # (seed 0: cranks ±0.229 rad); with the store's zero (0) the host saw it 10.5 mm, 4° off and outside the motion space (11-30)
-    assert s.host.cal is not None and np.allclose(s.host.cal, s.emulator.calib.zero_error) and np.abs(s.host.cal).max() > 0.01
+    assert (
+        s.host.cal is not None
+        and np.allclose(s.host.cal, s.emulator.calib.zero_error)
+        and np.abs(s.host.cal).max() > 0.01
+    )
     lay = _pose(s)
     assert np.abs(lay[:2]).max() < 0.5 and np.abs(lay[3:5]).max() < 0.3, lay
     with pytest.raises(ValueError, match="stop: not while off"):
@@ -53,15 +57,21 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     assert s.wait("on", 30), s.status()
     s.clock.sleep(1.0)
     drift = np.abs(_pose(s) - before)
-    assert drift[:3].max() < 1.0 and drift[3:].max() < 0.2, drift  # held where it lay: Hold(measured) (host/session/host.py)
+    assert drift[:3].max() < 1.0 and drift[3:].max() < 0.2, (
+        drift
+    )  # held where it lay: Hold(measured) (host/session/host.py)
     assert s.host.resynced >= 1
     s.drive_power("stop")
     assert s.wait("stopped", 10)
     enable_at_rest(s)  # resume from the brake
     assert s.wait("on", 10)
     assert s.machine.stats["losses"] == 0
-    assert math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0  # the G474's clock mapped (host/clock/model.py)
-    print("\nLINK-EVIDENCE tick", s.runner.jitter(), "link", s.machine.stats, "theta", s.host.sync.theta)  # pytest -s: numbers for the docs
+    assert (
+        math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0
+    )  # the G474's clock mapped (host/clock/model.py)
+    print(
+        "\nLINK-EVIDENCE tick", s.runner.jitter(), "link", s.machine.stats, "theta", s.host.sync.theta
+    )  # pytest -s: numbers for the docs
     kinds = [e["kind"] for e in s.log.events()]
     assert kinds.count("state") >= 4 and "release" not in [e.get("action") for e in s.log.events("power")]
 
@@ -76,7 +86,9 @@ def test_the_host_loop_keeps_its_schedule_and_no_uplink_frame_is_cut(cold):
     mark, bad = s.runner.mark(), s.machine.stats["bad"]
     s.clock.sleep(2.0)
     j = s.runner.since(mark)
-    assert j["ticks"] > 100 and j["overruns"] < j["ticks"] * 0.05, j  # (the lateness is this computer's: reported in j, not bounded)
+    assert j["ticks"] > 100 and j["overruns"] < j["ticks"] * 0.05, (
+        j
+    )  # (the lateness is this computer's: reported in j, not bounded)
     assert s.machine.stats["bad"] == bad and s.machine.stats["losses"] == 0
 
 
@@ -105,8 +117,17 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
         home = s._twin[0].home.copy()
     assert s.runner.failed is None, (s.runner.failed, s.log.events()[-8:])
     held = _pose(s)
-    assert np.abs(held[:3] - home[:3]).max() < 1.0 and np.abs(held[3:5]).max() < 0.3, (held, home, s.report(), approach, s.log.events("lost"))  # at home, level
-    assert s.runner.failed is None and s.status().state == "on", (s.status().fault, [(e["kind"], e.get("why")) for e in s.log.events()[-12:]])
+    assert np.abs(held[:3] - home[:3]).max() < 1.0 and np.abs(held[3:5]).max() < 0.3, (
+        held,
+        home,
+        s.report(),
+        approach,
+        s.log.events("lost"),
+    )  # at home, level
+    assert s.runner.failed is None and s.status().state == "on", (
+        s.status().fault,
+        [(e["kind"], e.get("why")) for e in s.log.events()[-12:]],
+    )
     # the uplink goes silent (SIGUSR1: the emulated G474 keeps listening): the host sees a loss and stops the drives
     emu = s.emulator.proc
     trace = [("held", s.clock.now(), held.round(3).tolist())]
@@ -122,12 +143,16 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     assert st.state == "fault" and st.fault and "link lost" in st.fault
     s.clock.sleep(0.05)
     assert s.host.power == "fault"  # the host follows the encoders, no longer driving
-    seq = [e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")]  # (the first stop is the connect's: found on)
+    seq = [
+        e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")
+    ]  # (the first stop is the connect's: found on)
     assert seq[seq.index("lost") :][:2] == ["lost", "stop"]
     trace.append(("lost", s.clock.now(), _pose(s).round(3).tolist()))
     os.kill(emu.pid, signal.SIGUSR1)  # it comes back
     assert s.wait("stopped", 30), s.status()
-    trace.append(("stopped", s.clock.now(), _pose(s).round(3).tolist()))  # braked and holding: the stop reached it; never enabled again by the host
+    trace.append(
+        ("stopped", s.clock.now(), _pose(s).round(3).tolist())
+    )  # braked and holding: the stop reached it; never enabled again by the host
     assert s.status().fault is None and set(s.status().drives) == {"on"} and s.machine.stats["reconnects"] == 1
     assert "release" not in [e.get("action") for e in s.log.events("power")]
     s.clock.sleep(1.0)
@@ -164,9 +189,17 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
         clock = Clock(SCALE)
         turned = dataclasses.replace(emu.calib, turns=(emu.calib.turns[0] + 1, *emu.calib.turns[1:]))
         with pytest.raises(LinkError, match="not changed under power"):
-            RealMachine(lambda: SerialTransport(emu.device), turned, clock, EventLog(clock=clock), link_timeout=machsel.EMU_LINK_TIMEOUT).open()
+            RealMachine(
+                lambda: SerialTransport(emu.device),
+                turned,
+                clock,
+                EventLog(clock=clock),
+                link_timeout=machsel.EMU_LINK_TIMEOUT,
+            ).open()
         log = EventLog(clock=clock)
-        m = RealMachine(lambda: SerialTransport(emu.device), emu.calib, clock, log, link_timeout=machsel.EMU_LINK_TIMEOUT).open()
+        m = RealMachine(
+            lambda: SerialTransport(emu.device), emu.calib, clock, log, link_timeout=machsel.EMU_LINK_TIMEOUT
+        ).open()
         try:
             end = clock.now() + 20
             while m.status().state != "stopped" and clock.now() < end:
@@ -217,6 +250,10 @@ def test_at_the_wall_clock_the_emulated_machine_keeps_real_time_and_the_host_kee
         s.clock.sleep(4.0)
         link, wall = s.clock.now() - l0, time.perf_counter() - t0
         j = s.runner.since(mark)
-        assert link >= 0.98 * wall and j["ticks"] >= 0.95 * HOST_HZ * link and j["overruns"] < j["ticks"] * 0.05, (link, wall, j)
+        assert link >= 0.98 * wall and j["ticks"] >= 0.95 * HOST_HZ * link and j["overruns"] < j["ticks"] * 0.05, (
+            link,
+            wall,
+            j,
+        )
     finally:
         s.close()

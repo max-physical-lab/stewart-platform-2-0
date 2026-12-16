@@ -27,8 +27,16 @@ def file_of(name: str) -> Path:
 
 
 def add_args(ap: argparse.ArgumentParser) -> None:
-    ap.add_argument("--rig", type=Path, help="read every tape with this rig JSON (default: the one its run ran on, kept in the record)")
-    ap.add_argument("--calib", type=Path, help="read every tape with this calibration file (default: the one its run used, kept in the record)")
+    ap.add_argument(
+        "--rig",
+        type=Path,
+        help="read every tape with this rig JSON (default: the one its run ran on, kept in the record)",
+    )
+    ap.add_argument(
+        "--calib",
+        type=Path,
+        help="read every tape with this calibration file (default: the one its run used, kept in the record)",
+    )
 
 
 def of(name: str, rig: Path | None = None, calib: Path | None = None) -> Inputs:

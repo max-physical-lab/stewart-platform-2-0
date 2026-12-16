@@ -111,7 +111,11 @@ def release_state(eng) -> Tail:
     (begin_enable). Returns the I/O: the run's end line, then the G474 release, which the caller runs with `run_after_lock`; a refusal of the
     G474 raises to that caller, as the release always did."""
     end = run_end_state(eng, "aborted", "release")
-    eng.ramp_deg, eng.c_deg, eng.rebased = None, None, eng.rebased + 1  # (the next ticks send the reads: a step, not an acceleration)
+    eng.ramp_deg, eng.c_deg, eng.rebased = (
+        None,
+        None,
+        eng.rebased + 1,
+    )  # (the next ticks send the reads: a step, not an acceleration)
     eng.task = "releasing"
     eng.release_pending = True
 
@@ -144,7 +148,11 @@ def run_after_lock(eng, tail: Tail) -> None:
             done.set()
 
     eng.tails.submit(job)
-    if not done.wait(stoptail.TAIL_WAIT):  # (a tail that blocks must not hang this caller, nor every release and enable behind it: the machine stays as it is)
-        raise TimeoutError(f"the stop worker's I/O did not finish in {stoptail.TAIL_WAIT:.0f} s: not waited for (the machine is as it was left)")
+    if not done.wait(
+        stoptail.TAIL_WAIT
+    ):  # (a tail that blocks must not hang this caller, nor every release and enable behind it: the machine stays as it is)
+        raise TimeoutError(
+            f"the stop worker's I/O did not finish in {stoptail.TAIL_WAIT:.0f} s: not waited for (the machine is as it was left)"
+        )
     if box:
         raise box[0]

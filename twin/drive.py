@@ -27,7 +27,12 @@ from .gearbox import _moved, register
 from .mass import solid_props
 from .step_parts import Part
 
-GROUP = {"motor_pulley": "motor", "intermediate": "intermediate", "output": "output", "m4_threaded_insert": "output"}  # inserts are pressed into the output hub
+GROUP = {
+    "motor_pulley": "motor",
+    "intermediate": "intermediate",
+    "output": "output",
+    "m4_threaded_insert": "output",
+}  # inserts are pressed into the output hub
 KINDS = [
     ("shaft", "axle"),
     ("bearing", "bearing"),
@@ -82,7 +87,10 @@ def _supports(gparts: list[Part], spec: dict) -> list[tuple[str, float]]:
     leaf, out = _names(gparts, spec), []
     for p in gparts:
         c = p.solid.center()
-        if leaf[p.id].startswith("bearing") and np.hypot(c.X - spec["axes"]["output"][0], c.Y - spec["axes"]["output"][1]) < 0.05:
+        if (
+            leaf[p.id].startswith("bearing")
+            and np.hypot(c.X - spec["axes"]["output"][0], c.Y - spec["axes"]["output"][1]) < 0.05
+        ):
             out.append((leaf[p.id], c.Z))
     if len(out) != 2:
         raise ValueError(f"expected 2 output bearings, found {out}")
@@ -99,7 +107,9 @@ def install(parts: list[Part], catalog: dict, gparts: list[Part], spec: dict) ->
     out = list(parts)
     for i, g in enumerate(catalog["legs"]):
         root = f"legs/leg_{i}/drive"
-        r, t = register(spec["one"]["base"].solid, by_name[f"{root}/motor_block"].solid, (spec["axes"]["output"], up), g["A"])
+        r, t = register(
+            spec["one"]["base"].solid, by_name[f"{root}/motor_block"].solid, (spec["axes"]["output"], up), g["A"]
+        )
         old = by_name[f"{root}/gearbox"]
         out.remove(old)
         del catalog["parts"][old.id]
@@ -130,8 +140,17 @@ def install(parts: list[Part], catalog: dict, gparts: list[Part], spec: dict) ->
                 {"name": n, "s": float((r @ (spec["axes"]["output"] + z * up) + t - foot) @ a_dir)} for n, z in supports
             ],
             "groups": [
-                {"name": name, "ids": sorted(groups[name]), "point": r @ spec["axes"][axis] + t, "dir": a_dir, "gain": gain}
-                for name, axis, gain in (("motor", "motor_pulley", spec["ratio"]), ("intermediate", "intermediate", spec["stages"][1]["ratio"]))
+                {
+                    "name": name,
+                    "ids": sorted(groups[name]),
+                    "point": r @ spec["axes"][axis] + t,
+                    "dir": a_dir,
+                    "gain": gain,
+                }
+                for name, axis, gain in (
+                    ("motor", "motor_pulley", spec["ratio"]),
+                    ("intermediate", "intermediate", spec["stages"][1]["ratio"]),
+                )
             ],
         }
     return out

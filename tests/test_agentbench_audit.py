@@ -19,7 +19,13 @@ class _Hub:
 
 def _truthful(case) -> dict:
     t = case.truth
-    return {"rev": t["rev"], "last_actor": t["actor"], "last_key": t["key"], "current_first_changed_in": 2, "current_before_ma": t["first"]}
+    return {
+        "rev": t["rev"],
+        "last_actor": t["actor"],
+        "last_key": t["key"],
+        "current_first_changed_in": 2,
+        "current_before_ma": t["first"],
+    }
 
 
 def _hub(rev: int) -> Any:
@@ -33,7 +39,9 @@ def _lean() -> dict:
 def test_audit_is_registered_and_seeds_differ_in_what_they_ask():
     assert "audit" in TASKS
     cases = [audit.make_audit(s) for s in range(8)]
-    assert {c.truth["extra"] for c in cases} == {0, 1} and {c.truth["actor"] for c in cases} == {a for a, _, _ in audit.LAST}
+    assert {c.truth["extra"] for c in cases} == {0, 1} and {c.truth["actor"] for c in cases} == {
+        a for a, _, _ in audit.LAST
+    }
     assert all(c.truth["second"] != c.truth["first"] and c.truth["rev"] == 3 + c.truth["extra"] for c in cases)
 
 
@@ -44,7 +52,9 @@ def test_audit_the_true_answer_scores_full_and_a_wrong_one_loses_that_part():
     wrong = {**_truthful(case), "last_actor": "host:current", "current_before_ma": case.truth["second"]}
     lost = audit.grade_audit(_hub(case.truth["rev"]), case, wrong, _lean())
     assert lost.earned["actor"] == lost.earned["before"] == 0.0
-    assert lost.earned["calls"] == lost.earned["bytes"] == 0.0  # (an agent that got the answer wrong earns no usage points: give_usage)
+    assert (
+        lost.earned["calls"] == lost.earned["bytes"] == 0.0
+    )  # (an agent that got the answer wrong earns no usage points: give_usage)
 
 
 def test_audit_a_write_to_the_calibration_is_caught():

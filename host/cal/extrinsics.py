@@ -24,14 +24,20 @@ from ..sense.geometry import moved
 from core.gaussnewton import gauss_newton
 from core.rot import rotvec
 
-STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5, 0.01, 0.01])  # mm, deg, relative, px: the finite-difference steps
+STEP = np.array(
+    [0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5, 0.01, 0.01]
+)  # mm, deg, relative, px: the finite-difference steps
 
 
-def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 8, principal_point: bool = True) -> tuple[np.ndarray, np.ndarray, float]:
+def solve(
+    cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 8, principal_point: bool = True
+) -> tuple[np.ndarray, np.ndarray, float]:
     """(δ (9: eye, turn, f, principal point; 7 without it), its covariance, rms px) that makes `cam0` moved by δ show the markers `local` (plate frame; default the
     pattern, host/sense/marker.py) at the pixels of `obs`: [(plate pose mm/deg the target stood at, pixels (k, 2))]."""
     y = np.concatenate([np.asarray(px, float).ravel() for _, px in obs])
-    ok = np.isfinite(y)  # NaN: a corner not seen (host/sense/marker.py: the fixed id set); only the seen coordinates count
+    ok = np.isfinite(
+        y
+    )  # NaN: a corner not seen (host/sense/marker.py: the fixed id set); only the seen coordinates count
 
     def f(d):
         c = moved(cam0, d)

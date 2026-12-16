@@ -78,7 +78,9 @@ def forward_unique(ik: Forward, q: ArrayLike, starts: Sequence[ArrayLike]) -> np
         except ValueError:
             continue
         if got and np.abs(pose - got[0]).max() > SAME_POSE:
-            raise ValueError(f"FK is ambiguous for q = {list(q)}: two poses close it ({list(np.round(got[0], 2))} and {list(np.round(pose, 2))})")
+            raise ValueError(
+                f"FK is ambiguous for q = {list(q)}: two poses close it ({list(np.round(got[0], 2))} and {list(np.round(pose, 2))})"
+            )
         got.append(pose)
     if not got:
         raise ValueError(f"FK did not converge for q = {list(q)} from any of {len(starts)} starts")
@@ -120,7 +122,9 @@ class CrankIK:
         """(crank angles, ok per leg); a leg that cannot close keeps prev (NaN without).
         branch: each leg's (0 | 1), None: its pose-0 one."""
         keep = np.full(self.n, np.nan) if prev is None else np.asarray(prev, float)
-        return KK.reach(np.ascontiguousarray(pose, float), self.center, self._K, self._sel(branch), np.ascontiguousarray(keep))
+        return KK.reach(
+            np.ascontiguousarray(pose, float), self.center, self._K, self._sel(branch), np.ascontiguousarray(keep)
+        )
 
     def reach_many(self, poses, branch=None) -> tuple[np.ndarray, np.ndarray]:
         """`reach` (no prev) at every pose of poses (m, 6) in one compiled loop: (crank angles (m, legs), ok (m, legs)); the same kernel, the same bits."""
@@ -193,5 +197,13 @@ class CrankIK:
 
     def _newton(self, q, guess, tol: float, iters: int, branch=None) -> np.ndarray | None:
         """Newton on the pose-0 branches (or `branch`) with the analytic Jacobian; None if it stalls or leaves the workspace."""
-        status, x = KK.newton(np.ascontiguousarray(q, float), np.ascontiguousarray(guess, float), tol, iters, self._sel(branch), self.center, self._K)
+        status, x = KK.newton(
+            np.ascontiguousarray(q, float),
+            np.ascontiguousarray(guess, float),
+            tol,
+            iters,
+            self._sel(branch),
+            self.center,
+            self._K,
+        )
         return x if status == 0 else None

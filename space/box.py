@@ -152,7 +152,10 @@ def close(nodes: Nodes, lo, axes, e, rho, own, arm=0.0) -> tuple[bool, int, obje
         bad = [c for c, v in zip(cs, levels, strict=True) if v < nodes.least]
         if bad:
             return False, cells, bad[0]
-        terms = [h[i] * (1.0 if AXES.index(a) < 3 else (rho + arm) * math.pi / 180) if size[i] > 1 else -1.0 for i, a in enumerate(axes)]
+        terms = [
+            h[i] * (1.0 if AXES.index(a) < 3 else (rho + arm) * math.pi / 180) if size[i] > 1 else -1.0
+            for i, a in enumerate(axes)
+        ]
         s = int(np.argmax(terms))
         if terms[s] < 0:
             return False, cells, None

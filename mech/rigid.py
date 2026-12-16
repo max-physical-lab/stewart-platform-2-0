@@ -164,10 +164,25 @@ class RigidSim:
         return out
 
     def stats(self) -> dict:
-        return {"peakTorque": self.peak, "peakLoad": self.load, "torqueRateRms": float(np.sqrt(self.rough / max(1, self.rough_n)))}
+        return {
+            "peakTorque": self.peak,
+            "peakLoad": self.load,
+            "torqueRateRms": float(np.sqrt(self.rough / max(1, self.rough_n))),
+        }
 
 
-def simulate(P: Platform, mech: Mech, servo: dict, home, trajectory, duration: float, settle: float = 0.3, log_every: float = 1e-3, push=None, **opts) -> dict:
+def simulate(
+    P: Platform,
+    mech: Mech,
+    servo: dict,
+    home,
+    trajectory,
+    duration: float,
+    settle: float = 0.3,
+    log_every: float = 1e-3,
+    push=None,
+    **opts,
+) -> dict:
     """A whole run: settle at home, then follow home + trajectory(t) for `duration`, a
     push (wrench, t0, t1) from t0 to t1 s into it; log every log_every (t from the
     trajectory's start) -> {log, ratio, q0, saturation, stats}."""
@@ -198,4 +213,10 @@ def simulate(P: Platform, mech: Mech, servo: dict, home, trajectory, duration: f
             if push is not None:
                 row["wrench"] = st["wrench"]
             log.append(row)
-    return {"log": log, "ratio": sim.N, "q0": sim.q0.tolist(), "saturation": sim.J0 * servo["amax"], "stats": sim.stats()}
+    return {
+        "log": log,
+        "ratio": sim.N,
+        "q0": sim.q0.tolist(),
+        "saturation": sim.J0 * servo["amax"],
+        "stats": sim.stats(),
+    }

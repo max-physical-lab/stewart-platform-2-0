@@ -35,5 +35,7 @@ def set_servo(plant, kp: float = 1.0, kv: float = 1.0, td: float = 1.0) -> None:
     plant.flush()
     plant.servo_p.update(kp=plant.servo_p["kp"] * kp, kv=plant.servo_p["kv"] * kv)
     plant.bank.P = pack(plant.servo_p)
-    plant.bank.F[:, DEAD] += plant.bank.F[:, TD] * (td - 1.0)  # a clocked drive's F5 waits DEAD (td less the bench's), set once with the bank
+    plant.bank.F[:, DEAD] += plant.bank.F[:, TD] * (
+        td - 1.0
+    )  # a clocked drive's F5 waits DEAD (td less the bench's), set once with the bank
     plant.bank.F[:, TD] *= td

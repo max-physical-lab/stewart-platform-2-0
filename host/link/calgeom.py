@@ -58,11 +58,15 @@ def check_geom(doc: dict, rig: dict | None, tol_mm: float = 0.1) -> list[str]:
         return []
     stamp = doc.get("geom")
     if not isinstance(stamp, dict):
-        return ["no geometry stamp: the file was not made against a rig (check `host.tools.calcli status` for crank_len; the first real write stamps it)"]
+        return [
+            "no geometry stamp: the file was not made against a rig (check `host.tools.calcli status` for crank_len; the first real write stamps it)"
+        ]
     diff = geom_diff(stamp, geom_of(rig), tol_mm)
     if diff:
         _refuse(
-            "[geom_mismatch] the calibration was made for another geometry: " + "; ".join(diff) + ". Use the rig this machine was built "
+            "[geom_mismatch] the calibration was made for another geometry: "
+            + "; ".join(diff)
+            + ". Use the rig this machine was built "
             "with, or, once the numbers are checked against it, `host.tools.calcli restamp --by NAME`"
         )
     return []

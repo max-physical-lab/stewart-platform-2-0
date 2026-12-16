@@ -25,7 +25,10 @@ CASES = [
     ("enabling", Facts(state="enabling")),
     ("clearing", Facts(state="clearing")),
     ("pose_unknown", Facts(state="off", pose_lost="folded", qok=0)),
-    ("no_motor_power", Facts(state="fault", fault="no reply", unread=(0, 1, 2, 3, 4, 5))),  # cut mid-session: the supply, not "Clear"
+    (
+        "no_motor_power",
+        Facts(state="fault", fault="no reply", unread=(0, 1, 2, 3, 4, 5)),
+    ),  # cut mid-session: the supply, not "Clear"
     ("legs_unread", Facts(state="off", unread=(3,))),  # an open session's NaN leg: never "off: Enable may be pressed"
     ("booting", Facts(state="booting", unread=(0, 1, 2, 3, 4, 5))),  # booting reads nothing yet, by design
     ("position_lost", Facts(state="on", qok=0b011111)),  # on, a leg reset: not "on, holding"
@@ -33,10 +36,16 @@ CASES = [
     ("turn_doubt", Facts(state="off", held="turn_doubt: continuity leg 3 k=+1")),
     ("cal_pending", Facts(state="stopped", held="cal_pending: rezero 7 outcome unknown")),
     ("off", Facts(state="off")),
-    ("tripped", Facts(state="stopped", tripped="the commanded crank accelerates 31,000 deg/s²")),  # a guard's stop: the hub serves on (#417)
+    (
+        "tripped",
+        Facts(state="stopped", tripped="the commanded crank accelerates 31,000 deg/s²"),
+    ),  # a guard's stop: the hub serves on (#417)
     ("stopped", Facts(state="stopped")),
     ("on", Facts(state="on", mode="idle")),
-    ("on", Facts(state="on", tripped="x")),  # (Enable again: the trip is the runner's to clear; never shown over a driven machine)
+    (
+        "on",
+        Facts(state="on", tripped="x"),
+    ),  # (Enable again: the trip is the runner's to clear; never shown over a driven machine)
     ("running", Facts(state="on", mode="stream")),
 ]
 
@@ -58,7 +67,12 @@ def test_the_schema_names_every_state_and_only_them():
 def test_every_state_is_reached_and_has_its_words_in_a_known_layer():
     assert {c[0] for c in CASES} == set(STATES)
     for s in STATES.values():
-        assert s["layer"] in LAYERS and s["title"] and s["means"] and s["tone"] in ("alarm", "warn", "down", "cool", "hot", "fine", "live")
+        assert (
+            s["layer"] in LAYERS
+            and s["title"]
+            and s["means"]
+            and s["tone"] in ("alarm", "warn", "down", "cool", "hot", "fine", "live")
+        )
 
 
 def test_the_states_are_in_layer_order():

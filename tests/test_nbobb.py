@@ -58,7 +58,10 @@ def test_the_gap_of_two_boxes_never_exceeds_the_distance_of_their_triangles(tree
     t = r.normal(size=3) * 18
     s, w, pa, pb = np.empty(15), np.empty(6), np.empty(3), np.empty(3)
     for _ in range(60):
-        a, b = (int(r.integers(T[7][1], len(lo))), int(r.integers(0, T[7][1])))  # a in tree 1 (carried by R, t), b in tree 0
+        a, b = (
+            int(r.integers(T[7][1], len(lo))),
+            int(r.integers(0, T[7][1])),
+        )  # a in tree 1 (carried by R, t), b in tree 0
         g = nbobb.gap(R, t, bc, bA, bh, a, b, np.inf, s)
         A = np.ascontiguousarray(P[lo[a] : hi[a]] @ R.T + t).reshape(-1, 3, 3)
         Bt = P[lo[b] : hi[b]].reshape(-1, 3, 3)

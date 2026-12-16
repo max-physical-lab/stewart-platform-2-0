@@ -29,7 +29,9 @@ from host.base.rigdata import TRIM_PEAK
 from host.rules.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 
-MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
+MINJERK_PEAK = min_jerk(0.5)[
+    1
+]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
 # calrun.zero.apply's sources: manual; landing (the reads confirmed)
 # The one table: each source and the machines that take it. (`fold` is the crank rig's own, written by `fold` below, never asked for.)
 SOURCE_ON = {"manual": ("platform", "crank"), "landing": ("platform", "crank")}
@@ -44,9 +46,20 @@ def source_ok(msg: dict, machine: str) -> None:
         raise ValueError(f"zero.apply: source {src!r} on the {machine} rig: {', '.join(takes[:-1])} or {takes[-1]}")
 
 
-def save_zero(base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> calmodel.Calib:
+def save_zero(
+    base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None
+) -> calmodel.Calib:
     """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
-    doc = calibio.store_write(base, "host:trim", reason, calibio.trim_put(zero, calhist.now()), ("zero",), lock_timeout=LOCK_WAIT_S, geom=geom, origin=origin)
+    doc = calibio.store_write(
+        base,
+        "host:trim",
+        reason,
+        calibio.trim_put(zero, calhist.now()),
+        ("zero",),
+        lock_timeout=LOCK_WAIT_S,
+        geom=geom,
+        origin=origin,
+    )
     return calibio.adopt(base, doc, zero)
 
 
@@ -75,7 +88,9 @@ def _precheck(stops, epoch: int | None, *, trim: bool = False) -> None:
         raise Refused(str(e)) from e
 
 
-_STAGE_TRIES = 3  # a zero that moved under the stage (a fold's settle, a Stop's) is staged again, this many times at most
+_STAGE_TRIES = (
+    3  # a zero that moved under the stage (a fold's settle, a Stop's) is staged again, this many times at most
+)
 
 
 class _Restage(Exception):
@@ -94,7 +109,9 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, stops=No
     for _ in range(_STAGE_TRIES):
         with eng.lock:
             st = _stage_trim(eng, leg, deg)
-        _precheck(stops, epoch, trim=True)  # (#264: a Stop admitted since the command voids it before the file is written)
+        _precheck(
+            stops, epoch, trim=True
+        )  # (#264: a Stop admitted since the command voids it before the file is written)
         try:
             new = save_zero(st.base, tuple(float(x) for x in np.radians(st.z)), st.reason, s.geom, org)
         except Conflict as e:
@@ -128,11 +145,15 @@ def _stage_trim(eng: Engine, leg: int, deg: float):
         raise Refused("a move is under way")
     if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
         raise Refused("trim: a leg (0-5) and a step in degrees (not 0)")
-    dq = to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]  # the raw change of +deg in theta: even -deg, odd +deg
+    dq = (
+        to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]
+    )  # the raw change of +deg in theta: even -deg, odd +deg
     z = eng.zero_deg.copy()
     z[leg] -= dq
     held = eng.ramp_deg.get("theta_deg") if eng.ramp_deg and eng.ramp_deg.get("trim") else None
-    theta0 = held if held is not None else eng.zero_deg + eng.c_deg  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
+    theta0 = (
+        held if held is not None else eng.zero_deg + eng.c_deg
+    )  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
     return SimpleNamespace(
         base=s.calib,
         z=z,
@@ -154,7 +175,12 @@ def _publish_trim(eng: Engine, st, new: calmodel.Calib) -> None:
         raise _Restage()
     if eng.c_deg is None:  # (the machine stopped while the file was written: the restage says so)
         raise _Restage()
-    s, leg, dq, c_deg = eng.s, st.leg, st.dq, eng.c_deg.copy()  # the command now, not the one staged before the store write: a stream may have moved it (#1147)
+    s, leg, dq, c_deg = (
+        eng.s,
+        st.leg,
+        st.dq,
+        eng.c_deg.copy(),
+    )  # the command now, not the one staged before the store write: a stream may have moved it (#1147)
     s.calib = new
     s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
     eng.zero_deg = st.z
@@ -182,7 +208,13 @@ def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin:
     rolled = _undo(
         eng.m,
         "trim",
-        lambda: save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin),
+        lambda: save_zero(
+            written,
+            tuple(float(x) for x in prev_zero_rad),
+            "trim rolled back: a Stop or a re-stage came during its write",
+            s.geom,
+            origin,
+        ),
     )
     with eng.lock:
         s.calib = rolled
@@ -227,7 +259,9 @@ def zero_apply(
     one, or one lost; host/safety/lastpose.py seed).
     Staged (#230): the re-zero runs outside the engine's lock (the tick's); its publish takes the lock, and so does the engine's zero (the
     reference the tick reads) and the trim ramp's drop, in that same section (`_crank_zero_published`)."""
-    _precheck(stops, epoch)  # (before the re-zero's journal, outside R: a zero a Stop voided writes nothing; precheck takes S itself)
+    _precheck(
+        stops, epoch
+    )  # (before the re-zero's journal, outside R: a zero a Stop voided writes nothing; precheck takes S itself)
     out = zero_from_truth(
         eng.s,
         legs,
@@ -267,7 +301,9 @@ def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None
     `epoch`: the Stop count the command was admitted under; a Stop since voids it (checked by the re-zero before its first write, and again
     under the runner's lock at its publish: StopAdmission.commit). The runner's lock is not held across the re-zero (#230)."""
     source_ok(msg, "platform")
-    from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)  # lazy: defers numba
+    from host.cranklevel.rigverbs import (
+        legs_of,
+    )  # (the legs' vocabulary: 'all', one, a list, a comma string)  # lazy: defers numba
 
     legs = legs_of(msg["legs"])
     _precheck(live.stops, epoch)  # (before anything is written: a zero a Stop voided writes nothing)
@@ -324,14 +360,25 @@ def zero_from_truth(
     if expect_rev is not None and expect_rev != s.calib.rev:
         raise Refused(f"calibration rev {s.calib.rev}, the page has {expect_rev}: reload")
     if source == "landing":
-        truth, keep_fraction = np.asarray(st.q, float) + s.calib.zero_error, True  # (rezero's own `have`: the reads, as calibrated)
+        truth, keep_fraction = (
+            np.asarray(st.q, float) + s.calib.zero_error,
+            True,
+        )  # (rezero's own `have`: the reads, as calibrated)
     elif truth_deg is None or len(truth_deg) != 6:
         raise Refused("zero.apply: truth_deg (six crank values, deg) is needed for source manual")
     else:
         truth = np.radians(np.asarray(truth_deg, float))
     try:
         return rezero.rezero(
-            s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout, origin=origin, stops=stops, epoch=epoch, publish_hook=publish_hook
+            s,
+            truth,
+            legs,
+            keep_fraction=keep_fraction,
+            lock_timeout=lock_timeout,
+            origin=origin,
+            stops=stops,
+            epoch=epoch,
+            publish_hook=publish_hook,
         )
     except Conflict as e:
         raise _conflict(e) from e
@@ -345,7 +392,9 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     if int(msg["expect_rev"]) != s.rev():
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
 
-    def write() -> dict:  # (under the runner's lock: the file's new rev is adopted with the write, so the background trim saves at this rev, #210)
+    def write() -> (
+        dict
+    ):  # (under the runner's lock: the file's new rev is adopted with the write, so the background trim saves at this rev, #210)
         doc = s.restore(
             int(msg["rev"]),
             "cal:restore",
@@ -355,7 +404,9 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
             adjust=zerocheck.after_restore,
         )
         sess = live.session
-        new = calibio.adopt(sess.calib, doc, sess.calib.zero)  # (the running zero stays; the rev and the host keys are the file's)
+        new = calibio.adopt(
+            sess.calib, doc, sess.calib.zero
+        )  # (the running zero stays; the rev and the host keys are the file's)
         m = sess.machine
         # as current's publish: the file's keys and the CONFIG the off G474 is sent, one owner (RealMachine.set_calib, #525; first: it reads the
         # calibration the machine holds to see a whole-turn change)
@@ -379,20 +430,32 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     """calrun.trim / zero.apply: the trim and zero writers of each rig; the crank-level rig: on its engine. `manual` is the page's measured truth, `landing` the reads the
     operator confirmed. Each
     write takes the engine's lock only for its own O(1) parts (#230); the store writes and the re-zero run outside it."""
-    from host.cranklevel.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only  # lazy: defers numba
+    from host.cranklevel.rigverbs import (
+        legs_of,
+    )  # the rig's own vocabulary, loaded for the crank-level writes only  # lazy: defers numba
 
-    org = origin_of(str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client)  # (the page's ask, for every write it makes)
+    org = origin_of(
+        str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client
+    )  # (the page's ask, for every write it makes)
     if live.crank is None and action == "zero.apply":
-        return platform_zero(live, msg, org, epoch=live.admitted_epoch())  # (a Stop admitted after this zero.apply voids it)
+        return platform_zero(
+            live, msg, org, epoch=live.admitted_epoch()
+        )  # (a Stop admitted after this zero.apply voids it)
     if live.crank is None and action == "trim":
-        from host.calrun import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)  # lazy: keeps host.server startup unchanged
+        from host.calrun import (
+            caltrim,
+        )  # the platform rig's trim: an increment taken in any state (user 11-30)  # lazy: keeps host.server startup unchanged
 
-        epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the increment: checked under the runner's lock)
+        epoch = (
+            live.admitted_epoch()
+        )  # (a Stop admitted after this command voids the increment: checked under the runner's lock)
         return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, epoch=epoch)
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank
-    epoch = live.admitted_epoch()  # (a Stop admitted after this command voids it: checked before anything is written, and at each publish)
+    epoch = (
+        live.admitted_epoch()
+    )  # (a Stop admitted after this command voids it: checked before anything is written, and at each publish)
     if action == "trim":
         return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, stops=live.stops, epoch=epoch)
     source_ok(msg, "crank")

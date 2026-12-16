@@ -27,9 +27,28 @@ SCORE_KEEPS = (  # of a tracking score (host/base/tracking.py): the plate's, or 
     "loop",
 )
 SCORE_NONZERO = ("left_out", "unseen_s", "untracked_s")  # said only when there is some
-STATE_QUIET: dict[str, object] = {"busy": False, "fault": None, "next": [], "motor": "on", "level": [0.0, 0.0]}  # said only when otherwise
-STATE_DROPS = ("driver", "home")  # (the lease's holder is said in `lease` when it matters; home is in `hello` and in the refusals that need it)
-BULK = ("schema", "table", "compiled", "preview", "plot", "roundtrip", "n", "dt_us", "created")  # of a routine: the machine's, not the reader's
+STATE_QUIET: dict[str, object] = {
+    "busy": False,
+    "fault": None,
+    "next": [],
+    "motor": "on",
+    "level": [0.0, 0.0],
+}  # said only when otherwise
+STATE_DROPS = (
+    "driver",
+    "home",
+)  # (the lease's holder is said in `lease` when it matters; home is in `hello` and in the refusals that need it)
+BULK = (
+    "schema",
+    "table",
+    "compiled",
+    "preview",
+    "plot",
+    "roundtrip",
+    "n",
+    "dt_us",
+    "created",
+)  # of a routine: the machine's, not the reader's
 RECORDING = ("name", "ended", "at", "duration_s", "trip", "routine", "tracking", "ball")  # of a recorded run in a list
 DIGITS = 4  # decimals of a number
 
@@ -37,7 +56,11 @@ DIGITS = 4  # decimals of a number
 def short(doc: dict) -> dict:
     out = dict(doc)
     if isinstance(state := out.get("state"), dict):
-        out["state"] = {k: _shaped(v) for k, v in state.items() if k not in STATE_DROPS and not (k in STATE_QUIET and v == STATE_QUIET[k])}
+        out["state"] = {
+            k: _shaped(v)
+            for k, v in state.items()
+            if k not in STATE_DROPS and not (k in STATE_QUIET and v == STATE_QUIET[k])
+        }
     if "result" in out:
         result = out["result"]
         if isinstance(result, dict) and "to" in result:  # a message addressed to a page: its envelope is not the answer
@@ -131,7 +154,12 @@ def _once(out: dict) -> dict:
     score, made = out.get("score"), out.get("recorded")
     if isinstance(score, dict) and isinstance(loop := score.get("loop"), dict) and "counts" in out:
         out["score"] = {**score, "loop": {"valid": loop.get("valid")}}  # (`counts` says why)
-    if isinstance(score, dict) and isinstance(made, dict) and (said := made.get("tracking")) and said.get("track_mm") == score.get("track_mm"):
+    if (
+        isinstance(score, dict)
+        and isinstance(made, dict)
+        and (said := made.get("tracking"))
+        and said.get("track_mm") == score.get("track_mm")
+    ):
         out["recorded"] = {k: x for k, x in made.items() if k != "tracking"}
     return out
 
@@ -139,7 +167,9 @@ def _once(out: dict) -> dict:
 def _score(v: dict) -> dict:
     out = {k: _rounded(v[k]) for k in SCORE_KEEPS if v.get(k) is not None}
     out.update({k: _rounded(v[k]) for k in SCORE_NONZERO if v.get(k)})
-    if (read := out.get("read")) and not read.get("stale_share"):  # every read was fresh: how old the oldest was, and whose
+    if (read := out.get("read")) and not read.get(
+        "stale_share"
+    ):  # every read was fresh: how old the oldest was, and whose
         out["read"] = {"age_ms": {"max": (read.get("age_ms") or {}).get("max")}}
         if read.get("oldest_legs") is not None:  # (a score from the hub's frames knows no legs)
             out["read"]["oldest_legs"] = read["oldest_legs"]

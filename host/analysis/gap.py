@@ -45,7 +45,10 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     recs = [tape.read(p) for p in a.runs]
     stats = [r.stat or tapestat.stat_of(r) for r in recs]
-    rows = [(tapestat.name(r.path) + ("" if r.stat else "*"), r.header.get("machine") or "?", s) for r, s in zip(recs, stats, strict=True)]
+    rows = [
+        (tapestat.name(r.path) + ("" if r.stat else "*"), r.header.get("machine") or "?", s)
+        for r, s in zip(recs, stats, strict=True)
+    ]
     print("\n".join(tapestat.table(rows)))
     if (warn := root_warning(recs)) is not None:
         print(warn, file=sys.stderr)

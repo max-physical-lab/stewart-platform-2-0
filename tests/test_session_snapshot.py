@@ -160,7 +160,9 @@ def test_hold_after_leaves_a_mode_started_after_locked_releases_runner_lock(monk
 
     def after_with_concurrent_start(lv, end, why, session=None):
         assert s.host.mode.label == "idle"  # locked() already relabelled it under runner.lock
-        s.host.mode = SimpleNamespace(label="balance")  # simulate a concurrent mode starting after runner.lock was released
+        s.host.mode = SimpleNamespace(
+            label="balance"
+        )  # simulate a concurrent mode starting after runner.lock was released
         real_after(lv, end, why, session=session)
 
     monkeypatch.setattr(realhold, "after", after_with_concurrent_start)

@@ -59,7 +59,12 @@ def row(t: float, m: wire.HealthMsg) -> dict:
 
 
 def _key(m: wire.HealthMsg) -> tuple:
-    return tuple(getattr(m, f) if f in ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused") else tuple(getattr(m, f) or ()) for f in CUMULATIVE) + (
+    return tuple(
+        getattr(m, f)
+        if f in ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")
+        else tuple(getattr(m, f) or ())
+        for f in CUMULATIVE
+    ) + (
         tuple(m.tec),
         tuple(m.rec),
     )

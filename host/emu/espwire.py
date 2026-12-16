@@ -22,7 +22,10 @@ HEARTBEAT_HZ = 50  # the ESP's `$ESP` lines (main.cpp)
 RATE_MAX = 1000  # imu.cpp RATE_MAX
 AVG_MAX = 16  # imu.cpp AVG_MAX
 AVG_DEFAULT = 5  # imu.cpp AVG_DEFAULT
-NOISE_G, NOISE_RAD = 0.002, math.radians(0.02)  # per sample, 1 σ: the 12-04 holds' at-rest spread (0.014 °/s gyro, ~2 mg accel)
+NOISE_G, NOISE_RAD = (
+    0.002,
+    math.radians(0.02),
+)  # per sample, 1 σ: the 12-04 holds' at-rest spread (0.014 °/s gyro, ~2 mg accel)
 TEMP_C = 30.0
 EZ = np.array([0.0, 0.0, 1.0])
 G0 = IM.G0  # m/s² per g
@@ -42,7 +45,12 @@ def lines(buf: bytearray) -> list[str]:
     while (end := buf.find(b"\n")) >= 0:
         raw = bytes(buf[: end + 1]).strip()
         del buf[: end + 1]
-        if raw.startswith(b"$") and len(raw) >= 4 and raw[-3:-2] == b"*" and nmea(raw[1:-3].decode("ascii", "replace")).strip() == raw:
+        if (
+            raw.startswith(b"$")
+            and len(raw) >= 4
+            and raw[-3:-2] == b"*"
+            and nmea(raw[1:-3].decode("ascii", "replace")).strip() == raw
+        ):
             out.append(raw[1:-3].decode())
     return out
 
@@ -64,12 +72,16 @@ class EspWire:
         # a hidden sensor error (tests: the identification of host/cal/imuid.py must recover it from the lines): the accelerometer's and gyro's bias, in the sensor's axes
         self.bias_g = np.zeros(3) if bias_g is None else np.asarray(bias_g, float)
         self.bias_w = np.zeros(3) if bias_rad_s is None else np.asarray(bias_rad_s, float)
-        self.r = IM.lever() if lever is None else np.asarray(lever, float)  # mm: the IMU's place on the plate (the rig's imu section)
+        self.r = (
+            IM.lever() if lever is None else np.asarray(lever, float)
+        )  # mm: the IMU's place on the plate (the rig's imu section)
         self.cfg, self.rate, self.seq = IM.Range(), 0, 0
         self.avg, self.adlpf = AVG_DEFAULT, None  # imu avg <n>, imu cfg's accelerometer filter (None: not set)
         self.rx = bytearray()
         self.next_beat = self.next_sample = 0.0
-        self.track: list[tuple[float, np.ndarray, Rotation]] = []  # the IMU's place (mm) and the plate's attitude at the last four samples (t s), oldest first
+        self.track: list[
+            tuple[float, np.ndarray, Rotation]
+        ] = []  # the IMU's place (mm) and the plate's attitude at the last four samples (t s), oldest first
 
     @property
     def t(self) -> float:
@@ -121,7 +133,9 @@ class EspWire:
         self.cfg = IM.Range(a, g, f)
         if af is not None:
             self.adlpf = af  # (the emulated sensor is ideal: the accelerometer's filter has nothing to remove; the answer is the firmware's)
-        return f"ok imu accel={2 << a}g gyro={250 << g}dps dlpf={f}" + ("" if self.adlpf is None else f" adlpf={self.adlpf}")
+        return f"ok imu accel={2 << a}g gyro={250 << g}dps dlpf={f}" + (
+            "" if self.adlpf is None else f" adlpf={self.adlpf}"
+        )
 
     def _avg(self, n: int) -> str:
         """`imu avg <n>`: the firmware's oversample average (imu.cpp). The emulated sensor is ideal and a sample is the plant's instant, so the
@@ -158,7 +172,9 @@ class EspWire:
         lower order; none: zero."""
         pts = [(x[0], x[1]) for x in self.track if x[0] < t] + [(t, p)]
         cs = []
-        for (t0, p0), (t1, p1), (t2, p2) in zip(pts, pts[1:], pts[2:], strict=False):  # (three consecutive samples per centre)
+        for (t0, p0), (t1, p1), (t2, p2) in zip(
+            pts, pts[1:], pts[2:], strict=False
+        ):  # (three consecutive samples per centre)
             v0, v1 = (p1 - p0) / (t1 - t0), (p2 - p1) / (t2 - t1)
             cs.append((t1, 2 * (v1 - v0) / (t2 - t0) * 1e-3))  # (mm → m)
         return self._extrapolate(t, cs)
@@ -170,7 +186,10 @@ class EspWire:
         Lagrange's polynomial (quadratic, as `_accel`: error O((ωΔ)³)). Fewer midpoints, a lower order (one: the mean rate over the last
         spacing, as a backward difference); none: zero."""
         pts = [(x[0], x[2]) for x in self.track if x[0] < t] + [(t, R)]
-        cs = [((t0 + t1) / 2, (r0.inv() * r1).as_rotvec() / (t1 - t0)) for (t0, r0), (t1, r1) in zip(pts, pts[1:], strict=False)]
+        cs = [
+            ((t0 + t1) / 2, (r0.inv() * r1).as_rotvec() / (t1 - t0))
+            for (t0, r0), (t1, r1) in zip(pts, pts[1:], strict=False)
+        ]
         return self._extrapolate(t, cs)
 
     def sample(self, t: float) -> str:
@@ -185,7 +204,9 @@ class EspWire:
         R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True)
         p = pose[:3] + R.apply(self.r)  # mm: the IMU's place in the world
         f = self.axes.T @ (R.inv().apply(self._accel(t, p) / G0 + EZ)) + self.bias_g + self.rng.normal(0, NOISE_G, 3)
-        w = self.axes.T @ self._body_rate(t, R) + self.bias_w + self.rng.normal(0, NOISE_RAD, 3)  # (the body rate, plate axes -> the sensor's)
+        w = (
+            self.axes.T @ self._body_rate(t, R) + self.bias_w + self.rng.normal(0, NOISE_RAD, 3)
+        )  # (the body rate, plate axes -> the sensor's)
         if not self.track or t > self.track[-1][0]:
             self.track = (self.track + [(t, p, R)])[-4:]
         a = np.clip(np.rint(f / self.cfg.g_per_count), -32768, 32767).astype(int)

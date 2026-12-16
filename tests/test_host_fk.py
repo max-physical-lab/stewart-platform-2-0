@@ -38,7 +38,9 @@ def test_unread_encoders_give_the_last_pose_with_a_reason():
     assert h.unsolved == 0  # not counted: the encoders have not been read yet
     assert "legs [0, 1, 2, 3, 4, 5]" in why
     _, why = h.solve_fk(np.array([0.0, 0.0, np.nan, 0.0, np.nan, 0.0]))
-    assert why is not None and "legs [2, 4]" in why and "booting" in why and "silent leg" in why  # #626: it names the legs and does not say the boot failed
+    assert (
+        why is not None and "legs [2, 4]" in why and "booting" in why and "silent leg" in why
+    )  # #626: it names the legs and does not say the boot failed
 
 
 def test_nearest_pose_is_a_function_of_the_angles_on_the_grid():
@@ -113,8 +115,12 @@ def test_fk_of_q_alone_refuses_angles_two_starts_close_on_two_poses():
             got.append(ik.forward(q, np.asarray(s)))
         except ValueError:
             pass
-    assert any(np.abs(g - pose).max() < 1e-3 for g in got) and any(np.abs(g - pose).max() > 1.0 for g in got)  # (the premise: two poses close q)
+    assert any(np.abs(g - pose).max() < 1e-3 for g in got) and any(
+        np.abs(g - pose).max() > 1.0 for g in got
+    )  # (the premise: two poses close q)
     with pytest.raises(ValueError, match="ambiguous"):
         forward_unique(ik, q, FK_STARTS)
     home = ik.solve(np.array([0.0, 0.0, 32.5, 3.0, -2.0, 4.0]))
-    assert np.abs(forward_unique(ik, home, FK_STARTS) - [0.0, 0.0, 32.5, 3.0, -2.0, 4.0]).max() < 1e-6  # and one pose is taken where all agree
+    assert (
+        np.abs(forward_unique(ik, home, FK_STARTS) - [0.0, 0.0, 32.5, 3.0, -2.0, 4.0]).max() < 1e-6
+    )  # and one pose is taken where all agree

@@ -52,7 +52,15 @@ def compare(values: dict, legmap, checks=()) -> list[dict]:
     lines = [line(c.name, c.ok, c.value, c.limit, c.note, warn=c.warn) for c in checks]
     legs, signs = values.get("leg_of_address"), values.get("sign_of_address")
     if legs is None or signs is None:
-        return lines + [line("probe analysed", False, "no legmap", "the probe's six legs", "the probe did not separate the legs: board in view? re-run")]
+        return lines + [
+            line(
+                "probe analysed",
+                False,
+                "no legmap",
+                "the probe's six legs",
+                "the probe did not separate the legs: board in view? re-run",
+            )
+        ]
     for i, ident in enumerate(legmap):
         j, s = int(legs[i]), int(signs[i])
         name = f"leg {i} (ID {ident})"
@@ -67,7 +75,15 @@ def compare(values: dict, legmap, checks=()) -> list[dict]:
                 )
             )
         elif s != 1:
-            lines.append(line(name, False, "sign -1", "sign +1", f"ID {ident} turns leg {i} the wrong way: the motor's phase wiring or the calibration's sign"))
+            lines.append(
+                line(
+                    name,
+                    False,
+                    "sign -1",
+                    "sign +1",
+                    f"ID {ident} turns leg {i} the wrong way: the motor's phase wiring or the calibration's sign",
+                )
+            )
         else:
             lines.append(line(name, True, "moves its leg, sign +1", "moves its leg, sign +1"))
     if any("(margin)" in c.name for c in checks):  # (the analysis' own margin line stands)
@@ -101,7 +117,9 @@ def gate(lines: list[dict]) -> tuple[list[dict], list[dict]]:
             continue
         drive = x["name"][: -len(REST_SUFFIX)] if x["name"].endswith(REST_SUFFIX) else x["name"]
         if resolved_by_motion(x["name"]) and (drive == x["name"] or drive in passing):
-            carried.append({**x, "ok": True, "warn": True, "name": f"carried over (the motion tier resolves it): {x['name']}"})
+            carried.append(
+                {**x, "ok": True, "warn": True, "name": f"carried over (the motion tier resolves it): {x['name']}"}
+            )
         else:
             blocking.append(x)
     return blocking, carried
@@ -123,8 +141,15 @@ RELEASE_TRIES = 3  # release tries in all, a second apart (one that raised in th
 # later; a drive still running then turns the machine back on, in fault (firmware/g474/core/fw_steps.c released)
 OFF_HOLD = 0.5
 REST_FRAMES = 3  # fresh frames in a row that allow a release: the Stop's own braking moves the cranks after the frame that says stopped
-SETTLED = ("off", "on", "stopped", "fault")  # the states a release is decided from (enabling, clearing, booting end in one of them)
-UNTOUCHED = "off, nothing sent"  # the released line's value when the machine was off before any release: nothing was let go
+SETTLED = (
+    "off",
+    "on",
+    "stopped",
+    "fault",
+)  # the states a release is decided from (enabling, clearing, booting end in one of them)
+UNTOUCHED = (
+    "off, nothing sent"  # the released line's value when the machine was off before any release: nothing was let go
+)
 
 
 def _state(cl) -> str:
@@ -154,7 +179,9 @@ def _release_once(cl, log: Path, k: int) -> tuple[dict | None, str, bool]:
     powerrules.WORDS) is tried again; another refusal is not: it may ask the person to confirm (a G474 flashed before #678, over
     legs with no crank angle), which a retry would give for them."""
     cl.wait(SETTLED, 10.0)
-    if (st := _state(cl)) == "off":  # (held OFF_HOLD too: an Enable the board took without a reply shows as enabling or on by then)
+    if (
+        st := _state(cl)
+    ) == "off":  # (held OFF_HOLD too: an Enable the board took without a reply shows as enabling or on by then)
         time.sleep(OFF_HOLD)
         if (st := _state(cl)) == "off":
             return line("released", True, UNTOUCHED if k == 0 else "off", "off"), "", False
@@ -191,7 +218,13 @@ def _release(cl, log: Path) -> dict:
         if not again:
             break
     _log(log, f"release NOT confirmed: {why}")
-    return line("released", False, why, "off", "the drives may still be on: Stop or release from the page, then look at the machine")
+    return line(
+        "released",
+        False,
+        why,
+        "off",
+        "the drives may still be on: Stop or release from the page, then look at the machine",
+    )
 
 
 def _energized(cl, log: Path, name: str, offsets) -> tuple[dict | None, dict | None, dict]:
@@ -209,18 +242,34 @@ def _energized(cl, log: Path, name: str, offsets) -> tuple[dict | None, dict | N
             refused = line("enable", False, f"Refused: {e}", "enabled", "the hub refused Enable: nothing moved")
         if refused is None:
             _log(log, f"record {name} (a waypoints routine, {len(offsets)} poses)")
-            cl.record(name, "routine", routine=cl.save_routine("legmap", "waypoints", holds(offsets, CAM_DWELL, CAM_MOVE)))
+            cl.record(
+                name, "routine", routine=cl.save_routine("legmap", "waypoints", holds(offsets, CAM_DWELL, CAM_MOVE))
+            )
             ended = cl.wait_recorded(name, 180.0).get("ended")
             if ended != "done":
-                failed = line("probe ran to its end", False, ended, "done", "the probe was cut short (a Stop, a refusal): its tape is not analysed")
+                failed = line(
+                    "probe ran to its end",
+                    False,
+                    ended,
+                    "done",
+                    "the probe was cut short (a Stop, a refusal): its tape is not analysed",
+                )
     except (*ERRORS, KeyboardInterrupt) as e:
-        failed = line("probe ran to its end", False, f"{type(e).__name__}: {e}", "done", "the probe did not complete: see energized.log")
+        failed = line(
+            "probe ran to its end",
+            False,
+            f"{type(e).__name__}: {e}",
+            "done",
+            "the probe did not complete: see energized.log",
+        )
     finally:
         released = _release(cl, log)
     return refused, failed, released
 
 
-def _cut(carried: list[dict], refused: dict | None, failed: dict | None, released: dict) -> tuple[list[dict], int] | None:
+def _cut(
+    carried: list[dict], refused: dict | None, failed: dict | None, released: dict
+) -> tuple[list[dict], int] | None:
     """The run's end when the probe is not analysed: a refused Enable on a machine that was off, so nothing was let go (REFUSED);
     anything else that went wrong, a refused Enable whose release let a held plate go included (FAIL); None: analyse it."""
     if refused is not None and failed is None and released["value"] == UNTOUCHED:
@@ -237,23 +286,57 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
     cl = hc.Client(url, timeout=timeout, who="wiring-motion")
     try:
         no_motion = _doc(cl.ask({"type": "cal", "action": "wiring"}, timeout=30.0))
-        if not isinstance(no_motion.get("lines"), list) or not no_motion["lines"]:  # (fail closed: no lines is no check)
-            return [line("no-motion check", False, "no lines", "the cal wiring lines", "the hub's cal wiring answered no lines")], REFUSED
+        if (
+            not isinstance(no_motion.get("lines"), list) or not no_motion["lines"]
+        ):  # (fail closed: no lines is no check)
+            return [
+                line(
+                    "no-motion check",
+                    False,
+                    "no lines",
+                    "the cal wiring lines",
+                    "the hub's cal wiring answered no lines",
+                )
+            ], REFUSED
         blocking, carried = gate(no_motion["lines"])
         if blocking:
             return blocking + [
-                line("refused", False, "not moved", "no line that makes a move unsafe fails", "fix the failing lines above, then run again")
+                line(
+                    "refused",
+                    False,
+                    "not moved",
+                    "no line that makes a move unsafe fails",
+                    "fix the failing lines above, then run again",
+                )
             ], REFUSED
         status = _doc(cl.ask({"type": "cal", "action": "status"}))
         legmap, rev = status.get("legmap"), status.get("rev")
         if legmap is None:
-            return [line("calibration legmap", False, "none", "a legmap in the calibration file", "run the bring-up step that writes it")], REFUSED
+            return [
+                line(
+                    "calibration legmap",
+                    False,
+                    "none",
+                    "a legmap in the calibration file",
+                    "run the bring-up step that writes it",
+                )
+            ], REFUSED
         name = f"{TAPE}_{uuid.uuid4().hex[:8]}"
-        probe = legmap_pose.probe_pose(probe_ik(), HOME, legmap_pose.SIGMA_RAD)  # (before the claim: a pose it cannot reach refuses, nothing moved)
+        probe = legmap_pose.probe_pose(
+            probe_ik(), HOME, legmap_pose.SIGMA_RAD
+        )  # (before the claim: a pose it cannot reach refuses, nothing moved)
         offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
         cl.claim()
         if not cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, 60.0):
-            return [line("power", False, cl.frame().get("power_can"), "enable allowed", "the hub refuses Enable: see the frame's power_can")], REFUSED
+            return [
+                line(
+                    "power",
+                    False,
+                    cl.frame().get("power_can"),
+                    "enable allowed",
+                    "the hub refuses Enable: see the frame's power_can",
+                )
+            ], REFUSED
         refused, failed, released = _energized(cl, log, name, offsets)
         if (cut := _cut(carried, refused, failed, released)) is not None:
             return cut
@@ -274,8 +357,18 @@ def _analysed(cl, name: str, out: Path, legmap, rev) -> list[dict]:
         lines = compare(o.values, legmap, o.checks)
         after = _doc(cl.ask({"type": "cal", "action": "status"})).get("rev")
     except Exception as e:  # noqa: BLE001 the machine has moved: any error reading its probe is this run's FAIL, said as a line
-        return [line("probe analysed", False, f"{type(e).__name__}: {e}", "the probe's lines", "the tape could not be read or analysed: see the out dir")]
-    return lines + [line("calibration unchanged", after == rev, f"rev {after}", f"rev {rev}", "the motion tier must write nothing")]
+        return [
+            line(
+                "probe analysed",
+                False,
+                f"{type(e).__name__}: {e}",
+                "the probe's lines",
+                "the tape could not be read or analysed: see the out dir",
+            )
+        ]
+    return lines + [
+        line("calibration unchanged", after == rev, f"rev {after}", f"rev {rev}", "the motion tier must write nothing")
+    ]
 
 
 def probe_ik():
@@ -288,19 +381,35 @@ def probe_ik():
 def _show(lines: list[dict]) -> None:
     for x in lines:
         tag = "pass" if x["ok"] else "FAIL"
-        print(f"{tag}  {x['name']}  [{x['value']} | expect {x['expect']}]" + (f"  check: {x['wire']}" if not x["ok"] and x["wire"] else ""))
+        print(
+            f"{tag}  {x['name']}  [{x['value']} | expect {x['expect']}]"
+            + (f"  check: {x['wire']}" if not x["ok"] and x["wire"] else "")
+        )
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    ap.add_argument("--hub", required=True, help="sim | emu:<port> | real | URL (no default: a real hub is named on purpose)")
-    ap.add_argument("--out", type=Path, default=None, help="scratch dir for the collected probe and energized.log (default: a temp dir)")
+    ap.add_argument(
+        "--hub", required=True, help="sim | emu:<port> | real | URL (no default: a real hub is named on purpose)"
+    )
+    ap.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="scratch dir for the collected probe and energized.log (default: a temp dir)",
+    )
     ap.add_argument("--timeout", type=float, default=30.0)
     ns = ap.parse_args(argv)
     out = ns.out or Path(tempfile.mkdtemp(prefix="wiring-motion-"))
     try:
         lines, code = run(hub_url(ns.hub), out, ns.timeout)
-    except (ConnectionError, TimeoutError, RuntimeError, Refused, ValueError) as e:  # (raised before the enable: run turns any after it into a FAIL)
+    except (
+        ConnectionError,
+        TimeoutError,
+        RuntimeError,
+        Refused,
+        ValueError,
+    ) as e:  # (raised before the enable: run turns any after it into a FAIL)
         print(f"refused: {e}", file=sys.stderr)
         return REFUSED
     _show(lines)

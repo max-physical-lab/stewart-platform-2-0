@@ -49,7 +49,9 @@ SEGMENT = 4096  # ticks a pass over the levels takes at once at most: a refusal 
 FIRST = 256  # the first segment's ticks, doubling to SEGMENT: a trajectory refused early has not paid for more than twice what it needed
 LEVELS = tuple(range(LADDER, 0, -1))  # the balls tried above e, largest first (ladder index: radius e·2^k)
 
-last: dict[str, object] = {}  # the last walk's tally (tools/walktime.py): ticks, per level the ticks covered and the checkpoints asked, ticks asked alone
+last: dict[
+    str, object
+] = {}  # the last walk's tally (tools/walktime.py): ticks, per level the ticks covered and the checkpoints asked, ticks asked alone
 
 
 def _first_beyond(Y: NDArray[np.float64], rho: float, c: int, i: int, j: int, R: float) -> int:
@@ -97,7 +99,14 @@ class _Cancelled(Exception):
 class Walk:
     """One walk of `rows` from platform P's state, on the engine of P's space (under its lock). Walk(...).run() -> the first tick refused or None."""
 
-    def __init__(self, space, P: Platform, rows: NDArray[np.float64], cancelled: Callable[[], bool], progress: Callable[[float], None] | None):
+    def __init__(
+        self,
+        space,
+        P: Platform,
+        rows: NDArray[np.float64],
+        cancelled: Callable[[], bool],
+        progress: Callable[[float], None] | None,
+    ):
         self.sp, self.P, self.rows, self.cancelled, self.progress = space, P, rows, cancelled, progress
         self.e, self.rho = float(space.err["e"]), float(space.err["rho"])
         self.run_ = Run(P, rows)
@@ -105,9 +114,16 @@ class Walk:
         batches = [Batch.of(s) for s in ladder(space)]
         self.batches = batches
         self.cover = all(b is not None for b in batches)
-        self.covered: list[tuple[int, int, int, int]] = []  # the spans a checkpoint's ball covered: (ladder level, first tick, checkpoint tick, end)
+        self.covered: list[
+            tuple[int, int, int, int]
+        ] = []  # the spans a checkpoint's ball covered: (ladder level, first tick, checkpoint tick, end)
         self.passed: list[NDArray[np.int64]] = []  # ticks e-checked and passed
-        self.tally = {"ticks": 0, "covered": dict.fromkeys(LEVELS, 0), "checkpoints": dict.fromkeys(LEVELS, 0), "alone": 0}
+        self.tally = {
+            "ticks": 0,
+            "covered": dict.fromkeys(LEVELS, 0),
+            "checkpoints": dict.fromkeys(LEVELS, 0),
+            "alone": 0,
+        }
 
     def _submit(self, ex: ThreadPoolExecutor, batch: Batch, idx: NDArray[np.int64]) -> Future[NDArray[np.bool_]]:
         """The ticks idx to a thread -> the flags of Batch.flags. A batch's first block runs here instead: numba's first call of a kernel from
@@ -124,7 +140,9 @@ class Walk:
         batch.loaded = True
         return done
 
-    def _blocks(self, ex: ThreadPoolExecutor, batch: Batch, idx: NDArray[np.int64]) -> Iterator[tuple[NDArray[np.int64], NDArray[np.bool_]]]:
+    def _blocks(
+        self, ex: ThreadPoolExecutor, batch: Batch, idx: NDArray[np.int64]
+    ) -> Iterator[tuple[NDArray[np.int64], NDArray[np.bool_]]]:
         """Ticks idx (ascending) in blocks on the threads -> (a block's ticks, its flags), in order. _Cancelled where the cancel is asked for."""
         size = max(8, min(walkbatch.BLOCK, -(-len(idx) // self.workers)))
         chunks, pend, nxt = [idx[s : s + size] for s in range(0, len(idx), size)], deque(), 0
@@ -192,7 +210,9 @@ class Walk:
                     end = min(b, r.limit)
                     if end > a and (answer := self._segment(ex, a, end)) is not None:
                         break
-                    if end < b:  # the pose the prepass could not solve, every one before it passed: `check`'s first step refuses it
+                    if (
+                        end < b
+                    ):  # the pose the prepass could not solve, every one before it passed: `check`'s first step refuses it
                         answer = r.limit
                         break
                     if self.progress is not None:
@@ -212,7 +232,9 @@ class Walk:
     def _canary(self, upto: int) -> None:
         """What the walk passed, sampled, asked of `check` at its own ball (Disagrees on any refusal)."""
         passed = np.concatenate(self.passed) if self.passed else np.empty(0, np.int64)
-        picks = [(0, int(t)) for t in _spread(passed[passed < upto])] + [(k, c) for k, _, c, _ in _spread_pairs([x for x in self.covered if x[2] < upto])]
+        picks = [(0, int(t)) for t in _spread(passed[passed < upto])] + [
+            (k, c) for k, _, c, _ in _spread_pairs([x for x in self.covered if x[2] < upto])
+        ]
         for level, t in picks:
             b = self.batches[level]
             assert b is not None

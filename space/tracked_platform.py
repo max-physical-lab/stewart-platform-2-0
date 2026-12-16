@@ -113,7 +113,13 @@ class Platform:
 
     def solve(self, pose) -> Report:
         pose = np.ascontiguousarray(pose, float)
-        qs, last, ok, jump, Tp = self.qs.copy(), self._last.copy(), np.empty(6, bool), np.empty(6, bool), (np.empty((3, 3)), np.empty(3))
+        qs, last, ok, jump, Tp = (
+            self.qs.copy(),
+            self._last.copy(),
+            np.empty(6, bool),
+            np.empty(6, bool),
+            (np.empty((3, 3)), np.empty(3)),
+        )
         if ikwalk.walk(*self.args, pose, last, qs, MAX_JOINT_STEP, self.depth, ok, jump, *Tp, self._work):
             self.qs, self._last = qs, last
             return self._report(True, Tp, np.ones(6, bool), np.zeros(6, bool))
@@ -183,7 +189,9 @@ class Ball(Sequence):
             return [self[j] for j in range(*n.indices(len(self)))]
         if self.fail is not None:
             raise ValueError("Ball: a state does not solve")
-        return Report(self._p, True, (self.Tp[0][n], self.Tp[1][n]), self.q[n].copy(), np.ones(6, bool), np.zeros(6, bool))
+        return Report(
+            self._p, True, (self.Tp[0][n], self.Tp[1][n]), self.q[n].copy(), np.ones(6, bool), np.zeros(6, bool)
+        )
 
 
 @dataclass
@@ -248,7 +256,9 @@ class Placement:
         if self.drive:
             m = len(self.drive)
             Rd, td = np.empty((B * m, 3, 3)), np.empty((B * m, 3))
-            nbgeom.screws(np.tile(self._dp, (B, 1)), np.tile(self._dw, (B, 1)), (self._gain * q[:, self._dleg, 0]).ravel(), Rd, td)
+            nbgeom.screws(
+                np.tile(self._dp, (B, 1)), np.tile(self._dw, (B, 1)), (self._gain * q[:, self._dleg, 0]).ravel(), Rd, td
+            )
             R[:, 38:], t[:, 38:] = Rd.reshape(B, m, 3, 3), td.reshape(B, m, 3)
         return R, t
 

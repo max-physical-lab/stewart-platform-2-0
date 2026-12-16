@@ -50,7 +50,10 @@ def test_a_command_that_runs_python_or_reads_the_repo_is_a_break(command, broke)
 
 
 def _transcript(tmp_path, commands):
-    rows = [{"message": {"content": [{"type": "tool_use", "id": str(i), "name": "Bash", "input": {"command": c}}]}} for i, c in enumerate(commands)]
+    rows = [
+        {"message": {"content": [{"type": "tool_use", "id": str(i), "name": "Bash", "input": {"command": c}}]}}
+        for i, c in enumerate(commands)
+    ]
     path = tmp_path / "t.jsonl"
     path.write_text("\n".join(json.dumps(r) for r in rows))
     return path
@@ -70,7 +73,9 @@ def test_a_trial_with_a_rule_break_does_not_pass():
 def test_backfill_gives_old_rows_the_count_of_the_current_rules(tmp_path):
     path = _transcript(tmp_path, [f"{SP}; sp verbs", "python3 -c 1"])
     index = tmp_path / "index.jsonl"
-    index.write_text(json.dumps({"who": "agent", "axes": {"violations": 0, "out_tokens": 1}, "transcript": str(path)}) + "\n")
+    index.write_text(
+        json.dumps({"who": "agent", "axes": {"violations": 0, "out_tokens": 1}, "transcript": str(path)}) + "\n"
+    )
     assert backfill(index) == 1
     assert json.loads(index.read_text())["axes"]["violations"] == 1
     assert backfill(index) == 0

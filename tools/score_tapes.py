@@ -58,11 +58,15 @@ def dynamics(doc: dict) -> dict:
     def apart(k: int) -> np.ndarray:  # (mm, the pose against the setpoint k samples before it)
         return np.linalg.norm(pose[k:] - sp[: len(sp) - k], axis=1)[fresh[k:]]
 
-    best = min(range(int(MAX_LAG_S / dt) + 1), key=lambda k: float(np.mean(apart(k) ** 2)) if fresh[k:].any() else np.inf)
+    best = min(
+        range(int(MAX_LAG_S / dt) + 1), key=lambda k: float(np.mean(apart(k) ** 2)) if fresh[k:].any() else np.inf
+    )
     left = apart(best)
     return {
         "sp_peak_mm_s": round(float(speed.max()), 1),
-        "sp_span_mm": round(float(np.ptp(sp, axis=0).max()), 1),  # the farthest any translation axis of the setpoint went
+        "sp_span_mm": round(
+            float(np.ptp(sp, axis=0).max()), 1
+        ),  # the farthest any translation axis of the setpoint went
         "sp_span_deg": round(float(np.ptp(sp_all[:, 3:], axis=0).max()), 1),  # the same for the rotation axes
         "lag_ms": round(best * dt * 1000, 1),
         "left_mm": {"max": round(float(left.max()), 3), "rms": round(float(np.sqrt((left**2).mean())), 3)},
@@ -78,7 +82,10 @@ def spikes(doc: dict, run: RunLog, n: int = 5, apart_s: float = 1.0) -> list[dic
     while the read aged; `follow_deg` how far the read stood from the command when it was taken. apparent <= lag + follow, so the larger of the two says
     what the error is: lag >= follow, a read that came late (`cause` "late read"); else the drive did not follow ("not followed")."""
     t = np.asarray(doc["t"], float)
-    err = np.linalg.norm(np.array([b["pose"] for b in doc["base"]], float)[:, :3] - np.asarray(doc["extra"]["setpoint"], float)[:, :3], axis=1)
+    err = np.linalg.norm(
+        np.array([b["pose"] for b in doc["base"]], float)[:, :3] - np.asarray(doc["extra"]["setpoint"], float)[:, :3],
+        axis=1,
+    )
     lo, T = doc["meta"].get("script_t"), doc["meta"].get("script_T")
     inside = np.ones(len(t), bool) if lo is None or T is None else (t >= lo) & (t <= lo + T)
     picked: list[int] = []
@@ -111,17 +118,28 @@ def spikes(doc: dict, run: RunLog, n: int = 5, apart_s: float = 1.0) -> list[dic
 def score_tape(path: Path, out: Path) -> dict:
     """One tape's row: its name, motion type, how it ended, and the score its export computed (or why there is none)."""
     header = tape.header_of(str(path))
-    row = {"name": str(header.get("name") or path.name), "kind": kind_of(header), "machine": header.get("machine"), "score": None}
+    row = {
+        "name": str(header.get("name") or path.name),
+        "kind": kind_of(header),
+        "machine": header.get("machine"),
+        "score": None,
+    }
     try:
-        res = tape_export.export(path, out, manifest_dir=out)  # (the tape's manifest too goes to the temporary folder: nothing is written beside the tapes)
+        res = tape_export.export(
+            path, out, manifest_dir=out
+        )  # (the tape's manifest too goes to the temporary folder: nothing is written beside the tapes)
         doc = json.loads(Path(res["path"]).read_text())
-        run, _ = RunLog.read_tape(path, frames=False)  # (a legs-run's tick has no theta/sent/stamp: this raises where the export does not)
+        run, _ = RunLog.read_tape(
+            path, frames=False
+        )  # (a legs-run's tick has no theta/sent/stamp: this raises where the export does not)
         return {
             **row,
             "ended": (doc.get("meta") or {}).get("ended"),
             "samples": res["samples"],
             "score": res["tracking"],
-            **({"dynamics": dynamics(doc)} if res["tracking"].get("measured", True) else {}),  # (no sample to measure it from)
+            **(
+                {"dynamics": dynamics(doc)} if res["tracking"].get("measured", True) else {}
+            ),  # (no sample to measure it from)
             "spikes": spikes(doc, run),
             "ball": tracking.kept_ball(
                 ((doc.get("meta") or {}).get("ball") or {}).get("score")
@@ -138,7 +156,9 @@ def table(rows: list[dict]) -> str:
     for r in rows:
         if r.get("score") and r["score"].get("measured", True):
             by.setdefault(r["kind"], []).append(r)
-    lines = [f"{'motion type':<28}{'n':>4}{'med mm':>9}{'p90 mm':>9}{'max mm':>9}{'max deg':>9}{'lag ms':>8}{'left mm':>9}  worst"]
+    lines = [
+        f"{'motion type':<28}{'n':>4}{'med mm':>9}{'p90 mm':>9}{'max mm':>9}{'max deg':>9}{'lag ms':>8}{'left mm':>9}  worst"
+    ]
     for k, rs in sorted(by.items()):
         mx = sorted(r["score"]["track_mm"]["max"] for r in rs)
         worst = max(rs, key=lambda r: r["score"]["track_mm"]["max"])
@@ -146,13 +166,17 @@ def table(rows: list[dict]) -> str:
         deg = max(r["score"]["track_deg"]["max"] for r in rs)
         lag = statistics.median(r["dynamics"]["lag_ms"] for r in rs if "dynamics" in r)
         left = max(r["dynamics"]["left_mm"]["max"] for r in rs if "dynamics" in r)
-        lines.append(f"{k:<28}{len(rs):>4}{statistics.median(mx):>9.3f}{p90:>9.3f}{mx[-1]:>9.3f}{deg:>9.3f}{lag:>8.1f}{left:>9.3f}  {worst['name']}")
+        lines.append(
+            f"{k:<28}{len(rs):>4}{statistics.median(mx):>9.3f}{p90:>9.3f}{mx[-1]:>9.3f}{deg:>9.3f}{lag:>8.1f}{left:>9.3f}  {worst['name']}"
+        )
     return "\n".join(lines)
 
 
 def ball_table(rows: list[dict]) -> str:
     """One line per `mode balance` tape: the ball's own score as its recording kept it (`meta.ball.score`, not computed again: a tape without it says so)."""
-    lines = [f"{'balance trial':<28}{'track max':>10}{'rms':>8}{'settle s':>10}{'held s':>8}{'unseen s':>10}{'untracked s':>13}"]
+    lines = [
+        f"{'balance trial':<28}{'track max':>10}{'rms':>8}{'settle s':>10}{'held s':>8}{'unseen s':>10}{'untracked s':>13}"
+    ]
     for r in rows:
         if r["kind"] != "mode balance":
             continue
@@ -161,7 +185,9 @@ def ball_table(rows: list[dict]) -> str:
             lines.append(f"{r['name'][:27]:<28}  {'no ball score' if not b else b['why']}")
             continue
         settle = "-" if b["settle_s"] is None else f"{b['settle_s']:.2f}"
-        refused = f"{b['untracked_s']:.2f}" if "untracked_s" in b else "-"  # (a score kept before #667 did not split it off `unseen_s`)
+        refused = (
+            f"{b['untracked_s']:.2f}" if "untracked_s" in b else "-"
+        )  # (a score kept before #667 did not split it off `unseen_s`)
         lines.append(
             f"{r['name'][:27]:<28}{b['ball_mm']['max']:>10.1f}{b['ball_mm']['rms']:>8.1f}{settle:>10}{b['held_s']:>8.2f}{b['unseen_s']:>10.2f}{refused:>13}"
         )

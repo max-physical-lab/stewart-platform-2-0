@@ -25,11 +25,15 @@ from host.sense.imumount import Range, parse_cfg
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
 
-STREAM_LIVE_S = 1.0  # s: a sample heard this recently means a stream is running (a recording's or the tilt watch's to leave alone)
+STREAM_LIVE_S = (
+    1.0  # s: a sample heard this recently means a stream is running (a recording's or the tilt watch's to leave alone)
+)
 LIVE_S = 0.25  # s: a sample heard this recently means the stream is delivering now (STREAM_LIVE_S: one that was a moment ago, or stalled: its tail)
 STOP_TAIL_S = LIVE_S  # s: samples heard this long after the ESP said `ok imu rate=0` are the stop's tail (in flight); later ones are a stream turned on again
 # whose answer was lost (ANSWER_S): the samples overrule a stale 0 (pre-deploy review of a8996dbda, item 4)
-QUIET = 0.05  # s of silence after a line that ends an answer (the ESP's one-line answer is back within ~1 ms at 1 Mbaud)
+QUIET = (
+    0.05  # s of silence after a line that ends an answer (the ESP's one-line answer is back within ~1 ms at 1 Mbaud)
+)
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
 IMU_RATE_MAX = 200  # Hz an `imu <hz>` stream may ask (#333): the G474 forwards each ESP line as its own AUXLINE, and at 1 kHz that raised
 # its CAN tx_refused 5-9x and f5_deferred 1.8x while holding (A/B 2026-12-04; 200 Hz read as the stream off) and a drive's F5 went
@@ -89,7 +93,9 @@ def send(link: LinkCore, text: str, wait: float) -> dict:
     got = _listen(link, t0, wait)
     if isinstance(hear := link.on_aux, Heard):
         for t, m in got:
-            hear.note_rate(m.text, t)  # (the link's reader files the answer too, a moment later or earlier: the later one wins)
+            hear.note_rate(
+                m.text, t
+            )  # (the link's reader files the answer too, a moment later or earlier: the later one wins)
         if text == "ping":
             hear.pong(t0, got)
     return {"sent": text, "lines": _rows(got, t0), "lost": link.stats_snapshot().get("aux_lost", 0) - lost0}
@@ -235,26 +241,40 @@ class Heard:
     REBASE late in the table (an ESP that was up longer than REBASE: taken as a restart at once)."""
 
     WRAP = 100.0  # s: the imu stamp's range
-    REBASE = WRAP / 2  # s: the ESP's clock map's rebase. Its restarts are told (`boot`), so a late line is latency up to half the stamp's
+    REBASE = (
+        WRAP / 2
+    )  # s: the ESP's clock map's rebase. Its restarts are told (`boot`), so a late line is latency up to half the stamp's
     # range, not a restart: the G474's 1 s (fw_cfg.h PLAY_REBASE) would take a reader's 1.2 s stall for one and zero its latencies
 
     def __init__(self, meter):
         self.meter = meter
-        self.cfg: str | None = None  # the last `imu cfg` answer heard (`ok imu accel=… gyro=… dlpf=…`): the ranges the imu lines are in
-        self.tap: Callable[[float, Any], None] | None = None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
-        self.pong_us = -1  # the last pong's µs since boot: lower next time means the ESP restarted and its `boot` line was lost
-        self.imu_at = -math.inf  # link s of the last `imu` sample heard: a stream is running while these come (host/served/recimu.py)
+        self.cfg: str | None = (
+            None  # the last `imu cfg` answer heard (`ok imu accel=… gyro=… dlpf=…`): the ranges the imu lines are in
+        )
+        self.tap: Callable[[float, Any], None] | None = (
+            None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
+        )
+        self.pong_us = (
+            -1
+        )  # the last pong's µs since boot: lower next time means the ESP restarted and its `boot` line was lost
+        self.imu_at = (
+            -math.inf
+        )  # link s of the last `imu` sample heard: a stream is running while these come (host/served/recimu.py)
         self.asked = 0  # answers awaited to single samples (`sample`): they are no stream
         self.gate = threading.Lock()  # the stream's changeover: held while a sampler (the tilt watch) or a recording's start turns it on or off (#541)
         self.share = Share()  # the recordings' hold on the stream (host/served/recimu.py)
-        self.rate: int | None = None  # the last `ok imu rate=N` the ESP answered: 0 is a stream stopped, whatever samples are still in flight; None: none heard
+        self.rate: int | None = (
+            None  # the last `ok imu rate=N` the ESP answered: 0 is a stream stopped, whatever samples are still in flight; None: none heard
+        )
         self.rate_at = -math.inf  # link s of that answer (`note_rate`: the later one wins, whoever files it first)
         meter.reset("esp", self.REBASE)
 
     def __call__(self, now: float, m, lost: int) -> None:
         if (tap := self.tap) is not None:
             tap(now, m)
-        if parse_cfg(m.text) is not None:  # (a range answer only: `ok imu rate=200` is not one, sweep2hz-1207 kept it as the ranges)
+        if (
+            parse_cfg(m.text) is not None
+        ):  # (a range answer only: `ok imu rate=200` is not one, sweep2hz-1207 kept it as the ranges)
             self.cfg = m.text
         self.note_rate(m.text, now)
         f = m.text.split() or [""]

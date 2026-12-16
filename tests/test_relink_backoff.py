@@ -41,7 +41,12 @@ class Halt:
     """The relink's halt event: records each wait, moves the fake clock by it, and stops after `n` of them."""
 
     def __init__(self, n: int, clock: list[float], stopped: list | None = None):
-        self.n, self.waited, self.clock, self.stopped = n, [], clock, stopped  # stopped: set (non-empty) once stop() came
+        self.n, self.waited, self.clock, self.stopped = (
+            n,
+            [],
+            clock,
+            stopped,
+        )  # stopped: set (non-empty) once stop() came
 
     def wait(self, w: float) -> bool:
         self.waited.append(w)
@@ -57,7 +62,9 @@ class Halt:
 
 def _loop(monkeypatch, fails, machine, n: int = 9, spend: float = 0.0):
     """Relink.run against an open that spends `spend` s and raises `fails()` each try -> (the halt's waits, the opens' times)."""
-    live = live_stub(session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None)
+    live = live_stub(
+        session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None
+    )
     clock = [0.0]
     monkeypatch.setattr(relink_mod.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
@@ -79,22 +86,33 @@ def _loop(monkeypatch, fails, machine, n: int = 9, spend: float = 0.0):
 def test_a_port_another_process_holds_is_looked_at_every_look(monkeypatch):
     """12-07: the 1.0 server held the port, each open failed before any pipe existed, and the gap doubled to 256 s."""
     machine = AbsentMachine("starting", "no_board")
-    waited, opens = _loop(monkeypatch, lambda: PortOpenError("cannot open the device: already open in another process", busy=True), machine, n=9)
+    waited, opens = _loop(
+        monkeypatch,
+        lambda: PortOpenError("cannot open the device: already open in another process", busy=True),
+        machine,
+        n=9,
+    )
     assert waited == [1.0] * 10 and len(opens) == 9  # (a try every look: nothing spent, nothing to space)
     assert machine.reason()[0] == "port_held" and machine.why.endswith("(next try in 1 s)")
 
 
 def test_a_device_node_that_is_gone_is_a_look_too(monkeypatch):
     machine = AbsentMachine("starting", "no_board")
-    waited, _ = _loop(monkeypatch, lambda: PortOpenError("cannot open the device: no such file", gone=True), machine, n=6)
+    waited, _ = _loop(
+        monkeypatch, lambda: PortOpenError("cannot open the device: no such file", gone=True), machine, n=6
+    )
     assert waited == [1.0] * 7 and machine.reason()[0] == "no_board"
 
 
 def test_a_g474_that_sends_no_status_waits_as_long_as_its_handshake_took(monkeypatch):
     machine = AbsentMachine("starting", "no_board")
-    waited, opens = _loop(monkeypatch, lambda: LinkError("the G474 sent nothing"), machine, n=RESTART_TRIES + 3, spend=3.0)
+    waited, opens = _loop(
+        monkeypatch, lambda: LinkError("the G474 sent nothing"), machine, n=RESTART_TRIES + 3, spend=3.0
+    )
     assert waited[:2] == [1.0, 3.0] and set(waited[1:]) == {3.0} and machine.reason()[0] == "no_answer"
-    assert [b - a for a, b in zip(opens, opens[1:], strict=False)] == [6.0] * (len(opens) - 1)  # (the handshake and an equal wait)
+    assert [b - a for a, b in zip(opens, opens[1:], strict=False)] == [6.0] * (
+        len(opens) - 1
+    )  # (the handshake and an equal wait)
 
 
 def test_a_restarting_emulator_says_so_for_its_first_tries(monkeypatch):
@@ -113,14 +131,24 @@ def test_an_unnamed_failure_does_not_end_the_relink(monkeypatch, caplog):
 
 
 def test_every_cause_the_relink_gives_is_one_the_pages_know():
-    for e in (machsel.NoDevice("x"), machsel.MachineRefused("x"), LinkError("x"), PortOpenError("x", busy=True), PortOpenError("x", gone=True)):
+    for e in (
+        machsel.NoDevice("x"),
+        machsel.MachineRefused("x"),
+        LinkError("x"),
+        PortOpenError("x", busy=True),
+        PortOpenError("x", gone=True),
+    ):
         assert cause_of(e) in CAUSES
-    assert "unread" not in CAUSES  # (a G474 whose drives give no read is a connected session that waits, not an absent one)
+    assert (
+        "unread" not in CAUSES
+    )  # (a G474 whose drives give no read is a connected session that waits, not an absent one)
 
 
 def test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone(monkeypatch):
     machine = AbsentMachine("no device", "no_board")
-    live = live_stub(session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None)
+    live = live_stub(
+        session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None
+    )
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
     r = Relink(live, SPEC)
     stopped: list[int] = []
@@ -133,7 +161,9 @@ def test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone(monkeypatch
     monkeypatch.setattr(relink_mod.Session, "opened", opened)
     r.halt = halt  # type: ignore[assignment]  # (a recorder in the Event's place)
     r.run()
-    assert stopped == [1] and machine.why == "no device"  # one try, its failure not written over the new session's reason
+    assert (
+        stopped == [1] and machine.why == "no device"
+    )  # one try, its failure not written over the new session's reason
 
 
 def test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again(monkeypatch):
@@ -146,15 +176,26 @@ def test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again(mo
             raise RuntimeError("the swap failed before installing (test)")  # live.session stays the absent one
         live.session = session
 
-    live = live_stub(session=SimpleNamespace(machine=machine), opening=None, twin=None, retry_pending_release=lambda: None, adopt=adopt, swap=threading.Lock())
+    live = live_stub(
+        session=SimpleNamespace(machine=machine),
+        opening=None,
+        twin=None,
+        retry_pending_release=lambda: None,
+        adopt=adopt,
+        swap=threading.Lock(),
+    )
     clock = [0.0]
     monkeypatch.setattr(relink_mod.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
-    monkeypatch.setattr(relink_mod.Session, "opened", lambda spec, opening, twin=None: SimpleNamespace(close=lambda: closed.append(1)))
+    monkeypatch.setattr(
+        relink_mod.Session, "opened", lambda spec, opening, twin=None: SimpleNamespace(close=lambda: closed.append(1))
+    )
     r = Relink(live, SPEC)
     r.halt = Halt(9, clock)  # type: ignore[assignment]  # (a recorder in the Event's place)
     r.run()
-    assert len(adopted) == 2 and closed == [1] and live.session is adopted[1]  # the failed one closed, the second adopted
+    assert (
+        len(adopted) == 2 and closed == [1] and live.session is adopted[1]
+    )  # the failed one closed, the second adopted
 
 
 def test_a_look_that_raises_does_not_end_the_unplug_watch(monkeypatch):

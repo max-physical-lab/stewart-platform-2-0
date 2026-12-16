@@ -44,7 +44,11 @@ def signature(rig, catalog, margin) -> str:
     their vertices, faces, slack and certificates), the margin, the tables' rules (space/clearstamp.py VERSION,
     space/clearance.py DEPTH and OUTER; tests/test_clearstamp.py pins VERSION to what the build computes, #352, #752) and the versions of the libraries that compute the
     distances (coal) and the frames (numpy)."""
-    return fnv(stringify([physics(rig), catalog, mesh_key(), margin, VERSION, cl.DEPTH, cl.OUTER, version("coal"), version("numpy")]))
+    return fnv(
+        stringify(
+            [physics(rig), catalog, mesh_key(), margin, VERSION, cl.DEPTH, cl.OUTER, version("coal"), version("numpy")]
+        )
+    )
 
 
 def _stored(path) -> tuple[str, float, int] | None:
@@ -107,7 +111,12 @@ def build(workers: int, margin: float, out=None, log=print) -> dict:
         "inner": np.stack(inner),
     }
     np.savez_compressed(path, **data)
-    return {"tables": len(specs), "nodes": int(root[-1]), "queries": int(sum(g[1] for g in rows)), "seconds": time.perf_counter() - t0}
+    return {
+        "tables": len(specs),
+        "nodes": int(root[-1]),
+        "queries": int(sum(g[1] for g in rows)),
+        "seconds": time.perf_counter() - t0,
+    }
 
 
 def require(scene, margin: float, path=None) -> None:
@@ -168,4 +177,11 @@ class Tables:
             if n is None:
                 raise ValueError(f"{path.name}: no pair {key!r} in this collider")
             tab[n] = t
-        return cls(len(C.pairs), d["joints"].astype(np.int64), d["base"].astype(float), d["root"].astype(np.int64), d["child"].astype(np.int32), tab)
+        return cls(
+            len(C.pairs),
+            d["joints"].astype(np.int64),
+            d["base"].astype(float),
+            d["root"].astype(np.int64),
+            d["child"].astype(np.int32),
+            tab,
+        )

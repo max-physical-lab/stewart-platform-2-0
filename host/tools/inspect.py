@@ -32,7 +32,10 @@ from collections.abc import Callable
 
 from aiohttp import web
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from host.base.worker import Worker, idle_after  # (host.base is a leaf: the worker's process is started on the first question, not at this import)
+from host.base.worker import (
+    Worker,
+    idle_after,
+)  # (host.base is a leaf: the worker's process is started on the first question, not at this import)
 
 START_S = 5.0  # s: the first question's latency on a cold child (spawn, imports, the collider's meshes, the first report): 4.85 s measured (oscar, 12-07)
 IDLE_S = idle_after(START_S)  # s: a child is kept this long after its last question (host/base/worker.py idle_after)
@@ -64,7 +67,9 @@ class Remote:
 INSPECTOR = web.AppKey("inspector", Remote)
 
 
-BIG = 1 << 16  # chars: a longer string is escaped in pieces (json.dumps scans all of it under the GIL: ~6-7 ms for the heat's 5 MB answer, measured 12-10)
+BIG = (
+    1 << 16
+)  # chars: a longer string is escaped in pieces (json.dumps scans all of it under the GIL: ~6-7 ms for the heat's 5 MB answer, measured 12-10)
 
 
 def encode(out) -> bytes:
@@ -77,7 +82,9 @@ def _pieces(x):
     if isinstance(x, str) and len(x) > BIG:
         yield '"'
         for i in range(0, len(x), BIG):
-            yield json.dumps(x[i : i + BIG], allow_nan=False)[1:-1]  # escapes are per character: the pieces' escapes join to the whole's
+            yield json.dumps(x[i : i + BIG], allow_nan=False)[
+                1:-1
+            ]  # escapes are per character: the pieces' escapes join to the whole's
         yield '"'
     elif isinstance(x, dict) and _long(x) and all(isinstance(k, str) for k in x):
         yield "{"
@@ -126,8 +133,12 @@ def handler(what: str, answer):
             raise
         except Exception as e:  # noqa: BLE001 the host's: the page is told why, the log gets the trace
             traceback.print_exc()
-            return web.json_response({"error": str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e}"}, status=500)
-        return web.Response(body=encode(out), content_type="application/json", charset="utf-8")  # encode: json.dumps, in pieces (the GIL)
+            return web.json_response(
+                {"error": str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e}"}, status=500
+            )
+        return web.Response(
+            body=encode(out), content_type="application/json", charset="utf-8"
+        )  # encode: json.dumps, in pieces (the GIL)
 
     return handle
 

@@ -45,8 +45,25 @@ class Node:
         return hashlib.sha256(self.sums().encode()).hexdigest()[:16]
 
     def sh(self, name: str, run: Path, stdin: str = "") -> subprocess.CompletedProcess[str]:
-        args = ["sh", "-c", remote_script(name), "sh", str(run), str(self.home / "proj"), self.key(), "web/assets", "cad/out"]
-        return subprocess.run(args, input=stdin, capture_output=True, text=True, env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"}, check=True)
+        args = [
+            "sh",
+            "-c",
+            remote_script(name),
+            "sh",
+            str(run),
+            str(self.home / "proj"),
+            self.key(),
+            "web/assets",
+            "cad/out",
+        ]
+        return subprocess.run(
+            args,
+            input=stdin,
+            capture_output=True,
+            text=True,
+            env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"},
+            check=True,
+        )
 
     def ship(self) -> tuple[Path, list[str]]:
         """One run: TAKE (what must travel), the tar of exactly that, SAVE. Returns the run directory and the paths sent."""
@@ -55,7 +72,9 @@ class Node:
         run.mkdir()
         sent = [p for p in self.sh("TAKE", run, self.sums()).stdout.splitlines() if p]
         if sent:
-            tar = subprocess.run(["tar", "-C", str(self.src), "-cf", "-", *sent], capture_output=True, check=True).stdout
+            tar = subprocess.run(
+                ["tar", "-C", str(self.src), "-cf", "-", *sent], capture_output=True, check=True
+            ).stdout
             subprocess.run(["tar", "-C", str(run), "-xf", "-"], input=tar, check=True)
         self.sh("SAVE", run)
         return run, sent
@@ -72,7 +91,11 @@ def test_the_same_bytes_ship_once_and_a_rebuild_ships_only_what_differs(tmp_path
     assert sent == [] and n.files(run) == ["cad/out/p.step", "web/assets/only here.json", "web/assets/rig.json"]
     n.put("web/assets/rig.json", "rig2")
     run, sent = n.ship()
-    assert sent == ["web/assets/rig.json"] and (run / "web/assets/rig.json").read_text() == "rig2" and (run / "cad/out/p.step").exists()
+    assert (
+        sent == ["web/assets/rig.json"]
+        and (run / "web/assets/rig.json").read_text() == "rig2"
+        and (run / "cad/out/p.step").exists()
+    )
     assert len(list((n.home / ".cache" / "sp2-assets").iterdir())) == 2
 
 
@@ -100,7 +123,9 @@ def test_two_runs_saving_the_same_bytes_do_not_nest_one_set_in_the_other(tmp_pat
         r.mkdir()
         subprocess.run(["cp", "-R", str(n.src / "web"), str(n.src / "cad"), str(r)], check=True)
     n.sh("SAVE", run_a)
-    (n.home / ".cache" / "sp2-assets" / f".lock-{n.key()}").mkdir()  # the second run arrives while the first still saves
+    (
+        n.home / ".cache" / "sp2-assets" / f".lock-{n.key()}"
+    ).mkdir()  # the second run arrives while the first still saves
     n.sh("SAVE", run_b)
     cache = n.home / ".cache" / "sp2-assets"
     assert [p.name for p in cache.iterdir() if not p.name.startswith(".")] == [n.key()]

@@ -66,7 +66,9 @@ class VisionStream:
         self.on_pose = on_pose  # (pose mm/deg, the exposure's monotonic time) of each still whose pixels fit (rms_px ≤ TRUST_PX): the host's camera pose
         self.geom = geom  # the identification the session's host drives (host/camera/visionwork.py applied_geom), read at each row
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
-        self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
+        self.fetch = (
+            fetch or camdfeed.detections
+        )  # (camd's client: looked up at the call, so a test may stand in for it)
         self.full = full
         self.error: str | None = None  # what stopped the last step (camd): the thread lives on
         self.tap: Callable[[dict], None] | None = (
@@ -74,10 +76,23 @@ class VisionStream:
         )
         # order, once it is judged: {seq, mono, t_exp (monotonic s), ids, px (raw, as camd gave them), pose (the judged plate pose, mm and deg; None: not
         # placed or a poor fit), rms_px}. The one place the hub reads camd's detections: a recording takes them here, never from a reader of its own (#423)
-        self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0, "errors": 0, "restarts": 0}
-        self.sighting: dict | None = None  # {mono, corners}: the latest detection's (None until the camera has made one)
+        self.counts = {
+            "detections": 0,
+            "rows": 0,
+            "gap": 0,
+            "few": 0,
+            "no_reads": 0,
+            "dropped": 0,
+            "errors": 0,
+            "restarts": 0,
+        }
+        self.sighting: dict | None = (
+            None  # {mono, corners}: the latest detection's (None until the camera has made one)
+        )
         self._worker = worker  # the judge child: its owner (VisionCal, or the session through realbuild) closes it, never this stream
-        self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
+        self._pending: deque[tuple[dict, Future | None]] = (
+            deque()
+        )  # (meta, the judge's future; None: already known not judged)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="vision-stream", daemon=True)
 
@@ -87,7 +102,9 @@ class VisionStream:
 
     def start(self) -> None:
         self.reads.start()
-        if self._thread.ident is not None and not self._thread.is_alive():  # ended: a thread starts once, so a new one takes its place (round 7 P7)
+        if (
+            self._thread.ident is not None and not self._thread.is_alive()
+        ):  # ended: a thread starts once, so a new one takes its place (round 7 P7)
             self._thread = threading.Thread(target=self._run, name="vision-stream", daemon=True)
         if not self._thread.is_alive():
             self._thread.start()
@@ -150,7 +167,10 @@ class VisionStream:
         return head
 
     def submit(self, d: dict) -> None:
-        self.sighting = {"mono": d["mono"], "corners": len(d["ids"])}  # the latest detection, judged or not: what `cal status` reads as board in view
+        self.sighting = {
+            "mono": d["mono"],
+            "corners": len(d["ids"]),
+        }  # the latest detection, judged or not: what `cal status` reads as board in view
         t_exp = d["mono"] - self.tau
         q, v = self.reads.at([t_exp])
         meta = {
@@ -169,7 +189,9 @@ class VisionStream:
         if len(self._pending) >= PENDING:
             self._pending.popleft()
             self.counts["dropped"] += 1
-        if len(d["ids"]) < MIN_IDS and len(meta["sids"]) < MIN_IDS:  # (a still's minimum, host/cal/stills.py: fewer do not fix the plate's pose)
+        if (
+            len(d["ids"]) < MIN_IDS and len(meta["sids"]) < MIN_IDS
+        ):  # (a still's minimum, host/cal/stills.py: fewer do not fix the plate's pose)
             self.counts["few"] += 1
             why = f"{len(d['ids'])} board corners, {len(meta['sids'])} sticker corners seen: ≥ {MIN_IDS} of one are needed (lit, in view?)"
             self._pending.append(({**meta, "why": why}, None))
@@ -181,14 +203,24 @@ class VisionStream:
                 self._pending.append((meta, None))
                 return
             # the plate's pose is from pixels only, so it is still judged: the whole-turn recovery needs it exactly when a leg has no read
-        still = {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "sids": meta["sids"], "spx": meta["spx"], "mono": d["mono"]}
+        still = {
+            "q": q[0].tolist(),
+            "ids": d["ids"],
+            "px": d["px"],
+            "sids": meta["sids"],
+            "spx": meta["spx"],
+            "mono": d["mono"],
+        }
         fut = self._worker.call("judge", still, self.geom())
         self._pending.append((meta, fut))
 
     def collect(self) -> None:
         while self._pending and (self._pending[0][1] is None or self._pending[0][1].done()):
             meta, fut = self._pending.popleft()
-            judged, why = None, meta.get("why")  # why: already known not judged (its crank is not read); the pose may still be judged
+            judged, why = (
+                None,
+                meta.get("why"),
+            )  # why: already known not judged (its crank is not read); the pose may still be judged
             if fut is not None:
                 try:
                     judged = fut.result()
@@ -216,9 +248,21 @@ class VisionStream:
         if tap is None:
             return
         fit = None if judged is None else float(judged["rms_px"])
-        plate = None if judged is None or judged.get("plate") is None or fit is None or fit > TRUST_PX else judged["plate"]
+        plate = (
+            None if judged is None or judged.get("plate") is None or fit is None or fit > TRUST_PX else judged["plate"]
+        )
         try:
-            tap({"seq": meta["seq"], "mono": meta["mono"], "t_exp": meta["t_exp"], "ids": meta["ids"], "px": meta["px"], "pose": plate, "rms_px": fit})
+            tap(
+                {
+                    "seq": meta["seq"],
+                    "mono": meta["mono"],
+                    "t_exp": meta["t_exp"],
+                    "ids": meta["ids"],
+                    "px": meta["px"],
+                    "pose": plate,
+                    "rms_px": fit,
+                }
+            )
         except Exception as e:  # noqa: BLE001 a recording's fault, not the camera's: counted
             self.counts["errors"] += 1
             self.error = f"tap: {type(e).__name__}: {e}"

@@ -18,7 +18,15 @@ from tests.manualclock import ManualClock
 def _stub(clock):
     """The machine a Keeper reads: its clock, the link up, a STATUS whose q the test sets."""
     m = SimpleNamespace(
-        clock=clock, q=[0.0] * 6, state="on", qok=0x3F, lost=None, rx=0.0, hold_enable=None, jumps=0, calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0)
+        clock=clock,
+        q=[0.0] * 6,
+        state="on",
+        qok=0x3F,
+        lost=None,
+        rx=0.0,
+        hold_enable=None,
+        jumps=0,
+        calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0),
     )
     m.driven_jumps = (0,) * 6
     m.status = lambda: SimpleNamespace(state=m.state, q=list(m.q))
@@ -124,7 +132,9 @@ def test_enable_is_not_held_behind_a_slow_reference_write(tmp_path, monkeypatch)
     c.seed_last_pose(p, m.q, k.frame(), 1, 0.0, qok=0x3F)
     clock.t = m.rx = 0.1
     k.housekeep()  # the trail starts
-    m.q = [0.02] + [0.0] * 5  # (a small move: the check judges the file, which is still the old reference while the write runs)
+    m.q = [0.02] + [
+        0.0
+    ] * 5  # (a small move: the check judges the file, which is still the old reference while the write runs)
     clock.t = m.rx = 2.5  # a period later, a leg moved: a write is due
     in_write, release = _slow_writes(monkeypatch)
     writer = threading.Thread(target=k.housekeep)
