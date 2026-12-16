@@ -288,7 +288,7 @@ class Camd:
         if r is None:
             return
         if time.monotonic() > r["until"]:
-            self.stop()
+            self._stop_board(expected=r)
             return
         with self.lock:
             if self.rec is not r:
@@ -375,18 +375,24 @@ class Camd:
         if home:
             self.set_profile(home)
 
+    def _stop_board(self, expected: dict | None = None) -> str | None:
+        """An expired frame can only end the recording it belonged to."""
+        with self.lock:
+            if self.rec is None or (expected is not None and self.rec is not expected):
+                return None
+            r, self.rec = self.rec, None
+        r["fh"].close()
+        self.settle()
+        return f"{r['dir']}: {r['count']} frames"
+
     def stop(self, mode: str | None = None) -> dict:
         """Ends the board recording and the video; mode "video": the video only."""
-        video, self.video, r = self.video, None, None
+        video, self.video = self.video, None
         said = video.stop() if video else None
-        if mode != "video":
-            with self.lock:
-                r, self.rec = self.rec, None
-        self.settle()
-        if r is None:
-            return {"ok": True, "msg": said or ("no video" if mode == "video" else "not recording")}
-        r["fh"].close()
-        return {"ok": True, "msg": f"{r['dir']}: {r['count']} frames"}
+        board = self._stop_board() if mode != "video" else None
+        if board is None:
+            self.settle()
+        return {"ok": True, "msg": board or said or ("no video" if mode == "video" else "not recording")}
 
     def set_profile(self, name: str) -> dict:
         if name not in PROFILES:

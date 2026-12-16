@@ -29,11 +29,7 @@ MAX_S = 120.0  # s: the longest session recording. The tap keeps its rows in mem
 AUTO_MACHINES = (
     "real",
 )  # the machines whose powered time records itself: the bench's (the emulator's runs are made again at will)
-AUTO, OFF, YIELDED = (
-    "auto",
-    "off",
-    "yielded",
-)  # the automatic recording's name part, and how its segments end besides the limit
+AUTO, OFF = "auto", "off"
 RETRY_S = MAX_S  # s: an automatic recording that could not attach is tried again after this (told each time, not each watchdog pass)
 
 
@@ -145,7 +141,7 @@ def handover(live, s):
 def yield_auto(live, rec, given: list) -> None:
     """Under the tick's lock, just before the explicit recording `rec` attaches: the automatic one comes off the tap (one tap; `given`, from
     `handover`, saves it). Nothing when `rec` is None or no automatic recording is on."""
-    if rec is not None and auto(live.recs.session_rec) and (taken := _take(live, YIELDED)) is not None:
+    if rec is not None and auto(live.recs.session_rec) and (taken := _take(live, runfiles.AUTO_YIELDED)) is not None:
         given.append(taken)
 
 

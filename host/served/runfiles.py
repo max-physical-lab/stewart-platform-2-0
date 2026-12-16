@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from host.served.realrecord import ServedRecording
 
 _LOG = logging.getLogger(__name__)
+AUTO_YIELDED = "yielded"  # only an automatic recording handing the tap to an explicit one
 
 IDLE_S = 1.0  # s a child is kept after its last word: nobody waits on one (below the worker's MIN_IDLE_S, which is for a child whose build an operator
 # waits for). A save retires its child itself, before the next export may start
@@ -99,13 +100,15 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
     """The file is made in the run-files child (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
     told, not the session's end). Here only the run's arrays are taken from the tap. The one rule for every kind of recording (a session's,
     a script's, a trial's; #554): one with no sample period (fewer than two ticks, or all at one host time) is said to the page and nothing is
-    written, as the exporter cannot take a period from it."""
+    written, as the exporter cannot take a period from it. An automatic segment yielding to an explicit recording only logs its end."""
     if not rec.writable():
+        if ended == AUTO_YIELDED:  # realsessionrec._take logged rec_end; the handover can precede tick two
+            return
         live._out(
             {
                 "type": "error",
                 "record": rec.name,  # (the recording this ends: host/client waits for it, #890)
-                "message": f"record {rec.name}: fewer than two ticks at distinct host times were recorded (the machine's loop was not running): nothing written",
+                "message": f"record {rec.name}: fewer than two ticks at distinct host times were recorded: nothing written",
             }
         )
         return
