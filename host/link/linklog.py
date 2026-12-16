@@ -36,7 +36,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Iterator
 
-from core import storage
+from core import durable, storage
 
 from .. import jsonlog
 from . import wire
@@ -87,7 +87,7 @@ def seal(seg: Path, level: int = 1) -> None:
         if gzip.decompress(tmp.read_bytes()) != data:
             raise OSError("the compressed copy does not read back to the same bytes")
         shutil.copystat(seg, tmp)
-        os.replace(tmp, dst)
+        durable.replace_path(tmp, dst, fullsync=False)  # fsynced above, before the read-back
         seg.unlink()
     except OSError as e:
         io_error("the raw log", f"cannot compress {seg.name}", e)

@@ -28,13 +28,15 @@ import os
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
-import tempfile
 from collections.abc import Iterable, Iterator
 from importlib import metadata
 from pathlib import Path
 from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # the repo's core package under isolated mode
+from core import durable
+
 BASELINE = ROOT / "tools" / "complexity_baseline.json"
 CC_LIMIT = 16  # the offence is cyclomatic complexity >= 16
 STMT_LIMIT = 50  # ... or more than 50 statements (pylint/ruff max-statements' default)
@@ -264,12 +266,10 @@ def _load(path: Path) -> dict[str, dict[str, dict[str, int]]]:
 def _store(path: Path, fresh: dict[str, dict[str, dict[str, int]]]) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        for old in path.parent.glob("*.json"):  # (another radon or gate code: dead)
-            old.unlink(missing_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(fresh, fh)
-        os.replace(tmp, path)
+        durable.replace_file(path, json.dumps(fresh).encode(), fullsync=False)
+        for old in path.parent.glob("[0-9a-f]" * 16 + ".json"):
+            if old != path:
+                old.unlink(missing_ok=True)
     except OSError:
         pass  # (a read-only home: the next run is cold)
 
