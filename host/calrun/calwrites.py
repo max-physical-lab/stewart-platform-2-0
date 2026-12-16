@@ -224,7 +224,7 @@ UNDO_TRIES, UNDO_WAIT = 40, 0.25  # an undo waits for the store's lock as a writ
 
 
 def _undo[T](m, what: str, write: Callable[[], T]) -> T:
-    """The undo of a write a Stop voided (#209): a store write of its own, retried while the store's lock is busy. When it cannot be written,
+    """The undo of a voided write (#209): a store write of its own, retried while the store's lock is busy. When it cannot be written,
     the file keeps the voided value: the machine is held (Enable refused until the calibration is reloaded) and the answer says so. It never
     answers 'retry': the voided value is on disk, and a retry of the command would stack on it."""
     for k in range(UNDO_TRIES):
@@ -234,9 +234,9 @@ def _undo[T](m, what: str, write: Callable[[], T]) -> T:
             if e.kind == "locked" and k < UNDO_TRIES - 1:
                 time.sleep(UNDO_WAIT)
                 continue
-            m.hold_enable = f"cal_pending: a Stop-voided {what} is in the file (its undo was refused: {e})"
+            m.hold_enable = f"cal_pending: {what} rollback not confirmed ({e})"
             raise Refused(
-                f"a Stop came during the {what}'s write and its undo could not be written: the file keeps the voided value, Enable is held: reload the calibration"
+                f"the {what} failed and its undo could not be written: check the saved revision, Enable is held: reload the calibration"
             ) from e
     raise AssertionError("unreachable")
 
@@ -411,7 +411,23 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
         # as current's publish: the file's keys and the CONFIG the off G474 is sent, one owner (RealMachine.set_calib, #525; first: it reads the
         # calibration the machine holds to see a whole-turn change)
         if m is not None and hasattr(m, "set_calib"):
-            m.set_calib(new)
+            try:
+                m.set_calib(new)
+            except ValueError:
+                # Roll back only our revision. The daemon may already have applied part of it, so its hold stands.
+                back = _undo(
+                    m,
+                    "restore",
+                    lambda: s.restore(
+                        int(msg["expect_rev"]),
+                        "cal:restore",
+                        "restore rolled back: calibration not confirmed",
+                        expect_rev=doc["rev"],
+                        origin=origin or origin_of("restore", verb="calrun.restore"),
+                    ),
+                )
+                sess.calib = calibio.adopt(sess.calib, back, sess.calib.zero)
+                raise
         sess.calib = new
         if (
             m is not None and hasattr(m, "zeros_unverified")

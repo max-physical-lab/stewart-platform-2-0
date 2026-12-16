@@ -308,12 +308,17 @@ class RtMachine:
         self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
 
     def set_calib(self, new: Calib) -> None:
-        old_turns, self.calib = tuple(self.calib.turns), new
-        ref = (self.boot_ref(new) if self.boot_ref else None) or new.home_crank()
-        with contextlib.suppress(ValueError, LinkError):
-            if tuple(new.turns) != old_turns and self.qok == 0x3F:
+        """Publish only after the daemon acknowledges the change. A lost reply can follow an applied ORIGIN."""
+        try:
+            ref = (self.boot_ref(new) if self.boot_ref else None) or new.home_crank()
+            if tuple(new.turns) != tuple(self.calib.turns) and self.qok == 0x3F:
                 self._call_rpc("origin", {"turns": [int(k) for k in new.turns]})
             self._call_rpc("config", {"cfg": _cfg_patch(new, ref)})
+        except (ValueError, LinkError) as e:
+            # Never assume an RPC failure means nothing changed on the board. Do not retry a partial relabel.
+            self.hold_enable = f"cal_pending: daemon calibration not confirmed ({e})"
+            raise ValueError(self.hold_enable) from e
+        self.calib = new
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
         if not q_ref or any(not 0 <= i < wire.N for i in q_ref):

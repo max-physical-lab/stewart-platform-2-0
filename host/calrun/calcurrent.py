@@ -65,8 +65,8 @@ def _checked(s, m, ma: list[float]) -> list[int]:
 def _publish(s, m, new: calmodel.Calib) -> None:
     """The one way a current reaches the machine, under the writer's lock: the session's calibration and the off G474's CONFIG (the supervision
     sends it at once: RealMachine.set_calib)."""
-    s.calib = new
     m.set_calib(new)
+    s.calib = new
 
 
 def _trial(live, ma: list[float], epoch: int | None, page: int | None) -> str:
@@ -155,7 +155,7 @@ def write(
                 publish()
         else:
             stops.commit(epoch, lock, publish)
-    except ValueError as e:  # a Stop since the command: the file's current goes back, nothing is sent
+    except ValueError as e:  # Stop or failed publication: restore the file; an uncertain machine stays held
         _roll_back_current(s, m, lock, new, base, origin)
         raise Refused(str(e)) from e
     return f"current {vals} mA: sent to the off G474; Enable boots the drives with it", vals
@@ -169,7 +169,7 @@ def _roll_back_current(s, m, lock, written: calmodel.Calib, base: calmodel.Calib
         lambda: calibio.store_write(
             written,
             "host:current",
-            "current rolled back: a Stop came during its write",
+            "current rolled back: publication did not complete",
             lambda d: d.update(current_ma=list(base.current_ma)),
             ("current_ma",),
             lock_timeout=LOCK_WAIT_S,

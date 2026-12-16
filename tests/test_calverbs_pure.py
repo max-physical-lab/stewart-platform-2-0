@@ -204,3 +204,77 @@ def test_diff_of_a_rev_that_is_not_there_says_which_revs_are(cal_file):
     """#1105: the refusal was a KeyError's text with the history's path."""
     with pytest.raises(ValueError, match="cal diff 1 9: not both are revs of this file, whose revs run from 0 to 1"):
         calreads.diff(1, 9)
+
+
+@pytest.mark.parametrize("failure", ["origin", "config", None])
+def test_daemon_calibration_is_published_only_after_both_replies(cal_file, monkeypatch, failure):
+    """#1242: a refused origin or a lost reply after origin leaves the last confirmed calibration and blocks Enable."""
+    from dataclasses import replace
+    from host.rtclient.conn import RtError, RtRpcRefused
+    from host.rtclient.machine import RtMachine
+
+    old = calibio.load(cal_file)
+    new = replace(old, turns=(old.turns[0] + 1, *old.turns[1:]))
+    machine = RtMachine("/dev/null", old, cal_file)
+    calls = []
+
+    def rpc(cmd, params, timeout_s):
+        calls.append(cmd)
+        assert machine.calib is old
+        if cmd == failure:
+            raise RtRpcRefused("origin rejected") if cmd == "origin" else RtError("lost reply")
+        return "ok"
+
+    monkeypatch.setattr(RtMachine, "qok", property(lambda self: 0x3F))
+    monkeypatch.setattr(machine, "_require_client", lambda: SimpleNamespace(rpc=rpc))
+    if failure:
+        with pytest.raises(ValueError, match="cal_pending"):
+            machine.set_calib(new)
+        assert machine.calib is old
+        with pytest.raises(ValueError, match="cal_pending"):
+            machine.power("enable")
+    else:
+        machine.set_calib(new)
+        assert machine.calib is new and machine.hold_enable is None
+    assert calls == (["origin"] if failure == "origin" else ["origin", "config"])
+
+
+def test_disconnected_daemon_rolls_back_current_and_refuses_restore(cal_file, monkeypatch):
+    from host.calrun import calcurrent
+    from host.rtclient.machine import RtMachine
+
+    CalStore(cal_file).update("host:save", "a second rev", lambda d: d.update(current_ma=[1100] * 6))
+    old = calibio.load(cal_file)
+    live = live_in("off", [], old)
+    machine = RtMachine("/dev/null", old, cal_file)
+    monkeypatch.setattr(machine, "status", lambda: SimpleNamespace(state="off"))
+    s = live.session
+    s.machine = machine
+    with pytest.raises(ValueError, match="cal_pending"):
+        calcurrent.write(s, machine, s.runner.lock, [1400] * 6)
+    saved = calibio.load(cal_file)
+    assert saved.current_ma == s.calib.current_ma == machine.calib.current_ma == old.current_ma
+    assert saved.rev == s.calib.rev and saved.rev > old.rev
+    with pytest.raises(ValueError, match="cal_pending"):
+        calwrites.restore(live, {"rev": 1, "expect_rev": saved.rev})
+    back = calibio.load(cal_file)
+    assert back.current_ma == s.calib.current_ma == machine.calib.current_ma == old.current_ma
+    assert back.rev == s.calib.rev and back.rev > saved.rev
+    with pytest.raises(ValueError, match="cal_pending"):
+        machine.power("enable")
+
+
+def test_failed_restore_never_rolls_back_a_newer_revision(cal_file):
+    store = CalStore(cal_file)
+    store.update("host:save", "a second rev", lambda d: d.update(current_ma=[1100] * 6))
+    live = live_in("off", [], calibio.load(cal_file))
+
+    def refuse(new):
+        store.update("host:save", "concurrent revision", lambda d: d.update(current_ma=[1300] * 6))
+        raise ValueError("not confirmed")
+
+    live.session.machine.set_calib = refuse
+    with pytest.raises(ValueError, match="Enable is held"):
+        calwrites.restore(live, {"rev": 1, "expect_rev": 2})
+    assert calibio.load(cal_file).current_ma == (1300,) * 6
+    assert live.session.machine.hold_enable.startswith("cal_pending")

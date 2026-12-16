@@ -163,3 +163,16 @@ def test_cal_status_says_what_the_drives_are_booted_with(monkeypatch):
             "board": visioncal.board_view(live),
         }
     ]
+
+
+def test_a_refused_trial_changes_neither_session_nor_trial(monkeypatch):
+    live, _, _ = _rig()
+    base = live.session.calib
+
+    def refuse(new):
+        raise ValueError("cal_pending: daemon calibration not confirmed")
+
+    monkeypatch.setattr(live.session.machine, "set_calib", refuse)
+    with pytest.raises(Refused, match="cal_pending"):
+        calcurrent.apply(live, {"ma": 800, "trial": True}, page=1)
+    assert live.current_trial is None and live.session.calib is base
