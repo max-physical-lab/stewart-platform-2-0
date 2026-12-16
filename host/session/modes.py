@@ -203,10 +203,10 @@ class Balance:
 
     def state(self, t: float) -> dict[str, object]:
         """Served-frame snapshot of the live ball estimate (host/served/realframe.py -> host.est)."""
-        st = {"ok": False} if self.ending else self.est.state()
-        ok = bool(st["ok"]) and all(math.isfinite(float(v)) for v in (*st["pos"], *st["vel"]))
-        out: dict[str, object] = {"ok": ok}
-        if ok:
+        st = None if self.ending else self.est.state()
+        out: dict[str, object] = {"ok": False}
+        if st is not None and st["ok"] and all(math.isfinite(float(v)) for v in (*st["pos"], *st["vel"])):
+            out["ok"] = True
             out["pos"] = [float(st["pos"][0]), float(st["pos"][1])]
             out["vel"] = [float(st["vel"][0]), float(st["vel"][1])]
             out["bias"] = [float(st["bias"][0]), float(st["bias"][1])]

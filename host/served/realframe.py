@@ -61,8 +61,7 @@ def hello(live) -> dict:
     cap, _ = tilt_cap(
         plant
     )  # the certified cone; 0.0 without one yet: no tilt is offered to Balance; moves are unaffected
-    ball_kind = live.opening.ball if getattr(live, "opening", None) is not None else BENCH
-    ball_spec = BALLS.get(ball_kind, BALLS[BENCH])
+    ball_spec = BALLS.get(live.opening.ball, BALLS[BENCH])
     return hostframe.hello_of(
         hostframe.HelloView(
             robot=robotjson.robot_of(live.rig),
