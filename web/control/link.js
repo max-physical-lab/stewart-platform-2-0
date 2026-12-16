@@ -40,7 +40,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
     else if (m.type === 'fan' || m.type === 'light')
       onFan(m);
     else if (m.type === 'power' && m.data?.unsaved)
-      onError({ type: 'error', message: m.data.unsaved });
+      onError({ message: m.data.unsaved });
   }; // Motor on/off was done, its record was not written
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   let pacer = null; // the line's playout (hwc makes it through `playout` below): retarget drops what it holds

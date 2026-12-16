@@ -42,7 +42,7 @@ test('each message of the host reaches its handler; a throw and a preview hand o
     assert.deepEqual(got.splice(n), [['stopped', stopped]]);
     sock.say({ type: 'power', action: 'motor', ok: true, data: { on: false } });
     sock.say({ type: 'power', action: 'motor', ok: true, data: { on: false, unsaved: 'motor off was not saved' } });
-    assert.deepEqual(got.splice(n), [['error', { type: 'error', message: 'motor off was not saved' }]]); // the saved one says nothing
+    assert.deepEqual(got.splice(n), [['error', { message: 'motor off was not saved' }]]); // the saved one says nothing
     assert.deepEqual(got.at(-2)[1], { id: 1 });
     assert.deepEqual(got.at(-1)[1], { id: 2 });
     assert.deepEqual(got.find((g) => g[0] === 'plan')[1], { type: 'planned', T: 1 });
