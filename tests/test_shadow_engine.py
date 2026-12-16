@@ -176,3 +176,14 @@ def test_a_status_with_no_leg_read_is_taken_quietly():
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
         shadow().feed(recs, theta)
+
+
+def test_single_pass_replay_matches_precomputed_clock():
+    from host.shadow import replay as offline
+
+    recs, _, _ = real_run(3.0, hold(np.zeros(6)))
+    expected = offline.replay(iter(recs), {}, mode="free", track=offline.theta_track(recs))
+    actual = offline.replay(iter(recs), {}, mode="free")
+    assert expected["windows"]
+    for key in ("windows", "skipped", "masked"):
+        assert actual[key] == expected[key]

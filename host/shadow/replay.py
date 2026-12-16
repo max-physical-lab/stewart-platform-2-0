@@ -60,7 +60,7 @@ def theta_track(records: Iterable) -> np.ndarray:
     time (the record's link time) and the status's own `now` and `off` (host/clock/model.py: the same rule as the live feed)."""
 
     cs, t, theta = ClockModel(const("RISE"), const("PLAY_REBASE")), array("d"), array("d")
-    for e in ev.Events().feed(records):
+    for e in ev.Events().iter_events(records):
         if isinstance(e, ev.Status):
             cs.sample(e.t_rx, e.now, e.off)
             t.append(e.t_rx)
@@ -87,21 +87,25 @@ def replay(
     track: np.ndarray | None = None,
 ) -> dict:
     """Feed the records through one Shadow; -> {windows, rt, skipped, masked}. rt: simulated seconds per wall second. `track`: theta_track of
-    the same records, when read in a pass before (then `records` may be a fresh iterator over them); else `records` must be a list.
+    the same records, if already available. Otherwise the engine samples the clock while decoding the records in one pass.
     `switches`: (link time, zero error) of the calibrations the host took later, in time order."""
     from host.shadow.engine import Shadow  # lazy: defers coal/mujoco/numba/scipy
 
     sh = Shadow(rig, cal, {"mode": mode})
     for t, later in switches:
         sh.switch_cal(t, later)
-    track, i, theta = theta_track(records) if track is None else track, 0, 0.0
+    clock = ClockModel(const("RISE"), const("PLAY_REBASE"))
+    i = 0
     windows: list[dict] = []
     seen = None
     wall0 = time.perf_counter()
     simulated0 = sh.t
     for group in chunks(records):
-        i, theta = _theta_at(track, i, group[-1][0])
-        sh.feed(group, theta)
+        if track is None:
+            sh.feed(group, clock)
+        else:
+            i, theta = _theta_at(track, i, group[-1][0])
+            sh.feed(group, theta)
         if sh.win.last is not None and sh.win.last is not seen:
             seen = sh.win.last
             windows.append(seen)
@@ -210,11 +214,8 @@ def main(argv=None) -> int:
     base = raw_base(a.log)
     events = events_of(base)
     rig, rig_said = rig_from(events, a.rig)
-    track = theta_track(
-        read_raw(base)
-    )  # (two passes over the log, the second the replay's own: its records are never all in memory)
     cal, switches, cal_said = calibration_of(events, a.calibration)
-    res = replay(read_raw(base), rig, cal, switches=switches, mode=a.mode, track=track)
+    res = replay(read_raw(base), rig, cal, switches=switches, mode=a.mode)
     rt = res.pop("rt")  # (this run's speed: not part of the result)
     summary = card(res["windows"])
     out = Path(f"{base}.shadow.json")

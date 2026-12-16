@@ -120,3 +120,11 @@ def test_the_log_is_read_with_the_rig_it_names_and_one_this_machine_lacks_is_ref
     given = tmp_path / "rig.json"
     given.write_bytes(served)
     assert replay.rig_from([], str(given)) == ({"legs": []}, {"file": str(given), "sha": sha})
+
+
+def test_decoder_yields_before_reading_the_next_record():
+    status = next(f for f in FRAMES if f["fields"]["type"] == "status")
+    source = iter(records([status, status]))
+    events = ev.Events().iter_events(source)
+    assert isinstance(next(events), ev.Status)
+    assert next(source)[0] == 1.001  # the second record is still with the caller

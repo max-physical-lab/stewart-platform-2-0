@@ -6,6 +6,7 @@ bytes were written or read)."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -124,12 +125,14 @@ class Events:
         self.dec = {DOWN: wire.Decoder(), UP: wire.Decoder()}
 
     def feed(self, records) -> list[Event]:
-        out = []
+        return list(self.iter_events(records))
+
+    def iter_events(self, records) -> Iterator[Event]:
+        """Decode on demand, retaining only the incomplete frames between records."""
         for t, direction, data in records:
             for msg in self.dec[direction].feed(data):
                 if (e := event(t, msg)) is not None:
-                    out.append(e)
-        return out
+                    yield e
 
     @property
     def bad(self) -> int:
