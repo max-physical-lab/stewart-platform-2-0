@@ -100,7 +100,7 @@ def test_a_color_frame_is_normalized_once_before_detection(monkeypatch):
     try:
         assert holds_within(lambda: d.health()["detections"] == 1, 2.0), d.health()
         assert d.health()["errors"] == 0
-        assert np.array_equal(d.frame, expected)
+        assert d.frame is not None and np.array_equal(d.frame, expected)
         assert calls == [3]
     finally:
         d.src.close()
