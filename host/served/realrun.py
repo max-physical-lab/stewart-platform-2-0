@@ -34,11 +34,12 @@ ENABLE_GAP = np.radians(3.0)
 
 
 def tick_thread_qos() -> None:
-    pass
+    """Retired: real-time thread QoS is owned by Rust `sp2-daemon` (`rtcore/crates/sp2-daemon/src/os_rt.rs`)."""
 
 
-def tick_thread_time_constraint(_p: float, _c: float, _k: float) -> None:
-    pass
+def tick_thread_time_constraint(period: float, computation: float, constraint: float) -> None:
+    """Retired: real-time Mach time-constraint policy is owned by Rust `sp2-daemon`."""
+    del period, computation, constraint
 
 
 STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its source (`cmd_step`, #384)
@@ -50,14 +51,18 @@ IDLE_WATCH = 0.02  # s between the stall watch's looks while resting: still sees
 
 
 def poll_sensor(runner: Any, sensor: Any) -> None:
+    """Poll `sensor` into `runner.host` and latch its first fault (shared by RealRunner and RtRunner)."""
     frames = sensor.poll()
-    [runner.host.frame(f) for f in frames]
-    sensor.look(frames, lambda: measured_plate(runner.host)) if runner.host.setpoint is not None else None
+    for f in frames:
+        runner.host.frame(f)
+    if runner.host.setpoint is not None:
+        sensor.look(frames, lambda: measured_plate(runner.host))
     if sensor.fault is not None and runner.sensor_fault is None:
         runner.sensor_fault = sensor.fault
         if runner.host.mode is not None and runner.host.mode.frame is not None:
             runner.host.mode = stop_mode(runner.host)
-        runner.log.add("camera_fault", why=runner.sensor_fault) if runner.log is not None else None
+        if runner.log is not None:
+            runner.log.add("camera_fault", why=runner.sensor_fault)
 
 
 def unpowered(st) -> bool:

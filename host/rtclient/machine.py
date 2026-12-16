@@ -7,6 +7,7 @@ from collections import deque
 from dataclasses import replace
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -22,24 +23,43 @@ from host.link.wiremsg import MpwrState, Status, aux_lost
 from host.machine import realesp
 from host.machine.machine import check_enable, enable_refusal, zeros_refusal
 from host.machine.realmachine import DiagRefused
+from host.machine.silence import HostSilence
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .protocol import TapeSample, Telemetry
 
-
-def _cfg_patch(c: Calib, q_ref: tuple[float | None, ...] | None = None) -> dict[str, Any]:
-    q = None if q_ref is None else [None if (x is None or not np.isfinite(x)) else float(x) for x in q_ref]
-    d: dict[str, Any] = {"addr": [*map(int, c.legmap)], "sign": [*map(int, c.sign)], "turns": [*map(int, c.turns)]}
-    return d | {"current": [*map(int, c.current_ma)], "q_ref": q}
+_DEFAULT_TTL_S = 0.05
 
 
-def _daemon_cfg(c: Calib, timeout_s: float | None, q_ref: tuple[float | None, ...] | None = None, adopt: frozenset[int] = frozenset()) -> dict[str, Any]:
-    cfg = _cfg_patch(c, q_ref) | ({"expected_fw": int(c.expected_fw)} if c.expected_fw is not None else {})
-    cfg |= {"link_timeout_s": float(timeout_s)} if timeout_s is not None else {}
-    return cfg | ({"adoptable": [int(x) for x in sorted(adopt)]} if adopt else {})
+def _cfg_patch(calib: Calib, q_ref: tuple[float | None, ...] | None = None) -> dict[str, Any]:
+    return {
+        "addr": [*map(int, calib.legmap)],
+        "sign": [*map(int, calib.sign)],
+        "turns": [*map(int, calib.turns)],
+        "current": [*map(int, calib.current_ma)],
+        "q_ref": None if q_ref is None else [None if (x is None or not np.isfinite(x)) else float(x) for x in q_ref],
+    }
 
 
-class _AuxLink:  # LinkCore AUX facade over sp2-daemon for realesp, TiltWatch, realsense, recimu and recordings
+def _calib_to_daemon_config(
+    calib: Calib,
+    link_timeout_s: float | None,
+    q_ref: tuple[float | None, ...] | None = None,
+    adoptable: frozenset[int] = frozenset(),
+) -> dict[str, Any]:
+    cfg = _cfg_patch(calib, q_ref)
+    if calib.expected_fw is not None:
+        cfg["expected_fw"] = int(calib.expected_fw)
+    if link_timeout_s is not None:
+        cfg["link_timeout_s"] = float(link_timeout_s)
+    if adoptable:
+        cfg["adoptable"] = [int(x) for x in sorted(adoptable)]
+    return cfg
+
+
+class _AuxLink:
+    """Minimal LinkCore AUX facade over `sp2-daemon` so `realesp`, `TiltWatch`, `realsense`, `recimu` and recordings work on `RtMachine`."""
+
     msg = None
     stopped: Any = None
     on_aux: Any = None
@@ -73,10 +93,13 @@ class _AuxLink:  # LinkCore AUX facade over sp2-daemon for realesp, TiltWatch, r
     def feed(self, now: float, seq: int, text: str) -> None:
         m = wire.AuxLine(seq, text)
         with self.cond:
-            self._lost, self._seq = self._lost + (lost := aux_lost(self._seq, seq)), seq
+            lost = aux_lost(self._seq, seq)
+            self._lost += lost
+            self._seq = seq
             self.aux_rx.append((now, m))
             self.cond.notify_all()
-        self.on_aux(now, m, lost) if self.on_aux is not None else None
+        if (hear := self.on_aux) is not None:
+            hear(now, m, lost)
 
     def stats_snapshot(self) -> dict[str, int]:
         return {"aux_lost": self._lost}
@@ -87,16 +110,16 @@ class _AuxLink:  # LinkCore AUX facade over sp2-daemon for realesp, TiltWatch, r
 
 class RtMachine:
     has_firmware, adoptable = True, frozenset[int]()
-    boot_ref: Any = None
-    enable_check: Any = None
+    boot_ref: Callable[[Calib], tuple[float | None, ...] | None] | None = None
+    enable_check: Callable[[], None] | None = None
     hold_enable: str | None = None
     zeros_unverified: str | None = None
     zeros_injected: str | None = None
     last_trip: str | None = None
     board_fault: str | None = None
     _motor_supply: str | None = None
-    on_tape_cb: Any = None
-    telemetry_cb: Any = None
+    on_tape_cb: Callable[[list[TapeSample]], None] | None = None
+    telemetry_cb: Callable[[Telemetry], None] | None = None
     _t_off: float | None = None
     _proc: RtDaemonProcess | None = None
     _client: RtClient | None = None
@@ -110,9 +133,10 @@ class RtMachine:
         log: EventLog | None = None,
         rate_hz: float = HOST_HZ,
         link_timeout: float | None = None,
+        rig_path: Path | None = None,
     ) -> None:
         self._device, self._binary, self._rate_hz, self._link_timeout = device, binary, float(rate_hz), link_timeout
-        self._rig_path, self.calib, self.clock = paths.ASSETS / "rig.json", calib, clock or Clock()
+        self._rig_path, self.calib, self.clock = rig_path or (paths.ASSETS / "rig.json"), calib, clock or Clock()
         self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
         self.lock_wait, self.silent_reboots, self.rx, self.jumps, self.driven_jumps = 0.0, 0, 0.0, 0, (0,) * 6
         self.link: Any = _AuxLink(self)
@@ -120,7 +144,8 @@ class RtMachine:
     def open(self) -> RtMachine:
         if self._client is not None:
             raise LinkError("RtMachine already open")
-        cfg = _daemon_cfg(self.calib, self._link_timeout, (self.boot_ref(self.calib) if self.boot_ref else None) or self.calib.home_crank(), self.adoptable)
+        ref = (self.boot_ref(self.calib) if self.boot_ref else None) or self.calib.home_crank()
+        cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
         try:
             self._proc = RtDaemonProcess(self._binary, self._device, self._rig_path, cfg, self._rate_hz, self._link_timeout)
             self._client = RtClient(self._proc.sock_path, self._handle_telemetry, self._handle_tape, self._handle_event)
@@ -137,11 +162,14 @@ class RtMachine:
 
     def close(self, stop: bool = True) -> None:
         client, self._client, proc, self._proc = self._client, None, self._proc, None
-        for cmd in (("stop", "shutdown") if stop else ("shutdown",)) if client is not None else ():
-            with contextlib.suppress(RtError):
-                client.rpc(cmd, timeout_s=0.5) if (client is not None and client.connected) else None
-        client.close() if client is not None else None
-        proc.close() if proc is not None else None
+        if client is not None:
+            for cmd in ("stop", "shutdown") if stop else ("shutdown",):
+                if client.connected:
+                    with contextlib.suppress(RtError):
+                        client.rpc(cmd, timeout_s=0.5)
+            client.close()
+        if proc is not None:
+            proc.close()
         self._link_lost, self._motor_supply, self.board_fault = "closed", None, None
         self.log.close()
 
@@ -181,8 +209,15 @@ class RtMachine:
     def stats(self) -> dict[str, Any]:
         if (s := self._snap()) is None:
             return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0}
-        d = {"rtcore": True, "ticks": s.ticks, "overruns": s.overruns, "trips": s.trips}
-        return d | {"jitter_p50_ms": s.jitter_p50_ms, "jitter_p99_ms": s.jitter_p99_ms, "jitter_max_ms": s.jitter_max_ms}
+        return {
+            "rtcore": True,
+            "ticks": s.ticks,
+            "overruns": s.overruns,
+            "trips": s.trips,
+            "jitter_p50_ms": s.jitter_p50_ms,
+            "jitter_p99_ms": s.jitter_p99_ms,
+            "jitter_max_ms": s.jitter_max_ms,
+        }
 
     def holds(self, cfg: int) -> bool:
         return self.lost is None and cfg == self.expect
@@ -207,7 +242,8 @@ class RtMachine:
         return Status(t_a, q_a, st, snap.drives, fault, snap.clearable and snap.link_up, ts, 0.0, snap.back)
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
-        self._require_client().send_crank_target([float(x) for x in q], 0.05)
+        del t
+        self._require_client().send_crank_target([float(x) for x in q], _DEFAULT_TTL_S)
 
     def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
         try:
@@ -222,8 +258,11 @@ class RtMachine:
             check_enable(self)
             if why := (zeros_refusal(self.zeros_unverified, self.zeros_injected) or enable_refusal(self.qok, None)):
                 raise ValueError(why)
-        p = {"action": action} if leg is None else {"action": action, "leg": int(leg)}
-        self._call_rpc("stop") if (action == "stop" and leg is None) else self._call_rpc("power", p)
+        if action == "stop" and leg is None:
+            self._call_rpc("stop")
+        else:
+            p = {"action": action} if leg is None else {"action": action, "leg": int(leg)}
+            self._call_rpc("power", p)
         self.link.stopped = stopnote.written(self.link.stopped, action, self.clock.now())
 
     def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
@@ -280,7 +319,7 @@ class RtMachine:
     def motor_supply(self) -> str | None:
         return self._motor_supply
 
-    def host_silence(self) -> None:
+    def host_silence(self) -> HostSilence | None:
         return None
 
     def health(self) -> list[tuple[float, Any]]:
@@ -293,20 +332,25 @@ class RtMachine:
 
     def _handle_telemetry(self, snap: Telemetry) -> None:
         now = self.clock.now()
-        self._t_off = now - snap.t_s if self._t_off is None else min(self._t_off, now - snap.t_s)
+        off = now - snap.t_s
+        self._t_off = off if self._t_off is None else min(self._t_off, off)
         if snap.link_up:
             self._link_lost, self.rx = None, now
-        self.telemetry_cb(snap) if self.telemetry_cb is not None else None
+        if self.telemetry_cb is not None:
+            self.telemetry_cb(snap)
 
     def _handle_tape(self, samples: list[TapeSample]) -> None:
-        self.on_tape_cb(samples) if self.on_tape_cb is not None else None
+        if self.on_tape_cb is not None:
+            self.on_tape_cb(samples)
 
     def _handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
         if kind == "link_state":
-            self._link_lost, self._motor_supply = (None, self._motor_supply) if ev.get("up") else (reason or "link down", None)
-            self.board_fault = self.board_fault if ev.get("up") else None
-            self.log.add("rt_link_state", up=bool(ev.get("up", False)), reason=reason)
+            up = bool(ev.get("up", False))
+            self._link_lost, self._motor_supply = (None, self._motor_supply) if up else (reason or "link down", None)
+            if not up:
+                self.board_fault = None
+            self.log.add("rt_link_state", up=up, reason=reason)
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
         elif kind == "board_fault":
@@ -314,5 +358,6 @@ class RtMachine:
         elif kind == "aux_line":
             self.link.feed(self.clock.now(), int(ev.get("seq", 0)), str(ev.get("text", "")))
         elif kind in ("trip", "fatal"):
-            setattr(self, "last_trip" if kind == "trip" else "_link_lost", reason or ("guard trip" if kind == "trip" else "fatal"))
-            self.log.add(f"rt_{kind}", reason=reason or ("guard trip" if kind == "trip" else "fatal"))
+            msg = reason or ("guard trip" if kind == "trip" else "fatal")
+            setattr(self, "last_trip" if kind == "trip" else "_link_lost", msg)
+            self.log.add(f"rt_{kind}", reason=msg)

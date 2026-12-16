@@ -28,14 +28,16 @@ KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
 
 class _RtLoopStats:
     def __init__(self, rate: float) -> None:
-        self.rate, self.p50_ms, self.p99_ms, self.max_ms, self._stall = rate, 0.0, 0.0, 0.0, None
+        self.rate, self.p50_ms, self.p99_ms, self.max_ms = rate, 0.0, 0.0, 0.0
+        self._stall: tuple[float, float] | None = None
 
     def update(self, snap: Telemetry) -> None:
         self.p50_ms, self.p99_ms, self.max_ms = snap.jitter_p50_ms, snap.jitter_p99_ms, snap.jitter_max_ms
-        self._stall = (time.monotonic(), snap.jitter_max_ms) if snap.jitter_max_ms >= 20.0 else self._stall
+        if snap.jitter_max_ms >= 20.0:
+            self._stall = (time.monotonic(), snap.jitter_max_ms)
 
     def mark(self) -> None:
-        return None
+        pass
 
     def summary(self) -> dict[str, float]:
         return {"p50_ms": self.p50_ms, "p99_ms": self.p99_ms, "max_ms": self.max_ms, "rate_hz": self.rate}
@@ -43,8 +45,12 @@ class _RtLoopStats:
     window = summary
 
     def over(self, quiet_s: float, hold_s: float) -> tuple[float, float, str] | None:
-        s = self._stall
-        return None if (s is None or (ago := time.monotonic() - s[0]) >= hold_s or s[1] < quiet_s * 1e3) else (s[1], ago, "sp2-daemon")
+        if self._stall is None:
+            return None
+        ago = time.monotonic() - self._stall[0]
+        if ago >= hold_s or self._stall[1] < quiet_s * 1e3:
+            return None
+        return (self._stall[1], ago, "sp2-daemon")
 
 
 class RtRunner:
@@ -80,10 +86,12 @@ class RtRunner:
 
     def attach(self, host: Any) -> None:
         was = self._thread is not None and self._thread.is_alive()
-        self.stop() if was else None
+        if was:
+            self.stop()
         self.host, self._held, self._traj = host, None, None
         self._stop.clear()
-        self.start() if was else None
+        if was:
+            self.start()
 
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
@@ -102,7 +110,8 @@ class RtRunner:
 
     def _died(self, e: BaseException) -> None:
         self.failed = f"{type(e).__name__}: {e}"
-        self.log.add("host_died", why=self.failed) if self.log is not None else None
+        if self.log is not None:
+            self.log.add("host_died", why=self.failed)
         with contextlib.suppress(ValueError, LinkError):
             self.machine.power("stop")
 
@@ -114,15 +123,21 @@ class RtRunner:
         self.tripped = (self.machine.last_trip or "sp2-daemon guard trip") if snap.tripped else (None if snap.state == "on" else self.tripped)
 
     def on_tape(self, samples: list[TapeSample]) -> None:
-        off, sp = self.machine.t_off, np.zeros(6) if self.host.setpoint is None else self.host.setpoint
+        off = self.machine.t_off
+        sp = np.zeros(6) if self.host.setpoint is None else self.host.setpoint
         with self._rec_lock:
             if (sink := self.sent_log) is not None:
-                [sink.append((s.t_s + off, np.asarray(s.q_cmd, dtype=float))) for s in samples]
-            for s in samples if (rec := self._tape_rec) is not None else ():
-                ts, m, nan = s.t_s + off, s.qok, float("nan")
-                self._tape_seq, self._tape_ts = (s.status_seq, ts) if s.status_seq != self._tape_seq else (self._tape_seq, self._tape_ts)
-                st_t = [self._tape_ts if (m >> i) & 1 else nan for i in range(6)]
-                rec.record_tick(ts, 0.0, s.q_cmd, sp, st_t, [s.q_read[i] if (m >> i) & 1 else nan for i in range(6)])
+                for s in samples:
+                    sink.append((s.t_s + off, np.asarray(s.q_cmd, dtype=float)))
+            if (rec := self._tape_rec) is not None:
+                nan = float("nan")
+                for s in samples:
+                    ts, mask = s.t_s + off, s.qok
+                    if s.status_seq != self._tape_seq:
+                        self._tape_seq, self._tape_ts = s.status_seq, ts
+                    st_t = [self._tape_ts if (mask >> i) & 1 else nan for i in range(6)]
+                    q_r = [s.q_read[i] if (mask >> i) & 1 else nan for i in range(6)]
+                    rec.record_tick(ts, 0.0, s.q_cmd, sp, st_t, q_r)
 
     def _z_geom(self) -> np.ndarray:
         ik, cad = self.host.ik, self.host.cad
@@ -151,8 +166,9 @@ class RtRunner:
                 self.failed = err
                 break
             self._mirror_host()
-            with self.lock:
-                poll_sensor(self, self.sensor) if self.sensor is not None else None
+            if (sensor := self.sensor) is not None:
+                with self.lock:
+                    poll_sensor(self, sensor)
             try:
                 self._sync_cal_if_changed()
                 self._forward_mode()
@@ -211,8 +227,10 @@ class RtRunner:
                 pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
         if start_mode is not None:
             self._start_traj(client, start_mode)
-        elif send_hold or pose_vec is not None:
-            client.rpc("hold", timeout_s=1.0) if send_hold else client.send_pose_target(pose_vec or [], POSE_TTL_S)
+        elif send_hold:
+            client.rpc("hold", timeout_s=1.0)
+        elif pose_vec is not None:
+            client.send_pose_target(pose_vec, POSE_TTL_S)
 
     def mark(self) -> tuple[int, int, int, dict[str, int]]:
         return self.ticks, self.overruns, self.skipped, dict(self.late_by)
