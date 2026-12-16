@@ -115,7 +115,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     for (const v of launchVisibility(shot, Object.keys(rows))) {
       rows[v.mode].root.hidden = v.hidden;
       if (v.write)
-      rows[v.mode].set(shot.value);
+        rows[v.mode].set(shot.value);
     }
     arc.root.hidden = shot.by !== 'speed';
   }

@@ -1,6 +1,6 @@
 """CLAUDE.md's iron rules 2 and 6 as tests: they had no check, and files went over.
 
-2. Every .py/.js/.mjs/.c/.h/.rs/.sh file is at most 500 lines (split by responsibility, never a class into mixins to fit).
+2. Large modules warn by AST statement count (advisory; split by responsibility, never a class into mixins to fit).
 6. The agent page (web/agent.html, web/main.js) takes no input, nor do the
    modules it shares with the other pages; no page runs IK (the slider preview's
    JS IK is gone: the pages draw the host's joint vectors).

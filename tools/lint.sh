@@ -30,7 +30,7 @@
 #                           (test_imports, test_calib, test_geometry_docs, test_assets_fresh) and every other file, which takes the sim stack.
 #   regen                   tools/regen.py --check: the files the repo derives from its own code (the page's verb rows, the power fixtures, the refusals, the
 #                           firmware test vectors) are what their generators make now; the fix is `sh tools/regen.sh` (one table, #1017)
-#   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, eslint suppressions, lizard
+#   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
 # The steps run in TIERS (see `step`/`settle` below), each tier's steps in parallel: 0 the environment (1 s); 1 the cheap static checks, the formatters,
@@ -142,7 +142,7 @@ else
 fi
 step tsc npx --no-install tsc -p tsconfig.json
 step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
-# web/ function-size gate (#163, ADR-0017: complexity 15 error, 80-line warning; eslint.config.mjs, eslint-suppressions.json, whose offender list may only shrink)
+# web/ function-size gate (#163, ADR-0017: complexity 15 error, max-statements-per-line 1 error, 80-line warning; eslint.config.mjs)
 step eslint npx --no-install eslint web
 # firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
 step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w

@@ -39,7 +39,7 @@ class SlowWrites:
         self._n = 0
         self._max_ms = 0.0
         self._sum_c = 0
-        self._by_msg = Counter()
+        self._by_msg = Counter()  # the window: count, longest ms, sum in hundredths of a ms
 
     def note(self, slow: float, msg: str, now: float) -> None:
         """A write took `slow` s at link time `now` (its start), for a message named `msg`. Never raises into the write path."""
@@ -92,7 +92,7 @@ class SlowWrites:
         self._n = 0
         self._max_ms = 0.0
         self._sum_c = 0
-        self._by_msg = Counter()
+        self._by_msg = Counter()  # the window: count, longest ms, sum in hundredths of a ms
         return out
 
     def _write(self, win: dict) -> None:

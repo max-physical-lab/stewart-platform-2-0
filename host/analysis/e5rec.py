@@ -42,7 +42,7 @@ POSES = [  # mm, deg from home (x y z roll pitch yaw): home, the tilts both ways
 SETTLE_S = 1.5
 BEFORE_S = 0.5
 HOLD_S = 8.0
-FRAME_DT = 0.03
+FRAME_DT = 0.03  # s: at rest after the Go, logged before the release, logged released; frame pace
 TAKEUP_S = (
     1.0  # s after the release: the step is over (12-05 e5-1205b: every leg's by 0.3 s), the creep is measured from here
 )

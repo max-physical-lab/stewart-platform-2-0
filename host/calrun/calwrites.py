@@ -178,7 +178,9 @@ def _publish_trim(eng: Engine, st, new: calmodel.Calib) -> None:
     s = eng.s
     leg = st.leg
     dq = st.dq
-    c_deg = eng.c_deg.copy()
+    c_deg = (
+        eng.c_deg.copy()
+    )  # the command now, not the one staged before the store write: a stream may have moved it (#1147)
     s.calib = new
     s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
     eng.zero_deg = st.z

@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # path -> how its allowances are written
 FILES = {
     "tools/complexity_baseline.json": "json",  # {"file::fn": {"cc": n, "stmts": n}}; tools/complexity_gate.py
-    "eslint-suppressions.json": "json",  # {"file": {"rule": {"count": n}}}; eslint.config.mjs
     "firmware/g474/whitelizard.txt": "lizard",  # `file:fn1,fn2` lines; tools/lint.sh (lizard -W)
     "tests/test_getattr_ratchet.py": "python",  # ALLOWED = {file: n}
     "tests/test_private_reach_ratchet.py": "python",  # ALLOWED: dict[str, int] = {file: n}

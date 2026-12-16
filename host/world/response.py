@@ -49,7 +49,7 @@ class Response:
         self.peak, self.peak_t = [0.0, 0.0], None
         self.load = 0.0
         self.fault = None
-        self.space = None
+        self.space = None  # space None: not checked
         self.pending = None
         self.fate, self.ball_max = ("kept" if placed else "none"), 0.0  # the ball's: none, kept, or fell
         self.out_t = t0  # the last sample outside the band
