@@ -19,7 +19,7 @@ SELECTED_BY = (
 PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["root_packages"])
 BUDGET = {  # package directory -> unannotated function-level first-party imports (measured; lower it when one is fixed)
     "host/cal": 0,
-    "host/safety": 1,
+    "host/safety": 0,
     "host/served": 0,
     "host/session": 29,
     "host/tools": 2,
@@ -43,7 +43,9 @@ def _unannotated(rel: str, text: str) -> int:
     while todo:
         node, in_function = todo.pop()
         if isinstance(node, (ast.Import, ast.ImportFrom)):
-            n += in_function and _is_first_party(node) and "# lazy:" not in lines[node.lineno - 1]
+            end = node.end_lineno or node.lineno
+            has_lazy = any("# lazy:" in lines[i] for i in range(node.lineno - 1, end))
+            n += in_function and _is_first_party(node) and not has_lazy
             continue
         inner = in_function or isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
         todo.extend((child, inner) for child in ast.iter_child_nodes(node))
