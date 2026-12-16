@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import Any, cast
 
 import numpy as np
+import pytest
 
 from host.link import wire
 from host.base.rate import HOST_HZ
@@ -77,11 +78,13 @@ def hold(q):
     return lambda t: np.asarray(q, float)
 
 
-def test_pull_converges():
+@pytest.mark.parametrize("start_s", [0.0, 0.8], ids=["moving", "settled"])
+def test_pull_converges(start_s):
     q1 = np.radians([5, -4, 3, -2, 6, -5])
     recs, theta, _ = real_run(1.2, hold(q1), seed=SEED)
     sh = shadow(seed=SEED + 1)  # another machine: its own clocks, starting at pose 0
-    replay(sh, [r for r in recs if r[0] >= 0.8], theta)  # the real one already there and still
+    replay(sh, [r for r in recs if r[0] >= recs[0][0] + start_s], theta)
+    assert sh.m.status().state == "on", sh.m.status().fault
     assert sh.anchors.last is not None
     err = shm.encoders(sh.p, sh.m) - q1
     assert np.abs(np.degrees(err)).max() <= 0.05

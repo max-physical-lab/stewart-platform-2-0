@@ -150,7 +150,8 @@ class Shadow:
         real = self.real
         assert real is not None
         self.recording = False
-        here = shm.encoders(self.p, self.m)
+        # Start the commanded path where the previous command ended. The encoder can still be overshooting it.
+        here = self.tape.q if self.tape.q is not None else shm.encoders(self.p, self.m)
         pull = self.tape.pull = Pull(
             self.p.t, here, np.where(np.isfinite(real.q), real.q, here)
         )  # (a leg not read: stays)
