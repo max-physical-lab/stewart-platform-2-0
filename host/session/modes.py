@@ -218,11 +218,18 @@ class Balance:
             out["target"] = [float(goal[0]), float(goal[1])]
         if self.read_mm is not None and math.isfinite(self.read_mm):
             out["radius"] = float(self.read_mm)
-        if not self.ending and self.seen is not None and self.seen.px is not None and (t - self.seen.t) <= LOST:
-            px0, px1 = float(self.seen.px[0]), float(self.seen.px[1])
-            if math.isfinite(px0) and math.isfinite(px1):
-                out["px"] = [px0, px1]
-                if self.seen.d_px is not None and math.isfinite(float(self.seen.d_px)):
-                    out["d_px"] = float(self.seen.d_px)
-                out["cam_size"] = [int(self.cam.w), int(self.cam.h)]
+        out.update(self._camera_overlay(t))
+        return out
+
+    def _camera_overlay(self, t: float) -> dict[str, object]:
+        """Only draw a recent detection, in the source camera's pixel coordinates."""
+        seen = self.seen
+        if self.ending or seen is None or seen.px is None or not (t - seen.t <= LOST):
+            return {}
+        x, y = float(seen.px[0]), float(seen.px[1])
+        if not (math.isfinite(x) and math.isfinite(y)):
+            return {}
+        out: dict[str, object] = {"px": [x, y], "cam_size": [int(self.cam.w), int(self.cam.h)]}
+        if seen.d_px is not None and math.isfinite(float(seen.d_px)):
+            out["d_px"] = float(seen.d_px)
         return out
