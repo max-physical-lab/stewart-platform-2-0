@@ -687,6 +687,11 @@
   }
  },
  {
+  "verb": "calrun.vision.check",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "calrun.vision.apply",
   "widget": "cal-vision-apply",
   "args": {}
