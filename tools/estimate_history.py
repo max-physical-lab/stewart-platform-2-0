@@ -56,13 +56,16 @@ def hist_dir() -> Path:
 @lru_cache(maxsize=1)
 def machine() -> str:
     """oscar or felix (tools/plat.sh plat_machine, which honours SP2_PLAT_MACHINE); 'unknown' elsewhere."""
-    r = subprocess.run(
-        ["sh", "-c", '. "$1" && plat_machine', "sh", str(TOOLS / "plat.sh")],
-        capture_output=True,
-        text=True,
-        timeout=10,
-        env=paths.shell_env(),
-    )
+    try:
+        r = subprocess.run(
+            ["sh", "-c", '. "$1" && plat_machine', "sh", str(TOOLS / "plat.sh")],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env=paths.shell_env(),
+        )
+    except subprocess.TimeoutExpired:
+        return "unknown"  # Timing metadata must not change the command's exit status.
     return r.stdout.strip() or "unknown"
 
 

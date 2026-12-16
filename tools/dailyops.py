@@ -15,12 +15,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from core import paths
+
 
 POOL_EXIT_AT = datetime(
     2026, 12, 14, 22, 40, tzinfo=UTC
 )  # the user's change of 12-15 (local): felix is out of the jobdesk executor pool, temporarily: it keeps its services and takes no executions (Agent0, 2026-12-15)
 SHORT_RUN_S = 180.0  # "short" tasks: the ones whose queue wait is felt (3 min)
-FELIX = "chenliangyu@100.118.39.104"
 HOUR = 3600
 SAMPLE = re.compile(
     r'"t": ([0-9.]+), "dt": [0-9.]+, "load": \[([0-9.]+)'
@@ -105,8 +106,9 @@ def felix_load(since: float, until: float) -> dict[str, Any] | None:
         + '; do [ -f "$f" ] && zcat -f "$f" | grep -ao \'^{"t": [0-9.]*, "dt": [0-9.]*, "load": \\[[0-9.]*\'; done'
     )
     try:
+        target = paths.ssh("felix")
         out = subprocess.run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", FELIX, "sh -c " + shlex.quote(script)],
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", target, "sh -c " + shlex.quote(script)],
             capture_output=True,
             text=True,
             timeout=60,
