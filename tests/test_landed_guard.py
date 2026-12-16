@@ -41,3 +41,11 @@ def test_a_plate_that_stands_is_called_stuck_after_the_stall_time(monkeypatch):
     _plate(monkeypatch, [12.0])
     with pytest.raises(AssertionError, match="stopped coming closer"):
         asyncio.run(realws.landed(_live(), timeout=60.0))
+
+
+def test_home_fault_reports_the_cause_before_waiting_for_a_stall(monkeypatch):
+    _plate(monkeypatch, [12.0])
+    live = _live()
+    live.session.status = lambda: SimpleNamespace(state="fault", fault="link lost")
+    with pytest.raises(AssertionError, match="Move home fault: link lost"):
+        asyncio.run(realws.landed(live, timeout=0.0))

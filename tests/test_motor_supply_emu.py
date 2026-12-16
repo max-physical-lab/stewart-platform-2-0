@@ -8,7 +8,6 @@ emulator, whose drives came back at once and disabled, passed."""
 
 from __future__ import annotations
 
-import time
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -27,6 +26,7 @@ from host.session.basicmodes import Hold
 from host.session.powerverb import restore_supply
 from host.session import machsel, powerverb
 from tests.emufix import SCALE
+from tests.waiting import holds_within
 from tests.realws import enable_at_rest
 from tests.livestub import LeaseStub
 from tests.livestub import live_stub, session_stub
@@ -317,16 +317,6 @@ def fresh_session(tmp_path, monkeypatch):
     twin.close()
 
 
-def _wait_for(cond, seconds: float) -> bool:
-    """`cond` within `seconds` of the wall's clock: the off-dwell is link time, so a wait for it is DWELL_S / SCALE here."""
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
-        if cond():
-            return True
-        time.sleep(0.01)
-    return bool(cond())
-
-
 def _switch_on(s: Session) -> None:
     """`power motor on` as the verb sends it (host/session/powerverb.py motor: one MPWR), once the G474's off-dwell has passed."""
     end = s.clock.now() + 4 * mpwr.DWELL_S
@@ -355,17 +345,17 @@ def test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_p
     p.start()
     try:
         _switch_on(s)
-        assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
+        assert holds_within(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
         st = s.machine.status()
         assert st.state == "off" and st.fault is None and np.isfinite(st.q).all() and all(d == "off" for d in st.drives)
         assert sent == []  # the G474 booted its drives: no release, no reboot, no stop from the host
         # the same from a session that was ready (its drives had read): off, then on, and it is drivable again with nothing else asked
         s.machine.motor_power(wire.MPWR_OFF)
         assert s.wait("fault", 30), s.machine.status()
-        assert _wait_for(lambda: not np.isfinite(s.machine.status().q).any(), 30)
+        assert holds_within(lambda: not np.isfinite(s.machine.status().q).any(), 30)
         _switch_on(s)
         assert s.wait("off", 30), s.machine.status()
-        assert _wait_for(lambda: bool(np.isfinite(s.machine.status().q).all()), 30) and sent == []
+        assert holds_within(lambda: bool(np.isfinite(s.machine.status().q).all()), 30) and sent == []
         enable_at_rest(s)
         assert s.wait("on", 30), s.machine.status()
     finally:
@@ -389,12 +379,12 @@ def test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_de
     p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))))
     p.start()
     try:
-        assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
+        assert holds_within(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
         assert _supply(s) == "on" and s.machine.status().state == "off" and np.isfinite(s.machine.status().q).all()
         _verb(s, "off")
-        assert _wait_for(lambda: _supply(s) == "off", 10)
+        assert holds_within(lambda: _supply(s) == "off", 10)
         assert s.drive_power("release") is None  # (done already: not refused)
-        assert not _wait_for(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S / SCALE)
+        assert not holds_within(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S, clock=s.clock)
     finally:
         p.stop()
 
@@ -408,18 +398,20 @@ def test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_sta
     try:
         s.clock.sleep(mpwr.DWELL_S)  # (the boot's off-dwell)
         _verb(s, "on")
-        assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
+        assert holds_within(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
         s.emulator.command("reboot 2")
-        assert _wait_for(lambda: _supply(s) == "off", 10), "the reset did not open the switch"
-        assert _wait_for(lambda: _supply(s) == "on", 10 + 2 * mpwr.DWELL_S / SCALE), (
+        assert holds_within(lambda: _supply(s) == "off", 10), "the reset did not open the switch"
+        assert holds_within(lambda: _supply(s) == "on", 10 * SCALE + 2 * mpwr.DWELL_S, clock=s.clock), (
             "the supply asked on was not restored"
         )
         assert s.wait("off", 30), s.machine.status()
-        assert _wait_for(lambda: bool(np.isfinite(s.machine.status().q).all()), 30)
+        assert holds_within(lambda: bool(np.isfinite(s.machine.status().q).all()), 30)
         _verb(s, "off")
-        assert _wait_for(lambda: _supply(s) == "off", 10)
+        assert holds_within(lambda: _supply(s) == "off", 10)
         s.emulator.command("reboot 2")
-        assert not _wait_for(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S / SCALE), "a supply asked off came back on"
+        assert not holds_within(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S, clock=s.clock), (
+            "a supply asked off came back on"
+        )
     finally:
         p.stop()
 

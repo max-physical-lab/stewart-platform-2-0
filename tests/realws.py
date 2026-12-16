@@ -184,12 +184,14 @@ async def landed(live, timeout: float = 240.0) -> None:
         live.session
     )  # (where the plate stood when the Move was sent, so a failure says moving-slowly from not-moving)
     while realscripts.at_home(live.session) is not None or live.started_by is not None:
+        status = live.session.status()
+        assert status.state != "fault", f"Move home fault: {status.fault} (at the Move: {first})"
         off = realscripts.home_offset(live.session)
         if off is not None and off < best - 0.05:
             best, stall = off, Budget(STALL_S)
         why = "stopped coming closer" if stall.out() else "did not arrive" if whole.out() else None
         assert why is None, (
-            f"the plate {why}: {realscripts.at_home(live.session)} (at the Move: {first}; best {best:.2f} deg, state {live.session.status().state}, "
+            f"the plate {why}: {realscripts.at_home(live.session)} (at the Move: {first}; best {best:.2f} deg, state {status.state}, "
             f"started_by {live.started_by}, load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores)"
         )
         await asyncio.sleep(0.1)
