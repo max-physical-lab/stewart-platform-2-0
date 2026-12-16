@@ -7,6 +7,7 @@ import pytest
 from host.base.rigdata import FK_STARTS
 from host.session.host import FAR_SEEDS, NEAR_STEP, Host
 from kin.crank import ZERO, CrankIK, forward_unique
+from space.scene import home_pose
 from tests.built import rig
 
 
@@ -120,7 +121,5 @@ def test_fk_of_q_alone_refuses_angles_two_starts_close_on_two_poses():
     )  # (the premise: two poses close q)
     with pytest.raises(ValueError, match="ambiguous"):
         forward_unique(ik, q, FK_STARTS)
-    home = ik.solve(np.array([0.0, 0.0, 32.5, 3.0, -2.0, 4.0]))
-    assert (
-        np.abs(forward_unique(ik, home, FK_STARTS) - [0.0, 0.0, 32.5, 3.0, -2.0, 4.0]).max() < 1e-6
-    )  # and one pose is taken where all agree
+    tilted = home_pose() + np.array([0, 0, 0, 3, -2, 4])
+    assert np.abs(forward_unique(ik, ik.solve(tilted), FK_STARTS) - tilted).max() < 1e-6

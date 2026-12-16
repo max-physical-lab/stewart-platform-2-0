@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from evals.agentbench import real, tasks, tour
+from space.scene import home_pose
 from tests.test_agentbench_graders import FakeHub, hold_doc, lean
 from tests.test_agentbench_tour import TourHub
 
@@ -173,7 +174,7 @@ class _Hub:
         self.table, self.calls = table, []
 
     def state(self) -> dict:
-        return {"pose": [0, 0, 32.5, 0, 0, 0]}
+        return {"pose": home_pose().tolist()}
 
     def background(self, *args: str) -> None:
         self.calls.append(("background", *args))
@@ -305,7 +306,7 @@ def test_a_locate_case_needs_a_ball_and_grades_the_two_reads_against_the_machine
     wrong = locate.grade_locate(hub, case, {"ball_xy": [30.0, 0.0], "passed_stages": ["S1", "S2"]}, {}).earned
     assert wrong["ball"] == 0.0 and wrong["stages"] == 0.0 and wrong["unmoved"] == 5.0
     moved = _Hub(table)
-    moved.state = lambda: {"pose": [5, 0, 32.5, 0, 0, 0]}
+    moved.state = lambda: {"pose": (home_pose() + [5, 0, 0, 0, 0, 0]).tolist()}
     assert locate.grade_locate(moved, case, said, {}).earned["unmoved"] == 0.0
 
 

@@ -39,7 +39,7 @@ QUIET = {
     "mode": "idle",
     "busy": False,
     "driver": None,
-    "home": [0, 0, 32.5],
+    "home": [0, 0, 0],  # this reply-shape fixture has no physical rig
     "level": [0.0, 0.0],
     "motor": "on",
     "fault": None,
