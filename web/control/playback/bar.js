@@ -28,10 +28,27 @@ export function playbar(on) {
   return {
     root,
     /** a run is open: its name, its machine, its length (s) */
-    open(n, k, T) { span = T; put(name, n); put(kind, k); kind.dataset.kind = k; line.span(0, T); this.at(0); this.playing(false); root.hidden = false; },
-    close() { root.hidden = true; },
+    open(n, k, T) {
+      span = T;
+      put(name, n);
+      put(kind, k);
+      kind.dataset.kind = k;
+      line.span(0, T);
+      this.at(0);
+      this.playing(false);
+      root.hidden = false;
+    },
+    close() {
+      root.hidden = true;
+    },
     /** the time shown (s) */
-    at(t) { line.set(t); put(time, `${clock(t)} / ${clock(span)}`); },
-    playing(on) { playing = on; put(toggle, on ? 'Pause' : 'Play'); },
+    at(t) {
+      line.set(t);
+      put(time, `${clock(t)} / ${clock(span)}`);
+    },
+    playing(on) {
+      playing = on;
+      put(toggle, on ? 'Pause' : 'Play');
+    },
   };
 }

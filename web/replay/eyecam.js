@@ -46,7 +46,8 @@ export function eyeCam(app) {
   const body = el('div', { class: 'fold x' }, el('div', {}, view));
   const root = el('section', { class: 'panel eyecam floating' }, title, body);
   document.body.append(root);
-  if (state.w) view.style.width = `${state.w}px`;
+  if (state.w)
+    view.style.width = `${state.w}px`;
   const place = () => { // inside the window, also after it shrank
     state.x = Math.max(MARGIN, Math.min(state.x, window.innerWidth - root.offsetWidth - MARGIN));
     state.y = Math.max(MARGIN, Math.min(state.y, window.innerHeight - root.offsetHeight - MARGIN));
@@ -69,19 +70,22 @@ export function eyeCam(app) {
   // drag by the title (not its button); pointer capture keeps the drag when the pointer outruns the panel
   let grab = null; // one pointer drags; a second finger is ignored
   title.addEventListener('pointerdown', (e) => {
-    if (grab || e.button !== 0 || /** @type {Element} */ (e.target).closest('button')) return;
+    if (grab || e.button !== 0 || /** @type {Element} */ (e.target).closest('button'))
+      return;
     grab = { id: e.pointerId, dx: e.clientX - state.x, dy: e.clientY - state.y };
     title.setPointerCapture(e.pointerId);
     root.classList.add('dragging');
   });
   title.addEventListener('pointermove', (e) => {
-    if (grab?.id !== e.pointerId) return;
+    if (grab?.id !== e.pointerId)
+      return;
     state.x = e.clientX - grab.dx;
     state.y = e.clientY - grab.dy;
     place();
   });
   const drop = (e) => {
-    if (grab?.id !== e.pointerId) return;
+    if (grab?.id !== e.pointerId)
+      return;
     grab = null;
     root.classList.remove('dragging');
     remember(state);
@@ -91,7 +95,10 @@ export function eyeCam(app) {
   const corner = new ResizeObserver(() => {
     // the user's width (the corner handle writes it); a narrow window only clamps it (CSS max-width)
     const w = parseFloat(view.style.width);
-    if (w && w !== state.w) { state.w = w; remember(state); }
+    if (w && w !== state.w) {
+      state.w = w;
+      remember(state);
+    }
     place();
   });
   corner.observe(view);

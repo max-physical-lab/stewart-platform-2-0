@@ -15,8 +15,10 @@ export const FIELDS = Object.freeze(['mode', 'power', 'lease', 'paused', 'link',
 
 // two selected values are the same when they are the same value, or objects with the same fields (Object.is each)
 const same = (a, b) => {
-  if (Object.is(a, b)) return true;
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Object.is(a, b))
+    return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
+    return false;
   const ka = Object.keys(a);
   return ka.length === Object.keys(b).length && ka.every((k) => Object.hasOwn(b, k) && Object.is(a[k], b[k]));
 };
@@ -28,9 +30,11 @@ export function createPageState(init = {}) {
   // set(patch): the fields that change; the subscribers whose selected value changed are called after the write
   const set = (patch) => {
     const next = { ...state, ...patch };
-    if (FIELDS.every((k) => Object.is(next[k], state[k]))) return;
+    if (FIELDS.every((k) => Object.is(next[k], state[k])))
+      return;
     state = next;
-    for (const sub of [...subs]) sub.check();
+    for (const sub of [...subs])
+      sub.check();
   };
   return {
     get: () => state,
@@ -38,9 +42,18 @@ export function createPageState(init = {}) {
     /** select(state) → value; cb(value, previous) when it changes. -> unsubscribe */
     subscribe(select, cb) {
       let last = select(state);
-      const sub = { check() { const v = select(state); if (same(v, last)) return; const prev = last; last = v; cb(v, prev); } };
+      const sub = { check() {
+        const v = select(state);
+        if (same(v, last))
+        return;
+        const prev = last;
+        last = v;
+        cb(v, prev);
+      } };
       subs.push(sub);
-      return () => { subs.splice(subs.indexOf(sub), 1); };
+      return () => {
+        subs.splice(subs.indexOf(sub), 1);
+      };
     },
     // the named setters: one field each
     setMode: (mode) => set({ mode }),

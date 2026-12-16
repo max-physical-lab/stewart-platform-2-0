@@ -12,8 +12,16 @@ const paints = new WeakMap(); // node -> its paint (relock)
 export function bindLock(node, gate, key, also = null) {
   const paint = () => { // key(): a verb that depends on the control's state (a toggle's verb)
     const why = gate.why(typeof key === 'function' ? key() : key);
-    if (isAbsent(why)) { node.dataset.absent = ''; node.hidden = true; lockNode(node, null, 'bindLock()'); return; } // not on this rig: hidden, no lock
-    if (node.dataset.absent !== undefined) { delete node.dataset.absent; node.hidden = false; } // only what bindLock hid is shown again
+    if (isAbsent(why)) {
+      node.dataset.absent = '';
+      node.hidden = true;
+      lockNode(node, null, 'bindLock()');
+      return;
+    } // not on this rig: hidden, no lock
+    if (node.dataset.absent !== undefined) {
+      delete node.dataset.absent;
+      node.hidden = false;
+    } // only what bindLock hid is shown again
     lockNode(node, why ?? also?.() ?? null, 'bindLock()');
   };
   paint();
@@ -23,7 +31,9 @@ export function bindLock(node, gate, key, also = null) {
   return node;
 }
 
-export function relock(node) { paints.get(node)?.(); }
+export function relock(node) {
+  paints.get(node)?.();
+}
 
 export function unbindLock(node) {
   unbinds.get(node)?.();

@@ -73,8 +73,10 @@ export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = 
   }
   // the pose shown with no verdict: P, or the target shown in its place
   function need() {
-    if (!vP) return P;
-    if (!vP.ok && !vGood) return { pose: good, n: at, adopted: goodAdopted, target: true };
+    if (!vP)
+      return P;
+    if (!vP.ok && !vGood)
+      return { pose: good, n: at, adopted: goodAdopted, target: true };
     return null;
   }
   const decided = () => at === P.n || vP !== null;
@@ -86,7 +88,8 @@ export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = 
     goodAdopted = !!how.adopted;
     vGood = v ?? (moved ? null : vGood); // the same pose again keeps its verdict
     // told when it moves or changes owner (the user taking over the host's pose: hosts off)
-    if (moved || owner) onTarget([...good], { adopted: !!how.adopted, back: !!how.back });
+    if (moved || owner)
+      onTarget([...good], { adopted: !!how.adopted, back: !!how.back });
   }
 
   function answered(q0, r) {
@@ -95,12 +98,16 @@ export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = 
     // between them (a drag's, the host's own), so the page leads (tell); whose it is, that input's
     const newest = recent.findLast((x) => x.n > q0.n && same(x.pose, q0.pose));
     const q = newest ? { ...q0, n: newest.n, sure: newest.sure, adopted: newest.adopted, sent: newest.sent } : q0;
-    if (!lastV || q.n >= lastV.n) lastV = { n: q.n, v: r };
-    if (q.n === P.n) vP = r;
-    if (r.ok && q.n > at) take(q.pose, q.n, r, q);
+    if (!lastV || q.n >= lastV.n)
+      lastV = { n: q.n, v: r };
+    if (q.n === P.n)
+      vP = r;
+    if (r.ok && q.n > at)
+      take(q.pose, q.n, r, q);
     else if (q0.n === at || q.n === at) {
       // back to the last closed, owned as it was (hosts); streamed as any target is (tell)
-      if (r.refused && lastOk) take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, { adopted: lastOk.adopted, back: true });
+      if (r.refused && lastOk)
+        take(lastOk.pose, at, { ok: true, joints: lastOk.joints }, { adopted: lastOk.adopted, back: true });
       else vGood = r;
     }
     // after the target's move: the target was (or is) there; owned as the target is when it is that pose
@@ -118,40 +125,56 @@ export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = 
     sentAt = now();
     const from = lastOk && { pose: lastOk.pose, joints: lastOk.joints };
     question(place, my.pose, from, signal).then((r) => {
-      if (flying !== my) return; // dropped (the mode left the sliders, or a redraw): it counts for nothing
+      if (flying !== my)
+        return; // dropped (the mode left the sliders, or a redraw): it counts for nothing
       flying = null;
       answered(my, r);
       update();
     });
   }
   function pump() {
-    if (!active || flying || timer !== null) return;
+    if (!active || flying || timer !== null)
+      return;
     const q = need();
-    if (!q) return;
+    if (!q)
+      return;
     const wait = sentAt + policy.target.gap - now();
-    if (wait > 0) timer = later(() => { timer = null; update(); }, wait);
+    if (wait > 0)
+      timer = later(() => {
+      timer = null;
+      update();
+    }, wait);
     else send(q);
   }
   function drop() {
-    if (flying) flying.ctrl.abort();
+    if (flying)
+      flying.ctrl.abort();
     flying = null;
   }
-  function forget() { drop(); vP = vGood = lastOk = lastV = null; recent = []; }
+  function forget() {
+    drop();
+    vP = vGood = lastOk = lastV = null;
+    recent = [];
+  }
 
   const leads = () => streams && at > hostN;
   // Stream: the target, once, while the page leads (its input newer than the host's newest) and it is not told
   function tell() {
-    if (leads() && !(told && same(good, told)) && onStream([...good])) told = [...good];
+    if (leads() && !(told && same(good, told)) && onStream([...good]))
+      told = [...good];
   }
   function update() {
     pump(); // first: a question now in flight lets a sure pose's legs trail
     if (active) {
       const v = view();
-      if (!shown || v.plate !== shown.plate || v.legs !== shown.legs) onShow(shown = v);
+      if (!shown || v.plate !== shown.plate || v.legs !== shown.legs)
+        onShow(shown = v);
     }
     const text = noteOf(vP ?? P.held, !same(good, P.pose));
-    if (text !== note) onNote(note = text);
-    if (decided()) onDecided();
+    if (text !== note)
+      onNote(note = text);
+    if (decided())
+      onDecided();
     tell();
   }
 
@@ -160,15 +183,21 @@ export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = 
     // the sliders' pose: sure (wall.js), adopted (the host's own target), sent (the caller sent it to the
     // host itself: a dragged plate in Stream). -> {ok: it is the target now, pending: the host's answer decides}
     input(pose, { sure = false, adopted = false, sent = false } = {}) {
-      if (same(pose, P.pose) && (!sure || P.sure)) return standing();
+      if (same(pose, P.pose) && (!sure || P.sure))
+        return standing();
       const known = same(pose, good) && !!vGood?.ok; // back on the target that closed: it is this input
       const held = !sure && !adopted && !known && lastV && !lastV.v.ok ? lastV.v : null;
       P = { pose: [...pose], n: ++n, sure, adopted, sent, held };
       recent = recent.filter((x) => x.n > at).concat(P); // newer than the target: what an answer may be about
-      if (adopted || sent) { hostN = P.n; told = [...pose]; } // the host's own target, or the drag's (streamed)
+      if (adopted || sent) {
+        hostN = P.n;
+        told = [...pose];
+      } // the host's own target, or the drag's (streamed)
       vP = known ? vGood : null;
-      if (sure || known) lastV = { n: P.n, v: known ? vGood : SURE };
-      if (sure || known) take(P.pose, P.n, null, P);
+      if (sure || known)
+        lastV = { n: P.n, v: known ? vGood : SURE };
+      if (sure || known)
+        take(P.pose, P.n, null, P);
       update();
       return standing();
     },
@@ -181,10 +210,19 @@ export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = 
       shown = null;
       update();
     },
-    idle() { active = false; drop(); }, // the mode left the sliders: no question, nothing shown
-    streaming(on) { streams = on; tell(); }, // Stream mode or not
+    idle() {
+      active = false;
+      drop();
+    }, // the mode left the sliders: no question, nothing shown
+    streaming(on) {
+      streams = on;
+      tell();
+    }, // Stream mode or not
     leads, // Stream and the user's input newer than any the host has (tell() streams it when it can)
-    retell() { told = null; tell(); }, // where the host heads is unknown again (a resume, a restart): told anew
+    retell() {
+      told = null;
+      tell();
+    }, // where the host heads is unknown again (a resume, a restart): told anew
     forget, // the host (re)connected: every verdict forgotten (asked anew on the next redraw or input)
     decided,
     target: () => [...good],

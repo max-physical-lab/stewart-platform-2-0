@@ -23,7 +23,10 @@ export function notice({ level = 'polite', ms = 0, className = 'notice', shownCl
   setRole(root, levelRole(level)); // the region exists before any text is written into it
   let timer = 0;
   let cancel = () => {};
-  const shownOn = (on) => { if (shownClass) root.classList.toggle(shownClass, on); };
+  const shownOn = (on) => {
+    if (shownClass)
+    root.classList.toggle(shownClass, on);
+  };
   const api = {
     root,
     /**
@@ -44,7 +47,9 @@ export function notice({ level = 'polite', ms = 0, className = 'notice', shownCl
         timer = policy.after(() => {
           timer = 0;
           const done = cancel; // clear() drops the caller's onEnd: it is run once, after the message is gone
-          if (keepText) shownOn(false); else api.clear();
+          if (keepText)
+            shownOn(false); else
+            api.clear();
           done();
         }, hold);
       }

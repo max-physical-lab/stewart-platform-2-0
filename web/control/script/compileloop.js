@@ -15,17 +15,28 @@ const VERB = { compiled: 'compile', interrupted: 'compile', got: 'get', saved: '
 export function makePlan({ send, refused, changed, after = policy.after, clear = policy.clear }) {
   let seq = 0, timer = 0, want = null, asked = null, retried = false; // want: the form's now; asked: what the newest ask was sent with
   const state = { phase: 'idle', stage: '', fraction: null, error: '', shown: null };
-  const set = (patch) => { Object.assign(state, patch); changed(); };
+  const set = (patch) => {
+    Object.assign(state, patch);
+    changed();
+  };
   // the ask's wait lapsed with no word (policy.inflight.compile; each word of progress restarts it: inflight.stir): the form says so (a wait that ends in a reply is `compiled` or `superseded` above)
-  inflight.on(() => { if (state.phase === 'compiling' && inflight.get('routines.compile')?.state === 'timeout') set({ phase: 'failed', error: 'the host did not answer the compile in time', shown: null }); });
+  inflight.on(() => {
+    if (state.phase === 'compiling' && inflight.get('routines.compile')?.state === 'timeout')
+    set({ phase: 'failed', error: 'the host did not answer the compile in time', shown: null });
+  });
 
   function fire() {
     timer = 0;
-    if (!want) return;
+    if (!want)
+      return;
     const req = ++seq;
     asked = want;
     // a compile that cannot be sent (the link is down, a bound refused) is the page's refusal: the line says why, and the old answer is no longer the form's
-    if (!cmd.run(send, 'routines', 'compile', { gen: want.gen, params: want.params, req }, (r) => { refused(r); set({ phase: 'failed', error: r.message, shown: null }); })) return;
+    if (!cmd.run(send, 'routines', 'compile', { gen: want.gen, params: want.params, req }, (r) => {
+      refused(r);
+      set({ phase: 'failed', error: r.message, shown: null });
+    }))
+      return;
     set({ phase: 'compiling', stage: 'asking the host', fraction: null, error: '' });
   }
 
@@ -41,21 +52,44 @@ export function makePlan({ send, refused, changed, after = policy.after, clear =
     },
     /** a `routines` message of the host's: the reply of a verb the page asked ends its ask; a compile's word is shown when it is the newest ask's. @param {any} m */
     message(m) {
-      if (m.ok !== undefined && VERB[m.action] && m.action !== 'compiled' && m.action !== 'interrupted') inflight.reply(`routines.${VERB[m.action]}`);
-      if (m.req == null || m.req !== seq) return; // an older ask's word (a superseded one's progress, a late answer): not the form's
-      if (m.action === 'progress') { inflight.stir('routines.compile'); if (state.phase === 'compiling') set({ stage: m.stage, fraction: m.fraction }); return; }
-      if (m.action === 'superseded') return; // a newer ask took its place: that one's answer is the one shown
-      inflight.reply('routines.compile');
-      if (state.phase !== 'compiling') return; // an edit came after this ask was sent: its answer is no longer the form's (the edit's own ask follows)
-      if (m.action === 'interrupted') { // a Stop passed it while it waited: ask again, once (a Stop that keeps coming is the operator's)
-        if (retried) set({ phase: 'failed', error: m.error }); else { retried = true; fire(); }
+      if (m.ok !== undefined && VERB[m.action] && m.action !== 'compiled' && m.action !== 'interrupted')
+        inflight.reply(`routines.${VERB[m.action]}`);
+      if (m.req == null || m.req !== seq)
+        return; // an older ask's word (a superseded one's progress, a late answer): not the form's
+      if (m.action === 'progress') {
+        inflight.stir('routines.compile');
+        if (state.phase === 'compiling')
+        set({ stage: m.stage, fraction: m.fraction });
         return;
       }
-      if (m.action === 'compiled') set(m.ok ? { phase: 'ready', error: '', shown: { ...asked, data: m.data } } : { phase: 'failed', error: m.error, shown: null });
+      if (m.action === 'superseded')
+        return; // a newer ask took its place: that one's answer is the one shown
+      inflight.reply('routines.compile');
+      if (state.phase !== 'compiling')
+        return; // an edit came after this ask was sent: its answer is no longer the form's (the edit's own ask follows)
+      if (m.action === 'interrupted') { // a Stop passed it while it waited: ask again, once (a Stop that keeps coming is the operator's)
+        if (retried)
+          set({ phase: 'failed', error: m.error }); else {
+          retried = true;
+          fire();
+        }
+        return;
+      }
+      if (m.action === 'compiled')
+        set(m.ok ? { phase: 'ready', error: '', shown: { ...asked, data: m.data } } : { phase: 'failed', error: m.error, shown: null });
     },
     /** the host refused the compile command itself (the page's refusal sink: a lease, a paused hub): the form's answer is that. @param {string} text */
-    refusal(text) { if (state.phase === 'compiling') set({ phase: 'failed', error: text, shown: null }); },
+    refusal(text) {
+      if (state.phase === 'compiling')
+      set({ phase: 'failed', error: text, shown: null });
+    },
     /** a new session or a lost line: nothing asked is answered */
-    forget() { clear(timer); timer = 0; want = null; seq++; set({ phase: 'idle', stage: '', fraction: null, error: '', shown: null }); },
+    forget() {
+      clear(timer);
+      timer = 0;
+      want = null;
+      seq++;
+      set({ phase: 'idle', stage: '', fraction: null, error: '', shown: null });
+    },
   };
 }

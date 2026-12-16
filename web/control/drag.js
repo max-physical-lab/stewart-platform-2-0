@@ -27,25 +27,37 @@ export function attachDrag(app, camera, router, { active, pose, onDrag, onDrop, 
   // the first hit on the platform, if nothing opaque is in front of it (clear bodies are looked through)
   function grabAt(x, y) {
     for (const h of picker.aim(x, y).intersectObject(parts.root, true)) {
-      if (!h.object.isMesh || !visible(h.object)) continue;
-      if (plate.has(h.object.userData.id)) return h.point.toArray();
-      if ((h.object.userData.opacity ?? 1) >= 1 && h.object.material.opacity >= 1) return null;
+      if (!h.object.isMesh || !visible(h.object))
+        continue;
+      if (plate.has(h.object.userData.id))
+        return h.point.toArray();
+      if ((h.object.userData.opacity ?? 1) >= 1 && h.object.material.opacity >= 1)
+        return null;
     }
     return null;
   }
 
   function send(p) {
     next = p;
-    if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (next) onDrag(next); next = null; });
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (next)
+      onDrag(next);
+      next = null;
+    });
   }
 
   function claim(e) {
-    if (!active()) return null;
+    if (!active())
+      return null;
     const grab = grabAt(e.clientX, e.clientY);
-    if (!grab) return null;
+    if (!grab)
+      return null;
     const start = pose(), kind = dragKind(e), c = rig.platform.center;
     const plane = dragPlane(kind, grab, v.camera.position.toArray());
-    if (!plane) return null;
+    if (!plane)
+      return null;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, grab, start, kind, plane, moved: false, last: null,
       center: [c[0] + start[0], c[1] + start[1], c[2] + start[2]] };
     camera.stop();
@@ -54,25 +66,33 @@ export function attachDrag(app, camera, router, { active, pose, onDrag, onDrop, 
   }
 
   function move(e) {
-    if (!press || e.pointerId !== press.id) return;
-    if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= TAP) return; // a tap (pointer.js: the same test)
+    if (!press || e.pointerId !== press.id)
+      return;
+    if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= TAP)
+      return; // a tap (pointer.js: the same test)
     press.moved = true;
     const r = rayAt(e.clientX, e.clientY);
     const at = planeHit(r.origin.toArray(), r.direction.toArray(), press.plane.point, press.plane.normal);
-    if (at) send(press.last = dragPose(press.start, press.kind, press.grab, at, press.center));
+    if (at)
+      send(press.last = dragPose(press.start, press.kind, press.grab, at, press.center));
   }
 
   function end(e, drop) { // e null: cancelled (Escape): the plate goes back where it was picked up
     const p = press;
-    if (!p) return;
+    if (!p)
+      return;
     press = null;
-    if (canvas.hasPointerCapture(p.id)) canvas.releasePointerCapture(p.id);
-    if (!p.moved) return 'tap'; // a click: the pick's
+    if (canvas.hasPointerCapture(p.id))
+      canvas.releasePointerCapture(p.id);
+    if (!p.moved)
+      return 'tap'; // a click: the pick's
     cancelAnimationFrame(frame);
     frame = 0;
     next = null;
-    if (drop && p.last) onDrop(p.last); // the pointer's pose: the Target may have kept its last reachable one
-    else if (!e && !streaming()) onDrop(p.start); // Drag: back to the start; Stream: it stays where it was streamed
+    if (drop && p.last)
+      onDrop(p.last); // the pointer's pose: the Target may have kept its last reachable one
+    else if (!e && !streaming())
+      onDrop(p.start); // Drag: back to the start; Stream: it stays where it was streamed
   }
   // the cursor over the plate (the router asks at most every 50 ms)
   router.add({ name: 'pose', tool: 'move', prio: 1, claim, hover: (e) => (active() && grabAt(e.clientX, e.clientY) ? 'move' : null) });

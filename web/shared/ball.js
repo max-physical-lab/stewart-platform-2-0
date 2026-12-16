@@ -47,7 +47,8 @@ export function makeBall(v, rig, plateTop) {
     // world {pos mm, quat [w,x,y,z]} | null; kind golf|pingpong|tennis; radius mm
     set(world, k, radius) {
       const now = world ? [1, ...world.pos, ...world.quat, radius] : [0, 0, 0, 0, 0, 0, 0, 0, 0];
-      if ((!world || k === kind) && now.every((x, i) => x === was[i])) return; // parked or at rest: no shadow or shot to redo
+      if ((!world || k === kind) && now.every((x, i) => x === was[i]))
+        return; // parked or at rest: no shadow or shot to redo
       was.set(now);
       ball.visible = !!world;
       if (world) {
@@ -69,18 +70,29 @@ export function makeBall(v, rig, plateTop) {
     // (redrawn when the ring changes: the same estimate on the same pose is no change)
     estimate(est, pose) {
       const show = !!est && showEst, now = show ? [1, est.pos[0], est.pos[1], ...pose] : [0];
-      if (now.length === ringWas.length && now.every((x, i) => x === ringWas[i])) return;
+      if (now.length === ringWas.length && now.every((x, i) => x === ringWas[i]))
+        return;
       ringWas = now;
       ring.visible = show;
       v.render();
-      if (!show) return;
+      if (!show)
+        return;
       ring.position.copy(plateToWorld(THREE, center, pose, [est.pos[0], est.pos[1], plateTop + 0.3]));
       ring.setRotationFromEuler(plateEuler(THREE, pose));
     },
-    showEstimate: (on) => { showEst = on; ringWas = []; if (!on) ring.visible = false; },
+    showEstimate: (on) => {
+      showEst = on;
+      ringWas = [];
+      if (!on)
+      ring.visible = false;
+    },
     dispose() {
       scene.remove(ball, ring);
-      for (const m of [ball, ring]) { m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
+      for (const m of [ball, ring]) {
+        m.geometry.dispose();
+        m.material.map?.dispose();
+        m.material.dispose();
+      }
       v.moved();
     },
   };

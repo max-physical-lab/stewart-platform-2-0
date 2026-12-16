@@ -3,6 +3,7 @@
 /** @param {number[]} q @param {number} legs @returns {number[][]} */
 export function byLeg(q, legs) {
   const n = q.length / legs;
-  if (!Number.isInteger(n)) throw new Error(`frame.q has ${q.length} entries, not a whole number per leg of ${legs}`);
+  if (!Number.isInteger(n))
+    throw new Error(`frame.q has ${q.length} entries, not a whole number per leg of ${legs}`);
   return Array.from({ length: legs }, (_, i) => q.slice(i * n, (i + 1) * n));
 }

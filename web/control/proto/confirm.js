@@ -20,7 +20,8 @@ export const CONFIRM = Object.freeze({
   script: { by: 'frame', timeout: 'planning', shown: (f, v, e, now) => {
     const s = f.host.script;
     if (s?.name === v.name) {
-      if (e.pre?.name === v.name && s.elapsed > (now - e.t0) / 1000) return false;
+      if (e.pre?.name === v.name && s.elapsed > (now - e.t0) / 1000)
+        return false;
       e.ran = true;
       return s.elapsed < s.T;
     }
@@ -44,7 +45,8 @@ export const CONFIRM = Object.freeze({
   // one entry per leg (askKey: 'power.reboot.<leg>'): each leg's ask is its own; the frame shows its leg, and the host's refusal names it
   'power.reboot': { by: 'frame', timeout: 'reboot', shown: (f, v) => {
     const r = f.power_can?.reboot;
-    if (r === 'nothing_to_reboot') return true;
+    if (r === 'nothing_to_reboot')
+      return true;
     return r != null && typeof r === 'object' && !r.legs.includes(v.leg);
   } },
   'claim.take': { by: 'frame', timeout: 'ask', shown: (f, v) => f.lease?.holder != null && f.lease.holder === v.you }, // this page (its id, hello.you) holds the lease
@@ -78,10 +80,19 @@ const NONE = Object.freeze({ by: 'none', timeout: 'ask' });
 // the commands asked per value: each value is its own ask (a reboot per leg), so two legs can be asked and confirmed independently
 const KEYED = Object.freeze({ 'power.reboot': 'leg' });
 /** What confirms the command: its CONFIRM entry, or NONE for one the table does not name (a per-value key takes its base's entry). */
-export function confirmOf(key) { return CONFIRM[key] ?? CONFIRM[KEYED_BASE(key)] ?? NONE; }
-function KEYED_BASE(key) { for (const b of Object.keys(KEYED)) if (key.startsWith(`${b}.`)) return b; return key; }
+export function confirmOf(key) {
+  return CONFIRM[key] ?? CONFIRM[KEYED_BASE(key)] ?? NONE;
+}
+function KEYED_BASE(key) {
+  for (const b of Object.keys(KEYED))
+  if (key.startsWith(`${b}.`))
+  return b;
+  return key;
+}
 /** The key of a command: its type, and its action when it has one. */
-export function keyOf(type, action = null) { return action == null ? type : `${type}.${action}`; }
+export function keyOf(type, action = null) {
+  return action == null ? type : `${type}.${action}`;
+}
 /** The key a command asks under: keyOf, plus the value it is asked per (a reboot's leg: 'power.reboot.2'). */
 export function askKey(type, action, values = {}) {
   const base = keyOf(type, action);

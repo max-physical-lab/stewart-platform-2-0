@@ -23,31 +23,54 @@ export function makeHandOn(deliver, now) {
   let q = [], lags = [], base = null, delay = 0, last = null; // q: frames, and after()'s {run} among them
   const hand = (x) => (x.run ? x.run() : deliver(x));
   function push(f) {
-    if (typeof f.w !== 'number') { deliver(f); return; } // a host without w: as it comes
+    if (typeof f.w !== 'number') {
+      deliver(f);
+      return;
+    } // a host without w: as it comes
     const t = now(), ease = last === null ? 0 : EASE * (t - last);
     last = t;
     lags.push([t, t - f.w]);
-    while (lags[0][0] < t - policy.playout.windowS) lags.shift();
+    while (lags[0][0] < t - policy.playout.windowS)
+      lags.shift();
     const ls = lags.map((l) => l[1]).sort((a, b) => a - b);
     base = base === null ? ls[0] : Math.min(ls[0], base + ease);
     const want = Math.min(policy.playout.maxDelayS, Math.max(0, ls[Math.floor(Q * (ls.length - 1))] - base));
     delay = Math.max(want, delay - ease);
     q.push(f);
-    if (q.length > MAX_QUEUE) flush();
+    if (q.length > MAX_QUEUE)
+      flush();
   }
   function tick() { // hand on every frame now due, in order (and the messages queued behind them); true while some are still held
     const t = now();
-    while (q.length && (q[0].run || q[0].w + base + delay <= t)) hand(q.shift());
+    while (q.length && (q[0].run || q[0].w + base + delay <= t))
+      hand(q.shift());
     return q.length > 0;
   }
-  function flush() { const was = q; q = []; for (const x of was) hand(x); }
+  function flush() {
+    const was = q;
+    q = [];
+    for (const x of was)
+    hand(x);
+  }
   // discards what is held (never handed on) and forgets the host's clock
-  function drop() { q = []; lags = []; base = last = null; delay = 0; }
+  function drop() {
+    q = [];
+    lags = [];
+    base = last = null;
+    delay = 0;
+  }
   // fn once the frames pushed so far are handed on: now, if none is held
-  function after(fn) { if (q.length) q.push({ run: fn }); else fn(); }
+  function after(fn) {
+    if (q.length)
+    q.push({ run: fn }); else
+    fn();
+  }
   return {
     push, tick, flush, after,
-    reset() { flush(); drop(); }, // a new connection: a new host clock, maybe
+    reset() {
+      flush();
+      drop();
+    }, // a new connection: a new host clock, maybe
     drop, // the line moved to another machine: what the old one sent is not shown on the new
     held: () => q.length,
     delay: () => delay,

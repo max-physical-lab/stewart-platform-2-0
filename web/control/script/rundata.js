@@ -17,8 +17,10 @@ const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : [`${num(r.du
 /** a run's document as the plot's input: the measured pose a sample, at most POINTS of them @param {any} doc */
 export function poseSeries(doc) {
   const n = doc.t.length, step = Math.max(1, Math.ceil(n / POINTS)), idx = [];
-  for (let i = 0; i < n; i += step) idx.push(i);
-  if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
+  for (let i = 0; i < n; i += step)
+    idx.push(i);
+  if (idx[idx.length - 1] !== n - 1)
+    idx.push(n - 1);
   const rows = idx.map((i) => doc.base[i].pose);
   return { t: idx.map((i) => doc.t[i]), end: doc.t[n - 1] || 1, lo: rows, hi: rows, line: true };
 }
@@ -45,9 +47,13 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
     plot.draw(null);
     try {
       const d = await doc(hub, run.name);
-      if (mine === seq) plot.draw(poseSeries(d));
+      if (mine === seq)
+        plot.draw(poseSeries(d));
     } catch (e) {
-      if (mine === seq) { plot.draw(null); unread(`${run.name}: ${e.message}`); }
+      if (mine === seq) {
+        plot.draw(null);
+        unread(`${run.name}: ${e.message}`);
+      }
     }
   }
 
@@ -55,7 +61,10 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
   // Delete: this hub's own run, two presses; another hub's run is that hub's page (its line is the one that may send the verb)
   const del = (hub, run) => (hub.self
     ? bindLock(button('Delete', () => {
-      if (!arm.press(mark(hub, run))) { say.set(`press Delete again to move ${run.name} (${hub.kind ?? hub.name}) to the trash`, 'warn'); return; }
+      if (!arm.press(mark(hub, run))) {
+        say.set(`press Delete again to move ${run.name} (${hub.kind ?? hub.name}) to the trash`, 'warn');
+        return;
+      }
       cmd.run(send, 'runs', 'delete', { name: run.name }, refuse); // (the hub tells the catalogue: main.js refreshes)
     }, { size: 'sm', variant: 'quiet' }), gate, 'runs.delete')
     : el('a', { class: 'rdl', href: `${hub.origin}/script.html`, target: '_blank', rel: 'noopener' }, `Delete on ${hub.kind ?? hub.name} ↗`));
@@ -70,18 +79,29 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
       del(hub, run)));
 
   function draw() {
-    for (const b of list.querySelectorAll('button')) unbindLock(b); // (the rows about to go: their gate subscriptions go with them)
+    for (const b of list.querySelectorAll('button'))
+      unbindLock(b); // (the rows about to go: their gate subscriptions go with them)
     const rows = hubs.flatMap((h) => h.runs.map((r) => ({ h, r }))).sort((a, b) => (b.r.at ?? 0) - (a.r.at ?? 0));
     list.replaceChildren(...(rows.length ? rows.map(({ h, r }) => row(h, r)) : [el('li', { class: 'muted' }, 'no recorded runs yet: run a saved routine on the Playground')]));
     put(note, hubs.filter((h) => h.error).map((h) => h.error).join(' · '));
-    if (shown && !rows.some(({ h, r }) => mark(h, r) === shown)) { shown = null; detail.hidden = true; }
+    if (shown && !rows.some(({ h, r }) => mark(h, r) === shown)) {
+      shown = null;
+      detail.hidden = true;
+    }
   }
 
   async function refresh() {
-    try { hubs = await read(); } catch (e) { unread(e); return; }
+    try {
+      hubs = await read();
+    } catch (e) {
+      unread(e);
+      return;
+    }
     draw();
   }
 
   const root = el('div', { class: 'rdata' }, list, note, detail);
-  return { root, refresh, forget() { arm.disarm(); } };
+  return { root, refresh, forget() {
+    arm.disarm();
+  } };
 }

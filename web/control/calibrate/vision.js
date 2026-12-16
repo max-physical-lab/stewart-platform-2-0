@@ -30,7 +30,10 @@ import { paintBoard, paintFollow, paintLast, paintRow, paintTau } from './vision
 
 const MIN_SPAN = policy.calibrate.minSpanS; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
 // s: Live measures every ~1 s (FRAMES at 10 Hz and a judge); rows further apart are separate measurements, not one line
-const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
+const chart = () => {
+  const c = el('canvas');
+  return { canvas: c, box: el('div', { class: 'chart' }, c) };
+};
 
 /** @param {{ send: (m: object) => void, onRefuse?: (r: { message: string }) => void, gate?: import('../gate/gate.js').Gate }} o (onRefuse: a poll the host's rows refuse; gate: the page's) */
 export function visionCal({ send, onRefuse, gate = openGate() }) {
@@ -41,7 +44,9 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   const legs = chart(), px = chart();
   timeChart(legs.canvas, feed, { unit: '°', range: { sym: 0.5 }, gap: policy.calibrate.liveGapS, dots: true, series: LEGS.map((i) => ({
     get: (s) => s.e?.[i] ?? null, color: `--leg${i}`, label: (s) => `L${i} ${num(s.e?.[i], 2)}` })) });
-  timeChart(px.canvas, feed, { unit: 'px', range: { floor: 1 }, gap: policy.calibrate.liveGapS, dots: true, get bands() { return [[trustPx, 1e9]]; },
+  timeChart(px.canvas, feed, { unit: 'px', range: { floor: 1 }, gap: policy.calibrate.liveGapS, dots: true, get bands() {
+    return [[trustPx, 1e9]];
+  },
     series: [{ get: (s) => s.px, color: '--panel-ink', label: (s) => `rms ${num(s.px, 2)}` }] });
 
   const board = el('p', { class: 'cal-board' }, '–'); // a state word (notice/ form 3): its words are read where the operator looks, no role
@@ -49,19 +54,39 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   // reads, say) stays on the line until a reply to it: a press does not blank it
   const said = inlineNote();
   let pressMsg = '', pollMsg = '';
-  const showSaid = () => { const m = pressMsg || pollMsg; said.set(m, m ? 'bad' : undefined); };
-  const pressRefuse = (r) => { pressMsg = r.message; showSaid(); };
-  const pressClear = () => { pressMsg = ''; showSaid(); };
+  const showSaid = () => {
+    const m = pressMsg || pollMsg;
+    said.set(m, m ? 'bad' : undefined);
+  };
+  const pressRefuse = (r) => {
+    pressMsg = r.message;
+    showSaid();
+  };
+  const pressClear = () => {
+    pressMsg = '';
+    showSaid();
+  };
   const sw = liveSwitch({ titles: { live: 'measure back to back: the timeline', off: 'measure on a press' },
-    onChange: (on) => { pressClear(); cmd.run(send, 'cal', 'vision.live', { on }, pressRefuse); } });
+    onChange: (on) => {
+      pressClear();
+      cmd.run(send, 'cal', 'vision.live', { on }, pressRefuse);
+    } });
   tag(sw.root, 'cal.vision.live', 'cal-vision-live');
-  for (const b of sw.root.querySelectorAll('button')) bindLock(b, gate, 'cal.vision.live'); // each of Live | Off waits for the pause and the lease
+  for (const b of sw.root.querySelectorAll('button'))
+    bindLock(b, gate, 'cal.vision.live'); // each of Live | Off waits for the pause and the lease
   const follow = toggle({ label: 'Follow', size: 'sm', attrs: { class: 'cal-follow' },
     title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
-    onChange: (on) => { follow.set(following); pressClear(); cmd.run(send, 'calrun', 'vision.follow', { on }, pressRefuse); } });
+    onChange: (on) => {
+      follow.set(following);
+      pressClear();
+      cmd.run(send, 'calrun', 'vision.follow', { on }, pressRefuse);
+    } });
   bindLock(tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow'), gate, 'calrun.vision.follow');
   const followLine = el('p', { class: 'cal-note', hidden: '' }, ''); // the Follow line: a state word (form 3)
-  const measure = bindLock(tag(button('Measure', () => { pressClear(); cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure'), gate, 'cal.vision.measure', () => busyWhy);
+  const measure = bindLock(tag(button('Measure', () => {
+    pressClear();
+    cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse);
+  }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure'), gate, 'cal.vision.measure', () => busyWhy);
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
@@ -72,7 +97,10 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     button('JSON', () => save(`vision-${stamp()}.json`, 'application/json', rows.json()), { size: 'sm', title: 'every row this page has seen' }),
     button('CSV', () => save(`vision-${stamp()}.csv`, 'text/csv', rows.csv()), { size: 'sm', title: 'every row this page has seen' }));
 
-  const calib = bindLock(tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
+  const calib = bindLock(tag(button('Calibrate', () => {
+    pressClear();
+    cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse);
+  }, { variant: 'primary', attrs: { hidden: '' },
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply'), gate, 'calrun.vision.apply', () => busyWhy);
   const tauLine = el('p', { class: 'cal-note' }, 'τ –'); // a state word (form 3)
   const rowNote = inlineNote(1); // the last row's line (form 1): a result, not announced; a refusal of the stream is the one alert it says
@@ -92,16 +120,23 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
 
   // the reads while the host is busy (its progress), instead of the window's poll
   // (a read the gate holds is not sent: the last reply stands; no row before the hello: quiet, after it the window's own line)
-  const read = () => { if (!gate.why('cal.vision')) cmd.run(send, 'cal', 'vision', rows.since() == null ? {} : { since: rows.since() }, haveRows() ? onRefuse : quietBeforeHello); };
+  const read = () => {
+    if (!gate.why('cal.vision'))
+    cmd.run(send, 'cal', 'vision', rows.since() == null ? {} : { since: rows.since() }, haveRows() ? onRefuse : quietBeforeHello);
+  };
   return {
     root,
     /** a poll the host refuses: this card's own line (shown in Vision mode); '' clears it */
-    say: (msg) => { pollMsg = msg; showSaid(); },
+    say: (msg) => {
+      pollMsg = msg;
+      showSaid();
+    },
     /** poll: the rows after the last one seen */
     read,
     /** cal.vision* reply data: {live, busy, last, rows, trust_px, limit_deg, progress, result, tau, follow} */
     update(d) {
-      if (!d) return;
+      if (!d)
+        return;
       takeReply(d);
       showLive(d.live);
       // a measurement the host is running: Measure and Calibrate wait for it (the host has no words of its own for it). The gate's lock owns
@@ -113,13 +148,16 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
       busy.show(progressOf(d.progress));
       showOutcome(d.result);
       policy.clear(fast);
-      if (d.busy) fast = policy.after(read, policy.calibrate.fast); // (the progress, at its pace: the window's poll is slower)
+      if (d.busy)
+        fast = policy.after(read, policy.calibrate.fast); // (the progress, at its pace: the window's poll is slower)
       paintBoard(board, d.last, d.busy, trustPx);
       paintLast(cells, when, d.last, limit);
       paintTau(tauLine, d.tau);
       following = paintFollow(follow, followLine, d.follow);
-      if (d.live) paintRow(rowNote, d.last, trustPx);
-      if (d.live && d.stream?.error) rowNote.set(`the stream: ${d.stream.error}`, 'warn');
+      if (d.live)
+        paintRow(rowNote, d.last, trustPx);
+      if (d.live && d.stream?.error)
+        rowNote.set(`the stream: ${d.stream.error}`, 'warn');
     },
   };
   // the host's limits and the rows since the last reply join the feed
@@ -127,9 +165,11 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     trustPx = d.trust_px ?? trustPx;
     limit = d.limit_deg ?? limit;
     for (const r of rows.take(d.rows)) {
-      if (r.ok) feed.push({ t: r.at, e: r.e_deg, px: r.rms_px }); // (a row with no still says why in the board line, not as a hole)
+      if (r.ok)
+        feed.push({ t: r.at, e: r.e_deg, px: r.rms_px }); // (a row with no still says why in the board line, not as a hole)
     }
-    if (rows.count()) feed.setSpan(Math.max(MIN_SPAN, rows.span()));
+    if (rows.count())
+      feed.setSpan(Math.max(MIN_SPAN, rows.span()));
   }
   function showLive(on) {
     sw.show(on);
@@ -140,18 +180,21 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   function calibHint(d) {
     const r = d.last, over = r?.ok && r.trusted ? LEGS.filter((i) => Math.abs(r.e_deg[i]) >= limit) : [];
     calib.hidden = !over.length && d.progress?.job !== 'calibrate';
-    if (over.length) put(calib, `Calibrate legs ${over.join(', ')}`);
+    if (over.length)
+      put(calib, `Calibrate legs ${over.join(', ')}`);
   }
   // the bar's value is clamped into [0, n] here (progressRow throws beyond it); no bar without a positive finite n (a job's
   // count the host has not given), and a value that is not finite runs the bar with no measure
   function progressOf(p) {
     const n = p?.n;
-    if (!(p && Number.isFinite(n) && n > 0)) return null;
+    if (!(p && Number.isFinite(n) && n > 0))
+      return null;
     return { value: Number.isFinite(p.k) ? Math.min(n, Math.max(0, p.k)) : null, max: n,
       text: `${p.job === 'calibrate' ? 'calibrating' : 'measuring'}${p.step ? ` · ${p.step}` : ''}${n > 1 ? ` · ${p.k}/${n}` : ''}` };
   }
   function showOutcome(res) {
     outcome.root.hidden = !res;
-    if (res) outcome.set(`${new Date(res.at * 1000).toLocaleTimeString()} · ${res.ok ? 'calibrated' : 'not calibrated'}: ${res.msg}`, res.ok ? 'ok' : 'warn');
+    if (res)
+      outcome.set(`${new Date(res.at * 1000).toLocaleTimeString()} · ${res.ok ? 'calibrated' : 'not calibrated'}: ${res.msg}`, res.ok ? 'ok' : 'warn');
   }
 }

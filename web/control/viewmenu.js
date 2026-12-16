@@ -51,11 +51,19 @@ export function viewMenu({ show, feed, onReset }) {
   const open = (on) => {
     pop.hidden = !on;
     disclose.set(on);
-    if (!on) return;
+    if (!on)
+      return;
     const r = disclose.root.getBoundingClientRect();
-    setVar(pop, '--view-r', `${Math.max(8, window.innerWidth - r.right)}px`); setVar(pop, '--view-y', `${r.bottom + 8}px`);
+    setVar(pop, '--view-r', `${Math.max(8, window.innerWidth - r.right)}px`);
+    setVar(pop, '--view-y', `${r.bottom + 8}px`);
   };
-  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !disclose.root.contains(/** @type {Node} */ (e.target))) open(false); });
-  onEscape(() => { open(false); return false; }, ESC.dismiss);
+  document.addEventListener('pointerdown', (e) => {
+    if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !disclose.root.contains(/** @type {Node} */ (e.target)))
+    open(false);
+  });
+  onEscape(() => {
+    open(false);
+    return false;
+  }, ESC.dismiss);
   return { button: disclose.root, pop };
 }

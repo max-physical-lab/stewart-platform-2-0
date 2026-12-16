@@ -23,12 +23,21 @@ import { wiringCard } from './wiring.js';
 const KEY = 'stewart.calibrate.mode';
 
 // the host's answer to a Stop of the calibration job (calrun job.stop) shows it (confirm.js: by reply); the card's own Stop is never a line
-function replyStop(m) { if (m.type === 'calrun' && m.action === 'job.stop') inflight.reply('calrun.job.stop'); }
+function replyStop(m) {
+  if (m.type === 'calrun' && m.action === 'job.stop')
+  inflight.reply('calrun.job.stop');
+}
 
 /** @param {object} desk (the library's desk: web/control/win/desk.js, library.js) @param {{ send: (m: object) => void, gate?: import('../gate/gate.js').Gate }} o */
 export function calibratePanel(desk, { send, gate = openGate() }) {
   let st = null, job = null, on = false, timer = 0, hasVision = false;
-  let mode = (() => { try { return localStorage.getItem(KEY) === 'vision' ? 'vision' : 'manual'; } catch { return 'manual'; } })();
+  let mode = (() => {
+    try {
+    return localStorage.getItem(KEY) === 'vision' ? 'vision' : 'manual';
+  } catch {
+    return 'manual';
+  }
+  })();
   const rev = () => st?.rev;
   // the remembered mode shows only where the machine has the camera: the memory survives a page without it (a Vision-less first paint does not overwrite it)
   const shown = () => (hasVision ? mode : 'manual');
@@ -39,9 +48,20 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
   // line on the next refused read's text (not blank, not stale); a mode change or a hello forgets them (a read no longer polled)
   const refusals = new Map();
   const sinkOf = (action) => (action === 'vision' ? vision : manualSink); // Vision's poll says on the Vision card (shown there), the rest on Manual
-  const showOn = (s) => { const left = [...refusals].filter(([a]) => sinkOf(a) === s); s.say(left.at(-1)?.[1] ?? ''); };
-  const refuse = (action) => (r) => { refusals.delete(action); refusals.set(action, r.message); showOn(sinkOf(action)); };
-  const forget = () => { refusals.clear(); manualSink.say(''); vision.say(''); };
+  const showOn = (s) => {
+    const left = [...refusals].filter(([a]) => sinkOf(a) === s);
+    s.say(left.at(-1)?.[1] ?? '');
+  };
+  const refuse = (action) => (r) => {
+    refusals.delete(action);
+    refusals.set(action, r.message);
+    showOn(sinkOf(action));
+  };
+  const forget = () => {
+    refusals.clear();
+    manualSink.say('');
+    vision.say('');
+  };
   const vision = visionCal({ send, onRefuse: refuse('vision'), gate });
   const wiring = wiringCard({ send, gate, onRefuse: refuse('wiring') });
   const manual = el('section', { class: 'cal-manual' }, said.root, wiring.root, legs.root, hist.root, jobs.root);
@@ -56,17 +76,24 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
   // after it, a refusal (a row the host lacks) is the window's status line, keyed by its read: only that read's next reply clears it
   // (the other reads' replies, in the same tick, do not flicker it)
   const read = (action, values) => { // a read the gate holds (paused, and not taken: cal.job, cal.next) is not sent; the last reply stands
-    if (!gate.why(`cal.${action}`)) cmd.run(send, 'cal', action, values, haveRows() ? refuse(action) : quietBeforeHello);
+    if (!gate.why(`cal.${action}`))
+      cmd.run(send, 'cal', action, values, haveRows() ? refuse(action) : quietBeforeHello);
   };
   const reads = () => {
-    if (shown() === 'vision') vision.read();
-    else { read('status'); read('job'); }
+    if (shown() === 'vision')
+      vision.read();
+    else {
+      read('status');
+      read('job');
+    }
   };
   const poll = () => {
     policy.clear(timer);
-    if (!on) return;
+    if (!on)
+      return;
     reads();
-    if (shown() === 'manual') read('history', { limit: 50 });
+    if (shown() === 'manual')
+      read('history', { limit: 50 });
     timer = policy.every(reads, policy.calibrate.poll);
   };
   const paint = () => {
@@ -76,17 +103,26 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
     vision.root.hidden = shown() !== 'vision';
   };
   function pick(m) {
-    if (m === mode || (m === 'vision' && !hasVision)) return;
+    if (m === mode || (m === 'vision' && !hasVision))
+      return;
     mode = m;
     forget();
-    try { localStorage.setItem(KEY, m); } catch { /* private window */ }
+    try {
+      localStorage.setItem(KEY, m);
+    } catch { /* private window */ }
     paint();
     poll();
   }
   // the cal reads' replies by action (the registry's reads): each takes its data
   const onCal = {
-    status: (d) => { st = d; legs.update(st); },
-    job: (d) => { job = d; jobs.update(job); },
+    status: (d) => {
+      st = d;
+      legs.update(st);
+    },
+    job: (d) => {
+      job = d;
+      jobs.update(job);
+    },
     history: (d) => hist.set(d),
     diff: (d) => hist.diff(d),
     wiring: (d) => wiring.show(d),
@@ -107,17 +143,25 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
     stopped: (m) => jobs.stopped(m),
     /** the Calibrate window is on the desk (true) or not (false): reads poll only while it is */
     active(v) {
-      if (v === on) return;
+      if (v === on)
+        return;
       on = v;
       poll();
     },
     /** a reply from the host: cal (a read's data) or calrun (a write's ok; the reads follow it) */
     reply(m) {
       replyStop(m);
-      if (m.type === 'cal' && refusals.has(m.action)) { const s = sinkOf(m.action); refusals.delete(m.action); showOn(s); }
-      if (m.type === 'cal' && String(m.action).startsWith('vision')) vision.update(m.data);
-      else if (m.type === 'cal' && onCal[m.action]) onCal[m.action](m.data);
-      else if (m.type === 'calrun' && on) poll();
+      if (m.type === 'cal' && refusals.has(m.action)) {
+        const s = sinkOf(m.action);
+        refusals.delete(m.action);
+        showOn(s);
+      }
+      if (m.type === 'cal' && String(m.action).startsWith('vision'))
+        vision.update(m.data);
+      else if (m.type === 'cal' && onCal[m.action])
+        onCal[m.action](m.data);
+      else if (m.type === 'calrun' && on)
+        poll();
     },
   };
 }

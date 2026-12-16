@@ -12,9 +12,15 @@ const NAME = /^[A-Za-z0-9_.-]{1,40}$/; // the host's rule (core/paths.py RECORD_
 /** @param {{generators: any[], plan: any, send: Function, gate: any, say: any}} o */
 export function makeEditor({ generators, plan, send, gate, say }) {
   const gens = new Map(generators.map((g) => /** @type {[string, any]} */ ([g.name, g])));
-  const changed = () => { const g = String(pick.get()); plan.edit(g, forms.get(g).values()); };
+  const changed = () => {
+    const g = String(pick.get());
+    plan.edit(g, forms.get(g).values());
+  };
   const forms = new Map(generators.map((g) => /** @type {[string, any]} */ ([g.name, makeForm(g, () => changed())])));
-  const pick = select('generator', generators.map((g) => [g.name, g.name]), generators[0]?.name ?? null, (name) => { show(name); changed(); });
+  const pick = select('generator', generators.map((g) => [g.name, g.name]), generators[0]?.name ?? null, (name) => {
+    show(name);
+    changed();
+  });
   const doc = el('div', { class: 'muted' });
   const host = el('div', { class: 'forms' }, ...[...forms.values()].map((f) => f.root));
   const readout = makeReadout();
@@ -22,12 +28,14 @@ export function makeEditor({ generators, plan, send, gate, say }) {
   const why = () => (!plan.state.shown ? 'compile a routine first (it is saved exactly as it was compiled)' : NAME.test(name.get()) ? null : 'name: letters, digits, _ . - (at most 40)');
   const save = bindLock(button('Save', () => {
     const shown = plan.state.shown;
-    if (!shown) return;
+    if (!shown)
+      return;
     cmd.run(send, 'routines', 'save', { name: name.get(), compiled: shown.data.id }, (r) => say.set(r.message, 'bad'));
   }, { variant: 'primary' }), gate, 'routines.save', () => why());
 
   function show(g) {
-    for (const [n, f] of forms) f.root.hidden = n !== g;
+    for (const [n, f] of forms)
+      f.root.hidden = n !== g;
     put(doc, gens.get(g)?.doc ?? '');
   }
 
@@ -47,7 +55,10 @@ export function makeEditor({ generators, plan, send, gate, say }) {
     /** a saved routine's recipe in the form: its generator and parameters (the routine itself is not changed: this compiles a new one). @param {any} r */
     load(r) {
       const { gen, params } = r.recipe;
-      if (!forms.has(gen)) { say.set(`this host has no generator ${gen}`, 'bad'); return; }
+      if (!forms.has(gen)) {
+        say.set(`this host has no generator ${gen}`, 'bad');
+        return;
+      }
       pick.set(gen);
       show(gen);
       forms.get(gen).set(params);

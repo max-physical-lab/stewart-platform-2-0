@@ -34,20 +34,28 @@ export function makeStartup({ stages = STAGES, now = () => performance.now(), st
   let shown = 0, error = null, moved = now();
   const get = (id) => {
     const s = byId.get(id);
-    if (!s) throw new Error(`startup stage ${id}: one of ${[...byId.keys()]}`);
+    if (!s)
+      throw new Error(`startup stage ${id}: one of ${[...byId.keys()]}`);
     return s;
   };
   const live = (s) => s.state === 'pending' || s.state === 'active';
   function touch(s, detail, at = now()) { // progress on s (begun at `at`, if it was not)
-    if (!live(s)) return false;
-    if (s.state === 'pending') { s.state = 'active'; s.t0 = at; }
-    if (detail !== undefined) s.detail = detail;
+    if (!live(s))
+      return false;
+    if (s.state === 'pending') {
+      s.state = 'active';
+      s.t0 = at;
+    }
+    if (detail !== undefined)
+      s.detail = detail;
     moved = now();
     return true;
   }
   const frac = (x) => Math.max(0, Math.min(1, x));
   return {
-    begin(id, detail = '', at = now()) { touch(get(id), detail, at); }, // at: when it began (the page's code: 0)
+    begin(id, detail = '', at = now()) {
+      touch(get(id), detail, at);
+    }, // at: when it began (the page's code: 0)
     bytes(id, loaded, total, detail = '') {
       const s = get(id);
       if (touch(s, `${mb(loaded)}${total ? ` / ${mb(total)}` : ''} MB${detail ? ` · ${detail}` : ''}`)) {
@@ -56,18 +64,31 @@ export function makeStartup({ stages = STAGES, now = () => performance.now(), st
     },
     steps(id, done, of, name) {
       const s = get(id);
-      if (touch(s, `${name} (${done + 1}/${of})`)) s.frac = Math.max(s.frac, of ? frac(done / of) : 0);
+      if (touch(s, `${name} (${done + 1}/${of})`))
+        s.frac = Math.max(s.frac, of ? frac(done / of) : 0);
     },
-    note(id, detail) { touch(get(id), detail); },
+    note(id, detail) {
+      touch(get(id), detail);
+    },
     reopen(id, detail) {
       const s = get(id);
-      if (s.state === 'done') Object.assign(s, { state: 'active', t1: null }); // its fraction stays: the total never goes back
-      if (live(s)) s.detail = detail;
+      if (s.state === 'done')
+        Object.assign(s, { state: 'active', t1: null }); // its fraction stays: the total never goes back
+      if (live(s))
+        s.detail = detail;
     },
-    wait(id, detail) { const s = get(id); if (live(s)) { if (s.state === 'pending') touch(s); s.detail = detail; } },
+    wait(id, detail) {
+      const s = get(id);
+      if (live(s)) {
+      if (s.state === 'pending')
+      touch(s);
+      s.detail = detail;
+    }
+    },
     end(id, detail) {
       const s = get(id);
-      if (!live(s)) return;
+      if (!live(s))
+        return;
       touch(s, detail);
       Object.assign(s, { state: 'done', frac: 1, t1: now() });
     },

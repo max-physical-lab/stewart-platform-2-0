@@ -5,6 +5,9 @@ import { sendBuilt } from './gmodel.js';
 
 export function makeHand(ctx) {
   let refusals = 0;
-  const hand = (make) => sendBuilt(make, ctx.send, (msg) => { refusals++; ctx.failed(msg); });
+  const hand = (make) => sendBuilt(make, ctx.send, (msg) => {
+    refusals++;
+    ctx.failed(msg);
+  });
   return { hand, refused: () => refusals };
 }

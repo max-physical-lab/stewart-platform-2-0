@@ -8,14 +8,20 @@ export const arrowLength = (x, top) => 20 + 120 * Math.sqrt(Math.min(1, Math.abs
 
 // A response's words (host/world/response.py metrics).
 export function verdict(m) {
-  if (!m) return '';
+  if (!m)
+    return '';
   const bits = [`peak ${num(m.peakMm, 3)} mm ${num(m.peakDeg, 3)}°`];
-  if (m.settle != null) bits.push(`settled ${num(m.settle, 2)} s`);
+  if (m.settle != null)
+    bits.push(`settled ${num(m.settle, 2)} s`);
   bits.push(`torque ${Math.round(100 * (m.load ?? 0))} %${m.saturated ? ' (saturated)' : ''}`);
-  if (m.ball !== 'none') bits.push(m.ball === 'fell' ? 'ball fell' : `ball ≤ ${num(m.ballMaxMm)} mm`);
-  if (m.fault) bits.push(`trip: ${m.fault}`);
-  if (m.inSpace === false) bits.push('left the space');
-  else if (m.done && m.survived === null) bits.push('space unknown');
+  if (m.ball !== 'none')
+    bits.push(m.ball === 'fell' ? 'ball fell' : `ball ≤ ${num(m.ballMaxMm)} mm`);
+  if (m.fault)
+    bits.push(`trip: ${m.fault}`);
+  if (m.inSpace === false)
+    bits.push('left the space');
+  else if (m.done && m.survived === null)
+    bits.push('space unknown');
   return bits.join(' · ');
 }
 

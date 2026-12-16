@@ -12,7 +12,8 @@ const MAX = 2048; // arc points (the host sends ≤ 1200: 12 s at 10 ms)
 // The line's points (flat, world mm) of a throw's arc [[t, x, y, z] …], at most MAX.
 export function arcPoints(arc) {
   const n = Math.min(arc.length, MAX), out = new Float32Array(3 * n);
-  for (let i = 0; i < n; i++) out.set(arc[i].slice(1, 4), 3 * i);
+  for (let i = 0; i < n; i++)
+    out.set(arc[i].slice(1, 4), 3 * i);
   return out;
 }
 
@@ -32,15 +33,20 @@ export function makeAim(app) {
   const solid = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.55 });
   const path = new THREE.Line(geo, dashed);
   path.frustumCulled = false;
-  for (const o of [ball, ring, path]) o.renderOrder = 3;
+  for (const o of [ball, ring, path])
+    o.renderOrder = 3;
   root.add(ball, ring, path);
   v.scene.add(root);
   const paint = () => {
     const c = token('--amber');
-    for (const m of [mat, ringMat, dashed, solid]) m.color.set(c);
+    for (const m of [mat, ringMat, dashed, solid])
+      m.color.set(c);
   };
   paint();
-  v.stage.watchTheme(() => { paint(); v.render(); });
+  v.stage.watchTheme(() => {
+    paint();
+    v.render();
+  });
 
   return {
     // t: a throw (host/emu/emuworld.py throw: p, arc, landing), r: the ball's radius mm; thrown: let go (solid), else a preview
@@ -53,7 +59,8 @@ export function makeAim(app) {
       pos.needsUpdate = true;
       geo.setDrawRange(0, pts.length / 3);
       path.material = thrown ? solid : dashed;
-      if (!thrown) path.computeLineDistances();
+      if (!thrown)
+        path.computeLineDistances();
       ring.visible = !!t.landing;
       if (t.landing) {
         ring.position.set(t.landing.p[0], t.landing.p[1], t.landing.p[2] - r + 0.4); // the ball's bottom there
@@ -62,6 +69,11 @@ export function makeAim(app) {
       root.visible = true;
       v.render();
     },
-    hide() { if (root.visible) { root.visible = false; v.render(); } },
+    hide() {
+      if (root.visible) {
+      root.visible = false;
+      v.render();
+    }
+    },
   };
 }

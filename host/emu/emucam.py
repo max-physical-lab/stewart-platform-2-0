@@ -41,7 +41,11 @@ class EmuCam:
     ):
         """fd: the pipe's read end; cam: hw.camera.Camera (the host's model of the camera); theta(): G474 − host s;
         now(): the host's clock; truth: rows carry the ball's true x, y (the emulator ran with --camera-truth)."""
-        self.fd, self.cam, self.theta, self.now, self.truth = fd, cam, theta, now, truth
+        self.fd = fd
+        self.cam = cam
+        self.theta = theta
+        self.now = now
+        self.truth = truth
         self.row = TRUTH if truth else ROW
         self.queue: deque[Frame] = deque(maxlen=QUEUE)
         self.lock = threading.Lock()

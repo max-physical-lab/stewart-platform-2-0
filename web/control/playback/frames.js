@@ -10,8 +10,10 @@ export const SPEEDS = policy.playback.speeds;
 export async function loadFrames(origin, name) {
   const res = await fetch(`${origin}/api/runs/${encodeURIComponent(name)}/frames`);
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.message ?? `the host answered ${res.status}`);
-  if (body?.schema !== SCHEMA || !Array.isArray(body.frames) || !body.frames.length) throw new Error(`${name}: not a recording's frames (${SCHEMA})`);
+  if (!res.ok)
+    throw new Error(body?.message ?? `the host answered ${res.status}`);
+  if (body?.schema !== SCHEMA || !Array.isArray(body.frames) || !body.frames.length)
+    throw new Error(`${name}: not a recording's frames (${SCHEMA})`);
   return body;
 }
 
@@ -22,10 +24,12 @@ export const runOf = (doc) => ({ t: doc.frames.map((f) => f.t), q: doc.frames.ma
 export function history(doc, i, span, max = policy.playback.backfill) {
   const t = doc.frames[i].t;
   let lo = i;
-  while (lo > 0 && t - doc.frames[lo - 1].t <= span) lo -= 1;
+  while (lo > 0 && t - doc.frames[lo - 1].t <= span)
+    lo -= 1;
   const stride = Math.max(1, Math.ceil((i - lo) / max));
   const out = [];
-  for (let k = lo; k < i; k += stride) out.push(doc.frames[k]);
+  for (let k = lo; k < i; k += stride)
+    out.push(doc.frames[k]);
   return out;
 }
 

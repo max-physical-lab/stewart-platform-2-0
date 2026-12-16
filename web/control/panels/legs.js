@@ -17,8 +17,10 @@ const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 const limitsProblem = (lim) => {
   if (!Array.isArray(lim.thetaDeg) || !finite(lim.thetaDeg[0]) || !finite(lim.thetaDeg[1]) || lim.thetaDeg[0] >= lim.thetaDeg[1])
     return `thetaDeg ${JSON.stringify(lim.thetaDeg)} is not a low..high range`;
-  if (lim.peakMaxDegS == null) return 'peakMaxDegS missing';
-  if (!finite(lim.peakMaxDegS) || lim.peakMaxDegS <= PEAK_MIN) return `peakMaxDegS ${lim.peakMaxDegS} is not above ${PEAK_MIN}`;
+  if (lim.peakMaxDegS == null)
+    return 'peakMaxDegS missing';
+  if (!finite(lim.peakMaxDegS) || lim.peakMaxDegS <= PEAK_MIN)
+    return `peakMaxDegS ${lim.peakMaxDegS} is not above ${PEAK_MIN}`;
   return null;
 };
 
@@ -40,7 +42,9 @@ export function legsPanel(desk, send, gate = openGate()) {
   const run = el('p', { class: 'legs-run' }, 'no run');
 
   // a command of this bench: the bench's own checks throw (say why); the page's (the row, the bounds) refuse onto this line (cmd.run)
-  const refuse = (r) => { say.set(r.message, 'bad'); };
+  const refuse = (r) => {
+    say.set(r.message, 'bad');
+  };
   function attempt(spec) {
     let sent;
     try {
@@ -50,7 +54,8 @@ export function legsPanel(desk, send, gate = openGate()) {
       say.set(String(e.message ?? e), 'bad');
       return;
     }
-    if (sent) say.clear();
+    if (sent)
+      say.clear();
   }
 
   const controls = el('div', { class: 'legs-controls' },
@@ -67,32 +72,45 @@ export function legsPanel(desk, send, gate = openGate()) {
   return {
     card,
     /** the host refused a pause or resume of this bench (owned: the registry routes script.pause / script.resume here): its line says it */
-    refused: (text) => { say.set(text, 'bad'); },
+    refused: (text) => {
+      say.set(text, 'bad');
+    },
     /** hello.moveLimits (host/session/hostframe.py): the inputs' bounds, and what the move is checked against */
     hello(m) {
       const next = m.moveLimits ?? null;
       // no limits in this hello: lim goes null (move answers 'not in hello yet') while the boxes keep the bounds they had
-      if (!next) { lim = null; return; }
+      if (!next) {
+        lim = null;
+        return;
+      }
       // checked before the boxes take them: a bad limit is not used (the bounds and lim stay), and the status line says why
       const why = limitsProblem(next);
-      if (why) { limitMsg = `the rig’s move limits are not used: ${why}`; say.set(limitMsg, 'warn'); return; }
+      if (why) {
+        limitMsg = `the rig’s move limits are not used: ${why}`;
+        say.set(limitMsg, 'warn');
+        return;
+      }
       lim = next;
-      if (limitMsg !== null && say.text() === limitMsg) say.clear(); // only the limit's own words are cleared: a later line stays
+      if (limitMsg !== null && say.text() === limitMsg)
+        say.clear(); // only the limit's own words are cleared: a later line stays
       limitMsg = null;
       to.bounds(lim.thetaDeg[0], lim.thetaDeg[1]);
       peak.bounds(undefined, lim.peakMaxDegS);
     },
     /** the frame's legs block: { state, theta, note, run, … } (host/cranklevel/rigengine.py snapshot) */
     frame(legs) {
-      if (has !== (legs !== undefined)) card.show(has = legs !== undefined);
-      if (legs === undefined) return;
+      if (has !== (legs !== undefined))
+        card.show(has = legs !== undefined);
+      if (legs === undefined)
+        return;
       legRows(legs.theta ?? [], legs.cmd ?? []).forEach((r) => {
         grid.set(r.leg, 'th', show(r.theta, 1));
         grid.set(r.leg, 'cmd', show(r.cmd, 1));
         grid.set(r.leg, 'err', num(r.err, 2)); // an error that rounds to zero is 0.00, not -0.00
       });
       stateWord(run, runText(legs.run));
-      if (legs.note) say.set(legs.note);
+      if (legs.note)
+        say.set(legs.note);
     },
   };
 }

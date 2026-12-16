@@ -15,10 +15,14 @@ export function makeShelf({ send, gate, load, say }) {
 
   const row = (r) => el('li', { class: 'rrow', ...(r.name === held.name ? { 'aria-current': 'true' } : {}) },
     button(el('span', { class: 'rlabel' }, el('strong', {}, r.name), el('span', { class: 'muted' }, routineSub(r))),
-    () => { held.name = r.name; draw(); }, { variant: 'quiet', attrs: { class: 'rpick' } }));
+    () => {
+      held.name = r.name;
+      draw();
+    }, { variant: 'quiet', attrs: { class: 'rpick' } }));
 
   function draw() {
-    for (const b of list.querySelectorAll('button')) unbindLock(b);
+    for (const b of list.querySelectorAll('button'))
+      unbindLock(b);
     list.replaceChildren(...(held.routines.length ? held.routines.map(row) : [el('li', { class: 'muted' }, 'nothing saved yet: compile one and save it')]));
     detail.show(chosen());
   }
@@ -30,6 +34,9 @@ export function makeShelf({ send, gate, load, say }) {
       held.routines = m.routines ?? [];
       draw();
     },
-    choose(name) { held.name = name; draw(); },
+    choose(name) {
+      held.name = name;
+      draw();
+    },
   };
 }

@@ -210,15 +210,16 @@ class LinkCore:
         """A new pipe: the connection's state starts empty; the handshake runs on it next."""
         with self.lock:
             self.bad_done += self.dec.bad
-            self.tp, self.dec, self.conn_status, self.rx_seq, self.waiting, self.replies = (
-                tp,
-                wire.Decoder(),
-                0,
-                None,
-                set(),
-                {},
-            )
-            self.up, self.deaf, self.trouble, self.cfg_note = False, False, None, ""
+            self.tp = tp
+            self.dec = wire.Decoder()
+            self.conn_status = 0
+            self.rx_seq = None
+            self.waiting = set()
+            self.replies = {}
+            self.up = False
+            self.deaf = False
+            self.trouble = None
+            self.cfg_note = ""
             self.enable_seq = None
             self.rtt.reset()  # X47b: a new connection re-aligns the TARGET count and drops the old seqs (host/link/rtt.py)
             self._bad_crc = None
@@ -295,7 +296,10 @@ class LinkCore:
         with self.cond:
             if self.msg is None or self.msg.cfg != calib.config().crc:
                 return False
-            self.calib, self.expect, self.expect_was, self.cfg_note = calib, calib.config().crc, None, ""
+            self.calib = calib
+            self.expect = calib.config().crc
+            self.expect_was = None
+            self.cfg_note = ""
         return True
 
     def _expect_calib(self, calib: Calib, cfg_sent: float) -> None:

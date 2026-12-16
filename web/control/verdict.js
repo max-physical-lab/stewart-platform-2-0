@@ -15,22 +15,32 @@ const noAnswer = (e) => ({ noAnswer: true,
 // place(body, signal) -> Promise(the host's {ok, joints, failed, why}), rejects when it cannot answer.
 export async function question(place, pose, from, signal) {
   let first;
-  try { first = await place(from ? { pose, from } : { pose }, signal); } catch (e) { return noAnswer(e); }
-  if (first?.ok) return { ok: true, joints: first.joints };
+  try {
+    first = await place(from ? { pose, from } : { pose }, signal);
+  } catch (e) {
+    return noAnswer(e);
+  }
+  if (first?.ok)
+    return { ok: true, joints: first.joints };
   const refused = { refused: true, failed: first?.failed ?? [], why: first?.why ?? null };
-  if (!from) return refused;
+  if (!from)
+    return refused;
   try {
     const again = await place({ pose }, signal);
     return again?.ok ? { ok: true, joints: again.joints } : refused;
-  } catch { return refused; }
+  } catch {
+    return refused;
+  }
 }
 
 // The note a verdict of the latest input leaves ('' none); held: the target is not that input. A refusal is the one
 // out-of-reach format (status.js outOfReach), as the motion space's own refusal is.
 export function noteOf(v, held = true) {
   const tail = held ? ' · the target stays at the last reachable pose' : '';
-  if (v?.refused) return `${outOfReach(v.why ?? `leg ${v.failed.join(', ')}`)}${tail}`;
-  if (v?.noAnswer) return `the host did not answer: ${v.error}${held ? tail : ' · its legs are not drawn'}`;
+  if (v?.refused)
+    return `${outOfReach(v.why ?? `leg ${v.failed.join(', ')}`)}${tail}`;
+  if (v?.noAnswer)
+    return `the host did not answer: ${v.error}${held ? tail : ' · its legs are not drawn'}`;
   return '';
 }
 

@@ -16,7 +16,10 @@ class Settle:
     """A Stop's settle of a trim ramp (#254): staged under the engine's lock by `settle_trim`, written by `save` after the caller released it."""
 
     def __init__(self, eng: Engine, base: calmodel.Calib, applied: np.ndarray, write: bool) -> None:
-        self.eng, self.base, self.applied, self.write = eng, base, applied, write
+        self.eng = eng
+        self.base = base
+        self.applied = applied
+        self.write = write
 
     def save(self) -> None:
         """Outside eng.lock (#254, #267): the event-log line of the settle, the store write of the applied zero, then the publish under the lock

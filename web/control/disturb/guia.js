@@ -17,12 +17,20 @@ const face = (svgMarkup, name, ...more) => el('span', { class: 'g-face' }, svgMa
 // ctx: {win, router (pointer.js), state() -> the view's {action}, set(patch) (the view's)}
 export function mountDock(ctx) {
   const root = el('div', { class: 'gui gui-a-dock' });
-  const note = reasonLine(); note.root.classList.add('g-note');
+  const note = reasonLine();
+  note.root.classList.add('g-note');
   root.append(note.root);
   // the actions: one seg of tiles (the page's class tiles, the .g-ic look). A press asks the model (ctx.set); the seg shows what the model holds
-  const badges = new Map(), badge = (a) => { const b = el('span', { class: 'g-badge' }); badges.set(a, b); return b; };
+  const badges = new Map(), badge = (a) => {
+    const b = el('span', { class: 'g-badge' });
+    badges.set(a, b);
+    return b;
+  };
   const grid = seg({ label: 'Action', attrs: { class: 'tiles' }, value: ctx.state().action, size: 'sm',
-    onChange: (a) => { ctx.set({ action: a }); grid.set(ctx.state().action); },
+    onChange: (a) => {
+      ctx.set({ action: a });
+      grid.set(ctx.state().action);
+    },
     options: ACTIONS.map(([a, name]) => ({ id: a, title: TIP[a], attrs: { class: 'g-ic', 'aria-label': `${name}: ${TIP[a]}` },
       label: face(svgFrom(icon(a, 26)), name, badge(a)) })) });
   tag(grid.root, 'sim.stream', 'disturb.stream'); // a press-and-drag streams the load (gesture.js)
@@ -50,14 +58,21 @@ export function mountDock(ctx) {
     note.set(why);
     note.root.hidden = !off;
   }
-  ctx.router.onTool((t) => { toolNow = t; gate(); });
+  ctx.router.onTool((t) => {
+    toolNow = t;
+    gate();
+  });
 
   return {
-    paused(on) { paused = on; gate(); },
+    paused(on) {
+      paused = on;
+      gate();
+    },
     // the view's action and the live gesture state (gesture.js `ui`)
     sync(s, st) {
       grid.set(st.action);
-      for (const [a] of ACTIONS) put(badges.get(a), a === st.action && s?.phase === 'charge' ? `${s.J} ${s.unit}` : '');
+      for (const [a] of ACTIONS)
+        put(badges.get(a), a === st.action && s?.phase === 'charge' ? `${s.J} ${s.unit}` : '');
     },
   };
 }

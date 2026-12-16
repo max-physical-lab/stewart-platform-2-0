@@ -41,16 +41,29 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   // the cue area: every unanswered Stop (stopcue.js: E-stop, Script Stop, …) is said here, in this card, whatever mode the page is in;
   // its own assertive node (role=alert), not the polite status line; held (sticky) until its answer
   const stopCue = notice({ level: 'assertive', className: 'note warn' });
-  const showCues = (texts) => { if (texts.length) stopCue.show(texts.join(' · '), { sticky: true }); else stopCue.clear(); };
+  const showCues = (texts) => {
+    if (texts.length)
+    stopCue.show(texts.join(' · '), { sticky: true }); else
+    stopCue.clear();
+  };
   stopCues.on(showCues);
   showCues(stopCues.list());
   // a refusal of an action (the link down: cmd.run's NOT_CONNECTED included) is the status line's alert (role=alert)
-  const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message, 'bad')); };
+  const act = (action, extra = {}) => {
+    status.set('');
+    cmd.run(send, 'power', action, extra, (r) => status.set(r.message, 'bad'));
+  };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
-  const release = tag(button('Release', () => { if (!inflight.asking('power.release')) twice('release', () => act('release')); }, // a press while it asks is no press (no arming)
+  const release = tag(button('Release', () => {
+    if (!inflight.asking('power.release'))
+    twice('release', () => act('release'));
+  }, // a press while it asks is no press (no arming)
     { title: 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)' }), 'power.release', 'power.release');
-  const park = bindLock(tag(button('Park', () => { status.set(''); cmd.run(send, 'park', null, {}, (r) => status.set(r.message, 'bad')); },
+  const park = bindLock(tag(button('Park', () => {
+    status.set('');
+    cmd.run(send, 'park', null, {}, (r) => status.set(r.message, 'bad'));
+  },
     { title: 'move to the park pose, then disable the drives' }), 'park', 'power.park'), gate, 'park'); // a move: the gate's reasons (power on, lease, pause; absent: hidden)
   const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
     'power.stop', 'power.stop'); // never disabled (DV8, see the header)
@@ -64,13 +77,23 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false, switches = false;
   const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
-    if (arm.press(what)) { go(); paint(); return; }
+    if (arm.press(what)) {
+      go();
+      paint();
+      return;
+    }
     paint();
     later(paint, policy.notice.arm);
   };
   const live = (what) => arm.live(what);
   // the node says busyText while its command asks (inflight), else its label
-  const busyOr = (node, key, busyText, label, name) => { if (inflight.asking(key)) busyAnnounce(node, busyText, name); else { busyAnnounce(node, null, name, endWord(key)); node.textContent = label; } };
+  const busyOr = (node, key, busyText, label, name) => {
+    if (inflight.asking(key))
+    busyAnnounce(node, busyText, name); else {
+    busyAnnounce(node, null, name, endWord(key));
+    node.textContent = label;
+  }
+  };
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
   // the host's words for a whole turn in doubt (host.power.held: which legs, how far; its code's own words when a frame carries none), else null
@@ -81,7 +104,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
     stateWord(word, v.text);
     word.className = `pword ${v.tone}`;
-    word.title = say.title = v.say; stateWord(say, v.say);
+    word.title = say.title = v.say;
+    stateWord(say, v.say);
     const drives = p?.drives ?? [];
     cells.replaceChildren(...drives.map((d, i) => el('span', { class: `legcell ${d}`, title: d }, `L${i}`)));
     dots.replaceChildren(...drives.map((d, i) => el('i', { class: d, title: `L${i} ${d}` })));
@@ -110,7 +134,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
 
   // the host's answer (or its refusal, or the lapse) ends a press's busy: the store says so, and the card repaints
   inflight.on((key, c) => {
-    if (key.startsWith('power.') || key === 'park') paint(); // (the unanswered Stop cues are the stop store's: stopcue.js, said in the cue area below)
+    if (key.startsWith('power.') || key === 'park')
+      paint(); // (the unanswered Stop cues are the stop store's: stopcue.js, said in the cue area below)
   });
 
   return {
@@ -118,19 +143,35 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     // why: what holds Enable, Clear and Reboot (no link, paused, another page drives); held: what holds Release (it is
     // taken paused: no link, another page drives). E-stop is never disabled (DV8).
     gate(w_, held_ = null) {
-      why = w_ ?? null; held = held_;
+      why = w_ ?? null;
+      held = held_;
       lockLine.set(why); // its own line: a refusal in status is not overwritten
       paint();
     },
-    hello(m) { wordsOf = m.powerWords ?? {}; legs = !!has(m, 'power', 'reboot'); switches = !!has(m, 'power', 'motor'); paint(); },
+    hello(m) {
+      wordsOf = m.powerWords ?? {};
+      legs = !!has(m, 'power', 'reboot');
+      switches = !!has(m, 'power', 'motor');
+      paint();
+    },
     // the host went away or a new session said hello: the state shown is the last session's, so it goes until a frame says it (#245)
-    forget() { last = ''; p0 = null; can = null; status.set(''); showState(null); paint(); },
+    forget() {
+      last = '';
+      p0 = null;
+      can = null;
+      status.set('');
+      showState(null);
+      paint();
+    },
     // host.power {state, drives, fault, held} | undefined (a host without power); can: frame.power_can
     frame(p, can_) {
       can = can_ ?? null;
       const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${p.motor}|${JSON.stringify(can)}` : '';
       p0 = p ?? null;
-      if (key === last) { paint(); return; }
+      if (key === last) {
+        paint();
+        return;
+      }
       last = key;
       status.set(''); // the state moved on: a refusal said why the state would not take the command is no longer the news
       showState(p0);

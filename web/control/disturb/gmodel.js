@@ -32,8 +32,16 @@ export const impulseOf = (ms, cap) => Number(sig(cap * Math.max(0.01, charge(ms)
 // nothing is sent: a pointer handler never throws out of a press. A send that answers false (the link is down) is refused too. True when sent.
 export function sendBuilt(make, send, refused) {
   let msg;
-  try { msg = make(); } catch (e) { refused(String(e?.message ?? e)); return false; }
-  if (send(msg) === false) { refused(cmd.NOT_CONNECTED); return false; }
+  try {
+    msg = make();
+  } catch (e) {
+    refused(String(e?.message ?? e));
+    return false;
+  }
+  if (send(msg) === false) {
+    refused(cmd.NOT_CONNECTED);
+    return false;
+  }
   return true;
 }
 
@@ -47,7 +55,8 @@ export const escapeStep = ({ pressing, tool }) => (!pressing && tool === 'distur
 // the word of a level's direction: its dominant axis and sign ('+x', '-z'); none is '·'
 export function axisWord(v) {
   const a = v.map((c) => Math.abs(c ?? 0)), m = Math.max(...a);
-  if (!(m > 1e-9)) return '·';
+  if (!(m > 1e-9))
+    return '·';
   const i = a.indexOf(m);
   return (v[i] < 0 ? '-' : '+') + 'xyz'[i];
 }

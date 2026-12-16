@@ -20,13 +20,15 @@ const pct = (x, min, max) => (100 * (Math.min(max, Math.max(min, x)) - min)) / (
 // track): 'out' past a wall, 'soft' within `soft` of one, 'in' between.
 // band null: one 'in' segment (nothing known to forbid).
 export function segments(band, min, max, soft) {
-  if (!band) return [{ a: 0, b: 100, kind: 'in' }];
+  if (!band)
+    return [{ a: 0, b: 100, kind: 'in' }];
   const cut = [min, band.lo, Math.min(band.hi, band.lo + soft), Math.max(band.lo, band.hi - soft), band.hi, max];
   const kinds = ['out', 'soft', 'in', 'soft', 'out'];
   const out = [];
   for (let k = 0; k < kinds.length; k++) {
     const a = pct(cut[k], min, max), b = pct(Math.max(cut[k], cut[k + 1]), min, max);
-    if (b - a > 1e-9) out.push({ a, b, kind: kinds[k] });
+    if (b - a > 1e-9)
+      out.push({ a, b, kind: kinds[k] });
   }
   return out;
 }

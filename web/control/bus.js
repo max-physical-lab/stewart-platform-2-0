@@ -26,28 +26,45 @@ export function makeBus() {
     /** a window's steps: `hello: [stage, fn(hello)]`, `frame: [stage, fn(frame)]` (either may be absent); `view`: the frame step only draws state (see above) */
     add(name, /** @type {{ hello?: [number, Function], frame?: [number, Function], view?: boolean }} */ spec = {}) {
       const { hello, frame, view } = spec;
-      if (hello) insert(hellos, hello[0], hello[1]);
-      if (frame) insert(frames, frame[0], frame[1], view === true);
+      if (hello)
+        insert(hellos, hello[0], hello[1]);
+      if (frame)
+        insert(frames, frame[0], frame[1], view === true);
       return name;
     },
-    hello(m) { for (const s of hellos) s.fn(m); },
+    hello(m) {
+      for (const s of hellos)
+      s.fn(m);
+    },
     /** a live frame: every step, but the view steps while a recording plays (they are `show`n its frames) */
-    frame(f) { for (const s of frames) if (!(playing && s.view)) s.fn(f); },
+    frame(f) {
+      for (const s of frames)
+      if (!(playing && s.view))
+      s.fn(f);
+    },
     /** a recording's frame: the view steps only */
-    show(f) { for (const s of frames) if (s.view) s.fn(f); },
+    show(f) {
+      for (const s of frames)
+      if (s.view)
+      s.fn(f);
+    },
     /** a recording plays (true) or not: whose frames the view steps take */
-    play(on) { playing = on === true; },
+    play(on) {
+      playing = on === true;
+    },
     playing: () => playing,
   };
 }
 
 const stageOf = (table, key, name) => {
-  if (!Object.hasOwn(table, key)) throw new Error(`bus: ${name} is at no stage ${key}`);
+  if (!Object.hasOwn(table, key))
+    throw new Error(`bus: ${name} is at no stage ${key}`);
   return table[key];
 };
 const fnOf = (steps, name, side) => {
   const f = steps[name]?.[side];
-  if (typeof f !== 'function') throw new Error(`bus: ${name} has no ${side} step`);
+  if (typeof f !== 'function')
+    throw new Error(`bus: ${name} has no ${side} step`);
   return f;
 };
 
@@ -59,21 +76,29 @@ export function busFrom(units, steps) {
   const bus = makeBus(), used = new Set();
   /** @param {any} u @param {'hello' | 'frame'} side @param {Record<string, number>} table @returns {[number, Function]} */
   const take = (u, side, table) => {
-    if (used.has(`${u.name}.${side}`)) throw new Error(`bus: ${u.name}.${side} is declared twice`);
+    if (used.has(`${u.name}.${side}`))
+      throw new Error(`bus: ${u.name}.${side} is declared twice`);
     used.add(`${u.name}.${side}`);
     return [stageOf(table, u[side], u.name), fnOf(steps, u.name, side)];
   };
   for (const u of units) {
     const spec = /** @type {{ hello?: [number, Function], frame?: [number, Function], view?: boolean }} */ ({});
-    if (u.hello !== undefined) spec.hello = take(u, 'hello', HELLO);
-    if (u.frame !== undefined) spec.frame = take(u, 'frame', FRAME);
-    if (u.view === true) spec.view = true;
-    if (!spec.hello && !spec.frame) throw new Error(`bus: ${u.name} declares no stage`);
+    if (u.hello !== undefined)
+      spec.hello = take(u, 'hello', HELLO);
+    if (u.frame !== undefined)
+      spec.frame = take(u, 'frame', FRAME);
+    if (u.view === true)
+      spec.view = true;
+    if (!spec.hello && !spec.frame)
+      throw new Error(`bus: ${u.name} declares no stage`);
     bus.add(u.name, spec);
   }
   for (const name of Object.keys(steps)) {
-    if (!Object.keys(steps[name]).length) throw new Error(`bus: steps.${name} is empty (no hello or frame step)`);
-    for (const side of Object.keys(steps[name])) if (!used.has(`${name}.${side}`)) throw new Error(`bus: ${name}.${side} is not declared`);
+    if (!Object.keys(steps[name]).length)
+      throw new Error(`bus: steps.${name} is empty (no hello or frame step)`);
+    for (const side of Object.keys(steps[name]))
+      if (!used.has(`${name}.${side}`))
+      throw new Error(`bus: ${name}.${side} is not declared`);
   }
   return bus;
 }

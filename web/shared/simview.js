@@ -20,15 +20,18 @@ export function attachSim(viewer, kin, status) {
   async function run(name, { playback = 0.25, loop = false } = {}) {
     stop();
     const my = gen;
-    if (status) status.textContent = `sim ${name}: running on the host…`;
+    if (status)
+      status.textContent = `sim ${name}: running on the host…`;
     let res;
     try {
       res = await ask('simulate', { scenario: name });
     } catch (e) {
-      if (status && my === gen) status.textContent = `sim ${name}: ${e.message}`;
+      if (status && my === gen)
+        status.textContent = `sim ${name}: ${e.message}`;
       throw e;
     }
-    if (my === gen) await play(res, { playback, loop });
+    if (my === gen)
+      await play(res, { playback, loop });
     return res;
   }
 
@@ -42,7 +45,11 @@ export function attachSim(viewer, kin, status) {
   function play(res, { playback = 0.25, loop = false } = {}) {
     stop();
     const F = res.frames, T = F[F.length - 1].t - F[0].t;
-    if (!(T > 0)) { show(F[0], res); viewer.flush(); return Promise.resolve(); } // one frame
+    if (!(T > 0)) {
+      show(F[0], res);
+      viewer.flush();
+      return Promise.resolve();
+    } // one frame
     const at = (t) => F[Math.min(F.length - 1, Math.round(t * res.fps))];
     return new Promise((done) => {
       pending = done;
@@ -50,8 +57,15 @@ export function attachSim(viewer, kin, status) {
       const frame = () => {
         let t = ((performance.now() - start) / 1000) * playback;
         if (t > T) {
-          if (pending === done) { pending = null; done(); }
-          if (!loop) { show(F[F.length - 1], res); viewer.flush(); return; }
+          if (pending === done) {
+            pending = null;
+            done();
+          }
+          if (!loop) {
+            show(F[F.length - 1], res);
+            viewer.flush();
+            return;
+          }
           t %= T;
         }
         const f = at(t);
@@ -65,7 +79,8 @@ export function attachSim(viewer, kin, status) {
 
   function show(f, res) {
     kin.place(f.pose, f.joints); // the machine's own joints there: no IK in the page
-    if (!status) return;
+    if (!status)
+      return;
     const err = f.pose.map((x, k) => x - f.setpoint[k]);
     status.textContent = `sim ${res.name}  t ${f.t.toFixed(3)} s   (run on the host in ${res.ms} ms)\n`
       + `pose  ${fmt(f.pose)}\nerror ${fmt(err, 3)}   (to the host's setpoint)\n`

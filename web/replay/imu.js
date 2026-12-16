@@ -13,7 +13,10 @@ const L = 30, R = 6, T = 14, B = 16, GAP = 16; // px: as plot.js (left gutter, r
 // the largest magnitude of rows (n×3), at least `floor`: no spread operator (a run of 26,000 rows is 78,000 arguments)
 function peak(rows, floor) {
   let m = floor;
-  for (const r of rows) for (const x of r) if (Math.abs(x) > m) m = Math.abs(x);
+  for (const r of rows)
+    for (const x of r)
+    if (Math.abs(x) > m)
+    m = Math.abs(x);
   return m;
 }
 
@@ -23,14 +26,17 @@ function bins(ts, rows, T1, a) {
   const sum = new Float64Array(BINS), n = new Uint32Array(BINS);
   ts.forEach((t, i) => {
     const v = rows[i]?.[a];
-    if (!Number.isFinite(v)) return;
+    if (!Number.isFinite(v))
+      return;
     const b = Math.min(BINS - 1, Math.max(0, Math.floor((t / T1) * BINS)));
     lo[b] = n[b] ? Math.min(lo[b], v) : v;
     hi[b] = n[b] ? Math.max(hi[b], v) : v;
     sum[b] += v;
     n[b] += 1;
   });
-  for (let b = 0; b < BINS; b++) if (n[b]) mean[b] = sum[b] / n[b];
+  for (let b = 0; b < BINS; b++)
+    if (n[b])
+    mean[b] = sum[b] / n[b];
   return { lo, hi, mean, n };
 }
 
@@ -39,9 +45,11 @@ function bins(ts, rows, T1, a) {
 export function imuModel(run) {
   const s = run?.meta?.streams?.imu;
   const t = run?.t;
-  if (!s?.t?.length || !t?.length) return null;
+  if (!s?.t?.length || !t?.length)
+    return null;
   const T1 = t[t.length - 1];
-  if (!(T1 > 0)) return null;
+  if (!(T1 > 0))
+    return null;
   const gyro = s.w.map((r) => r.map((x) => x * DEG));
   const specs = [{ key: 'accel', name: 'specific force', unit: 'g', rows: s.f, floor: 1 }, { key: 'gyro', name: 'body rate', unit: '°/s', rows: gyro, floor: 10 }];
   return {
@@ -61,7 +69,10 @@ function paintFrame(g, tok, st, w, y0, hh) {
   g.fillStyle = tok('--panel-muted');
   g.textAlign = 'left';
   g.fillText(`${st.name}, ${st.unit}`, L, y0 - 3);
-  AXES.forEach((token, a) => { g.fillStyle = tok(token); g.fillText('xyz'[a], w - R - 36 + a * 12, y0 - 3); });
+  AXES.forEach((token, a) => {
+    g.fillStyle = tok(token);
+    g.fillText('xyz'[a], w - R - 36 + a * 12, y0 - 3);
+  });
   g.fillStyle = tok('--panel-muted');
   g.textAlign = 'right';
   g.textBaseline = 'middle';
@@ -69,7 +80,10 @@ function paintFrame(g, tok, st, w, y0, hh) {
   g.fillText('0', L - 6, y(0));
   g.fillText(`−${st.top}`, L - 6, y(-st.top));
   g.strokeStyle = tok('--panel-grid');
-  g.beginPath(); g.moveTo(L, y(0)); g.lineTo(w - R, y(0)); g.stroke();
+  g.beginPath();
+  g.moveTo(L, y(0));
+  g.lineTo(w - R, y(0));
+  g.stroke();
   g.strokeStyle = tok('--panel-line');
   g.strokeRect(L, y0, w - L - R, hh);
 }
@@ -80,15 +94,24 @@ function paintBins(g, color, bn, xb, y) {
   g.lineWidth = 1;
   g.globalAlpha = 0.3;
   g.beginPath();
-  for (let b = 0; b < BINS; b++) if (bn.n[b]) { g.moveTo(xb(b), y(bn.lo[b])); g.lineTo(xb(b), y(bn.hi[b])); }
+  for (let b = 0; b < BINS; b++)
+    if (bn.n[b]) {
+    g.moveTo(xb(b), y(bn.lo[b]));
+    g.lineTo(xb(b), y(bn.hi[b]));
+  }
   g.stroke();
   g.globalAlpha = 1;
   g.lineWidth = 1.3;
   g.beginPath();
   let pen = false;
   for (let b = 0; b < BINS; b++) {
-    if (!bn.n[b]) { pen = false; continue; }
-    if (pen) g.lineTo(xb(b), y(bn.mean[b])); else g.moveTo(xb(b), y(bn.mean[b]));
+    if (!bn.n[b]) {
+      pen = false;
+      continue;
+    }
+    if (pen)
+      g.lineTo(xb(b), y(bn.mean[b])); else
+      g.moveTo(xb(b), y(bn.mean[b]));
     pen = true;
   }
   g.stroke();
@@ -102,8 +125,13 @@ export function imuPlot({ height = 180, onSeek = (..._a) => {} } = {}) {
   canvas.style.cursor = 'ew-resize';
   canvas.hidden = true;
   let model = null, now = 0, w = 0, pending = 0;
-  const redraw = () => { pending ||= requestAnimationFrame(draw); };
-  const sizing = new ResizeObserver(([e]) => { w = e.contentRect.width; redraw(); });
+  const redraw = () => {
+    pending ||= requestAnimationFrame(draw);
+  };
+  const sizing = new ResizeObserver(([e]) => {
+    w = e.contentRect.width;
+    redraw();
+  });
   sizing.observe(canvas);
   const theme = new MutationObserver(redraw); // the colors follow the theme, as the ball plot's do
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -112,7 +140,8 @@ export function imuPlot({ height = 180, onSeek = (..._a) => {} } = {}) {
 
   function draw() {
     pending = 0;
-    if (!w || !model) return;
+    if (!w || !model)
+      return;
     const dpr = window.devicePixelRatio || 1, css = getComputedStyle(document.documentElement);
     const tok = (n) => css.getPropertyValue(n).trim();
     canvas.width = Math.round(w * dpr);
@@ -136,21 +165,38 @@ export function imuPlot({ height = 180, onSeek = (..._a) => {} } = {}) {
     g.fillText(`${T1.toFixed(1)} s`, w - R, height - 3);
     g.strokeStyle = tok('--panel-ink');
     g.lineWidth = 1;
-    g.beginPath(); g.moveTo(x(now), T); g.lineTo(x(now), height - B); g.stroke();
+    g.beginPath();
+    g.moveTo(x(now), T);
+    g.lineTo(x(now), height - B);
+    g.stroke();
   }
 
   const seek = (e) => {
-    if (!model) return;
+    if (!model)
+      return;
     const r = canvas.getBoundingClientRect();
     onSeek(Math.min(model.T1, Math.max(0, ((e.clientX - r.left - L) / (r.width - L - R)) * model.T1)));
   };
-  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); seek(e); });
-  canvas.addEventListener('pointermove', (e) => { if (e.buttons) seek(e); });
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    seek(e);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons)
+    seek(e);
+  });
 
   return {
     root: canvas,
-    load(run) { model = imuModel(run); canvas.hidden = !model; redraw(); },
-    at(s) { now = s; redraw(); },
+    load(run) {
+      model = imuModel(run);
+      canvas.hidden = !model;
+      redraw();
+    },
+    at(s) {
+      now = s;
+      redraw();
+    },
     dispose() {
       sizing.disconnect();
       theme.disconnect();

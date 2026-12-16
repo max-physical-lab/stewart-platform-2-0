@@ -183,8 +183,14 @@ class Watch:
         peers: Callable[[], dict[str, float | None]] = dict,
         idle_mb: float = BUDGET_MB,
     ):
-        self.period_s, self.ceiling_mb, self.repeat_s, self.take = period_s, ceiling_mb, repeat_s, take
-        self.window_s, self.growth_mb, self.peers, self.idle_mb = window_s, growth_mb, peers, idle_mb
+        self.period_s = period_s
+        self.ceiling_mb = ceiling_mb
+        self.repeat_s = repeat_s
+        self.take = take
+        self.window_s = window_s
+        self.growth_mb = growth_mb
+        self.peers = peers
+        self.idle_mb = idle_mb
         self.last: dict | None = None
         self._first = threading.Lock()  # one asker takes the sample before the thread's first
         self.together_mb: float | None = None  # this tree and the answering siblings' now

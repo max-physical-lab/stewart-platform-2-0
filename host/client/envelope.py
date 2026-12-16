@@ -26,7 +26,14 @@ import sys
 
 from .brief import short
 
-OK, FAILED, REFUSED, TIMEOUT, CONNECTION, USAGE, INTERNAL, INTERRUPTED = 0, 1, 2, 3, 4, 64, 70, 130
+OK = 0
+FAILED = 1
+REFUSED = 2
+TIMEOUT = 3
+CONNECTION = 4
+USAGE = 64
+INTERNAL = 70
+INTERRUPTED = 130
 CODES = {
     "failed": FAILED,
     "refused": REFUSED,
@@ -43,7 +50,10 @@ class Fail(Exception):
 
     def __init__(self, code: str, message: str, result: object = None, **extra):
         super().__init__(message)
-        self.code, self.message, self.result, self.extra = code, message, result, extra
+        self.code = code
+        self.message = message
+        self.result = result
+        self.extra = extra
 
 
 def success(verb: str, result: object, state: dict | None) -> dict:

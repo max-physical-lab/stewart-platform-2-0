@@ -16,8 +16,10 @@ export { ARM_MS }; // a takeover's second press, within this (ui.js)
 // frame {driver, lease: {holder, who, ttl}}, you (hello.you) -> the chip's state: pure
 export function leaseView(f, you) {
   const l = f?.lease ?? { holder: f?.driver ?? null, who: null, ttl: null };
-  if (l.holder == null) return { text: 'free: your first command takes control', tone: 'cool', mine: false, free: true, canClaim: false, canTake: false, lead: null };
-  if (l.holder === you) return { text: 'you drive', tone: 'fine', mine: true, free: false, canClaim: false, canTake: false, lead: null };
+  if (l.holder == null)
+    return { text: 'free: your first command takes control', tone: 'cool', mine: false, free: true, canClaim: false, canTake: false, lead: null };
+  if (l.holder === you)
+    return { text: 'you drive', tone: 'fine', mine: true, free: false, canClaim: false, canTake: false, lead: null };
   const who = `#${l.holder} ${l.who ?? 'agent'}`, lapsed = l.ttl != null && l.ttl <= 0;
   return { text: lapsed ? `${who}: lapsed` : `${who} drives · ${num(l.ttl ?? 0, 1)} s`, tone: lapsed ? 'cool' : 'hot',
     mine: false, free: false, canClaim: lapsed, canTake: !lapsed, lead: who };
@@ -32,8 +34,13 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
   const word = el('span', { class: 'lword', 'data-verb': 'claim', 'data-widget': 'lease.chip', title: 'who drives the machine' }, '–');
   const take = tag(button('Take control', () => {
     const m = takeMsg(view);
-    if (!m) return;
-    if (m.action === 'take' && !arm.press('take')) { paint(); later(paint, policy.notice.arm); return; } // the first press arms; its label reverts at ARM_MS (one shot)
+    if (!m)
+      return;
+    if (m.action === 'take' && !arm.press('take')) {
+      paint();
+      later(paint, policy.notice.arm);
+      return;
+    } // the first press arms; its label reverts at ARM_MS (one shot)
     arm.disarm();
     cmd.run(send, 'claim', m.action ?? null, { who: WHO, you }, refused); // you: the page's id, which the lease frame names its holder by // the send begins the wait (inflight: a frame that shows this page holding it, a refusal, or the lapse)
     paint();
@@ -51,20 +58,35 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     take.hidden = !m;
     // a take asks (or a claim of a lapsed lease, while this page does not hold it yet): busy; else the label (not locked)
     const askKey = inflight.asking('claim.take') ? 'claim.take' : inflight.asking('claim') && !view.mine ? 'claim' : null;
-    if (askKey) { takeKey = askKey; busyAnnounce(take, 'taking…', 'Take control'); }
-    else { busyAnnounce(take, null, 'Take control', endWord(takeKey)); take.textContent = confirming ? 'Confirm take' : 'Take control'; }
+    if (askKey) {
+      takeKey = askKey;
+      busyAnnounce(take, 'taking…', 'Take control');
+    }
+    else {
+      busyAnnounce(take, null, 'Take control', endWord(takeKey));
+      take.textContent = confirming ? 'Confirm take' : 'Take control';
+    }
   };
-  inflight.on((key) => { if (key === 'claim.take' || key === 'claim') paint(); }); // the press, the frame that shows it, a refusal, a lapse
+  inflight.on((key) => {
+    if (key === 'claim.take' || key === 'claim')
+    paint();
+  }); // the press, the frame that shows it, a refusal, a lapse
   // a claim each renewal while this page drives and is seen (the hub's lease lapses LEASE s after its last command)
   const renew = () => {
-    if (view.mine && up() && visible() && clock() - lastClaim >= renewMs) { lastClaim = clock(); cmd.run(send, 'claim', null, { who: WHO }, refused); }
+    if (view.mine && up() && visible() && clock() - lastClaim >= renewMs) {
+      lastClaim = clock();
+      cmd.run(send, 'claim', null, { who: WHO }, refused);
+    }
   };
 
   return {
     root,
     view: () => view,
     hello(m) {
-      you = m.you ?? null; renewMs = 1000 * (m.leaseRenewS ?? policy.lease.renewDefaultS); view = leaseView(null, you); paint();
+      you = m.you ?? null;
+      renewMs = 1000 * (m.leaseRenewS ?? policy.lease.renewDefaultS);
+      view = leaseView(null, you);
+      paint();
       policy.clear(timer);
       // a paused session sends no frames: the renewals go on without them (each renewal checks its own gap). The tick is a quarter of the
       // interval, so a renewal due between two ticks is at most a quarter late (a tick at the interval could land just before the due time
@@ -72,8 +94,17 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
       timer = every(renew, renewMs / policy.lease.ticksPerRenewal);
     },
     // the line went away: the holder the last session named is not this session's, and no renewal may claim on it before the next hello (#245)
-    forget() { you = null; view = leaseView(null, null); policy.clear(timer); paint(); },
-    frame(f) { view = leaseView(f, you); paint(); renew(); },
+    forget() {
+      you = null;
+      view = leaseView(null, null);
+      policy.clear(timer);
+      paint();
+    },
+    frame(f) {
+      view = leaseView(f, you);
+      paint();
+      renew();
+    },
     renew,
   };
 }

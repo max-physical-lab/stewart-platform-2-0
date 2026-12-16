@@ -29,12 +29,20 @@ export function jobCard({ send, gate = openGate() }) {
   const said = inlineNote(), refuse = (r) => said.set(r.message, 'bad');
   const step = select({ text: 'fit step', hidden: true }, [], null, (v) => FIT_TAG[v]?.(fit), { attrs: { class: 'cal-field' } });
   const recs = textField({ label: { text: 'recordings', hidden: true }, placeholder: 'recordings, comma-separated', attrs: { class: 'cal-field grow' } });
-  const fit = bindLock(FIT_TAG.lens(button('Fit', () => { said.set(''); cmd.run(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }, refuse); }, { size: 'sm', title: 'fit the recorded boards with this step' })), gate, 'calrun.fit');
+  const fit = bindLock(FIT_TAG.lens(button('Fit', () => {
+    said.set('');
+    cmd.run(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }, refuse);
+  }, { size: 'sm', title: 'fit the recorded boards with this step' })), gate, 'calrun.fit');
   const name = textField({ label: { text: 'lens name', hidden: true }, placeholder: 'lens name', attrs: { class: 'cal-field grow' } });
-  const rec = bindLock(tag(button('Record lens', () => { said.set(''); cmd.run(send, 'calrun', 'lens.record', { name: name.get() }, refuse); }, { size: 'sm', title: 'record the lens under this name; no machine moves' }), 'calrun.lens.record', 'cal-lens-record'), gate, 'calrun.lens.record');
+  const rec = bindLock(tag(button('Record lens', () => {
+    said.set('');
+    cmd.run(send, 'calrun', 'lens.record', { name: name.get() }, refuse);
+  }, { size: 'sm', title: 'record the lens under this name; no machine moves' }), 'calrun.lens.record', 'cal-lens-record'), gate, 'calrun.lens.record');
   // the job's Stop (the host's calrun job.stop: the calibration job, or the lens record under way): shown while one runs. A stop is never
   // locked (gate: a stop row), and a refusal is its sticky cue (stopcue.js), not a line
-  const stop = bindLock(tag(button('Stop job', () => { cmd.run(send, 'calrun', 'job.stop', {}, refuse); }, { size: 'sm',
+  const stop = bindLock(tag(button('Stop job', () => {
+    cmd.run(send, 'calrun', 'job.stop', {}, refuse);
+  }, { size: 'sm',
     title: 'stop the calibration job or the lens record under way (its frames so far kept)' }), 'calrun.job.stop', 'cal-job-stop'), gate, 'calrun.job.stop');
   stop.hidden = true;
   // the Stop's outcome: one assertive line (the Stop's result, announced once), kept with no timer until the next job starts
@@ -48,20 +56,32 @@ export function jobCard({ send, gate = openGate() }) {
   const steps = () => {
     const list = rowOf('calrun', 'fit')?.choices?.step ?? [];
     const key = list.join('\n');
-    if (key === listed) return;
+    if (key === listed)
+      return;
     listed = key;
     step.options(list.map((s) => [s, s]), list[0] ?? null);
-    if (list.length) FIT_TAG[step.get()]?.(fit);
+    if (list.length)
+      FIT_TAG[step.get()]?.(fit);
   };
   return {
     root,
     /** the Stop's report (the host's job_stopped, routed here by the registry) */
-    stopped(m) { stopReport = { job: m.job, ended: false }; outcome.show(stoppedWords(m), { level: 'assertive' }); },
+    stopped(m) {
+      stopReport = { job: m.job, ended: false };
+      outcome.show(stoppedWords(m), { level: 'assertive' });
+    },
     /** cal.job's data: null (none yet) or {jid, state, stage, fraction, log} */
     update(j) {
       steps();
       // a job that starts (a running one after the Stop's job ended, or another job) clears the Stop's line; a poll still showing the old job does not
-      if (stopReport && j) { if (j.state !== 'running') stopReport.ended = true; else if (stopReport.ended || j.jid !== stopReport.job) { stopReport = null; outcome.clear(); } }
+      if (stopReport && j) {
+        if (j.state !== 'running')
+          stopReport.ended = true;
+        else if (stopReport.ended || j.jid !== stopReport.job) {
+        stopReport = null;
+        outcome.clear();
+      }
+      }
       stop.hidden = j?.state !== 'running';
       stateWord(line, j ? `job ${j.jid} · ${j.state}${j.stage ? ` · ${j.stage}` : ''}${j.fraction == null ? '' : ` · ${Math.round(100 * j.fraction)}%`}`
         : 'no calibration job');

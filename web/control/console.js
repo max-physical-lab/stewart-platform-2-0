@@ -49,7 +49,8 @@ export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
   collapse(sayLine.root, true);
   let why = null, said = false;
   const paintStatus = () => {
-    if (said) return;
+    if (said)
+      return;
     const t = why ?? READY;
     lockLine.show(t);
     lockLine.root.dataset.tone = why ? 'lock' : 'ready';
@@ -73,7 +74,8 @@ export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
     const r = root.getBoundingClientRect();
     setVar(document.documentElement, '--bar-bottom', `${r.left < window.innerWidth / 3 ? r.bottom : 0}px`);
   };
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(bottom).observe(root);
+  if (typeof ResizeObserver !== 'undefined')
+    new ResizeObserver(bottom).observe(root);
 
   /** @type {ReturnType<typeof seg> | null} */
   let toolSeg = null; // Drag | Disturb (tools)
@@ -81,7 +83,10 @@ export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
     said = true;
     collapse(lockLine.root, true);
     collapse(sayLine.root, false);
-    sayLine.show(text, { ms: policy.notice.say, onEnd: () => { said = false; paintStatus(); } });
+    sayLine.show(text, { ms: policy.notice.say, onEnd: () => {
+      said = false;
+      paintStatus();
+    } });
     sayLine.root.dataset.tone = 'said';
   };
   return {
@@ -96,7 +101,12 @@ export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
       const s = seg({ options: [
         { id: 'move', label: tool('move', 'Drag'), title: 'Drag the plate to set the target (M)', refire: true },
         { id: 'disturb', label: tool('hand', 'Disturb'), title: 'Disturb: drag, rotate or hit the plate and the ball (D)', refire: true }],
-      size: 'sm', label: 'Tool', onChange: (t) => { const r = router.use(t); if (!r.ok && r.reason) say(r.reason); s.set(router.tool()); } });
+      size: 'sm', label: 'Tool', onChange: (t) => {
+        const r = router.use(t);
+        if (!r.ok && r.reason)
+        say(r.reason);
+        s.set(router.tool());
+      } });
       toolSeg = s;
       toolBox.append(s.root);
       router.onTool((t, can) => {
@@ -116,8 +126,10 @@ export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
     configure(simInfo, kind = simInfo ? 'sim' : 'real') {
       root.dataset.kind = simInfo ? 'sim' : kind;
       world.hidden = !simInfo;
-      if (machine?.link) machine.link.hidden = !!simInfo;
-      if (toolSeg) toolSeg.button('disturb').hidden = !simInfo?.disturb;
+      if (machine?.link)
+        machine.link.hidden = !!simInfo;
+      if (toolSeg)
+        toolSeg.button('disturb').hidden = !simInfo?.disturb;
       timing.configure(simInfo);
     },
     // every frame of a simulation (console/rate.js): k the session's timescale, rtMax its ceiling (null: not measured yet)

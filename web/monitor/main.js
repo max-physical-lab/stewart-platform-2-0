@@ -8,8 +8,18 @@ import { monitorView } from './view.js';
 import { monitorPage } from './render.js';
 
 const KEY = 'sp2-monitor-on';
-const readOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
-const writeOn = (on) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private window: this page's only */ } };
+const readOn = () => {
+  try {
+  return localStorage.getItem(KEY) !== 'off';
+} catch {
+  return true;
+}
+};
+const writeOn = (on) => {
+  try {
+  localStorage.setItem(KEY, on ? 'on' : 'off');
+} catch { /* private window: this page's only */ }
+};
 
 const page = monitorPage(document.getElementById('panels'));
 const toggle = document.getElementById('toggle');
@@ -24,31 +34,57 @@ const SLOW_MS = 250; // a stalled feed's age is repainted this often, not every 
 
 // Nothing is drawn, and no animation frame is asked for, until something changed: a message, the toggle, a socket's state (changed),
 // or a frame held whose age moves on (the slow timer). Off, or on with no frame, the page is idle.
-const wake = () => { raf ||= requestAnimationFrame(tick); };
-const changed = () => { dirty = true; wake(); };
+const wake = () => {
+  raf ||= requestAnimationFrame(tick);
+};
+const changed = () => {
+  dirty = true;
+  wake();
+};
 
 function connect() {
   clearTimeout(retry);
-  if (!feed.on || ws) return;
+  if (!feed.on || ws)
+    return;
   const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/monitor`);
   ws = sock;
-  sock.onopen = () => { feed = { ...feed, link: 'open' }; changed(); };
+  sock.onopen = () => {
+    feed = { ...feed, link: 'open' };
+    changed();
+  };
   sock.onmessage = (e) => {
-    if (ws !== sock) return;
+    if (ws !== sock)
+      return;
     let m;
-    try { m = JSON.parse(e.data); } catch { return; } // (the relay passes the real hub's frames unparsed: a broken one is skipped)
+    try {
+      m = JSON.parse(e.data);
+    } catch {
+      return;
+    } // (the relay passes the real hub's frames unparsed: a broken one is skipped)
     if (m.type === 'monitor') {
       feed = { ...feed, state: m.state, why: m.why, source: m.source };
-      if (m.state !== 'up') { hello = null; frame = null; } // the real hub lost: nothing of it is shown as if current
-    } else if (m.type === 'hello') { hello = m; words = m.boardStates ?? words; }
-    else if (m.type === 'frame') { frame = m; at = performance.now(); count++; }
+      if (m.state !== 'up') {
+        hello = null;
+        frame = null;
+      } // the real hub lost: nothing of it is shown as if current
+    } else if (m.type === 'hello') {
+      hello = m;
+      words = m.boardStates ?? words;
+    }
+    else if (m.type === 'frame') {
+      frame = m;
+      at = performance.now();
+      count++;
+    }
     changed();
   };
   sock.onclose = () => {
-    if (ws !== sock) return; // a socket this page already let go (the toggle)
+    if (ws !== sock)
+      return; // a socket this page already let go (the toggle)
     ws = null;
     feed = { ...feed, link: 'lost', state: 'connecting', why: null };
-    hello = null; frame = null;
+    hello = null;
+    frame = null;
     changed();
     retry = setTimeout(connect, 2000);
   };
@@ -57,8 +93,16 @@ function connect() {
 function setOn(on) {
   feed = { ...feed, on, link: 'opening', state: 'connecting', why: null };
   writeOn(on);
-  if (on) connect();
-  else { clearTimeout(retry); const s = ws; ws = null; s?.close(); hello = null; frame = null; }
+  if (on)
+    connect();
+  else {
+    clearTimeout(retry);
+    const s = ws;
+    ws = null;
+    s?.close();
+    hello = null;
+    frame = null;
+  }
   changed();
 }
 toggle.addEventListener('click', () => setOn(!feed.on));
@@ -88,15 +132,32 @@ function paint(now, age) {
 
 function tick(now) {
   raf = 0;
-  if (now - countAt >= 1000) { rate = (count * 1000) / (now - countAt); count = 0; countAt = now; dirty = true; }
+  if (now - countAt >= 1000) {
+    rate = (count * 1000) / (now - countAt);
+    count = 0;
+    countAt = now;
+    dirty = true;
+  }
   const age = frame ? (now - at) / 1000 : Infinity;
-  if (dirty || (frame && age > 1 && now - painted > SLOW_MS)) paint(now, age);
+  if (dirty || (frame && age > 1 && now - painted > SLOW_MS))
+    paint(now, age);
   // a held frame's age keeps moving (stale after STALE_S): look again at the slow cadence, not every animation frame
-  if (frame) slow ||= setTimeout(() => { slow = 0; wake(); }, SLOW_MS);
+  if (frame)
+    slow ||= setTimeout(() => {
+    slow = 0;
+    wake();
+  }, SLOW_MS);
 }
 
 boot(document.getElementById('view'), status, { coalesce: true, display: true })
-  .then((ctx) => { drawn = ctx.kin; status.textContent = ''; changed(); })
-  .catch((e) => { status.textContent = `3D view: ${e.message}`; });
-if (feed.on) connect();
+  .then((ctx) => {
+    drawn = ctx.kin;
+    status.textContent = '';
+    changed();
+  })
+  .catch((e) => {
+    status.textContent = `3D view: ${e.message}`;
+  });
+if (feed.on)
+  connect();
 wake();

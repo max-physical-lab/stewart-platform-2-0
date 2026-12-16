@@ -16,7 +16,10 @@ import { button, buttons, checkbox, el, num, select } from './ui.js';
 import { inlineNote } from './notice/index.js';
 
 // 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod/end_plate_a']
-const split = (name) => { const m = /^legs\/leg_(\d+)\/(.*)$/.exec(name); return m ? [`L${m[1]}`, m[2]] : ['', name]; };
+const split = (name) => {
+  const m = /^legs\/leg_(\d+)\/(.*)$/.exec(name);
+  return m ? [`L${m[1]}`, m[2]] : ['', name];
+};
 function pairText(a, b) {
   const [la, pa] = split(a), [lb, pb] = split(b);
   return la === lb ? `${la} ${pa} ↔ ${pb}` : `${la} ${pa} ↔ ${lb} ${pb}`.trim();
@@ -45,7 +48,9 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
     setVar(ramp, '--ramp', gradient);
     ticks.replaceChildren(...marks.map(([t, x]) => setVar(el('span', {}, t), '--tick-x', `${num(x, 1)}%`)));
   };
-  const showLegend = (on) => { legend.classList.toggle('off', !on); };
+  const showLegend = (on) => {
+    legend.classList.toggle('off', !on);
+  };
   async function check() {
     const my = ++gen, pose = getPose();
     result.set('checking…');
@@ -56,10 +61,14 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
     try {
       rep = await collision.report(pose); // the host's first answer also builds its collision meshes (~1 s)
     } catch (e) {
-      if (my === gen) { result.set(`no check: ${e.message}`, 'bad'); onResult(null); }
+      if (my === gen) {
+        result.set(`no check: ${e.message}`, 'bad');
+        onResult(null);
+      }
       return;
     }
-    if (my !== gen) return;
+    if (my !== gen)
+      return;
     if (!rep.ok) {
       result.set(`unreachable (leg ${rep.unreachable})`, 'bad');
       onResult('unreachable');
@@ -75,11 +84,18 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
       ...rep.near.slice(0, 5).map((x) => item(nearText(x), x.at)));
     // the host's heat field comes later (heat.js); a clear() or a new check drops it
     heat.show(pose).then((h) => {
-      if (!h) return;
-      if (h.scale && (n || rep.near.length)) { paintLegend(h.scale); showLegend(true); }
+      if (!h)
+        return;
+      if (h.scale && (n || rep.near.length)) {
+        paintLegend(h.scale);
+        showLegend(true);
+      }
       legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`;
     },
-      (e) => { if (my === gen) result.set(`${text} · heat map failed: ${e.message}`, 'warn'); });
+      (e) => {
+        if (my === gen)
+        result.set(`${text} · heat map failed: ${e.message}`, 'warn');
+      });
     onResult(n ? 'collides' : 'clear');
   }
 
@@ -93,7 +109,8 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
   }
 
   function applyView() {
-    if (pattern === '**') parts.reset();
+    if (pattern === '**')
+      parts.reset();
     else parts.isolate(pattern, ghost ? GHOST : 0);
     heat.sync();
     onShow();
@@ -101,15 +118,30 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
 
   const now = button('Check now', check, { variant: 'primary' });
   const auto = liveSwitch({ key: 'stewart.collision.live', initial: true, titles: { live: 'check the target after every settled move',
-    off: 'check on Check now only' }, onChange: (live) => { now.hidden = live; if (live) check(); } });
+    off: 'check on Check now only' }, onChange: (live) => {
+      now.hidden = live;
+      if (live)
+      check();
+    } });
   const legs = rig.legs.map((_, i) => [`legs/leg_${i}`, `leg ${i}`]);
   const show = select('show', [['**', 'everything'], ...legs, ['platform', 'moving plate'],
     ['frame', 'frame'], ['legs/*/drive', 'drives (motor + gearbox)']], pattern,
-  (p) => { pattern = String(p ?? ''); dropPicked(); applyView(); }); // select's value: the option's own (a string here)
-  const ghosted = checkbox('ghost the rest instead of hiding', false, (g) => { ghost = g; applyView(); });
+  (p) => {
+    pattern = String(p ?? '');
+    dropPicked();
+    applyView();
+  }); // select's value: the option's own (a string here)
+  const ghosted = checkbox('ghost the rest instead of hiding', false, (g) => {
+    ghost = g;
+    applyView();
+  });
   const menu = show.root.querySelector('select');
   // Show any pattern (a picked part): listed under `label` while it is shown.
-  const dropPicked = () => { const o = /** @type {HTMLOptionElement | null} */ (menu.querySelector('option[data-picked]')); if (o && o.value !== pattern) o.remove(); };
+  const dropPicked = () => {
+    const o = /** @type {HTMLOptionElement | null} */ (menu.querySelector('option[data-picked]'));
+    if (o && o.value !== pattern)
+    o.remove();
+  };
   function showPattern(p, label = p) {
     menu.querySelector('option[data-picked]')?.remove();
     if (![...menu.options].some((o) => o.value === p)) {
@@ -125,7 +157,10 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
     collide: [auto.root, buttons(now, button('Clear', clear)), result.root, legend, list],
     showControls: [show.root, ghosted.root],
     onPose: clear, // a result must not outlive the target it was for
-    onSettle: () => { if (auto.get()) check(); },
+    onSettle: () => {
+      if (auto.get())
+      check();
+    },
     check,
     clear,
     show: showPattern,

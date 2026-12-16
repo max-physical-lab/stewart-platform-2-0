@@ -84,13 +84,19 @@ def lens_record(msg: dict) -> dict:
     got = camd(f"/record?name={name}&mode=lens&seconds={seconds}")
     if not got.get("ok"):
         raise ValueError(f"camd: {got.get('msg', 'refused')}")
-    LENS.name, LENS.seconds, LENS.t0, LENS.ended = name, seconds, time.monotonic(), ""
+    LENS.name = name
+    LENS.seconds = seconds
+    LENS.t0 = time.monotonic()
+    LENS.ended = ""
     return {"name": name, "seconds": seconds, "msg": got.get("msg", "")}
 
 
 class Job:
     def __init__(self, jid: str, argv: list[str], log: Path, cwd: Path | None = None, determinate: bool = True):
-        self.jid, self.argv, self.log, self.cwd = jid, argv, log, cwd
+        self.jid = jid
+        self.argv = argv
+        self.log = log
+        self.cwd = cwd
         self.state = "idle"
         self.stage, self.fraction = "", 0.0
         self.determinate = (

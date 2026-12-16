@@ -9,7 +9,8 @@ export function modeSwitch({ modes, onMode }) {
   const groups = [];
   for (const [id, label, title, g] of modes) {
     let grp = groups.find((x) => x.caption === g);
-    if (!grp) groups.push((grp = { caption: g, options: [] }));
+    if (!grp)
+      groups.push((grp = { caption: g, options: [] }));
     grp.options.push({ id, label, title: `${g.toLowerCase()}: ${title}`, attrs: { 'data-mode': id }, refire: true });
   }
   const ids = new Set(modes.map((m) => m[0]));
@@ -17,7 +18,8 @@ export function modeSwitch({ modes, onMode }) {
   const s = groups.length ? seg({ groups, onChange: (id) => onMode(id), label: 'Mode' }) : null;
   const root = tag(s ? s.root : el('div', { class: 'segs' }), 'mode', 'bar.modes');
   root.classList.add('modesw');
-  if (!s) return { root, show: () => {}, lock: () => {}, retitle: () => {} };
+  if (!s)
+    return { root, show: () => {}, lock: () => {}, retitle: () => {} };
   return {
     root,
     // a mode chosen elsewhere (another page, the host): painted, never fired; a mode this switch does not list shows none
@@ -25,6 +27,9 @@ export function modeSwitch({ modes, onMode }) {
     // lock(why) | lock(fn of the mode's id): the reason a mode waits, or null (see seg.js)
     lock: s.lock,
     // the host's words for a mode's title; a mode this switch does not list has none
-    retitle: (id, title) => { if (ids.has(id)) s.retitle(id, title); },
+    retitle: (id, title) => {
+      if (ids.has(id))
+      s.retitle(id, title);
+    },
   };
 }

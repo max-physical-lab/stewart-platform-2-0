@@ -10,7 +10,8 @@ export const modeList = (hello) => (hello?.modes ?? []).map((m) => [m.name, m.la
 // (why: the missing words joined; null when ok). A mode the document does not name may not run.
 export function gate(readiness, name) {
   const m = readiness?.modes?.[name];
-  if (!m) return { ok: false, missing: [], why: `${name}: not on this machine` };
+  if (!m)
+    return { ok: false, missing: [], why: `${name}: not on this machine` };
   const missing = m.missing ?? [];
   return { ok: !!m.ok, missing, why: m.ok ? null : missing.map((x) => x.why).join('; ') || 'not ready' };
 }

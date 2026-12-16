@@ -35,23 +35,30 @@ export function attachGesture(loads, hud, picker, router, ctx) {
   const keyOf = (action, hit) => (action === 'rotate' ? 'spin' : hit.key); // Rotate turns the plate whatever is under the pointer
 
   function unhover() { // only when something is lit: the router leaves on every press and every move off a target
-    if (!lit) return;
+    if (!lit)
+      return;
     lit = null;
     hud.hover(null);
-    if (!press) ui(null);
+    if (!press)
+      ui(null);
   }
   function stopStream() { // the host's stream ends (the hand has let go)
     pacer.stop();
-    if (press?.streaming) { press.streaming = false; hand(endMsg); }
+    if (press?.streaming) {
+      press.streaming = false;
+      hand(endMsg);
+    }
   }
   function charging() { // the hit's ring, one animation frame at a time while the button is down
     frame = 0;
-    if (!press) return;
+    if (!press)
+      return;
     const ms = performance.now() - press.t0, r = ring(ms), J = impulseOf(ms, capOf(press.T, 'hit')), T = press.T;
     hud.ring(press.hit.P, press.hit.n, r.sweep, r.full, press.key);
     hud.say(`${WORD.hit} ${J} ${T.unitS} · ${Math.round(100 * charge(ms))} %`, 'live', charge(ms));
     ui({ phase: 'charge', key: press.key, frac: charge(ms), J, unit: T.unitS });
-    if (!r.full) frame = requestAnimationFrame(charging); // at the cap nothing changes: the ring stays red
+    if (!r.full)
+      frame = requestAnimationFrame(charging); // at the cap nothing changes: the ring stays red
   }
   function clear() { // nothing of a press is drawn
     cancelAnimationFrame(frame);
@@ -63,7 +70,8 @@ export function attachGesture(loads, hud, picker, router, ctx) {
   }
   function endPress(send) {
     const p = press;
-    if (p?.streaming && send && pacer.pending()) hand(() => streamMsg(pacer.pending()));
+    if (p?.streaming && send && pacer.pending())
+      hand(() => streamMsg(pacer.pending()));
     stopStream();
     press = null;
     clear();
@@ -76,25 +84,41 @@ export function attachGesture(loads, hud, picker, router, ctx) {
   function startDrag(p) {
     p.pushing = true;
     p.R = picker.radiusPx();
-    if (!hand(() => startMsg(p.action, p.T, p.hit.xy))) { if (press === p) endPress(false); return false; }
+    if (!hand(() => startMsg(p.action, p.T, p.hit.xy))) {
+      if (press === p)
+      endPress(false);
+      return false;
+    }
     p.streaming = true;
-    pacer.beat(() => { if (p.last) hand(() => streamMsg(p.last)); });
+    pacer.beat(() => {
+      if (p.last)
+      hand(() => streamMsg(p.last));
+    });
     return true;
   }
   function drag(p, e) {
-    if (p.action === 'hit') return; // a hit is sent on release, wherever the hand has gone
-    if (!p.pushing && (Math.hypot(e.clientX - p.x, e.clientY - p.y) < moveThreshold(e.pointerType) || !startDrag(p))) return;
+    if (p.action === 'hit')
+      return; // a hit is sent on release, wherever the hand has gone
+    if (!p.pushing && (Math.hypot(e.clientX - p.x, e.clientY - p.y) < moveThreshold(e.pointerType) || !startDrag(p)))
+      return;
     const L = level(p, e), frac = L ? L.frac : 0, cap = capOf(p.T, 'stream');
     drawHand(p, L, p.T.kind === 'torque' ? null : picker.flat(e, p.hit.P.z), frac);
-    if (L) { p.last = L.vec; pacer.push(L.vec); }
-    if (press !== p) return; // a refused stream ended the press (the card cancels it): nothing of this move is drawn on a dead press
-    if (L) sayLive(p, L, frac, cap);
+    if (L) {
+      p.last = L.vec;
+      pacer.push(L.vec);
+    }
+    if (press !== p)
+      return; // a refused stream ended the press (the card cancels it): nothing of this move is drawn on a dead press
+    if (L)
+      sayLive(p, L, frac, cap);
     ui({ phase: 'drag', key: p.key, frac, level: L?.level });
   }
   // the hand's mark: the rotate's arc around the plate, or an arrow from the press to the cursor
   function drawHand(p, L, Q, frac) {
-    if (p.T.kind === 'torque') hud.twist(p.theta0, L ? p.sweep : 0.01);
-    else if (L && Q) hud.arrow(p.hit.P.toArray(), Q.toArray(), p.key, { thick: 3 + 9 * frac, red: frac >= 1 }); // tail at the press, head at the cursor
+    if (p.T.kind === 'torque')
+      hud.twist(p.theta0, L ? p.sweep : 0.01);
+    else if (L && Q)
+      hud.arrow(p.hit.P.toArray(), Q.toArray(), p.key, { thick: 3 + 9 * frac, red: frac >= 1 }); // tail at the press, head at the cursor
     else hud.arrow(null);
   }
   function sayLive(p, L, frac, cap) {
@@ -111,53 +135,75 @@ export function attachGesture(loads, hud, picker, router, ctx) {
       const J = impulseOf(performance.now() - p.t0, capOf(p.T, 'hit'));
       endPress(false);
       hud.clearSay();
-      if (J > 0) hand(() => hitMsg(p.T, p.hit.xy, J, hitDir(p)));
+      if (J > 0)
+        hand(() => hitMsg(p.T, p.hit.xy, J, hitDir(p)));
       return;
     }
     endPress(true);
-    if (refused() === n) hud.clearSay();
+    if (refused() === n)
+      hud.clearSay();
   }
 
   function claim(e) {
-    if (!ctx.enabled() || !ctx.caps()) return null;
+    if (!ctx.enabled() || !ctx.caps())
+      return null;
     const action = S().action, hit = picker.pick(e, action !== 'rotate');
-    if (!hit) return null;
+    if (!hit)
+      return null;
     const key = keyOf(action, hit), T = TARGETS[key], theta = hit.xy ? Math.atan2(hit.xy[1], hit.xy[0]) : 0;
     press = { id: e.pointerId, x: e.clientX, y: e.clientY, t0: performance.now(), pushing: false, streaming: false, action,
       key, T, hit, last: null, sweep: 0, theta, theta0: theta, R: 0 };
     hud.hover(key);
     hud.clearSay();
     lit = key;
-    if (action === 'hit') frame = requestAnimationFrame(charging);
-    return { move, up, cancel: () => endPress(false), second: () => { endPress(false); return true; } };
+    if (action === 'hit')
+      frame = requestAnimationFrame(charging);
+    return { move, up, cancel: () => endPress(false), second: () => {
+      endPress(false);
+      return true;
+    } };
   }
 
   function move(e) {
-    if (!press || e.pointerId !== press.id || !ctx.caps()) return;
+    if (!press || e.pointerId !== press.id || !ctx.caps())
+      return;
     drag(press, e);
   }
   function up(e) {
-    if (!press || e.pointerId !== press.id) return;
+    if (!press || e.pointerId !== press.id)
+      return;
     release();
   }
 
   function hover(e) { // the cursor and the lit surface while the hand is over a target
-    if (!ctx.enabled() || !ctx.caps()) return null;
+    if (!ctx.enabled() || !ctx.caps())
+      return null;
     const action = S().action, over = picker.pick(e, action !== 'rotate');
-    if (!over) { unhover(); return null; }
+    if (!over) {
+      unhover();
+      return null;
+    }
     const key = keyOf(action, over);
-    if (lit !== key) { lit = key; hud.hover(key); }
+    if (lit !== key) {
+      lit = key;
+      hud.hover(key);
+    }
     return 'hands';
   }
 
   // Escape: a press in progress is pointer.js's (escapeStep is null then, and the press cancels); else the tool back to Move — the
   // ladder claims the key (onEscape), so the press and the onCancel hooks wait
   const offEscape = onEscape(() => {
-    if (!escapeStep({ pressing: !!press, tool: router.tool() })) return false;
+    if (!escapeStep({ pressing: !!press, tool: router.tool() }))
+      return false;
     router.use('move');
     return true;
   }, ESC.ladder);
 
   router.add({ name: 'hands', tool: 'disturb', prio: 1, claim, hover, leave: unhover });
-  return { cancel: () => endPress(false), unhover, dispose() { offEscape(); router.remove('hands'); endPress(false); } };
+  return { cancel: () => endPress(false), unhover, dispose() {
+    offEscape();
+    router.remove('hands');
+    endPress(false);
+  } };
 }

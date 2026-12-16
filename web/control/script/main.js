@@ -33,14 +33,17 @@ const plan = makePlan({ send, refused: refuse, changed: () => app.editor?.paint(
 const shelf = makeShelf({ send, gate, say, load: (r) => app.editor?.load(r) });
 const data = makeRunData({ send, gate, say });
 const lock = () => gate.changed();
-function listRuns() { cmd.run(send, 'runs', 'list', {}, refuse); } // the routines catalogue, told to this page (the runs are read over HTTP: rundata.js)
+function listRuns() {
+  cmd.run(send, 'runs', 'list', {}, refuse);
+} // the routines catalogue, told to this page (the runs are read over HTTP: rundata.js)
 store.subscribe((s) => s.link, lock);
 
 // the page's refusal path (web/control/proto/cmd.js: a command with no handler of its own): the ask it names ends, and the words are said on the page's line
 // (a refusal the host sent, or one this page shaped before sending: both come here)
 function refused(r) {
   const ended = inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask, String(r.message ?? ''));
-  if (ended && r.re === 'routines' && r.action === 'compile') plan.refusal(String(r.message ?? '')); // (only the live ask's: an older ask's late refusal must not fail the newer compile)
+  if (ended && r.re === 'routines' && r.action === 'compile')
+    plan.refusal(String(r.message ?? '')); // (only the live ask's: an older ask's late refusal must not fail the newer compile)
   say.set(String(r.message ?? ''), 'bad');
 }
 cmd.setRefusalSink(refused);
@@ -52,13 +55,17 @@ function onHello(m) {
   store.setLink(true);
   store.setHello(m);
   const ok = rowOf('routines', 'compile') && (m.generators ?? []).length > 0;
-  if (ok) intro.clear(); else intro.set('this hub has no routines (an older build, or the crank-level rig): there is nothing to plan here', 'warn');
+  if (ok)
+    intro.clear(); else
+    intro.set('this hub has no routines (an older build, or the crank-level rig): there is nothing to plan here', 'warn');
   main.hidden = !ok;
-  if (!ok) return;
+  if (!ok)
+    return;
   const key = JSON.stringify(m.generators);
   if (!app.editor || app.gens !== key) { // the first hello, or a host of another build: the forms are that host's schema
     app.gens = key;
-    for (const b of app.editor?.root.querySelectorAll('button') ?? []) unbindLock(b); // (the old forms' gate subscriptions go with them)
+    for (const b of app.editor?.root.querySelectorAll('button') ?? [])
+      unbindLock(b); // (the old forms' gate subscriptions go with them)
     app.editor = makeEditor({ generators: m.generators, plan, send, gate, say });
     editorSlot.replaceChildren(app.editor.root);
   }
@@ -69,9 +76,14 @@ function onHello(m) {
 
 function onRoutines(m) {
   plan.message(m);
-  if (m.action === 'saved' && m.ok) { say.set(`saved ${m.data.name}`, 'ok'); shelf.choose(m.data.name); }
-  else if (m.action === 'deleted' && m.ok) say.set(`${m.data.name} moved to the routines trash`, 'ok');
-  else if (m.ok === false && !['compiled', 'superseded', 'interrupted'].includes(m.action)) say.set(m.error ?? 'refused', 'bad');
+  if (m.action === 'saved' && m.ok) {
+    say.set(`saved ${m.data.name}`, 'ok');
+    shelf.choose(m.data.name);
+  }
+  else if (m.action === 'deleted' && m.ok)
+    say.set(`${m.data.name} moved to the routines trash`, 'ok');
+  else if (m.ok === false && !['compiled', 'superseded', 'interrupted'].includes(m.action))
+    say.set(m.error ?? 'refused', 'bad');
 }
 
 function down(text) {
@@ -87,14 +99,25 @@ app.link = makeLink({
   onHello,
   onFrame: (f) => inflight.frame(f), // (the host's frames confirm the asks in flight: nothing else of them is drawn here)
   onRoutines,
-  onRuns: (m) => { shelf.runs(m); if (m.deleted) { say.set(`${m.deleted} moved to the trash`, 'ok'); data.refresh(); } }, // a run deleted on this hub (any page): the data again
+  onRuns: (m) => {
+    shelf.runs(m);
+    if (m.deleted) {
+    say.set(`${m.deleted} moved to the trash`, 'ok');
+    data.refresh();
+  }
+  }, // a run deleted on this hub (any page): the data again
   onRecorded: () => data.refresh(), // a run's files are written: it is data now
   onRefused: refused,
   onError: (e) => say.set(e.message, e.fatal ? 'bad' : 'warn'),
   onDown: down,
   onWarming: (m) => intro.set(`the host is building its session: ${m.name ?? ''}`),
 });
-globalThis.addEventListener?.('focus', () => { if (store.get().link) { listRuns(); data.refresh(); } }); // (what another page or another hub saved or recorded meanwhile)
+globalThis.addEventListener?.('focus', () => {
+  if (store.get().link) {
+  listRuns();
+  data.refresh();
+}
+}); // (what another page or another hub saved or recorded meanwhile)
 
 const intro = inlineNote(1); // before the first hello: the connection's words; after it: why there is nothing to plan, if so
 intro.set('connecting…');

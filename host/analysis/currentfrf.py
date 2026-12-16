@@ -21,7 +21,10 @@ AMP_MIN = 0.25  # a leg commanded less than this share of the largest says nothi
 
 def load_tape(path: Path) -> dict:
     """{t, sent (n, 6), read_t (n, 6), read (n, 6)}: the ticks of a tape (rad, host s)."""
-    t, sent, read_t, read = [], [], [], []
+    t = []
+    sent = []
+    read_t = []
+    read = []
     for r in lineio.lines(path):
         if r.get("kind") != "tick":
             continue

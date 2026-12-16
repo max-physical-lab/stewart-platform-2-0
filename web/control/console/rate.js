@@ -22,11 +22,23 @@ export function makeRate({ pause, onRate, gate }) {
   const rate = tag(sl.range, 'sim.timescale', 'bar.rate');
   bindLock(rate, gate, 'sim.timescale'); // the TIME slider waits for the lease only (taken while paused)
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
-  const show_ = (k) => { put(rateOut, rateText(k)); rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6); };
+  const show_ = (k) => {
+    put(rateOut, rateText(k));
+    rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6);
+  };
   const ask = (v) => onRate(2 ** v);
-  rate.addEventListener('pointerdown', () => { held = true; });
-  window.addEventListener('pointerup', () => { held = false; });
-  rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); });
+  rate.addEventListener('pointerdown', () => {
+    held = true;
+  });
+  window.addEventListener('pointerup', () => {
+    held = false;
+  });
+  rate.addEventListener('dblclick', () => {
+    const v = Math.min(0, logMax);
+    sl.set(v);
+    show_(2 ** v);
+    ask(v);
+  });
   const time = el('div', { class: 'row time' }, el('b', {}, 'TIME'), pause, rate, rateOut, rateMax);
   time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1× (or, when this computer cannot run 1×, its fastest)';
 
@@ -36,20 +48,24 @@ export function makeRate({ pause, onRate, gate }) {
     configure(simInfo) {
       kMax = simInfo?.kMax ?? null;
       time.hidden = !simInfo;
-      if (!kMax) return;
+      if (!kMax)
+        return;
       logMax = Math.log2(kMax);
       sl.span(LO, logMax);
       inflight.drop('sim.timescale');
     },
     // every frame of a simulation: k the session's timescale, rtMax its ceiling (null: not measured yet)
     frame(k, rtMax) {
-      if (!kMax) return;
+      if (!kMax)
+        return;
       top = ceiling(kMax, rtMax);
       setVar(rate, '--cut', `${num(cut(top, logMax), 1)}%`);
       put(rateMax, rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`);
-      if (held) return;
+      if (held)
+        return;
       const want = Math.min(logMax, Math.log2(inflight.askedValues('sim.timescale')?.k ?? k));
-      if (Math.abs(sl.get() - want) > 1e-6) sl.set(want);
+      if (Math.abs(sl.get() - want) > 1e-6)
+        sl.set(want);
       show_(2 ** want);
     },
   };

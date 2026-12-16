@@ -13,7 +13,8 @@ import { heading } from './legs.js';
 // `at` is the rev's UTC stamp (host/cal/calhist.py): shown in the page's own time, month-day hour:minute
 const when = (at) => {
   const d = new Date(at ?? NaN);
-  if (Number.isNaN(d.getTime())) return '';
+  if (Number.isNaN(d.getTime()))
+    return '';
   const p = (n) => String(n).padStart(2, '0');
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 };
@@ -21,9 +22,13 @@ const when = (at) => {
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined), gate?: import('../gate/gate.js').Gate }} o */
 export function historyCard({ send, rev, gate = openGate() }) {
   const list = el('ul', { class: 'cal-hist' }), words = inlineNote(1); // the card's words line (form 1): a refusal is alert, a diff is a reading
-  words.root.classList.add('cal-diff'); words.root.hidden = true;
+  words.root.classList.add('cal-diff');
+  words.root.hidden = true;
   // a refused command is said on this card (its words line), as the host says it
-  const refused = (r) => { words.set(r.message, 'bad'); words.root.hidden = false; };
+  const refused = (r) => {
+    words.set(r.message, 'bad');
+    words.root.hidden = false;
+  };
   const refresh = bindLock(tag(button('Reload', () => cmd.run(send, 'cal', 'history', { limit: 50 }, refused), { variant: 'quiet', size: 'sm', title: 'read the file\'s revs now' }),
     'cal.history', 'cal-history'), gate, 'cal.history');
   const root = el('section', { class: 'cal-history-card' }, heading('History', refresh), list, words.root);
@@ -36,7 +41,8 @@ export function historyCard({ send, rev, gate = openGate() }) {
     root,
     /** cal.history's data: [{rev, at, actor, reason, keys}], oldest first */
     set(revs) {
-      bound.forEach(unbindLock); bound = [];
+      bound.forEach(unbindLock);
+      bound = [];
       list.replaceChildren(...(revs ?? []).slice().reverse().map((r) => {
         const n = (r.keys ?? []).length;
         const li = el('li', {});
@@ -49,14 +55,28 @@ export function historyCard({ send, rev, gate = openGate() }) {
         const restore = bindLock(tag(button('Restore', () => {
           if (!arm.press(r.rev)) {
             revert();
-            revert = () => { restore.textContent = 'Restore'; restore.classList.remove('danger'); };
-            restore.textContent = 'Confirm'; restore.classList.add('danger');
-            armWindow.show(`restore rev ${r.rev}?`, { onEnd: () => { revert(); revert = () => {}; arm.disarm(); } });
+            revert = () => {
+              restore.textContent = 'Restore';
+              restore.classList.remove('danger');
+            };
+            restore.textContent = 'Confirm';
+            restore.classList.add('danger');
+            armWindow.show(`restore rev ${r.rev}?`, { onEnd: () => {
+              revert();
+              revert = () => {};
+              arm.disarm();
+            } });
             return;
           }
-          armWindow.clear(); revert(); revert = () => {};
-          restore.textContent = 'Restore'; restore.classList.remove('danger');
-          cmd.run(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (r) => { words.set(r.message, 'bad'); words.root.hidden = false; });
+          armWindow.clear();
+          revert();
+          revert = () => {};
+          restore.textContent = 'Restore';
+          restore.classList.remove('danger');
+          cmd.run(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (r) => {
+            words.set(r.message, 'bad');
+            words.root.hidden = false;
+          });
         }, { variant: 'quiet', size: 'sm', title: `the file as it was at rev ${r.rev}, as a new rev (drives off)` }), 'calrun.restore', 'cal-restore'), gate, 'calrun.restore');
         bound.push(diff, restore);
         const meta = [when(r.at), r.actor, `${n} key${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');

@@ -17,7 +17,10 @@ const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const SHORT = ['x', 'y', 'z', 'rol', 'pit', 'yaw'];
 const H = { s: 0, h: 190, m: 190, l: 250 }; // px: the charts' height per size
 const NOTE = { pose: 'from home · mm, °', cranks: 'θ ° · 0 out, 90 up · shaded: past the limits' };
-const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
+const chart = () => {
+  const c = el('canvas');
+  return { canvas: c, box: el('div', { class: 'chart' }, c) };
+};
 
 // feed: the charts' (samples {t, goal, pose, q, qTarget}). The crank limits come with hello (limits(): [{min, max}] deg
 // per leg | null: no bands, an automatic scale), so they are the session's, not a file fetched at boot.
@@ -37,7 +40,13 @@ export function timelinePanel(desk, feed) {
   timeChart(trans.canvas, feed, { unit: 'mm', range: { sym: 5 }, series: series([0, 1, 2], pose, axis) });
   timeChart(rot.canvas, feed, { unit: '°', range: { sym: 5 }, series: series([3, 4, 5], pose, axis) });
   timeChart(crank.canvas, feed, {
-    unit: '°', get range() { return cs.range; }, get ticks() { return cs.ticks; }, get bands() { return cs.bands; },
+    unit: '°', get range() {
+      return cs.range;
+    }, get ticks() {
+      return cs.ticks;
+    }, get bands() {
+      return cs.bands;
+    },
     series: LEGS.flatMap((i) => [
       { get: (b) => own(b.qTarget, i), color: `--leg${i}`, dash: true },
       { get: (b) => own(b.q, i), color: `--leg${i}`, label: (b) => `L${i} ${num(own(b.q, i), 0)}` }]),
@@ -46,8 +55,11 @@ export function timelinePanel(desk, feed) {
   const vpose = el('div', { class: 'vpose', 'data-min': 'h' }, trans.box, rot.box);
   const vcranks = el('div', { class: 'vcranks', 'data-min': 'h', hidden: '' }, crank.box);
   const vals = el('div', { class: 'vals', 'data-only': 's' });
-  const cells = LEGS.map(() => { const dot = el('i', { class: 'dot' }), name = el('em', {}, dot, ''), v = el('b', {}, '–');
-    vals.append(el('span', {}, name, v)); return { dot, name, v }; });
+  const cells = LEGS.map(() => {
+    const dot = el('i', { class: 'dot' }), name = el('em', {}, dot, ''), v = el('b', {}, '–');
+    vals.append(el('span', {}, name, v));
+    return { dot, name, v };
+  });
   const note = el('span', { class: 'note-t', 'data-min': 'm' }, NOTE.pose);
   const views = seg({ options: [{ id: 'pose', label: 'Pose', refire: true }, { id: 'cranks', label: 'Cranks', refire: true }],
     value: 'pose', look: 'dark', onChange: (v) => show(v), label: 'Pose or Cranks' }); // a re-press redraws
@@ -56,7 +68,8 @@ export function timelinePanel(desk, feed) {
     el('span', { class: 'key' }, el('i'), 'actual'));
 
   const sized = (s) => {
-    setVar(vpose, '--stack-h', `${H[s] ?? 0}px`); setVar(vcranks, '--stack-h', `${H[s] ?? 0}px`);
+    setVar(vpose, '--stack-h', `${H[s] ?? 0}px`);
+    setVar(vcranks, '--stack-h', `${H[s] ?? 0}px`);
     feed.redraw();
   };
   desk.add({ id: 'time', kind: 'panel', title: 'Pose · Cranks', nameWhenOpen: false, sizes: ['s', 'h', 'm', 'l'],
@@ -79,7 +92,9 @@ export function timelinePanel(desk, feed) {
   labels();
 
   return {
-    home: (h) => { home = [...h]; },
+    home: (h) => {
+      home = [...h];
+    },
     limits(limits, restDeg = 0) {
       rest = restDeg;
       sense = limits ? crankSense(limits) : { sign: [1, 1, 1, 1, 1, 1] };

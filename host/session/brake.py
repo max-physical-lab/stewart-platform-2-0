@@ -30,7 +30,10 @@ class Brake(Hold):
     frame = None  # (takes no camera frames)
 
     def __init__(self, x0, u0, T: float, t0: float, label: str = "idle"):
-        self.x0, self.u0, self.T, self.t0 = np.array(x0, float), np.array(u0, float), float(T), float(t0)
+        self.x0 = np.array(x0, float)
+        self.u0 = np.array(u0, float)
+        self.T = float(T)
+        self.t0 = float(t0)
         super().__init__(self.x0 + self.u0 * self.T / 2, label)
 
     def pose(self, t: float, host) -> np.ndarray:

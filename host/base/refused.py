@@ -9,7 +9,10 @@ from typing import Any, TypeGuard
 class Refused(ValueError):
     def __init__(self, message: str = "", *, code: str | None = None, re: str | None = None, detail: Any = None):
         super().__init__(message)
-        self.message, self.code, self.re, self.detail = message, code, re, detail
+        self.message = message
+        self.code = code
+        self.re = re
+        self.detail = detail
 
 
 def is_number(x: object) -> TypeGuard[int | float]:

@@ -29,20 +29,32 @@ export function phoneShell({ desk, bar, onCover }) {
   const mq = window.matchMedia(PHONE), body = document.body;
   const load = () => store.get(KEY) ?? {};
   let { at = 1, tab = 'Control' } = load(); // the detent, the half
-  if (!GROUPS[tab]) tab = 'Control';
-  if (![0, 1, 2].includes(at)) at = 1;
+  if (!GROUPS[tab])
+    tab = 'Control';
+  if (![0, 1, 2].includes(at))
+    at = 1;
   const keep = () => store.set(KEY, { at, tab });
 
   // ---- the bar: ⋯ opens the rest over the view (no refit); a tap elsewhere or Escape closes it ----
   // a disclosure (aria-expanded): its look is the kit's; the bar's own open class is what the CSS keys on
   const more = toggle({ label: '⋯', state: 'expanded', shape: 'pill', title: 'more', attrs: { class: 'more', 'aria-label': 'more' },
     onChange: (on) => open(on) });
-  const open = (on) => { bar.classList.toggle('open', on); more.set(on); };
-  document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop')) open(false); });
-  onEscape(() => { open(false); return false; }, ESC.dismiss);
+  const open = (on) => {
+    bar.classList.toggle('open', on);
+    more.set(on);
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop'))
+    open(false);
+  });
+  onEscape(() => {
+    open(false);
+    return false;
+  }, ESC.dismiss);
   // a tool picked (the console's Drag | Disturb seg in .tools) shuts the menu. Any other press in the bar (a button of the menu, a range) leaves it as it is
   bar.addEventListener('click', (e) => {
-    if (/** @type {Element} */ (e.target).closest?.('.tools button')) open(false);
+    if (/** @type {Element} */ (e.target).closest?.('.tools button'))
+      open(false);
   });
 
   // ---- Control | Monitor: which windows the sheet holds ----
@@ -66,23 +78,31 @@ export function phoneShell({ desk, bar, onCover }) {
   // ---- the sheet's height: a detent, or where a drag of its head has it ----
   const ds = () => detents(window.innerHeight);
   let h = ds()[at], drag = null;
-  const put = (x) => { h = x; setVar(desk, '--sheet', `${x}px`); onCover(); };
+  const put = (x) => {
+    h = x;
+    setVar(desk, '--sheet', `${x}px`);
+    onCover();
+  };
   head.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !mq.matches || window.innerWidth > window.innerHeight) return; // on its side: a column
-    if (/** @type {Element} */ (e.target).closest('.segbar')) return; // a tap on Control | Monitor (a capture would take its click)
+    if (e.button !== 0 || !mq.matches || window.innerWidth > window.innerHeight)
+      return; // on its side: a column
+    if (/** @type {Element} */ (e.target).closest('.segbar'))
+      return; // a tap on Control | Monitor (a capture would take its click)
     drag = { y: e.clientY, from: h, dy: 0, t: performance.now(), v: 0, tap: e.target === grabber };
     head.setPointerCapture(e.pointerId);
     desk.classList.add('dragging');
   });
   head.addEventListener('pointermove', (e) => {
-    if (!drag) return;
+    if (!drag)
+      return;
     const now = performance.now(), dy = drag.y - e.clientY;
     drag.v = (dy - drag.dy) / Math.max(1, now - drag.t); // px/ms, + up: the last move's
     Object.assign(drag, { dy, t: now });
     put(dragged(drag.from, dy, ds()));
   });
   const drop = () => {
-    if (!drag) return;
+    if (!drag)
+      return;
     desk.classList.remove('dragging');
     at = settle({ at, h: drag.from + drag.dy, v: drag.v, moved: Math.abs(drag.dy), detents: ds(), tapped: drag.tap });
     drag = null;
@@ -99,7 +119,10 @@ export function phoneShell({ desk, bar, onCover }) {
       head.remove();
       open(false);
       more.root.remove();
-      for (const w of desk.querySelectorAll(':scope > .win')) { w.classList.remove('away'); setVar(w, '--win-order', ''); }
+      for (const w of desk.querySelectorAll(':scope > .win')) {
+        w.classList.remove('away');
+        setVar(w, '--win-order', '');
+      }
       onCover();
       return;
     }
@@ -109,7 +132,10 @@ export function phoneShell({ desk, bar, onCover }) {
     put(ds()[at]);
   }
   mq.addEventListener('change', apply);
-  window.addEventListener('resize', () => { if (mq.matches && !drag) put(ds()[at]); }); // the detents follow the screen
+  window.addEventListener('resize', () => {
+    if (mq.matches && !drag)
+    put(ds()[at]);
+  }); // the detents follow the screen
   apply();
 
   return {

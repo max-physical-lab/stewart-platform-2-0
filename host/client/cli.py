@@ -317,14 +317,12 @@ class Ctx:
         wait: bool = True,
         opts: dict | None = None,
     ):
-        self.c, self.msg, self.timeout, self.disturb, self.wait, self.opts = (
-            c,
-            msg,
-            timeout,
-            disturb,
-            wait,
-            opts or {},
-        )  # (opts: the command line's)
+        self.c = c
+        self.msg = msg
+        self.timeout = timeout
+        self.disturb = disturb
+        self.wait = wait
+        self.opts = opts or {}
 
 
 def _claim(x: Ctx) -> object:

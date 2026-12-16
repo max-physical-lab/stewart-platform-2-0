@@ -23,7 +23,10 @@ export function chain(leg, q) {
   /** @type {Array<ReturnType<typeof compose>>} */
   const out = [];
   let Tk = T_ID;
-  leg.joints.forEach((j, k) => { Tk = compose(Tk, screw(j.point, unit(j.dir), q[k])); out.push(Tk); });
+  leg.joints.forEach((j, k) => {
+    Tk = compose(Tk, screw(j.point, unit(j.dir), q[k]));
+    out.push(Tk);
+  });
   return out;
 }
 

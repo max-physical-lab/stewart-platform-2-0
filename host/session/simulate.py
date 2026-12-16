@@ -152,7 +152,10 @@ class Simulator:
         `qos`: the child's class for its calls (None: host/base/worker.py DEFAULT); `idle`: s without a call after which the child ends (None: it
         stays); `plays` False: no scenario is run here."""
         self._make = make or self._in_child
-        self._runs_class, self.qos, self.idle, self.plays = runs, qos, idle, plays
+        self._runs_class = runs
+        self.qos = qos
+        self.idle = idle
+        self.plays = plays
         self._worker = None
         self._runs: dict[str, dict] = {}
         self._built = None  # the build products' stamp the runs are of

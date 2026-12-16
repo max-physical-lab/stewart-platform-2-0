@@ -8,7 +8,8 @@
 
 const json = async (url) => {
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  if (!r.ok)
+    throw new Error(`${url}: HTTP ${r.status}`);
   return r.json();
 };
 

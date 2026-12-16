@@ -44,19 +44,25 @@ export function viewCube(v, orbit, parent = document.body) {
     v.camera.updateMatrixWorld();
     const m = cubeMatrix(v.camera.matrixWorldInverse.elements);
     const t = css(m);
-    if (t === last) return;
+    if (t === last)
+      return;
     last = t;
     setVar(cube, '--cube-t', t);
     // the triad: each world axis as the camera sees it (CSS coordinates)
     axes.forEach(([line, text], k) => {
       const x = m[k * 4] * AXIS, y = m[k * 4 + 1] * AXIS;
-      line.setAttribute('x2', num(x, 2)); line.setAttribute('y2', num(y, 2));
-      text.setAttribute('x', num(x * 1.35, 2)); text.setAttribute('y', num(y * 1.35, 2));
+      line.setAttribute('x2', num(x, 2));
+      line.setAttribute('y2', num(y, 2));
+      text.setAttribute('x', num(x * 1.35, 2));
+      text.setAttribute('y', num(y * 1.35, 2));
     });
   }
   orbit.controls.addEventListener('change', sync);
   sync();
   wireCube(cube, root, orbit);
   // dispose: the camera listener and the mounted group go; the cube is the group’s, so nothing else outlives it
-  return { root, sync, dispose() { orbit.controls.removeEventListener('change', sync); root.remove(); } };
+  return { root, sync, dispose() {
+    orbit.controls.removeEventListener('change', sync);
+    root.remove();
+  } };
 }

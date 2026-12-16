@@ -308,12 +308,10 @@ def level(c, ma: int, name: str, out, hold_s: float, log, moving: bool) -> dict:
 
 def sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
     """The levels, highest first, until one's holds sag or fault; then BISECT halvings between it and the last that held -> how it ended."""
-    base, held, broke, moving_above = (
-        None,
-        0,
-        None,
-        0,
-    )  # (moving_above: chirps run only above the highest current one faulted them at)
+    base = None
+    held = 0
+    broke = None
+    moving_above = 0
     todo, halvings = list(levels), BISECT
     with (d / "samples.jsonl").open("a") as out, (d / "levels.jsonl").open("a") as lv:
         while todo:

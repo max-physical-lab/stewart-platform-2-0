@@ -8,7 +8,8 @@ import { fromLog, toLog } from './throwspec.js';
 // a distance in mm as words: the dash when it is not finite (checked first: the metres branch would print "– m"); whole mm below 1000
 // (Math.round: an exact tie goes toward +infinity, so −2.5 is −2 mm, kept as it is), metres above with 2 decimals (1 from 10 m)
 export const fmt = (mm) => {
-  if (!Number.isFinite(mm)) return num(mm);
+  if (!Number.isFinite(mm))
+    return num(mm);
   return mm >= 1000 ? `${num(mm / 1000, mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`;
 };
 
@@ -26,11 +27,27 @@ export function row(label, onInput) {
       : { to: (x) => (x - r.lo) / (r.hi - r.lo), from: (p) => r.lo + (r.hi - r.lo) * p });
   const text = (x) => (r == null ? num(x) : r.unit === 'mm' ? fmt(x) : `${num(x, r.fix ?? 0)} ${r.unit}`);
   const k = kitSlider({ label, min: 0, max: 1000, value: 0, scale, readout: 'output', format: text, overflow: true,
-    onInput: (x) => { if (!r) return; cur = round(x, r.fix ?? 0); onInput(cur); } });
+    onInput: (x) => {
+      if (!r)
+      return;
+      cur = round(x, r.fix ?? 0);
+      onInput(cur);
+    } });
   const api = {
     root: k.root,
-    range(x) { r = x ?? null; k.root.hidden = !r; if (r) { k.span(r.lo, r.hi); k.set(cur); } return api; },
-    set(x) { cur = x; k.set(x); },
+    range(x) {
+      r = x ?? null;
+      k.root.hidden = !r;
+      if (r) {
+      k.span(r.lo, r.hi);
+      k.set(cur);
+    }
+      return api;
+    },
+    set(x) {
+      cur = x;
+      k.set(x);
+    },
     get: () => cur,
     lock: k.lock,
   };

@@ -26,8 +26,10 @@ export function agentSetup(status) {
     async function inspect(pose, opts) {
       const pending = setPose(pose), my = asked; // this pose's: a setPose meanwhile makes it moot
       const out = await pending;
-      if (my !== asked || out.stale) return { ok: false, stale: true }; // the model is at another pose now
-      if (!out.ok) return { ok: false, unreachable: out.failed };
+      if (my !== asked || out.stale)
+        return { ok: false, stale: true }; // the model is at another pose now
+      if (!out.ok)
+        return { ok: false, unreachable: out.failed };
       const [rep, info] = await Promise.all([collision.inspect(pose, opts), collision.hello()]);
       if (rep.ok && my === asked) {
         status.textContent += `\ncollisions ${rep.collisions.length}   min clearance `
@@ -42,7 +44,10 @@ export function agentSetup(status) {
       simulate, stopSim: () => sim?.stop(), simFrame: (res, t) => sim?.frame(res, t) });
 
     const pose = poseParam(params.get('pose')); // a typo throws: nothing moves, and startAgent reports it (twin.error)
-    await (params.get('collide') ? inspect(pose) : setPose(pose)).catch((e) => { status.textContent += `\nERROR: ${e.message}`; });
-    if (params.get('sim')) simulate(params.get('sim'), { playback: +(params.get('playback') ?? 0.25), loop: true }).catch(() => {}); // simview.js shows why
+    await (params.get('collide') ? inspect(pose) : setPose(pose)).catch((e) => {
+      status.textContent += `\nERROR: ${e.message}`;
+    });
+    if (params.get('sim'))
+      simulate(params.get('sim'), { playback: +(params.get('playback') ?? 0.25), loop: true }).catch(() => {}); // simview.js shows why
   };
 }

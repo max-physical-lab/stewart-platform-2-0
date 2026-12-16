@@ -14,16 +14,25 @@ import { makeCard } from '../window/card.js';
 export function disturbCard(desk, { onSet = (..._a) => {} } = {}) {
   const status = inlineNote();
   let pct = 100, feed = null; // feed: set by configure (the charts read it)
-  const capSlider = slider({ label: 'Cap', unit: '%', min: 0, max: 100, step: 1, value: pct, onInput: (x) => { pct = x; onSet({ pct }); } });
+  const capSlider = slider({ label: 'Cap', unit: '%', min: 0, max: 100, step: 1, value: pct, onInput: (x) => {
+    pct = x;
+    onSet({ pct });
+  } });
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
-  const chart = (unit, series) => { const c = el('canvas'); timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
-    return setVar(el('div', { class: 'chart' }, c), '--chart-h', '64px'); };
+  const chart = (unit, series) => {
+    const c = el('canvas');
+    timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
+    return setVar(el('div', { class: 'chart' }, c), '--chart-h', '64px');
+  };
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
 
   // one size: the dock's width is the open state's (dockPx), set again whenever the desk sets the size
   let dock = null; // the window's element, once the desk has made it
   const { win: w, failed } = makeCard(desk, { status, id: 'disturb', title: 'Disturb', sizes: ['m'], widths: { m: 300 },
-    sized: () => { if (dock) setVar(dock, '--win-w', dockPx(dock)); },
+    sized: () => {
+      if (dock)
+      setVar(dock, '--win-w', dockPx(dock));
+    },
     head: [], end: [mini],
     body: [capSlider.root, status.root, list, el('div', { 'data-min': 'l', class: 'dist-charts' })] });
   dock = w.root;
@@ -44,14 +53,21 @@ export function disturbCard(desk, { onSet = (..._a) => {} } = {}) {
       w.show(!!d);
     },
     // the cap moved elsewhere (echoed): the slider follows without a rebuild
-    cap(p) { if (p !== pct) { pct = p; capSlider.set(pct); } },
+    cap(p) {
+      if (p !== pct) {
+      pct = p;
+      capSlider.set(pct);
+    }
+    },
     // the frame's sim.disturb
     frame(d) {
-      if (!d) return;
+      if (!d)
+        return;
       const live = d.events.filter((e) => e.live).length;
       put(mini, live ? `${live} acting` : '');
       const shown = d.events.slice(-4).reverse();
-      while (list.children.length > shown.length) list.lastChild.remove();
+      while (list.children.length > shown.length)
+        list.lastChild.remove();
       shown.forEach((e, i) => {
         const li = list.children[i] ?? list.appendChild(el('li', {}, el('b'), el('span'), el('div', { class: 'muted' })));
         put(li.children[0], mark(e.metrics));

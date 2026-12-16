@@ -21,7 +21,10 @@ export function makeHud(v, loads, radius, { ball }) {
   const line = makeLine();
   // the order the marks are added in is the scene's (the characterization pins it): targets, ring, arrow, twist
   group.add(...targets.objects, ...ring.objects, ...arrow.objects, ...twist.objects);
-  v.stage.watchTheme(() => { targets.paint(); v.render(); });
+  v.stage.watchTheme(() => {
+    targets.paint();
+    v.render();
+  });
 
   return {
     // the thing under the cursor lit in its colour: plate | spin | ball | null
@@ -36,6 +39,9 @@ export function makeHud(v, loads, radius, { ball }) {
     say: line.say,
     result: line.result,
     clearSay: line.clearSay,
-    dispose() { v.scene.remove(group); line.dispose(); },
+    dispose() {
+      v.scene.remove(group);
+      line.dispose();
+    },
   };
 }

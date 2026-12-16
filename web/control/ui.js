@@ -55,7 +55,10 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
   // and the box's own (the arrow keys and the spinner), as it was
   const k = kitSlider({ label, unit, min, max, value, onInput, onChange, overflow: true,
     limit: (x) => clamp(x, old ? null : wall) });
-  if (step != null) { k.range.setAttribute('step', String(step)); k.num?.setAttribute('step', String(step)); }
+  if (step != null) {
+    k.range.setAttribute('step', String(step));
+    k.num?.setAttribute('step', String(step));
+  }
   const paintBand = () => (lo === hi
     ? setVar(k.range, '--band-bg', null)
     : setVar(k.range, '--band-bg', background(wall, lo, hi, soft)));
@@ -66,7 +69,8 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
       old = false;
       k.range.classList.toggle('banded', !!b);
       k.range.classList.remove('stale');
-      if (b) paintBand();
+      if (b)
+        paintBand();
       else setVar(k.range, '--band-bg', null);
     },
     // span no longer clamps the value into the new ends: overflow keeps it (the thumb sits at the nearer end); pose.js re-places the value right after
@@ -74,7 +78,11 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
       k.span(a, b); // first: a refused span (lo above hi) throws with both the kit and this wrapper unchanged
       lo = a;
       hi = b;
-      if (wall) paintBand();
+      if (wall)
+        paintBand();
     },
-    stale(on) { old = on; k.range.classList.toggle('stale', on && !!wall); } };
+    stale(on) {
+      old = on;
+      k.range.classList.toggle('stale', on && !!wall);
+    } };
 }

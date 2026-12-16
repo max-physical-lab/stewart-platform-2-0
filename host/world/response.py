@@ -47,7 +47,10 @@ class Response:
         self.settle_ball = settle if placed else None
         self.band = tuple(max(b, 1.5 * x) for b, x in zip(BAND, baseline, strict=True))
         self.peak, self.peak_t = [0.0, 0.0], None
-        self.load, self.fault, self.space, self.pending = 0.0, None, None, None  # space None: not checked
+        self.load = 0.0
+        self.fault = None
+        self.space = None
+        self.pending = None
         self.fate, self.ball_max = ("kept" if placed else "none"), 0.0  # the ball's: none, kept, or fell
         self.out_t = t0  # the last sample outside the band
         self.rest = None  # an open-ended load: the deviation it rests at (the band is about it)

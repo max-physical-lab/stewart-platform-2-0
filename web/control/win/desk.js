@@ -56,7 +56,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     const bs = band().filter(Boolean).map(box).filter((b) => b.h > 0), W = window.innerWidth;
     const under = (f) => Math.max(M, ...bs.filter(f).map((b) => b.y + b.h + G)); // a column starts under what is fixed over its edge
     const v = { w: W, h: window.innerHeight, top: under((b) => b.x < 100), rtop: under((b) => b.x + b.w > W - 100), fixed: bs };
-    if (!strip()) return v;
+    if (!strip())
+      return v;
     const s = stripLayout(v, tiles().map((w) => ({ id: w.id, open: w.size !== 'c', // a collapsed tile's size is measured when it was collapsed
       w: w.size === 'c' ? w.cw ?? 260 : box(w.root).w, h: w.size === 'c' ? w.ch ?? 40 : box(w.root).h })));
     return { ...v, bottom: s.top - G, strip: s };
@@ -66,8 +67,19 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   const ctx = { wins, shown, cur, view, tiles, saved: () => saved, fixed, setSize, place, save };
   const bandRO = new ResizeObserver(() => later(true)); // the bar wraps, a chip or the paused badge shows: the top moves
   const dragger = dragging({ gv, gh, shown, obstacles, view, place, save, can: (w) => !phone.matches && !(strip() && isTile(w)),
-    rearrange: () => { if (missed) { missed = false; arrange(true); } else resolveIn(ctx); }, // what changed meanwhile (a window shown or hidden); else the plan's that the drop covers move aside
-    hint: () => { if (store.get(`${key}.hinted`)) return; persist(`${key}.hinted`, true); say('hold Shift while dragging to snap to edges and panels'); } });
+    rearrange: () => {
+      if (missed) {
+      missed = false;
+      arrange(true);
+    } else
+      resolveIn(ctx);
+    }, // what changed meanwhile (a window shown or hidden); else the plan's that the drop covers move aside
+    hint: () => {
+      if (store.get(`${key}.hinted`))
+      return;
+      persist(`${key}.hinted`, true);
+      say('hold Shift while dragging to snap to edges and panels');
+    } });
 
   function setSize(w, s) {
     w.size = s;
@@ -87,7 +99,10 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     setVar(w.root, '--win-y', `${y}px`);
     w.anchor = anchorOf({ x, y, w: b.w, h: b.h }, view());
   }
-  const reanchor = (w) => { const b = box(w.root); place(w, ...fromAnchor(w.anchor, b.w, b.h, view())); };
+  const reanchor = (w) => {
+    const b = box(w.root);
+    place(w, ...fromAnchor(w.anchor, b.w, b.h, view()));
+  };
 
   // The plan's layout of what is shown; a user's layout keeps its windows and
   // puts the ones it never had where the plan would.
@@ -100,14 +115,18 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       const s = saved?.[w.id]?.s;
       setSize(w, s && w.sizes.includes(s) ? s : (saved && w.size) || layoutOf(w.id)?.size || w.sizes[w.sizes.length - 1]);
     }
-    if (strip()) for (const t of tiles()) setSize(t, 'c');
+    if (strip())
+      for (const t of tiles())
+      setSize(t, 'c');
   }
   // the bottom row's last, squeezed: the largest of its sizes that fits instead (re-laid out only when it changed)
   function fitBottomRowLast(c, top, at, resize) {
     const f = wins.get(c.fill);
-    if (!(resize && f && !f.root.hidden && !saved?.[f.id] && at[f.id]?.w < f.widths[f.size])) return at;
+    if (!(resize && f && !f.root.hidden && !saved?.[f.id] && at[f.id]?.w < f.widths[f.size]))
+      return at;
     const s = [...f.sizes].reverse().find((k) => k !== 'c' && f.widths[k] <= at[f.id].w);
-    if (!s) return at;
+    if (!s)
+      return at;
     setSize(f, s);
     return lay(ctx, top);
   }
@@ -115,33 +134,53 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   function squeezeScroll(at) {
     for (const id of squeezeIds()) {
       const w = wins.get(id), h = at[id]?.h, sq = !!h && !saved?.[id];
-      if (!w) continue;
-      setVar(w.root, '--win-max-h', sq ? `${h}px` : ''); setVar(w.body, '--body-min-h', sq ? '0' : ''); setVar(w.body, '--body-oy', sq ? 'auto' : '');
+      if (!w)
+        continue;
+      setVar(w.root, '--win-max-h', sq ? `${h}px` : '');
+      setVar(w.body, '--body-min-h', sq ? '0' : '');
+      setVar(w.body, '--body-oy', sq ? 'auto' : '');
     }
   }
   // a user's anchored window keeps its corner; the others go where the plan put them
   function placeShown(list, at) {
     for (const w of list) {
       const a = saved?.[w.id]?.a;
-      if (a) { w.anchor = a; reanchor(w); continue; }
+      if (a) {
+        w.anchor = a;
+        reanchor(w);
+        continue;
+      }
       const p = at[w.id] ?? { x: 120, y: 120 };
-      if (p.w && !saved?.[w.id]) setVar(w.root, '--win-w', `${p.w}px`); // the plan fits the bottom row's last to its room
+      if (p.w && !saved?.[w.id])
+        setVar(w.root, '--win-w', `${p.w}px`); // the plan fits the bottom row's last to its room
       place(w, p.x, p.y);
     }
   }
   function arrange(resize = false) {
     queued = 0;
-    if (dragger.busy()) { missed = true; return true; }
-    if (phone.matches) return true;
+    if (dragger.busy()) {
+      missed = true;
+      return true;
+    }
+    if (phone.matches)
+      return true;
     const list = shown();
-    if (resize) sizeShown(list);
-    if (strip()) for (const t of tiles()) if (t.size === 'c') { const b = box(t.root); t.cw = b.w; t.ch = b.h; }
+    if (resize)
+      sizeShown(list);
+    if (strip())
+      for (const t of tiles())
+      if (t.size === 'c') {
+      const b = box(t.root);
+      t.cw = b.w;
+      t.ch = b.h;
+    }
     const v = view(), top = v.top, c = cur();
     fit(ctx, top, resize); // only shrinks (and minimises on a resize, arrange.js), so a layout that changed height settles (no loop)
     const at = fitBottomRowLast(c, top, lay(ctx, top), resize);
     squeezeScroll(at);
     placeShown(list, at);
-    if (strip()) placeTiles(ctx, v);
+    if (strip())
+      placeTiles(ctx, v);
     resolveIn(ctx);
     return !clashes([...shown().map((w) => ({ id: w.id, ...box(w.root) })), ...fixed()], view());
   }
@@ -155,27 +194,39 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       resizing = false;
       // the windows as the DOM now measures them: a clash left (heights that settled after the plan was made) lays out again, a few times
       unclear = arrange(r) ? 0 : unclear + 1;
-      if (unclear && unclear <= 4) later(true);
+      if (unclear && unclear <= 4)
+        later(true);
     }, unclear ? policy.desk.relayout : policy.desk.coalesce);
   };
 
   // the user's windows (web/control/win/saved.js savePlan): the one just moved or sized (id) and those already theirs keep their anchor and size
-  function save(id = null) { saved = savePlan(key, saved, wins, shown(), id); }
+  function save(id = null) {
+    saved = savePlan(key, saved, wins, shown(), id);
+  }
 
   // a size step; a grow the desk cannot clear is reverted, and says so
   function step(w, d) {
     const i = w.sizes.indexOf(w.size), j = Math.max(0, Math.min(w.sizes.length - 1, i + d));
-    if (i === j) return;
+    if (i === j)
+      return;
     if (strip() && isTile(w)) { // a tile expands above the strip if the columns can end above it, else it says so
       const was = w.size, sizes = shown().map((x) => [x, x.size]); // a refused grow leaves every window as it was (the fit may have stepped some down)
       setSize(w, w.sizes[j]);
-      if (d > 0 && !arrange()) { setSize(w, was); for (const [x, s] of sizes) setSize(x, s); arrange(); say(`no room: ${w.title}`); }
-      else if (d < 0) arrange();
+      if (d > 0 && !arrange()) {
+        setSize(w, was);
+        for (const [x, s] of sizes)
+        setSize(x, s);
+        arrange();
+        say(`no room: ${w.title}`);
+      }
+      else if (d < 0)
+        arrange();
       return;
     }
     const before = box(w.root), anchor = w.anchor, was = w.size;
     setSize(w, w.sizes[j]);
-    if (phone.matches) return;
+    if (phone.matches)
+      return;
     const after = box(w.root);
     place(w, ...stepped(before, after.w, after.h, view()));
     if (d > 0 && !resolveIn(ctx, w.id)) {
@@ -189,7 +240,10 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   }
 
   // a window raised over the others; the plan's safety windows over every other one (nothing covers their controls)
-  const lift = (w) => { z = z >= 900 ? 1 : z + 1; setVar(w.root, '--win-z', (layoutOf(w.id)?.safety ? 1000 : 0) + z); };
+  const lift = (w) => {
+    z = z >= 900 ? 1 : z + 1;
+    setVar(w.root, '--win-z', (layoutOf(w.id)?.safety ? 1000 : 0) + z);
+  };
 
   // A window: id, kind ('card' control | 'panel' observe), title (text; null:
   // none), sizes (after c) and widths {size: px}; head: nodes after the name,
@@ -201,18 +255,25 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     wins.set(id, w);
     grip.addEventListener('pointerdown', (e) => dragger.grab(w, grip, e));
     // the head's blank room drags too; a drag's moves reach the window (pointer capture), so it hears them all
-    hd.addEventListener('pointerdown', (e) => { if (!/** @type {Element} */ (e.target).closest(NO_DRAG)) dragger.grab(w, hd, e); });
+    hd.addEventListener('pointerdown', (e) => {
+      if (!/** @type {Element} */ (e.target).closest(NO_DRAG))
+      dragger.grab(w, hd, e);
+    });
     r.addEventListener('pointermove', dragger.track);
     r.addEventListener('pointerup', dragger.drop);
     r.addEventListener('pointercancel', dragger.drop);
     r.addEventListener('pointerdown', () => lift(w), true);
-    if (layoutOf(id)?.safety) setVar(r, '--win-z', 1000);
+    if (layoutOf(id)?.safety)
+      setVar(r, '--win-z', 1000);
     setSize(w, layoutOf(id)?.size ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
     // a window that changes height: the plan lays out again, a user's window keeps its corner (a strip tile: the strip does)
     const ro = new ResizeObserver(() => {
-      if (phone.matches || dragger.busy() || r.hidden) return;
-      if (saved?.[id] && w.anchor && !(strip() && isTile(w))) reanchor(w); else later();
+      if (phone.matches || dragger.busy() || r.hidden)
+        return;
+      if (saved?.[id] && w.anchor && !(strip() && isTile(w)))
+        reanchor(w); else
+        later();
     });
     ro.observe(r);
     observers.push(ro);
@@ -220,36 +281,60 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       root: r, body: w.body,
       size: () => w.size,
       show(on) {
-        if (r.hidden === !on) return;
+        if (r.hidden === !on)
+          return;
         r.hidden = !on;
-        if (on) lift(w);
+        if (on)
+          lift(w);
         arrange(true); // placed now: a window shown is never seen where it was not yet laid out (a queued layout can wait)
       },
     };
   }
 
-  const stack = () => { if (!phone.matches) later(true); }; // a phone's layout: web/control/win/phone.js
+  const stack = () => {
+    if (!phone.matches)
+    later(true);
+  }; // a phone's layout: web/control/win/phone.js
   phone.addEventListener('change', stack);
   const onNarrow = () => later(true); // the strip comes or goes: the layout is laid again
   narrow.addEventListener('change', onNarrow);
   let disposed = false; // the page is torn down: a late font load does not lay the desk out again
-  const onResize = () => { if (saved) shown().forEach((w) => w.anchor && reanchor(w)); if (!saved || strip()) later(true); };
+  const onResize = () => {
+    if (saved)
+    shown().forEach((w) => w.anchor && reanchor(w));
+    if (!saved || strip())
+    later(true);
+  };
   window.addEventListener('resize', onResize);
   return {
     add,
     // the first pass; and once the fonts are in (the windows' heights settle), another
-    ready() { stack(); arrange(true); band().forEach((e) => e && bandRO.observe(e)); document.fonts?.ready.then(() => { if (!disposed) later(true); }); },
-    reset() { saved = null; persist(key, null); arrange(true); }, // what is shown, packed to the edges (the user's places forgotten)
+    ready() {
+      stack();
+      arrange(true);
+      band().forEach((e) => e && bandRO.observe(e));
+      document.fonts?.ready.then(() => {
+      if (!disposed)
+      later(true);
+    });
+    },
+    reset() {
+      saved = null;
+      persist(key, null);
+      arrange(true);
+    }, // what is shown, packed to the edges (the user's places forgotten)
     // the observers and listeners go, and the desk's elements with them (the page is torn down)
     dispose() {
-      for (const o of [...observers, bandRO]) o.disconnect();
+      for (const o of [...observers, bandRO])
+        o.disconnect();
       dragger.dispose();
       window.removeEventListener('resize', onResize);
       phone.removeEventListener('change', stack);
       narrow.removeEventListener('change', onNarrow);
       disposed = true;
       policy.clear(queued);
-      for (const n of [root, gv, gh, toast.root]) n.remove();
+      for (const n of [root, gv, gh, toast.root])
+        n.remove();
     },
   };
 }

@@ -90,7 +90,12 @@ def follow_stalls(t_read: np.ndarray, q: np.ndarray, t_sent: np.ndarray, sent: n
     spanned: float | None = None  # when the targets first spanned more than FOLLOW_SPAN (the firmware's fz_c)
     for t, r, g in zip(t_read, q, target, strict=True):
         if anchor is None or max(rhi, r) - min(rlo, r) > move:
-            anchor, rlo, rhi, lo, hi, spanned = t, r, r, g, g, None
+            anchor = t
+            rlo = r
+            rhi = r
+            lo = g
+            hi = g
+            spanned = None
             continue
         rlo, rhi, lo, hi = min(rlo, r), max(rhi, r), min(lo, g), max(hi, g)
         if spanned is None and hi - lo > span:

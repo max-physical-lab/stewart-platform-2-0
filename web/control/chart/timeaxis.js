@@ -28,13 +28,18 @@ export function history(keep = SPAN_MAX) {
   return {
     buf,
     push(s) {
-      if (buf.length && s.t < buf[buf.length - 1].t) buf.length = 0;
+      if (buf.length && s.t < buf[buf.length - 1].t)
+        buf.length = 0;
       buf.push(s);
       let k = 0;
-      while (k < buf.length && buf[k].t < s.t - keep) k++;
-      if (k) buf.splice(0, k);
+      while (k < buf.length && buf[k].t < s.t - keep)
+        k++;
+      if (k)
+        buf.splice(0, k);
     },
-    clear() { buf.length = 0; },
+    clear() {
+      buf.length = 0;
+    },
     last: () => buf[buf.length - 1] ?? null,
   };
 }
@@ -44,7 +49,9 @@ export function first(buf, now, span) {
   let lo = 0, hi = buf.length - 1;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (buf[mid].t >= now - span) hi = mid; else lo = mid + 1;
+    if (buf[mid].t >= now - span)
+      hi = mid; else
+      lo = mid + 1;
   }
   return buf.length && buf[lo].t >= now - span ? lo : buf.length; // all older: an empty window
 }
@@ -57,16 +64,25 @@ export const stride = (n, px) => Math.max(1, Math.floor(n / Math.max(1, px)));
 // grows at once and shrinks only after the data have needed less for policy.chart.holdS s.
 // -> scale(values iterable, now) -> [lo, hi]
 export function scaler(range) {
-  if (Array.isArray(range)) return () => range;
+  if (Array.isArray(range))
+    return () => range;
   const floor = range.floor ?? range.sym, both = range.sym != null;
   let top = 0, under = null;
   return (values, now) => {
     let m = floor;
-    for (const v of values) if (Number.isFinite(v)) m = Math.max(m, both ? Math.abs(v) : v);
+    for (const v of values)
+      if (Number.isFinite(v))
+      m = Math.max(m, both ? Math.abs(v) : v);
     const want = nice(Math.max(m, 1e-9)); // nothing above 0: a tiny scale, never an empty one
-    if (want >= top) { top = want; under = null; } else {
+    if (want >= top) {
+      top = want;
+      under = null;
+    } else {
       under ??= now;
-      if (now - under >= policy.chart.holdS || now < under) { top = want; under = null; }
+      if (now - under >= policy.chart.holdS || now < under) {
+        top = want;
+        under = null;
+      }
     }
     return both ? [-top, top] : [0, top];
   };
@@ -78,13 +94,17 @@ export function scaler(range) {
 export function spread(ys, gap, lo = -Infinity, hi = Infinity) {
   const order = ys.map((y, i) => [y, i]).sort((a, b) => a[0] - b[0]);
   const out = order.map(([y]) => Math.min(hi, Math.max(lo, y)));
-  for (let k = 1; k < out.length; k++) out[k] = Math.max(out[k], out[k - 1] + gap);
+  for (let k = 1; k < out.length; k++)
+    out[k] = Math.max(out[k], out[k - 1] + gap);
   const over = out.length ? out[out.length - 1] - hi : 0; // pushed past the bottom: shift the run back up
   if (over > 0) {
     out[out.length - 1] -= over;
-    for (let k = out.length - 2; k >= 0; k--) out[k] = Math.min(out[k], out[k + 1] - gap);
+    for (let k = out.length - 2; k >= 0; k--)
+      out[k] = Math.min(out[k], out[k + 1] - gap);
   }
   const res = new Array(ys.length);
-  order.forEach(([, i], k) => { res[i] = out[k]; });
+  order.forEach(([, i], k) => {
+    res[i] = out[k];
+  });
   return res;
 }

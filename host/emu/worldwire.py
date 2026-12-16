@@ -30,7 +30,10 @@ class WorldWire:
         """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; ik: the host's IK in the encoders' frame
         (plant/plant.py `host_ik`: CAD's, or the identified machine's with its backlash); err: the encoders' zero error
         (host/emu/board.py Rig.err: the firmware's q is crank + err)."""
-        self.world, self.plant, self.ik, self.err = world, plant, ik, np.asarray(err, float)
+        self.world = world
+        self.plant = plant
+        self.ik = ik
+        self.err = np.asarray(err, float)
         self.d = Disturber(plant)
         self.told, self.next_frame = ZERO.copy(), plant.t
         self.pace = lambda: {}  # the emulator's (host/emu/emulator.py Emulator.pace: rt, rtMax), set when it serves

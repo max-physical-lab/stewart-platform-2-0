@@ -10,7 +10,8 @@ const STEP = 16; // px: the grid the nearest free place is searched on, after th
 const fine = (a) => a && (a.h === 'l' || a.h === 'r') && (a.v === 't' || a.v === 'b')
   && Number.isFinite(a.x) && Number.isFinite(a.y);
 export function valid(s) {
-  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  if (!s || typeof s !== 'object' || Array.isArray(s))
+    return null;
   const out = Object.fromEntries(Object.entries(s).filter(([, e]) => e && fine(e.a) && typeof e.s === 'string'));
   return Object.keys(out).length ? out : null;
 }
@@ -28,13 +29,19 @@ export function nearestFree({ w, h }, others, view, from) {
   for (const o of others) {
     cands.push({ x: o.x, y: o.y + o.h + G }, { x: o.x, y: o.y - G - h }, { x: o.x + o.w + G, y: o.y }, { x: o.x - G - w, y: o.y });
   }
-  for (let y = topOf(view); y <= bottomOf(view) - h; y += STEP) for (let x = M; x <= view.w - M - w; x += STEP) cands.push({ x, y });
+  for (let y = topOf(view); y <= bottomOf(view) - h; y += STEP)
+    for (let x = M; x <= view.w - M - w; x += STEP)
+    cands.push({ x, y });
   let best = null, bd = Infinity;
   for (const c of cands) {
     const b = { x: Math.round(c.x), y: Math.round(c.y), w, h };
-    if (!inside(b, view) || others.some((o) => hit(b, o))) continue;
+    if (!inside(b, view) || others.some((o) => hit(b, o)))
+      continue;
     const d = (b.x - from.x) ** 2 + (b.y - from.y) ** 2;
-    if (d < bd) { bd = d; best = b; }
+    if (d < bd) {
+      bd = d;
+      best = b;
+    }
   }
   return best && { x: best.x, y: best.y };
 }
@@ -50,9 +57,11 @@ export function clashes(boxes, view) {
 // one (the user's); of two unsaved, the later listed; of two saved, only the
 // window pref (the one the user grew) moves, else neither (a drag stands).
 function mover(a, b, pref) {
-  if (a.saved !== b.saved) return a.saved ? b : a;
+  if (a.saved !== b.saved)
+    return a.saved ? b : a;
   const p = pref != null && (a.id === pref || b.id === pref) ? (a.id === pref ? a : b) : null;
-  if (!a.saved) return p ? (p === a ? b : a) : b;
+  if (!a.saved)
+    return p ? (p === a ? b : a) : b;
   return p;
 }
 
@@ -67,16 +76,20 @@ export function clear(list, view, pref = null) {
     let pick = -1;
     for (let i = 0; i < cur.length && pick < 0; i++) {
       for (let j = i + 1; j < cur.length && pick < 0; j++) {
-        if (!hit(cur[i], cur[j])) continue;
+        if (!hit(cur[i], cur[j]))
+          continue;
         const m = mover(cur[i], cur[j], pref);
-        if (m && !stuck.has(m.id)) pick = cur.indexOf(m);
+        if (m && !stuck.has(m.id))
+          pick = cur.indexOf(m);
       }
     }
-    if (pick < 0) break;
+    if (pick < 0)
+      break;
     const m = cur[pick];
     const at = nearestFree(m, cur.filter((_, k) => k !== pick), view, m);
     if (!at) {
-      if (m.id === pref) return { moves: [], failed: true };
+      if (m.id === pref)
+        return { moves: [], failed: true };
       stuck.add(m.id);
       continue;
     }
@@ -84,6 +97,7 @@ export function clear(list, view, pref = null) {
     moves.push({ id: m.id, x: at.x, y: at.y });
   }
   const grown = pref != null ? cur.find((b) => b.id === pref) : null;
-  if (grown && cur.some((o) => o !== grown && hit(o, grown))) return { moves: [], failed: true };
+  if (grown && cur.some((o) => o !== grown && hit(o, grown)))
+    return { moves: [], failed: true };
   return { moves, failed: false };
 }

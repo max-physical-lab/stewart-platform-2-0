@@ -17,7 +17,8 @@ export function makeTargets(v, loads, radius, { ball }) {
 
   const paint = () => {
     const c = token(lit ? TARGETS[lit].color : '--accent');
-    for (const m of [disc, rim, orb]) m.material.color.set(c);
+    for (const m of [disc, rim, orb])
+      m.material.color.set(c);
   };
 
   return {
@@ -25,13 +26,23 @@ export function makeTargets(v, loads, radius, { ball }) {
     paint,
     // the thing lit: plate | spin | ball | null (the plate's marks are placed on its top)
     hover(k) {
-      if (k === lit) return;
+      if (k === lit)
+        return;
       lit = k;
       disc.visible = rim.visible = k === 'plate' || k === 'spin';
       orb.visible = k === 'ball';
-      if (k) paint();
-      if (disc.visible) for (const o of [disc, rim]) { o.position.copy(loads.onTop([0, 0]).addScaledVector(normal(), 0.6)); o.quaternion.setFromUnitVectors(up, normal()); }
-      if (k === 'ball' && ball()) { const b = ball(); orb.position.set(...b.pos); orb.scale.setScalar(b.radius * 1.2); }
+      if (k)
+        paint();
+      if (disc.visible)
+        for (const o of [disc, rim]) {
+        o.position.copy(loads.onTop([0, 0]).addScaledVector(normal(), 0.6));
+        o.quaternion.setFromUnitVectors(up, normal());
+      }
+      if (k === 'ball' && ball()) {
+        const b = ball();
+        orb.position.set(...b.pos);
+        orb.scale.setScalar(b.radius * 1.2);
+      }
       v.render();
     },
   };

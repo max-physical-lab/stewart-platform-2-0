@@ -6,8 +6,19 @@ import { newer } from './modebar.js';
 export function readinessRouter() {
   let ui = null, latest = null;
   return {
-    hello() { latest = null; }, // a new session: an earlier session's push is not replayed
-    push(r) { if (ui) ui.readiness(r); else latest = newer(latest, r); }, // the panels up: direct; before: kept
-    built(panels) { ui = panels; if (latest) panels.readiness(latest); latest = null; }, // the panels exist: the kept push is applied to them
+    hello() {
+      latest = null;
+    }, // a new session: an earlier session's push is not replayed
+    push(r) {
+      if (ui)
+      ui.readiness(r); else
+      latest = newer(latest, r);
+    }, // the panels up: direct; before: kept
+    built(panels) {
+      ui = panels;
+      if (latest)
+      panels.readiness(latest);
+      latest = null;
+    }, // the panels exist: the kept push is applied to them
   };
 }

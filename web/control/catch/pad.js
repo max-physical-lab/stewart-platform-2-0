@@ -10,7 +10,8 @@ import { tag } from '../ui.js';
 // Keep (x, y) within R: the axis being moved gives way.
 export function clampDisc(xy, R, moved) {
   const other = 1 - moved;
-  if (Math.hypot(...xy) <= R) return xy;
+  if (Math.hypot(...xy) <= R)
+    return xy;
   const out = [...xy];
   out[moved] = Math.sign(xy[moved]) * Math.sqrt(Math.max(0, R * R - xy[other] ** 2));
   return out;
@@ -33,16 +34,29 @@ export function pitchPad(plate, { onAim, onAzimuth }) {
     env, envText, way, hand, ball);
 
   let grab = null; // 'ball' | 'hand' | null: the pointer's part of the pad
-  const at = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(pad.getScreenCTM().inverse()); return [p.x, -p.y]; };
-  ball.addEventListener('pointerdown', (e) => { grab = 'ball'; pad.setPointerCapture(e.pointerId); });
-  hand.addEventListener('pointerdown', (e) => { grab = 'hand'; pad.setPointerCapture(e.pointerId); });
+  const at = (e) => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(pad.getScreenCTM().inverse());
+    return [p.x, -p.y];
+  };
+  ball.addEventListener('pointerdown', (e) => {
+    grab = 'ball';
+    pad.setPointerCapture(e.pointerId);
+  });
+  hand.addEventListener('pointerdown', (e) => {
+    grab = 'hand';
+    pad.setPointerCapture(e.pointerId);
+  });
   pad.addEventListener('pointermove', (e) => {
-    if (!grab) return;
+    if (!grab)
+      return;
     const p = at(e);
-    if (grab === 'ball') onAim(clampDisc(p, plate * 1.2, 0).map(Math.round));
+    if (grab === 'ball')
+      onAim(clampDisc(p, plate * 1.2, 0).map(Math.round));
     else onAzimuth(Math.round(Math.atan2(p[1], p[0]) * DEG_PER_RAD + 360) % 360);
   });
-  const release = () => { grab = null; };
+  const release = () => {
+    grab = null;
+  };
   pad.addEventListener('pointerup', release);
   pad.addEventListener('pointercancel', release);
 
@@ -51,11 +65,17 @@ export function pitchPad(plate, { onAim, onAzimuth }) {
     // the ball where the aim puts it, the hand on the rim at the side, and the line between them (hidden where there is no side)
     draw(shot) {
       const [x, y] = shot.aim, a = shot.azimuth * RAD_PER_DEG, side = shot.by !== 'rest' && shot.distance > 0;
-      ball.setAttribute('cx', String(x)); ball.setAttribute('cy', String(-y));
+      ball.setAttribute('cx', String(x));
+      ball.setAttribute('cy', String(-y));
       const hx = plate * 1.2 * Math.cos(a), hy = -plate * 1.2 * Math.sin(a);
-      hand.setAttribute('cx', String(hx)); hand.setAttribute('cy', String(hy));
-      way.setAttribute('x1', String(x)); way.setAttribute('y1', String(-y)); way.setAttribute('x2', String(hx)); way.setAttribute('y2', String(hy));
-      hand.toggleAttribute('hidden', !side); way.toggleAttribute('hidden', !side);
+      hand.setAttribute('cx', String(hx));
+      hand.setAttribute('cy', String(hy));
+      way.setAttribute('x1', String(x));
+      way.setAttribute('y1', String(-y));
+      way.setAttribute('x2', String(hx));
+      way.setAttribute('y2', String(hy));
+      hand.toggleAttribute('hidden', !side);
+      way.toggleAttribute('hidden', !side);
     },
     // the envelope's radius (mm, 0: none) and the label on its rim
     envelope(r_mm) {

@@ -30,12 +30,15 @@ export const bottomOf = (view) => view.bottom ?? view.h - M;
 function snapAxis(v, len, lo, hi, others, along = (..._a) => true) {
   const c = [{ v: lo + M, at: lo + M }, { v: hi - M - len, at: hi - M }];
   for (const o of others) {
-    if (!along(o)) continue;
+    if (!along(o))
+      continue;
     c.push({ v: o.b + G, at: o.b + G / 2 }, { v: o.a - G - len, at: o.a - G / 2 }, // beside it
       { v: o.a, at: o.a }, { v: o.b - len, at: o.b }); // edges aligned
   }
   let best = null;
-  for (const k of c) if (Math.abs(k.v - v) <= SNAP && (!best || Math.abs(k.v - v) < Math.abs(best.v - v))) best = k;
+  for (const k of c)
+    if (Math.abs(k.v - v) <= SNAP && (!best || Math.abs(k.v - v) < Math.abs(best.v - v)))
+    best = k;
   return best;
 }
 
@@ -95,7 +98,10 @@ function stack(view, list, top, side, out) {
       moved = false;
       for (const f of view.fixed ?? []) {
         const x = xOf(b);
-        if (x < f.x + f.w && x + b.w > f.x && at < f.y + f.h && at + b.h > f.y) { at = f.y + f.h + G; moved = true; }
+        if (x < f.x + f.w && x + b.w > f.x && at < f.y + f.h && at + b.h > f.y) {
+          at = f.y + f.h + G;
+          moved = true;
+        }
       }
     }
     return at;
@@ -105,11 +111,14 @@ function stack(view, list, top, side, out) {
     let at = under(lo, y);
     if (y > top && at + need > bottomOf(view)) {
       edge = side === 'l' ? edge + cw + G : edge - cw - G;
-      y = top; cw = 0; at = under(lo, y);
+      y = top;
+      cw = 0;
+      at = under(lo, y);
     }
     const h = Math.max(need, Math.min(b.h, bottomOf(view) - at)); // squeezed into the room left (out h: the height it gets)
     out[b.id] = { x: xOf(b), y: at, ...(h < b.h ? { h } : {}) };
-    y = at + h + G; cw = Math.max(cw, b.w);
+    y = at + h + G;
+    cw = Math.max(cw, b.w);
   }
   return side === 'l' ? edge + cw : edge - cw;
 }
@@ -135,7 +144,8 @@ export function defaults(view, { left = [], right = [], bottom = [], fill = null
     if (b.id === fill) {
       w = Math.max(min, Math.min(b.w, rLeft - x));
       out[b.id] = { x, y: bottomOf(view) - b.h, w };
-    } else out[b.id] = { x, y: bottomOf(view) - b.h };
+    } else
+      out[b.id] = { x, y: bottomOf(view) - b.h };
     x += w + G;
   }
   return out;

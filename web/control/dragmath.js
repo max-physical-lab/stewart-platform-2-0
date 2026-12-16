@@ -13,7 +13,8 @@ const PARALLEL = 1e-6; // |ray·normal| below this: the ray runs along the plane
 // `normal`, or null (parallel, or behind the origin).
 export function planeHit(origin, dir, point, normal) {
   const d = dir[0] * normal[0] + dir[1] * normal[1] + dir[2] * normal[2];
-  if (Math.abs(d) < PARALLEL) return null;
+  if (Math.abs(d) < PARALLEL)
+    return null;
   const s = ((point[0] - origin[0]) * normal[0] + (point[1] - origin[1]) * normal[1]
     + (point[2] - origin[2]) * normal[2]) / d;
   return s < 0 ? null : [0, 1, 2].map((k) => origin[k] + s * dir[k]);
@@ -23,7 +24,8 @@ export function planeHit(origin, dir, point, normal) {
 // 'z' the vertical one facing the camera (its normal the view direction
 // flattened; looking straight down there is none: null).
 export function dragPlane(kind, grab, eye) {
-  if (kind !== 'z') return { point: grab, normal: [0, 0, 1] };
+  if (kind !== 'z')
+    return { point: grab, normal: [0, 0, 1] };
   const n = [eye[0] - grab[0], eye[1] - grab[1], 0], r = Math.hypot(n[0], n[1]);
   return r < 1e-9 ? null : { point: grab, normal: [n[0] / r, n[1] / r, 0] };
 }
@@ -33,8 +35,12 @@ export function dragPlane(kind, grab, eye) {
 // start pose, world) by the pointer's angle about it.
 export function dragPose(start, kind, grab, at, center) {
   const p = [...start];
-  if (kind === 'xy') { p[0] += at[0] - grab[0]; p[1] += at[1] - grab[1]; }
-  else if (kind === 'z') p[2] += at[2] - grab[2];
+  if (kind === 'xy') {
+    p[0] += at[0] - grab[0];
+    p[1] += at[1] - grab[1];
+  }
+  else if (kind === 'z')
+    p[2] += at[2] - grab[2];
   else {
     const a = Math.atan2(grab[1] - center[1], grab[0] - center[0]);
     const b = Math.atan2(at[1] - center[1], at[0] - center[0]);
@@ -52,13 +58,24 @@ export const dragKind = (e) => (e.shiftKey ? 'z' : e.altKey ? 'yaw' : 'xy');
 export function settler(ms = policy.drag.settle, now = () => performance.now()) {
   let since = null, last = null;
   return {
-    arm() { since = now(); last = null; },
-    cancel() { since = null; },
+    arm() {
+      since = now();
+      last = null;
+    },
+    cancel() {
+      since = null;
+    },
     see(target) {
-      if (since === null || !target) return null;
+      if (since === null || !target)
+        return null;
       const key = JSON.stringify(target);
-      if (key !== last) { last = key; since = Math.max(since, now()); return null; }
-      if (now() - since < ms) return null;
+      if (key !== last) {
+        last = key;
+        since = Math.max(since, now());
+        return null;
+      }
+      if (now() - since < ms)
+        return null;
       since = null;
       return target;
     },

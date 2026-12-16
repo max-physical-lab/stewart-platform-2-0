@@ -31,15 +31,24 @@ const vs = vsName(globalThis.location?.search ?? '');
 const vsCache = new Map(); // name -> {run} | {problem}, read once per page
 
 function compareLoad(ctx, run) {
-  if (!vs) return;
+  if (!vs)
+    return;
   const note = (text) => put(P.facts, `${P.facts.textContent} · ${text}`);
   const use = (res) => {
     P.state.vs = res.problem ? null : res.run;
-    if (res.problem) note(`vs ${res.problem}`);
-    else { P.vsGhost.visible(true); note(compareWords(vs, run, res.run)); }
+    if (res.problem)
+      note(`vs ${res.problem}`);
+    else {
+      P.vsGhost.visible(true);
+      note(compareWords(vs, run, res.run));
+    }
   };
-  if (vsCache.has(vs)) use(vsCache.get(vs));
-  else loadVs(vs, { fetchJson: fetchJSON, robot: ctx.robot, runProblem, rerecord: RERECORD }).then((res) => { vsCache.set(vs, res); use(res); });
+  if (vsCache.has(vs))
+    use(vsCache.get(vs));
+  else loadVs(vs, { fetchJson: fetchJSON, robot: ctx.robot, runProblem, rerecord: RERECORD }).then((res) => {
+    vsCache.set(vs, res);
+    use(res);
+  });
 }
 
 startReplay({
@@ -48,8 +57,14 @@ startReplay({
 
   setup(ctx) {
     P.ghost = makeGhost(ctx);
-    if (vs) { P.vsGhost = makeGhost(ctx, { token: '--stage-compare', name: 'compare-ghost', order: 3 }); P.vsGhost.visible(false); }
-    P.plot = runPlot({ onSeek: (s) => { ctx.player.pause(); ctx.player.seek(s); } });
+    if (vs) {
+      P.vsGhost = makeGhost(ctx, { token: '--stage-compare', name: 'compare-ghost', order: 3 });
+      P.vsGhost.visible(false);
+    }
+    P.plot = runPlot({ onSeek: (s) => {
+      ctx.player.pause();
+      ctx.player.seek(s);
+    } });
     P.right = document.getElementById('right');
     P.right.append(ui.el('section', { class: 'panel' }, ui.el('h2', {}, 'What happened',
       ui.el('small', {}, ui.el('span', { class: 'cool' }, '— ball '), ui.el('span', { class: 'hot' }, '— host’s estimate'))),
@@ -58,7 +73,10 @@ startReplay({
 
   controls(ctx) {
     const showGhost = ui.checkbox('setpoint ghost', true, (on) => P.ghost.visible(on));
-    P.showEst = ui.checkbox('host’s estimate', true, (on) => { P.state.ball?.showEstimate(on); ctx.v.render(); });
+    P.showEst = ui.checkbox('host’s estimate', true, (on) => {
+      P.state.ball?.showEstimate(on);
+      ctx.v.render();
+    });
     return [showGhost.root, P.showEst.root];
   },
 
@@ -84,6 +102,9 @@ startReplay({
 }).catch((e) => {
   const sys = document.getElementById('sys-status');
   document.getElementById('loading')?.remove();
-  if (sys) { sys.textContent = `ERROR: ${e.message}`; sys.hidden = false; }
+  if (sys) {
+    sys.textContent = `ERROR: ${e.message}`;
+    sys.hidden = false;
+  }
   console.error(e);
 });

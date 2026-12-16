@@ -3,8 +3,10 @@
 // property, so the stylesheet's own value applies again, as an empty inline style did. tests/control_inline_style_ast.test.mjs allows these
 // two calls here and nowhere else in web/control.
 export function setVar(el, name, value) { // returns the element, so a builder can take it in one expression
-  if (!name.startsWith('--')) throw new TypeError(`setVar: ${name} is not a custom property`);
-  if (value === '' || value == null) el.style.removeProperty(name);
+  if (!name.startsWith('--'))
+    throw new TypeError(`setVar: ${name} is not a custom property`);
+  if (value === '' || value == null)
+    el.style.removeProperty(name);
   else el.style.setProperty(name, String(value));
   return el;
 }

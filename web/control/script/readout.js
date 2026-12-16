@@ -10,9 +10,12 @@ export function makeReadout() {
   const status = inlineNote(1), verdictLine = el('div', { class: 'rverdict' }), grid = el('dl', { class: 'rfacts' });
   const plot = makePlot();
   const words = (s) => {
-    if (s.phase === 'failed') return status.set(s.error, 'bad');
-    if (s.phase === 'waiting') return status.set('edited…');
-    if (s.phase === 'compiling') return status.set(`${s.stage}${s.fraction != null ? ` ${num(s.fraction * 100, 0)} %` : '…'}`);
+    if (s.phase === 'failed')
+      return status.set(s.error, 'bad');
+    if (s.phase === 'waiting')
+      return status.set('edited…');
+    if (s.phase === 'compiling')
+      return status.set(`${s.stage}${s.fraction != null ? ` ${num(s.fraction * 100, 0)} %` : '…'}`);
     return status.clear();
   };
   return {
@@ -23,8 +26,10 @@ export function makeReadout() {
       put(verdictLine, v?.text ?? '');
       verdictLine.dataset.tone = v?.tone ?? '';
       grid.replaceChildren(...(d ? facts(d).flatMap(([k, val]) => [el('dt', {}, k), el('dd', {}, val)]) : []));
-      if (d) plot.draw(d.plot);
-      else if (s.phase === 'idle' || s.phase === 'failed') plot.draw(null); // (an edit under way keeps the last curve on show: `shown` gates Save and Run, not the drawing)
+      if (d)
+        plot.draw(d.plot);
+      else if (s.phase === 'idle' || s.phase === 'failed')
+        plot.draw(null); // (an edit under way keeps the last curve on show: `shown` gates Save and Run, not the drawing)
     },
   };
 }

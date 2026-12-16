@@ -14,16 +14,22 @@ export function stripLayout(view, tiles) {
   const rows = tiles.filter((t) => t.open).map((t) => [{ id: t.id, x: M, h: t.h }]); // expanded: rows of their own, on top
   let row = [], x = M;
   for (const t of tiles.filter((t) => !t.open)) {
-    if (row.length && x + t.w > view.w - M) { rows.push(row); row = []; x = M; }
+    if (row.length && x + t.w > view.w - M) {
+      rows.push(row);
+      row = [];
+      x = M;
+    }
     row.push({ id: t.id, x, h: t.h });
     x += t.w + G;
   }
-  if (row.length) rows.push(row);
+  if (row.length)
+    rows.push(row);
   const at = {};
   let y = view.h - M; // the bottom edge of the row being placed; rows are placed from the last up
   for (let i = rows.length - 1; i >= 0; i--) {
     const rowH = Math.max(...rows[i].map((t) => t.h));
-    for (const t of rows[i]) at[t.id] = { x: t.x, y: y - rowH };
+    for (const t of rows[i])
+      at[t.id] = { x: t.x, y: y - rowH };
     y -= rowH + G;
   }
   return { at, top: rows.length ? y + G : view.h - M };

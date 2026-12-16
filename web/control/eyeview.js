@@ -32,15 +32,22 @@ export function eyeView(app) {
     sky = token('--stage-sky');
   };
   theme();
-  const redraw = () => { dirty = true; v.render(); };
-  v.stage.watchTheme(() => { theme(); redraw(); });
+  const redraw = () => {
+    dirty = true;
+    v.render();
+  };
+  v.stage.watchTheme(() => {
+    theme();
+    redraw();
+  });
 
   // The canvas holds device pixels at its CSS width. Resizing a canvas
   // clears it, so only on a real change, and drawn at once: an observer runs
   // after this frame's draw, and a cleared canvas would be painted black.
   function fit() {
     const w = canvas.clientWidth, dpr = renderer.getPixelRatio();
-    if (!w) return;
+    if (!w)
+      return;
     const cw = Math.round(w * dpr), ch = Math.round((w * dpr * rh) / rw);
     if (cw !== canvas.width || ch !== canvas.height) {
       canvas.width = cw;
@@ -66,12 +73,17 @@ export function eyeView(app) {
   v.addPass(() => {
     const buf = renderer.domElement, dpr = renderer.getPixelRatio();
     // a window with no pixels (a hidden tab or pane): nothing to copy from, draw when it has some
-    if (!on || !canvas.width || !buf.width || !buf.height) return;
+    if (!on || !canvas.width || !buf.width || !buf.height)
+      return;
     const version = v.stage.version(), now = performance.now(), since = now - last;
     if (!dirty) {
-      if (!stale && version === shot) return;
+      if (!stale && version === shot)
+        return;
       const hold = holdDraws(since, policy.eyeview.shot, renderer.shadowMap.needsUpdate);
-      if (hold) { v.later(hold); return; }
+      if (hold) {
+        v.later(hold);
+        return;
+      }
     }
     dirty = false;
     stale = v.stage.shadowStale(); // shot over a shadow map not yet redrawn: again once it is
@@ -79,7 +91,8 @@ export function eyeView(app) {
     last = now;
     const w = Math.min(canvas.width, buf.width), h = Math.min(canvas.height, buf.height);
     const hidden = scene.children.filter((o) => o.visible && o !== parts.root && !o.isLight && !o.userData.inShot);
-    for (const o of hidden) o.visible = false;
+    for (const o of hidden)
+      o.visible = false;
     parts.root.traverse((m) => {
       if (m.isMesh && m.material.emissive && !m.material.emissive.equals(black)) {
         glowing.push([m.material, m.material.emissiveIntensity]);
@@ -100,8 +113,10 @@ export function eyeView(app) {
       renderer.render(scene, eye);
       ctx.drawImage(buf, 0, buf.height - px.w, px.z, px.w, 0, 0, canvas.width, canvas.height);
     } finally {
-      for (const o of hidden) o.visible = true;
-      for (const [mat, k] of glowing.splice(0)) mat.emissiveIntensity = k;
+      for (const o of hidden)
+        o.visible = true;
+      for (const [mat, k] of glowing.splice(0))
+        mat.emissiveIntensity = k;
       renderer.setViewport(vp);
       renderer.setScissor(sc);
       renderer.setScissorTest(scissored);
@@ -111,6 +126,10 @@ export function eyeView(app) {
 
   return {
     canvas, fit, spec: cam,
-    show(o) { on = o; if (o) redraw(); },
+    show(o) {
+      on = o;
+      if (o)
+      redraw();
+    },
   };
 }

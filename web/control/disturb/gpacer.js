@@ -9,16 +9,24 @@ export function makePacer(hand) {
   let timer = 0, beat = 0, queued = null, lastSent = 0;
   function flush() { // the newest vector, if one waits
     timer = 0;
-    if (queued) { hand(() => streamMsg(queued)); queued = null; lastSent = performance.now(); }
+    if (queued) {
+      hand(() => streamMsg(queued));
+      queued = null;
+      lastSent = performance.now();
+    }
   }
   return {
     push(vec) { // the vector now: sent at once if the last send is old enough, else at its time (one timer, the last vector)
       queued = vec;
       const wait = policy.gesture.send - (performance.now() - lastSent);
-      if (wait <= 0) flush();
-      else if (!timer) timer = policy.after(flush, wait);
+      if (wait <= 0)
+        flush();
+      else if (!timer)
+        timer = policy.after(flush, wait);
     },
-    beat(fn) { beat = policy.every(fn, policy.gesture.beat); },
+    beat(fn) {
+      beat = policy.every(fn, policy.gesture.beat);
+    },
     pending: () => queued, // the vector not yet sent (a release sends it)
     stop() { // the stream ends here: its timer and beat go, and nothing waits
       policy.clear(timer);

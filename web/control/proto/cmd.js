@@ -12,7 +12,9 @@ import { askKey, confirmOf, keyOf } from './confirm.js';
 
 const wire = { sink: null }; // the page's refusal path: setRefusalSink sets it (web/control/page.js, once refusals.js exists)
 /** The page's refusal sink: fn(refusal). null clears it (tests). */
-function setRefusalSink(fn) { wire.sink = fn ?? null; }
+function setRefusalSink(fn) {
+  wire.sink = fn ?? null;
+}
 
 /** The message of (type, action) with `values`, built from its row (not sent). */
 function build(type, action = null, values = {}) {
@@ -36,7 +38,8 @@ function refusalOf(type, action, e) {
 
 // how: a call's `how` is absent, a refusal function, or {quiet: reason}. The reason must say why nothing is shown (a real sentence).
 function quietReason(how) {
-  if (how == null || typeof how === 'function') return null;
+  if (how == null || typeof how === 'function')
+    return null;
   if (typeof how !== 'object' || !('quiet' in how) || typeof how.quiet !== 'string' || how.quiet.trim().length < 20) {
     throw new TypeError('cmd.run: the last argument is a refusal function, or {quiet: reason} (a reason of 20+ characters)');
   }
@@ -56,24 +59,36 @@ function run(send, type, action = null, values = {}, how = null) {
   const quiet = quietReason(how);
   const own = typeof how === 'function' ? how : null;
   let msg;
-  try { msg = build(type, action, values); } catch (e) {
-    if (quiet !== null && !haveRows()) return false; // before the first hello: no row to build from yet (the reason says so)
+  try {
+    msg = build(type, action, values);
+  } catch (e) {
+    if (quiet !== null && !haveRows())
+      return false; // before the first hello: no row to build from yet (the reason says so)
     const report = own ?? wire.sink;
-    if (!report) throw e;
+    if (!report)
+      throw e;
     report(refusalOf(type, action, e));
     return false;
   }
   // asking: a command still waiting for its answer is not sent again (inflight.js); a send that throws leaves nothing asking
   const ask = ++askSeq.n;
-  if (!inflight.begin(askKey(type, action, values), values, ask)) return false;
+  if (!inflight.begin(askKey(type, action, values), values, ask))
+    return false;
   // one reporter: this call's (its handler, else the page sink); with neither, the link reports it (its onRefused), so it is never dropped
   const reporter = own ?? wire.sink;
   let sent;
-  try { sent = send({ ...msg, ask }, { report: reporter == null }) !== false; } catch (e) { inflight.drop(askKey(type, action, values), String(e?.message ?? e)); throw e; }
-  if (sent) return true;
+  try {
+    sent = send({ ...msg, ask }, { report: reporter == null }) !== false;
+  } catch (e) {
+    inflight.drop(askKey(type, action, values), String(e?.message ?? e));
+    throw e;
+  }
+  if (sent)
+    return true;
   // a send answered false (the link is down): nothing is asking; the refusal goes where a build's does; a Stop's cue says why it was not sent
   inflight.drop(askKey(type, action, values), 'link down');
-  if (!isStop(type, action)) reporter?.(refusalOf(type, action, NOT_CONNECTED)); // a Stop's words are its sticky cue (stopcue.js): said once
+  if (!isStop(type, action))
+    reporter?.(refusalOf(type, action, NOT_CONNECTED)); // a Stop's words are its sticky cue (stopcue.js): said once
   return false;
 }
 

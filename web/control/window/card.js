@@ -13,7 +13,8 @@ import { inlineNote } from '../notice/index.js';
  * @returns {{ win: any, status: ReturnType<typeof inlineNote>, failed: (msg: string) => void }}
  */
 export function makeCard(desk, { status, ...spec }) {
-  if (!status || typeof status.set !== 'function') throw new TypeError('makeCard: status is the card\'s inlineNote (notice/index.js); fix: makeCard(desk, { status: inlineNote(), ... })');
+  if (!status || typeof status.set !== 'function')
+    throw new TypeError('makeCard: status is the card\'s inlineNote (notice/index.js); fix: makeCard(desk, { status: inlineNote(), ... })');
   const win = desk.add({ kind: 'card', ...spec });
   return { win, status, failed: (msg) => status.set(msg, 'bad') };
 }

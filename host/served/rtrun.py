@@ -28,7 +28,10 @@ KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
 
 class _RtLoopStats:
     def __init__(self, rate: float) -> None:
-        self.rate, self.p50_ms, self.p99_ms, self.max_ms = rate, 0.0, 0.0, 0.0
+        self.rate = rate
+        self.p50_ms = 0.0
+        self.p99_ms = 0.0
+        self.max_ms = 0.0
         self._stall: tuple[float, float] | None = None
 
     def update(self, snap: Telemetry) -> None:
@@ -69,20 +72,21 @@ class RtRunner:
     def __init__(
         self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None
     ) -> None:
-        self.host, self.machine, self.clock, self.rate, self.log, self.sensor = (
-            host,
-            machine,
-            clock,
-            float(rate),
-            log,
-            sensor,
-        )
+        self.host = host
+        self.machine = machine
+        self.clock = clock
+        self.rate = float(rate)
+        self.log = log
+        self.sensor = sensor
         self.doubt: Callable[[], None] = lambda: None
         self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), _RtLoopStats(self.rate)
         self.stalls, self.late, self.idle = self.period, np.zeros(KEEP), False
         self.ticks = self.overruns = self.skipped = self.trips = self.trips_held = 0
         self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
-        self._stop, self._applied_ticks, self._settle_ok, self._traj_id = threading.Event(), -1, 0, 0
+        self._stop = threading.Event()
+        self._applied_ticks = -1
+        self._settle_ok = 0
+        self._traj_id = 0
         self._tape_seq, self._tape_ts = -1, float("nan")
 
     def set_recording(self, sent_log: Any, tape_rec: Any = None) -> None:
@@ -125,7 +129,10 @@ class RtRunner:
             self.machine.power("stop")
 
     def _on_telemetry(self, snap: Telemetry) -> None:
-        self.ticks, self.overruns, self.trips, self._pending_snap = snap.ticks, snap.overruns, snap.trips, snap
+        self.ticks = snap.ticks
+        self.overruns = snap.overruns
+        self.trips = snap.trips
+        self._pending_snap = snap
         self.period.update(snap)
         if snap.ticks > 0:
             self.late[snap.ticks % KEEP] = snap.jitter_max_ms * 1e-3

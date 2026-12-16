@@ -37,7 +37,12 @@ const SOURCE = {
   console: { owns: ['mode', 'claim', 'lease.', 'bar.', 'sim.timescale', 'sim.pause', 'pause.'] }, // the top bar: modes, who drives, rate, Pause
 };
 // frozen all the way down: an owns list or a layout is the registry's, never a window's to change
-const deepFreeze = (o) => { for (const v of Object.values(o)) if (v && typeof v === 'object') deepFreeze(v); return Object.freeze(o); };
+const deepFreeze = (o) => {
+  for (const v of Object.values(o))
+  if (v && typeof v === 'object')
+  deepFreeze(v);
+  return Object.freeze(o);
+};
 export const WINDOWS = deepFreeze(SOURCE);
 export const WINDOW_IDS = Object.freeze(Object.keys(WINDOWS));
 
@@ -47,8 +52,10 @@ export const groupsOf = (windows = WINDOWS) => {
   const out = Object.fromEntries(GROUP_ORDER.map((g) => [g, []]));
   for (const id of Object.keys(windows)) {
     const lib = windows[id].library;
-    if (!lib) continue;
-    if (!(lib.group in out)) throw new Error(`registry: ${id} is in no menu group ${lib.group}`);
+    if (!lib)
+      continue;
+    if (!(lib.group in out))
+      throw new Error(`registry: ${id} is in no menu group ${lib.group}`);
     out[lib.group].push({ id, rank: lib.rank });
   }
   return Object.fromEntries(GROUP_ORDER.map((g) => [g, out[g].sort((a, b) => a.rank - b.rank).map((x) => x.id)]));

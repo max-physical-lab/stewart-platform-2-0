@@ -3,4 +3,8 @@
 export const mat = (THREE, opacity) => new THREE.MeshBasicMaterial({ transparent: true, opacity, depthTest: false, side: THREE.DoubleSide });
 export const vecOf = (THREE, p) => (p.isVector3 ? p.clone() : new THREE.Vector3(...p));
 // the marks are drawn over the model: a mark is set on the render order that puts it after the scene
-export const hide = (o) => { o.visible = false; o.renderOrder = 5; return o; };
+export const hide = (o) => {
+  o.visible = false;
+  o.renderOrder = 5;
+  return o;
+};

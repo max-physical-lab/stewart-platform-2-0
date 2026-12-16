@@ -23,10 +23,13 @@ export function inlineNote(lines = 1) {
     root: n.root,
     /** a line: bad is a refusal (role=alert); other tones take no role. */
     set(text, tone = '') {
-      if (!TONES.includes(tone)) throw new TypeError(`inlineNote.set: tone must be '', 'ok', 'warn' or 'bad', got ${String(tone)}; fix: set('saved', 'ok')`);
+      if (!TONES.includes(tone))
+        throw new TypeError(`inlineNote.set: tone must be '', 'ok', 'warn' or 'bad', got ${String(tone)}; fix: set('saved', 'ok')`);
       paint(text, tone, tone === 'bad' ? 'alert' : null);
     },
-    clear() { paint('', '', null); },
+    clear() {
+      paint('', '', null);
+    },
     text: () => shown,
   };
 }

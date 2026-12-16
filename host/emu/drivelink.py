@@ -62,7 +62,10 @@ def abs_qz(x):
 class DriveLink:
     def __init__(self, leg: int, log: Record, drive):
         object.__setattr__(self, "_d", drive)
-        self.leg, self.log, self.mute, self.frozen_f5 = leg, log, False, False
+        self.leg = leg
+        self.log = log
+        self.mute = False
+        self.frozen_f5 = False
         self.supply = Supply.READY
         self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 to a drive that is off keeps (turn on such a drive)
         self.live_off = 0.0  # rad: the same, put on an enabled drive: a 0x92 (or a restart) takes it away

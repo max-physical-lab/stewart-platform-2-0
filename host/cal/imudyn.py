@@ -245,7 +245,10 @@ def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np
     A0 = np.asarray(A0, float)
 
     def data(p):
-        tau, rv, k, b = p[0], p[1:4], p[4:7], p[7:10]
+        tau = p[0]
+        rv = p[1:4]
+        k = p[4:7]
+        b = p[7:10]
         return (k * (fw @ (A0 @ Rotation.from_rotvec(rv).as_matrix())) + b - seen(tau)).ravel()
 
     def resid(p, s):

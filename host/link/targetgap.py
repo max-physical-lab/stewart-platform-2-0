@@ -58,7 +58,10 @@ class TargetFault:
     def arm(self, mode: str, now: float, after: float, secs: float) -> None:
         if mode not in FAULTS:
             raise ValueError(f"link inject: {mode!r} is not one of {', '.join(FAULTS)}")
-        self.mode, self.start, self.end, self.held = mode, now + after, now + after + secs, []
+        self.mode = mode
+        self.start = now + after
+        self.end = now + after + secs
+        self.held = []
 
     def write(
         self, frame: object, now: float, on: bool, write: Callable[..., object], sent: Callable[..., object]

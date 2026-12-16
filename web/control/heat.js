@@ -37,7 +37,8 @@ export function makeHeat(app) {
     const stops = heatStops(clear, fade).map(([d, name]) => [d, new THREE.Color(token(name))]);
     const c = new THREE.Color();
     return (d) => {
-      if (d <= stops[0][0]) return [stops[0][1], ALPHA];
+      if (d <= stops[0][0])
+        return [stops[0][1], ALPHA];
       for (let k = 1; k < stops.length; k++) {
         if (d <= stops[k][0]) {
           const [d0, c0] = stops[k - 1], [d1, c1] = stops[k];
@@ -83,14 +84,16 @@ export function makeHeat(app) {
   // parent shown) hides its heat; a contact curve shows while either part does.
   const shown = (id) => visible(parts.byId.get(id));
   function sync() {
-    for (const o of group.children) o.visible = o.userData.parts.some(shown);
+    for (const o of group.children)
+      o.visible = o.userData.parts.some(shown);
     v.render();
   }
 
   function clear() {
     job++; // a paint in progress stops at its next slice
     const owned = new Set(group.children.flatMap((o) => [o.geometry, o.material]));
-    for (const x of owned) x.dispose();
+    for (const x of owned)
+      x.dispose();
     group.clear();
     v.render();
   }
@@ -102,10 +105,14 @@ export function makeHeat(app) {
   async function show(pose) {
     clear();
     const my = job, rep = await ask('heat', { pose });
-    if (my !== job) return null;
-    if (!rep.ok) return { parts: 0, facets: 0, ms: 0 };
-    if (!Number.isFinite(rep.heat.fade) || rep.heat.fade <= 0) throw new Error('the host\'s heat has no fade distance');
-    if (!Number.isFinite(rep.heat.clear)) throw new Error('the host\'s heat has no clearance stop');
+    if (my !== job)
+      return null;
+    if (!rep.ok)
+      return { parts: 0, facets: 0, ms: 0 };
+    if (!Number.isFinite(rep.heat.fade) || rep.heat.fade <= 0)
+      throw new Error('the host\'s heat has no fade distance');
+    if (!Number.isFinite(rep.heat.clear))
+      throw new Error('the host\'s heat has no clearance stop');
     const line = new THREE.LineBasicMaterial({ color: token('--heat-line'), depthTest: false, transparent: true });
     for (const c of rep.contacts) {
       const g = new THREE.BufferGeometry();
@@ -122,7 +129,8 @@ export function makeHeat(app) {
       depthTest: false, side: THREE.DoubleSide, opacity: XRAY });
     for (const p of rep.heat.parts) {
       const geom = colored(floats(p.pos), floats(p.d), color), M = mat(rep.place[p.id]);
-      for (const [material, order] of [[xray, 5], [surface, 6]]) add(new THREE.Mesh(geom, material), [p.id], order, M); // over the ghost
+      for (const [material, order] of [[xray, 5], [surface, 6]])
+        add(new THREE.Mesh(geom, material), [p.id], order, M); // over the ghost
     }
     v.render();
     return { parts: rep.heat.parts.length, facets: rep.heat.facets, ms: rep.heat.ms, scale: scale(rep.heat.clear, rep.heat.fade) };
@@ -132,7 +140,10 @@ export function makeHeat(app) {
     o.userData.parts = ids;
     o.visible = ids.some(shown);
     o.renderOrder = order;
-    if (M) { o.matrixAutoUpdate = false; o.matrix.copy(M); }
+    if (M) {
+      o.matrixAutoUpdate = false;
+      o.matrix.copy(M);
+    }
     group.add(o);
   }
 

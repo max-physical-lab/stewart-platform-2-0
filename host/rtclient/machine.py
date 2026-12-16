@@ -66,7 +66,11 @@ class _AuxLink:
     _seq: int | None = None
 
     def __init__(self, m: RtMachine) -> None:
-        self._m, self.clock, self.log, self._lost, self._out = m, m.clock, m.log, 0, 0
+        self._m = m
+        self.clock = m.clock
+        self.log = m.log
+        self._lost = 0
+        self._out = 0
         self.cond, self.aux_rx = threading.Condition(), deque[tuple[float, wire.AuxLine]](maxlen=AUX_KEEP)
         self._rep: dict[int, wire.Reply] = {}
 
@@ -135,10 +139,17 @@ class RtMachine:
         link_timeout: float | None = None,
         rig_path: Path | None = None,
     ) -> None:
-        self._device, self._binary, self._rate_hz, self._link_timeout = device, binary, float(rate_hz), link_timeout
+        self._device = device
+        self._binary = binary
+        self._rate_hz = float(rate_hz)
+        self._link_timeout = link_timeout
         self._rig_path, self.calib, self.clock = rig_path or (paths.ASSETS / "rig.json"), calib, clock or Clock()
         self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
-        self.lock_wait, self.silent_reboots, self.rx, self.jumps, self.driven_jumps = 0.0, 0, 0.0, 0, (0,) * 6
+        self.lock_wait = 0.0
+        self.silent_reboots = 0
+        self.rx = 0.0
+        self.jumps = 0
+        self.driven_jumps = (0,) * 6
         self.link: Any = _AuxLink(self)
 
     def open(self) -> RtMachine:

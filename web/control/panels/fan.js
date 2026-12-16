@@ -15,15 +15,18 @@ const DEFAULT_LEVEL = 0.5;
 
 // the readout's words for the board's state: {pm, duty, applied, kick, level} (host/machine/fan.py state; duty and applied are shares 0-1)
 export function words(s) {
-  if (!s) return 'not read yet';
-  if (s.pm === 0) return 'off';
+  if (!s)
+    return 'not read yet';
+  if (s.pm === 0)
+    return 'off';
   const at = s.level == null ? `duty ${pct(s.duty)}` : `level ${num(s.level, 2)} · duty ${pct(s.duty)}`;
   return s.kick ? `starting · pin ${pct(s.applied)} for a second, then ${at}` : at;
 }
 
 // the lamp's: {level} (host/machine/light.py state: the duty on its pin, a share 0-1)
 function lampWords(s) {
-  if (!s) return 'not read yet';
+  if (!s)
+    return 'not read yet';
   return s.level > 0 ? `duty ${pct(s.level)}` : 'off';
 }
 
@@ -39,12 +42,16 @@ function outputRow(send, gate, say, { kind: type, tags, title, levelName, text, 
   } });
   bindLock(tags.set(sw.root), gate, `${type}.set`);
   // the level: sent when released, and only while the output is on (a level set while it is off is the next start's)
-  const level = slider({ label: levelName, min: 0, max: 1, step: 0.05, value: DEFAULT_LEVEL, unit: undefined, onInput: null, onChange: (v) => { if (board && on(board)) ask('set', v); } });
+  const level = slider({ label: levelName, min: 0, max: 1, step: 0.05, value: DEFAULT_LEVEL, unit: undefined, onInput: null, onChange: (v) => {
+    if (board && on(board))
+    ask('set', v);
+  } });
   bindLock(level.range, gate, `${type}.set`);
   const read = bindLock(tags.get(button('Read', () => ask('get'), { size: 'sm', variant: 'quiet' })), gate, `${type}.get`);
 
   function ask(action, v) {
-    if (cmd.run(send, type, action, action === 'set' ? { level: v } : {}, (r) => say.set(r.message, 'bad'))) say.clear();
+    if (cmd.run(send, type, action, action === 'set' ? { level: v } : {}, (r) => say.set(r.message, 'bad')))
+      say.clear();
   }
   function show(s) {
     board = s;
@@ -58,12 +65,17 @@ function outputRow(send, gate, say, { kind: type, tags, title, levelName, text, 
     show,
     reply(m) {
       inflight.reply(`${type}.${m.action}`);
-      if (!m.ok || !m.data) return;
+      if (!m.ok || !m.data)
+        return;
       show(m.data);
-      if (board.level != null && on(board)) level.set(board.level); // (the slider follows the board when it is somewhere on the window)
+      if (board.level != null && on(board))
+        level.set(board.level); // (the slider follows the board when it is somewhere on the window)
       say.clear();
     },
-    ask: () => { if (gate.why(`${type}.get`) === null) ask('get'); },
+    ask: () => {
+      if (gate.why(`${type}.get`) === null)
+      ask('get');
+    },
   };
 }
 
@@ -88,7 +100,11 @@ export function fanPanel(desk, send, gate = openGate()) {
     const onNames = lit.filter(([, v]) => v === true).map(([n]) => n);
     put(mini, onNames.length ? onNames.join(' + ') : lit.every(([, v]) => v === false) ? 'off' : '—');
   }
-  const clear = () => { for (const r of Object.values(rows)) r.show(null); paintMini(); };
+  const clear = () => {
+    for (const r of Object.values(rows))
+    r.show(null);
+    paintMini();
+  };
   const win = desk.add({ id: 'fan', kind: 'card', title: 'Fan & lamp', sizes: ['m'], widths: { m: 300 }, end: [mini],
     body: [...rows.fan.nodes, ...rows.light.nodes, say.root] });
   win.root.classList.add('fan');
@@ -97,11 +113,24 @@ export function fanPanel(desk, send, gate = openGate()) {
     win,
     status: say,
     /** the host refused a fan or lamp command (owned: the registry routes both here), or the G474 did not answer: its words; the board's state is unknown now */
-    refused(text) { clear(); say.set(text, 'bad'); },
+    refused(text) {
+      clear();
+      say.set(text, 'bad');
+    },
     /** the board's state, as the page has just been told it (a `fan` or `light` message) */
-    reply(m) { rows[m.type].reply(m); paintMini(); },
+    reply(m) {
+      rows[m.type].reply(m);
+      paintMini();
+    },
     /** a hello: the session may be another's, the board's state is asked (not while the gate says it waits) */
-    hello() { clear(); for (const r of Object.values(rows)) r.ask(); },
-    forget() { clear(); say.clear(); },
+    hello() {
+      clear();
+      for (const r of Object.values(rows))
+      r.ask();
+    },
+    forget() {
+      clear();
+      say.clear();
+    },
   };
 }

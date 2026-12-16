@@ -100,4 +100,7 @@ class LagWatch:
 
     def reset(self) -> None:
         """A new connection: the pipe is new."""
-        self.mark, self.stuck, self.lag, self.act = None, 0, 0.0, ""
+        self.mark = None
+        self.stuck = 0
+        self.lag = 0.0
+        self.act = ""

@@ -117,7 +117,10 @@ def hold_data(
     named no target, failed 40 of 40 on an index error that was swallowed)."""
     from host.sense.board import BoardObs  # lazy: cv2
 
-    Re, fm, Rc, spans = [], [], [], []
+    Re = []
+    fm = []
+    Rc = []
+    spans = []
     for r in map(json.loads, (d / "holds.jsonl").read_text().splitlines()):
         if "q" not in r:
             continue

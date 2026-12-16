@@ -17,7 +17,8 @@ export function reloadPrompt(reload = () => location.reload()) {
   return {
     root,
     hello(build) {
-      if (seen == null) seen = build ?? null;
+      if (seen == null)
+        seen = build ?? null;
       root.hidden = !stale(seen, build ?? null);
     },
   };

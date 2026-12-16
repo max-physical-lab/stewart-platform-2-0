@@ -10,19 +10,32 @@ import { seg } from './ui.js';
  */
 export function liveSwitch({ key, initial = false, onChange, titles = {} }) {
   let live = initial;
-  if (key) try { const v = localStorage.getItem(key); if (v != null) live = v === 'live'; } catch { /* private window */ }
+  if (key)
+    try {
+    const v = localStorage.getItem(key);
+    if (v != null)
+    live = v === 'live';
+  } catch { /* private window */ }
   const s = seg({
     options: [{ id: 'live', label: 'Live', title: titles.live ?? 'runs by itself' }, { id: 'off', label: 'Off', title: titles.off ?? 'runs on a press' }],
     value: live ? 'live' : 'off', onChange: (id) => set(id === 'live'), size: 'sm', label: 'Live or Off',
   });
   s.root.classList.add('liveswitch');
   function set(v) {
-    if (v === live) return;
+    if (v === live)
+      return;
     live = v;
     s.set(live ? 'live' : 'off');
-    if (key) try { localStorage.setItem(key, live ? 'live' : 'off'); } catch { /* private window */ }
+    if (key)
+      try {
+      localStorage.setItem(key, live ? 'live' : 'off');
+    } catch { /* private window */ }
     onChange(live);
   }
-  if (key) queueMicrotask(() => onChange(live));
-  return { root: s.root, get: () => live, set, show: (v) => { live = !!v; s.set(live ? 'live' : 'off'); } }; // show: the host's state, painted (no onChange)
+  if (key)
+    queueMicrotask(() => onChange(live));
+  return { root: s.root, get: () => live, set, show: (v) => {
+    live = !!v;
+    s.set(live ? 'live' : 'off');
+  } }; // show: the host's state, painted (no onChange)
 }

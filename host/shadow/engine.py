@@ -72,7 +72,10 @@ class Shadow:
         self.tape = TapeHost()
         self.runner = Runner(self.tape, self.m, None, link=None)  # type: ignore[arg-type] — the tape host is the Host here
         self.runner.on_tick.append(self._record)
-        self.truth_t, self.truth_q, self.k, self.recording = np.full(TRUTH, -np.inf), np.zeros((TRUTH, 6)), 0, True
+        self.truth_t = np.full(TRUTH, -np.inf)
+        self.truth_q = np.zeros((TRUTH, 6))
+        self.k = 0
+        self.recording = True
         self.fk = Host(rig).fk if rig else None
         self.events, self.anchors = Events(), Anchors(o["mode"], o["every"])
         self.win = Windows(fk=self.fk)

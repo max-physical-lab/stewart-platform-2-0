@@ -133,7 +133,10 @@ class Trial:
         """Run `duration` s on; log truth (the ball also in the world: mm,
         quaternion), estimate, setpoint and pose, and the machine's joint vector (6×6
         rad: plant/joints.py)."""
-        p, rows, seen, ticked = self.plant, [], len(self.mode.frames), len(self.cranks)
+        p = self.plant
+        rows = []
+        seen = len(self.mode.frames)
+        ticked = len(self.cranks)
         adr = joints.addresses(p.m, p.rig)
         every = round(log_every / p.m.opt.timestep)
         t_end = p.t + duration

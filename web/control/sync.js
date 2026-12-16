@@ -10,8 +10,13 @@ import { cmd } from './proto/cmd.js';
 export function leader(ms = policy.sync.leader, now = () => performance.now()) {
   let me = null, sent = -Infinity;
   return {
-    hello(you) { me = you; sent = -Infinity; },
-    sent() { sent = now(); },
+    hello(you) {
+      me = you;
+      sent = -Infinity;
+    },
+    sent() {
+      sent = now();
+    },
     leads: (targetBy) => me !== null && (targetBy === me || now() - sent < ms), // none before hello
   };
 }
@@ -34,17 +39,26 @@ export function adopter() {
   let want = null, sent = false, seen = null; // seen: the target and whose, as last read
   const keyOf = (host) => JSON.stringify([host.target, host.targetBy]);
   return {
-    enter(mode) { want = mode; sent = false; },
-    drop() { want = null; },
-    sent() { sent = true; },
+    enter(mode) {
+      want = mode;
+      sent = false;
+    },
+    drop() {
+      want = null;
+    },
+    sent() {
+      sent = true;
+    },
     see(host, mine) {
       if (want !== null) {
-        if (host.mode !== want) return null; // frames from before the host took the mode
+        if (host.mode !== want)
+          return null; // frames from before the host took the mode
         want = null;
         seen = keyOf(host);
         return sent ? null : host.target;
       }
-      if (mine) return null; // leading: the sliders are the target (seen kept: what changed meanwhile is taken later)
+      if (mine)
+        return null; // leading: the sliders are the target (seen kept: what changed meanwhile is taken later)
       const key = keyOf(host), changed = key !== seen;
       seen = key;
       return changed && host.targetBy != null ? host.target : null;
@@ -67,8 +81,14 @@ export function machine() {
       announced = false;
       return fresh;
     },
-    restarted() { announced = true; },
-    forget() { kind = null; t = -Infinity; announced = false; }, // a new session's hello: its first frame is not "a new machine"
+    restarted() {
+      announced = true;
+    },
+    forget() {
+      kind = null;
+      t = -Infinity;
+      announced = false;
+    }, // a new session's hello: its first frame is not "a new machine"
   };
 }
 
@@ -77,14 +97,24 @@ export function machine() {
 // The target itself is told on Resume by target.js (retell) when the page leads.
 export function paused() {
   let dirty = false;
-  return { mark() { dirty = true; }, take() { const d = dirty; dirty = false; return d; } };
+  return { mark() {
+    dirty = true;
+  }, take() {
+    const d = dirty;
+    dirty = false;
+    return d;
+  } };
 }
 
 // askRanges(o): the host's walls for the pose the sliders hold (main.js onAsk, from band.js). Asked only in a slider mode, on a live link,
 // where the host has the ranges verb. A paused session refuses the ask, so it is marked for Resume (paused().take) and nothing is sent.
 // Returns whether it was sent.
 export function askRanges({ slider, up, hasRanges, isPaused, wanted, send, pose, box, onRefused }) {
-  if (!slider || !up || !hasRanges) return false;
-  if (isPaused) { wanted.mark(); return false; }
+  if (!slider || !up || !hasRanges)
+    return false;
+  if (isPaused) {
+    wanted.mark();
+    return false;
+  }
   return cmd.run(send, 'ranges', null, { pose, box }, onRefused);
 }

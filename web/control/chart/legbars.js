@@ -12,7 +12,8 @@ import { UNKNOWN, meter, num } from '../ui.js';
  *  @returns {{ deg: number[], rms: number } | null} per leg, deg; their rms */
 export function legLag(host) {
   const a = host?.qTarget, b = host?.q;
-  if (!a || !b || a.length !== b.length) return null;
+  if (!a || !b || a.length !== b.length)
+    return null;
   const deg = a.map((x, i) => (x - b[i]) * DEG_PER_RAD);
   return { deg, rms: Math.sqrt(deg.reduce((s, d) => s + d * d, 0) / deg.length) };
 }

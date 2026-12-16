@@ -13,8 +13,14 @@ export function attachRig(drawn) {
     last = { pose: [...pose], joints };
   }
   // Drawn now: an answer still out (setPose) is for another pose, not drawn over it.
-  const place = (pose, joints) => { asked++; draw(pose, joints); };
-  const show = (state) => { asked++; drawn.show(state); }; // a state the host placed (a joint turned alone)
+  const place = (pose, joints) => {
+    asked++;
+    draw(pose, joints);
+  };
+  const show = (state) => {
+    asked++;
+    drawn.show(state);
+  }; // a state the host placed (a joint turned alone)
 
   // Pose -> the host's IK from the last drawn (its branch: host/rules/place.py
   // `from`; if the way from there fails, from pose 0, as the host's report
@@ -27,7 +33,8 @@ export function attachRig(drawn) {
     const first = await ask('place', from ? { pose, from } : { pose });
     const r = first.ok || !from || my !== asked ? first : await ask('place', { pose });
     const stale = my !== asked;
-    if (r.ok && !stale) draw(pose, r.joints);
+    if (r.ok && !stale)
+      draw(pose, r.joints);
     const shown = r.ok ? r.joints : from?.joints;
     return { ok: r.ok, crankDeg: shown ? shown.map((q) => +(q[0] * DEG_PER_RAD).toFixed(3)) : null,
       failed: r.ok ? [] : first.failed, why: r.ok ? null : first.why, ...(stale ? { stale } : {}) };

@@ -26,25 +26,29 @@ const OPACITY = 0.28;
 export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', order = 2 } = {}) {
   const { v, rig, parts } = app, { THREE } = v;
   const MOUNT = rig.bodies.length - 1; // the last chain body, bolted to the plate
-  if (rig.bodies[MOUNT] !== 'mount') throw new Error(`ghost: the chain's last body is ${rig.bodies[MOUNT]}, not the mount`);
+  if (rig.bodies[MOUNT] !== 'mount')
+    throw new Error(`ghost: the chain's last body is ${rig.bodies[MOUNT]}, not the mount`);
   const bodies = [{ ids: rig.platform.ids }, ...rig.legs.flatMap((g, i) => rig.bodies.map((b, k) => ({ ids: g.bodies[b], i, k })))];
   // the parts' geometry (CAD coordinates) merged: position, normal, index
   const merged = (ids) => {
     const g = mergeGeometries(ids.map((id) => {
       const src = parts.byId.get(id).geometry, out = new THREE.BufferGeometry();
-      if (!src.index || !src.attributes.normal) throw new Error(`ghost: part ${id} has no index or normals`);
+      if (!src.index || !src.attributes.normal)
+        throw new Error(`ghost: part ${id} has no index or normals`);
       out.setAttribute('position', src.attributes.position);
       out.setAttribute('normal', src.attributes.normal);
       return out.setIndex(src.index);
     }));
-    if (!g) throw new Error(`ghost: parts ${ids} cannot be merged`);
+    if (!g)
+      throw new Error(`ghost: parts ${ids} cannot be merged`);
     return g; // the display model's geometry as it is: a coarser copy here cost a simplifier pass at every page load (#488)
   };
   // a body drawn as one mesh must move as one: every part on its first part's placement
   const { place: home } = jointState(rig, new Array(POSE_DOF).fill(0), rig.legs.map(() => new Array(JOINTS_PER_LEG).fill(0)));
   for (const { ids } of bodies) {
     const odd = ids.find((id) => home.get(id) !== home.get(ids[0]));
-    if (odd !== undefined) throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
+    if (odd !== undefined)
+      throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
   }
   const material = new THREE.MeshStandardMaterial({ color: token(tok), roughness: 0.4, metalness: 0,
     transparent: true, opacity: OPACITY, depthWrite: false });
@@ -58,13 +62,18 @@ export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', o
     const m = new THREE.Mesh(merged(b.ids), material);
     m.matrixAutoUpdate = false;
     m.renderOrder = order; // after the opaque model
-    if (b.i === undefined) plate = m;
-    else if (b.k === MOUNT) mounts[b.i] = m;
+    if (b.i === undefined)
+      plate = m;
+    else if (b.k === MOUNT)
+      mounts[b.i] = m;
     else (links[b.i] ??= [])[b.k] = m;
     (b.i === undefined || b.k === MOUNT ? root : legs).add(m);
   }
   v.scene.add(root);
-  v.stage.watchTheme(() => { material.color.set(token(tok)); v.render(); });
+  v.stage.watchTheme(() => {
+    material.color.set(token(tok));
+    v.render();
+  });
 
   const put = (m, { R, t }) => {
     m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
@@ -76,14 +85,16 @@ export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', o
     b.mounts.forEach((T, i) => put(mounts[i], T));
   }
   const drawLegs = (joints) => rig.legs.forEach((g, i) => chain(g, joints[i]).forEach((T, k) => {
-    if (k < MOUNT) put(links[i][k], T);
+    if (k < MOUNT)
+      put(links[i][k], T);
   }));
   const same = (a, b) => !!a && b.length === a.length && b.every((x, k) => x === a[k]);
 
   function show({ plate, legs: joints }) {
     placed = null;
     drawPlate(plate);
-    if (joints) drawLegs(joints);
+    if (joints)
+      drawLegs(joints);
     legs.visible = !!joints;
     v.render();
   }
@@ -91,11 +102,15 @@ export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', o
   // ghost stays). Every frame of a still target sends the same: nothing redrawn.
   let placed = null;
   function place(pose, joints) {
-    if (!joints || (placed && same(placed.pose, pose) && joints.every((q, i) => same(placed.joints[i], q)))) return;
+    if (!joints || (placed && same(placed.pose, pose) && joints.every((q, i) => same(placed.joints[i], q))))
+      return;
     show({ plate: pose, legs: joints });
     placed = { pose: [...pose], joints };
   }
 
-  const visible = (on) => { root.visible = on; v.render(); };
+  const visible = (on) => {
+    root.visible = on;
+    v.render();
+  };
   return { show, place, visible, shown: () => root.visible };
 }

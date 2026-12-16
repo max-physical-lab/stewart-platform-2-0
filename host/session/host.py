@@ -237,7 +237,10 @@ class Host:
                 self.q = now
             self.lost, self.lost_camera = why, self._seen
             return self._keep(t)
-        self.lost, self.lost_camera, self.q, self.setpoint = None, None, now, pose
+        self.lost = None
+        self.lost_camera = None
+        self.q = now
+        self.setpoint = pose
         self.unreachable = False
         if self.power == "on":  # on again, or found again: hold there
             if self._cut is not None:

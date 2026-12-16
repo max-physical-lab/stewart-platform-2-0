@@ -19,7 +19,8 @@ export function pill(hello, frame) {
 // frame -> the LINK row's words {state, tone, where, counts}: pure
 function linkView(f) {
   const m = f?.machine, s = f?.host?.link ?? {};
-  if (!m) return { state: '–', tone: 'cool', where: '', counts: '' };
+  if (!m)
+    return { state: '–', tone: 'cool', where: '', counts: '' };
   const n = (k) => s[k] ?? 0;
   return { state: LINK[m.link] ?? m.link, tone: LTONE[m.link] ?? 'hot',
     where: m.link === 'link_down' && m.why ? m.why : m.device ?? (m.sn ? `sn ${m.sn}` : m.why ?? ''),
@@ -48,10 +49,16 @@ export function machinePill() {
       put(sub, kind === 'sim' ? 'simulated machine' : kind === 'emu' ? 'emulated G474 firmware' : m.machineInfo?.device ?? 'real machine');
     },
     frame(f) {
-      if (f.sim) { put(state, `t ${num(f.t, 1)} s`); state.className = 'mstate'; return; }
+      if (f.sim) {
+        put(state, `t ${num(f.t, 1)} s`);
+        state.className = 'mstate';
+        return;
+      }
       const v = linkView(f);
-      put(state, `● ${v.state}`); state.className = `mstate ${v.tone}`;
-      put(lwhere, v.where || (h?.kind === 'emu' ? 'the emulator, in this process' : '–')); lwhere.className = `lword ${v.tone}`;
+      put(state, `● ${v.state}`);
+      state.className = `mstate ${v.tone}`;
+      put(lwhere, v.where || (h?.kind === 'emu' ? 'the emulator, in this process' : '–'));
+      lwhere.className = `lword ${v.tone}`;
       put(counts, v.counts);
     },
   };

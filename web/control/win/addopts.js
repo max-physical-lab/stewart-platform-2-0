@@ -8,7 +8,10 @@ import { button, el } from '../ui.js';
 export function windowNodes({ id, kind, title = null, nameWhenOpen = true, sizes, widths, head = [], end = [], body = [], sized = undefined,
   onClose = null }, ctx) {
   // the size: the smallest open one ⇄ the largest (its click steps it)
-  const grow = button('⤢', () => { const i = w.sizes.indexOf(w.size), top = w.sizes.length - 1; ctx.step(w, i === top ? 1 - i : top - i); },
+  const grow = button('⤢', () => {
+    const i = w.sizes.indexOf(w.size), top = w.sizes.length - 1;
+    ctx.step(w, i === top ? 1 - i : top - i);
+  },
     { attrs: { class: 'grow' } }); // its title and name are setSize's (every window gets one at add)
   const close = button('×', () => onClose?.(), { title: 'take it off the desk (Components puts it back)', attrs: { class: 'close', 'aria-label': 'close' } });
   close.hidden = !onClose;

@@ -27,13 +27,26 @@ export function makeCatch(app, { sim, desk, feed }) {
   const flightEnd = (t) => t.t + (t.landing?.onPlate ? t.landing.t + 1 : t.arc.at(-1)[0]); // sim s it is drawn until
 
   const sketch = () => {
-    if (!radius || !world) aim.hide();
-    else if (flight) aim.show(flight, radius, true);
-    else if (preview) aim.show(preview, radius);
+    if (!radius || !world)
+      aim.hide();
+    else if (flight)
+      aim.show(flight, radius, true);
+    else if (preview)
+      aim.show(preview, radius);
     else aim.hide();
   };
-  function reset() { tracker?.reset(); state = { phase: 'ready' }; flight = null; trail.clear(); panel.reset(); sketch(); }
-  const card = pitcherCard(desk, sim, app.rig.platform.radius, { onPreview: (t) => { preview = t; sketch(); } });
+  function reset() {
+    tracker?.reset();
+    state = { phase: 'ready' };
+    flight = null;
+    trail.clear();
+    panel.reset();
+    sketch();
+  }
+  const card = pitcherCard(desk, sim, app.rig.platform.radius, { onPreview: (t) => {
+    preview = t;
+    sketch();
+  } });
 
   return {
     card,
@@ -48,7 +61,8 @@ export function makeCatch(app, { sim, desk, feed }) {
       tracker = makeTracker({ ...judge, plate_radius: app.rig.platform.radius, target: m.balance?.target ?? [0, 0] });
       card.configure(world);
       reset();
-      if (world?.throw && (simT === 0 || simT <= flightEnd(world.throw))) flight = world.throw; // one in flight as this page joins
+      if (world?.throw && (simT === 0 || simT <= flightEnd(world.throw)))
+        flight = world.throw; // one in flight as this page joins
       sketch();
     },
     // Balance mode shown or left
@@ -56,42 +70,62 @@ export function makeCatch(app, { sim, desk, feed }) {
       on = o;
       panel.show(o);
       trail.show(o);
-      if (!o) trail.clear();
+      if (!o)
+        trail.clear();
       sketch();
     },
     frame(f) {
       card.frame(f);
       const s = f.sim, h = f.host;
       pose = f.base.pose; // the plate as it stands: a throw's height is from it (thrown)
-      if (!s || !world) { seen = null; return; }
-      if (s.kind !== kind || f.t < simT) { kind = s.kind; radius = s.radius; reset(); } // a new plant: no drop to follow
+      if (!s || !world) {
+        seen = null;
+        return;
+      }
+      if (s.kind !== kind || f.t < simT) {
+        kind = s.kind;
+        radius = s.radius;
+        reset();
+      } // a new plant: no drop to follow
       simT = f.t;
-      if (flight && f.t > flightEnd(flight)) { flight = null; sketch(); } // landed and settled, or gone: the aim again
+      if (flight && f.t > flightEnd(flight)) {
+        flight = null;
+        sketch();
+      } // landed and settled, or gone: the aim again
       const ball = s.ball && onPlate(s.ball.pos, f.base.pose, center, world.plateTop, s.radius);
       const was = state.phase;
       state = tracker.feed(f.t, ball);
       seen = ball && { ...ball, speed: state.speed, air: judge ? ball.gap > judge.landed_mm : null }; // air: null, not judged
-      if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
-      if (!on) return;
+      if (FLYING.has(was) !== FLYING.has(state.phase))
+        sketch();
+      if (!on)
+        return;
       trail.push(f.t, s.ball?.pos ?? null);
       panel.update(seen, h, tiltMax);
     },
     // the panel's words while a drop is followed, else the page's own (base)
     status(base) {
-      if (!on || base.tone === 'alarm') return base; // the host holding wins
+      if (!on || base.tone === 'alarm')
+        return base; // the host holding wins
       // no simulated world (the real machine's hello has no sim, its frames no ball): nothing to judge, and the page says so
-      if (!world) return { text: 'no ball source', tone: 'cool', say: 'this machine has no simulated ball, so no catch is judged here', detail: base.detail };
-      if (!judge) return { text: 'not judged', tone: 'cool', say: 'hello gives no catch thresholds', detail: base.detail };
+      if (!world)
+        return { text: 'no ball source', tone: 'cool', say: 'this machine has no simulated ball, so no catch is judged here', detail: base.detail };
+      if (!judge)
+        return { text: 'not judged', tone: 'cool', say: 'hello gives no catch thresholds', detail: base.detail };
       const c = catchStatus(state, { settle_mm: judge.settle_mm, height: dropH });
       return c ? { ...c, detail: base.detail } : base;
     },
     preview: (t) => card.preview(t), // the host's answer to this page's aim
     // a throw let go (any page's): drawn until it is down; followed (Balance's words) if it comes down on the plate
     thrown(t) {
-      if (t.kind !== kind && kind !== null) return; // another plant's
+      if (t.kind !== kind && kind !== null)
+        return; // another plant's
       flight = t;
       dropH = radius == null ? null : dropHeight(t.p, pose, center, world?.plateTop ?? 0, radius); // not from the plate at pose 0: Balance runs about home (space.scene.home_pose)
-      if (t.landing?.onPlate && judge) { tracker.thrown(); state = { phase: 'falling' }; }
+      if (t.landing?.onPlate && judge) {
+        tracker.thrown();
+        state = { phase: 'falling' };
+      }
       trail.clear();
       sketch();
     },

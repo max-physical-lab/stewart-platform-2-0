@@ -5,9 +5,22 @@
 // wait the page starts is a policy call: policy.after(fn, ms) runs fn once; policy.every(fn, ms) runs it at a period; both return a handle, and
 // policy.clear(handle) cancels either. The length is a policy entry (or a value computed from one, such as a remaining wait).
 // unref: in Node (the tests) a timer never holds the process open; in a browser it is absent, so this is a no-op there.
-function after(fn, ms) { const id = setTimeout(fn, ms); /** @type {any} */ (id)?.unref?.(); return id; }
-function every(fn, ms) { const id = setInterval(fn, ms); /** @type {any} */ (id)?.unref?.(); return id; }
-function clear(id) { if (id == null || id === 0) return; clearTimeout(id); clearInterval(id); }
+function after(fn, ms) {
+  const id = setTimeout(fn, ms); /** @type {any} */
+  (id)?.unref?.();
+  return id;
+}
+function every(fn, ms) {
+  const id = setInterval(fn, ms); /** @type {any} */
+  (id)?.unref?.();
+  return id;
+}
+function clear(id) {
+  if (id == null || id === 0)
+  return;
+  clearTimeout(id);
+  clearInterval(id);
+}
 
 export const policy = Object.freeze({
   // the disturb gesture: the hold that charges a full hit (s), and a hit's ring fade (ms)

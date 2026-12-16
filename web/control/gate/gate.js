@@ -44,12 +44,18 @@ export const isStop = (row) => !!row && row.stop === true; // the host's own fie
 function stateReason(f, row) {
   // a row with no `power` is undeclared: an unknown need, so it locks (never open by default; the host publishes every row's power)
   const need = row.power ?? UNDECLARED, state = f.state !== undefined ? stateValue(f.state) : UNKNOWN; // no state given: unknown (never 'on' by default)
-  if (need === 'any') return null;
-  if (!needKnown(need)) return `Power state need unknown: ${need}`; // fail closed: a field this page does not know locks (never open by default)
-  if (needMet(need, state)) return null;
-  if (need === 'on') return state === OFF ? WHY.off : `Power is ${state}`;
-  if (need === 'off') return `Power is ${state}: Release first`;
-  if (need === 'off-or-stopped') return `Power is ${state}: Stop first`;
+  if (need === 'any')
+    return null;
+  if (!needKnown(need))
+    return `Power state need unknown: ${need}`; // fail closed: a field this page does not know locks (never open by default)
+  if (needMet(need, state))
+    return null;
+  if (need === 'on')
+    return state === OFF ? WHY.off : `Power is ${state}`;
+  if (need === 'off')
+    return `Power is ${state}: Release first`;
+  if (need === 'off-or-stopped')
+    return `Power is ${state}: Stop first`;
   return state === OFF ? WHY.off : `Power is ${state}`; // on-or-stopped
 }
 
@@ -59,12 +65,18 @@ const STOP_NAME = /(^|\.)stop$|^stopScript$/; // power.stop, calrun.job.stop, st
 
 // the reason a row waits for, given the facts: the first of the host's refusals that holds, else null
 export function reasonOf(f, row) {
-  if (!row) return WHY.absent; // no row on this machine: not here (hidden, see isAbsent); fail closed, never open
-  if (isStop(row)) return null; // a stop is never locked (DV8): a press with no link is refused where it is shown; a silent one is flagged
-  if (f.playback && !row.data) return WHY.playback; // a recording is playing (the Recorder): nothing commands the machine, only data verbs (the row's `data`) stay open: the one place this is decided
-  if (!f.up) return WHY.down; // the link: nothing reaches the host
-  if (row.lease !== 'free' && f.lead) return LEASED(f.lead); // another page leads (admit_common, before the pause)
-  if (!row.pausedOk && f.paused) return WHY.paused; // the simulation is paused: only what a paused one takes (emuadmit)
+  if (!row)
+    return WHY.absent; // no row on this machine: not here (hidden, see isAbsent); fail closed, never open
+  if (isStop(row))
+    return null; // a stop is never locked (DV8): a press with no link is refused where it is shown; a silent one is flagged
+  if (f.playback && !row.data)
+    return WHY.playback; // a recording is playing (the Recorder): nothing commands the machine, only data verbs (the row's `data`) stay open: the one place this is decided
+  if (!f.up)
+    return WHY.down; // the link: nothing reaches the host
+  if (row.lease !== 'free' && f.lead)
+    return LEASED(f.lead); // another page leads (admit_common, before the pause)
+  if (!row.pausedOk && f.paused)
+    return WHY.paused; // the simulation is paused: only what a paused one takes (emuadmit)
   return stateReason(f, row); // the machine's state, by the row's own field
 }
 
@@ -73,7 +85,8 @@ export function reasonOf(f, row) {
 const stopKey = (name) => STOP_NAME.test(name);
 // a key in either spelling, as one [type, action]: {type, action} or 'type' / 'type.action' (an action may have dots: calrun.job.stop)
 const keyOf = (key) => {
-  if (key && typeof key === 'object') return [key.type, key.action ?? null];
+  if (key && typeof key === 'object')
+    return [key.type, key.action ?? null];
   const s = String(key), dot = s.indexOf('.');
   return dot < 0 ? [s, null] : [s.slice(0, dot), s.slice(dot + 1)];
 };
@@ -96,8 +109,14 @@ export function createGate(facts) {
     },
     facts,
     // on(fn): called by changed(), which the page calls when a fact moves (lock); the returned function removes fn
-    on(fn) { subs.add(fn); return () => subs.delete(fn); },
-    changed() { for (const fn of subs) fn(); },
+    on(fn) {
+      subs.add(fn);
+      return () => subs.delete(fn);
+    },
+    changed() {
+      for (const fn of subs)
+      fn();
+    },
     subscribers: () => subs.size,
   };
 }

@@ -46,7 +46,8 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   stream = () => false, onDecided = () => {},
   onSettle = (..._a) => {}, onAsk = (..._a) => {}, tail = [], after = [],
   reason }) {
-  if (typeof reason !== 'function') throw new TypeError('posePanel: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
+  if (typeof reason !== 'function')
+    throw new TypeError('posePanel: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
   let home = [...start]; // the host's rest pose
   // the machine's reach per axis [lo, hi], absolute; until a usable reach comes (a first hello without one): a zero-width track at home
   let extent = usableReach(reach0) ? reach0.map((v) => [...v]) : [[...start], [...start]];
@@ -58,19 +59,28 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   let owed = { settle: false, ask: false }; // what waits for the latest pose's verdict (the target it settles on)
   let walls = null; // the last ranges reply taken: {pose (the target asked), lo, hi} (wall.js)
   const reachNote = inlineNote(1);
-  if (unset) reachNote.set(NO_REACH, 'bad');
+  if (unset)
+    reachNote.set(NO_REACH, 'bad');
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const vals = el('div', { class: 'vals', 'data-only': 's' });
-  const shown = AXES.map((a, k) => { const v = el('b', {}, '0.0'); vals.append(el('span', {}, el('em', {}, dot(k), a[0]), v)); return v; });
+  const shown = AXES.map((a, k) => {
+    const v = el('b', {}, '0.0');
+    vals.append(el('span', {}, el('em', {}, dot(k), a[0]), v));
+    return v;
+  });
   const target = makeTarget({ start: pose, place: host, onShow: show, onStream: stream, ...timing,
     onTarget: (g, { adopted, back }) => {
       good = g;
       hosts = adopted; // whose the target is (a revert: whose the pose it went back to was)
       onPose([...good], { adopted });
       readout();
-      if (back) owe('settle');
+      if (back)
+        owe('settle');
     },
-    onNote: (text) => reachNote.set(text, text ? 'bad' : undefined), onDecided: () => { pay(); onDecided(); } });
+    onNote: (text) => reachNote.set(text, text ? 'bad' : undefined), onDecided: () => {
+      pay();
+      onDecided();
+    } });
 
   // the sliders' pose to target.js: sure inside the dragged slider's fresh wall; adopted: the host's own target;
   // sent: the caller streamed it to the host itself -> {ok: the target now, pending: the host's answer decides}
@@ -79,12 +89,18 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
     return target.input(p, { sure: !adopted && inWall(walls, p), adopted, sent });
   }
   // onSettle and the walls (ask) at the target once it is decided: now, or when the latest pose's answer comes
-  function owe(what) { owed[what] = true; if (target.decided()) pay(); }
+  function owe(what) {
+    owed[what] = true;
+    if (target.decided())
+    pay();
+  }
   function pay() {
     const o = owed;
     owed = { settle: false, ask: false };
-    if (o.settle) onSettle([...good]);
-    if (o.settle || o.ask) ask();
+    if (o.settle)
+      onSettle([...good]);
+    if (o.settle || o.ask)
+      ask();
   }
   function readout() { // the target from home: the values, and home or how many axes are off it
     good.forEach((x, k) => put(shown[k], num(x - home[k], 1)));
@@ -96,17 +112,32 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   // each slider's band, stale unless the other five axes are where it was computed (walls.pose)
   const mark = () => sliders.forEach((s, j) => s.stale(!walls || pose.some((x, i) => i !== j && Math.abs(x - walls.pose[i]) > 1e-9)));
   const track = (i) => AXES.map((a, k) => home[k] + ends(k)[i]);
-  const ask = () => { policy.clear(adopting); asked = [...good]; askedHosts = hosts; onAsk([...good], [track(0), track(1)]); };
+  const ask = () => {
+    policy.clear(adopting);
+    asked = [...good];
+    askedHosts = hosts;
+    onAsk([...good], [track(0), track(1)]);
+  };
   const sliders = AXES.map(([name, unit], k) => {
     const s = slider({ label: name, unit, min: ends(k)[0], max: ends(k)[1], step: unit === 'mm' ? 0.5 : 0.25,
-      onInput: (x) => { pose[k] = home[k] + x; apply(); mark(); },
+      onInput: (x) => {
+        pose[k] = home[k] + x;
+        apply();
+        mark();
+      },
       onChange: () => owe('settle') });
     s.root.querySelector('label').prepend(dot(k));
     return s;
   });
 
   // the sliders show the target from home to 0.01 (an adopted pose carries float noise); pose keeps it exact
-  const place = (p) => { p.forEach((x, k) => { pose[k] = x; sliders[k].set(Math.round((x - home[k]) * 100) / 100 || 0); }); mark(); };
+  const place = (p) => {
+    p.forEach((x, k) => {
+    pose[k] = x;
+    sliders[k].set(Math.round((x - home[k]) * 100) / 100 || 0);
+  });
+    mark();
+  };
   function set(p) {
     place(p);
     const r = apply();
@@ -116,7 +147,10 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   // a plate dragged in the view (drag.js): the target as the pointer moves, no walls asked until set(); sent: the
   // drag streamed it itself (the host has it; the page leads again from the user's next input) — false while
   // paused: the page leads, so a resume tells it (retell)
-  const follow = (p, sent = true) => { place(p); return apply(false, sent); };
+  const follow = (p, sent = true) => {
+    place(p);
+    return apply(false, sent);
+  };
   // main.js: a slider mode entered: the sliders on the target, shown and asked anew, its walls asked;
   // left: nothing asked or shown (the host's target is the ghost)
   function redraw() {
@@ -127,7 +161,8 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   }
   // the host's target (sync.js adopter): shown, drawn, not the user's to send
   function adopt(p) {
-    if (p.every((x, k) => Math.abs(x - pose[k]) < 1e-9)) return;
+    if (p.every((x, k) => Math.abs(x - pose[k]) < 1e-9))
+      return;
     place(p);
     apply(true);
     policy.clear(adopting); // its walls once it rests (another page's drag moves it every frame)
@@ -138,7 +173,8 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
 
   // the host's ranges reply: the bands, if it is for the target asked last (an older one is dropped)
   function ranges(r) {
-    if (!asked || !current(r, asked)) return;
+    if (!asked || !current(r, asked))
+      return;
     walls = r.refused ? null : { pose: asked, lo: r.lo, hi: r.hi };
     if (r.refused) {
       sliders.forEach((s) => s.band(null));
@@ -159,24 +195,33 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
     el('div', { class: 'cells lastrow' }, rest, ...tail), ...after);
   // the sliders and Rest are locked while a command would be refused (main.js: why); unlocked: null
   const lock = (why) => {
-    for (const s of sliders) s.lock(why || null);
+    for (const s of sliders)
+      s.lock(why || null);
     lockNode(rest, why || null);
     reason(why || null); // the window's reason line says the top-most lock's words (notice/index.js reasonSlot)
   };
   return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reachNote.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], decided: () => target.decided(), hint: (text) => stateWord(hint, text),
-    streaming: (on) => { target.streaming(on); retitle(rest, on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'); },
+    streaming: (on) => {
+      target.streaming(on);
+      retitle(rest, on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose');
+    },
     retell: () => target.retell(), leads: () => target.leads(),
     home(h, reach) { // the same target, read from the new home (and the machine's reach; none: the last one)
       walls = null; // every (re)connect: the session, or its motion space, may be new: sure again once its walls come
       target.forget(); // and its answers (asked anew when main.js sets the mode again: redraw)
       // a reach with a missing or non-finite extreme keeps the last one: a span needs finite ends (the slider refuses NaN, and so would the ranges box)
       const usable = usableReach(reach);
-      if (h.every((x, k) => x === home[k]) && (!usable || reach.every((v, i) => v.every((x, k) => x === extent[i][k])))) return;
+      if (h.every((x, k) => x === home[k]) && (!usable || reach.every((v, i) => v.every((x, k) => x === extent[i][k]))))
+        return;
       home = [...h];
       if (usable) {
         extent = reach.map((v) => [...v]);
-        if (unset) { unset = false; reachNote.set(''); }
-      } else if (unset) extent = [[...h], [...h]]; // still no reach: the zero-width track at the new home (a span from the old home throws)
+        if (unset) {
+          unset = false;
+          reachNote.set('');
+        }
+      } else if (unset)
+        extent = [[...h], [...h]]; // still no reach: the zero-width track at the new home (a span from the old home throws)
       sliders.forEach((s, k) => s.span(...ends(k)));
       place(pose);
       readout(); // the bands (drawn from home) are asked again by the redraw that follows every hello

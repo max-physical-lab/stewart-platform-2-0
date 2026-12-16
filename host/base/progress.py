@@ -9,7 +9,10 @@ from hwc.serve import progress as _progress
 from hwc.serve.progress import told
 
 # what a first use would otherwise build, then the machine
-DRIVE_MODELS, STREAM_FILTER, OPEN, PLANNER = "drive models", "stream filter", "opening the machine", "planner"
+DRIVE_MODELS = "drive models"
+STREAM_FILTER = "stream filter"
+OPEN = "opening the machine"
+PLANNER = "planner"
 STEPS = (DRIVE_MODELS, STREAM_FILTER, OPEN, PLANNER)
 
 __all__ = ["DRIVE_MODELS", "OPEN", "PLANNER", "STEPS", "STREAM_FILTER", "plan", "step", "told"]

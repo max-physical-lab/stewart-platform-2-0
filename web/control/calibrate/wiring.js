@@ -11,14 +11,19 @@ import { openGate } from '../gate/gate.js';
 const BADGE = { pass: 'pass', warn: 'warn', fail: 'FAIL' };
 
 // one line's state: a warning passes (ok) and says so; a failure names its wire
-function stateOf(x) { return !x.ok ? 'fail' : x.warn ? 'warn' : 'pass'; }
+function stateOf(x) {
+  return !x.ok ? 'fail' : x.warn ? 'warn' : 'pass';
+}
 
 /** @param {{ send: (m: object) => void, onRefuse: (r: object) => void, gate?: import('../gate/gate.js').Gate }} o */
 export function wiringCard({ send, onRefuse, gate = openGate() }) {
   const note = inlineNote(1); // the card's words line (form 1): a refusal is alert, a failed check is bad
   note.set('not checked yet');
   const list = el('ul', { class: 'cal-wiring-lines' });
-  const press = bindLock(tag(button('Check wiring', () => { note.set('checking (about a second; nothing moves)'); cmd.run(send, 'cal', 'wiring', {}, onRefuse); },
+  const press = bindLock(tag(button('Check wiring', () => {
+    note.set('checking (about a second; nothing moves)');
+    cmd.run(send, 'cal', 'wiring', {}, onRefuse);
+  },
     { size: 'sm', title: 'read every drive and bus for a second: nothing moves, nothing is written' }), 'cal.wiring', 'cal-wiring'), gate, 'cal.wiring');
   const root = el('section', { class: 'cal-wiring-card' }, heading('Wiring'), el('div', { class: 'cal-row' }, note.root, press), list);
   return {

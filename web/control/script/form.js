@@ -37,17 +37,31 @@ function table(p, onChange) {
       const ctl = scalar(c, c.key, true, onChange, values ? values[c.key] : c.default);
       cells.set(c.key, ctl);
       return el('td', {}, ctl.root);
-    }), el('td', {}, button('×', () => { if (rows.length > p.min_rows) { rows.splice(rows.findIndex((r) => r.tr === tr), 1); tr.remove(); count(); onChange(); } },
+    }), el('td', {}, button('×', () => {
+      if (rows.length > p.min_rows) {
+      rows.splice(rows.findIndex((r) => r.tr === tr), 1);
+      tr.remove();
+      count();
+      onChange();
+    }
+    },
       { size: 'sm', variant: 'quiet', title: 'remove this row', attrs: { 'aria-label': 'remove this row' } })));
     rows.push({ tr, cells });
     body.append(tr);
     count();
   };
-  const add = button('+ row', () => { addRow(rows.length ? Object.fromEntries([...rows.at(-1).cells].map(([k, c]) => [k, c.get()])) : null); onChange(); },
+  const add = button('+ row', () => {
+    addRow(rows.length ? Object.fromEntries([...rows.at(-1).cells].map(([k, c]) => [k, c.get()])) : null);
+    onChange();
+  },
     { size: 'sm', variant: 'quiet', title: `a row like the last (at most ${p.max_rows})` });
   const count = () => lockNode(add, rows.length >= p.max_rows ? `at most ${p.max_rows} rows` : null);
   const head = el('thead', {}, el('tr', {}, ...p.columns.map((c) => el('th', {}, c.unit ? `${c.key} (${c.unit})` : c.key)), el('th')));
-  const set = (list) => { body.replaceChildren(); rows.length = 0; (list.length ? list : p.default).forEach((v) => addRow(v)); };
+  const set = (list) => {
+    body.replaceChildren();
+    rows.length = 0;
+    (list.length ? list : p.default).forEach((v) => addRow(v));
+  };
   set(p.default);
   return { root: el('div', { class: 'ptable' }, el('table', { class: 'ui-table' }, head, body), add),
     get: () => rows.map((r) => Object.fromEntries([...r.cells].map(([k, c]) => [k, c.get()]))), set };
@@ -68,6 +82,10 @@ export function makeForm(gen, onChange) {
     root: el('div', { class: 'pform' }, ...parts.map((x) => x.root)),
     values: () => Object.fromEntries(parts.map((x) => [x.key, x.c.get()])),
     /** @param {Record<string, any>} v the parameters of a recipe (a key it lacks keeps its value) */
-    set(v) { for (const x of parts) if (v[x.key] !== undefined) x.c.set(v[x.key]); },
+    set(v) {
+      for (const x of parts)
+      if (v[x.key] !== undefined)
+      x.c.set(v[x.key]);
+    },
   };
 }

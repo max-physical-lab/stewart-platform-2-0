@@ -39,7 +39,10 @@ JOIN_S = 5.0  # s a close waits for the thread (a call in its middle ends at its
 
 class _Job:
     def __init__(self, future: CallFuture, name: str, args: tuple[Any, ...], progress: Callable[..., Any] | None):
-        self.future, self.name, self.args, self.progress = future, name, args, progress
+        self.future = future
+        self.name = name
+        self.args = args
+        self.progress = progress
 
 
 class _Call:

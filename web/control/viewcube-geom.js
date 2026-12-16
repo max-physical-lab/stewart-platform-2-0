@@ -7,7 +7,10 @@ import { DEG_PER_RAD } from '../shared/units.js';
 
 export const EL_MAX = 89.9; // deg: OrbitControls' pole, as the old top view
 const add = (a, b, k = 1) => a.map((x, i) => x + k * b[i]);
-const unit = (d) => { const r = Math.hypot(...d); return d.map((x) => x / r); };
+const unit = (d) => {
+  const r = Math.hypot(...d);
+  return d.map((x) => x / r);
+};
 
 // [name, outward normal n, right u, down w] in world axes, each as seen from outside
 /** @type {[string, number[], number[], number[]][]} */
@@ -33,7 +36,8 @@ export function cellDir([, n, u, w], i, j) {
 // screen; from below, at the top).
 export function viewOf(d, azNow = -90) {
   const el = Math.asin(Math.max(-1, Math.min(1, d[2]))) * DEG_PER_RAD;
-  if (Math.hypot(d[0], d[1]) < 1e-9) return [90 * Math.round(azNow / 90), Math.sign(d[2]) * EL_MAX];
+  if (Math.hypot(d[0], d[1]) < 1e-9)
+    return [90 * Math.round(azNow / 90), Math.sign(d[2]) * EL_MAX];
   return [Math.atan2(d[1], d[0]) * DEG_PER_RAD, el];
 }
 
@@ -45,7 +49,8 @@ export function viewOf(d, azNow = -90) {
 const RING = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]; // az 0, 45, … 315
 export function nextView(az, el, dAz, dUp) {
   const ring = Math.max(-2, Math.min(2, Math.round(el / 45) + dUp));
-  if (Math.abs(ring) === 2) return viewOf([0, 0, Math.sign(ring)], 90 * Math.round(az / 90) + 90 * dAz);
+  if (Math.abs(ring) === 2)
+    return viewOf([0, 0, Math.sign(ring)], 90 * Math.round(az / 90) + 90 * dAz);
   const k = Math.round(az / 45) + dAz;
   return viewOf(unit([...RING[((k % 8) + 8) % 8], ring]), az);
 }
@@ -68,7 +73,8 @@ export function faceMatrix([, n, u, w], h) {
 export function cellName(face, i, j) {
   const parts = [face[0]];
   for (const [k, axis] of [[i, face[2]], [j, face[3]]]) {
-    if (k === 1) continue;
+    if (k === 1)
+      continue;
     const dir = axis.map((x) => x * (k - 1));
     parts.push(FACES.find((f) => f[1].every((x, c) => x === dir[c]))[0]);
   }

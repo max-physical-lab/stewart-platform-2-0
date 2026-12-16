@@ -97,7 +97,10 @@ class ServedRecording:
             )
         if runbundle.tape_file(name).exists() or doc_path(name).exists():
             raise ValueError(f"record name {name!r}: a recording of that name is there: choose another")
-        self.name, self.label, self.meta, self.trim = name, label, meta, None
+        self.name = name
+        self.label = label
+        self.meta = meta
+        self.trim = None
         self.t0 = 0.0  # host s the tap began (the frame's elapsed time)
         self._tap, self._host = Recorder(), None
         self.sent = (

@@ -4,13 +4,25 @@
 
 const h = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  for (const [k, v] of Object.entries(attrs))
+    n.setAttribute(k, v);
   n.append(...kids);
   return n;
 };
-const put = (n, text) => { const t = text == null || text === '' ? '–' : String(text); if (n.textContent !== t) n.textContent = t; };
-const say = (n, text) => { const t = text ?? ''; if (n.textContent !== t) n.textContent = t; };
-const shown = (n, text) => { n.hidden = !text; put(n, text); };
+const put = (n, text) => {
+  const t = text == null || text === '' ? '–' : String(text);
+  if (n.textContent !== t)
+  n.textContent = t;
+};
+const say = (n, text) => {
+  const t = text ?? '';
+  if (n.textContent !== t)
+  n.textContent = t;
+};
+const shown = (n, text) => {
+  n.hidden = !text;
+  put(n, text);
+};
 const fixed = (x, d) => (x == null ? null : x.toFixed(d));
 const MARK = { ok: 'ok', here: 'here', unjudged: 'not judged' };
 
@@ -103,7 +115,8 @@ function defsSection() {
     node,
     paint(table) {
       const key = table && JSON.stringify(table);
-      if (!key || key === drawn) return;
+      if (!key || key === drawn)
+        return;
       drawn = key;
       const byLayer = table.layers.map((layer) => h('div', { class: 'dgroup' }, h('h3', {}, layer),
         h('dl', {}, ...Object.entries(table.states).filter(([, s]) => s.layer === layer).flatMap(entry))));

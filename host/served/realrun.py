@@ -90,7 +90,11 @@ class SwitchSource(Protocol):
 class RealRunner:
     def __init__(self, host: Host, machine: ServedMachine, clock: Clock, rate: float = HOST_HZ, log=None, sensor=None):
         """sensor: the camera on the tick (host/served/realsensor.py RealSensor; None: no camera), its frames in before each tick."""
-        self.host, self.machine, self.clock, self.rate, self.log = host, machine, clock, rate, log
+        self.host = host
+        self.machine = machine
+        self.clock = clock
+        self.rate = rate
+        self.log = log
         self.sensor = sensor
         self.doubt: Callable[[], None] = lambda: (
             None

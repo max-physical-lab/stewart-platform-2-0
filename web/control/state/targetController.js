@@ -34,13 +34,19 @@ export function createTargetController(fx) {
     lead, adopt, dropped, wanted, built,
     /** the target streamed in Stream (or the drag's): false while paused (the host would refuse it; the page keeps leading) */
     stream(p) {
-      if (fx.paused()) return false;
-      dropped.cancel(); lead.sent(); adopt.sent();
+      if (fx.paused())
+        return false;
+      dropped.cancel();
+      lead.sent();
+      adopt.sent();
       fx.streamTo(p);
       return true;
     },
     /** a Go (Move) this page sent: this page leads and the adoption is no longer the host's */
-    sentOwn() { lead.sent(); adopt.sent(); },
+    sentOwn() {
+      lead.sent();
+      adopt.sent();
+    },
     /**
      * one frame's target decisions, in the order the page applies them: returns what to show, not the windows' calls
      * {adopt: the pose the sliders take from the host (or null), settle: the settled drop's pose (or null), ghost: [target, joints] when the
@@ -56,17 +62,29 @@ export function createTargetController(fx) {
       return { adopt: took ?? null, settle, ghost: slider ? null : [host.target, host.targetJoints] };
     },
     /** a slider mode entered (ModeController): it takes the host's target from its first frame in it */
-    enter(mode) { if (isSlider(mode)) adopt.enter(mode); else adopt.drop(); },
+    enter(mode) {
+      if (isSlider(mode))
+      adopt.enter(mode); else
+      adopt.drop();
+    },
     /** a non-slider mode: the host's target is the ghost's, the adoption dropped */
-    drop() { adopt.drop(); },
+    drop() {
+      adopt.drop();
+    },
     /** the simulation resumed: in Stream a page that leads tells its target again; a held ask is made once */
     resumed(mode) {
-      if (mode === 'stream') fx.retell();
-      if (wanted.take()) fx.ask();
+      if (mode === 'stream')
+        fx.retell();
+      if (wanted.take())
+        fx.ask();
     },
     /** a new session's hello: the leader's id, the adoption's and the drop's pending state start again */
-    hello(you) { lead.hello(you); },
+    hello(you) {
+      lead.hello(you);
+    },
     /** the stream's wall and walk: the settled drop of a plate is armed at its drop (main's onDrop) */
-    armDrop() { dropped.arm(); },
+    armDrop() {
+      dropped.arm();
+    },
   };
 }

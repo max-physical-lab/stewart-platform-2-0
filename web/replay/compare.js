@@ -13,10 +13,17 @@ export function vsName(search) {
 // Rows may be nested (6 × 6 joints): the result has the same shape.
 export function sampleAt(x, ts, rows) {
   const n = ts.length;
-  if (x <= ts[0]) return rows[0];
-  if (x >= ts[n - 1]) return rows[n - 1];
+  if (x <= ts[0])
+    return rows[0];
+  if (x >= ts[n - 1])
+    return rows[n - 1];
   let lo = 0, hi = n - 1;
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ts[mid] <= x) lo = mid; else hi = mid; }
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (ts[mid] <= x)
+    lo = mid; else
+    hi = mid;
+  }
   const w = (x - ts[lo]) / (ts[hi] - ts[lo]);
   const mix = (a, b) => (Array.isArray(a) ? a.map((v, k) => mix(v, b[k])) : a + (b - a) * w);
   return mix(rows[lo], rows[hi]);
@@ -25,7 +32,8 @@ export function sampleAt(x, ts, rows) {
 // B's statistics less A's (meta.stat of each, delay ms, rms, max deg); null for a run too slow to have a delay or with no stat
 export function deltas(a, b) {
   const sa = a?.meta?.stat, sb = b?.meta?.stat;
-  if (!sa || !sb || sa.slow || sb.slow) return null;
+  if (!sa || !sb || sa.slow || sb.slow)
+    return null;
   return { delay_ms: sb.delay_ms - sa.delay_ms, rms: sb.rms - sa.rms, max: sb.max - sa.max };
 }
 
@@ -40,9 +48,11 @@ export function compareWords(name, a, b) {
   const d = deltas(a, b);
   const same = sameCommand(a, b);
   const parts = [`vs ${name}`];
-  if (d) parts.push(`Δdelay ${d.delay_ms >= 0 ? '+' : ''}${d.delay_ms.toFixed(2)} ms`, `Δrms ${d.rms >= 0 ? '+' : ''}${d.rms.toFixed(3)}°`,
+  if (d)
+    parts.push(`Δdelay ${d.delay_ms >= 0 ? '+' : ''}${d.delay_ms.toFixed(2)} ms`, `Δrms ${d.rms >= 0 ? '+' : ''}${d.rms.toFixed(3)}°`,
     `Δmax ${d.max >= 0 ? '+' : ''}${d.max.toFixed(3)}°`);
-  if (same === false) parts.push('not the same command');
+  if (same === false)
+    parts.push('not the same command');
   return parts.join(' · ');
 }
 

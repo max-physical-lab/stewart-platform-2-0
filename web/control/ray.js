@@ -18,4 +18,9 @@ export function pointRay(v) {
 }
 
 // true when the object and every ancestor is visible
-export const visible = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+export const visible = (o) => {
+  for (; o; o = o.parent)
+  if (!o.visible)
+  return false;
+  return true;
+};

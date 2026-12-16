@@ -72,7 +72,10 @@ class Hold:
     """One holder of a sensor's frames (RealSensor.hold): `release` is idempotent, so a failed start and the hold that ends the run may both call it."""
 
     def __init__(self, sensor, ended: Callable[[], None] | None = None) -> None:
-        self.sensor, self.ended, self.lock, self.done = sensor, ended, threading.Lock(), False
+        self.sensor = sensor
+        self.ended = ended
+        self.lock = threading.Lock()
+        self.done = False
 
     def release(self) -> None:
         with self.lock:

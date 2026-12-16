@@ -12,7 +12,8 @@ export const UNITS = Object.freeze(['mm', 'mm', 'mm', '°', '°', '°']);
  */
 export function verdict(data) {
   const c = data.check;
-  if (c.bad) return { tone: 'bad', text: `leaves the motion space at ${num(c.bad[0], 2)} s: lower the amplitude or move the path` };
+  if (c.bad)
+    return { tone: 'bad', text: `leaves the motion space at ${num(c.bad[0], 2)} s: lower the amplitude or move the path` };
   if (c.k > 1 + 1e-9) {
     const by = c.peak > c.cap ? `crank ${num(c.peak, 0)} > ${num(c.cap, 0)} °/s` : `crank acceleration ${num(c.accel, 0)} > ${num(c.accelCap ?? 0, 0)} °/s²`;
     return { tone: 'bad', text: `too fast (${by}): a routine is never slowed, so a Run would refuse it. Compile a gentler one: its amplitudes ×${num(c.ampMax ?? 1 / c.k, 2)} or less, or a lower frequency (f/${num(c.k, 2)}, ${num(data.duration * c.k, 1)} s)` };

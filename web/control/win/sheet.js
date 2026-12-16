@@ -12,8 +12,10 @@ export const detents = (h, peek = 168) => [peek, Math.round(h * 0.5), Math.round
 // direction, else the nearest. A tap on the grabber (moved < TAP) steps
 // up, from the top back to peek. -> the detent's index.
 export function settle({ at, h, v = 0, moved, detents: d, tapped = false }) {
-  if (moved < TAP) return tapped ? (at + 1) % d.length : at;
-  if (Math.abs(v) > FLICK) return Math.max(0, Math.min(d.length - 1, at + Math.sign(v)));
+  if (moved < TAP)
+    return tapped ? (at + 1) % d.length : at;
+  if (Math.abs(v) > FLICK)
+    return Math.max(0, Math.min(d.length - 1, at + Math.sign(v)));
   return d.reduce((b, x, i) => (Math.abs(x - h) < Math.abs(d[b] - h) ? i : b), 0);
 }
 
@@ -25,6 +27,7 @@ export const dragged = (from, dy, d) => Math.max(d[0] - 40, Math.min(d[d.length 
 // (W > H): left of the window column (column px wide), under the bar too (the machine is as
 // tall as the screen at zoom 1: its plate went under the bar).
 export function cover({ W, H, barBottom, sheet, column }) {
-  if (W > H) return { top: barBottom + 8, bottom: 0, left: 0, right: column + 12 };
+  if (W > H)
+    return { top: barBottom + 8, bottom: 0, left: 0, right: column + 12 };
   return { top: barBottom + 8, bottom: sheet, left: 0, right: 0 };
 }

@@ -29,13 +29,15 @@ export const hitMsg = (T, xy, J, dir) => disturb({ kind: 'hit', target: T.target
 // the level a drag makes now: h = [x, y] the unit horizontal drag on the plate (world), lenPx its length, Rpx the plate's radius on
 // the screen, cap the top (scaled). {vec, level, frac, dir} | null while the drag is too short to have a direction.
 export function levelOf(h, lenPx, Rpx, cap) {
-  if (!(lenPx >= MIN_PX) || !h) return null;
+  if (!(lenPx >= MIN_PX) || !h)
+    return null;
   const frac = magnitude(lenPx, Rpx), level = Number(sig(cap * frac, 3));
   return { vec: [h[0] * level, h[1] * level, 0], level, frac, dir: [h[0], h[1], 0] };
 }
 // a rotation: the sweep (rad, signed, about the plate's center) -> {vec [0, 0, N·m], level, frac, dir} | null while nothing
 export function twistOf(sweep, cap) {
-  if (!(Math.abs(sweep) >= 0.05)) return null;
+  if (!(Math.abs(sweep) >= 0.05))
+    return null;
   const sign = Math.sign(sweep), frac = magnitude(Math.abs(sweep), TWIST_RAD), level = Number(sig(cap * frac, 3));
   return { vec: [0, 0, sign * level], level, frac, dir: [0, 0, sign] };
 }

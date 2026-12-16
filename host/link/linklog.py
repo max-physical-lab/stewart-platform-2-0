@@ -122,7 +122,10 @@ class RawLog:
         opened: Callable[[int], None] | None = None,
     ):
         """`opened(n)`: told each segment as it opens (never raises)."""
-        self.base, self.clock, self.segment, self.opened = Path(path), clock, segment, opened
+        self.base = Path(path)
+        self.clock = clock
+        self.segment = segment
+        self.opened = opened
         self.base.parent.mkdir(parents=True, exist_ok=True)
         self.file, self.size, self.n = None, 0, 0
         self._count_lock = threading.Lock()  # leaf lock: guards `dropped` and `errors` across producers and writer

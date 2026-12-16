@@ -55,19 +55,28 @@ export function makeTracker({ settle_mm, landed_mm, dwell, arm_mm, wait_s, bounc
   const judging = [settle_mm, landed_mm, dwell, arm_mm, wait_s, bounce_mm].every(Number.isFinite); // none of them in hello: no catch is judged
   let phase = 'ready', t0 = null, sent = null, landedAt = null, settledAt = null;
   let last = null, g1 = null, g2 = null; // the last frame {t, ball}; its gap and the one before (null: no ball)
-  const clear = (p) => { phase = p; t0 = sent = landedAt = settledAt = null; };
+  const clear = (p) => {
+    phase = p;
+    t0 = sent = landedAt = settledAt = null;
+  };
 
   function follow(t, ball) {
     const s = t - t0, r = Math.hypot(ball.pos[0] - target[0], ball.pos[1] - target[1]);
     const turned = g1 !== null && g2 !== null && g1 < g2 && ball.gap > g1 && g1 < bounce_mm;
-    if (landedAt === null && (ball.gap <= landed_mm || turned)) landedAt = s;
+    if (landedAt === null && (ball.gap <= landed_mm || turned))
+      landedAt = s;
     const on = ball.gap <= landed_mm, close = r <= settle_mm;
     settledAt = on && close ? settledAt ?? s : null;
-    if (Math.hypot(...ball.pos) > plate_radius && (landedAt !== null || ball.gap < 0)) phase = 'lost'; // in the air beyond the edge: a throw coming in
-    else if (phase === 'caught' && settledAt === null) clear('ready');
-    else if (landedAt === null) phase = 'falling';
-    else if (settledAt !== null && s - settledAt >= dwell) phase = 'caught';
-    else if (!on) phase = 'bouncing';
+    if (Math.hypot(...ball.pos) > plate_radius && (landedAt !== null || ball.gap < 0))
+      phase = 'lost'; // in the air beyond the edge: a throw coming in
+    else if (phase === 'caught' && settledAt === null)
+      clear('ready');
+    else if (landedAt === null)
+      phase = 'falling';
+    else if (settledAt !== null && s - settledAt >= dwell)
+      phase = 'caught';
+    else if (!on)
+      phase = 'bouncing';
     else phase = close ? 'settling' : 'catching';
     return phase === 'ready' || phase === 'lost' ? {} : { t: s, r, gap: ball.gap, landedAt, settledAt };
   }
@@ -75,21 +84,36 @@ export function makeTracker({ settle_mm, landed_mm, dwell, arm_mm, wait_s, bounc
   function step(t, ball) {
     if (phase === 'falling' && t0 === null) { // the drop not seen yet
       sent ??= t;
-      if (ball && (ball.gap > arm_mm || (last && !last.ball))) { t0 = t; return follow(t, ball); }
-      if (t - sent > wait_s) clear('ready');
+      if (ball && (ball.gap > arm_mm || (last && !last.ball))) {
+        t0 = t;
+        return follow(t, ball);
+      }
+      if (t - sent > wait_s)
+        clear('ready');
       return /** @type {string} */ (phase) === 'ready' ? {} : { t: 0 }; // clear() may have set it
     }
     if (phase === 'lost' || phase === 'ready') {
-      if (phase === 'lost' && ball && last && !last.ball) clear('ready');
+      if (phase === 'lost' && ball && last && !last.ball)
+        clear('ready');
       return {};
     }
-    if (!ball) { if (phase === 'caught') clear('ready'); else phase = 'lost'; return {}; } // taken away once caught: over
+    if (!ball) {
+      if (phase === 'caught')
+      clear('ready'); else
+      phase = 'lost';
+      return {};
+    } // taken away once caught: over
     return follow(t, ball);
   }
 
   return {
-    thrown() { clear('falling'); },
-    reset() { clear('ready'); last = g1 = g2 = null; },
+    thrown() {
+      clear('falling');
+    },
+    reset() {
+      clear('ready');
+      last = g1 = g2 = null;
+    },
     feed(t, ball) {
       const speed = ball && last?.ball && t > last.t
         ? Math.hypot(ball.pos[0] - last.ball.pos[0], ball.pos[1] - last.ball.pos[1]) / (t - last.t) : 0;

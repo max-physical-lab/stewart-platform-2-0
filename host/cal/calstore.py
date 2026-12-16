@@ -56,7 +56,11 @@ class Conflict(RuntimeError):
         by: str | None = None,
     ):
         super().__init__(msg)
-        self.kind, self.have_rev, self.want_rev, self.keys, self.by = kind, have_rev, want_rev, tuple(keys), by
+        self.kind = kind
+        self.have_rev = have_rev
+        self.want_rev = want_rev
+        self.keys = tuple(keys)
+        self.by = by
 
 
 class ForeignWrite(Conflict):

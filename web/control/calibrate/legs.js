@@ -21,7 +21,8 @@ const count = (v) => (typeof v === 'number' ? int(v) : UNKNOWN);
 /** How crooked the stored IMU sits, in words (cal.status's `imu`: host/cal/imuid.py summary): the board's turns about the plate's axes against the
  * CAD's frame (with the sds when the record has them), the base's level, the record it rests on. Empty with no IMU calibration. */
 function imuWords(imu) {
-  if (!imu || !Array.isArray(imu.board_deg) || !Array.isArray(imu.base_level_deg)) return '';
+  if (!imu || !Array.isArray(imu.board_deg) || !Array.isArray(imu.base_level_deg))
+    return '';
   const sd = Array.isArray(imu.board_sd_deg) ? imu.board_sd_deg : [];
   const ax = ['x', 'y', 'z'].map((a, i) => `${a} ${deg(imu.board_deg[i])}${typeof sd[i] === 'number' ? `±${num(sd[i], 2)}` : ''}`).join(' ');
   const rest = [imu.runs ? `${imu.runs} runs` : null, imu.source].filter(Boolean).join(', ');
@@ -44,7 +45,9 @@ export function legsCard({ send, rev, gate = openGate() }) {
   // value the row's bounds refuse is said here, not sent (the host would refuse it too)
   const out = (type, action, values) => {
     say.clear();
-    cmd.run(send, type, action, values, (r) => { say.set(r.message, 'bad'); });
+    cmd.run(send, type, action, values, (r) => {
+      say.set(r.message, 'bad');
+    });
   };
   // a typed value is kept as typed (snap false) and an out-of-range one reaches the host's refusal (overflow): out() says it
   const ma = numberField({ label: { text: 'run current, mA', hidden: true }, min: CURRENT_BOX.min, max: CURRENT_BOX.max, step: 50, value: CURRENT_BOX.value, snap: false, overflow: true,
@@ -52,7 +55,8 @@ export function legsCard({ send, rev, gate = openGate() }) {
   let shown = false; // the bounds and the pre-fill once, when the hello's row is there (a poll after it must not reset what the operator typed)
   const bounds = () => {
     const r = rowOf('calrun', 'current');
-    if (!r || shown) return;
+    if (!r || shown)
+      return;
     shown = true;
     ma.bounds(r.bounds.ma[0], r.bounds.ma[1]);
     ma.set(r.defaults?.ma ?? ma.get());
@@ -60,11 +64,18 @@ export function legsCard({ send, rev, gate = openGate() }) {
   // an emptied box is blank until it is typed in again: the kit repaints the box to the value in effect on blur, so the blank is kept here.
   // A blank (or any non-finite) value is never sent: verbMsg refuses it with the bounds message, as for an out-of-range value
   let blank = false;
-  ma.input.addEventListener('input', () => { blank = ma.input.value.trim() === ''; });
+  ma.input.addEventListener('input', () => {
+    blank = ma.input.value.trim() === '';
+  });
   // the change settles the box (the kit repaints it), so the blank is over once its bounds message is out: the Set after it sends the box's value.
   // DECISION (do not change): Set sends what the box shows. Blur refills the box with the last value and the bounds message is shown; the next
   // Set sends that visible value. A blank box sends nothing on the change itself (the NaN is refused with the bounds message, not sent as a value).
-  ma.input.addEventListener('change', () => { if (blank) { out('calrun', 'current', { ma: NaN }); blank = false; } });
+  ma.input.addEventListener('change', () => {
+    if (blank) {
+    out('calrun', 'current', { ma: NaN });
+    blank = false;
+  }
+  });
   const cur = tag(button('Set', () => out('calrun', 'current', { ma: blank ? NaN : ma.get() }), { size: 'sm', title: 'the drives\' run current (drives off)' }),
     'calrun.current', 'cal-current');
   bindLock(cur, gate, 'calrun.current');
@@ -87,7 +98,8 @@ export function legsCard({ send, rev, gate = openGate() }) {
       attrs: { 'aria-label': `leg ${i} trim −${TRIM}°` } }), 'calrun.trim', `cal-trim-${i}-`);
     const up = tag(button('+', () => out('calrun', 'trim', { leg: i, deg: TRIM }), { size: 'sm', title: `leg ${i}: +${TRIM}° (any state: the leg moves by it)`,
       attrs: { 'aria-label': `leg ${i} trim +${TRIM}°` } }), 'calrun.trim', `cal-trim-${i}+`);
-    bindLock(down, gate, 'calrun.trim'); bindLock(up, gate, 'calrun.trim'); // a trim waits for the pause and another page's lease (the drives may be off)
+    bindLock(down, gate, 'calrun.trim');
+    bindLock(up, gate, 'calrun.trim'); // a trim waits for the pause and another page's lease (the drives may be off)
     grid.cell(i, 'trim').append(el('span', { class: 'cal-trim' }, down, up));
   }
   const imu = el('p', { class: 'cal-note cal-imu' });

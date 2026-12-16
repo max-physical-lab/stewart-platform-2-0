@@ -20,26 +20,39 @@ export function makeRefusals({ windows, fallback, mode, shown = (/** @type {stri
     policy.clear(lateTimer);
     const r = lateStream;
     lateStream = null;
-    if (r && mode() === 'stream' && performance.now() - modeRefused >= 1000) report(r);
+    if (r && mode() === 'stream' && performance.now() - modeRefused >= 1000)
+      report(r);
   };
   function report(r) {
-    if (r.re === 'mode') modeRefused = performance.now();
+    if (r.re === 'mode')
+      modeRefused = performance.now();
     const id = route(r.re, r.action, r.widget), text = String(r.message ?? ''), owner = id ? windows.get(id) : null;
-    if (owner) owner.refused(text, r.action, r.re);
-    if (!owner || !shown(id)) fallback(text);
+    if (owner)
+      owner.refused(text, r.action, r.re);
+    if (!owner || !shown(id))
+      fallback(text);
   }
   const api = {
     // one of this page's commands, by its type; a stream's is judged on the next frame (frame)
     refused(r) {
       inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask, String(r.message ?? '')); // the ask it names ends (proto/inflight.js), whichever place shows the words; a Stop's cue gets the reason
-      if (isStop(r.re, r.action ?? null)) return; // a Stop's refusal is its sticky cue (stopcue.js), not a line: said once
-      if (r.re !== 'stream') { report(r); return; }
+      if (isStop(r.re, r.action ?? null))
+        return; // a Stop's refusal is its sticky cue (stopcue.js), not a line: said once
+      if (r.re !== 'stream') {
+        report(r);
+        return;
+      }
       lateStream = r;
       policy.clear(lateTimer);
       lateTimer = policy.after(judge, policy.refusals.late);
     },
-    frame() { if (lateStream) judge(); }, // the mode is this frame's now
-    forget() { lateStream = null; }, // a new session (hello): a stream refused before it is not its business
+    frame() {
+      if (lateStream)
+      judge();
+    }, // the mode is this frame's now
+    forget() {
+      lateStream = null;
+    }, // a new session (hello): a stream refused before it is not its business
   };
   cmd.setRefusalSink((r) => api.refused(r)); // the page's refusal path for a command with no onRefused of its own (proto/cmd.js)
   return api;
@@ -50,8 +63,12 @@ export function makeRefusals({ windows, fallback, mode, shown = (/** @type {stri
 // Any other refusal is said on the bar's own line, and a refused pause is shown by the pause control.
 export function consoleRefusal({ say, alert, pauseFailed }) {
   return (/** @type {string} */ t, /** @type {string | null} */ a, /** @type {string | null} */ re) => {
-    if (re === 'mode') { alert(`mode refused: ${t}`); return; }
+    if (re === 'mode') {
+      alert(`mode refused: ${t}`);
+      return;
+    }
     say(t);
-    if (a === 'pause') pauseFailed();
+    if (a === 'pause')
+      pauseFailed();
   };
 }

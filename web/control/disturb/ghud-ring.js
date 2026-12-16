@@ -15,7 +15,11 @@ export function makeRing(THREE, v) {
     objects: [m],
     // the ring at the press (world `at`, surface normal n): sweep (rad) filled, red when full; a null `at` hides it
     set(at, n, sweep, full, name = 'plate') {
-      if (!at) { m.visible = false; v.render(); return; }
+      if (!at) {
+        m.visible = false;
+        v.render();
+        return;
+      }
       const frac = Math.min(1, Math.max(0.02, sweep / (2 * Math.PI)));
       geo.setDrawRange(0, 6 * Math.round(RING.seg * frac));
       m.material.color.set(token(full ? '--red' : TARGETS[name].color));
@@ -24,6 +28,8 @@ export function makeRing(THREE, v) {
       m.visible = true;
       v.render();
     },
-    clear() { this.set(null); },
+    clear() {
+      this.set(null);
+    },
   };
 }

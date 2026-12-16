@@ -63,7 +63,12 @@ class Balance:
         """`base`: the pose it balances about (the live machine: home); `approach`
         (plan, t0): a planned move there first (host/rules/plan.py), from host time t0; `level`: the offset in `base` that cancels the base's
         lean against gravity, taken off the input model (a pose at `base` pushes the ball nowhere)."""
-        self.policy, self.k, self.radius, self.cam, self.lag, self.log = policy, k, radius_mm, camera, lag, log
+        self.policy = policy
+        self.k = k
+        self.radius = radius_mm
+        self.cam = camera
+        self.lag = lag
+        self.log = log
         self.base = np.zeros(6) if base is None else np.asarray(base, float)
         self.approach = approach
         self.level = np.zeros(6) if level is None else np.asarray(level, float)

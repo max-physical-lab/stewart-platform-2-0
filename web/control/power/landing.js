@@ -13,8 +13,10 @@ import { cmd } from '../proto/cmd.js';
 // Returns {row, btn, show(doubt)}: the row node, its confirm button (its label is the card's to paint), and show(doubt): the host's words for the
 // hold (a string: shown without its code prefix) or null (hidden).
 export function makeLanding({ send, gate, status, twice }) {
-  const btn = bindLock(button('Confirm landing', () => twice('land', () => { status.set('');
-    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (r) => status.set(r.message, 'bad')); })), gate, 'calrun.zero.apply');
+  const btn = bindLock(button('Confirm landing', () => twice('land', () => {
+    status.set('');
+    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (r) => status.set(r.message, 'bad'));
+  })), gate, 'calrun.zero.apply');
   const why = el('p', { class: 'hint' }, '');
   const row = el('div', { class: 'landing', hidden: '' }, why, el('p', { class: 'hint' },
     'A whole turn is 22.5° of crank. Compare each named leg on the machine with the page and confirm only if they match, or put the board in the camera\'s view and calibrate from it.'),

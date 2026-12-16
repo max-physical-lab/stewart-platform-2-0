@@ -26,12 +26,16 @@ export function legRows(theta, commanded) {
 /** move on the crank-level rig: `legs` (one leg, a list, or 'all') to theta, at `speed`: a share (0,1] of the budget lim.peakMaxDegS.
  *  `lim` is hello.moveLimits ({peakMaxDegS, thetaDeg: [lo, hi]}); none before the first hello: refused. The command: [type, action, values]. */
 export function moveCmd(legs, theta, speed, lim) {
-  if (!lim) throw new RangeError('move: the rig\'s limits are not in hello yet');
+  if (!lim)
+    throw new RangeError('move: the rig\'s limits are not in hello yet');
   const [lo, hi] = lim.thetaDeg;
   const list = legs === 'all' ? LEGS : [].concat(legs);
-  if (!list.length || !list.every(legOk)) throw new RangeError('move: legs 0-5 (or all)');
-  if (!finite(theta) || theta < lo || theta > hi) throw new RangeError(`move: theta ${lo}..${hi} deg`);
-  if (!finite(speed) || speed <= 0 || speed > 1) throw new RangeError('move: speed 0 < speed <= 1 (a share of the budget)');
+  if (!list.length || !list.every(legOk))
+    throw new RangeError('move: legs 0-5 (or all)');
+  if (!finite(theta) || theta < lo || theta > hi)
+    throw new RangeError(`move: theta ${lo}..${hi} deg`);
+  if (!finite(speed) || speed <= 0 || speed > 1)
+    throw new RangeError('move: speed 0 < speed <= 1 (a share of the budget)');
   return ['move', null, { target: theta, legs: legs === 'all' ? 'all' : list, speed }];
 }
 /** The move's message (cmd.build of moveCmd). */
@@ -45,17 +49,22 @@ export function moveMsg(legs, theta, speed, lim) {
  * stopped past `gate` deg. The command: [type, action, values] of the script verb (name: the registry shape). */
 export function startCmd(o = /** @type {any} */ ({})) {
   const { mode = 'roundtrip', to, peak, gate, traj, dt } = o;
-  if (!MODES.includes(mode)) throw new RangeError(`start: mode ${MODES.join(', ')}`);
-  if (!finite(peak) || peak <= 0) throw new RangeError('start: peak (deg/s) is a positive number');
+  if (!MODES.includes(mode))
+    throw new RangeError(`start: mode ${MODES.join(', ')}`);
+  if (!finite(peak) || peak <= 0)
+    throw new RangeError('start: peak (deg/s) is a positive number');
   const fields = { name: mode, peak };
   if (mode === 'traj') {
-    if (!Array.isArray(traj) || traj.length < 3 || !finite(dt)) throw new RangeError('start: traj (N x 6, N >= 3) and dt (s)');
+    if (!Array.isArray(traj) || traj.length < 3 || !finite(dt))
+      throw new RangeError('start: traj (N x 6, N >= 3) and dt (s)');
     Object.assign(fields, { traj, dt });
   } else {
-    if (!finite(to) && !Array.isArray(to)) throw new RangeError('start: to (theta, deg)');
+    if (!finite(to) && !Array.isArray(to))
+      throw new RangeError('start: to (theta, deg)');
     fields.to = to;
   }
-  if (finite(gate) && gate > 0) fields.gate = gate;
+  if (finite(gate) && gate > 0)
+    fields.gate = gate;
   return ['script', null, fields];
 }
 /** The run's message (cmd.build of startCmd). */
@@ -74,7 +83,8 @@ export const pauseMsg = (resume) => {
 
 /** The run as one line for the bench's progress: its phase, how far it is (prog of dur, s), and why it ended. */
 export function runText(run) {
-  if (!run) return 'no run';
+  if (!run)
+    return 'no run';
   const head = `${run.phase} ${finite(run.prog) ? num(run.prog, 1) : '?'}/${finite(run.dur) ? num(run.dur, 1) : '?'} s`;
   return run.why ? `${head} — ${run.why}` : head;
 }

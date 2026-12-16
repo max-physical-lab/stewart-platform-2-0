@@ -22,7 +22,9 @@ export const hubTarget = {
   set(p) {
     state.port = p === own() ? null : p;
     const u = new URL(location.href);
-    if (state.port == null) u.searchParams.delete(KEY); else u.searchParams.set(KEY, String(state.port));
+    if (state.port == null)
+      u.searchParams.delete(KEY); else
+      u.searchParams.set(KEY, String(state.port));
     history.replaceState(history.state, '', u);
   },
   /**
@@ -35,10 +37,15 @@ export const hubTarget = {
    */
   // (get is async: a throw in it, even before its fetch, is a refusal the own hub follows)
   async settle({ get = async () => (await fetch('/api/hubs', { signal: AbortSignal.timeout(policy.hub.settle) })).json() } = {}) {
-    if (!away()) { if (new URLSearchParams(location.search).has(KEY)) this.set(null); return; } // its own hub, or no port: no parameter
+    if (!away()) {
+      if (new URLSearchParams(location.search).has(KEY))
+      this.set(null);
+      return;
+    } // its own hub, or no port: no parameter
     const hubs = await get().then((d) => d?.hubs ?? [], () => []);
     const page = hubs.find((h) => h.self), there = hubs.find((h) => h.port === state.port);
     const ok = page?.sha != null && there?.up && there.sha === page.sha;
-    if (!ok) this.set(null);
+    if (!ok)
+      this.set(null);
   },
 };

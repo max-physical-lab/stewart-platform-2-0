@@ -149,7 +149,10 @@ class Worker:
     def __init__(self, factory: str, *args, qos: int = DEFAULT, idle: float | None = None):
         """`idle`: seconds a lazy worker's child is kept with no call pending and no word (`idle_after`); None: the child starts now and lives
         until `close()`."""
-        self.factory, self.args, self.qos, self.idle = factory, args, qos, idle
+        self.factory = factory
+        self.args = args
+        self.qos = qos
+        self.idle = idle
         self.ctx = mp.get_context("spawn")
         self.ids = itertools.count(1)
         self.lock = threading.Lock()  # the table of calls, and the order of what is sent
@@ -386,7 +389,11 @@ NOT_STARTED = "cancelled before it started"  # the refusal of a call the cancel 
 
 class _Call:
     def __init__(self, conn, i: int, cancelled, gate):
-        self.conn, self.i, self._cancelled, self.gate, self.last = conn, i, cancelled, gate, None
+        self.conn = conn
+        self.i = i
+        self._cancelled = cancelled
+        self.gate = gate
+        self.last = None
 
     def cancelled(self) -> bool:
         self.gate.wait()  # closed: held here, between samples

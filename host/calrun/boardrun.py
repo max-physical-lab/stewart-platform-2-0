@@ -30,7 +30,12 @@ from core.rig import rig_bytes
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)
 ZMID = 3.0
 CORNER = 0.7
-BOARD_DT, MOVE_S, HOLD_S, PEAK_SOFT, PEAK, GATE = 0.01, 3.0, 1.5, 10.0, 40.0, 4.0
+BOARD_DT = 0.01
+MOVE_S = 3.0
+HOLD_S = 1.5
+PEAK_SOFT = 10.0
+PEAK = 40.0
+GATE = 4.0
 PER_RUN = 4
 TH_OK = (1.0, 60.0)  # deg: the crank range the drive accepts (horizontal is the hard end)
 

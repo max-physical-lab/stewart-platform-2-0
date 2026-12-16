@@ -20,18 +20,28 @@ export function makeLine() {
   const meter = el('span', { class: 'gest-meter' }, fill, el('b', { class: 'tick' }));
   line.append(words.root, meter);
   document.body.append(line);
-  const lineOn = (on) => { if (on !== line.matches(':popover-open')) (on ? line.showPopover() : line.hidePopover()); };
+  const lineOn = (on) => {
+    if (on !== line.matches(':popover-open'))
+    (on ? line.showPopover() : line.hidePopover());
+  };
   function show(text, tone, frac) {
     lineOn(true);
     line.dataset.tone = TONES.includes(tone) ? tone : '';
     words.set(text, tone === 'ok' || tone === 'bad' ? tone : '');
     meter.hidden = frac === undefined;
-    if (frac !== undefined) setVar(fill, '--bar-w', `${Math.round(100 * Math.min(1, Math.max(0, frac)))}%`);
+    if (frac !== undefined)
+      setVar(fill, '--bar-w', `${Math.round(100 * Math.min(1, Math.max(0, frac)))}%`);
   }
   return {
     say: show,
-    result(text, tone) { show(plainWords(text), tone); }, // a result or a refusal stays until the next press says otherwise
-    clearSay() { lineOn(false); },
-    dispose() { line.remove(); },
+    result(text, tone) {
+      show(plainWords(text), tone);
+    }, // a result or a refusal stays until the next press says otherwise
+    clearSay() {
+      lineOn(false);
+    },
+    dispose() {
+      line.remove();
+    },
   };
 }

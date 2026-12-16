@@ -34,8 +34,11 @@ export function makeBallDash(desk, feed) {
   return {
     show: (on) => w.show(on, 'Balance'), // Balance mode shown or left (web/control/catch/view.js)
     reset() {
-      for (const row of cells) for (const c of row) c.textContent = '–';
-      setVar(fill, '--bar-w', '0%'); width = '0%';
+      for (const row of cells)
+        for (const c of row)
+        c.textContent = '–';
+      setVar(fill, '--bar-w', '0%');
+      width = '0%';
       val.textContent = '–';
       gap.textContent = mini.textContent = '';
     },
@@ -48,9 +51,13 @@ export function makeBallDash(desk, feed) {
       rows.forEach((v, i) => cells[i].forEach((c, k) => put(c, num(v ? v[k] : null, k === 3 ? 0 : 1))));
       const deg = Math.hypot(host.setpoint[3], host.setpoint[4]); // small angles: the plate's tilt
       const ww = tiltMax ? `${num(Math.min(100, (100 * deg) / tiltMax), 1)}%` : '0%';
-      if (ww !== width) { setVar(fill, '--bar-w', ww); width = ww; }
+      if (ww !== width) {
+        setVar(fill, '--bar-w', ww);
+        width = ww;
+      }
       const cls = `fill${tiltMax && deg >= tiltMax - 0.05 ? ' alarm' : ''}`;
-      if (cls !== tone) fill.className = tone = cls;
+      if (cls !== tone)
+        fill.className = tone = cls;
       put(val, tiltMax ? `${num(deg, 1)}° / ${num(tiltMax, 1)}°` : `${num(deg, 1)}°`);
       put(gap, !ball ? 'no ball on the plate'
         : ball.air == null ? `${num(ball.gap, 1)} mm above the plate` // no judge (hello): the gap only

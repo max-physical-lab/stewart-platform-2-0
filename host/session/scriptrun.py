@@ -37,7 +37,10 @@ class Progress:
 
     def __init__(self, duration: float, ease: float = EASE):
         self.duration, self.ease = duration, ease
-        self.prog, self.rate, self.want, self.last = 0.0, 1.0, True, None
+        self.prog = 0.0
+        self.rate = 1.0
+        self.want = True
+        self.last = None
 
     def advance(self, now: float) -> float:
         dt = 0.0 if self.last is None else max(0.0, now - self.last)
@@ -74,7 +77,10 @@ class ScriptRun:
 
     def __init__(self, name: str, home_plan, t0: float, *, script: Script | None = None):
         """A script about its home: `script` is given by the real path (a routine's), else the sim's scenarios look `name` up."""
-        self.name, self.script, self.home, self.t0 = name, SCENARIOS[name] if script is None else script, home_plan, t0
+        self.name = name
+        self.script = SCENARIOS[name] if script is None else script
+        self.home = home_plan
+        self.t0 = t0
         self.progress = Progress(self.script.duration)
         self.progress.last = (
             t0 + home_plan.T
@@ -90,7 +96,10 @@ class ScriptRun:
     def for_start(cls, start: Start, dur: float, n: int = 0) -> "ScriptRun":
         """The crank-level rig's run: `start` (host/rules/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
         run = cls.__new__(cls)
-        run.name, run.script, run.home, run.t0 = None, None, None, 0.0
+        run.name = None
+        run.script = None
+        run.home = None
+        run.t0 = 0.0
         run.progress = Progress(dur)
         run._init_crank(start, dur, n)
         return run

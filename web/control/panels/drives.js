@@ -18,13 +18,20 @@ import { UNKNOWN, el, meter, num, put } from '../ui.js';
 
 const LAG_SCALE = 5; // deg: a crank lag bar's full width (clipped past it; the number says)
 const key = (color, text) => setVar(el('span', { class: 'key' }, el('i'), text), '--key-ink', `var(${color})`);
-const chartBox = (height) => { const c = el('canvas'); return { canvas: c, box: setVar(el('div', { class: 'chart', 'data-min': 'm' }, c), '--chart-h', `${height}px`) }; };
+const chartBox = (height) => {
+  const c = el('canvas');
+  return { canvas: c, box: setVar(el('div', { class: 'chart', 'data-min': 'm' }, c), '--chart-h', `${height}px`) };
+};
 
 // feed: the charts' (samples {t, loadMax %, wMax %}); limits: hello's {rpmMax, torqueShare} (configure: every hello's)
 export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
   // the kit meter: the share is its tick (shown from the start, moved by configure); the dash until the first frame (the kit
   // writes no text at build)
-  const meters = LEGS.map((i) => { const m = meter({ label: `τ L${i}`, tick: torqueShare }); m.set(NaN, UNKNOWN); return m; });
+  const meters = LEGS.map((i) => {
+    const m = meter({ label: `τ L${i}`, tick: torqueShare });
+    m.set(NaN, UNKNOWN);
+    return m;
+  });
   const omega = key('--sky', '');
   const load = chartBox(64);
   timeChart(load.canvas, feed, { unit: '%', range: [0, 100], ticks: [0, 100], series: [
@@ -37,7 +44,8 @@ export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
   function configure(h) {
     ({ rpmMax, torqueShare } = h);
     omega.lastChild.textContent = `ω of ${rpmMax}`;
-    for (const m of meters) m.setTick(torqueShare);
+    for (const m of meters)
+      m.setTick(torqueShare);
   }
   configure({ rpmMax, torqueShare });
   return {
@@ -49,7 +57,11 @@ export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
         const f = loads ? loads[i] : NaN, known = Number.isFinite(f);
         meters[i].set(known ? f : NaN, known ? `${num(100 * f, 0)} %` : UNKNOWN, loads && f > torqueShare ? 'bad' : '');
       });
-      if (!loads) { put(mini, '–'); mini.classList.remove('over'); return; }
+      if (!loads) {
+        put(mini, '–');
+        mini.classList.remove('over');
+        return;
+      }
       const peak = Math.max(...loads), who = loads.indexOf(peak);
       put(mini, `${num(100 * peak, 0)} % L${who}`);
       mini.classList.toggle('over', peak > torqueShare);

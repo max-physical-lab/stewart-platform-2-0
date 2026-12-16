@@ -17,7 +17,11 @@ export function makeArrow(THREE, v) {
     // from P to Q (world), `thick` mm wide; red at the cap; ghost: a dim arrow that only shows the direction; null (or Q at P) hides it
     set(P, Q, name = 'plate', { thick = 5, red = false, ghost = false } = {}) {
       const a = P && Q ? vecOf(THREE, P) : null, b = a && vecOf(THREE, Q), d = b && b.clone().sub(a), len = d?.length() ?? 0;
-      if (!(len > 1e-6)) { arrow.visible = false; v.render(); return; }
+      if (!(len > 1e-6)) {
+        arrow.visible = false;
+        v.render();
+        return;
+      }
       const dir = d.normalize(), headLen = Math.min(18, 0.4 * len);
       arrow.position.copy(a);
       arrow.quaternion.setFromUnitVectors(Y, dir); // the meshes point up the group's y
@@ -25,10 +29,15 @@ export function makeArrow(THREE, v) {
       shaft.position.set(0, (len - headLen) / 2, 0);
       head.scale.set(thick * 1.6, headLen, thick * 1.6);
       head.position.set(0, len - headLen / 2, 0);
-      for (const m of [shaft.material, head.material]) { m.color.set(token(red ? '--red' : TARGETS[name].color)); m.opacity = ghost ? 0.35 : 0.9; }
+      for (const m of [shaft.material, head.material]) {
+        m.color.set(token(red ? '--red' : TARGETS[name].color));
+        m.opacity = ghost ? 0.35 : 0.9;
+      }
       arrow.visible = shaft.visible = head.visible = true;
       v.render();
     },
-    clear() { this.set(null, null); },
+    clear() {
+      this.set(null, null);
+    },
   };
 }

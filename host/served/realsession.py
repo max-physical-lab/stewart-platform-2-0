@@ -94,7 +94,11 @@ class Session:
         ball: str = BENCH,
         twin: Twin | None = None,
     ):
-        self.machine, self.clock, self.log, self.emulator, self.ball = machine, clock, log, emulator, ball
+        self.machine = machine
+        self.clock = clock
+        self.log = log
+        self.emulator = emulator
+        self.ball = ball
         self.calib = calib  # (the machine's: the property below)
         self.twin = (
             Twin(ball) if twin is None else twin

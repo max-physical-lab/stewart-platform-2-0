@@ -24,7 +24,9 @@ const MAX_PART = 4 * 1024 * 1024; // bytes: a 640x480 grey JPEG is tens of kB; a
 
 // the index of the first CRLFCRLF in bytes, or -1
 function headerEnd(bytes) {
-  for (let i = 0; i + 3 < bytes.length; i++) if (CRLF2.every((c, k) => bytes[i + k] === c)) return i;
+  for (let i = 0; i + 3 < bytes.length; i++)
+    if (CRLF2.every((c, k) => bytes[i + k] === c))
+    return i;
   return -1;
 }
 
@@ -36,17 +38,21 @@ async function* parts(body) {
     for (;;) { // every whole part in the buffer
       const end = headerEnd(buf);
       if (end < 0) {
-        if (buf.length > MAX_HEAD) throw new Error('no part header in the stream');
+        if (buf.length > MAX_HEAD)
+          throw new Error('no part header in the stream');
         break;
       }
       const len = Number(/content-length:\s*(\d+)/i.exec(head.decode(buf.subarray(0, end)))?.[1]);
-      if (!(len > 0 && len <= MAX_PART)) throw new Error(`a stream part with Content-Length ${len}`); // none (NaN), 0, or beyond a frame
-      if (buf.length < end + 4 + len) break;
+      if (!(len > 0 && len <= MAX_PART))
+        throw new Error(`a stream part with Content-Length ${len}`); // none (NaN), 0, or beyond a frame
+      if (buf.length < end + 4 + len)
+        break;
       yield buf.slice(end + 4, end + 4 + len);
       buf = buf.slice(end + 4 + len);
     }
     const { done, value } = await reader.read();
-    if (done) return;
+    if (done)
+      return;
     const next = new Uint8Array(buf.length + value.length);
     next.set(buf);
     next.set(value, buf.length);
@@ -59,7 +65,8 @@ async function* parts(body) {
 async function why(refused) {
   try {
     const s = await (await fetch(hubTarget.origin() + STATUS, { cache: 'no-store', signal: AbortSignal.timeout(policy.camera.stall) })).json();
-    if (s?.camera !== 'ok') return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
+    if (s?.camera !== 'ok')
+      return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
     return refused ? 'camera busy: every stream slot is taken (another control page tab)'
       : 'camera stream stopped: no frame could be shown';
   } catch {
@@ -74,42 +81,75 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const note = el('div', { class: 'livecam-note' }, '');
   const node = el('div', { class: 'livecam-box off' }, canvas, note); // no picture until a frame has come: never a stale one
-  const say = (words) => { node.classList.add('off'); stateWord(note, words); };
+  const say = (words) => {
+    node.classList.add('off');
+    stateWord(note, words);
+  };
   let run = null, retry = null; // the stream being read (its AbortController), the timer of the next ask
-  const stop = () => { policy.clear(retry); retry = null; run?.abort(); run = null; };
+  const stop = () => {
+    policy.clear(retry);
+    retry = null;
+    run?.abort();
+    run = null;
+  };
   async function open() {
     const ctl = new AbortController();
     run = ctl;
     say('camera: connecting');
     let stall = null, refused = false;
-    const watch = () => { policy.clear(stall); stall = policy.after(() => ctl.abort(), policy.camera.stall); };
+    const watch = () => {
+      policy.clear(stall);
+      stall = policy.after(() => ctl.abort(), policy.camera.stall);
+    };
     try {
       watch();
       const r = await fetch(hubTarget.origin() + STREAM, { signal: ctl.signal });
-      if (!r.ok || !r.body) { refused = r.status === 503; throw new Error(`stream ${r.status}`); } // 503: the proxy's or camd's "full or down"
+      if (!r.ok || !r.body) {
+        refused = r.status === 503;
+        throw new Error(`stream ${r.status}`);
+      } // 503: the proxy's or camd's "full or down"
       for await (const jpeg of parts(r.body)) {
         const pic = await decode(new Blob([jpeg]));
         try {
-          if (run !== ctl) return; // shut (or shut and opened again) while the frame was decoded
+          if (run !== ctl)
+            return; // shut (or shut and opened again) while the frame was decoded
           ctx.drawImage(pic, 0, 0, canvas.width, canvas.height);
-        } finally { pic.close?.(); }
-        if (node.classList.contains('off')) { node.classList.remove('off'); stateWord(note, ''); }
+        } finally {
+          pic.close?.();
+        }
+        if (node.classList.contains('off')) {
+          node.classList.remove('off');
+          stateWord(note, '');
+        }
         watch();
       }
-    } catch { /* the words below say what happened */ } finally { policy.clear(stall); ctl.abort(); }
-    if (run !== ctl) return;
+    } catch { /* the words below say what happened */ } finally {
+      policy.clear(stall);
+      ctl.abort();
+    }
+    if (run !== ctl)
+      return;
     say('camera: asking the hub'); // the stale picture is gone while the status is asked
     // the next ask is timed before the status is asked: a status that never answers (a hub with its loop blocked) must not end the retries
-    retry = policy.after(() => { if (run === ctl) { run = null; open(); } }, policy.camera.retry);
+    retry = policy.after(() => {
+      if (run === ctl) {
+      run = null;
+      open();
+    }
+    }, policy.camera.retry);
     const words = await why(refused);
-    if (run === ctl) say(words); // not if shut, or already asking again (a newer stream's words are its own)
+    if (run === ctl)
+      say(words); // not if shut, or already asking again (a newer stream's words are its own)
   }
   return {
     node,
     show(on) {
-      if (on === (run !== null)) return;
+      if (on === (run !== null))
+        return;
       stop();
-      if (on) open(); else say('');
+      if (on)
+        open(); else
+        say('');
     },
   };
 }

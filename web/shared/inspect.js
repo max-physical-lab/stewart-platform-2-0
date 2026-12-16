@@ -11,7 +11,9 @@ export const GHOST = 0.12;
 // Where the questions go: the page's own hub (a relative URL), or the origin a page whose line can move to a sibling hub gives
 // (askAt: control's hubTarget.origin; shared/ does not import control/). Read at each question, so a switch redirects the next one.
 let origin = () => '';
-export const askAt = (f) => { origin = f; };
+export const askAt = (f) => {
+  origin = f;
+};
 
 // A question to the host: GET with no body, else POST of JSON. Rejects with
 // the host's reason (a 400 is the question's fault: {error}), or once
@@ -21,10 +23,12 @@ export async function ask(what, body, { timeout = undefined, signal = timeout ? 
   const r = await fetch(at ? `${at}/api/${what}` : `./api/${what}`, body === undefined ? { signal }
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
   const out = await r.json().catch((e) => { // an answer that cannot be read is none (never a refusal)
-    if (r.ok) throw e;
+    if (r.ok)
+      throw e;
     return { error: `HTTP ${r.status} (is the page served by \`npm run serve\`?)` };
   });
-  if (!r.ok) throw new Error(out.error ?? `HTTP ${r.status}`);
+  if (!r.ok)
+    throw new Error(out.error ?? `HTTP ${r.status}`);
   return out;
 }
 
@@ -37,7 +41,10 @@ export function attachInspect(viewer, org, kin) {
   overlay.name = 'collision';
   scene.add(overlay);
   let info = null; // the host's assumptions (margin, joint tables), asked until answered
-  const hello = () => (info ??= ask('inspect').catch((e) => { info = null; throw e; }));
+  const hello = () => (info ??= ask('inspect').catch((e) => {
+    info = null;
+    throw e;
+  }));
   let gen = 0; // bumped by every question and clear(): an answer for an older one is not drawn
 
   function clearOverlay() {
@@ -49,7 +56,8 @@ export function attachInspect(viewer, org, kin) {
   }
 
   function draw(flat, color, mode) {
-    if (!flat.length) return;
+    if (!flat.length)
+      return;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(flat, 3));
     const common = { color, depthTest: false, transparent: true };
@@ -84,7 +92,8 @@ export function attachInspect(viewer, org, kin) {
   // pose by the caller: twin.inspect awaits kin.setPose first).
   async function inspect(pose, { ghost = GHOST } = {}) {
     const my = ++gen, rep = await report(pose);
-    if (rep.ok && my === gen) show(rep, ghost);
+    if (rep.ok && my === gen)
+      show(rep, ghost);
     return rep;
   }
 
@@ -106,7 +115,9 @@ export function attachInspect(viewer, org, kin) {
   }
 
   // The model moved on its own (twin.setPose): an answer still out is for another pose.
-  const forget = () => { gen++; };
+  const forget = () => {
+    gen++;
+  };
 
   return { inspect, inspectJoint, report, clear, forget, hello };
 }

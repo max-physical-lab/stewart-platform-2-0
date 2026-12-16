@@ -11,7 +11,8 @@ export function makePicker(v, loads, radius, ball) {
   function plateXY(e) { // the pointer on the plate's plane: {P, xy} (anywhere on the plane)
     const n = loads.plateNormal(), c = loads.onTop([0, 0]);
     const p = rayAt(e).intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, c), new THREE.Vector3());
-    if (!p) return null;
+    if (!p)
+      return null;
     const off = p.clone().sub(c), ex = loads.onTop([1, 0]).sub(c), ey = loads.onTop([0, 1]).sub(c);
     return { P: p, xy: [off.dot(ex), off.dot(ey)] };
   }
@@ -25,7 +26,8 @@ export function makePicker(v, loads, radius, ball) {
   // way the ray looks
   function awayFrom(n, ray) {
     const d = new THREE.Vector3(-n.x, -n.y, 0);
-    if (d.length() < 0.2) d.set(ray.direction.x, ray.direction.y, 0);
+    if (d.length() < 0.2)
+      d.set(ray.direction.x, ray.direction.y, 0);
     return d.normalize();
   }
 

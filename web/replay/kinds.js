@@ -27,7 +27,8 @@ const simBall = {
     const { setpoint, setpoint_joints: setpointJoints, ball_pos: pos, ball_quat: quat, truth, est } = s.extra;
     const { metrics: m, target, ball: kind } = run.meta;
     p.ghost.place(setpoint, setpointJoints);
-    if (!p.state.ball) return;
+    if (!p.state.ball)
+      return;
     p.state.ball.set({ pos, quat }, kind.kind, kind.radius);
     p.state.ball.estimate(est[0] === null ? null : { pos: est }, s.base.pose);
     const r = Math.hypot(truth[0] - target[0], truth[1] - target[1]);
@@ -58,7 +59,8 @@ const script = {
 // A session recording of the served machine (host/served/realsessionrec.py, meta.kind "session"): the setpoint ghost as a script's, and the event log's
 // lines beside it (meta.events: the modes, moves and power changes, in the run's seconds); the last one the playhead has passed is marked.
 function eventsPanel(p, events) {
-  if (p.state.events) p.state.events.box.remove();
+  if (p.state.events)
+    p.state.events.box.remove();
   const rows = events.map((e) => {
     const { t, kind, ...rest } = e;
     const more = JSON.stringify(rest);
@@ -98,7 +100,8 @@ const session = {
 // A tape of the legs bench (host/tapes/tapeout.py via host/served/tape_export.py): the crank is drawn as joint A of each leg; the panel shows,
 // per leg, the command, the read and the error at the time shown, the worst leg highlighted.
 function legsPanel(p) {
-  if (p.state.legs) return p.state.legs;
+  if (p.state.legs)
+    return p.state.legs;
   const rows = [];
   const box = ui.el('section', { class: 'panel' }, ui.el('h2', {}, 'Legs: command, read, error'));
   for (let i = 0; i < 6; i++) {
@@ -132,11 +135,15 @@ const tapeLegs = {
     p.ghost.place(x.setpoint, x.setpoint_joints);
     const { rows } = legsPanel(p);
     let worst = 0;
-    for (let i = 0; i < 6; i++) if (Math.abs(x.err[i]) > Math.abs(x.err[worst])) worst = i;
+    for (let i = 0; i < 6; i++)
+      if (Math.abs(x.err[i]) > Math.abs(x.err[worst]))
+      worst = i;
     for (let i = 0; i < 6; i++) {
       put(rows[i].line, `leg ${i}  cmd ${num(x.theta_cmd[i], 2, 7)}°  read ${num(x.theta_read[i], 2, 7)}°  err ${num(x.err[i], 3, 7)}°`);
       rows[i].bar.style.width = `${Math.min(100, (100 * Math.abs(x.err[i])) / LEG_SCALE)}%`;
-      if (i === worst) rows[i].line.className = 'muted hot'; else rows[i].line.className = 'muted';
+      if (i === worst)
+        rows[i].line.className = 'muted hot'; else
+        rows[i].line.className = 'muted';
     }
     put(p.word, s.ended ? 'done' : 'running');
     put(p.now, `t ${num(s.t, 3, 6)} s · worst leg ${worst} · err ${num(x.err[worst], 3, 6)}°`);
@@ -152,7 +159,8 @@ const generic = {
   },
   frame(s, run, p) {
     const x = s.extra ?? {};
-    if (x.setpoint && x.setpoint_joints) p.ghost.place(x.setpoint, x.setpoint_joints);
+    if (x.setpoint && x.setpoint_joints)
+      p.ghost.place(x.setpoint, x.setpoint_joints);
   },
 };
 
@@ -178,6 +186,9 @@ export function frameRun(s, run, p) {
     p.plot.at(s.t); // the playhead on the ball plot and the IMU strips, whatever the kind
     kindFor(run).frame(s, run, p);
   } catch (e) {
-    if (p.state.frameError !== e.message) { p.state.frameError = e.message; console.error(e); }
+    if (p.state.frameError !== e.message) {
+      p.state.frameError = e.message;
+      console.error(e);
+    }
   }
 }

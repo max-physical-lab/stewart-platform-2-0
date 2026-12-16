@@ -35,23 +35,30 @@ export function poseControl(desk, { sw, pose, script, slot }) {
     window: w,
     status,
     /** hello.modes: each mode's summary (the Auto template's words) */
-    hello(modes) { summary = Object.fromEntries((modes ?? []).map((m) => [m.name, m.summary])); order = (modes ?? []).map((m) => m.name); },
+    hello(modes) {
+      summary = Object.fromEntries((modes ?? []).map((m) => [m.name, m.summary]));
+      order = (modes ?? []).map((m) => m.name);
+    },
     /** the mode now: its template shown, the others hidden (the joystick's Go and lines are move.js's: main.js) */
     select(m) {
       mode = m;
       autoReason(null); // a new mode starts with no Auto words (a stale one never comes back)
       const t = TEMPLATE[m] ?? 'auto';
-      for (const [k, node] of Object.entries(slots)) node.hidden = k !== t;
+      for (const [k, node] of Object.entries(slots))
+        node.hidden = k !== t;
       script.mini.hidden = t !== 'menu';
-      for (const n of pose.end) n.hidden = t !== 'joystick';
-      if (t === 'auto') stateWord(autoWhat, `${m}: ${summary[m] ?? ''} · no manual control while it runs`);
+      for (const n of pose.end)
+        n.hidden = t !== 'joystick';
+      if (t === 'auto')
+        stateWord(autoWhat, `${m}: ${summary[m] ?? ''} · no manual control while it runs`);
       slot.repaint(); // the lanes on show follow the mode
     },
     /** readiness (hello.readiness / {type: readiness}): an Auto mode's missing words, under it */
     readiness(ready) {
       lockedMode = order.find((m) => !gate(ready, m).ok) ?? null;
       modesReason(lockedMode == null ? null : gate(ready, lockedMode).why);
-      if (mode == null || (TEMPLATE[mode] ?? 'auto') !== 'auto') return;
+      if (mode == null || (TEMPLATE[mode] ?? 'auto') !== 'auto')
+        return;
       autoReason(gate(ready, mode).why ?? null);
     },
   };

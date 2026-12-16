@@ -74,7 +74,10 @@ class ReadHistory:
             tt, qq = self.around(i, ts)
             j = np.searchsorted(tt, ts, side="right")  # tt[j-1] <= ts < tt[j]
             k = np.clip(j, 1, len(tt) - 1)
-            t0, t1, q0, q1 = tt[k - 1], tt[k], qq[k - 1], qq[k]
+            t0 = tt[k - 1]
+            t1 = tt[k]
+            q0 = qq[k - 1]
+            q1 = qq[k]
             span = t1 - t0
             good = (j > 0) & (j < len(tt)) & (span > 0) & (span <= GAP_MAX)
             with np.errstate(invalid="ignore", divide="ignore"):
@@ -126,7 +129,11 @@ class ReadFeed:
         machine_t: Callable[[np.ndarray], np.ndarray] = lambda ts: ts,
         note: Callable[[], str] = lambda: "",
     ):
-        self.status, self.zero, self.period, self.machine_t, self.note = status, zero, period, machine_t, note
+        self.status = status
+        self.zero = zero
+        self.period = period
+        self.machine_t = machine_t
+        self.note = note
         self.hist = ReadHistory()
         self.lock = threading.Lock()
         self.error: str | None = None

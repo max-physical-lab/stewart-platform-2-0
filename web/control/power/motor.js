@@ -11,7 +11,10 @@ const TITLE = { off: 'switch the 24 V to the drives on: they boot by themselves 
 export function makeMotor({ act, twice, live, busy }) {
   let at = null;
   const press = () => (at === 'off' ? act('motor', { state: 'on' }) : twice('motor', () => act('motor', { state: 'off' })));
-  const node = tag(button('Motor on', () => { if (!inflight.asking(KEY)) press(); }), 'power.motor', 'power.motor');
+  const node = tag(button('Motor on', () => {
+    if (!inflight.asking(KEY))
+    press();
+  }), 'power.motor', 'power.motor');
   node.hidden = true;
   return {
     node,
@@ -19,7 +22,8 @@ export function makeMotor({ act, twice, live, busy }) {
     paint(p, has, why) {
       at = p?.motor;
       node.hidden = !has || (at !== 'on' && at !== 'off');
-      if (node.hidden) return;
+      if (node.hidden)
+        return;
       lockNode(node, why || null);
       node.classList.toggle('primary', at === 'off' && !why);
       retitle(node, TITLE[at]);

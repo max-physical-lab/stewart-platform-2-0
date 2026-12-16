@@ -18,7 +18,8 @@ import { endWord, inflight } from './proto/inflight.js';
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
 // (pose.js), and decision() is called by the caller each time one is.
 export function movePanel({ running, go: send, getTarget, check, decided = () => true, reason }) {
-  if (typeof reason !== 'function') throw new TypeError('movePanel: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
+  if (typeof reason !== 'function')
+    throw new TypeError('movePanel: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
   let verdict = null, pendingGo = false, plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
@@ -34,24 +35,53 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   const goBtn = tag(button('Go', go, { variant: 'primary', title: goTitle }), 'move', 'move.go');
   // Go's start and end are announced on its button (the kit's busyAnnounce: the start, then the end with its outcome, once each)
   let goBusy = false;
-  const busyStart = () => { goBusy = true; busyAnnounce(goBtn, 'planning…', 'Go'); };
-  const busyEnd = (outcome = /** @type {'done' | 'refused' | 'timed out'} */ (endWord('move'))) => { if (!goBusy) return; goBusy = false; busyAnnounce(goBtn, null, 'Go', outcome); };
+  const busyStart = () => {
+    goBusy = true;
+    busyAnnounce(goBtn, 'planning…', 'Go');
+  };
+  const busyEnd = (outcome = /** @type {'done' | 'refused' | 'timed out'} */ (endWord('move'))) => {
+    if (!goBusy)
+    return;
+    goBusy = false;
+    busyAnnounce(goBtn, null, 'Go', outcome);
+  };
   let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
 
   function go() {
-    if (blocked) return; // the reason line says why (gate)
-    if (!decided()) { awaiting = true; status.set('checking the target…'); return; } // (the verdict is the old target's)
+    if (blocked)
+      return; // the reason line says why (gate)
+    if (!decided()) {
+      awaiting = true;
+      status.set('checking the target…');
+      return;
+    } // (the verdict is the old target's)
     awaiting = false;
-    if (verdict === 'collides') { status.set('the target collides — move it first (see Collision)', 'bad'); return; }
-    if (verdict === 'unreachable') { status.set('the target is unreachable', 'bad'); return; }
-    if (verdict !== 'clear') { pendingGo = true; status.set('checking the target…'); check(); return; }
+    if (verdict === 'collides') {
+      status.set('the target collides — move it first (see Collision)', 'bad');
+      return;
+    }
+    if (verdict === 'unreachable') {
+      status.set('the target is unreachable', 'bad');
+      return;
+    }
+    if (verdict !== 'clear') {
+      pendingGo = true;
+      status.set('checking the target…');
+      check();
+      return;
+    }
     pendingGo = false;
-    if (!running()) { status.set('not connected to the host', 'bad'); return; }
+    if (!running()) {
+      status.set('not connected to the host', 'bad');
+      return;
+    }
     status.set('');
     busyStart();
     send(getTarget(), speed.get() / 100); // the send begins the wait (inflight.js: planned or refused ends it)
-    if (!inflight.asking('move')) busyEnd(); // refused at once: the link ended the wait before the send returned
-    if (inflight.asking('move')) planning(null); // not painted over a refusal the link gave at once (that ended the wait and cleared the row)
+    if (!inflight.asking('move'))
+      busyEnd(); // refused at once: the link ended the wait before the send returned
+    if (inflight.asking('move'))
+      planning(null); // not painted over a refusal the link gave at once (that ended the wait and cleared the row)
   }
 
   const tail = [el('label', { class: 'speed' }, speed.range, speed.num), goBtn];
@@ -60,7 +90,12 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     tail,
     notes: [job.root, status.root, info.root], // the order the tests read it by (job, status, info)
     // Move mode shown or not (main.js setMode): the job's row shows only while a job runs (progressRow), so it is not shown here
-    show: (on) => { for (const n of [...tail, status.root, info.root]) n.hidden = !on; if (!on) job.show(null); },
+    show: (on) => {
+      for (const n of [...tail, status.root, info.root])
+      n.hidden = !on;
+      if (!on)
+      job.show(null);
+    },
     // why Go waits (null: it does not): disabled with the reason as its title, and said on the line
     gate: (why) => {
       blocked = why;
@@ -68,16 +103,26 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
       reason(why || null); // the window's reason slot (the Target window's one line)
     },
     // Escape: a Go waiting for its check is dropped (never sent)
-    escape: () => { if (!pendingGo && !awaiting) return; pendingGo = awaiting = false; status.set(''); },
+    escape: () => {
+      if (!pendingGo && !awaiting)
+      return;
+      pendingGo = awaiting = false;
+      status.set('');
+    },
     // the sliders' latest pose is decided (pose.js onDecided): a Go waiting for it goes now
-    decision: () => { if (awaiting && decided()) go(); },
+    decision: () => {
+      if (awaiting && decided())
+      go();
+    },
     // collision verdict on the current target (inspect.js onResult)
     verdict: (v) => {
       verdict = v;
       if (v === null) { // the target changed under a check: that Go is gone, and the line no longer says it waits
-        if (pendingGo) status.set('');
+        if (pendingGo)
+          status.set('');
         pendingGo = false;
-      } else if (pendingGo) go();
+      } else if (pendingGo)
+        go();
     },
     // this page's Go answered (main.js hands it on in the frames' order: after the frames sent before it)
     planned: (p) => {
@@ -93,9 +138,16 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     // Go not answered yet is shown planning (its time) between them. A move ends 'arrived' only when this page planned it; another
     // page's just leaves the line
     progress: (m, certifying) => {
-      if (certifying) { planning(certifying); line = 'planning'; }
-      else if (m) { moving(m); line = 'moving'; }
-      else if (inflight.asking('move')) planning(null);
+      if (certifying) {
+        planning(certifying);
+        line = 'planning';
+      }
+      else if (m) {
+        moving(m);
+        line = 'moving';
+      }
+      else if (inflight.asking('move'))
+        planning(null);
       else if (line) {
         const mine = plan !== null && line === 'moving';
         job.show(null);
@@ -105,8 +157,23 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
         busyEnd();
       }
     },
-    failed: (msg) => { pendingGo = awaiting = false; line = null; inflight.resolve('move', 'refused'); busyEnd(); job.show(null); status.set(msg, 'bad'); }, // this page's Go, refused
+    failed: (msg) => {
+      pendingGo = awaiting = false;
+      line = null;
+      inflight.resolve('move', 'refused');
+      busyEnd();
+      job.show(null);
+      status.set(msg, 'bad');
+    }, // this page's Go, refused
     // a mode change: no Go waits, no move is shown
-    cancel: () => { pendingGo = awaiting = false; plan = line = null; inflight.drop('move'); busyEnd('refused'); job.show(null); status.set(''); info.set(''); },
+    cancel: () => {
+      pendingGo = awaiting = false;
+      plan = line = null;
+      inflight.drop('move');
+      busyEnd('refused');
+      job.show(null);
+      status.set('');
+      info.set('');
+    },
   };
 }

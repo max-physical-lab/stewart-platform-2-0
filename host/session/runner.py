@@ -44,7 +44,10 @@ class Stepped(MachineView, Protocol):
 
 class Runner:
     def __init__(self, host: Host, machine: Stepped, sensor=None, events=(), link=None):
-        self.host, self.machine, self.sensor, self.link = host, machine, sensor, link
+        self.host = host
+        self.machine = machine
+        self.sensor = sensor
+        self.link = link
         self.next = machine.t  # the next host tick, s
         self.scheduled = machine.t  # with a link: the tick the PC's timer is set for
         self.events: list = []  # [(t, fn(plant))], by time: disturbances

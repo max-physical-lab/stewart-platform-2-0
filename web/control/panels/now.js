@@ -13,7 +13,10 @@ import { notice, stateWord } from '../notice/index.js';
 import { policy } from '../policy.js';
 
 const COLOR = { moving: '--amber', holding: '--green', stopped: '--sky', off: '--panel-muted', fault: '--red', unknown: '--panel-muted' };
-const told = (node, text) => { stateWord(node, text); node.title = text; };
+const told = (node, text) => {
+  stateWord(node, text);
+  node.title = text;
+};
 
 export function nowPanel(desk) {
   const mini = el('span', { class: 'mini state', 'data-c': 'only' }, '');
@@ -36,7 +39,10 @@ export function nowPanel(desk) {
   // s: {status {text, say, detail, tone}, progress {f, label} | null, dist mm | null, deg (the largest angle off), t s}
   function update(s) {
     const st = kindOf(s.status);
-    if (st !== state) { state = st; setVar(w.root, '--state', `var(${COLOR[st]})`); }
+    if (st !== state) {
+      state = st;
+      setVar(w.root, '--state', `var(${COLOR[st]})`);
+    }
     const text = s.status.text.toUpperCase();
     if (word.textContent !== text) { // a long word set smaller: it stays inside the ring
       stateWord(word, text);
@@ -46,7 +52,8 @@ export function nowPanel(desk) {
     put(mini, s.status.text);
     const f = s.progress ? s.progress.f : 1;
     const dash = `${round(100 * Math.min(1, Math.max(0, f)), 1)} 100`;
-    if (arc.getAttribute('stroke-dasharray') !== dash) arc.setAttribute('stroke-dasharray', dash);
+    if (arc.getAttribute('stroke-dasharray') !== dash)
+      arc.setAttribute('stroke-dasharray', dash);
     put(sub, s.progress ? s.progress.label : '');
     put(dist, s.dist == null ? '–' : `${num(s.dist, 2)} mm ${num(s.deg, 1)}°`);
     told(say, s.status.say ?? '');
@@ -62,8 +69,13 @@ export function nowPanel(desk) {
   // a sticky alarm holds until the next one; else it clears after policy.notice.alarm
   function alert(text, sticky = false) {
     stuck = sticky;
-    if (text === '') { alarm.clear(); return; }
-    alarm.show(text, { sticky, ms: policy.notice.alarm, onEnd: () => { stuck = false; } });
+    if (text === '') {
+      alarm.clear();
+      return;
+    }
+    alarm.show(text, { sticky, ms: policy.notice.alarm, onEnd: () => {
+      stuck = false;
+    } });
   }
   reset();
   // the window's one status line (web/control/window/defineWindow.js): the Now panel's alarm (form 4); a refusal of another window lands here as an alert

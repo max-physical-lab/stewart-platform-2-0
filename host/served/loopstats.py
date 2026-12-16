@@ -17,7 +17,11 @@ BINS = round(TOP_MS / BIN_MS)  # 10000 bins; index BINS is the overflow bin
 
 class _Acc:
     def __init__(self, hz: float):
-        self.hz, self.n, self.total, self.peak, self.over = hz, 0, 0.0, 0.0, 0
+        self.hz = hz
+        self.n = 0
+        self.total = 0.0
+        self.peak = 0.0
+        self.over = 0
         self.hist = [0] * (BINS + 1)
 
     def add(self, period: float) -> None:

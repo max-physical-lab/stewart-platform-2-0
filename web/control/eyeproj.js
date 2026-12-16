@@ -5,7 +5,10 @@
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a) => { const r = Math.hypot(...a); return a.map((x) => x / r); };
+const unit = (a) => {
+  const r = Math.hypot(...a);
+  return a.map((x) => x / r);
+};
 
 // the focal length of the lens, in sensor pixels: half the sensor's height over the half-angle of the vertical FOV (degrees)
 export const lensPx = (rh, fovVDeg) => rh / 2 / Math.tan((fovVDeg * Math.PI) / 360);

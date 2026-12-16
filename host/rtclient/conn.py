@@ -95,7 +95,10 @@ class _PendingRpc:
     __slots__ = ("event", "ok", "text", "transport_err")
 
     def __init__(self) -> None:
-        self.event, self.ok, self.text, self.transport_err = threading.Event(), False, "", False
+        self.event = threading.Event()
+        self.ok = False
+        self.text = ""
+        self.transport_err = False
 
 
 class RtClient:
@@ -107,7 +110,10 @@ class RtClient:
         on_event: Callable[[dict[str, Any]], None] | None = None,
         connect_timeout_s: float = 3.0,
     ) -> None:
-        self.sock_path, self._on_telemetry, self._on_tape, self._on_event = sock_path, on_telemetry, on_tape, on_event
+        self.sock_path = sock_path
+        self._on_telemetry = on_telemetry
+        self._on_tape = on_tape
+        self._on_event = on_event
         self._tx_lock, self._state_lock, self._next_id = threading.Lock(), threading.Lock(), 1
         self._pending: dict[int, _PendingRpc] = {}
         self._latest: Telemetry | None = None

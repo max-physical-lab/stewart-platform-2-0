@@ -165,7 +165,10 @@ class Ghost:
     """A stand-in host: 800 Hz TARGETs for `q` with tags of its own (negative: before any real host's), until `board` hears a real one."""
 
     def __init__(self, board: Board, q):
-        self.board, self.q, self.k, self.next = board, np.asarray(q, float), 0, board.world.p.t
+        self.board = board
+        self.q = np.asarray(q, float)
+        self.k = 0
+        self.next = board.world.p.t
 
     def feed(self, t: float) -> None:
         while self.next <= t:

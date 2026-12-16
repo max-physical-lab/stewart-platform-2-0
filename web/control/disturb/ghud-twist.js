@@ -14,7 +14,9 @@ export function makeTwist(THREE, loads, radius, v) {
   const up = new THREE.Vector3(0, 0, 1);
   const arc = new THREE.Group(), arcM = new THREE.Mesh(new THREE.BufferGeometry(), mat(THREE, 0.9)), tip = new THREE.Mesh(new THREE.ConeGeometry(7, 18, 16), mat(THREE, 0.95));
   arc.add(arcM, tip);
-  hide(arc); hide(arcM); hide(tip);
+  hide(arc);
+  hide(arcM);
+  hide(tip);
   let arcSweep = null; // the sweep the arc's geometry was built for (null: not built yet)
   return {
     objects: [arc],
@@ -31,10 +33,15 @@ export function makeTwist(THREE, loads, radius, v) {
       arc.position.copy(loads.onTop([0, 0]).addScaledVector(loads.plateNormal(), 1.5));
       arc.quaternion.setFromUnitVectors(up, loads.plateNormal());
       arc.rotateZ(s > 0 ? a0 : a0 - L); // about the plate's normal, from its orientation
-      for (const m of [arcM, tip]) m.material.color.set(token(TARGETS.spin.color));
+      for (const m of [arcM, tip])
+        m.material.color.set(token(TARGETS.spin.color));
       arc.visible = arcM.visible = tip.visible = true;
       v.render();
     },
-    clear() { arc.visible = arcM.visible = tip.visible = false; arcSweep = null; v.render(); },
+    clear() {
+      arc.visible = arcM.visible = tip.visible = false;
+      arcSweep = null;
+      v.render();
+    },
   };
 }

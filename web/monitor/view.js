@@ -35,18 +35,26 @@ export function monitorView({ feed, hello, frame, age, words = null }) {
 
 function feedOf(feed, frame, age) {
   const at = (state, why = null) => ({ state, ...FEED[state], why });
-  if (!feed.on) return at('off');
-  if (feed.link === 'lost') return at('page_lost');
-  if (feed.link !== 'open') return at('connecting', 'opening this page\'s feed');
-  if (feed.state === 'down') return at('hub_down', feed.why);
-  if (feed.state !== 'up') return at('connecting', feed.why);
-  if (!frame) return at('connecting', 'waiting for the first frame');
-  if (age > STALE_S) return at('stale', `last frame ${age.toFixed(1)} s ago`);
+  if (!feed.on)
+    return at('off');
+  if (feed.link === 'lost')
+    return at('page_lost');
+  if (feed.link !== 'open')
+    return at('connecting', 'opening this page\'s feed');
+  if (feed.state === 'down')
+    return at('hub_down', feed.why);
+  if (feed.state !== 'up')
+    return at('connecting', feed.why);
+  if (!frame)
+    return at('connecting', 'waiting for the first frame');
+  if (age > STALE_S)
+    return at('stale', `last frame ${age.toFixed(1)} s ago`);
   return null;
 }
 
 function bannerOf(board, table) {
-  if (!board) return { state: null, title: '–', tone: 'down', means: '', next: '', why: null, legs: [] };
+  if (!board)
+    return { state: null, title: '–', tone: 'down', means: '', next: '', why: null, legs: [] };
   const s = table.states[board.state] ?? { title: board.state, tone: 'alarm', means: 'a state this page has no words for', next: '' };
   return { state: board.state, title: s.title, tone: s.tone, means: s.means, next: s.next, why: board.why, legs: board.legs ?? [], layer: s.layer };
 }

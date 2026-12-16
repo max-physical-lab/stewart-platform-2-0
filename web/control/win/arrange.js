@@ -7,11 +7,20 @@ import { clashes, clear } from './layout.js';
 import { defaults, fromAnchor } from './geometry.js';
 import { layoutOf } from '../window/registry.js';
 
-export const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+export const box = (e) => {
+  const r = e.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+};
 // a window's own height: a squeezed one's too (its body scrolls: what it would be given room)
-const tall = (w) => { const h = box(w.root).h; return w.root.style.maxHeight ? h - w.body.clientHeight + w.body.scrollHeight : h; };
+const tall = (w) => {
+  const h = box(w.root).h;
+  return w.root.style.maxHeight ? h - w.body.clientHeight + w.body.scrollHeight : h;
+};
 // a window's smallest size the desk fits it to: its plan min, else 'c' for the shrink list, else its summary 's' (never folded to 'c')
-export const floor = (ctx, w) => { const m = ctx.cur().min(w.id); return Math.max(1, m ? w.sizes.indexOf(m) : 1); };
+export const floor = (ctx, w) => {
+  const m = ctx.cur().min(w.id);
+  return Math.max(1, m ? w.sizes.indexOf(m) : 1);
+};
 
 // the boxes the shown windows get: a saved one where its anchor puts it, else where the plan has it
 function boxesOf(ctx, at) {
@@ -27,7 +36,8 @@ export function shrinkable(ctx) {
   const c = ctx.cur();
   for (const id of [...c.shrink, ...[...c.left, ...c.right].reverse()]) {
     const w = ctx.wins.get(id);
-    if (w && !w.root.hidden && !ctx.saved()?.[id] && w.sizes.indexOf(w.size) > floor(ctx, w)) return w;
+    if (w && !w.root.hidden && !ctx.saved()?.[id] && w.sizes.indexOf(w.size) > floor(ctx, w))
+      return w;
   }
   return null;
 }
@@ -48,17 +58,21 @@ export function lay(ctx, top) {
 export function fit(ctx, top, minimise = false) {
   for (let n = 0; n < 40 && clashes([...boxesOf(ctx, lay(ctx, top)), ...ctx.fixed()], ctx.view()); n++) {
     const w = shrinkable(ctx);
-    if (!w) break;
+    if (!w)
+      break;
     ctx.setSize(w, w.sizes[w.sizes.indexOf(w.size) - 1]);
   }
   // still over each other at the smallest sizes (a column too tall for a short view): the unsaved windows the plan lists last are
   // minimised to their title ('c'), one at a time until clear; ⤢ on the title brings one back, and step() says when there is no room
-  if (!minimise) return;
+  if (!minimise)
+    return;
   const c = ctx.cur();
   for (const id of [...c.left, ...c.right, ...c.bottom].reverse()) {
-    if (!clashes([...boxesOf(ctx, lay(ctx, top)), ...ctx.fixed()], ctx.view())) return;
+    if (!clashes([...boxesOf(ctx, lay(ctx, top)), ...ctx.fixed()], ctx.view()))
+      return;
     const w = ctx.wins.get(id);
-    if (w && !w.root.hidden && !ctx.saved()?.[id] && w.size !== 'c') ctx.setSize(w, 'c');
+    if (w && !w.root.hidden && !ctx.saved()?.[id] && w.size !== 'c')
+      ctx.setSize(w, 'c');
   }
 }
 
@@ -66,14 +80,21 @@ export function fit(ctx, top, minimise = false) {
 export function resolve(ctx, pref = null) {
   const list = [...ctx.shown().map((w) => ({ id: w.id, ...box(w.root), saved: !!ctx.saved()?.[w.id] })), ...ctx.fixed()];
   const { moves, failed } = clear(list, ctx.view(), pref);
-  if (failed) return false;
-  for (const m of moves) ctx.place(ctx.wins.get(m.id), m.x, m.y);
-  if (moves.length) ctx.save();
+  if (failed)
+    return false;
+  for (const m of moves)
+    ctx.place(ctx.wins.get(m.id), m.x, m.y);
+  if (moves.length)
+    ctx.save();
   return true;
 }
 
 // the strip: each tile where the strip has it (an expanded one, a row above the collapsed)
-const putTile = (w, x, y) => { setVar(w.root, '--win-x', `${x}px`); setVar(w.root, '--win-y', `${y}px`); };
+const putTile = (w, x, y) => {
+  setVar(w.root, '--win-x', `${x}px`);
+  setVar(w.root, '--win-y', `${y}px`);
+};
 export function placeTiles(ctx, v) {
-  for (const t of ctx.tiles()) putTile(t, v.strip.at[t.id].x, v.strip.at[t.id].y);
+  for (const t of ctx.tiles())
+    putTile(t, v.strip.at[t.id].x, v.strip.at[t.id].y);
 }

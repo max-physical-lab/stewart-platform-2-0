@@ -14,8 +14,10 @@ import { liveNode, stateWord } from './notice/index.js';
 import { button, el, lockNode, num, retitle, tag, toggle } from './ui.js';
 
 export function state(paused, asked) {
-  if (asked === true && !paused) return 'pausing';
-  if (asked === false && paused) return 'resuming';
+  if (asked === true && !paused)
+    return 'pausing';
+  if (asked === false && paused)
+    return 'resuming';
   return paused ? 'paused' : 'running';
 }
 
@@ -42,8 +44,12 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   face.append(ico, lbl);
   const pauseT = toggle({ label: face, shape: 'pill', attrs: { class: 'pause', 'data-s': 'running', hidden: '' },
     onChange: () => {
-      try { ask(!(shown === 'paused' || shown === 'pausing')); }
-      finally { pauseT.set(VIEW[state(paused, askedOn())].on); }
+      try {
+        ask(!(shown === 'paused' || shown === 'pausing'));
+      }
+      finally {
+        pauseT.set(VIEW[state(paused, askedOn())].on);
+      }
     } });
   const pauseBtn = tag(pauseT.root, 'sim.pause', 'bar.pause');
   const clock = el('span', { class: 'when' }, '');
@@ -52,19 +58,28 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   const badge = liveNode(el('div', { class: 'sys paused-badge', hidden: '' },
     el('b', {}, 'Paused'), clock, resume), 'polite');
   // the send begins the wait (inflight: a refusal or the lapse repaints below)
-  const ask = (on) => { send(on); paint(); };
+  const ask = (on) => {
+    send(on);
+    paint();
+  };
   // the keys' gate: the button's (a sim, shown) and the link's
   const live = () => !pauseBtn.hidden && up();
   document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field, nor mid-press)
-    if (!live()) return;
-    if (e.key === ' ' && shown === 'paused' && !busy() && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea, button')) { e.preventDefault(); ask(false); }
+    if (!live())
+      return;
+    if (e.key === ' ' && shown === 'paused' && !busy() && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea, button')) {
+      e.preventDefault();
+      ask(false);
+    }
     else if ((e.key === 'p' || e.key === 'P') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat // P: pause or resume
-      && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea')) ask(!(shown === 'paused' || shown === 'pausing'));
+      && !(/** @type {Element} */ (e.target)).closest?.('input, select, textarea'))
+      ask(!(shown === 'paused' || shown === 'pausing'));
   });
 
   function paint() {
     const s = state(paused, askedOn());
-    if (s === shown) return;
+    if (s === shown)
+      return;
     shown = s;
     const v = VIEW[s];
     lbl.textContent = v.label;
@@ -76,16 +91,29 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
     lockNode(resume, s === 'resuming' || null); // true while Resume is on its way: the reason-free lock
     changed(); // the page's gate reads paused from here (main.js: its lock; the Disturb card follows it)
   }
-  inflight.on((key) => { if (key === 'sim.pause') paint(); }); // a refusal or the lapse of the press: shown the host's
+  inflight.on((key) => {
+    if (key === 'sim.pause')
+    paint();
+  }); // a refusal or the lapse of the press: shown the host's
   return {
     button: pauseBtn, badge,
-    hello(sim) { inflight.drop('sim.pause'); paused = !!sim?.paused; pauseBtn.hidden = !sim; paint(); },
-    frame(f) {
-      paused = !!f.paused;
-      if (f.t !== t) { t = f.t; stateWord(clock, `t ${num(f.t, 2)} s`); }
+    hello(sim) {
+      inflight.drop('sim.pause');
+      paused = !!sim?.paused;
+      pauseBtn.hidden = !sim;
       paint();
     },
-    failed() { paint(); },
+    frame(f) {
+      paused = !!f.paused;
+      if (f.t !== t) {
+        t = f.t;
+        stateWord(clock, `t ${num(f.t, 2)} s`);
+      }
+      paint();
+    },
+    failed() {
+      paint();
+    },
     // the states the simulation is held in (pausing too: a target sent now would be refused; resuming: the host has not shown the Resume yet);
     // before the hello (shown null) it is not paused. The gate reads this (main.js facts): a pausing or resuming page locks what a pause refuses
     paused: () => shown === 'paused' || shown === 'pausing' || shown === 'resuming',

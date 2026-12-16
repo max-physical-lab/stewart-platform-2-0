@@ -5,26 +5,40 @@
 
 const verbs = { rows: [] };
 /** hello.verbs: the rows on this machine (the page reads them at every hello). */
-export function setVerbs(list) { verbs.rows = Array.isArray(list) ? list : []; }
+export function setVerbs(list) {
+  verbs.rows = Array.isArray(list) ? list : [];
+}
 /** The row of (type, action) on this machine, or null (a verb not on this kind or rig). */
-export function rowOf(type, action = null) { return verbs.rows.find((v) => v.type === type && (v.action ?? null) === action) ?? null; }
+export function rowOf(type, action = null) {
+  return verbs.rows.find((v) => v.type === type && (v.action ?? null) === action) ?? null;
+}
 /** Whether the page has its verb rows yet (the first hello has come): before it, nothing can be built. */
-export function haveRows() { return verbs.rows.length > 0; }
+export function haveRows() {
+  return verbs.rows.length > 0;
+}
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 
 // JSON.stringify writes NaN and ±Infinity as null: a non-finite number anywhere in a value is refused, not sent (an open row: nested too)
 function refuseNonFinite(v, where) {
-  if (typeof v === 'number') { if (!Number.isFinite(v)) throw new RangeError(`${where} is ${v}, not a finite number`); return; }
-  if (Array.isArray(v)) v.forEach((x) => refuseNonFinite(x, where));
-  else if (v && typeof v === 'object') for (const x of Object.values(v)) refuseNonFinite(x, where);
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v))
+    throw new RangeError(`${where} is ${v}, not a finite number`);
+    return;
+  }
+  if (Array.isArray(v))
+    v.forEach((x) => refuseNonFinite(x, where));
+  else if (v && typeof v === 'object')
+    for (const x of Object.values(v))
+    refuseNonFinite(x, where);
 }
 
 // a default that holds for one value of an enum arg (hello.verbs valueDefaults: {mode: {balance: {secs: 20}}}): another value sends no such arg
 const valueDefault = (row, values, key) => {
   for (const [enumArg, byValue] of Object.entries(row.valueDefaults ?? {})) {
     const d = byValue[values[enumArg]]?.[key];
-    if (d !== undefined) return d;
+    if (d !== undefined)
+      return d;
   }
   return undefined;
 };
@@ -35,10 +49,12 @@ const valueDefault = (row, values, key) => {
  * bounds: RangeError, as the host would refuse it.
  */
 export function verbMsg(row, values = {}) {
-  if (!row) throw new RangeError('not on this machine');
+  if (!row)
+    throw new RangeError('not on this machine');
   const name0 = row.action ? `${row.type}.${row.action}` : row.type;
   const msg = { type: row.type, ...(row.action ? { action: row.action } : {}) };
-  for (const decl of Object.keys(row.args ?? {})) addArg(msg, row, values, decl, name0);
+  for (const decl of Object.keys(row.args ?? {}))
+    addArg(msg, row, values, decl, name0);
   addOpenFields(msg, row, values, name0);
   return msg;
 }
@@ -49,7 +65,8 @@ function addArg(msg, row, values, decl, name0) {
   const optional = decl.endsWith('?');
   const v = values[key] ?? row.defaults?.[key] ?? valueDefault(row, values, key);
   if (v === undefined || v === null) {
-    if (optional) return;
+    if (optional)
+      return;
     throw new RangeError(`${name0}: ${key} is needed`);
   }
   checkBounds(row.bounds?.[key], name0, key, v);
@@ -59,9 +76,11 @@ function addArg(msg, row, values, decl, name0) {
 
 // a bounded arg's value, or each of a list: finite and within [lo, hi] (the row's bounds, as the host would check)
 function checkBounds(b, name0, key, v) {
-  if (!b) return;
+  if (!b)
+    return;
   for (const x of Array.isArray(v) ? v : [v]) {
-    if (!finite(x) || x < b[0] || x > b[1]) throw new RangeError(`${name0}: ${key} ${b[0]}..${b[1]}, not ${x}`);
+    if (!finite(x) || x < b[0] || x > b[1])
+      throw new RangeError(`${name0}: ${key} ${b[0]}..${b[1]}, not ${x}`);
   }
 }
 
@@ -69,10 +88,13 @@ function checkBounds(b, name0, key, v) {
 // a null here is refused, not sent: the host reads each field as given (host/world/kinds.py resolve: a null is no number, and
 // its check refuses it), so an absent field is left out and a null one says so on the page
 function addOpenFields(msg, row, values, name0) {
-  if (!row.open) return;
+  if (!row.open)
+    return;
   for (const [k, v] of Object.entries(values)) {
-    if (v === undefined || k in msg || k === 'type' || k === 'action') continue;
-    if (v === null) throw new RangeError(`${name0}: ${k} is null (leave the field out, or give it a value)`);
+    if (v === undefined || k in msg || k === 'type' || k === 'action')
+      continue;
+    if (v === null)
+      throw new RangeError(`${name0}: ${k} is null (leave the field out, or give it a value)`);
     refuseNonFinite(v, `${name0}: ${k}`);
     msg[k] = v;
   }

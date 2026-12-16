@@ -12,7 +12,10 @@ const leaseWord = (v) => (v.lease === 'free' ? 'free' : v.lease === 'lease' ? 'l
 export function palette({ verbs }) {
   // the kit's text field: its label is hidden (aria-label "command"); the box keeps the palette's own class
   const field = textField({ label: { text: 'command', hidden: true }, placeholder: 'Type a verb or a name…', attrs: { class: 'pal-q' },
-    onInput: () => { sel = 0; render(); } });
+    onInput: () => {
+      sel = 0;
+      render();
+    } });
   const input = field.input;
   const list = el('ul', { class: 'pal-list' }); // the rows are kit buttons (a listbox of options would need the option role, which a kit button cannot take)
   // a press on a row keeps the focus in the input (no focus moves to the row): ↑/↓ and typing go on working after a click
@@ -37,30 +40,65 @@ export function palette({ verbs }) {
   const controlOf = (key) => document.querySelector(`[data-verb="${key}"]`);
   function pick(v) {
     const c = /** @type {HTMLElement | null} */ (controlOf(verbKey(v)));
-    if (c) { close(); c.scrollIntoView({ block: 'center' }); c.focus(); c.classList.add('flash'); return; }
+    if (c) {
+      close();
+      c.scrollIntoView({ block: 'center' });
+      c.focus();
+      c.classList.add('flash');
+      return;
+    }
     stateWord(info, `${verbKey(v)}: no control on this page · CLI: ${v.cli ?? '–'}`);
   }
   // opening remembers the focus (the ⌘K button, or the body); closing gives it back when that node is still on the page
   function open(on) {
-    if (on && root.hidden) back = document.activeElement;
+    if (on && root.hidden)
+      back = document.activeElement;
     root.hidden = !on;
-    if (on) { rows = verbs() ?? []; field.set(''); sel = 0; render(); input.focus?.(); return; }
+    if (on) {
+      rows = verbs() ?? [];
+      field.set('');
+      sel = 0;
+      render();
+      input.focus?.();
+      return;
+    }
     const was = back;
     back = null;
-    if (was?.isConnected) was.focus?.();
+    if (was?.isConnected)
+      was.focus?.();
   }
   const close = () => open(false);
   input.addEventListener('keydown', (e) => {
-    if (e.isComposing || e.keyCode === 229) return; // an IME's composition: its keys (Enter picks a candidate, arrows move in it) are the IME's, not the palette's; Safari ends the composition before that Enter keydown, which then carries keyCode 229 and isComposing false
+    if (e.isComposing || e.keyCode === 229)
+      return; // an IME's composition: its keys (Enter picks a candidate, arrows move in it) are the IME's, not the palette's; Safari ends the composition before that Enter keydown, which then carries keyCode 229 and isComposing false
     const hits = shown();
-    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }
-    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }
-    else if (e.key === 'Enter' && hits[sel]) pick(hits[sel]);
-    else if (e.key === 'Tab') e.preventDefault(); // the input is the only tab stop: focus stays here, Shift+Tab too (a modal)
+    if (e.key === 'ArrowDown') {
+      sel = Math.min(sel + 1, hits.length - 1);
+      render();
+    }
+    else if (e.key === 'ArrowUp') {
+      sel = Math.max(sel - 1, 0);
+      render();
+    }
+    else if (e.key === 'Enter' && hits[sel])
+      pick(hits[sel]);
+    else if (e.key === 'Tab')
+      e.preventDefault(); // the input is the only tab stop: focus stays here, Shift+Tab too (a modal)
   });
-  onEscape(() => { close(); return false; }, ESC.dismiss);
-  root.addEventListener('click', (e) => { if (e.target === root) close(); });
+  onEscape(() => {
+    close();
+    return false;
+  }, ESC.dismiss);
+  root.addEventListener('click', (e) => {
+    if (e.target === root)
+    close();
+  });
   const trigger = button('⌘K', () => open(root.hidden), { shape: 'pill', title: 'command palette (Ctrl/⌘ K)' });
-  const shortcut = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open(root.hidden); } };
+  const shortcut = (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    open(root.hidden);
+  }
+  };
   return { root, button: trigger, open, shortcut, close, isOpen: () => !root.hidden };
 }

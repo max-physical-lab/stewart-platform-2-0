@@ -8,7 +8,8 @@ const TAU = 2 * Math.PI;
 export function handLevel(p, e, { picker, cap }) {
   if (p.T.kind === 'torque') {
     const q = picker.plateXY(e);
-    if (!q) return null;
+    if (!q)
+      return null;
     const th = Math.atan2(q.xy[1], q.xy[0]);
     p.sweep += (th - p.theta) - TAU * Math.round((th - p.theta) / TAU);
     p.theta = th;

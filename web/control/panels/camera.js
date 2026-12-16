@@ -12,7 +12,10 @@ export function cameraPanel(desk, app, kind) {
   const made = new Map(); // real? -> {view, node}
   const pictureOf = (k) => {
     const real = k === 'real';
-    if (!made.has(real)) { const view = real ? liveCam() : eyeView(app); made.set(real, { view, node: real ? view.node : view.canvas }); }
+    if (!made.has(real)) {
+      const view = real ? liveCam() : eyeView(app);
+      made.set(real, { view, node: real ? view.node : view.canvas });
+    }
     return made.get(real);
   };
   let cur = pictureOf(kind);
@@ -23,14 +26,21 @@ export function cameraPanel(desk, app, kind) {
   const draw = () => cur.view.show(open && seen && !document.hidden); // a hidden browser tab holds no stream slot
   desk.add({ id: 'camera', kind: 'panel', title: 'Camera', sizes: ['s', 'm', 'l'], widths: { s: 220, m: 300, l: 440 },
     end: [el('span', { class: 'muted', 'data-min': 'm' }, `${app.rig.camera.model} `)],
-    body: [cur.node], sized: (s) => { open = s !== 'c'; draw(); } }).root.classList.add('cam');
-  const watch = new IntersectionObserver(([e]) => { seen = e.isIntersecting; draw(); });
+    body: [cur.node], sized: (s) => {
+      open = s !== 'c';
+      draw();
+    } }).root.classList.add('cam');
+  const watch = new IntersectionObserver(([e]) => {
+    seen = e.isIntersecting;
+    draw();
+  });
   watch.observe(cur.node);
   document.addEventListener('visibilitychange', draw);
   return {
     hello(k) {
       const next = pictureOf(k);
-      if (next === cur) return;
+      if (next === cur)
+        return;
       cur.view.show(false); // the old picture's stream slot is freed now
       watch.unobserve(cur.node);
       cur.node.replaceWith(next.node);

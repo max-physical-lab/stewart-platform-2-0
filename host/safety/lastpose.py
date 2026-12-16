@@ -329,7 +329,10 @@ class Keeper:
                 True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
             )
         self._prev = st.state
-        q, qok, now, frame = _legs(st.q), m.qok, self.clock.now(), self.frame()
+        q = _legs(st.q)
+        qok = m.qok
+        now = self.clock.now()
+        frame = self.frame()
         if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
             return None  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
         rest = self._at_rest(st.state, q, m.rx)

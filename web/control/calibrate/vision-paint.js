@@ -6,7 +6,11 @@ import { stateWord } from '../notice/index.js';
 
 // the board line: whether the camera sees the calibration board, its corners and trust, or why not
 export function paintBoard(board, r, busy, trustPx) {
-  if (!r) { stateWord(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }
+  if (!r) {
+    stateWord(board, busy ? 'measuring…' : 'board: not measured yet');
+    board.dataset.tone = '';
+    return;
+  }
   const t = r.ok ? `board seen · ${r.corners} corners · rms ${num(r.rms_px, 2)} px${r.trusted ? '' : ` · not trusted (> ${trustPx} px)`}`
     : r.why === 'board not detected' ? 'Board not detected: the camera sees no corner of it' : r.why;
   stateWord(board, t + (busy ? ' · measuring…' : ''));
@@ -25,7 +29,8 @@ export function paintLast(cells, when, r, limit) {
 
 // τ: its value ± σ, or that it is not measured
 export function paintTau(tauLine, t) {
-  if (!t) return;
+  if (!t)
+    return;
   const ms = (s) => num(s * 1e3, 1);
   stateWord(tauLine, t.sd_s == null ? 'τ not measured: Live rows are trusted only near rest' : `τ ${ms(t.s)} ± ${ms(t.sd_s)} ms`);
   tauLine.dataset.tone = t.sd_s == null ? '' : 'ok';
@@ -33,8 +38,14 @@ export function paintTau(tauLine, t) {
 
 // the Live row's line: its corners, speed, σ, and whether it is trusted (and why not: the rms or the σ over the limit)
 export function paintRow(rowNote, r, trustPx) {
-  if (!r) { rowNote.clear(); return; }
-  if (!r.ok) { rowNote.set(`last row: ${r.why}`, 'warn'); return; }
+  if (!r) {
+    rowNote.clear();
+    return;
+  }
+  if (!r.ok) {
+    rowNote.set(`last row: ${r.why}`, 'warn');
+    return;
+  }
   const why = r.rms_px > trustPx ? `rms ${num(r.rms_px, 2)} px > ${trustPx}` : `σ ${num(r.sigma_deg, 3)}° > the limit (too fast for ${r.tau_known ? 'τ' : 'an unmeasured τ'})`;
   rowNote.set(`last row · ${r.corners} corners · ${num(r.speed_deg_s, 1)} °/s · σ ${num(r.sigma_deg, 3)}° · ${r.trusted ? 'trusted' : `not trusted: ${why}`}`, r.trusted ? 'ok' : 'warn');
 }
@@ -45,7 +56,8 @@ export function paintFollow(follow, followLine, f) {
   const following = !!f?.on;
   follow.set(following);
   followLine.hidden = !f || (!following && !f.events?.length);
-  if (followLine.hidden) return following;
+  if (followLine.hidden)
+    return following;
   const sgn = (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${num(Math.abs(v), 2)}°`;
   const ev = f.events?.[f.events.length - 1];
   const last = !ev ? 'no leg off yet' : `${new Date(ev.at * 1000).toLocaleTimeString()} · ${ev.legs.map((l, k) => `L${l} ${sgn(ev.deg[k])}`).join(' ')}`;

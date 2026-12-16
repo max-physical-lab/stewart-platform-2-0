@@ -17,7 +17,11 @@ MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabli
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
 DRIVE_STATES = ("on", "off", "tripped", "clearing")
 MODE_KINDS = ("Hold", "Trajectory", "PoseStream", "CrankStream")
-FLAG_LINK_UP, FLAG_UNREACHABLE, FLAG_LOST_POSE, FLAG_TRIPPED, FLAG_CLEARABLE = 1, 2, 4, 32, 64
+FLAG_LINK_UP = 1
+FLAG_UNREACHABLE = 2
+FLAG_LOST_POSE = 4
+FLAG_TRIPPED = 32
+FLAG_CLEARABLE = 64
 
 
 class Telemetry(NamedTuple):
@@ -90,7 +94,11 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     if len(payload) != TELEMETRY_BYTES:
         raise ValueError(f"telemetry payload length {len(payload)} != {TELEMETRY_BYTES}")
     v = _TELEM.unpack(payload)
-    sc, bc, mc, dp, bb = int(v[1]), int(v[2]), int(v[3]), int(v[6]), int(v[7])
+    sc = int(v[1])
+    bc = int(v[2])
+    mc = int(v[3])
+    dp = int(v[6])
+    bb = int(v[7])
     drives = tuple(DRIVE_STATES[(dp >> (2 * i)) & 0x3] for i in range(6))
     back = tuple(i for i in range(6) if (bb >> i) & 1) if (bb & 0x80) else None
     p, qc, qr = (tuple(float(x) for x in v[a : a + 6]) for a in (8, 14, 20))
@@ -99,7 +107,12 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold",
     )
     th, j50, j99, jmx = map(float, v[26:30])
-    t0, qk, fl, tk, ov, tr = float(v[0]), int(v[4]), int(v[5]), int(v[30]), int(v[31]), int(v[32])
+    t0 = float(v[0])
+    qk = int(v[4])
+    fl = int(v[5])
+    tk = int(v[30])
+    ov = int(v[31])
+    tr = int(v[32])
     return Telemetry(t0, st, BOARD_STATES.get(bc), mk, qk, fl, drives, p, qc, qr, th, j50, j99, jmx, tk, ov, tr, back)
 
 

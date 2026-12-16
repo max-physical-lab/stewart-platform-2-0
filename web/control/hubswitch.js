@@ -13,9 +13,12 @@ import { hubTarget } from './hubtarget.js';
 // a hub (/api/hubs row) -> {label, state, tone}: pure
 export function hubView(h) {
   const kind = h.kind ?? h.name, label = h.kind && h.kind !== h.name ? `${h.name.toUpperCase()} · ${h.kind}` : h.name.toUpperCase();
-  if (!h.up) return { label, state: 'not running', tone: 'down' };
-  if (h.self) return { label, state: 'this tab', tone: 'self' };
-  if (kind === 'sim') return { label, state: 'running', tone: 'up' };
+  if (!h.up)
+    return { label, state: 'not running', tone: 'down' };
+  if (h.self)
+    return { label, state: 'this tab', tone: 'self' };
+  if (kind === 'sim')
+    return { label, state: 'running', tone: 'up' };
   return { label, state: h.power ? `drives ${h.power}` : 'running', tone: 'up' };
 }
 
@@ -29,13 +32,21 @@ function paintHubs(root, segs, rows, how) {
   root.hidden = !rows.length;
   for (const h of rows) {
     let s = segs.get(h.name);
-    if (!s) { s = how.make(); s.a.dataset.hub = h.name; segs.set(h.name, s); root.append(s.a); }
+    if (!s) {
+      s = how.make();
+      s.a.dataset.hub = h.name;
+      segs.set(h.name, s);
+      root.append(s.a);
+    }
     const v = hubView(h);
-    put(s.label, v.label); put(s.state, v.state);
+    put(s.label, v.label);
+    put(s.state, v.state);
     s.a.dataset.tone = v.tone;
     s.a.dataset.kind = h.kind ?? h.name;
     s.a.title = how.title(h, v);
-    if (h.up && !h.self) s.a.setAttribute('href', how.href(h)); else s.a.removeAttribute('href');
+    if (h.up && !h.self)
+      s.a.setAttribute('href', how.href(h)); else
+      s.a.removeAttribute('href');
     s.a.setAttribute('aria-current', h.self ? 'page' : 'false');
   }
 }
@@ -43,7 +54,8 @@ function paintHubs(root, segs, rows, how) {
 /** polls `get()` (the /api/hubs document) every policy.hub.poll while the page is visible, each answer to `paint` (an unreachable hub: the page's own link says so) */
 function pollHubs(get, every, paint) {
   const poll = () => {
-    if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') return;
+    if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible')
+      return;
     get().then(paint, () => {});
   };
   poll();
@@ -72,7 +84,8 @@ export function hubSwitch({ here = hubTarget, get = () => fetch(`${here.origin()
       const a = el('a', { class: 'hub' }, el('i', { class: 'dot', 'aria-hidden': 'true' }), label, state);
       a.addEventListener('click', (e) => { // a plain press on a hub this tab can move to: the line moves, the page stays
         const h = last?.hubs?.find((r) => r.name === a.dataset.hub);
-        if (!onSwitch || !h || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !a.hasAttribute('href') || !inPage(h, page)) return;
+        if (!onSwitch || !h || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !a.hasAttribute('href') || !inPage(h, page))
+          return;
         e.preventDefault();
         onSwitch(h);
         paint(last);
@@ -87,12 +100,14 @@ export function hubSwitch({ here = hubTarget, get = () => fetch(`${here.origin()
   const paint = (doc) => {
     last = doc;
     const row = (doc?.hubs ?? []).find(here.served); // `self` is the answering hub's, which is not the page's once the line moved
-    if (!page && row?.up && row.sha != null) page = row;
+    if (!page && row?.up && row.sha != null)
+      page = row;
     paintHubs(root, segs, (doc?.hubs ?? []).map((h) => ({ ...h, self: !!mine(h) })), how);
   };
   pollHubs(get, every, paint);
   document.body.append(root);
   // where the switcher ends (--hubs-bottom): on a phone the console starts under it, whatever its rows wrap to (console-phone.css)
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => setVar(document.documentElement, '--hubs-bottom', `${root.getBoundingClientRect().bottom}px`)).observe(root);
+  if (typeof ResizeObserver !== 'undefined')
+    new ResizeObserver(() => setVar(document.documentElement, '--hubs-bottom', `${root.getBoundingClientRect().bottom}px`)).observe(root);
   return { root, paint };
 }

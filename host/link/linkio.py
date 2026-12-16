@@ -422,13 +422,11 @@ class SerialTransport:
         import serial
 
         tp = cls.__new__(cls)
-        tp._serial, tp.port, tp.device, tp._wrote, tp.write_timeout = (
-            serial,
-            port,
-            device,
-            time.monotonic(),
-            REAL_WRITE_TIMEOUT,
-        )
+        tp._serial = serial
+        tp.port = port
+        tp.device = device
+        tp._wrote = time.monotonic()
+        tp.write_timeout = REAL_WRITE_TIMEOUT
         return tp
 
     def read(self, timeout: float) -> bytes:
@@ -489,7 +487,10 @@ class FdTransport:
     (the emulator's uplink: a G474 does not wait for a PC that does not read)."""
 
     def __init__(self, fd: int, own: bool = True, drop_when_full: bool = False, write_timeout: float = WRITE_TIMEOUT):
-        self.fd, self.own, self.drop, self.write_timeout = fd, own, drop_when_full, write_timeout
+        self.fd = fd
+        self.own = own
+        self.drop = drop_when_full
+        self.write_timeout = write_timeout
 
     def read(self, timeout: float) -> bytes:
         try:

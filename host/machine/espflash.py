@@ -100,7 +100,11 @@ def _relink(link: LinkCore, e: Exception) -> None:
 
 def stream(link: LinkCore, image: bytes, t0: float) -> int:
     """The image's data lines, windowed on the ESP's K; the number of times it went back (a stall, or a link that was lost and came back)."""
-    n, off, acked, resent, still = len(image), 0, 0, 0, 0
+    n = len(image)
+    off = 0
+    acked = 0
+    resent = 0
+    still = 0
     last = link.clock.now()
     while acked < n:
         k = _ack(link, t0)

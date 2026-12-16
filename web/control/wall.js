@@ -20,8 +20,10 @@ const TOL = 1e-9;
 // walls: {pose, lo, hi} (absolute, 6 each: the target asked and the reply's
 // intervals) or null; pose: 6 absolute.
 export function inWall(walls, pose) {
-  if (!walls) return false;
+  if (!walls)
+    return false;
   const off = pose.flatMap((x, k) => (Math.abs(x - walls.pose[k]) > TOL ? [k] : []));
-  if (off.length > 1) return false;
+  if (off.length > 1)
+    return false;
   return off.every((k) => walls.lo[k] - TOL <= pose[k] && pose[k] <= walls.hi[k] + TOL);
 }

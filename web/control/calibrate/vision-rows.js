@@ -12,7 +12,8 @@ export function visionRows() {
     take(list) {
       const fresh = [];
       for (const r of list ?? []) {
-        if (since != null && r.at <= since) continue;
+        if (since != null && r.at <= since)
+          continue;
         rows.push(r);
         since = r.at;
         fresh.push(r);

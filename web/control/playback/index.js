@@ -13,40 +13,71 @@ export function makePlayback({ bus, store, feed, origin, say, hooks, load = load
   const draw = (s) => {
     const i = doc && s.t >= doc.frames.at(-1).t ? doc.frames.length - 1 : s.i; // (the player's `i` is the sample before the time: at the end, the last one)
     const f = doc?.frames[i];
-    if (f && i !== last) { last = i; bus.show(f); } // a sample once: the clock ticks faster than the frames come (the charts take each frame once)
+    if (f && i !== last) {
+      last = i;
+      bus.show(f);
+    } // a sample once: the clock ticks faster than the frames come (the charts take each frame once)
     bar.at(s.t);
-    if (s.ended) bar.playing(false);
+    if (s.ended)
+      bar.playing(false);
   };
-  const player = makePlayer(draw, { onError: (e) => { say(`playback stopped: ${e.message}`); exit(); } });
+  const player = makePlayer(draw, { onError: (e) => {
+    say(`playback stopped: ${e.message}`);
+    exit();
+  } });
   const bar = playbar({
-    play: () => { player.play(); bar.playing(player.playing()); }, pause: () => { player.pause(); bar.playing(false); },
+    play: () => {
+      player.play();
+      bar.playing(player.playing());
+    }, pause: () => {
+      player.pause();
+      bar.playing(false);
+    },
     seek, jump: (ds) => seek(player.now() + ds), speed: (k) => player.speed(k), exit: () => exit(),
   });
   /** to time `s` (clamped to the run): the time charts are refilled with the history before it, then the frame itself is drawn */
   function seek(s) {
-    if (!doc) return;
+    if (!doc)
+      return;
     const t = Math.min(doc.T, Math.max(0, s)), i = doc.frames.findLastIndex((f) => f.t <= t);
     feed.clear();
-    for (const f of history(doc, Math.max(0, i), feed.span())) bus.show(f);
+    for (const f of history(doc, Math.max(0, i), feed.span()))
+      bus.show(f);
     last = -1;
     player.seek(t);
   }
   /** play run `name` (of the hub this page's line is on): false, with the host's words said, when it cannot be */
   async function enter(name) {
     let got;
-    try { got = await load(origin(), name); } catch (e) { say(`${name}: ${e.message}`); return false; }
-    if (doc) exit();
-    doc = got; last = -1;
-    store.setPlayback(name); bus.play(true); feed.clear(); hooks.enter();
+    try {
+      got = await load(origin(), name);
+    } catch (e) {
+      say(`${name}: ${e.message}`);
+      return false;
+    }
+    if (doc)
+      exit();
+    doc = got;
+    last = -1;
+    store.setPlayback(name);
+    bus.play(true);
+    feed.clear();
+    hooks.enter();
     bar.open(name, got.kind, got.T);
     player.load(runOf(got));
     return true;
   }
   function exit() {
-    if (!doc) return;
-    player.pause(); player.unload();
-    doc = null; last = -1;
-    bus.play(false); store.setPlayback(null); feed.clear(); hooks.exit();
+    if (!doc)
+      return;
+    player.pause();
+    player.unload();
+    doc = null;
+    last = -1;
+    bus.play(false);
+    store.setPlayback(null);
+    feed.clear();
+    hooks.exit();
     bar.close();
   }
   return { bar, enter, exit, playing: () => doc?.name ?? null };

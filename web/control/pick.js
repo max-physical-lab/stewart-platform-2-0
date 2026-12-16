@@ -28,9 +28,13 @@ export function attachPick(app, router, { show, shown }) {
   document.body.append(card);
 
   function glow(mesh) {
-    if (picked) Object.assign(picked.mesh.material, { emissiveIntensity: picked.intensity }).emissive.copy(picked.emissive);
+    if (picked)
+      Object.assign(picked.mesh.material, { emissiveIntensity: picked.intensity }).emissive.copy(picked.emissive);
     picked = mesh && { mesh, emissive: mesh.material.emissive.clone(), intensity: mesh.material.emissiveIntensity };
-    if (mesh) { mesh.material.emissive.set(token('--accent')); mesh.material.emissiveIntensity = GLOW; }
+    if (mesh) {
+      mesh.material.emissive.set(token('--accent'));
+      mesh.material.emissiveIntensity = GLOW;
+    }
     v.render();
   }
 
@@ -60,20 +64,27 @@ export function attachPick(app, router, { show, shown }) {
 
   function toggle() {
     const full = picked?.mesh.userData.name;
-    if (!full) return;
-    if (shown() === full) show('**');
+    if (!full)
+      return;
+    if (shown() === full)
+      show('**');
     else show(full, full.slice(full.lastIndexOf('/') + 1));
   }
 
   function sync() {
-    if (picked) isolate.textContent = shown() === picked.mesh.userData.name ? 'Show all' : 'Isolate';
+    if (picked)
+      isolate.textContent = shown() === picked.mesh.userData.name ? 'Show all' : 'Isolate';
   }
 
   router.tap((e) => { // a press nobody owned that did not travel (pointer.js)
     const mesh = hitAt(e.clientX, e.clientY);
-    if (mesh) open(mesh, e.clientX, e.clientY);
+    if (mesh)
+      open(mesh, e.clientX, e.clientY);
     else close();
   });
-  onEscape(() => { close(); return false; }, ESC.dismiss);
+  onEscape(() => {
+    close();
+    return false;
+  }, ESC.dismiss);
   return { close, sync };
 }

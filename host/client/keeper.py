@@ -31,7 +31,10 @@ def say(text: str) -> None:
 
 class Keeper:
     def __init__(self, url: str, why: str, who: str, scope: str = holding.FULL):
-        self.url, self.why, self.who, self.scope = url, why, who, scope
+        self.url = url
+        self.why = why
+        self.who = who
+        self.scope = scope
         self.client: api.Client | None = None
 
     def ask(self, **msg) -> None:

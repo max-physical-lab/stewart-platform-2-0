@@ -64,7 +64,10 @@ def delivery_spread(rate: float) -> float:
 def budget(dyn: Dynamics, rate: float) -> Budget:
     if not rate > 0:
         raise ValueError(f"the budget needs the host rate, got {rate}")
-    N, eta, j0, servo = dyn.drive["ratio"], dyn.drive["efficiency"], dyn.j0, dyn.servo
+    N = dyn.drive["ratio"]
+    eta = dyn.drive["efficiency"]
+    j0 = dyn.j0
+    servo = dyn.servo
     chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread(rate)) / 2
     return Budget(
         per_torque=1 / (eta * N * j0),

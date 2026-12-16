@@ -16,8 +16,12 @@ export function followPanel({ changed }) {
     // the stream row's range and default, once the hello has the rows (a later hello re-spans and keeps the value)
     hello() {
       const row = rowOf('stream'), b = row?.bounds?.omega, d = row?.defaults?.omega;
-      if (!b) return;
-      if (knob) { knob.span(b[0], b[1]); return; }
+      if (!b)
+        return;
+      if (knob) {
+        knob.span(b[0], b[1]);
+        return;
+      }
       knob = slider({ label: { text: 'follow', hidden: true }, unit: 'rad/s', min: b[0], max: b[1], value: d ?? b[0], scale: logScale, precision: 0,
         readout: 'output', format: (v) => `ω ${v}`, onInput: null, onChange: () => changed() });
       knob.retitle('follow: how tightly the machine follows the target (the stream filter\'s bandwidth). Higher: less lag, more of the page\'s steps felt');
@@ -26,6 +30,8 @@ export function followPanel({ changed }) {
     // the stream message's omega (none before the hello: the row's default fills it)
     arg: () => (knob ? { omega: knob.get() } : {}),
     // Stream mode shown or not (main.js setMode)
-    show: (on) => { box.hidden = !on; },
+    show: (on) => {
+      box.hidden = !on;
+    },
   };
 }

@@ -17,11 +17,16 @@ export const BY = ['rest', 'speed', 'elevation', 'time', 'apex'];
 // The sim action's fields for a shot (host/world/pitch.py's aimed form).
 export function command(s) {
   const out = { aim: s.aim, height: s.height, azimuth: s.azimuth, distance: s.by === 'rest' ? 0 : s.distance };
-  if (s.by === 'speed') out.speed = s.value === 'terminal' ? 'terminal' : s.value * 1000;
-  else if (s.by === 'elevation') out.elevation = s.value;
-  else if (s.by === 'time') out.time = s.value;
-  else if (s.by === 'apex') out.apex = s.value;
-  if (s.by === 'speed') out.arc = s.arc;
+  if (s.by === 'speed')
+    out.speed = s.value === 'terminal' ? 'terminal' : s.value * 1000;
+  else if (s.by === 'elevation')
+    out.elevation = s.value;
+  else if (s.by === 'time')
+    out.time = s.value;
+  else if (s.by === 'apex')
+    out.apex = s.value;
+  if (s.by === 'speed')
+    out.arc = s.arc;
   if (s.spin) {
     const w = 2 * Math.PI * s.spin, a = s.azimuth * RAD_PER_DEG; // its way in: from the hand toward the aim, h = −(cos a, sin a)
     out.spin = [-Math.sin(a) * w, Math.cos(a) * w, 0]; // h × z: backspin lifts
@@ -47,12 +52,17 @@ export function presets(launch) {
 
 // A log slider's position (0…1) and back, over [lo, hi]; zero: position 0 is 0 (a distance).
 export function toLog(x, lo, hi, zero = false) {
-  if (zero && x <= 0) return 0;
+  if (zero && x <= 0)
+    return 0;
   const p = Math.log(Math.min(hi, Math.max(lo, x)) / lo) / Math.log(hi / lo);
   return zero ? 0.02 + 0.98 * p : p;
 }
 export function fromLog(p, lo, hi, zero = false) {
-  if (zero) { if (p < 0.02) return 0; p = (p - 0.02) / 0.98; }
+  if (zero) {
+    if (p < 0.02)
+    return 0;
+    p = (p - 0.02) / 0.98;
+  }
   return lo * (hi / lo) ** Math.min(1, Math.max(0, p));
 }
 
@@ -64,7 +74,8 @@ export function randomShot(kind, plate, launch, rng = Math.random) {
   const a = 2 * Math.PI * rng(), r = launch.aimFraction * plate * Math.sqrt(rng());
   const aim = [Math.round(r * Math.cos(a)), Math.round(r * Math.sin(a))];
   const az = Math.round(360 * rng()), e = launch.envelopes[kind];
-  if (!e.distance) return shot({ aim, azimuth: az, height: Math.round(logU(rng, ...e.height)) });
+  if (!e.distance)
+    return shot({ aim, azimuth: az, height: Math.round(logU(rng, ...e.height)) });
   const height = Math.round(logU(rng, ...e.height)), distance = Math.round(logU(rng, ...e.distance));
   return shot({ aim, azimuth: az, height, distance, by: 'apex', value: Math.round(height + logU(rng, ...e.apex)) });
 }

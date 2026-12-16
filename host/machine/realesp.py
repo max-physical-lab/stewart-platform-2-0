@@ -226,7 +226,10 @@ class Share:
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
-        self.n, self.ours, self.stopping, self.found = 0, False, False, False
+        self.n = 0
+        self.ours = False
+        self.stopping = False
+        self.found = False
         self.starter: threading.Thread | None = None
 
 

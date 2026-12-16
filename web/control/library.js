@@ -12,13 +12,20 @@ import { store } from 'hwc/ui/dom.js';
 import { defaultOf, groupsOf, WINDOWS } from './window/registry.js';
 
 // a node made of several children (an icon, a label): the kit's button takes one node as its label
-const fragment = (...nodes) => { const f = document.createDocumentFragment(); f.append(...nodes.filter((n) => n != null)); return f; };
+const fragment = (...nodes) => {
+  const f = document.createDocumentFragment();
+  f.append(...nodes.filter((n) => n != null));
+  return f;
+};
 
 export const GROUPS = groupsOf(WINDOWS); // the menu's groups, from the registry's library fields (window/registry.js)
 // a first visit's desk. Order: the registry's (it was the Control group's, then the rest): the set is the same, and the set is all a visit reads
 export const DEFAULT = defaultOf(WINDOWS);
 const KEY = 'stewart.library';
-const load = () => { const v = store.get(KEY); return Array.isArray(v) ? v : null; };
+const load = () => {
+  const v = store.get(KEY);
+  return Array.isArray(v) ? v : null;
+};
 const keep = (ids) => store.set(KEY, ids);
 
 /** @param {object} desk the desk (win/desk.js makeDesk); @returns the same desk for panels, add() wrapped, and a `tabs` handle */
@@ -30,34 +37,57 @@ export function library(desk) {
   const td = Object.create(desk);
   td.add = (opts) => {
     const rec = { inner: null, want: true, why: null, title: opts.title ?? opts.id, pinned: !!opts.pinned };
-    if (rec.pinned) on.add(opts.id); // pinned (Power: the page's one E-stop): always on the desk, no ×, not in the menu
+    if (rec.pinned)
+      on.add(opts.id); // pinned (Power: the page's one E-stop): always on the desk, no ×, not in the menu
     const w = desk.add({ ...opts, onClose: rec.pinned ? null : () => td.tabs.away(opts.id, true) });
     rec.inner = w.show;
     wins.set(opts.id, rec);
     // why: what a window that does not show waits for (the menu says it), e.g. 'Streaming or Move mode'
-    w.show = (v, why = null) => { rec.want = v; rec.why = v ? null : why; rec.inner(v && on.has(opts.id)); listeners.forEach((fn) => fn(opts.id)); };
-    if (!on.has(opts.id)) rec.inner(false);
+    w.show = (v, why = null) => {
+      rec.want = v;
+      rec.why = v ? null : why;
+      rec.inner(v && on.has(opts.id));
+      listeners.forEach((fn) => fn(opts.id));
+    };
+    if (!on.has(opts.id))
+      rec.inner(false);
     return w;
   };
   td.tabs = {
     /** id off the desk (true) or onto it (false); its panel's own show(on) still decides. A pinned window is never taken off. */
     away(id, off) {
-      if (on.has(id) === !off || wins.get(id)?.pinned) return;
-      if (off) on.delete(id); else on.add(id);
+      if (on.has(id) === !off || wins.get(id)?.pinned)
+        return;
+      if (off)
+        on.delete(id); else
+        on.add(id);
       keep([...on]);
       const r = wins.get(id);
-      if (r) r.inner(r.want && !off);
+      if (r)
+        r.inner(r.want && !off);
       listeners.forEach((fn) => fn(id));
     },
     isAway: (id) => !on.has(id),
     /** on the desk and its panel wants it: its refusals are seen where they land (refusals.js). A window the desk does not hold (the top
      *  bar, the console) is always shown */
-    isShown: (id) => { const r = wins.get(id); return !r || (on.has(id) && r.want); },
+    isShown: (id) => {
+      const r = wins.get(id);
+      return !r || (on.has(id) && r.want);
+    },
     /** id -> {title, on (on the desk), want (its panel shows it), why (what it waits for)} | null (no such window on this page) */
-    item: (id) => { const r = wins.get(id); return r && !r.pinned && offered.get(id) !== false ? { title: r.title, on: on.has(id), want: r.want, why: r.why } : null; },
+    item: (id) => {
+      const r = wins.get(id);
+      return r && !r.pinned && offered.get(id) !== false ? { title: r.title, on: on.has(id), want: r.want, why: r.why } : null;
+    },
     /** {id: bool}: which windows this machine can use (main.js, from hello) */
-    offer(o) { for (const [id, v] of Object.entries(o)) offered.set(id, !!v); listeners.forEach((fn) => fn(null)); },
-    onChange: (fn) => { listeners.push(fn); },
+    offer(o) {
+      for (const [id, v] of Object.entries(o))
+      offered.set(id, !!v);
+      listeners.forEach((fn) => fn(null));
+    },
+    onChange: (fn) => {
+      listeners.push(fn);
+    },
   };
   return td;
 }
@@ -88,7 +118,10 @@ export function libraryMenu(td) {
     const name = el('span', {}, td.tabs.item(id).title);
     const label = fragment(el('i', { class: 'box', 'aria-hidden': 'true' }), name, wait);
     const t = toggle({ label, state: 'pressed', attrs: { class: 'libitem' }, title: null,
-      onChange: () => { td.tabs.away(id, !t.get()); update(id); } }); // the press: the window goes on or off the desk
+      onChange: () => {
+        td.tabs.away(id, !t.get());
+        update(id);
+      } }); // the press: the window goes on or off the desk
     const r = { t, name, wait };
     rows.set(id, r);
     return r;
@@ -97,9 +130,11 @@ export function libraryMenu(td) {
   const update = (id) => {
     const r = rows.get(id);
     const it = td.tabs.item(id);
-    if (!r) return;
+    if (!r)
+      return;
     r.t.root.hidden = !it;
-    if (!it) return;
+    if (!it)
+      return;
     r.name.textContent = it.title; // a title is fixed at add() today; refreshed here so a re-added window's new one shows
     r.t.set(it.on);
     r.t.root.classList.toggle('na', !it.want);
@@ -109,16 +144,20 @@ export function libraryMenu(td) {
       : it.on ? 'take it off the desk' : 'put it on the desk');
   };
   const paint = () => {
-    if (pop.hidden) return;
+    if (pop.hidden)
+      return;
     // Rows are made the first time their window is offered, appended at the end of their group's box: GROUPS is static, so a row
     // never changes group, and a window offered later lands after the rows already there (not in GROUPS order).
     for (const [g, ids] of Object.entries(GROUPS)) {
       const grp = groups.get(g) ?? makeGroup(g);
       let shown = 0;
       for (const id of ids) {
-        if (!rows.has(id) && td.tabs.item(id)) grp.box.append(makeRow(id).t.root);
-        if (rows.has(id)) update(id);
-        if (td.tabs.item(id)) shown += 1;
+        if (!rows.has(id) && td.tabs.item(id))
+          grp.box.append(makeRow(id).t.root);
+        if (rows.has(id))
+          update(id);
+        if (td.tabs.item(id))
+          shown += 1;
       }
       grp.h.hidden = grp.box.hidden = shown === 0;
     }
@@ -126,15 +165,28 @@ export function libraryMenu(td) {
   // one disclosure open at a time: the trigger that opened it says so (aria-expanded), the other says no
   const open = (t, v) => {
     pop.hidden = !v;
-    if (v) from = t;
-    for (const x of [fab, phone]) x.set(v && x === t);
-    if (!v) return;
+    if (v)
+      from = t;
+    for (const x of [fab, phone])
+      x.set(v && x === t);
+    if (!v)
+      return;
     const r = t.root.getBoundingClientRect();
-    setVar(pop, '--lib-x', `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`); setVar(pop, '--lib-y', `${r.bottom + 8}px`);
+    setVar(pop, '--lib-x', `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`);
+    setVar(pop, '--lib-y', `${r.bottom + 8}px`);
     paint();
   };
-  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !fab.root.contains(/** @type {Node} */ (e.target)) && !phone.root.contains(/** @type {Node} */ (e.target))) open(from, false); });
-  onEscape(() => { if (!pop.hidden) { open(from, false); from.root.focus(); } return false; }, ESC.dismiss);
+  document.addEventListener('pointerdown', (e) => {
+    if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !fab.root.contains(/** @type {Node} */ (e.target)) && !phone.root.contains(/** @type {Node} */ (e.target)))
+    open(from, false);
+  });
+  onEscape(() => {
+    if (!pop.hidden) {
+    open(from, false);
+    from.root.focus();
+  }
+    return false;
+  }, ESC.dismiss);
   td.tabs.onChange(paint);
   document.body.append(fab.root, pop);
   return { fab: fab.root, phone: phone.root, pop };

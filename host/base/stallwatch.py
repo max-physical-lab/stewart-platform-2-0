@@ -154,7 +154,10 @@ class StallWatch:
         stall_s: float = STALL_S,
         snapshot: Callable[[str], None] | None = None,
     ):
-        self.report, self.period, self.stall_s, self.snapshot = report, period, stall_s, snapshot
+        self.report = report
+        self.period = period
+        self.stall_s = stall_s
+        self.snapshot = snapshot
         self.usage = Usage()
         self.n, self.max_ms = 0, 0.0
         self.recent: collections.deque = collections.deque(maxlen=KEPT)  # (perf_counter of its report, ms, whose)

@@ -3,9 +3,12 @@
 
 // the value a mode starts at for a shot of this height (mm): the card sets it when the mode is picked
 export function firstValue(by, height) {
-  if (by === 'apex') return Math.round(height + 1000);
-  if (by === 'speed') return 8;
-  if (by === 'elevation') return height > 1000 ? -20 : 15;
+  if (by === 'apex')
+    return Math.round(height + 1000);
+  if (by === 'speed')
+    return 8;
+  if (by === 'elevation')
+    return height > 1000 ? -20 : 15;
   return by === 'time' ? 0.8 : 0;
 }
 

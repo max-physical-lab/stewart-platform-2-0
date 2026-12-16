@@ -10,7 +10,17 @@ import { isAbsent } from '../gate/gate.js';
  * @param {any[]} keys
  */
 export function bindReason(line, gate, keys) {
-  const paint = () => { let w = null; for (const k of keys) { const x = gate.why(k); if (x && !isAbsent(x)) { w = x; break; } } line.set(w); }; // a key not on this rig is no line
+  const paint = () => {
+    let w = null;
+    for (const k of keys) {
+    const x = gate.why(k);
+    if (x && !isAbsent(x)) {
+    w = x;
+    break;
+  }
+  }
+    line.set(w);
+  }; // a key not on this rig is no line
   paint();
   return gate.on(paint);
 }
@@ -34,12 +44,18 @@ export function reasonSlot() {
   return {
     root: line.root,
     lane(rank, { visible }) {
-      if (!Number.isInteger(rank) || rank < 0) throw new TypeError(`reasonSlot: a lane's rank is a whole number from 0 (got ${rank})`);
-      if (typeof visible !== 'function') throw new TypeError(`reasonSlot: lane ${rank} needs visible(): the card is on the window or not`);
-      if (lanes.has(rank)) throw new TypeError(`reasonSlot: lane ${rank} is taken`);
+      if (!Number.isInteger(rank) || rank < 0)
+        throw new TypeError(`reasonSlot: a lane's rank is a whole number from 0 (got ${rank})`);
+      if (typeof visible !== 'function')
+        throw new TypeError(`reasonSlot: lane ${rank} needs visible(): the card is on the window or not`);
+      if (lanes.has(rank))
+        throw new TypeError(`reasonSlot: lane ${rank} is taken`);
       const l = { why: null, visible };
       lanes.set(rank, l);
-      return (why) => { l.why = why && !isAbsent(why) ? why : null; paint(); }; // a reason not on this rig is no lock (cb214cc3)
+      return (why) => {
+        l.why = why && !isAbsent(why) ? why : null;
+        paint();
+      }; // a reason not on this rig is no lock (cb214cc3)
     },
     repaint: paint,
   };
@@ -56,7 +72,8 @@ export function reasonLine() {
     root: n.root,
     set(why) {
       const t = why ?? '';
-      if (t === text) return;
+      if (t === text)
+        return;
       text = t;
       n.set(t, t ? 'warn' : '');
     },

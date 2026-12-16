@@ -77,7 +77,10 @@ class StreamFilter:
         own): after a refusal a new target is taken only where it holds (None: every one). hold: the playout's longest delay (s,
         host/rules/playout.py HOLD_MAX; 0: every target a step, as before #390). crank: each step read as
         the runtime guard reads the commanded crank, and scaled back within the cap (host/safety/accel.py; None: J = I, the kernel's is exact)."""
-        self.budget, self.omega, self.holds, self.crank = budget, omega, holds, crank
+        self.budget = budget
+        self.omega = omega
+        self.holds = holds
+        self.crank = crank
         self.x, self.v = np.zeros(6) if start is None else np.array(start, float), np.zeros(6)
         self.target = self.x.copy()  # what the spring pulls toward now: the targets played back (set, _aim)
         self.goal = self.x.copy()  # the latest target taken
@@ -207,7 +210,10 @@ class StreamFilter:
         planned move handing over at its end (at rest) or cut short by a new stream."""
         self.x = np.array(pose, float)
         self.v = np.zeros(6) if vel is None else np.array(vel, float)
-        self.target, self.good, self.blocked, self.braking = self.x.copy(), self.x.copy(), False, False
+        self.target = self.x.copy()
+        self.good = self.x.copy()
+        self.blocked = False
+        self.braking = False
         self.goal, self.play = self.target, Playout(self.play.hold)
         self.last, self.since = None, -np.inf
         if self.crank is not None:

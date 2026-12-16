@@ -30,12 +30,18 @@ function pageCode() { // the page and every file fetched so far: what the page's
     + (/** @type {PerformanceNavigationTiming[]} */ (performance.getEntriesByType('navigation'))[0]?.decodedBodySize ?? 0);
   return `${got.length + 1} files · ${mb(bytes)} MB`;
 }
-const seen = new PerformanceObserver(() => { startup.note('code', pageCode()); draw(); });
+const seen = new PerformanceObserver(() => {
+  startup.note('code', pageCode());
+  draw();
+});
 startup.begin('code', pageCode(), 0); // since the page was asked for
 seen.observe({ entryTypes: ['resource'] });
 
 export function draw() {
-  if (!frame.queued) { frame.queued = true; requestAnimationFrame(render); }
+  if (!frame.queued) {
+    frame.queued = true;
+    requestAnimationFrame(render);
+  }
 }
 const poll = policy.every(render, policy.loader.poll);
 
@@ -56,7 +62,8 @@ function render() {
     r.detail.textContent = s.detail;
     r.time.textContent = s.ms === null ? '' : `${num(s.ms / 1000, 2)} s`;
   }
-  if (v.error) policy.clear(poll); // it stays: the page went no further
+  if (v.error)
+    policy.clear(poll); // it stays: the page went no further
 }
 
 // the page's own code has run: its files are all in

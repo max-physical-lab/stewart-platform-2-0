@@ -17,11 +17,17 @@ export async function start(build) {
   let hello = null, ui = null, early = [], drawn = false, held = null;
   const alarms = [];
   const readiness = readinessRouter(); // the readiness pushes: kept until the panels exist (earlyready.js)
-  const tell = (f) => (...a) => { f(...a); draw(); };
+  const tell = (f) => (...a) => {
+    f(...a);
+    draw();
+  };
   startup.begin('host', 'connecting');
   await hubTarget.settle(); // a kept ?hub= only to a hub the line can move to now (hubtarget.js)
   const link = makeLink({
-    onOpen: tell(() => { startup.wait('host', 'waiting for the session'); ui?.linkUp(); }), // the link is back: the gate's locks follow (the other controls wait for it)
+    onOpen: tell(() => {
+      startup.wait('host', 'waiting for the session');
+      ui?.linkUp();
+    }), // the link is back: the gate's locks follow (the other controls wait for it)
     onWarming: tell((m) => startup.steps('host', m.step, m.of, `building: ${m.name}`)),
     onHello: (h) => {
       hello = h;
@@ -29,9 +35,15 @@ export async function start(build) {
       alarms.length = 0; // an earlier session's
       readiness.hello();
       startup.end('host', h.build ? `build ${h.build.slice(0, 7)}` : '');
-      if (ui) ui.hello(h); else early.forEach((f) => f());
+      if (ui)
+        ui.hello(h); else
+        early.forEach((f) => f());
     },
-    onFrame: (f) => { if (ui) shown(f); else held = f; }, // a paused session sends one (its still) and no more
+    onFrame: (f) => {
+      if (ui)
+      shown(f); else
+      held = f;
+    }, // a paused session sends one (its still) and no more
     onPlan: (p) => ui?.planned(p),
     onRanges: (r) => ui?.ranges(r),
     onThrow: (t) => ui?.thrown(t),
@@ -45,8 +57,11 @@ export async function start(build) {
     onFan: (m) => ui?.fan(m),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => { // a fatal one closes the line: a new session on reconnect
-      if (ui) ui.error(e);
-      else if (e.fatal) lost(`${e.message} — reconnecting`); else alarms.push(e);
+      if (ui)
+        ui.error(e);
+      else if (e.fatal)
+        lost(`${e.message} — reconnecting`); else
+        alarms.push(e);
     },
     onDown: (m) => (ui ? ui.down(m) : lost(m)),
   });
@@ -57,7 +72,8 @@ export async function start(build) {
   }
   const app = await boot(document.body, null, { coalesce: true, display: true, progress: { // the windows are the readout
     begin: tell(startup.begin), bytes: tell(startup.bytes), end: tell(startup.end) } });
-  if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
+  if (!hello)
+    await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
   startup.begin('ui');
   ui = build(app, link, hello);
   ui.hello(hello);
@@ -65,13 +81,17 @@ export async function start(build) {
   startup.end('ui');
   startup.begin('frame', 'waiting for the host');
   draw();
-  if (held) shown(held);
+  if (held)
+    shown(held);
   held = null;
   alarms.splice(0).forEach((e) => ui.error(e));
 
   function shown(f) {
     ui.frame(f);
-    if (!drawn) { drawn = true; firstFrame(app.v); }
+    if (!drawn) {
+      drawn = true;
+      firstFrame(app.v);
+    }
   }
 }
 

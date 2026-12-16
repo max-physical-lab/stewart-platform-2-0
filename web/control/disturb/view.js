@@ -25,29 +25,41 @@ export function makeDisturb(app, { send, desk, feed, router, gate }) {
   const ctx = {
     send, caps: () => caps, enabled: () => handsOn(router.tool(), isPaused) && !!caps,
     state: () => state, set, failed: (msg) => failed(msg),
-    ui: (s) => { lastUi = s; dock?.sync(s, state); },
+    ui: (s) => {
+      lastUi = s;
+      dock?.sync(s, state);
+    },
   };
   const gesture = attachGesture(loads, hud, picker, router, ctx);
   dock = mountDock({ win: card.win, router, state: () => state, set });
   // a refused load: the card and the HUD say it, and no hand is still pushing it
-  const failed = (msg) => { card.failed(msg); hud.result(msg, 'bad'); gesture.cancel(); };
+  const failed = (msg) => {
+    card.failed(msg);
+    hud.result(msg, 'bad');
+    gesture.cancel();
+  };
 
   // the state moved: the card follows the cap, the dock its marks
   function set(patch) {
     Object.assign(state, patch);
-    if (patch.pct !== undefined) card.cap(state.pct);
+    if (patch.pct !== undefined)
+      card.cap(state.pct);
     refresh();
   }
   // the pause is a standing state: the dock's note says "Resume to disturb" while it lasts. The line under the view is for a result
   // or a refusal only (a red line here sat over the NOW footer at 1440x900, #241)
-  function refresh() { dock?.sync(lastUi, state); }
+  function refresh() {
+    dock?.sync(lastUi, state);
+  }
   // paused: the hands and the action row are off and the dock says so (the gate's subscription: web/control/main.js lock() after each change)
   gate.on(() => {
     const now = paused();
-    if (now === isPaused) return;
+    if (now === isPaused)
+      return;
     isPaused = now;
     dock.paused(now);
-    if (!now) hud.clearSay();
+    if (!now)
+      hud.clearSay();
     refresh();
   });
 
@@ -67,7 +79,8 @@ export function makeDisturb(app, { send, desk, feed, router, gate }) {
       if (d?.cap && caps && (caps.stream.ball !== d.cap.stream || caps.hit.ball !== d.cap.hit)) { // another ball: its own caps
         caps = { ...caps, stream: { ...caps.stream, ball: d.cap.stream }, hit: { ...caps.hit, ball: d.cap.hit } };
       }
-      if (caps) loads.frame(f.base.pose, d, ball, caps);
+      if (caps)
+        loads.frame(f.base.pose, d, ball, caps);
       card.frame(d);
       const done = (d?.events ?? []).filter((e) => e.metrics?.done).pop(); // the newest load that has its response
       if (done && done.id !== shownDone) { // the release's result, from the host: ✓ what it was · peak · settled
@@ -78,7 +91,8 @@ export function makeDisturb(app, { send, desk, feed, router, gate }) {
     },
     sample(f) {
       const d = f.sim?.disturb, s = f.base.pose, h = f.host;
-      if (!d || !s) return {};
+      if (!d || !s)
+        return {};
       const a = d.applied, dev = Math.hypot(s[0] - h.setpoint[0], s[1] - h.setpoint[1], s[2] - h.setpoint[2]);
       return { dF: Math.max(Math.hypot(...a.force), Math.hypot(...a.now)), dM: Math.hypot(...(a.torque ?? [0, 0, 0])), dDev: dev };
     },

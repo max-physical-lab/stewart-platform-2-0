@@ -37,9 +37,20 @@ const listed = (list, v) => (v != null && list.includes(v) ? v : null);
 export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
   const status = inlineNote(), reason = reasonLine(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   let shownKind = null; // the ball kind the select and the mini view show (a frame's kind is written only when it differs from this)
-  const kind = select('', [], null, (k) => { status.set(''); shownKind = k; sim('kind', { kind: k }); ask(); });
-  const remove = tag(button('×', () => { status.set(''); sim('remove'); }, { title: 'take the ball away', attrs: { class: 'x', 'aria-label': 'Take the ball away' } }), 'sim.remove', 'pitcher.remove');
-  const act = (label, action, title) => button(label, () => { status.set(''); sim(action); }, { title });
+  const kind = select('', [], null, (k) => {
+    status.set('');
+    shownKind = k;
+    sim('kind', { kind: k });
+    ask();
+  });
+  const remove = tag(button('×', () => {
+    status.set('');
+    sim('remove');
+  }, { title: 'take the ball away', attrs: { class: 'x', 'aria-label': 'Take the ball away' } }), 'sim.remove', 'pitcher.remove');
+  const act = (label, action, title) => button(label, () => {
+    status.set('');
+    sim(action);
+  }, { title });
   const flickBtn = tag(act('Flick', 'flick', ''), 'sim.flick', 'pitcher.flick'); // titles from the host's hand (configure)
   const pushBtn = tag(act('Push', 'push', ''), 'sim.push', 'pitcher.push');
   const placeBtn = tag(act('Place', 'place', 'set a ball down at the center'), 'sim.place', 'pitcher.place');
@@ -51,7 +62,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const aimPad = pitchPad(plate, { onAim: (xy) => set({ ...shot, aim: xy }), onAzimuth: (deg) => set({ ...shot, azimuth: deg }) });
 
   const preset = select('', [['', 'preset…'], ...Object.entries(presets(null)).map(([k, [t]]) => /** @type {[string, string]} */ ([k, t]))], '', (k) => {
-    if (!k || !world?.launch) return; // (the presets' heights are the host's, from its launch table)
+    if (!k || !world?.launch)
+      return; // (the presets' heights are the host's, from its launch table)
     set({ ...presets(world.launch)[k][1], azimuth: shot.azimuth, aim: shot.aim });
     preset.set('');
   });
@@ -78,8 +90,10 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   // also waits while gate says so, and says why in its title and on the status line; the aim and presets stay under gate
   const noWorld = () => (world ? null : true); // true: locked for the lack of a world, the control's own title kept
   function paint() {
-    for (const c of [preset, pool, by, arc, height, distance, spin, ...Object.values(rows)]) c.lock(noWorld());
-    for (const b of [throwBtn, flickBtn, pushBtn, placeBtn, die, remove]) lockNode(b, gate ?? noWorld());
+    for (const c of [preset, pool, by, arc, height, distance, spin, ...Object.values(rows)])
+      c.lock(noWorld());
+    for (const b of [throwBtn, flickBtn, pushBtn, placeBtn, die, remove])
+      lockNode(b, gate ?? noWorld());
     kind.lock(gate ?? noWorld());
     reason.set(gate); // the card's one reason line (the gate's); its refusals and results are status's
   }
@@ -93,31 +107,55 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
 
   function draw() {
     aimPad.draw(shot);
-    height.set(shot.height); distance.set(shot.by === 'rest' ? 0 : shot.distance); spin.set(shot.spin);
-    by.set(shot.by); arc.set(shot.arc);
-    for (const v of launchVisibility(shot, Object.keys(rows))) { rows[v.mode].root.hidden = v.hidden; if (v.write) rows[v.mode].set(shot.value); }
+    height.set(shot.height);
+    distance.set(shot.by === 'rest' ? 0 : shot.distance);
+    spin.set(shot.spin);
+    by.set(shot.by);
+    arc.set(shot.arc);
+    for (const v of launchVisibility(shot, Object.keys(rows))) {
+      rows[v.mode].root.hidden = v.hidden;
+      if (v.write)
+      rows[v.mode].set(shot.value);
+    }
     arc.root.hidden = shot.by !== 'speed';
   }
-  function set(s) { shot = s; draw(); ask(); }
+  function set(s) {
+    shot = s;
+    draw();
+    ask();
+  }
   // the kind shown, written only when it changes: a frame that repeats an unlisted kind (null) finds the select and the mini view as they are
   function showKind(k) {
-    if (k === shownKind) return;
+    if (k === shownKind)
+      return;
     shownKind = k;
     kind.set(k);
     put(mini, k ?? '');
   }
   // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
   function ask() { // the host's preview of this shot, at most every policy.pitcher.preview
-    if (!world || timer) return;
-    timer = policy.after(() => { timer = 0; sim('preview', command(shot)); }, policy.pitcher.preview);
+    if (!world || timer)
+      return;
+    timer = policy.after(() => {
+      timer = 0;
+      sim('preview', command(shot));
+    }, policy.pitcher.preview);
   }
   function roll() {
     status.set('');
     const plan = rollPlan({ pool: pool.get(), envelope, launch: world?.launch });
-    if (plan.how === 'host') { sim('drop', { roll: 'verified' }); onThrow(); } // the host rolls and drops it: its sideways speed is no field of the card's throw
-    else if (plan.how === 'random') set(randomShot(plan.envelope, plate, world.launch));
+    if (plan.how === 'host') {
+      sim('drop', { roll: 'verified' });
+      onThrow();
+    } // the host rolls and drops it: its sideways speed is no field of the card's throw
+    else if (plan.how === 'random')
+      set(randomShot(plan.envelope, plate, world.launch));
   }
-  function go() { status.set(''); sim('throw', command(shot)); onThrow(); }
+  function go() {
+    status.set('');
+    sim('throw', command(shot));
+    onThrow();
+  }
 
   return {
     win: w,
@@ -126,8 +164,11 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       world = sim_ ?? null;
       const L = world?.launch ?? null; // the host's launch table: the sliders' ranges and the envelopes (host/world/pitch.py launch_table)
       buildLaunch(L?.range ?? {});
-      height.range(L?.height ?? null); distance.range(L?.distance ?? null); spin.range(L?.spin ?? null);
-      if (L) pool.options(Object.entries(L.envelopes).map(([k, e]) => [k, e.label]), listed(Object.keys(L.envelopes), 'drops20'));
+      height.range(L?.height ?? null);
+      distance.range(L?.distance ?? null);
+      spin.range(L?.spin ?? null);
+      if (L)
+        pool.options(Object.entries(L.envelopes).map(([k, e]) => [k, e.label]), listed(Object.keys(L.envelopes), 'drops20'));
       retitle(flickBtn, `kick the ball sideways (${show(world?.hand?.flick)} mm/s)`);
       retitle(pushBtn, `a steady push on the ball for ${show(world?.hand?.pushS)} s`);
       envelope = world?.drop ?? null;
@@ -142,24 +183,37 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       aimPad.envelope(envelope?.r_mm ?? 0);
       paint();
       draw();
-      if (world) ask(); else onPreview(null);
+      if (world)
+        ask(); else
+        onPreview(null);
     },
     frame(f) { // chosen on another page
-      if (f.sim && kind.get() !== f.sim.kind) showKind(listed(world?.balls ?? [], f.sim.kind));
+      if (f.sim && kind.get() !== f.sim.kind)
+        showKind(listed(world?.balls ?? [], f.sim.kind));
     },
     // why the commands wait (a pause, no link; null: they do not): the host refuses a new ball, and no frame would
     // put the old one back in the select. Preview stays (a paused world takes it: host/session/policy.py TAKEN)
-    lock: (why) => { gate = why; paint(); },
+    lock: (why) => {
+      gate = why;
+      paint();
+    },
     // the host's answer to this page's preview (host/world/pitch.py describe)
     preview(t) {
       status.set('');
       const words = readoutWords(t);
-      put(outs.speed, words.speed); put(outs.time, words.time); put(outs.impact, words.impact); put(outs.where, words.where);
+      put(outs.speed, words.speed);
+      put(outs.time, words.time);
+      put(outs.impact, words.impact);
+      put(outs.where, words.where);
       stateWord(badge, words.badge);
       badge.className = `badge ${words.tone}`;
       onPreview(t);
     },
     status, // the window's one status line (web/control/window/defineWindow.js)
-    failed: (msg, action) => { failMsg(msg); if (action === 'preview') onPreview(null); }, // a refused preview: no arc
+    failed: (msg, action) => {
+      failMsg(msg);
+      if (action === 'preview')
+      onPreview(null);
+    }, // a refused preview: no arc
   };
 }
