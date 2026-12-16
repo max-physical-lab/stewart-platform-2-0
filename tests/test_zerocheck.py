@@ -37,9 +37,10 @@ NEAR_HOME = home_pose() + np.array([0, 0, 10.0, 0, 0, 0])  # rho 0.25: inside it
 
 
 def _still(s, e_deg, plate, later_deg=0.0):
-    """A trusted still's row: its camera-minus-read `e_deg`, its plate pose, its raw crank read: the machine's own (the same pose as the
+    """A trusted still's row: its camera-minus-read `e_deg`, its plate pose, its calibrated crank read: the machine's own (the same pose as the
     re-zero) moved `later_deg` on leg 0 (a later pose)."""
-    read = np.degrees(s.machine.status().q) + np.array([later_deg, 0, 0, 0, 0, 0])
+    zero = 0.0 if s.host.cal is None else s.host.cal
+    read = np.degrees(s.machine.status().q + zero) + np.array([later_deg, 0, 0, 0, 0, 0])
     return {
         "e_deg": list(e_deg),
         "ok": True,
@@ -130,6 +131,7 @@ def test_a_correct_zero_off_home_is_safe_but_stays_doubted_and_refused_until_a_s
 def test_self_agreeing_case_a_still_at_the_re_zeros_own_pose_never_verifies_accuracy(tmp_path, monkeypatch):
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
+        s.host.cal = np.radians([-3.42, 10.83, 6.68, -8.98, 5.32, 3.08])  # #1209, including legs not re-zeroed
         # the same pose, near home, reading the rev 97 residuals: within the threshold, but the pose is the truth source's own
         out = _run(monkeypatch, s, _still(s, SAME_POSE_WRONG, NEAR_HOME, later_deg=0.0))
         assert out["ok"] is False and out["accurate"] is False and "re-zero's own pose" in out["msg"]

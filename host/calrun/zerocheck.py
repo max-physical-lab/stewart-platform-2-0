@@ -27,6 +27,7 @@ from host.calrun import calreads
 from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.link.calmodel import TURN_DEG
+from host.link.readhist import running_zero
 from host.link.wire import N
 from host.machine.machine import zeros_refusal
 from host.rules import zeros
@@ -61,13 +62,14 @@ def near_home(plate) -> bool:
     return bool(np.abs((np.asarray(plate, float) - home_pose()) / half).max() <= NEAR_HOME_RHO)
 
 
-def same_pose(read_deg, z: dict) -> bool:
-    """The still's raw crank read is the re-zero's own truth pose (within what a still at rest reads: STILL). A zeros block with no recorded pose
-    cannot show a still is from another pose, so it counts as the same."""
+def same_pose(read_deg, z: dict, zero_rad) -> bool:
+    """Compare the still and the re-zero in raw crank degrees within STILL. Without a recorded pose,
+    the still cannot establish that the plate moved."""
     pose = z.get("pose_deg")
     if pose is None:
         return True
-    return bool(np.abs(np.asarray(read_deg, float) - np.asarray(pose, float)).max() < math.degrees(STILL))
+    raw_deg = np.asarray(read_deg, float) - np.degrees(zero_rad)
+    return bool(np.abs(raw_deg - np.asarray(pose, float)).max() < math.degrees(STILL))
 
 
 def owed(z: dict | None, legs) -> list[int]:
@@ -141,6 +143,7 @@ def run(vc) -> dict:
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
+    zero = running_zero(s).copy()
     try:
         row = trusted_still(vc, "zero check")
     except ValueError as err:
@@ -154,7 +157,9 @@ def run(vc) -> dict:
     e = np.asarray(row["e_deg"], float)
     if refused := _camera_refusal(e, z):
         return refused
-    why = _accuracy_refusal(row, z, e)
+    why = _accuracy_refusal(row, z, e, zero)
+    if not np.array_equal(zero, running_zero(s)):
+        why = "the host zero changed while taking the still"
     if (
         s.machine.zeros_unverified != before
     ):  # the slip guard refused the zeros while the still was taken: its refusal stands, nothing written
@@ -216,14 +221,14 @@ def _plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
         return None, str(err)
 
 
-def _accuracy_refusal(row: dict, z: dict, e) -> str | None:
+def _accuracy_refusal(row: dict, z: dict, e, zero_rad) -> str | None:
     """Why this still does not verify the zeros' accuracy, or None when it does."""
     plate, why = _plate_of(row, e)
     if plate is None:
         return f"the camera's cranks reach no plate pose ({why}), so the still cannot be placed near home"
     if not near_home(plate):
         return "the still is not near home"
-    if same_pose(row["read_deg"], z):
+    if same_pose(row["read_deg"], z, zero_rad):
         return "the still is at the re-zero's own pose (it would agree with itself)"
     if (worst := float(np.abs(e).max())) >= threshold():
         return f"a leg reads {worst:.2f}° off the camera (threshold {threshold():g}°)"

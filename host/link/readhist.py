@@ -178,6 +178,12 @@ class ReadFeed:
             time.sleep(self.period)
 
 
+def running_zero(s) -> np.ndarray:
+    """Radians added to the raw reads. A trim reaches the host before the file."""
+    cal = s.host.cal
+    return np.zeros(len(s.calib.zero_error)) if cal is None else np.asarray(cal, float)
+
+
 def machine_feed(session: Callable[[], Any]) -> ReadFeed:
     """The served machine's reads (`session()`, read at each poll and ask: a reopened machine is a new session; host/served/realsession.py: its
     machine's status, the zero error its host drives to), asked at camera instants: the session's link time at the instant (its Clock) plus the
@@ -187,10 +193,9 @@ def machine_feed(session: Callable[[], Any]) -> ReadFeed:
         s = session()
         return s.clock.at_monotonic(ts) + s.host.sync.theta
 
-    def zero():  # the zero error the host drives to (its `cal`: a trim is in it at once, the file's view follows on its own thread);
-        s = session()  # none: the host's frame is the machine's
-        return np.zeros(len(s.calib.zero_error)) if s.host.cal is None else np.asarray(s.host.cal, float)
-
     return ReadFeed(
-        lambda: session().machine.status(), zero, machine_t=machine_t, note=lambda: session().host.sync.note()
+        lambda: session().machine.status(),
+        lambda: running_zero(session()),
+        machine_t=machine_t,
+        note=lambda: session().host.sync.note(),
     )
