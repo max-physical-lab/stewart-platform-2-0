@@ -808,7 +808,7 @@
     "stop": false,
     "power": "off-or-stopped",
     "args": {},
-    "summary": "verify pending zeros at rest with a camera still, without enabling, moving or re-zeroing. A pass can mark them trusted. No pending zeros means no still. An injected doubt remains. Poll cal vision until busy is false, then read check"
+    "summary": "verify pending zeros at rest with a camera still, without enabling, moving or re-zeroing. A pass can mark them trusted. No pending zeros means no still. An injected doubt remains. Poll cal vision until busy is false, then read check. No page control sends it"
   },
   {
     "type": "calrun",
