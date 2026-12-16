@@ -102,6 +102,18 @@ def drive_current(live, page, msg: dict) -> None:
     )  # (a later Stop voids it)
 
 
+def vision_check(live, page, msg: dict) -> None:
+    """Queue the existing verification only. No Enable, movement or re-zero."""
+    vc = live.vision
+    if vc is None:
+        raise ValueError("calrun.vision.check: this machine has no vision calibration (no camera)")
+    state = live.session.machine.status().state
+    if state not in ("off", "stopped"):
+        raise ValueError(f"calrun.vision.check: the machine is {state}: check zeros off or stopped")
+    vc.check_zeros()
+    calreads.answer(live, page, msg, vc.snapshot())
+
+
 def vision_apply(live, page, msg: dict) -> None:
     """calrun.vision.apply: the vision calibration's job, started on its thread (host/camera/visionzero.py); the answer is the snapshot (progress)."""
     from host.camera import visioncal  # lazy: defers aiohttp/numba
@@ -240,6 +252,7 @@ REAL = {
     "calrun.zero.apply": write("zero.apply"),
     "calrun.restore": restore,
     "calrun.adopt": adopt,
+    "calrun.vision.check": vision_check,
     "calrun.vision.apply": vision_apply,
     "calrun.zeros.inject": zeros_inject,
     "calrun.zeros.clear": zeros_clear,

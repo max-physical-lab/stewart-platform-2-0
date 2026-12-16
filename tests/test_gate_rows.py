@@ -3,8 +3,7 @@
 Each probed row runs the real handler's state check with a fake machine in each state. A state the check refuses raises ValueError
 (refused); a state it lets through reaches a sentinel just past the check (where the handler would write), or returns. The accepted
 states name the field: all four -> any, {on} -> on, {off} -> off, {off, stopped} -> off-or-stopped. Rows not probed here are the host's
-state machine (power.*: frame.power_can) or a handler that stops an on machine itself (the vision calibration, visionzero.py: "an on
-machine is stopped first"); the test pins those to any, and says so."""
+state machine (power.*: frame.power_can) and Follow, which works in any power state."""
 
 from __future__ import annotations
 
@@ -17,7 +16,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.calrun import calcurrent, calwrites, caltrim
+from host.calrun import calcurrent, calhandlers, calwrites, caltrim
 from host.cal import calib as calmod
 from host.cranklevel import rigengine
 from host.contract import verbs
@@ -83,6 +82,16 @@ def _probe_current(monkeypatch, tmp_path=None):
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state))
         calcurrent.write(s, _machine(state), threading.Lock(), [1000.0] * 6)
+
+    return fn
+
+
+def _probe_vision_check(monkeypatch, tmp_path=None):
+    def fn(state):
+        vc = SimpleNamespace(check_zeros=lambda: None)
+        _stop_at_write(monkeypatch, vc, "check_zeros")
+        live = live_stub(vision=vc, session=session_stub(machine=_machine(state)))
+        calhandlers.vision_check(live, 1, {})
 
     return fn
 
@@ -246,6 +255,7 @@ PROBES = {
     ("calrun", "restore", None): _probe_restore,
     ("calrun", "current", None): _probe_current,
     ("calrun", "zero.apply", None): _probe_zero,
+    ("calrun", "vision.check", None): _probe_vision_check,
     (
         "calrun",
         "vision.apply",
@@ -277,8 +287,6 @@ NOT_EXPRESSIBLE = {("calrun", "board.record"): "fault refuses"}
 MODE_VALUES = {"stream": _probe_run_mode, "move": _probe_run_mode, "script": _probe_run_mode, "idle": _probe_idle}
 
 
-# the rows whose field is the host's own and not probed here: the state machine (frame.power_can) and the vision calibration's
-# Calibrate and Follow, which stop an on machine themselves (host/camera/visionzero.py: "an on machine is stopped first and left stopped")
 def _unprobed(v) -> bool:
     return v.type == "power" or (v.type, v.action) in {("calrun", "vision.follow")}
 

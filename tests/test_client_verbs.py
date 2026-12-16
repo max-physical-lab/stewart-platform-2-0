@@ -26,3 +26,11 @@ def test_verbs_fit_one_screen_and_what_they_say_of_a_command_is_its_row():
             assert not r.get("stop") or " ".join(r["cli"].split()[1:2]).strip("[") in listing, r[
                 "cli"
             ]  # (a stop by its full name)
+
+
+def test_vision_check_is_a_bench_request_distinct_from_calibration():
+    from host.client import cli
+
+    ns = cli.parser().parse_args(["cal", "vision-check"])
+    assert cli.message(ns) == {"type": "calrun", "action": "vision.check"}
+    assert ns.row.lease == "lease" and ns.row.scope == "bench" and ns.row.needs_device

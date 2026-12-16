@@ -119,6 +119,17 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
+        "vision.check",
+        rigs=BOTH,
+        drives=True,
+        lease="lease",
+        power="off-or-stopped",
+        cli="cal vision-check",
+        summary="verify pending zeros at rest with a camera still, without enabling, moving or re-zeroing. A pass can mark them "
+        "trusted. No pending zeros means no still. An injected doubt remains. Poll cal vision until busy is false, then read check",
+    ),
+    Verb(
+        "calrun",
         "vision.apply",
         rigs=BOTH,
         drives=True,
@@ -126,9 +137,9 @@ CAL_ROWS: tuple[Verb, ...] = (
         power="off-or-stopped",
         widget="cal-vision-apply",
         cli="cal vision-apply",
-        summary="calibrate from the camera. Precondition: the board is placed in the camera's view (each still needs its corners, at least 12) and the "
-        "machine is off or stopped; refused otherwise, nothing moves. The legs it sees off by more than its own error bound (2.5°) are re-zeroed "
-        "to where it sees them, then checked (host/camera/visionzero.py: two stills, rezero, one more still); progress in cal.vision",
+        summary="calibrate from two agreeing camera stills with the machine off or stopped. Nothing moves. Only near home "
+        "can this correct fractional turns. Away from home only whole turns can change and verification is separate. "
+        "For verification alone use cal vision-check. Progress in cal vision",
     ),
     Verb(
         "calrun",

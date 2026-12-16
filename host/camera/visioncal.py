@@ -79,7 +79,8 @@ class VisionCal:
         self.tau: tuple[float, float] = _stored_tau(
             self.store_path
         )  # the camera's offset (s, 1σ): the store's, else nominal and unknown
-        self.busy = False  # a measurement is being taken
+        self._admission = threading.Lock()
+        self.busy = False  # reserved from acceptance through completion, including the handoff
         self.progress: dict | None = None  # {job, step, k, n} while the thread works (the page's bar), else None
         self.result: dict | None = (
             None  # the last calibrate job's outcome (host/camera/visionzero.py), {at, ok, msg, …}
@@ -87,7 +88,7 @@ class VisionCal:
         self.check: dict | None = (
             None  # the last zero check's outcome (host/calrun/zerocheck.py run), {at, ok, msg, by, …} (#432)
         )
-        self._job = "measure"  # what the next ask runs: measure | calibrate
+        self._job = "measure"  # what the next ask runs: measure | calibrate | zerocheck
         self.rows: deque[dict] = deque(maxlen=ROWS)
         self.follow = VisionTrim(
             live
@@ -230,7 +231,7 @@ class VisionCal:
     def still(self, frames: int = FRAMES) -> dict:
         """One still now, as it is taken (host/camera/visionacquire.py acquire: {q rad, ids, px raw, mono, frames}), not judged: what a
         recorder pairs with its own samples (host/analysis/imurec.py). No still: {why, seen, corners, paired}. Taken on the caller's thread (at most ACQUIRE_S)."""
-        if self.busy or self._asked.is_set():
+        if self.busy:
             raise ValueError(f"cal.vision.still: busy ({(self.progress or {}).get('job', 'measuring')}): wait for it")
         if not STILL_FRAMES[0] <= frames <= STILL_FRAMES[1]:
             raise ValueError(f"cal.vision.still: frames {frames}: {STILL_FRAMES[0]}..{STILL_FRAMES[1]}")
@@ -252,12 +253,18 @@ class VisionCal:
 
     def _ask(self, job: str, arm=None) -> None:
         """Ask the thread for `job`. `arm` (if given) sets what the job reads, after the busy check and before the thread is woken."""
-        if self.busy or self._asked.is_set():
-            raise ValueError(f"vision: busy ({(self.progress or {}).get('job', 'measuring')}): wait for it")
-        if arm is not None:
-            arm()
-        self._job = job
-        self._asked.set()
+        with self._admission:
+            if self.stopping():
+                raise ValueError("vision: stopping")
+            if self.busy:
+                raise ValueError(f"vision: busy ({(self.progress or {}).get('job', 'measuring')}): wait for it")
+            if arm is not None:
+                arm()
+            self.busy = True
+            if job == "zerocheck":
+                self.check = None
+            self._job = job
+            self._asked.set()
 
     def step(self, step: str, k: int, n: int) -> None:
         self.progress = {**(self.progress or {}), "step": step, "k": k, "n": n}
@@ -266,7 +273,7 @@ class VisionCal:
         rows = [r for r in list(self.rows) if since is None or r["at"] > since]
         return {
             "live": self.on,
-            "busy": self.busy or self._asked.is_set(),
+            "busy": self.busy,
             "last": self.rows[-1] if self.rows else None,
             "rows": rows,
             "trust_px": TRUST_PX,
@@ -293,7 +300,7 @@ class VisionCal:
             if self._stop.is_set():
                 return
             job, self._job = self._job, "measure"
-            self.busy, self.progress = True, {"job": job, "step": "", "k": 0, "n": 1}
+            self.progress = {"job": job, "step": "", "k": 0, "n": 1}
             try:
                 if job == "calibrate":
                     self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
@@ -303,6 +310,8 @@ class VisionCal:
                 else:
                     self.record(self.one())
             except Exception as e:  # noqa: BLE001 a job's bug: said, and the thread lives (it ended here once, and no zero check ran again, #430)
+                if job == "zerocheck":
+                    self._checked({"ok": False, "msg": f"zero check failed: {e}"})
                 jsonlog.event(
                     logging.getLogger(__name__),
                     logging.ERROR,
@@ -311,7 +320,8 @@ class VisionCal:
                     traceback=traceback.format_exc(),
                 )
             finally:
-                self.busy, self.progress = False, None
+                self.progress = None
+                self.busy = False
 
     def _proof(self, out: dict) -> dict:
         """What a Calibrate's outcome proves of the zeros (#1183, #1208): one near home that passed is their proof, on the board or the stickers

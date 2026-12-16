@@ -13,7 +13,7 @@ import pytest
 
 from host.base import stopthread
 from host.served import realturn
-from host.calrun import zerocheck
+from host.calrun import calhandlers, zerocheck
 from host.camera import visioncal, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
@@ -461,8 +461,36 @@ def test_a_job_that_raises_leaves_the_thread_running(tmp_path, store, monkeypatc
     try:
         vc.check_zeros()
         until(lambda: len(ran) == 1 and not vc.busy)
+        assert vc.check is not None and not vc.check["ok"] and "a bug in the check" in vc.check["msg"]
         vc.check_zeros()
         until(lambda: len(ran) == 2 and vc.check is not None)
         assert vc.thread.is_alive() and vc.snapshot()["check"]["ok"] is True  # (the outcome is kept: #432)
     finally:
         vc.stop()
+
+
+def test_vision_check_reserves_the_job_without_moving_or_rezeroing(tmp_path, store, monkeypatch):
+    """#1132, #1238: the accepted check owns the slot before the thread wakes. No previous pass leaks."""
+    replies, jobs = [], []
+    live = live_stub(_out=replies.append, session=session_stub(machine=resting_machine()))
+    msg = {"type": "calrun", "action": "vision.check", "id": "check-1"}
+    ask = calhandlers.REAL["calrun.vision.check"]
+    with pytest.raises(ValueError, match="no camera"):
+        ask(live, "page", msg)
+    live.vision = vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc.check = {"ok": True}
+    monkeypatch.setattr(zerocheck, "run", lambda vc: jobs.append("check") or {"ok": False, "msg": "not near home"})
+    ask(live, "page", msg)
+    assert replies[0]["id"] == "check-1" and replies[0]["data"]["busy"] and replies[0]["data"]["check"] is None
+    assert vc.busy
+    with pytest.raises(ValueError, match="busy"):
+        vc.calibrate()
+    vc.thread.start()
+    try:
+        until(lambda: not vc.busy)
+        assert jobs == ["check"] and vc.result is None
+        assert vc.check is not None and not vc.check["ok"] and vc.check["msg"] == "not near home"
+    finally:
+        vc.stop()
+    with pytest.raises(ValueError, match="stopping"):
+        ask(live, "page", msg)
