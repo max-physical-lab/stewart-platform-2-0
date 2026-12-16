@@ -41,6 +41,16 @@ test('sendBuilt: a refusal is handed on and the message is not sent; a built mes
   assert.equal(down.length, 1);
 });
 
+test('a refused hand counts the failure and reports it to the card without sending', async () => {
+  const { makeHand } = await import('../web/control/disturb/ghand.js');
+  const errors = [];
+  const { hand, refused } = makeHand({ send: () => assert.fail('unexpected send'), failed: (msg) => errors.push(msg) });
+  assert.equal(refused(), 0);
+  assert.equal(hand(() => { throw new RangeError('invalid size'); }), false);
+  assert.equal(refused(), 1);
+  assert.deepEqual(errors, ['invalid size']);
+});
+
 // the static guard: a hand never sends a builder's message bare (outside sendBuilt, which catches its refusal), and the hands'
 // refusal channel is the card's failed (web/control/disturb/view.js), so a refusal reaches the card's status
 test('no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired', async () => {
@@ -56,7 +66,6 @@ test('no disturb module sends a built message bare: a builder is always the argu
   const gesture = readFileSync(dir + 'gesture.js', 'utf8');
   assert.doesNotMatch(gesture, /ctx\.send\(/, 'the press sends only through hand (sendBuilt)');
   assert.match(gesture, /const \{ hand, refused \} = makeHand\(ctx\)/, 'the press sends through makeHand (ghand.js)');
-  assert.match(readFileSync(dir + 'ghand.js', 'utf8'), /const hand = \(make\) => sendBuilt\(make, ctx\.send, \(msg\) => \{ refusals\+\+; ctx\.failed\(msg\); \}\)/, 'hand catches a refusal (and counts it)');
   assert.match(readFileSync(dir + 'view.js', 'utf8'), /failed: \(msg\) => failed\(msg\)/, 'the hands reach the card\'s failed');
 });
 

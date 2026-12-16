@@ -18,8 +18,7 @@ test('the schema definition names the type and the fields the host sends (type, 
   assert.equal(def.additionalProperties, false);
 });
 
-test('the link dispatches job_stopped to onJobStopped, and start.js routes it to the page event', () => {
-  assert.match(read('web/control/link.js'), /m\.type === 'job_stopped'\) onJobStopped\(m\)/);
+test('start.js routes onJobStopped to the page event', () => {
   assert.match(read('web/control/start.js'), /onJobStopped: \(m\) => ui\?\.event\(m\)/);
 });
 

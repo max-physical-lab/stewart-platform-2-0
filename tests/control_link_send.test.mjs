@@ -23,7 +23,7 @@ function dial() {
   const on = (name) => (m) => got.push([name, m]);
   const link = makeLink({ onHello: on('hello'), onFrame: on('frame'), onPlan: on('plan'), onRanges: on('ranges'),
     onRefused: on('refused'), onError: on('error'), onDown: on('down'), onOpen: on('open'), onWarming: on('warming'),
-    onThrow: on('throw'), onPreview: on('preview') });
+    onJobStopped: on('stopped'), onThrow: on('throw'), onPreview: on('preview') });
   return { link, sock: sockets.at(-1), got };
 }
 
@@ -37,6 +37,9 @@ test('each message of the host reaches its handler; a throw and a preview hand o
     assert.deepEqual(got.map((g) => g[0]),
       ['open', 'hello', 'warming', 'frame', 'plan', 'ranges', 'refused', 'error', 'throw', 'preview']);
     const n = got.length;
+    const stopped = { type: 'job_stopped', stage: 'measure' };
+    sock.say(stopped);
+    assert.deepEqual(got.splice(n), [['stopped', stopped]]);
     sock.say({ type: 'power', action: 'motor', ok: true, data: { on: false } });
     sock.say({ type: 'power', action: 'motor', ok: true, data: { on: false, unsaved: 'motor off was not saved' } });
     assert.deepEqual(got.splice(n), [['error', { type: 'error', message: 'motor off was not saved' }]]); // the saved one says nothing
