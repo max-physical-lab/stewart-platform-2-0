@@ -43,13 +43,16 @@ def test_a_c_call_holding_the_interpreter_is_reported_busy_with_its_frame():
     w.start()
     try:
         time.sleep(0.05)
+        start = time.process_time()
         _hold_the_interpreter()
-        time.sleep(0.05)
+        cpu_ms = (time.process_time() - start) * 1e3
+        _until(lambda: any(r["cpu_ms"] >= 0.5 * cpu_ms for r in got))
     finally:
         w.stop()
     assert got, "no stall seen"
-    worst = max(got, key=lambda r: r["ms"])
-    assert worst["ms"] >= 100 and _ran(worst), worst  # (the process ran: one of its threads held it)
+    # A busy host can deschedule this process even while the C call holds the interpreter.
+    worst = max(got, key=lambda r: r["cpu_ms"])
+    assert worst["ms"] >= 100 and worst["cpu_ms"] >= 0.5 * cpu_ms, (worst, cpu_ms)
     main = worst["stacks"][threading.main_thread().name]
     assert any("_hold_the_interpreter" in f or "test_a_c_call" in f for f in main), main
 
