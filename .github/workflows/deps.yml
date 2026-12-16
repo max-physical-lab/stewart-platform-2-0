@@ -32,7 +32,7 @@ jobs:
 
       - name: Export the locked requirements
         run: |
-          uv export --frozen --format requirements-txt --no-hashes --output-file "$RUNNER_TEMP/requirements.txt"
+          uv export --frozen --format requirements-txt --no-hashes --no-header --no-annotate --output-file "$RUNNER_TEMP/requirements.txt"
           # hwc is a git source (pyproject.toml pins its rev; no PyPI release), and pip-audit skips URL requirements without a
           # word: so the gap is named here (a notice on the run) and kept out of the audited file, nothing else is skipped.
           grep -E ' @ (git\+|https?://|file:)' "$RUNNER_TEMP/requirements.txt" | sed 's/^/::notice title=not audited (no PyPI release)::/'
