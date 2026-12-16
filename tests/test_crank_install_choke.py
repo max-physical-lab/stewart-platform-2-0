@@ -91,9 +91,12 @@ def test_the_platform_thaws_only_at_its_install_points():
 
 def test_the_crank_choke_is_wired_by_the_served_rig():
     src = (ROOT / "host/served/realbuild.py").read_text(encoding="utf-8")
-    assert "crank.on_install = live.stops.thaw_if_no_stop" in src, (
-        "the crank rig's install hook is not the Stop admission's thaw"
-    )
+    assert any(
+        isinstance(node, ast.Assign)
+        and [ast.unparse(target) for target in node.targets] == ["live.crank.on_install"]
+        and ast.unparse(node.value) == "live.stops.thaw_if_no_stop"
+        for node in ast.walk(ast.parse(src))
+    ), "the crank rig's install hook is not the Stop admission's thaw"
 
 
 # ---- behaviour: each enumerated install through its real handler and the real Engine ----

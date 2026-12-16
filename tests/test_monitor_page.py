@@ -53,8 +53,7 @@ def test_monitor_page_asks_for_no_frame_while_idle() -> None:
     """web/monitor/main.js: the one animation-frame request is wake()'s, and wake() is reached only from a change (changed(), the held
     frame's slow timer, the boot). Off, or on with no frame, the page runs no loop: it was 60 callbacks a second idle (issue #474)."""
     src = (ROOT / "web/monitor/main.js").read_text()
-    assert (
-        src.count("requestAnimationFrame(tick)") == 1
-        and "const wake = () => { raf ||= requestAnimationFrame(tick); };" in src
-    )
+    assert src.count(
+        "requestAnimationFrame(tick)"
+    ) == 1 and "const wake = () => { raf ||= requestAnimationFrame(tick); };" in " ".join(src.split())
     assert "requestAnimationFrame(" not in src.replace("requestAnimationFrame(tick)", "")

@@ -95,7 +95,7 @@ class Sandbox:
                 tmp / "tmp" / "sp2-run-"
             ),  # (its own run worktrees: a parallel sandbox's sweep never reaches them, #602)
             HOME=str(self.home),
-            PATH=f"{self.bin}:{os.environ['PATH']}",
+            PATH=f"{self.bin}:{tmp / 'empty bin'}:{os.environ['PATH']}",
             FAKE_VENV=str(tmp / "venv"),
             FAKE_PY=sys.executable,
             FAKE_NODE=str(tmp / "node"),

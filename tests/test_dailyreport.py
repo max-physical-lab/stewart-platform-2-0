@@ -279,6 +279,7 @@ def test_the_cards_come_from_the_felix_task_and_none_found_fails_the_report(tmp_
     assert got is not None and got[0][0] == "real.json"
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
     assert dr.fetch_cards() is None
+    monkeypatch.setattr(dr, "issues", lambda now: {"opened": 0, "closed": 0, "open": 0})
     empty = tmp_path / "empty"
     assert dr.main(["--cards-here", "--state", str(empty)]) == 1
     assert dr.main(["--save", "--state", str(empty)]) == 1 and not (empty / "dailyreport").exists()

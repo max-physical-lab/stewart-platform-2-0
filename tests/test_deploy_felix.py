@@ -49,7 +49,7 @@ def test_the_prepare_judges_with_the_repair_and_the_switch_without(tmp_path):
 
 def test_the_switch_calls_no_sync_build_or_repair(tmp_path):
     """The user's rule (2026-12-12): a deploy only switches. Everything slow is the prepare's (#13); the switch's uv calls may not sync."""
-    r, _, _ = felix_deploy(tmp_path, svc="real", answers=True)
+    r, deploys, sha12 = felix_deploy(tmp_path, svc="real", answers=True)
     assert r.returncode == 0, r.stdout + r.stderr
     mine = switch_calls(tmp_path)
     assert mine and not [c for c in mine if c.startswith(("npm", "uv sync")) or "--repair" in c or "worktree" in c], (
@@ -62,9 +62,11 @@ def test_the_switch_calls_no_sync_build_or_repair(tmp_path):
     assert (
         "host.server --check --machine emu" in before
     )  # the prepare warmed the release's caches (deploy.warm_cmd): the switch's check is the warm one
-    assert (
-        git_out(tmp_path / "repo", "worktree", "list").count("sp2-") == 1
-    )  # (the prepare's worktree: the switch added none)
+    listed = git_out(tmp_path / "repo", "worktree", "list", "--porcelain")
+    paths = {
+        os.path.realpath(line.removeprefix("worktree ")) for line in listed.splitlines() if line.startswith("worktree ")
+    }
+    assert paths == {str((tmp_path / "repo").resolve()), str((deploys / f"sp2-{sha12}").resolve())}
 
 
 def test_a_switch_that_was_not_prepared_is_refused_at_once_and_names_the_prepare(tmp_path):

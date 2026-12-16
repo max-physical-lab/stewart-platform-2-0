@@ -215,6 +215,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install zsh for launcher tests
+        run: sudo apt-get update && sudo apt-get install -y zsh
+
       - name: Install the node packages
         run: npm ci
 

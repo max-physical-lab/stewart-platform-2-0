@@ -186,5 +186,9 @@ def test_a_listing_says_usage_and_the_scores_fields_come_with_full(capsys):
 def test_run_and_compile_help_give_a_command_line_way_to_a_routine_on_any_hub(capsys):
     """A cold agent read that routines are compiled on a web page, recorded hand-made moves instead and was scored 0."""
     run = _help(capsys, "run", "--help")
-    assert "`routines compile`, then `routines save NAME --compiled ID`" in run and "not the routine's" in run
+    assert (
+        "`routines compile`, then `routines save NAME --compiled ID`" in run
+        and "--record ID" in run
+        and "Give that recording name to `runs get`" in run
+    )
     assert "runs no simulation" not in _help(capsys, "routines", "compile", "--help")

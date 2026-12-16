@@ -250,8 +250,7 @@ def test_readiness_says_what_is_running_with_or_without_another_holder():
 def test_run_help_says_it_takes_the_plate_home_first_and_what_the_reply_says_of_that():
     """#1102: a run ends at its last pose, so `run` takes the plate home itself and says so."""
     [row] = [v for v in verbtable.VERBS if v.cli and v.cli.startswith("run [NAME]")]
-    assert (
-        "(a run ends at its last pose) `host.client run` first takes it there as `move --target home` does"
-        in row.summary
-    )
+    assert "starts from home and ends at its last pose" in row.summary
+    assert "The CLI first runs `move --target home`" in row.summary
+    assert "a Stop cancels the run" in row.summary
     assert "result.moved_home_first" in row.summary

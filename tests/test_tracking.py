@@ -105,7 +105,7 @@ def test_the_worst_tracking_error_says_when_it_was_from_the_window_start():
     )  # (from the stretch's own start)
     assert tracking.score(t, pose, [[0] * 6] * 3, t_cmd=1.25)["track_mm"]["at_s"] == 0.25
     ball = tracking.ball_score([(0.0, 0, 0), (0.05, 3, 4), (0.1, 0, 0)], 0.1, 20.0)
-    assert ball["track_mm"]["at_s"] == 0.05
+    assert ball["ball_mm"]["at_s"] == 0.05
 
 
 def test_each_legs_own_read_age_is_in_the_read_block_and_a_never_read_leg_is_null():
