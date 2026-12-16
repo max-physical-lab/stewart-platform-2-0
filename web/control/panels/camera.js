@@ -48,5 +48,8 @@ export function cameraPanel(desk, app, kind) {
       seen = false; // until the observer says the new picture is on screen
       watch.observe(cur.node);
     },
+    overlay(est) {
+      cur.view.overlay?.(est);
+    },
   };
 }

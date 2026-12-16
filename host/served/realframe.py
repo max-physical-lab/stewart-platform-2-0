@@ -28,6 +28,8 @@ from host.machine.absent import AbsentMachine
 from host.session.basicmodes import at_rest
 from host.session.host import Hold
 from host.session.modectx import level_said, tilt_cap
+from host.session.modes import Balance
+from hw.ball import BALLS, BENCH
 from . import realroutines, realsessionrec, realturn
 from .realmove import Go
 from host.session.streammode import Stream
@@ -59,6 +61,8 @@ def hello(live) -> dict:
     cap, _ = tilt_cap(
         plant
     )  # the certified cone; 0.0 without one yet: no tilt is offered to Balance; moves are unaffected
+    ball_kind = live.opening.ball if getattr(live, "opening", None) is not None else BENCH
+    ball_spec = BALLS.get(ball_kind, BALLS[BENCH])
     return hostframe.hello_of(
         hostframe.HelloView(
             robot=robotjson.robot_of(live.rig),
@@ -78,7 +82,13 @@ def hello(live) -> dict:
             ratio=live.ratio,
             home=plant.home.tolist(),
             safety=safety,
-            balance={"target": list(ControlSpec().target), "tiltMax": cap},
+            balance={
+                "target": list(ControlSpec().target),
+                "tiltMax": cap,
+                "plateTop": float(plant.plate_top),
+                "radius": float(ball_spec.radius_mm),
+                "kind": ball_spec.name,
+            },
             extra={"level": level_said(), **_sim_hello(live, s, plant, cap), **realroutines.hello(live)},
         )
     )
@@ -94,11 +104,12 @@ _MODE_STATES = (
     ("script", ScriptRun),
     ("move", Go),
     ("stream", Stream),
-)  # (stream: its filter's bandwidth, what the follow knob set, #390)
+    ("est", Balance),
+)  # (stream: its filter's bandwidth, what the follow knob set, #390; est: live Balance ball estimate, #1225)
 
 
 def mode_states(h) -> dict:
-    """The running mode's own state under its frame key (script, move, stream); the others None. Under the tick's lock."""
+    """The running mode's own state under its frame key (script, move, stream, est); the others None. Under the tick's lock."""
     return {key: h.mode.state(h.t) if isinstance(h.mode, kind) else None for key, kind in _MODE_STATES}
 
 

@@ -91,10 +91,6 @@ const ALLOW_TEXT = {
   'catch/balldash.js': [
     { fn: 'reset', lhs: 'c.textContent', rhs: "'–'", why: 'the ball dashboard\'s value cells reset to the dash: data cells' },
     { fn: 'reset', lhs: 'val.textContent', rhs: "'–'", why: 'the ball dashboard\'s tilt value reset to the dash: a data cell' },
-    { fn: 'reset', lhs: 'gap.textContent', rhs: "mini.textContent = ''", why: 'the ball dashboard\'s gap cell reset to empty: a data cell' },
-    { fn: 'reset', lhs: 'mini.textContent', rhs: "''", why: 'the ball dashboard\'s mini cell reset to empty: a data cell' },
-    { fn: 'update', lhs: 'put(gap)', rhs: "!ball ? 'no ball on the plate' : ball.air == null ? `${num(ball.gap, 1)} mm above the plate` : ball.air ? `in the air: ${num(ball.gap, 1)} mm up` : 'on the plate'", why: 'the ball dashboard\'s gap readout: a data cell of the ball, not a message' },
-    { fn: 'update', lhs: 'put(mini)', rhs: "ball ? `${num(Math.hypot(...ball.pos), 1)} mm off` : 'no ball'", why: 'the ball dashboard\'s mini readout: a data cell of the ball' },
   ],
   'console/rate.js': [{ fn: 'frame', lhs: 'put(rateMax)', rhs: "rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`", why: 'the rate ceiling readout (max N×) beside the TIME slider: a data cell' }],
   'disturb/card.js': [

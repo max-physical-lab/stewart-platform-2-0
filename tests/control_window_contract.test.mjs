@@ -27,7 +27,7 @@ test('every registry window is bound on the page, in registry order, with gate, 
 });
 
 test('the desk\'s windows are the ones the page puts on the desk: each has its desk window (the registry names no other)', () => {
-  for (const id of ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs', 'fan', 'drives', 'tracking', 'ball', 'camera', 'calibrate', 'recorder', 'now', 'time']) {
+  for (const id of ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs', 'fan', 'drives', 'tracking', 'camera', 'calibrate', 'recorder', 'now', 'time']) {
     assert.ok(WINDOW_IDS.includes(id), `${id} is a registry window`);
   }
   assert.ok(WINDOW_IDS.includes('console'), 'the top bar is a window too (it owns the modes, the lease and the rate)');
@@ -168,16 +168,16 @@ import { PLAN } from '../web/control/plan.js';
 
 test('the desk\'s columns, bottom fill and narrow view are the plan (derived from the registry\'s columns)', () => {
   assert.deepEqual(PLAN.left, ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs', 'fan']);
-  assert.deepEqual(PLAN.right, ['drives', 'tracking', 'ball', 'camera', 'calibrate', 'recorder']);
+  assert.deepEqual(PLAN.right, ['drives', 'tracking', 'camera', 'calibrate', 'recorder']);
   assert.deepEqual(PLAN.bottom, ['now', 'time']);
   assert.equal(PLAN.fill, 'time');
   assert.deepEqual(PLAN.narrow, { right: [], bottom: ['now'], fill: 'now' });
 });
 
 test('the shrink list, the instrument strip, the squeeze and the safety windows are the layouts\' ranks (the desk\'s order)', () => {
-  assert.deepEqual(shrinkIds(false), ['pitcher', 'collision', 'now', 'time', 'tracking', 'drives', 'ball', 'camera', 'calibrate', 'recorder']);
+  assert.deepEqual(shrinkIds(false), ['pitcher', 'collision', 'now', 'time', 'tracking', 'drives', 'camera', 'calibrate', 'recorder']);
   assert.deepEqual(shrinkIds(true), ['pitcher', 'collision', 'now']);
-  assert.deepEqual(stripIds(), ['drives', 'tracking', 'time', 'ball', 'camera']);
+  assert.deepEqual(stripIds(), ['drives', 'tracking', 'time', 'camera']);
   assert.deepEqual(squeezeIds(), ['disturb']);
   assert.deepEqual(WINDOW_IDS.filter((id) => layoutOf(id)?.safety), ['power']);
   assert.equal(layoutOf('disturb').squeeze, 160);
@@ -209,7 +209,7 @@ test('a change of the gate\'s facts calls every window\'s gate, in the registry 
 const OLD_GROUPS = {
   Control: ['power', 'target', 'pitcher', 'disturb', 'legs', 'fan'],
   Calibration: ['calibrate', 'collision'],
-  Monitor: ['now', 'time', 'drives', 'tracking', 'ball', 'camera', 'recorder'],
+  Monitor: ['now', 'time', 'drives', 'tracking', 'camera', 'recorder'],
 };
 const OLD_DEFAULT = ['power', 'target', 'pitcher', 'disturb', 'legs', 'collision', 'now', 'time'];
 

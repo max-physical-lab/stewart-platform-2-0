@@ -6,6 +6,7 @@ import test, { afterEach } from 'node:test';
 import { install } from './dom.mjs';
 
 install();
+globalThis.MutationObserver ??= class { observe() {} }; // hwc's token() watches the theme
 const drawn = [];
 const proto = document.createElement('canvas').constructor.prototype;
 proto.getContext = function getContext() { return new Proxy({}, { get: (_, k) => (k === 'drawImage' ? (...a) => drawn.push(a) : () => {}), set: () => true }); };
@@ -299,4 +300,30 @@ test('the status of an old failed stream, arriving late, does not touch the new 
   await tick();
   assert.ok(!off(cam), 'the old words did not cover the live picture');
   assert.equal(note(cam), '');
+});
+
+test('overlay draws the live ball sighting on the stacked overlay canvas and clears on null', () => {
+  const ops = [];
+  const orig = proto.getContext;
+  proto.getContext = function getContext() {
+    return new Proxy({}, { get: (_, k) => (...a) => ops.push([k, ...a]), set: () => true });
+  };
+  try {
+    const cam = liveCam({ decode });
+    ops.length = 0;
+    cam.overlay({ ok: true, pos: [12.3, -4.5], px: [640, 480], d_px: 40, cam_size: [1280, 960] });
+    assert.ok(ops.some(([k]) => k === 'clearRect'));
+    const ell = ops.find(([k]) => k === 'ellipse');
+    assert.ok(ell, 'draws detection ellipse');
+    assert.equal(ell[1], 320);
+    assert.equal(ell[2], 240);
+    const txt = ops.find(([k]) => k === 'fillText');
+    assert.ok(txt && txt[1].includes('12.3') && txt[1].includes('-4.5'));
+    ops.length = 0;
+    cam.overlay(null);
+    assert.ok(ops.some(([k]) => k === 'clearRect'));
+    assert.ok(!ops.some(([k]) => k === 'ellipse'));
+  } finally {
+    proto.getContext = orig;
+  }
 });

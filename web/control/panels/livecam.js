@@ -7,6 +7,8 @@
 // running, the device lost, every client slot taken, stopped. It is asked for again every policy.camera.retry ms and never falls
 // back to the model's view, which would pass for the real one. The stream is held only while shown (the proxy gives 2 clients,
 // camd 3) and its connection is let go on every way out.
+import { num } from 'hwc/ui/format.js';
+import { token } from 'hwc/shared/tokens.js';
 import { policy } from '../policy.js';
 import { el } from '../ui.js';
 import { stateWord } from '../notice/index.js';
@@ -74,15 +76,54 @@ async function why(refused) {
   }
 }
 
-// -> {node, show(on)}: the stream is open only while on. decode(jpeg Blob) -> a drawable with close(): the browser's createImageBitmap
+// -> {node, show(on), overlay(est)}: the stream is open only while on. decode(jpeg Blob) -> a drawable with close(): the browser's createImageBitmap
 export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
   const canvas = el('canvas', { class: 'livecam' });
   [canvas.width, canvas.height] = SIZE;
   const ctx = canvas.getContext('2d', { alpha: false });
+  const ov = el('canvas', { class: 'livecam-ov' });
+  [ov.width, ov.height] = SIZE;
+  const ovCtx = ov.getContext('2d');
   const note = el('div', { class: 'livecam-note' }, '');
-  const node = el('div', { class: 'livecam-box off' }, canvas, note); // no picture until a frame has come: never a stale one
+  const node = el('div', { class: 'livecam-box off' }, canvas, ov, note); // no picture until a frame has come: never a stale one
+  const clearOverlay = () => {
+    ovCtx?.clearRect(0, 0, ov.width, ov.height);
+  };
+  const drawOverlay = (est) => {
+    if (!ovCtx)
+      return;
+    clearOverlay();
+    if (!est?.px || !est?.cam_size)
+      return;
+    const sx = ov.width / Math.max(est.cam_size[0], 1);
+    const sy = ov.height / Math.max(est.cam_size[1], 1);
+    const x = est.px[0] * sx;
+    const y = est.px[1] * sy;
+    const rx = est.d_px ? (est.d_px * 0.5) * sx : 18;
+    const ry = est.d_px ? (est.d_px * 0.5) * sy : 18;
+    const amber = token('--amber');
+    ovCtx.save();
+    ovCtx.strokeStyle = amber;
+    ovCtx.lineWidth = 2.5;
+    ovCtx.beginPath();
+    ovCtx.ellipse(x, y, Math.max(rx, 8), Math.max(ry, 8), 0, 0, Math.PI * 2);
+    ovCtx.stroke();
+    ovCtx.beginPath();
+    ovCtx.moveTo(x - 10, y);
+    ovCtx.lineTo(x + 10, y);
+    ovCtx.moveTo(x, y - 10);
+    ovCtx.lineTo(x, y + 10);
+    ovCtx.stroke();
+    if (est.pos) {
+      ovCtx.font = `600 13px ${token('--font-mono')}`;
+      ovCtx.fillStyle = amber;
+      ovCtx.fillText(`(${num(est.pos[0], 1)}, ${num(est.pos[1], 1)}) mm`, Math.max(4, Math.min(x + 12, ov.width - 140)), Math.max(y - 10, 16));
+    }
+    ovCtx.restore();
+  };
   const say = (words) => {
     node.classList.add('off');
+    clearOverlay();
     stateWord(note, words);
   };
   let run = null, retry = null; // the stream being read (its AbortController), the timer of the next ask
@@ -143,6 +184,7 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
   }
   return {
     node,
+    overlay: drawOverlay,
     show(on) {
       if (on === (run !== null))
         return;

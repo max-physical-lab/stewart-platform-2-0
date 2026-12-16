@@ -27,3 +27,12 @@ test('a row without a range is hidden; with one it is shown and its set value is
   r.set(250);
   assert.equal(r.get(), 250);
 });
+
+test('#1224: switching from a sim range back to null (REAL) and calling set() does not throw', () => {
+  const r = row('height', () => {});
+  r.range({ lo: 50, hi: 2000, unit: 'mm', fix: 0, log: true, zero: 50 });
+  r.set(400);
+  r.range(null);
+  assert.equal(r.root.hidden, true);
+  assert.doesNotThrow(() => r.set(400));
+});

@@ -66,6 +66,15 @@ export function makeBall(v, rig, plateTop) {
       v.moved(); // its shadow, and the camera window
       v.render();
     },
+    // Real-machine Balance: draw the ball resting on the tilted plate at plate-frame `xy` [x, y] mm (#1225)
+    setAtPlate(xy, pose, radius, k = 'pingpong') {
+      if (!xy || !pose || !radius) {
+        this.set(null, k, radius || 20);
+        return;
+      }
+      const p = plateToWorld(THREE, center, pose, [xy[0], xy[1], plateTop + radius]);
+      this.set({ pos: [p.x, p.y, p.z], quat: [1, 0, 0, 0] }, k, radius);
+    },
     // est: {pos [x, y] plate frame mm} | null, on the plate at `pose`
     // (redrawn when the ring changes: the same estimate on the same pose is no change)
     estimate(est, pose) {

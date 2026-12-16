@@ -20,16 +20,19 @@ export const fmt = (mm) => {
 // fixed at construction, and a range's decimals come with the host's launch table).
 export function row(label, onInput) {
   let r = null, cur = 0;
-  const scale = () => (r == null
-    ? { to: (x) => x / 1000, from: (p) => p * 1000 }
-    : r.log
-      ? { to: (x) => toLog(x, r.lo, r.hi, r.zero), from: (p) => fromLog(p, r.lo, r.hi, r.zero) }
-      : { to: (x) => (x - r.lo) / (r.hi - r.lo), from: (p) => r.lo + (r.hi - r.lo) * p });
+  const scale = () => {
+    const curR = r;
+    return curR == null
+      ? { to: (x) => x / 1000, from: (p) => p * 1000 }
+      : curR.log
+        ? { to: (x) => toLog(x, curR.lo, curR.hi, curR.zero), from: (p) => fromLog(p, curR.lo, curR.hi, curR.zero) }
+        : { to: (x) => (x - curR.lo) / (curR.hi - curR.lo), from: (p) => curR.lo + (curR.hi - curR.lo) * p };
+  };
   const text = (x) => (r == null ? num(x) : r.unit === 'mm' ? fmt(x) : `${num(x, r.fix ?? 0)} ${r.unit}`);
   const k = kitSlider({ label, min: 0, max: 1000, value: 0, scale, readout: 'output', format: text, overflow: true,
     onInput: (x) => {
       if (!r)
-      return;
+        return;
       cur = round(x, r.fix ?? 0);
       onInput(cur);
     } });
@@ -39,9 +42,11 @@ export function row(label, onInput) {
       r = x ?? null;
       k.root.hidden = !r;
       if (r) {
-      k.span(r.lo, r.hi);
-      k.set(cur);
-    }
+        k.span(r.lo, r.hi);
+        k.set(cur);
+      } else {
+        k.span(0, 1000);
+      }
       return api;
     },
     set(x) {

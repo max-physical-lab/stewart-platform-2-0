@@ -20,7 +20,7 @@ export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catche
     const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();
     feed.push({ ...disturbs.sample(f), t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,
       loadMax: load ? 100 * Math.max(...load) : null, wMax: rpm == null ? null : (100 * rpm) / h.rpmMax,
-      dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est ? Math.hypot(...host.est.pos) : null });
+      dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est?.ok && host.est.pos ? Math.hypot(...host.est.pos) : null });
     const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.setpoint);
     now.update({ status: catcher.status(status(f, { mode, goal, ...balanceInputs(h) })), progress: progress(f), dist: toGoal,
       deg: toDeg, t: host.t });

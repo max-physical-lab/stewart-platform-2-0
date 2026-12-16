@@ -27,8 +27,7 @@ const SOURCE = {
   fan: { owns: ['fan', 'fan.', 'light', 'light.'], library: { group: 'Control', rank: 5 }, layout: { column: 'left', size: 'm' } }, // the G474's two PWM outputs: the fan (PC7) and the lamp (PE3) (web/control/panels/fan.js)
   drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
   tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2 } },
-  ball: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 'm', shrink: 7, strip: 4 } },
-  camera: { owns: [], library: { group: 'Monitor', rank: 5 }, layout: { column: 'right', size: 's', shrink: 8, strip: 5 } },
+  camera: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 's', shrink: 8, strip: 4 } },
   // calibrate: job_stopped is the host's Stop report (an event routed by its type: the window's event member, defineWindow.js)
   calibrate: { owns: ['cal', 'calrun', 'cal-', 'job_stopped'], library: { group: 'Calibration', rank: 0 }, layout: { column: 'right', size: 'm', shrink: 10 } },
   now: { owns: [], library: { group: 'Monitor', rank: 0, default: true }, layout: { column: 'bottom', size: 'm', shrink: 3, narrow: { shrink: 3 } } }, // the Now panel: the page's fallback

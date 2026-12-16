@@ -210,6 +210,15 @@
             },
             "tiltMax": {
               "type": "number"
+            },
+            "plateTop": {
+              "type": "number"
+            },
+            "radius": {
+              "type": "number"
+            },
+            "kind": {
+              "type": "string"
             }
           }
         },
@@ -1002,7 +1011,7 @@
           ]
         },
         "est": {
-          "description": "Balance's ball estimate (control/estimator.py BallKF.state): {ok: false} while there is no estimate, else the plate-frame pos and vel (mm, mm/s) and the rest. No mode sets it in a served frame today (hostframe.no_mode).",
+          "description": "Balance's ball estimate (control/estimator.py BallKF.state + host/session/modes.py Balance.state): {ok: false} while there is no estimate, else the plate-frame pos and vel (mm, mm/s), target, radius and camera pixel sighting.",
           "type": [
             "object",
             "null"
@@ -1046,6 +1055,36 @@
                 "number",
                 "null"
               ]
+            },
+            "target": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "radius": {
+              "type": "number"
+            },
+            "px": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "d_px": {
+              "type": "number"
+            },
+            "cam_size": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "minItems": 2,
+              "maxItems": 2
             }
           }
         },

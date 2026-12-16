@@ -25,6 +25,7 @@ hands the filter's input model and the policy (Regains) the new k = 1/G − 1, s
 from __future__ import annotations
 
 from dataclasses import replace
+import math
 from typing import Callable
 
 import numpy as np
@@ -199,3 +200,29 @@ class Balance:
             return None
         p = R.T @ (self.cam.point(f.px, d, radius, R) - x)
         return float(p[2] - self.cam.plate_top - radius)
+
+    def state(self, t: float) -> dict[str, object]:
+        """Served-frame snapshot of the live ball estimate (host/served/realframe.py -> host.est)."""
+        st = {"ok": False} if self.ending else self.est.state()
+        ok = bool(st["ok"]) and all(math.isfinite(float(v)) for v in (*st["pos"], *st["vel"]))
+        out: dict[str, object] = {"ok": ok}
+        if ok:
+            out["pos"] = [float(st["pos"][0]), float(st["pos"][1])]
+            out["vel"] = [float(st["vel"][0]), float(st["vel"][1])]
+            out["bias"] = [float(st["bias"][0]), float(st["bias"][1])]
+            out["sigma"] = float(st["sigma"]) if math.isfinite(float(st["sigma"])) else 0.0
+            out["seen"] = None if not math.isfinite(st["seen"]) else float(st["seen"])
+        pol = self.policy
+        if isinstance(pol, Goals):
+            goal = pol.goal(t)
+            out["target"] = [float(goal[0]), float(goal[1])]
+        if self.read_mm is not None and math.isfinite(self.read_mm):
+            out["radius"] = float(self.read_mm)
+        if not self.ending and self.seen is not None and self.seen.px is not None and (t - self.seen.t) <= LOST:
+            px0, px1 = float(self.seen.px[0]), float(self.seen.px[1])
+            if math.isfinite(px0) and math.isfinite(px1):
+                out["px"] = [px0, px1]
+                if self.seen.d_px is not None and math.isfinite(float(self.seen.d_px)):
+                    out["d_px"] = float(self.seen.d_px)
+                out["cam_size"] = [int(self.cam.w), int(self.cam.h)]
+        return out

@@ -110,7 +110,7 @@ test('the narrow view has its own floor: target (narrow min s) fits down to s wh
 
 test('a strip tile takes no room in a column: with the instruments in the strip, a window that fits its column keeps its size', () => {
   // six collapsed tiles would be 300 px more under the column if they stacked in it: the power window (m) would then be fitted down
-  const { wins, done } = deskWith(['power', 'drives', 'tracking', 'time', 'ball', 'camera'], true);
+  const { wins, done } = deskWith(['power', 'drives', 'tracking', 'time', 'camera'], true);
   try {
     assert.equal(wins.power.size(), 'm', 'power keeps m');
     assert.equal(wins.camera.size(), 'c', 'a tile is collapsed');

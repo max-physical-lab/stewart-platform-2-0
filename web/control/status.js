@@ -94,12 +94,13 @@ function balanceLine(h, d, f, target, settle) {
   if (!Number.isFinite(settle))
     return { text: 'not judged', tone: 'cool', detail: d, say: 'hello gives no settle threshold (hello.judge): balance is not judged' };
   const ball = f.sim ? f.sim.ball : undefined; // undefined: a real machine (no world to ask)
-  if (!h.est)
+  if (!h.est || h.est.ok === false || !h.est.pos)
     return ball === null
     ? { text: 'no ball', tone: 'cool', detail: d, say: 'Place one (the Pitcher’s Place: the simulated world’s hand)' }
     : { text: 'looking', tone: 'cool', detail: d, say: 'the camera has not found the ball yet' };
-  const r = Math.hypot(h.est.pos[0] - target[0], h.est.pos[1] - target[1]);
-  const v = Math.hypot(...h.est.vel);
+  const goalXY = h.est.target ?? target;
+  const r = Math.hypot(h.est.pos[0] - goalXY[0], h.est.pos[1] - goalXY[1]);
+  const v = h.est.vel ? Math.hypot(...h.est.vel) : NaN;
   return r < settle
     ? { text: 'balanced', tone: 'fine', detail: d, say: `ball ${num(r, 1)} mm from the target, ${num(v)} mm/s` }
     : { text: 'balancing', tone: 'hot', detail: d, say: `ball ${num(r, 1)} mm from the target, ${num(v)} mm/s` };

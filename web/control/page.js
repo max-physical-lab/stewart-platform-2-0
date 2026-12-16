@@ -137,11 +137,11 @@ export function build(app, link, first) {
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
   const script = scriptCard(link.send, gate, targetReason.lane(2, { visible: () => modeOf() === 'script' }));
   const sw = modeSwitch({ modes: has(first, 'mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
-  const poseCtl = poseControl(desk, { sw, pose, script, slot: targetReason });
-  const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
-    body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
+  const poseCtl = poseControl(desk, { sw, pose, script, ballDash: catcher.panel, slot: targetReason });
+  const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
+    body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, router, gate }); // the world's hands: drag, rotate, hit (their gestures are the Disturb tool's)
   const calib = calibratePanel(desk, { send: link.send, gate }); // the Calibration windows and reads (calibrate/panel.js)
   lib = libraryMenu(desk);
@@ -220,7 +220,7 @@ export function build(app, link, first) {
     }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) },
     fan: { status: fan.status, gate: () => {}, refused: (t) => fan.refused(t) },
-    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t), event: (m) => calib.stopped(m) }, recorder: { status: now.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => (id === 'legs' ? legs.refused(t) : now.alert(t)) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
+    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t), event: (m) => calib.stopped(m) }, recorder: { status: now.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => (id === 'legs' ? legs.refused(t) : now.alert(t)) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on Now too
   // a host event the registry routes by its type (job_stopped: the Calibrate card's): the owner's event; no owner: the Now panel
@@ -312,9 +312,10 @@ export function build(app, link, first) {
       hello: (m) => {
         store.setPower(stateValue(m.power));
         store.setHello(m); // a session is a change: the locks follow (the gate's subscriber)
-        if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
+        const nextTop = m.sim?.plateTop ?? m.balance?.plateTop ?? null;
+        if (nextTop !== plateTop) { // a new plant, or real machine's plate surface height for Balance rendering (#1225)
           ball?.dispose();
-          plateTop = m.sim?.plateTop ?? null;
+          plateTop = nextTop;
           ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
         }
         const want = modes.includes(m.mode) ? m.mode : 'idle';
@@ -370,10 +371,20 @@ export function build(app, link, first) {
         ghost.place(d.ghost[0], d.ghost[1]); // in Stream and Move the sliders are the target (adopted when the host's)
     } },
     ball: { frame: (f) => {
-      if (ball && f.sim) {
-      ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
-      ball.estimate(f.host.est, f.base.pose);
-    }
+      const est = f.host.est?.ok && f.host.est.pos ? f.host.est : null;
+      if (ball) {
+        if (f.sim) {
+          ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
+          ball.estimate(est, f.base.pose);
+        } else if (est) {
+          ball.setAtPlate(est.pos, f.base.pose, est.radius ?? h.balance?.radius ?? 20, h.balance?.kind ?? 'pingpong');
+          ball.estimate(est, f.base.pose);
+        } else {
+          ball.set(null);
+          ball.estimate(null, f.base.pose);
+        }
+      }
+      camPanel.overlay(f.host.est?.px ? f.host.est : null);
     } },
     readouts: { frame: (f) => sample(f, f.host, slider(modeOf()) && !f.host.playback ? pose.pose() : f.host.target, modeOf(), h) }, // the feed, then the instruments' numbers (a recording's frame: its own setpoint is the goal)
     instruments: { frame: (f) => {
