@@ -219,17 +219,19 @@ class Shadow:
             why = "off" if off else "settle" if self.anchors.settling(self.t) else None
             self.win.add(s, theta, self.crank_at, self.cal, why)
 
-    def feed(self, records, theta: float | ClockModel) -> None:
-        """Replays `records` (link time, direction, bytes) at host-to-link offset `theta`, then simulates up to the newest record; the
-        windows it completes are in `win`. With a clock, use the offset after the group's last STATUS."""
+    def _ingest(self, records, theta: float | ClockModel) -> float:
         if not self.started and records:
             self.tape.shift, self.started = self.p.t - records[0][0], True
         for e in self.events.iter_events(records):
             if isinstance(theta, ClockModel) and isinstance(e, Status):
                 theta.sample(e.t_rx, e.now, e.off)
             self._take(e)
-        if isinstance(theta, ClockModel):
-            theta = theta.theta
+        return theta.theta if isinstance(theta, ClockModel) else theta
+
+    def feed(self, records, theta: float | ClockModel) -> None:
+        """Replays `records` (link time, direction, bytes) at host-to-link offset `theta`, then simulates up to the newest record; the
+        windows it completes are in `win`. With a clock, use the offset after the group's last STATUS."""
+        theta = self._ingest(records, theta)
         if (
             self.real is not None and not self.met
         ):  # its first reading: on, an anchor pulls it there; else it lets go too
