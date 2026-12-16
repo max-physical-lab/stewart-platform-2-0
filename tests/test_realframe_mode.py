@@ -36,7 +36,9 @@ def test_the_frame_carries_the_running_modes_own_state_and_none_for_the_others()
 
     stream = Stream(StreamFilter(CrankBudget(1e6, 1e9), np.zeros(6), omega=120.0), t0=0.0)
     states = mode_states(SimpleNamespace(mode=stream, t=0.0))
-    assert states["script"] is None and states["move"] is None and states["est"] is None and states["stream"] is not None
+    assert (
+        states["script"] is None and states["move"] is None and states["est"] is None and states["stream"] is not None
+    )
     assert states["stream"]["omega"] == 120.0
     assert mode_states(SimpleNamespace(mode=object(), t=0.0)) == {
         "script": None,
