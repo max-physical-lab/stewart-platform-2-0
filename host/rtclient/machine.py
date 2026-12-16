@@ -369,9 +369,10 @@ class RtMachine:
         return []
 
     def _require_client(self) -> RtClient:
-        if self._client is None or not self._client.connected:
+        client = self.client
+        if client is None or not client.connected:
             raise LinkError("sp2-daemon IPC not connected")
-        return self._client
+        return client
 
     def _handle_telemetry(self, snap: Telemetry) -> None:
         now = self.clock.now()

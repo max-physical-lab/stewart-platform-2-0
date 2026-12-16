@@ -226,7 +226,8 @@ def test_daemon_calibration_is_published_only_after_both_replies(cal_file, monke
         return "ok"
 
     monkeypatch.setattr(RtMachine, "qok", property(lambda self: 0x3F))
-    monkeypatch.setattr(machine, "_require_client", lambda: SimpleNamespace(rpc=rpc))
+    client = SimpleNamespace(connected=True, rpc=rpc)
+    monkeypatch.setattr(RtMachine, "client", property(lambda self: client))
     if failure:
         with pytest.raises(ValueError, match="cal_pending"):
             machine.set_calib(new)
@@ -254,11 +255,13 @@ def test_disconnected_daemon_rolls_back_current_and_refuses_restore(cal_file, mo
         calcurrent.write(s, machine, s.runner.lock, [1400] * 6)
     saved = calibio.load(cal_file)
     assert saved.current_ma == s.calib.current_ma == machine.calib.current_ma == old.current_ma
+    assert saved.rev is not None and old.rev is not None
     assert saved.rev == s.calib.rev and saved.rev > old.rev
     with pytest.raises(ValueError, match="cal_pending"):
         calwrites.restore(live, {"rev": 1, "expect_rev": saved.rev})
     back = calibio.load(cal_file)
     assert back.current_ma == s.calib.current_ma == machine.calib.current_ma == old.current_ma
+    assert back.rev is not None
     assert back.rev == s.calib.rev and back.rev > saved.rev
     with pytest.raises(ValueError, match="cal_pending"):
         machine.power("enable")
