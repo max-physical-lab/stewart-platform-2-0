@@ -1,6 +1,6 @@
 # 日常流程：指令與工具
 
-> 由 CLAUDE.md 的〈日常流程〉展開。每個指令在 CLAUDE.md 只有一行；這裡是完整說明（時間、旗標、輸入輸出、過期規則）。運算資源（`jobdesk` 佇列、`tools/run.sh`、felix、RTF 量測）見 [`compute.md`](compute.md)。重的指令一律 `sh tools/run.sh …` 送 felix；oscar 只跑輕檢查。
+> 由 CLAUDE.md 的〈日常流程〉展開。每個指令在 CLAUDE.md 只有一行；這裡是完整說明（時間、旗標、輸入輸出、過期規則）。重工作從 oscar 背景交給 `jobdesk`。用 `jobdesk tasks` 查已宣告的任務，用 `jobdesk board` 查放置與等待原因。送件與計時細節見 [`compute.md`](compute.md)。
 
 ## 生成物
 
@@ -39,7 +39,7 @@
 - `uv run python -m evals.validate` — 背景跑（~30 s）：球平衡 plant（MuJoCo + 擬合伺服 + 球）對剛體模型（`mech/rigid.py`）與解析解的驗證 → `<state>/balance/`（數據與圖）。
 - `uv run python -m evals.sensing` — ~5 s：相機（壓克力折射、遮擋、延遲）+ Kalman 濾波器開迴路對真值 → `<state>/balance/`（sensing.json、png）。
 - `uv run python -m evals.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → `<state>/balance/`（scenarios.json、balance-scenarios.png）。
-- `uv run python -m evals.montecarlo -n 200` — 背景跑（`sh tools/run.sh`）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → `<state>/balance/`（montecarlo.json、balance-montecarlo.png）。
+- `jobdesk run --why "蒙地卡羅驗證" -- uv run python -m evals.montecarlo -n 200` — 背景送件：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → `<state>/balance/`（montecarlo.json、balance-montecarlo.png）。
 - `uv run python -m evals.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `<state>/balance/`（impact.json）。
 - **錄製（任一機器，經 hub）**：control 頁的 Recorder 視窗（Components → Monitor），或 `uv run python -m host.client --hub sim rec start [--name N]` … `rec end`（任何模式下的整段 session，≤ 120 s；實機驅動器 on 時沒有明確錄製就自動錄，每 120 s 一段，`rec start` 會接手），`runs list`／`runs delete NAME`；一包 = tape＋回放文件＋manifest（architecture〈Session 錄製與錄製目錄〉）。
 - **找紀錄**（在 felix；另一份拷貝加 `--root DIR`）：`SP2_STATE_DIR=~/sp2-state uv run python -m bench.catalog [--commit X] [--fw N] [--machine real|emu] [--who S] [--text 球或目的] [--since YYYY-MM-DD] [--json]`：每條 tape 與線路紀錄一列，目的與球取自 `windows.jsonl` 與 agentbench 索引，沒記的就是沒有。

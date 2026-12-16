@@ -46,8 +46,7 @@
 
 ## 運算資源
 
-- **重運算預設在 felix**（使用者 2026-10-29；felix 滿了可在 oscar 跑，2026-11-30）：pytest、Monte Carlo、build／assets／space、韌體建置一律交給 jobdesk，只說要做什麼：`jobdesk test <檔…>`、`jobdesk lint`、`.jobdesk.toml` 宣告的任務（`jobdesk tasks` 列出），沒宣告的才 `jobdesk run -- <指令>`；放哪台、多少資源由 jobdesk 決定，不加 `--on`／`--needs`、不寫 `run.sh`／`lane.sh` 前綴（guard 會擋）。經 jobdesk 送的、會把產物寫進 checkout 的指令（`.jobdesk.toml` 的 `here` 規則）一律在送件那台跑（使用者 2026-12-13）。雲端＝jobdesk 的雲端節點（AWS eu-north-1，`jobdesk node add`，依使用者指定的每日預算，未指定＝0）；舊的 AWS Batch 路徑已於 #1011 退役（東京殘留 stack 見 #1010）；見 [`docs/compute.md`](docs/compute.md)。
-- **佇列是 `jobdesk`**（兩台各一，`lane.sh`／`run.sh` 進同一個）：直接交工作用 `jobdesk run --why "…" -- <指令>`（背景、切細），看狀態 `jobdesk board`。放置、計時（`tools/rtf.sh`）：[`docs/compute.md`](docs/compute.md)。
+- **重工作由 jobdesk 放置**：從 oscar 背景送件。`jobdesk tasks` 列出任務，例如 `jobdesk test <檔…>`、`jobdesk lint`。未宣告的任務用 `jobdesk run --why "目的" -- <指令>`。用 `jobdesk board` 查可用主機和等待原因。產物寫回、計時與相容工具詳見 [`docs/compute.md`](docs/compute.md)。
 
 ## 已踩過的坑
 

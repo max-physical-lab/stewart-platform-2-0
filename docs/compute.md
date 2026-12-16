@@ -5,7 +5,7 @@
 ## 分工
 
 - **兩台 Mac 各有一個佇列：`jobdesk`**（獨立 repo `max-physical-lab/jobdesk`，`~/project/max-physical-lab/jobdesk`；2026-12-12 取代本 repo 的槽位 lane、記憶體看門狗、`where.sh`、`labctl.py`）。放行看 CPU 與記憶體，記憶體不足時暫停最新工作的整棵行程樹、有空間再繼續，每件工作記下實際耗時與佔用。看兩台：`jobdesk board`（在跑什麼、為何跑、等什麼）。
-- **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出、balance 蒙地卡羅）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定；**例外：把產物寫進 checkout 的指令**，即 `npm run build`／`assets`／`space`／`delivery` 等、其背後的模組與 `--force-regen`，清單在 `.jobdesk.toml` 的 `here = true` 規則，一律在送件那台跑，產物不會從別台搬回來；切細、有先後用 `--after`）；`sh tools/run.sh <n> <指令>` 仍可用（見〈放置〉），進的是同一個佇列。
+- **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出、balance 蒙地卡羅）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定，主機目前是否收件看 `jobdesk board`；**例外：把產物寫進 checkout 的指令**，即 `npm run build`／`assets`／`space`／`delivery` 等、其背後的模組與 `--force-regen`，清單在 `.jobdesk.toml` 的 `here = true` 規則，一律在送件那台跑，產物不會從別台搬回來；切細、有先後用 `--after`）；`sh tools/run.sh <n> <指令>` 仍可用（見〈放置〉），進的是同一個佇列。
 - RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器）；`timing` 測試不在預設層（pyproject addopts 排除，#507），只在計時 lane 跑：`jobdesk submit --alone -- sh tools/rtf.sh uv run pytest -m timing <檔>`（jobdesk 整台占一個租用節點，沒有節點才用 oscar）；伺服器指令永遠本機。
 
 ## `tools/lane.sh`
@@ -25,7 +25,7 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決 `room <fit> <缺 GB> <n>
 
 ## 放置：`tools/run.sh`
 
-`sh tools/run.sh [--dry] [-m GB] [-i 路徑]… [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸入／輸出清單）**不自己選機器**：放哪台只有一個擁有者，`jobdesk place`（主機表 `jobdesk node list`、各機實測的 CPU／記憶體、標籤；felix 優先、筆電最後，使用者 2026-12-02）。它印出表內一台機器名或 `here`；run.sh 照辦：`here` → 本機 `lane.sh`（不多印一行）；其他 → `felix-run.sh`（已推的 commit 在 `/tmp/sp2-run-*` worktree，排在該機自己的 `jobdesk`；機器不必是 felix／oscar，`jobdesk node add` 加進表的 Linux 節點也行，產物由 felix-run 送過去）。沒有 jobdesk 就在本機跑。`SP2_PLACE=local|felix|oscar|<節點名>` 強制一台（jobdesk 送工作時用它；強制到對面失敗時不退回本機：退 69）；`SP2_PLACE_MARGIN_GB` 與 `lane.sh --room` 的比分已移除。
+`sh tools/run.sh [--dry] [-m GB] [-i 路徑]… [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸入／輸出清單）**不自己選機器**：放哪台只有一個擁有者，`jobdesk place`（主機表 `jobdesk node list`、各機實測的 CPU／記憶體、標籤）。它印出表內一台機器名或 `here`；run.sh 照辦：`here` → 本機 `lane.sh`（不多印一行）；其他 → `felix-run.sh`（已推的 commit 在 `/tmp/sp2-run-*` worktree，排在該機自己的 `jobdesk`；機器不必是 felix／oscar，`jobdesk node add` 加進表的 Linux 節點也行，產物由 felix-run 送過去）。沒有 jobdesk 就在本機跑。`SP2_PLACE=local|felix|oscar|<節點名>` 強制一台（jobdesk 送工作時用它；強制到對面失敗時不退回本機：退 69）；`SP2_PLACE_MARGIN_GB` 與 `lane.sh --room` 的比分已移除。
 
 run.sh 只留 stewart 才知道、jobdesk 不知道的三件事（素材、釘住、送不送得出去）：
 
@@ -71,10 +71,6 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 ## 雲端
 
 租用運算只走 jobdesk 的雲端節點（AWS eu-north-1，`jobdesk node list`；花費規則在 jobdesk）。舊的 AWS Batch 路徑（`tools/cloud*.py`、`deploy/cloud/`）已於 #1011 退役，東京殘留 stack 見 #1010。
-
-## 重運算只在 felix（使用者 2026-10-29）
-
-oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起先看 felix，felix 滿了才用 oscar（見〈放置〉；使用者 2026-11-30、2026-12-02）；計時與 serving 指令從 oscar 一律送 felix（`SP2_PLACE=local` 仍可強制在 oscar 跑）；oscar 的 lane 不另設槽數上限（使用者 2026-12-07：兩台榨乾，只守記憶體），與 felix 一樣由 RAM 與記憶體閘決定；`tools/lane.sh` 在 oscar 上以 nice 19（felix 10）。dirty tree 由 `tools/run.sh` 以快照 commit（追蹤＋未追蹤、不含 gitignored，`refs/sp2/snap/<pid>`，跑完刪）送過去，所以不必先 commit。計時／serving 類與可能跑 `timing` 測試的 pytest 留在本機（`tools/lane-pin.sh`，見上〈不搬〉）；要量精確 RTF 用 `sh tools/rtf.sh`。即時 sim hub 常駐 felix，優先權高於批次（Interactive vs nice 10）。
 
 ## 分片：`evals.montecarlo --shard i/k`（`space/shard.py`）
 
