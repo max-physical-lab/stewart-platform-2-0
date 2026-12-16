@@ -50,7 +50,7 @@ export const GOLDEN = [
     pin: "cmd.run(link.send, 'stream', null, { target: p, ...follow.arg() }, (r) => refusals.refused(r))" },
   { id: 'ranges', control: 'Target band walls', trigger: 'a slider move in Stream or Move asks the walls', messages: [{ type: 'ranges', pose: POSE, box: [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0]] }], viaVerbMsg: true, site: "sync.js > return cmd.run(send, 'ranges', null, { pose, box }, onRefused)", driven: 'main',
     pin: "askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has(h, 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) })" },
-  { id: 'ranges.paused', control: 'Target band walls (paused)', trigger: 'a slider move asks the walls while paused: nothing is sent; the ask waits for Resume', messages: [], viaVerbMsg: true, site: "sync.js > if (isPaused) { wanted.mark(); return false; }", driven: 'main',
+  { id: 'ranges.paused', control: 'Target band walls (paused)', trigger: 'a slider move asks the walls while paused: nothing is sent; the ask waits for Resume', messages: [], viaVerbMsg: true, site: "sync.js > wanted.mark();", driven: 'main',
     pin: "askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has(h, 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) })" },
   { id: 'mode', control: 'mode switch (bar.modes)', trigger: 'switch to Stream', messages: [{ type: 'mode', mode: 'stream' }], viaVerbMsg: true, site: "page.js > cmd.run(link.send, 'mode', null, { mode: m }", driven: 'main',
     pin: "cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r))" },
