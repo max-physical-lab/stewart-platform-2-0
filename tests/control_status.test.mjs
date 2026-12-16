@@ -123,10 +123,10 @@ test('balance: a non-finite ball position or velocity shows the dash in its sent
   assert.equal(say({ pos: [3, 4], vel: [NaN, 0] }), 'ball 5.0 mm from the target, – mm/s');
 });
 
-test('a slip the IMU found is told over whatever else the line says, with the command that corrects it', () => {
-  const slip = { status: 'slip', next: 'cal zero --source slip --legs all' };
-  const s = status({ ...frame(), cal: { slip } }, { mode: 'idle' });
+test('confirmed tilt doubt prefixes the status with the next step supplied by the host', () => {
+  const tilt = { status: 'doubt', next: 'host-provided next step' };
+  const s = status({ ...frame(), cal: { tilt } }, { mode: 'idle' });
   assert.equal(s.tone, 'alarm');
-  assert.match(s.say, /^slip: .*cal zero --source slip --legs all.*pick a mode$/);
-  assert.equal(status({ ...frame(), cal: { slip: { status: 'suspect' } } }, { mode: 'idle' }).tone, 'cool');
+  assert.match(s.say, /^zeros doubted: .*host-provided next step.*pick a mode$/);
+  assert.equal(status({ ...frame(), cal: { tilt: { status: 'suspect' } } }, { mode: 'idle' }).tone, 'cool');
 });
