@@ -1,4 +1,4 @@
-// Size: 56 lines, under the 150 target: the TIME row of the console (a sim's). Its state (logMax, kMax, top, held, the slider)
+// the TIME row of the console (a sim's). Its state (logMax, kMax, top, held, the slider)
 // is read only here: configure(simInfo) and frame(k, rtMax) are the console's only ways in, so it moves as one unit.
 // TIME (a sim's): Pause (pause.js), the time scale (timescale.js: log, to hello.sim.kMax, hatched past what this computer runs).
 // The range is the kit's slider (readout none: rateOut shows the text, the hatch and the capped class are this file's); the value takes

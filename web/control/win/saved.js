@@ -1,4 +1,4 @@
-// Size: 18 lines, under the 150 target: the user's saved layout (which windows they moved or sized, and where, in this browser).
+// the user's saved layout (which windows they moved or sized, and where, in this browser).
 // It holds no state: desk.js keeps the value and passes the windows in; savePlan returns the new value and persists it.
 import { store } from 'hwc/ui/dom.js';
 import { valid } from './layout.js';

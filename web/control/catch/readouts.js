@@ -1,4 +1,4 @@
-// Size: 16 lines, under the 150 target: the Pitcher's preview read-outs as words (release speed, flight time, impact, where, the badge),
+// the Pitcher's preview read-outs as words (release speed, flight time, impact, where, the badge),
 // pure: the card puts each word in its node and sets the badge's tone. The host's answer is host/world/pitch.py describe.
 import { num } from 'hwc/ui/format.js';
 

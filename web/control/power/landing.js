@@ -1,4 +1,4 @@
-// Size: under the 150 target: the landing confirmation of the Power card. Enable is held while a leg may be a whole turn
+// the landing confirmation of the Power card. Enable is held while a leg may be a whole turn
 // (22.5° of crank) off: the host has no record of where the cranks last were, or one moved a whole turn while off (host/safety/lastpose.py;
 // frame.power_can.enable `turn_doubt`). The row shows from that code alone, with the host's words for it (frame host.power.held: which legs,
 // how far). The ways out: "Confirm landing" sends calrun.zero.apply source landing (the operator has compared each named leg on the machine with

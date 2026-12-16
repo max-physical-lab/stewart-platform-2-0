@@ -1,4 +1,4 @@
-// Size: 18 lines, under the 150 target: the Pitcher's launch rows, pure: the first value a mode takes when it is chosen, and which
+// the Pitcher's launch rows, pure: the first value a mode takes when it is chosen, and which
 // launch slider shows for the shot (the card's draw() writes them). A terminal value is the host's own, so no slider takes it.
 
 // the value a mode starts at for a shot of this height (mm): the card sets it when the mode is picked

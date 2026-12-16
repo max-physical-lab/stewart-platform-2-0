@@ -1,4 +1,4 @@
-// Size: 163 lines, over the 150 target (kept whole): attachGesture is one press state (press, lit, frame) that claim, move and release read together.
+// attachGesture is one press state (press, lit, frame) that claim, move and release read together.
 // The hands on the machine (the Disturb tool; the view's state, view.js): a press on the plate (or, for Drag and Hit, the ball) is one
 // gesture, its kind by the dock's action. Drag: a force along the hand, its magnitude the drag's length over the plate's radius on the
 // screen, streamed while the button is down. Rotate: a torque about the plate's centre, its magnitude the hand's sweep around it,

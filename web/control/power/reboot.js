@@ -1,4 +1,4 @@
-// Size: 35 lines, under the 150 target: the Reboot row of the Power card (a machine whose host lists legs it can reboot now).
+// the Reboot row of the Power card (a machine whose host lists legs it can reboot now).
 // Its state (legKey, legBtns: the buttons kept while the legs stay the same, so the one pressed is the one that shows busy) is read only
 // here. It takes the card's command sender (act) and its gate's reason (why) as parameters; it shares nothing else with power.js.
 import { busyAnnounce, button, lockNode } from '../ui.js';

@@ -1,4 +1,4 @@
-// Size: 10 lines, under the 150 target: which throw the die (🎲) makes, pure. A verified envelope with its drops is rolled by the host
+// which throw the die (🎲) makes, pure. A verified envelope with its drops is rolled by the host
 // (Balance's Monte Carlo draws, host/world/world.py); otherwise, with the host's launch table, the page draws a random shot from the
 // chosen envelope (throwspec.js randomShot). The card does what the plan says.
 
