@@ -5,6 +5,10 @@ if [ "$svc" = camd ]; then
   set -- --bind "$ip" --port "$port"
   [ -z "${SP2_CAM_EXPOSURE_MS:-}" ] || set -- "$@" --exposure-ms "$SP2_CAM_EXPOSURE_MS"
   [ -z "${SP2_CAM_GAIN:-}" ] || set -- "$@" --gain "$SP2_CAM_GAIN"
+  [ -z "${SP2_CAM_BALL_EXPOSURE_MS:-}" ] || set -- "$@" --ball-exposure-ms "$SP2_CAM_BALL_EXPOSURE_MS"
+  [ -z "${SP2_CAM_BALL_GAIN:-}" ] || set -- "$@" --ball-gain "$SP2_CAM_BALL_GAIN"
+  [ -z "${SP2_CAM_BOARD_EXPOSURE_MS:-}" ] || set -- "$@" --board-exposure-ms "$SP2_CAM_BOARD_EXPOSURE_MS"
+  [ -z "${SP2_CAM_BOARD_GAIN:-}" ] || set -- "$@" --board-gain "$SP2_CAM_BOARD_GAIN"
   module=vision.camd
 else
   set -- "$port" "$ip" --machine "$machine"

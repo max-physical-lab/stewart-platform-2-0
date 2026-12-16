@@ -180,3 +180,35 @@ def test_the_socket_lines_have_one_writer(rel):
 
     src = (Path(__file__).resolve().parent.parent / rel).read_text()
     assert "from .lines import send" in src and "sendall" not in src
+
+
+def test_client_disconnect_does_not_raise_broken_pipe(sock):
+    """#1223: when a subscriber closes the socket mid-pump, the server exits quietly instead of raising BrokenPipeError."""
+    d, path = sock
+    errs = []
+    prev_hook = threading.excepthook
+    threading.excepthook = lambda args: errs.append(args.exc_value)
+    try:
+        cli = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        assert holds_within(lambda: cli.connect_ex(path) == 0)
+        cli.sendall(
+            json.dumps(
+                {
+                    "op": "subscribe",
+                    "head": "ball",
+                    "spec": {},
+                    "f": 650.0,
+                    "center": [640, 480],
+                    "stamp_lag": 0.0,
+                    "queue": 16,
+                }
+            ).encode()
+            + b"\n"
+        )
+        # Close peer right after subscribe so the pump hits BrokenPipeError on write.
+        cli.close()
+        assert holds_within(lambda: d.profile == "board")
+        time.sleep(0.05)
+        assert errs == []
+    finally:
+        threading.excepthook = prev_hook

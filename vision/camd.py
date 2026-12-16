@@ -504,6 +504,21 @@ class Camd:
         return cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()
 
 
+def profile_uvc(
+    args: argparse.Namespace,
+) -> tuple[dict[str, float | None], dict[str, float | None]]:
+    """Per-profile (exposure_ms, gain) maps for board and ball, falling back to --exposure-ms / --gain."""
+    exposures = {
+        "board": args.board_exposure_ms if args.board_exposure_ms is not None else args.exposure_ms,
+        "ball": args.ball_exposure_ms if args.ball_exposure_ms is not None else args.exposure_ms,
+    }
+    gains = {
+        "board": args.board_gain if args.board_gain is not None else args.gain,
+        "ball": args.ball_gain if args.ball_gain is not None else args.gain,
+    }
+    return exposures, gains
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="The board camera's daemon (vision/camd.py).")
     ap.add_argument("--bind", default=BIND)
@@ -515,6 +530,30 @@ def main() -> None:
         help="manual exposure (still frames tolerate auto); macOS: uvc-util (vision/uvc.py)",
     )
     ap.add_argument("--gain", type=float, default=None, help="manual gain in the camera's units (macOS, uvc-util only)")
+    ap.add_argument(
+        "--ball-exposure-ms",
+        type=float,
+        default=None,
+        help="manual exposure for the ball profile (overrides --exposure-ms)",
+    )
+    ap.add_argument(
+        "--ball-gain",
+        type=float,
+        default=None,
+        help="manual gain for the ball profile (overrides --gain)",
+    )
+    ap.add_argument(
+        "--board-exposure-ms",
+        type=float,
+        default=None,
+        help="manual exposure for the board profile (overrides --exposure-ms)",
+    )
+    ap.add_argument(
+        "--board-gain",
+        type=float,
+        default=None,
+        help="manual gain for the board profile (overrides --gain)",
+    )
     ap.add_argument("--square", type=float, default=SQUARE, help="the print's measured square, mm")
     ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
     ap.add_argument("--cam-fps", type=float, default=PROFILES["board"]["fps"], help="the board profile's camera rate")
@@ -532,10 +571,14 @@ def main() -> None:
     configure()  # the log lines are JSON on stderr (launchd's .err.log, camd.command's camd.err.log): a fatal line says why it died
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
+    exposures, gains = profile_uvc(a)
     camd = wait_for_camera(
         lambda: Camd(
             lambda p: uvc.open_source(
-                functools.partial(open_camera_quiet, capture=a.capture), a.exposure_ms, a.gain, rates[p]
+                functools.partial(open_camera_quiet, capture=a.capture),
+                exposures[p],
+                gains[p],
+                rates[p],
             ),
             plate_target(a.square),
             a.max_fps,

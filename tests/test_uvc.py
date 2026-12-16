@@ -98,3 +98,29 @@ def test_open_source_elsewhere_passes_exposure_to_the_opener_and_refuses_gain(mo
     assert seen == [(4.0, 30.0)]
     with pytest.raises(uvc.UvcError, match="gain"):
         uvc.open_source(opener, None, 10.0, 30.0)
+
+
+def test_camd_profile_uvc_overrides_and_fallbacks() -> None:
+    import argparse
+
+    from vision.camd import profile_uvc
+
+    base = argparse.Namespace(
+        exposure_ms=4.0,
+        gain=140.0,
+        ball_exposure_ms=None,
+        ball_gain=None,
+        board_exposure_ms=None,
+        board_gain=None,
+    )
+    assert profile_uvc(base) == ({"board": 4.0, "ball": 4.0}, {"board": 140.0, "ball": 140.0})
+
+    split = argparse.Namespace(
+        exposure_ms=4.0,
+        gain=140.0,
+        ball_exposure_ms=2.5,
+        ball_gain=130.0,
+        board_exposure_ms=8.0,
+        board_gain=150.0,
+    )
+    assert profile_uvc(split) == ({"board": 8.0, "ball": 2.5}, {"board": 150.0, "ball": 130.0})

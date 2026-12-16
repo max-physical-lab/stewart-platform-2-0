@@ -83,7 +83,10 @@ class UdsServer:
                 send(conn, {"op": "ok", "info": self.camd.src.info, "clock": "monotonic"})
                 self._pump(conn, sensor, tap)
             except (OSError, ValueError, KeyError, TypeError) as e:
-                send(conn, {"op": "error", "why": repr(e)})
+                try:
+                    send(conn, {"op": "error", "why": repr(e)})
+                except OSError:
+                    pass  # client already closed the socket (#1223)
             finally:
                 if sensor is not None:
                     sensor.stop()
