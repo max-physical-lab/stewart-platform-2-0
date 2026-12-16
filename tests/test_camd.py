@@ -85,6 +85,27 @@ def test_five_empty_reads_end_the_stream_as_dead():
     assert holds_within(lambda: d.health()["camera"] == "dead", 1.0) and d.exit == camd.EXIT_DEAD
 
 
+def test_a_color_frame_is_normalized_once_before_detection(monkeypatch):
+    bgr = np.full((24, 32, 3), [20, 40, 100], dtype=np.uint8)
+    gray = camd.gray
+    expected = gray(bgr)
+    calls = []
+
+    def observed(img):
+        calls.append(img.ndim)
+        return gray(img)
+
+    monkeypatch.setattr(camd, "gray", observed)
+    d = camd.Camd(lambda p: FakeSrc([Grab(bgr, time.monotonic(), None, 1)]), Target())
+    try:
+        assert holds_within(lambda: d.health()["detections"] == 1, 2.0), d.health()
+        assert d.health()["errors"] == 0
+        assert np.array_equal(d.frame, expected)
+        assert calls == [3]
+    finally:
+        d.src.close()
+
+
 def test_board_head_survives_a_detector_exception(monkeypatch):
     seen, real = [], camd.detect
 

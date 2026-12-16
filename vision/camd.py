@@ -234,7 +234,7 @@ class Camd:
             last, due = now, now + (self.period if busy else 1.0)
             self.next_due = due
             try:
-                img = gray(g.image)
+                img = g.image  # the grab loop normalizes all tap frames
                 (ids, px), (sids, spx) = self.targets(img, now)
                 with self.cv:
                     self.seq += 1
