@@ -103,11 +103,11 @@ def stickers(doc: dict, rig: dict):
     s = doc.get("stickers")
     if not isinstance(s, dict):
         raise ValueError(
-            "stickers not yet fitted: run the board fit with the board on (python -m host.cal.stickerfit <recording>)"
+            "stickers not yet fitted: run the board fit with the board on (uv run python -m host.cal.stickerfit <recording>)"
         )
     if s.get("target") != json.loads(json.dumps(target_json(STICKERS))):  # (as the store holds it: a JSON round trip)
         raise ValueError(
-            "stickers.map: fitted for other stickers than vision/stickers.py STICKERS (refit: python -m host.cal.stickerfit)"
+            "stickers.map: fitted for other stickers than vision/stickers.py STICKERS (refit: uv run python -m host.cal.stickerfit <recording>)"
         )
     vb, p = sticker_board(doc, rig)
     p["map"] = np.array(s["map"], float)

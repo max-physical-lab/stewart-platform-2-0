@@ -267,7 +267,19 @@ _ROWS: tuple[Verb, ...] = (
         ),
         widget="script.run",
         cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME] [--cmd-sha1 H] [--replay-of H]",
-        summary=f"run a script: the platform runs a saved routine as it was compiled (`run NAME`; a different amplitude is a different routine: `routines compile`, then `routines save NAME --compiled ID`; a routine starts from home: when the plate is elsewhere (a run ends at its last pose) `host.client run` first takes it there as `move --target home` does (`result.moved_home_first`: that move's outcome, T and pose; a move refused or short, or a Stop on the way, ends it with no run; the page's Run asks for Move home), and it must be compiled for this machine, else refused; nothing is planned at the press; always recorded, under `--record ID` or a stamped name (`runs get` takes that name, not the routine's); never slowed; its counts is no above {BALANCE_OVERRUN_PCT:g} % of the host's ticks late (emulator {EMU_LATE_PCT:g} %): a loaded computer, run it again), or on the crank-level rig arrive, roundtrip, or a sampled traj (a stopped machine is enabled first; refused while a run is under way)",
+        summary=(
+            "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, "
+            "use `routines compile`, then `routines save NAME --compiled ID`. The routine must be compiled for this machine. "
+            "The host does no planning at launch. A routine starts from home and ends at its last pose. "
+            "If the plate is away from home, the page asks for Move home. The CLI first runs `move --target home` "
+            "and reports its outcome, T and pose in `result.moved_home_first`. A refusal, a short move or a Stop cancels the run. "
+            "Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. "
+            f"Tracking numbers are valid only if no more than {BALANCE_OVERRUN_PCT:g} % of host ticks are late or skipped "
+            f"(emulator {EMU_LATE_PCT:g} %). The run's checks and `ok` are judged independently. "
+            "If the computer was overloaded, repeat the run under another name for usable tracking numbers. "
+            "On the crank-level rig, run arrive, roundtrip, or a sampled traj. A stopped machine is enabled first. "
+            "A new run is refused while one is under way."
+        ),
     ),
     Verb(
         "script",

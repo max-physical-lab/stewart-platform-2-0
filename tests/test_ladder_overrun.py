@@ -41,11 +41,12 @@ def test_the_verb_tables_words_name_the_same_ceiling():
     )
 
 
-def test_run_help_says_beforehand_when_a_recording_will_not_count():
+def test_run_help_names_the_tracking_limits():
     run = next(v for v in verbs.rows() if (v.type, v.action) == ("script", None))
     assert (
-        f"counts is no above {ladder.OVERRUN_MAX * 100:g} %" in run.summary
+        f"{ladder.OVERRUN_MAX * 100:g} % of host ticks are late or skipped" in run.summary
         and f"(emulator {ladder.EMU_LATE_MAX * 100:g} %)" in run.summary
+        and "checks and `ok` are judged independently" in run.summary
     )
 
 
