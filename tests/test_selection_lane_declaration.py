@@ -27,16 +27,35 @@ def test_a_selection_of_more_than_three_files_takes_the_selection_declaration():
 
 def test_a_selection_queued_whole_on_one_core_is_handed_back_to_be_split(tmp_path: Path) -> None:
     """#778: 143 files ran one after another in one task for 45 min. The queue splits (`jobdesk test`): the script says how."""
-    uv = tmp_path / "uv"  # source.affected: nine selected files, no C units
-    uv.write_text('#!/bin/sh\ncase "$*" in *--c-units*) exit 1 ;; esac\nprintf "tests/t%s.py\\n" 1 2 3 4 5 6 7 8 9\n')
+    selected = [f"tests/t{i}.py" for i in range(1, 9)] + ["tests/a b's.py"]
+    (tmp_path / "selection").write_text("\n".join(selected) + "\n")
+    uv = tmp_path / "uv"
+    uv.write_text('#!/bin/sh\ncase "$*" in *--c-units*) exit "$C_UNITS" ;; esac\ncat "$SELECTION"\n')
     uv.chmod(0o755)
-    env = os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}", "JOBDESK_TASK": "t", "SP2_WORKERS": "1"}
-    r = subprocess.run(["sh", str(GATE), "HEAD^"], env=env, capture_output=True, text=True, timeout=30)
-    assert r.returncode == 64, r.stderr
-    split = "jobdesk test $(uv run python -m source.affected HEAD^) tests/*.test.mjs"
-    assert f"{split} && jobdesk assets-fresh && jobdesk tested" in r.stderr
-    uv.write_text(
-        uv.read_text().replace("exit 1 ;;", "exit 0 ;;")
-    )  # the change is under firmware/g474: its C units join the chain
-    r = subprocess.run(["sh", str(GATE), "HEAD^"], env=env, capture_output=True, text=True, timeout=30)
-    assert f"{split} && jobdesk fw-test && jobdesk assets-fresh && jobdesk tested" in r.stderr
+    desk = tmp_path / "jobdesk"
+    desk.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+    desk.chmod(0o755)
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/ui.test.mjs").touch()
+    env = os.environ | {
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "JOBDESK_TASK": "t",
+        "SP2_WORKERS": "1",
+        "SELECTION": str(tmp_path / "selection"),
+    }
+    for selection, firmware in (("1", []), ("0", ["fw-test"]), ("2", [])):
+        run = subprocess.run(
+            ["sh", str(GATE), "HEAD^", "path with spaces"],
+            env=env | {"C_UNITS": selection},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert run.returncode == 64, run.stderr
+        retry = [line.strip() for line in run.stderr.splitlines() if line.startswith("  jobdesk test ")]
+        if selection == "2":
+            assert not retry and "G474 test selection failed" in run.stderr
+            continue
+        [command] = retry
+        result = subprocess.check_output(["sh", "-c", command], cwd=tmp_path, env=env, text=True)
+        assert result.splitlines() == ["test", *selected, "tests/ui.test.mjs", *firmware, "assets-fresh", "tested"]
