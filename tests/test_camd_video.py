@@ -23,13 +23,13 @@ def video_camera(out, request):  # noqa: F811 the shared output fixture is injec
 
 
 def test_video_keeps_every_frame_with_its_time(video_camera):
-    d, out = video_camera
+    d, output_dir = video_camera
     assert d.record("v1", "video", 60)["ok"] and d.rec is None  # (rec None: a ball subscription is not refused)
     video = d.video
     assert video and holds_within(lambda: video.frames >= 10, 3.0)
     assert d.health()["video"]["name"] == "v1" and "frames" in d.stop()["msg"]
-    rows = [json.loads(x) for x in (out / "v1" / "rows.jsonl").read_text().splitlines()]
-    cap = cv2.VideoCapture(str(out / "v1" / "video.avi"))
+    rows = [json.loads(x) for x in (output_dir / "v1" / "rows.jsonl").read_text().splitlines()]
+    cap = cv2.VideoCapture(str(output_dir / "v1" / "video.avi"))
     try:
         ok, img = cap.read()
         assert ok and img.shape[:2] == (480, 640) and int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) == len(rows) >= 10
@@ -40,7 +40,7 @@ def test_video_keeps_every_frame_with_its_time(video_camera):
 
 
 def test_a_video_writer_that_did_not_open_records_no_frames(video_camera, monkeypatch, caplog):
-    d, out = video_camera
+    d, output_dir = video_camera
     unopened = cv2.VideoWriter()
     monkeypatch.setattr(cv2, "VideoWriter", Mock(return_value=unopened, fourcc=cv2.VideoWriter.fourcc))
     assert d.record("bad", "video", 60)["ok"]
@@ -48,7 +48,7 @@ def test_a_video_writer_that_did_not_open_records_no_frames(video_camera, monkey
     assert video is not None
     assert holds_within(lambda: not video.running() or video.frames > 0, 3.0)
     assert video.frames == 0 and not video.running()
-    assert (out / "bad" / "rows.jsonl").read_text() == ""
-    assert not (out / "bad" / "video.avi").exists()
+    assert (output_dir / "bad" / "rows.jsonl").read_text() == ""
+    assert not (output_dir / "bad" / "video.avi").exists()
     assert d.health()["subscribers"] == 0
     assert "could not open AVI writer" in caplog.text
