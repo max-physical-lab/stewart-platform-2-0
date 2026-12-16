@@ -45,7 +45,7 @@ def test_a_real_recover_is_always_the_busy_machine():
         assert case.truth["fault"] == "busy" and case.truth["real"]
 
 
-def test_a_real_tour_is_graded_from_the_agents_own_recording_and_only_the_runs_since_prepare_count():
+def test_a_real_tour_is_graded_from_the_agents_own_recording_and_only_the_runs_since_prepare_count(monkeypatch):
     session = {**SESSION, "args": {"k": 0.02, "tol": 0.6}}
     case, _ = real.build("tour", 1, session)
     assert case.truth["tol"] == 0.6 and case.truth["k"] == 0.02
@@ -56,7 +56,7 @@ def test_a_real_tour_is_graded_from_the_agents_own_recording_and_only_the_runs_s
     case.truth["runs_before"] = 1
     moves = [max(tour.MIN_MOVE, tour.move_time(0.0 + d, 0.6, 0.02)) for d in (10.0,) * tour.N_POSES]
     said = hub.agent(case, moves)
-    tour.REPLAYER = real.own_run_replayer(said)
+    monkeypatch.setattr(tour, "REPLAYER", real.own_run_replayer(said))
     got = tour.grade_tour(hub, case, said, lean("tour"))
     assert (
         got.earned["visited"] == 10.0
@@ -79,10 +79,10 @@ def test_the_hubs_own_automatic_recordings_are_not_the_agents_runs():
     ]
 
 
-def test_a_real_tour_that_names_no_run_scores_zero_and_is_not_blamed_on_the_machine():
+def test_a_real_tour_that_names_no_run_scores_zero_and_is_not_blamed_on_the_machine(monkeypatch):
     case, _ = real.build("tour", 1, SESSION)
     hub = TourHub()
-    tour.REPLAYER = real.own_run_replayer({})
+    monkeypatch.setattr(tour, "REPLAYER", real.own_run_replayer({}))
     assert tour.grade_tour(hub, case, {}, {"calls": 0}).total == 0.0
 
 
