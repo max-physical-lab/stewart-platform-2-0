@@ -6,19 +6,13 @@ from types import SimpleNamespace
 import pytest
 
 from host.served import realrecord
-from tests.livestub import host_stub
+from tests.livestub import host_stub, runner_stub
 
 
-class _Runner:
-    """A runner whose rate read fails: the last step of attach, after the tap and the log observer are in place."""
+class _BadRate:
+    """Converting the rate fails after set_recording has installed the sent log."""
 
-    sent_log = None
-
-    def mark(self):
-        return 0
-
-    @property
-    def rate(self):
+    def __float__(self):
         raise RuntimeError("rate unavailable")
 
 
@@ -27,7 +21,7 @@ def test_a_failed_attach_leaves_nothing_tapped(monkeypatch):
     host = host_stub()
     machine = SimpleNamespace(msg=None, link=None)
     log = SimpleNamespace(observer=None)
-    runner = _Runner()
+    runner = runner_stub(rate=_BadRate())
     rec = realrecord.ServedRecording("attach_rollback", "label", {"kind": "session"})
     with pytest.raises(RuntimeError, match="rate unavailable"):
         rec.attach(host, machine, runner, log=log)

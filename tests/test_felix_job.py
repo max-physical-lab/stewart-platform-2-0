@@ -418,3 +418,25 @@ def test_a_send_says_where_its_time_went_in_one_line_of_named_steps(tmp_path):
         lines[0]
     )
     assert all(re.fullmatch(r"\d+\.\d", kv.split("=")[1]) for kv in lines[0].split(":", 2)[2].split()), lines[0]
+
+
+def test_start_waits_for_the_detached_group_before_follow_can_observe_it(tmp_path):
+    """#1247: a cold Perl can take longer than the client's next status or follow."""
+    perl = tmp_path / "perl"
+    perl.write_text(f'#!/bin/sh\nif [ "$1" = -MPOSIX ]; then sleep 0.5; fi\nexec "{shutil.which("perl")}" "$@"\n')
+    perl.chmod(0o755)
+    env = {**os.environ, "HOME": str(tmp_path), "PATH": f"{tmp_path}:{os.environ['PATH']}"}
+    job = ["sh", str(ROOT / "tools" / "felix-job.sh")]
+
+    def call(*args):
+        return subprocess.check_output([*job, *args], env=env, text=True, timeout=15).strip()
+
+    cmd = 'while [ ! -f "$HOME/release" ]; do sleep 0.1; done; echo done'
+    started = call("start", "cold", "/nonexistent", "deadbeef", "deadbee", "1", "", "test", cmd, "", "")
+    try:
+        assert started.startswith("started cold pgid ")
+        assert call("status", "cold").startswith("running ")
+    finally:
+        (tmp_path / "release").touch()
+    assert call("follow", "cold", "0") == "done"
+    assert call("status", "cold").startswith("done 0 ")

@@ -60,10 +60,12 @@ start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
     printf "%s\n" '}'
   } >"$d/meta.tmp" && mv "$d/meta.tmp" "$d/meta.json" || exit 1
   : >"$d/log"
-  wrap='exec </dev/null >>"$1/log" 2>&1; sh -c "$2"; r=$?; echo $r >"$1/rc.tmp" && mv "$1/rc.tmp" "$1/rc"'
-  perl -MPOSIX -e 'POSIX::setsid() or die "setsid: $!\n"; $SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV' sh -c "$wrap" felix-job "$d" "$job" </dev/null >/dev/null 2>&1 &
-  echo $! >"$d/pgid"
-  echo "started $id pgid $!"
+  # The wrapper reports its own id *after* setsid. Redirecting stdout to the log closes
+  # the readiness pipe before the job runs. A failed launch closes it without a group id.
+  wrap='echo "$$" >"$1/pgid" || exit 1; echo "$$"; exec </dev/null >>"$1/log" 2>&1; sh -c "$2"; r=$?; echo $r >"$1/rc.tmp" && mv "$1/rc.tmp" "$1/rc"'
+  pg=$(perl -MPOSIX -e 'POSIX::setsid() or die "setsid: $!\n"; $SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV' sh -c "$wrap" felix-job "$d" "$job" </dev/null 2>>"$d/log" &)
+  [ -n "$pg" ] || { echo "felix-job: could not start $id (see $d/log)" >&2; exit 1; }
+  echo "started $id pgid $pg"
 }
 
 follow() {  # follow <id> <offset>: prints the log from byte <offset>; each pass reads the log only after it has looked at the job

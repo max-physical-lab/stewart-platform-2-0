@@ -82,7 +82,9 @@ test('the status slot: set(text, kind) keeps the words and the kind, clear() emp
 
 test('every command row the page sends has an owner, or is one no window sends (the Now panel)', () => {
   const NOW_ONLY = new Set(['readiness', 'ladder', 'fw', 'esp', 'routines', 'target', 'hold', 'sense']); // reads, the firmware log, the ESP's tunnel, the routines, Balance's target and the bench hold (`jobdesk real`, host.client's; the routines' page is web/script.html, not a window of the Playground; no page sends target yet; sense is the agent's read of the sensors, the page reads its frames): the Now panel carries their refusals
-  const orphans = VERB_ROWS.filter((r) => route(r.type, r.action ?? null, r.widget) === null && !NOW_ONLY.has(r.type))
+  // Only the bench client injects a link fault. Other link commands still need a page owner.
+  const orphans = VERB_ROWS.filter((r) => route(r.type, r.action ?? null, r.widget) === null && !NOW_ONLY.has(r.type)
+    && !(r.type === 'link' && r.action === 'inject' && !r.widget))
     .map((r) => `${r.type}.${r.action ?? ''}`);
   assert.deepEqual(orphans, [], 'a row with no owner: add it to a window\'s owns (window/registry.js)');
 });

@@ -23,6 +23,7 @@ from host.sense import marker as MR
 from host.served import realrecord, simcam
 from host.tapes import lineio, tape
 from host.tapes.runlog import Health, RunLog
+from tests.livestub import runner_stub
 from host.tapes.tapeout import write_run
 from hw.camera import Frame
 from vision.sensor import NO_TRUTH
@@ -234,16 +235,8 @@ class _Clock:
         return mono + 1000.0
 
 
-class _Runner:
-    sent_log = None
-    rate = 200.0
-    clock = _Clock()
-
-    def mark(self):
-        return 0
-
-    def since(self, mark):
-        return {"ticks": 3}
+def _runner():
+    return runner_stub(rate=200.0, clock=_Clock(), since=lambda mark: {"ticks": 3})
 
 
 def _recording(monkeypatch, tmp_path, machine="real:/dev/x"):
@@ -266,7 +259,7 @@ def test_a_real_recording_keeps_camds_detections_as_frames_in_the_tape(monkeypat
     pose = (1.0, 2.0, 3.0, 0.1, 0.2, 0.3)
     s = _stream(_Judge(pose))
     host, mach, rec = _recording(monkeypatch, tmp_path)
-    rec.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
+    rec.attach(host, cast(Any, mach), _runner(), camera=s)
     assert s.tap is not None and rec.meta["camera"] == {"source": "camd", "tau_s": 0.03, "tau_sd_s": 2e-4}
     for k in range(3):
         host.tick(1000.0 + k * 0.005, SimpleNamespace(t=np.zeros(6), q=np.zeros(6)))
@@ -308,7 +301,7 @@ def test_a_ball_head_run_does_not_keep_the_board_streams_empty_detections(monkey
     none of them (counted in meta), while a detection with corners is still a frame."""
     s = _stream(_Judge((0.0,) * 6))
     host, mach, rec = _recording(monkeypatch, tmp_path)
-    rec.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
+    rec.attach(host, cast(Any, mach), _runner(), camera=s)
     host.tick(1000.0, SimpleNamespace(t=np.zeros(6), q=np.zeros(6)))
     s.submit(_det(1, 2.0, ids=[]))
     s.collect()
@@ -331,7 +324,7 @@ def test_a_ball_head_run_does_not_keep_the_board_streams_empty_detections(monkey
 def test_a_poor_fit_is_a_frame_without_a_pose(monkeypatch, tmp_path):
     s = _stream(_Judge((0.0,) * 6, rms_px=3.0))
     host, mach, rec = _recording(monkeypatch, tmp_path)
-    rec.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
+    rec.attach(host, cast(Any, mach), _runner(), camera=s)
     host.tick(1000.0, SimpleNamespace(t=np.zeros(6), q=np.zeros(6)))
     s.submit(_det(1, 2.0))
     s.collect()
@@ -342,16 +335,16 @@ def test_a_poor_fit_is_a_frame_without_a_pose(monkeypatch, tmp_path):
 def test_a_simulated_machine_takes_no_detections_and_a_second_recording_is_refused(monkeypatch, tmp_path):
     s = _stream(_Judge((0.0,) * 6))
     host, mach, rec = _recording(monkeypatch, tmp_path, machine="emu")
-    rec.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
+    rec.attach(host, cast(Any, mach), _runner(), camera=s)
     assert (
         s.tap is None and "camera" not in rec.meta
     )  # (SIM's camd, if any, is not its camera: its frames are made when the tape is)
     rec.detach()
     host, mach, first = _recording(monkeypatch, tmp_path)
-    first.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
+    first.attach(host, cast(Any, mach), _runner(), camera=s)
     second = realrecord.ServedRecording("cam2", "x", {"kind": "script", "machine": "real:/dev/x"})
     try:
-        second.attach(SimpleNamespace(**{**host.__dict__}), cast(Any, mach), cast(Any, _Runner()), camera=s)
+        second.attach(SimpleNamespace(**{**host.__dict__}), cast(Any, mach), _runner(), camera=s)
         raise AssertionError("a second recording took the camera's detections")
     except RuntimeError as e:
         assert "another recording" in str(e)
@@ -364,7 +357,7 @@ def test_past_cam_max_the_frames_are_counted_not_kept(monkeypatch, tmp_path):
     monkeypatch.setattr(realrecord, "CAM_MAX", 2)
     s = _stream(_Judge((0.0,) * 6))
     host, mach, rec = _recording(monkeypatch, tmp_path)
-    rec.attach(host, cast(Any, mach), cast(Any, _Runner()), camera=s)
+    rec.attach(host, cast(Any, mach), _runner(), camera=s)
     for k in range(5):
         s.submit(_det(k, 2.0 + k * 0.1))
     s.collect()

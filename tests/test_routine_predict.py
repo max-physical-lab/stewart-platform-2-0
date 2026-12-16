@@ -8,7 +8,7 @@ from host.session.simulate import Simulator
 
 
 def test_a_routines_tracking_error_is_predicted_per_segment_and_grows_with_its_speed():
-    sim = Simulator(runs=predict.RUNS)
+    sim = Simulator(runs=predict.SIM_RUNS)
 
     def asked(move: float) -> dict:
         points = [{"x": 12, "move": move, "dwell": 0.3}, {"x": -12, "move": move, "dwell": 0.3}]
@@ -28,7 +28,7 @@ def test_a_routines_tracking_error_is_predicted_per_segment_and_grows_with_its_s
 def test_the_real_machines_hub_answers_the_same_prediction_with_its_allowance():
     points = [{"x": 12, "move": 0.8, "dwell": 0.3}]
     ask = {"predict": {"gen": "waypoints", "params": {"points": points}}}
-    twin, real = Simulator(runs=predict.RUNS), predict.simulator(True)
+    twin, real = Simulator(runs=predict.SIM_RUNS), predict.simulator(True)
     try:
         a, b = predict.post(twin, ask), predict.post(real, ask)
     finally:
@@ -46,7 +46,7 @@ RECORDED_LOW = [
 
 
 def test_the_margin_still_covers_the_recorded_runs_the_twin_predicts_low():
-    sim = Simulator(runs=predict.RUNS)
+    sim = Simulator(runs=predict.SIM_RUNS)
     try:
         for poses, move, recorded in RECORDED_LOW:
             points = [{"x": x, "y": y, "z": z, "move": move, "dwell": 0.4} for x, y, z in poses]
