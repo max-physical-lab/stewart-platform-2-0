@@ -26,7 +26,7 @@ def test_video_keeps_every_frame_with_its_time(out):  # noqa: F811 the imported 
     assert d.health()["subscribers"] == 0 and d.health()["video"] is None
 
 
-def test_a_video_writer_that_did_not_open_records_no_frames(out, monkeypatch, caplog):  # noqa: F811
+def test_a_video_writer_that_did_not_open_records_no_frames(out, monkeypatch, caplog):  # noqa: F811 the shared pytest fixture is injected by name
     unopened = cv2.VideoWriter()
     monkeypatch.setattr(cv2, "VideoWriter", Mock(return_value=unopened, fourcc=cv2.VideoWriter.fourcc))
     d = camd.Camd(lambda p: LiveSrc(), Target())
