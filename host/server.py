@@ -43,7 +43,8 @@ from hwc.serve.app import HUB, Config, make_app as hwc_app
 
 
 from .camera import camproxy
-from host.served import playframe
+from host.served import playframe, runbundle
+from host.served.runlocations import RunLocations
 from host.tools import deployinfo, hubs, inspect, latencyinfo, monitorfeed, routetable, runsinfo
 from host.routines import predict
 from host.session import leasing, machsel, simulate
@@ -119,7 +120,6 @@ def _simulate(c: MountCtx) -> Handlers:
 def _tapes(c: MountCtx) -> Handlers:
     """/tapes/<name>: a recorded run's tape (the record: 800 Hz sent and read cranks with their G474 stamps, HEALTH, camera
     frames), read-only, by its record name only (not a folder mount: the tapes folder holds manifests and the trash too) (#416)."""
-    from .served import runbundle  # lazy: kept off the import of a server that serves no tapes
 
     async def tape(req: web.Request) -> web.StreamResponse:
         name = req.match_info["name"]
@@ -175,8 +175,6 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
 
 def _runs(c: MountCtx):
     """Resolve retained files on request so a drive mounted after startup needs no server restart."""
-    from .served import runbundle
-    from .served.runlocations import RunLocations
 
     @lru_cache(maxsize=2)
     def compressed(folder: Path):
