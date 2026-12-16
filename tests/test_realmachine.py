@@ -3,6 +3,8 @@ configure, the Machine calls, a refusal as the simulator's ValueError, and what 
 the whole stack with the simulated G474 is tests/test_real_emu.py."""
 
 import time
+import os
+from contextlib import closing
 
 import numpy as np
 import pytest
@@ -179,22 +181,6 @@ def test_a_quiet_stream_of_garbage_is_not_a_machine(fake):
     os.close(slave)
 
 
-def test_the_same_link_over_pyserial(fake):
-    """The real path: pyserial opening the device (here a pty), as it opens the G474's CDC port."""
-    clock = Clock()
-    m = RealMachine(
-        lambda: SerialTransport(fake.device), IDENTITY, clock, EventLog(clock=clock), link_timeout=TIMEOUT
-    ).open()
-    try:
-        m.power("enable")
-        assert holds_within(lambda: m.status().state == "on")
-        m.send(np.full(6, 0.01), 3.0)
-        assert holds_within(lambda: fake.targets and abs(fake.targets[-1].tag - 3.0) < 1e-9)
-        assert wire.STATES.index(m.status().state) >= 0 and m.stats["bad"] == 0
-    finally:
-        m.close()
-
-
 def test_an_injected_zeros_doubt_refuses_enable_as_a_real_one_before_the_link_is_touched(fake):
     """The Enable gate reads the zeros' refusal before any link: an injected doubt refuses with the real doubt's text and is lifted only by its clear."""
     m = _machine(fake)  # (not opened: the refusal is the first thing Enable reads)
@@ -202,3 +188,27 @@ def test_an_injected_zeros_doubt_refuses_enable_as_a_real_one_before_the_link_is
     with pytest.raises(ValueError, match=r"enable: enable refused: zeros doubted \(injected\)"):
         m.power("enable")
     m.zeros_injected = None
+
+
+@pytest.mark.parametrize("cut", [False, True], ids=["whole", "partial-at-open"])
+def test_the_same_link_over_pyserial(cut):
+    """#1173: a clean stream has no bad frames. A port opened mid-frame loses just that frame."""
+    clock = Clock()
+    with closing(FakeG474(mute=True)) as fake:
+        # pyserial flushes unread input on open. Start the sender only after opening the port,
+        # with either a clean boundary or the known suffix of one frame before the first STATUS.
+        def connect():
+            tp = SerialTransport(fake.device)
+            if cut:
+                tail = wire.encode(wire.MpwrState(True, 10, 0))[5:]
+                assert os.write(fake.master, tail) == len(tail)
+            fake.mute = False
+            return tp
+
+        with closing(RealMachine(connect, IDENTITY, clock, EventLog(clock=clock), link_timeout=TIMEOUT).open()) as m:
+            m.power("enable")
+            assert holds_within(lambda: m.status().state == "on")
+            m.send(np.full(6, 0.01), 3.0)
+            assert holds_within(lambda: fake.targets and abs(fake.targets[-1].tag - 3.0) < 1e-9)
+            assert wire.STATES.index(m.status().state) >= 0
+            assert m.stats["bad"] == int(cut), m.link.dec.last_error
