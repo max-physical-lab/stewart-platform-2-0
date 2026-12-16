@@ -264,3 +264,15 @@ def test_a_leg_that_never_reads_refuses_the_job_naming_why(tmp_path):
         and "no fresh trusted camera pose" in r["msg"]
         and not vc.live.session.turns.rezeroing
     )
+
+
+@pytest.mark.parametrize("target", ["board", "stickers"])
+def test_high_rest_residuals_cannot_rewrite_any_zero_fraction(tmp_path, monkeypatch, target):
+    """#1208: replay the six errors that used to overwrite legs 0, 4 and 5 at the high rest."""
+    calls = _whole_turn_calls(monkeypatch)
+    errors = (-4.09, 2.15, -1.40, 1.73, -3.06, 4.47)
+    row = {**_row(errors, plate=[*REST[:2], 133.6, *REST[3:]]), "target": target}
+    result = visionzero.calibrate(Fake([row, row.copy()], tmp_path / "calib.json"))
+    assert calls == []
+    assert result["near"] is False and result["legs"] == []
+    assert "whole turns only" in result["msg"]
