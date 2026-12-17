@@ -47,7 +47,7 @@ def test_a_dark_emulator_is_powered_by_the_look_and_every_leg_reads(tmp_path, mo
                 s.clock.sleep(0.5)
         assert ready, (
             f"not every leg read within {DEADLINE_S:.0f} s: supply={s.machine.motor_supply()!r}, "
-            f"restore said no because: {s.supply.why!r}, waiting={s.waiting}"
+            f"restore said no because: {getattr(s.supply, 'why', None)!r}, waiting={s.waiting}"
         )
         assert s.machine.motor_supply() == "on"
         s.clock.sleep(2.0)
@@ -69,6 +69,6 @@ def test_the_look_keeps_trying_until_the_dwell_has_passed_then_restores(tmp_path
         while s.machine.motor_supply() != "on" and time.monotonic() < deadline:
             powerverb.restore_supply(s)
             s.clock.sleep(0.5)
-        assert s.machine.motor_supply() == "on", f"not restored: {s.supply.why!r}"
+        assert s.machine.motor_supply() == "on", f"not restored: {getattr(s.supply, 'why', None)!r}"
     finally:
         s.close()
