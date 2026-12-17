@@ -20,8 +20,15 @@ here = true
 [task.lint]
 cmd = "sh tools/lint.sh"
 prio = 5   # the push gate: pushes and deploys wait on it, so it starts before the bulk of a test sweep
-cpu = 2    # measured 12-14: 1.2-1.4 cores held (tiers, tools/lint.sh: ONE pytest process, scans cached per file; it was 2.27)
 gb = 2.1   # tier 2 holds the type check (1.4 GB warm) and the rule tests (0.6) at once; held 1.6-1.8 GB
+
+[[rule]]
+# The cores it holds are the p90 of the gate's own runs, not their median: 180 runs in 24 h (12-17) had median 2.3 and p90 3.3, and a
+# 2-core reservation oversold the node it shared. Its threads come from history too; cpu is only the floor of a first run with no history.
+match = '^sh tools/lint\.sh$'
+needs = []
+reserve = "p90"
+cpu = 2
 
 # What `npm run test:changed` does beside the test files, for the split `jobdesk test` form (#778).
 [task.fw-test]          # the G474 core's C unit tests: a change under firmware/g474 needs them, no pytest file runs them
