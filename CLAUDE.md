@@ -108,7 +108,7 @@
 
 目標：降低之後改這個系統的成本。刪了多少行、關了多少 issue 都不是指標。每個改動先答四題：① 這東西還需要存在嗎？② 這個職責已由別處擁有嗎（一個動詞一個擁有者）？③ 下一個 agent 更容易理解、改、驗證嗎？④ 下一個 agent 不讀原始碼、不繞過工具，就能用它嗎？
 
-- **觸發**（每日報告第 9 項量，Agent0 維護，不在本 repo）：滾動 24 小時 closed < opened，或未關 issue 比昨天多，或有 `severity:high` 超過 72 小時。觸發時：每個 session 先做最舊的 open high；不開新功能範圍；發現的問題仍要開 issue（不得壓下），但同根因改附加到既有 issue，不另開。閘：process。
+- **觸發**（每日報告的 Issues 指標，第 4 項，Agent0 維護，不在本 repo；同一個計數器）：滾動 24 小時 closed < opened，或未關 issue 比昨天多，或有 `severity:high` 超過 72 小時。觸發時：每個 session 先做最舊的 open high；不開新功能範圍；發現的問題仍要開 issue（不得壓下），但同根因改附加到既有 issue，不另開。閘：process。
 - **動工前**：先做唯讀影響地圖（誰呼叫、誰寫），再出最小 diff 計畫；不順手改無關檔。閘：process。
 - **Chesterton 柵欄**：刪奇怪或舊的程式前，讀 `git log`／`blame` 與所有呼叫者；意圖不明就標「unknown」並問 Agent0，不猜。閘：process。
 - **重構與行為變更分 commit**：重構 commit 不改任何測試斷言；重構中發現的 bug 另開 issue 與 commit。閘：process。
