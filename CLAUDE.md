@@ -14,7 +14,7 @@
 
 前一階段的出口條件沒過，後一階段的實機實驗不可信。
 
-- **0 量測**：8 項健康指標每天自動產出；算不出來就寫「未量測：原因」，絕不寫 0。出口：連續兩天 8 項都有數字。
+- **0 量測**：8 項健康指標（清單由協調者定義，不在本 repo）每天自動產出；算不出來就寫「未量測：原因」，絕不寫 0。出口：連續兩天 8 項都有數字。
 - **1 板子保證安全**：主機沉默超過 `FW_USB_QUIET` 後板子保持，必須收到明確的新動作請求才再動（#1199）；故障注入測試（#1118）。出口：實機上主機刻意停 1 s／5 s，板子每次保持且不續走；之後刪除 Python 即時迴圈，只留 rtcore。
 - **2 零點自我修復**：不再放校正板。靜止只判整圈，近 home 才判小數並信任；「整圈已證」只准 Enable＋慢速回 home（#1030、#1191）。出口：實機刻意斷電後無人介入恢復到可信零點。
 - **3 平衡**：線上估計球的性質，不靠 `--ball`（#967、#985、#1087、#1161）；球偵測評測集（#1168、#1016）。出口：每顆測試球都通過記分卡、換球零校正。
@@ -63,7 +63,20 @@
 
 其餘指令與旗標：[`docs/workflow.md`](docs/workflow.md)。
 
-## 4. 文件地圖
+## 5. 實機（REAL）
+
+每條是規則，後面是守它的閘（沒有閘就寫 process）。細節與數字只在連結的文件。
+
+- **一次只有一位實機操作者**：取得 bench 權杖才能動機器（`.jobdesk.toml` `[task.real]` `exclusive = "bench"`）。閘：jobdesk 獨占權杖（[compute](docs/compute.md)）。外部 agent 碰 REAL（`jobdesk real`、`host.client --hub real` 的動詞）只在**使用者直接指示**時做：process。
+- **REAL 不領先 SIM，REAL 只部署已在 SIM 上跑過的 sha**：閘：`deploy/deploy-felix.sh` 的「real 不得領先 sim」（U16，[entrypoints](docs/entrypoints.md)）。
+- **馬達電源平常開著**：用完只 `park`／`power release`；`power motor off` 只用於當機、卡死、斷電測試（[lessons-from-1.0](docs/hardware/lessons-from-1.0.md) 的 2.0 例外）。閘：process。
+- **故障時保持在量到的姿態、保持上電**：G474 的 fault 送保持值、不回落（[g474-delivery](docs/hardware/g474-delivery.md)、[controller-g474](docs/hardware/controller-g474.md)）。閘：韌體（硬體側，不是 repo 測試）。
+- **釋放在任何姿態都安全；Stop 與 Release 永不被拒**：停止列永不鎖（[pitfalls](docs/pitfalls.md) 停止列；`tests/control_gate_table.test.mjs` 釘住 Stop 列）。Release 的安全：process。
+- **零點只經 `host/calrun/` 的寫入動詞，不手改**（`Cal.zero` 在 `host/cal/calibrate.py` 的 `Cal`，檔案由 hub 寫）。閘：`tests/test_write_path_guard.py`（每個寫入者要受 Stop 檢查守住，或列入 EXEMPT 並寫理由）；手改檔案沒有閘：process。整圈與小數的界線見 [bringup §1.1](docs/bringup.md)。遇到「板子看起來偏」先交給**實機操作者**（現在拿著 bench 權杖的人，由使用者指定；見 [compute](docs/compute.md#實機realjobdesk-real)），附上偏差的關節、姿態與量測值（規則 9），不在 agent 這裡改零點。
+- **燒錄前**：先降落（[lessons-from-1.0](docs/hardware/lessons-from-1.0.md)），驗映像（rc、mtime、新符號）並確認無人在場時也能回去（DFU 救援，[controller-g474](docs/hardware/controller-g474.md)）。閘：`tools/fw-flash.sh` 檢查 rc、被切斷的燒錄可續燒；mtime 與新符號未有閘（已開 issue）。燒錄不中斷：process。
+- **REAL 紀錄全部保留，影像不進 git**：紀錄在 `~/sp2-state`（repo 外），`com.stewart2.backup` 每 4 小時備份到冷藏碟（[entrypoints](docs/entrypoints.md)）。閘：備份為 launchd 任務；`.gitignore` 目前只排除 `design/out/`，影像檔沒有閘（已開 issue）。「永不刪」是使用者規則：process。
+
+## 6. 文件地圖
 
 | 檔案 | 內容（只有這個檔寫這件事） |
 |---|---|
@@ -83,10 +96,10 @@
 | [`docs/process/`](docs/process/README.md) | 建構過程截圖與結論 |
 | [`docs/parity/`](docs/parity/README.md) | 重寫的量測對等表（規則 11） |
 
-## 5. 待使用者決定（只有這類才問）
+## 7. 待使用者決定（只有這類才問）
 
-CAN 位址與腿的對應與方向；任務工作空間大小（目前假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心）；是否把新頂板設計匯回 Shapr3D；相機板在 CAD 中無固定件；相機鏡頭 102° 是對角還是水平；相機板安裝方向；操作誤差 E（`space/error.py` `ERR`）。其餘依最佳實踐自己決定，事後簡報。
+唯一清單是 [`docs/bringup.md` §8](docs/bringup.md#8-open-items-for-the-user)（8 項，已逐項對照文件與程式）；本檔不重列，避免兩處各寫一份。
 
-## 6. 坑
+## 8. 坑
 
 每條坑的原因、數字與守門測試只寫在 [`docs/pitfalls.md`](docs/pitfalls.md)。本檔不列坑；新坑寫進那裡。
