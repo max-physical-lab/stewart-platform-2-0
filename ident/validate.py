@@ -70,7 +70,7 @@ def analyse_servo(d: Dossier) -> dict:
         return sim_stream(
             World(servo={"kp": kp, "kv": kv, "td": td - chain_delay()}, j0=j0, seed=1),
             stream.excite,
-            stream.T_END + 0.5,
+            stream.T_MULTI + 0.5,
         )
 
     th, f, hist = servo.indirect(run, ratio, rig, plant)

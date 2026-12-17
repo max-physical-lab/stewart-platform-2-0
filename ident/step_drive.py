@@ -66,7 +66,7 @@ def peak_rpm(run, ratio: float, skip: float = 0.25) -> float:
 def record_servo_dry(ctx: Ctx, scale: float) -> None:
     from . import sim  # lazy: defers coal/mujoco/numba/scipy
 
-    run = sim.stream(ctx.world, lambda t: stream.excite(t, scale), stream.T_END + 0.5, ctx.zero)
+    run = sim.stream(ctx.world, lambda t: stream.excite(t, scale), stream.T_MULTI + 0.5, ctx.zero)
     run.save(ctx.path(f"servo_dry_{scale}.npz"))
 
 
@@ -74,7 +74,7 @@ def analyse_servo_dry(ctx: Ctx, scale: float) -> Outcome:
     from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
 
     o = Outcome(runs=[f"runs/servo_dry_{scale}.npz"])
-    run = RunLog.load(ctx.need(f"servo_dry_{scale}.npz", RECIPE_DRY.format(s=scale, T=stream.T_END + 0.5)))
+    run = RunLog.load(ctx.need(f"servo_dry_{scale}.npz", RECIPE_DRY.format(s=scale, T=stream.T_MULTI + 0.5)))
     rpm = peak_rpm(run, float(ctx.rig["gearbox"]["ratio"]))
     o.under(f"peak motor speed at scale {scale} (RPM)", rpm, RPM_DRY, note="over it: stop, do not go to the next scale")
     flags = ctx.path("servo_flags.json")
@@ -96,7 +96,7 @@ def record_servo(ctx: Ctx) -> None:
     from . import sim  # lazy: defers coal/mujoco/numba/scipy
 
     w, z = ctx.world, ctx.zero
-    sim.stream(w, stream.excite, stream.T_END + 0.5, z).save(ctx.path("servo.npz"))
+    sim.stream(w, stream.excite, stream.T_MULTI + 0.5, z).save(ctx.path("servo.npz"))
     sim.tap(w, z).save(ctx.path("tap.npz"))
 
 

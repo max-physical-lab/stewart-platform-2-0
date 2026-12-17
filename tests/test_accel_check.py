@@ -31,8 +31,9 @@ def _ik() -> CrankIK:
     return CrankIK(fresh_rig())
 
 
-def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_and_leg():
-    poses = _ticks(_excite(1.0), HOME, HOST_HZ)
+def test_excite_past_the_full_stream_is_refused_and_the_message_names_time_and_leg():
+    # the full stream (scale 1) is inside the cap (#1293): 1.5 times it is past
+    poses = _ticks(_excite(1.5), HOME, HOST_HZ)
     th = accel.crank_path(_ik(), poses, HOST_HZ)
     acc, k, leg = accel.peak_accel(th, 1 / HOST_HZ)
     assert not accel.plannable(acc)

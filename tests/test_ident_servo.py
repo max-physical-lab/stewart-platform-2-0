@@ -53,7 +53,7 @@ def plant_of(p, fixed):
         return sim.stream(
             sim.World(servo={"kp": kp, "kv": kv, "td": td - sim.chain_delay()}, j0=j0, seed=1),
             stream.excite,
-            stream.T_END + 0.5,
+            stream.T_MULTI + 0.5,
         )
 
     return plant
@@ -73,7 +73,7 @@ def one(name):
     if "td" in mod:
         sv["td"] = p["td"] + mod["td"]
     w = sim.World(servo=sv or None, j0=fixed["j0"] * mod["j0"] if "j0" in mod else None, seed=1)
-    run = sim.stream(w, stream.excite, stream.T_END + 0.5)
+    run = sim.stream(w, stream.excite, stream.T_MULTI + 0.5)
     th, _, hist = servo.indirect(run, drive(rig, fixed["j0"])["ratio"], rig, plant_of(p, fixed))
     return th[2] / fixed["j0"], th[3], p, th[0], th[1], hist  # kv: the plant's (the fit's params), not the effective
 
@@ -125,7 +125,7 @@ def light_run(_) -> dict:
     with open(ASSETS / "rig.json") as fh:
         rig = json.load(fh)
     w = sim.World(servo=None, j0=fixed["j0"] * CASES["light"]["j0"], seed=1)
-    run = sim.stream(w, stream.excite, stream.T_END + 0.5)
+    run = sim.stream(w, stream.excite, stream.T_MULTI + 0.5)
     th = servo.params(servo.fit(run, drive(rig, fixed["j0"])["ratio"]), rig, run)
     arrays = {
         f.name: getattr(run, f.name) for f in dataclasses.fields(run) if isinstance(getattr(run, f.name), np.ndarray)

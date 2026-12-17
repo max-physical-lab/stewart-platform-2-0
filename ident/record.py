@@ -18,7 +18,7 @@ def job(a):
     from host.sense.marker import MARKS  # lazy: defers cv2/numba
 
     if kind == "servo":
-        return sim.stream(w, stream.excite, stream.T_END + 0.5, cal)
+        return sim.stream(w, stream.excite, stream.T_MULTI + 0.5, cal)
     if kind == "latency":
         return sim.shake(w, 5.0, None, cal)[0]
     if kind == "script":

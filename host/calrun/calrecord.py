@@ -196,16 +196,18 @@ def h5(live, page, msg: dict) -> dict:
 
 
 def servo(live, page, msg: dict, hub: Hub | None) -> dict | Future:
-    """The excite multisine (host/routines/generators/excite.py: the stream's first T_MULTI s; its squares are steps no routine's crank limit admits)
-    through the one script path as a routine of that `scale` (the dry-run ladder: each scale its own routine), recorded as the tape `servo_dry_<s>` (scale < 1) or `servo`
-    (scale 1: refused by the acceleration check, 16,980 deg/s² against 4,943). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
+    """The excite multisine (host/routines/generators/excite.py: the stream's T_MULTI s, the full stream at scale 1, whose peak crank acceleration
+    is inside the plan room (host/rules/excite.py FULL)) through the one script path as a routine of that `scale` (the dry-run ladder: each scale its
+    own routine), recorded as the tape `servo_dry_<s>` (scale < 1) or `servo` (scale 1). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
 
     hub = _hub(hub)
     scale = float(msg.get("scale", 1.0))
     name = "servo" if scale == 1.0 else f"servo_dry_{scale:g}"
     if msg.get("collect") is True:
         return collect(hub, name, runs_dir() / f"{name}.npz")
-    calroutine.play(hub, live, page, "servo", "excite", {"secs": excite.T_MULTI, "taper": 1.0, "scale": scale}, name)
+    calroutine.play(
+        hub, live, page, "servo", "excite", {"secs": excite.T_MULTI, "taper": excite.TAPER, "scale": scale}, name
+    )
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 

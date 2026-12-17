@@ -10,12 +10,12 @@ import pytest
 from host.session import machsel
 from host.session.host import Follow, Hold
 from host.served.realsession import Session
-from host.rules.excite import excite
+from host.rules.excite import FULL, excite
 from host.cal.calibrate import HOME
 from tests.realws import enable_at_rest
 from tests.emufix import powered
 
-AMP = 0.25  # the dry-run multiplier the bring-up recorders run the excite multisine at (host/calrun/calrecord.py)
+AMP = 0.25 / FULL  # the excitation this test has always run: 0.25 of the pre-#1293 stream (scale is a fraction of FULL)
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 LEG = 4

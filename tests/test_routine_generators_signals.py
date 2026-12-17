@@ -90,11 +90,11 @@ def test_excite_is_the_streams_multisine_about_home_faded_out_over_its_taper(mon
     assert E.f_max({}) == 79.0
 
 
-def test_excite_compiles_and_the_squares_after_the_multisine_are_not_a_routine():
+def test_excite_compiles_and_nothing_past_the_multisine_is_a_routine():
     c = C.compile_routine("excite", {})
     assert c.routine.dt_us == 2500 and c.roundtrip < 0.05 and c.routine.samples[0].tolist() == [0] * 6
     with pytest.raises(RoutineError, match="secs"):
-        C.compile_routine("excite", {"secs": stream.T_END})
+        C.compile_routine("excite", {"secs": stream.T_MULTI + 1.0})
     with pytest.raises(RoutineError, match="taper"):
         C.compile_routine("excite", {"secs": 2.0, "taper": 3.0})
 
