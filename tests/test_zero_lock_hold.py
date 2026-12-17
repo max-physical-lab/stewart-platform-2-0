@@ -24,6 +24,7 @@ from host.cal import calib
 from host.served.realsession import Session
 from host.session import machsel
 from host.served.stopadmission import StopAdmission, TrimFreeze
+from space.scene import home_pose
 from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: the fixture the crank test uses)
 from tests.test_calwrites import Machine, engine
 from tests.emufix import powered
@@ -160,7 +161,15 @@ class FakeVC:
         time.sleep(0.3)
         read = np.degrees(s.machine.status().q).tolist()
         e = self.err if isinstance(self.err, list) else [self.err, 0.0, 0.0, 0.0, 0.0, 0.0]
-        return {"ok": True, "trusted": True, "why": None, "rms_px": 0.1, "e_deg": e, "read_deg": read}
+        return {
+            "ok": True,
+            "trusted": True,
+            "why": None,
+            "rms_px": 0.1,
+            "e_deg": e,
+            "read_deg": read,
+            "plate": home_pose().tolist(),  # (at home: the fractions are judged, host/camera/visionzero.py)
+        }
 
 
 def platform_zero(s, live):

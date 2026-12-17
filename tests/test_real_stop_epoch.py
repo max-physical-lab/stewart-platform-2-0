@@ -32,6 +32,11 @@ GO = {"type": "move", "target": [0.0] * 6, "speed": 0.5}
 HOME = np.asarray(stream_home(), float)
 
 
+def _plan_stub():
+    """A move's plan as the install reads it: its span, and the crank rate it asks (none: the stub moves nothing)."""
+    return SimpleNamespace(T=1.0, Tmin=1.0, binding="x", rate=lambda t: 0.0)
+
+
 def _session():
     host = SimpleNamespace(
         ticks=(),
@@ -102,9 +107,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
     )  # (a Run's own checks, all before its install: the hook stands where a start is built)
     monkeypatch.setattr(realscripts.compiled, "refusal", lambda stamp, now: None)
     monkeypatch.setattr(realscripts.routinerun, "refuse", lambda loaded: build_hook(live))
-    monkeypatch.setattr(
-        realmove, "ask", lambda walks, name, *a, watch=None: SimpleNamespace(T=1.0, Tmin=1.0, binding="x")
-    )
+    monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: _plan_stub())
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
     return live, said
 
@@ -337,7 +340,7 @@ def test_a_hold_that_arose_while_the_start_was_certified_or_built_refuses_the_in
         monkeypatch.setattr(
             realmove,
             "ask",
-            lambda walks, name, *a, watch=None: arise() or SimpleNamespace(T=1.0, Tmin=1.0, binding="x"),
+            lambda walks, name, *a, watch=None: arise() or _plan_stub(),
         )
         cmd, start = GO, realmove.start
     else:

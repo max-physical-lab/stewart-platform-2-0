@@ -9,7 +9,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from tests.livestub import live_stub, session_stub, stops_for
+from tests.livestub import live_stub, resting_machine, session_stub, stops_for
 from tests.trim_freeze_support import drive_host, make_live, run
 
 from core import paths
@@ -256,7 +256,7 @@ def test_a_drive_whose_install_fails_before_it_installs_leaves_the_freeze_as_it_
     h, drive = drive_host(rig_json, 0.05)
     h.trim_frozen = True
     live = _real(h)
-    live.session.machine = None
+    live.session.machine = resting_machine()
 
     class Failing:
         def attach(self, *a, **k):
