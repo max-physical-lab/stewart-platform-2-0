@@ -6,7 +6,8 @@ from the previous day. A number that cannot be read says why: "not measured: <wh
   1 scheduling wait      `jobdesk waits --hours 24`: task-hours waited and the three biggest causes
   2 landing              `jobdesk land --report --hours 24`: asked, landed, rejected, the wait, the gate runs
   3 lint time-to-failure the jobdesk ledger's `tools/lint.sh` runs of the last 24 h: failed ones by tier (median, p90), passes, and before #1031
-  4 issue net change     issues opened and closed, read by number (tools/debtreport.py)
+  4 issue flow           rolling 24 h: opened, completed / not-planned / duplicate closes, open by severity, highs older than 72 h, the
+                         not-planned closes with their comments, and the convergence mode (tools/debtreport.py, read by number)
   5 program size         lines per zone and its budget left (tools/complexity_gate.py), net lines of the last 24 h per zone
   6 REAL scorecard       the newest card files under <state>/card (`bench.card report -o`): per ball, the front and its trials, with the file's date
   7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine, the last graded run's date,
@@ -32,7 +33,6 @@ import statistics
 import subprocess
 import sys
 import time
-from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -42,53 +42,17 @@ sys.path.insert(0, str(ROOT))
 from core import storage
 from host.analysis import linkstall
 from tools import dailyops as ops
+from tools.dailymeasure import measure, measured_from, nm, part, delta, unmeasured
 from tools import debtreport as dr
 from tools.dailysize import size
 
-NM = "not measured"
 LINK_READER_NOT_YET = (
     "#1272: the Rust core writes no stall events the link reader can count; metrics-rt's linkstall change lands it"
 )
 # what one source may raise and still be that number's reason: I/O, a tool that failed or printed no JSON, a changed file shape, and the
 # SystemExit of helpers that exit the process on a failed tool (tools/debtreport.py sweep)
-MEASURE_ERRORS = (
-    OSError,
-    ValueError,
-    KeyError,
-    TypeError,
-    IndexError,
-    AttributeError,
-    ArithmeticError,
-    subprocess.SubprocessError,
-    SystemExit,
-)
 METRICS = 8
 PHASE0_DAYS = 2
-
-
-def nm(why: str) -> str:
-    """The value of a number that cannot be read: its reason, never a 0."""
-    return f"{NM}: {why}"
-
-
-def unmeasured(v: Any) -> bool:
-    return isinstance(v, str)
-
-
-def measure(why: str, fn: Callable[[], Any]) -> Any:
-    """One number's value, or `not measured: <why>`. A source that raised (the error is named; SystemExit too: debtreport and the jobdesk
-    helpers exit the process when their tool fails) or that gave None is not a 0 and not a missing line."""
-    try:
-        v = fn()
-    except MEASURE_ERRORS as e:
-        return nm(f"{why} ({type(e).__name__}: {str(e).strip()[-200:] or 'no message'})")
-    return nm(why) if v is None else v
-
-
-def part(d: dict[str, Any], key: str) -> dict[str, Any]:
-    """The previous day's block of one number; a number that was not measured that day compares with nothing."""
-    v = d.get(key)
-    return v if isinstance(v, dict) else {}
 
 
 def state_dir(arg: str | None) -> Path:
@@ -266,16 +230,23 @@ def _sec(x: dict[str, Any]) -> str:
     return "none" if not x["n"] else f"median {x['median_s']:.0f} s, p90 {x['p90_s']:.0f} s (n {x['n']})"
 
 
-def issues(now: datetime) -> dict[str, Any]:
-    """4: opened, closed and open now."""
-    swept, since = dr.sweep("max-physical-lab/stewart-platform-2-0"), now - timedelta(hours=24)
-    opened, closed, open_now = dr.tally(swept, since)
-    return {
-        "opened": sum(opened.values()),
-        "closed": sum(closed.values()),
-        "open": open_now,
-        "by_label": ops.by_label(swept, since),
-    }
+REPO = "max-physical-lab/stewart-platform-2-0"
+
+
+def issues(now: datetime, swept: list[dict], prev_open: int | None) -> dict[str, Any]:
+    """4: the issue flow of the rolling 24 h and the convergence mode, of the one sweep of the repo's issues (read by number:
+    tools/debtreport.sweep). `prev_open` is the open count of the previous saved report (None when none holds it): the rise test's base."""
+    since = now - timedelta(hours=24)
+    flow = dr.flow(now, swept, dr.close_comments(REPO, dr.not_planned_closes(now, swept)), prev_open)
+    return {"by_label": ops.by_label(swept, since), **flow}
+
+
+def convergence_line(d: dict[str, Any]) -> list[str]:
+    """The mode line: CONVERGENCE ON (with every reason) or OFF (with why), or why it cannot be decided."""
+    i = d["issues"]
+    if unmeasured(i) or unmeasured(i["mode"]):
+        return [f"CONVERGENCE: {i if unmeasured(i) else i['mode']}"]
+    return [f"CONVERGENCE {i['mode']}: " + "; ".join(i["reasons"])]
 
 
 def _issues(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
@@ -283,10 +254,27 @@ def _issues(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     if unmeasured(i):
         return [f"4 Issues: {i}"]
     pi = part(prev, "issues")
-    return [
-        f"4 Issues: opened {i['opened']}, closed {i['closed']}, net {i['opened'] - i['closed']:+d}; open now {i['open']}{delta(i['open'], pi.get('open'), '{:+.0f}')}",
-        *ops.render_labels(i.get("by_label")),
+    sev = ", ".join(f"{s} {n}" for s, n in i["open_by_severity"].items())
+    out = [
+        f"4 Issues, rolling {i['window_h']} h: opened {i['opened']}; closed completed {i['completed']}, "
+        f"not planned {i['not_planned']}, duplicate {i['duplicate']}, other {i['closed_other']}; "
+        f"net (opened - completed) {i['opened'] - i['completed']:+d}",
+        f"    open now {i['open']}{delta(i['open'], pi.get('open'), '{:+.0f}')}; by severity: {sev}",
     ]
+    if i["high_old"]:
+        out.append(f"    severity:high open older than {dr.HIGH_AGE_H} h: {len(i['high_old'])}")
+        out += [
+            f"      #{h['number']}  open {h['age_h'] // 24} d {h['age_h'] % 24} h  {h['title']}" for h in i["high_old"]
+        ]
+    else:
+        out.append(f"    severity:high open older than {dr.HIGH_AGE_H} h: none")
+    if i["not_planned_closes"]:
+        out.append("    not-planned closes, for audit (each with its closing comment):")
+        for c in i["not_planned_closes"]:
+            out.append(f"      #{c['number']}  {c['title']}")
+            body = c["comment"]["body"] if c["comment"] else "(no comment at close)"
+            out += [f"        | {line}" for line in (body.splitlines() or [""])]
+    return [*out, *ops.render_labels(i.get("by_label"))]
 
 
 KEEP_FILES = 8  # per machine, newest first
@@ -544,20 +532,28 @@ def _size(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     ]
 
 
-def findings(d: dict[str, Any]) -> list[str]:
-    """Findings the report must not bury: a zone over its budget (a finding for the coordinator; the report does not fix code)."""
+def findings(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    """Findings the report must not bury: a zone over its budget, with the growth since the previous report (the convergence target is no
+    growth). A finding for the coordinator: the report does not fix code."""
     s = d["size"]
     if unmeasured(s):
         return []
-    return [
-        f"!! FINDING: {z}/ is over its budget by {-left:,} {'statements' if z == 'tests' else 'lines'} (budget left {left:,})"
-        for z, left in s["left"].items()
-        if left < 0
-    ]
-
-
-def delta(now: float | None, before: float | None, fmt: str = "{:+.1f}") -> str:
-    return "" if now is None or before is None else f" ({fmt.format(now - before)})"
+    before = part(prev, "size").get("lines") or {}
+    out = []
+    for z, left in s["left"].items():
+        if left >= 0:
+            continue
+        grew = (
+            f"grew {s['lines'][z] - before[z]:+,} lines since {prev['date']}"
+            if z in before and "date" in prev
+            else "growth since the previous report not measured"
+        )
+        unit = "statements" if z == "tests" else "lines"
+        out.append(
+            f"!! FINDING: {z}/ is over its budget by {-left:,} {unit} (budget left {left:,}); {grew}: "
+            "the convergence target is no growth"
+        )
+    return out
 
 
 def history(root: Path, today: str) -> list[dict[str, Any]]:
@@ -632,7 +628,8 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     ]
     return [
         *head,
-        *findings(d),
+        *findings(d, prev),
+        *convergence_line(d),
         *_waits(d, prev),
         *land_block(d, prev),
         *lint_block(d, prev),
@@ -648,9 +645,12 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     ]
 
 
-def collect(root: Path, trigger: str = "manual") -> dict[str, Any]:
+def collect(root: Path, trigger: str = "manual", earlier: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     now = datetime.now(UTC)
     t = now.timestamp()
+    earlier = earlier or []
+    swept = measure("the GitHub sweep gave no numbers", lambda: dr.sweep(REPO))  # one sweep: metrics 4 and 9
+    prev_open = part(earlier[0], "issues").get("open") if earlier else None
     local = now.astimezone()  # the day and the times the report shows are the Mac's local ones
     return {
         "date": local.strftime("%Y-%m-%d"),
@@ -664,7 +664,7 @@ def collect(root: Path, trigger: str = "manual") -> dict[str, Any]:
         "waits": measure("`jobdesk waits` gave no numbers", waits),
         "land": measure("`jobdesk land --report` gave no numbers", land),
         "lint": measure("no lint numbers", lambda: lint(t)),
-        "issues": measure("the GitHub sweep gave no numbers", lambda: issues(now)),
+        "issues": measured_from(swept, "the GitHub sweep gave no numbers", lambda: issues(now, swept, prev_open)),
         "size": measure("no origin/main commit a window back (shallow history)", lambda: size(now)),
         "card": measure("no card numbers", lambda: card(root)),
         "bench": measure("no agentbench numbers", lambda: bench(root)),
@@ -688,8 +688,8 @@ def main(argv: list[str]) -> int:
     )
     args = ap.parse_args(argv)
     root = state_dir(args.state)
-    data = collect(root, args.trigger)
-    earlier = history(root, data["date"])
+    earlier = history(root, datetime.now(UTC).astimezone().strftime("%Y-%m-%d"))  # the local day collect names
+    data = collect(root, args.trigger, earlier)
     data["phase0"] = phase0(data, earlier)
     lines = render(data, earlier[0] if earlier else {})
     print("\n".join(lines))

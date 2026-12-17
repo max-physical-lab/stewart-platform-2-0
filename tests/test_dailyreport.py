@@ -8,6 +8,7 @@ import time
 import pytest
 
 from tools import dailyops
+from tools.dailymeasure import NM
 from tools import dailyreport as dr
 
 SELECTED_BY = ("tools/dailyreport.py",)
@@ -30,7 +31,7 @@ def test_waits_reads_the_total_and_the_three_biggest_causes(monkeypatch):
         "causes": [["short of: cpu", 188.9], ["not recorded", 138.5], ["behind older tasks", 85.6]],
     }
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
-    assert str(dr.waits()).startswith(dr.NM + ": ")  # a failed jobdesk is a reason, not a 0
+    assert str(dr.waits()).startswith(NM + ": ")  # a failed jobdesk is a reason, not a 0
 
 
 def test_land_reads_asked_landed_wait_and_redone_pushes(monkeypatch):
@@ -49,7 +50,7 @@ def test_land_reads_asked_landed_wait_and_redone_pushes(monkeypatch):
     text = "\n".join(dr.land_block({"land": got}, {"land": {"redone": 4}}))
     assert "pushes redone 1 (-3)" in text and "wait median 214 s" in text
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
-    assert str(dr.land()).startswith(dr.NM + ": ")
+    assert str(dr.land()).startswith(NM + ": ")
     assert dr.land_block({"land": dr.land()}, {}) == [f"2 Landing: {dr.land()}"]
 
 
@@ -126,7 +127,7 @@ def test_real_trials_per_day_count_graded_agent_runs_on_the_real_machine_by_loca
     assert isinstance(got, dict) and len(got) == dr.REAL_DAYS
     assert list(got.values())[:2] == [{"trials": 2, "inconclusive": 1}, {"trials": 1, "inconclusive": 0}]
     assert sum(v["trials"] for v in got.values()) == 3
-    assert str(dr.real_per_day(tmp_path / "nowhere", now)).startswith(dr.NM + ": no agentbench index")
+    assert str(dr.real_per_day(tmp_path / "nowhere", now)).startswith(NM + ": no agentbench index")
 
 
 def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_path):
@@ -148,7 +149,7 @@ def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_p
     (tmp_path / "agentbench" / "index.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     got = dr.bench(tmp_path)
     assert isinstance(got, dict) and got["tour/real"]["total"] == 52.0 and got["tour/real"]["axes"] == {"correct": 40}
-    assert str(dr.bench(tmp_path / "nowhere")).startswith(dr.NM + ": no agentbench index")
+    assert str(dr.bench(tmp_path / "nowhere")).startswith(NM + ": no agentbench index")
 
 
 @pytest.fixture(autouse=True)
@@ -183,7 +184,7 @@ def test_a_card_dir_with_no_real_group_is_not_measured_and_never_an_empty_scorec
     (tmp_path / "card" / "broken.json").write_text("{")
     got = dr.card(tmp_path)
     assert got == dr.nm(f"1 card file(s) in {tmp_path / 'card'}, none with a parsable REAL group")
-    assert str(dr.card(tmp_path / "nowhere")).startswith(dr.NM + ": no card file in")
+    assert str(dr.card(tmp_path / "nowhere")).startswith(NM + ": no card file in")
 
 
 def test_a_ball_group_scored_by_two_card_files_is_listed_once_per_file():
@@ -218,7 +219,21 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
             "waits": {"tasks": 10, "hours": 50.0, "causes": [["short of: cpu", 40.0]]},
             "land": dr.nm("jobdesk land failed"),
             "lint": dr.nm("no lint run"),
-            "issues": {"opened": 5, "closed": 3, "open": 40, "by_label": {}},
+            "issues": {
+                "window_h": 24,
+                "opened": 5,
+                "completed": 3,
+                "not_planned": 0,
+                "duplicate": 0,
+                "closed_other": 0,
+                "open": 40,
+                "open_by_severity": {"high": 0, "mid": 0, "low": 0, "none": 40},
+                "high_old": [],
+                "not_planned_closes": [],
+                "mode": "OFF",
+                "reasons": ["completed 3 >= opened 5, open did not rise"],
+                "by_label": {},
+            },
             "size": dr.nm("shallow history"),
             "card": dr.nm("no card file"),
             "bench": {
@@ -241,8 +256,14 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
         "bench": {"tour/real": {"total": 50.0, "axes": {"correct": 45}}},
     }
     text = "\n".join(dr.render(base, prev))
-    assert text.count(dr.NM + ": ") >= 6
-    assert "correct 48 (+3)" in text and "(-20)" in text and "(-5)" in text and "(+10.0)" in text and "net +2" in text
+    assert text.count(NM + ": ") >= 6
+    assert (
+        "correct 48 (+3)" in text
+        and "(-20)" in text
+        and "(-5)" in text
+        and "(+10.0)" in text
+        and "net (opened - completed) +2" in text
+    )
     assert "no earlier file" in "\n".join(dr.render(base, {}))
 
 
@@ -262,7 +283,7 @@ def test_metric_8_is_not_measured_until_1272_even_when_felix_links_are_there(tmp
         raise AssertionError("linkstall.daily must not run until #1272 lands")
 
     monkeypatch.setattr(dr.linkstall, "daily", reader_called)
-    assert str(dr.link_stall(tmp_path)).startswith(dr.NM + ": no links/")  # felix's logs not fetched: named, not zero
+    assert str(dr.link_stall(tmp_path)).startswith(NM + ": no links/")  # felix's logs not fetched: named, not zero
     assert dr.LINK_READER_NOT_YET.startswith("#1272")
     (tmp_path / "links").mkdir()
     (tmp_path / "links" / "link-20261217-042055.jsonl").write_text("{}\n")
@@ -281,8 +302,17 @@ def test_the_report_names_a_zone_over_its_budget_first(tmp_path):
     }
     lines = dr.render(_report(size=size), {})
     finding = next(i for i, line in enumerate(lines) if line.startswith("!! FINDING"))
-    assert lines[finding] == "!! FINDING: host/ is over its budget by 4,821 lines (budget left -4,821)"
+    assert lines[finding] == (
+        "!! FINDING: host/ is over its budget by 4,821 lines (budget left -4,821); "
+        "growth since the previous report not measured: the convergence target is no growth"
+    )
     assert finding < next(i for i, line in enumerate(lines) if line.startswith("5 host/"))
+    grown = {"date": "2026-12-14", "size": {"lines": {"host": 54_000, "tests": 120_000}}}
+    lines = dr.render(_report(size=size), grown)
+    assert lines[next(i for i, line in enumerate(lines) if line.startswith("!! FINDING"))] == (
+        "!! FINDING: host/ is over its budget by 4,821 lines (budget left -4,821); "
+        "grew +10,388 lines since 2026-12-14: the convergence target is no growth"
+    )
     assert not [
         line for line in dr.render(_report(size={**size, "left": {"host": 1, "tests": 2}}), {}) if "FINDING" in line
     ]
@@ -363,7 +393,9 @@ def test_a_report_is_saved_with_when_it_ran_the_span_and_its_trigger(tmp_path, m
 
 def test_a_crash_is_not_swallowed_as_a_not_measured_line(tmp_path, monkeypatch):
     """Only a missing input is a "not measured" line; a bug in the report itself propagates (non-zero exit under the wrapper)."""
-    monkeypatch.setattr(dr, "collect", lambda root, trigger="manual": (_ for _ in ()).throw(RuntimeError("bug")))
+    monkeypatch.setattr(
+        dr, "collect", lambda root, trigger="manual", earlier=None: (_ for _ in ()).throw(RuntimeError("bug"))
+    )
     with pytest.raises(RuntimeError, match="bug"):
         dr.main(["--save", "--state", str(tmp_path)])
 
@@ -416,12 +448,12 @@ def test_the_report_is_saved_every_day_with_every_metric_a_number_or_not_measure
     day = time.strftime("%Y-%m-%d")  # local day, as the report names its file
     saved = json.loads((state / "dailyreport" / f"{day}.json").read_text())
     text = (state / "dailyreport" / f"{day}.txt").read_text()
-    assert text.count(dr.NM + ": ") >= 9 and "0 ball groups" not in text
+    assert text.count(NM + ": ") >= 9 and "0 ball groups" not in text
     assert (
         "4 Issues: not measured: the GitHub sweep gave no numbers (SystemExit: debtreport: gh returned nothing: no token)"
         in text
     )
-    assert saved["waits"].startswith(dr.NM + ": ") and saved["card"].startswith(dr.NM + ": no card file")
+    assert saved["waits"].startswith(NM + ": ") and saved["card"].startswith(NM + ": no card file")
     assert "felix out of the jobdesk executor pool: not measured: no felix pool numbers (OSError: no ledger)" in text
     assert dr.main(["--save", "--state", str(state)]) == 0  # a second run the same day saves over the same two files
     assert sorted(p.name for p in (state / "dailyreport").iterdir()) == [f"{day}.json", f"{day}.txt"]
