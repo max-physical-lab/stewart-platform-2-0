@@ -355,6 +355,7 @@ def _report(**over):
         "runner": dr.nm("x"),
         "migrations": dr.nm("x"),
         "skips": dr.nm("x"),
+        "cost_of_change": dr.nm("x"),
         "phase0": {"numbers": 0, "of": dr.METRICS, "automatic": True, "streak": 0, "need": dr.PHASE0_DAYS},
     }
     return base | over
@@ -383,6 +384,11 @@ def test_the_report_shows_the_runner_per_hub_the_migrations_and_the_skips_and_fl
         in text
     )
     assert "C Skips, 24 h: not measured: x" in text
+
+
+def test_the_report_shows_the_cost_of_change_block_after_the_skips():
+    lines = dr.render(_report(cost_of_change=dr.nm("x")), {})
+    assert "D Cost of change: not measured: x" in lines
 
 
 def _day(date, trigger="auto", measured=True):

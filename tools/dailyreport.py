@@ -18,6 +18,7 @@ from the previous day. A number that cannot be read says why: "not measured: <wh
                          (tools/dailyrunner.py). Not one of the 8 numbers.
   B migrations           docs/parity/*.json: days open, old lines left, items not mapped on the new side (tools/dailyparity.py)
   C skips, 24 h          test skips and lint steps reported as skipped in the jobdesk task outputs; target 0 (tools/dailyskips.py)
+  D cost of change       four numbers, each with its 7-day trend, recomputed per day from the raw sources (tools/dailycost.py)
 
 The scheduled run (deploy/dailyreport.sh, submitted by launchd through `jobdesk submit`) copies felix's card, links and dailyreport files into
 a scratch state dir and passes it as --state; the other numbers read oscar's jobdesk records and git history. `--save` writes
@@ -50,7 +51,7 @@ from tools import dailyops as ops
 from tools.dailymeasure import measure, measured_from, nm, part, delta, unmeasured
 from tools import debtreport as dr
 from tools.dailysize import size
-from tools import dailyparity, dailyrunner, dailyskips
+from tools import dailycost, dailyparity, dailyrunner, dailyskips
 
 LINK_READER_NOT_YET = (
     "#1272: the Rust core writes no stall events the link reader can count; metrics-rt's linkstall change lands it"
@@ -115,6 +116,13 @@ def land_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         else f"; pushes redone {n['redone']}{delta(n['redone'], pn.get('redone'), '{:+.0f}')}, gate runs {n['gate_runs']}"
     )
     return [f"2 Landing: {n['asked']} asked, {n['landed']} landed, {n['rejected']} not{wait}{redone}"]
+
+
+def land_history() -> list[dict[str, Any]]:
+    """jobdesk's land history: one row per land asked (jobdesk writes it, from 12-14).
+    An unreadable file raises; the caller says why."""
+    path = jobdesk_dir() / "land" / "history.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
 def pct(xs: list[float], q: float) -> float:
@@ -194,7 +202,7 @@ def lint(now: float) -> dict[str, Any] | str:
     if not ledger.is_file():
         return nm(f"no jobdesk ledger at {ledger}")
     cut_at = tiered_cut()
-    if unmeasured(cut_at):
+    if isinstance(cut_at, str):
         return cut_at
     runs = lint_runs()
     last = [r for r in runs if r["at"] >= now - 86400]
@@ -665,6 +673,7 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         *dailyrunner.line(d["runner"]),
         *dailyparity.line(d["migrations"]),
         *dailyskips.line(d["skips"]),
+        *dailycost.line(d["cost_of_change"]),
         *ops.render_cpu(d["suite_cpu"], part(prev, "suite_cpu"), delta),
         *ops.render_felix(d["felix_out_of_pool"]),
         *render_phase0(d["phase0"], d),
@@ -705,6 +714,14 @@ def collect(root: Path, trigger: str = "manual", earlier: list[dict[str, Any]] |
         ),  # the checkout, not the state dir
         "skips": measure(
             "no jobdesk ledger in 24 h", lambda: dailyskips.skips(ops.ledger(), jobdesk_dir() / "output", t - 86400)
+        ),
+        "cost_of_change": dailycost.collect(
+            now,
+            swept,
+            measure("no jobdesk ledger", lint_runs),
+            measure("no jobdesk land history", land_history),
+            ROOT,
+            measure("git gave no tiered-lint commit", tiered_cut),
         ),
     }
 

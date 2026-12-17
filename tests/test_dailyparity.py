@@ -108,3 +108,30 @@ def test_a_file_git_does_not_know_has_no_days_open(tmp_path: Path):
     rows = {r["name"]: r for r in _rows(pa.migrations(root, NOW))}
     assert rows["new"]["days_open"] is None
     assert "days open not measured" in pa.line([rows["new"]])[0]
+
+
+def _at(iso: str) -> float:
+    return datetime.fromisoformat(iso).timestamp()
+
+
+def test_old_paths_open_counts_the_old_paths_the_tree_still_holds_at_each_day_end(tmp_path: Path):
+    spec = {"schema": "parity/2", "switch": "pending", "old_paths": ["host/a.py", "host/b.py"], "items": []}
+    root = _repo(tmp_path, spec, old={"host/a.py": "a\n", "host/b.py": "b\n"})  # its first commit is FIRST (12-10)
+    (root / "host" / "a.py").unlink()
+    _commit(root, "2026-12-12T00:00:00Z")
+    (root / "host" / "b.py").unlink()
+    _commit(root, "2026-12-14T00:00:00Z")
+    before_first = pa.old_paths_open(root, _at("2026-12-09T23:00:00Z"))
+    assert isinstance(before_first, str) and before_first.startswith("not measured: no commit")
+    assert pa.old_paths_open(root, _at("2026-12-10T12:00:00Z")) == 2
+    assert pa.old_paths_open(root, _at("2026-12-12T12:00:00Z")) == 1
+    assert pa.old_paths_open(root, _at("2026-12-14T12:00:00Z")) == 0
+
+
+def test_old_paths_open_is_not_measured_when_a_parity_file_does_not_read(tmp_path: Path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "docs" / "parity").mkdir(parents=True)
+    (tmp_path / "docs" / "parity" / "x.json").write_text("{not json")
+    _commit(tmp_path, "2026-12-10T00:00:00Z")
+    value = pa.old_paths_open(tmp_path, _at("2026-12-11T00:00:00Z"))
+    assert isinstance(value, str) and value.startswith("not measured: docs/parity/x.json")

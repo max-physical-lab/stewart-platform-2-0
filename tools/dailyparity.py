@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import subprocess
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from tools.dailymeasure import nm
@@ -85,3 +85,50 @@ def line(rows: list[dict[str, Any]] | str) -> list[str]:
             f"not mapped on the new side {len(r['unmapped'])} of {r['items']}{names}"
         )
     return ["B Migrations (docs/parity): " + "; ".join(clauses)]
+
+
+def _git(root: Path, *args: str) -> str | None:
+    """The stdout of one git command in the checkout; None when git fails (the caller names what it could not read)."""
+    proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=60)
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def _tree_at(root: Path, rev: str) -> set[str] | str:
+    """Every path in the checkout's tree at a commit; an nm when git cannot list it."""
+    listing = _git(root, "ls-tree", "-r", "-z", "--name-only", rev)
+    if listing is None:
+        return nm(f"git could not list the tree at {rev[:9]}")
+    return {n for n in listing.split("\0") if n}
+
+
+def _old_paths_at(root: Path, rev: str, rel: str) -> list[str]:
+    """The old_paths of one parity file at a commit; ValueError when the file does not read as a parity file."""
+    spec = json.loads(_git(root, "show", f"{rev}:{rel}") or "")
+    paths = spec.get("old_paths", [])
+    if spec.get("schema") not in SCHEMAS or not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+        raise ValueError(rel)
+    return paths
+
+
+def old_paths_open(root: Path, before: float) -> int | str:
+    """The open old_paths at the instant `before` (epoch seconds): the cost-of-change block's fourth number.
+    Each old_paths entry of the docs/parity/*.json at the checkout's last commit before that instant counts while
+    that commit's tree still holds the file."""
+    rev = (_git(root, "rev-list", "-1", f"--before=@{int(before)}", "HEAD") or "").strip()
+    if not rev:
+        return nm("no commit of the checkout before this day ended")
+    names = _tree_at(root, rev)
+    if isinstance(names, str):
+        return names
+    parity_dir = PARITY.as_posix()
+    parity = sorted(n for n in names if PurePosixPath(n).parent.as_posix() == parity_dir and n.endswith(".json"))
+    if not parity:
+        return nm(f"no {parity_dir}/*.json at {rev[:9]}")
+    total = 0
+    for rel in parity:
+        try:
+            paths = _old_paths_at(root, rev, rel)
+        except (ValueError, AttributeError):
+            return nm(f"{rel} at {rev[:9]} does not read as a parity file")
+        total += sum(p in names for p in paths)
+    return total
