@@ -176,12 +176,25 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     )
 
 
+def physical(kp: float, kv: float, j0: float, td: float) -> None:
+    """A fit is a result only when the drive it describes is physical: the gains, the inertia and the delay are all positive. A fit that is
+    not is an error (#1293), not a value to simulate: a ceiling scale past J0n / Jr gives a negative J0, and a candidate built from it
+    fails in the simulator (NaN targets at boot, #1293 probe 28793)."""
+    bad = {k: v for k, v in (("kp", kp), ("kv", kv), ("J0", j0), ("td", td)) if not v > 0}  # NaN is not > 0: it counts
+    if bad:
+        raise ValueError(
+            f"non-physical fit {bad} (kp, kv, J0 in kg·m², td in s: each must be > 0): the drive is not identified"
+        )
+
+
 def params(f: Fit, rig: dict, run) -> np.ndarray:
     """A fit as the parameter vector of indirect inference: [kp, kv (the plant's, at the fit's J0), J0 (kg·m²), td (s, the leg mean: host
-    tick → shaft starts)]."""
+    tick → shaft starts)]. ValueError when the fit is not physical (`physical`)."""
     j0n, jr = load()[1]["j0"], effective(rig, run)
-    j0 = f.j0(j0n, jr)
-    return np.array([f.kp, f.kv * (j0 + jr) / j0, j0, float(f.td.mean())])
+    j0, td = f.j0(j0n, jr), float(f.td.mean())
+    kv = f.kv * (j0 + jr) / j0 if j0 else float("nan")
+    physical(f.kp, kv, j0, td)
+    return np.array([f.kp, kv, j0, td])
 
 
 def indirect(
