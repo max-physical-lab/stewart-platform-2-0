@@ -99,6 +99,69 @@ fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
     }
 }
 
+/// Steps 1–3 of one tick: fold in the freshest serial status, stage uploaded trajectories and apply the IPC commands.
+fn intake(
+    engine: &mut ControlEngine,
+    ch: &mut RtChannels,
+    link_up: &mut bool,
+    latest_status: &mut Option<StatusSnapshot>,
+    now: f64,
+) {
+    // 1. Drain latest serial status (always keep freshest snapshot).
+    let mut interrupted = false;
+    while let Ok(s) = ch.serial_rx.pop() {
+        interrupted |= *link_up && !s.link_up;
+        *link_up = s.link_up;
+        if s.status.is_some() {
+            *latest_status = s.status;
+        }
+        if !*link_up {
+            *latest_status = None;
+        }
+    }
+    if interrupted {
+        engine.invalidate_motion();
+    }
+    let driving_allowed = *link_up && !interrupted;
+
+    // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
+    while let Ok(st) = ch.traj_rx.pop() {
+        let busy = matches!(engine.mode, ControlMode::Trajectory { .. });
+        let samples = st.poses.len();
+        let ok = driving_allowed && !busy && engine.traj.load(st.traj_id, st.dt, &st.poses);
+        let _ = ch.event_tx.push(RtEvent::TrajReply {
+            id: st.ipc_id,
+            ok,
+            samples,
+            busy,
+        });
+        // Send StagedTrajectory back to ipc-bridge for deallocation off the RT thread.
+        let _ = ch.traj_recycle_tx.push(st);
+    }
+
+    // 3. Apply non-blocking IPC engine commands and report real engine ACK.
+    while let Ok(req) = ch.cmd_rx.pop() {
+        let cmd = match req.cmd {
+            EngineCmd::StartTrajectory { .. } => EngineCmd::StartTrajectory { start_t: now },
+            other => other,
+        };
+        let drive = matches!(
+            cmd,
+            EngineCmd::StartTrajectory { .. }
+                | EngineCmd::SetPoseTarget { .. }
+                | EngineCmd::SetCrankTarget { .. }
+        );
+        let ok = (!drive || driving_allowed) && engine.apply_cmd(cmd);
+        if let Some(id) = req.ipc_id {
+            let _ = ch.event_tx.push(RtEvent::CmdReply {
+                id,
+                ok,
+                code: cmd_reply_code(cmd, ok),
+            });
+        }
+    }
+}
+
 pub fn run_rt_thread(
     mut engine: ControlEngine,
     link: LinkTime,
@@ -135,59 +198,8 @@ pub fn run_rt_thread(
             next_t + period_s
         };
 
-        // 1. Drain latest serial status (always keep freshest snapshot).
-        let mut interrupted = false;
-        while let Ok(s) = ch.serial_rx.pop() {
-            interrupted |= link_up && !s.link_up;
-            link_up = s.link_up;
-            if s.status.is_some() {
-                latest_status = s.status;
-            }
-            if !link_up {
-                latest_status = None;
-            }
-        }
-        if interrupted {
-            engine.invalidate_motion();
-        }
-        let driving_allowed = link_up && !interrupted;
-
-        // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
-        while let Ok(st) = ch.traj_rx.pop() {
-            let busy = matches!(engine.mode, ControlMode::Trajectory { .. });
-            let samples = st.poses.len();
-            let ok = driving_allowed && !busy && engine.traj.load(st.traj_id, st.dt, &st.poses);
-            let _ = ch.event_tx.push(RtEvent::TrajReply {
-                id: st.ipc_id,
-                ok,
-                samples,
-                busy,
-            });
-            // Send StagedTrajectory back to ipc-bridge for deallocation off the RT thread.
-            let _ = ch.traj_recycle_tx.push(st);
-        }
-
-        // 3. Apply non-blocking IPC engine commands and report real engine ACK.
-        while let Ok(req) = ch.cmd_rx.pop() {
-            let cmd = match req.cmd {
-                EngineCmd::StartTrajectory { .. } => EngineCmd::StartTrajectory { start_t: now },
-                other => other,
-            };
-            let drive = matches!(
-                cmd,
-                EngineCmd::StartTrajectory { .. }
-                    | EngineCmd::SetPoseTarget { .. }
-                    | EngineCmd::SetCrankTarget { .. }
-            );
-            let ok = (!drive || driving_allowed) && engine.apply_cmd(cmd);
-            if let Some(id) = req.ipc_id {
-                let _ = ch.event_tx.push(RtEvent::CmdReply {
-                    id,
-                    ok,
-                    code: cmd_reply_code(cmd, ok),
-                });
-            }
-        }
+        // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
+        intake(&mut engine, &mut ch, &mut link_up, &mut latest_status, now);
 
         // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF).
         let emergency = estop.swap(false, Ordering::AcqRel);
