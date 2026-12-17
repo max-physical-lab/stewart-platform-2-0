@@ -1,5 +1,5 @@
-"""Steps 6-7: the drives' response (kp, kv, td, ceilings, J0 from the `host.rules.excite` stream and the hammer tap) and the camera's
-latency (the markers against the encoders, three shakes), with the H7 stop (docs/bringup.md §3, §4, §9 H7; ident/servo.py,
+"""Steps 6-7: the drives' response (kp, kv, td from the `host.rules.excite` stream and the hammer tap; J0 is the bench's, not fitted,
+#1293) and the camera's latency (the markers against the encoders, three shakes), with the H7 stop (docs/bringup.md §3, §4, §9 H7; ident/servo.py,
 ident/tapfit.py, ident/latency.py).
 """
 
@@ -22,10 +22,10 @@ DRY = (
 )  # the scales of the dry runs, in order, before the full stream (0.5 peaks at ~1600 RPM on the simulated drive: over its own gate)
 RPM_DRY = 1500.0  # motor RPM: until the servo step clears it (K8 limit cycle), servo42d-model §6
 RPM_FULL = 1.02 * servo.RPM_CAP  # the F5 speed field is the cap; a log above it is a drive that ignored it
-KP_J0_RANGE = (
+KP_KV_RANGE = (
     0.5,
     2.0,
-)  # × the fitted drive: what the mode sweeps tested (J0 x0.5-2); outside it nothing is validated; warn outside 0.7-1.4
+)  # × the fitted drive: what the mode sweeps tested; outside it nothing is validated; warn outside 0.7-1.4
 RMS_MOTOR = 0.10  # rad of motor: the fit's residual (the sim's: 0.044-0.049)
 MISFIT = (
     0.2  # the centre tap's six legs against the fitted drive's own waveform (bringup.md "the six legs ring together")
@@ -120,13 +120,13 @@ def analyse_servo(ctx: Ctx) -> Outcome:
     ctx.need("tap.npz", RECIPE_SERVO)
     a = fit(d)
     rpm = peak_rpm(d.run("servo"), float(ctx.rig["gearbox"]["ratio"]))
-    kp_r, kv_r, j0_r = a["kp"] / a["kp_nominal"], a["kv"] / a["kv_nominal"], a["j0"] / a["j0_nominal"]
-    for name, v in (("kp / fitted drive", kp_r), ("kv / fitted drive", kv_r), ("J0 / nominal", j0_r)):
-        ok = KP_J0_RANGE[0] <= v <= KP_J0_RANGE[1]
+    kp_r, kv_r = a["kp"] / a["kp_nominal"], a["kv"] / a["kv_nominal"]
+    for name, v in (("kp / fitted drive", kp_r), ("kv / fitted drive", kv_r)):
+        ok = KP_KV_RANGE[0] <= v <= KP_KV_RANGE[1]
         o.check(
             name,
             v,
-            f"in {KP_J0_RANGE}",
+            f"in {KP_KV_RANGE}",
             ok,
             warn=ok and not 0.7 <= v <= 1.4,
             note="outside what the mode sweeps tested: stop and report",
@@ -145,13 +145,11 @@ def analyse_servo(ctx: Ctx) -> Outcome:
             "td_fit": a["td_fit"],
             "td_legs": a["td_legs"],
             "j0": a["j0"],
-            "j0_nominal": a["j0_nominal"],
-            "c_acc": a["c_acc"],
             "rms_motor_rad": a["rms_motor_rad"],
             "tap_misfit": mis,
             "kp_nominal": a["kp_nominal"],
             "kv_nominal": a["kv_nominal"],
-            "ratios": {"kp": kp_r, "kv": kv_r, "j0": j0_r},
+            "ratios": {"kp": kp_r, "kv": kv_r},
         }
     }
     o.next = [

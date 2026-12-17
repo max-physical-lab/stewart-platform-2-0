@@ -1,14 +1,12 @@
-"""The drives' response (docs/bringup.md §3): td, kp, kv and the ceilings' scale (→ J0) of the legs, fitted to the crank
-angles the host sent and the encoders read back.
+"""The drives' response (docs/bringup.md §3): kp, kv and td of the legs, fitted to the crank angles the host sent and the
+encoders read back. J0 is not fitted (#1293): it is the bench's value, `j0`.
 
 The stream is host/rules/excite.py's `excite` (pose about home).
 `fit` runs the cascade (ident/cascade.py) over the sent targets from the first read and least-squares the end-to-end
-response of all six legs at once: kp, kv_eff = kv·J0/(J0 + Jr), the accelerating and braking ceilings' scales on the
-nominal 24 V tables (hw/servo.py with_vdc) shared; td (host tick → the shaft starts: the F5's delay, the
-firmware's, the bus's) and gamma (gravity and friction) per leg. J0 = what the accelerating ceiling says: accel ceiling
-= τ/(J0 + Jr) with the torque curve τ(ω) the nominal's (the bench's Kt, the supply): J0 and Kt are not separable
-without a current read (servo42d-model.md §3), so J0 here is "the rotor inertia under the bench's torque", the quantity
-the sim takes (`j0`). Jr, the plate's and legs' load reflected to the motor, is the host's own model (`effective`).
+response of all six legs at once, over the multisine window: kp, kv_eff = kv·J0/(J0 + Jr), and td (host tick → the shaft
+starts: the F5's delay, the firmware's, the bus's) and gamma (gravity and friction) per leg. The stream's acceleration is
+inside the admitted cap (A_PLAN), so the torque ceilings are not reached: the nominal tables stand and none is fitted.
+Jr, the plate's and legs' load reflected to the motor, is the host's own model (`effective`).
 """
 
 from __future__ import annotations
@@ -20,7 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import least_squares
 
-from plant.kernel import AMAX, KP, KV, NDQ, NP, pack
+from plant.kernel import KP, KV, pack
 from hw.servo import MACHINE_VDC, RPM, load, with_vdc
 from host.rules.excite import T_MULTI
 
@@ -37,46 +35,47 @@ RPM_CAP = RPM_MAX  # the motor-speed cap the fit reads (hw/servo.py RPM_MAX: one
 class Fit:
     kp: float
     kv: float  # kv_eff
-    c_acc: float
-    c_brk: float
     td: np.ndarray  # (6,) s
     gamma: np.ndarray  # (6,) rad/s²
-    sd: dict  # 1σ of kp, kv, c_acc (and td, gamma arrays); c_brk is held, so it has none
+    sd: dict  # 1σ of kp, kv, and the td and gamma arrays
     rms: np.ndarray  # (6,) rad (motor): each leg's residual
 
-    def j0(self, j0_nom: float, jr: float) -> float:
-        """The rotor inertia the accelerating ceiling implies: the nominal tables are τ/J0_nom, the fit says τ/(J0 + Jr)."""
-        return j0_nom / self.c_acc - jr
+
+def j0() -> float:
+    """The rotor inertia J0 (kg·m²), fixed and not identified (#1293). It is the bench's value, `fixed.j0` of the servo fit
+    (`npm run servo`, from mech/servo_bench.py; the sim's nominal too): J0 = J_b − J_part from the printed-load bench of
+    2026-10-17 (bench/results/2026-10-17-servo42d-load), 128 g·cm² (docs/mechanics.md §2); the split of the arm's mass leaves
+    80–165 g·cm² (the sensitivity of the twin to it: docs/bringup.md §3). It is the last physical identification before
+    0df99013b; no REAL one exists. The response fixes kv_eff = kv·J0/(J0 + Jr) (the plant's kv is kv_eff·(J0 + Jr)/J0 at this
+    J0), but kv does not absorb an error in J0: ±20% leaves a crank residual of ~0.06° on the SIM stream (docs/bringup.md §3)."""
+    return load()[1]["j0"]
 
 
 def nominal(vdc: float = MACHINE_VDC) -> tuple[np.ndarray, dict, float]:
     """(P packed, params, J0 kg·m²) of the fitted drive at the machine's supply."""
     p, fixed = load()
     q = with_vdc(p, fixed, vdc)
-    return pack(q), q, fixed["j0"]
+    return pack(q), q, j0()
 
 
-def scaled(P0: np.ndarray, kp: float, kv: float, c_acc: float, c_brk: float) -> np.ndarray:
+def with_gains(P0: np.ndarray, kp: float, kv: float) -> np.ndarray:
+    """The nominal plant with the fitted gains; the ceilings stay the nominal's (not fitted)."""
     P = P0.copy()
-    n = int(P[NDQ])
-    P[KP], P[KV], P[AMAX] = kp, kv, P0[AMAX] * c_acc
-    P[NP : NP + n] *= c_acc
-    P[NP + n : NP + 2 * n] *= c_brk
+    P[KP], P[KV] = kp, kv
     return P
 
 
 def effective(rig: dict, run, pose=HOME) -> float:
-    """What the ceilings meet besides the rotor J0 (kg·m², motor side): the drive's own rotating parts (pulleys and belts,
-    the gearbox's groups less the rotor; docs/hardware/servo42d-model.md: J0 128 g·cm² and J_part, weighed) plus the load: the
-    Rayleigh quotient of the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. Six legs
-    moving together share the plate, so the quotient, not a leg's own diagonal."""
+    """The inertia besides the rotor J0 (kg·m², motor side): the drive's own rotating parts (pulleys and belts, the gearbox's groups
+    less the rotor; docs/hardware/servo42d-model.md: J0 128 g·cm² and J_part, weighed) plus the load: the Rayleigh quotient of the
+    host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. Six legs moving together share the
+    plate, so the quotient, not a leg's own diagonal."""
     from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
 
-    d = drive(rig, load()[1]["j0"])
+    J = j0()
+    d = drive(rig, J)
     eta_n2 = d["efficiency"] * d["ratio"] ** 2
-    parts = (
-        d["inertia"] - eta_n2 * load()[1]["j0"]
-    ) / eta_n2  # the armature the rotor does not account for, motor side
+    parts = (d["inertia"] - eta_n2 * J) / eta_n2  # the armature the rotor does not account for, motor side
     M = model_for(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(
         M_N
     )  # one compiled model per rig (1.5 s to compile)
@@ -90,8 +89,8 @@ M_N = 6
 
 
 class Problem:
-    """The least-squares problem of a Run: `res(x)` for x = [kp, kv, c_acc, c_brk, td × 6, γ × 6] (the residual of every read
-    of every leg, motor rad, in leg order; `t` the reads' times), the start `x0`, the bounds and step scales."""
+    """The least-squares problem of a Run: `res(x)` for x = [kp, kv, td × 6, γ × 6] (the residual of every read of every leg,
+    motor rad, in leg order; `t` the reads' times), the start `x0`, the bounds and step scales."""
 
     def __init__(self, run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start: float = SKIP) -> None:
         self.P0, p0, _ = nominal(vdc)
@@ -104,16 +103,16 @@ class Problem:
             self.legs.append((tr[keep], ratio * qr[keep], ratio * run.sent[:, i], np.empty(keep.sum())))
         self.t = np.concatenate([tr for tr, *_ in self.legs])
         self.w = np.ones(len(self.t))  # per-read weights on the residual
-        self.x0 = np.r_[p0["kp"], p0["kv"], 1.0, 1.0, np.full(n, 2 * p0["td"]), np.zeros(n)]
-        self.scale = np.r_[100.0, 100.0, 0.3, 0.3, np.full(n, 1e-3), np.full(n, 500.0)]
-        self.lo = np.r_[20, 20, 0.1, 0.1, np.zeros(n), np.full(n, -1e4)]
-        self.hi = np.r_[3000, 3000, 6.0, 6.0, np.full(n, 0.03), np.full(n, 1e4)]
+        self.x0 = np.r_[p0["kp"], p0["kv"], np.full(n, 2 * p0["td"]), np.zeros(n)]
+        self.scale = np.r_[100.0, 100.0, np.full(n, 1e-3), np.full(n, 500.0)]
+        self.lo = np.r_[20, 20, np.zeros(n), np.full(n, -1e4)]
+        self.hi = np.r_[3000, 3000, np.full(n, 0.03), np.full(n, 1e4)]
 
     def raw(self, x) -> np.ndarray:
-        n, P = self.n, scaled(self.P0, *x[:4])
+        n, P = self.n, with_gains(self.P0, *x[:2])
         return np.concatenate(
             [
-                simulate(P, self.run.tick_t, xc, self.v_cap, x[4 + i], x[4 + n + i], tr, y[0], out, HOLD) - y
+                simulate(P, self.run.tick_t, xc, self.v_cap, x[2 + i], x[2 + n + i], tr, y[0], out, HOLD) - y
                 for i, (tr, y, xc, out) in enumerate(self.legs)
             ]
         )
@@ -140,38 +139,30 @@ def _solve(pr: Problem, x: np.ndarray, free: np.ndarray):
     )
     r = sol.fun
     J = np.asarray(sol.jac, float)  # the default dense jac (the stub types it sparse|LinearOperator|dense)
-    cov = np.linalg.pinv(J.T @ J) * float(r @ r) / max(len(r) - len(free), 1)
+    dof = int(np.count_nonzero(pr.w)) - len(free)  # the weighted reads, not the record's zero-weighted ones
+    cov = np.linalg.pinv(J.T @ J) * float(r @ r) / max(dof, 1)
     out = x.copy()
     out[free] = sol.x
     return out, np.sqrt(np.diag(cov)), r
 
 
 def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start: float = SKIP) -> Fit:
-    """All six legs of a Run (host/tapes/runlog.py) of the `excite` stream; ratio: the gear ratio N. Two stages, because the big
-    squares' transients (ceilings, speed cap) are modelled to ~0.07 rad of motor while the multisine's linear response is
-    to 0.002: fitted together, kp and kv are bent to the big squares (kv 3–4× off). (1) kp, kv, td, γ on the multisine
-    only (the ceilings are not reached: c = 1); (2) the acceleration ceiling's scale c_acc (and td, γ) on the whole stream,
-    kp and kv held. c_brk is held at its nominal 1.0: its column of the Jacobian is singular (the sd is NaN), and on identical
-    data the free fit wandered 0.45–4.1 between two machines, which moved c_acc and so J0 by 1.4 % (#307)."""
+    """All six legs of a Run (host/tapes/runlog.py) of the `excite` stream; ratio: the gear ratio N. kp, kv and per-leg td, γ are
+    least-squared over the multisine window (T_MULTI: the record past it is the settle, not weighted). J0 is not in the fit (#1293:
+    `j0`), and neither are the ceilings: the admitted stream never reaches them, so the nominal tables stand."""
     pr = Problem(run, ratio, vdc, rpm, start)
     n = pr.n
-    lin = np.r_[0, 1, np.arange(4, 4 + 2 * n)]
-    ceil = np.r_[2, np.arange(4, 4 + 2 * n)]
     pr.w = (pr.t - run.tick_t[0] < T_MULTI).astype(float)
-    x, sd1, _ = _solve(pr, pr.x0, lin)
-    pr.w = np.ones(len(pr.t))
-    x, sd2, r = _solve(pr, x, ceil)
+    x, sd, r = _solve(pr, pr.x0, np.arange(2 + 2 * n))
+    inside = pr.w > 0
     cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
-    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in pairwise(cuts)])
-    kp, kv, c_acc, c_brk = (float(v) for v in x[:4])
+    rms = np.array([np.sqrt(np.mean(r[a:b][inside[a:b]] ** 2)) for a, b in pairwise(cuts)])
     return Fit(
-        kp,
-        kv,
-        c_acc,
-        c_brk,
-        x[4 : 4 + n],
-        x[4 + n :],
-        {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "td": sd2[1 : 1 + n], "gamma": sd2[1 + n :]},
+        float(x[0]),
+        float(x[1]),
+        x[2 : 2 + n],
+        x[2 + n :],
+        {"kp": sd[0], "kv": sd[1], "td": sd[2 : 2 + n], "gamma": sd[2 + n :]},
         rms,
     )
 
@@ -188,13 +179,12 @@ def physical(kp: float, kv: float, j0: float, td: float) -> None:
 
 
 def params(f: Fit, rig: dict, run) -> np.ndarray:
-    """A fit as the parameter vector of indirect inference: [kp, kv (the plant's, at the fit's J0), J0 (kg·m²), td (s, the leg mean: host
-    tick → shaft starts)]. ValueError when the fit is not physical (`physical`)."""
-    j0n, jr = load()[1]["j0"], effective(rig, run)
-    j0, td = f.j0(j0n, jr), float(f.td.mean())
-    kv = f.kv * (j0 + jr) / j0 if j0 else float("nan")
-    physical(f.kp, kv, j0, td)
-    return np.array([f.kp, kv, j0, td])
+    """A fit as the parameter vector of indirect inference: [kp, kv (the plant's: kv_eff inverted at the fixed J0), td (s, the leg
+    mean: host tick → shaft starts)]. ValueError when the fit is not physical (`physical`)."""
+    J, jr = j0(), effective(rig, run)
+    kv, td = f.kv * (J + jr) / J, float(f.td.mean())
+    physical(f.kp, kv, J, td)
+    return np.array([f.kp, kv, td])
 
 
 def indirect(
@@ -202,20 +192,20 @@ def indirect(
 ) -> tuple[np.ndarray, Fit, list]:
     """Indirect inference (Gouriéroux, Monfort & Renault 1993): the decoupled fit `fit` (the auxiliary estimator) is biased on the
     simulated machine by a smooth map f, and f(θ_true) = θ̂ exactly when the simulator reproduces the measured run's process. So θ*
-    solves g(θ) = f(θ) − θ̂ = 0, found by Broyden's good method in scaled coordinates u = (log J0, log kp, log kv, td / θ̂.td).
-    f ≈ θ + bias, so ∂g/∂u ≈ I: B_0 = I, one simulation per evaluation (`plant(kp, kv, j0, td) -> stream Run`, the candidate world),
-    each step clipped to `cap` per component and halved while ‖g‖ grows. Stops when every component of g is below `tol`, or after
-    `sims` simulations (the first at θ̂).
+    solves g(θ) = f(θ) − θ̂ = 0, θ = (kp, kv, td) at the fixed J0, found by Broyden's good method in scaled coordinates
+    u = (log kp, log kv, td / θ̂.td). f ≈ θ + bias, so ∂g/∂u ≈ I: B_0 = I, one simulation per evaluation (`plant(kp, kv, td) -> stream
+    Run`, the candidate world), each step clipped to `cap` per component and halved while ‖g‖ grows. Stops when every component of g
+    is below `tol`, or after `sims` simulations (the first at θ̂).
     -> (θ of the smallest ‖g‖ seen, the measured run's fit, the history of (θ, f(θ), ‖g‖) per simulation)."""
     f_hat = fit(run, ratio)
     th_hat = params(f_hat, rig, run)
-    td_s = th_hat[3]
+    td_s = th_hat[2]
 
     def to_u(th):
-        return np.array([np.log(th[2]), np.log(th[0]), np.log(th[1]), th[3] / td_s])
+        return np.array([np.log(th[0]), np.log(th[1]), th[2] / td_s])
 
     def to_th(u):
-        return np.array([np.exp(u[1]), np.exp(u[2]), np.exp(u[0]), u[3] * td_s])
+        return np.array([np.exp(u[0]), np.exp(u[1]), u[2] * td_s])
 
     u_hat = to_u(th_hat)
     hist: list = []
@@ -230,7 +220,7 @@ def indirect(
 
     u = u_hat.copy()
     g, _ = evaluate(u)  # θ_0 = θ̂
-    B = np.eye(4)
+    B = np.eye(3)
     while len(hist) < sims and np.max(np.abs(g)) >= tol:
         du = np.clip(-np.linalg.solve(B, g), -cap, cap)
         lam = 1.0

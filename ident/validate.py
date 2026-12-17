@@ -3,7 +3,7 @@
     uv run python -m ident.validate --real DIR [--out DIR]   # the real machine's dossier (ident/dossier.py)
     uv run python -m ident.validate --selftest [--out DIR]   # a simulated machine with a hidden truth stands in for it
 
-From the machine's dossier: the steps' estimates (servo → kp, kv, td, J0; latency) refit the simulated machine; the sim, run
+From the machine's dossier: the steps' estimates (servo → kp, kv, td, at the bench's J0; latency) refit the simulated machine; the sim, run
 through the same scripts and Balance cases (ident/record.py), is compared with the dossier's metrics (ident/suite.py
 `compare`, tolerances `suite.TOL`). Exit status 1 if any metric is outside its tolerance; the report names the step each
 failing metric points at. Heavy (a plant a log): `sh tools/lane.sh 8 uv run python -m ident.validate --selftest`.
@@ -30,9 +30,9 @@ from hw.params import drive
 from hw.servo import load
 
 POINTS_AT = {
-    "crank_rms_deg": "§3 servo (kp, kv, td, J0)",
+    "crank_rms_deg": "§3 servo (kp, kv, td; J0 is the bench's, §3)",
     "crank_max_deg": "§3 servo",
-    "speed_peak": "§3 servo (ceilings, J0)",
+    "speed_peak": "§3 servo (kp, kv)",
     "plate_rms_mm": "§2 level / §4 camera",
     "plate_rms_deg": "§2 level / §4 camera",
     "settle": "§3 servo, §4 latency",
@@ -40,7 +40,7 @@ POINTS_AT = {
     "final_rms": "§2 level, §4 camera noise",
     "peak_tilt": "§2 level, §3 servo",
     "hop": "§5 ball",
-    "misfit": "§3 servo (kp, kv, J0: the tap off the fit's point), or redo the tap",
+    "misfit": "§3 servo (kp, kv, td: the tap off the fit's point; J0 is the bench's), or redo the tap",
 }
 
 
@@ -49,16 +49,16 @@ def _env():
     from kin.crank import CrankIK  # lazy: defers numba
 
     rig = rig_of()
-    j0 = load()[1]["j0"]
+    j0 = servo.j0()  # the bench's, not fitted (#1293)
     return rig, CrankIK(rig), Camera(rig), drive(rig, j0)["ratio"], j0
 
 
 def analyse_servo(d: Dossier) -> dict:
-    """Step 3 from its dossier files (servo.npz, tap.npz): the drive's kp, kv, J0 and the legs' td by indirect inference on the
-    decoupled fit (ident/servo.py `indirect`: the simulated machine at the candidate, refitted the same way). `td_fit` (and `td_legs`):
-    host tick → the shaft starts; `td`: the drive's own, the plant's (the fit's less sim.chain_delay). `c_acc`: the decoupled
-    fit's acceleration-ceiling scale (recorded only; nothing applies it). c_brk is held at 1.0 (unidentified, ident/servo.py `fit`), so it is not reported."""
-    rig, _, _, ratio, j0n = _env()
+    """Step 3 from its dossier files (servo.npz, tap.npz): the drive's kp, kv and the legs' td by indirect inference on the decoupled
+    fit (ident/servo.py `indirect`: the simulated machine at the candidate, refitted the same way), at the bench's J0 (`servo.j0`,
+    not fitted: #1293). `td_fit` (and `td_legs`): host tick → the shaft starts; `td`: the drive's own, the plant's (the fit's less
+    sim.chain_delay)."""
+    rig, _, _, ratio, j0 = _env()
     run = d.run("servo")
 
     from host.rules import excite as stream  # lazy: defers mujoco/numba
@@ -66,7 +66,7 @@ def analyse_servo(d: Dossier) -> dict:
 
     p, fixed = load()
 
-    def plant(kp, kv, j0, td):
+    def plant(kp, kv, td):
         return sim_stream(
             World(servo={"kp": kp, "kv": kv, "td": td - chain_delay()}, j0=j0, seed=1),
             stream.excite,
@@ -77,14 +77,12 @@ def analyse_servo(d: Dossier) -> dict:
     return {
         "kp": float(th[0]),
         "kv": float(th[1]),
-        "td": float(th[3]) - chain_delay(),
-        "td_fit": float(th[3]),
-        "j0": float(th[2]),
-        "j0_nominal": j0n,
+        "td": float(th[2]) - chain_delay(),
+        "td_fit": float(th[2]),
+        "j0": j0,
         "iterations": len(hist),
         "rms_motor_rad": float(f.rms.mean()),
         "td_legs": f.td.tolist(),
-        "c_acc": f.c_acc,
         "kp_nominal": p["kp"],
         "kv_nominal": p["kv"],
     }
@@ -99,9 +97,9 @@ def analyse_latency(d: Dossier) -> dict:
 
 
 def analyse(d: Dossier) -> dict:
-    """The machine's steps 3–4 from its dossier: the fitted drive, J0, the camera latency."""
+    """The machine's steps 3–4 from its dossier: the fitted drive (J0 the bench's), the camera latency."""
     a = analyse_servo(d)
-    return {k: a[k] for k in ("kp", "kv", "td", "td_fit", "j0", "j0_nominal")} | {
+    return {k: a[k] for k in ("kp", "kv", "td", "td_fit", "j0")} | {
         "tau": analyse_latency(d)["tau"],
         "rms_motor_rad": a["rms_motor_rad"],
     }

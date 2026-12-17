@@ -63,9 +63,9 @@ STEPS = (
     ),
     Step(
         "servo",
-        "Servo response: kp, kv, td, ceilings, J0 (+ tap)",
+        "Servo response: kp, kv, td (+ tap); J0 is the bench's, not fitted",
         "§3, §6",
-        "dry runs at scale 0.25 and 0.4 first (peak <= 1500 RPM, no 0x9D/0x3E); kp, kv, J0 within 0.5-2x the fitted drive; td <= 4 ms (warn to 6); tap misfit <= 0.2",
+        "dry runs at scale 0.25 and 0.4 first (peak <= 1500 RPM, no 0x9D/0x3E); kp, kv within 0.5-2x the fitted drive; td <= 4 ms (warn to 6); tap misfit <= 0.2",
         "Level plate, hand on the supply, 0x9D = 129 deg: `servo --scale 0.25`, `--scale 0.4`, then the full 19 s stream and the hammer tap (soft mallet).",
         "Back-drive friction, belt compliance, supply sag are in the log but not extracted [open #6]",
     ),
