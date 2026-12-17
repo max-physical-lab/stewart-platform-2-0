@@ -52,6 +52,9 @@ GAP: dict[str, str] = {
     "cal.vision": "calibrate",
     "cal.wiring": "calibrate",
     "calrun.job.stop": "calibrate",
+    "camd.profile": "vision",  # the camera's records and profile: no registered task measures the camera yet (#1306)
+    "camd.record": "vision",
+    "camd.stop": "vision",
     "esp.lines": "housekeeping",
     "fan.get": "thermal",  # fan.set joins when Agent6 opens it to motion scope (bench today; the user opened it for emulator agents 12-14)
     "light.get": "dark",
