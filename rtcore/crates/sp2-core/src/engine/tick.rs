@@ -108,6 +108,16 @@ impl ControlEngine {
         }
     }
 
+    /// Invalidate work derived from a link that can no longer establish the board's pose.
+    pub fn invalidate_motion(&mut self) {
+        self.apply_cmd(EngineCmd::Stop);
+        self.traj.discard();
+        self.was_on = false;
+        self.last_sent = None;
+        self.accel.reset();
+        self.switch.reset();
+    }
+
     pub fn apply_cmd(&mut self, cmd: EngineCmd) -> bool {
         match cmd {
             EngineCmd::Stop => {

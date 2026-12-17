@@ -14,6 +14,7 @@ from host.base.stallctx import Snapshot
 from host.base.stallwatch import PERIOD as WATCH_PERIOD, StallWatch
 from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
+from host.machine.realmachine import RealMachine
 from ..safety.accel import A_LIM, AccelGuard, GuardTrip
 from host.session.host import Hold, Host
 from host.session.switch import SourceSwitch
@@ -275,6 +276,14 @@ class RealRunner:
         except LinkError:
             self.skipped += 1
             return
+        if (
+            self._said(st) == "on"
+            and isinstance(self.machine, RealMachine)
+            and self.machine.link is not None
+            and not self._halt
+            and (why := self.machine.motion_read_refusal()) is not None
+        ):
+            raise GuardTrip(why)
         heap.powered(
             st.state in ("enabling", "on") or self._said(st) in ("enabling", "on")
         )  # (either word: a stale link reads `fault` while they follow)

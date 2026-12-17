@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use rtrb::{Consumer, Producer};
 use sp2_core::LEGS;
+use sp2_core::clock::ClockModel;
 use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
 
@@ -24,6 +25,9 @@ use crate::serial_handshake::{
 use crate::serial_port::PortFd;
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
+// The G474's FW_READ_FRESH, below its FW_USB_QUIET. Keep the parity test below.
+const MOTION_READ_MAX_AGE_S: f64 = 0.1;
+const STATUS_CLOCK_RISE: f64 = 200e-6;
 const REPLY_TIMEOUT_S: f64 = 0.5;
 const RECONNECT_MIN_MS: u64 = 250;
 const RECONNECT_MAX_MS: u64 = 2000;
@@ -135,6 +139,9 @@ pub fn run_serial_thread(
 ) {
     let mut seq: u16 = 0;
     let mut backoff_ms = RECONNECT_MIN_MS;
+    // Preserve the uplink baseline when reopening the pipe. A late burst is not
+    // a new offset, however large; only a backwards board clock starts it over.
+    let mut status_clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
     while !shutdown.load(Ordering::Relaxed) {
         drain_offline(&mut ch, "link offline");
         power_stop_pending.store(false, Ordering::Release);
@@ -180,6 +187,8 @@ pub fn run_serial_thread(
                     &shutdown,
                     &power_stop_pending,
                     &mut ch,
+                    &mut status_clock,
+                    first_snap.now_s,
                 );
                 // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain).
                 seq = seq.wrapping_add(1);
@@ -255,6 +264,8 @@ fn pump_connected(
     shutdown: &AtomicBool,
     power_stop_pending: &AtomicBool,
     ch: &mut SerialChannels,
+    status_clock: &mut ClockModel,
+    first_stamp: f64,
 ) -> String {
     let mut buf = [0u8; 4096];
     let mut st = ConnState {
@@ -265,6 +276,7 @@ fn pump_connected(
         driving: false,
         last_fault: None,
     };
+    sample_status_clock(status_clock, st.last_rx, first_stamp);
 
     while !shutdown.load(Ordering::Relaxed) {
         if let Err(why) = flush_outbound(
@@ -276,6 +288,7 @@ fn pump_connected(
             power_stop_pending,
             ch,
             &mut st,
+            status_clock,
         ) {
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return why;
@@ -287,6 +300,23 @@ fn pump_connected(
                         if let WireMsg::Status(ref s) = msg {
                             let rx_now = elapsed_s(origin);
                             st.last_rx = rx_now;
+                            sample_status_clock(status_clock, rx_now, s.status.now);
+                            if !s.status.now.is_finite() || status_is_stale(status_clock, rx_now) {
+                                // Do not publish an old snapshot as fresh or let it
+                                // acknowledge progress. The caller stops and drops
+                                // all queued work before reconnecting.
+                                if st.driving
+                                    || matches!(
+                                        s.status.state,
+                                        BoardState::On | BoardState::Enabling
+                                    )
+                                {
+                                    let why = "STATUS too old to drive".to_string();
+                                    fail_pending(&mut st.pending, &mut ch.event_tx, &why);
+                                    return why;
+                                }
+                                continue;
+                            }
                             st.driving = s.status.state == BoardState::On
                                 || s.status.drives.contains(&DriveState::On);
                             maybe_resend_config(
@@ -327,6 +357,18 @@ fn pump_connected(
     "shutdown".to_string()
 }
 
+fn sample_status_clock(clock: &mut ClockModel, received: f64, stamp: f64) {
+    if stamp < clock.now {
+        *clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+    }
+    clock.sample(received, stamp, None);
+}
+
+fn status_is_stale(clock: &ClockModel, now: f64) -> bool {
+    let age = now - (clock.now + clock.up);
+    !age.is_finite() || age >= MOTION_READ_MAX_AGE_S
+}
+
 #[allow(clippy::too_many_arguments)]
 fn flush_outbound(
     port: &PortFd,
@@ -337,6 +379,7 @@ fn flush_outbound(
     power_stop_pending: &AtomicBool,
     ch: &mut SerialChannels,
     st: &mut ConnState,
+    status_clock: &ClockModel,
 ) -> Result<(), String> {
     let mut latest_target: Option<(f64, [f64; LEGS])> = None;
     let mut stop_now = power_stop_pending.swap(false, Ordering::AcqRel);
@@ -360,11 +403,28 @@ fn flush_outbound(
         drain_offline(ch, "superseded by emergency stop");
         return Ok(());
     } else if let Some((tag_s, q)) = latest_target {
+        if status_is_stale(status_clock, elapsed_s(origin)) {
+            return Err("STATUS too old to drive".to_string());
+        }
         let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| e.0)?;
         port.write_all_bounded(&bytes, 80)
             .map_err(|e| format!("write TARGET: {e}"))?;
     }
     while let Ok(rpc) = ch.ipc_rx.pop() {
+        if let IpcToSerial::Power {
+            ipc_id,
+            action: PowerAction::Enable,
+            ..
+        } = &rpc
+            && status_is_stale(status_clock, elapsed_s(origin))
+        {
+            let _ = ch.event_tx.push(IpcEvent::Reply {
+                id: *ipc_id,
+                ok: false,
+                text: "STATUS too old to enable; wait for fresh board reads".to_string(),
+            });
+            continue;
+        }
         if let IpcToSerial::Diag { ipc_id, wait_s } = rpc {
             let (ok, text) = if st.driving {
                 (
@@ -451,4 +511,31 @@ fn flush_outbound(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod freshness_tests {
+    use super::*;
+
+    #[test]
+    fn motion_budget_matches_firmware() {
+        let header = include_str!("../../../../firmware/g474/core/fw_cfg.h");
+        let read_fresh = header
+            .lines()
+            .find_map(|line| line.strip_prefix("#define FW_READ_FRESH "))
+            .and_then(|line| line.split_whitespace().next())
+            .and_then(|value| value.parse::<f64>().ok());
+        assert_eq!(read_fresh, Some(MOTION_READ_MAX_AGE_S));
+    }
+
+    #[test]
+    fn age_includes_both_backlog_and_time_since_read() {
+        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        sample_status_clock(&mut clock, 0.0, 10.0);
+        sample_status_clock(&mut clock, 0.09, 10.02);
+        assert!(!status_is_stale(&clock, 0.09));
+        assert!(status_is_stale(&clock, 0.13));
+        sample_status_clock(&mut clock, 13.0, 10.03);
+        assert!(status_is_stale(&clock, 13.0));
+    }
 }

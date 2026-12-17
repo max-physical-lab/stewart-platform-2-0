@@ -101,10 +101,20 @@ fn open_pty() -> (RawFd, String) {
 
 #[test]
 fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
+    exercise_daemon(false);
+}
+
+#[test]
+fn daemon_stops_sending_targets_while_the_board_status_stream_is_behind() {
+    exercise_daemon(true);
+}
+
+fn exercise_daemon(slow_status: bool) {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let (master_fd, slave_path) = open_pty();
-    let sock_path = std::env::temp_dir().join(format!("sp2-e2e-{}.sock", std::process::id()));
+    let sock_path =
+        std::env::temp_dir().join(format!("sp2-e2e-{}-{slow_status}.sock", std::process::id()));
     let _ = fs::remove_file(&sock_path);
 
     let serial_cfg = SerialConfig {
@@ -123,11 +133,15 @@ fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
     let board_stop = Arc::new(AtomicBool::new(false));
     let targets_seen = Arc::new(AtomicUsize::new(0));
     let stops_seen = Arc::new(AtomicUsize::new(0));
+    let lag_status = Arc::new(AtomicBool::new(false));
+    let lagged_statuses = Arc::new(AtomicUsize::new(0));
 
     // Fake G474 board thread on master_fd.
     let b_stop = Arc::clone(&board_stop);
     let b_tgts = Arc::clone(&targets_seen);
     let b_stops = Arc::clone(&stops_seen);
+    let b_lag = Arc::clone(&lag_status);
+    let b_lagged = Arc::clone(&lagged_statuses);
     let board_handle = thread::spawn(move || {
         let origin = Instant::now();
         let mut dec = Decoder::new();
@@ -136,6 +150,7 @@ fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
         let mut seq: u16 = 0;
         let mut tgt: u16 = 0;
         let mut ack: u16 = 0;
+        let mut stamp = 0.0;
         let mut buf = [0u8; 2048];
         while !b_stop.load(Ordering::Relaxed) {
             let now = origin.elapsed().as_secs_f64();
@@ -177,11 +192,19 @@ fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
                 }
             }
             // Emit STATUS at ~400-800 Hz.
+            if b_lag.load(Ordering::Relaxed) {
+                // The reader consumes a backlog: STATUS arrive at the usual cadence,
+                // but their production clock advances much more slowly.
+                stamp += 0.000_001;
+                b_lagged.fetch_add(1, Ordering::Relaxed);
+            } else {
+                stamp = now;
+            }
             seq = seq.wrapping_add(1);
             let st = encode(&WireMsg::Status(StatusMsg {
                 seq,
                 status: Status {
-                    t: [now; LEGS],
+                    t: [stamp; LEGS],
                     q: q_cur,
                     state,
                     drives: [if state == BoardState::On {
@@ -191,7 +214,7 @@ fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
                     }; LEGS],
                     fault: None,
                     clearable: false,
-                    now,
+                    now: stamp,
                     off: 0.0,
                     back_mask: None,
                 },
@@ -288,15 +311,35 @@ fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
         "expected >= 5 TARGET frames while On"
     );
 
-    // Abruptly drop client socket (EOF) -> daemon MUST immediately send POWER(stop)!
+    let (stale_targets, braked_while_behind) = if slow_status {
+        let stops_before = stops_seen.load(Ordering::Relaxed);
+        lag_status.store(true, Ordering::Relaxed);
+        thread::sleep(Duration::from_millis(175));
+        let before = targets_seen.load(Ordering::Relaxed);
+        let statuses_before = lagged_statuses.load(Ordering::Relaxed);
+        thread::sleep(Duration::from_millis(65));
+        let arrived = lagged_statuses.load(Ordering::Relaxed) - statuses_before;
+        assert!(arrived >= 10, "the board must still be sending STATUS");
+        (
+            targets_seen.load(Ordering::Relaxed) - before,
+            stops_seen.load(Ordering::Relaxed) > stops_before,
+        )
+    } else {
+        (0, false)
+    };
+
+    // On a healthy session, EOF itself must cause an immediate POWER(stop).
     let stops_before = stops_seen.load(Ordering::Relaxed);
     drop(stream);
     let stop_deadline = Instant::now() + Duration::from_millis(500);
-    while Instant::now() < stop_deadline && stops_seen.load(Ordering::Relaxed) == stops_before {
+    while !slow_status
+        && Instant::now() < stop_deadline
+        && stops_seen.load(Ordering::Relaxed) == stops_before
+    {
         thread::sleep(Duration::from_millis(5));
     }
     assert!(
-        stops_seen.load(Ordering::Relaxed) > stops_before,
+        slow_status || stops_seen.load(Ordering::Relaxed) > stops_before,
         "client EOF did not trigger POWER(stop) on G474"
     );
 
@@ -305,4 +348,9 @@ fn daemon_drives_fake_g474_and_brakes_on_client_eof() {
     daemon_handle.join().unwrap();
     board_handle.join().unwrap();
     let _ = fs::remove_file(&sock_path);
+    assert_eq!(stale_targets, 0, "received TARGETs while STATUS were stale");
+    assert!(
+        !slow_status || braked_while_behind,
+        "stale STATUS did not trigger Stop"
+    );
 }

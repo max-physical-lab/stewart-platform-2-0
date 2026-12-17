@@ -100,6 +100,10 @@ impl TrajectoryStore {
         self.len == 0
     }
 
+    pub(super) fn discard(&mut self) {
+        self.len = 0;
+    }
+
     pub fn dt(&self) -> f64 {
         self.dt
     }

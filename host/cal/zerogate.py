@@ -9,6 +9,7 @@ import time
 
 from host.link.fwcfg import const
 from host.machine.machine import zeros_refusal
+from host.machine.realmachine import RealMachine
 from host.safety.powerrules import HELD_HINTS, held_code
 
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
@@ -40,6 +41,8 @@ def drive_gate(live, installing: bool = False) -> str | None:
     m = live.session.machine
     if (held := m.hold_enable) is not None:
         return f"{held}; {HELD_HINTS[held_code(held)]}"
+    if isinstance(m, RealMachine) and m.link is not None and (why := m.motion_read_refusal()) is not None:
+        return why
     if installing:
         return (
             stalled(live)

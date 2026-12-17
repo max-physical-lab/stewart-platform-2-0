@@ -135,7 +135,9 @@ pub fn run_rt_thread(
         };
 
         // 1. Drain latest serial status (always keep freshest snapshot).
+        let mut interrupted = false;
         while let Ok(s) = ch.serial_rx.pop() {
+            interrupted |= link_up && !s.link_up;
             link_up = s.link_up;
             if s.status.is_some() {
                 latest_status = s.status;
@@ -144,12 +146,16 @@ pub fn run_rt_thread(
                 latest_status = None;
             }
         }
+        if interrupted {
+            engine.invalidate_motion();
+        }
+        let driving_allowed = link_up && !interrupted;
 
         // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
         while let Ok(st) = ch.traj_rx.pop() {
             let busy = matches!(engine.mode, ControlMode::Trajectory { .. });
             let samples = st.poses.len();
-            let ok = !busy && engine.traj.load(st.traj_id, st.dt, &st.poses);
+            let ok = driving_allowed && !busy && engine.traj.load(st.traj_id, st.dt, &st.poses);
             let _ = ch.event_tx.push(RtEvent::TrajReply {
                 id: st.ipc_id,
                 ok,
@@ -166,7 +172,13 @@ pub fn run_rt_thread(
                 EngineCmd::StartTrajectory { .. } => EngineCmd::StartTrajectory { start_t: now },
                 other => other,
             };
-            let ok = engine.apply_cmd(cmd);
+            let drive = matches!(
+                cmd,
+                EngineCmd::StartTrajectory { .. }
+                    | EngineCmd::SetPoseTarget { .. }
+                    | EngineCmd::SetCrankTarget { .. }
+            );
+            let ok = (!drive || driving_allowed) && engine.apply_cmd(cmd);
             if let Some(id) = req.ipc_id {
                 let _ = ch.event_tx.push(RtEvent::CmdReply {
                     id,

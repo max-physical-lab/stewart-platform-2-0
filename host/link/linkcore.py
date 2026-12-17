@@ -18,6 +18,7 @@ from typing import Callable
 from . import linkrx, stopnote, wire
 from .calmodel import Calib
 from .faulttext import FaultText
+from .fwcfg import const
 from .linkio import (
     FW_SILENCE_S,
     REAL_LOCK_WAIT,
@@ -40,6 +41,7 @@ NOT_OPENED = "not opened"  # LinkCore.lost before any connect: the link is down,
 LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STATUS gaps in a W-C session (1,324,244 within a connection): p50 1.25,
 # p99 1.65, p99.99 6.84 ms, max 108.6 ms; over 10 ms 57, over 20 ms 9, over 50 ms 2 (both host stalls, 87.6 and 108.6 ms). All 146 W-C
 # disconnects were write timeouts; none was a STATUS silence. 50 ms is about 7 x p99.99 (k = 8 would give 55 ms).
+MOTION_READ_MAX_AGE = const("READ_FRESH")  # use the board's position freshness budget, below its host silence budget (#1119)
 REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-to-REPLY (214 samples): p50 0.37, p90 0.77, p99 1.22, max 1.36 ms.
 # 0.5 s has no derivation (0.1 s was proposed, not applied).
 Q_MAX = 3.0  # rad: a crank angle beyond this is a bug, not a pose (the crank swings -2.5..+1.5 over the full space)
@@ -493,6 +495,8 @@ class LinkCore:
                 self.stats["status"] += 1
             old_fw, old_state, self.fw, self.last_state = self.fw, self.last_state, m.fw, m.status.state
             old_fault = self.fault.seen(m.status.fault)
+            if self.up:
+                self.check_heard(m, now)
         if self.rtt.ack.on_status(m.ack, now):  # X47b: a POWER/CONFIG/ORIGIN this STATUS acknowledges
             fields = self.rtt.fields()
             with self._stats_lock:
@@ -542,7 +546,6 @@ class LinkCore:
                 self.log.add("config_mismatch_powered", state=st.state, cfg=m.cfg, expect=self.expect)
         if self.expect_fw is not None and m.fw != self.expect_fw:
             self.trouble = f"the G474 now runs firmware {m.fw:#010x}, the calibration expects {self.expect_fw:#010x}"
-        self.check_heard(m, now)
 
     def check_heard(self, m: wire.StatusMsg, now: float) -> None:
         """The G474 counts the TARGETs it applies (STATUS.tgt, any state): while we write TARGETs and the count stands still it is
@@ -581,6 +584,10 @@ class LinkCore:
     @property
     def lag(self) -> float:  # s: how far behind real time the newest STATUS was read (host/link/lagwatch.py)
         return self.lagwatch.lag
+
+    def motion_read_stale(self, now: float) -> bool:
+        """Call with the link lock held so the STATUS, receipt time and measured lag belong to one read."""
+        return now - self.rx + self.lag >= MOTION_READ_MAX_AGE
 
     @property
     def blind(

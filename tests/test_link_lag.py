@@ -16,6 +16,9 @@ from host.link.lagwatch import FLOOR, GIVE_UP, WINDOW, LagWatch, flush
 from host.link.linkcore import LinkCore
 from host.link.linkio import Clock, EventLog, LinkError, SerialTransport, Unanswered
 from host.machine.realmachine import RealMachine
+from host.safety.accel import GuardTrip
+from host.served.realrun import RealRunner
+from tests.linkkit import StubPipe
 
 STATUS_DT = 1 / 800  # s between the G474's STATUS
 
@@ -42,7 +45,7 @@ class World:
     def hear(self, g: float, ack: int = 0, q0: float = 0.0) -> None:
         """The host reads the STATUS the G474 stamped `g` now (the clock the link measures lag against moved to `t`)."""
         self.seq += 1
-        self.link.on_frame(_status(self.seq, g, ack, q0), self.t)
+        self.link.on_frame(_status(self.seq, g, ack, q0), self.clock.now())
 
 
 def _steady(w: World, seconds: float, ack: int = 0) -> float:
@@ -62,6 +65,29 @@ def test_lag_is_how_late_the_newest_status_was_read():
     w.t += 0.4  # the host did not read for 0.4 s: the next STATUS in the pipe is the one the G474 sent 0.4 s ago
     w.hear(g + STATUS_DT)
     assert w.link.lag == pytest.approx(0.4, abs=0.01) and w.link.blind
+
+
+@pytest.mark.parametrize(("lag", "held"), [(0.4, 0.0), (0.07, 0.04)])
+def test_receiving_an_old_status_does_not_allow_a_target(lag, held):
+    w = World()
+    pipe = StubPipe()
+    machine = RealMachine(lambda: pipe, IDENTITY, clock=w.clock, link_timeout=0.5)
+    w.link = machine.link
+    w.link.tp = pipe
+    w.link.mark_up()
+    g = _steady(w, 0.5)
+    machine.send(np.zeros(wire.N))
+    assert [type(m) for m in pipe.sent()] == [wire.Target]
+
+    w.t += STATUS_DT + lag
+    w.hear(g + STATUS_DT)
+    assert w.link.rx == w.clock.now() and w.link.lag == pytest.approx(lag, abs=0.001)
+    w.t += held
+    machine.send(np.zeros(wire.N))
+    assert [type(m) for m in pipe.sent()] == [wire.Target], "the newly received but old STATUS allowed another TARGET"
+    runner = RealRunner(cast(Any, None), machine, w.clock)
+    with pytest.raises(GuardTrip, match="reads are too old"):
+        runner.tick(w.clock.now())  # the stale read is rejected before a mode computes its next target
 
 
 def test_a_late_read_is_not_a_finding_that_the_g474_never_processed_a_command():
