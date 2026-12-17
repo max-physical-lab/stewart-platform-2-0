@@ -108,13 +108,13 @@
 
 目標：降低之後改這個系統的成本。刪了多少行、關了多少 issue 都不是指標。每個改動先答四題：① 這東西還需要存在嗎？② 這個職責已由別處擁有嗎（一個動詞一個擁有者）？③ 下一個 agent 更容易理解、改、驗證嗎？④ 下一個 agent 不讀原始碼、不繞過工具，就能用它嗎？
 
-- **觸發**（每日報告的 Issues 指標，第 4 項，Agent0 維護，不在本 repo；同一個計數器）：滾動 24 小時 closed < opened，或未關 issue 比昨天多，或有 `severity:high` 超過 72 小時。觸發時：每個 session 先做最舊的 open high；不開新功能範圍；發現的問題仍要開 issue（不得壓下），但同根因改附加到既有 issue，不另開。閘：process。
-- **動工前**：先做唯讀影響地圖（誰呼叫、誰寫），再出最小 diff 計畫；不順手改無關檔。閘：process。
-- **Chesterton 柵欄**：刪奇怪或舊的程式前，讀 `git log`／`blame` 與所有呼叫者；意圖不明就標「unknown」並問 Agent0，不猜。閘：process。
-- **重構與行為變更分 commit**：重構 commit 不改任何測試斷言；重構中發現的 bug 另開 issue 與 commit。閘：process。
-- **爆炸半徑**：本地死碼、單模組去重、新測試、過期文件修正可直接做；公開 API／CLI／動詞契約、資料或設定 schema、增刪依賴、跨模組重組，先給 Agent0 一段計畫再 land。REAL 安全與不可逆步驟仍依 §5。閘：process。
-- **測試不得為綠而改**：不刪、不弱化斷言；要刪測試，寫明哪個功能被移除或哪個測試完全涵蓋它。閘：process（審查）。
-- **預設關閉的選項旗標是債**：實驗結束時只留一個實作（預設開並移除旗標，或刪程式）。閘：process。
-- **工具輸出**：成功時安靜；失敗時明確並附修復指令。閘：process（輸出格式沒有測試檢查）。
-- **回報格式**：結尾附前後驗證指令與其輸出、改動摘要、殘餘風險。閘：process。
-- **not planned／duplicate 關閉**：需附可檢查的理由（日報分列，Agent0 稽核）。閘：process。
+- **觸發**：量測（`tools/dailyreport.py` 的 metric 4「Issues」，本 repo，維護者為 daily-report session）。滾動 24 小時 closed < opened，或未關 issue 比昨天多，或有 `severity:high` 超過 72 小時。觸發時：每個 session 先做最舊的 open high；不開新功能範圍；發現的問題仍要開 issue（不得壓下），但同根因改附加到既有 issue，不另開。閘：measured（daily report metric 4）。
+- **動工前**：先做唯讀影響地圖（誰呼叫、誰寫），再出最小 diff 計畫；不順手改無關檔。閘：process（無檢查：影響地圖是判斷，不可機械化）。
+- **Chesterton 柵欄**：刪奇怪或舊的程式前，讀 `git log`／`blame` 與所有呼叫者；意圖不明就標「unknown」並問 Agent0，不猜。閘：process（無檢查：意圖要讀歷史與呼叫者才知道）。
+- **重構與行為變更分 commit**：重構 commit 不改任何測試斷言；重構中發現的 bug 另開 issue 與 commit。閘：`tools/test_weaken_check.py`（主旨為 `refactor…` 或 trailer `Refactor: true` 的 commit，若改到任何斷言、skip 或測試定義即失敗，無論有無 trailer）。
+- **爆炸半徑**：本地死碼、單模組去重、新測試、過期文件修正可直接做；公開 API／CLI／動詞契約、資料或設定 schema、增刪依賴、跨模組重組，先給 Agent0 一段計畫再 land。REAL 安全與不可逆步驟仍依 §5。閘：process（無檢查：從 diff 分不出是否改了公開契約）。
+- **測試不得為綠而改**：不刪、不弱化斷言。閘：`tools/test_weaken_check.py`（commit 移除或改寫斷言、新增 skip（`pytest.mark.skip`／`skipif`／`xfail`、`pytest.skip(`、`#[ignore]`、`it.skip`、`test.skip`）、或淨減測試定義，需 trailer：整個移除或 skip 用 `Test-removed: <feature gone | covered by <path>::<test>>`（`covered by` 的路徑必須存在於該 commit）；改寫斷言用 `Test-changed: <why> (Fixes #N | Refs #N)`；純搬移與改名不需要）。範圍 `tests/`、`rtcore/**/tests/`、`rtcore/**/src/`（僅含 `#[cfg(test)]` 的檔）、`firmware/*/test/ut_*`，清單在工具的 `SCOPE`。**已知限制**：語意上放寬一條未改的行（例如容差常數）檢查不到，這是 process（無檢查：需要理解數值意義）。
+- **預設關閉的選項旗標是債**：實驗結束時只留一個實作（預設開並移除旗標，或刪程式）。閘：process（無檢查：「實驗已結束」是判斷；旗標本身可 grep，之後再考慮）。
+- **工具輸出**：成功時安靜；失敗時明確並附修復指令。閘：process（無檢查：輸出格式沒有測試；各工具自己守）。
+- **回報格式**：結尾附前後驗證指令與其輸出、改動摘要、殘餘風險。閘：process（無檢查：回報是散文）。
+- **not planned／duplicate 關閉**：需附可檢查的理由（日報分列，Agent0 稽核）。閘：process（無檢查：理由是否充分由 Agent0 稽核）。
