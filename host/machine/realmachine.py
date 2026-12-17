@@ -214,11 +214,7 @@ class RealMachine:
         (counted) while the link is down, unconfigured or stale, or if `q` is not a pose and the machine is not on."""
         link = self.link
         q = np.asarray(q, float)
-        with link.lock:
-            msg = link.msg
-            now = link.clock.now()
-            stale = now - link.rx > link.link_timeout or link.motion_read_stale(now)
-            ready = link.lost is None and msg is not None and link.holds(msg.cfg)
+        msg, now, ready = self._target_status()
         if (
             msg is not None and msg.qok != wire.QOK_ALL
         ):  # a leg's position is unknown: nothing derived from the reads is a target
@@ -233,7 +229,7 @@ class RealMachine:
                     f"crank angles {np.round(q, 3).tolist()} are not a pose (|q| > {Q_MAX} rad or not finite)"
                 )
             return
-        if msg is None or not ready or stale:
+        if msg is None or not ready:
             link._count(
                 "dropped"
             )  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
@@ -248,6 +244,19 @@ class RealMachine:
             link._count("dropped")
         except LinkClosed as e:
             self.supervisor.lose(f"write: {e}")
+
+    def _target_status(self) -> tuple[wire.StatusMsg | None, float, bool]:
+        link = self.link
+        with link.lock:
+            msg, now = link.msg, link.clock.now()
+            ready = (
+                link.lost is None
+                and msg is not None
+                and link.holds(msg.cfg)
+                and now - link.rx <= link.link_timeout
+                and not link.motion_read_stale(now)
+            )
+        return msg, now, ready
 
     def motion_read_refusal(self) -> str | None:
         link = self.link

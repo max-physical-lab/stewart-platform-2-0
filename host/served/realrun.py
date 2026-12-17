@@ -276,14 +276,7 @@ class RealRunner:
         except LinkError:
             self.skipped += 1
             return
-        if (
-            self._said(st) == "on"
-            and isinstance(self.machine, RealMachine)
-            and self.machine.link is not None
-            and not self._halt
-            and (why := self.machine.motion_read_refusal()) is not None
-        ):
-            raise GuardTrip(why)
+        self._require_fresh_reads(st)
         heap.powered(
             st.state in ("enabling", "on") or self._said(st) in ("enabling", "on")
         )  # (either word: a stale link reads `fault` while they follow)
@@ -331,6 +324,13 @@ class RealRunner:
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))
+
+    def _require_fresh_reads(self, st) -> None:
+        if self._halt or self._said(st) != "on":
+            return
+        if isinstance(self.machine, RealMachine) and self.machine.link is not None:
+            if why := self.machine.motion_read_refusal():
+                raise GuardTrip(why)
 
     def _said(self, st) -> str:
         """The drives' state in the G474's own latest word, not `st`'s: a stale or lost link reads `fault` there while they may still follow."""
