@@ -49,6 +49,7 @@ def test_the_flow_counts_the_rolling_24_h_and_the_severity_of_the_open_issues():
     assert (f["completed"], f["not_planned"], f["duplicate"], f["closed_other"]) == (1, 1, 1, 0)
     assert f["open"] == 2 and f["open_by_severity"] == {"high": 1, "mid": 0, "low": 0, "none": 1}
     assert f["high_old"] == [{"number": 5, "title": "old high", "age_h": 80}]
+    assert f["high_soon"] == []  # #5 is already past 72 h; nothing else is aged 48 h to 72 h
     assert f["not_planned_closes"] == [
         {
             "number": 3,
@@ -79,6 +80,30 @@ def test_the_mode_is_on_for_a_high_older_than_72_h_even_when_closes_outnumber_op
     only_old_high = [issue(5, created=ts(80), sev="high", title="old high")]
     f = dr.flow(NOW, only_old_high, {}, prev_open=1)
     assert f["mode"] == "ON" and f["reasons"] == ["1 severity:high open issue(s) older than 72 h"]
+
+
+def test_the_highs_crossing_72_h_within_24_h_are_listed_apart_from_those_already_past_it():
+    issues = [
+        issue(7, created=ts(60), sev="high", title="crosses in 12 h"),
+        issue(8, created=ts(72), sev="high", title="crosses now"),
+        issue(9, created=ts(47), sev="high", title="crosses only after 24 h"),
+        issue(5, created=ts(80), sev="high", title="already past"),
+    ]
+    f = dr.flow(NOW, issues, {}, prev_open=None)
+    assert [h["number"] for h in f["high_old"]] == [5]
+    assert f["high_soon"] == [
+        {"number": 8, "title": "crosses now", "age_h": 72, "hours_left": 0},
+        {"number": 7, "title": "crosses in 12 h", "age_h": 60, "hours_left": 12},
+    ]
+
+
+def test_metric_4_lists_the_crossing_highs_under_the_past_ones():
+    f = dr.flow(NOW, [issue(7, created=ts(60), sev="high", title="due soon")], {}, prev_open=None)
+    text = "\n".join(report.render(_day({"issues": f}), {}))
+    assert "severity:high open older than 72 h: none" in text
+    assert "severity:high crossing 72 h in the next 24 h: 1" in text
+    assert "#7  open 2 d 12 h, crosses in 12 h  due soon" in text
+    assert text.index("older than 72 h: none") < text.index("crossing 72 h in the next 24 h")
 
 
 def test_the_mode_is_off_with_the_reason_when_no_rule_fires():

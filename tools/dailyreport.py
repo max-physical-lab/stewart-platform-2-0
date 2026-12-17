@@ -6,8 +6,9 @@ from the previous day. A number that cannot be read says why: "not measured: <wh
   1 scheduling wait      `jobdesk waits --hours 24`: task-hours waited and the three biggest causes
   2 landing              `jobdesk land --report --hours 24`: asked, landed, rejected, the wait, the gate runs
   3 lint time-to-failure the jobdesk ledger's `tools/lint.sh` runs of the last 24 h: failed ones by tier (median, p90), passes, and before #1031
-  4 issue flow           rolling 24 h: opened, completed / not-planned / duplicate closes, open by severity, highs older than 72 h, the
-                         not-planned closes with their comments, and the convergence mode (tools/debtreport.py, read by number)
+  4 issue flow           rolling 24 h: opened, completed / not-planned / duplicate closes, open by severity, highs older than 72 h and
+                         those crossing it within 24 h, the not-planned closes with their comments, and the convergence mode
+                         (tools/debtreport.py, read by number)
   5 program size         lines per zone and its budget left (tools/complexity_gate.py), net lines of the last 24 h per zone
   6 REAL scorecard       the newest card files under <state>/card (`bench.card report -o`): per ball, the front and its trials, with the file's date
   7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine, the last graded run's date,
@@ -268,6 +269,14 @@ def _issues(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         ]
     else:
         out.append(f"    severity:high open older than {dr.HIGH_AGE_H} h: none")
+    if i["high_soon"]:
+        out.append(f"    severity:high crossing {dr.HIGH_AGE_H} h in the next {dr.WINDOW_H} h: {len(i['high_soon'])}")
+        out += [
+            f"      #{h['number']}  open {h['age_h'] // 24} d {h['age_h'] % 24} h, crosses in {h['hours_left']} h  {h['title']}"
+            for h in i["high_soon"]
+        ]
+    else:
+        out.append(f"    severity:high crossing {dr.HIGH_AGE_H} h in the next {dr.WINDOW_H} h: none")
     if i["not_planned_closes"]:
         out.append("    not-planned closes, for audit (each with its closing comment):")
         for c in i["not_planned_closes"]:

@@ -229,6 +229,7 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
                 "open": 40,
                 "open_by_severity": {"high": 0, "mid": 0, "low": 0, "none": 40},
                 "high_old": [],
+                "high_soon": [],
                 "not_planned_closes": [],
                 "mode": "OFF",
                 "reasons": ["completed 3 >= opened 5, open did not rise"],

@@ -195,6 +195,26 @@ def _high_old(now: datetime, open_now: list[dict]) -> list[dict[str, Any]]:
     ]
 
 
+def _high_soon(now: datetime, open_now: list[dict]) -> list[dict[str, Any]]:
+    """The open severity:high issues that pass HIGH_AGE_H within WINDOW_H, oldest first: aged over HIGH_AGE_H - WINDOW_H h and at most
+    HIGH_AGE_H h (so not yet in _high_old), with their age and the hours left until they pass HIGH_AGE_H."""
+    old = now - timedelta(hours=HIGH_AGE_H)
+    not_yet = now - timedelta(hours=HIGH_AGE_H - WINDOW_H)
+    picked = sorted(
+        (i for i in open_now if severity(i) == "high" and old <= _at(i["createdAt"]) < not_yet),
+        key=lambda i: i["createdAt"],
+    )
+    return [
+        {
+            "number": i["number"],
+            "title": i["title"],
+            "age_h": int((now - _at(i["createdAt"])).total_seconds() // 3600),
+            "hours_left": int((_at(i["createdAt"]) + timedelta(hours=HIGH_AGE_H) - now).total_seconds() // 3600),
+        }
+        for i in picked
+    ]
+
+
 def _mode(opened: int, completed: int, open_n: int, high_old_n: int, prev_open: int | None) -> tuple[str, list[str]]:
     """The convergence mode: ON when completed < opened, or the open count rose since the previous report, or a high is older than HIGH_AGE_H;
     otherwise OFF, with why. Without the previous open count a rise cannot be ruled out, and the mode says so."""
@@ -230,6 +250,7 @@ def flow(
     open_now = [i for i in issues if i["state"] == "OPEN"]
     by_sev = Counter(severity(i) for i in open_now)
     high_old = _high_old(now, open_now)
+    high_soon = _high_soon(now, open_now)
     not_planned = sorted((i for i in closed if i.get("stateReason") == "NOT_PLANNED"), key=lambda i: i["number"])
     mode, why = _mode(len(opened), reason["COMPLETED"], len(open_now), len(high_old), prev_open)
     return {
@@ -242,6 +263,7 @@ def flow(
         "open": len(open_now),
         "open_by_severity": {s: by_sev.get(s, 0) for s in SEVERITIES},
         "high_old": high_old,
+        "high_soon": high_soon,
         "not_planned_closes": [
             {"number": i["number"], "title": i["title"], "comment": comments.get(i["number"])} for i in not_planned
         ],
