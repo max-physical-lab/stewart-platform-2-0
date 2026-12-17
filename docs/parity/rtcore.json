@@ -34,7 +34,6 @@
   "new_paths": [
     "host/base/linkvocab.py",
     "host/base/clock.py",
-    "host/base/eventlog.py",
     "host/emu/ptyio.py"
   ],
   "items": [
