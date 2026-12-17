@@ -110,8 +110,7 @@ KF_TUNABLE = (
     "bias_walk",
     "adapt_scale",
     "gain_sd",
-    "bias_stick",
-)  # and of the estimator's (control/estimator.py KFSpec): its noise model and the stiction damping of its bias
+)  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
 
 def trial_overrides(text: str) -> dict[str, float]:
@@ -121,7 +120,7 @@ def trial_overrides(text: str) -> dict[str, float]:
     for k, v in out.items():
         if k not in TUNABLE + KF_TUNABLE:
             raise ValueError(f"ctl {k!r}: one of {', '.join(TUNABLE + KF_TUNABLE)}")
-        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan", "bias_stick")))):
+        if not (math.isfinite(v) and (v > 0 or (v == 0 and k in ("rest", "rest_lean", "plan")))):
             raise ValueError(f"ctl {k}={v!r}: want a positive number")
         if k == "share" and not v < 1:
             raise ValueError(f"ctl share={v!r}: a fraction of the crank's budget, below 1")

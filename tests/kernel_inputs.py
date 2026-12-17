@@ -72,7 +72,6 @@ def _cross(a, b):
 # ---------------------------------------------------------------- control/kfkernel.py
 
 KF_A2, KF_BW2 = 30.0 * 30.0, 500.0 * 500.0  # KFSpec's accel², bias_walk²
-KF_VS = 0.0  # KFSpec's bias_stick: off, so the goldens are the ungated bits (the gate is 1)
 KF_DIAG = (0.5 * 0.5, 500.0 * 500.0, 300.0 * 300.0)  # the first frame's P: meas_mm², v0², b0²
 
 
@@ -104,7 +103,7 @@ def kf_step(n: int = 3000, chunk: int = 1000, seed: int = 11, twin=None) -> dict
         x, P = _kf_state(m)
         a = np.array(m.vec(2, -300.0, 300.0))
         dt = 1.25e-3 if m.u() < 0.5 else m.span(1e-5, 2e-2)
-        xo, Po = kfkernel.step(x, P, a, dt, KF_A2, KF_BW2, KF_VS, np.empty((2, 3)), np.empty((3, 3)))
+        xo, Po = kfkernel.step(x, P, a, dt, KF_A2, KF_BW2, np.empty((2, 3)), np.empty((3, 3)))
         if twin is not None:
             xr, Pr = twin(x, P, a, dt)
             _same_bits(xo, xr, f"x, case {i}")
@@ -132,7 +131,7 @@ def kf_replay(n: int = 200, steps: int = 40, chunk: int = 50, seed: int = 12, tw
         A = np.array([m.vec(2, -300.0, 300.0) for _ in range(steps)])
         X, PP = np.zeros((steps + 1, 2, 3)), np.zeros((steps + 1, 3, 3))
         X[0], PP[0] = x0, P0
-        kfkernel.replay(np.array(ts), A, KF_A2, KF_BW2, KF_VS, X, PP)
+        kfkernel.replay(np.array(ts), A, KF_A2, KF_BW2, X, PP)
         if twin is not None:
             x, P = x0, P0
             for j in range(steps):

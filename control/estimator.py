@@ -54,8 +54,6 @@ class KFSpec:
     )
     #   (noise 2–4 px: 20 % of the Monte Carlo settles with meas_mm alone, 99 % at 2×, 100 % at 3×; nominal unchanged at 2×)
     gain_sd: float = 0.0  # the 1σ of the prior on the ball's acceleration gain read online (control/gainest.py); 0: the believed ball's, fixed
-    bias_stick: float = 0.0  # mm/s: the bias walk is damped by speed/bias_stick while the ball is slower (#967: a ball held by stiction is not a
-    #   missing acceleration, so the integral does not wind up under it; 0: off, the walk is bias_walk everywhere (the kernel's step)
 
 
 def ball_accel(pose, k: float) -> np.ndarray:
@@ -112,9 +110,7 @@ class BallKF:
     def _step(self, x, P, a, dt):
         """x F^T + a g^T, F P F^T + Q (F, g, Q: `_fq`'s) in numba, numpy's bits (control/kfkernel.py)."""
         s = self.spec
-        return kfkernel.step(
-            x, P, a, float(dt), s.accel**2, s.bias_walk**2, s.bias_stick, np.empty((2, 3)), np.empty((3, 3))
-        )
+        return kfkernel.step(x, P, a, float(dt), s.accel**2, s.bias_walk**2, np.empty((2, 3)), np.empty((3, 3)))
 
     def predict(self, t: float, a: np.ndarray) -> None:
         """Advance to t with the input acceleration `a` (2,) held since self.t.
@@ -189,7 +185,7 @@ class BallKF:
         m = len(ts)
         X, PP = np.empty((m + 1, 2, 3)), np.empty((m + 1, 3, 3))
         X[0], PP[0] = x, P
-        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel**2, s.bias_walk**2, s.bias_stick, X, PP)
+        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel**2, s.bias_walk**2, X, PP)
         new = hist[: i + 1] if i is not None else []
         new.extend(zip(ts, X[:m], PP[:m], aa, strict=True))
         self.x, self.P, self.hist = X[m], PP[m], deque(new)
