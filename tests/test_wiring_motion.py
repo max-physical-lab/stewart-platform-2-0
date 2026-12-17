@@ -1,6 +1,7 @@
 """The motion tier (ident/wiring_motion.py): its comparison on synthetic analysis values, its gate on synthetic no-motion lines, and run()
 against a fake hub (every way out of the energized part releases; the exit code says what happened). No emulator, no camera."""
 
+import time
 from types import SimpleNamespace
 
 import numpy as np
@@ -234,7 +235,8 @@ def _run(monkeypatch, tmp_path, hub, resid=1.0, analyse_raises=None, sleep=lambd
 
     monkeypatch.setattr(WM.hc, "Client", hub)
     monkeypatch.setattr(WM, "probe_ik", lambda: None)
-    monkeypatch.setattr(WM.time, "sleep", sleep)
+    # Keep pytest and the fake hub on the real clock. Only wiring's sleeps belong to this test.
+    monkeypatch.setattr(WM, "time", SimpleNamespace(sleep=sleep, monotonic=time.monotonic, strftime=time.strftime))
     monkeypatch.setattr(WM.legmap_pose, "probe_pose", lambda ik, home, s: np.asarray(home, float) + 1.0)
     monkeypatch.setattr(WM.calmarks, "collect_holds", lambda tape, dest: str(dest))
     monkeypatch.setattr(step_homing, "analyse_legmap_probe", analyse)
@@ -389,7 +391,12 @@ def test_a_ctrl_c_in_the_pause_between_tries_is_one_failed_try(monkeypatch, tmp_
         if s == 1.0 and len(pauses) == 1:
             raise KeyboardInterrupt
 
-    hub = FakeHub(release_raises=[TimeoutError("no answer")])
+    class HubWithUnrelatedWait(FakeHub):
+        def frame(self, fresh=False, timeout=5.0):
+            time.sleep(0)
+            return super().frame(fresh=fresh, timeout=timeout)
+
+    hub = HubWithUnrelatedWait(release_raises=[TimeoutError("no answer")])
     _, code = _run(monkeypatch, tmp_path, hub, sleep=sleep)
     assert (
         code == WM.PASS and hub.calls.count("release") == 2 and _off(hub) and pauses.count(1.0) == 2
