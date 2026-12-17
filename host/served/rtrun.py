@@ -110,7 +110,7 @@ class RtRunner:
         if self._thread is not None and self._thread.is_alive():
             return
         self._stop.clear()
-        self.machine.telemetry_cb, self.machine.on_tape_cb = self._on_telemetry, self.on_tape
+        self.machine.telemetry_cb, self.machine.on_tape_cb = self.on_telemetry, self.on_tape
         self._thread = threading.Thread(target=guarded(self._loop, self._died), name="rt-sync", daemon=True)
         self._thread.start()
 
@@ -128,7 +128,7 @@ class RtRunner:
         with contextlib.suppress(ValueError, LinkError):
             self.machine.power("stop")
 
-    def _on_telemetry(self, snap: Telemetry) -> None:
+    def on_telemetry(self, snap: Telemetry) -> None:
         self.ticks = snap.ticks
         self.overruns = snap.overruns
         self.trips = snap.trips

@@ -259,7 +259,7 @@ class Session:
                 ik := s.applied.legs_ik(rig_of())
             ) is not None:  # the identified legs, from this session's start (a later fit: the next session)
                 s.host.use_ik(ik, s.applied.geom)
-            s._keep_state(
+            s.keep_state(
                 real if continuity is None else continuity, boot_truth
             )  # (continuity: the real machine by default; emu opts in)
             s.runner.start()
@@ -269,7 +269,7 @@ class Session:
             own.pop_all()  # opened: nothing to undo
         return s
 
-    def _keep_state(self, continuity: bool, boot_truth: bool) -> None:
+    def keep_state(self, continuity: bool, boot_truth: bool) -> None:
         """What this machine keeps across its hub's restarts: the whole-turn continuity's last pose, and the motor supply asked for."""
         if continuity:
             self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
