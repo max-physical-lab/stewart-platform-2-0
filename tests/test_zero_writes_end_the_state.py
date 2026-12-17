@@ -109,12 +109,13 @@ def _is_end(call: ast.Call) -> bool:
 
 
 def _zero_targets(node: ast.AST) -> list[ast.Attribute]:
-    """The attribute targets of an assignment that change a doubt or the running zero. A lift changes neither: a write of None, plain or
-    annotated, and an annotation with no value (a declaration)."""
+    """The attribute targets of an assignment that change a doubt or the running zero. A lift changes neither: a plain or annotated
+    write of None, and an annotation with no value (a declaration). An augmented assignment is never a lift."""
     if not isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
         return []
     value = node.value  # None only for an annotation with no value
-    if value is None or (isinstance(value, ast.Constant) and value.value is None):
+    none_value = value is None or (isinstance(value, ast.Constant) and value.value is None)
+    if none_value and not isinstance(node, ast.AugAssign):
         return []
     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
     return [
@@ -191,3 +192,11 @@ def test_the_scan_flags_an_annotated_doubt_write_and_passes_the_lifts():
     sites, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
     assert sites == {("host/x.py", "doubt")}
     assert bad == ["host/x.py:3 in doubt: writes zeros_unverified with no end_turns_proven above it"]
+
+
+def test_an_augmented_none_write_is_not_a_lift():
+    """The lift rule covers Assign and AnnAssign only. Mutant: AugAssign exempted with the None lift (`x += None` is an operand, not a write of None)."""
+    src = "class M:\n    def bump(self):\n        self.zeros_unverified += None\n"
+    sites, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
+    assert sites == {("host/x.py", "bump")}
+    assert bad == ["host/x.py:3 in bump: writes zeros_unverified with no end_turns_proven above it"]
