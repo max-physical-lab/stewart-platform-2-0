@@ -3,7 +3,8 @@ bench/detecteval with this checkout's detector, and compared with bench/heldout/
 
 Where the data is: the clips in SP2_HELDOUT (default ~/sp2-state/fixtures/detect-heldout), checksummed by bench/heldout/SHA256SUMS; the trial
 recordings they were cut from in SP2_HELDOUT_SOURCE (default ~/sp2-state/heldout-src), checksummed by bench/heldout/SOURCES.sha256.
-The sources are copies of felix's recordings (~/sp2-state/board and tapes, 2026-12-17); felix's originals were not re-hashed.
+The sources are copies of felix's recordings (~/sp2-state/board and tapes): the originals, streamed through `xcat` into `shasum -a 256`
+on 2026-12-17, hash to the same 40 values (SOURCES.sha256).
 
   uv run python -m bench.heldout cut                 # clips from the sources; writes SHA256SUMS
   uv run python -m bench.heldout check               # verify the clips, score them, compare with expected.txt (exit 1 on a mismatch)
@@ -162,7 +163,7 @@ def check(s: dict, record: bool) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="bench.heldout", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="bench.heldout", description="The held-out ball-detection gate (#1168).")
     sub = ap.add_subparsers(dest="verb", required=True)
     sub.add_parser("cut", help="clips from the trial sources, then their checksums")
     sub.add_parser("sums", help="checksums of the clips in the data dir")
