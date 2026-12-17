@@ -43,3 +43,17 @@ def runner(kind: str = "") -> tuple[str, str | None]:
     bin_ = daemon_bin()
     key = bin_.name.removeprefix("sp2-daemon-")
     return ("rtcore" if bin_.is_file() else "rtcore-missing"), key
+
+
+def real_refusal() -> str | None:
+    """Why a REAL session may not start on this runner, None when it may (#1346 A2): a REAL session runs on the rtcore daemon only. The
+    refusal names the runner this module resolved, the daemon it looked for, and the fix (CLAUDE.md rule 13). Its wording is its own:
+    runner_reason's unset branch reads wrong inside a refusal."""
+    label, _ = runner("real")
+    if label == "rtcore":
+        return None
+    return (
+        f"REAL refuses the {label} runner (daemon {daemon_bin()}): a REAL session runs on the rtcore daemon only. "
+        "Build it with deploy/build-rtcore.sh, then source deploy/hooks/env.sh "
+        "(or set SP2_RTCORE=1 SP2_DAEMON_BIN=<the built sp2-daemon>)."
+    )

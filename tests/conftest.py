@@ -242,6 +242,16 @@ def _no_emulator_left_running():
         assert not n, f"{n} emulator process(es) left running: close the EmuProcess (EmuProcess.close()) in its test"
 
 
+@pytest.fixture
+def real_start_check_off(monkeypatch):
+    """Opt-out for a test whose subject is not the runner: it builds a REAL session on the Python runner, which a REAL start refuses
+    (realbuild.require_rtcore, #1346 A2). Named and per test, so a new hub test cannot bypass the check unseen. Removed with the
+    Python runner (#1303); tests/test_real_start_runner.py runs the real check."""
+    from host.served import realbuild
+
+    monkeypatch.setattr(realbuild, "require_rtcore", lambda: None)
+
+
 @pytest.fixture(scope="session")
 def golf_offset_run() -> dict:
     """evals.record.record('golf', 'offset'): ~3 s of simulation, read by several modules (never changed by them)."""

@@ -35,6 +35,7 @@ def _opens_with(monkeypatch, err):
     monkeypatch.setattr(Session, "open", classmethod(refuse))
 
 
+@pytest.mark.usefixtures("real_start_check_off")
 def test_a_device_not_ready_is_served_absent_and_its_port_let_go(monkeypatch):
     _opens_with(monkeypatch, LinkError(WHY))
     got = realbuild.build(machsel.MachineSpec("real", None, "D6B0C1"), Opening(), lambda m: None, None)
@@ -42,6 +43,7 @@ def test_a_device_not_ready_is_served_absent_and_its_port_let_go(monkeypatch):
     assert owner.read() is None  # the claim is let go: the relink's try claims it again
 
 
+@pytest.mark.usefixtures("real_start_check_off")
 def test_another_refusal_still_raises(monkeypatch):
     _opens_with(monkeypatch, machsel.MachineRefused("no calibration for this rig"))
     with pytest.raises(machsel.MachineRefused):

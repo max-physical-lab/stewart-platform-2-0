@@ -181,6 +181,7 @@ def _calcli_in_another_process(path, *argv, env: dict | None = None) -> subproce
     )
 
 
+@pytest.mark.usefixtures("real_start_check_off")
 def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is_released(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
