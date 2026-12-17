@@ -6,6 +6,17 @@
 cmd = "sh tools/test-one.sh"    # .py: pytest; tests/*.mjs: tools/node-test.sh
 each = true
 
+[task.ci-mac]  # nightly Mac-only tests, with the JUnit report in the caller's checkout
+cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py"
+cpu = 1
+gb = 1
+needs = ["darwin"]
+
+[[rule]]
+match = '^sh tools/pytest-run\.sh .*--junitxml=test-results/junit\.xml '
+needs = ["darwin"]
+here = true
+
 [task.lint]
 cmd = "sh tools/lint.sh"
 prio = 5   # the push gate: pushes and deploys wait on it, so it starts before the bulk of a test sweep

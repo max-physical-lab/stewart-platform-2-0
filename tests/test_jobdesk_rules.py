@@ -187,7 +187,12 @@ def test_a_product_build_is_never_sized_by_one_core_of_history(cmd, size):
 
 def test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge():
     mac_job = (paths.ROOT / ".github" / "workflows" / "tests.yml").read_text().split("\n  mac:\n")[1]
+    assert '\n          "$HOME/.local/bin/jobdesk" ci-mac\n' in mac_job, (
+        "submit through jobdesk so a closed executor refuses immediately"
+    )
+    command = TASKS["ci-mac"]["cmd"]
+    assert stays(command), "keep the JUnit report in the workflow checkout"
     darwin = [r["match"] for r in RULES if "darwin" in r.get("needs", [])]
     names = [f"tests/{p.name}" for p in (paths.ROOT / "tests").glob("test_*.py")]
     only_mac = [n for n in names if any(re.search(m, f"sh tools/test-one.sh {n}") for m in darwin)]
-    assert only_mac and [n for n in only_mac if n not in mac_job] == []
+    assert only_mac and [n for n in only_mac if n not in shlex.split(command)] == []

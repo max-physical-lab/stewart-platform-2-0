@@ -96,8 +96,6 @@ jobs:
     if: ${{ github.event.schedule == '30 19 * * *' || (github.event_name == 'workflow_dispatch' && inputs.mac) }}
     runs-on: [self-hosted, felix]
     timeout-minutes: 360  # the job waits in felix's queue while the bench is in use
-    env:
-      SP2_PLACE: local  # stays on felix: tools/run.sh never forwards a CI job to oscar
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
@@ -121,8 +119,8 @@ jobs:
       - name: Tests only a Mac can judge (.jobdesk.toml's darwin rules)
         run: |
           rm -f test-results/junit.xml  # a report from an earlier run here would stand for this one
-          sh tools/run.sh -m 1 1 sh tools/pytest-run.sh -q -rs --junitxml="$PWD/test-results/junit.xml" \
-            tests/test_lane_place.py tests/test_deploy_scripts.py
+          # Normal submission refuses a closed executor. An attached lane would hold this runner until timeout.
+          "$HOME/.local/bin/jobdesk" ci-mac
           [ -s test-results/junit.xml ] || { echo "pytest exited 0 without writing its report: it ended before its last test" >&2; exit 1; }
 
       - name: Test report
