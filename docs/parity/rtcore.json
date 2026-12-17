@@ -61,9 +61,10 @@
     {
       "key": "log:health",
       "kind": "log",
+      "status": "open",
       "old": {"file": "host/link/linkwatch.py", "text": "self.log.add(\"health\""},
-      "new": {"file": "host/rtclient/machine.py", "text": "self._health.on_health("},
-      "test": "tests/test_rtclient_health.py::test_counters_are_logged_on_change_at_most_once_a_second_and_on_the_baseline"
+      "new": null,
+      "test": null
     },
     {
       "key": "log:stall_watch",
