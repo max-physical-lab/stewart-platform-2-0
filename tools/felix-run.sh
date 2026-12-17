@@ -465,7 +465,9 @@ ship_() {
   sent=0
   if [ -n "$list" ]; then
     sent=$(printf '%s\n' "$list" | wc -l | tr -d ' ')
-    printf '%s\n' "$list" | COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - -T - | ssh_ "$target" "tar -C $run -xf -" || return 1
+    # zstd -3 on the wire: web/assets + cad/out 137.8 MB -> 49.5 MB (gzip -1: 61.7 MB in 8x the time). Both ends need zstd; a missing one fails here, named.
+    command -v zstd >/dev/null 2>&1 || { echo "felix-run: zstd is not on this Mac's PATH: web/assets not shipped (brew install zstd)" >&2; return 1; }
+    printf '%s\n' "$list" | COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - -T - | zstd -q -3 -c | ssh_ "$target" "command -v zstd >/dev/null || { echo 'felix-run: zstd is not installed on $target_name: web/assets not shipped (a node gets it from deploy/node-bootstrap.sh)' >&2; exit 1; }; zstd -dq -c | tar -C $run -xf -" || return 1
   fi
   ssh_ "$target" "sh -c $(q "$SAVE") sh $(q "$run") \$HOME/$repo $key $have" >&2 || echo "felix-run: could not keep the shipped products on $target_name (the next run ships them again)" >&2
 }
