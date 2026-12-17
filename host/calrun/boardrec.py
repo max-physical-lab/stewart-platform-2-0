@@ -94,10 +94,6 @@ def camd_post(path: str, timeout: float = 5.0) -> dict:
         return json.loads(r.read())
 
 
-RECORD_MODES = ("plate", "lens", "video")  # camd's record modes (checked in vision/camd.py; the verb rows pin these)
-PROFILES = ("board", "ball")  # camd's camera profiles (vision/camd.py PROFILES; the camd verb rows pin these)
-
-
 def camd_control(action: str, **kw) -> dict:
     """One camd control POST (record / stop / profile), the hub's one path to it (#1212: scripts
     used to POST camd directly, beside the hub's lease; reads stay direct — vision/camd_http.py's

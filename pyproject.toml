@@ -276,6 +276,7 @@ strict = [
     "twin/model.py",
     "twin/nbwind.py",
     "vision/__init__.py",
+    "vision/camd_modes.py",
     "vision/camd_video.py",
     "tests/test_ballrun.py",
     "tests/test_ballsample.py",

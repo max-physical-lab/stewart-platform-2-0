@@ -34,6 +34,7 @@ from hwc.ops.jsonlog import (
 from . import camowner, uvc
 from .avsource import FORMATS
 from .camopen import AV, CV2, open_camera_quiet, wait_for_camera
+from .camd_modes import PROFILES, RECORD_MODES
 from .camd_video import Video
 from .source import Grab, Source
 from .tap import TapSource
@@ -63,10 +64,6 @@ WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 SNAP_WAIT_S = (
     1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
 )
-PROFILES = {
-    "board": dict(fps=30.0),
-    "ball": dict(fps=120.0),
-}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
 _LOG = logging.getLogger("vision.camd")
 DEATH_NONES = 5  # consecutive empty reads before the stream counts as ended
@@ -424,8 +421,8 @@ class Camd:
             raise BadRequest(f"seconds: a number in (0, {REC_MAX_S:g}]")
         if not NAME.match(name):
             raise BadRequest("name: 1 to 40 of a-z 0-9 _ -")
-        if mode not in ("plate", "lens", "video"):
-            raise BadRequest("mode: plate | lens | video")
+        if mode not in RECORD_MODES:
+            raise BadRequest("mode: " + " | ".join(RECORD_MODES))
         if self.dead:
             raise Unavailable(self.dead)
         if mode == "video":
