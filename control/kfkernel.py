@@ -6,6 +6,8 @@ sums plainly, (a0·b0 + a1·b1) + a2·b2. F, g and Q as BallKF._fq builds them."
 
 from __future__ import annotations
 
+import math
+
 import numba
 
 from source.jitcache import fresh
@@ -21,8 +23,13 @@ def _chain(a0, a1, a2, b0, b1, b2):
 
 
 @numba.njit(cache=True)
-def step(x, P, a, dt, a2, bw2, xo, Po):
-    """BallKF._step: (x, P) a step dt on with input a (2,) held -> (xo, Po). a2, bw2: accel², bias_walk²."""
+def step(x, P, a, dt, a2, bw2, vs, xo, Po):
+    """BallKF._step: (x, P) a step dt on with input a (2,) held -> (xo, Po). a2, bw2: accel², bias_walk²; vs: the speed (mm/s) below
+    which the bias walk is damped in proportion to the ball's speed at the step's start (0: never, the gate is 1 and the bits are
+    the ungated ones, #967)."""
+    gate = 1.0
+    if vs > 0.0:
+        gate = min(1.0, math.sqrt(x[0, 1] * x[0, 1] + x[1, 1] * x[1, 1]) / vs)
     h = dt * dt / 2
     f00, f01, f02, f10, f11, f12, f20, f21, f22 = 1.0, dt, h, 0.0, 1.0, dt, 0.0, 0.0, 1.0
     g0, g1, g2 = h, dt, 0.0
@@ -32,7 +39,7 @@ def step(x, P, a, dt, a2, bw2, xo, Po):
         xo[i, 1] = _chain(x0, x1, x2, f10, f11, f12) + a[i] * g1
         xo[i, 2] = _chain(x0, x1, x2, f20, f21, f22) + a[i] * g2
     q01 = a2 * (h * dt) / dt
-    Q = ((a2 * (h * h) / dt, q01, 0.0), (q01, a2 * (dt * dt) / dt, 0.0), (0.0, 0.0, bw2 * dt))
+    Q = ((a2 * (h * h) / dt, q01, 0.0), (q01, a2 * (dt * dt) / dt, 0.0), (0.0, 0.0, bw2 * dt * gate))
     Fr = ((f00, f01, f02), (f10, f11, f12), (f20, f21, f22))
     for r in range(3):
         u0, u1, u2 = Fr[r]
@@ -47,11 +54,11 @@ def step(x, P, a, dt, a2, bw2, xo, Po):
 
 
 @numba.njit(cache=True)
-def replay(ts, A, a2, bw2, X, PP):
+def replay(ts, A, a2, bw2, vs, X, PP):
     """BallKF.correct's replay: X[0], PP[0] the state at ts[0]; input A[j] held from ts[j] to ts[j + 1] -> X[j + 1],
     PP[j + 1] (a step only where ts[j + 1] > ts[j], as `correct`: else the same state)."""
     for j in range(A.shape[0]):
         if ts[j + 1] > ts[j]:
-            step(X[j], PP[j], A[j], ts[j + 1] - ts[j], a2, bw2, X[j + 1], PP[j + 1])
+            step(X[j], PP[j], A[j], ts[j + 1] - ts[j], a2, bw2, vs, X[j + 1], PP[j + 1])
         else:
             X[j + 1], PP[j + 1] = X[j], PP[j]
