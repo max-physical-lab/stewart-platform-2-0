@@ -286,3 +286,25 @@ def test_a_search_of_saved_trial_starts_reports_only_the_ball(rig_json):
         if (r := det.detect(img)) is not None and np.hypot(*(r.px - at)) > 60.0:
             wrong.append((path.name, r.px.round().tolist(), round(float(r.d_px))))
     assert not wrong
+
+
+EVAL_CLIPS = Path(os.environ.get("SP2_DETECT_EVAL", "~/sp2-state/fixtures/detect-eval")).expanduser()
+
+
+@pytest.mark.skipif(not list(EVAL_CLIPS.glob("board-still-*.npz")), reason="no board-still eval clips on this machine")
+def test_a_search_of_the_marker_board_alone_finds_no_ball():
+    """The printed marker board with no ball on it (detecteval clips, kept outside the repo): the search
+    answers nothing (ACQUIRE_CONF, #1095: at min_conf 0.5 the board's own circles passed at 0.51-0.53)."""
+    from bench.detecteval import full, load, scene
+    from hw.ball import BENCH
+
+    view = scene(EVAL_CLIPS / "calibration.json")
+    det = Detector(
+        DetectorSpec(**ball_gate(view.cam, BALLS[BENCH].radius * 1000)), view.cam.f, (view.cam.cx, view.cam.cy)
+    )
+    for path in sorted(EVAL_CLIPS.glob("board-still-*.npz")):
+        clip = load(path)
+        for i in range(0, len(clip.jpeg), 4):
+            frame = full(clip.jpeg[i])
+            gray = cv2.cvtColor(frame, cv2.COLOR_RGB2GRAY) if frame.ndim == 3 else frame
+            assert det.detect(gray) is None, (path.name, i)
