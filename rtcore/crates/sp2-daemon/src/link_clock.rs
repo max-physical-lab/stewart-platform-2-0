@@ -91,13 +91,19 @@ impl LinkClock {
     /// Link time at monotonic reading `m` (the host's base): the segment's line held at the emulator's world, never backwards.
     /// NaN when `m` is NaN (the caller then treats the status as stale).
     pub fn now_at(&mut self, m: f64) -> io::Result<f64> {
+        Ok(self.at(m)?.0)
+    }
+
+    /// Link time at `m` and the segment's scale (link seconds per wall second), from one read of the file.
+    pub fn at(&mut self, m: f64) -> io::Result<(f64, f64)> {
         let (segment, progress) = self.read_pair()?;
+        let scale = segment.scale;
         let t = link_time(segment, progress, m);
         if t.is_nan() {
-            return Ok(t);
+            return Ok((t, scale));
         }
         self.floor = t.max(self.floor);
-        Ok(self.floor)
+        Ok((self.floor, scale))
     }
 
     /// Link time now.
@@ -196,13 +202,28 @@ impl LinkTime {
     /// Plant time now, in link seconds. NaN while the file cannot be read: a status judged at NaN is stale, so a drive or enable
     /// is refused rather than trusted. The failure is logged when it starts, not on every read.
     pub fn now(&mut self) -> f64 {
+        self.now_and_scale().0
+    }
+
+    /// Plant time now (link seconds) and the plant clock's rate (link seconds per wall second; 1.0 where the segment is the wall,
+    /// REAL). NaN time while the file cannot be read or its scale is not positive and finite: the same stale-status case.
+    pub fn now_and_scale(&mut self) -> (f64, f64) {
         let Some(clock) = self.clock.as_mut() else {
-            return elapsed_s(self.origin);
+            return (elapsed_s(self.origin), 1.0);
         };
-        match clock.now() {
-            Ok(t) => {
+        match clock.at(monotonic_s()) {
+            Ok((t, scale)) if scale.is_finite() && scale > 0.0 => {
                 self.failing = false;
-                t
+                (t, scale)
+            }
+            Ok((_, scale)) => {
+                if !self.failing {
+                    eprintln!(
+                        "sp2-daemon: link clock scale {scale} is not positive and finite; statuses are stale until it is"
+                    );
+                    self.failing = true;
+                }
+                (f64::NAN, 1.0)
             }
             Err(e) => {
                 if !self.failing {
@@ -211,7 +232,7 @@ impl LinkTime {
                     );
                     self.failing = true;
                 }
-                f64::NAN
+                (f64::NAN, 1.0)
             }
         }
     }

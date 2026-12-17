@@ -97,6 +97,7 @@ fn tick(
         link_up,
         status,
         emergency_stop: false,
+        scale: 1.0,
     })
 }
 
@@ -315,6 +316,7 @@ fn a_stall_during_an_emergency_stop_reseats_on_release() {
         link_up: true,
         status: Some(stale),
         emergency_stop: true,
+        scale: 1.0,
     });
     assert!(stop.power_stop && stop.send_q.is_none());
     // Released on a fresh stopped sample at the measured pose: the release commands that sample, unextrapolated.

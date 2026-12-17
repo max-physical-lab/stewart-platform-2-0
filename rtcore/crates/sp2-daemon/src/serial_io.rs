@@ -586,6 +586,8 @@ mod freshness_tests {
         sample_status_clock(&mut clock, 0.09, 10.02);
         assert!(!status_is_stale(&clock, 0.09));
         assert!(status_is_stale(&clock, 0.13));
+        // No clock reading (the link clock unreadable, #1309) is a stale status: its age is not finite.
+        assert!(status_is_stale(&clock, f64::NAN));
         sample_status_clock(&mut clock, 13.0, 10.03);
         assert!(status_is_stale(&clock, 13.0));
     }

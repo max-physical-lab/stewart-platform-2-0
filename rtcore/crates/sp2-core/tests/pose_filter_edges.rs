@@ -85,6 +85,7 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
             link_up: true,
             status: Some(make_status(k, BoardState::Off, *t, q0)),
             emergency_stop: false,
+            scale: 1.0,
         });
     }
     let mut q_sim = q0;
@@ -95,6 +96,7 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
             link_up: true,
             status: Some(make_status(k, BoardState::On, *t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(out.tripped.is_none());
         q_sim = out.send_q.unwrap();
@@ -123,6 +125,7 @@ fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
             link_up: true,
             status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
@@ -142,6 +145,7 @@ fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
             link_up: true,
             status: Some(make_status(200 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
@@ -189,6 +193,7 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
             link_up: true,
             status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
@@ -211,6 +216,7 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
             link_up: true,
             status: Some(make_status(2500 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
@@ -237,6 +243,7 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
             link_up: true,
             status: Some(make_status(3000 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(out.tripped.is_none());
         assert!(out.unreachable);
@@ -258,6 +265,7 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
             link_up: true,
             status: Some(make_status(3500 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
@@ -304,6 +312,7 @@ fn fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips() {
             link_up: true,
             status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
@@ -355,6 +364,7 @@ fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
             link_up: true,
             status: Some(make_status(200 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
+            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
@@ -371,4 +381,144 @@ fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
             target[i]
         );
     }
+}
+
+/// The pose filter steps on the plant clock: one tick spans `scale / rate_hz` link seconds, the span of the frame tags. A filter that
+/// stepped `1 / rate_hz` at scale 0.25 read 16× its designed acceleration, on the tags the board reads and on the engine's guard (`t`).
+/// The acceleration is measured the way the board measures it: over consecutive tag differences (firmware/g474/core/fw_admit.c).
+#[test]
+fn a_pose_stream_at_scale_quarter_keeps_its_designed_acceleration_on_the_tags() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+
+    let scale = 0.25;
+    let mut frames: Vec<(f64, [f64; LEGS])> = Vec::new();
+    for k in 0..200u16 {
+        t += scale * dt;
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [0.0, 0.0, 15.0, 0.0, 0.0, 0.0],
+            expires_at: t + 1.0,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_up: true,
+            status: Some(make_status(300 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+            scale,
+        });
+        assert!(out.tripped.is_none(), "tick {k} tripped: {:?}", out.tripped);
+        q_sim = out.send_q.unwrap();
+        frames.push((t, q_sim));
+    }
+
+    let peak = board_peak_deg_s2(&frames);
+    let limit = sp2_core::safety::accel::A_LIM;
+    assert!(peak > 0.0, "the stream moved no leg");
+    assert!(
+        peak <= limit,
+        "the tags read {peak:.0} deg/s², above the board's limit {limit}"
+    );
+}
+
+/// The engine's stream rate in the tests below; the plant clock runs at `scale` of it.
+const RATE: f64 = 800.0;
+
+/// The board's view of a stream: the peak second difference of the TARGET tags, in deg/s². The board measures accel over
+/// consecutive tag gaps (firmware/g474/core/fw_admit.c), so what counts is what the engine tags, not its internal step.
+fn board_peak_deg_s2(frames: &[(f64, [f64; LEGS])]) -> f64 {
+    let mut peak = 0.0_f64;
+    for w in frames.windows(3) {
+        let ((t0, qa), (t1, qb), (t2, qc)) = (w[0], w[1], w[2]);
+        for ((a, b), c) in qa.iter().zip(&qb).zip(&qc) {
+            let v1 = (b - a) / (t1 - t0);
+            let v2 = (c - b) / (t2 - t1);
+            peak = peak.max(((v2 - v1) / (t2 - t1)).abs().to_degrees());
+        }
+    }
+    peak
+}
+
+/// `ticks` ticks of a pose stream on the plant clock at `scale`. `pose(t)` is the target the host sends at link time `t`
+/// (None: nothing this tick, so the last target ages out `ttl` link seconds after it was sent). Returns the TARGET frames as
+/// (tag, q); no tick may trip.
+fn drive_stream(
+    eng: &mut ControlEngine,
+    q_sim: &mut [f64; LEGS],
+    t: &mut f64,
+    scale: f64,
+    ticks: usize,
+    ttl: f64,
+    pose: impl Fn(f64) -> Option<[f64; 6]>,
+) -> Vec<(f64, [f64; LEGS])> {
+    let step = scale / RATE;
+    let mut frames = Vec::with_capacity(ticks);
+    for k in 0..ticks {
+        *t += step;
+        if let Some(p) = pose(*t) {
+            assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose: p,
+                expires_at: *t + ttl,
+            }));
+        }
+        let seq = ((*t / step).round() as u64) as u16;
+        let out = eng.step(TickInput {
+            t: *t,
+            link_up: true,
+            status: Some(make_status(seq, BoardState::On, *t, *q_sim)),
+            emergency_stop: false,
+            scale,
+        });
+        assert!(out.tripped.is_none(), "tick {k} tripped: {:?}", out.tripped);
+        *q_sim = out.send_q.unwrap();
+        frames.push((*t, *q_sim));
+    }
+    frames
+}
+
+/// A 0.1 mm hold at scale 0.25, the gentlest stream there is: the board reads its designed accel on the tags.
+#[test]
+fn a_held_pose_at_scale_quarter_keeps_its_accel_on_the_tags() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, RATE, 200e-6, 1.0, 16);
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, 1.0 / RATE);
+    let frames = drive_stream(&mut eng, &mut q_sim, &mut t, 0.25, 400, 1.0, |_| {
+        Some([0.0, 0.0, 0.1, 0.0, 0.0, 0.0])
+    });
+    let peak = board_peak_deg_s2(&frames);
+    let limit = sp2_core::safety::accel::A_LIM;
+    assert!(peak > 0.0, "the hold moved no leg");
+    assert!(
+        peak <= limit,
+        "the tags read {peak:.0} deg/s² on a 0.1 mm hold, above the board's limit {limit}"
+    );
+}
+
+/// A brake at scale 0.25: a ramp of 100 mm/s in link time, then no command, so the last target expires 0.05 link s after it
+/// was sent and the filter brakes from speed. The brake is the largest accel the stream asks of the board.
+#[test]
+fn a_brake_at_scale_quarter_keeps_its_accel_on_the_tags() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, RATE, 200e-6, 1.0, 16);
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, 1.0 / RATE);
+    let ramp_start = t;
+    let ramp = drive_stream(&mut eng, &mut q_sim, &mut t, 0.25, 480, 0.05, |tn| {
+        Some([0.0, 0.0, 100.0 * (tn - ramp_start), 0.0, 0.0, 0.0])
+    });
+    let brake = drive_stream(&mut eng, &mut q_sim, &mut t, 0.25, 400, 0.05, |_| None);
+    let frames: Vec<_> = ramp.into_iter().chain(brake).collect();
+    let peak = board_peak_deg_s2(&frames);
+    let limit = sp2_core::safety::accel::A_LIM;
+    assert!(peak > 0.0, "the ramp and the brake moved no leg");
+    assert!(
+        peak <= limit,
+        "the tags read {peak:.0} deg/s² in a brake from 100 mm/s, above the board's limit {limit}"
+    );
 }

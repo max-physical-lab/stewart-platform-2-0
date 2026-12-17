@@ -53,6 +53,8 @@ pub struct ControlEngine {
     accel: AccelGuard,
     switch: SourceSwitch,
     pose_filter: PoseFilter,
+    /// The pose filter's step in plant seconds per tick: `TickInput::scale / rate_hz`, set in `step`.
+    plant_dt: f64,
     stream_expired: bool,
 }
 
@@ -103,6 +105,7 @@ impl ControlEngine {
             accel: AccelGuard::new(),
             switch: SourceSwitch::new(rate_hz),
             pose_filter: PoseFilter::new(),
+            plant_dt: 1.0 / rate_hz,
             stream_expired: false,
         }
     }
@@ -266,6 +269,8 @@ impl ControlEngine {
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
             return self.output(None, false, input.status);
         }
+
+        self.plant_dt = input.scale / self.rate_hz;
 
         if let Some(st) = input.status {
             let off = st.off_s.is_finite().then_some(st.off_s);
@@ -476,7 +481,7 @@ impl ControlEngine {
                     self.stream_expired = true;
                     self.brake_pose_stream()
                 } else {
-                    let pose = self.pose_filter.step(&target, 1.0 / self.rate_hz);
+                    let pose = self.pose_filter.step(&target, self.plant_dt);
                     let q = self.command_pose(pose);
                     if self.unreachable {
                         self.pose_filter.reset(self.setpoint);
@@ -516,7 +521,7 @@ impl ControlEngine {
     }
 
     fn brake_pose_stream(&mut self) -> [f64; LEGS] {
-        let (pose, stopped) = self.pose_filter.brake(1.0 / self.rate_hz);
+        let (pose, stopped) = self.pose_filter.brake(self.plant_dt);
         let q = self.command_pose(pose);
         if self.unreachable {
             self.pose_filter.reset(self.setpoint);

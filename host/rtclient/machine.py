@@ -32,6 +32,9 @@ from host.machine.silence import HostSilence
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .protocol import TapeSample, Telemetry
 
+# _DEFAULT_TTL_S counts link seconds (the daemon's engine clock, #1309), not wall seconds.
+# At scale s a TTL of T link s lasts T / s wall s: 0.05 is 0.2 s of wall time at scale 0.25.
+# While the emulator world lags, a TTL'd crank target can outlive its wall budget.
 _DEFAULT_TTL_S = 0.05
 
 
@@ -189,7 +192,7 @@ class RtMachine:
                 self._link_timeout,
                 clock_path=None if self.clock.path is None else Path(self.clock.path),
             )
-            self._client = RtClient(self._proc.sock_path, self._handle_telemetry, self._handle_tape, self.handle_event)
+            self._client = RtClient(self._proc.sock_path, self.handle_telemetry, self._handle_tape, self.handle_event)
             self._client.rpc("ping", timeout_s=2.0)
             self._link_lost, deadline = None, time.monotonic() + 3.0
             while time.monotonic() < deadline and self._snap() is None:
@@ -447,10 +450,12 @@ class RtMachine:
             raise LinkError("sp2-daemon IPC not connected")
         return client
 
-    def _handle_telemetry(self, snap: Telemetry) -> None:
+    def handle_telemetry(self, snap: Telemetry) -> None:
         now = self.clock.now()
         off = now - snap.t_s
-        self._t_off = off if self._t_off is None else min(self._t_off, off)
+        # A NaN stamp (the daemon's clock file unreadable, #1309) must not latch the offset: min(nan, x) keeps nan.
+        if np.isfinite(off):
+            self._t_off = off if self._t_off is None else min(self._t_off, off)
         if snap.link_up:
             self._link_lost, self.rx = None, now
         if self.telemetry_cb is not None:
