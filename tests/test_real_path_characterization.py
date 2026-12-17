@@ -1,0 +1,126 @@
+"""The REAL path's seams as they are today (#1346 step 1: characterization, no behaviour change).
+
+Each test pins current behaviour. A later change flips exactly the test named for it:
+- test_real_runner_choice_per_route: A2 (a REAL start refuses a runner that is not rtcore).
+- test_open_returns_without_telemetry_after_the_three_second_wait: B3 (open() fails explicitly).
+- test_host_silence_and_health_are_none_and_empty_on_a_fresh_machine: A3 ("not measured" instead of None and []).
+- test_loop_stats_window_is_the_summary_and_mark_changes_nothing: B1 (remove the shim, label the stats honestly).
+"""
+
+from pathlib import Path
+from typing import Any, cast
+
+import host.rtclient.machine as machine_mod
+from host.link.calmodel import IDENTITY
+from host.link.linkio import Clock, EventLog
+from host.rtclient import env as rtenv
+from host.rtclient.machine import RtMachine
+from host.rtclient.protocol import Telemetry
+from host.served.rtrun import RtRunner
+from tests.livestub import host_stub
+from tests.machinestub import MachineStub
+from tests.manualclock import ManualClock
+
+
+def test_real_runner_choice_per_route(monkeypatch, tmp_path):
+    monkeypatch.delenv("SP2_RTCORE", raising=False)
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(tmp_path / "sp2-daemon-none"))
+    # route b: unset and no daemon file on a real hub -> the Python runner (a WARNING only)
+    assert rtenv.runner("real") == ("python", None)
+    # route a: SP2_RTCORE=0 -> the Python runner by choice
+    monkeypatch.setenv("SP2_RTCORE", "0")
+    assert rtenv.runner("real") == ("python", None)
+    # SP2_RTCORE=1 names a daemon that is not there
+    monkeypatch.setenv("SP2_RTCORE", "1")
+    assert rtenv.runner("real") == ("rtcore-missing", "none")
+    # the daemon is there: rtcore on a real hub, with the choice or without it
+    present = tmp_path / "sp2-daemon-abc"
+    present.write_bytes(b"")
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(present))
+    assert rtenv.runner("real") == ("rtcore", "abc")
+    monkeypatch.delenv("SP2_RTCORE")
+    assert rtenv.runner("real") == ("rtcore", "abc")
+    # a simulated hub runs Python unless the choice names rtcore
+    assert rtenv.runner("sim") == ("python", None)
+
+
+class _FakeProc:
+    """A daemon process that is running and sends nothing (the test starts no daemon)."""
+
+    sock_path = "/nonexistent/sp2-daemon.sock"
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def poll(self):
+        return None
+
+
+class _FakeClient:
+    """An IPC client that connects, answers the ping, and never sends telemetry."""
+
+    rx_error = None
+    connected = True
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def rpc(self, *args, **kwargs):
+        return None
+
+    def latest_telemetry(self):
+        return None
+
+    def close(self, *args, **kwargs):
+        pass
+
+
+def _machine() -> RtMachine:
+    clk = Clock()
+    return RtMachine("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clk, log=EventLog(clock=clk))
+
+
+def test_open_returns_without_telemetry_after_the_three_second_wait(monkeypatch):
+    monkeypatch.setattr(machine_mod, "RtDaemonProcess", _FakeProc)
+    monkeypatch.setattr(machine_mod, "RtClient", _FakeClient)
+    m = _machine()
+    assert m.open() is m  # no LinkError: the loop ends at its 3 s deadline with no snapshot
+    assert m.qok == 0  # no snapshot: qok reads 0, and nothing is raised
+
+
+def test_host_silence_and_health_are_none_and_empty_on_a_fresh_machine():
+    m = _machine()
+    assert m.host_silence() is None
+    assert m.health() == []
+
+
+def _telemetry(p50: float, p99: float, max_ms: float) -> Telemetry:
+    return Telemetry(
+        t_s=0.0,
+        state="off",
+        board_state=None,
+        mode_kind="",
+        qok=0,
+        flags=0,
+        drives=(),
+        pose=(),
+        q_cmd=(),
+        q_read=(),
+        theta_s=0.0,
+        jitter_p50_ms=p50,
+        jitter_p99_ms=p99,
+        jitter_max_ms=max_ms,
+        ticks=0,
+        overruns=0,
+        trips=0,
+    )
+
+
+def test_loop_stats_window_is_the_summary_and_mark_changes_nothing():
+    stats = RtRunner(host_stub(), cast(Any, MachineStub()), ManualClock(), rate=200.0).period
+    stats.update(_telemetry(1.0, 2.0, 3.0))
+    before = stats.summary()
+    assert before == {"p50_ms": 1.0, "p99_ms": 2.0, "max_ms": 3.0, "rate_hz": 200.0}
+    stats.mark()
+    assert stats.summary() == before
+    assert stats.window() == before
