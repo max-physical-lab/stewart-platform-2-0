@@ -159,7 +159,10 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
     `delivery`: judge the model's delivery JSON beside it too (default: only the built assets', where another model's xml has none)."""
     xml = Path(xml) if xml is not None else paths.ASSETS / "stewart.xml"
     if not xml.is_file():
-        return f"no built assets: {xml} missing (`npm run assets`, or sh tools/run.sh it on felix)"
+        return (
+            f"no built assets: {xml} missing. From your checkout run "
+            '`jobdesk run --why "Restore generated assets" -- npm run bootstrap`'
+        )
     try:
         signature = constrained(xml)[0]
     except RuntimeError as e:
@@ -187,7 +190,11 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
         try:
             delivery_check(xml.parent / "delivery.json")
         except RuntimeError as e:
-            return f"stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery on felix): {e}"
+            return (
+                "stale assets (check: delivery, host/machine/timing.py; "
+                '`jobdesk run --why "Refresh delivery timing" -- npm run delivery`): '
+                f"{e}"
+            )
         try:
             lag_check(xml.parent / "ball_lag.json")
         except RuntimeError as e:

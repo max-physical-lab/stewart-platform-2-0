@@ -41,7 +41,7 @@ REFUSALS = {  # id: (what refuses, its message, the check the line names, the co
                       "stale assets (check: display model", "npm run display"),
     # a firmware commit makes the delivery JSON stale: the gate says so once (before, every plant test errored)
     "delivery": ((assetsfresh, "delivery_check"), "delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`",
-                 "stale assets (check: delivery", "npm run delivery"),
+                 "stale assets (check: delivery", 'jobdesk run --why "Refresh delivery timing" -- npm run delivery'),
     # a missing or stale ball lag product refuses the delivery: the real path reads its lag from it and fits nothing (#293)
     "ball lag": ((assetsfresh, "lag_check"), "no assets/ball_lag.json: run `npm run lag`", "stale assets (check: ball lag", "npm run lag"),
 }  # fmt: skip
@@ -55,6 +55,12 @@ def test_a_refusal_names_the_check_and_the_command(ok, monkeypatch, broken, mess
     monkeypatch.setattr(*broken, refuse)
     line = assetsfresh.stale() or ""
     assert check in line and command in line and line.startswith("stale assets (check: ") and "\n" not in line
+
+
+def test_missing_assets_point_to_bootstrap_via_jobdesk(tmp_path):
+    line = assetsfresh.stale(tmp_path / "stewart.xml") or ""
+    assert line.startswith("no built assets:")
+    assert 'jobdesk run --why "Restore generated assets" -- npm run bootstrap' in line
 
 
 def test_repair_measures_delivery_again_when_it_is_the_only_stale_product(ok, monkeypatch):
