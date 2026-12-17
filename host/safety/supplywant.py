@@ -17,6 +17,7 @@ from host.machine import mpwr
 
 RESTORES_MAX = 3  # restores within WINDOW_S, then none: a board that resets on every power-up is not fed for ever
 WINDOW_S = 60.0
+SAY_EVERY_S = 60.0  # a reason that stays is said again this often (wall s); a changed reason is said at once
 _LOG = logging.getLogger("host.safety.supplywant")
 
 
@@ -44,6 +45,24 @@ class SupplyWant:
         self._off_since: float | None = None
         self._restores: deque[float] = deque(maxlen=RESTORES_MAX)
         self._gave_up = False
+        self.why: str | None = None  # why the last due() said no (None: nothing is owed, or the supply is on)
+        self._said: str | None = None
+        self._said_at = float("-inf")
+
+    def note(self, why: str | None, wall: float) -> None:
+        """Log why an ON is not sent: once when the reason changes, then every SAY_EVERY_S while it stays (not on every look). None: nothing to say."""
+        if why is None:
+            self._said = None
+            return
+        if why == self._said and wall - self._said_at < SAY_EVERY_S:
+            return
+        self._said, self._said_at = why, wall
+        jsonlog.event(
+            _LOG,
+            logging.WARNING,
+            "motor_restore_waiting",
+            f"the motor supply is wanted on and is not switched on yet: {why}",
+        )
 
     def ask(self, state: str) -> None:
         """What `power motor <state>` asked: kept across the hub's restarts, and the restore count starts over."""
@@ -65,10 +84,16 @@ class SupplyWant:
         the supply has read off for the G474's off-dwell (an earlier ON is refused), at most RESTORES_MAX times in WINDOW_S."""
         if self.want != "on" or supply != "off":
             self._off_since = None
+            self.why = (
+                None if self.want == "on" and supply == "on" else f"the supply reads {supply!r}, want {self.want!r}"
+            )
             return False
         if self._off_since is None:
             self._off_since = now
         if now - self._off_since < mpwr.DWELL_S:
+            self.why = (
+                f"the supply has read off for {now - self._off_since:.2f} s of the {mpwr.DWELL_S:.2f} s dwell (link s)"
+            )
             return False
         if len(self._restores) == RESTORES_MAX and now - self._restores[0] < WINDOW_S:
             if not self._gave_up:
@@ -79,7 +104,9 @@ class SupplyWant:
                     f"the motor supply went off {RESTORES_MAX} times within {WINDOW_S:.0f} s of being restored: left off; `power motor on` tries again",
                 )
                 self._gave_up = True
+            self.why = f"restored {RESTORES_MAX} times within {WINDOW_S:.0f} s: left off"
             return False
         self._restores.append(now)
         self._off_since = None  # (the board says on a little later: the dwell is counted again before another ON)
+        self.why = None
         return True

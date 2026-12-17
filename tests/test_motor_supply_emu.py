@@ -471,7 +471,7 @@ def test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_c
     sent: list[int] = []
     machine = SimpleNamespace(lost=None, motor_supply=lambda: "off", motor_power=sent.append)
     session = session_stub(
-        supply=SimpleNamespace(due=lambda supply, now: True),
+        supply=SimpleNamespace(due=lambda supply, now: True, note=lambda why, wall: None),
         machine=machine,
         mode="move",
         host=SimpleNamespace(mode=driving),

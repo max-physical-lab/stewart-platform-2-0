@@ -7,6 +7,7 @@ holds where it is): the platform's hold after the action, never a mode still run
 from __future__ import annotations
 
 import threading
+import time
 
 from host.cranklevel import rigverbs
 import logging
@@ -130,17 +131,22 @@ def restore_supply(s) -> None:
     power-up companion calls it each look (host/served/realpowerup.py); the runner's lock orders it against the verb."""
     want = s.supply
     if want is None:
-        return
+        return  # (a session without a supply record: open did not finish; nothing to say a look could add to)
+    now = time.monotonic()
     with s.runner.lock:
-        supply = (
-            None if s.machine.lost is not None else s.machine.motor_supply()
-        )  # (a lost link: its last word on the switch is stale)
+        if s.machine.lost is not None:  # (a lost link: its last word on the switch is stale)
+            want.note(f"the link is lost, so the supply is not read: {s.machine.lost}", now)
+            return
+        supply = s.machine.motor_supply()
         if (
-            supply == "off" and _motor_on_refused(s) is not None
+            supply == "off" and (why := _motor_on_refused(s)) is not None
         ):  # (asked again at a later look: it uses up none of the restores)
+            want.note(f"not owed yet: {why}", now)
             return
         if not want.due(supply, s.clock.now()):
+            want.note(want.why, now)
             return
+        want.note(None, now)
         s.machine.motor_power(mpwr.LEVEL["on"])
     jsonlog.event(
         _LOG, logging.WARNING, "motor_power_restored", "the motor supply was off with `on` asked last: sent ON again"
