@@ -887,8 +887,10 @@ fn the_steady_config_is_resent_about_every_0_2_s(stale: bool) {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let (master_fd, slave_path) = open_pty();
-    let sock_path =
-        std::env::temp_dir().join(format!("sp2-e2e-steady-{stale}-{}.sock", std::process::id()));
+    let sock_path = std::env::temp_dir().join(format!(
+        "sp2-e2e-steady-{stale}-{}.sock",
+        std::process::id()
+    ));
     let _ = fs::remove_file(&sock_path);
 
     let serial_cfg = SerialConfig {

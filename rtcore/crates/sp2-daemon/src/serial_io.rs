@@ -548,8 +548,10 @@ fn flush_outbound(
             Ok(bytes) => {
                 port.write_all_bounded(&bytes, 80)
                     .map_err(|e| format!("write RPC: {e}"))?;
-                st.pending
-                    .insert(s, (ReplyTo::Client(ipc_id), elapsed_s(origin) + REPLY_TIMEOUT_S));
+                st.pending.insert(
+                    s,
+                    (ReplyTo::Client(ipc_id), elapsed_s(origin) + REPLY_TIMEOUT_S),
+                );
             }
             Err(e) => {
                 st.pending_origins.remove(&s);

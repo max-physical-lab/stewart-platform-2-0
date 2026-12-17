@@ -348,7 +348,10 @@ pub(crate) fn handle_wire_msg(
         }
         WireMsg::FanState(f) => {
             if let Some((to, _)) = st.pending.remove(&f.seq) {
-                let text = format!("level={} pm={} duty={} kick={}", f.level, f.pm, f.duty, f.kick);
+                let text = format!(
+                    "level={} pm={} duty={} kick={}",
+                    f.level, f.pm, f.duty, f.kick
+                );
                 let _ = ch.event_tx.push(outcome_event(f.seq, to, true, text));
             }
         }
