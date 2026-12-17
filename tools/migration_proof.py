@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 import sys
 from typing import Any
@@ -76,14 +77,32 @@ def _python(nodes: list[str]) -> str | None:
     return f"pytest exits {run.returncode} on {len(nodes)} mapped Python test(s):\n" + _tail(run.stdout + run.stderr)
 
 
+def _cargo() -> tuple[str, dict[str, str]] | None:
+    """cargo's path, and an environment with its directory first on PATH (rustc is found by name there).
+    None on a node without cargo: the lint's rule (tools/rust_toolchain_check.sh, #1283), a skipped proof is not a pass."""
+    found = shutil.which("cargo") or os.path.expanduser("~/.cargo/bin/cargo")
+    if not os.access(found, os.X_OK):
+        return None
+    path = os.pathsep.join([os.path.dirname(found), os.environ.get("PATH", "")])
+    return found, {**os.environ, "PATH": path}
+
+
 def _rust(spec: str) -> str | None:
     file, _, name = spec.partition("::")
     parts = file.split("/")
     if len(parts) < 3 or parts[:2] != ["rtcore", "crates"]:
         return f"{spec}: a Rust proof lives under rtcore/crates/<crate>/"
+    cargo = _cargo()
+    if cargo is None:
+        return (
+            f"{spec}: no cargo on this node, so the Rust proof cannot run (a skipped proof is not a pass). "
+            "fix: install rustup (https://rustup.rs) and the toolchain pinned in rust-toolchain.toml"
+        )
+    exe, env = cargo
     run = subprocess.run(
-        ["cargo", "test", "--locked", "--manifest-path", "rtcore/Cargo.toml", "-p", parts[2], name],
+        [exe, "test", "--locked", "--manifest-path", "rtcore/Cargo.toml", "-p", parts[2], name],
         cwd=ROOT,
+        env=env,
         capture_output=True,
         text=True,
     )
