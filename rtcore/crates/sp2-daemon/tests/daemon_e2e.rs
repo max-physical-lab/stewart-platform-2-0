@@ -770,3 +770,255 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
     board_handle.join().unwrap();
     let _ = fs::remove_file(&sock_path);
 }
+
+/// What a steady-CONFIG test sets while its board runs (#1278). `reset` makes the board lose its config: it reports cfg 0 and never
+/// adopts a CONFIG. `lag` makes its status stream stale. `configs` records each CONFIG that reaches the board after `reset`.
+#[derive(Default)]
+struct BoardKnobs {
+    stop: AtomicBool,
+    reset: AtomicBool,
+    lag: AtomicBool,
+    configs: Mutex<Vec<(u16, Instant)>>,
+}
+
+impl BoardKnobs {
+    /// Counts a CONFIG only once the board is reset. The handshake's CONFIG is sent before `reset` is set, so it is not counted.
+    fn record_config(&self, seq: u16) {
+        if self.reset.load(Ordering::Relaxed) {
+            self.configs.lock().unwrap().push((seq, Instant::now()));
+        }
+    }
+
+    fn sent(&self) -> Vec<(u16, Instant)> {
+        self.configs.lock().unwrap().clone()
+    }
+}
+
+/// A G474 stand-in that adopts the CONFIG the handshake gives it, then loses it on `reset`. Every CONFIG is answered ok.
+fn spawn_board_that_loses_its_config(
+    master_fd: RawFd,
+    q: [f64; LEGS],
+    want_crc: u32,
+    knobs: Arc<BoardKnobs>,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        let origin = Instant::now();
+        let mut dec = Decoder::new();
+        let mut seq: u16 = 0;
+        let mut ack: u16 = 0;
+        let mut stamp = 0.0;
+        let mut buf = [0u8; 2048];
+        while !knobs.stop.load(Ordering::Relaxed) {
+            let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
+            if n > 0 {
+                for msg in dec.feed(&buf[..n as usize]) {
+                    let reply = match msg {
+                        WireMsg::Power(p) => {
+                            ack = p.seq;
+                            Reply {
+                                seq: p.seq,
+                                ok: true,
+                                text: String::new(),
+                            }
+                        }
+                        WireMsg::Config(c) => {
+                            knobs.record_config(c.seq);
+                            Reply {
+                                seq: c.seq,
+                                ok: true,
+                                text: String::new(),
+                            }
+                        }
+                        _ => continue,
+                    };
+                    let rep = encode(&WireMsg::Reply(reply)).unwrap();
+                    unsafe {
+                        libc::write(master_fd, rep.as_ptr().cast(), rep.len());
+                    }
+                }
+            }
+            // The device stamp keeps up with the wall clock until the test lags it, then advances far more slowly.
+            if knobs.lag.load(Ordering::Relaxed) {
+                stamp += 0.000_001;
+            } else {
+                stamp = origin.elapsed().as_secs_f64();
+            }
+            let cfg = if knobs.reset.load(Ordering::Relaxed) {
+                0
+            } else {
+                want_crc
+            };
+            seq = seq.wrapping_add(1);
+            let st = encode(&WireMsg::Status(StatusMsg {
+                seq,
+                status: Status {
+                    t: [stamp; LEGS],
+                    q,
+                    state: BoardState::Off,
+                    drives: [DriveState::Off; LEGS],
+                    fault: None,
+                    clearable: false,
+                    now: stamp,
+                    off: 0.0,
+                    back_mask: None,
+                },
+                fw: 0xDEAD_BEEF,
+                cfg,
+                tgt: 0,
+                ack,
+                qok: QOK_ALL,
+            }))
+            .unwrap();
+            unsafe {
+                libc::write(master_fd, st.as_ptr().cast(), st.len());
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+        unsafe {
+            libc::close(master_fd);
+        }
+    })
+}
+
+/// The steady CONFIG (#1278). A board that has lost its config is sent one about every CONFIG_RESEND_S (0.2 s), and each one is
+/// acked (config_reply ok). With `stale`, the status stream lags too: its statuses carry qok 0, and the resend must still go out.
+fn the_steady_config_is_resent_about_every_0_2_s(stale: bool) {
+    let _turn = daemon_turn();
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let (master_fd, slave_path) = open_pty();
+    let sock_path =
+        std::env::temp_dir().join(format!("sp2-e2e-steady-{stale}-{}.sock", std::process::id()));
+    let _ = fs::remove_file(&sock_path);
+
+    let serial_cfg = SerialConfig {
+        device: slave_path,
+        expected_fw: Some(0xDEAD_BEEF),
+        addr: [1, 2, 3, 4, 5, 6],
+        sign: [1, 1, 1, 1, 1, 1],
+        turns: [0; LEGS],
+        current: [CURRENT_DEFAULT; LEGS],
+        q_ref: None,
+        adoptable: Vec::new(),
+        link_timeout_s: 0.2,
+    };
+    let want_crc = serial_cfg.expected_crc();
+
+    let knobs = Arc::new(BoardKnobs::default());
+    let board_handle =
+        spawn_board_that_loses_its_config(master_fd, q0, want_crc, Arc::clone(&knobs));
+
+    let daemon_shutdown = Arc::new(AtomicBool::new(false));
+    let d_sh = Arc::clone(&daemon_shutdown);
+    let d_sock = sock_path.clone();
+    let (result_tx, result_rx) = std::sync::mpsc::channel();
+    let daemon_handle = thread::spawn(move || {
+        let res = run_daemon(
+            DaemonOptions {
+                sock_path: d_sock,
+                serial: serial_cfg,
+                ik,
+                lash: None,
+                rate_hz: 400.0,
+                rise: 200e-6,
+                rebase: 1.0,
+                clock: None,
+            },
+            d_sh,
+        );
+        let _ = result_tx.send(res);
+    });
+
+    let mut client = None;
+    for _ in 0..250 {
+        if let Ok(s) = UnixStream::connect(&sock_path) {
+            client = Some(s);
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let daemon_result = result_rx.try_recv();
+    assert!(
+        client.is_some(),
+        "connect to sp2-daemon unix socket; daemon result: {daemon_result:?}"
+    );
+    let mut stream = client.unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    assert!(
+        await_link_up(&mut stream, Duration::from_secs(3)),
+        "the link did not come up"
+    );
+
+    // From here every status says cfg 0, so the steady supervision has to resend the CONFIG on its own.
+    knobs.reset.store(true, Ordering::Relaxed);
+    if stale {
+        knobs.lag.store(true, Ordering::Relaxed);
+    }
+    let deadline = Instant::now() + Duration::from_millis(2500);
+    let mut acks: Vec<(u16, bool)> = Vec::new();
+    let mut saw_stale = false;
+    while Instant::now() < deadline {
+        if let Ok((kind, payload)) = read_ipc_frame(&mut stream) {
+            match kind {
+                KIND_JSON_EVENT => {
+                    if let IpcEvent::ConfigReply { seq, ok, .. } =
+                        serde_json::from_slice::<IpcEvent>(&payload).unwrap()
+                    {
+                        acks.push((seq, ok));
+                    }
+                }
+                KIND_BIN_TELEMETRY => {
+                    let snap = TelemetrySnapshot::from_bytes(&payload).unwrap();
+                    // qok 0 while linked (flags bit 0 is link_up): a stale status was published to the host.
+                    saw_stale |= snap.flags & 1 != 0 && snap.qok == 0;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    let sent = knobs.sent();
+    let slowest_gap = sent
+        .windows(2)
+        .map(|w| (w[1].1 - w[0].1).as_secs_f64())
+        .fold(0.0_f64, f64::max);
+    assert!(
+        (7..=16).contains(&sent.len()),
+        "{} steady CONFIGs in 2.5 s; expected one about every 0.2 s (7 to 16)",
+        sent.len()
+    );
+    assert!(
+        slowest_gap <= 0.6,
+        "a steady CONFIG came {slowest_gap:.3} s after the one before; expected about 0.2 s"
+    );
+    assert!(
+        acks.iter().all(|&(_, ok)| ok) && acks.len() + 1 >= sent.len(),
+        "config_reply events {acks:?} for {} CONFIGs: each must be acked ok",
+        sent.len()
+    );
+    if stale {
+        assert!(
+            saw_stale,
+            "the status stream never went stale (no qok 0 telemetry)"
+        );
+    }
+
+    drop(stream);
+    daemon_shutdown.store(true, Ordering::Release);
+    knobs.stop.store(true, Ordering::Release);
+    daemon_handle.join().unwrap();
+    board_handle.join().unwrap();
+    let _ = fs::remove_file(&sock_path);
+}
+
+#[test]
+fn a_steady_config_is_resent_about_every_0_2_s_and_each_is_acked() {
+    the_steady_config_is_resent_about_every_0_2_s(false);
+}
+
+#[test]
+fn a_steady_config_is_still_resent_while_the_status_stream_is_stale() {
+    the_steady_config_is_resent_about_every_0_2_s(true);
+}
