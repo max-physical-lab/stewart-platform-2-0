@@ -10,6 +10,7 @@ use std::f64::consts::{PI, TAU};
 use sp2_core::LEGS;
 use sp2_core::engine::*;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
 const DT: f64 = 1.0 / 800.0;
@@ -418,4 +419,45 @@ fn an_unsolvable_sample_on_a_stall_holds_without_extrapolation() {
     assert!(hold.lost_pose);
     assert!(max_leg(&diff(&hold.q_cmd, &q_bad)) < 1e-9);
     assert!(hold.tripped.is_none());
+}
+
+/// Policy (`ControlEngine::step`): a non-finite loop clock is not a tick, so the first finite tick takes the
+/// follow-truth path and holds the measured pose. That pose lags the last command, so the hold reverses it: the
+/// acceleration guard trips while the trajectory moves. The engine halts, and the trajectory never resumes.
+#[test]
+fn a_non_finite_tick_aborts_an_active_trajectory_with_an_accel_trip() {
+    let mut r = ramp();
+    assert!(matches!(r.eng.mode, ControlMode::Trajectory { .. }));
+
+    let nan = tick(&mut r.eng, f64::NAN, None, true);
+    assert!(nan.send_q.is_none());
+
+    let t_next = r.t + DT;
+    let next = fresh_tick(&mut r, t_next);
+    assert!(
+        matches!(r.eng.mode, ControlMode::Hold { .. }),
+        "the first finite tick must abort the trajectory"
+    );
+    assert!(
+        matches!(next.tripped, Some(GuardTrip::Accel { .. })),
+        "the reversal to the measured pose must trip the acceleration guard, got {:?}",
+        next.tripped
+    );
+    assert!(next.send_q.is_none());
+    assert!(max_leg(&diff(&next.q_cmd, &r.pose)) < 1e-6);
+
+    // Halted, not resumed: every later tick sends nothing and holds the measured pose.
+    let mut t = t_next;
+    let mut last = next.q_cmd;
+    for _ in 0..RAMP_TICKS {
+        t += DT;
+        let out = fresh_tick(&mut r, t);
+        assert!(
+            matches!(r.eng.mode, ControlMode::Hold { .. }),
+            "an aborted trajectory must not resume"
+        );
+        assert!(out.send_q.is_none());
+        last = out.q_cmd;
+    }
+    assert!(max_leg(&diff(&last, &r.pose)) < 1e-6);
 }
