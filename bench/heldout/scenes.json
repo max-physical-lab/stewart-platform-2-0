@@ -1,0 +1,22 @@
+{
+  "_about": "The held-out ball-detection gate (#1168, bench/heldout.py): 13 ping-pong balance trials, recorded 12-16 on felix and labelled ping-pong by size with the scale check (#1279: the user confirmed the ball). tune1, tune1b and tune1c are unlabelled and never scored. None of the scored scenes was used to set a detector threshold.",
+  "ball": "pingpong",
+  "radius_mm": 20.0,
+  "cut": {"at_s": 0, "secs": 60},
+  "tuning_excluded": ["tune1", "tune1b", "tune1c"],
+  "scenes": [
+    {"scene": "bias", "trial": "bal-bias-1216a"},
+    {"scene": "damp", "trial": "bal-damp-1216a"},
+    {"scene": "disturb7", "trial": "bal-disturb7-1216"},
+    {"scene": "glare", "trial": "bal-glare-1216a"},
+    {"scene": "hold", "trial": "bal-hold-1216a"},
+    {"scene": "rust", "trial": "bal-rust-1216a"},
+    {"scene": "smooth-disturb", "trial": "bal-smooth-disturb-1216"},
+    {"scene": "smooth-steps", "trial": "bal-smooth-steps-1216"},
+    {"scene": "steps", "trial": "bal-steps-1216a"},
+    {"scene": "tune1d", "trial": "bal-tune1d-1216"},
+    {"scene": "tune1e", "trial": "bal-tune1e-1216"},
+    {"scene": "tune2e", "trial": "bal-tune2e-1216"},
+    {"scene": "tune3e", "trial": "bal-tune3e-1216"}
+  ]
+}

@@ -1,0 +1,179 @@
+"""The held-out ball-detection gate (#1168): the ping-pong balance trials of bench/heldout/scenes.json, cut to clips, scored by
+bench/detecteval with this checkout's detector, and compared with bench/heldout/expected.txt.
+
+Where the data is: the clips in SP2_HELDOUT (default ~/sp2-state/fixtures/detect-heldout), checksummed by bench/heldout/SHA256SUMS; the trial
+recordings they were cut from in SP2_HELDOUT_SOURCE (default ~/sp2-state/heldout-src), checksummed by bench/heldout/SOURCES.sha256.
+The sources are copies of felix's recordings (~/sp2-state/board and tapes, 2026-12-17); felix's originals were not re-hashed.
+
+  uv run python -m bench.heldout cut                 # clips from the sources; writes SHA256SUMS
+  uv run python -m bench.heldout check               # verify the clips, score them, compare with expected.txt (exit 1 on a mismatch)
+  uv run python -m bench.heldout check --record      # the same, and write expected.txt (once, by a person)
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = ROOT / "bench" / "heldout"
+SCENES = HERE / "scenes.json"
+SUMS = HERE / "SHA256SUMS"
+EXPECTED = HERE / "expected.txt"
+# Absolute tolerance per number of a group line (percent, s, px). The same clips and detector reproduce the table exactly; the tolerance
+# only absorbs a platform's last-bit float difference, which can move a count by a frame.
+TOL = 0.5
+GROUP = re.compile(r"\(\d+\) ")  # a group line has "(clips)"; a clip's line does not
+NUMBER = re.compile(r"-?\d+(?:\.\d+)?|nan")
+
+
+def data_dir() -> Path:
+    return Path(os.environ.get("SP2_HELDOUT", "~/sp2-state/fixtures/detect-heldout")).expanduser()
+
+
+def source_dir() -> Path:
+    return Path(os.environ.get("SP2_HELDOUT_SOURCE", "~/sp2-state/heldout-src")).expanduser()
+
+
+def spec() -> dict:
+    return json.loads(SCENES.read_text())
+
+
+def clip_of(scene: str) -> str:
+    return f"pp-{scene}-0"
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def cut(s: dict) -> None:
+    data, src = data_dir(), source_dir()
+    data.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "SP2_STATE_DIR": str(src), "SP2_DETECT_EVAL": str(data)}
+    for item in s["scenes"]:
+        subprocess.run(
+            [
+                "uv",
+                "run",
+                "python",
+                "-m",
+                "bench.detecteval",
+                "cut",
+                item["trial"],
+                "--clip",
+                clip_of(item["scene"]),
+                "--radius",
+                str(s["radius_mm"]),
+                "--at",
+                str(s["cut"]["at_s"]),
+                "--secs",
+                str(s["cut"]["secs"]),
+            ],
+            cwd=ROOT,
+            env=env,
+            check=True,
+        )
+    write_sums()
+
+
+def write_sums() -> None:
+    """SHA256SUMS of the clips in the data dir (the committed record of which clips the table was scored on)."""
+    data = data_dir()
+    names = sorted(p.name for p in data.glob("*.npz")) + ["calibration.json"]
+    SUMS.write_text("".join(f"{sha256(data / n)}  {n}\n" for n in names))
+    print(f"wrote {SUMS.relative_to(ROOT)} for {len(names)} files in {data}")
+
+
+def verify() -> list[str]:
+    """The clips that do not match SHA256SUMS (missing or changed): empty when the data is the committed data."""
+    bad = []
+    for line in SUMS.read_text().splitlines():
+        digest, name = line.split("  ", 1)
+        path = data_dir() / name
+        if not path.exists() or sha256(path) != digest:
+            bad.append(name)
+    return bad
+
+
+def groups(text: str) -> list[str]:
+    return [line for line in text.splitlines() if GROUP.search(line)]
+
+
+def parse(line: str) -> tuple[str, list[float]]:
+    head, rest = GROUP.split(line, maxsplit=1)
+    return head.strip(), [float(x) for x in NUMBER.findall(rest)]
+
+
+def compare(got: list[str], want: list[str], tol: float = TOL) -> list[str]:
+    """Each difference between the scored groups and the expected ones, by name and number: empty when they agree within tol."""
+    out = []
+    if len(got) != len(want):
+        out.append(f"{len(got)} groups scored, {len(want)} expected")
+    for g, w in zip(got, want, strict=False):
+        (gn, gv), (wn, wv) = parse(g), parse(w)
+        if gn != wn or len(gv) != len(wv):
+            out.append(f"group {gn!r} vs expected {wn!r}: {len(gv)} numbers vs {len(wv)}")
+            continue
+        for i, (a, b) in enumerate(zip(gv, wv, strict=True)):
+            if a != a and b != b:  # both nan
+                continue
+            if not abs(a - b) <= tol:
+                out.append(f"{gn} number {i}: {a} vs expected {b} (tolerance {tol})")
+    return out
+
+
+def check(s: dict, record: bool) -> int:
+    bad = verify()
+    if bad:
+        print(f"clips not as committed (run `cut` on the sources, or fix SP2_HELDOUT): {', '.join(bad)}")
+        return 1
+    run = subprocess.run(
+        ["uv", "run", "python", "-m", "bench.detecteval", "score"],
+        cwd=ROOT,
+        env={**os.environ, "SP2_DETECT_EVAL": str(data_dir())},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if run.returncode != 0:
+        sys.stderr.write(run.stderr)
+        return run.returncode
+    got = groups(run.stdout)
+    print("\n".join(got))
+    if record:
+        EXPECTED.write_text("\n".join(got) + "\n")
+        print(f"wrote {EXPECTED.relative_to(ROOT)}")
+        return 0
+    want = groups(EXPECTED.read_text())
+    diff = compare(got, want)
+    print("PASS: the scored table matches bench/heldout/expected.txt" if not diff else "FAIL:\n  " + "\n  ".join(diff))
+    return 1 if diff else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="bench.heldout", description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="verb", required=True)
+    sub.add_parser("cut", help="clips from the trial sources, then their checksums")
+    sub.add_parser("sums", help="checksums of the clips in the data dir")
+    c = sub.add_parser("check", help="verify, score, compare")
+    c.add_argument("--record", action="store_true", help="write expected.txt from this run")
+    a = ap.parse_args(argv)
+    s = spec()
+    if a.verb == "cut":
+        cut(s)
+        return 0
+    if a.verb == "sums":
+        write_sums()
+        return 0
+    return check(s, a.record)

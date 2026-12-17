@@ -40,6 +40,11 @@ cmd = "cargo test --locked --manifest-path rtcore/Cargo.toml"
 [task.rust-lint]        # the Rust hard-real-time core's fmt + clippy gate (rtcore/)
 cmd = "cargo fmt --manifest-path rtcore/Cargo.toml --all -- --check && cargo clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings && cargo clippy --locked --manifest-path rtcore/Cargo.toml -p sp2-py --features extension-module -- -D warnings"
 
+[task.heldout]          # the held-out ball-detection gate (#1168): verify the clips against bench/heldout/SHA256SUMS, score them with this checkout's detector, compare with bench/heldout/expected.txt (data: oscar ~/sp2-state/fixtures/detect-heldout)
+cmd = "uv run python -m bench.heldout check"
+cpu = 2       # measured 1.46 cores held (13 clips, one score run)
+gb = 1        # measured 0.46 GB held
+
 [task.assets-fresh]     # are this checkout's built products stale for its sources
 cmd = "uv run python -m source.assetsfresh"
 

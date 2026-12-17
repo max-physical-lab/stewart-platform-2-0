@@ -1,0 +1,13 @@
+pp-bias        (1) search miss   4.1 [0.7, 9.2] | search false   0.0 [0.0, 0.0] | sensor hit  99.3 [97.8, 100.0] | sensor false   0.0 [0.0, 0.0] | acquire p95 0.01 s wrong 0 | err 0.17 px
+pp-damp        (1) search miss   7.7 [2.3, 14.4] | search false   0.0 [0.0, 0.0] | sensor hit  95.6 [89.1, 100.0] | sensor false   0.4 [0.0, 1.1] | acquire p95 0.01 s wrong 2 | err 0.16 px
+pp-disturb7    (1) search miss  46.9 [40.0, 54.1] | search false   0.0 [0.0, 0.0] | sensor hit  87.2 [81.1, 93.1] | sensor false   0.0 [0.0, 0.0] | acquire p95 0.93 s wrong 0 | err 0.34 px
+pp-glare       (1) search miss   9.4 [2.2, 18.9] | search false   0.0 [0.0, 0.0] | sensor hit  97.7 [93.6, 100.0] | sensor false   0.0 [0.0, 0.0] | acquire p95 0.02 s wrong 0 | err 0.19 px
+pp-hold        (1) search miss  13.3 [8.9, 18.3] | search false   0.0 [0.0, 0.0] | sensor hit 100.0 [99.9, 100.0] | sensor false   0.0 [0.0, 0.0] | acquire p95 0.02 s wrong 0 | err 0.38 px
+pp-rust        (1) search miss  45.9 [33.6, 58.9] | search false   0.0 [0.0, 0.0] | sensor hit  99.9 [99.8, 100.0] | sensor false   0.0 [0.0, 0.0] | acquire p95 0.12 s wrong 0 | err 0.28 px
+pp-smooth-disturb (1) search miss  86.2 [79.2, 92.1] | search false   0.0 [0.0, 0.0] | sensor hit  60.0 [49.6, 70.1] | sensor false   0.0 [0.0, 0.1] | acquire p95 2.04 s wrong 0 | err 0.35 px
+pp-smooth-steps (1) search miss  19.0 [13.0, 25.7] | search false   0.0 [0.0, 0.0] | sensor hit 100.0 [99.9, 100.0] | sensor false   0.0 [0.0, 0.0] | acquire p95 0.04 s wrong 0 | err 0.19 px
+pp-steps       (1) search miss  34.7 [25.9, 43.7] | search false   0.0 [0.0, 0.0] | sensor hit  94.3 [91.1, 96.9] | sensor false   0.0 [0.0, 0.0] | acquire p95 1.31 s wrong 5 | err 0.20 px
+pp-tune1d      (1) search miss  79.6 [71.2, 87.0] | search false   0.0 [0.0, 0.0] | sensor hit  79.5 [68.1, 89.9] | sensor false   0.2 [0.0, 0.6] | acquire p95 2.97 s wrong 0 | err 0.27 px
+pp-tune1e      (1) search miss  77.6 [69.7, 85.1] | search false   0.0 [0.0, 0.0] | sensor hit  93.7 [86.7, 98.8] | sensor false   0.0 [0.0, 0.0] | acquire p95 0.40 s wrong 0 | err 0.39 px
+pp-tune2e      (1) search miss  65.0 [59.3, 70.0] | search false   0.0 [0.0, 0.0] | sensor hit  99.6 [99.0, 100.0] | sensor false   0.0 [0.0, 0.0] | acquire p95 0.04 s wrong 0 | err 0.33 px
+pp-tune3e      (1) search miss  90.0 [82.9, 96.3] | search false   0.0 [0.0, 0.0] | sensor hit  28.0 [12.9, 44.8] | sensor false   0.0 [0.0, 0.0] | acquire p95 4.23 s wrong 0 | err 0.46 px
