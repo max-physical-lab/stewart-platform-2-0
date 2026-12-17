@@ -77,7 +77,7 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
                 f"rec start: the recording {live.recs.recording.name} of the run under way holds the tap: it ends with the run"
             )
         yield_auto(live, rec, given)
-        rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
+        rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
         live.recs.session_rec = rec
     s.log.add("rec_start", name=name)  # (the tap sees it: the tape's first event)
 
@@ -192,7 +192,7 @@ def _auto(live, last) -> None:
             return  # (a recording began, or the device went, since the look above: the next pass looks again)
         if last is not None and (taken := _take(live, "limit")) is not None:
             given.append(taken)
-        rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
+        rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
         live.recs.session_rec = rec
     s.log.add("rec_start", name=name, auto=True)
 

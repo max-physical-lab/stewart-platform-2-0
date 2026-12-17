@@ -203,14 +203,17 @@ class ServedRecording:
                 self.cam_frames += 1
                 self._tap.frame_seen(t_ready, px, t_exp, pose)
 
-    def attach(self, host, machine, runner=None, log=None, camera=None) -> None:
+    def attach(self, host, machine, runner=None, log=None, camera=None, *, ball: str | None = None) -> None:
         """Tap `host`; with `runner` (host/served/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
         firmware id and config crc as the G474 last reported them (what the run is a run of). With `log` (the session's EventLog) its lines are
         kept too (a session recording: the modes, moves and power changes between the ticks). With `camera` (the hub's vision stream, `camera_of`) a REAL
         machine's camd detections are kept as the run's camera frames (`meta.camera`); a simulated machine has none (its frames are the virtual camera's,
-        made when the tape is: host/served/simcam.py), and without a runner there is no link clock to put them on."""
+        made when the tape is: host/served/simcam.py), and without a runner there is no link clock to put them on. `ball` is the hub's ball (hw/ball.py
+        BALLS key) the run is a run of, kept as meta.ball_type (`meta.ball` is a Balance trial's verdict): the tapes do not otherwise say which ball
+        was on the plate (#1279); None is recorded as unknown."""
         msg = machine.msg
         self.meta |= {
+            "ball_type": ball,
             "fw": None if msg is None else int(msg.fw),
             "cfg": None if msg is None else int(msg.cfg),
             "calibration_sha": tape.calibration_identity()["calibration_sha"],

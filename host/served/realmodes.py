@@ -397,7 +397,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         if isinstance(h.mode, Balance):
             h.mode.on_sight = meter.see
         if rec is not None:
-            rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
+            rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
         live.trials.trial, live.trials.meter = tr, meter
         live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
         live.recs.recording = rec

@@ -28,3 +28,20 @@ def test_a_failed_attach_leaves_nothing_tapped(monkeypatch):
     assert "tick" not in host.__dict__ and "frame" not in host.__dict__, "the tap's wrappers were left on the host"
     assert log.observer is None, "the log's observer was left on the log"
     assert runner.sent_log is None, "the runner's sent log was left on"
+
+
+def test_the_hub_ball_is_recorded_on_the_run(monkeypatch):
+    """#1279: a REAL run records which ball the hub was started with; a caller that does not say records null (unknown), never a guess."""
+    monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
+    rec = realrecord.ServedRecording("ball_identity", "label", {"kind": "session"})
+    rec.attach(
+        host_stub(),
+        SimpleNamespace(msg=None, link=None),
+        runner_stub(),
+        log=SimpleNamespace(observer=None),
+        ball="pingpong",
+    )
+    assert rec.meta["ball_type"] == "pingpong"
+    unknown = realrecord.ServedRecording("ball_unknown", "label", {"kind": "session"})
+    unknown.attach(host_stub(), SimpleNamespace(msg=None, link=None), runner_stub(), log=SimpleNamespace(observer=None))
+    assert unknown.meta["ball_type"] is None

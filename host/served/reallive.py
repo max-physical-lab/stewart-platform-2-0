@@ -556,7 +556,7 @@ class RealLive:
             realmodes.refuse_second_tap(self, recording)
             if recording is not None:
                 realsessionrec.yield_auto(self, recording, given)
-                recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self))
+                recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self), ball=self.opening.ball)
             h.mode, self.started_by, self.recs.recording = (
                 mode,
                 page,
