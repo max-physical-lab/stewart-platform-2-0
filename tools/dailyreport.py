@@ -178,16 +178,24 @@ def secs(rows: list[dict[str, Any]], failed: bool) -> list[float]:
     return [float(r["run_s"]) for r in rows if (r["rc"] != 0) == failed]
 
 
+def tiered_cut() -> float | str:
+    """The time (epoch seconds) of the commit that made tools/lint.sh fail fast in tiers: the cut the lint block and the cost-of-change block
+    both read the runs by. Not measured when this checkout does not hold that commit."""
+    cut = run("git", "log", "-1", "--format=%ct", TIERED_SINCE)
+    if not cut or not cut.strip().isdigit():
+        return nm(f"commit {TIERED_SINCE} (the tiered tools/lint.sh) is not in this checkout's history")
+    return float(cut)
+
+
 def lint(now: float) -> dict[str, Any] | str:
     """3: `tools/lint.sh` runs of the last 24 h from the jobdesk ledger (run seconds, queue wait excluded): the failure rate; the failed runs by the tier
     that stopped them (1: ruff/format/complexity/env, 2: rules/types) with median and p90; passing runs; and the runs before #1031 for comparison."""
     ledger = jobdesk_dir() / "ledger.jsonl"
     if not ledger.is_file():
         return nm(f"no jobdesk ledger at {ledger}")
-    cut = run("git", "log", "-1", "--format=%ct", TIERED_SINCE)
-    if not cut or not cut.strip().isdigit():
-        return nm(f"commit {TIERED_SINCE} (the tiered tools/lint.sh) is not in this checkout's history")
-    cut_at = float(cut)
+    cut_at = tiered_cut()
+    if unmeasured(cut_at):
+        return cut_at
     runs = lint_runs()
     last = [r for r in runs if r["at"] >= now - 86400]
     if not last:
