@@ -45,4 +45,5 @@ def test_an_item_with_an_rtcore_side_names_an_existing_test_function():
             continue
         path, _, name = item["test"].partition("::")
         source = (ROOT / path).read_text()
-        assert re.search(rf"^def {re.escape(name)}\(", source, re.M), f"{item['key']}: no test {name} in {path}"
+        pattern = rf"^\s*fn {re.escape(name)}\(" if path.endswith(".rs") else rf"^def {re.escape(name)}\("
+        assert re.search(pattern, source, re.M), f"{item['key']}: no test {name} in {path}"
