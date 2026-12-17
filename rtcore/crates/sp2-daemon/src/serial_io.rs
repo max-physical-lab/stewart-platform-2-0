@@ -20,8 +20,8 @@ use crate::link_clock::LinkTime;
 use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, IpcEvent};
 use crate::serial_handshake::{
-    ConnState, expire_pending, fail_pending, handle_wire_msg, handshake, maybe_resend_config,
-    read_diag_log,
+    ConnState, ReplyTo, expire_pending, fail_pending, handle_wire_msg, handshake,
+    maybe_resend_config, read_diag_log,
 };
 use crate::serial_port::PortFd;
 
@@ -548,7 +548,7 @@ fn flush_outbound(
                 port.write_all_bounded(&bytes, 80)
                     .map_err(|e| format!("write RPC: {e}"))?;
                 st.pending
-                    .insert(s, (ipc_id, elapsed_s(origin) + REPLY_TIMEOUT_S));
+                    .insert(s, (ReplyTo::Client(ipc_id), elapsed_s(origin) + REPLY_TIMEOUT_S));
             }
             Err(e) => {
                 st.pending_origins.remove(&s);

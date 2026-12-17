@@ -112,7 +112,7 @@ pub fn handshake(
 }
 
 /// Non-blocking post-handshake `CONFIG` supervision (mirrors `linkcore.py` after a dark boot). It runs on every status, fresh
-/// or stale: `linkcore.py` never gates it on freshness. Each CONFIG it writes is registered under `STEADY_CFG_ID`, so its
+/// or stale: `linkcore.py` never gates it on freshness. Each CONFIG it writes is registered as `ReplyTo::Steady`, so its
 /// outcome is reported as `config_reply`. A write that fails is returned at once, to be reported.
 #[allow(clippy::too_many_arguments)]
 pub fn maybe_resend_config(
@@ -123,7 +123,7 @@ pub fn maybe_resend_config(
     seq: &mut u16,
     now: f64,
     last_cfg_sent: &mut f64,
-    pending: &mut HashMap<u16, (u64, f64)>,
+    pending: &mut HashMap<u16, (ReplyTo, f64)>,
 ) -> Option<IpcEvent> {
     let can_cfg = matches!(s.status.state, BoardState::Off | BoardState::Booting)
         && (!s.status.drives.contains(&DriveState::On) || s.cfg == 0);
@@ -156,7 +156,7 @@ pub fn maybe_resend_config(
     };
     match port.write_all_bounded(&bytes, 80) {
         Ok(()) => {
-            pending.insert(*seq, (STEADY_CFG_ID, now + REPLY_TIMEOUT_S));
+            pending.insert(*seq, (ReplyTo::Steady, now + REPLY_TIMEOUT_S));
             None
         }
         Err(e) => Some(IpcEvent::ConfigReply {
@@ -300,7 +300,7 @@ fn extract_diag_text(raw: &[u8]) -> String {
 }
 
 pub(crate) struct ConnState {
-    pub pending: HashMap<u16, (u64, f64)>,
+    pub pending: HashMap<u16, (ReplyTo, f64)>,
     pub pending_origins: HashMap<u16, [i16; LEGS]>,
     pub last_rx: f64,
     pub last_cfg_sent: f64,
@@ -342,39 +342,27 @@ pub(crate) fn handle_wire_msg(
                     }
                 }
             }
-            if let Some((ipc_id, _)) = st.pending.remove(&r.seq) {
-                let _ = ch.event_tx.push(outcome_event(r.seq, ipc_id, r.ok, r.text));
+            if let Some((to, _)) = st.pending.remove(&r.seq) {
+                let _ = ch.event_tx.push(outcome_event(r.seq, to, r.ok, r.text));
             }
         }
         WireMsg::FanState(f) => {
-            if let Some((ipc_id, _)) = st.pending.remove(&f.seq) {
-                let _ = ch.event_tx.push(IpcEvent::Reply {
-                    id: ipc_id,
-                    ok: true,
-                    text: format!(
-                        "level={} pm={} duty={} kick={}",
-                        f.level, f.pm, f.duty, f.kick
-                    ),
-                });
+            if let Some((to, _)) = st.pending.remove(&f.seq) {
+                let text = format!("level={} pm={} duty={} kick={}", f.level, f.pm, f.duty, f.kick);
+                let _ = ch.event_tx.push(outcome_event(f.seq, to, true, text));
             }
         }
         WireMsg::LightState(l) => {
-            if let Some((ipc_id, _)) = st.pending.remove(&l.seq) {
-                let _ = ch.event_tx.push(IpcEvent::Reply {
-                    id: ipc_id,
-                    ok: true,
-                    text: format!("level={}", l.level),
-                });
+            if let Some((to, _)) = st.pending.remove(&l.seq) {
+                let text = format!("level={}", l.level);
+                let _ = ch.event_tx.push(outcome_event(l.seq, to, true, text));
             }
         }
         WireMsg::MpwrState(m) => {
             let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
-            if let Some((ipc_id, _)) = st.pending.remove(&m.seq) {
-                let _ = ch.event_tx.push(IpcEvent::Reply {
-                    id: ipc_id,
-                    ok: true,
-                    text: format!("on={} ms={} dwell_ms={}", m.on, m.ms, m.dwell_ms),
-                });
+            if let Some((to, _)) = st.pending.remove(&m.seq) {
+                let text = format!("on={} ms={} dwell_ms={}", m.on, m.ms, m.dwell_ms);
+                let _ = ch.event_tx.push(outcome_event(m.seq, to, true, text));
             }
         }
         WireMsg::AuxLine(a) => {
@@ -388,18 +376,13 @@ pub(crate) fn handle_wire_msg(
 }
 
 pub(crate) fn expire_pending(
-    pending: &mut HashMap<u16, (u64, f64)>,
+    pending: &mut HashMap<u16, (ReplyTo, f64)>,
     now: f64,
     event_tx: &mut Producer<IpcEvent>,
 ) {
-    pending.retain(|seq, (ipc_id, deadline)| {
+    pending.retain(|seq, (to, deadline)| {
         if now >= *deadline {
-            let _ = event_tx.push(outcome_event(
-                *seq,
-                *ipc_id,
-                false,
-                "reply timeout".to_string(),
-            ));
+            let _ = event_tx.push(outcome_event(*seq, *to, false, "reply timeout".to_string()));
             false
         } else {
             true
@@ -408,32 +391,27 @@ pub(crate) fn expire_pending(
 }
 
 pub(crate) fn fail_pending(
-    pending: &mut HashMap<u16, (u64, f64)>,
+    pending: &mut HashMap<u16, (ReplyTo, f64)>,
     event_tx: &mut Producer<IpcEvent>,
     why: &str,
 ) {
-    for (seq, (ipc_id, _)) in pending.drain() {
-        let _ = event_tx.push(outcome_event(
-            seq,
-            ipc_id,
-            false,
-            format!("link lost: {why}"),
-        ));
+    for (seq, (to, _)) in pending.drain() {
+        let _ = event_tx.push(outcome_event(seq, to, false, format!("link lost: {why}")));
     }
 }
 
-/// `pending` key of a steady CONFIG: no client waits on it, so its outcome is a `config_reply` event, not a `reply`.
-pub(crate) const STEADY_CFG_ID: u64 = u64::MAX;
+/// Who is told the outcome of a pending frame: a client by its IPC id, or nobody for a steady CONFIG, whose outcome is a
+/// `config_reply` event, not a `reply` (#1278).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReplyTo {
+    Client(u64),
+    Steady,
+}
 
-fn outcome_event(seq: u16, ipc_id: u64, ok: bool, text: String) -> IpcEvent {
-    if ipc_id == STEADY_CFG_ID {
-        IpcEvent::ConfigReply { seq, ok, text }
-    } else {
-        IpcEvent::Reply {
-            id: ipc_id,
-            ok,
-            text,
-        }
+fn outcome_event(seq: u16, to: ReplyTo, ok: bool, text: String) -> IpcEvent {
+    match to {
+        ReplyTo::Client(id) => IpcEvent::Reply { id, ok, text },
+        ReplyTo::Steady => IpcEvent::ConfigReply { seq, ok, text },
     }
 }
 
@@ -449,8 +427,8 @@ mod tests {
     fn steady_config_timeout_is_a_config_reply_and_a_client_timeout_stays_a_reply() {
         let (mut tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
         let mut pending = HashMap::new();
-        pending.insert(4u16, (STEADY_CFG_ID, 1.0));
-        pending.insert(5u16, (9u64, 1.0));
+        pending.insert(4u16, (ReplyTo::Steady, 1.0));
+        pending.insert(5u16, (ReplyTo::Client(9), 1.0));
         expire_pending(&mut pending, 2.0, &mut tx);
         assert!(pending.is_empty());
         let got = drain(&mut rx);
@@ -469,7 +447,7 @@ mod tests {
     fn a_link_loss_fails_a_steady_config_as_a_config_reply() {
         let (mut tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(4);
         let mut pending = HashMap::new();
-        pending.insert(7u16, (STEADY_CFG_ID, 9.0));
+        pending.insert(7u16, (ReplyTo::Steady, 9.0));
         fail_pending(&mut pending, &mut tx, "port closed");
         assert!(pending.is_empty());
         let got = drain(&mut rx);
