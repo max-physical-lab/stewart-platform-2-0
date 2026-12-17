@@ -1,0 +1,245 @@
+{
+  "schema": "parity/1",
+  "switch": "pending",
+  "items": [
+    {
+      "key": "log:camera_fault",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "runner.log.add(\"camera_fault\""},
+      "new": {"file": "host/served/rtrun.py", "text": "poll_sensor(self, sensor)"},
+      "test": "tests/test_rtclient_e2e.py::test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault"
+    },
+    {
+      "key": "measurement:tick_lateness",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "def jitter(self) -> dict:"},
+      "new": {"file": "host/served/rtrun.py", "text": "def jitter(self) -> dict[str, Any]:"},
+      "test": "tests/test_rtclient_e2e.py::test_rtmachine_and_rtrunner_drive_trajectory_and_tape"
+    },
+    {
+      "key": "measurement:overruns",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "self.overruns += 1"},
+      "new": {"file": "rtcore/crates/sp2-daemon/src/rt_loop.rs", "text": "overruns: jitter.overruns"},
+      "test": "tests/test_rtclient_e2e.py::test_rtmachine_and_rtrunner_drive_trajectory_and_tape"
+    },
+    {
+      "key": "log:host_died",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"host_died\""},
+      "new": {"file": "host/served/rtrun.py", "text": "self.log.add(\"host_died\""},
+      "test": "tests/test_realrun_guard.py::test_a_tick_thread_that_dies_in_its_setup_sets_failed_and_tells_the_drives_stop"
+    },
+    {
+      "key": "measurement:accel_guard",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "self.accel.push("},
+      "new": {"file": "rtcore/crates/sp2-core/src/safety/accel.rs", "text": "pub struct AccelGuard"},
+      "test": "tests/test_rtclient_e2e.py::test_120hz_pose_stream_tracks_without_tripping_accel_guard"
+    },
+    {
+      "key": "measurement:jump_guard",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "jumped"},
+      "new": {"file": "rtcore/crates/sp2-core/src/safety/accel.rs", "text": "pub fn check_jump("},
+      "test": "tests/test_real_jump_guard.py::test_a_jump_between_two_ticks_is_told_to_nothing_and_a_slow_move_is_not"
+    },
+    {
+      "key": "behaviour:trip_halts_and_holds",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "def _trip(self, e: GuardTrip)"},
+      "new": {"file": "rtcore/crates/sp2-core/src/engine/tick.rs", "text": "self.halting = true"},
+      "test": "tests/test_rtclient_e2e.py::test_abrupt_python_disconnect_triggers_daemon_brake"
+    },
+    {
+      "key": "behaviour:stale_status_refused",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "motion_read_refusal"},
+      "new": {"file": "rtcore/crates/sp2-daemon/src/serial_io.rs", "text": "STATUS too old to drive"},
+      "test": "tests/test_link_lag.py::test_receiving_an_old_status_does_not_allow_a_target"
+    },
+    {
+      "key": "log:health",
+      "kind": "log",
+      "old": {"file": "host/link/linkwatch.py", "text": "self.log.add(\"health\""},
+      "new": {"file": "host/rtclient/machine.py", "text": "self._health.on_health("},
+      "test": "tests/test_rtclient_health.py::test_counters_are_logged_on_change_at_most_once_a_second_and_on_the_baseline"
+    },
+    {
+      "key": "log:stall_watch",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"stall_watch\""},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "log:thread_stall",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "\"thread_stall\" if \"thread\" in fields"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "log:process_stall",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "\"process_stall\""},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "log:stall_context",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "\"stall_context\" if \"context\" in fields"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "log:source_switch",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"source_switch\""},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "log:cmd_step",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "\"cmd_step\","},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "log:guard_trip",
+      "kind": "log",
+      "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"guard_trip\""},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "measurement:stall_gc",
+      "kind": "measurement",
+      "old": {"file": "host/base/stallwatch.py", "text": "self.gc.within("},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "measurement:stall_usage",
+      "kind": "measurement",
+      "old": {"file": "host/base/stallwatch.py", "text": "**self.usage.since("},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "measurement:stall_thermal",
+      "kind": "measurement",
+      "old": {"file": "host/base/stallctx.py", "text": "thermal"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "measurement:stall_stacks",
+      "kind": "measurement",
+      "old": {"file": "host/base/stallwatch.py", "text": "stacks=stacks(me)"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "measurement:stall_threshold",
+      "kind": "measurement",
+      "old": {"file": "host/base/stallwatch.py", "text": "STALL_S = 0.04"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "measurement:late_by_cause",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "def late_cause("},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "measurement:skipped_ticks",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "self.skipped += 1"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "behaviour:idle_resting_pace",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "def resting(self, st)"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "behaviour:doubt_hook",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "self.doubt()"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "behaviour:gc_freeze",
+      "kind": "measurement",
+      "old": {"file": "host/served/realrun.py", "text": "heap.powered("},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "test:stall_watch_silence",
+      "kind": "test",
+      "old": {"file": "tests/test_stallwatch.py", "text": "def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "test:realrun_cmdstep",
+      "kind": "test",
+      "old": {"file": "tests/test_realrun_cmdstep.py", "text": "def test_a_step_past_half_the_cap_names_its_source_and_the_trims_step"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "test:realrun_causes",
+      "kind": "test",
+      "old": {"file": "tests/test_realrun_causes.py", "text": "def test_the_loop_counts_an_overrun_under_the_cause_the_tick_before_it_gave"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "test:idle_tick",
+      "kind": "test",
+      "old": {"file": "tests/test_idle_tick.py", "text": "def test_the_tick_rests_while_off_and_an_enable_wakes_it_at_once"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    },
+    {
+      "key": "test:realrun_gc",
+      "kind": "test",
+      "old": {"file": "tests/test_realrun_gc.py", "text": "def test_no_full_collection_runs_by_itself_while_the_drives_follow"},
+      "new": null,
+      "test": null,
+      "status": "open"
+    }
+  ]
+}
