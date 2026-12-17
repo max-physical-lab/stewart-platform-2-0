@@ -15,7 +15,6 @@
     "vision/camopen.py": {"role": "library", "hardware": true, "owner_check": "camera"},
     "vision/cli.py": {"role": "library", "hardware": true, "owner_check": "camera"},
     "ident/camlatency.py": {"role": "lab", "hardware": true, "owner_check": "serial+camera"},
-    "vision/avprobe.py": {"role": "lab", "hardware": true, "owner_check": "camera"},
     "vision/source.py": {"role": "library", "hardware": true, "owner_check": "camera"}
   },
   "files": {

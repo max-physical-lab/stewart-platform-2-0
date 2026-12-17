@@ -32,8 +32,7 @@ from hwc.ops.jsonlog import (
 )  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
 from . import camowner, uvc
-from .avsource import FORMATS
-from .camopen import AV, CV2, open_camera_quiet, wait_for_camera
+from .camopen import open_camera_quiet, wait_for_camera
 from .camd_modes import PROFILES, RECORD_MODES
 from .camd_video import Video
 from .source import Grab, Source
@@ -114,7 +113,7 @@ def frame_age_bound(
     """The bound a safety cap may use (zero-recovery's E / T_detect). A "driver" stamp is the capture itself: its window max is the
     upper bound. Anything else (host receipt, or mixed) misses the exposure, the readout, the transfer and the driver's buffering:
     the receipt age is only a lower bound, and an upper bound needs all four. The buffering is measured nowhere on the host-stamp
-    path (only AvSource's presentation offset measures it, and that is not in use), so until it is, the host upper bound stays None
+    path, so until it is, the host upper bound stays None
     and the cap stays closed. Allowance: exposure_ms (camera_params) + one frame interval (profile fps) + buffer_ms (None: unmeasured)."""
     if max_ms is None:
         return {"lower_bound_ms": None, "upper_bound_ms": None, "bound_basis": None}
@@ -664,16 +663,7 @@ def main() -> None:
     ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
     ap.add_argument("--cam-fps", type=float, default=PROFILES["board"]["fps"], help="the board profile's camera rate")
     ap.add_argument("--ball-fps", type=float, default=PROFILES["ball"]["fps"], help="the ball profile's camera rate")
-    ap.add_argument(
-        "--capture",
-        default=CV2,
-        help="cv2 | av:<format> ("
-        + ", ".join(FORMATS)
-        + "): how frames are captured (#550's experiment: vision/avprobe.py measures them)",
-    )
     a = ap.parse_args()
-    if a.capture != CV2 and not (a.capture.startswith(AV) and a.capture.removeprefix(AV) in FORMATS):
-        ap.error(f"--capture: {CV2} or {AV}<one of {', '.join(FORMATS)}>")
     configure()  # the log lines are JSON on stderr (launchd's .err.log, camd.command's camd.err.log): a fatal line says why it died
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
@@ -681,7 +671,7 @@ def main() -> None:
     camd = wait_for_camera(
         lambda: Camd(
             lambda p: uvc.open_source(
-                functools.partial(open_camera_quiet, capture=a.capture),
+                open_camera_quiet,
                 exposures[p],
                 gains[p],
                 rates[p],

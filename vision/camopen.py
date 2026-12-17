@@ -1,4 +1,4 @@
-"""Opening camd's camera: the first one that gives 1280 x 960 (OpenCV, or AVFoundation asked for a pixel format: vision/avsource.py), and
+"""Opening camd's camera: the first one that gives 1280 x 960 (OpenCV), and
 waiting for one that is not there yet. Split from vision/camd.py (the daemon) for its 500 lines."""
 
 from __future__ import annotations
@@ -15,14 +15,9 @@ from hwc.ops.jsonlog import (
     event,
 )  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
-from .avsource import AvSource
 from .source import CameraError, Source, UsbSource
 
 T = TypeVar("T")
-CV2, AV = (
-    "cv2",
-    "av:",
-)  # --capture: OpenCV (camd's capture), or AVFoundation asked for a pixel format (vision/avsource.py)
 CAMERA_RETRY_S = 5.0  # s between tries while no camera is there: a waiting state, not an exit (#527)
 _LOG = logging.getLogger("vision.camd")  # (the daemon's log name: its camera_wait lines keep it)
 
@@ -41,11 +36,11 @@ def stderr_quiet():
         os.close(saved)
 
 
-def open_camera_quiet(exposure_ms: float | None, fps: float = 30.0, capture: str = CV2) -> Source:
+def open_camera_quiet(exposure_ms: float | None, fps: float = 30.0) -> Source:
     """open_camera with OpenCV's per-try stderr lines silenced: a camera that is not there is retried every CAMERA_RETRY_S, and the
     reasons are said once, by wait_for_camera (the CameraError text)."""
     with stderr_quiet():
-        return open_camera(exposure_ms, fps, capture)
+        return open_camera(exposure_ms, fps)
 
 
 def wait_for_camera(make: Callable[[], T], retry_s: float = CAMERA_RETRY_S) -> T:
@@ -70,15 +65,13 @@ def _found(make: Callable[[], T], began: float | None) -> T:
     return camd
 
 
-def open_camera(exposure_ms: float | None, fps: float = 30.0, capture: str = CV2) -> Source:
+def open_camera(exposure_ms: float | None, fps: float = 30.0) -> Source:
     """The first camera that gives 1280 × 960 MJPG (the DECXIN; felix's own FaceTime camera does not), asked for `fps`. Frames are
     decoded only when wanted (Camd._want): decoding every grabbed frame cost 1.3 cores at 120 fps on felix (2026-11-28), and the USB
-    hub is shared with the G474. `capture`: `cv2` (OpenCV, the default) or `av:<format>` (vision/avsource.py, #550's experiment)."""
+    hub is shared with the G474."""
     errs = []
     for i in range(4):
         try:
-            if capture != CV2:
-                return AvSource(i, fps=fps, pixel_format=capture.removeprefix(AV))
             return UsbSource(i, fps=fps, exposure_ms=exposure_ms)
         except CameraError as e:
             errs.append(f"{i}: {e}")
