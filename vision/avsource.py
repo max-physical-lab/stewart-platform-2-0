@@ -237,11 +237,15 @@ class AvSource(Source):
             if self.closed:
                 return None
             assert self.slot is not None  # (seq > read_seq: a frame is in)
-            sample, t, _pts = self.slot
+            sample, t, pts = self.slot
             self.read_seq = self.seq
         img = self._gray(sample) if want() else None
         self.index += 1
-        return Grab(img, t, None, self.index - 1)
+        # The presentation stamp is the driver's capture time on the host clock (mach_absolute_time = time.monotonic on macOS), used as
+        # it is: no offset, so the age from it is the largest one the stamp allows, never an underestimate (a mapped stamp is).
+        # A stamp after the arrival is a clock we do not share: no stamp, not a wrong one.
+        capture = pts if pts is not None and pts <= t else None
+        return Grab(img, t, capture, self.index - 1)
 
     def _gray(self, sample) -> np.ndarray:
         return self.gray_of_buffer(self.cm.CMSampleBufferGetImageBuffer(sample))

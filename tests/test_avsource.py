@@ -319,3 +319,22 @@ def test_the_probes_table_says_why_there_are_no_comparison_numbers_rather_than_z
     assert "0.000" not in avprobe.against_first({})
     said = avprobe.against_first({"vs_first": {"mean_abs": 1.5, "p99_abs": 4.0, "bias": -0.25}})
     assert said.split() == ["1.500", "4.000", "-0.250"]
+
+
+def test_read_hands_the_presentation_stamp_on_as_the_capture_and_never_one_after_the_arrival():
+    """The sample buffer's presentation time is the driver's capture stamp on the host clock: used as it is (no offset, so the age from
+    it is never an underestimate), and not kept when it is after the frame's arrival (another clock: no stamp). Without PyObjC: the
+    instance is built past __init__, which is the only part that loads it (#1272's camd frame age)."""
+    import threading
+
+    s = object.__new__(avsource.AvSource)
+    s.cv, s.closed, s.seq, s.read_seq, s.index = threading.Condition(), False, 1, 0, 0
+    s.info = {"source": "test"}
+    s.slot = ("sample", 10.0, 9.95)
+    g = s.read(lambda: False)  # want() False: no image is converted; only the stamps are under test
+    assert g is not None
+    assert (g.t_recv, g.t_capture, g.index) == (10.0, 9.95, 0)
+    s.seq, s.slot = 2, ("sample", 10.0, 10.5)
+    later = s.read(lambda: False)
+    assert later is not None
+    assert later.t_capture is None
