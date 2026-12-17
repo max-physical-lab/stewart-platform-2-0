@@ -27,6 +27,7 @@ from host.calrun import reconcile, zerocheck, zerostate
 from host.session import machsel
 from core import paths
 from ..safety import powerrules, powerview
+from host.rules import zeros
 from host.rules.opening import Opening
 from host.machine.absent import AbsentMachine
 from host.rules.applied import Applied
@@ -143,6 +144,8 @@ class Session:
 
     @calib.setter
     def calib(self, value: Calib) -> None:
+        # every calibration write ends the turns-proven state before the machine takes it (host/rules/zeros.py)
+        zeros.end_turns_proven(self.machine)
         self.machine.calib = value
         self.log.calibration(value)
 

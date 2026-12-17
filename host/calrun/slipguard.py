@@ -26,6 +26,7 @@ from host import jsonlog
 from host.cal import imucal
 from host.cal.visionlimits import TRUST_PX
 from host.calrun import calreads, consistency, zerocheck
+from host.rules import zeros
 from host.session.basicmodes import at_rest
 
 K = 3  # rows in a row (Live: ~0.2 s at camd's 15 Hz): one row's bad pairing or a stray detection does not stop the machine
@@ -103,6 +104,8 @@ class SlipGuard:
             if s.machine.zeros_unverified is not None:  # (a trip or the check changed it while the IMU was read)
                 return False
             why = f"legs {hit} slipped: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding, Enable refused until the zero check passes"
+            # the doubt ends the turns-proven state first: a proof taken before this trip is void (host/rules/zeros.py)
+            zeros.end_turns_proven(s.machine)
             s.machine.zeros_unverified = why
             self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at")}
         jsonlog.event(logging.getLogger(__name__), logging.WARNING, "slip_trip", f"slip guard: {why}")

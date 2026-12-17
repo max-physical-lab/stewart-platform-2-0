@@ -13,6 +13,7 @@ from host.calrun import consistency, zerocheck
 from host.rules import zeros
 from host.session.basicmodes import Hold
 from tests.calfixtures import GOOD
+from tests.doubtrecorder import doubt_recorder
 from tests.livestub import live_stub, session_stub
 
 SLIP = [0.1, 0.0, 36.0, 0.2, -0.1, 0.0]
@@ -106,6 +107,19 @@ def test_the_zero_checks_clear_takes_the_guards_lock_and_keeps_a_trip_made_meanw
     assert cleared == [False] and m.zeros_unverified == "legs [2] slipped (test)"
     m.zeros_unverified = "re-zeroed"
     assert g.clear_if(m, "re-zeroed") and m.zeros_unverified is None
+
+
+def test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros(live):
+    """Review #1030: a proof taken before the trip is void, so the state ends before the trip's doubt is written (slipguard consume). Mutant: the
+    end after the write, or none."""
+    m = doubt_recorder()
+    live.session.machine = m
+    _driven(live, "run")
+    g = SG.SlipGuard(live)
+    for _ in range(SG.K):
+        g.consume(_row(SLIP))
+    assert m.zeros_unverified is not None and "legs [2] slipped" in m.zeros_unverified
+    assert m.doubts_seen == [False]
 
 
 def _driven(live, mode):

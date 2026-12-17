@@ -25,7 +25,7 @@ from host.link.linklog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import MpwrState, Status, aux_lost
 from host.machine import realesp
-from host.machine.machine import check_enable, enable_refusal, zeros_refusal
+from host.machine.machine import check_enable, enable_refusal, enable_zeros_refusal
 from host.machine.realmachine import DiagRefused
 from host.machine.silence import HostSilence
 
@@ -123,6 +123,12 @@ class RtMachine:
     hold_enable: str | None = None
     zeros_unverified: str | None = None
     zeros_injected: str | None = None
+    # Enable admits the turns-proven state here (host/rules/zeros.py); the frozen Python machine does not
+    admits_turns_proven: bool = True
+    turns_proven: bool = (
+        False  # in memory only (a hub restart clears it): the camera's whole-turn proof (host/rules/zeros.py)
+    )
+    turns_epoch: int = 0  # counts every end of the state: a proof taken across one is void (host/rules/zeros.py)
     last_trip: str | None = None
     board_fault: str | None = None
     _motor_supply: str | None = None
@@ -151,9 +157,13 @@ class RtMachine:
         self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
         self.lock_wait = 0.0
         self.silent_reboots = 0
+        # guards the turns-proven state's count and flag: an end and a proof's set are serialized (host/rules/zeros.py prove_turns_unless_ended)
+        self.turns_lock = threading.Lock()
         self.rx = 0.0
         self.jumps = 0
-        self.driven_jumps = (0,) * 6
+        # always zero under rtcore: no Python judge runs here (host/link/turnjump.py), and the daemon's check_jump
+        # (rtcore/crates/sp2-core/src/safety/accel.rs) guards commands, not encoder reads under drive. Open: #1282
+        self.driven_jumps: tuple[int, ...] = (0,) * 6
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH counters, decoded by sp2-daemon ("health" events): the same log lines and cadence as the Python link (host/link/linkwatch.py)
         self._health = LinkWatch(self.log, lambda: [], {})
@@ -304,10 +314,29 @@ class RtMachine:
         except RtError as e:
             raise LinkError(str(e)) from e
 
+    def end_turns_proven(self) -> None:
+        """Ends the turns-proven state and counts the end: a proof taken across one is void (host/rules/zeros.py). The count is read-modify-write:
+        it runs under the lock, so two ends always count twice."""
+        with self.turns_lock:
+            self.turns_epoch += 1
+            self.turns_proven = False
+
+    def prove_turns(self, proven: bool, epoch: int) -> None:
+        """Sets the proof from a check that read `epoch` before its still, unless an end counted since. Under the lock, so an end cannot land
+        between the epoch test and the set (host/rules/zeros.py)."""
+        with self.turns_lock:
+            if self.turns_epoch == epoch:
+                self.turns_proven = proven
+
     def power(self, action: str, leg: int | None = None) -> None:
+        if action != "enable":
+            self.end_turns_proven()  # any power command but Enable ends the state (host/rules/zeros.py)
         if action == "enable":
             check_enable(self)
-            if why := (zeros_refusal(self.zeros_unverified, self.zeros_injected) or enable_refusal(self.qok, None)):
+            if why := (
+                enable_zeros_refusal(self.zeros_unverified, self.zeros_injected, self.turns_proven)
+                or enable_refusal(self.qok, None)
+            ):
                 raise ValueError(why)
         if action == "stop" and leg is None:
             self._call_rpc("stop")
@@ -319,11 +348,13 @@ class RtMachine:
     def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
         if not turns or any(not 0 <= i < wire.N or type(k) is not int or abs(k) > 500 for i, k in turns.items()):
             raise ValueError(f"origin: invalid turns {turns!r}")
+        self.end_turns_proven()  # before the RPC: a lost reply can follow an applied ORIGIN (host/rules/zeros.py)
         self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
         self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
 
     def set_calib(self, new: Calib) -> None:
         """Publish only after the daemon acknowledges the change. A lost reply can follow an applied ORIGIN."""
+        self.end_turns_proven()  # before any RPC (host/rules/zeros.py)
         try:
             ref = (self.boot_ref(new) if self.boot_ref else None) or new.home_crank()
             if tuple(new.turns) != tuple(self.calib.turns) and self.qok == 0x3F:
@@ -370,6 +401,10 @@ class RtMachine:
         )
 
     def motor_power(self, level: int) -> MpwrState:
+        if (
+            level != wire.MPWR_QUERY
+        ):  # the supply's switch ends the turns-proven state; asking the supply does not (host/rules/zeros.py)
+            self.end_turns_proven()
         f = self._kv("mpwr", {"level": int(level)})
         self._motor_supply = "on" if f.get("on") == "true" else "off"
         return MpwrState(self._motor_supply == "on", int(f.get("ms", "0")), int(f.get("dwell_ms", "0")), 0)

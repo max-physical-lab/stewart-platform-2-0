@@ -94,6 +94,14 @@ def zeros_refusal(unverified: str | None, injected: str | None) -> str | None:
     return unverified or injected
 
 
+def enable_zeros_refusal(unverified: str | None, injected: str | None, proven: bool) -> str | None:
+    """Enable's zeros refusal. Under the turns-proven state (host/rules/zeros.py PROVEN_ACTIONS) Enable passes: the whole turns are proven at rest,
+    and a motion waits on the install gate (host/cal/zerogate.py). An injected doubt is never passed: its only lift is calrun.zeros.clear."""
+    if proven and injected is None:
+        return None
+    return zeros_refusal(unverified, injected)
+
+
 class MachineView(Protocol):
     """The machine as the host and its consumers see it: the three calls, and the facts read on it (read-only).
 

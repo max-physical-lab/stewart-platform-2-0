@@ -57,6 +57,8 @@ def inject(s, detail: str = "", legs: tuple[int, ...] = ()) -> dict:
     m = s.machine
     named = legs or tuple(range(6))
     reason = zeros.INJECTED if not detail else f"{zeros.INJECTED}: {detail}"
+    # an injected doubt ends the turns-proven state first; lifting it (clear) restores no proof (host/rules/zeros.py)
+    zeros.end_turns_proven(m)
     m.zeros_injected = zeros.Zeros(zeros.DOUBTED, reason=reason, legs=named, kind=zeros.INJECTED).refusal()
     return {"ok": True, "msg": m.zeros_injected, "legs": list(named)}
 

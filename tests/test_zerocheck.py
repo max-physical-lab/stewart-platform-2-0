@@ -2,7 +2,8 @@
 Accuracy: a still near home, from a pose other than the re-zero's own, verifies the zero to threshold(). The zeros are trusted by such a still or
 doubted (refused) otherwise: there is no third state. A restart reads the state back. The fixtures are the 2026-12-04 REAL readings (the issue)."""
 
-from types import SimpleNamespace
+import threading
+from types import MethodType, SimpleNamespace
 
 import numpy as np
 
@@ -12,6 +13,7 @@ from host.cal import zerogate
 from host.cal.calstore import CalStore
 from host.cal.camnoise import SIGMA_STILL_DEG
 from host.link.calmodel import TURN as MODEL_TURN
+from host.rtclient.machine import RtMachine
 from host.rules import zeros
 from space.scene import home_pose
 from tests.calfixtures import check_vc, seed_cal
@@ -34,6 +36,18 @@ OK_NEAR_HOME = [
 ]  # a correct zero, within noise: verifies from a near-home, later pose
 OFF_HOME = home_pose() + np.array([0, 0, 35.0, 0, 0, 0])  # rho 0.875: outside the near-home window (0.75)
 NEAR_HOME = home_pose() + np.array([0, 0, 10.0, 0, 0, 0])  # rho 0.25: inside it
+
+
+def _carrier(s) -> None:
+    """The rtcore machine carries the turns-proven state (host/rules/zeros.py TurnsProvenHolder); the emulated one given the same fields and the
+    rtcore machine's own end (RtMachine.end_turns_proven), so these tests can read what the check does to the state. Production sets none of them
+    on the emulator (it never takes the state)."""
+    s.machine.admits_turns_proven = True
+    s.machine.turns_proven = False
+    s.machine.turns_epoch = 0
+    s.machine.end_turns_proven = MethodType(RtMachine.end_turns_proven, s.machine)
+    s.machine.turns_lock = threading.Lock()
+    s.machine.prove_turns = MethodType(RtMachine.prove_turns, s.machine)
 
 
 def _still(s, e_deg, plate, later_deg=0.0):
@@ -118,11 +132,16 @@ def test_a_correct_zero_off_home_is_safe_but_stays_doubted_and_refused_until_a_s
     """#310: a correct zero read off home was safe but unverified, and the old gate let Enable through. Now the zeros are doubted until a camera
     still near home verifies them; the remedy is the board calibration, which needs no pose (so there is no deadlock)."""
     s, path = rezero_once(tmp_path, monkeypatch)
+    _carrier(s)
     try:
         out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))
         assert out["ok"] is False and out["accurate"] is False and "not near home" in out["msg"]
         assert _zeros(path).state == zeros.DOUBTED
-        assert s.machine.zeros_unverified is not None  # Enable refused: the remedy is the board calibration
+        assert s.machine.zeros_unverified is not None  # the zeros stay doubted: the remedy is the board calibration
+        # safe, not verified: the whole turns are proven, so the state stands and the gate admits (host/rules/zeros.py)
+        assert s.machine.turns_proven is True
+        assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is None
+        s.machine.turns_proven = False  # the state ended: the doubt refuses again
         assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is not None
     finally:
         s.close()
@@ -157,10 +176,13 @@ def test_a_whole_turn_error_is_refused_at_any_pose(tmp_path, monkeypatch):
     whole = [0.0, 0.0, 0.0, 0.0, 0.0, -(22.5 - 4.4)]  # a wrong whole turn reads 22.5° − the model's 4.4° at the least
     for k, plate in enumerate((NEAR_HOME, OFF_HOME)):
         s, path = rezero_once(tmp_path / str(k), monkeypatch)
+        _carrier(s)
         try:
+            s.machine.turns_proven = True  # a state proven before the check: a refused still ends it
             out = _run(monkeypatch, s, _still(s, whole, plate, later_deg=5.0))
             assert not out["ok"] and out["legs"] == [5]
             assert s.machine.zeros_unverified is not None and _zeros(path).state == zeros.DOUBTED
+            assert s.machine.turns_proven is False  # (host/calrun/zerocheck.py: this still decides the state)
         finally:
             s.close()
 

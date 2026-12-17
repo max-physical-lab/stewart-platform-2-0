@@ -6,10 +6,20 @@ for from the vision thread; with no camera still it falls back to the plate IMU,
 from __future__ import annotations
 
 import time
+from typing import Protocol, runtime_checkable
+
+import numpy as np
 
 from host.base.fwcfg import const
 from host.machine.machine import zeros_refusal
-from host.machine.realmachine import RealMachine
+from host.rules.zeros import (
+    TurnsProvenHolder,
+    end_turns_proven,
+    home_cap_deg_s,
+    home_refusal,
+    proven_permits,
+    proven_refusal,
+)
 from host.safety.powerrules import HELD_HINTS, held_code
 
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
@@ -23,6 +33,8 @@ def gate(live) -> str | None:
     why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
     if why is None:
         return None
+    if proven(m):
+        return None  # (the turns are proven: drive_gate applies the allow-list to every call, and the install the speed cap)
     if (
         m.zeros_unverified is None
     ):  # an injected doubt: its refusal names calrun.zeros.clear, the only lift; no check lifts it
@@ -33,22 +45,74 @@ def gate(live) -> str | None:
     return f"{why}; the hub takes a camera still itself (the plate IMU can only confirm a doubt, never lift it; nothing moves). To check alone while off or stopped, run `cal vision-check`"
 
 
-def drive_gate(live, installing: bool = False) -> str | None:
+@runtime_checkable
+class _ReadsCheckedMachine(Protocol):
+    """The Python machine: its link's position reads can be too old to drive (the rtcore runner's daemon reads its own)."""
+
+    @property
+    def link(self) -> object | None: ...
+
+    def motion_read_refusal(self) -> str | None: ...
+
+
+def _read_refusal(m) -> str | None:
+    """The Python machine's link reads that are too old to drive (its link's own check); the rtcore machine has no such check."""
+    if isinstance(m, _ReadsCheckedMachine) and m.link is not None:
+        return m.motion_read_refusal()
+    return None
+
+
+def proven(m) -> bool:
+    """The turns-proven state stands: a camera still proved the whole turns at rest, and no injected doubt is on (host/rules/zeros.py). Only
+    a machine that carries the state and admits Enable under it takes it (TurnsProvenHolder: the rtcore machine); the Python machine keeps
+    the old rule."""
+    return m.zeros_injected is None and isinstance(m, TurnsProvenHolder) and m.admits_turns_proven and m.turns_proven
+
+
+def proven_allows(m, action: str) -> str | None:
+    """Under the turns-proven state, the refusal for `action`, or None: the allow-list, asked by every driving call. A running stream's next target
+    and a script's resume pass no install, so the allow-list cannot live only there (review #1030). A motion the state does not allow ends the
+    state, refused or not."""
+    if not proven(m) or proven_permits(action):
+        return None
+    end_turns_proven(m)
+    return proven_refusal(action)
+
+
+def proven_install(m, action: str, rate_deg_s: float | None) -> str | None:
+    """Under the turns-proven state, the install's refusal for `action`, or None (the other install checks decide): the allow-list, then a move
+    home's speed cap. The cap needs the plan's rate, known only at the install (host/rules/zeros.py home_cap_deg_s)."""
+    if (why := proven_allows(m, action)) is not None:
+        return why
+    if action == "move_home" and proven(m):
+        return home_refusal(rate_deg_s, home_cap_deg_s())
+    return None
+
+
+def planned_rate_deg_s(plan) -> float:
+    """The largest crank speed any leg is asked for along the plan, deg/s (plan.rate: crank rad/s, host/rules/plan.py)."""
+    ts = np.linspace(0.0, float(plan.T), 200)
+    return float(np.degrees(np.max(np.abs(np.array([plan.rate(t) for t in ts])))))
+
+
+def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s: float | None = None) -> str | None:
     """Why a verb that moves the plate is refused now, or None: an Enable hold stands (a whole turn or a calibration write in doubt: the power rules
     refuse Enable for it in the same words, and a plate already on must not move either), a stall, `gate`, or a state not freshly checked (host/calrun/consistency.py). Every
     driving verb asks here (SC9, #1110), and the two install points ask again (`installing`, #1163) for what arose while the way was certified or the
-    mode built: under the runner's lock, so from memory alone, nothing read or asked for."""
+    mode built: under the runner's lock, so from memory alone, nothing read or asked for. `action` is the motion the call is (move_home or
+    move; a driving call that is not a move home says move). Under the turns-proven state every call allows only the allow-list, and a motion
+    outside it ends the state, refused or not; the install adds a move home's speed cap."""
     m = live.session.machine
+    proven_why = proven_install(m, action, rate_deg_s) if installing else proven_allows(m, action)
+    if proven_why is not None:
+        return proven_why
     if (held := m.hold_enable) is not None:
         return f"{held}; {HELD_HINTS[held_code(held)]}"
-    if isinstance(m, RealMachine) and m.link is not None and (why := m.motion_read_refusal()) is not None:
+    if (why := _read_refusal(m)) is not None:  # the Python machine's only (the rtcore machine has no such read check)
         return why
     if installing:
-        return (
-            stalled(live)
-            or zeros_refusal(m.zeros_unverified, m.zeros_injected)
-            or live.consistency.refusal(live, installing=True)
-        )
+        zeros = None if proven(m) else zeros_refusal(m.zeros_unverified, m.zeros_injected)
+        return stalled(live) or zeros or live.consistency.refusal(live, installing=True)
     return stalled(live) or gate(live) or live.consistency.refusal(live)
 
 

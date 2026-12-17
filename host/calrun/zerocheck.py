@@ -37,6 +37,8 @@ ACTOR = "host:zerocheck"
 RESTORED_UNREAD = "restored zeros: not read against the machine"  # a restore that moved the zeros or the turns: doubted until a still reads them
 # Safety. The camera model's own crank error off home: 2–4.4° per leg (docs/geometric-identification.md §1, the worst measured). A correct
 # zero reads within 4.4° + noise at any pose; a whole-turn error reads at least TURN_DEG − 4.4° = 18.1°. SAFE_DEG is their midpoint: a half turn.
+# It is also the rounding edge of every whole-turn write (rezero.py:375, boardhome.py:103: a leg's error rounds to the nearest turn, which flips at
+# TURN_DEG / 2). A leg at that edge is refused, correctly: −11.28° at rev 2063 is that wrap-edge signature, not a larger error.
 MODEL_ERR_OFF_HOME_DEG = 4.4
 SAFE_DEG = TURN_DEG / 2  # 11.25°
 # Accuracy. The residual at pose 0 (rev 92, §9: leg 5, +2.0°). Inside the near-home window the held-out worst tip error is 2.57 mm (§7, ρ ≤ 0.75),
@@ -120,6 +122,8 @@ class _Reader(Protocol):
 def restore_flags(machine, store_of: Callable[[], _Reader]) -> None:
     """At open: the machine's refusal from the file's zeros state (a restart does not forget a doubted zero). A file that cannot be read leaves
     the zeros refused: they are not known to be trusted."""
+    # a doubt read from the file ends the turns-proven state first (host/rules/zeros.py)
+    zeros.end_turns_proven(machine)
     try:
         machine.zeros_unverified = flags(store_of().read().get("zeros"))
     except Exception as e:  # noqa: BLE001 (an unreadable file: the zeros are not known to be trusted)
@@ -136,6 +140,9 @@ def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now. Safety first (a leg a half turn off refuses it); then accuracy (near home,
     not the re-zero's pose, within threshold()). Trusted only when both pass (`_mark`). Without a camera still the zeros stay doubted. Never raises."""
     s = vc.live.session
+    # a zero check ends the turns-proven state; a still that proves the turns sets it again (host/rules/zeros.py)
+    zeros.end_turns_proven(s.machine)
+    epoch = zeros.turns_epoch(s.machine)  # an end after this point voids the proof the still makes
     store = calreads.store(s)
     before = (
         s.machine.zeros_unverified
@@ -158,13 +165,16 @@ def run(vc) -> dict:
     if refused := _camera_refusal(e, z):
         return refused
     why = accuracy_refusal(row, z, e, zero)
-    if not np.array_equal(zero, running_zero(s)):
+    changed = not np.array_equal(zero, running_zero(s))  # a zero written during the still: no proof from it
+    if changed:
         why = "the host zero changed while taking the still"
     if (
         s.machine.zeros_unverified != before
     ):  # the slip guard refused the zeros while the still was taken: its refusal stands, nothing written
         return {"ok": False, "rev": z.get("rev"), "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
     if why is not None:  # safe, not verified: the zeros stay doubted (nothing written)
+        if not changed:  # the whole turns at rest; void if an end of the state ran during the still
+            zeros.prove_turns_unless_ended(s.machine, zeros.still_proves_turns(e, SAFE_DEG), epoch)
         return {
             "ok": False,
             "rev": z.get("rev"),
@@ -238,6 +248,8 @@ def accuracy_refusal(row: dict, z: dict, e, zero_rad) -> str | None:
 def adopt_rev(s, doc: dict) -> None:
     """The write moved only the file's rev (its `zeros` block): the session's memory takes it, so the rev a page or CLI read from the file is the
     rev zero.apply compares against. Skipped when a publish moved the memory meanwhile (that writer adopted the file's own rev)."""
+    # new zeros: what was proven about the old ones stands no more (host/rules/zeros.py)
+    zeros.end_turns_proven(s.machine)
     with s.runner.lock:
         if s.calib.rev == doc["rev"] - 1:
             s.calib = _calib.adopt(s.calib, doc, s.calib.zero)
@@ -265,6 +277,8 @@ def owe(s, why: str) -> None:
     """Every leg's zeros doubted until a camera still verifies them (the zero tilt watch doubts them, host/calrun/tiltwatch.py): the machine refuses at
     once, then the file's state, so a restart refuses too."""
     with s.runner.lock:
+        # a tilt doubt ends the turns-proven state before it is set (host/rules/zeros.py)
+        zeros.end_turns_proven(s.machine)
         s.machine.zeros_unverified = why
     adopt_rev(s, mark_unsafe(calreads.store(s), (), why))
 

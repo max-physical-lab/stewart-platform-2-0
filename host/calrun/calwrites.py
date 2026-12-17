@@ -26,6 +26,7 @@ from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
 from core.profile import min_jerk
 from host.base.refused import Refused
 from host.base.rigdata import TRIM_PEAK
+from host.rules import zeros
 from host.rules.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 
@@ -181,6 +182,8 @@ def _publish_trim(eng: Engine, st, new: calmodel.Calib) -> None:
     c_deg = (
         eng.c_deg.copy()
     )  # the command now, not the one staged before the store write: a stream may have moved it (#1147)
+    # the running zero changes: the turns-proven state ends first (host/rules/zeros.py)
+    zeros.end_turns_proven(s.machine)
     s.calib = new
     s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
     eng.zero_deg = st.z
@@ -432,6 +435,8 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
         if (
             m is not None and hasattr(m, "zeros_unverified")
         ):  # the restored file's zeros marker is the flags' source (as rezero's own undo): a hub that kept the flags of the marker it replaced refuses Enable on a camera-verified rev until a restart (#586)
+            # the restored zeros' doubt: the state ends first (set_calib above ends it too; this write is its own)
+            zeros.end_turns_proven(m)
             m.zeros_unverified = zerocheck.flags(doc.get("zeros"))
         return doc
 

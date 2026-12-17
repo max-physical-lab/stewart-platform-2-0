@@ -18,7 +18,8 @@ def test_the_modes_that_run_carry_their_own_label():
 
 def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive(monkeypatch):
     """realmove hands drive a Go (its label is move); it writes none of its own after the drive returns (a Stop's hold could be overwritten then)."""
-    p = SimpleNamespace(signature="sig", rig=None, rate=1.0, home=None)
+    # the plant's home pose: realmove compares the target to it
+    p = SimpleNamespace(signature="sig", rig=None, rate=1.0, home=(0.0,) * 6)
     host = SimpleNamespace(trim_frozen=False, mode=SimpleNamespace(label="idle"), setpoint=[0.0])
     s = session_stub(
         host=host, machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), zeros_unverified=None)
@@ -34,17 +35,25 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
     live.planning = None
     live.wall = None
     seen: list = []
-    monkeypatch.setattr(realmove.zerogate, "drive_gate", lambda live_, installing=False: None)
+    monkeypatch.setattr(
+        realmove.zerogate, "drive_gate", lambda live_, installing=False, action="move", rate_deg_s=None: None
+    )
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace())
-    monkeypatch.setattr(realmove, "ask", lambda *a, **k: SimpleNamespace(T=1.0, Tmin=1.0, binding=None))
+    monkeypatch.setattr(
+        realmove, "ask", lambda *a, **k: SimpleNamespace(T=1.0, Tmin=1.0, binding=None, rate=lambda t: 0.0)
+    )  # (a plan: the crank rate along it, for the move-home cap)
     monkeypatch.setattr(realmove.certify, "Watch", lambda info: SimpleNamespace(cancel=lambda: None, worker=None))
 
-    def drive(page, mode, rec=None, since=None, epoch=None):
+    actions: list = []
+
+    def drive(page, mode, rec=None, since=None, epoch=None, action="move", rate_deg_s=None):
         seen.append(mode.label)  # (the stub installs nothing: the label is the mode's)
+        actions.append(action)
 
     monkeypatch.setattr(live, "drive", drive)
     realmove.start(live, 1, {"type": "move", "target": [0, 0, 0, 0, 0, 0], "speed": 0.5})
     assert seen == ["move"], f"realmove did not hand drive a move: {seen}"
+    assert actions == ["move_home"], f"a target at home is the allow-list's move home: {actions}"
     assert host.mode.label == "idle", f"realmove wrote a label after the drive returned: {host.mode.label!r}"
 
 

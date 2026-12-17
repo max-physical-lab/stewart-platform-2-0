@@ -479,6 +479,8 @@ def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
     zero, per leg), so an operator's trim is neither lost nor overwritten by the re-zero (#230). The keeper's reference is written after R is
     released (`_commit_zero`, #263)."""
     m, host = session.machine, session.host
+    # a new zero (and a doubt) ends the turns-proven state before it is written: this publish is under R (review #1030)
+    zeros.end_turns_proven(m)
     running = new.zero_error if host.cal is None else new.zero_error + (np.asarray(host.cal, float) - base.zero_error)
     session.calib = replace(new, rev=doc["rev"])
     m.zeros_unverified = zerocheck.flags(doc.get("zeros"))  # (the checks are the hub's: see host/calrun/zerocheck.py)
@@ -543,6 +545,8 @@ def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None
     """The in-memory undo (under R, O(1)): the publish's pieces go back to `prior` (none when no publish ran: the machine's zero is then
     `base`'s); with the file's `doc` the calibration adopts its rev and `zeros_unverified` is what the restored file says."""
     m = session.machine
+    # the undo writes zeros back: the state ends first, as the publish did (host/rules/zeros.py)
+    zeros.end_turns_proven(m)
     if prior is not None:
         session.calib, m.zeros_unverified, session.host.cal = (prior.calib, prior.zeros_unverified, prior.host_cal)
     else:

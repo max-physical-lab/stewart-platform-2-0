@@ -91,11 +91,13 @@ def start(live, page, msg: dict, park: bool = False) -> None:
     s.require_on(
         planning=dry, settle=True
     )  # a dry move plans on a lost pose from the camera's (plan_start); a move that drives needs the pose
+    p = s.ready()[0]
+    # the allow-list's move home (host/rules/zeros.py): the same as at the install
+    going_home = not park and bool(np.allclose(target, p.home))
     if (
-        not dry and (why := zerogate.drive_gate(live)) is not None
+        not dry and (why := zerogate.drive_gate(live, action="move_home" if going_home else "move")) is not None
     ):  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
         raise ValueError(f"move: {why}")
-    p = s.ready()[0]
     epoch = (
         live.admitted_epoch()
     )  # (a Stop after this command was admitted voids this Go, even after an Enable: `drive`)
@@ -109,7 +111,15 @@ def start(live, page, msg: dict, park: bool = False) -> None:
         walks = watch.worker = certify.planner(p.signature)
         plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
         if not dry:
-            live.drive(page, Go(plan, park=park), None, since, epoch)
+            live.drive(
+                page,
+                Go(plan, park=park),
+                None,
+                since,
+                epoch,
+                action="move_home" if going_home else "move",
+                rate_deg_s=zerogate.planned_rate_deg_s(plan),
+            )
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)
         live.planning = None

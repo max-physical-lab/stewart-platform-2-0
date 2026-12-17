@@ -16,6 +16,7 @@ from host.calrun.rezero import TOLERANCE, _hold, set_legs
 from host.cal.calstore import CalStore, origin_of
 from host.link.calmodel import Calib
 from host.base.fwcfg import QOK_ALL
+from host.rules import zeros
 
 RECONCILE = "host:reconcile"
 
@@ -84,6 +85,8 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
                     oid, RECONCILE, set_legs(legs, new, read - new.zero_error), "reconcile rezero", origin=ro
                 )
                 out = replace(new, rev=doc["rev"])
+                # a committed zero ends the turns-proven state before the machine takes it (host/rules/zeros.py)
+                zeros.end_turns_proven(machine)
                 machine.calib = out
                 machine.zeros_unverified = zerocheck.flags(doc.get("zeros"))
                 _note(log, op=pend.get("op"), id=oid, branch="committed", rev=doc["rev"])
@@ -94,6 +97,8 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
                 _hold(machine, store, oid, f"reconcile could not undo ORIGIN ({e})", RECONCILE, ro)
                 _note(log, op=pend.get("op"), id=oid, branch="unknown")
                 return new
+            # the rollback sets the zero back: the turns-proven state ends first (host/rules/zeros.py)
+            zeros.end_turns_proven(machine)
             machine.calib = replace(
                 machine.calib, zero=calib.zero
             )  # (the turns the G474 holds stay: its CRC is then the machine's)

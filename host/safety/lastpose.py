@@ -34,6 +34,7 @@ from numpy.typing import NDArray
 from . import continuity as c
 from .accel import GuardTrip
 from ..link import wire
+from ..rules.zeros import TurnsProvenHolder, end_turns_proven, power_lost
 from ..link.calmodel import TURN, Calib
 from host.base.linkvocab import LinkError
 from host.base.linkvocab import Status
@@ -130,6 +131,12 @@ class Keeper:
         self.seq: int = last.seq if last is not None else 0
         self._marked = last is not None and last.rest  # the file says its pose is a settled rest
         self.held: str | None = None  # the hold this keeper set; a seed clears it, nothing else does
+        self._power: tuple[str, int] | None = (
+            None  # (state, qok) at the last pass: an observed power loss ends the turns-proven state
+        )
+        # Only a machine that carries the turns-proven state has its power watched. The Python machine and the emulator keep one STATUS a
+        # pass exactly as before the state: a watch there would be a second emulator STATUS per pass (its qok is a STATUS of its own).
+        self._carries_state: bool = isinstance(machine, TurnsProvenHolder)
         self.doubted: tuple[
             int, ...
         ] = ()  # the legs that hold names as in doubt, as data (#392: the page offers the IMU for them; () otherwise)
@@ -182,11 +189,13 @@ class Keeper:
     def trip_driven(self, why: str | None = None) -> None:
         """The runner's trip seam (`doubt`). why=None: the Python runner's tick: a relabel under drive is a guard's trip, so the drives are told
         stop (raises GuardTrip). why set: the rtcore runner, once on a daemon trip's rising edge. The daemon stopped the drives wherever it found
-        the plate, so the pose the file holds is no zero source: every leg is doubted (held, marked in the file for the next pass) (#1282)."""
+        the plate, so the pose the file holds is no zero source: every leg is doubted (held, marked in the file for the next pass) (#1282).
+        A trip ends the turns-proven state (host/rules/zeros.py); a tick with no relabel does not (the Python runner asks every tick)."""
         if why is None:
             if why := self.driven_relabel():
                 raise GuardTrip(why)
             return
+        end_turns_proven(self.machine)
         legs = tuple(range(wire.N))
         with self._lk:
             self._mark = tuple(sorted({*self._mark, *legs}))
@@ -203,6 +212,8 @@ class Keeper:
             if not legs:
                 return
             why = _driven_why(legs)
+            # a whole turn read under drive: the turns are no longer proven (host/rules/zeros.py)
+            end_turns_proven(self.machine)
             self._untold = why
             self._mark = tuple(sorted({*self._mark, *legs}))
             self._hold(why, tuple(sorted({*self.doubted, *legs})))
@@ -252,6 +263,34 @@ class Keeper:
         self._note("hold", why=msg)
 
     # ---- the writes ----
+    def _status_or_none(self) -> Status | None:
+        """The machine's STATUS, or None while there is none (the link is down)."""
+        try:
+            return self.machine.status()
+        except LinkError:
+            return None
+
+    def _power_seen(self, st: Status | None) -> None:
+        """Power lost since the last pass, seen in that pass's own STATUS read with no command (host/rules/zeros.py power_lost), or the link down
+        (`st` None: the drives cannot be seen then): the turns-proven state ends; a camera still proves the turns again. Never raises. Only a
+        machine that carries the state is watched (`_carries_state`); any other machine's pass reads nothing more than before."""
+        if not self._carries_state:
+            return
+        m = self.machine
+        if st is None:  # (no STATUS yet: nothing is seen, so nothing stands)
+            end_turns_proven(m)
+            self._power = None
+            return
+        now = (st.state, int(m.qok))
+        prev, self._power = self._power, now
+        if m.lost is not None or (prev is not None and power_lost(prev, now)):
+            end_turns_proven(m)
+
+    def _watch_paused(self) -> None:
+        """A paused pass writes and reads nothing, except that a machine carrying the state still has its power loss seen (host/rules/zeros.py)."""
+        if self._carries_state:
+            self._power_seen(self._status_or_none())
+
     def housekeep(self, flush: bool = False) -> None:
         """One pass: the sample and the decision under `_lk`, then the write (if any) outside it, so Enable's check never waits for the fsync.
         `flush`: write now if a write is allowed at all, moved or not."""
@@ -325,12 +364,13 @@ class Keeper:
     def _sample(self, flush: bool = False) -> tuple[list[float], float, str | None, c.Frame, bool] | None:
         """The reads and the frame they are counted in, sampled together, and the write they allow: (q, now, why, frame, rest), or None.
         `why` names a write the pacing does not hold back ('stop', 'rest', 'flush'); None: a periodic one."""
-        if self.paused:
-            return None
         m = self.machine
-        try:
-            st = m.status()
-        except LinkError:
+        if self.paused:  # no pass writes now; the power watch still runs where the state is
+            self._watch_paused()
+            return None
+        st = self._status_or_none()
+        self._power_seen(st)
+        if st is None:
             return None
         if self._prev == "on" and st.state in ("stopped", "off"):
             self._owed = (
@@ -403,6 +443,8 @@ class Keeper:
         where the real one has only its reads (CMachine._boot: the previous session's stop, not the boot's own pick). Never raises: the commit has happened and rezero does not undo it on an error here, so a reference that cannot be written holds
         Enable instead."""
         m = self.machine
+        # a rezero commit writes new zeros: what was proven about the old ones stands no more (host/rules/zeros.py)
+        end_turns_proven(m)
         with self._wlk:
             left = self._unproved(proved)
             try:

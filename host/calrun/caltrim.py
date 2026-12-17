@@ -25,6 +25,7 @@ import numpy as np
 from host.cal import calhist
 from host.cal import calib as _calib
 from host.cal.calstore import LOCK_WAIT_S, CalStore, Conflict, origin_of
+from host.rules import zeros
 
 RETRY_S, RETRIES = 0.2, 50  # the store busy (its lock taken): try again, for up to ~10 s
 _jobs: queue.Queue = queue.Queue()
@@ -44,6 +45,8 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | No
     def write() -> None:
         cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
         cal[leg] += dz
+        # the running zero moves: the turns-proven state ends first (host/rules/zeros.py)
+        zeros.end_turns_proven(s.machine)
         s.host.cal = cal
 
     live.stops.commit(

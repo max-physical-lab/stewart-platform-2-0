@@ -529,7 +529,14 @@ class RealLive:
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
 
     def drive(
-        self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None
+        self,
+        page,
+        mode,
+        recording: realrecord.ServedRecording | None = None,
+        since=None,
+        epoch: int | None = None,
+        action: str = "move",
+        rate_deg_s: float | None = None,
     ) -> None:
         """A mode the page `page` started, the host's from now under that page's lease; `recording` taps the host from the same tick. `since` (the setpoint
         a start was certified from) has what certification assumed looked at again under the tick's lock (ValueError): on, the gate, the lease, no
@@ -538,10 +545,16 @@ class RealLive:
         with realsessionrec.handover(self, s) as given, s.runner.lock:
             h = s.host
             self.stops.check(epoch)
+            if (
+                why := zerogate.proven_install(s.machine, action, rate_deg_s)
+            ) is not None:  # (every motion, certified or not: host/cal/zerogate.py)
+                raise ValueError(f"not run: {why}")
             seen = self.stops.epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
             if since is not None:
                 s.require_on()
-                if (why := zerogate.drive_gate(self, installing=True)) is not None:
+                if (
+                    why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)
+                ) is not None:
                     raise ValueError(f"not run: {why}")
                 if page is not None and self.lease.holder != page:
                     raise ValueError("not run: the lease moved on while it was certified")
