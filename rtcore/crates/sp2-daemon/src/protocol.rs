@@ -260,6 +260,10 @@ pub enum IpcCommand {
     Hold {
         id: u64,
     },
+    ResumeMotion {
+        id: u64,
+        epoch: u32,
+    },
     Power {
         id: u64,
         action: String,
@@ -322,6 +326,7 @@ pub enum IpcEvent {
     LinkState { up: bool, reason: String },
     MotorSupply { on: bool },
     BoardFault { fault: Option<String> },
+    MotionHold { epoch: u32, held: bool, longest_ms: u16 },
     Trip { reason: String },
     Fatal { reason: String },
 }

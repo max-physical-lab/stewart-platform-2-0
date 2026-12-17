@@ -38,6 +38,7 @@ T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (
     _WT[k] for k in ("target", "power", "config", "origin", "status", "reply", "health")
 )
 T_AUX, T_AUXLINE = _WT["aux"], _WT["auxline"]  # the ESP32-C3 tunnel: a line down to it, a line up from it
+T_MOTION = _WT["motion"]
 T_FAN, T_FANST = _WT["fan"], _WT["fanst"]  # the cooling fan: a level down, the board's state up
 FAN_LEVEL_MAX = int(
     const("FAN_LEVEL_MAX")
@@ -98,6 +99,13 @@ POWER_STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearin
 class Target:
     tag: float  # s, the host clock
     q: np.ndarray  # crank rad, (6,)
+    epoch: int = 0  # the HEALTH quiet count the command was authorized for
+
+
+@dataclass(frozen=True)
+class ResumeMotion:
+    seq: int
+    epoch: int
 
 
 @dataclass(frozen=True)

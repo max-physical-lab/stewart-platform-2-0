@@ -223,8 +223,8 @@ static void a_stop_after_a_fault_settles_to_stopped(void) {
 }
 
 /* #945: the host's silence is a hold, not a fault. Past FW_USB_QUIET the machine is `host_quiet` and stays ON, nothing is released or faulted; the first TARGET
- * back ends it (no operator), the frames across the gap forgotten, the longest silence kept. #953: it never lets go by itself, however long it lasts. */
-static void a_host_stall_is_a_hold_and_the_stream_resumes_by_itself(void) {
+ * back cannot end it. A new motion request names the current hold. #953: it never lets go by itself, however long it lasts. */
+static void a_host_stall_keeps_its_hold_until_a_new_motion(void) {
     int k = 0;
     on_and_streaming(&k);
     for (int i = 0; i < FW_N; i++) b.d[i].frozen = false; /* (the drives follow now: a hold re-targets to where one reads, and a scripted frozen one would read as not following the walk back) */
@@ -238,9 +238,17 @@ static void a_host_stall_is_a_hold_and_the_stream_resumes_by_itself(void) {
     CHECK(w.f.state == FW_ON && w.f.quiet_n == 1); /* one episode, however long it lasts */
     k += 1000; /* the host's clock ran on: its next tag is later */
     stream(0.0, 0.05, &k);
+    CHECK(w.f.state == FW_ON && w.f.host_quiet && w.f.quiet_n == 1);
+    CHECK(fw_resume_motion(&w.f, w.now, 1));
+    CHECK(!fw_resume_motion(&w.f, w.now, 1)); /* duplicated request */
     CHECK(w.f.state == FW_ON && !w.f.host_quiet && w.f.quiet_n == 1);
-    CHECK(w.f.quiet_max_ms >= 890 && w.f.quiet_max_ms <= 910);
-    stream(0.0, 0.5, &k);
+    CHECK(w.f.quiet_max_ms >= 940 && w.f.quiet_max_ms <= 960);
+    double q[FW_N] = {0};
+    double until = w.now + 0.5;
+    while (w.now < until) {
+        CHECK(fw_usb_epoch(&w.f, w.now, q, 10.0 + k++ * 1.25e-3, true, 1));
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
     CHECK(w.f.state == FW_ON && w.f.quiet_n == 1); /* and it stays resumed */
 }
 
@@ -308,7 +316,7 @@ static void the_longest_status_fault_is_whole(void) {
 void ut_silent(void) {
     RUN(a_stop_after_a_fault_settles_to_stopped);
     RUN(a_stop_in_a_fault_settles_when_its_f7s_are_out);
-    RUN(a_host_stall_is_a_hold_and_the_stream_resumes_by_itself);
+    RUN(a_host_stall_keeps_its_hold_until_a_new_motion);
     RUN(a_host_silent_for_ever_stays_held_at_the_measured_pose_and_never_lets_go);
     RUN(the_longest_status_fault_is_whole);
     RUN(a_silent_leg_keeps_its_command_the_others_hold_where_they_read);

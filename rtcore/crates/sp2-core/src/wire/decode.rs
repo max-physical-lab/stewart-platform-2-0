@@ -96,6 +96,13 @@ pub fn decode(raw: &[u8]) -> Result<WireMsg, WireError> {
     let p = &body[1..split];
     match kind {
         T_TARGET => decode_target(p).map(WireMsg::Target),
+        T_MOTION if p.len() == 6 => {
+            let mut at = 0;
+            Ok(WireMsg::ResumeMotion {
+                seq: read_u16(p, &mut at)?,
+                epoch: read_u32(p, &mut at)?,
+            })
+        }
         T_POWER => decode_power(p).map(WireMsg::Power),
         T_CONFIG => decode_config(p).map(WireMsg::Config),
         T_ORIGIN => decode_origin(p).map(WireMsg::Origin),
@@ -118,7 +125,7 @@ pub fn decode(raw: &[u8]) -> Result<WireMsg, WireError> {
 }
 
 fn decode_target(p: &[u8]) -> Result<Target, WireError> {
-    if p.len() != 32 {
+    if p.len() != 32 && p.len() != 36 {
         return Err(WireError::new("target: wrong length"));
     }
     let mut at = 0;
@@ -127,7 +134,8 @@ fn decode_target(p: &[u8]) -> Result<Target, WireError> {
     for slot in &mut q {
         *slot = f64::from(read_f32(p, &mut at)?);
     }
-    Ok(Target { tag_s, q })
+    let epoch = if p.len() == 36 { read_u32(p, &mut at)? } else { 0 };
+    Ok(Target { tag_s, q, epoch })
 }
 
 fn decode_power(p: &[u8]) -> Result<PowerCmd, WireError> {

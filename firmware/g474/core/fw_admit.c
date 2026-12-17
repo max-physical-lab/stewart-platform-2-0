@@ -62,16 +62,6 @@ static void rejected(fw_t *f, uint32_t *counter, const char *what) {
     f->port.log(f->port.ctx, line);
 }
 
-/* a TARGET is admitted while ON: a host that was quiet is back (fw_cfg.h). The frames across the gap are forgotten (a curve through them would span it)
- * and the acceleration guard's velocity reference starts over; the slew limiter credits the gap at most FW_SLEW_DT. Before usb_t moves. */
-static void host_back(fw_t *f, double now) {
-    if (!f->host_quiet) return;
-    fw_quiet_note(f, (now - f->usb_t) * 1e3);
-    f->host_quiet = false;
-    fw_play_reset(&f->play);
-    accel_reset(f);
-}
-
 static bool qok_ready(fw_t *f) { /* never reached through Enable (it refuses): a TARGET is a crank angle, and a leg's is not known */
     if (f->qok_mask == FW_ALL_LEGS) return true;
     char m[96], l[24];
@@ -142,7 +132,12 @@ static void accel_commit(fw_t *f, const double *q, double dt, const double *v) {
 }
 
 static bool usb_raw(fw_t *f, double now, const double *q, double tag, bool tagged) {
-    if (f->state == FW_ON) host_back(f, now);
+    if (f->state == FW_ON && f->host_quiet) {
+        fw_quiet_note(f, (now - f->usb_t) * 1e3);
+        f->host_quiet = false;
+        fw_play_reset(&f->play);
+        accel_reset(f);
+    }
     f->usb_t = now;
     if (f->state != FW_ON) return true;
     for (int i = 0; i < FW_N; i++) f->leg[i].target = fw_motor(f, i, q[i]);
@@ -154,12 +149,21 @@ static bool usb_raw(fw_t *f, double now, const double *q, double tag, bool tagge
 /* true: the frame is counted (STATUS tgt): taken into the trajectory, or in a state that ignores the host (the host's deaf check
  * runs in every state). false: not taken (late, replayed, not a pose, outside the envelope, or over crank acceleration limit: a fault) */
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
+    return fw_usb_epoch(f, now, q, tag, tagged, 0);
+}
+
+bool fw_usb_epoch(fw_t *f, double now, const double *q, double tag, bool tagged, uint32_t epoch) {
     f->now = now;
     if (!f->cfg.hardened) return usb_raw(f, now, q, tag, tagged);
     if (f->state != FW_ON) return true; /* (the host is ignored; the silence clock is for ON) */
+    fw_host_silence(f, now);
     if (!qok_ready(f)) return false;
     bool chained = tagged && !isnan(f->last_tag);
     if (!order_current(f, now, tag, chained)) return false;
+    if (f->host_quiet || epoch != f->motion_epoch || (epoch != 0 && !tagged)) {
+        rejected(f, &f->usb_rejected, "refused: motion must be renewed after host silence");
+        return false;
+    }
     if (!valid(f, q)) {
         rejected(f, &f->usb_rejected, "refused: not a pose in the envelope");
         return false;
@@ -169,7 +173,6 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     if (!accel_check(f, q, dt, v)) return false;
     bool cut = slew_clip(f, q, dt, a);
     if (cut) f->usb_slewed++;
-    host_back(f, now);
     accel_commit(f, q, dt, v);
     f->usb_t = now;
     f->last_tag = tagged ? tag : NAN;

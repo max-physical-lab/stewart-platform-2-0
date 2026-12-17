@@ -66,6 +66,7 @@ class RtRunner:
     _thread: threading.Thread | None = None
     _held: Any = None
     _traj: Any = None
+    _authorized: Any = None  # the stream mode the board was last authorized to move for (SC3: one request per mode, never per tick)
     _last_cal: tuple[float, ...] | None = None
     _pending_snap: Telemetry | None = None
 
@@ -232,6 +233,7 @@ class RtRunner:
         n = max(2, math.ceil(dur / max(1.0 / self.rate, dur / 15000.0)) + 1) if dur > 0 else 1
         dt = dur / (n - 1) if n > 1 else 1.0 / self.rate
         try:
+            self.machine.authorize_motion()
             client.load_trajectory(self._traj_id, dt, [list(map(float, mode.plan(k * dt))) for k in range(n)])
             client.rpc("start_trajectory", timeout_s=1.0)
             with self.lock:
@@ -255,7 +257,7 @@ class RtRunner:
     def _forward_mode(self) -> None:
         if (client := self.machine.client) is None or not client.connected:
             return
-        send_hold, pose_vec, start_mode = False, None, None
+        send_hold, pose_vec, start_mode, auth_mode = False, None, None, None
         with self.lock:
             mode = self.host.mode
             if isinstance(mode, Hold):
@@ -267,11 +269,18 @@ class RtRunner:
             else:
                 self._held, self._settle_ok, self._traj = None, 0, None
                 pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
+                auth_mode = mode if mode is not self._authorized else None
         if start_mode is not None:
             self._start_traj(client, start_mode)
         elif send_hold:
             client.rpc("hold", timeout_s=1.0)
         elif pose_vec is not None:
+            if auth_mode is not None:
+                try:
+                    self.machine.authorize_motion()
+                    self._authorized = auth_mode
+                except RtRpcRefused:
+                    return  # not authorized: the next tick asks again (a refusal is a board state, not a rate)
             client.send_pose_target(pose_vec, POSE_TTL_S)
 
     def mark(self) -> tuple[int, int, int, dict[str, int]]:

@@ -75,18 +75,21 @@ fn wire_encode_rejects_timestamp_and_f32_overflow() {
     let huge_tag = WireMsg::Target(Target {
         tag_s: 1e15,
         q: [0.0; LEGS],
+        epoch: 0,
     });
     assert!(encode(&huge_tag).is_err());
 
     let huge_q = WireMsg::Target(Target {
         tag_s: 1.0,
         q: [1e40, 0.0, 0.0, 0.0, 0.0, 0.0],
+        epoch: 0,
     });
     assert!(encode(&huge_q).is_err());
 
     let inf_q = WireMsg::Target(Target {
         tag_s: 1.0,
         q: [f64::INFINITY, 0.0, 0.0, 0.0, 0.0, 0.0],
+        epoch: 0,
     });
     assert!(encode(&inf_q).is_err());
 }

@@ -275,6 +275,9 @@ fn dispatch_json_cmd(
             push_rt_cmd(stream, id, EngineCmd::Stop, ch)
         }
         IpcCommand::Hold { id } => push_rt_cmd(stream, id, EngineCmd::Hold, ch),
+        IpcCommand::ResumeMotion { id, epoch } => {
+            forward_serial(stream, id, IpcToSerial::ResumeMotion { ipc_id: id, epoch }, ch)
+        }
         IpcCommand::Power { id, action, leg } => match PowerAction::parse(&action) {
             Ok(act) => {
                 // On Power(stop), freeze engine trim/hold without triggering a second duplicate

@@ -135,7 +135,7 @@ def _moving(want, w0):
     return lambda s: want + np.where(np.arange(6) == 0, 0.2 * (0.5 * s * s / r if s < r else s - 0.5 * r), 0.0)
 
 
-def test_a_host_stall_of_400_ms_mid_move_is_a_hold_and_the_stream_resumes_by_itself():
+def test_a_host_stall_of_400_ms_mid_move_holds_even_as_the_old_stream_returns():
     w, ad, want = on_machine()
     q_of = _moving(want, w)
     stream(w, ad, q_of, 0.3)  # moving
@@ -150,16 +150,30 @@ def test_a_host_stall_of_400_ms_mid_move_is_a_hold_and_the_stream_resumes_by_its
     assert (
         ad.health[-1].quiet is not None and ad.health[-1].quiet[1] == 1 and len(ad.health) > n0
     )  # HEALTH says host_quiet now
-    t0 = w.p.t
-    stream(w, ad, lambda s: q_of(w.p.t - t0 + 0.3 + 0.5), 0.5)  # the host is back, 0.5 s further along the same sweep
-    assert ad.state == "on" and not ad.status(w.p.t)["fault"]  # resumed, nobody touched it
+    held = ad.get(2, 0)
+    stream(w, ad, lambda s: q_of(s + 0.8), 0.5)  # fresh tags, but still the interrupted sweep
+    st = ad.status(w.p.t)
+    assert ad.state == "on" and not st["fault"] and set(st["drives"]) == {1}
     q = ad.health[-1].quiet
-    assert (
-        q is not None and q[0] == 1 and q[1] == 0 and 400 <= q[2] <= 600
-    )  # one episode, now clear, the longest 0.4-0.5 s
-    assert (
-        np.abs(ad.get(2, 0) - q_of(w.p.t - t0 + 0.8)[0]) < 0.1
-    )  # and it caught up with the host (walked, slew-limited)
+    assert q is not None and q[:2] == (1, 1), q  # SC3: TARGET alone cannot clear the hold
+    assert abs(ad.get(2, 0) - held) < 2e-3  # the interruption did not advance the sweep
+
+    epoch = q[0]
+    ad.rx(w.p.t, wire.encode(wire.ResumeMotion(41, epoch - 1)))
+    assert ad.ack == 41
+    ad.rx(w.p.t, wire.encode(wire.Target(w.p.t, want, epoch)))
+    go(w, 0.1)
+    assert ad.health[-1].quiet[:2] == (epoch, 1)  # knowing the epoch alone cannot unlock it
+
+    ad.rx(w.p.t, wire.encode(wire.ResumeMotion(42, epoch)))
+    before = ad.count(2)
+    ad.rx(w.p.t, wire.encode(wire.Target(w.p.t, want)))  # a queued packet from the old generation
+    assert ad.count(2) == before
+    q_new = heard(ad).status.q
+    ad.rx(w.p.t, wire.encode(wire.Target(w.p.t, q_new, epoch)))
+    assert ad.count(2) == before + 1
+    go(w, 0.11)
+    assert ad.health[-1].quiet[:2] == (epoch, 0) and ad.health[-1].quiet[2] >= 500
 
 
 def test_a_host_silent_for_ever_keeps_the_drives_enabled_at_the_pose_they_stand_in():

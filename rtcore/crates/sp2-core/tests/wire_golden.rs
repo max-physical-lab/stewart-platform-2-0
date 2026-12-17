@@ -63,7 +63,12 @@ fn build_msg(f: &Value) -> WireMsg {
         "target" => WireMsg::Target(Target {
             tag_s: us_opt(&f["tag_us"]),
             q: arr6_f64_opt(&f["q"]),
+            epoch: f["epoch"].as_u64().unwrap_or(0) as u32,
         }),
+        "resume_motion" => WireMsg::ResumeMotion {
+            seq: f["seq"].as_u64().unwrap() as u16,
+            epoch: f["epoch"].as_u64().unwrap() as u32,
+        },
         "power" => WireMsg::Power(PowerCmd {
             seq: f["seq"].as_u64().unwrap() as u16,
             action: PowerAction::parse(f["action"].as_str().unwrap()).unwrap(),

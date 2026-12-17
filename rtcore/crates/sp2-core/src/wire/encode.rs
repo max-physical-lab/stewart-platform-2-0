@@ -51,6 +51,12 @@ fn push_text(s: Option<&str>, out: &mut Vec<u8>) {
 pub fn encode(msg: &WireMsg) -> Result<Vec<u8>, WireError> {
     match msg {
         WireMsg::Target(t) => encode_target(t),
+        WireMsg::ResumeMotion { seq, epoch } => {
+            let mut body = [0; 6];
+            body[..2].copy_from_slice(&seq.to_le_bytes());
+            body[2..].copy_from_slice(&epoch.to_le_bytes());
+            frame(T_MOTION, &body)
+        }
         WireMsg::Power(p) => encode_power(p),
         WireMsg::Config(c) => encode_config(c),
         WireMsg::Origin(o) => encode_origin(o),
@@ -69,10 +75,13 @@ pub fn encode(msg: &WireMsg) -> Result<Vec<u8>, WireError> {
 }
 
 fn encode_target(msg: &Target) -> Result<Vec<u8>, WireError> {
-    let mut p = Vec::with_capacity(32);
+    let mut p = Vec::with_capacity(if msg.epoch == 0 { 32 } else { 36 });
     p.extend_from_slice(&to_us(msg.tag_s)?.to_le_bytes());
     for &q in &msg.q {
         p.extend_from_slice(&to_f32_finite(q)?.to_le_bytes());
+    }
+    if msg.epoch != 0 {
+        p.extend_from_slice(&msg.epoch.to_le_bytes());
     }
     frame(T_TARGET, &p)
 }

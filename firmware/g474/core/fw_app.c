@@ -197,7 +197,12 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         double q[FW_N];
         for (int i = 0; i < FW_N; i++) q[i] = (double)m->q[i];
         bool tagged = m->tag_us != FW_NONE_US;
-        if (fw_usb(&a->core, now, q, tagged ? (double)m->tag_us * 1e-6 : 0.0, tagged)) a->targets++; /* STATUS tgt: the ones taken, not the ones refused */
+        if (fw_usb_epoch(&a->core, now, q, tagged ? (double)m->tag_us * 1e-6 : 0.0, tagged, m->motion_epoch))
+            a->targets++; /* STATUS tgt: the ones taken, not the ones refused */
+    } else if (m->type == WT_MOTION) {
+        bool ok = fw_resume_motion(&a->core, now, m->motion_epoch);
+        a->ack = m->seq;
+        reply(a, m->seq, ok, ok ? "" : a->core.err);
     } else if (m->type == WT_POWER) {
         a->powers++;
         bool ok = m->action == FW_POWER_REBOOT ? fw_reboot(&a->core, now, m->leg) : fw_power(&a->core, now, m->action);

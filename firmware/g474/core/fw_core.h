@@ -144,7 +144,8 @@ typedef struct fw {
     double accel_dt;                   /* dt of the last admitted velocity sample (s, for the acceleration guard: fw_admit.c) */
     uint8_t accel_n;                   /* admitted TARGETs since Enable/reset/host_quiet (0..2; checked from the 3rd, when accel_n == 2) */
     bool host_quiet;                   /* ON with no TARGET for FW_USB_QUIET: held at the measured pose, no fault, no end but the host's return (fw_cfg.h, fw_run.c host_silence) */
-    uint32_t quiet_n;                  /* host silences begun */
+    uint32_t quiet_n;                  /* host silences begun; the epoch a new motion must acknowledge */
+    uint32_t motion_epoch;             /* last explicitly authorized epoch, zero on boot */
     uint16_t quiet_max_ms;             /* the longest host silence seen, ended by the host's return (ms, saturated) */
     uint32_t usb_late, usb_slewed, usb_rejected, usb_accel; /* TARGETs dropped as out of order; cut to the slew limit; refused (a fault); refused for crank acceleration over FW_ACCEL_LIM */
     int64_t tim_k;
@@ -187,6 +188,8 @@ bool fw_origin(fw_t *f, double now, const int16_t *turns);   /* host/link/wire.p
 int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
 uint32_t fw_crc32(const uint8_t *p, size_t n);
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* true: counted in STATUS tgt (fw_admit.c) */
+bool fw_usb_epoch(fw_t *f, double now, const double *q, double tag, bool tagged, uint32_t epoch);
+bool fw_resume_motion(fw_t *f, double now, uint32_t epoch);
 bool fw_power(fw_t *f, double now, int action);   /* false: refused, f->err says why (the Python's ValueError) */
 void fw_stop_settle(fw_t *f);                    /* a Stop's fault settles to stopped once no F7 waits (fw_power.c) */
 void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end);
@@ -197,6 +200,7 @@ void fw_supply(fw_t *f, double now, bool on);     /* the port: the motor supply'
 int64_t fw_tim_residue(int64_t k, int every); /* k % every for the F5 timer's tick (fw_slots.c): the same value, by a 32-bit divide while k fits */
 double fw_next_wake(const fw_t *f);
 void fw_quiet_note(fw_t *f, double ms);           /* a host silence of `ms` ended (fw_run.c): the longest kept */
+void fw_host_silence(fw_t *f, double now);
 double fw_silence_due(const fw_t *f);              /* when the host silence next changes what the core does (quiet): INFINITY while not ON or already quiet */
 void fw_status(const fw_t *f, double now, fw_status_t *s);
 void fw_bus_off(fw_t *f, double now, int bus);    /* the port: FDCAN bus-off, recovery started (fw_buserr.c) */

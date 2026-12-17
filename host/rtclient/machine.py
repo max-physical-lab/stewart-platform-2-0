@@ -121,6 +121,7 @@ class RtMachine:
     zeros_injected: str | None = None
     last_trip: str | None = None
     board_fault: str | None = None
+    _motion_hold: tuple[int, bool] = (0, False)  # (epoch, held): the daemon's MotionHold event (SC3: a hold ends only by authorize_motion)
     _motor_supply: str | None = None
     on_tape_cb: Callable[[list[TapeSample]], None] | None = None
     telemetry_cb: Callable[[Telemetry], None] | None = None
@@ -281,6 +282,14 @@ class RtMachine:
         del t
         self._require_client().send_crank_target([float(x) for x in q], _DEFAULT_TTL_S)
 
+    def authorize_motion(self) -> None:
+        """The one explicit new motion request: it ends a host-silence hold (SC3, #1199) and nothing else does. A hold the board is not in is a no-op.
+        RtRpcRefused: the board refused (its hold changed, or its reads are too old); the caller does not start the motion."""
+        epoch, held = self._motion_hold
+        if held:
+            self._require_client().rpc("resume_motion", {"epoch": epoch}, timeout_s=2.0)
+            self._motion_hold = (epoch, False)
+
     def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
         try:
             return self._require_client().rpc(cmd, params, timeout_s=2.0)
@@ -399,6 +408,8 @@ class RtMachine:
             self._motor_supply = "on" if ev.get("on") else "off"
         elif kind == "board_fault":
             self.board_fault = ev.get("fault")
+        elif kind == "motion_hold":
+            self._motion_hold = (int(ev.get("epoch", 0)), bool(ev.get("held", False)))
         elif kind == "aux_line":
             self.link.feed(self.clock.now(), int(ev.get("seq", 0)), str(ev.get("text", "")))
         elif kind in ("trip", "fatal"):

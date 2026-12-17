@@ -207,7 +207,11 @@ static void a_backlog_is_dropped_and_not_taken_as_a_new_host_clock(void) {
     for (int j = 1; j < 100; j++) stale += !fw_usb(&w.f, w.now, q, tag_of(k + j), true); /* its backlog, delivered at once */
     CHECK(stale >= 99 && w.f.host_quiet && w.f.play.off == off && fabs(w.f.leg[2].cmd) < 1e-9); /* none taken: the machine stays held, nothing walks to 0.3 */
     zeros(q);
-    CHECK(fw_usb(&w.f, w.now, q, tag_of(k + 4000), true) && !w.f.host_quiet); /* the host's clock goes on: its frame of now is current, and is taken */
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(k + 4000), true) && w.f.host_quiet); /* a current tag cannot restart the old motion */
+    CHECK(!fw_resume_motion(&w.f, w.now, w.f.quiet_n - 1));
+    CHECK(fw_resume_motion(&w.f, w.now, w.f.quiet_n));
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(k + 4000), true)); /* previous epoch, after the rearm */
+    CHECK(fw_usb_epoch(&w.f, w.now, q, tag_of(k + 4000), true, w.f.quiet_n) && !w.f.host_quiet);
 }
 
 static void the_return_value_is_what_tgt_counts(void) {
@@ -356,14 +360,16 @@ static void crank_accel_resets_after_enable_admit_reset_and_host_quiet(void) {
     ud_run(&w, &b, w.now + 0.35);
     CHECK(w.f.state == FW_ON && w.f.host_quiet);
     int k0 = 400; /* host clock ran on past the quiet gap */
+    uint32_t epoch = w.f.quiet_n;
+    CHECK(fw_resume_motion(&w.f, w.now, epoch));
     q[5] = 0.02;
-    CHECK(fw_usb(&w.f, w.now, q, tag_of(k0), true) && !w.f.host_quiet && w.f.state == FW_ON);
+    CHECK(fw_usb_epoch(&w.f, w.now, q, tag_of(k0), true, epoch) && !w.f.host_quiet && w.f.state == FW_ON);
     ud_run(&w, &b, w.now + dt);
     q[5] = 0.02 + step;
-    CHECK(fw_usb(&w.f, w.now, q, tag_of(k0 + 1), true) && w.f.state == FW_ON);
+    CHECK(fw_usb_epoch(&w.f, w.now, q, tag_of(k0 + 1), true, epoch) && w.f.state == FW_ON);
     ud_run(&w, &b, w.now + dt);
     q[5] = 0.02 + step; /* 3rd frame back drops velocity to 0 => 6,000 deg/s^2 fault */
-    CHECK(!fw_usb(&w.f, w.now, q, tag_of(k0 + 2), true) && w.f.usb_accel == 1);
+    CHECK(!fw_usb_epoch(&w.f, w.now, q, tag_of(k0 + 2), true, epoch) && w.f.usb_accel == 1);
     a_fault("TARGET: leg 5 crank acceleration");
 }
 

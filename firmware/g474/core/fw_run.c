@@ -132,15 +132,16 @@ void fw_supply(fw_t *f, double now, bool on) {
 }
 
 /* Host silence (fw_cfg.h: FW_USB_QUIET, #945): ON only. Past QUIET the machine is `host_quiet`: every drive held where it measures now (not at the last target: the
- * host's command may be what went wrong), no fault, no timer that ends it. The host's first TARGET back (fw_admit.c host_back) or its own Release/Stop are the ways out. */
-static void host_silence(fw_t *f, double t) {
+ * host's command may be what went wrong), no fault, no timer that ends it. A fresh motion authorization (fw_power.c) or Release/Stop ends it. */
+void fw_host_silence(fw_t *f, double t) {
     if (f->state != FW_ON) {
         f->host_quiet = false;
         return;
     }
-    if (t - f->usb_t > FW_USB_QUIET && !f->host_quiet) {
+    bool awaiting_motion = f->cfg.hardened && f->motion_epoch != f->quiet_n;
+    if ((awaiting_motion || t - f->usb_t > FW_USB_QUIET) && !f->host_quiet) {
         f->host_quiet = true;
-        f->quiet_n++;
+        if (!awaiting_motion && ++f->quiet_n == 0) ++f->quiet_n; /* zero is the original TARGET layout */
         fw_set_target_all(f);
     }
 }
@@ -209,7 +210,7 @@ void fw_run(fw_t *f, double t) {
     }
     fw_ctl_flush(f); /* the control frames a bus could not take earlier (fw_ctl.c) */
     fw_stop_settle(f); /* a Stop's F7s that have just gone out (fw_power.c) */
-    host_silence(f, t);
+    fw_host_silence(f, t);
     if (t >= fw_send_wake(f)) fw_sends(f, t); /* the F5 timer, each locked drive's slots */
 }
 

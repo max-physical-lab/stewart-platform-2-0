@@ -128,6 +128,7 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     T_LIGHTST,
     T_MPWR,
     T_MPWRST,
+    T_MOTION,
     T_POWER,
     T_REPLY,
     T_STATUS,
@@ -153,6 +154,7 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     OriginCmd,
     PowerCmd,
     Reply,
+    ResumeMotion,
     StatusMsg,
     Target,
     Status,
@@ -164,6 +166,8 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
 _SEQ = struct.Struct("<H")
 _CRC = struct.Struct("<H")  # the frame's trailing CRC-16
 _TARGET = struct.Struct("<q6f")  # tag µs, q
+_TARGET_EPOCH = struct.Struct("<I")
+_MOTION = struct.Struct("<HI")  # seq, hold epoch
 _POWER = struct.Struct("<HB")  # seq, action code
 _POWER_LEG = struct.Struct("<HBB")  # seq, action code, leg (reboot)
 _CONFIG_REF = struct.Struct("<B6f")  # the CONFIG tail (wire rev 2): mask, q_ref
@@ -208,6 +212,8 @@ def _encode(msg) -> bytes:
         return _encode_health(msg)
     if isinstance(msg, Target):
         return _encode_target(msg)
+    if isinstance(msg, ResumeMotion):
+        return frame(T_MOTION, _MOTION.pack(msg.seq, msg.epoch))
     if isinstance(msg, PowerCmd):
         return _encode_power(msg)
     if isinstance(msg, ConfigCmd):
@@ -239,7 +245,10 @@ def _encode_target(msg: Target) -> bytes:
         raise WireError(
             f"target: six finite crank angles, not {q.tolist()}"
         )  # (a NaN or inf never goes down to a drive)
-    return frame(T_TARGET, _TARGET.pack(_us(msg.tag), *q))
+    body = _TARGET.pack(_us(msg.tag), *q)
+    if msg.epoch:
+        body += _TARGET_EPOCH.pack(msg.epoch)
+    return frame(T_TARGET, body)
 
 
 def _encode_power(msg: PowerCmd) -> bytes:
@@ -316,8 +325,9 @@ def _decode(kind: int, p: bytes):
 
 
 def _decode_target(p: bytes) -> Target:
-    tag, *q = _TARGET.unpack(p)
-    return Target(_s(tag), np.array(q, float))
+    tag, *q = _TARGET.unpack(p[: _TARGET.size])
+    epoch = _TARGET_EPOCH.unpack(p[_TARGET.size :])[0] if len(p) > _TARGET.size else 0
+    return Target(_s(tag), np.array(q, float), epoch)
 
 
 def _decode_power(p: bytes) -> PowerCmd:
@@ -405,6 +415,7 @@ def _decode_reply(p: bytes) -> Reply:
 
 _DECODERS = {
     T_TARGET: _decode_target,
+    T_MOTION: lambda p: ResumeMotion(*_MOTION.unpack(p)),
     T_POWER: _decode_power,
     T_CONFIG: _decode_config,
     T_ORIGIN: _decode_origin,

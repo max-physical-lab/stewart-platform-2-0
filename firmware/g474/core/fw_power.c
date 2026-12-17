@@ -52,6 +52,27 @@ static bool stop_from(const fw_t *f, fw_state s) {
 }
 static bool clear_from(fw_state s) { return s == FW_FAULT || s == FW_OFF; }
 
+bool fw_resume_motion(fw_t *f, double now, uint32_t epoch) {
+    f->now = now;
+    fw_host_silence(f, now);
+    if (!f->cfg.hardened || f->state != FW_ON || !f->host_quiet || epoch != f->quiet_n || epoch == f->motion_epoch) {
+        snprintf(f->err, sizeof f->err, "resume motion: no matching host silence hold");
+        return false;
+    }
+    if (f->unpowered || f->qok_mask != FW_ALL_LEGS || fw_legs_where(f, 2) != FW_ALL_LEGS) {
+        snprintf(f->err, sizeof f->err, "resume motion: all drives must be on with known angles");
+        return false;
+    }
+    if (!at_rest(f, "resume motion")) return false;
+    fw_set_target_all(f);
+    fw_admit_reset(f);
+    fw_quiet_note(f, (now - f->usb_t) * 1e3);
+    f->usb_t = now;
+    f->motion_epoch = epoch;
+    f->host_quiet = false;
+    return true;
+}
+
 /* from off: F3 1 to each drive first (it clears the lag a disabled drive has gathered and shifts its coordinates by it,
  * servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */
 static void enable_drives(fw_t *f, double now) {

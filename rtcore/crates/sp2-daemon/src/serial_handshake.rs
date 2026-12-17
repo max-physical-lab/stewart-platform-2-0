@@ -278,6 +278,28 @@ pub(crate) struct ConnState {
     pub last_cfg_sent: f64,
     pub driving: bool,
     pub last_fault: Option<String>,
+    pub quiet: Option<(u32, u8, u16)>,
+    pub motion_epoch: u32,
+    pub resume_pending: Option<(u16, u32)>,
+}
+
+impl ConnState {
+    pub fn motion_held(&self) -> bool {
+        self.quiet.is_some_and(|(_, held, _)| held == 1)
+    }
+
+    fn observe_hold(&mut self, quiet: (u32, u8, u16), ch: &mut SerialChannels) {
+        if self.quiet != Some(quiet) {
+            let (epoch, held, longest_ms) = quiet;
+            if held == 0 && self.quiet.is_none() {
+                // Startup already stopped an ON board. Keep the epoch of any
+                // previously authorized motion, without replaying its targets.
+                self.motion_epoch = epoch;
+            }
+            self.quiet = Some(quiet);
+            let _ = ch.event_tx.push(IpcEvent::MotionHold { epoch, held: held == 1, longest_ms });
+        }
+    }
 }
 
 pub(crate) fn handle_wire_msg(
@@ -297,14 +319,26 @@ pub(crate) fn handle_wire_msg(
             let _ = ch.rt_tx.push(SerialToRt {
                 link_up: true,
                 status: Some(to_snapshot(&s)),
+                motion_epoch: st.motion_epoch,
+                motion_held: st.motion_held(),
             });
         }
         WireMsg::Health(h) => {
+            if let Some(quiet) = h.quiet {
+                st.observe_hold(quiet, ch);
+            }
             if let Some(m) = h.mpwr {
                 let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
             }
         }
         WireMsg::Reply(r) => {
+            if let Some((_, epoch)) = st.resume_pending.filter(|(seq, _)| *seq == r.seq) {
+                st.resume_pending = None;
+                if r.ok && st.quiet.is_some_and(|(current, _, _)| current == epoch) {
+                    st.motion_epoch = epoch;
+                    st.observe_hold((epoch, 0, st.quiet.map_or(0, |(_, _, ms)| ms)), ch);
+                }
+            }
             if let Some(turns) = st.pending_origins.remove(&r.seq)
                 && r.ok
             {

@@ -35,6 +35,7 @@ pub const ST_PINGS: u8 = 0x02;
 pub const ST_BACK_SHIFT: u8 = 2;
 
 pub const T_TARGET: u8 = 0x01;
+pub const T_MOTION: u8 = 0x09;
 pub const T_POWER: u8 = 0x02;
 pub const T_CONFIG: u8 = 0x03;
 pub const T_ORIGIN: u8 = 0x04;
@@ -192,10 +193,11 @@ impl PowerAction {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Target {
     pub tag_s: f64,
     pub q: [f64; LEGS],
+    pub epoch: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -378,6 +380,7 @@ pub struct HealthMsg {
 #[derive(Debug, Clone, PartialEq)]
 pub enum WireMsg {
     Target(Target),
+    ResumeMotion { seq: u16, epoch: u32 },
     Power(PowerCmd),
     Config(ConfigCmd),
     Origin(OriginCmd),

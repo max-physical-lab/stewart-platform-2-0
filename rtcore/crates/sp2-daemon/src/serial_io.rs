@@ -55,13 +55,17 @@ impl SerialConfig {
 /// Outbound messages from `rt-tick` (highest priority) into `serial-io`.
 #[derive(Debug, Clone, Copy)]
 pub enum RtToSerial {
-    Target { tag_s: f64, q: [f64; LEGS] },
+    Target(Target),
     PowerStop,
 }
 
 /// Outbound RPC commands from `ipc-bridge` into `serial-io`.
 #[derive(Debug, Clone)]
 pub enum IpcToSerial {
+    ResumeMotion {
+        ipc_id: u64,
+        epoch: u32,
+    },
     Power {
         ipc_id: u64,
         action: PowerAction,
@@ -102,6 +106,8 @@ pub enum IpcToSerial {
 pub struct SerialToRt {
     pub link_up: bool,
     pub status: Option<StatusSnapshot>,
+    pub motion_epoch: u32,
+    pub motion_held: bool,
 }
 
 pub(crate) fn to_snapshot(m: &StatusMsg) -> StatusSnapshot {
@@ -148,6 +154,8 @@ pub fn run_serial_thread(
         let _ = ch.rt_tx.push(SerialToRt {
             link_up: false,
             status: None,
+            motion_epoch: 0,
+            motion_held: false,
         });
         let port = match PortFd::open(&cfg.device) {
             Ok(p) => p,
@@ -170,6 +178,8 @@ pub fn run_serial_thread(
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: true,
                     status: Some(first_snap),
+                    motion_epoch: 0,
+                    motion_held: false,
                 });
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: true,
@@ -204,6 +214,8 @@ pub fn run_serial_thread(
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: false,
                     status: None,
+                    motion_epoch: 0,
+                    motion_held: false,
                 });
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: false,
@@ -225,7 +237,8 @@ pub fn run_serial_thread(
 
 fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
     match rpc {
-        IpcToSerial::Power { ipc_id, .. }
+        IpcToSerial::ResumeMotion { ipc_id, .. }
+        | IpcToSerial::Power { ipc_id, .. }
         | IpcToSerial::Origin { ipc_id, .. }
         | IpcToSerial::Config { ipc_id, .. }
         | IpcToSerial::Diag { ipc_id, .. }
@@ -275,6 +288,9 @@ fn pump_connected(
         last_cfg_sent: f64::NEG_INFINITY,
         driving: false,
         last_fault: None,
+        quiet: None,
+        motion_epoch: 0,
+        resume_pending: None,
     };
     sample_status_clock(status_clock, st.last_rx, first_stamp);
 
@@ -348,6 +364,9 @@ fn pump_connected(
         }
         let now = elapsed_s(origin);
         expire_pending(&mut st.pending, now, &mut ch.event_tx);
+        if st.resume_pending.is_some_and(|(seq, _)| !st.pending.contains_key(&seq)) {
+            st.resume_pending = None;
+        }
         if now - st.last_rx > cfg.link_timeout_s {
             let why = format!("STATUS silence > {:.0} ms", cfg.link_timeout_s * 1e3);
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
@@ -381,12 +400,12 @@ fn flush_outbound(
     st: &mut ConnState,
     status_clock: &ClockModel,
 ) -> Result<(), String> {
-    let mut latest_target: Option<(f64, [f64; LEGS])> = None;
+    let mut latest_target: Option<Target> = None;
     let mut stop_now = power_stop_pending.swap(false, Ordering::AcqRel);
     while let Ok(item) = ch.rt_rx.pop() {
         match item {
             RtToSerial::PowerStop => stop_now = true,
-            RtToSerial::Target { tag_s, q } => latest_target = Some((tag_s, q)),
+            RtToSerial::Target(target) => latest_target = Some(target),
         }
     }
     if stop_now {
@@ -402,11 +421,14 @@ fn flush_outbound(
         // Reject any queued IPC RPCs (e.g. stale Power(enable)) so they cannot override stop.
         drain_offline(ch, "superseded by emergency stop");
         return Ok(());
-    } else if let Some((tag_s, q)) = latest_target {
+    } else if let Some(target) = latest_target
+        && !st.motion_held()
+        && target.epoch == st.motion_epoch
+    {
         if status_is_stale(status_clock, elapsed_s(origin)) {
             return Err("STATUS too old to drive".to_string());
         }
-        let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| e.0)?;
+        let bytes = encode(&WireMsg::Target(target)).map_err(|e| e.0)?;
         port.write_all_bounded(&bytes, 80)
             .map_err(|e| format!("write TARGET: {e}"))?;
     }
@@ -448,6 +470,21 @@ fn flush_outbound(
         *seq = seq.wrapping_add(1);
         let s = *seq;
         let (ipc_id, msg) = match rpc {
+            IpcToSerial::ResumeMotion { ipc_id, epoch } => {
+                if !st.quiet.is_some_and(|(seen, held, _)| held == 1 && seen == epoch)
+                    || st.resume_pending.is_some()
+                    || status_is_stale(status_clock, elapsed_s(origin))
+                {
+                    let _ = ch.event_tx.push(IpcEvent::Reply {
+                        id: ipc_id,
+                        ok: false,
+                        text: "motion hold changed or board reads are too old; check status and issue a new motion".to_string(),
+                    });
+                    continue;
+                }
+                st.resume_pending = Some((s, epoch));
+                (ipc_id, WireMsg::ResumeMotion { seq: s, epoch })
+            }
             IpcToSerial::Power {
                 ipc_id,
                 action,
@@ -501,6 +538,9 @@ fn flush_outbound(
                     .insert(s, (ipc_id, elapsed_s(origin) + REPLY_TIMEOUT_S));
             }
             Err(e) => {
+                if st.resume_pending.is_some_and(|(seq, _)| seq == s) {
+                    st.resume_pending = None;
+                }
                 st.pending_origins.remove(&s);
                 let _ = ch.event_tx.push(IpcEvent::Reply {
                     id: ipc_id,

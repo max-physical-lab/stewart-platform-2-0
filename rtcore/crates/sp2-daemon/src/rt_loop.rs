@@ -13,6 +13,7 @@ use sp2_core::LEGS;
 use sp2_core::engine::{
     ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
 };
+use sp2_core::wire::Target;
 
 use crate::os_rt::{elapsed_s, promote_rt_tick};
 use crate::protocol::{
@@ -113,6 +114,8 @@ pub fn run_rt_thread(
     let period_s = 1.0 / engine.rate_hz;
     let mut next_t = elapsed_s(origin) + period_s;
     let mut link_up = false;
+    let mut motion_epoch = 0;
+    let mut motion_held = false;
     let mut latest_status: Option<StatusSnapshot> = None;
     let mut ticks: u64 = 0;
     let mut prev_state = MachineState::Disconnected;
@@ -137,8 +140,10 @@ pub fn run_rt_thread(
         // 1. Drain latest serial status (always keep freshest snapshot).
         let mut interrupted = false;
         while let Ok(s) = ch.serial_rx.pop() {
-            interrupted |= link_up && !s.link_up;
+            interrupted |= link_up && (!s.link_up || (!motion_held && s.motion_held));
             link_up = s.link_up;
+            motion_epoch = s.motion_epoch;
+            motion_held = s.motion_held;
             if s.status.is_some() {
                 latest_status = s.status;
             }
@@ -149,7 +154,7 @@ pub fn run_rt_thread(
         if interrupted {
             engine.invalidate_motion();
         }
-        let driving_allowed = link_up && !interrupted;
+        let driving_allowed = link_up && !interrupted && !motion_held;
 
         // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
         while let Ok(st) = ch.traj_rx.pop() {
@@ -194,7 +199,7 @@ pub fn run_rt_thread(
         // 5. Run one deterministic zero-alloc control step.
         let out = engine.step(TickInput {
             t: now,
-            link_up,
+            link_up: driving_allowed,
             status: latest_status,
             emergency_stop: emergency,
         });
@@ -205,7 +210,7 @@ pub fn run_rt_thread(
             power_stop_pending.store(true, Ordering::Release);
             let _ = ch.serial_tx.push(RtToSerial::PowerStop);
         } else if let Some(q) = out.send_q {
-            let _ = ch.serial_tx.push(RtToSerial::Target { tag_s: now, q });
+            let _ = ch.serial_tx.push(RtToSerial::Target(Target { tag_s: now, q, epoch: motion_epoch }));
         }
 
         // 7. Emit Copy trip event (formatted off-RT in ipc-bridge).
