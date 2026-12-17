@@ -3,9 +3,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
 use std::f64::consts::TAU;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sp2_core::LEGS;
 use sp2_core::engine::*;
@@ -15,17 +16,21 @@ use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
 struct CountingAlloc;
 
-static COUNTING: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    // Only the thread that runs the hot path counts. The harness allocates on its own threads while this test measures
+    // (it starts and reports the other tests); those allocations are not the engine's.
+    static COUNTING: Cell<bool> = const { Cell::new(false) };
+}
 static ALLOC_COUNT: AtomicUsize = AtomicUsize::new(0);
 static TEST_SERIAL: Mutex<()> = Mutex::new(());
 
 #[global_allocator]
 static GLOBAL: CountingAlloc = CountingAlloc;
 
-// SAFETY: delegates directly to System allocator; only bumps relaxed counter when enabled.
+// SAFETY: delegates directly to System allocator; bumps the counter only on the thread that enabled it.
 unsafe impl GlobalAlloc for CountingAlloc {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        if COUNTING.load(Ordering::Relaxed) {
+        if COUNTING.try_with(|c| c.get()).unwrap_or(false) {
             ALLOC_COUNT.fetch_add(1, Ordering::Relaxed);
         }
         unsafe { System.alloc(layout) }
@@ -151,7 +156,7 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
     assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t + dt }));
 
     ALLOC_COUNT.store(0, Ordering::SeqCst);
-    COUNTING.store(true, Ordering::SeqCst);
+    COUNTING.with(|c| c.set(true));
     for k in 0..80_000u64 {
         t += dt;
         // Inject 50 ticks of unsolvable encoder reading mid-run to exercise FK error paths too.
@@ -175,7 +180,7 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
             q_sim = q;
         }
     }
-    COUNTING.store(false, Ordering::SeqCst);
+    COUNTING.with(|c| c.set(false));
     let allocs = ALLOC_COUNT.load(Ordering::SeqCst);
     assert_eq!(allocs, 0, "hot path allocated {allocs} times");
 }
