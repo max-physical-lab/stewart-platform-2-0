@@ -322,6 +322,13 @@ pub enum IpcEvent {
         ok: bool,
         text: String,
     },
+    /// Outcome of a steady CONFIG that no client waits on (`serial_handshake::STEADY_CFG_ID`): its REPLY,
+    /// or ok false when it was not written or no REPLY came in time. The host logs it (rule 13).
+    ConfigReply {
+        seq: u16,
+        ok: bool,
+        text: String,
+    },
     AuxLine {
         seq: u16,
         text: String,

@@ -8,8 +8,8 @@ use std::fs;
 use std::os::fd::RawFd;
 use std::os::unix::net::UnixStream;
 use std::process::Command;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,16 @@ use sp2_core::wire::*;
 use sp2_daemon::protocol::*;
 use sp2_daemon::serial_io::SerialConfig;
 use sp2_daemon::{DaemonOptions, run_daemon};
+
+/// One daemon at a time: each starts four threads, and run in parallel these tests failed with EAGAIN from a thread spawn (job 27663:
+/// `run_daemon` returned it before the socket was bound, so every connect in the window was refused). Run alone, they pass (job 27662).
+static DAEMON_TURN: Mutex<()> = Mutex::new(());
+
+fn daemon_turn() -> MutexGuard<'static, ()> {
+    DAEMON_TURN
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn symmetric_ik() -> CrankIK {
     let (center, legs) = symmetric_legs();
@@ -202,6 +212,7 @@ fn await_link_up(stream: &mut UnixStream, within: Duration) -> bool {
 /// vanish because the next drain stamps the port as fresh (#1272).
 #[test]
 fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
+    let _turn = daemon_turn();
     let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
     let want_crc = SerialConfig {
         device: String::new(),
@@ -324,6 +335,7 @@ fn daemon_stops_sending_targets_while_the_board_status_stream_is_behind() {
 }
 
 fn exercise_daemon(slow_status: bool) {
+    let _turn = daemon_turn();
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let (master_fd, slave_path) = open_pty();
@@ -567,4 +579,192 @@ fn exercise_daemon(slow_status: bool) {
         !slow_status || braked_while_behind,
         "stale STATUS did not trigger Stop"
     );
+}
+
+/// Enable is refused while the board's status stream is behind. The stale status still reaches the host with no valid leg
+/// (qok 0), and no POWER(enable) frame reaches the board: the refusal holds, and the stale snapshot is published (#1278).
+#[test]
+fn enable_is_refused_while_the_board_status_stream_is_behind() {
+    let _turn = daemon_turn();
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let (master_fd, slave_path) = open_pty();
+    let sock_path =
+        std::env::temp_dir().join(format!("sp2-e2e-enable-{}.sock", std::process::id()));
+    let _ = fs::remove_file(&sock_path);
+
+    let serial_cfg = SerialConfig {
+        device: slave_path,
+        expected_fw: Some(0xDEAD_BEEF),
+        addr: [1, 2, 3, 4, 5, 6],
+        sign: [1, 1, 1, 1, 1, 1],
+        turns: [0; LEGS],
+        current: [CURRENT_DEFAULT; LEGS],
+        q_ref: None,
+        adoptable: Vec::new(),
+        link_timeout_s: 0.2,
+    };
+    let want_crc = serial_cfg.expected_crc();
+
+    let board_stop = Arc::new(AtomicBool::new(false));
+    let lag_status = Arc::new(AtomicBool::new(false));
+    let enables_seen = Arc::new(AtomicUsize::new(0));
+    let b_stop = Arc::clone(&board_stop);
+    let b_lag = Arc::clone(&lag_status);
+    let b_enables = Arc::clone(&enables_seen);
+    let board_handle = thread::spawn(move || {
+        let origin = Instant::now();
+        let mut dec = Decoder::new();
+        let mut seq: u16 = 0;
+        let mut ack: u16 = 0;
+        let mut stamp = 0.0;
+        let mut buf = [0u8; 2048];
+        while !b_stop.load(Ordering::Relaxed) {
+            let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
+            if n > 0 {
+                for msg in dec.feed(&buf[..n as usize]) {
+                    if let WireMsg::Power(p) = msg {
+                        if matches!(p.action, PowerAction::Enable) {
+                            b_enables.fetch_add(1, Ordering::Relaxed);
+                        }
+                        ack = p.seq;
+                        let rep = encode(&WireMsg::Reply(Reply {
+                            seq: p.seq,
+                            ok: true,
+                            text: String::new(),
+                        }))
+                        .unwrap();
+                        unsafe {
+                            libc::write(master_fd, rep.as_ptr().cast(), rep.len());
+                        }
+                    }
+                }
+            }
+            // The device stamp keeps up with the wall clock until the test lags it, then advances far more slowly.
+            if b_lag.load(Ordering::Relaxed) {
+                stamp += 0.000_001;
+            } else {
+                stamp = origin.elapsed().as_secs_f64();
+            }
+            seq = seq.wrapping_add(1);
+            let st = encode(&WireMsg::Status(StatusMsg {
+                seq,
+                status: Status {
+                    t: [stamp; LEGS],
+                    q: q0,
+                    state: BoardState::Off,
+                    drives: [DriveState::Off; LEGS],
+                    fault: None,
+                    clearable: false,
+                    now: stamp,
+                    off: 0.0,
+                    back_mask: None,
+                },
+                fw: 0xDEAD_BEEF,
+                cfg: want_crc,
+                tgt: 0,
+                ack,
+                qok: QOK_ALL,
+            }))
+            .unwrap();
+            unsafe {
+                libc::write(master_fd, st.as_ptr().cast(), st.len());
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+        unsafe {
+            libc::close(master_fd);
+        }
+    });
+
+    let daemon_shutdown = Arc::new(AtomicBool::new(false));
+    let d_sh = Arc::clone(&daemon_shutdown);
+    let d_sock = sock_path.clone();
+    let (result_tx, result_rx) = std::sync::mpsc::channel();
+    let daemon_handle = thread::spawn(move || {
+        // The result is kept, so a daemon that never binds says why instead of only timing out the connect.
+        let res = run_daemon(
+            DaemonOptions {
+                sock_path: d_sock,
+                serial: serial_cfg,
+                ik,
+                lash: None,
+                rate_hz: 400.0,
+                rise: 200e-6,
+                rebase: 1.0,
+            },
+            d_sh,
+        );
+        let _ = result_tx.send(res);
+    });
+
+    let mut client = None;
+    // Five seconds: the daemon spawns its threads before it binds, and a loaded runner can take a while to do both.
+    for _ in 0..250 {
+        if let Ok(s) = UnixStream::connect(&sock_path) {
+            client = Some(s);
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let daemon_result = result_rx.try_recv();
+    assert!(
+        client.is_some(),
+        "connect to sp2-daemon unix socket; daemon result: {daemon_result:?}"
+    );
+    let mut stream = client.unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    assert!(
+        await_link_up(&mut stream, Duration::from_secs(3)),
+        "the link did not come up"
+    );
+
+    // Past the 100 ms freshness bound the stream is behind. Each stale status still reaches the host, with no valid leg.
+    lag_status.store(true, Ordering::Relaxed);
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let mut no_valid_leg = false;
+    while Instant::now() < deadline && !no_valid_leg {
+        if let Ok((kind, payload)) = read_ipc_frame(&mut stream)
+            && kind == KIND_BIN_TELEMETRY
+        {
+            let snap = TelemetrySnapshot::from_bytes(&payload).unwrap();
+            no_valid_leg = snap.flags & 1 != 0 && snap.qok == 0;
+        }
+    }
+    assert!(
+        no_valid_leg,
+        "a stale status did not reach the host with qok 0"
+    );
+
+    let cmd = serde_json::to_vec(&IpcCommand::Power {
+        id: 1,
+        action: "enable".to_string(),
+        leg: None,
+    })
+    .unwrap();
+    write_ipc_frame(&mut stream, KIND_JSON_CMD, &cmd).unwrap();
+    let refusal = await_event(
+        &mut stream,
+        |ev| matches!(ev, IpcEvent::Reply { id: 1, .. }),
+        Duration::from_secs(2),
+    );
+    assert!(
+        matches!(&refusal, Some(IpcEvent::Reply { ok: false, text, .. }) if text.contains("too old to enable")),
+        "Enable was not refused for a stale status stream"
+    );
+    thread::sleep(Duration::from_millis(50));
+    assert_eq!(
+        enables_seen.load(Ordering::Relaxed),
+        0,
+        "a refused Enable reached the board"
+    );
+
+    drop(stream);
+    daemon_shutdown.store(true, Ordering::Release);
+    board_stop.store(true, Ordering::Release);
+    daemon_handle.join().unwrap();
+    board_handle.join().unwrap();
+    let _ = fs::remove_file(&sock_path);
 }

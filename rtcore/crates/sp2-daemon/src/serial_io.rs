@@ -308,38 +308,46 @@ fn pump_connected(
             Ok(true) => match port.read_nonblock(&mut buf) {
                 Ok(n) if n > 0 => {
                     for msg in dec.feed(&buf[..n]) {
-                        if let WireMsg::Status(ref s) = msg {
-                            let rx_now = elapsed_s(origin);
-                            st.last_rx = rx_now;
-                            sample_status_clock(status_clock, rx_now, s.status.now);
-                            if !s.status.now.is_finite() || status_is_stale(status_clock, rx_now) {
-                                // Do not publish an old snapshot as fresh or let it
-                                // acknowledge progress. The caller stops and drops
-                                // all queued work before reconnecting.
-                                if st.driving
-                                    || matches!(
-                                        s.status.state,
-                                        BoardState::On | BoardState::Enabling
-                                    )
+                        let msg = match msg {
+                            WireMsg::Status(s) => {
+                                let rx_now = elapsed_s(origin);
+                                st.last_rx = rx_now;
+                                sample_status_clock(status_clock, rx_now, s.status.now);
+                                let stale = !s.status.now.is_finite()
+                                    || status_is_stale(status_clock, rx_now);
+                                // A driving machine on a stale status cannot be held: the caller
+                                // stops and drops all queued work before reconnecting.
+                                if stale
+                                    && (st.driving
+                                        || matches!(
+                                            s.status.state,
+                                            BoardState::On | BoardState::Enabling
+                                        ))
                                 {
                                     let why = "STATUS too old to drive".to_string();
                                     fail_pending(&mut st.pending, &mut ch.event_tx, &why);
                                     return why;
                                 }
-                                continue;
+                                if !stale {
+                                    st.driving = s.status.state == BoardState::On
+                                        || s.status.drives.contains(&DriveState::On);
+                                }
+                                if let Some(ev) = maybe_resend_config(
+                                    port,
+                                    cfg,
+                                    cfg.expected_crc(),
+                                    &s,
+                                    seq,
+                                    rx_now,
+                                    &mut st.last_cfg_sent,
+                                    &mut st.pending,
+                                ) {
+                                    let _ = ch.event_tx.push(ev);
+                                }
+                                WireMsg::Status(published_status(s, stale))
                             }
-                            st.driving = s.status.state == BoardState::On
-                                || s.status.drives.contains(&DriveState::On);
-                            maybe_resend_config(
-                                port,
-                                cfg,
-                                cfg.expected_crc(),
-                                s,
-                                seq,
-                                rx_now,
-                                &mut st.last_cfg_sent,
-                            );
-                        }
+                            other => other,
+                        };
                         handle_wire_msg(msg, cfg, ch, &mut st);
                     }
                 }
@@ -392,6 +400,15 @@ fn sample_status_clock(clock: &mut ClockModel, received: f64, stamp: f64) {
 fn status_is_stale(clock: &ClockModel, now: f64) -> bool {
     let age = now - (clock.now + clock.up);
     !age.is_finite() || age >= MOTION_READ_MAX_AGE_S
+}
+
+/// A stale status goes to the host with no valid leg (qok 0), so the host sees "no valid encoder read" rather than silence,
+/// and `rt-tick` does not count it as an on machine (`qok == QOK_ALL`, sp2-core engine/tick.rs). A fresh status is unchanged.
+fn published_status(mut s: StatusMsg, stale: bool) -> StatusMsg {
+    if stale {
+        s.qok = 0;
+    }
+    s
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -573,5 +590,33 @@ mod freshness_tests {
         assert!(status_is_stale(&clock, 0.13));
         sample_status_clock(&mut clock, 13.0, 10.03);
         assert!(status_is_stale(&clock, 13.0));
+    }
+
+    fn status_msg(qok: u8) -> StatusMsg {
+        StatusMsg {
+            seq: 1,
+            status: Status {
+                t: [0.0; LEGS],
+                q: [0.0; LEGS],
+                state: BoardState::Off,
+                drives: [DriveState::Off; LEGS],
+                fault: None,
+                clearable: false,
+                now: 0.0,
+                off: 0.0,
+                back_mask: None,
+            },
+            fw: 0,
+            cfg: 0,
+            tgt: 0,
+            ack: 0,
+            qok,
+        }
+    }
+
+    #[test]
+    fn a_stale_status_is_published_with_no_valid_leg_and_a_fresh_one_is_unchanged() {
+        assert_eq!(published_status(status_msg(QOK_ALL), true).qok, 0);
+        assert_eq!(published_status(status_msg(QOK_ALL), false).qok, QOK_ALL);
     }
 }

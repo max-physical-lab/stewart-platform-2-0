@@ -16,6 +16,8 @@ use crate::serial_port::PortFd;
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
 const REPLY_TIMEOUT_S: f64 = 0.5;
+/// s between steady CONFIGs to a G474 that reset (`host/link/linkcore.py` CONFIG_RESEND).
+const CONFIG_RESEND_S: f64 = 0.2;
 const MPWR_QUERY: u8 = 0xFF;
 
 pub fn handshake(
@@ -109,7 +111,10 @@ pub fn handshake(
     Ok((latest, mpwr_on))
 }
 
-/// Non-blocking post-handshake `CONFIG` supervision (mirrors `linkcore.py` after a dark boot).
+/// Non-blocking post-handshake `CONFIG` supervision (mirrors `linkcore.py` after a dark boot). It runs on every status, fresh
+/// or stale: `linkcore.py` never gates it on freshness. Each CONFIG it writes is registered under `STEADY_CFG_ID`, so its
+/// outcome is reported as `config_reply`. A write that fails is returned at once, to be reported.
+#[allow(clippy::too_many_arguments)]
 pub fn maybe_resend_config(
     port: &PortFd,
     cfg: &SerialConfig,
@@ -118,24 +123,47 @@ pub fn maybe_resend_config(
     seq: &mut u16,
     now: f64,
     last_cfg_sent: &mut f64,
-) {
+    pending: &mut HashMap<u16, (u64, f64)>,
+) -> Option<IpcEvent> {
     let can_cfg = matches!(s.status.state, BoardState::Off | BoardState::Booting)
         && (!s.status.drives.contains(&DriveState::On) || s.cfg == 0);
-    if s.cfg != want_crc && !cfg.adoptable.contains(&s.cfg) && can_cfg && now - *last_cfg_sent > 1.0
+    if s.cfg == want_crc
+        || cfg.adoptable.contains(&s.cfg)
+        || !can_cfg
+        || now - *last_cfg_sent <= CONFIG_RESEND_S
     {
-        *seq = seq.wrapping_add(1);
-        let cmd = WireMsg::Config(ConfigCmd {
-            seq: *seq,
-            addr: cfg.addr,
-            sign: cfg.sign,
-            turns: cfg.turns,
-            current: cfg.current,
-            q_ref: cfg.q_ref,
-        });
-        if let Ok(bytes) = encode(&cmd) {
-            let _ = port.write_all_bounded(&bytes, 80);
-            *last_cfg_sent = now;
+        return None;
+    }
+    *seq = seq.wrapping_add(1);
+    let cmd = WireMsg::Config(ConfigCmd {
+        seq: *seq,
+        addr: cfg.addr,
+        sign: cfg.sign,
+        turns: cfg.turns,
+        current: cfg.current,
+        q_ref: cfg.q_ref,
+    });
+    *last_cfg_sent = now;
+    let bytes = match encode(&cmd) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            return Some(IpcEvent::ConfigReply {
+                seq: *seq,
+                ok: false,
+                text: format!("not encoded: {}", e.0),
+            });
         }
+    };
+    match port.write_all_bounded(&bytes, 80) {
+        Ok(()) => {
+            pending.insert(*seq, (STEADY_CFG_ID, now + REPLY_TIMEOUT_S));
+            None
+        }
+        Err(e) => Some(IpcEvent::ConfigReply {
+            seq: *seq,
+            ok: false,
+            text: format!("not written: {e}"),
+        }),
     }
 }
 
@@ -315,11 +343,7 @@ pub(crate) fn handle_wire_msg(
                 }
             }
             if let Some((ipc_id, _)) = st.pending.remove(&r.seq) {
-                let _ = ch.event_tx.push(IpcEvent::Reply {
-                    id: ipc_id,
-                    ok: r.ok,
-                    text: r.text,
-                });
+                let _ = ch.event_tx.push(outcome_event(r.seq, ipc_id, r.ok, r.text));
             }
         }
         WireMsg::FanState(f) => {
@@ -368,13 +392,14 @@ pub(crate) fn expire_pending(
     now: f64,
     event_tx: &mut Producer<IpcEvent>,
 ) {
-    pending.retain(|_, (ipc_id, deadline)| {
+    pending.retain(|seq, (ipc_id, deadline)| {
         if now >= *deadline {
-            let _ = event_tx.push(IpcEvent::Reply {
-                id: *ipc_id,
-                ok: false,
-                text: "reply timeout".to_string(),
-            });
+            let _ = event_tx.push(outcome_event(
+                *seq,
+                *ipc_id,
+                false,
+                "reply timeout".to_string(),
+            ));
             false
         } else {
             true
@@ -387,11 +412,70 @@ pub(crate) fn fail_pending(
     event_tx: &mut Producer<IpcEvent>,
     why: &str,
 ) {
-    for (_, (ipc_id, _)) in pending.drain() {
-        let _ = event_tx.push(IpcEvent::Reply {
+    for (seq, (ipc_id, _)) in pending.drain() {
+        let _ = event_tx.push(outcome_event(
+            seq,
+            ipc_id,
+            false,
+            format!("link lost: {why}"),
+        ));
+    }
+}
+
+/// `pending` key of a steady CONFIG: no client waits on it, so its outcome is a `config_reply` event, not a `reply`.
+pub(crate) const STEADY_CFG_ID: u64 = u64::MAX;
+
+fn outcome_event(seq: u16, ipc_id: u64, ok: bool, text: String) -> IpcEvent {
+    if ipc_id == STEADY_CFG_ID {
+        IpcEvent::ConfigReply { seq, ok, text }
+    } else {
+        IpcEvent::Reply {
             id: ipc_id,
-            ok: false,
-            text: format!("link lost: {why}"),
-        });
+            ok,
+            text,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn drain(rx: &mut rtrb::Consumer<IpcEvent>) -> Vec<IpcEvent> {
+        std::iter::from_fn(|| rx.pop().ok()).collect()
+    }
+
+    #[test]
+    fn steady_config_timeout_is_a_config_reply_and_a_client_timeout_stays_a_reply() {
+        let (mut tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
+        let mut pending = HashMap::new();
+        pending.insert(4u16, (STEADY_CFG_ID, 1.0));
+        pending.insert(5u16, (9u64, 1.0));
+        expire_pending(&mut pending, 2.0, &mut tx);
+        assert!(pending.is_empty());
+        let got = drain(&mut rx);
+        assert_eq!(got.len(), 2);
+        assert!(got.iter().any(|e| matches!(
+            e,
+            IpcEvent::ConfigReply { seq: 4, ok: false, text } if text.as_str() == "reply timeout"
+        )));
+        assert!(got.iter().any(|e| matches!(
+            e,
+            IpcEvent::Reply { id: 9, ok: false, text } if text.as_str() == "reply timeout"
+        )));
+    }
+
+    #[test]
+    fn a_link_loss_fails_a_steady_config_as_a_config_reply() {
+        let (mut tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(4);
+        let mut pending = HashMap::new();
+        pending.insert(7u16, (STEADY_CFG_ID, 9.0));
+        fail_pending(&mut pending, &mut tx, "port closed");
+        assert!(pending.is_empty());
+        let got = drain(&mut rx);
+        assert!(matches!(
+            got.as_slice(),
+            [IpcEvent::ConfigReply { seq: 7, ok: false, text }] if text.as_str() == "link lost: port closed"
+        ));
     }
 }

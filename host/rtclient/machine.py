@@ -432,3 +432,15 @@ class RtMachine:
             msg = reason or ("guard trip" if kind == "trip" else "fatal")
             setattr(self, "last_trip" if kind == "trip" else "_link_lost", msg)
             self.log.add(f"rt_{kind}", reason=msg)
+        else:
+            self._on_unlisted_event(kind, ev)
+
+    def _on_unlisted_event(self, kind: Any, ev: dict[str, Any]) -> None:
+        """Events `handle_event` does not route. `config_reply` is the daemon's steady CONFIG outcome (no client waits on it).
+        Any other event is logged, never dropped (rule 13)."""
+        if kind == "config_reply":
+            self.log.add(
+                "rt_config_reply", seq=int(ev.get("seq", 0)), ok=bool(ev.get("ok", False)), text=str(ev.get("text", ""))
+            )
+        else:
+            self.log.add("rt_event_unknown", event=str(kind))
