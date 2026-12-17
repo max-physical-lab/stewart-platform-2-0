@@ -10,13 +10,6 @@ import numpy as np
 
 
 @runtime_checkable
-class Sees(Protocol):
-    """A policy that reads the encoders (control/balancer.py does not: most have none)."""
-
-    def see(self, reads) -> None: ...
-
-
-@runtime_checkable
 class Goals(Protocol):
     """A policy that names where it rests the ball at time t (mm, plate); one without rests it at the centre."""
 

@@ -28,7 +28,7 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
-from host.base.policyhooks import Goals, Sees
+from host.base.policyhooks import Goals
 from control.ballgate import BallGate, BallSize, Nudge
 from control.estimator import BallKF, KFSpec, ball_accel
 from host.session.modectx import KF
@@ -105,9 +105,6 @@ class Balance:
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
-        pol = self.policy
-        if isinstance(pol, Sees):
-            pol.see(host.reads(t, self.base))
         state = {"ok": False} if self.ending else self.est.state()
         pose = self.base + np.asarray(self.policy(t, state), float)  # a translation: tilts add as they are
         tracked = self.ball is not None and t - self.ball[0] <= LOST
