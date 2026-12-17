@@ -24,11 +24,13 @@ class _Unbound(Balancer):
     def bound(
         self, ik, base, budget: float, v_max: float
     ) -> None:  # the mutant: shaped by hand, not by the crank (as before #424)
-        self.shape(250.0, G_MM / (1 + self.k) * 60.0 * DEG)
+        # 120 deg/s, not 60: the peak is linear in the rate (60: 1.97 A_PLAN, 120: 3.95; seeds 1-3, #1288)
+        self.shape(250.0, G_MM / (1 + self.k) * 120.0 * DEG)
 
 
 def test_a_fast_shaper_left_unbound_breaks_the_cap():
-    """The test above can fail: a shaper ten times faster, without the crank's bound, reads far over the cap."""
+    """The test above can fail: a shaper more than ten times faster than the crank's corner, left unbound,
+    reads far over the cap. Its peak is linear in the rate bound (60 deg/s read 1.97 A_PLAN, #1288)."""
     fast = lambda ball, p, ctl, cone: _Unbound(ball.k, pivot(p), cone, ctl)
     m, _ = run(NAMED["offset"], "golf", seed=1, duration=1.0, policy=fast)
     assert m["crank_a_peak"] > 2 * A_PLAN
