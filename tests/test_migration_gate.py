@@ -130,11 +130,9 @@ def test_a_marker_field_is_refused(repo: Path) -> None:
     assert any("keys must be exactly" in p for p in structure(repo))
 
 
-def test_an_open_migration_whose_old_file_is_missing_fails(repo: Path) -> None:
+def test_a_listed_old_path_absent_while_open_is_done_and_passes(repo: Path) -> None:
     (repo / "host/old.py").unlink()
-    problems = structure(repo)
-    assert any("listed in old_paths but missing" in p for p in problems)
-    assert any("does not contain 'OLD_A = 1'" in p for p in problems)
+    assert structure(repo) == []
 
 
 def test_done_refuses_the_old_files_the_switch_and_an_open_item(repo: Path) -> None:
@@ -343,23 +341,64 @@ def test_a_rename_with_an_edit_counts_as_an_addition(repo: Path) -> None:
     assert "adds 1 line(s) to host/old.py" in problems[0]
 
 
-def test_an_old_path_may_not_leave_the_list_while_its_file_exists(repo: Path) -> None:
+def test_an_old_path_may_not_leave_the_list_without_an_old_path_drop_trailer(repo: Path) -> None:
     problems = _under_test(repo, {"docs/parity/m.json": json.dumps(_spec(old_paths=[]))}, "unlist the old code")
-    assert any("host/old.py left old_paths" in p for p in problems)
+    assert len(problems) == 1
+    assert "old_paths removed" in problems[0] and "host/old.py" in problems[0] and "Old-path-drop" in problems[0]
 
 
-def test_a_tombstone_may_join_old_paths_when_the_migration_retires(repo: Path) -> None:
+def test_an_old_path_drop_trailer_audits_the_removal(repo: Path) -> None:
+    problems = _under_test(
+        repo,
+        {"docs/parity/m.json": json.dumps(_spec(old_paths=[]))},
+        "unlist the old code\n\nOld-path-drop: the daemon replaced it",
+    )
+    assert problems
+    assert all(p.startswith("audit: ") for p in problems)
+    assert "the daemon replaced it" in problems[0]
+
+
+def test_an_absent_path_from_history_may_join_old_paths(repo: Path) -> None:
     # a codemod deleted the file while the migration was open: retiring lists it, absent from the tree
+    _commit(repo, {"host/gone.py": "GONE = 1\n"}, "add the file")
+    _commit(repo, {"host/gone.py": None}, "the codemod deletes the file")
     retired = _spec(state="retired", old_paths=["host/old.py", "host/gone.py"])
     files = {"host/old.py": None, "host/sel.py": "", "docs/parity/m.json": json.dumps(retired)}
-    assert _under_test(repo, files, "retire the old code; the removed file is a tombstone") == []
+    assert _under_test(repo, files, "retire the old code; the removed file is listed") == []
 
 
-def test_a_present_path_may_not_join_old_paths(repo: Path) -> None:
+def test_a_listed_old_path_deleted_while_open_passes(repo: Path) -> None:
+    assert _under_test(repo, {"host/old.py": None}, "a codemod deletes the old file") == []
+
+
+def test_an_absent_open_path_may_not_come_back(repo: Path) -> None:
+    assert _under_test(repo, {"host/old.py": None}, "a codemod deletes the old file") == []
+    problems = _under_test(repo, {"host/old.py": OLD_TEXT}, "bring the old file back")
+    assert any("re-adds host/old.py" in p for p in problems)
+
+
+def test_a_present_path_may_join_old_paths_and_is_frozen_from_then(repo: Path) -> None:
     _commit(repo, {"host/live.py": "LIVE = 1\n"}, "add a live file")
     spec = _spec(old_paths=["host/old.py", "host/live.py"])
-    problems = _under_test(repo, {"docs/parity/m.json": json.dumps(spec)}, "list a live file as old code")
-    assert any("host/live.py joins old_paths" in p and "only an absent path" in p for p in problems)
+    assert _under_test(repo, {"docs/parity/m.json": json.dumps(spec)}, "list a live file as old code") == []
+    problems = _under_test(repo, {"host/live.py": "LIVE = 1\nLIVE_B = 2\n"}, "touch the frozen live file")
+    assert len(problems) == 1
+    assert "adds 1 line(s) to host/live.py" in problems[0]
+
+
+def test_a_path_git_never_had_may_not_join_old_paths(repo: Path) -> None:
+    spec = _spec(old_paths=["host/old.py", "host/typo.py"])
+    problems = _under_test(repo, {"docs/parity/m.json": json.dumps(spec)}, "list a typo")
+    assert len(problems) == 1
+    assert "host/typo.py" in problems[0] and "never had" in problems[0]
+
+
+def test_a_migration_opened_with_a_typo_in_old_paths_fails(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    _commit(tmp_path, BASE_FILES, "base without a migration")
+    spec = _spec(old_paths=["host/old.py", "host/typo.py"])
+    problems = _under_test(tmp_path, {"docs/parity/m.json": json.dumps(spec)}, "open the migration with a typo")
+    assert any("host/typo.py" in p and "never had" in p for p in problems)
 
 
 def test_an_item_removal_needs_a_parity_drop_trailer(repo: Path) -> None:
@@ -433,9 +472,10 @@ def test_a_terminal_migration_deletion_with_a_trailer_is_audited(repo: Path) -> 
     assert all(p.startswith("audit: ") for p in problems)
 
 
-def test_a_terminal_guard_may_not_be_weakened_without_a_trailer(repo: Path) -> None:
+def test_a_terminal_guard_may_not_be_weakened_without_its_trailers(repo: Path) -> None:
     _retire(repo, "retired")
     weaker = _spec(state="retired", old_paths=[], switch={"file": "host/sel.py", "text": "USE_OLD = False"})
     problems = _under_test(repo, {"docs/parity/m.json": json.dumps(weaker)}, "weaken the guard")
-    assert len(problems) == 1
-    assert "guard removed" in problems[0] and "old_paths host/old.py" in problems[0] and "'switch'" in problems[0]
+    assert len(problems) == 2
+    assert any("old_paths removed" in p and "host/old.py" in p and "Old-path-drop" in p for p in problems)
+    assert any("guard removed" in p and "'switch'" in p and "Parity-drop" in p for p in problems)

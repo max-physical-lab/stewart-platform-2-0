@@ -6,14 +6,17 @@ the old side runs; done when every item is mapped and proved on the new side; re
 each citing its fix-forward issue (`issue: N`).
 
 `python -I tools/migration_gate.py <base> <head>` is the lint gate. It runs no tests. At head it checks each file's shape and state. Open:
-the old side is still in the tree and the switch is still in the code, and every log kind an old file writes has an item on that file.
-Done and retired: the old files and the switch are gone, and they never come back: a commit that re-adds an old path or the switch text
-fails, with no trailer to excuse it. Done: every item is mapped and proved on the new side, and every new path exists. Retired: each open
-item cites an issue. Either way a mapped test must exist and reach the real daemon (AST). Per commit: an open migration's old paths take no
-added line (a rename's edits count, a pure move does not); an open migration keeps its items, and an old path leaves its list only once its
-file is gone, and joins it only as a tombstone (a path absent from the tree); a terminal migration keeps its guard (its items, old paths and switch) and its file. Two trailers are the audited exceptions,
-printed as `audit:` lines: `Old-path: <why>` (the open freeze) and `Parity-drop: <why>` (an item removal from an open migration, and any
-drop from a terminal one). Running the mapped tests is tools/migration_proof.py. Format: docs/parity/README.md.
+the switch is still in the code, each old file still in the tree holds its items' old text, and every log kind an old file writes has an
+item on that file. A listed old path absent from the tree is done: no error, open or not. Done and retired: the old files and the switch
+are gone, and they never come back: a commit that re-adds an old path or the switch text fails, with no trailer to excuse it. Done: every
+item is mapped and proved on the new side, and every new path exists. Retired: each open item cites an issue. Either way a mapped test must
+exist and reach the real daemon (AST). Per commit: old_paths is a monotone set. A path may join at any time if git has had it (one never in
+history is a typo), and a path present when it joins is frozen: an open migration's old paths take no added line (a rename's edits count,
+a pure move does not). An absent path does not come back. A path leaves the list only with an `Old-path-drop` trailer. An open migration
+keeps its items; a terminal one keeps its guard (its items, old paths and switch) and its file. Three trailers are the audited exceptions,
+printed as `audit:` lines: `Old-path: <why>` (the open freeze), `Old-path-drop: <why>` (a path leaves old_paths) and `Parity-drop: <why>`
+(an item removal from an open migration, and any drop from a terminal one). Running the mapped tests is tools/migration_proof.py. Format:
+docs/parity/README.md.
 """
 
 from __future__ import annotations
@@ -47,6 +50,7 @@ ITEM_OPTIONAL = frozenset({"issue", "safety"})
 PROOF_NAMES = frozenset({"RtDaemonProcess", "RtMachine"})
 OLD_PATH = re.compile(r"^Old-path:[ \t]*(\S.*?)[ \t]*$", re.M)
 PARITY_DROP = re.compile(r"^Parity-drop:[ \t]*(\S.*?)[ \t]*$", re.M)
+OLD_PATH_DROP = re.compile(r"^Old-path-drop:[ \t]*(\S.*?)[ \t]*$", re.M)
 # The log kinds an old file writes: `log.add("kind"` (also when the kind starts its own line), and the three kinds realrun.py's _stalled
 # picks through a variable, which the call alone does not name.
 LOG_KIND = re.compile(r"\blog\.add\(\s*\"([a-z_]+)\"")
@@ -267,7 +271,7 @@ def _tagged(key: str, *found: str | None) -> list[str]:
     return [f"{key}: {m}" for m in found if m]
 
 
-def _item_problems(cwd: Path, item: dict[str, Any], state: str) -> list[str]:
+def _item_problems(cwd: Path, item: dict[str, Any], state: str, gone: set[str]) -> list[str]:
     key = item["key"]
     mapped = item["status"] == "mapped"
     out: list[str] = []
@@ -282,17 +286,19 @@ def _item_problems(cwd: Path, item: dict[str, Any], state: str) -> list[str]:
         out.append(f"{key}: still open at done")
     if not mapped and state == "retired" and "issue" not in item:
         out.append(f"{key}: still open at retired needs an issue: N (its fix-forward issue)")
+    if state not in TERMINAL and item["old"]["file"] in gone:
+        return out  # a listed old path absent while open is done: its old text went with it
     return out + _tagged(key, _side(cwd, item["old"], state not in TERMINAL))
 
 
 def _path_problems(cwd: Path, spec: dict[str, Any], state: str) -> list[str]:
     out: list[str] = []
-    terminal = state in TERMINAL
-    for path in spec["old_paths"]:
-        if terminal and (cwd / path).exists():
-            out.append(f"{path} still exists (a {state} migration's old_paths are gone)")
-        if not terminal and not (cwd / path).is_file():
-            out.append(f"{path} is listed in old_paths but missing")
+    if state in TERMINAL:
+        out += [
+            f"{path} still exists (a {state} migration's old_paths are gone)"
+            for path in spec["old_paths"]
+            if (cwd / path).exists()
+        ]
     if state == "done":
         out += [f"{path} is listed in new_paths but missing" for path in spec["new_paths"] if not (cwd / path).exists()]
         if not spec["new_paths"]:
@@ -325,9 +331,10 @@ def _coverage(cwd: Path, spec: dict[str, Any]) -> list[str]:
 def _state_problems(cwd: Path, spec: dict[str, Any]) -> list[str]:
     state = spec["state"]
     terminal = state in TERMINAL
+    gone = {path for path in spec["old_paths"] if not (cwd / path).is_file()}
     out = _path_problems(cwd, spec, state) + _tagged("switch", _side(cwd, spec["switch"], not terminal))
     for item in spec["items"]:
-        out += _item_problems(cwd, item, state)
+        out += _item_problems(cwd, item, state, gone)
     if not terminal:
         out += _coverage(cwd, spec)
     keys = [i["key"] for i in spec["items"]]
@@ -391,16 +398,20 @@ def _freeze(cwd: Path, p: str, c: str, sha: str, body: str, protected: dict[str,
     return out
 
 
-def _audited(sha: str, rel: str, gone: list[str], body: str, refusal: str) -> list[str]:
-    """What a commit drops from a migration: refused, unless a Parity-drop trailer audits each drop."""
-    why = PARITY_DROP.findall(body)
+def _audited(
+    sha: str,
+    rel: str,
+    gone: list[str],
+    body: str,
+    refusal: str,
+    trailer: re.Pattern[str] = PARITY_DROP,
+    name: str = "Parity-drop",
+) -> list[str]:
+    """What a commit drops from a migration: refused, unless its trailer audits each drop."""
+    why = trailer.findall(body)
     if not why:
-        return [f"{rel}: {refusal} in {sha} without a Parity-drop trailer: {gone}"]
-    return [f"audit: {sha} Parity-drop {rel} {key}: {reason}" for key in gone for reason in why]
-
-
-def _exists_at(cwd: Path, rev: str, path: str) -> bool:
-    return subprocess.run(["git", "cat-file", "-e", f"{rev}:{path}"], cwd=cwd, capture_output=True).returncode == 0
+        return [f"{rel}: {refusal} in {sha} without its {name}: <why> trailer: {gone}"]
+    return [f"audit: {sha} {name} {rel} {key}: {reason}" for key in gone for reason in why]
 
 
 def _tree(cwd: Path, rev: str) -> set[str]:
@@ -415,48 +426,53 @@ def _text_at(cwd: Path, rev: str, side: dict[str, Any]) -> bool:
     return proc.returncode == 0 and side["text"] in proc.stdout
 
 
-def _grown_paths(cwd: Path, c: str, sha: str, rel: str, old: dict[str, Any], new: dict[str, Any]) -> list[str]:
-    """old_paths only shrinks, except for a tombstone: a path absent from the tree at this commit (a file a codemod deleted while the
-    migration was open, listed when it retires). A path that exists may not join the list, in any state."""
-    return [
-        f"{rel}: {path} joins old_paths in {sha} while its file exists: only an absent path (a tombstone) may join"
-        for path in sorted(set(_paths_of(new)) - set(_paths_of(old)))
-        if _exists_at(cwd, c, path)
-    ]
-
-
-def _open_drops(
-    cwd: Path, c: str, sha: str, rel: str, old: dict[str, Any], new: dict[str, Any], body: str
+def _joins(
+    cwd: Path,
+    c: str,
+    sha: str,
+    before: dict[str, dict[str, Any] | None],
+    after: dict[str, dict[str, Any] | None],
 ) -> list[str]:
-    """An open migration keeps its items, and drops an old path only once that path's file is gone."""
+    """A path may join old_paths at any time, if git has had it: one that never existed (git log finds no commit) is a typo."""
     out: list[str] = []
-    gone = sorted(_keys_of(old) - _keys_of(new))
-    if gone:
-        out += _audited(sha, rel, gone, body, "items removed")
-    for path in sorted(set(_paths_of(old)) - set(_paths_of(new))):
-        if _exists_at(cwd, c, path):
-            out.append(f"{rel}: {path} left old_paths in {sha} while its file still exists")
+    for rel, spec in after.items():
+        for path in sorted(set(_paths_of(spec)) - set(_paths_of(before.get(rel)))):
+            if not git(cwd, "log", "-1", "--format=%H", c, "--", path).strip():
+                out.append(
+                    f"{rel}: {path} joins old_paths in {sha}, which git has never had: a typo, or a path that never existed"
+                )
     return out
 
 
+def _path_drops(sha: str, rel: str, old: dict[str, Any], new: dict[str, Any], body: str) -> list[str]:
+    """An old path leaves old_paths only with an Old-path-drop trailer: the list is the record of what the migration replaced."""
+    gone = sorted(set(_paths_of(old)) - set(_paths_of(new)))
+    return _audited(sha, rel, gone, body, "old_paths removed", OLD_PATH_DROP, "Old-path-drop") if gone else []
+
+
+def _open_drops(sha: str, rel: str, old: dict[str, Any], new: dict[str, Any], body: str) -> list[str]:
+    """An open migration keeps its items: an item leaves only with a Parity-drop trailer."""
+    gone = sorted(_keys_of(old) - _keys_of(new))
+    out = _audited(sha, rel, gone, body, "items removed") if gone else []
+    return out + _path_drops(sha, rel, old, new, body)
+
+
 def _terminal_drops(sha: str, rel: str, old: dict[str, Any], new: dict[str, Any], body: str) -> list[str]:
-    """A terminal migration's guard is its items, its old_paths and its switch: a commit that drops any of them needs a Parity-drop trailer."""
+    """A terminal migration's guard is its items and its switch (each drop needs a Parity-drop trailer) and its old_paths (Old-path-drop)."""
     dropped = [f"item {k}" for k in sorted(_keys_of(old) - _keys_of(new))]
-    dropped += [f"old_paths {p}" for p in sorted(set(_paths_of(old)) - set(_paths_of(new)))]
     if old.get("switch") != new.get("switch"):
         dropped.append("switch")
-    return _audited(sha, rel, dropped, body, "guard removed") if dropped else []
+    out = _audited(sha, rel, dropped, body, "guard removed") if dropped else []
+    return out + _path_drops(sha, rel, old, new, body)
 
 
 def _edits(
-    cwd: Path,
-    c: str,
     sha: str,
     body: str,
     before: dict[str, dict[str, Any] | None],
     after: dict[str, dict[str, Any] | None],
 ) -> list[str]:
-    """What a commit does to a migration it keeps: removes items, old paths or the file (audited), and grows old_paths only by tombstones."""
+    """What a commit does to a migration it keeps: removes items, old paths, the switch or the file, each with its trailer."""
     out: list[str] = []
     for rel, old in before.items():
         if old is None or not (_is_open(old) or _terminal(old)):
@@ -471,9 +487,9 @@ def _edits(
         if new is None:
             out.append(f"{rel}: not a JSON object at {sha}")
         elif _terminal(old):
-            out += _grown_paths(cwd, c, sha, rel, old, new) + _terminal_drops(sha, rel, old, new, body)
+            out += _terminal_drops(sha, rel, old, new, body)
         else:
-            out += _grown_paths(cwd, c, sha, rel, old, new) + _open_drops(cwd, c, sha, rel, old, new, body)
+            out += _open_drops(sha, rel, old, new, body)
     return out
 
 
@@ -496,22 +512,53 @@ def _guards(
     ]
 
 
-def _reintroduced(cwd: Path, p: str, c: str, sha: str, guards: list[tuple[str, dict[str, Any]]]) -> list[str]:
-    """A terminal migration's old paths and switch text never come back: a commit that adds either fails, with no trailer to excuse it."""
-    if not guards:
+def _returned_paths(
+    cwd: Path,
+    p: str,
+    c: str,
+    sha: str,
+    before: dict[str, dict[str, Any] | None],
+    after: dict[str, dict[str, Any] | None],
+) -> list[str]:
+    """A listed old path the parent lacked never comes back, in an open or a terminal migration, and no trailer excuses it."""
+    listed = {
+        rel: sorted(set(_paths_of(before.get(rel))) | set(_paths_of(after.get(rel))))
+        for rel in set(before) | set(after)
+    }
+    if not any(listed.values()):
         return []
     before_tree, after_tree = _tree(cwd, p), _tree(cwd, c)
+    return [
+        f"{sha} re-adds {path}, an old path of {rel}: an absent old path does not come back"
+        for rel in sorted(listed)
+        for path in listed[rel]
+        if path not in before_tree and path in after_tree
+    ]
+
+
+def _switch_returns(cwd: Path, p: str, c: str, sha: str, guards: list[tuple[str, dict[str, Any]]]) -> list[str]:
+    """A terminal migration's switch text never comes back either."""
     out: list[str] = []
     for rel, spec in guards:
-        state = spec.get("state")
-        for path in _paths_of(spec):
-            if path not in before_tree and path in after_tree:
-                out.append(f"{sha} re-adds {path}, an old path of {rel} ({state}): the old side does not come back")
         switch = spec.get("switch")
         if switch is not None and _side_ok(switch) and _text_at(cwd, c, switch) and not _text_at(cwd, p, switch):
+            state = spec.get("state")
             out.append(
                 f"{sha} re-adds the switch text {switch['text']!r} to {switch['file']}, the switch of {rel} ({state})"
             )
+    return out
+
+
+def _reintroduced(
+    cwd: Path,
+    p: str,
+    c: str,
+    sha: str,
+    before: dict[str, dict[str, Any] | None],
+    after: dict[str, dict[str, Any] | None],
+) -> list[str]:
+    """Nothing a migration listed and the parent lacked comes back, and a terminal migration's switch text never does."""
+    out = _returned_paths(cwd, p, c, sha, before, after) + _switch_returns(cwd, p, c, sha, _guards(before, after))
     return list(dict.fromkeys(out))
 
 
@@ -522,7 +569,12 @@ def _commit_problems(cwd: Path, c: str) -> list[str]:
     body = git(cwd, "log", "-1", "--format=%B", c)
     protected = _protected(before, after)
     out = _freeze(cwd, p, c, sha, body, protected) if protected else []
-    return out + _reintroduced(cwd, p, c, sha, _guards(before, after)) + _edits(cwd, c, sha, body, before, after)
+    return (
+        out
+        + _joins(cwd, c, sha, before, after)
+        + _reintroduced(cwd, p, c, sha, before, after)
+        + _edits(sha, body, before, after)
+    )
 
 
 def history(cwd: Path, base: str, head: str) -> list[str]:
