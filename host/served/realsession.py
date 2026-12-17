@@ -273,7 +273,7 @@ class Session:
         """What this machine keeps across its hub's restarts: the whole-turn continuity's last pose, and the motor supply asked for."""
         if continuity:
             self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
-            self.runner.doubt = self.keeper.trip_driven
+            self.runner.doubt = self.keeper.trip_driven  # (both runners' trip seam, #1282)
         self.supply = SupplyWant(own_file("motor_supply", boot_truth))
 
     def _finish_open(self, real: bool, ready_timeout: float | None, unpowered_ok: bool, finish: tuple) -> None:

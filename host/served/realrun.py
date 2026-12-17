@@ -97,9 +97,9 @@ class RealRunner:
         self.rate = rate
         self.log = log
         self.sensor = sensor
-        self.doubt: Callable[[], None] = lambda: (
-            None
-        )  # raises GuardTrip when a leg's turn went unknown under drive (host/safety/lastpose.py)
+        self.doubt: Callable[[str | None], None] = (
+            lambda why: None
+        )  # the keeper's trip seam (host/safety/lastpose.py trip_driven): why=None raises GuardTrip when a leg's turn went unknown under drive
         self.sensor_fault: str | None = None  # the camera's first fault: kept; the host holds at once (_look)
         self.lock = threading.RLock()
         self.next = clock.now()  # link s of the next tick
@@ -285,7 +285,7 @@ class RealRunner:
         self._pace(self.resting(st))
         if (sensor := self.sensor) is not None:
             poll_sensor(self, sensor)
-        self.doubt()
+        self.doubt(None)
         q = self.host.tick(t, st)
         if self._halting(st):
             return

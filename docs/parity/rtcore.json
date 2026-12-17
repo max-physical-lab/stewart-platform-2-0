@@ -188,7 +188,7 @@
     {
       "key": "behaviour:doubt_hook",
       "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "self.doubt()"},
+      "old": {"file": "host/served/realrun.py", "text": "self.doubt(None)"},
       "new": null,
       "test": null,
       "status": "open"

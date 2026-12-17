@@ -179,10 +179,18 @@ class Keeper:
             why, self._untold = self._untold, None
         return why
 
-    def trip_driven(self) -> None:
-        """The runner's tick (host/served/realrun.py `doubt`): a relabel under drive is a guard's trip, so the drives are told stop."""
-        if why := self.driven_relabel():
-            raise GuardTrip(why)
+    def trip_driven(self, why: str | None = None) -> None:
+        """The runner's trip seam (`doubt`). why=None: the Python runner's tick: a relabel under drive is a guard's trip, so the drives are told
+        stop (raises GuardTrip). why set: the rtcore runner, once on a daemon trip's rising edge. The daemon stopped the drives wherever it found
+        the plate, so the pose the file holds is no zero source: every leg is doubted (held, marked in the file for the next pass) (#1282)."""
+        if why is None:
+            if why := self.driven_relabel():
+                raise GuardTrip(why)
+            return
+        legs = tuple(range(wire.N))
+        with self._lk:
+            self._mark = tuple(sorted({*self._mark, *legs}))
+        self._hold(f"turn_doubt: guard trip ({why}): confirm the landing, or calibrate from the board", legs)
 
     def _latch_driven(self) -> None:
         """A relabel under drive not seen yet: hold Enable, owe the file its mark and the runner the reason."""

@@ -78,7 +78,9 @@ class RtRunner:
         self.rate = float(rate)
         self.log = log
         self.sensor = sensor
-        self.doubt: Callable[[], None] = lambda: None
+        self.doubt: Callable[[str], None] = lambda why: (
+            None
+        )  # the rising edge of a daemon guard trip (#1282): the keeper doubts the pose
         self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), _RtLoopStats(self.rate)
         self.stalls, self.late, self.idle = self.period, np.zeros(KEEP), False
         self.ticks = self.overruns = self.skipped = self.trips = self.trips_held = 0
@@ -129,6 +131,7 @@ class RtRunner:
             self.machine.power("stop")
 
     def on_telemetry(self, snap: Telemetry) -> None:
+        rising = snap.tripped and self.tripped is None
         self.ticks = snap.ticks
         self.overruns = snap.overruns
         self.trips = snap.trips
@@ -141,6 +144,10 @@ class RtRunner:
             if snap.tripped
             else (None if snap.state == "on" else self.tripped)
         )
+        if rising:
+            self.doubt(
+                self.tripped or "sp2-daemon guard trip"
+            )  # (once per trip: the trip stays latched in the telemetry)
 
     def on_tape(self, samples: list[TapeSample]) -> None:
         off = self.machine.t_off
