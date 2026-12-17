@@ -43,7 +43,7 @@
 
 同一資料夾可能有多個 session 同時在改；共用 checkout 的未提交變更屬於別人。
 
-- **自己開 worktree**（從 origin/main 切）：在共用 checkout 執行 `git fetch origin && git worktree add <資料夾>/.wt-<名稱> -b <名稱> origin/main`，然後 `cd` 進去，`uv sync --frozen && npm ci`。之後所有 git 與 jobdesk 指令都在自己的 worktree 跑。
+- **自己開 worktree**（從 origin/main 切）：在共用 checkout 執行 `git fetch origin && git worktree add <資料夾>/.wt-<名稱> -b <名稱> origin/main`，然後 `cd` 進去，跑 `npm run bootstrap`（uv sync、npm ci、生成物拉取；拿不到就停下並印出原因，rc=1）。**不要複製另一個 checkout 的 `web/assets`**（可能落後一個條款，#451）。之後所有 git 與 jobdesk 指令都在自己的 worktree 跑。
 - **共用 checkout 上禁止**：`reset`、`checkout`、`clean`、`stash`（裸 `git stash` 會動到別人的 stash）、`commit`。
 - **結束**（land 退出碼 0 之後）：`git worktree remove <路徑>`；`git branch -d <名稱>`；遠端分支 `git push origin --delete <名稱>`。不 `push` 到 main。
 
@@ -103,3 +103,18 @@
 ## 8. 坑
 
 每條坑的原因、數字與守門測試只寫在 [`docs/pitfalls.md`](docs/pitfalls.md)。本檔不列坑；新坑寫進那裡。
+
+## 9. 收斂模式（convergence）
+
+目標：降低之後改這個系統的成本。刪了多少行、關了多少 issue 都不是指標。每個改動先答四題：① 這東西還需要存在嗎？② 這個職責已由別處擁有嗎（一個動詞一個擁有者）？③ 下一個 agent 更容易理解、改、驗證嗎？④ 下一個 agent 不讀原始碼、不繞過工具，就能用它嗎？
+
+- **觸發**（每日報告第 9 項量，Agent0 維護，不在本 repo）：滾動 24 小時 closed < opened，或未關 issue 比昨天多，或有 `severity:high` 超過 72 小時。觸發時：每個 session 先做最舊的 open high；不開新功能範圍；發現的問題仍要開 issue（不得壓下），但同根因改附加到既有 issue，不另開。閘：process。
+- **動工前**：先做唯讀影響地圖（誰呼叫、誰寫），再出最小 diff 計畫；不順手改無關檔。閘：process。
+- **Chesterton 柵欄**：刪奇怪或舊的程式前，讀 `git log`／`blame` 與所有呼叫者；意圖不明就標「unknown」並問 Agent0，不猜。閘：process。
+- **重構與行為變更分 commit**：重構 commit 不改任何測試斷言；重構中發現的 bug 另開 issue 與 commit。閘：process。
+- **爆炸半徑**：本地死碼、單模組去重、新測試、過期文件修正可直接做；公開 API／CLI／動詞契約、資料或設定 schema、增刪依賴、跨模組重組，先給 Agent0 一段計畫再 land。REAL 安全與不可逆步驟仍依 §5。閘：process。
+- **測試不得為綠而改**：不刪、不弱化斷言；要刪測試，寫明哪個功能被移除或哪個測試完全涵蓋它。閘：process（審查）。
+- **預設關閉的選項旗標是債**：實驗結束時只留一個實作（預設開並移除旗標，或刪程式）。閘：process。
+- **工具輸出**：成功時安靜；失敗時明確並附修復指令。閘：process（輸出格式沒有測試檢查）。
+- **回報格式**：結尾附前後驗證指令與其輸出、改動摘要、殘餘風險。閘：process。
+- **not planned／duplicate 關閉**：需附可檢查的理由（日報分列，Agent0 稽核）。閘：process。
