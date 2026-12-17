@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import pytest
 
-from host.link.linkio import Clock
+from host.base.clock import Clock
 from host.served import realrun
 from host.served.realrun import RealRunner
 from tests.machinestub import MachineStub

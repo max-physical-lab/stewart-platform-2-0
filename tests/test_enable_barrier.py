@@ -23,7 +23,7 @@ from host.session import powerverb
 from host.cal import zerogate
 from tests.livestub import live_stub, real_live, session_stub, stops_for
 from tests.livestub import LeaseStub
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from tests.machinestub import MachineStub
 
 STOP = {"type": "power", "action": "stop"}

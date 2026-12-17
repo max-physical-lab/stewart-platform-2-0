@@ -5,7 +5,7 @@ from __future__ import annotations
 import struct
 
 from .wireframe import WireError, frame
-from .wiremsg import LIGHT_LEVEL_MAX, LIGHT_QUERY, T_LIGHT, T_LIGHTST, LightCmd, LightState
+from host.base.linkvocab import LIGHT_LEVEL_MAX, LIGHT_QUERY, T_LIGHT, T_LIGHTST, LightCmd, LightState
 
 _F = struct.Struct("<HH")  # seq, level
 

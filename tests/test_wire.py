@@ -8,9 +8,11 @@ import struct
 import numpy as np
 import pytest
 
-from host.link import fwcfg, wire
+from host.base import fwcfg
+
+from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 
 
 def _status(**kw):
@@ -251,7 +253,7 @@ def test_pure_noise_without_a_delimiter_is_dropped_not_buffered_forever():
 
 
 def test_the_codecs_names_are_the_firmwares():
-    """The states, actions, resets and types are read from the headers (host/link/fwcfg.py enum); the drives' names are written in the
+    """The states, actions, resets and types are read from the headers (host/base/fwcfg.py enum); the drives' names are written in the
     wire's own order, so their set is pinned to fw_dv's."""
     assert wire.STATES[:2] == ("booting", "off") and set(wire.ACTIONS) == {
         "enable",

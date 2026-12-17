@@ -1,7 +1,7 @@
 """The PC <-> G474 USB wire (docs/hardware/controller-g474.md §5): the one codec both ends use.
 
 host/link/usb.py's simulated link carries Python objects (a crank-angle row and its host tag down, a
-host/link/wiremsg.py Status up) with its latency, losses and jitter; this module is those same two payloads
+host/base/linkvocab.py Status up) with its latency, losses and jitter; this module is those same two payloads
 as bytes, for a real byte stream (a CDC serial port, or the pty of host/emu/emulator.py). The host side
 (host/machine/realmachine.py), the emulated G474 (host/emu/emulator.py, which runs the C firmware) and the C firmware (`firmware/g474/`, on main since
 e709d925) are the users; the format is only here. tests/fixtures/wire_frames.json
@@ -56,7 +56,7 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
   0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable; bit 1 the G474 runs the drive
                heartbeat, and then bit 2 + i = leg i's drive is back; see below),
                fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
-               (host/link/wiremsg.py Status.now, .off: the G474's clock and its least offset of the host's tags),
+               (host/base/linkvocab.py Status.now, .off: the G474's clock and its least offset of the host's tags),
                t 6 x i64 µs (each drive's last read, G474 time), q 6 x f32 (crank rad), drives 6 x u8
                (DRIVES), tgt u16, ack u16, qok u8, fault: u8 length + UTF-8 (≤ 200 bytes)
                qok: bit i set = leg i's `q` (and `t`) is a valid crank angle. After an unsafe reset (watchdog, lockup) the
@@ -97,21 +97,23 @@ import numpy as np
 
 from . import wirefan, wirehealth, wirelight, wirempwr
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
-from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
+
+from host.base.currents import (  # noqa: F401 — kept so wire.CURRENT_* still resolve (host/base/currents.py owns them)
+    CURRENT_DEFAULT,
+    CURRENT_MAX,
+    CURRENT_MIN,
+)
+from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still resolves for the vocabulary (host/base/linkvocab.py owns it)
     ACTIONS,
     AUX_NEVER,
     AUX_TEXT,
     Answer,
-    CURRENT_DEFAULT,
-    CURRENT_MAX,
-    CURRENT_MIN,
     DRIVES,
     LEG_ACTIONS,
     MAX_TEXT,
     N,
     NO_TURN,
     NONE_US,
-    QOK_ALL,
     QREF_MAX,
     RESETS,
     ST_BACK_SHIFT,
@@ -158,6 +160,9 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     Status,
     aux_body_ok,
     config_crc,
+)
+from host.base.fwcfg import (  # noqa: F401 — kept so wire.QOK_ALL still resolves (host/base/fwcfg.py owns it)
+    QOK_ALL,
 )
 
 # One Struct per layout: encode and decode take every size and offset from these, so no byte count is written twice.

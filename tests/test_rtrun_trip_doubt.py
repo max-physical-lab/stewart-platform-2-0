@@ -7,7 +7,7 @@ from typing import Any, cast
 import numpy as np
 
 from host.link.calmodel import Calib
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.rtclient.protocol import FLAG_LINK_UP, FLAG_TRIPPED, Telemetry
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper

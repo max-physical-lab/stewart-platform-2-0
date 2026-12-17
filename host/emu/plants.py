@@ -16,7 +16,7 @@ import numpy as np
 from hw.ball import BENCH
 from hw.drive import Drive
 from hw.servo import MACHINE_VDC, load, with_vdc
-from host.link.wiremsg import N, RATIO
+from host.base.linkvocab import N, RATIO
 
 from .drivelink import DriveLink
 from .record import Record

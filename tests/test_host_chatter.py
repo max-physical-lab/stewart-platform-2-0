@@ -12,7 +12,7 @@ import pytest
 from hw.drive import DRIVE_TICK
 from host.session.delivery import OUT, PHASES, RATE_INT, SEEDS, run_one
 from host.rules.dynamics import Dynamics
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.rules.plan import budget
 
 

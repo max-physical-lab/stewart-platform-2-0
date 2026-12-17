@@ -1,5 +1,5 @@
 """The power-state vocabulary, pinned three ways: the firmware's enum (firmware/g474/core/fw_core.h), the host's one tuple
-(host/link/wiremsg.py POWER_STATES, which the emulator reports from), and the page's copy: tests/power_states.json, read by
+(host/base/linkvocab.py POWER_STATES, which the emulator reports from), and the page's copy: tests/power_states.json, read by
 web/control/gate/powerstate.js (tests/control_powerstate.test.mjs). Regenerate: sh tools/regen.sh."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-from host.link.wiremsg import POWER_STATES
+from host.base.linkvocab import POWER_STATES
 from host.safety.powerrules import STATES
 
 ROOT = Path(__file__).resolve().parents[1]

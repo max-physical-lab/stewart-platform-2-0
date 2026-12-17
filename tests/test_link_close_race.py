@@ -16,7 +16,9 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog, LinkClosed, SerialTransport
+from host.link.linkio import LinkClosed, SerialTransport
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.machine.realmachine import RealMachine
 
 
@@ -141,7 +143,7 @@ def test_a_frame_that_waited_while_the_pipe_was_replaced_is_not_sent_and_is_no_l
     """The pipe was let go and a NEW one connected while this frame waited for the write lock: the frame was prepared for the old pipe, so it
     is not sent (LinkBusy: the next tick sends the next frame), and it is not a loss — LinkClosed there would make the caller drop the
     healthy new connection."""
-    from host.link.linkio import LinkBusy
+    from host.base.linkvocab import LinkBusy
 
     old, new = GatedPipe(), GatedPipe()
     new.release.set()

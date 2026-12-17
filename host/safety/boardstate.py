@@ -35,7 +35,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from host.link.wire import QOK_ALL
+from host.base.fwcfg import QOK_ALL
 from host.safety.powerrules import held_code  # (the hold's code: its prefix, one rule)
 
 # state -> {layer, title, tone, means, next}: tone is the page's color (alarm, warn, down, cool, hot, fine, live)

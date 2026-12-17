@@ -11,7 +11,10 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
-from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
+from host.link.linkio import SerialTransport
+from host.base.clock import Clock
+from host.base.linkvocab import LinkError
+from host.link.linklog import EventLog
 from host.machine.realmachine import RealMachine
 from host.rules import zeros
 from tests.waiting import holds_within
@@ -149,7 +152,7 @@ def test_a_quiet_stream_of_garbage_is_not_a_machine(fake):
     fake.close()
     import os
 
-    from host.link.linkio import FdTransport
+    from host.emu.ptyio import FdTransport
 
     master, slave = os.openpty()
     import tty

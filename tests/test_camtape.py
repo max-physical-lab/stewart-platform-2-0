@@ -23,7 +23,7 @@ from host.sense import marker as MR
 from host.served import realrecord, simcam
 from host.tapes import lineio, tape
 from host.tapes.runlog import Health, RunLog
-from host.link.wiremsg import Status, StatusMsg
+from host.base.linkvocab import Status, StatusMsg
 from tests.livestub import runner_stub
 from host.tapes.tapeout import write_run
 from hw.camera import Frame

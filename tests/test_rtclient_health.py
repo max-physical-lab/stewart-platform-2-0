@@ -4,7 +4,7 @@ them (host/link/linkwatch.py: a line on change at most once a second, a baseline
 from pathlib import Path
 
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock
+from host.base.clock import Clock
 from host.link.linklog import EventLog
 from host.rtclient.machine import RtMachine
 

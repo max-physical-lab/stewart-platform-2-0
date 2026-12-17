@@ -6,7 +6,7 @@ and let STATUS queue: on a hub at scale 1 a third of the power commands "got no 
 from host.link import wire
 from host.emu.applib import AppC
 from host.emu.emulator import whole_frames
-from host.link.wiremsg import PowerCmd
+from host.base.linkvocab import PowerCmd
 
 UP_LOST = 8  # sim_app.c sa_get: the non-droppable writes refused
 

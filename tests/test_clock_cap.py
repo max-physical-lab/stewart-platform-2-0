@@ -1,4 +1,4 @@
-"""The link clock's cap on the emulator's world (host/link/linkio.py Clock): unit tests on an injected monotonic time, so nothing here
+"""The link clock's cap on the emulator's world (host/base/clock.py Clock): unit tests on an injected monotonic time, so nothing here
 depends on the wall clock."""
 
 import fcntl
@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from host.link.fwcfg import const
-from host.link.linkio import AHEAD, EMU_HANG, HELD_POLL, HOLD_MAX, PAUSED_POLL, Clock
+from host.base.fwcfg import const
+from host.base.clock import AHEAD, EMU_HANG, HELD_POLL, HOLD_MAX, PAUSED_POLL, Clock
 from host.link.linksup import Supervisor
 
 

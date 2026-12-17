@@ -6,7 +6,7 @@ from __future__ import annotations
 import struct
 
 from .wireframe import WireError, frame
-from .wiremsg import MPWR_OFF, MPWR_ON, MPWR_QUERY, T_MPWR, T_MPWRST, MpwrCmd, MpwrState
+from host.base.linkvocab import MPWR_OFF, MPWR_ON, MPWR_QUERY, T_MPWR, T_MPWRST, MpwrCmd, MpwrState
 
 _CMD = struct.Struct("<HB")  # MPWR: seq, level
 _SEQ = struct.Struct("<H")

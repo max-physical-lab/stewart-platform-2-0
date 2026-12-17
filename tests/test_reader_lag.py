@@ -17,7 +17,8 @@ from pathlib import Path
 from host.link import wire
 from host.link.calmodel import IDENTITY, TURN
 from host.link.linkcore import LinkCore
-from host.link.linkio import Clock, EventLog
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.link.linklog import DOWN, read_raw
 from tests.linkkit import StubPipe
 

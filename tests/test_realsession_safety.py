@@ -5,8 +5,9 @@ import numpy as np
 import pytest
 
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog
-from host.link.wiremsg import Status
+from host.base.clock import Clock
+from host.link.linklog import EventLog
+from host.base.linkvocab import Status
 from host.served.realsession import Session
 from tests.machinestub import MachineStub
 

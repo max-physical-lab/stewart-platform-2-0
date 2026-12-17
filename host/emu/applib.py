@@ -11,7 +11,7 @@ import numpy as np
 
 from hw import can
 from host.link import wire
-from host.link.wiremsg import N, RATIO
+from host.base.linkvocab import N, RATIO
 from host.base.rate import FIRMWARE_HZ
 
 from . import lib
@@ -184,7 +184,7 @@ def bittime(clk: int, rate: int | None = None, sample: float = 0.8) -> BitTime |
 def status_bytes(
     seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0, qok: int = 0x3F, drives_c=None, state_c=None
 ) -> bytes:
-    """What the C encoder makes of host/link/wiremsg.py Status `st` (its drives and state in the firmware's own enums; `st.back` is the heartbeat's)."""
+    """What the C encoder makes of host/base/linkvocab.py Status `st` (its drives and state in the firmware's own enums; `st.back` is the heartbeat's)."""
     dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * N
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)
@@ -213,7 +213,7 @@ def status_bytes(
 
 
 def health_bytes(m) -> bytes:
-    """What the C encoder (fw_wire_health) makes of host/link/wiremsg.py HealthMsg `m`, a layout with its tail."""
+    """What the C encoder (fw_wire_health) makes of host/base/linkvocab.py HealthMsg `m`, a layout with its tail."""
     counts = [
         m.f5_deferred,
         m.f5_clipped,
@@ -264,21 +264,21 @@ def _mpwr_fields(s) -> tuple:
 
 
 def fanst_bytes(f) -> bytes:
-    """FANST's frame as the firmware encodes it (fw_wire_fanst) from host/link/wiremsg.py FanState `f` (its `seq` the FAN it answers)."""
+    """FANST's frame as the firmware encodes it (fw_wire_fanst) from host/base/linkvocab.py FanState `f` (its `seq` the FAN it answers)."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_fanst(out, f.seq, (C.c_uint32 * 4)(*_fan_fields(f)))
     return out.raw[:n]
 
 
 def lightst_bytes(s) -> bytes:
-    """LIGHTST's frame as the firmware encodes it (fw_wire_lightst) from host/link/wiremsg.py LightState `s`."""
+    """LIGHTST's frame as the firmware encodes it (fw_wire_lightst) from host/base/linkvocab.py LightState `s`."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_lightst(out, s.seq, s.level)
     return out.raw[:n]
 
 
 def mpwrst_bytes(s) -> bytes:
-    """MPWRST's frame as the firmware encodes it (fw_wire_mpwrst) from host/link/wiremsg.py MpwrState `s` (its `seq` the MPWR it answers)."""
+    """MPWRST's frame as the firmware encodes it (fw_wire_mpwrst) from host/base/linkvocab.py MpwrState `s` (its `seq` the MPWR it answers)."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_mpwrst(out, s.seq, (C.c_uint32 * 3)(*_mpwr_fields(s)))
     return out.raw[:n]

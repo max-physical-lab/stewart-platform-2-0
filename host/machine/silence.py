@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 
 QUIET_S = const("USB_QUIET")  # s of host silence the G474 reports host_quiet at
 

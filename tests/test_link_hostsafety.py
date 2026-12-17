@@ -11,8 +11,10 @@ import pytest
 
 from host.link import linkcore, wire
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog, LinkError, RawLog
-from host.link.wiremsg import Status
+from host.base.clock import Clock
+from host.base.linkvocab import LinkError
+from host.link.linklog import EventLog, RawLog
+from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, StubPipe, machine

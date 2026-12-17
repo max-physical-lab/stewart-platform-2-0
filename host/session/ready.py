@@ -11,8 +11,8 @@ import math
 import numpy as np
 
 from host.link import wire
-from host.link.linkio import LinkError
-from host.link.wiremsg import Status
+from host.base.linkvocab import LinkError
+from host.base.linkvocab import Status
 from host.safety.powerrules import REST  # rad/s of crank: at rest (the firmware's, fw_cfg.h); its one definition
 
 

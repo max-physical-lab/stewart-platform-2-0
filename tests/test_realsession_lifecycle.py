@@ -9,8 +9,9 @@ import numpy as np
 import pytest
 
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog
-from host.link.wiremsg import Status
+from host.base.clock import Clock
+from host.link.linklog import EventLog
+from host.base.linkvocab import Status
 from host.served import realsession, realtwin
 from host.served.realsession import Session
 from host.session import machsel
@@ -141,7 +142,7 @@ def test_the_pipe_check_distinguishes_a_reused_descriptor(tmp_path):
 
 
 def test_a_machine_that_fails_to_open_leaves_no_part_behind(monkeypatch, built):
-    from host.link.linkio import LinkError
+    from host.base.linkvocab import LinkError
 
     def port_held(*a, **k):
         raise LinkError("already open in another process")

@@ -10,8 +10,8 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host.link.linkio import LinkError, Unanswered
-from host.link.wiremsg import Status
+from host.base.linkvocab import LinkError, Unanswered
+from host.base.linkvocab import Status
 from host.served.realsession import Session
 from host.served.realturn import Turns
 from host.served.relink import cause_of

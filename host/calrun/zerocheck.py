@@ -28,7 +28,7 @@ from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.link.calmodel import TURN_DEG
 from host.link.readhist import running_zero
-from host.link.wire import N
+from host.base.linkvocab import N
 from host.machine.machine import zeros_refusal
 from host.rules import zeros
 from space.scene import home_pose

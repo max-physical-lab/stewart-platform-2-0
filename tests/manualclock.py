@@ -1,8 +1,8 @@
-"""`ManualClock`: the link's clock (host/link/linkio.py `Clock`) on a monotonic time the test moves by hand, so `now()` is `t`."""
+"""`ManualClock`: the link's clock (host/base/clock.py `Clock`) on a monotonic time the test moves by hand, so `now()` is `t`."""
 
 from __future__ import annotations
 
-from host.link.linkio import Clock
+from host.base.clock import Clock
 
 
 class ManualClock(Clock):

@@ -9,7 +9,7 @@ import re
 import numpy as np
 import pytest
 
-from host.link import fwcfg
+from host.base import fwcfg
 from host.link import reads
 from host.tapes.runlog import Health, RunLog
 
@@ -136,7 +136,7 @@ def test_follow_stalls_spares_a_lagged_drive_that_follows_a_swing():
 
 
 def test_thresholds_are_the_firmwares():
-    """The header's numbers, read independently of host/link/fwcfg.py (its own parse of each #define line), match host.link.reads."""
+    """The header's numbers, read independently of host/base/fwcfg.py (its own parse of each #define line), match host.link.reads."""
     text = fwcfg.CFG.read_text()
     for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)

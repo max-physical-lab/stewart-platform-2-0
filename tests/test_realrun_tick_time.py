@@ -11,7 +11,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.served import realrun
 from host.served.realrun import RealRunner
 from tests.machinestub import MachineStub

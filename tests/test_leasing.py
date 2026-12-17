@@ -9,7 +9,7 @@ from hwc.serve.lease import LEASE, Lease
 
 from host.session import leasing
 from host.served import realcmd
-from host.link.linkio import Clock as LinkClock
+from host.base.clock import Clock as LinkClock
 from host.contract.verbs import policy_for
 from tests.manualclock import ManualClock
 from tests.livestub import live_stub, snapshot_of

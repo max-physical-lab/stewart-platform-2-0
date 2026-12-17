@@ -34,15 +34,13 @@ import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, Iterator
+from typing import IO, Iterator
 
 from core import durable, storage
+from host.base.clock import Clock
 
 from .. import jsonlog
 from . import wire
-
-if TYPE_CHECKING:
-    from .linkio import Clock
 
 HEAD = struct.Struct("<dBI")
 DOWN, UP = 0, 1
@@ -338,10 +336,6 @@ class EventLog:
         raw_segment: int = SEGMENT,
     ):
         if clock is None:
-            from .linkio import (
-                Clock,
-            )  # linkio re-exports this module's classes: it cannot be imported at the top  # lazy: breaks import cycle
-
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file: IO[str] | None = None  # the event file (its one writer is `_write_loop`); None: none, or it failed

@@ -31,7 +31,7 @@ import numpy as np
 
 from host import jsonlog
 from host.link.calmodel import TURN
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from host.safety import continuity as c
 from host.safety import turnres
 from host.safety.turnres import Pick

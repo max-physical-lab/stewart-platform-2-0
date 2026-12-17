@@ -12,7 +12,8 @@ import pytest
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
-from host.link.linkio import Clock, EventLog
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.link.linkrx import crc_witness
 from host.link.rtt import RES_S, AckRtt, Rtt
 from tests.linkkit import StubPipe

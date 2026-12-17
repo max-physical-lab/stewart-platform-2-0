@@ -16,7 +16,7 @@ from host.cal import zerogate
 from tests.livestub import real_live, session_stub
 from tests.waiting import wait_until
 from tests.livestub import LeaseStub
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from tests.machinestub import MachineStub
 
 

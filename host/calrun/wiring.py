@@ -18,10 +18,10 @@ import math
 import numpy as np
 
 from host.calrun.canpoll import STILL_DEG
-from host.link.fwcfg import const, drive_can_buses
+from host.base.fwcfg import const, drive_can_buses
 from host.link.calmodel import TURN
 from host.safety.continuity import LastPose, classify, read_last_pose
-from host.link.wiremsg import AUX_NEVER, N
+from host.base.linkvocab import AUX_NEVER, N
 
 WINDOW_S = (
     1.0  # s the check reads over (the no-motion test: a machine at rest shows no encoder change beyond STILL_DEG)

@@ -3,7 +3,7 @@ host/link/wire.py's encoder into the firmware's own USB codec, which drives the 
 `--plant crude`: a unit inertia on each shaft, so these link tests are cheap; tests/test_real_emu.py has the MuJoCo plant). What is checked is the link's contract (docs/hardware/controller-g474.md §5-6): CONFIG gates the boot, a
 refusal is the simulator's ValueError, a stalled PC is a hold and a long silence a release (#945), a lost uplink is
 the host's stop (never release), a reset firmware is sent its CONFIG again and comes up in fault. Link time runs at SCALE of
-wall time on both sides (host/link/linkio.py Clock)."""
+wall time on both sides (host/base/clock.py Clock)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ import numpy as np
 import pytest
 
 from host.emu.process import launch
-from host.link.linkio import EventLog, SerialTransport
+from host.link.linkio import SerialTransport
+from host.link.linklog import EventLog
 from host.machine.realmachine import RealMachine
 from tests.emufix import powered
 

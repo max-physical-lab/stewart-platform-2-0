@@ -20,7 +20,7 @@ from host.calrun import calcurrent, calhandlers, calwrites, caltrim
 from host.cal import calib as calmod
 from host.cranklevel import rigengine
 from host.contract import verbs
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.served import realcmd, realsession
 from tests.machinestub import MachineStub
 

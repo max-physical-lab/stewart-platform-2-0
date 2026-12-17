@@ -11,8 +11,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import host.rtclient.machine as machine_mod
+from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog
+from host.link.linklog import EventLog
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import Telemetry

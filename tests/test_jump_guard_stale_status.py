@@ -12,8 +12,8 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.link.linkio import Clock
-from host.link.wiremsg import Status
+from host.base.clock import Clock
+from host.base.linkvocab import Status
 from host.served.realrun import RealRunner
 from tests.machinestub import MachineStub
 

@@ -18,7 +18,7 @@ from __future__ import annotations
 import math
 from typing import Protocol, runtime_checkable
 
-from .fwcfg import const
+from host.base.fwcfg import const
 
 RISE = const("RISE")  # s per s a least latency may rise (the crystals drift either way; host/clock/model.py, fw_cfg.h)
 

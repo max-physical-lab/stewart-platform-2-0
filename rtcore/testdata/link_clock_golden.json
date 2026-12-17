@@ -1,5 +1,5 @@
 {
-  "about": "Link clock golden vectors (#1278). Each case is the 12 float64s of the host's clock file and the monotonic readings with the link time host/link/linkio.py Clock.now returns for them, in order (its monotone guard carries across steps). The Python test (tests/test_link_clock_golden.py) and the Rust test (rtcore/crates/sp2-daemon/tests/link_clock_golden.rs) must both reproduce every value.",
+  "about": "Link clock golden vectors (#1278). Each case is the 12 float64s of the host's clock file and the monotonic readings with the link time host/base/clock.py Clock.now returns for them, in order (its monotone guard carries across steps). The Python test (tests/test_link_clock_golden.py) and the Rust test (rtcore/crates/sp2-daemon/tests/link_clock_golden.rs) must both reproduce every value.",
   "constants": {
     "AHEAD": 0.002,
     "EMU_HANG": 8.0,

@@ -1,5 +1,5 @@
 """A stopped emulator (SIGSTOP on its process, the real machine's link unchanged): a short stop is latency, not a loss; a stop past EMU_HANG
-loses the link, and the hub reconnects once the emulator runs again. Meanwhile the link clock holds the hub's time (host/link/linkio.py Clock)
+loses the link, and the hub reconnects once the emulator runs again. Meanwhile the link clock holds the hub's time (host/base/clock.py Clock)
 so the host's budgets are not spent by the emulator's pace. Link seconds on the hub and the emulator's wall seconds are both the test's."""
 
 import os
@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-from host.link.linkio import EMU_HANG
+from host.base.clock import EMU_HANG
 from tests.emufix import booted_session
 from tests.realws import enable_at_rest
 

@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host.base.rate import HOST_HZ
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.rules.level import RAMP_ACC
 from host.served.realrun import RealRunner
 from host.session.host import Host

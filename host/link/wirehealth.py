@@ -9,7 +9,7 @@ import struct
 
 from . import wirefan, wireamb, wirempwr
 from .wireframe import WireError
-from .wiremsg import RESETS, HealthMsg
+from host.base.linkvocab import RESETS, HealthMsg
 
 _HEALTH = struct.Struct(
     "<H5I30I4B"

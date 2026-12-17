@@ -19,7 +19,8 @@ import math
 import threading
 
 from host.link import wire
-from host.link.linkio import LinkBusy, LinkClosed, LinkError
+from host.link.linkio import LinkClosed
+from host.base.linkvocab import LinkBusy, LinkError
 from host.sense.imumount import Range, parse_cfg
 
 if TYPE_CHECKING:

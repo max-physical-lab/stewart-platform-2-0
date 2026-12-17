@@ -44,7 +44,7 @@ const IDLE: Duration = Duration::from_millis(5);
 /// gzip level of sealed segments (`linklog.py` seal default).
 const GZIP_LEVEL: u32 = 1;
 
-/// Link time as `host/link/linkio.py`'s `Clock` gives it on the real machine: `link0 + (monotonic − wall0) · scale`,
+/// Link time as `host/base/clock.py`'s `Clock` gives it on the real machine: `link0 + (monotonic − wall0) · scale`,
 /// where `wall0` is the monotonic reading when the hub made its clock.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LinkClock {

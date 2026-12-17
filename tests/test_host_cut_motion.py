@@ -8,7 +8,7 @@ import json
 import numpy as np
 
 from core import paths
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.session.host import Follow, Hold, Host
 from kin.crank import ZERO
 

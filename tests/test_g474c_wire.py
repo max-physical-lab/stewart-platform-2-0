@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.emu import applib as A
 from tests.test_wire_golden_frames import GOLD, _msg
 

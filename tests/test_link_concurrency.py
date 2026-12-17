@@ -8,10 +8,13 @@ from pathlib import Path
 
 import numpy as np
 
-from host.link import calmodel, linkcore, linklog, linkwatch, wire
-from host.link.linkio import Clock, EventLog, LinkClosed, Transport
+from host.link import linklog
+from host.link import calmodel, linkcore, linkwatch, wire
+from host.link.linkio import LinkClosed, Transport
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.link.linkwatch import LinkWatch
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 
 # A writer waits out another thread's write this long (RealMachine.lock_wait): the 80 ms budget is test_link_write_budget.py's claim. These tests

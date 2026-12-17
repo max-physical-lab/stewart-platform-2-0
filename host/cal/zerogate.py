@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import time
 
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.machine.machine import zeros_refusal
 from host.machine.realmachine import RealMachine
 from host.safety.powerrules import HELD_HINTS, held_code

@@ -14,7 +14,7 @@ import numpy as np
 from host.cal import imucal
 from host.calrun.calreads import store
 from host.camera import camproxy
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.machine import realesp
 from host.sense import imumount as IM
 from host.served import realball

@@ -10,7 +10,7 @@ import pytest
 from host.contract import verbs
 from host.link import wire
 from host.link.linkcore import LinkCore
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from host.machine import fan
 from tests.emufix import cold_fixture
 

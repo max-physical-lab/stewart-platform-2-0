@@ -28,7 +28,9 @@ from host.cal import calib as calibration
 from host.link import calmodel
 from host.link import calgeom
 from host.link.calmodel import Calib, CalibrationError
-from host.link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
+from host.link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, SerialTransport
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.rules.opening import Opening
 from host.machine.realmachine import RealMachine
 from host.rtclient import env as rtenv

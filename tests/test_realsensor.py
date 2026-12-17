@@ -9,10 +9,10 @@ import numpy as np
 import pytest
 
 from host.session.host import Hold
-from host.link.linkio import Clock as LinkClock
+from host.base.clock import Clock as LinkClock
 from host.served.realrun import RealRunner
 from host.served.realsensor import STALE_S, RealSensor, open_sensor
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from tests.manualclock import ManualClock
 from tests.machinestub import MachineStub
 

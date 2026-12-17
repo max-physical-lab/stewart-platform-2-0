@@ -7,7 +7,7 @@
 The process speaks the G474's USB protocol (host/link/wire.py) on a pty and runs, behind it, the C firmware itself (core + USB codec,
 hardened: host/emu/board.py) over six SERVO42D models on the CAN buses and the MuJoCo plant (host/emu/plants.py; `--plant crude`: a
 unit inertia on each shaft, for the link's own tests): host <-> pty <-> firmware <-> drives <-> plant. It runs on the wall clock
-(x `timescale`: host/link/linkio.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
+(x `timescale`: host/base/clock.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
 firmware's bytes go out as it writes them. Cold by default as the live session builds one (lying on its stops, booting to `off`
 when the host's CONFIG comes); `--booted`: on at pose 0.
 
@@ -50,7 +50,9 @@ from host.emu.record import KEEP
 from host.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
 from host.link import wire
-from host.link.linkio import HOLD_MAX, Clock, FdTransport, LinkClosed
+from host.link.linkio import LinkClosed
+from host.base.clock import HOLD_MAX, Clock
+from host.emu.ptyio import FdTransport
 from core.rig import rig_of
 from host.emu.camwire import CamWire
 from host.emu.camwire import parse_ball
@@ -58,7 +60,7 @@ from hw.ball import BENCH
 
 CHUNK = (
     1 / HOST_HZ
-)  # plant s the world advances between two looks at the pty: one host tick. The hub's link time follows the world while the world lags (host/link/linkio.py
+)  # plant s the world advances between two looks at the pty: one host tick. The hub's link time follows the world while the world lags (host/base/clock.py
 # AHEAD), so a coarser step moved it several host periods at once, and the tick loop restarts its schedule from now at a whole period late
 # (host/served/realrun.py loop: the ticks in between are not run). Measured 12-07, one oscar under 6 busy loops, 20 s of an enabled machine at scale 1:
 # 4 ms: 453 and 460 host ticks per link s of 800 (overruns 3432, 2910); one period: 710 and 726 (1080, 897); the world's pace within 5 %.
@@ -187,7 +189,7 @@ class Emulator:
         self.clock.publish(self.c0 + t - self.base, capacity)
 
     def _forgive(self) -> None:
-        """Not caught up for HOLD_MAX: the hub has let its link time go and judges the link lost (host/link/linkio.py). The missed span is not
+        """Not caught up for HOLD_MAX: the hub has let its link time go and judges the link lost (host/base/clock.py). The missed span is not
         simulated: the world goes on from the line, as a held stall's time is not repaid either. Simulated, a machine slower than the asked rate
         never caught up, and a released clock is not held, so no one lowers the rate (#930: a 10 s stall, then 0.3 of the asked rate: the lag
         grew 12 -> 60 s and the link was lost 149 times; only an idle computer ended it)."""
@@ -400,7 +402,7 @@ def _parse(argv) -> argparse.Namespace:
     ap.add_argument(
         "--clock",
         default=None,
-        help="the host's shared clock file (host/link/linkio.py Clock path): its link time, its pauses",
+        help="the host's shared clock file (host/base/clock.py Clock path): its link time, its pauses",
     )
     ap.add_argument(
         "--camera-fd",

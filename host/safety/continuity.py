@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, TypeIs, TypedDict
 
 from core import durable
-from host.link.fwcfg import QOK_ALL  # the firmware's qok mask (fwcfg is stdlib only, as this module is)
+from host.base.fwcfg import QOK_ALL  # the firmware's qok mask (fwcfg is stdlib only, as this module is)
 
 # Of a turn: the refusal limit for a leg's residue from its reference. The firmware owns it (fw_turn_pick); tests/test_fw_pins.py pins this copy
 # to the firmware's #define, so the two move together.

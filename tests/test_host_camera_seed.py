@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from host.served import realmove
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.sense.campose import MAX_AGE, CameraPose, plate_pose
 from host.session.host import Host
 from kin.crank import ZERO, CrankIK

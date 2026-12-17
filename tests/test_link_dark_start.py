@@ -8,7 +8,7 @@ import time
 import pytest
 
 from host.link.calmodel import IDENTITY
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, machine
 

@@ -28,7 +28,7 @@ from host.machine.machine import zeros_refusal
 from host.rules.zeros import DOUBT, INJECTED, REMEDIES
 from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.contract.modereg import MODES, RUNS, TILT_MODES
 from hw.ball import BENCH
 

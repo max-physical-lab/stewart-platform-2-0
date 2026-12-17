@@ -35,8 +35,8 @@ from . import continuity as c
 from .accel import GuardTrip
 from ..link import wire
 from ..link.calmodel import TURN, Calib
-from ..link.linkio import LinkError
-from ..link.wiremsg import Status
+from host.base.linkvocab import LinkError
+from host.base.linkvocab import Status
 
 HOUSEKEEP = (
     0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S

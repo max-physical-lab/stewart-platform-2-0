@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from . import wire
-from .wiremsg import aux_lost
+from host.base.linkvocab import aux_lost
 
 if TYPE_CHECKING:
     from .linkcore import LinkCore

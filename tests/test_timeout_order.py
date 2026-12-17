@@ -1,12 +1,12 @@
 """The order of the host's and the G474's timeouts (#1123, #1110 SC3): the host must give up, report or retry before the board holds.
-Every number is read from its owner (the header through host/link/fwcfg.py, the host's from the module that uses it), so changing one
+Every number is read from its owner (the header through host/base/fwcfg.py, the host's from the module that uses it), so changing one
 side alone fails here. The real link only: the emulator's link timeout is longer than FW_USB_QUIET on purpose (host/session/machsel.py)."""
 
 from __future__ import annotations
 
 from host.base.rate import FIRMWARE_HZ
 from host.base.stallwatch import STALL_S
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.link.linkcore import LINK_TIMEOUT
 from host.link.linkio import FW_SILENCE_S, REAL_WRITE_TIMEOUT, WORST_LOOP_GAP_S
 

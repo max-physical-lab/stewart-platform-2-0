@@ -10,7 +10,7 @@ import pytest
 from hw.motor_dq import kt_bench, torque
 from hw.servo import F5_RPM_MAX, K8_RPM, MACHINE_VDC, RPM, STALL_MARGIN, load, rpm_cap, smooth_rpm, stall_err, with_vdc
 from host.rules.dynamics import Dynamics
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from hw.servo import RPM_MAX
 from host.rules.plan import budget
 from ident import servo as ident_servo

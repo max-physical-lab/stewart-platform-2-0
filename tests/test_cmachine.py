@@ -8,7 +8,7 @@ import pytest
 
 from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
-from host.link.wiremsg import RATIO
+from host.base.linkvocab import RATIO
 from hw.ball import BALLS
 from plant.plant import Plant
 from host.session.host import Follow, Host

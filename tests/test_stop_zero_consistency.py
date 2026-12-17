@@ -15,7 +15,7 @@ from host.cal.calstore import CalStore
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from tests.livestub import live_stub, session_stub
 from tests.calfixtures import cal_file as _cal_file_fixture
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from tests.machinestub import MachineStub
 
 cal_file = _cal_file_fixture

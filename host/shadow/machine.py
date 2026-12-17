@@ -13,7 +13,7 @@ import numpy as np
 from plant.plant import Plant
 from host.emu.cmachine import CMachine, wired
 from host.emu.record import KEEP
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.machine.machine import machine_clocks
 
 

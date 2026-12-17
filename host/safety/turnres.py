@@ -37,8 +37,8 @@ from dataclasses import dataclass
 
 from host.cal.camnoise import SIGMA_STILL_DEG
 from host.link.calmodel import TURN
-from host.link.fwcfg import const
-from host.link.wiremsg import QREF_MAX
+from host.base.fwcfg import const
+from host.base.linkvocab import QREF_MAX
 from host.safety.continuity import whole_turn
 
 DELTA_ERR_DEG = 0.05  # deg: half a tenth, the G474's Δ resolution (fw_turn.c tenth_deg, lround(deg * 10))

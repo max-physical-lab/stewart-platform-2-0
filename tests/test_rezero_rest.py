@@ -11,7 +11,7 @@ import pytest
 from host.calrun import rezero
 from host.link.calmodel import Calib
 from host.cal.camnoise import STILL
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from tests.machinestub import MachineStub
 
 

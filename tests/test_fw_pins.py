@@ -1,4 +1,4 @@
-"""The host's copies of the firmware's numbers, pinned to firmware/g474/core/fw_cfg.h (the header's one reader: host/link/fwcfg.py).
+"""The host's copies of the firmware's numbers, pinned to firmware/g474/core/fw_cfg.h (the header's one reader: host/base/fwcfg.py).
 
 A host module that keeps its own value must equal the header's; the firmware's refusals must quote the header's numbers, since
 they are built from the macros (C preprocessing, so the test reads what the compiler sees)."""
@@ -13,8 +13,9 @@ import numpy as np
 from core import paths
 from host.base import currents
 from host.base.rate import FIRMWARE_HZ
-from host.link import linkio, wiremsg
-from host.link.fwcfg import CFG, CORE, const
+from host.link import linkio
+from host.base import linkvocab as wiremsg
+from host.base.fwcfg import CFG, CORE, const
 from host.safety import accel
 from hw import can, drive
 from source.provenance import strip_c

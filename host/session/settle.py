@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import time
 
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from host.link.linksup import IDLE_STATES
 
 OFF_WAIT_S = 2.0  # s the release gets to show in STATUS before the rest is waited for (REAL 2026-12-13: flush saw `on` 0.01 s after release and gave up, #951)

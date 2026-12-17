@@ -39,6 +39,7 @@ import numpy as np
 
 from core import paths
 from host.analysis import recdrive, runname
+from host.base.currents import CURRENT_MAX, CURRENT_MIN
 from host.served import runbundle
 from space.scene import home_pose
 
@@ -349,8 +350,6 @@ def sweep(c, a: argparse.Namespace, levels: list[int], d: Path, log) -> str:
 
 def parse_levels(text: str | None) -> list[int]:
     """`--levels`, strictly descending (the first is the baseline the others are judged against) within the drives' range."""
-    from host.link.wire import CURRENT_MAX, CURRENT_MIN  # lazy: defers the link
-
     levels = [int(x) for x in text.split(",")] if text else list(LEVELS)
     if any(a <= b for a, b in zip(levels, levels[1:], strict=False)) or not all(
         CURRENT_MIN <= x <= CURRENT_MAX for x in levels

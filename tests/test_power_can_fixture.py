@@ -14,7 +14,7 @@ from host.safety import powerrules as R
 from host.safety import recover
 from host.safety.powerrules import Ctx, View
 from host.session.hostframe import power_can
-from host.link.wiremsg import QOK_ALL
+from host.base.fwcfg import QOK_ALL
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "power_can_reboot.json"

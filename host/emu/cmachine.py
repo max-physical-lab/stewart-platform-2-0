@@ -30,7 +30,7 @@ from host.link.usb import Link
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
 
-from host.link.wiremsg import HealthMsg, Status, StatusMsg
+from host.base.linkvocab import HealthMsg, Status, StatusMsg
 from host.machine import mpwr, silence
 from host.machine.machine import BootReference, check_enable, machine_clocks
 
@@ -383,7 +383,7 @@ class CMachine:
 
     @property
     def msg(self) -> StatusMsg:
-        """The latest STATUS as the link keeps it (host/link/wiremsg.py StatusMsg): the firmware's hash, the CONFIG crc it holds, qok."""
+        """The latest STATUS as the link keeps it (host/base/linkvocab.py StatusMsg): the firmware's hash, the CONFIG crc it holds, qok."""
         self._up()
         return StatusMsg(0, self.status(), fw=B.FW_ID, cfg=self.app.cfg_crc, ack=self.app.ack, qok=self.qok)
 

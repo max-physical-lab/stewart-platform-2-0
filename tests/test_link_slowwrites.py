@@ -13,7 +13,8 @@ import numpy as np
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkcore import SLOW_WRITE, SLOW_WRITE_LINE, LinkCore
-from host.link.linkio import Clock, EventLog
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.link.slowwrite import SlowWrites
 from tests.manualclock import ManualClock
 from tests.linkkit import StubPipe

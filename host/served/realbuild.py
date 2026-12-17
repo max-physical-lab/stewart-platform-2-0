@@ -17,7 +17,7 @@ from host.base import heap, progress
 from host.rtclient import env as rtenv
 from core import paths
 from ..cal.calstore import CalStore, Conflict
-from ..link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from . import realwarm
 from .emurate import RateGovernor
 from .realpowerup import Powerup

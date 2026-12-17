@@ -6,7 +6,9 @@ import json
 import numpy as np
 import pytest
 
-from host.link import fwcfg, wire
+from host.base import fwcfg
+
+from host.link import wire
 from host.link.targetgap import FLUSH_LATE_S, TargetFault
 from host.served import realscripts
 from tests.realws import emu_server, enable_on, next_msg, run, until

@@ -22,7 +22,7 @@ from evals import scenarios
 from evals.perturb import parse
 from host.session import host as host_mod
 from host.session import simtrial
-from host.link.wiremsg import RATIO
+from host.base.linkvocab import RATIO
 
 HALF = 11.25  # deg: half a motor turn (one turn = 22.5 deg of crank)
 DT = 0.005

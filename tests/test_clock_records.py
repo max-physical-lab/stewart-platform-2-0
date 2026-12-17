@@ -1,4 +1,4 @@
-"""The clock's shared records (host/link/clockfile.py): a reader never sees a record torn, and no read waits unbounded on a stopped writer.
+"""The clock's shared records (host/base/clockfile.py): a reader never sees a record torn, and no read waits unbounded on a stopped writer.
 
 Two `Records` objects on one file are two open file descriptions, so the file's flock excludes them as it excludes two processes: the
 test drives a writer and a reader through it from two threads, each with its own object, the way the hub and the emulator do.
@@ -12,8 +12,8 @@ import time
 import numpy as np
 import pytest
 
-from host.link import clockfile
-from host.link.clockfile import Records
+from host.base import clockfile
+from host.base.clockfile import Records
 from tests.waiting import wait_until
 
 

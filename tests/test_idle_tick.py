@@ -14,7 +14,7 @@ import pytest
 
 from host.base import heap
 from host.link.linkcore import IDLE_GATHER, LinkCore
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.served import realrun
 from host.served.realrun import IDLE_PERIOD, RealRunner
 from host.session.basicmodes import Hold

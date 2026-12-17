@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from host.clock.model import ClockModel
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 
 SLICE = Path(__file__).parent / "data" / "clock_g474_slice.npz"
 

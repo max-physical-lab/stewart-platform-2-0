@@ -3,7 +3,7 @@
 import pytest
 
 from host.emu import board as emu_board
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.base.rate import FIRMWARE_HZ, HOST_HZ
 
 

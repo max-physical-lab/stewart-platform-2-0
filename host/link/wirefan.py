@@ -5,7 +5,7 @@ from __future__ import annotations
 import struct
 
 from .wireframe import WireError, frame
-from .wiremsg import FAN_LEVEL_MAX, FAN_QUERY, T_FAN, T_FANST, FanCmd, FanState
+from host.base.linkvocab import FAN_LEVEL_MAX, FAN_QUERY, T_FAN, T_FANST, FanCmd, FanState
 
 _CMD = struct.Struct("<HH")  # FAN: seq, level
 _SEQ = struct.Struct("<H")

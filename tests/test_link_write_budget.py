@@ -14,8 +14,10 @@ import pytest
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
-from host.link.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S, WRITE_TIMEOUT, Clock, EventLog, LinkClosed
-from host.link.wiremsg import Status
+from host.link.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S, WRITE_TIMEOUT, LinkClosed
+from host.base.clock import Clock
+from host.link.linklog import EventLog
+from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 from tests.linkkit import IDENTITY_CRC, StubPipe
 
@@ -182,7 +184,9 @@ def test_a_lock_wait_that_times_out_drops_the_target_and_is_not_a_lost_link():
 def test_a_stop_that_cannot_get_the_line_is_a_loss_not_a_refusal():
     """The operator's Stop on a live link, with the write lock held past its wait: it is never just refused. The link is declared
     lost and its pipe let go, so no TARGET follows and the G474 holds by itself after 250 ms of silence."""
-    from host.link.linkio import Clock, EventLog, LinkError
+    from host.base.clock import Clock
+    from host.base.linkvocab import LinkError
+    from host.link.linklog import EventLog
     from host.machine.realmachine import RealMachine
     from tests.linkkit import StubPipe
 

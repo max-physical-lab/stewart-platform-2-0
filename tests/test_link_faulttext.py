@@ -9,8 +9,9 @@ import numpy as np
 from host.link import faulttext, wire
 from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
-from host.link.linkio import Clock, EventLog
-from host.link.wiremsg import Status
+from host.base.clock import Clock
+from host.link.linklog import EventLog
+from host.base.linkvocab import Status
 from tests.linkkit import StubPipe
 
 FOLLOW = "leg 2: drive does not follow F5 (reads within 0.00 deg for 500 ms, target moved 1.20 deg, the last 41 replies carried the same bytes)"

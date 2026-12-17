@@ -1,5 +1,5 @@
 """The host's device clocks by name ("g474", "esp", "camd"): one ClockModel each, made on first use (a device not heard from has none),
-all with the same `rise` and `rebase` (the G474's firmware numbers: host/link/fwcfg.py RISE, PLAY_REBASE; the owner passes them)."""
+all with the same `rise` and `rebase` (the G474's firmware numbers: host/base/fwcfg.py RISE, PLAY_REBASE; the owner passes them)."""
 
 from __future__ import annotations
 

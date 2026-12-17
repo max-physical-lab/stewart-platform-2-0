@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from host.session import settle
 from tests.livestub import live_stub
 

@@ -8,7 +8,8 @@ import time
 import pytest
 
 from host.link.calmodel import Calib
-from host.link.linkio import Clock, EventLog
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.machine.realmachine import RealMachine
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper

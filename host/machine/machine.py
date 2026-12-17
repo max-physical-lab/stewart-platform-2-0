@@ -18,7 +18,7 @@ whatever the state; the firmware acts on them only while on.
 
 The firmware is the G474's C (firmware/g474/core): on the board, and over the
 MuJoCo plant in host/emu/cmachine.py CMachine (the simulated machine). Its constants are
-fw_cfg.h's (host/link/fwcfg.py const).
+fw_cfg.h's (host/base/fwcfg.py const).
 """
 
 from __future__ import annotations
@@ -30,14 +30,14 @@ import numpy as np
 
 from hw.drive import DRIVE_TICK
 
-from host.link.fwcfg import QOK_ALL, const
+from host.base.fwcfg import QOK_ALL, const
 from host.link.calmodel import Calib
-from host.link.wiremsg import MpwrState, Status
+from host.base.linkvocab import MpwrState, Status
 from host.machine.silence import HostSilence
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
-    from host.link.wire import StatusMsg
+    from host.base.linkvocab import StatusMsg
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)

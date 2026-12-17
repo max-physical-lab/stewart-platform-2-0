@@ -24,7 +24,7 @@ from plant import joints
 from hw.drop import judge_table
 
 from host.base.rigdata import PLATFORM
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.cal import calib
 from host.machine.absent import AbsentMachine
 from host.contract import verbs

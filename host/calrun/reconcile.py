@@ -15,7 +15,7 @@ from host.calrun import zerocheck
 from host.calrun.rezero import TOLERANCE, _hold, set_legs
 from host.cal.calstore import CalStore, origin_of
 from host.link.calmodel import Calib
-from host.link.wire import QOK_ALL
+from host.base.fwcfg import QOK_ALL
 
 RECONCILE = "host:reconcile"
 

@@ -8,7 +8,8 @@ from host.base.rigdata import CRANK, PLATFORM
 from host.safety import powerrules as R
 from host.emu import lib as c
 from host.safety.powerrules import Ctx, View
-from host.link.wiremsg import ACTIONS, QOK_ALL, STATES
+from host.base.linkvocab import ACTIONS, STATES
+from host.base.fwcfg import QOK_ALL
 
 KINDS, RIGS = ("emu", "real"), (PLATFORM, CRANK)
 GOOD = View("on", ("on",) * 6, False, QOK_ALL)

@@ -8,7 +8,7 @@ import pytest
 
 from host.calrun import wiring as W
 from host.emu.cmachine import CMachine
-from host.link.fwcfg import drive_can_buses
+from host.base.fwcfg import drive_can_buses
 
 
 def _run(m, **kw):

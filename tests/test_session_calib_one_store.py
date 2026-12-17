@@ -6,7 +6,8 @@ from pathlib import Path
 
 from host.link.calmodel import IDENTITY
 from host.served.realsession import Session
-from host.link.linkio import Clock as LinkClock, EventLog
+from host.base.clock import Clock as LinkClock
+from host.link.linklog import EventLog
 from tests.machinestub import MachineStub
 
 ROOT = Path(__file__).resolve().parents[1]

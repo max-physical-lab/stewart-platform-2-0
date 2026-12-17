@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from host.link.calmodel import Calib
-from host.link.linkio import Clock, shared_clock
+from host.base.clock import Clock, shared_clock
 from hw.ball import BENCH
 
 READY_TIMEOUT = (
@@ -188,7 +188,7 @@ def launch(
 ) -> EmuProcess:
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
-    host's shared clock file (host/link/linkio.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
+    host's shared clock file (host/base/clock.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
     owned = (
         None if clock is not None else Clock(timescale, path=shared_clock())
     )  # no host clock: this process makes the child's, so the caller's time is the emulator's

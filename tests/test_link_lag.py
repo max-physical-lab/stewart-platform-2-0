@@ -14,7 +14,10 @@ from host.link import linkio, wire
 from host.link.calmodel import IDENTITY
 from host.link.lagwatch import FLOOR, GIVE_UP, WINDOW, LagWatch, flush
 from host.link.linkcore import LinkCore
-from host.link.linkio import Clock, EventLog, LinkError, SerialTransport, Unanswered
+from host.link.linkio import SerialTransport
+from host.base.clock import Clock
+from host.base.linkvocab import LinkError, Unanswered
+from host.link.linklog import EventLog
 from host.machine.realmachine import RealMachine
 from host.safety.accel import GuardTrip
 from host.served.realrun import RealRunner

@@ -13,6 +13,7 @@ import pytest
 
 from host.session import machsel
 from host.link.calmodel import IDENTITY
+from host.base.clock import Clock
 from host.link import linkio
 
 
@@ -78,7 +79,7 @@ def real_write_timeout(monkeypatch) -> float:
     """The write timeout host/machsel gives a real spec, read off the transport it builds."""
     monkeypatch.setattr(machsel, "SerialTransport", _RecordingSerial)
     monkeypatch.setattr(machsel, "RealMachine", _OpenOnly)
-    machine, emulator = machsel.open_machine(machsel.parse("real:/dev/stub"), IDENTITY, linkio.Clock())
+    machine, emulator = machsel.open_machine(machsel.parse("real:/dev/stub"), IDENTITY, Clock())
     assert emulator is None
     return machine.transport.write_timeout  # pyright: ignore[reportAttributeAccessIssue] — the stand-in's own attribute
 

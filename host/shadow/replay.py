@@ -29,7 +29,7 @@ from core import durable, paths, storage
 from host.cal import calhist, calib
 from host.clock.model import ClockModel
 from host.link.calmodel import validate
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.link.linklog import read_raw, segments
 from host.shadow import events as ev
 from host.shadow.metrics import card, card_text

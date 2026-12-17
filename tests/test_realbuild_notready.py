@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from core import owner
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from host.rules.opening import Opening
 from host.served import realbuild
 from host.served.realsession import Session

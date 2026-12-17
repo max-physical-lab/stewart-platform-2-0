@@ -42,11 +42,11 @@ from kin.lash import crank_ik
 
 from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.rules.level import ramp, settle
 from host.session.basicmodes import Follow as Follow, Hold  # (Follow: re-exported, its importers name it here)
 from host.session.switch import SourceSwitch, tick as switch_tick
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.base.rate import HOST_HZ
 from host.base.rigdata import FK_SEEDS
 from host.sense.campose import CameraPose

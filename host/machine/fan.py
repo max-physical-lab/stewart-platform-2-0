@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 from host.link import wire
 from host.link.ask import ask as ask_link
 from host.link.ask import per_mille as per_mille_of
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore

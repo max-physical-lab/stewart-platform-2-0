@@ -17,8 +17,10 @@ from host.base.refused import Refused
 from host.session.host import Hold
 from host.cranklevel.rigengine import Engine
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog
-from host.link.wiremsg import QOK_ALL, Status
+from host.base.clock import Clock
+from host.link.linklog import EventLog
+from host.base.linkvocab import Status
+from host.base.fwcfg import QOK_ALL
 from tests.livestub import session_stub
 from tests.machinestub import MachineStub
 

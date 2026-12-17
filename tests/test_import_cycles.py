@@ -27,7 +27,6 @@ CYCLES: frozenset[tuple[str, ...]] = frozenset(
             "host.contract.verbs",
             "host.contract.verbtable",
         ),  # verbs reads the table lazily; calrows and routinerows are the table's row modules
-        ("host.link.linkio", "host.link.linklog"),
         ("host.rules.dynamics", "host.rules.plan"),
         ("host.served.realbuild", "host.served.reallive"),
         ("space.project", "space.space"),

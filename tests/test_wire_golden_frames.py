@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host.link import wire, wireamb, wirefan, wirempwr
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
 

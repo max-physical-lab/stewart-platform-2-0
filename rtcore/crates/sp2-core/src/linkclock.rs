@@ -1,4 +1,4 @@
-//! The link clock's rule (`host/link/linkio.py` `Clock.now`), as pure arithmetic.
+//! The link clock's rule (`host/base/clock.py` `Clock.now`), as pure arithmetic.
 //!
 //! Link time is the segment's line, `link0 + (monotonic - wall0) * scale`, held at the emulator's world + `AHEAD` while the
 //! emulator is behind: a starved emulator slows the emulated system instead of expiring its budgets. The hold is released when
@@ -8,13 +8,13 @@
 //! `sp2-daemon` reads the shared file itself (`link_clock.rs`) and applies this rule; the Python `Clock` is the reference, and
 //! `rtcore/testdata/link_clock_golden.json` is the agreement both sides are tested against.
 
-/// Link seconds the link time may run ahead of the emulator's world before it is held (`linkio.py` AHEAD).
+/// Link seconds the link time may run ahead of the emulator's world before it is held (`host/base/clock.py` AHEAD).
 pub const AHEAD: f64 = 0.002;
 
-/// Wall seconds without the emulator's world advancing before the hold is released (`linkio.py` EMU_HANG).
+/// Wall seconds without the emulator's world advancing before the hold is released (`host/base/clock.py` EMU_HANG).
 pub const EMU_HANG: f64 = 8.0;
 
-/// Wall seconds the world may stay behind without catching up before the hold is released (`linkio.py` HOLD_MAX = EMU_HANG).
+/// Wall seconds the world may stay behind without catching up before the hold is released (`host/base/clock.py` HOLD_MAX = EMU_HANG).
 pub const HOLD_MAX: f64 = EMU_HANG;
 
 /// The segment record `[version, link0, wall0, scale]` with the version dropped: link time is `link0 + (m - wall0) * scale`.
@@ -34,7 +34,7 @@ pub struct Progress {
     pub caught: f64,
 }
 
-/// The cap on link time at monotonic `m` (`linkio.py` `_cap_of`): `world + AHEAD` while the world advanced within `EMU_HANG`
+/// The cap on link time at monotonic `m` (`host/base/clock.py` `_cap_of`): `world + AHEAD` while the world advanced within `EMU_HANG`
 /// and was caught up within `HOLD_MAX`; `None` (no cap) when nothing was published or the hold is released.
 pub fn cap_of(progress: Option<Progress>, m: f64) -> Option<f64> {
     let p = progress?;

@@ -20,7 +20,7 @@ from host.session import machsel
 from host.machine.absent import AbsentMachine
 from core import owner
 from ..cal.calstore import CalStore, Conflict
-from ..link.linkio import LinkError, PortOpenError
+from host.base.linkvocab import LinkError, PortOpenError
 from .realsession import Session
 
 _LOG = logging.getLogger("host.served.relink")

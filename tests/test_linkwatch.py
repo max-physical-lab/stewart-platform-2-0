@@ -7,8 +7,9 @@ from dataclasses import replace
 import pytest
 
 from host.link import wire
-from host.link.linkio import Clock
-from host.link.linklog import EventLog, replay
+from host.base.clock import Clock
+from host.link.linklog import EventLog
+from host.link.linklog import replay
 from host.link.linkwatch import BASELINE, SNAP_GAP, TAIL_S, TREND_S, LinkWatch, row
 from tests.fake_g474 import FakeG474
 from tests.linkkit import machine

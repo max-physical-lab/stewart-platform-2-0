@@ -1,4 +1,4 @@
-"""The drives' working-current bounds: the one source (wiremsg re-exports them; the verb table's `calrun.current` row and the playground
+"""The drives' working-current bounds: the one source (linkvocab re-exports them; the verb table's `calrun.current` row and the playground
 read them through hello.verbs). Pure numbers, no import: host/contract/verbtable.py must stay light.
 
 CURRENT_DEFAULT is the firmware's flash value (42D max 3000: servo42d/04 0x83); CURRENT_PAGE_DEFAULT is the value a page pre-fills

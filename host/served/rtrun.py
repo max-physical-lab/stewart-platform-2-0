@@ -14,7 +14,8 @@ import numpy as np
 
 from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
-from host.link.linkio import Clock, LinkError
+from host.base.clock import Clock
+from host.base.linkvocab import LinkError
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry

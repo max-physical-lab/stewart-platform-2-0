@@ -8,9 +8,9 @@
     "text": "def enabled("
   },
   "old_paths": [
-    "host/base/stallctx.py",
-    "host/base/stallwatch.py",
     "host/link/ask.py",
+    "host/link/clockfile.py",
+    "host/link/fwcfg.py",
     "host/link/lagwatch.py",
     "host/link/linkcore.py",
     "host/link/linkio.py",
@@ -20,9 +20,9 @@
     "host/link/linkwatch.py",
     "host/link/rtt.py",
     "host/link/slowwrite.py",
-    "host/link/stopnote.py",
     "host/link/targetgap.py",
     "host/link/turnjump.py",
+    "host/link/wiremsg.py",
     "host/machine/espflash.py",
     "host/machine/fan.py",
     "host/machine/light.py",
@@ -32,8 +32,10 @@
     "host/served/realrun.py"
   ],
   "new_paths": [
-    "host/base/linkvocab.py",
     "host/base/clock.py",
+    "host/base/clockfile.py",
+    "host/base/fwcfg.py",
+    "host/base/linkvocab.py",
     "host/emu/ptyio.py"
   ],
   "items": [
@@ -397,32 +399,6 @@
       "test": null,
       "proved_on": "old",
       "safety": true
-    },
-    {
-      "key": "log:clock",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linklog.py",
-        "text": "add(\"clock\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false
-    },
-    {
-      "key": "log:calibration",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linklog.py",
-        "text": "add(\"calibration\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false
     },
     {
       "key": "log:light_unclaimed",
@@ -912,32 +888,6 @@
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "\"origin\", seq=seq"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false
-    },
-    {
-      "key": "measurement:stall_usage",
-      "kind": "measurement",
-      "status": "open",
-      "old": {
-        "file": "host/base/stallwatch.py",
-        "text": "**self.usage.since("
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false
-    },
-    {
-      "key": "measurement:stall_threshold",
-      "kind": "measurement",
-      "status": "open",
-      "old": {
-        "file": "host/base/stallwatch.py",
-        "text": "STALL_S = 0.04"
       },
       "new": null,
       "test": null,

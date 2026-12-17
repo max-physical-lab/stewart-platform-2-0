@@ -14,8 +14,9 @@ import numpy as np
 
 from host.emu import lib
 from host.link import wire
-from host.link.linkio import FdTransport, LinkClosed
-from host.link.wiremsg import ACTIONS, STATES, Status
+from host.link.linkio import LinkClosed
+from host.emu.ptyio import FdTransport
+from host.base.linkvocab import ACTIONS, STATES, Status
 
 
 @functools.cache

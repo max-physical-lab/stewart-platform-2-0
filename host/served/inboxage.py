@@ -14,7 +14,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 
 BOUND = const(
     "USB_QUIET"

@@ -762,7 +762,7 @@
               "type": "array"
             },
             "fault": {
-              "description": "the drives' fault in words (host/link/wiremsg.py Status.fault); null: none.",
+              "description": "the drives' fault in words (host/base/linkvocab.py Status.fault); null: none.",
               "type": [
                 "string",
                 "null"

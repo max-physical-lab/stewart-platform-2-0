@@ -12,7 +12,7 @@ import pytest
 
 from host.calrun import restwindow
 from host.link.calmodel import TURN
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from host.safety import continuity as c
 from host.safety.turnres import RETRY_S, Pick
 from host.served import realturn
@@ -141,7 +141,7 @@ def test_every_leg_has_exactly_one_state_and_the_first_that_holds_wins():
 
 
 class _Health:
-    """A machine whose HEALTH frames are the given ones (host/link/wiremsg.HealthMsg, the last one is the newest)."""
+    """A machine whose HEALTH frames are the given ones (host/base/linkvocab.HealthMsg, the last one is the newest)."""
 
     def __init__(self, *msgs):
         self._h = [(float(i), m) for i, m in enumerate(msgs)]

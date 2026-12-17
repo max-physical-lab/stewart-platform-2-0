@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from .fwcfg import CORE, QOK_ALL, const, enum
+from host.base.fwcfg import CORE, QOK_ALL, const, enum
 
 
 @dataclass(frozen=True)
@@ -297,3 +297,27 @@ def aux_lost(prev: int | None, seq: int) -> int:
     restarted, nothing lost; no `prev` (the first line), nothing lost."""
     lost = 0 if prev is None else (seq - prev - 1) & 0xFFFF
     return lost if lost < 0x8000 else 0
+
+
+class LinkError(RuntimeError):
+    """The machine cannot be reached or did not answer (not a refusal: that is a ValueError, as the simulator's)."""
+
+
+class PortOpenError(LinkError):
+    """The device could not be opened (linksup's `_connect` wrapping a PortUnavailable, its `busy` and `gone` kept): the attempt cost nothing, so
+    whoever paces the next one (host/served/relink.py) does not treat it as an open that spent a link."""
+
+    def __init__(self, message: str, busy: bool = False, gone: bool = False):
+        super().__init__(message)
+        self.busy, self.gone = busy, gone
+
+
+class Unanswered(LinkError):
+    """A command the G474 did not answer while its STATUS still flowed (realmachine.power: the link is then declared lost, the G474 not
+    hearing us). Kept apart from a link that dropped under the command: with every leg silent it is the drives' state (a reboot waits on a
+    drive with no motor power: host/served/realsession.py reprobe), not the board's silence."""
+
+
+class LinkBusy(LinkError):
+    """A write could not take the pipe within the lock wait: the frame was not sent. Contention, not a dead pipe, so it is never a loss by itself
+    (a holder that overran its write budget fails its own write, which declares the loss)."""

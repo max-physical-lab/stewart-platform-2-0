@@ -14,7 +14,7 @@ from tests.trim_freeze_support import drive_host, make_live, run
 
 from core import paths
 from host.calrun import caltrim
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.session.host import Hold, Host
 from host.served.realmodes import Plan, Request
 

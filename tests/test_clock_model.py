@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from host.clock.model import ClockModel
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.session.host import AGE_MAX, Reading
 
 RISE, REBASE = const("RISE"), const("PLAY_REBASE")

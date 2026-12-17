@@ -15,7 +15,7 @@ from unittest import mock
 import numpy as np
 
 from host.link import wire
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.machine import realmachine
 
 

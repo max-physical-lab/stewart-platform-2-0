@@ -19,9 +19,11 @@ from host.base.rate import HOST_HZ
 from host.link import stopnote, wire
 from host.link.calmodel import Calib
 from host.link.linkcore import AUX_KEEP
-from host.link.linkio import Clock, EventLog, LinkError
+from host.base.clock import Clock
+from host.base.linkvocab import LinkError
+from host.link.linklog import EventLog
 from host.link.linkwatch import LinkWatch
-from host.link.wiremsg import MpwrState, Status, aux_lost
+from host.base.linkvocab import MpwrState, Status, aux_lost
 from host.machine import realesp
 from host.machine.machine import check_enable, enable_refusal, zeros_refusal
 from host.machine.realmachine import DiagRefused

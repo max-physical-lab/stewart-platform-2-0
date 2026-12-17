@@ -8,7 +8,7 @@ from host.link import wire
 from host.safety import recover
 from host.base.refused import Refused
 from host.cranklevel.rigengine import Engine
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from tests.manualclock import ManualClock
 from tests.machinestub import MachineStub
 

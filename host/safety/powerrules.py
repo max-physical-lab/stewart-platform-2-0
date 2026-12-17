@@ -12,8 +12,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from ..link.fwcfg import const
-from ..link.wiremsg import ACTIONS, N, QOK_ALL
+from host.base.fwcfg import const
+from host.base.linkvocab import ACTIONS, N
+from host.base.fwcfg import QOK_ALL
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from host.base.rigdata import PLATFORM
 

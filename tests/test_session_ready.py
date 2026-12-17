@@ -11,7 +11,7 @@ import pytest
 from host.session import machsel
 from tests.emufix import cold_fixture, powered
 from host.served import realsession
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from host.served.realsession import Session
 
 SCALE = float(

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.link.wiremsg import RATIO
+from host.base.linkvocab import RATIO
 
 from .suite import LEAD
 

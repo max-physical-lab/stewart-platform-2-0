@@ -7,7 +7,9 @@ import numpy as np
 
 from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog, LinkClosed
+from host.link.linkio import LinkClosed
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.machine.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 
@@ -30,7 +32,7 @@ def make_fixture():
 
 
 def machine(fake, calib=IDENTITY, link_timeout=0.5, log=None, scale=1.0, **kw):
-    """A RealMachine on the scripted G474. `scale`: link seconds per wall second (host/link/linkio.py Clock): a test that waits for the G474's
+    """A RealMachine on the scripted G474. `scale`: link seconds per wall second (host/base/clock.py Clock): a test that waits for the G474's
     answer, not for a speed, runs it slow, so the link's own deadlines (REPLY_TIMEOUT, link_timeout) stretch by 1/scale and a loaded or paused
     computer (the lane's memory watchdog stops a job for 30 s and more) does not make a healthy G474 miss them (#378)."""
     clock = Clock(scale)

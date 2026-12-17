@@ -9,7 +9,7 @@ import pytest
 
 from host.cal import calib as C
 from host.link import calmodel
-from host.link.linkio import Clock
+from host.base.clock import Clock
 from host.calrun import reconcile, rezero
 from host.link import wire
 from host.cal.calstore import CalStore

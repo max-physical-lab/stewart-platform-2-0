@@ -19,9 +19,9 @@ from hw.ball import BENCH
 from hw.drive import REPLY_LATE
 from host.base.rigdata import HOME_TOL
 from host.link import wire
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.machine.mpwr import DWELL_S
-from host.link.wiremsg import RATIO
+from host.base.linkvocab import RATIO
 from host.link.calmodel import IDENTITY, TURN, Calib
 from host.machine.machine import machine_clocks
 

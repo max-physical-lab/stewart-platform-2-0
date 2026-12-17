@@ -11,7 +11,7 @@ from control.balancer import ControlSpec
 from hw.drop import judge_table
 from host.base.policyhooks import Policed, Targets
 from host.emu import emutime
-from host.link.linkio import MAX_K
+from host.base.clock import MAX_K
 from hw.ball import BALLS
 from hw.ballsample import resolve
 from hw.drop import DROP, DROP_V

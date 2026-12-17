@@ -1,6 +1,6 @@
 """The host's link clock and the daemon's reader agree on rtcore/testdata/link_clock_golden.json (#1278).
 
-Python is the reference: the expected values are what host/link/linkio.py `Clock.now` returns for each case, and this test keeps them
+Python is the reference: the expected values are what host/base/clock.py `Clock.now` returns for each case, and this test keeps them
 so. The Rust test (rtcore/crates/sp2-daemon/tests/link_clock_golden.rs) checks the daemon's reader against the same file, so a change
 on either side that breaks the agreement fails one of the two. The base test pins CPython's
 `time.monotonic()` to CLOCK_UPTIME_RAW on macOS and CLOCK_MONOTONIC elsewhere; the Rust test `the_monotonic_base_is_the_clock_cpython_reads` pins the daemon's `monotonic_s` to the same clock.
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from host.link.linkio import AHEAD, EMU_HANG, HOLD_MAX, Clock
+from host.base.clock import AHEAD, EMU_HANG, HOLD_MAX, Clock
 
 GOLDEN = Path(__file__).resolve().parents[1] / "rtcore" / "testdata" / "link_clock_golden.json"
 if sys.platform == "darwin":

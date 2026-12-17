@@ -8,7 +8,8 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 from host.link import calmodel
-from host.link.linkio import Clock, EventLog
+from host.base.clock import Clock
+from host.link.linklog import EventLog
 from host.served import realhold
 from host.served.reallive import RealLive
 from host.served.realsession import Session

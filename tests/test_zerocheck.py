@@ -63,7 +63,7 @@ def _zeros(path) -> zeros.Zeros:
 def test_safety_bound_is_the_midpoint_between_a_correct_zero_and_the_smallest_whole_turn():
     assert (
         zerocheck.TURN_DEG == 360 / 16 == MODEL_TURN * 180 / np.pi
-    )  # the gearbox's ratio (host/link/wiremsg.py), not a typed-in turn
+    )  # the gearbox's ratio (host/base/linkvocab.py), not a typed-in turn
     assert zerocheck.SAFE_DEG == zerocheck.TURN_DEG / 2 == 11.25
     assert zerocheck.MODEL_ERR_OFF_HOME_DEG == 4.4  # docs/geometric-identification.md §1: 2–4.4° off home
     assert (

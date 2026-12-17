@@ -38,7 +38,7 @@ BUILT = {  # role -> what builds its stand-in from the product class, so a field
     "runner": "tests/livestub.py runner_stub",
     "machine": "tests/livestub.py resting_machine",
     "host": "tests/livestub.py host_stub",
-    "status": "host/link/wiremsg.py Status(t, q, state=...)",
+    "status": "host/base/linkvocab.py Status(t, q, state=...)",
 }
 HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still has (2026-12-15: 228 in 110 files)
     "certify_support.py": 1,

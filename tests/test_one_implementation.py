@@ -300,7 +300,7 @@ OWNERS: dict[str, str | None] = {
     "MM": "core/units.py",
     "FW_TICK": "host/machine/machine.py",
     "REPLY_TIMEOUT": "host/link/linkcore.py",
-    "QOK_ALL": "host/link/fwcfg.py",
+    "QOK_ALL": "host/base/fwcfg.py",
     "HOME_TOL": "host/base/rigdata.py",
     "AT_HOME_DEG": None,  # retired (#854): calrecord reads HOME_TOL, the one home tolerance
     "TURN": "host/link/calmodel.py",  # one crank turn, rad; wiring, zerocheck and the rest import it
@@ -314,7 +314,7 @@ OWNERS: dict[str, str | None] = {
     "REPLY_LATE": "hw/drive.py",
     "PLATFORM": "host/base/rigdata.py",
     "CRANK": "host/base/rigdata.py",
-    "ACTIONS": "host/link/wiremsg.py",
+    "ACTIONS": "host/base/linkvocab.py",
 }
 # names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
 LATER: dict[str, str] = {}

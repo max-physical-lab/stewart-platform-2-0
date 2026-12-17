@@ -18,7 +18,7 @@ import numpy as np
 from hw.can import buses
 
 from . import lib as c
-from ..link.wiremsg import ACTIONS, POWER_STATES
+from host.base.linkvocab import ACTIONS, POWER_STATES
 from .drivelink import Q, DriveLink, Supply
 from .plants import N, CrudePlant, Plant
 from .record import Record, record

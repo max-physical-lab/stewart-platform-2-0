@@ -44,7 +44,7 @@ from host.cal.camnoise import (
     STILL,
 )  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
 from host.safety.continuity import whole_turn  # the one whole-turn rule (host/safety/turnres.py decides with it too)
-from host.link.wire import N
+from host.base.linkvocab import N
 
 TOLERANCE = math.radians(
     1.0

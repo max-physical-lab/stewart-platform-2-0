@@ -15,9 +15,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from host.link import wire
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.link.ask import ask as ask_link
-from host.link.linkio import LinkError
+from host.base.linkvocab import LinkError
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore

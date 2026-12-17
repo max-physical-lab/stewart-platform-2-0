@@ -9,8 +9,11 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
-from host.link.linkio import WRITE_TIMEOUT, Clock, EventLog, LinkError
-from host.link.wiremsg import Status
+from host.link.linkio import WRITE_TIMEOUT
+from host.base.clock import Clock
+from host.base.linkvocab import LinkError
+from host.link.linklog import EventLog
+from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 from tests.linkkit import IDENTITY_CRC, machine, make_fixture, StubPipe
 from tests.waiting import holds_within
@@ -317,7 +320,10 @@ def test_the_expected_firmware_hash_is_enforced_when_the_calibration_names_one(m
 def test_a_port_that_cannot_be_opened_keeps_its_type_through_the_handshake_wrap():
     """The open that failed before any pipe existed (a locked port, a node that is gone) reaches the relink as PortOpenError with its `busy` and
     `gone`, so the relink paces it as the free try it was (host/served/relink.py cause_of); any other OSError stays a plain LinkError."""
-    from host.link.linkio import Clock, EventLog, LinkError, PortOpenError, PortUnavailable
+    from host.link.linkio import PortUnavailable
+    from host.base.clock import Clock
+    from host.base.linkvocab import LinkError, PortOpenError
+    from host.link.linklog import EventLog
     from host.link.calmodel import IDENTITY
     from host.machine.realmachine import RealMachine
 

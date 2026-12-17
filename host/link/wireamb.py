@@ -10,7 +10,7 @@ import math
 import struct
 
 from .wireframe import WireError
-from .wiremsg import N
+from host.base.linkvocab import N
 
 
 TAIL = struct.Struct("<B6h")  # mask, then each leg's Δ in tenths of a degree

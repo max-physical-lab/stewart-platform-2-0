@@ -39,7 +39,7 @@ from host.contract import verbs
 from host import jsonlog
 from . import idlepark, readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
 from host.machine.absent import AbsentMachine
-from ..link.linkio import LinkError
+from host.base.linkvocab import LinkError
 from .inboxage import Waiting
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
 from .realbuild import RealGate, adopt_rig, build  # noqa: F401 (build: the server's entry, reallive.build)

@@ -6,7 +6,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from host.link.linkio import Clock
+from host.base.clock import Clock
 from host.safety.accel import A_LIM
 from host.served.realrun import RealRunner
 

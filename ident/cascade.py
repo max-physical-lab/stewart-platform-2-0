@@ -17,7 +17,7 @@ import numba
 import numpy as np
 
 from hw.drive import DRIVE_TICK
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from plant.kernel import DT, KP, KV, ceiling
 from source.jitcache import fresh
 

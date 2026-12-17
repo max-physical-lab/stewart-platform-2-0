@@ -10,7 +10,7 @@ The status must be polled faster than the reads come (a drive is read every ~15 
 interpolation then spans the gaps). ReadFeed is that poller: its own thread, the history behind one lock.
 
 The camera's instants are another clock's: camd stamps a frame's arrival with time.monotonic() (vision/camd.py). ReadFeed.at takes those
-and maps them to the G474's clock (`machine_t`: the session's link time at that instant, host/link/linkio.py Clock, plus the G474's offset from
+and maps them to the G474's clock (`machine_t`: the session's link time at that instant, host/base/clock.py Clock, plus the G474's offset from
 it, host/clock/model.py θ), so the reads keep the stamps the G474 gave them and every caller speaks camera time. Until 11-30 the history was
 asked at camd's instants as they were: the hub's link time starts at 0 and the G474's at its boot, neither at the machine's uptime, so no
 row ever found a read (every still "the plate moved", every streamed row "no trusted encoder reads").

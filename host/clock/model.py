@@ -20,13 +20,14 @@ import math
 
 class ClockModel:
     """`rise`: s per s a least latency may rise; `rebase`: s an arrival − device time may sit above the least before it is a new device
-    clock (a restart: time from 0), not latency. The caller gives both (the G474's: host/link/fwcfg.py RISE, PLAY_REBASE): nothing
+    clock (a restart: time from 0), not latency. The caller gives both (the G474's: host/base/fwcfg.py RISE, PLAY_REBASE): nothing
     here reads a device's configuration."""
 
     def __init__(self, rise: float, rebase: float):
         self.rise, self.rebase = rise, rebase
         self.up = math.nan  # s: the least arrival − device time, leaking up
-        self.seen = self.now = -math.inf  # host s of the last sample taken, its device time
+        self.seen: float = -math.inf  # host s of the last sample taken
+        self.now: float = -math.inf  # its device time
         self.theta = 0.0  # s: device time − host time
         self.off = math.nan  # s: the downlink's least device time − host send time (the device's report or the pings')
         self._ping_t = -math.inf  # host s of the last ping that fed `off` (its leak)

@@ -11,7 +11,7 @@ import math
 import numpy as np
 
 
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.machine.realmachine import DiagRefused
 
 

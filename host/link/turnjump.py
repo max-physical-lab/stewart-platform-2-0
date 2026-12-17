@@ -34,7 +34,7 @@ from numpy.typing import NDArray
 from hw.servo import F5_RPM_MAX
 
 from .calmodel import TURN
-from .wiremsg import RATIO
+from host.base.linkvocab import RATIO
 
 SETTLE = 1.0  # s of G474 stamp: fw_turn.c PRE_KEEP, the time a leg that answered again needs to be "well again" (its q_pre is let go then)
 V_MAX = (

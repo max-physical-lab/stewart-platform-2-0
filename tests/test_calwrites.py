@@ -22,7 +22,7 @@ from tests.manualclock import ManualClock
 from tests import calfixtures
 from tests.calfixtures import GOOD
 from tests.livestub import runner_stub, session_stub
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from tests.machinestub import MachineStub
 
 cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)

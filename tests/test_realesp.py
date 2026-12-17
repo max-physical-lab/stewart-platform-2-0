@@ -11,7 +11,7 @@ import pytest
 
 from host.link import wire
 from host.link.linkcore import LinkCore
-from host.link.wiremsg import aux_lost
+from host.base.linkvocab import aux_lost
 from host.machine import realesp
 from tests.emufix import cold_fixture
 

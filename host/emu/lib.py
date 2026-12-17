@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from host.link.wiremsg import N, RATIO
+from host.base.linkvocab import N, RATIO
 from host.base.rate import FIRMWARE_HZ
 
 FW = paths.FW_G474

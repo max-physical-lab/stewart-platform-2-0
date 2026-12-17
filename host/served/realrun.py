@@ -18,8 +18,9 @@ from host.machine.realmachine import RealMachine
 from ..safety.accel import A_LIM, AccelGuard, GuardTrip
 from host.session.host import Hold, Host
 from host.session.switch import SourceSwitch
-from ..link.fwcfg import const
-from ..link.linkio import Clock, LinkError
+from host.base.fwcfg import const
+from host.base.clock import Clock
+from host.base.linkvocab import LinkError
 from .loopstats import LoopStats
 from .realsensor import measured_plate
 from host.base.rate import HOST_HZ

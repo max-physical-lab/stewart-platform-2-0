@@ -11,7 +11,7 @@ import pytest
 from host.cal import calhist
 from host.cal.calstore import CalStore
 from host.clock.model import ClockModel
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.shadow import events as ev
 from host.shadow import replay
 from host.link.linklog import DOWN, UP

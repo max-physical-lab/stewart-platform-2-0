@@ -13,8 +13,10 @@ import pytest
 from host.base.refused import Refused
 from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog, LinkError, Unanswered
-from host.link.wiremsg import Status
+from host.base.clock import Clock
+from host.base.linkvocab import LinkError, Unanswered
+from host.link.linklog import EventLog
+from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 from host.safety import powerview
 from host.safety.powerrules import View

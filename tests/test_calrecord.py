@@ -18,7 +18,7 @@ from ident.ctx import Ctx
 from ident.step_can import analyse_h5, analyse_can
 from tests.manualclock import ManualClock
 from tests.livestub import live_stub
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from tests.machinestub import MachineStub
 
 

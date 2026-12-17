@@ -10,8 +10,8 @@ from dataclasses import dataclass
 import numpy as np
 
 from host import jsonlog
-from host.link.fwcfg import const
-from host.link.linkio import LinkError, Unanswered
+from host.base.fwcfg import const
+from host.base.linkvocab import LinkError, Unanswered
 from host.base.refused import Refused
 from host.session.ready import NotReady, missing
 from . import realturn

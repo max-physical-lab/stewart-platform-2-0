@@ -6,7 +6,7 @@ Nobody uses it (#589): no lease holder, nothing running, and it still stepped th
 nobody had touched for 40 min. After IDLE_S s of that the scale drops to IDLE_K, and is `k` again as soon as anything is not idle: a claim, a
 drive on, a mode running, a recording.
 
-The emulator cannot keep up (#653): asked to run faster than it can, its world lags, link time is held at it (host/link/linkio.py AHEAD) and then
+The emulator cannot keep up (#653): asked to run faster than it can, its world lags, link time is held at it (host/base/clock.py AHEAD) and then
 moves only in the emulator's steps: every camera frame is stamped AHEAD early and ticks wake a whole period late. Measured 12-13 (16-core Linux,
 camera on, the emulator at 0.26 of real time): asked 1.0 or 0.5 it was held at every tick and a balance trial's ticks ran over 4.8 % and 2.7 %;
 asked 0.25, never held, 0.01 %. So a scale the link is held at drops to HEADROOM of what the emulator says it can run (Clock.capacity), and comes

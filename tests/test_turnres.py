@@ -9,7 +9,7 @@ import pytest
 
 from host.cal.camnoise import SIGMA_STILL_DEG
 from host.link.calmodel import TURN
-from host.link.wiremsg import QREF_MAX
+from host.base.linkvocab import QREF_MAX
 from host.safety import turnres
 from host.safety.turnres import AGREE, AGREE_DEG, DELTA_ERR_DEG, RETRY_S, pick
 

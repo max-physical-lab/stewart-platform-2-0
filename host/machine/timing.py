@@ -8,7 +8,7 @@ from pathlib import Path
 
 from core import paths
 from host.link import usb
-from host.link.fwcfg import const
+from host.base.fwcfg import const
 from host.machine.machine import DRIFT, FW_TICK, XTAL
 from host.base.rate import HOST_HZ
 from hw import can, drive

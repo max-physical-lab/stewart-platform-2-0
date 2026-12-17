@@ -11,9 +11,14 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host.link import linklog, wire
-from host.link.linkio import WRITE_TIMEOUT, Clock, EventLog, FdTransport, LinkClosed, SerialTransport
-from host.link.linklog import DOWN, UP, RawLog, read_raw, replay, segments
+from host.link import linklog
+from host.link import wire
+from host.link.linkio import WRITE_TIMEOUT, LinkClosed, SerialTransport
+from host.base.clock import Clock
+from host.emu.ptyio import FdTransport
+from host.link.linklog import EventLog
+from host.link.linklog import DOWN, UP, RawLog, read_raw, segments
+from host.link.linklog import replay
 
 
 @pytest.fixture

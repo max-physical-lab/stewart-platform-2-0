@@ -15,7 +15,7 @@ from tests.trim_freeze_support import drive_host, make_live, run
 from core import paths
 from host.camera import visiontrim
 from host.calrun import caltrim
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.rules.level import RAMP, RAMP_ACC
 from host.session.host import Hold, Host
 from kin.crank import ZERO

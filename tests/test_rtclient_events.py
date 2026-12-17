@@ -3,8 +3,8 @@ never dropped (#1278, rule 13)."""
 
 from pathlib import Path
 
+from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock
 from host.link.linklog import EventLog
 from host.rtclient.machine import RtMachine
 

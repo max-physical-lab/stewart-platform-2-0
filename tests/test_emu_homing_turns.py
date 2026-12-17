@@ -9,7 +9,7 @@ import pytest
 from host.emu.board import homing_turns, zero_error
 from host.emu.drivelink import Q, DriveLink, abs_qz
 from host.link.calmodel import TURN
-from host.link.wiremsg import RATIO
+from host.base.linkvocab import RATIO
 
 # motor rad with abs0 = 0 (the shaft's angle is RATIO * land), and the turn count the firmware's reading implies
 BOUNDARY = [
