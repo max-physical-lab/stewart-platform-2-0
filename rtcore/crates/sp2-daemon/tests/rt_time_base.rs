@@ -443,15 +443,27 @@ fn at_scale_quarter_a_host_stall_is_judged_on_link_time() {
     fs::remove_file(&path).unwrap();
 }
 
-/// The board's view of the TARGET tags (fw_admit.c measures accel over consecutive tag gaps): the peak second difference in deg/s².
+/// The board's view of the TARGET tags the board accepts: the peak accel in deg/s², fw_admit.c's measure
+/// `|v - v_prev| / ((dt + dt_prev) / 2)` over the accepted tag gaps.
 fn board_peak_deg_s2(frames: &[(f64, [f64; LEGS])]) -> f64 {
+    let mut accepted: Vec<(f64, [f64; LEGS])> = Vec::with_capacity(frames.len());
+    for &(t, q) in frames {
+        if accepted.last().is_none_or(|&(last, _)| t > last) {
+            accepted.push((t, q));
+        }
+    }
     let mut peak = 0.0_f64;
-    for w in frames.windows(3) {
+    for w in accepted.windows(3) {
         let ((t0, qa), (t1, qb), (t2, qc)) = (w[0], w[1], w[2]);
+        let dt_avg = 0.5 * (t2 - t0);
         for ((a, b), c) in qa.iter().zip(&qb).zip(&qc) {
             let v1 = (b - a) / (t1 - t0);
             let v2 = (c - b) / (t2 - t1);
-            peak = peak.max(((v2 - v1) / (t2 - t1)).abs().to_degrees());
+            let accel = ((v2 - v1) / dt_avg).abs().to_degrees();
+            if !accel.is_finite() {
+                return f64::INFINITY;
+            }
+            peak = peak.max(accel);
         }
     }
     peak
@@ -477,6 +489,22 @@ fn a_pose_stream_at_scale_quarter_keeps_its_accel_on_the_target_tags() {
     let origin_s = monotonic_s();
     let path = clock_file("pose-quarter", [1.0, 0.0, origin_s, scale]);
     let link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path).unwrap()));
+    // The clock file's segment: link time at wall reading m is scale * (m - origin_s).
+    pose_stream_accel_under_limit(link, &|| scale * (monotonic_s() - origin_s));
+    fs::remove_file(&path).unwrap();
+}
+
+/// REAL (no clock file): link time is the wall clock, the rate the robot runs at. The same stream, timed on the clock the loop stamps.
+#[test]
+fn a_pose_stream_on_real_keeps_its_accel_on_the_target_tags() {
+    let _turn = loop_turn();
+    let origin = Instant::now();
+    pose_stream_accel_under_limit(LinkTime::new(origin, None), &|| elapsed_s(origin));
+}
+
+/// Runs the pose stream of the tests above through the RT loop on `link`, and asserts the board's accel on the TARGET tags stays
+/// under the limit. `link_now` is the clock the loop runs on: the commands are timed on it. The caller holds `loop_turn`.
+fn pose_stream_accel_under_limit(link: LinkTime, link_now: &dyn Fn() -> f64) {
     let (mut serial_in, serial_rx) = RingBuffer::<SerialToRt>::new(256);
     let (serial_tx, mut serial_out) = RingBuffer::<RtToSerial>::new(8192);
     let (mut cmd_in, cmd_rx) = RingBuffer::<RtCommand>::new(256);
@@ -508,8 +536,7 @@ fn a_pose_stream_at_scale_quarter_keeps_its_accel_on_the_target_tags() {
             ch,
         )
     });
-    // The clock file's segment: link time at wall reading m is scale * (m - origin_s). TTL is POSE_TTL_S (host/served/rtrun.py).
-    let link_now = || scale * (monotonic_s() - origin_s);
+    // TTL is POSE_TTL_S (host/served/rtrun.py).
     const TTL: f64 = 0.05;
     // The board reads ZERO_POSE's cranks, so the engine starts at ZERO_POSE and the 0.1 mm target below is a hold, not a move.
     let mut at_zero = board_on(1);
@@ -533,7 +560,6 @@ fn a_pose_stream_at_scale_quarter_keeps_its_accel_on_the_target_tags() {
     thread::sleep(Duration::from_millis(600));
     shutdown.store(true, Ordering::Release);
     rt.join().unwrap();
-    fs::remove_file(&path).unwrap();
     let mut frames = Vec::new();
     while let Ok(m) = serial_out.pop() {
         if let RtToSerial::Target { tag_s, q } = m {
@@ -550,6 +576,6 @@ fn a_pose_stream_at_scale_quarter_keeps_its_accel_on_the_target_tags() {
     assert!(peak > 0.0, "the targets moved no leg");
     assert!(
         peak <= limit,
-        "the TARGET tags read {peak:.0} deg/s² (a hold, a ramp and a brake at scale 0.25), above the board's limit {limit}"
+        "the TARGET tags read {peak:.0} deg/s² (a hold, a ramp and a brake), above the board's limit {limit}"
     );
 }

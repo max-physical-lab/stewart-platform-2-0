@@ -157,6 +157,92 @@ fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
     assert_eq!(eng.mode.kind(), ModeKind::Hold);
 }
 
+/// #1397: a held tick repeats the last tag, which the board drops, and the link time does not move. The filter must move
+/// nothing on it. A nominal-tick step on a held tick reaches the next accepted tag as a velocity the board reads over one
+/// span: at V = 10 deg/s that is V / T = 8000 deg/s², over the limit.
+#[test]
+fn a_held_tick_repeats_the_last_legs_and_moves_nothing() {
+    let (mut eng, mut q_sim, mut t) = at_rest();
+    let t0 = t;
+    let mut spans = vec![1.0 / RATE; 200];
+    spans[100] = 0.0;
+    let ramp = |t: f64| Some([0.0, 0.0, 14.0 * (t - t0), 0.0, 0.0, 0.0]);
+    let frames = drive_spans(&mut eng, &mut q_sim, &mut t, 1.0, &spans, 1.0, ramp);
+    let (tag_before, legs_before) = frames[99];
+    let (tag_held, legs_held) = frames[100];
+    assert_eq!(tag_held, tag_before, "a held tick repeats the tag");
+    assert_eq!(legs_held, legs_before, "the held tick moved the legs");
+    let peak = board_peak_deg_s2(&frames);
+    assert!(
+        peak <= sp2_core::safety::accel::A_LIM,
+        "the board reads {peak:.0} deg/s² across a held tick, above the limit"
+    );
+}
+
+/// #1397: a held tick during the brake moves nothing either. The brake reads the same zero span as the stream does.
+#[test]
+fn a_held_tick_while_braking_moves_nothing() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+    for k in 0..40u16 {
+        t += dt;
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [0.0, 0.0, 15.0, 0.0, 0.0, 0.0],
+            expires_at: t + 0.1,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_up: true,
+            status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+            scale: 1.0,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "drive tripped at {k}: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+    assert_eq!(eng.mode.kind(), ModeKind::PoseStream);
+    assert!(eng.apply_cmd(EngineCmd::Hold));
+    let mut prev = q_sim;
+    for k in 0..40u16 {
+        // Tick 20 is held: the link time does not move, so the tag repeats.
+        if k != 20 {
+            t += dt;
+        }
+        let out = eng.step(TickInput {
+            t,
+            link_up: true,
+            status: Some(make_status(200 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+            scale: 1.0,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "Hold brake tripped at {k}: {:?}",
+            out.tripped
+        );
+        let legs = out.send_q.unwrap();
+        if k == 19 {
+            assert_ne!(
+                legs, prev,
+                "the brake had already stopped before the held tick"
+            );
+        }
+        if k == 20 {
+            assert_eq!(legs, prev, "the held brake tick moved the legs");
+        }
+        prev = legs;
+        q_sim = legs;
+    }
+}
+
 #[test]
 fn unreachable_pose_resets_filter_for_immediate_recovery() {
     let ik = symmetric_ik();
@@ -427,16 +513,28 @@ fn a_pose_stream_at_scale_quarter_keeps_its_designed_acceleration_on_the_tags() 
 /// The engine's stream rate in the tests below; the plant clock runs at `scale` of it.
 const RATE: f64 = 800.0;
 
-/// The board's view of a stream: the peak second difference of the TARGET tags, in deg/s². The board measures accel over
-/// consecutive tag gaps (firmware/g474/core/fw_admit.c), so what counts is what the engine tags, not its internal step.
+/// The board's view of a stream: the peak accel of the TARGET tags the board accepts, in deg/s². This is fw_admit.c's
+/// measure, `|v - v_prev| / ((dt + dt_prev) / 2)` over the accepted tag gaps (a repeated tag is dropped), so what counts
+/// is what the engine tags, not its internal step.
 fn board_peak_deg_s2(frames: &[(f64, [f64; LEGS])]) -> f64 {
+    let mut accepted: Vec<(f64, [f64; LEGS])> = Vec::with_capacity(frames.len());
+    for &(t, q) in frames {
+        if accepted.last().is_none_or(|&(last, _)| t > last) {
+            accepted.push((t, q));
+        }
+    }
     let mut peak = 0.0_f64;
-    for w in frames.windows(3) {
+    for w in accepted.windows(3) {
         let ((t0, qa), (t1, qb), (t2, qc)) = (w[0], w[1], w[2]);
+        let dt_avg = 0.5 * (t2 - t0);
         for ((a, b), c) in qa.iter().zip(&qb).zip(&qc) {
             let v1 = (b - a) / (t1 - t0);
             let v2 = (c - b) / (t2 - t1);
-            peak = peak.max(((v2 - v1) / (t2 - t1)).abs().to_degrees());
+            let accel = ((v2 - v1) / dt_avg).abs().to_degrees();
+            if !accel.is_finite() {
+                return f64::INFINITY;
+            }
+            peak = peak.max(accel);
         }
     }
     peak
@@ -520,5 +618,246 @@ fn a_brake_at_scale_quarter_keeps_its_accel_on_the_tags() {
     assert!(
         peak <= limit,
         "the tags read {peak:.0} deg/s² in a brake from 100 mm/s, above the board's limit {limit}"
+    );
+}
+
+/// Link spacings in units of the plant's nominal step, cycled: a held link (a zero repeats the tag), a short span, long ones.
+const SPACING: [f64; 8] = [1.0, 0.0, 1.9, 0.1, 1.0, 1.4, 1.2, 1.4];
+
+/// `count` link spans: `unit` times each entry of `pattern` in turn.
+fn spans(pattern: &[f64], unit: f64, count: usize) -> Vec<f64> {
+    (0..count)
+        .map(|k| unit * pattern[k % pattern.len()])
+        .collect()
+}
+
+/// An engine at rest at ZERO_POSE, on at `RATE`: its board pose and link time.
+fn at_rest() -> (ControlEngine, [f64; LEGS], f64) {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, RATE, 200e-6, 1.0, 16);
+    let mut t = 0.0;
+    let q = bring_on(&mut eng, q0, &mut t, 1.0 / RATE);
+    (eng, q, t)
+}
+
+/// One tick per entry of `spans` (link seconds since the last tick; a zero repeats the tag). `pose(t)` is the host's
+/// target at link time `t` (None: nothing this tick). Returns the TARGET frames as (tag, q); no tick may trip.
+fn drive_spans(
+    eng: &mut ControlEngine,
+    q_sim: &mut [f64; LEGS],
+    t: &mut f64,
+    scale: f64,
+    spans: &[f64],
+    ttl: f64,
+    pose: impl Fn(f64) -> Option<[f64; 6]>,
+) -> Vec<(f64, [f64; LEGS])> {
+    let mut frames = Vec::with_capacity(spans.len());
+    for (k, dt) in spans.iter().enumerate() {
+        *t += dt;
+        if let Some(p) = pose(*t) {
+            assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose: p,
+                expires_at: *t + ttl,
+            }));
+        }
+        let out = eng.step(TickInput {
+            t: *t,
+            link_up: true,
+            status: Some(make_status(k as u16, BoardState::On, *t, *q_sim)),
+            emergency_stop: false,
+            scale,
+        });
+        assert!(out.tripped.is_none(), "tick {k} tripped: {:?}", out.tripped);
+        *q_sim = out.send_q.unwrap();
+        frames.push((*t, *q_sim));
+    }
+    frames
+}
+
+/// The emulator's link holds and spaces its ticks irregularly (#1397). On that spacing a 100 mm/s ramp reads to the
+/// board as it does on a regular link: under the limit, and no peak above the regular one's.
+#[test]
+fn an_irregular_link_at_scale_one_reads_the_same_accel_as_a_regular_one() {
+    let run = |pattern: &[f64]| {
+        let (mut eng, mut q_sim, mut t) = at_rest();
+        let t0 = t;
+        let frames = drive_spans(
+            &mut eng,
+            &mut q_sim,
+            &mut t,
+            1.0,
+            &spans(pattern, 1.0 / RATE, 600),
+            1.0,
+            move |t| Some([0.0, 0.0, 100.0 * (t - t0), 0.0, 0.0, 0.0]),
+        );
+        board_peak_deg_s2(&frames)
+    };
+    let regular = run(&[1.0]);
+    let irregular = run(&SPACING);
+    assert!(regular > 0.0, "the ramp moved no leg");
+    assert!(
+        irregular <= sp2_core::safety::accel::A_LIM,
+        "the tags read {irregular:.0} deg/s² on an irregular link, above the board's limit"
+    );
+    assert!(
+        irregular <= 1.5 * regular,
+        "the irregular link reads {irregular:.0} deg/s², the regular one {regular:.0}"
+    );
+}
+
+/// A stream entered after a short link span measures that span, as the board does. Were it to step the plant's nominal
+/// step, the board would read the 10 mm step's first tick 18x too fast over the short gap, and trip.
+#[test]
+fn a_stream_entered_after_a_short_span_measures_the_boards_span() {
+    let (mut eng, mut q_sim, mut t) = at_rest();
+    let nominal = 1.0 / RATE;
+    let entry = t + 20.0 * nominal + 0.1 * nominal;
+    let mut link = vec![nominal; 20];
+    link.push(0.1 * nominal);
+    link.extend(vec![nominal; 60]);
+    let frames = drive_spans(&mut eng, &mut q_sim, &mut t, 1.0, &link, 1.0, move |t| {
+        (t >= entry - 1e-12).then_some([0.0, 0.0, 10.0, 0.0, 0.0, 0.0])
+    });
+    let peak = board_peak_deg_s2(&frames);
+    assert!(peak > 0.0, "the stream moved no leg");
+    assert!(
+        peak <= sp2_core::safety::accel::A_LIM,
+        "the tags read {peak:.0} deg/s² at the entry, above the board's limit"
+    );
+}
+
+/// Gaps of 10, 100 and 200 ms in link time (a stalled host, a long hold) at scale 1: the filter moves over the span it is
+/// given, so the board's accel stays under the limit through the gap.
+#[test]
+fn gaps_from_ten_to_two_hundred_ms_keep_the_accel_under_the_limit() {
+    for gap in [0.010, 0.100, 0.200] {
+        let (mut eng, mut q_sim, mut t) = at_rest();
+        let t0 = t;
+        let mut link = vec![1.0 / RATE; 200];
+        link[100] = gap;
+        let frames = drive_spans(&mut eng, &mut q_sim, &mut t, 1.0, &link, 1.0, move |t| {
+            Some([0.0, 0.0, 100.0 * (t - t0), 0.0, 0.0, 0.0])
+        });
+        let peak = board_peak_deg_s2(&frames);
+        assert!(
+            peak <= sp2_core::safety::accel::A_LIM,
+            "a {gap} s gap reads {peak:.0} deg/s², above the board's limit"
+        );
+    }
+}
+
+/// The filter's z on each tick of a 100 mm/s ramp over 300 link spans: nominal, or with links 52 and 53 each `pair` nominal
+/// spans (a near-zero pair). Returns (link time, filter z) per tick.
+fn ramp_pose_ticks(pair: f64) -> Vec<(f64, f64)> {
+    let nominal = 1.0 / RATE;
+    let (mut eng, mut q_sim, mut t) = at_rest();
+    let t0 = t;
+    let mut link = vec![nominal; 300];
+    link[52] = pair * nominal;
+    link[53] = pair * nominal;
+    let mut ticks = Vec::with_capacity(link.len());
+    for (k, dt) in link.iter().enumerate() {
+        t += dt;
+        let z = (100.0 * (t - t0)).min(15.0);
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [0.0, 0.0, z, 0.0, 0.0, 0.0],
+            expires_at: t + 1.0,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_up: true,
+            status: Some(make_status(k as u16, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+            scale: 1.0,
+        });
+        assert!(out.tripped.is_none(), "tick {k} tripped: {:?}", out.tripped);
+        q_sim = out.send_q.unwrap();
+        ticks.push((t, eng.setpoint[2]));
+    }
+    ticks
+}
+
+/// The accel the board reads at tick `c`, in the pose's units: the velocity change across its two spans over their mean.
+fn pose_accel_at(ticks: &[(f64, f64)], c: usize) -> f64 {
+    let ((t0, x0), (t1, x1), (t2, x2)) = (ticks[c - 1], ticks[c], ticks[c + 1]);
+    let v1 = (x1 - x0) / (t1 - t0);
+    let v2 = (x2 - x1) / (t2 - t1);
+    ((v2 - v1) / (0.5 * (t2 - t0))).abs()
+}
+
+/// A near-zero pair inside a 100 mm/s ramp must not spike the accel the filter commands. Its spans carry no motion of the
+/// target, and a filter that measures its error where it stands (not where it will be after the span) reads that missing
+/// motion on the next regular tick: its PD spikes by w² × velocity × nominal (#1397). A stale error measured this way reads
+/// 2249 mm/s² against a regular peak of 26 in these windows. Measured on the pose the engine commands: over a 1.25e-6 s span
+/// the leg differences are amplified by the solver's rounding, the pose's are not.
+#[test]
+fn a_near_zero_pair_inside_a_ramp_does_not_spike_the_commanded_accel() {
+    // The pair's spans reach the windows centred on ticks 51 to 55.
+    let peak = |ticks: &[(f64, f64)]| {
+        (51..=55)
+            .map(|c| pose_accel_at(ticks, c))
+            .fold(0.0_f64, f64::max)
+    };
+    let regular = peak(&ramp_pose_ticks(1.0));
+    let pair = peak(&ramp_pose_ticks(1e-3));
+    assert!(regular > 0.0, "the ramp commanded no accel");
+    assert!(
+        pair <= 1.25 * regular,
+        "a near-zero pair inside the ramp commands {pair:.1} mm/s², the regular spacing {regular:.1}"
+    );
+}
+
+/// A 100 ms and a 200 ms gap in link time (under the stall budget, so the stream is not re-seated) during a 10 mm step's
+/// approach. The filter must not coast past its target over the gap: no leg runs more than 5% beyond its goal.
+#[test]
+fn a_gap_inside_the_stall_budget_does_not_carry_the_stream_past_its_target() {
+    let ik = symmetric_ik();
+    let target = [0.0, 0.0, 10.0, 0.0, 0.0, 0.0];
+    let q_goal = ik.solve(&target, None, None).unwrap();
+    for gap in [0.100, 0.200] {
+        let (mut eng, mut q_sim, mut t) = at_rest();
+        let q_start = q_sim;
+        let mut link = vec![1.0 / RATE; 300];
+        link[50] = gap;
+        let frames = drive_spans(&mut eng, &mut q_sim, &mut t, 1.0, &link, 1.0, move |_| {
+            Some(target)
+        });
+        let furthest = frames
+            .iter()
+            .map(|(_, q)| {
+                (0..LEGS)
+                    .filter(|&i| (q_goal[i] - q_start[i]).abs() > 1e-6)
+                    .map(|i| (q[i] - q_start[i]) / (q_goal[i] - q_start[i]))
+                    .fold(f64::NEG_INFINITY, f64::max)
+            })
+            .fold(f64::NEG_INFINITY, f64::max);
+        assert!(
+            furthest > 0.5,
+            "the {gap} s gap run reached only {furthest:.2} of its step"
+        );
+        assert!(
+            furthest <= 1.05,
+            "a {gap} s gap carries a leg {:.1}% past its 10 mm target",
+            (furthest - 1.0) * 100.0
+        );
+    }
+}
+
+/// A stream that stops on irregular spans brakes over the spans the board measures: the accel stays under the limit.
+#[test]
+fn a_brake_on_irregular_spans_keeps_the_accel_under_the_limit() {
+    let (mut eng, mut q_sim, mut t) = at_rest();
+    let t0 = t;
+    let link = spans(&SPACING, 1.0 / RATE, 600);
+    let stop = t0 + link[..300].iter().sum::<f64>();
+    let frames = drive_spans(&mut eng, &mut q_sim, &mut t, 1.0, &link, 0.05, move |t| {
+        (t < stop).then_some([0.0, 0.0, 100.0 * (t - t0), 0.0, 0.0, 0.0])
+    });
+    let peak = board_peak_deg_s2(&frames);
+    assert!(peak > 0.0, "the ramp and the brake moved no leg");
+    assert!(
+        peak <= sp2_core::safety::accel::A_LIM,
+        "the tags read {peak:.0} deg/s² in a brake on irregular spans, above the board's limit"
     );
 }

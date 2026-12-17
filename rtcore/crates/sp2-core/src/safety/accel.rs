@@ -126,6 +126,12 @@ impl AccelGuard {
         *self = Self::new();
     }
 
+    /// The board's chain (fw_admit.c): the last tag it accepted since the reset, and the span before that (0 until
+    /// there are two tags). `None` before the first tag.
+    pub fn chain(&self) -> Option<(f64, f64)> {
+        (self.n >= 1).then_some((self.prev_t, self.prev_dt))
+    }
+
     pub fn push(&mut self, t: f64, q_rad: &[f64; LEGS]) -> Result<(), GuardTrip> {
         if !t.is_finite() {
             return Err(GuardTrip::NonFinite { leg: 0 });
@@ -138,7 +144,12 @@ impl AccelGuard {
             q_deg[i] = q_rad[i].to_degrees();
         }
         self.last_a = None;
-        if self.n >= 1 && t > self.prev_t {
+        // The board drops a repeated or backward tag (fw_admit.c: `tag > last_tag`), so it is no sample and counts
+        // toward no warm-up: the first moving tag after it is compared with a real velocity.
+        if self.n >= 1 && t <= self.prev_t {
+            return Ok(());
+        }
+        if self.n >= 1 {
             let dt = t - self.prev_t;
             let mut dq = [0.0; LEGS];
             for i in 0..LEGS {
@@ -229,6 +240,20 @@ pub fn check_jump(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_repeated_tag_is_no_sample_and_starts_no_warm_up() {
+        // Were the repeat counted, the first moving tag would be read against a zero velocity over half its span:
+        // 1 deg in 1.25 ms would read 1.3e6 deg/s^2 and trip.
+        let dt = 1.0 / 800.0;
+        let mut g = AccelGuard::new();
+        assert!(g.push(0.0, &[0.0; LEGS]).is_ok());
+        assert!(g.push(0.0, &[0.0; LEGS]).is_ok());
+        assert_eq!(g.chain(), Some((0.0, 0.0)));
+        assert!(g.push(dt, &[1.0f64.to_radians(); LEGS]).is_ok());
+        assert_eq!(g.chain(), Some((dt, dt)));
+        assert!(g.push(2.0 * dt, &[2.0f64.to_radians(); LEGS]).is_ok());
+    }
 
     #[test]
     fn accel_guard_passes_clean_and_trips_above_limit() {
