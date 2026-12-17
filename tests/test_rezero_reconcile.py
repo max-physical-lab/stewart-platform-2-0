@@ -2,6 +2,7 @@
 machine is a fake that reports a CRC and a read, and takes an ORIGIN or refuses it. The file is a real store file in tmp_path."""
 
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -16,6 +17,8 @@ from host.link import wire
 from host.cal.calstore import CalStore
 from host.machine.realmachine import RealMachine
 from tests.calfixtures import seed_cal
+from tests.doubtrecorder import DoubtRecorder
+from tests.manualclock import ManualClock
 
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
@@ -115,48 +118,44 @@ def test_the_new_crc_with_wrong_reads_is_undone_on_the_g474(tmp_path):
     )
 
 
-class ProofFake(Fake):
-    """A machine a camera still can prove the turns on: its ORIGIN lets a still finish during the RPC, so the turns it writes carry a proof (the
-    still reads the epoch after the end before the RPC). `calib_states` is the turns-proven state at each calibration written (host/rules/zeros.py)."""
+class _UndoRecorder(DoubtRecorder):
+    """The rtcore machine the undo runs on, with the link as the fake's: STATUS is `stub_q`, the newest one `stub_msg`.
+    Its ORIGIN does not end the turns-proven state: a proof standing before it stands through it (host/rules/zeros.py).
+    `calib_states` (DoubtRecorder) is the state at each calibration written."""
 
-    admits_turns_proven: bool = True
-    turns_proven: bool = False
-    turns_epoch: int = 0
-
-    def __init__(self, cfg: int | None, q: np.ndarray) -> None:
-        self.calib_states: list[bool] = []
-        super().__init__(cfg, q)
+    stub_msg: SimpleNamespace | None = None
+    stub_q: np.ndarray
+    origins: list[dict[int, int]]
 
     @property
-    def calib(self) -> calmodel.Calib:
-        return self.calib_now
+    def msg(self) -> Any:
+        return self.stub_msg
 
-    @calib.setter
-    def calib(self, value: calmodel.Calib) -> None:
-        self.calib_states.append(self.turns_proven)
-        self.calib_now = value
+    def status(self) -> Any:
+        return SimpleNamespace(q=self.stub_q, state="off")
 
-    def end_turns_proven(self) -> None:
-        self.turns_epoch += 1
-        self.turns_proven = False
-
-    def prove_turns(self, proven: bool, epoch: int) -> None:
-        if self.turns_epoch == epoch:
-            self.turns_proven = proven
+    def adopt(self, calib: calmodel.Calib) -> bool:
+        return self.stub_msg is not None and self.stub_msg.cfg == calib.config().crc
 
     def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
-        self.prove_turns(True, self.turns_epoch)  # a still finishes during the RPC
-        super().origin(turns, origin)
+        self.origins.append(dict(turns))
+        self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
 
 
-def test_the_undo_ends_the_turns_proven_state_before_it_writes_the_zero_back(tmp_path):
-    """Mutant: the undo's end before the zero write-back is removed (reconcile.py). ORIGIN's end is around its RPC, and a still can prove the
-    turns during the undo, so the write-back ends the state itself and does not rely on origin's end (review item 5 of the C(2) change)."""
+def test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back(tmp_path):
+    """Mutant: the undo's end before the zero write-back is removed (host/calrun/reconcile.py). ORIGIN does not
+    end the state here, so the proof stands through the undo, and the write-back's own end clears it. Review item 5."""
     path, store = _journal(tmp_path)
-    m = ProofFake(NEW.config().crc, Q_BAD)
+    m = _UndoRecorder("/dev/null", BASE, Path("sp2-daemon"), clock=ManualClock())
+    m.calib_states = []
+    m.turns_proven = True
+    m.stub_msg, m.stub_q, m.origins = SimpleNamespace(cfg=NEW.config().crc, qok=wire.QOK_ALL), Q_BAD, []
     out = reconcile.reconcile(m, store, C.load(path))
     assert m.origins == [{5: 4}]
-    assert m.calib_states[-2:] == [True, False]  # the turns written with the proof standing; the zero written back with the state ended
+    assert m.calib_states == [
+        True,
+        False,
+    ]  # ORIGIN wrote its turns with the proof standing; the write-back saw it ended
     assert m.turns_proven is False and out == m.calib
 
 

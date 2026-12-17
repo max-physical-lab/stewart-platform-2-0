@@ -109,10 +109,12 @@ def _is_end(call: ast.Call) -> bool:
 
 
 def _zero_targets(node: ast.AST) -> list[ast.Attribute]:
-    """The attribute targets of an assignment that change a doubt or the running zero. A lift (a write of None) changes neither."""
+    """The attribute targets of an assignment that change a doubt or the running zero. A lift changes neither: a write of None, plain or
+    annotated, and an annotation with no value (a declaration)."""
     if not isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
         return []
-    if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and node.value.value is None:
+    value = node.value  # None only for an annotation with no value
+    if value is None or (isinstance(value, ast.Constant) and value.value is None):
         return []
     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
     return [
@@ -170,3 +172,22 @@ def test_every_zero_changing_write_in_host_ends_the_state_first():
     }
     assert known <= sites
     assert len(sites) >= 14
+
+
+def test_the_scan_flags_an_annotated_doubt_write_and_passes_the_lifts():
+    """The scan's rules on a synthetic module. Mutants: AnnAssign ignored (the annotated doubt write must be flagged); the None lift read on
+    Assign only (an annotated None lift, as RealMachine.__init__ writes, and a bare annotation must pass)."""
+    src = (
+        "class M:\n"
+        "    def doubt(self):\n"
+        "        self.zeros_unverified: str | None = 'doubted'\n"
+        "    def lift(self):\n"
+        "        self.zeros_unverified: str | None = (\n"
+        "            None  # lifted: restores no proof\n"
+        "        )\n"
+        "    def declare(self):\n"
+        "        self.zeros_unverified: str | None\n"
+    )
+    sites, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
+    assert sites == {("host/x.py", "doubt")}
+    assert bad == ["host/x.py:3 in doubt: writes zeros_unverified with no end_turns_proven above it"]

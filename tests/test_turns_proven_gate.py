@@ -34,7 +34,7 @@ from host.safety.accel import GuardTrip
 from host.safety.lastpose import Keeper
 from host.session import scriptverb, streamverb
 from tests.doubtrecorder import DoubtRecorder
-from tests.livestub import live_stub, session_stub
+from tests.livestub import host_stub, live_stub, session_stub
 from tests.machinestub import MachineStub
 from tests.manualclock import ManualClock
 
@@ -458,10 +458,10 @@ def test_an_end_and_a_proof_wait_for_the_machines_lock():
 
 
 def _live_over(m: RtMachine):
-    """A live over the rtcore machine `m`: an emulated kind (no stall), no camera, no crank (so a platform). The host's look (SC6,
-    host/calrun/consistency.py) is not under test here, so the stub passes it."""
-    passes = SimpleNamespace(refusal=lambda _live, installing=False: None)
-    return live_stub(session=session_stub(machine=m), spec=SimpleNamespace(kind="emu"), crank=None, consistency=passes)
+    """A live over the rtcore machine `m`: an emulated kind (no stall), no camera, no crank (so a platform).
+    Its session has a real Host, in Hold as a fresh one starts, so the host's look (SC6, host/calrun/consistency.py)
+    is the real one, asked at rest."""
+    return live_stub(session=session_stub(machine=m, host=host_stub()), spec=SimpleNamespace(kind="emu"), crank=None)
 
 
 def test_a_driving_call_that_installs_nothing_is_held_to_the_allow_list_too():
