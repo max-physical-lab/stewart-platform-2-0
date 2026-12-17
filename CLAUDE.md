@@ -38,6 +38,7 @@
 10. **pose 控制只有三類入口**：即時（`stream`、`balance`）、`move`（含 `park`）、`script`（先編譯軌跡）。新功能接到這三類動詞上；不自寫驅動腳本，不直接改 `host.mode`。守門：`tests/test_one_implementation.py` 的 `MOTION_INSTALLS`。
 11. **重寫即遷移，必須帶量測**：每個遷移是一檔 `docs/parity/<名稱>.json`（schema `parity/2`），列出舊檔（`old_paths`，單調遞增：加入後凍結，檔案刪除即完成）、取代它的新檔（`new_paths`）、選擇新舊路徑的開關（`switch`），以及舊實作的每項量測、紀錄種類與測試，各自對映到新實作的測試（`items`）。閘 `tools/migration_gate.py`（lint）：遷移開放期間，舊檔不准新增非空白行（例外 trailer `Old-path: <why>`，列印稽核）；項目只能在 trailer `Parity-drop: <why>` 下移除，舊檔離開 `old_paths` 須 trailer `Old-path-drop: <why>`。`done` 時舊檔與開關必須已消失、每項已對映、對映測試在新實作上通過（`tools/migration_proof.py`，`jobdesk parity-proof`，land 的閘之一）。**即時路徑**：新的即時行為只進 rtcore；Python 執行器凍結、待刪（#1284），由 `rtcore.json` 的 `old_paths` 強制凍結。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。格式：[`docs/parity/README.md`](docs/parity/README.md)。
 12. **問題只在 GitHub Issues**：發現 bug、測試失敗、技術債、風險、或文件與程式不符，當下在該 repo 開 issue（`gh issue create`），不要只寫在回報、docs、memory 或 TODO 註解。標題寫一句話根因；內文寫出錯的 repo 路徑（產品檔在前、測試檔在後）、證據、建議修法；標 `severity:high`／`severity:mid`／`severity:low`。修好的 commit 訊息寫 `Fixes #N`。
+13. **沒有靜默退路**：任何退路（fallback）只能是 (a) 明確設定：具名、使用時寫進紀錄、status 看得到；或 (b) 直接失敗，並印出修復指令。
 
 ## 3. 多個 session 共用一個資料夾時
 
@@ -118,3 +119,18 @@
 - **工具輸出**：成功時安靜；失敗時明確並附修復指令。閘：process（無檢查：輸出格式沒有測試；各工具自己守）。
 - **回報格式**：結尾附前後驗證指令與其輸出、改動摘要、殘餘風險。閘：process（無檢查：回報是散文）。
 - **not planned／duplicate 關閉**：需附可檢查的理由（日報分列，Agent0 稽核）。閘：process（無檢查：理由是否充分由 Agent0 稽核）。
+
+## 10. 協作（Collaboration）
+
+- **一個議題一個主場**：每個問題只在一個 issue 處理，且只貼一個 `owner:*` 標籤。
+- **邊界上自決**：只有動到他人負責的檔案、API／schema／依賴變更，或 REAL，才升級給 owner；其餘自行決定，並寫明理由。
+- **主張附證據**：結論附量測值、job id 或 commit；沒有證據的，寫成假設。
+- **一次一個變更在途**：每個 owner 在前一個變更 land 或退回前，不開下一個。
+- **狀態由工具產生，不手寫**：進度與紅綠來自 daily report、jobdesk board 等工具；文件不寫會過期的狀態。
+
+## 11. 節奏（Pace）
+
+- **不設日期期限**：用進入條件代替（例：「gate 已在 origin/main」）。
+- **做完、land、看過下一個結果，才疊下一件**。
+- **每個 session 排隊的 jobdesk 任務最多 30 個**。
+- **動到安全或跨模組的變更，land 前要同儕審查**。
