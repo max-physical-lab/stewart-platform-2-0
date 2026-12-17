@@ -229,17 +229,20 @@ class Host:
 
     def _truth(self, t: float, was: str, enc: Reading) -> np.ndarray:
         self.path = f"truth: power {self.power}, was {was}, lost {self.lost}"
-        now = enc.at(self.sync.local(t))
+        local = self.sync.local(t)
+        # (#1124: a leg whose read is older than the carry holds at its last measured angle, never
+        # at the carried-on extrapolation -- fault-holds-power is measured position)
+        held = np.where(local - enc.t <= AGE_MAX, enc.at(local), enc.q)
         self._seen = None
-        pose, why = self.solve_fk(now)
+        pose, why = self.solve_fk(held)
         if why:  # no pose to drive from: the cranks held where they were when it was lost (the reads while not driven: #361; booting: none known)
             if self.lost is None or was != "on" or self.power != "on" or not np.isfinite(self.q).all():
-                self.q = now
+                self.q = held
             self.lost, self.lost_camera = why, self._seen
             return self._keep(t)
         self.lost = None
         self.lost_camera = None
-        self.q = now
+        self.q = held
         self.setpoint = pose
         self.unreachable = False
         if self.power == "on":  # on again, or found again: hold there
