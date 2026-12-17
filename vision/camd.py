@@ -235,7 +235,7 @@ class Camd:
             self.next_due = due
             try:
                 img = g.image  # the grab loop normalizes all tap frames
-                (ids, px), (sids, spx) = self.targets(img, now)
+                (ids, px), (sids, spx) = self.targets(img, now, busy)
                 with self.cv:
                     self.seq += 1
                     wall = time.time() - (time.monotonic() - g.t_recv)
@@ -257,6 +257,19 @@ class Camd:
                     self.errors += 1
 
     def targets(
+        self, img: np.ndarray, now: float, busy: bool = True
+    ) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
+        """The targets in one frame (see `_targets`); at the idle rate (not busy: nobody recording
+        or watching, #550) the searches run on a half-size frame and the pixels are scaled back --
+        the full-size search at 1/s was the idle CPU with no subscriber. Busy is full size."""
+        if busy or img.shape[0] < 64 or img.shape[1] < 64:
+            return self._targets(img, now)
+        small = cv2.resize(img, (img.shape[1] // 2, img.shape[0] // 2), interpolation=cv2.INTER_AREA)
+        (b_ids, b_px), (s_ids, s_px) = self._targets(small, now)
+        scale = np.array([img.shape[1] / small.shape[1], img.shape[0] / small.shape[0]])
+        return (b_ids, b_px * scale), (s_ids, s_px * scale)
+
+    def _targets(
         self, img: np.ndarray, now: float
     ) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
         """((ids, px) of the board, (ids, px) of the stickers, ids 4·m + c) in one frame: the primary target's, and the other's when its probe is due

@@ -495,6 +495,28 @@ def test_run_as_a_module_the_daemon_is_the_imported_modules_whose_errors_its_htt
     assert called == [True]
 
 
+def test_idle_detection_runs_on_a_half_size_frame(monkeypatch):
+    """#550: at the idle rate (nobody recording or watching) the head's searches run on a half-size
+    frame -- the full-size ArUco/ChArUco search at 1/s was the idle CPU (22% on felix with no
+    subscriber) -- and the corners come back in full-frame pixels; busy (recording/watched) is full size."""
+    shapes, found = [], []
+
+    def fake_detect(target, img, det):
+        shapes.append(img.shape)
+        found.append(np.array([[10.0, 20.0]]))
+        return np.array([7]), found[-1]
+
+    monkeypatch.setattr(camd, "detect", fake_detect)
+    d = object.__new__(camd.Camd)
+    vars(d).update(target=None, det=None, sdet=None, primary="board", probe_due=1e18)
+    img = np.zeros((960, 1280), np.uint8)
+    (ids, px), _ = d.targets(img, 10.0)  # (busy: the frame as it is)
+    assert shapes == [(960, 1280)] and px.tolist() == [[10.0, 20.0]]
+    shapes.clear()
+    (ids, px), _ = d.targets(img, 11.0, busy=False)  # (idle: half size in, full-size pixels out)
+    assert shapes == [(480, 640)] and px.tolist() == [[20.0, 40.0]]
+
+
 def test_each_frame_searches_the_target_in_view_and_probes_the_other_once_a_second(monkeypatch):
     """#1030: the board (on for calibration) and the stickers (always on) each place the plate; both on every frame cost +80 % of the head's
     budget, so the one in view is searched each frame and the other probed every PROBE_S, taking over when it shows SEEN corners and the primary
