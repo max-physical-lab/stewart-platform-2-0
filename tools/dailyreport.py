@@ -1,20 +1,24 @@
 """The daily report: the eight numbers that say whether work is getting smoother (#1028), each read from its own source, each with its change
-from the previous day. A number whose source does not exist yet says so ("not yet measured") and stays in the report.
+from the previous day. A number that cannot be read says why: "not measured: <why>". It is never 0 for "unknown", and it is never left out.
 
-    uv run python -I tools/dailyreport.py [--save] [--state DIR]      (the cards come from felix through `jobdesk dailycards`; --state DIR reads DIR's)
+    uv run python -I tools/dailyreport.py [--save] [--state DIR] [--trigger auto|manual]
 
   1 scheduling wait      `jobdesk waits --hours 24`: task-hours waited and the three biggest causes
-  2 push retries        `jobdesk land` (not built: not yet measured)
-  3 lint time-to-failure  the run records (design/out/estimates, both Macs): median and p90 of the failed `tools/lint.sh` runs of the last 24 h
+  2 landing              `jobdesk land --report --hours 24`: asked, landed, rejected, the wait, the gate runs
+  3 lint time-to-failure the jobdesk ledger's `tools/lint.sh` runs of the last 24 h: failed ones by tier (median, p90), passes, and before #1031
   4 issue net change     issues opened and closed, read by number (tools/debtreport.py)
   5 program size         lines per zone and its budget left (tools/complexity_gate.py), net lines of the last 24 h per zone
-  6 REAL scorecard       the newest `bench.card report -o <state>/card/NAME.json`: per ball, the front and its trials, with the file's date
-  7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine (the index keeps the total only),
-                         and the graded agent trials on the real machine per day, with the inconclusive ones
-  8 REAL link reader     `host.analysis.linkstall` (the one implementation): silences of the link reader of 250 ms or more, per hub hour, the longest
+  6 REAL scorecard       the newest card files under <state>/card (`bench.card report -o`): per ball, the front and its trials, with the file's date
+  7 agentbench           <state>/agentbench/index.jsonl: the newest graded agent run per task and machine, the last graded run's date,
+                         and the graded real-machine trials per day
+  8 REAL link reader     host.analysis.linkstall over <state>/links: not measured until #1272 (the Rust core writes no stall events yet)
 
-`--save` writes today's numbers to <state>/dailyreport/DATE.json; the change column compares with the newest earlier file there. The state
-directory is $SP2_STATE_DIR (default ~/sp2-state). The report is text; the caller sends it, this tool changes nothing else."""
+The scheduled run (deploy/dailyreport.sh, submitted by launchd through `jobdesk submit`) copies felix's card, links and dailyreport files into
+a scratch state dir and passes it as --state; the other numbers read oscar's jobdesk records and git history. `--save` writes
+<state>/dailyreport/ JSON and text files for the day, every time, measured or not. The JSON records when the run happened (ran_at), the span it covers
+(span), and whether it was the scheduled run (trigger). The change column compares with the newest earlier saved JSON that reads back. Phase 0
+exit is the streak of consecutive scheduled days on which all 8 metrics print a number. Without --state the state directory is $SP2_STATE_DIR
+(default ~/sp2-state). The report changes nothing else. Only a crash exits non-zero: a missing input is a "not measured" line, not an exit code."""
 
 from __future__ import annotations
 
@@ -28,6 +32,7 @@ import statistics
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -40,7 +45,50 @@ from tools import dailyops as ops
 from tools import debtreport as dr
 from tools.dailysize import size
 
-NOT_YET = "not yet measured"
+NM = "not measured"
+LINK_READER_NOT_YET = (
+    "#1272: the Rust core writes no stall events the link reader can count; metrics-rt's linkstall change lands it"
+)
+# what one source may raise and still be that number's reason: I/O, a tool that failed or printed no JSON, a changed file shape, and the
+# SystemExit of helpers that exit the process on a failed tool (tools/debtreport.py sweep)
+MEASURE_ERRORS = (
+    OSError,
+    ValueError,
+    KeyError,
+    TypeError,
+    IndexError,
+    AttributeError,
+    ArithmeticError,
+    subprocess.SubprocessError,
+    SystemExit,
+)
+METRICS = 8
+PHASE0_DAYS = 2
+
+
+def nm(why: str) -> str:
+    """The value of a number that cannot be read: its reason, never a 0."""
+    return f"{NM}: {why}"
+
+
+def unmeasured(v: Any) -> bool:
+    return isinstance(v, str)
+
+
+def measure(why: str, fn: Callable[[], Any]) -> Any:
+    """One number's value, or `not measured: <why>`. A source that raised (the error is named; SystemExit too: debtreport and the jobdesk
+    helpers exit the process when their tool fails) or that gave None is not a 0 and not a missing line."""
+    try:
+        v = fn()
+    except MEASURE_ERRORS as e:
+        return nm(f"{why} ({type(e).__name__}: {str(e).strip()[-200:] or 'no message'})")
+    return nm(why) if v is None else v
+
+
+def part(d: dict[str, Any], key: str) -> dict[str, Any]:
+    """The previous day's block of one number; a number that was not measured that day compares with nothing."""
+    v = d.get(key)
+    return v if isinstance(v, dict) else {}
 
 
 def state_dir(arg: str | None) -> Path:
@@ -52,12 +100,12 @@ def run(*cmd: str) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
-def waits() -> dict[str, Any] | None:
+def waits() -> dict[str, Any] | str:
     """1: `jobdesk waits --hours 24` -> {tasks, hours, causes: [[label, hours], x3]}."""
     out = run("jobdesk", "waits", "--hours", "24")
     head = re.search(r"(\d+) tasks ended in the last \d+ h; they waited ([\d.]+) task-hours", out or "")
     if not out or not head:
-        return None
+        return nm("`jobdesk waits --hours 24` failed or printed no summary line")
     causes = []
     for line in out.split("by kind of work")[0].splitlines():
         m = re.match(r"\s+([\d.]+) h\s+\d+%\s+(.+)", line)
@@ -66,12 +114,12 @@ def waits() -> dict[str, Any] | None:
     return {"tasks": int(head.group(1)), "hours": float(head.group(2)), "causes": causes[:3]}
 
 
-def land() -> dict[str, Any] | None:
+def land() -> dict[str, Any] | str:
     """2: `jobdesk land --report --hours 24` -> {asked, landed, rejected, wait_median_s, wait_p90_s, gate_runs, redone}."""
     out = run("jobdesk", "land", "--report", "--hours", "24")
     head = re.search(r"(\d+) asked, (\d+) landed, (\d+) not", out or "")
     if not out or not head:
-        return None
+        return nm("`jobdesk land --report --hours 24` failed or printed no summary line")
     wait = re.search(r"wait: median (\d+) s, p90 (\d+) s", out)
     gate = re.search(r"gate runs (\d+) for (\d+) landed; pushes redone (\d+)", out)
     return {
@@ -86,9 +134,10 @@ def land() -> dict[str, Any] | None:
 
 
 def land_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
-    n, pn = d["land"], prev.get("land") or {}
-    if n is None:
-        return ["2 Push-to-main retries: " + NOT_YET + " (no `jobdesk land --report`)"]
+    n = d["land"]
+    if unmeasured(n):
+        return [f"2 Landing: {n}"]
+    pn = part(prev, "land")
     wait = "" if n["wait_median_s"] is None else f", wait median {n['wait_median_s']} s, p90 {n['wait_p90_s']} s"
     redone = (
         ""
@@ -96,17 +145,6 @@ def land_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         else f"; pushes redone {n['redone']}{delta(n['redone'], pn.get('redone'), '{:+.0f}')}, gate runs {n['gate_runs']}"
     )
     return [f"2 Landing: {n['asked']} asked, {n['landed']} landed, {n['rejected']} not{wait}{redone}"]
-
-
-def estimate_dir() -> Path:
-    if os.environ.get("SP2_ESTIMATE_DIR"):
-        return Path(os.environ["SP2_ESTIMATE_DIR"])
-    common = run("git", "rev-parse", "--path-format=absolute", "--git-common-dir")
-    return (
-        Path(common.strip()).parent / "design" / "out" / "estimates"
-        if common
-        else ROOT / "design" / "out" / "estimates"
-    )
 
 
 def pct(xs: list[float], q: float) -> float:
@@ -154,11 +192,9 @@ def spread(xs: list[float]) -> dict[str, Any]:
 
 
 def lint_runs() -> list[dict[str, Any]]:
-    """The `tools/lint.sh` rows of the jobdesk ledger that carry a finish time, a return code and the run seconds (queue wait is not in `run_s`)."""
-    try:
-        rows = [json.loads(line) for line in (jobdesk_dir() / "ledger.jsonl").read_text().splitlines() if line.strip()]
-    except (OSError, ValueError):
-        return []
+    """The `tools/lint.sh` rows of the jobdesk ledger that carry a finish time, a return code and the run seconds (queue wait is not in `run_s`).
+    An unreadable ledger raises: the caller says so."""
+    rows = [json.loads(line) for line in (jobdesk_dir() / "ledger.jsonl").read_text().splitlines() if line.strip()]
     return [r for r in rows if str(r.get("key", "")).endswith("tools/lint.sh") and {"at", "rc", "run_s"} <= r.keys()]
 
 
@@ -172,15 +208,20 @@ def secs(rows: list[dict[str, Any]], failed: bool) -> list[float]:
     return [float(r["run_s"]) for r in rows if (r["rc"] != 0) == failed]
 
 
-def lint(now: float) -> dict[str, Any] | None:
+def lint(now: float) -> dict[str, Any] | str:
     """3: `tools/lint.sh` runs of the last 24 h from the jobdesk ledger (run seconds, queue wait excluded): the failure rate; the failed runs by the tier
     that stopped them (1: ruff/format/complexity/env, 2: rules/types) with median and p90; passing runs; and the runs before #1031 for comparison."""
-    runs = lint_runs()
+    ledger = jobdesk_dir() / "ledger.jsonl"
+    if not ledger.is_file():
+        return nm(f"no jobdesk ledger at {ledger}")
     cut = run("git", "log", "-1", "--format=%ct", TIERED_SINCE)
-    cut_at = float(cut) if cut and cut.strip().isdigit() else None
+    if not cut or not cut.strip().isdigit():
+        return nm(f"commit {TIERED_SINCE} (the tiered tools/lint.sh) is not in this checkout's history")
+    cut_at = float(cut)
+    runs = lint_runs()
     last = [r for r in runs if r["at"] >= now - 86400]
-    if not last or cut_at is None:
-        return None
+    if not last:
+        return nm("no tools/lint.sh run in the jobdesk ledger in the last 24 h")
     tiers = lint_tiers((ROOT / "tools" / "lint.sh").read_text())
     new = [r for r in last if r["at"] >= cut_at]  # the tiered lint.sh; older runs ran the old one and are the "before"
     old = [r for r in runs if r["at"] < cut_at]
@@ -201,6 +242,30 @@ def lint(now: float) -> dict[str, Any] | None:
     }
 
 
+def lint_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    lt = d["lint"]
+    if unmeasured(lt):
+        return [f"3 Lint time-to-failure: {lt}"]
+    pl = part(prev, "lint")
+    out = [
+        f"3 Lint: {lt['failed']} of {lt['runs']} runs failed in 24 h; since #1031 ({lt['new_runs']} runs) a pass takes {_sec(lt['passed'])}"
+    ]
+    for k, label in (("tier1", "tier 1 (ruff, format, complexity, env)"), ("tier2", "tier 2 (rules, types)")):
+        before = ((pl.get(k) or {}).get("median_s"), lt[k]["median_s"])
+        out.append(f"    {label}: {_sec(lt[k])}{delta(before[1], before[0], '{:+.0f}')}")
+    if lt["other"]:
+        out.append(
+            f"    {lt['other']} failed run(s) stopped at a stage of no current tier (older stage name) or left no log"
+        )
+    if lt["before"]["n"]:
+        out.append(f"    before #1031: a failure took {_sec(lt['before'])}; a pass {_sec(lt['before_passed'])}")
+    return out
+
+
+def _sec(x: dict[str, Any]) -> str:
+    return "none" if not x["n"] else f"median {x['median_s']:.0f} s, p90 {x['p90_s']:.0f} s (n {x['n']})"
+
+
 def issues(now: datetime) -> dict[str, Any]:
     """4: opened, closed and open now."""
     swept, since = dr.sweep("max-physical-lab/stewart-platform-2-0"), now - timedelta(hours=24)
@@ -211,6 +276,17 @@ def issues(now: datetime) -> dict[str, Any]:
         "open": open_now,
         "by_label": ops.by_label(swept, since),
     }
+
+
+def _issues(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    i = d["issues"]
+    if unmeasured(i):
+        return [f"4 Issues: {i}"]
+    pi = part(prev, "issues")
+    return [
+        f"4 Issues: opened {i['opened']}, closed {i['closed']}, net {i['opened'] - i['closed']:+d}; open now {i['open']}{delta(i['open'], pi.get('open'), '{:+.0f}')}",
+        *ops.render_labels(i.get("by_label")),
+    ]
 
 
 KEEP_FILES = 8  # per machine, newest first
@@ -259,38 +335,55 @@ def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]
     return groups
 
 
-CARDS_TAG = "dailyreport-cards "  # the line `--cards-here` prints: the tag, then the JSON of local_cards
-
-
-def fetch_cards() -> list[tuple[str, float, str]] | None:
-    """The cards where they live: felix's state (and its offload disk, which only felix's storage owner knows, #1052). `jobdesk dailycards` is a task
-    that needs felix, so jobdesk places it (the other numbers read oscar's ledgers, which felix does not hold: a whole report on felix loses them)."""
-    for line in reversed((run("jobdesk", "dailycards") or "").splitlines()):
-        if line.startswith(CARDS_TAG):
-            return [(n, float(m), t) for n, m, t in json.loads(line[len(CARDS_TAG) :])]
-    return None
-
-
-def card(root: Path, found: list[tuple[str, float, str]] | None = None) -> dict[str, Any] | None:
-    """6: the newest card files (`bench.card report -o <state>/card/NAME.json`), per ball group the REAL front and each variant's trials: `found`
-    (fetch_cards), else the ones under `root`."""
-    found = local_cards(root) if found is None else found
+def card(root: Path) -> dict[str, Any] | str:
+    """6: the newest card files (`bench.card report -o <state>/card/NAME.json`), per ball group the REAL front and each variant's trials, with the
+    newest file's date and its age in days (a stale card is shown as stale, not as today's)."""
+    found = local_cards(root)
+    if not found:
+        return nm(f"no card file in {root / 'card'} (felix's card dir was not fetched, or it holds none)")
     groups = card_groups(found)
     if not groups:
-        return None
-    newest = max((c[1] for c in found), default=None)
+        return nm(f"{len(found)} card file(s) in {root / 'card'}, none with a parsable REAL group")
+    newest = max(c[1] for c in found)
     return {
         "files": sorted({v["file"] for v in groups.values()}),
-        "date": datetime.fromtimestamp(newest).strftime("%m-%d") if newest else "?",
+        "date": datetime.fromtimestamp(newest).strftime("%Y-%m-%d"),
+        "age_days": int((time.time() - newest) // 86400),
         "groups": groups,
     }
 
 
-def bench(root: Path) -> dict[str, Any] | None:
-    """7: the newest graded agent run per task and machine from the index: {task/machine: {total, date}}."""
-    index = Path(os.environ.get("AGENTBENCH_KEPT") or root / "agentbench") / "index.jsonl"
+def _card(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    c = d["card"]
+    if unmeasured(c):
+        return [f"6 REAL scorecard: {c}"]
+    pg = part(prev, "card").get("groups") or {}
+    out = [
+        f"6 REAL scorecard: {len(c['groups'])} ball groups from {len(c['files'])} card files; newest {c['date']}, {c['age_days']} days old"
+    ]
+    for g, v in c["groups"].items():
+        changed = (
+            ""
+            if g not in pg
+            else (" (front unchanged)" if pg[g]["front"] == v["front"] else f" (front was {', '.join(pg[g]['front'])})")
+        )
+        out.append(
+            f"    {g}: front {', '.join(v['front'])}; trials "
+            + ", ".join(f"{k} {n}" for k, n in v["trials"].items())
+            + changed
+        )
+    return out
+
+
+def agentbench_index(root: Path) -> Path:
+    return Path(os.environ.get("AGENTBENCH_KEPT") or root / "agentbench") / "index.jsonl"
+
+
+def bench(root: Path) -> dict[str, Any] | str:
+    """7: the newest graded agent run per task and machine from the index: {task/machine: {total, date, axes}}."""
+    index = agentbench_index(root)
     if not index.exists():
-        return None
+        return nm(f"no agentbench index at {index}")
     latest: dict[str, dict] = {}
     for line in index.read_text().splitlines():
         r = json.loads(line) if line.strip() else {}
@@ -301,18 +394,40 @@ def bench(root: Path) -> dict[str, Any] | None:
                 "date": time.strftime("%m-%d", time.localtime(r["at"])),
                 "axes": ax or None,
             }
-    return latest or None
+    if not latest:
+        return nm(f"no graded agent run in {index}")
+    return latest
+
+
+def last_graded(root: Path) -> dict[str, Any] | str:
+    """7: the newest graded agent run of any task and machine: its local date and time, task and machine (the stale-index fact is shown as a date)."""
+    index = agentbench_index(root)
+    if not index.exists():
+        return nm(f"no agentbench index at {index}")
+    rows = [
+        r
+        for r in (json.loads(line) for line in index.read_text().splitlines() if line.strip())
+        if r.get("purpose") == "grade" and r.get("who") == "agent"
+    ]
+    if not rows:
+        return nm(f"no graded agent run in {index}")
+    r = max(rows, key=lambda r: r["at"])
+    return {
+        "at": time.strftime("%Y-%m-%d %H:%M", time.localtime(r["at"])),
+        "task": r.get("task"),
+        "machine": r.get("machine"),
+    }
 
 
 REAL_DAYS = 7  # days of the real-trial count the report shows, today first
 
 
-def real_per_day(root: Path, now: float | None = None) -> dict[str, dict[str, int]] | None:
+def real_per_day(root: Path, now: float | None = None) -> dict[str, dict[str, int]] | str:
     """7: the graded agent trials on the real machine per local calendar day: {day: {trials, inconclusive}}, the last REAL_DAYS days (a day with none: 0).
     A trial that did not count (no ball on the plate, the bench busy) is not graded, so it has no row; an older row has no `purpose` and is not counted."""
-    index = Path(os.environ.get("AGENTBENCH_KEPT") or root / "agentbench") / "index.jsonl"
+    index = agentbench_index(root)
     if not index.exists():
-        return None
+        return nm(f"no agentbench index at {index}")
     now = time.time() if now is None else now
     days = {
         time.strftime("%Y-%m-%d", time.localtime(now - 86400 * k)): {"trials": 0, "inconclusive": 0}
@@ -328,63 +443,90 @@ def real_per_day(root: Path, now: float | None = None) -> dict[str, dict[str, in
     return days
 
 
-def delta(now: float | None, before: float | None, fmt: str = "{:+.1f}") -> str:
-    return "" if now is None or before is None else f" ({fmt.format(now - before)})"
-
-
-def previous(root: Path, today: str) -> dict[str, Any]:
-    files = (
-        sorted(p for p in (root / "dailyreport").glob("*.json") if p.stem < today)
-        if (root / "dailyreport").is_dir()
-        else []
+def _axes(ax: dict[str, Any] | None, pax: dict[str, Any] | None) -> str:
+    """The per-axis points of one run (the index row's `axes`), each with its change from the previous day's run of the same task."""
+    if not ax:
+        return "; per axis: not measured (an older row without axes)"
+    parts = [
+        f"{label} {ax[key]}{delta(ax[key], (pax or {}).get(key), '{:+.0f}')}"
+        for key, label in AXIS_LABELS
+        if ax.get(key) is not None
+    ]
+    return (
+        "; "
+        + ", ".join(parts)
+        + (f", violations {ax['violations']}" if ax.get("violations") else "")
+        + (f", {ax['secs']:.0f} s" if ax.get("secs") is not None else "")
     )
-    return json.loads(files[-1].read_text()) if files else {}
+
+
+AXIS_LABELS = (("correct", "correct"), ("calls_pts", "calls"), ("bytes_pts", "bytes"), ("failed_pts", "failed"))
+
+
+def _bench(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
+    """7: the newest graded run per task and machine, the last graded run of any kind, and the REAL trials of today (the first day of the count)."""
+    b, last, real = d["bench"], d["last_graded"], d["real_trials"]
+    if unmeasured(last):
+        head = f"  last graded agent run: {last}"
+    else:
+        today = "not measured" if unmeasured(real) else real[next(iter(real))]["trials"]
+        head = f"  last graded agent run: {last['at']} ({last['task']}/{last['machine']}); REAL trials today: {today}"
+    if unmeasured(b):
+        return [f"7 agentbench: {b}", head]
+    pb = part(prev, "bench")
+    title = "7 agentbench: newest graded agent run per task and machine (total, then points per axis)"
+    return [
+        title,
+        head,
+        *(
+            f"    {k}: {r['total']} ({r['date']}){delta(r['total'], (pb.get(k) or {}).get('total'))}"
+            f"{_axes(r.get('axes'), (pb.get(k) or {}).get('axes'))}"
+            for k, r in b.items()
+        ),
+    ]
+
+
+def _real_trials(d: dict[str, Any]) -> list[str]:
+    days = d["real_trials"]
+    if unmeasured(days):
+        return [f"  real trials per day: {days}"]
+    shown = ", ".join(
+        f"{day[5:]} {v['trials']}" + (f" ({v['inconclusive']} inconclusive)" if v["inconclusive"] else "")
+        for day, v in days.items()
+    )
+    return ["    real trials per day (graded agent runs on the real machine, today first): " + shown]
+
+
+def link_stall(root: Path) -> dict[str, Any] | str:
+    """8: the REAL link reader's silences of the last 24 h, host/analysis/linkstall.py `daily` (the one implementation). Until #1272 the Rust
+    core writes no stall events that reader can count: the metric stays "not measured" then, never a zero from the wrong data. `root` is
+    kept: the call reads it once metrics-rt's change lands (replace the return with `linkstall.daily(root)` after the `links/` check)."""
+    if not (root / "links").is_dir():
+        return nm(f"no links/ under {root} (felix's link logs were not fetched)")
+    return nm(LINK_READER_NOT_YET)
+
+
+def _link_stall(d: dict[str, Any]) -> list[str]:
+    ls = d["link_stall"]
+    return ["  link reader (metric 8): " + (ls if unmeasured(ls) else linkstall.line(ls))]
 
 
 def _waits(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
-    w, pw = d["waits"], prev.get("waits") or {}
-    if not w:
-        return ["1 Scheduling wait: " + NOT_YET]
+    w = d["waits"]
+    if unmeasured(w):
+        return [f"1 Scheduling wait: {w}"]
+    pw = part(prev, "waits")
     return [
         f"1 Scheduling wait: {w['hours']:.0f} task-h over {w['tasks']:,} tasks{delta(w['hours'], pw.get('hours'), '{:+.0f}')}",
         "    top: " + "; ".join(f"{label} {h:.0f} h" for label, h in w["causes"]),
     ]
 
 
-def _sec(x: dict[str, Any]) -> str:
-    return "none" if not x["n"] else f"median {x['median_s']:.0f} s, p90 {x['p90_s']:.0f} s (n {x['n']})"
-
-
-def lint_block(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
-    lt, pl = d["lint"], prev.get("lint") or {}
-    if lt is None:
-        return ["3 Lint time-to-failure: " + NOT_YET + " (no lint run in the jobdesk ledger)"]
-    out = [
-        f"3 Lint: {lt['failed']} of {lt['runs']} runs failed in 24 h; since #1031 ({lt['new_runs']} runs) a pass takes {_sec(lt['passed'])}"
-    ]
-    for k, label in (("tier1", "tier 1 (ruff, format, complexity, env)"), ("tier2", "tier 2 (rules, types)")):
-        before = ((pl.get(k) or {}).get("median_s"), lt[k]["median_s"])
-        out.append(f"    {label}: {_sec(lt[k])}{delta(before[1], before[0], '{:+.0f}')}")
-    if lt["other"]:
-        out.append(
-            f"    {lt['other']} failed runs stopped at a stage of no current tier (older stage name) or left no log"
-        )
-    if lt["before"]["n"]:
-        out.append(f"    before #1031: a failure took {_sec(lt['before'])}; a pass {_sec(lt['before_passed'])}")
-    return out
-
-
-def _issues(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
-    i, pi = d["issues"], prev.get("issues") or {}
-    return [
-        f"4 Issues: opened {i['opened']}, closed {i['closed']}, net {i['opened'] - i['closed']:+d}; open now {i['open']}{delta(i['open'], pi.get('open'), '{:+.0f}')}"
-    ]
-
-
 def _size(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
-    s, ps = d["size"], prev.get("size") or {}
-    if s is None:
-        return ["5 Program size: " + NOT_YET]
+    s = d["size"]
+    if unmeasured(s):
+        return [f"5 Program size: {s}"]
+    ps = part(prev, "size")
     out = []
     for z in s["lines"]:
         pn = (ps.get("lines") or {}).get(z)
@@ -402,152 +544,160 @@ def _size(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     ]
 
 
-def _card(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
-    c = d["card"]
-    if not c:
-        return ["6 REAL scorecard: " + NOT_YET + f" (no card file in {d['state']}/card, nor on the other Macs)"]
-    pg = (prev.get("card") or {}).get("groups") or {}
-    out = [f"6 REAL scorecard: {len(c['groups'])} ball groups from {len(c['files'])} card files"]
-    for g, v in c["groups"].items():
-        changed = (
-            ""
-            if g not in pg
-            else (" (front unchanged)" if pg[g]["front"] == v["front"] else f" (front was {', '.join(pg[g]['front'])})")
-        )
-        out.append(
-            f"    {g}: front {', '.join(v['front'])}; trials "
-            + ", ".join(f"{k} {n}" for k, n in v["trials"].items())
-            + changed
-        )
+def findings(d: dict[str, Any]) -> list[str]:
+    """Findings the report must not bury: a zone over its budget (a finding for the coordinator; the report does not fix code)."""
+    s = d["size"]
+    if unmeasured(s):
+        return []
+    return [
+        f"!! FINDING: {z}/ is over its budget by {-left:,} {'statements' if z == 'tests' else 'lines'} (budget left {left:,})"
+        for z, left in s["left"].items()
+        if left < 0
+    ]
+
+
+def delta(now: float | None, before: float | None, fmt: str = "{:+.1f}") -> str:
+    return "" if now is None or before is None else f" ({fmt.format(now - before)})"
+
+
+def history(root: Path, today: str) -> list[dict[str, Any]]:
+    """The saved days before `today`, newest first; a file that does not parse is skipped (it must not stop the day's report)."""
+    folder = root / "dailyreport"
+    if not folder.is_dir():
+        return []
+    out = []
+    for p in sorted((p for p in folder.glob("*.json") if p.stem < today), reverse=True):
+        try:
+            out.append(json.loads(p.read_text()))
+        except ValueError:
+            continue
     return out
 
 
-AXIS_LABELS = (("correct", "correct"), ("calls_pts", "calls"), ("bytes_pts", "bytes"), ("failed_pts", "failed"))
+def previous(root: Path, today: str) -> dict[str, Any]:
+    """The newest saved day before `today` that reads back."""
+    days = history(root, today)
+    return days[0] if days else {}
 
 
-def _axes(ax: dict[str, Any] | None, pax: dict[str, Any] | None) -> str:
-    """The per-axis points of one run (the index row's `axes`), each with its change from the previous day's run of the same task."""
-    if not ax:
-        return "; per axis: not yet measured (an older row without axes)"
-    parts = [
-        f"{label} {ax[key]}{delta(ax[key], (pax or {}).get(key), '{:+.0f}')}"
-        for key, label in AXIS_LABELS
-        if ax.get(key) is not None
+def numbers(d: dict[str, Any]) -> int:
+    """How many of the 8 metrics print a number in this day's report (metric 7 needs both of its parts)."""
+    ok = [
+        not unmeasured(d["waits"]),
+        not unmeasured(d["land"]),
+        not unmeasured(d["lint"]),
+        not unmeasured(d["issues"]),
+        not unmeasured(d["size"]),
+        not unmeasured(d["card"]),
+        not unmeasured(d["bench"]) and not unmeasured(d["real_trials"]),
+        not unmeasured(d["link_stall"]),
     ]
-    return (
-        "; "
-        + ", ".join(parts)
-        + (f", violations {ax['violations']}" if ax.get("violations") else "")
-        + (f", {ax['secs']:.0f} s" if ax.get("secs") is not None else "")
-    )
+    return sum(ok)
 
 
-def _bench(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
-    b, pb = d["bench"], prev.get("bench") or {}
-    if not b:
-        return ["7 agentbench: " + NOT_YET]
-    head = "7 agentbench: newest graded agent run per task and machine (total, then points per axis)"
-    return [head] + [
-        f"    {k}: {r['total']} ({r['date']}){delta(r['total'], (pb.get(k) or {}).get('total'))}{_axes(r.get('axes'), (pb.get(k) or {}).get('axes'))}"
-        for k, r in b.items()
+def phase0(d: dict[str, Any], earlier: list[dict[str, Any]]) -> dict[str, Any]:
+    """Phase 0 exit: all 8 metrics print a number on PHASE0_DAYS consecutive automatic days. `streak` counts today and the saved days before
+    it, newest first; a day counts when its saved file is a scheduled run with all 8 numbers, and a missing day or a manual file breaks the
+    streak. The exit is met at a streak of PHASE0_DAYS."""
+    streak, expect = 0, d["date"]
+    for doc in [d, *earlier]:
+        if doc.get("date") != expect or doc.get("trigger") != "auto" or numbers(doc) != METRICS:
+            break
+        streak += 1
+        expect = (datetime.strptime(doc["date"], "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    return {
+        "numbers": numbers(d),
+        "of": METRICS,
+        "automatic": d.get("trigger") == "auto",
+        "streak": streak,
+        "need": PHASE0_DAYS,
+    }
+
+
+def render_phase0(p: dict[str, Any], d: dict[str, Any]) -> list[str]:
+    met = "met" if p["streak"] >= p["need"] else "not met"
+    auto = "yes" if p["automatic"] else "no (manual run: not counted)"
+    return [
+        "",
+        f"Phase 0 exit: all {p['of']} metrics print a number on {p['need']} consecutive automatic days: {met}",
+        f"    today: {p['numbers']} of {p['of']} metrics print a number; automatic run: {auto}; consecutive automatic full days: {p['streak']} of {p['need']}",
     ]
-
-
-def _real_trials(d: dict[str, Any]) -> list[str]:
-    days = d.get("real_trials")
-    if not days:
-        return ["  real trials per day: " + NOT_YET]
-    shown = ", ".join(
-        f"{day[5:]} {v['trials']}" + (f" ({v['inconclusive']} inconclusive)" if v["inconclusive"] else "")
-        for day, v in days.items()
-    )
-    return ["    real trials per day (graded agent runs on the real machine, today first): " + shown]
-
-
-def link_stall(root: Path) -> dict[str, Any] | None:
-    """8: the REAL link reader's silences of the last 24 h (host/analysis/linkstall.py `daily`, the one implementation); None: its logs could not be read."""
-    try:
-        return linkstall.daily(root)
-    except (OSError, ValueError, KeyError) as e:
-        print(f"dailyreport: link stall not read: {type(e).__name__}: {e}", file=sys.stderr)
-        return None
-
-
-def _link_stall(d: dict[str, Any]) -> list[str]:
-    ls = d.get("link_stall")
-    return ["  link reader (metric 8): " + (NOT_YET if ls is None else linkstall.line(ls))]
 
 
 def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
     """One page: a block per number; `(+x)` is the change from the previous day's file."""
-    head = [f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')})", ""]
+    head = [
+        f"Daily report {d['date']} (change vs {prev.get('date', 'no earlier file')}); ran {d['ran_at']}, covers {d['span']['since']} to {d['span']['until']}; trigger {d['trigger']}",
+        "",
+    ]
     return [
         *head,
+        *findings(d),
         *_waits(d, prev),
         *land_block(d, prev),
         *lint_block(d, prev),
         *_issues(d, prev),
-        *ops.render_labels((d["issues"] or {}).get("by_label")),
         *_size(d, prev),
         *_card(d, prev),
         *_bench(d, prev),
         *_real_trials(d),
         *_link_stall(d),
-        *ops.render_cpu(d.get("suite_cpu"), prev.get("suite_cpu"), delta),
-        *ops.render_felix(d.get("felix_out_of_pool")),
+        *ops.render_cpu(d["suite_cpu"], part(prev, "suite_cpu"), delta),
+        *ops.render_felix(d["felix_out_of_pool"]),
+        *render_phase0(d["phase0"], d),
     ]
 
 
-def collect(root: Path, cards: list[tuple[str, float, str]] | None = None) -> dict[str, Any]:
+def collect(root: Path, trigger: str = "manual") -> dict[str, Any]:
     now = datetime.now(UTC)
+    t = now.timestamp()
+    local = now.astimezone()  # the day and the times the report shows are the Mac's local ones
     return {
-        "date": now.strftime("%Y-%m-%d"),
+        "date": local.strftime("%Y-%m-%d"),
+        "ran_at": local.isoformat(timespec="seconds"),
+        "span": {
+            "since": (local - timedelta(hours=24)).isoformat(timespec="seconds"),
+            "until": local.isoformat(timespec="seconds"),
+        },
+        "trigger": trigger,
         "state": str(root),
-        "waits": waits(),
-        "land": land(),
-        "lint": lint(now.timestamp()),
-        "issues": issues(now),
-        "size": size(now),
-        "card": card(root, cards),
-        "bench": bench(root),
-        "real_trials": real_per_day(root),
-        "link_stall": link_stall(root),
-        "suite_cpu": ops.suite_cpu(now.timestamp()),
-        "felix_out_of_pool": ops.pool_exit(now.timestamp()),
+        "waits": measure("`jobdesk waits` gave no numbers", waits),
+        "land": measure("`jobdesk land --report` gave no numbers", land),
+        "lint": measure("no lint numbers", lambda: lint(t)),
+        "issues": measure("the GitHub sweep gave no numbers", lambda: issues(now)),
+        "size": measure("no origin/main commit a window back (shallow history)", lambda: size(now)),
+        "card": measure("no card numbers", lambda: card(root)),
+        "bench": measure("no agentbench numbers", lambda: bench(root)),
+        "last_graded": measure("no agentbench numbers", lambda: last_graded(root)),
+        "real_trials": measure("no agentbench numbers", lambda: real_per_day(root)),
+        "link_stall": measure("no link-reader numbers", lambda: link_stall(root)),
+        "suite_cpu": measure("no stewart test task in the jobdesk ledger in 24 h", lambda: ops.suite_cpu(t)),
+        "felix_out_of_pool": measure("no felix pool numbers", lambda: ops.pool_exit(t)),
     }
 
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--save", action="store_true", help="write today's numbers to <state>/dailyreport/DATE.json")
+    ap.add_argument("--save", action="store_true", help="write today's numbers to <state>/dailyreport/ (JSON and text)")
+    ap.add_argument("--state", help="the state directory (default $SP2_STATE_DIR or ~/sp2-state)")
     ap.add_argument(
-        "--state",
-        help="the state directory (default $SP2_STATE_DIR or ~/sp2-state); with it the cards are read there too",
-    )
-    ap.add_argument(
-        "--cards-here",
-        action="store_true",
-        help="print this Mac's newest card files as one tagged JSON line (the task `jobdesk dailycards` runs on felix)",
+        "--trigger",
+        choices=("auto", "manual"),
+        default="manual",
+        help="auto: the scheduled run (launchd through jobdesk); only auto days count toward phase 0",
     )
     args = ap.parse_args(argv)
     root = state_dir(args.state)
-    if args.cards_here:
-        found = local_cards(root)
-        print(CARDS_TAG + json.dumps(found))
-        return 0 if found else 1
-    data = collect(root, local_cards(root) if args.state else fetch_cards() or [])
-    print("\n".join(render(data, previous(root, data["date"]))))
-    if not data[
-        "card"
-    ]:  # a report with a hole is not one to file: it fails and saves nothing, so tomorrow's change column does not compare with it
-        print(
-            f"dailyreport: no REAL card found ({'in ' + str(root) + '/card' if args.state else 'felix did not answer `jobdesk dailycards`, or holds none'}); nothing saved",
-            file=sys.stderr,
-        )
-        return 1
+    data = collect(root, args.trigger)
+    earlier = history(root, data["date"])
+    data["phase0"] = phase0(data, earlier)
+    lines = render(data, earlier[0] if earlier else {})
+    print("\n".join(lines))
     if args.save:
-        (root / "dailyreport").mkdir(parents=True, exist_ok=True)
-        (root / "dailyreport" / f"{data['date']}.json").write_text(json.dumps(data, indent=1) + "\n")
+        out = root / "dailyreport"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / f"{data['date']}.json").write_text(json.dumps(data, indent=1) + "\n")
+        (out / f"{data['date']}.txt").write_text("\n".join(lines) + "\n")
     return 0
 
 

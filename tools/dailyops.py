@@ -167,25 +167,25 @@ def by_label(issues: list[dict], since: datetime) -> dict[str, list[int]]:
     }
 
 
-def render_cpu(d: dict[str, Any] | None, prev: dict[str, Any] | None, delta: Any) -> list[str]:
-    if d is None:
-        return ["  suite CPU: not yet measured (no stewart test task in the ledger)"]
+def render_cpu(d: dict[str, Any] | str, prev: dict[str, Any] | None, delta: Any) -> list[str]:
+    if isinstance(d, str):  # "not measured: <why>"
+        return [f"  suite CPU: {d}"]
     pc = (prev or {}).get("cpu_s")
     return [
         f"  suite CPU 24 h: {d['cpu_s']:,} cpu-s over {d['tasks']:,} test tasks ({d['run_h']:g} run-h, longest {d['max_run_s']} s){delta(d['cpu_s'], pc, '{:+,.0f}')}"
     ]
 
 
-def render_felix(d: dict[str, Any] | None) -> list[str]:
-    if d is None:
-        return ["  felix out of the jobdesk executor pool: not yet measured"]
+def render_felix(d: dict[str, Any] | str) -> list[str]:
+    if isinstance(d, str):  # "not measured: <why>"
+        return [f"  felix out of the jobdesk executor pool: {d}"]
     out = [
         f"  felix out of the jobdesk executor pool (temporary) since {d['cut'][:16]}Z (before = 24 h up to it, after = since it):"
     ]
     for k in ("before", "after"):
         x = d[k]
         ld = (
-            "load1 not read"
+            "load1 not measured: felix's bench logs gave no sample in the span (or felix did not answer)"
             if x["load1"] is None
             else f"load1 median {x['load1']['median']:g} p90 {x['load1']['p90']:g} max {x['load1']['max']:g}"
         )

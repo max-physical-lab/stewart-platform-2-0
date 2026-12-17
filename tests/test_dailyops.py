@@ -83,7 +83,9 @@ def test_the_pool_exit_change_splits_the_day_before_from_the_time_since(monkeypa
     assert got["after"]["cloud_usd"] == 1.0
     text = "\n".join(ops.render_felix(got))
     assert "before (24 h)" in text and "after (1 h)" in text and "cloud $1.00" in text
-    assert ops.render_felix(None) == ["  felix out of the jobdesk executor pool: not yet measured"]
+    assert ops.render_felix("not measured: no ledger") == [
+        "  felix out of the jobdesk executor pool: not measured: no ledger"
+    ]
 
 
 def _issue(created, closed=None, labels=("x",)):

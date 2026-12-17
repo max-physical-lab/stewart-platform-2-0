@@ -1,5 +1,5 @@
-"""tools/dailyreport.py (#1028): each of the seven numbers is read from its source, a missing source says "not yet measured", and the report shows the change
-from the previous day's file."""
+"""tools/dailyreport.py (#1028): each number is read from its source; a number that cannot be read says "not measured: <why>" (never 0, never
+missing); the report is saved every time; and the change column compares with the previous day's file, which may itself hold unmeasured numbers."""
 
 import gzip
 import json
@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from tools import dailyops
 from tools import dailyreport as dr
 
 SELECTED_BY = ("tools/dailyreport.py",)
@@ -29,7 +30,7 @@ def test_waits_reads_the_total_and_the_three_biggest_causes(monkeypatch):
         "causes": [["short of: cpu", 188.9], ["not recorded", 138.5], ["behind older tasks", 85.6]],
     }
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
-    assert dr.waits() is None
+    assert str(dr.waits()).startswith(dr.NM + ": ")  # a failed jobdesk is a reason, not a 0
 
 
 def test_land_reads_asked_landed_wait_and_redone_pushes(monkeypatch):
@@ -48,7 +49,8 @@ def test_land_reads_asked_landed_wait_and_redone_pushes(monkeypatch):
     text = "\n".join(dr.land_block({"land": got}, {"land": {"redone": 4}}))
     assert "pushes redone 1 (-3)" in text and "wait median 214 s" in text
     monkeypatch.setattr(dr, "run", lambda *cmd: None)
-    assert dr.land() is None
+    assert str(dr.land()).startswith(dr.NM + ": ")
+    assert dr.land_block({"land": dr.land()}, {}) == [f"2 Landing: {dr.land()}"]
 
 
 def _ledger(tmp_path, rows):
@@ -85,7 +87,7 @@ def test_lint_splits_failures_by_tier_and_compares_with_before_the_tiered_lint(t
         ],
     )
     got = dr.lint(now)
-    assert got is not None
+    assert isinstance(got, dict)
     assert (got["runs"], got["failed"], got["new_runs"]) == (6, 4, 4)
     assert got["tier1"]["median_s"] == 5.0 and got["tier2"]["median_s"] == 40.0 and got["other"] == 1
     assert (
@@ -94,7 +96,14 @@ def test_lint_splits_failures_by_tier_and_compares_with_before_the_tiered_lint(t
         and got["before_passed"]["median_s"] == 60.0
     )
     monkeypatch.setenv("SP2_JOBDESK_STATE", str(tmp_path / "nowhere"))
-    assert dr.lint(now) is None
+    assert dr.lint(now) == dr.nm("no jobdesk ledger at " + str(tmp_path / "nowhere" / "ledger.jsonl"))
+
+
+def test_lint_with_no_run_in_24_h_is_not_measured_not_zero(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_JOBDESK_STATE", str(tmp_path))
+    monkeypatch.setattr(dr, "run", lambda *cmd: "1700000000")
+    _ledger(tmp_path, [(1.0, 0, 9.0, "")])  # an old run only
+    assert dr.lint(1_000_000.0) == dr.nm("no tools/lint.sh run in the jobdesk ledger in the last 24 h")
 
 
 def test_real_trials_per_day_count_graded_agent_runs_on_the_real_machine_by_local_day(tmp_path):
@@ -114,10 +123,10 @@ def test_real_trials_per_day_count_graded_agent_runs_on_the_real_machine_by_loca
     (tmp_path / "agentbench").mkdir()
     (tmp_path / "agentbench" / "index.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     got = dr.real_per_day(tmp_path, now)
-    assert got is not None and len(got) == dr.REAL_DAYS
+    assert isinstance(got, dict) and len(got) == dr.REAL_DAYS
     assert list(got.values())[:2] == [{"trials": 2, "inconclusive": 1}, {"trials": 1, "inconclusive": 0}]
     assert sum(v["trials"] for v in got.values()) == 3
-    assert dr.real_per_day(tmp_path / "nowhere", now) is None
+    assert str(dr.real_per_day(tmp_path / "nowhere", now)).startswith(dr.NM + ": no agentbench index")
 
 
 def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_path):
@@ -138,8 +147,8 @@ def test_agentbench_keeps_the_newest_graded_agent_run_per_task_and_machine(tmp_p
     (tmp_path / "agentbench").mkdir()
     (tmp_path / "agentbench" / "index.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     got = dr.bench(tmp_path)
-    assert got is not None and got["tour/real"]["total"] == 52.0 and got["tour/real"]["axes"] == {"correct": 40}
-    assert dr.bench(tmp_path / "nowhere") is None
+    assert isinstance(got, dict) and got["tour/real"]["total"] == 52.0 and got["tour/real"]["axes"] == {"correct": 40}
+    assert str(dr.bench(tmp_path / "nowhere")).startswith(dr.NM + ": no agentbench index")
 
 
 @pytest.fixture(autouse=True)
@@ -162,10 +171,19 @@ def test_card_summarises_the_real_front_per_ball_and_ignores_a_broken_file(tmp_p
     (tmp_path / "card" / "broken.json").write_text("{")
     (tmp_path / "card" / "real.json").write_text(_card_doc("r15mm", {"rest5": 7, "rest8": 9}, ["rest8"]))
     got = dr.card(tmp_path)
-    assert got is not None and got["groups"] == {
+    assert isinstance(got, dict) and got["groups"] == {
         "r15mm": {"front": ["rest8"], "trials": {"rest5": 7, "rest8": 9}, "file": "real.json"}
     }
-    assert dr.card(tmp_path / "nowhere") is None
+    assert got["age_days"] >= 0 and got["date"] == time.strftime("%Y-%m-%d", time.localtime())
+
+
+def test_a_card_dir_with_no_real_group_is_not_measured_and_never_an_empty_scorecard(tmp_path):
+    """A broken input variant: felix's card dir holds only a file that does not parse, so the scorecard is not measured (not 0 balls)."""
+    (tmp_path / "card").mkdir()
+    (tmp_path / "card" / "broken.json").write_text("{")
+    got = dr.card(tmp_path)
+    assert got == dr.nm(f"1 card file(s) in {tmp_path / 'card'}, none with a parsable REAL group")
+    assert str(dr.card(tmp_path / "nowhere")).startswith(dr.NM + ": no card file in")
 
 
 def test_a_ball_group_scored_by_two_card_files_is_listed_once_per_file():
@@ -190,27 +208,32 @@ def test_card_files_retention_moved_are_read_from_the_offload_twin(tmp_path, mon
     )  # the same name on both disks: the state dir's file is the one read
     monkeypatch.setenv("SP2_BACKUP_DEST", str(offload))
     got = dr.card(state)
-    assert got is not None and sorted(got["groups"]) == ["pp", "q"] and got["groups"]["pp"]["file"] == "new.json"
+    assert isinstance(got, dict) and sorted(got["groups"]) == ["pp", "q"] and got["groups"]["pp"]["file"] == "new.json"
 
 
 def test_the_report_names_what_is_not_measured_and_shows_the_change():
-    base = {
-        "date": "2026-12-14",
-        "state": "/s",
-        "waits": {"tasks": 10, "hours": 50.0, "causes": [["short of: cpu", 40.0]]},
-        "land": None,
-        "lint": None,
-        "issues": {"opened": 5, "closed": 3, "open": 40},
-        "size": None,
-        "card": None,
-        "bench": {
-            "tour/real": {
-                "total": 60.0,
-                "date": "12-14",
-                "axes": {"correct": 48, "calls_pts": 9, "bytes_pts": 8, "failed_pts": 10, "secs": 12.0},
-            }
-        },
-    }
+    base = _report(
+        **{
+            "date": "2026-12-14",
+            "waits": {"tasks": 10, "hours": 50.0, "causes": [["short of: cpu", 40.0]]},
+            "land": dr.nm("jobdesk land failed"),
+            "lint": dr.nm("no lint run"),
+            "issues": {"opened": 5, "closed": 3, "open": 40, "by_label": {}},
+            "size": dr.nm("shallow history"),
+            "card": dr.nm("no card file"),
+            "bench": {
+                "tour/real": {
+                    "total": 60.0,
+                    "date": "12-14",
+                    "axes": {"correct": 48, "calls_pts": 9, "bytes_pts": 8, "failed_pts": 10, "secs": 12.0},
+                }
+            },
+            "real_trials": dr.nm("no agentbench index"),
+            "link_stall": dr.nm("no links/"),
+            "suite_cpu": dr.nm("no test task"),
+            "felix_out_of_pool": dr.nm("no ledger"),
+        }
+    )
     prev = {
         "date": "2026-12-13",
         "waits": {"hours": 70.0},
@@ -218,47 +241,144 @@ def test_the_report_names_what_is_not_measured_and_shows_the_change():
         "bench": {"tour/real": {"total": 50.0, "axes": {"correct": 45}}},
     }
     text = "\n".join(dr.render(base, prev))
-    assert text.count("not yet measured") >= 4  # land, lint, size, card (and the per-axis note)
+    assert text.count(dr.NM + ": ") >= 6
     assert "correct 48 (+3)" in text and "(-20)" in text and "(-5)" in text and "(+10.0)" in text and "net +2" in text
     assert "no earlier file" in "\n".join(dr.render(base, {}))
 
 
-def test_the_link_reader_line_is_linkstalls_own_and_an_unreadable_log_leaves_the_number_unmeasured(
-    tmp_path, monkeypatch, capsys
-):
-    """Metric 8 has one implementation (host/analysis/linkstall.py): the report passes the state dir and prints `line`, it computes nothing."""
-    got = {
-        "sessions": 2,
-        "hours": 5.0,
-        "reader": {"n": 3, "per_hour": 0.6, "max_ms": 8850.0},
-        "target": {"n": 1, "max_ms": 300.0},
-        "process": {"n": 0, "per_hour": 0.0, "max_ms": 0.0},
-        "deploys": [],
-        "ticks": None,
+def test_a_corrupt_or_unmeasured_earlier_file_does_not_stop_the_change_column(tmp_path):
+    (tmp_path / "dailyreport").mkdir()
+    (tmp_path / "dailyreport" / "2026-12-15.json").write_text('{"date": "2026-12-15", "waits": "not measured: x"}')
+    (tmp_path / "dailyreport" / "2026-12-16.json").write_text("{corrupt")
+    got = dr.previous(tmp_path, "2026-12-17")
+    assert got["date"] == "2026-12-15" and dr.part(got, "waits") == {}
+
+
+def test_metric_8_is_not_measured_until_1272_even_when_felix_links_are_there(tmp_path, monkeypatch):
+    """The Rust core writes no stall events the link reader can count (#1272): the number is `not measured: #1272` whatever the logs hold, and the
+    reader is not called (a zero from the wrong data would be a lie). Without links/ the reason names the missing fetch."""
+
+    def reader_called(_root):
+        raise AssertionError("linkstall.daily must not run until #1272 lands")
+
+    monkeypatch.setattr(dr.linkstall, "daily", reader_called)
+    assert str(dr.link_stall(tmp_path)).startswith(dr.NM + ": no links/")  # felix's logs not fetched: named, not zero
+    assert dr.LINK_READER_NOT_YET.startswith("#1272")
+    (tmp_path / "links").mkdir()
+    (tmp_path / "links" / "link-20261217-042055.jsonl").write_text("{}\n")
+    assert dr.link_stall(tmp_path) == dr.nm(dr.LINK_READER_NOT_YET)
+    text = "\n".join(dr.render(_report(link_stall=dr.link_stall(tmp_path)), {}))
+    assert "link reader (metric 8): not measured: #1272" in text
+
+
+def test_the_report_names_a_zone_over_its_budget_first(tmp_path):
+    size = {
+        "lines": {"host": 64388, "tests": 136224},
+        "left": {"host": -4821, "tests": 2751},
+        "stmts": 91264,
+        "tests_used": 0.21,
+        "net": {"host": 508, "tests": 807, "vision": 50},
     }
-    seen = []
-    monkeypatch.setattr(dr.linkstall, "daily", lambda root: seen.append(root) or got)
-    assert dr.link_stall(tmp_path) == got and seen == [tmp_path]
+    lines = dr.render(_report(size=size), {})
+    finding = next(i for i, line in enumerate(lines) if line.startswith("!! FINDING"))
+    assert lines[finding] == "!! FINDING: host/ is over its budget by 4,821 lines (budget left -4,821)"
+    assert finding < next(i for i, line in enumerate(lines) if line.startswith("5 host/"))
+    assert not [
+        line for line in dr.render(_report(size={**size, "left": {"host": 1, "tests": 2}}), {}) if "FINDING" in line
+    ]
+
+
+def test_last_graded_run_is_the_newest_grading_row_of_any_task_and_machine(tmp_path):
+    rows = [
+        {"at": 1765000000.0, "purpose": "grade", "who": "agent", "task": "hold", "machine": "emu", "total": 80.0},
+        {"at": 1765100000.0, "purpose": "grade", "who": "agent", "task": "tour", "machine": "real", "total": 40.0},
+        {"at": 1765200000.0, "purpose": "probe", "who": "agent", "task": "x", "machine": "emu"},
+    ]
+    (tmp_path / "agentbench").mkdir()
+    (tmp_path / "agentbench" / "index.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    got = dr.last_graded(tmp_path)
+    assert (
+        isinstance(got, dict) and got["task"] == "tour" and got["machine"] == "real"
+    )  # a probe row is not a graded run
+
+
+def _report(**over):
+    """A day whose every metric is not measured, with `over` replacing some: the render needs each key."""
     base = {
-        "date": "2026-12-15",
-        "state": "/s",
-        "waits": None,
-        "land": None,
-        "lint": None,
-        "issues": {"opened": 0, "closed": 0, "open": 0},
-        "size": None,
-        "card": None,
-        "bench": {},
+        "date": "2026-12-17",
+        "ran_at": "2026-12-17T07:10:00+08:00",
+        "span": {"since": "2026-12-16T07:10:00+08:00", "until": "2026-12-17T07:10:00+08:00"},
+        "trigger": "auto",
+        "waits": dr.nm("x"),
+        "land": dr.nm("x"),
+        "lint": dr.nm("x"),
+        "issues": dr.nm("x"),
+        "size": dr.nm("x"),
+        "card": dr.nm("x"),
+        "bench": dr.nm("x"),
+        "last_graded": dr.nm("x"),
+        "real_trials": dr.nm("x"),
+        "link_stall": dr.nm("x"),
+        "suite_cpu": dr.nm("x"),
+        "felix_out_of_pool": dr.nm("x"),
+        "phase0": {"numbers": 0, "of": dr.METRICS, "automatic": True, "streak": 0, "need": dr.PHASE0_DAYS},
     }
-    text = "\n".join(dr.render(base | {"link_stall": got}, {}))
-    assert dr.linkstall.line(got) in text and "longest 8850 ms" in text
+    return base | over
 
-    def broken(_root):
-        raise OSError("the logs are not there")
 
-    monkeypatch.setattr(dr.linkstall, "daily", broken)
-    assert dr.link_stall(tmp_path) is None and "link stall not read" in capsys.readouterr().err
-    assert "link reader (metric 8): " + dr.NOT_YET in "\n".join(dr.render(base | {"link_stall": None}, {}))
+def _day(date, trigger="auto", measured=True):
+    """A saved day for the phase-0 streak: all eight metrics a number, or none."""
+    value = 1 if measured else dr.nm("x")
+    return {
+        "date": date,
+        "trigger": trigger,
+        **dict.fromkeys(
+            ("waits", "land", "lint", "issues", "size", "card", "bench", "real_trials", "link_stall"), value
+        ),
+    }
+
+
+def test_phase0_counts_consecutive_automatic_days_with_all_eight_numbers():
+    today, yesterday = _day("2026-12-17"), _day("2026-12-16")
+    assert dr.phase0(today, [yesterday])["streak"] == 2
+    assert dr.phase0(today, [yesterday])["numbers"] == dr.METRICS
+    assert dr.phase0(today, [_day("2026-12-15")])["streak"] == 1  # a missing day breaks the run
+    assert dr.phase0(_day("2026-12-17", "manual"), [yesterday])["streak"] == 0  # a manual file does not count
+    assert dr.phase0(_day("2026-12-17", measured=False), [yesterday])["streak"] == 0
+    assert dr.phase0(today, [_day("2026-12-16", "manual"), _day("2026-12-15")])["streak"] == 1
+
+
+def test_a_report_is_saved_with_when_it_ran_the_span_and_its_trigger(tmp_path, monkeypatch):
+    state = tmp_path / "state"
+    state.mkdir()
+    _no_outside_reads(monkeypatch, tmp_path)
+    monkeypatch.setattr(dr.dr, "sweep", lambda repo: [])
+    monkeypatch.setattr(dr.dr, "tally", lambda swept, since: ({}, {}, 0))
+    assert dr.main(["--save", "--state", str(state), "--trigger", "auto"]) == 0
+    day = time.strftime("%Y-%m-%d")
+    saved = json.loads((state / "dailyreport" / f"{day}.json").read_text())
+    assert saved["trigger"] == "auto" and saved["ran_at"] and saved["span"]["since"] < saved["span"]["until"]
+    assert saved["phase0"]["automatic"] is True
+
+
+def test_a_crash_is_not_swallowed_as_a_not_measured_line(tmp_path, monkeypatch):
+    """Only a missing input is a "not measured" line; a bug in the report itself propagates (non-zero exit under the wrapper)."""
+    monkeypatch.setattr(dr, "collect", lambda root, trigger="manual": (_ for _ in ()).throw(RuntimeError("bug")))
+    with pytest.raises(RuntimeError, match="bug"):
+        dr.main(["--save", "--state", str(tmp_path)])
+
+
+def test_measure_turns_a_failure_or_an_empty_source_into_a_reason_never_a_zero():
+    assert dr.measure("why", lambda: 0) == 0  # a real zero is a number
+    assert dr.measure("why", lambda: None) == dr.nm("why")
+    assert dr.measure("why", lambda: 1 / 0) == dr.nm("why (ZeroDivisionError: division by zero)")
+
+    def gh_died():
+        raise SystemExit("debtreport: gh returned nothing")
+
+    assert dr.measure("the GitHub sweep", gh_died) == dr.nm(
+        "the GitHub sweep (SystemExit: debtreport: gh returned nothing)"
+    )
 
 
 @pytest.mark.parametrize(
@@ -268,18 +388,61 @@ def test_nearest_rank_percentile(xs, q, want):
     assert dr.pct(xs, q) == want
 
 
-def test_the_cards_come_from_the_felix_task_and_none_found_fails_the_report(tmp_path, monkeypatch, capsys):
-    """The cards are felix's files: `jobdesk dailycards` (placed there) prints them as one tagged line; with none the report is not saved and exits 1."""
+def _no_outside_reads(monkeypatch, tmp_path):
+    """No jobdesk, GitHub, git sizes, felix or real ledger in a unit test: each source is the empty or failing one."""
+    monkeypatch.setenv("SP2_JOBDESK_STATE", str(tmp_path / "jd"))
+    monkeypatch.setattr(dr, "run", lambda *cmd: None)
+    monkeypatch.setattr(dr, "size", lambda now: None)
+    monkeypatch.setattr(dailyops, "felix_load", lambda since, until: None)
+    monkeypatch.setattr(dailyops, "suite_cpu", lambda now, rows=None: None)
+
+
+def test_the_report_is_saved_every_day_with_every_metric_a_number_or_not_measured(tmp_path, monkeypatch):
+    """Broken inputs (no jobdesk, no GitHub, no sizes, no felix copy, no cards, no links, no ledger): the report still runs and is saved as
+    the day's JSON and text files, and each metric line says "not measured: <why>" (the GitHub failure names its error)."""
+    state = tmp_path / "state"
+    state.mkdir()
+    _no_outside_reads(monkeypatch, tmp_path)
+
+    def gh_gone(repo):
+        raise SystemExit("debtreport: gh returned nothing: no token")
+
+    def no_ledger(now, rows=None):
+        raise OSError("no ledger")
+
+    monkeypatch.setattr(dr.dr, "sweep", gh_gone)
+    monkeypatch.setattr(dailyops, "pool_exit", no_ledger)
+    assert dr.main(["--save", "--state", str(state)]) == 0
+    day = time.strftime("%Y-%m-%d")  # local day, as the report names its file
+    saved = json.loads((state / "dailyreport" / f"{day}.json").read_text())
+    text = (state / "dailyreport" / f"{day}.txt").read_text()
+    assert text.count(dr.NM + ": ") >= 9 and "0 ball groups" not in text
+    assert (
+        "4 Issues: not measured: the GitHub sweep gave no numbers (SystemExit: debtreport: gh returned nothing: no token)"
+        in text
+    )
+    assert saved["waits"].startswith(dr.NM + ": ") and saved["card"].startswith(dr.NM + ": no card file")
+    assert "felix out of the jobdesk executor pool: not measured: no felix pool numbers (OSError: no ledger)" in text
+    assert dr.main(["--save", "--state", str(state)]) == 0  # a second run the same day saves over the same two files
+    assert sorted(p.name for p in (state / "dailyreport").iterdir()) == [f"{day}.json", f"{day}.txt"]
+
+
+def test_a_day_with_its_inputs_is_measured_not_marked_as_unmeasured(tmp_path, monkeypatch):
+    """The good variant of the broken-input test: with a card, a links dir and an agentbench index, those numbers are measured."""
     (tmp_path / "card").mkdir()
     (tmp_path / "card" / "real.json").write_text(_card_doc("r15mm", {"rest8": 9}, ["rest8"]))
-    assert dr.main(["--cards-here", "--state", str(tmp_path)]) == 0
-    line = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith(dr.CARDS_TAG))
-    monkeypatch.setattr(dr, "run", lambda *cmd: f"task 1: noise\n{line}\njobdesk: used 0.1 GB\n")
-    got = dr.fetch_cards()
-    assert got is not None and got[0][0] == "real.json"
-    monkeypatch.setattr(dr, "run", lambda *cmd: None)
-    assert dr.fetch_cards() is None
-    monkeypatch.setattr(dr, "issues", lambda now: {"opened": 0, "closed": 0, "open": 0})
-    empty = tmp_path / "empty"
-    assert dr.main(["--cards-here", "--state", str(empty)]) == 1
-    assert dr.main(["--save", "--state", str(empty)]) == 1 and not (empty / "dailyreport").exists()
+    (tmp_path / "links").mkdir()
+    (tmp_path / "agentbench").mkdir()
+    (tmp_path / "agentbench" / "index.jsonl").write_text(
+        json.dumps(
+            {"at": time.time(), "purpose": "grade", "who": "agent", "task": "tour", "machine": "real", "total": 61.0}
+        )
+        + "\n"
+    )
+    _no_outside_reads(monkeypatch, tmp_path)
+    monkeypatch.setattr(dr.dr, "sweep", lambda repo: [])
+    monkeypatch.setattr(dr.dr, "tally", lambda swept, since: ({}, {}, 0))
+    monkeypatch.setattr(dailyops, "pool_exit", lambda now, rows=None: {"cut": "x", "before": {}, "after": {}})
+    got = dr.collect(tmp_path)
+    assert isinstance(got["card"], dict) and isinstance(got["bench"], dict) and isinstance(got["real_trials"], dict)
+    assert got["link_stall"] == dr.nm(dr.LINK_READER_NOT_YET) and isinstance(got["issues"], dict)

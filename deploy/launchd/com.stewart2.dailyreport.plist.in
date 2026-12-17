@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The daily report on oscar (deploy/dailyreport.sh; `sh deploy/dailyreport.sh --install` copies the script to @WORK@, renders @HOME@ and @WORK@, loads this).
+     launchd only submits the run to jobdesk (`--submit auto`); jobdesk executes it, reads felix's ~/sp2-state read-only and writes the day's
+     DATE.json and DATE.txt back to felix's ~/sp2-state/dailyreport/. Runs at 07:10 local every day; launchd runs a missed run when the Mac wakes. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.stewart2.dailyreport</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>@WORK@/dailyreport.sh</string>
+		<string>--submit</string>
+		<string>auto</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HOME</key>
+		<string>@HOME@</string>
+		<key>PATH</key>
+		<string>@HOME@/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+	</dict>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>7</integer>
+		<key>Minute</key>
+		<integer>10</integer>
+	</dict>
+	<key>Nice</key>
+	<integer>10</integer>
+	<key>StandardOutPath</key>
+	<string>@HOME@/.local/state/dailyreport/launchd.log</string>
+	<key>StandardErrorPath</key>
+	<string>@HOME@/.local/state/dailyreport/launchd.log</string>
+</dict>
+</plist>
