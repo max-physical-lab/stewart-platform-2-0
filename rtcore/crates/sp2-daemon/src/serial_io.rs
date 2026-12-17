@@ -409,8 +409,9 @@ fn status_is_stale(clock: &ClockModel, now: f64) -> bool {
     !age.is_finite() || age >= MOTION_READ_MAX_AGE_S
 }
 
-/// A stale status goes to the host with no valid leg (qok 0), so the host sees "no valid encoder read" rather than silence,
-/// and `rt-tick` does not count it as an on machine (`qok == QOK_ALL`, sp2-core engine/tick.rs). A fresh status is unchanged.
+/// A stale status goes to the host with no valid leg (qok 0) instead of being dropped: an Enable on those legs is refused
+/// as having no valid position after a reset (host/machine/machine.py), and `rt-tick` does not count it as an on machine
+/// (`qok == QOK_ALL`, sp2-core engine/tick.rs). A fresh status is unchanged.
 fn published_status(mut s: StatusMsg, stale: bool) -> StatusMsg {
     if stale {
         s.qok = 0;
