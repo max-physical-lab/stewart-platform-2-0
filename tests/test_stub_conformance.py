@@ -163,6 +163,9 @@ def test_a_stand_in_has_every_field_of_a_new_object() -> None:
 
 
 MACHINE = STUBS["resting_machine"]
+# Zero-argument methods that read the link but are not facts a double answers: `open` and `_stop` act on the link, and
+# `_target_status` is the driven path (`send`), which a double overrides.
+NOT_FACTS = {"open", "_stop", "_target_status"}
 
 
 def _methods(cls: ast.ClassDef) -> dict[str, ast.FunctionDef]:
@@ -173,8 +176,25 @@ def _decorated(f: ast.FunctionDef, name: str) -> bool:
     return any(isinstance(d, ast.Name) and d.id == name for d in f.decorator_list)
 
 
+def _reads_link(f: ast.FunctionDef) -> bool:
+    return any(
+        isinstance(n, ast.Attribute) and n.attr == "link" and isinstance(n.value, ast.Name) and n.value.id == "self"
+        for n in ast.walk(f)
+    )
+
+
 def test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link() -> None:
-    facts = {name for name, f in _methods(class_def(*MACHINE)).items() if _decorated(f, "property")}
+    methods = _methods(class_def(*MACHINE))
+    assert NOT_FACTS <= set(methods), (
+        f"no such RealMachine method (renamed or removed): {sorted(NOT_FACTS - set(methods))}"
+    )
+    # a property, or a method with no arguments that reads the link: the runner calls motion_read_refusal() on every tick (#1364)
+    facts = {
+        name
+        for name, f in methods.items()
+        if _decorated(f, "property")
+        or (len(f.args.args) == 1 and not f.args.kwonlyargs and _reads_link(f) and name not in NOT_FACTS)
+    }
     missing = facts - _class_names(class_def("tests/machinestub.py", "MachineStub"))
     assert not missing, (
         f"tests/machinestub.py MachineStub does not answer (a double would fail reading them, after the merge): {sorted(missing)}"
