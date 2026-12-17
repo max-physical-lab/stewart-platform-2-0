@@ -50,6 +50,10 @@ pub fn solve_fk_seeded(
 /// Maximum extrapolation horizon for encoder reads (matches `host/session/host.py AGE_MAX`).
 pub const AGE_MAX_S: f64 = 0.1;
 
+/// Host silence after which the G474 holds (`FW_USB_QUIET`, firmware/g474/core/fw_cfg.h; the parity test in
+/// rtcore/crates/sp2-daemon/src/serial_io.rs reads that header). A loop clock that jumps by this much is a stall.
+pub const FW_USB_QUIET_S: f64 = 0.25;
+
 /// Fixed ring-buffer length for setpoint history (512 ticks = 0.64 s at 800 Hz).
 pub const HISTORY_LEN: usize = 512;
 
@@ -203,6 +207,11 @@ impl EncoderReading {
             out[i] = self.q[i] + self.qd[i] * dt;
         }
         out
+    }
+
+    /// The last measured crank angles, unextrapolated (the re-seat after a host stall).
+    pub fn last_measured(&self) -> [f64; LEGS] {
+        self.q
     }
 }
 

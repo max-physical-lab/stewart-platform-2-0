@@ -7,7 +7,8 @@ pub mod trim;
 
 pub use modes::{ControlMode, EngineCmd, MAX_TRAJ_SAMPLES, ModeKind, TrajectoryStore};
 pub use state::{
-    AGE_MAX_S, EncoderReading, HISTORY_LEN, MachineState, SetpointHistory, StatusSnapshot,
+    AGE_MAX_S, EncoderReading, FW_USB_QUIET_S, HISTORY_LEN, MachineState, SetpointHistory,
+    StatusSnapshot,
 };
 pub use tick::{ControlEngine, TickInput, TickOutput};
 pub use trim::TrimState;

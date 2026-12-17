@@ -11,7 +11,7 @@ use crate::wire::{BoardState, QOK_ALL};
 
 use super::modes::{ControlMode, EngineCmd, PoseFilter, TrajectoryStore};
 use super::state::{
-    EncoderReading, MachineState, SetpointHistory, StatusSnapshot, solve_fk_seeded,
+    EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory, StatusSnapshot, solve_fk_seeded,
 };
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
@@ -31,6 +31,10 @@ pub struct ControlEngine {
     pub trim: TrimState,
     fk_guess: [f64; LEGS],
     far_t: f64,
+    /// Loop-clock time of the previous tick (NaN before the first); see `stalled`.
+    last_t: f64,
+    /// Set by a host stall: the next follow-truth re-seats to the last measured sample, unextrapolated.
+    sample_reseat: bool,
     prev_board: Option<BoardState>,
     was_on: bool,
     crank_has_pose: bool,
@@ -77,6 +81,8 @@ impl ControlEngine {
             trim: TrimState::new(rate_hz),
             fk_guess: ZERO_POSE,
             far_t: f64::NEG_INFINITY,
+            last_t: f64::NAN,
+            sample_reseat: false,
             prev_board: None,
             was_on: false,
             crank_has_pose: true,
@@ -222,6 +228,13 @@ impl ControlEngine {
         let t = input.t;
         let board = input.status.map(|s| s.board_state);
         let qok = input.status.map_or(0, |s| s.qok);
+
+        // Host stall: the loop clock ran on through a gap of FW_USB_QUIET_S or more while the board held.
+        // Abandon motion and re-seat to the last measured sample (see `follow_truth`).
+        if t.is_finite() && self.stalled(t) {
+            self.invalidate_motion();
+            self.sample_reseat = true;
+        }
 
         if input.emergency_stop {
             self.trim.frozen = true;
@@ -373,8 +386,19 @@ impl ControlEngine {
         }
     }
 
+    /// Records this tick's loop time; true if it is at least `FW_USB_QUIET_S` after the previous tick.
+    fn stalled(&mut self, t: f64) -> bool {
+        let stalled = self.last_t.is_finite() && t - self.last_t >= FW_USB_QUIET_S;
+        self.last_t = t;
+        stalled
+    }
+
     fn follow_truth(&mut self, t: f64, is_on: bool, was_on: bool) -> [f64; LEGS] {
-        let now_q = self.enc.at(self.clock.local(t));
+        let now_q = if std::mem::take(&mut self.sample_reseat) {
+            self.enc.last_measured()
+        } else {
+            self.enc.at(self.clock.local(t))
+        };
         match self.solve_fk(t, &now_q) {
             Some(pose) => {
                 self.lost_pose = false;

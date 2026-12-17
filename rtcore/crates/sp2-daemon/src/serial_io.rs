@@ -584,12 +584,19 @@ mod freshness_tests {
     #[test]
     fn motion_budget_matches_firmware() {
         let header = include_str!("../../../../firmware/g474/core/fw_cfg.h");
-        let read_fresh = header
-            .lines()
-            .find_map(|line| line.strip_prefix("#define FW_READ_FRESH "))
-            .and_then(|line| line.split_whitespace().next())
-            .and_then(|value| value.parse::<f64>().ok());
-        assert_eq!(read_fresh, Some(MOTION_READ_MAX_AGE_S));
+        let define = |name: &str| {
+            let prefix = format!("#define {name} ");
+            header
+                .lines()
+                .find_map(|line| line.strip_prefix(prefix.as_str()))
+                .and_then(|line| line.split_whitespace().next())
+                .and_then(|value| value.parse::<f64>().ok())
+        };
+        assert_eq!(define("FW_READ_FRESH"), Some(MOTION_READ_MAX_AGE_S));
+        assert_eq!(
+            define("FW_USB_QUIET"),
+            Some(sp2_core::engine::FW_USB_QUIET_S)
+        );
     }
 
     #[test]
