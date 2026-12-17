@@ -371,6 +371,8 @@ pub struct HealthMsg {
     pub ambiguous: Option<[Option<i16>; LEGS]>,
     pub down: Option<[u32; 4]>,
     pub quiet: Option<(u32, u8, u16)>,
+    /// TARGET counts: late, rejected, slew-limited.
+    pub tgt: Option<[u32; 3]>,
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -1,4 +1,4 @@
-//! HEALTH frame payload codec (all 9 additive tail layouts).
+//! HEALTH frame payload codec with additive tails.
 //! Matches `host/link/wirehealth.py` and `firmware/g474/core/fw_wire.c`.
 
 use crate::LEGS;
@@ -15,6 +15,7 @@ const TAIL_MPWR: usize = TAIL_FAN + 7;
 const TAIL_AMB: usize = TAIL_MPWR + 13;
 const TAIL_DOWN: usize = TAIL_AMB + 16;
 const TAIL_QUIET: usize = TAIL_DOWN + 7;
+const TAIL_TGT: usize = TAIL_QUIET + 3 * 4;
 
 fn read_u16(b: &[u8], at: &mut usize) -> u16 {
     let v = u16::from_le_bytes([b[*at], b[*at + 1]]);
@@ -100,7 +101,7 @@ pub fn decode_mpwr_tail(b: &[u8], seq: u16) -> Result<MpwrState, WireError> {
 }
 
 pub fn encode_health_body(msg: &HealthMsg) -> Result<Vec<u8>, WireError> {
-    let mut out = Vec::with_capacity(TAIL_QUIET);
+    let mut out = Vec::with_capacity(TAIL_TGT);
     out.extend_from_slice(&msg.seq.to_le_bytes());
     for v in [
         msg.f5_deferred,
@@ -172,14 +173,19 @@ fn encode_tails(msg: &HealthMsg, out: &mut Vec<u8>) -> Result<(), WireError> {
         out.extend_from_slice(&begun.to_le_bytes());
         out.push(quiet_now);
         out.extend_from_slice(&max_ms.to_le_bytes());
+        if let Some(tgt) = msg.tgt {
+            for count in tgt {
+                out.extend_from_slice(&count.to_le_bytes());
+            }
+        }
     }
     Ok(())
 }
 
 pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
-    const VALID_LENS: [usize; 9] = [
+    const VALID_LENS: [usize; 10] = [
         BASE_LEN, TAIL_RESET, TAIL_TURNS, TAIL_AUX, TAIL_FAN, TAIL_MPWR, TAIL_AMB, TAIL_DOWN,
-        TAIL_QUIET,
+        TAIL_QUIET, TAIL_TGT,
     ];
     if !VALID_LENS.contains(&p.len()) {
         return Err(WireError::new("health: wrong length"));
@@ -257,7 +263,7 @@ pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
     } else {
         None
     };
-    let quiet = if p.len() == TAIL_QUIET {
+    let quiet = if p.len() >= TAIL_QUIET {
         let begun = read_u32(p, &mut at);
         let quiet_now = p[at];
         at += 1;
@@ -266,6 +272,7 @@ pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
     } else {
         None
     };
+    let tgt = (p.len() == TAIL_TGT).then(|| read_u32_arr::<3>(p, &mut at));
 
     Ok(HealthMsg {
         seq,
@@ -291,5 +298,6 @@ pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
         ambiguous,
         down,
         quiet,
+        tgt,
     })
 }

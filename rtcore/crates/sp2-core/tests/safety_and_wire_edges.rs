@@ -155,7 +155,7 @@ fn wire_config_rejects_invalid_q_ref_mask() {
 }
 
 #[test]
-fn wire_health_all_nine_additive_tail_lengths_roundtrip() {
+fn wire_health_all_ten_additive_tail_lengths_roundtrip() {
     let mut h = HealthMsg {
         seq: 1,
         f5_deferred: 1,
@@ -180,6 +180,7 @@ fn wire_health_all_nine_additive_tail_lengths_roundtrip() {
         ambiguous: None,
         down: None,
         quiet: None,
+        tgt: None,
     };
 
     let check = |msg: &HealthMsg| {
@@ -220,4 +221,6 @@ fn wire_health_all_nine_additive_tail_lengths_roundtrip() {
     check(&h); // 8: +down
     h.quiet = Some((100, 1, 50));
     check(&h); // 9: +quiet
+    h.tgt = Some([21, 22, 23]);
+    check(&h); // 10: +TARGET counters
 }

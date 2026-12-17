@@ -185,6 +185,10 @@ fn build_msg(f: &Value) -> WireMsg {
                 ambiguous,
                 down,
                 quiet,
+                tgt: f.get("tgt").map(|a| {
+                    let arr = a.as_array().unwrap();
+                    core::array::from_fn(|i| arr[i].as_u64().unwrap() as u32)
+                }),
             }))
         }
         "aux" => WireMsg::Aux(AuxCmd {
