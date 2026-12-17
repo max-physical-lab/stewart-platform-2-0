@@ -22,7 +22,9 @@ def repo(tmp_path):
     (tmp_path / "tools").mkdir()
     for name in ("rust_gate.sh", "rust_toolchain_check.sh"):
         shutil.copy(ROOT / "tools" / name, tmp_path / "tools" / name)
-    (tmp_path / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt", "clippy"]\n')
+    (tmp_path / "rust-toolchain.toml").write_text(
+        '[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt", "clippy"]\n'
+    )
     return tmp_path
 
 
@@ -88,3 +90,9 @@ def test_a_failing_fmt_stops_the_gate_before_clippy(repo, tmp_path):
     res = _run(repo, f"{tmp_path / 'bin'}:{_tools(tmp_path)}", tmp_path / "home")
     assert res.returncode == 3
     assert log.read_text().splitlines() == COMMANDS[:1]
+
+
+def test_lint_runs_the_gate_script_for_its_rust_stage_and_carries_no_copy_of_its_commands():
+    text = (ROOT / "tools" / "lint.sh").read_text(encoding="utf-8")
+    assert "step rust sh tools/rust_gate.sh" in text
+    assert "cargo fmt" not in text and "cargo clippy" not in text
