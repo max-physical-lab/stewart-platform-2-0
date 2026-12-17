@@ -322,10 +322,11 @@ def test_origin_and_set_calib_end_the_state_even_when_their_rpc_fails():
 
 class _StillDuringRpc(DoubtRecorder):
     """The rtcore machine whose RPC lets a camera still finish during it. The still reads the epoch inside
-    the write and tries to prove the turns. `lost` makes the reply lost (a LinkError): the daemon applied the
-    command and went quiet. `seen` is the state at each RPC's start; `begun` is the epoch a still reads in flight."""
+    the write and tries to prove the turns. `reply_lost` makes the reply lost (a LinkError): the daemon applied the
+    command and went quiet. `seen` is the state at each RPC's start; `begun` is the epoch a still reads in flight.
+    (Not `lost`: RtMachine.lost is the link-loss property the product reads, host/rtclient/machine.py.)"""
 
-    lost = False
+    reply_lost = False
     seen: list[bool]
     begun: int
 
@@ -333,7 +334,7 @@ class _StillDuringRpc(DoubtRecorder):
         self.seen.append(self.turns_proven)
         self.begun = self.turns_epoch
         self.prove_turns(True, self.begun)
-        if self.lost:
+        if self.reply_lost:
             raise LinkError("reply lost")
         return ""
 
@@ -365,15 +366,15 @@ def test_a_still_begun_during_origin_is_void_and_one_begun_after_it_proves():
     assert m.turns_proven is True
 
 
-@pytest.mark.parametrize("lost", [False, True], ids=["acknowledged", "reply-lost"])
-def test_a_still_that_finishes_during_set_calib_does_not_survive_its_write(lost: bool):
+@pytest.mark.parametrize("reply_lost", [False, True], ids=["acknowledged", "reply-lost"])
+def test_a_still_that_finishes_during_set_calib_does_not_survive_its_write(reply_lost: bool):
     """Mutants: no write bracket in RtMachine.set_calib (a proof is set in flight); no end after it.
     A lost reply ends the state too: the daemon may have applied the change."""
     m = _still_during_rpc()
-    m.lost = lost
+    m.reply_lost = reply_lost
     m.turns_proven = True
     new = Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.1,) * 6)
-    if lost:
+    if reply_lost:
         with pytest.raises(ValueError):
             m.set_calib(new)
         assert m.calib_states == []  # a lost reply writes nothing

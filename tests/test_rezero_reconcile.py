@@ -14,6 +14,7 @@ from host.link import calmodel
 from host.base.clock import Clock
 from host.calrun import reconcile, rezero
 from host.link import wire
+from host.link.wiremsg import Status
 from host.cal.calstore import CalStore
 from host.machine.realmachine import RealMachine
 from tests.calfixtures import seed_cal
@@ -131,8 +132,8 @@ class _UndoRecorder(DoubtRecorder):
     def msg(self) -> Any:
         return self.stub_msg
 
-    def status(self) -> Any:
-        return SimpleNamespace(q=self.stub_q, state="off")
+    def status(self) -> Status:
+        return Status(np.zeros(wire.N), self.stub_q, state="off")
 
     def adopt(self, calib: calmodel.Calib) -> bool:
         return self.stub_msg is not None and self.stub_msg.cfg == calib.config().crc
