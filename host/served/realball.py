@@ -11,11 +11,16 @@ import numpy as np
 
 from core.rig import rig_of
 from host.camera import camproxy
+from hw.camera import Frame
+from vision import platemask
+from vision.detect import Detection, Detector, DetectorSpec
+from vision.remote import RemoteSensor
+from vision.sensor import VisionSensor
 
-from .realsensor import Holdable, measured_plate
+from .realsensor import Holdable, RealSensor, measured_plate
 
 if TYPE_CHECKING:
-    from hw.camera import Frame
+    from collections.abc import Callable
 
 SEEN_S = 0.5  # s waited for a frame exposed after the ask
 LOOK_S = 0.1  # s of exposures after the ask looked through for one with the ball (12 at 120 fps): none shows it, there is none in view
@@ -110,7 +115,88 @@ def ball(session) -> dict:
     reply["conf"] = None if f.conf is None else round(float(f.conf), 2)
     if (at := _plate(session, f.t)) is None:
         return reply | {"why": "the plate's pose is not known (a drive not read): no position"}
-    return reply | _placed(sensor.cam, f, *at)
+    placed = _placed(sensor.cam, f, *at)
+    if placed.get("on_plate") is False:
+        return _off_plate(session, sensor, reply, at)
+    return reply | placed
+
+
+def _off_plate(session, sensor, reply: dict, at) -> dict:
+    """The stream's candidate is off the plate (#1170): one plate-restricted re-read of a fresh
+    snap answers the ball on the plate; only an off-plate candidate (or a re-read that cannot run)
+    is said as seen: False here, rather than a ball in two places."""
+    if (got := _plate_reread(session, sensor, at)) is None:
+        return {"t": reply["t"], "age_ms": reply["age_ms"], "seen": False, "why": "the only candidate is off the plate"}
+    t, px, d_px, conf = got
+    reread = Frame(t=t, ready=t, px=px, truth=np.full(2, np.nan), d_px=d_px)
+    return {
+        "t": round(float(t), 4),
+        "age_ms": round((session.clock.now() - t) * 1e3),
+        "seen": True,
+        "px": [round(float(v), 1) for v in px],
+        "d_px": None if d_px is None else round(float(d_px), 1),
+        "conf": round(float(conf), 2),
+    } | _placed(sensor.cam, reread, *at)
+
+
+def _local_detector(sensor) -> tuple[Detector, Callable[[np.ndarray], np.ndarray] | None] | None:
+    """(Detector, px_map) reading a snap the way the session's sensor reads its frames: its own
+    detector when it has one (a local VisionSensor), else a Detector built from the RemoteSensor's
+    subscribe spec (camd's detector, mirrored: raw pixels in, px_map to the model's). None: a
+    sensor that searches nothing (the emulated camera: its frames are the truth already)."""
+    inner = sensor.sensor
+    if isinstance(inner, VisionSensor):
+        return inner.detector, None
+    if isinstance(inner, RemoteSensor):
+        return (
+            Detector(
+                DetectorSpec(**inner.hello["spec"]),
+                inner.hello["f"],
+                (inner.hello["center"][0], inner.hello["center"][1]),
+            ),
+            inner.px_map,
+        )
+    return None
+
+
+def _model_px(det, px_map) -> tuple[np.ndarray, float]:
+    """A raw candidate's (px, d_px) in the camera model's pixels, through the sensor's px_map."""
+    if px_map is None:
+        return np.asarray(det.px, float), float(det.d_px)
+    cx, cy, r = float(det.px[0]), float(det.px[1]), float(det.d_px) / 2
+    left, right = (np.asarray(px_map(np.array([cx - r, cy])), float), np.asarray(px_map(np.array([cx + r, cy])), float))
+    return np.asarray(px_map(np.asarray(det.px, float)), float), abs(right[0] - left[0])
+
+
+def _plate_reread(session, sensor, at) -> tuple[float, np.ndarray, float, float] | None:
+    """One snap, searched with only on-plate candidates kept (platemask, the ball's own radius of
+    margin): (t, model px, d_px, conf), or None when there is none or the snap cannot be had."""
+    if (pair := _local_detector(sensor)) is None:
+        return None
+    det, px_map = pair
+    import cv2
+
+    try:
+        _, body, _ = camproxy.fetch("/snap", timeout=2.0)
+    except OSError:
+        return None
+    gray = cv2.imdecode(np.frombuffer(body, np.uint8), cv2.IMREAD_GRAYSCALE)
+    if gray is None:
+        return None
+    cam, (R, x) = sensor.cam, at
+
+    def inside(candidate: Detection) -> bool:
+        px, d_px = _model_px(candidate, px_map)
+        radius = cam.resting_radius(px, d_px, R, x)
+        if radius is None or not radius > 0:
+            return False
+        xy = cam.backproject(px, R, x, radius)[:2]
+        return bool(platemask.inside(xy[None, :], keep=-(radius + 5.0))[0])
+
+    if (found := det.detect(gray, spots=sensor.spots if isinstance(sensor, RealSensor) else (), inside=inside)) is None:
+        return None
+    px, d_px = _model_px(found, px_map)
+    return session.clock.now(), px, d_px, found.conf
 
 
 def _placed(cam, f: Frame, R: np.ndarray, x: np.ndarray) -> dict:

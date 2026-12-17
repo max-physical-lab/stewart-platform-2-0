@@ -228,6 +228,25 @@ def test_a_search_compares_every_size_by_confidence_not_expected_size_first(cam)
         assert r is not None and np.hypot(*(r.px - (ball + 0.5))) < 3.0, seed
 
 
+def test_a_search_drops_the_candidates_its_inside_rejects(cam):
+    """`inside` (#1170): a search keeps only the candidates it accepts, however confident the
+    rejected one is; rejecting every candidate is no detection."""
+    left, right = np.array([380.0, 330.0]), np.array([900.0, 620.0])
+    v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+    img = (
+        100.0
+        + np.where(np.hypot(u - left[0], v - left[1]) < 100, 60.0, 0.0)
+        + np.where(np.hypot(u - right[0], v - right[1]) < 65, 70.0, 0.0)
+    )
+    det = Detector(DetectorSpec(d_min=60.0, d_max=330.0, d_expect=200.0, polarity="either"))
+    for seed in range(4):
+        noise = np.random.default_rng(seed).normal(0, 1.0, u.shape)
+        frame = np.clip(np.rint(cv2.GaussianBlur(img.astype(np.float32), (0, 0), 1.5) + noise), 0, 255).astype(np.uint8)
+        got = det.detect(frame, inside=lambda d: d.px[0] < 600)
+        assert got is not None and np.hypot(*(got.px - (left + 0.5))) < 3.0, seed
+        assert det.detect(frame, inside=lambda d: False) is None, seed
+
+
 def test_a_search_takes_no_outline_of_faint_edges_before_a_ball(cam):
     """A round thing of the expected size whose outline is strong over only part of the way (the rest 3 gray levels) beside a clear ball of
     another size: the faint edges of a track, used in a search, took the thing and never looked at the ball (REAL 2026-12-14, #1032).

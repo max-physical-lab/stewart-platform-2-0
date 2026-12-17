@@ -170,12 +170,15 @@ class Detector:
         prior: tuple[float, float, float] | None = None,
         decoys: np.ndarray | None = None,
         spots=(),
+        inside=None,
     ) -> Detection | None:
         """The ball in gray (uint8, h × w); `prior` (u, v, d px: the ball where it should be now) tracks instead of searching.
         `decoys` (k × 3: u, v, d px): things known not to be the ball (the plate's printed markers where the host believes
         the plate is): a candidate centered on one (within half its diameter) and of its size (within 30 %) is dropped,
         which a dark ball against a lit ceiling needs (a marker is as round and as dark as it). `spots` ((u, v, …) px): where the
-        room shows something ball-like (vision/still.py): only a candidate within STILL_PX of one is dropped."""
+        room shows something ball-like (vision/still.py): only a candidate within STILL_PX of one is dropped.
+        `inside` (a searched candidate -> bool): a search drops candidates it rejects (host/served/realball.py's
+        plate restriction, #1170); a track is not asked (the ball was already told)."""
         pols = ("bright", "dark") if self.spec.polarity == "either" else (self.spec.polarity,)
         if prior is not None:
             det = self._refine(gray, prior[0] - 0.5, prior[1] - 0.5, prior[2], "track", self.spec.track_margin)
@@ -183,7 +186,7 @@ class Detector:
                 return det
         passes = pols if self.spec.d_min < HOUGH_D else pols[:1]  # (Hough seeds take either polarity at once)
         seeds = [seed for pol in passes for seed in self._seeds(gray, pol, decoys)]
-        return self._best(gray, seeds, decoys, spots)
+        return self._best(gray, seeds, decoys, spots, inside)
 
     def _best(
         self,
@@ -191,6 +194,7 @@ class Detector:
         seeds: list[tuple[float, float, float]],
         decoys: np.ndarray | None,
         spots=(),
+        inside=None,
     ) -> Detection | None:
         """The most confident ball the seeds refine to, every size compared together (#1040: the
         near-size tier used to be accepted at min_conf sight unseen, so a marginal expected-size
@@ -200,7 +204,7 @@ class Detector:
         best: Detection | None = None
         for cx, cy, d in seeds:
             det = self._refine(gray, cx, cy, d, "acquire", 0.5)
-            if det is None or _decoy(det, decoys, spots):
+            if det is None or _decoy(det, decoys, spots) or (inside is not None and not inside(det)):
                 continue
             gate = (
                 self.spec.min_conf

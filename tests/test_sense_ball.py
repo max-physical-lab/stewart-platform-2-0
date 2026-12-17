@@ -10,6 +10,7 @@ import threading
 import time
 from types import SimpleNamespace
 
+import cv2
 import numpy as np
 import pytest
 
@@ -19,7 +20,7 @@ from host.camera import camproxy
 from host.contract import verbs
 from host.served import realball, realcmd, realsensor
 from host.served.realsensor import RealSensor
-from hw.camera import Camera
+from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
 from tests.livestub import live_stub, runner_stub, session_stub
 from tests.test_camd import FakeSrc
@@ -226,6 +227,57 @@ def test_camd_control_goes_through_the_hub_and_refuses_under_a_recording_or_read
     monkeypatch.setattr(camproxy, "health", lambda: {"recording": {"name": "c1"}})
     with pytest.raises(ValueError, match="camd is recording"):
         realcmd.camd_verb(live, None, {"action": "profile", "name": "ball"})
+
+
+def _snap_of(picture, monkeypatch):
+    """camd's /snap as the picture the fake camera is looking at (the plate re-read's input)."""
+    _, body = cv2.imencode(".jpg", picture)
+    monkeypatch.setattr(camproxy, "fetch", lambda path, timeout=3.0: (200, body.tobytes(), "image/jpeg"))
+
+
+def _sensor_with_off_plate_newest(cam, picture, spots=()) -> RealSensor:
+    """A RealSensor whose newest frame reports a confident candidate at the picture's left edge
+    (off the plate: the stream's winner, #1170), over a local detector that searches `picture`."""
+    from vision.detect import Detector
+    from vision.sensor import VisionSensor
+
+    det = Detector(DetectorSpec(**cli.ball_gate(cam, 20.0)), cam.f, (cam.cx, cam.cy))
+    inner = VisionSensor(Still(picture), cam, det, autostart=False)
+    sensor = RealSensor(inner, cam, time.monotonic)
+    now = time.monotonic()
+    sensor.newest = Frame(
+        t=now + 5.0, ready=now, px=np.array([10.0, 480.0]), truth=np.full(2, np.nan), d_px=150.0, conf=0.99
+    )
+    sensor.frames, sensor.last = 1, now
+    sensor.spots = tuple(spots)  # (spots the hub already learned are the room's: look)
+    return sensor
+
+
+def test_sense_prefers_the_ball_on_the_plate_over_an_off_plate_candidate(monkeypatch):
+    """#1170: the stream's best candidate sits off the plate; sense re-reads a snap restricted to
+    the plate and answers the ball on it, in one place."""
+    cam = Camera(rig_of())
+    xy, radius = (30.0, -20.0), 20.0
+    picture = _picture(cam, xy, radius)
+    _snap_of(picture, monkeypatch)
+    got = realball.ball(_session(_sensor_with_off_plate_newest(cam, picture)))
+    assert got.get("seen") and got.get("on_plate"), got
+    assert np.hypot(got["xy_mm"][0] - xy[0], got["xy_mm"][1] - xy[1]) < 1.5, got
+
+
+def test_sense_says_no_ball_when_only_an_off_plate_candidate_is_there(monkeypatch):
+    """#1170: with no ball on the plate, the off-plate candidate alone is not a sighting."""
+    cam = Camera(rig_of())
+    R, x = pose_rotation(*POSE[3:]), CENTER + POSE[:3]
+    under = x + R @ np.array([0.0, 0.0, cam.plate_top - 40.0])  # (the ball, hidden under the plate)
+    picture = synth.render(cam, R, x, under, 20.0, synth.Imaging(), np.random.default_rng(1))
+    _snap_of(picture, monkeypatch)
+    from vision.detect import Detector
+
+    feature = Detector(DetectorSpec(**cli.ball_gate(cam, 20.0)), cam.f, (cam.cx, cam.cy)).detect(picture)
+    assert feature is not None  # (the plate's own feature, which the learned spot leaves out)
+    got = realball.ball(_session(_sensor_with_off_plate_newest(cam, picture, spots=[(*feature.px, feature.d_px)])))
+    assert got.get("seen") is False and "off the plate" in got.get("why", ""), got
 
 
 def test_sense_says_why_there_is_no_ball():

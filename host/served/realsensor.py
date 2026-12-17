@@ -93,6 +93,9 @@ class RealSensor:
         """sensor: the source (update() -> list[Frame], stop()); cam: the host's model of the camera; clock: the host's (link s)."""
         self.sensor, self.cam, self.clock = sensor, cam, clock
         self.still = None  # vision/still.py, made at the first look (a sensor that leaves spots out: the real camera's)
+        self.spots: tuple[
+            tuple[float, float, float], ...
+        ] = ()  # the room's spots told to the sensor (look): a hub-side re-read leaves them out too (#1170)
         self.radius = radius_mm
         self.fault: str | None = None  # the first error (kept)
         self.frames = 0
@@ -209,6 +212,9 @@ class RealSensor:
         for f in frames:
             if (px := self.still.look(f.t, f.px, *at)) is not None and f.d_px is not None:
                 self.sensor.spot(px, f.d_px)
+                from vision.sensor import SPOTS  # lazy: the sensor's own cap on the spots it keeps
+
+                self.spots = (*self.spots, (float(px[0]), float(px[1]), float(f.d_px)))[-SPOTS:]
 
     def report(self) -> dict:
         inner = self.sensor.report() if hasattr(self.sensor, "report") else {}
