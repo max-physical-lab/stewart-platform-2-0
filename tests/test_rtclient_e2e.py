@@ -37,13 +37,18 @@ from kin.crank import CrankIK
 
 
 def _sp2_daemon_binary() -> Path:
-    """The daemon binary: built here with cargo when it is absent; a node with no Rust toolchain skips (.github/workflows/rtcore.yml gates Rust)."""
+    """The daemon binary: built here with cargo when it is absent. A node without a Rust toolchain fails, with the fix: a skip would
+    report a green suite that never ran the rtcore side (#1283)."""
     bin_path = daemon_bin()
     if bin_path.is_file():
         return bin_path
     cargo = shutil.which("cargo") or str(Path.home() / ".cargo" / "bin" / "cargo")
     if not Path(cargo).is_file():
-        pytest.skip("no sp2-daemon binary and no cargo on this node")
+        pytest.fail(
+            "no sp2-daemon binary and no cargo on this node: the rtcore tests cannot run here (#1283). Fix: sh deploy/node-bootstrap.sh "
+            "from the jobdesk checkout (installs rustup and the rust-toolchain.toml pin), or rustup toolchain install <channel in "
+            "rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
+        )
     manifest = paths.ROOT / "rtcore" / "Cargo.toml"
     subprocess.run(
         [cargo, "build", "--release", "--locked", "--manifest-path", str(manifest), "-p", "sp2-daemon"], check=True

@@ -150,13 +150,9 @@ step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/co
 # rtcore/ Rust fmt + clippy gate when rtcore/ or rust-toolchain.toml changed (or --all); single sequential step avoids parallel rustup toolchain races
 rs_changed=$( { git diff --name-only --no-renames "$base" -- 'rtcore/**' 'rust-toolchain.toml'; git ls-files --others --exclude-standard -- 'rtcore/**' 'rust-toolchain.toml'; } | head -n 1)
 if [ -f rtcore/Cargo.toml ] && { [ -n "$all" ] || [ -n "$rs_changed" ]; }; then
-  cargo_bin=$(command -v cargo || { [ -x "$HOME/.cargo/bin/cargo" ] && echo "$HOME/.cargo/bin/cargo"; } || true)
-  if [ -n "$cargo_bin" ]; then
-    cargo_dir=$(dirname "$cargo_bin")
-    step rust sh -c 'PATH="'"$cargo_dir"':$PATH"; cargo fmt --manifest-path rtcore/Cargo.toml --all -- --check && cargo clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings && cargo clippy --locked --manifest-path rtcore/Cargo.toml -p sp2-py --features extension-module -- -D warnings'
-  else
-    echo "lint: rust skipped (cargo not installed on this node; .github/workflows/rtcore.yml gates it)" >&2
-  fi
+  # a node without cargo fails this gate with the fix (tools/rust_toolchain_check.sh, #1283): a skipped Rust gate is not a pass
+  cargo_dir=$(dirname "$(command -v cargo || echo "$HOME/.cargo/bin/cargo")")
+  step rust sh -c 'sh tools/rust_toolchain_check.sh || exit 1; PATH="'"$cargo_dir"':$PATH"; cargo fmt --manifest-path rtcore/Cargo.toml --all -- --check && cargo clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings && cargo clippy --locked --manifest-path rtcore/Cargo.toml -p sp2-py --features extension-module -- -D warnings'
 fi
 pt='env SP2_STAGED=1 uv run pytest -q -p no:cacheprovider'  # (SP2_STAGED: a gate's run is not an estimate sample, tests/conftest.py)
 # hub-imports and real-imports: a fresh process imports the hub / the real modules and names what got loaded
@@ -192,7 +188,7 @@ stage_basedpyright() {
 }
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. ONE pytest process for all of them: the scans read
 # each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed.
-step rules $pt tests/test_jobdesk_guard.py tests/test_parity.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_test_weaken_check.py
+step rules $pt tests/test_jobdesk_guard.py tests/test_parity.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_test_weaken_check.py
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
 step basedpyright stage_basedpyright  # (the biggest step, ~1.4 GB warm and 2.2 cold)
