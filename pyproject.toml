@@ -290,6 +290,7 @@ strict = [
     "tests/test_migration_gate.py",
     "tests/test_migration_proof.py",
     "vision/camowner.py",
+    "tests/test_rawlog_golden.py",
 ]
 pythonVersion = "3.13"
 venvPath = "."

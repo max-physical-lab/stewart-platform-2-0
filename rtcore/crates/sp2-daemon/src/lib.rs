@@ -5,6 +5,7 @@ pub mod ipc;
 pub mod link_clock;
 pub mod os_rt;
 pub mod protocol;
+pub mod rawlog;
 pub mod rig;
 pub mod rt_loop;
 pub mod serial_handshake;
