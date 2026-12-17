@@ -3,11 +3,11 @@
 The runs themselves are jobdesk work (`jobdesk parity-proof`); these cases read the selection and the Rust path rule without running a test.
 """
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tools import migration_proof
 from tools.migration_proof import mapped_tests, run, selected
 
 
@@ -88,8 +88,10 @@ def test_running_nothing_returns_no_failures() -> None:
     assert run([]) == []
 
 
-def test_a_node_without_cargo_refuses_the_rust_proof(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(migration_proof, "_cargo", lambda: None)
+def test_a_node_without_cargo_refuses_the_rust_proof(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # an empty PATH and HOME: no cargo on PATH, and none in the rustup directory
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
     problems = run(["rtcore/crates/sp2-core/src/lib.rs::check_jump"])
     assert len(problems) == 1
     assert "no cargo on this node" in problems[0]

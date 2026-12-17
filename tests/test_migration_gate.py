@@ -349,10 +349,10 @@ def test_an_old_path_may_not_leave_the_list_while_its_file_exists(repo: Path) ->
 
 
 def test_a_tombstone_may_join_old_paths_when_the_migration_retires(repo: Path) -> None:
-    # a codemod deleted host/gone.py while the migration was open: retiring lists it, absent from the tree
+    # a codemod deleted the file while the migration was open: retiring lists it, absent from the tree
     retired = _spec(state="retired", old_paths=["host/old.py", "host/gone.py"])
     files = {"host/old.py": None, "host/sel.py": "", "docs/parity/m.json": json.dumps(retired)}
-    assert _under_test(repo, files, "retire the old code; host/gone.py is a tombstone") == []
+    assert _under_test(repo, files, "retire the old code; the removed file is a tombstone") == []
 
 
 def test_a_present_path_may_not_join_old_paths(repo: Path) -> None:
