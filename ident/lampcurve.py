@@ -23,7 +23,6 @@ import argparse
 import json
 import sys
 import time
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -233,15 +232,16 @@ def marks_to_dwells(marks: list[tuple[float, float, float]]) -> list[Dwell]:
 def sweep(hub: str, roi: tuple[int, int, int, int] | None, passes: int = 2, save: bool = False) -> dict[str, Any]:
     from host.client.api import Client  # lazy: defers aiohttp
 
-    def camd(query: str) -> None:
-        urllib.request.urlopen(urllib.request.Request(paths.url("camd") + query, method="POST"), timeout=10).close()
-
     order = [*LEVELS, *reversed(LEVELS)][: len(LEVELS) * passes]
     name = f"lampcurve-{int(time.time())}"
     marks: list[tuple[float, float, float]] = []
     with Client(paths.url(hub)) as c:
+
+        def camd(action: str, **kw) -> None:  # (through the hub, #1212: camd control only under its lease)
+            c.ask({"type": "camd", "action": action, **kw})
+
         was = cast("dict[str, float]", c.ask({"type": "light", "action": "get"}))["level"]
-        camd(f"/record?name={name}&mode=video&seconds={min(len(order) * DWELL + 6, 120)}")
+        camd("record", name=name, mode="video", seconds=min(len(order) * DWELL + 6, 120))
         try:
             time.sleep(1.0)
             for level in order:
@@ -251,7 +251,7 @@ def sweep(hub: str, roi: tuple[int, int, int, int] | None, passes: int = 2, save
                 time.sleep(DWELL - (time.monotonic() - t0))
         finally:
             c.ask({"type": "light", "action": "set", "level": was})
-            camd("/stop?mode=video")
+            camd("stop", mode="video")
     d = paths.board_dir() / name
     (d / "marks.json").write_text(json.dumps(marks))
     return finish(d, marks, roi, save)

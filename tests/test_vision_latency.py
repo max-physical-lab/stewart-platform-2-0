@@ -144,6 +144,11 @@ def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tm
             return None
 
         def ask(self, msg, timeout=10.0):
+            if msg.get("type") == "camd":  # (#1212: camd control through the hub, as the hub runs it)
+                from host.calrun import boardrec
+
+                kw = {k: v for k, v in msg.items() if k not in ("type", "action")}
+                return boardrec.camd_control(msg["action"], **kw)
             if msg["action"] == "set":
                 self.level = msg["level"]
                 rig.edges.append((time.monotonic(), self.level > 0.5))
@@ -153,6 +158,9 @@ def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tm
     d = camd.Camd(source, Target())
     server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(d, threading.Semaphore(1)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    from host.camera import camproxy
+
+    monkeypatch.setattr(camproxy, "CAMD", f"http://127.0.0.1:{server.server_address[1]}")
     monkeypatch.setattr(paths, "url", lambda name: f"http://127.0.0.1:{server.server_address[1]}")
     monkeypatch.setattr("host.client.api.Client", Hub)
     try:

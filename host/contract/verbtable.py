@@ -317,6 +317,33 @@ _ROWS: tuple[Verb, ...] = (
         cli="rec end",
         summary="end the session recording: its tape and its replay document are written (the pages are told: recorded)",
     ),
+    Verb(
+        "camd",
+        "record",
+        rigs=BOTH,
+        drives=True,
+        args=args("name:slug@ mode:enum(host.calrun.boardrec:RECORD_MODES) seconds?:num[1,600]"),
+        cli="camd record --name N --mode plate|lens|video [--seconds S]",
+        summary="camd records now (plate stills, a lens record, or video), through the hub: the lease holder's command (#1212: control goes through the hub, reads stay direct). Refused while a hub recording holds the camera",
+    ),
+    Verb(
+        "camd",
+        "stop",
+        rigs=BOTH,
+        drives=True,
+        args=args("mode?:enum(host.calrun.boardrec:RECORD_MODES)"),
+        cli="camd stop [--mode plate|lens|video]",
+        summary="stop camd's recording (the one `camd record` started)",
+    ),
+    Verb(
+        "camd",
+        "profile",
+        rigs=BOTH,
+        drives=True,
+        args=args("name:enum(host.calrun.boardrec:PROFILES)@"),
+        cli="camd profile --name board|ball",
+        summary="switch camd's profile (the camera reopens): refused while camd records or a reader is subscribed, so a switch never lands under a live view (#1212)",
+    ),
     *ROUTINE_ROWS,  # (the routines' and the runs' rows: host/contract/routinerows.py)
     Verb(
         "stopScript",

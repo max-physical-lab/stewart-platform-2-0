@@ -94,6 +94,30 @@ def camd_post(path: str, timeout: float = 5.0) -> dict:
         return json.loads(r.read())
 
 
+RECORD_MODES = ("plate", "lens", "video")  # camd's record modes (vision/camd_http.py; the camd verb rows pin these)
+PROFILES = ("board", "ball")  # camd's camera profiles (vision/camd.py PROFILES; the camd verb rows pin these)
+
+
+def camd_control(action: str, **kw) -> dict:
+    """One camd control POST (record / stop / profile), the hub's one path to it (#1212: scripts
+    used to POST camd directly, beside the hub's lease; reads stay direct — vision/camd_http.py's
+    GETs — only control moved). Arguments in the query (camd reads only the query); camd's refusal
+    as {ok: False, msg}; OSError when camd is not answering."""
+    import urllib.error
+    from urllib.parse import urlencode
+
+    args = {k: (int(v) if isinstance(v, float) and v.is_integer() else v) for k, v in kw.items() if v is not None}
+    path = f"/{action}" + (f"?{urlencode(args)}" if args else "")
+    try:
+        return camd_post(path)
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read()).get("msg")
+        except ValueError:
+            msg = None
+        return {"ok": False, "msg": f"HTTP {e.code}: {msg or e.reason}"}
+
+
 class _Stopped(Exception):
     """A Stop came after the record was admitted: the record ends `stopped` (Record._admitted)."""
 

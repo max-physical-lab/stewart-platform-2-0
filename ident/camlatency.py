@@ -233,12 +233,14 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
     """`of_video` with the machine's lamp switched `dim` -> full `n` times while camd records at `profile` (the module docstring)."""
     from host.client.api import Client  # lazy: defers aiohttp
 
-    def camd(query: str) -> None:
-        urllib.request.urlopen(urllib.request.Request(paths.url("camd") + query, method="POST"), timeout=10).close()
-
     name, rng = f"lamp-{int(time.time())}", np.random.default_rng(0)
     marks: list[tuple[float, float]] = []  # (command sent, answered) of each switch to full
     with Client(paths.url(hub)) as c:
+
+        def camd(
+            action: str, **kw
+        ) -> None:  # (through the hub, #1212: camd control only under its lease; the /status read below stays direct)
+            c.ask({"type": "camd", "action": action, **kw})
 
         def light(level: float) -> tuple[float, float]:
             t0 = time.monotonic()
@@ -253,9 +255,9 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
         was = cast("dict[str, float]", c.ask({"type": "light", "action": "get"}))["level"]
         try:
             if before != profile:
-                camd(f"/profile?name={profile}")
+                camd("profile", name=profile)
                 time.sleep(3.0)  # (the camera reopens)
-            camd(f"/record?name={name}&mode=video&seconds={min(n * 0.7 + 5, 120)}")
+            camd("record", name=name, mode="video", seconds=min(n * 0.7 + 5, 120))
             time.sleep(1.0)
             for _ in range(n):
                 light(dim)
@@ -264,9 +266,9 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
                 time.sleep(0.2)
         finally:
             light(was)
-            camd("/stop?mode=video")
+            camd("stop", mode="video")
             if before != profile:
-                camd(f"/profile?name={before}")
+                camd("profile", name=before)
         d = paths.board_dir() / name
         res = of_video(d, marks)
         if profile == "board":  # (H7 is Return's need, on the ball stream: the board's is corrected for, not gated)

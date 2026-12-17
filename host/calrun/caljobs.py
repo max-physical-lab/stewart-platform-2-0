@@ -60,10 +60,10 @@ class LensRecord:
 LENS = LensRecord()
 
 
-def camd(path: str) -> dict:
-    """camd's answer, or a refusal naming camd (not a raw connection error)."""
+def camd(action: str, **kw) -> dict:
+    """camd's answer (boardrec.camd_control, #1212), or a refusal naming camd (not a raw connection error)."""
     try:
-        return boardrec.camd_post(path)
+        return boardrec.camd_control(action, **kw)
     except OSError as e:
         raise ValueError(f"camd is not answering: {e}") from None
 
@@ -81,7 +81,7 @@ def lens_record(msg: dict) -> dict:
     if LENS.state() == "running":
         raise ValueError(f"calrun.lens.record: lens record {LENS.name} is under way: wait for it, or stop it")
     _no_job_under_way("calrun.lens.record")
-    got = camd(f"/record?name={name}&mode=lens&seconds={seconds}")
+    got = camd("record", name=name, mode="lens", seconds=seconds)
     if not got.get("ok"):
         raise ValueError(f"camd: {got.get('msg', 'refused')}")
     LENS.name = name
@@ -230,7 +230,7 @@ def _no_job_under_way(who: str) -> None:
 def _stop_running() -> dict | None:
     """Stops what runs: the lens record (camd's /stop, its frames kept), else the calibration job (its session killed). -> its report, or None."""
     if LENS.state() == "running":
-        camd("/stop")
+        camd("stop")
         LENS.ended = "stopped"
         return stop_report(
             f"lens-{LENS.name}",

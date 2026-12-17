@@ -524,6 +524,28 @@ def _calls(attr: str) -> set[str]:
     return {rel for rel, facts in _facts().items() if attr in facts["calls"]}
 
 
+CAMD_CONTROL_OWNERS = {
+    "host/calrun/boardrec.py",  # camd_post/camd_control: the one path that posts camd control (#1212)
+    "vision/camd_http.py",  # camd's own HTTP face (the routes being posted to)
+}
+
+
+def test_camd_control_is_posted_only_by_boardrec():
+    """#1212: no production module posts camd's control routes (record/stop/profile) itself --
+    control goes through the hub (host/served/realcmd.py camd_verb over boardrec.camd_control);
+    camd reads (GET /status, /detections, /snap) stay direct and are not this rule."""
+    bad = []
+    for pkg in PKGS:
+        for path in sorted((ROOT / pkg).rglob("*.py")):
+            rel = path.relative_to(ROOT).as_posix()
+            if rel in CAMD_CONTROL_OWNERS:
+                continue
+            text = path.read_text()
+            if '"/record' in text or "'/record" in text or '"/profile?' in text or "'/profile?" in text:
+                bad.append(rel)
+    assert not bad, bad
+
+
 def test_pose_control_enters_only_by_stream_balance_move_and_script():
     found = _mode_installs()
     assert set(found) == set(MOTION_INSTALLS) | STOPS | SIMULATED, sorted(found)

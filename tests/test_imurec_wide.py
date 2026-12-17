@@ -71,10 +71,14 @@ def test_refused_every_time_or_any_other_error_is_raised():
 
 
 def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
-    """camd's HTTP face (vision/camd_http.py) reads only the query: imurec.camd's arguments arrive there, and camd's own refusal comes back (#380)."""
+    """Through the hub (#1212): imurec.camd asks the hub (`camd record`), the hub posts camd
+    (host/calrun/boardrec.py camd_control; camd's HTTP face reads only the query), and camd's own
+    refusal comes back (#380). A hub refusal is {ok: False, msg}, never raised into the campaign."""
     import threading
     from http.server import ThreadingHTTPServer
 
+    from host.base.refused import Refused
+    from host.calrun import boardrec
     from host.camera import camproxy
     from vision import camd_http
     from vision.camd import BadRequest
@@ -91,14 +95,34 @@ def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
         def stop(self, mode=None):
             return {"ok": True, "stopped": True}
 
+    class HubClient:
+        """The hub's camd verb handler, as the hub runs it (boardrec.camd_control)."""
+
+        def ask(self, msg):
+            kw = {k: v for k, v in msg.items() if k not in ("type", "action")}
+            return boardrec.camd_control(msg["action"], **kw)
+
     fake = Fake()
     server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(cast(Any, fake), threading.Semaphore(2)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr(camproxy, "CAMD", f"http://127.0.0.1:{server.server_address[1]}")
     try:
-        assert IR.camd("/record", {"name": "imu-follow-1205-0", "mode": "plate", "seconds": 210.0}) == {"ok": True}
+        c = HubClient()
+        assert IR.camd(c, "record", name="imu-follow-1205-0", mode="plate", seconds=210.0) == {"ok": True}
         assert fake.asked == [("imu-follow-1205-0", "plate", 210.0)]
-        assert IR.camd("/stop") == {"ok": True, "stopped": True}
-        assert IR.camd("/record", {"mode": "plate"}) == {"ok": False, "msg": "HTTP 400: name: 1 to 40 of a-z 0-9 _ -"}
+        assert IR.camd(c, "stop") == {"ok": True, "stopped": True}
+        assert IR.camd(c, "record", mode="plate") == {
+            "ok": False,
+            "msg": "HTTP 400: name: 1 to 40 of a-z 0-9 _ -",
+        }
+
+        class Refusing:
+            def ask(self, msg):
+                raise Refused("the lease is another page's")
+
+        assert IR.camd(Refusing(), "record", name="x", mode="plate") == {
+            "ok": False,
+            "msg": "the lease is another page's",
+        }
     finally:
         server.shutdown()

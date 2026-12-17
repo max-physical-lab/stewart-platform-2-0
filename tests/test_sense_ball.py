@@ -201,6 +201,33 @@ def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():
         run.release()
 
 
+def test_camd_control_goes_through_the_hub_and_refuses_under_a_recording_or_reader(monkeypatch):
+    """#1212: `camd record|stop|profile` is the hub's (host/served/realcmd.py camd_verb, over
+    boardrec.camd_control): refused while a hub recording holds the camera, and a profile switch
+    refused while camd records or a reader is subscribed (never landed under a live view)."""
+    from host.calrun import boardrec
+
+    live = live_stub(recs=SimpleNamespace(recording=SimpleNamespace(name="r1"), session_rec=None))
+    with pytest.raises(ValueError, match="recording r1 holds the camera"):
+        realcmd.camd_verb(live, None, {"action": "record", "name": "x", "mode": "plate"})
+    live.recs.recording = None
+    monkeypatch.setattr(
+        boardrec,
+        "camd_control",
+        lambda action, **kw: {"ok": True, "echo": (action, kw)},
+    )
+    assert realcmd.camd_verb(live, None, {"action": "record", "name": "x", "mode": "plate"}) == {
+        "ok": True,
+        "echo": ("record", {"name": "x", "mode": "plate", "seconds": None}),
+    }
+    monkeypatch.setattr(camproxy, "health", lambda: {"subscribers": 1})
+    with pytest.raises(ValueError, match="reader is subscribed"):
+        realcmd.camd_verb(live, None, {"action": "profile", "name": "ball"})
+    monkeypatch.setattr(camproxy, "health", lambda: {"recording": {"name": "c1"}})
+    with pytest.raises(ValueError, match="camd is recording"):
+        realcmd.camd_verb(live, None, {"action": "profile", "name": "ball"})
+
+
 def test_sense_says_why_there_is_no_ball():
     remote = RemoteSensor(os.path.join(tempfile.mkdtemp(), "none.sock"), DetectorSpec(), 650.0, 1280, 960, lazy=True)
     sensor = RealSensor(remote, Camera(rig_of()), time.monotonic)

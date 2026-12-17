@@ -16,7 +16,8 @@ import binascii
 
 from host.base.poseio import as_pose
 from host.cal import zerogate
-from host.calrun import calhandlers, calrecord
+from host.calrun import boardrec, calhandlers, calrecord
+from host.camera import camproxy
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, scriptverb, settle, streamverb
 from host.contract import verbs
@@ -284,8 +285,47 @@ RECORD_HUB = calrecord.Hub(script=record, tape_path=runbundle.tape_file, collect
 # the verbs that record through camd (a board or lens record, a filmed run): the readers' camera subscription is dropped before they run
 # (host/served/realball.py free_camera): a read never holds control up
 CAMERA_VERBS = frozenset(
-    {("script", None), ("calrun", "record"), ("calrun", "board.record"), ("calrun", "lens.record")}
+    {
+        ("script", None),
+        ("calrun", "record"),
+        ("calrun", "board.record"),
+        ("calrun", "lens.record"),
+        ("camd", "record"),
+        ("camd", "profile"),
+    }
 )
+
+
+def camd_verb(live, page, msg: dict) -> dict:
+    """`camd record|stop|profile`: camd's control, through the hub (#1212; reads of camd — /status,
+    /detections, /snap — stay direct, only control moved: a record or a profile switch reconfigures
+    the camera and must not land while the hub records or a reader is subscribed, never mid-motion
+    under another holder). Returns camd's answer; its refusal is the ValueError's words."""
+    action = msg.get("action")
+    if action == "record":
+        held = live.recs.recording or live.recs.session_rec
+        if held is not None:
+            raise ValueError(f"camd record: the hub's recording {held.name} holds the camera: rec end it first")
+        args = {"name": msg.get("name"), "mode": msg.get("mode"), "seconds": msg.get("seconds")}
+    elif action == "profile":
+        health = camproxy.health()
+        if health.get("recording") or health.get("video"):
+            raise ValueError("camd profile: camd is recording: stop it first")
+        if health.get("subscribers"):
+            raise ValueError("camd profile: a reader is subscribed to camd (sense/balance): stop the reads first")
+        args = {"name": msg.get("name")}
+    elif action == "stop":
+        args = {"mode": msg.get("mode")}
+    else:
+        raise ValueError(f"camd: {action!r}: one of record, stop, profile")
+    try:
+        ans = boardrec.camd_control(action, **args)
+    except OSError as e:
+        raise ValueError(f"camd {action}: camd is not answering ({type(e).__name__}: {e})") from e
+    if not ans.get("ok"):
+        raise ValueError(f"camd {action}: {ans.get('msg')}")
+    return ans
+
 
 # the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
 # a verb with no handler here is refused ("not on the real machine yet"), and tests/test_verbs.py pins that every row has one
@@ -307,6 +347,7 @@ REAL_HANDLERS = {
     "fw": fw,
     "esp": esp,
     "sense": realsense.sense,
+    "camd": camd_verb,
     "fan": fan,
     "link": link_inject,
     "light": light,

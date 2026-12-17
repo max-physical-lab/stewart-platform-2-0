@@ -108,9 +108,9 @@ DELIBERATE = {
         set(),
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): (
-        {"calrun", "target", "park", "link"},
+        {"calrun", "target", "park", "link", "camd"},
         {"record"},
-    ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12); link: the TARGET fault (#1118)
+    ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12); link: the TARGET fault (#1118); camd: control under the lease (#1212)
     ("with_action", "real"): (
         {
             "claim",
@@ -128,9 +128,10 @@ DELIBERATE = {
             "routines",
             "hold",
             "link",
+            "camd",
         },
         {"sim"},
-    ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder
+    ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder; camd (#1212)
 }
 
 
@@ -173,24 +174,29 @@ def test_derived_policy_equals_previous_except_listed():
         }
         and OLD_TAKEN <= verbs.taken("emu")
     )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
-    assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {
-        "readiness",
-        "calrun",
-        "fw",
-        "cal",
-        "ladder",
-        "rec",
-        "runs",
-        "routines",
-        "link",
-        "esp",
-        "fan",
-        "light",
-        "target",
-        "park",
-        "hold",
-        "sense",
-    }  # (no legs type; no rally or return type; target: Balance's rest point, 12-07)
+    assert (
+        verbs.message_types()
+        == OLD_KINDS - {"record", "rally", "return"}
+        | {
+            "readiness",
+            "calrun",
+            "fw",
+            "cal",
+            "ladder",
+            "rec",
+            "runs",
+            "routines",
+            "link",
+            "esp",
+            "fan",
+            "light",
+            "target",
+            "park",
+            "hold",
+            "sense",
+            "camd",
+        }
+    )  # (no legs type; no rally or return type; target: Balance's rest point, 12-07; camd: control through the hub, #1212)
 
 
 def test_rows_unique_and_type_level_flags_are_uniform():

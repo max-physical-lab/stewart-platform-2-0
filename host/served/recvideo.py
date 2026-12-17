@@ -27,21 +27,26 @@ class Video:
     def stop(self) -> None:
         self._over.set()
 
-    def _post(self, path: str) -> bool:
-        from host.calrun.boardrec import camd_post  # lazy: the camd client, only when a run is filmed
+    def _post(self, action: str, **kw) -> bool:
+        from host.calrun.boardrec import camd_control  # lazy: the camd client, only when a run is filmed
 
         try:
-            camd_post(path)
+            ans = camd_control(action, **kw)
         except (
             OSError,
             ValueError,
-        ) as e:  # camd down or refusing (an HTTPError is an OSError): said, the run goes on without its video
-            jsonlog.event(_LOG, logging.WARNING, "video_refused", f"video {self.name}: {path}: {type(e).__name__}: {e}")
+        ) as e:  # camd down: said, the run goes on without its video
+            jsonlog.event(
+                _LOG, logging.WARNING, "video_refused", f"video {self.name}: {action}: {type(e).__name__}: {e}"
+            )
+            return False
+        if not ans.get("ok"):  # camd refused (its words in msg): said, the run goes on without its video
+            jsonlog.event(_LOG, logging.WARNING, "video_refused", f"video {self.name}: {action}: {ans.get('msg')}")
             return False
         return True
 
     def _run(self, seconds: float) -> None:
-        if not self._post(f"/record?name={self.name}&mode=video&seconds={seconds:g}"):
+        if not self._post("record", name=self.name, mode="video", seconds=seconds):
             return  # (not ours: no stop, which would end another's)
         if self._over.wait(seconds):  # (not waited out: camd ends it by itself at `seconds`)
-            self._post("/stop?mode=video")
+            self._post("stop", mode="video")

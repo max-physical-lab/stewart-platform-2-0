@@ -299,6 +299,55 @@
   "args": {}
  },
  {
+  "verb": "camd.record",
+  "widget": null,
+  "args": {
+   "name": {
+    "type": "slug"
+   },
+   "mode": {
+    "type": "enum",
+    "choices": [
+     "plate",
+     "lens",
+     "video"
+    ]
+   },
+   "seconds": {
+    "type": "num",
+    "lo": 1.0,
+    "hi": 600.0
+   }
+  }
+ },
+ {
+  "verb": "camd.stop",
+  "widget": null,
+  "args": {
+   "mode": {
+    "type": "enum",
+    "choices": [
+     "plate",
+     "lens",
+     "video"
+    ]
+   }
+  }
+ },
+ {
+  "verb": "camd.profile",
+  "widget": null,
+  "args": {
+   "name": {
+    "type": "enum",
+    "choices": [
+     "board",
+     "ball"
+    ]
+   }
+  }
+ },
+ {
   "verb": "routines.compile",
   "widget": null,
   "args": {
