@@ -1,21 +1,62 @@
-"""The held-out ball-detection gate (#1168, bench/heldout/gate.py): its scene list, its checksum records and its comparison, without the data.
-The scored table itself is `jobdesk` task `heldout` (python -m bench.heldout check): it needs the clips on this machine."""
+"""The held-out ball-detection gate (#1168, bench/heldout/gate.py): its scene list, its ball records, its checksum records and its
+comparison, without the data. The scored table itself is `jobdesk` task `heldout` (python -m bench.heldout check): it needs the clips here."""
 
+from pathlib import Path
+from typing import cast
+
+import pytest
+
+from bench import detecteval
 from bench.heldout import gate
 
 TUNING = ["tune1", "tune1b", "tune1c"]
 
 
-def test_the_scene_list_is_thirteen_ping_pong_scenes_and_no_tuning_scene():
+def one_scene(**scene: object) -> gate.Spec:
+    """A spec of one scene (bias, its trial) with the given keys added: the only parts `unrecorded` and `check` read."""
+    return cast(gate.Spec, {"scenes": [{"scene": "bias", "trial": "bal-bias-1216a", **scene}]})
+
+
+def test_the_scene_list_is_thirteen_scenes_and_no_tuning_scene():
     s = gate.spec()
     scenes = [x["scene"] for x in s["scenes"]]
     trials = [x["trial"] for x in s["scenes"]]
-    assert s["ball"] == "pingpong" and s["radius_mm"] == 20.0
     assert s["tuning_excluded"] == TUNING
     assert len(scenes) == len(set(scenes)) == 13
     assert len(trials) == len(set(trials)) == 13
     assert not set(scenes) & set(TUNING), "a tuning scene is in the scored set"
     assert not any(t.startswith(f"bal-{x}-") for x in TUNING for t in trials), "a tuning trial is in the scored set"
+
+
+def test_every_scene_names_the_ball_its_trial_ran_with_at_that_balls_radius():
+    s = gate.spec()
+    assert gate.unrecorded(s) == []
+    assert {x["ball"] for x in s["scenes"]} == {"pingpong"}
+    assert {x["recorded_radius_mm"] for x in s["scenes"]} == {20.0}
+
+
+def test_a_scene_without_its_ball_or_with_another_balls_radius_is_flagged():
+    assert gate.unrecorded(one_scene(recorded_radius_mm=20.0)) == ["bias"]
+    assert gate.unrecorded(one_scene(ball="tennis", recorded_radius_mm=20.0)) == ["bias"]
+    assert gate.unrecorded(one_scene(ball="pingpong", recorded_radius_mm=33.5)) == ["bias"]
+    assert gate.unrecorded(one_scene(ball="pingpong", recorded_radius_mm=20.0)) == []
+
+
+def test_the_scorer_is_given_the_ball_each_clip_was_recorded_with():
+    s = gate.spec()
+    assert gate.balls_of(s) == {f"pp-{x['scene']}-0": "pingpong" for x in s["scenes"]}
+
+
+def test_the_scorer_refuses_a_clip_that_names_no_ball(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    (tmp_path / "pp-bias-0.npz").write_bytes(b"")
+    monkeypatch.setattr(detecteval, "clips_dir", lambda: tmp_path)
+    with pytest.raises(SystemExit, match="pp-bias-0"):
+        detecteval.score(None, None, None, None, {})
+
+
+def test_check_refuses_a_scene_without_its_ball_before_it_scores(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(gate, "spec", lambda: one_scene(recorded_radius_mm=20.0))
+    assert gate.check(False) == 1
 
 
 def test_the_clip_checksums_name_exactly_the_scored_clips():

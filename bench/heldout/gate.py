@@ -6,6 +6,9 @@ recordings they were cut from in SP2_HELDOUT_SOURCE (default ~/sp2-state/heldout
 The sources are copies of felix's recordings (~/sp2-state/board and tapes): the originals, streamed through `xcat` into `shasum -a 256`
 on 2026-12-17, hash to the same 40 values (SOURCES.sha256).
 
+Each scene names the ball its trial ran with (the hub's SP2_BALL at record time) and the radius that trial's metadata recorded. The scorer
+takes each clip's ball from there; nothing defaults, and a scene whose ball is missing or whose radius is not that ball's stops the gate.
+
   uv run python -m bench.heldout cut                 # clips from the sources; writes SHA256SUMS
   uv run python -m bench.heldout check               # verify the clips, score them, compare with expected.txt (exit 1 on a mismatch)
   uv run python -m bench.heldout check --record      # the same, and write expected.txt (once, by a person)
@@ -20,8 +23,11 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TypedDict, cast
+
+from hw.ball import BALLS
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / "bench" / "heldout"
@@ -31,6 +37,7 @@ EXPECTED = HERE / "expected.txt"
 # Absolute tolerance per number of a group line (percent, s, px). The same clips and detector reproduce the table exactly; the tolerance
 # only absorbs a platform's last-bit float difference, which can move a count by a frame.
 TOL = 0.5
+RADIUS_TOL_MM = 0.05  # a trial's recorded radius is its ball's radius (hw/ball.py) up to float noise
 GROUP = re.compile(r"\(\d+\) ")  # a group line has "(clips)"; a clip's line does not
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?|nan")
 
@@ -51,13 +58,13 @@ class Cut(TypedDict):
 class Scene(TypedDict):
     scene: str
     trial: str
+    ball: str  # the hub's ball at record time (SP2_BALL): a name in hw/ball.py's BALLS
+    recorded_radius_mm: float  # the trial's own meta.ball.radius_mm
 
 
 class Spec(TypedDict):
     """The parts of bench/heldout/scenes.json that the gate and its tests read."""
 
-    ball: str
-    radius_mm: float
     cut: Cut
     scenes: list[Scene]
     tuning_excluded: list[str]
@@ -71,6 +78,33 @@ def clip_of(scene: str) -> str:
     return f"pp-{scene}-0"
 
 
+def unrecorded(s: Spec) -> list[str]:
+    """The scenes with no ball, a ball hw/ball.py does not know, or a recorded radius that is not that ball's."""
+    return [x["scene"] for x in s["scenes"] if not recorded_ok(x)]
+
+
+def recorded_ok(x: Mapping[str, object]) -> bool:
+    """One scene as scenes.json gave it: Scene's types say these keys exist, but the file may lack them, so read them as object."""
+    ball, radius = x.get("ball"), x.get("recorded_radius_mm")
+    if not isinstance(ball, str) or ball not in BALLS or not isinstance(radius, (int, float)):
+        return False
+    return abs(radius - BALLS[ball].radius_mm) <= RADIUS_TOL_MM
+
+
+def refusal(scenes: list[str]) -> str:
+    return (
+        f"no recorded ball, or a radius that is not that ball's, for {', '.join(scenes)}. "
+        f'Set each one\'s "ball" in {SCENES.relative_to(ROOT)} to the ball the hub ran with at record time '
+        "(SP2_BALL in felix's env/real.env), and its \"recorded_radius_mm\" to the trial's meta.ball.radius_mm; "
+        "then run `uv run python -m bench.heldout check` again."
+    )
+
+
+def balls_of(s: Spec) -> dict[str, str]:
+    """Each clip's ball, for bench/detecteval's `score --balls`: the ball its scene's trial ran with."""
+    return {clip_of(x["scene"]): x["ball"] for x in s["scenes"]}
+
+
 def sha256(path: Path) -> str:
     h = hashlib.sha256()
     with path.open("rb") as f:
@@ -80,6 +114,9 @@ def sha256(path: Path) -> str:
 
 
 def cut(s: Spec) -> None:
+    flagged = unrecorded(s)
+    if flagged:
+        raise SystemExit(refusal(flagged))
     data, src = data_dir(), source_dir()
     data.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "SP2_STATE_DIR": str(src), "SP2_DETECT_EVAL": str(data)}
@@ -96,7 +133,7 @@ def cut(s: Spec) -> None:
                 "--clip",
                 clip_of(item["scene"]),
                 "--radius",
-                str(s["radius_mm"]),
+                str(BALLS[item["ball"]].radius_mm),
                 "--at",
                 str(s["cut"]["at_s"]),
                 "--secs",
@@ -157,12 +194,17 @@ def compare(got: list[str], want: list[str], tol: float = TOL) -> list[str]:
 
 
 def check(record: bool) -> int:
+    s = spec()
+    flagged = unrecorded(s)
+    if flagged:
+        print(refusal(flagged))
+        return 1
     bad = verify()
     if bad:
         print(f"clips not as committed (run `cut` on the sources, or fix SP2_HELDOUT): {', '.join(bad)}")
         return 1
     run = subprocess.run(
-        ["uv", "run", "python", "-m", "bench.detecteval", "score"],
+        ["uv", "run", "python", "-m", "bench.detecteval", "score", "--balls", json.dumps(balls_of(s))],
         cwd=ROOT,
         env={**os.environ, "SP2_DETECT_EVAL": str(data_dir())},
         capture_output=True,

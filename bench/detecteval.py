@@ -3,13 +3,14 @@
     uv run python -m bench.detecteval cut NAME --clip pp-lamp0 --at 5 --secs 3 --radius 20 [--gone 1.6 --ignore U,V] [--still U,V]    # <state>/board/NAME and its tape
     uv run python -m bench.detecteval empty DIR --clip empty-lamp1 [--at 5 --secs 3 --ignore U,V]   # camd snaps or video with no ball to be found
     uv run python -m bench.detecteval sheet -o DIR                                               # each clip's truth drawn, to be looked at
-    uv run python -m bench.detecteval score [--detect DETECTOR] [--confirm N] [--base SCORES] [-o SCORES]   # then per ball and scene
+    uv run python -m bench.detecteval score --balls JSON [--detect DETECTOR] [--confirm N] [--base SCORES] [-o SCORES]   # then per ball and scene
 
 Clips live outside the repo (they show the room): SP2_DETECT_EVAL, else ~/sp2-state/fixtures/detect-eval, beside the camera's calibration. A clip
 is <name>.npz: the frames (camd's own JPEGs, byte for byte; a recording's are half size), their times, the ball's model pixel in each (NaN: not
 known) and whether it is `gone` (not to be found: a reading at its pixel, if it has one, is then neither right nor wrong, any other is false; a
 ball half hidden). The truth is what the live detector tracked, gaps up to GAP_S filled and jumps dropped: what it saw wrong for longer is taken
-for the ball, so look at the sheet. The gate is the hubs' (the bench ball), whatever ball the clip shows.
+for the ball, so look at the sheet. The gate is the ball each clip was recorded with: `score --balls` maps each clip's name
+to a name in hw/ball.py, and a clip it does not name fails the score (no default ball: #1168).
 
 Three readings: `search` every SEARCH_EVERY-th frame by itself; `acquire` from every ACQUIRE_STEP_S a fresh VisionSensor until it first tells a
 ball (how long to the right one, and how often something else is told first, which a track would then hold); `sensor` the clip through one
@@ -27,7 +28,7 @@ import re
 import sys
 from pathlib import Path
 from types import ModuleType
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import cv2
 import numpy as np
@@ -250,8 +251,8 @@ def load_detect(path: Path | None) -> ModuleType:
     return module
 
 
-def score_clip(clip: Clip, view: Scene, mod: ModuleType) -> dict:
-    gate = cli.ball_gate(view.cam, BALLS[BENCH].radius * 1000)
+def score_clip(clip: Clip, view: Scene, mod: ModuleType, ball: str) -> dict:
+    gate = cli.ball_gate(view.cam, BALLS[ball].radius_mm)
     ball_d = cli.ball_gate(view.cam, clip.radius)["d_expect"]
 
     def detector():
@@ -357,12 +358,16 @@ def groups(results: dict[str, dict], base: dict[str, dict] | None) -> list[str]:
     return out
 
 
-def score(detect: Path | None, confirm: int | None, base: Path | None, out: Path | None) -> None:
+def score(detect: Path | None, confirm: int | None, base: Path | None, out: Path | None, balls: dict[str, str]) -> None:
+    clips = sorted(clips_dir().glob("*.npz"))
+    unnamed = [p.stem for p in clips if p.stem not in balls]
+    if unnamed:
+        raise SystemExit(f"no ball in --balls for {', '.join(unnamed)}: name the ball each clip's recording ran with")
     view, mod, results = scene(clips_dir() / "calibration.json"), load_detect(detect), {}
     if confirm is not None:
         vision_sensor.CONFIRM = confirm
-    for path in sorted(clips_dir().glob("*.npz")):
-        results[path.stem] = score_clip(load(path), view, mod)
+    for path in clips:
+        results[path.stem] = score_clip(load(path), view, mod, balls[path.stem])
         print(line(path.stem, results[path.stem]), flush=True)
     print("\n".join(["", *groups(results, None if base is None else json.loads(base.read_text()))]))
     if out is not None:
@@ -390,6 +395,18 @@ def sheet(out: Path, cols: int = 6, rows: int = 5) -> None:
         )
 
 
+def _balls_of(text: str) -> dict[str, str]:
+    """--balls: a JSON object from each clip's name to the ball it was recorded with, a name in hw/ball.py's BALLS."""
+    raw: object = json.loads(text)
+    if not isinstance(raw, dict):
+        raise argparse.ArgumentTypeError('a JSON object, e.g. {"pp-bias-0": "pingpong"}')
+    balls = cast(dict[str, str], raw)
+    unknown = sorted({b for b in balls.values() if b not in BALLS})
+    if unknown:
+        raise argparse.ArgumentTypeError(f"not in hw/ball.py: {', '.join(unknown)}")
+    return balls
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="bench.detecteval", description="The ball detector scored on recorded clips.")
     sub = ap.add_subparsers(dest="verb", required=True)
@@ -410,6 +427,7 @@ def main(argv: list[str] | None = None) -> None:
             help="raw full-size px u,v of what is left of a ball not to be found: a reading there is not judged",
         )
     s = sub.add_parser("score", help="every clip")
+    s.add_argument("--balls", type=_balls_of, required=True, help="JSON: clip name -> the ball it was recorded with")
     s.add_argument("--detect", type=Path, help="another detect.py to score (A/B)")
     s.add_argument("--confirm", type=int, help="VisionSensor's CONFIRM instead of its own")
     s.add_argument(
@@ -424,7 +442,7 @@ def main(argv: list[str] | None = None) -> None:
     elif a.verb == "empty":
         empty(a.src, a.clip, a.at, a.secs, a.ignore)
     elif a.verb == "score":
-        score(a.detect, a.confirm, a.base, a.out)
+        score(a.detect, a.confirm, a.base, a.out, a.balls)
     else:
         sheet(a.out)
 
