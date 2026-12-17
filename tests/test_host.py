@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 
+from core.profile import min_jerk
 from kin.crank import CrankIK
 from plant.plant import Plant
 from host.session.host import Follow, Hold, Host
@@ -36,7 +37,7 @@ def test_a_streamed_pose_is_reached_and_read_back_by_the_encoders():
     m = CMachine(plant=p).boot()
     m.calibrate_host(host)
     target = np.array([10, -5, 8, 4, -3, 6.0])
-    host.mode = Follow(lambda t: target * min(1.0, t / 0.2))
+    host.mode = Follow(lambda t: target * min_jerk(t / 0.2)[0])
     run = Runner(host, m)
     run.advance(p.t + 0.5)
     # the servos' P droop under the plate's weight: 0.084 mm in z, ≤ 0.003 elsewhere (servo JSON's fit; the same on the Python and
