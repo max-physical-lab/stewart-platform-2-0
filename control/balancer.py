@@ -109,7 +109,6 @@ KF_TUNABLE = (
     "accel",
     "bias_walk",
     "adapt_scale",
-    "gain_sd",
 )  # and of the estimator's (control/estimator.py KFSpec): its noise model
 
 
@@ -206,26 +205,6 @@ class Balancer:
         limits = crank_limits(ik, base, self.c, self.k, self.cone, self.spec.share, budget, v_max)
         self.shape(limits.omega, limits.w_cap)
         self.limits = limits
-
-    def regain(self, k: float) -> None:
-        """The ball read anew (host/session/modes.py, control/gainest.py): its acceleration per tilt is G = 1/(1 + k). The law's state is in
-        the ball's mm/s², so the same plate (tilt, tilt rate) is s = (1 + self.k)/(1 + k) times the old numbers: state, cap and rate bounds
-        scale by s and the plate does not jump; ω and the gains (of the ball's double integrator) stay. The pivot stays where the believed
-        ball put it ((1+k)·r: 6 mm higher for G 0.60 → 0.51 on a ping-pong ball, a 6 mm·θ̈ term left in the ball's input). A path being followed is not checked anew: its r̈ is the ball's,
-        so a weaker ball than believed clips at the cap."""
-        s = (1 + self.k) / (1 + k)
-        if s == 1.0:
-            return
-        self.k = float(k)
-        self.a_cap *= s
-        self.w_level *= s
-        self.x1, self.a, self.w = self.x1 * s, self.a * s, self.w * s
-        self.way_due = self.way_due or self.way is not None  # (a way planned in the old ball's units: planned anew)
-        if self.limits is not None:
-            self.limits = self.limits.scaled(s)
-            self.w_cap = self.limits.w_cap
-        else:
-            self.w_cap *= s
 
     def set_target(self, xy: ArrayLike) -> None:
         """Rest the ball at `xy` (mm, plate) from the next tick, instead of a path being followed."""

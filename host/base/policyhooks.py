@@ -33,13 +33,6 @@ class Targets(Protocol):
 
 
 @runtime_checkable
-class Regains(Protocol):
-    """A policy built on the ball's acceleration gain that takes it read anew (control/balancer.py Balancer: G = 1/(1 + k))."""
-
-    def regain(self, k: float) -> None: ...
-
-
-@runtime_checkable
 class Policed(Protocol):
     """A host mode that runs a policy (host/session/modes.py Balance)."""
 

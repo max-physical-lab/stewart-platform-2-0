@@ -53,7 +53,6 @@ class KFSpec:
         2.0  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
     )
     #   (noise 2–4 px: 20 % of the Monte Carlo settles with meas_mm alone, 99 % at 2×, 100 % at 3×; nominal unchanged at 2×)
-    gain_sd: float = 0.0  # the 1σ of the prior on the ball's acceleration gain read online (control/gainest.py); 0: the believed ball's, fixed
 
 
 def ball_accel(pose, k: float) -> np.ndarray:

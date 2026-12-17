@@ -17,9 +17,6 @@ then (control/balancer.py: it levels the plate). A sighting that is not the
 ball on the plate (in the air, not where it can have got to: control/ballgate.py)
 is kept (the camera saw it) but not read onto the plate. A still outline that may
 be a ball of another size gets the plate moved under it once (ballgate.Nudge).
-
-The ball's acceleration per tilt is read from the frames as it rolls (control/gainest.py, KFSpec.gain_sd > 0): each window that reads it anew
-hands the filter's input model and the policy (Regains) the new k = 1/G − 1, so no one has to name the ball.
 """
 
 from __future__ import annotations
@@ -31,10 +28,9 @@ from typing import Callable
 import numpy as np
 
 from hw.camera import Camera
-from host.base.policyhooks import Goals, Regains, Sees
+from host.base.policyhooks import Goals, Sees
 from control.ballgate import BallGate, BallSize, Nudge
 from control.estimator import BallKF, KFSpec, ball_accel
-from control.gainest import GainEst
 from host.session.modectx import KF
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
@@ -75,7 +71,6 @@ class Balance:
         self.level = np.zeros(6) if level is None else np.asarray(level, float)
         self.kf = kf
         self.est = BallKF(k, kf)
-        self.gain = GainEst(1 / (1 + k), kf.gain_sd, kf.meas_mm**2) if kf.gain_sd > 0 else None
         self.gate, self.size, self.nudge = BallGate(), BallSize(radius_mm), Nudge()
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
@@ -108,7 +103,8 @@ class Balance:
         if self.lag > 0 and dt > 0:
             self.expected += (host.setpoint - self.expected) * (1 - np.exp(-dt / self.lag))
         self.last = t
-        self._forget_if_lost(t)
+        if self.est.x is not None and t - self.est.seen > LOST:
+            self.est = BallKF(self.k, self.kf)  # forgotten
         pol = self.policy
         if isinstance(pol, Sees):
             pol.see(host.reads(t, self.base))
@@ -121,33 +117,10 @@ class Balance:
         self.levelled = self.ending and bool(np.abs(pose - self.base).max() < LEVEL_TOL)
         return pose
 
-    def _forget_if_lost(self, t: float) -> None:
-        """A ball not seen for LOST s is forgotten (and its gain, when read: the next ball may be another)."""
-        if self.est.x is None or t - self.est.seen <= LOST:
-            return
-        self.est = BallKF(self.k, self.kf)
-        if self.gain is not None:
-            self.gain.reset()  # (read from the believed ball's again)
-            self._regain()
-
     def _advance(self, t: float) -> None:
         """The filter to the tick's time t. A frame polled inside a tick can have been exposed after the tick took
         its time (the camera reads on its own thread): the filter is then past t already and stays there."""
-        self._predict(max(t, self.est.t), self.expected - self.level)
-
-    def _predict(self, t: float, pose: np.ndarray) -> None:
-        """The filter (and the gain's reader) to t, with the input of a plate held at `pose` since."""
-        self.est.predict(t, ball_accel(pose, self.k))
-        if self.gain is not None:
-            self.gain.input(t, ball_accel(pose, 0.0))
-
-    def _regain(self) -> None:
-        """The gain read anew: the filter's input model and the policy take k = 1/G − 1 from the next tick."""
-        assert self.gain is not None
-        self.k = 1 / self.gain.G - 1
-        pol = self.policy
-        if isinstance(pol, Regains):
-            pol.regain(self.k)
+        self.est.predict(max(t, self.est.t), ball_accel(self.expected - self.level, self.k))
 
     def _off(self, t: float) -> np.ndarray:
         assert self.ball is not None
@@ -162,7 +135,7 @@ class Balance:
         the pose the encoders read; lost: the last one there was).
         (host/session/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
-            self._predict(f.t, host.setpoint - self.level)
+            self.est.predict(f.t, ball_accel(host.setpoint - self.level, self.k))
         if f.px is not None:
             R, x = host.belief(f.t)
             radius = self.size.radius(f.t, f.px, self.resting_radius(f, R, x))
@@ -178,12 +151,6 @@ class Balance:
             if took:
                 f = replace(f, xy=xy)
                 self.est.correct(f.t, f.xy)
-                if self.gain is not None:
-                    self.gain.noise = (
-                        self.est.noise_var()
-                    )  # (the prior weighs as much as the frames' noise says a window is worth)
-                if self.gain is not None and self.gain.frame(f.t, f.xy):
-                    self._regain()
         self.seen = f
         if self.log:
             self.frames.append(f)

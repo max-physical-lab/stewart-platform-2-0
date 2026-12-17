@@ -29,7 +29,7 @@ is certified inside the motion space, control/envelope.py). The runtime guard (A
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -64,11 +64,6 @@ class CrankLimits:
     def dw(self) -> float:
         """mm/s⁴: the bound on |ẇ| on regular ticks at level, 2·ω·rate[0] (4·ω·rate[0] around a stall)."""
         return 4 * self.omega * float(self.rate[0])
-
-    def scaled(self, s: float) -> CrankLimits:
-        """The same crank's limits for a ball whose acceleration per tilt is s× this one's (control/gainest.py): the same tilts and tilt
-        rates are s× the a and ȧ, so the disks and rates scale by s, J and H by 1/s and 1/s², ω and the crank's numbers stay."""
-        return replace(self, rho=self.rho * s, rate=self.rate * s, J=self.J / s, H=self.H / (s * s))
 
     def rate_at(self, a_norm: float, h: float) -> float:
         """mm/s³: the rate bound for a step of h s from |a| = a_norm: the disk of radius a_norm + rate[0]·h (as far as the step can go),

@@ -105,8 +105,6 @@ def trial(job: tuple) -> dict:
         "lost": bool(m["lost"]),
         "peak_tilt": m["peak_tilt"],
         "crank_a_peak": m["crank_a_peak"],
-        "gain": log["gain"],  # read by the end (None: not read), against the truth's 1/(1 + k)
-        "gain_true": 1 / (1 + truth.k),
         "score": score,
         "trial": raw.to_dict(),  # (the raw record, bench/card's Trial: `python -m bench.card report` scores it, on any axis it has now or later)
     }
