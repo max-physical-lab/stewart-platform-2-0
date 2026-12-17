@@ -29,10 +29,10 @@ export function sampleAt(x, ts, rows) {
   return mix(rows[lo], rows[hi]);
 }
 
-// B's statistics less A's (meta.stat of each, delay ms, rms, max deg); null for a run too slow to have a delay or with no stat
+// B's statistics less A's (meta.stat of each, delay ms, rms, max deg); null for a run too slow to have a delay, with a failed stat, or with no stat
 export function deltas(a, b) {
   const sa = a?.meta?.stat, sb = b?.meta?.stat;
-  if (!sa || !sb || sa.slow || sb.slow)
+  if (!sa || !sb || sa.slow || sb.slow || sa.error || sb.error)
     return null;
   return { delay_ms: sb.delay_ms - sa.delay_ms, rms: sb.rms - sa.rms, max: sb.max - sa.max };
 }

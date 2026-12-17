@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import hashlib
 import json
+import math
 import os
 import queue
 import re
@@ -212,6 +213,20 @@ def header_of(path: str) -> dict:
     return {}
 
 
+def _finite_time(path: str, i: int, tick: dict) -> None:
+    """A tick's time is a finite number, or the file is refused: a clock fault writes it as null (NaN once read), and a reader that takes it
+    as an abscissa places the tick nowhere and misclassifies the run with no error (#1382). Refused here, in tape.read: the one reader of
+    tick lines that takes `t` (host/analysis/currentfrf.py reads through it too)."""
+    if "t" not in tick:  # no `t` at all (a wall-clock tick): this check is for a time that is present
+        return
+    t = tick["t"]
+    if isinstance(t, bool) or not isinstance(t, int | float) or not math.isfinite(t):
+        raise ValueError(
+            f"{path}: tick {i} has no finite time (t={t!r}): the tick clock gave no reading while it was recorded, so the file cannot be "
+            "analysed; re-record the run with a readable clock"
+        )
+
+
 def read(
     path: str,
     *,
@@ -222,11 +237,14 @@ def read(
     """The whole tape. `on_tick`, when given, takes each tick line as it is read and the tick is not kept in `ticks` (a reader that builds
     its own arrays holds no dict per tick: host/tapes/runlog.py RunLog.read_tape). `frames=False` keeps no frame event (a camera frame's pixel
     lists are most of a long run's objects; a reader that does not need them skips them). `on_sent`, when given, takes each `sent` event (one a
-    tick) the way `on_tick` takes the ticks: it is not kept in `events`."""
+    tick) the way `on_tick` takes the ticks: it is not kept in `events`. A tick whose time is not a finite number raises ValueError (#1382)."""
     rec = TapeFile(path)
+    n_ticks = 0
     for d in lineio.lines(path):
         kind = d.get("kind")
         if kind == "tick":
+            _finite_time(path, n_ticks, d)
+            n_ticks += 1
             if on_tick is None:
                 rec.ticks.append(d)
             else:

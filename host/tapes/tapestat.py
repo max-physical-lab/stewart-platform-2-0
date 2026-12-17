@@ -39,8 +39,15 @@ MIN_PEAK_LEG = (
 def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_LEG) -> dict:
     """t (s, N), cmd and read (deg, N x 6) -> {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "delay_legs", "rms", "rms_leg", "max",
     "bias"}. The delay is the mean over the legs that move fast enough (`delay_legs`, peak >= min_leg); the other legs' delay_leg_ms is None.
-    No such leg: {"slow": True, "delay_ms": None, "delay_reason"}. The error statistics use the one D for all six legs."""
+    No such leg: {"slow": True, "delay_ms": None, "delay_reason"}. The error statistics use the one D for all six legs.
+    A tick time that is not finite raises ValueError: a clock fault is no verdict on the run, so no "slow" is made from it (#1382)."""
     t, cmd, rd = np.asarray(t, float), np.asarray(cmd, float), np.asarray(read, float)
+    bad = ~np.isfinite(t)
+    if bad.any():
+        raise ValueError(
+            f"{int(bad.sum())} of {len(t)} tick times are not finite (first at tick {int(np.argmax(bad))}): the tick clock gave no "
+            "reading while they were written; re-record the run with a readable clock"
+        )
     if len(t) < 20:
         return {"slow": True, "n": int(len(t))}
     peak = float(np.abs(np.gradient(cmd, t, axis=0)).max())

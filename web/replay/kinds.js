@@ -115,7 +115,7 @@ function legsPanel(p) {
   return p.state.legs;
 }
 
-const statLine = (st) => (st?.slow ? 'too slow for a delay' : st ? `delay ${num(st.delay_ms, 2, 0)} ms · rms ${num(st.rms, 3, 0)}°` : 'no stat');
+export const statLine = (st) => (st?.error ? `stat failed: ${st.error}` : st?.slow ? 'too slow for a delay' : st ? `delay ${num(st.delay_ms, 2, 0)} ms · rms ${num(st.rms, 3, 0)}°` : 'no stat');
 
 const tapeLegs = {
   load(run, ctx, p) {

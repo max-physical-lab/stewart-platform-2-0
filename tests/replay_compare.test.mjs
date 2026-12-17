@@ -27,6 +27,12 @@ test('the statistics differ as B less A; a run too slow for a delay has no diffe
   assert.equal(deltas(a, { meta: { stat: { slow: true } } }), null);
 });
 
+test('a run whose stat failed has no difference, on either side', () => {
+  const a = { meta: { stat: { slow: false, delay_ms: 10, rms: 0.1, max: 0.5 } } };
+  assert.equal(deltas(a, { meta: { stat: { error: "ValueError('x')" } } }), null);
+  assert.equal(deltas({ meta: { stat: { error: "ValueError('x')" } } }, a), null);
+});
+
 test('two runs of one command root are the same command; different roots warn; a sim run has no identity to compare', () => {
   const a = { meta: { identity: { cmd_root: 'a'.repeat(40) } } };
   assert.equal(sameCommand(a, { meta: { identity: { cmd_root: 'a'.repeat(40) } } }), true);

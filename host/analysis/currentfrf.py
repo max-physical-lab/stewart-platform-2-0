@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host.tapes import lineio
+from host.tapes.tape import read as read_tape
 
 FS = 500.0  # Hz: the grid both signals are resampled to
 F_LO, F_HI = 0.4, 8.0  # Hz: the band reported
@@ -20,14 +20,13 @@ AMP_MIN = 0.25  # a leg commanded less than this share of the largest says nothi
 
 
 def load_tape(path: Path) -> dict:
-    """{t, sent (n, 6), read_t (n, 6), read (n, 6)}: the ticks of a tape (rad, host s)."""
+    """{t, sent (n, 6), read_t (n, 6), read (n, 6)}: the ticks of a tape (rad, host s), read through tape.read: a tape whose tick time is
+    not finite is refused there (#1382), not analysed."""
     t = []
     sent = []
     read_t = []
     read = []
-    for r in lineio.lines(path):
-        if r.get("kind") != "tick":
-            continue
+    for r in read_tape(str(path), frames=False).ticks:
         t.append(r["t"])
         sent.append(r["sent"])
         read_t.append(np.subtract(r["stamp"], r["theta"]))

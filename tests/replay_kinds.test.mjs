@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { install } from './dom.mjs';
 
 install();
-const { kindOf, loadRun, frameRun } = await import('../web/replay/kinds.js');
+const { kindOf, loadRun, frameRun, statLine } = await import('../web/replay/kinds.js');
 const ui = await import('../web/control/ui.js');
 
 const text = (n) => n.textContent;
@@ -99,4 +99,10 @@ test('a run with no kind takes the sim-ball path and names the run', () => {
   loadRun(run, ctx, p);
   assert.equal(text(p.say), 'ball run');
   assert.match(text(p.facts), /settled never/);
+});
+
+test('a failed stat is named as failed, not as a run too slow for a delay', () => {
+  assert.equal(statLine({ error: "ValueError('1 of 40 tick times are not finite')" }), "stat failed: ValueError('1 of 40 tick times are not finite')");
+  assert.equal(statLine({ slow: true }), 'too slow for a delay');
+  assert.equal(statLine(undefined), 'no stat');
 });

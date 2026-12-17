@@ -42,7 +42,7 @@ def run_stat(eng, run: Any) -> None:
         res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])
         run.stat = res
     except Exception as e:  # noqa: BLE001 logged, and kept in the run's stat
-        run.stat = {"slow": True, "error": repr(e)}
+        run.stat = {"error": repr(e)}  # not "slow": a run whose stat failed was not measured (#1382)
         eng.log("run stat failed:", repr(e))
     finally:
         run.settle(stat=res)

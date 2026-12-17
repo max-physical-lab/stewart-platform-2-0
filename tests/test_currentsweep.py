@@ -4,6 +4,7 @@ the levels it takes, the restore of the drives, and the measures on signals whos
 import argparse
 import gzip
 import json
+import re
 
 import numpy as np
 import pytest
@@ -189,6 +190,22 @@ def test_the_response_of_a_pure_delay_is_unit_gain_and_that_delays_phase(tmp_pat
         i = int(np.argmin(np.abs(np.array(r["f"]) - x)))
         assert r["gain"][i] == pytest.approx(1.0, abs=0.02)
         assert r["phase_deg"][i] == pytest.approx(-360.0 * x * TAU, abs=1.5)
+
+
+def test_a_tape_whose_tick_time_is_null_is_refused_by_name_not_analysed(tmp_path):
+    """#1382: the sweep's tapes are read by tape.read, the one reader that checks a tick's time, so a null time refuses the file and names
+    the file and the tick."""
+    path = tmp_path / "t.gz"
+    rows: list[dict[str, object]] = [{"kind": "header"}]
+    rows += [
+        {"kind": "tick", "t": k / 500.0, "sent": [0.0] * 6, "stamp": [5.0] * 6, "theta": [5.0] * 6, "read_q": [0.0] * 6}
+        for k in range(100)
+    ]
+    rows[1 + 50]["t"] = None  # tick 50 (rows[0] is the header)
+    with gzip.open(path, "wt") as fh:
+        fh.write("".join(json.dumps(r) + "\n" for r in rows))
+    with pytest.raises(ValueError, match=rf"{re.escape(str(path))}: tick 50 has no finite time \(t=None\)"):
+        currentfrf.analyse(path)
 
 
 CHIRP_A = 0.05  # rad: the synthetic chirp's amplitude, every leg

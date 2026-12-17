@@ -159,3 +159,48 @@ def test_ledger_appends_each_run_once(tmp_path):
     assert row["run"] == "r1" and row["cmd_root"] == "e" * 40 and row["lossy"] is False and row["machine"] == "emu"
     led = str(tmp_path / "led.jsonl")
     assert len(tapestat.append_ledger(led, [row])) == 1 and tapestat.append_ledger(led, [row]) == []
+
+
+def test_a_tick_time_that_is_not_finite_raises_and_is_not_called_slow():
+    """#1382: a time that is not finite (a clock fault: null in the file, NaN once read) was taken as the abscissa, so a fast run came out
+    as {"slow": True} with the reason "no leg moves": a false verdict with no error. It raises now, naming the count and the first tick."""
+    n = 40
+    t = np.arange(n) * tape.REPLAY_DT
+    # about 150 deg/s on every leg: a measurable run
+    cmd = np.stack([np.linspace(0.0, 30.0, n) + i for i in range(6)], 1)
+    assert tapestat.stat(t, cmd, cmd)["slow"] is False
+    for k in (20, n - 1):  # a bad time in the middle, and on the last row
+        bad = t.copy()
+        bad[k] = np.nan
+        with pytest.raises(ValueError, match=rf"1 of {n} tick times are not finite \(first at tick {k}\)"):
+            tapestat.stat(bad, cmd, cmd)
+    inf = t.copy()
+    inf[3] = np.inf
+    with pytest.raises(ValueError, match=r"1 of 40 tick times are not finite \(first at tick 3\)"):
+        tapestat.stat(inf, cmd, cmd)
+
+
+def test_a_run_whose_stat_fails_is_an_error_on_the_run_not_a_slow_verdict():
+    """#1382: a stat that raises (a non-finite tick time) is recorded as the error. A run that failed to measure is not a run too slow to
+    have a delay, so {"slow": True} must not be what the run's stat line says."""
+    from host.cranklevel import stopstate
+
+    class Eng:
+        def log(self, *args: object) -> None:
+            pass
+
+    class Run:
+        buf = [(float("nan"), [0.0] * 6, [0.0] * 6), (1.0, [0.0] * 6, [0.0] * 6)]
+        stat: dict[str, object] | None = None
+        settled: object = "not yet"
+
+        def settle(self, stat: dict[str, object] | None = None) -> None:
+            self.settled = stat
+
+    run = Run()
+    stopstate.run_stat(Eng(), run)
+    got = run.stat
+    assert got is not None and set(got) == {"error"}, got
+    err = got["error"]
+    assert isinstance(err, str) and "ValueError" in err, got
+    assert run.settled is None

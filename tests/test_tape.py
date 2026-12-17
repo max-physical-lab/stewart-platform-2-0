@@ -269,3 +269,23 @@ def test_a_line_queued_before_close_is_written_when_the_writer_times_out_on_an_e
     got = rows(tmp_path / "run.mcap")
     assert [r["kind"] for r in got] == ["tick", "end"], got
     assert got[-1]["dropped"] == 0
+
+
+def test_a_tick_without_a_finite_time_refuses_the_file(tmp_path):
+    """#1382: a clock fault writes a tick's time as null (or NaN). Every reader that takes a tick's time reads through here, so the file is
+    refused here, by the kept-ticks path and by the streaming one alike, naming the file and the tick."""
+    path = tmp_path / "run.jsonl"
+    lines = [
+        {"kind": "header", "schema": tape.SCHEMA},
+        {"kind": "tick", "t": 0.0, "phase": "running"},
+        {"kind": "tick", "t": None, "phase": "running"},
+    ]
+    path.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
+    with pytest.raises(ValueError, match=rf"{path}: tick 1 has no finite time \(t=None\)"):
+        tape.read(str(path))
+    with pytest.raises(ValueError, match=r"tick 1 has no finite time"):
+        tape.read(str(path), on_tick=lambda d: None)
+    nan = tmp_path / "nan.jsonl"
+    nan.write_text(json.dumps(lines[0]) + "\n" + json.dumps({"kind": "tick", "t": float("nan")}) + "\n")
+    with pytest.raises(ValueError, match=r"tick 0 has no finite time \(t=nan\)"):
+        tape.read(str(nan))
