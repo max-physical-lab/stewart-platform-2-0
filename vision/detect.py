@@ -63,12 +63,11 @@ GAP = np.radians(150)  # the widest arc of the outline that may be missing
 FAINT_SIGMAS = 3.0  # where a track finds no outline of strong edges (min_contrast), one is looked for in every edge over this many noise sigmas:
 # a white ball on a lit ceiling is fainter than any fixed gray floor, and dimples and lamp streaks were fitted instead (REAL 2026-12-14, #1016).
 # Never in a search: with no prior to hold it, faint edges make a ball of the expected size out of the background (REAL 2026-12-14, #1032)
-SURE = 0.85  # a seed refined to this confidence ends the acquisition
 HOUGH_D = 40.0  # px: a spec whose smallest ball is at least this acquires by Hough circles. The hat filters need a background that is
 # flat across a kernel wider than the ball; a tennis ball near the lens (300 px) against a ceiling panel and a wall gave no seed at all
 # (REAL 2026-12-12). Hough by gradient direction on the frame decimated to d_min ≈ 24 px: 98.5 % of balls on random backgrounds
 # get a seed (bench/results/2026-12-12-detect/bgswap.py; 95 % at ≈ 16 px). Under it, a ball is a few px across decimated: the hats.
-NEAR = (0.75, 1.3)  # × d_expect: the sizes searched first, at min_conf
+NEAR = (0.75, 1.3)  # × d_expect: the sizes that need only min_conf (others need OTHER_CONF)
 STILL_PX = (
     3.0  # px: an outline within this of a spot is the spot (the detector's noise on a still outline is under 1 px)
 )
@@ -184,34 +183,33 @@ class Detector:
                 return det
         passes = pols if self.spec.d_min < HOUGH_D else pols[:1]  # (Hough seeds take either polarity at once)
         seeds = [seed for pol in passes for seed in self._seeds(gray, pol, decoys)]
-        e = self.spec.d_expect
-        near = [seed for seed in seeds if NEAR[0] * e <= seed[2] <= NEAR[1] * e]
-        best = self._best(gray, near, decoys, self.spec.min_conf, spots)
-        if best is not None:
-            return best
-        floor = max(self.spec.min_conf, OTHER_CONF if e > 0 else 0.0)
-        return self._best(gray, [seed for seed in seeds if seed not in near], decoys, floor, spots)
+        return self._best(gray, seeds, decoys, spots)
 
     def _best(
         self,
         gray: np.ndarray,
         seeds: list[tuple[float, float, float]],
         decoys: np.ndarray | None,
-        min_conf: float,
         spots=(),
     ) -> Detection | None:
-        """The most confident ball the seeds refine to; the first sure one ends the search."""
+        """The most confident ball the seeds refine to, every size compared together (#1040: the
+        near-size tier used to be accepted at min_conf sight unseen, so a marginal expected-size
+        circle beat a clear ball of another size); a seed's size only sets the gate it must pass,
+        and a 0.99 ends the search (nothing left to beat it)."""
+        e = self.spec.d_expect
         best: Detection | None = None
         for cx, cy, d in seeds:
             det = self._refine(gray, cx, cy, d, "acquire", 0.5)
-            if (
-                det is not None
-                and det.conf >= min_conf
-                and not _decoy(det, decoys, spots)
-                and (best is None or det.conf > best.conf)
-            ):
+            if det is None or _decoy(det, decoys, spots):
+                continue
+            gate = (
+                self.spec.min_conf
+                if e > 0 and NEAR[0] * e <= d <= NEAR[1] * e
+                else max(self.spec.min_conf, OTHER_CONF if e > 0 else 0.0)
+            )
+            if det.conf >= gate and (best is None or det.conf > best.conf):
                 best = det
-                if det.conf >= SURE:
+                if det.conf >= 0.99:
                     break
         return best
 
