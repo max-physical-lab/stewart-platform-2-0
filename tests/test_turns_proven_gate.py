@@ -22,8 +22,7 @@ from host.cal import zerogate
 from host.calrun import zerocheck
 from host.link import wire
 from host.link.calmodel import TURN_DEG, Calib
-from host.link.linkio import LinkError
-from host.link.wiremsg import Status
+from host.base.linkvocab import LinkError, Status
 from host.machine.machine import enable_zeros_refusal
 from host.rtclient import machine as rtmachine
 from host.rtclient.machine import RtMachine

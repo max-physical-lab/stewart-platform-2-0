@@ -14,7 +14,7 @@ from host.link import calmodel
 from host.base.clock import Clock
 from host.calrun import reconcile, rezero
 from host.link import wire
-from host.link.wiremsg import Status
+from host.base.linkvocab import Status
 from host.cal.calstore import CalStore
 from host.machine.realmachine import RealMachine
 from tests.calfixtures import seed_cal
