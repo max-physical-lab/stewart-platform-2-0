@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 SEEN_S = 0.5  # s waited for a frame exposed after the ask
 LOOK_S = 0.1  # s of exposures after the ask looked through for one with the ball (12 at 120 fps): none shows it, there is none in view
+LOOK_COLD_S = 0.5  # s looked through on the first read after the camera (re)opened (#1059): the ball profile takes time to grab, the board-profile frames in between show no ball
 SWITCH_S = 5.0  # s waited for camd to be back on its board profile and grabbing, once the readers let go (it reopens the camera)
 
 
@@ -48,16 +49,28 @@ def _in_use() -> str | None:
     return None
 
 
-def _frame(session, sensor) -> Frame | None:
-    """The first frame exposed after now that shows a ball, else the newest of LOOK_S of them; None: none within SEEN_S."""
+def _frame(session, sensor, look_s: float = LOOK_S) -> Frame | None:
+    """The first frame exposed after now that shows a ball, else the newest of look_s of them; None: none within SEEN_S."""
     asked, end, got = session.clock.now(), time.monotonic() + SEEN_S, None
     while time.monotonic() < end:
         if (f := sensor.newest) is not None and f.t >= asked:
             got = f
-            if f.px is not None or f.t >= asked + LOOK_S:
+            if f.px is not None or f.t >= asked + look_s:
                 break
         time.sleep(0.005)
     return got
+
+
+def _opened_cold(sensor) -> bool:
+    """True when this read is the one that (re)opens the camera: a Holdable sensor, still idle."""
+    return isinstance(sensor.sensor, Holdable) and sensor.sensor.phase == "idle"
+
+
+def _frame_after_open(session, sensor, cold: bool) -> Frame | None:
+    f = _frame(session, sensor)
+    if cold and f is not None and f.px is None:  # (#1059: the board-profile frames of the switch)
+        f = _frame(session, sensor, LOOK_COLD_S) or f
+    return f
 
 
 def _plate(session, t: float) -> tuple[np.ndarray, np.ndarray] | None:
@@ -76,12 +89,13 @@ def ball(session) -> dict:
         isinstance(sensor.sensor, Holdable) and not sensor.runs and (why := _in_use()) is not None
     ):  # (a run's own stream is read as it is)
         return {"why": why}
+    cold = _opened_cold(sensor)
     hold = sensor.hold(run=False)
     if (why := sensor.wait_ready()) is not None:
         hold.release()
         return {"why": why}
     sensor.linger(hold)
-    f = _frame(session, sensor)
+    f = _frame_after_open(session, sensor, cold)
     if f is None:
         return {"why": f"no frame exposed within {SEEN_S:g} s of the ask"}
     reply: dict = {

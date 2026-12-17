@@ -50,6 +50,22 @@ class Still(FakeSrc):
         return Grab(self.picture, time.monotonic(), None, self.i)
 
 
+class SlowSwitch(Still):
+    """The board profile's darkness until the switch (0.35 s), then the lit picture: camd reopening on the ball profile."""
+
+    def __init__(self, lit: np.ndarray, dark: np.ndarray):
+        self.dark, self.t0 = dark, time.monotonic()  # (before super: its grab thread may read at once)
+        super().__init__(lit)
+
+    def read(self, want=None):
+        if self.stop.is_set():
+            return None
+        time.sleep(0.01)
+        self.i += 1
+        picture = self.dark if time.monotonic() - self.t0 < 0.35 else self.picture
+        return Grab(picture, time.monotonic(), None, self.i)
+
+
 def _picture(cam: Camera, xy, radius: float) -> np.ndarray:
     R, x = pose_rotation(*POSE[3:]), CENTER + POSE[:3]
     ball = x + R @ np.array([*xy, cam.plate_top + radius])
@@ -84,11 +100,11 @@ def _ticked(remote: RemoteSensor, cam: Camera) -> Iterator[RealSensor]:
 
 @contextmanager
 def _camd(
-    picture: np.ndarray, cam: Camera, tmp_path, monkeypatch
+    picture: np.ndarray, cam: Camera, tmp_path, monkeypatch, make_src=None
 ) -> Iterator[tuple[RealSensor, RemoteSensor, camd.Camd]]:
-    """camd's real ball head on `picture`, and the session's sensor on it."""
+    """camd's real ball head on `picture` (or on `make_src()` per (re)open), and the session's sensor on it."""
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
-    d = camd.Camd(lambda _p: Still(picture), Target())
+    d = camd.Camd(lambda _p: make_src() if make_src is not None else Still(picture), Target())
     path = os.path.join(tempfile.mkdtemp(), "camd.sock")  # short: AF_UNIX paths are capped near 104 bytes
     threading.Thread(target=camd_uds.UdsServer(d, path).serve, daemon=True).start()
     assert holds_within(lambda: os.path.exists(path))
@@ -122,6 +138,17 @@ def test_no_ball_is_said_after_a_few_frames_not_the_whole_wait(tmp_path, monkeyp
         asked = time.monotonic()
         got = realball.ball(_session(sensor))
     assert got["seen"] is False and got["t"] - asked < 2.0, (got, got["t"] - asked)
+
+
+def test_the_first_read_after_the_open_waits_out_the_profile_switch(tmp_path, monkeypatch):
+    # #1059: the first read after camd (re)opens used to answer seen:false from the board-profile
+    # frames inside LOOK_S, the ball appearing only once the ball profile is grabbing.
+    cam = Camera(rig_of())
+    lit = _picture(cam, (30.0, -20.0), 20.0)
+    dark = np.zeros_like(lit)
+    with _camd(lit, cam, tmp_path, monkeypatch, make_src=lambda: SlowSwitch(lit, dark)) as (sensor, _, _):
+        got = realball.ball(_session(sensor))  # (the first read: cold)
+    assert got.get("seen") and np.hypot(got["xy_mm"][0] - 30.0, got["xy_mm"][1] + 20.0) < 1.5, got
 
 
 def test_reads_within_the_linger_open_camd_once_and_it_closes_after(tmp_path, monkeypatch):
