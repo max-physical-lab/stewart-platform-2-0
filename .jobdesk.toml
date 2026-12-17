@@ -46,11 +46,14 @@ needs = ["darwin"]
 [task.fw-test]          # the G474 core's C unit tests: a change under firmware/g474 needs them, no pytest file runs them
 cmd = "make -s -C firmware/g474 test"
 
+# cargo is on the Macs only: a rented Linux node has none and the task fails rc 127 there (#1338, as parity-proof in #1299).
 [task.rust-test]        # the Rust hard-real-time core's unit tests (rtcore/)
 cmd = "cargo test --locked --manifest-path rtcore/Cargo.toml"
+needs = ["darwin"]
 
 [task.rust-lint]        # the Rust hard-real-time core's fmt + clippy gate (rtcore/): tools/rust_gate.sh, the one script lint runs too
 cmd = "sh tools/rust_gate.sh"
+needs = ["darwin"]      # cargo is not on a rented Linux node (#1338, as parity-proof #1299)
 
 [task.heldout]          # the held-out ball-detection gate (#1168): verify the clips against bench/heldout/SHA256SUMS, score them with this checkout's detector, compare with bench/heldout/expected.txt (data: oscar ~/sp2-state/fixtures/detect-heldout)
 cmd = "uv run python -m bench.heldout check"
