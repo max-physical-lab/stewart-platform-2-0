@@ -9,7 +9,9 @@ the drives hold it (0.1 s of plant time; measured 11-30). Until the first `send`
 the firmware faults a PC silent for 250 ms).
 
 What the host is told is the firmware's: `status` reads its core (sa_core_status), `power` is a POWER frame and a refusal is its REPLY's
-words (ValueError). The encoders' zero error is the magnets' (board.build's `err`, known to the host: `calib`); a zero error hidden
+words (ValueError). The drives are modeled from the SERVO42D fit (torque/speed/power limits, docs/hardware/servo42d-model.md): no
+electrical working current is drawn, so current-dependent droop or dropout the bench shows at low current cannot be measured in SIM
+(#1108, documented here so nobody reads a clean SIM run as evidence it cannot happen). The encoders' zero error is the magnets' (board.build's `err`, known to the host: `calib`); a zero error hidden
 from the host (`set_zero`, `level`: q = crank − zero) is the magnets moved by it before the machine boots (the boot waits for the
 first call that needs it, so a study sets it first). Picklable: the C state goes as bytes (applib.py AppC).
 """
