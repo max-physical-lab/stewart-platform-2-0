@@ -3,8 +3,8 @@
 camera only to a process a person allowed: click Allow), leave it open: `uv run --frozen python -m vision.camd`.
 
 A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
-detects at MAX_FPS while recording or watched (a /detections that asks to watch), 1 a second otherwise; each frame goes to every tap. A frame is decoded only when a
-consumer wants it (the head's next detection is due, a snap or a stream asks): idle, that is about 2 frames a second (#491). Recordings: <board_dir>/<name>/.
+detects at MAX_FPS while recording or watched (a /detections that asks to watch), one per IDLE_S otherwise; each frame goes to every tap. A frame is decoded only when a
+consumer wants it (the head's next detection is due, a snap or a stream asks): idle, that is well under a frame a second (#491, #550). Recordings: <board_dir>/<name>/.
 """
 
 from __future__ import annotations
@@ -48,7 +48,8 @@ BIND, PORT = (
 OUT = paths.board_dir()
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
-MAX_FPS = 15.0  # frames detected per second while recording or watched (1 otherwise): the CPU budget of 11-28 (6/s at 56 ms a frame,
+MAX_FPS = 15.0  # frames detected per second while recording or watched (one per IDLE_S otherwise): the CPU budget of 11-28 (6/s at 56 ms a frame,
+IDLE_S = 5.0  # s between detections when nothing records or watches (#550: at 1/s the idle search held ~19% of a core on felix even half-size; a watching consumer ends the wait via the wake)
 # ~0.34 of a felix core: the host faults if it is stalled > 250 ms; 10/s with OpenCV's threads held ~1 core) at vision/target.py's
 # one-window detector (19-23 ms a frame on felix loaded, 11-30)
 DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
@@ -231,7 +232,7 @@ class Camd:
                 continue
             with self.lock:
                 busy = self.rec is not None or now < self.watched
-            last, due = now, now + (self.period if busy else 1.0)
+            last, due = now, now + (self.period if busy else IDLE_S)
             self.next_due = due
             try:
                 img = g.image  # the grab loop normalizes all tap frames

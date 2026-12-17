@@ -391,8 +391,9 @@ def test_a_consumer_is_never_throttled_below_what_the_camera_gives(monkeypatch):
 
 
 def test_without_asks_the_head_runs_at_the_idle_rate(monkeypatch):
-    """The asks are what raise the rate: a consumer that never asks gets one detection a second (frames at 0 and 1.0 s in 1.5 s)."""
-    assert _detections_on_a_fake_clock(monkeypatch, cam_fps=64, max_fps=8.0, asks=False) == 2
+    """The asks are what raise the rate: a consumer that never asks gets one detection per IDLE_S
+    (frames at 0 s only in 1.5 s; #550: the idle search at 1/s was the idle CPU even at half size)."""
+    assert _detections_on_a_fake_clock(monkeypatch, cam_fps=64, max_fps=8.0, asks=False) == 1
 
 
 def test_a_consumer_that_starts_asking_mid_idle_gets_max_fps_from_its_first_ask(monkeypatch):
