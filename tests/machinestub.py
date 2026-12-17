@@ -47,6 +47,9 @@ class MachineStub(realmachine.RealMachine):
     def status(self) -> Status:
         return Status(np.zeros(6), np.zeros(6), state="off")
 
+    def motion_read_refusal(self) -> str | None:
+        return None  # a healthy G474: its position reads are fresh (host/machine/realmachine.py, #1364)
+
     def holds(self, cfg: int) -> bool:
         return False
 
