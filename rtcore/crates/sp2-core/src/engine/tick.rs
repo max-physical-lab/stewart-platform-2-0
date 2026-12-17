@@ -31,10 +31,15 @@ pub struct ControlEngine {
     pub trim: TrimState,
     fk_guess: [f64; LEGS],
     far_t: f64,
-    /// Loop-clock time of the previous tick (NaN before the first); see `stalled`.
+    /// Loop-clock time of the last observed tick (NaN before the first); see `observe_clock`.
     last_t: f64,
-    /// Set by a host stall: the next follow-truth re-seats to the last measured sample, unextrapolated.
+    /// Whether the tick at `last_t` was a stall (what `observe_clock` returned for it).
+    last_stalled: bool,
+    /// Set by a host stall and held until a status newer than the stall's is fed: follow-truth re-seats to the last
+    /// measured sample, unextrapolated, until then.
     sample_reseat: bool,
+    /// Sequence number of the last status fed to the encoder.
+    fed_seq: Option<u16>,
     prev_board: Option<BoardState>,
     was_on: bool,
     crank_has_pose: bool,
@@ -82,7 +87,9 @@ impl ControlEngine {
             fk_guess: ZERO_POSE,
             far_t: f64::NEG_INFINITY,
             last_t: f64::NAN,
+            last_stalled: false,
             sample_reseat: false,
+            fed_seq: None,
             prev_board: None,
             was_on: false,
             crank_has_pose: true,
@@ -114,7 +121,7 @@ impl ControlEngine {
         }
     }
 
-    /// Invalidate work derived from a link that can no longer establish the board's pose.
+    /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall.
     pub fn invalidate_motion(&mut self) {
         self.apply_cmd(EngineCmd::Stop);
         self.traj.discard();
@@ -229,12 +236,9 @@ impl ControlEngine {
         let board = input.status.map(|s| s.board_state);
         let qok = input.status.map_or(0, |s| s.qok);
 
-        // Host stall: the loop clock ran on through a gap of FW_USB_QUIET_S or more while the board held.
-        // Abandon motion and re-seat to the last measured sample (see `follow_truth`).
-        if t.is_finite() && self.stalled(t) {
-            self.invalidate_motion();
-            self.sample_reseat = true;
-        }
+        // Host stall (see `observe_clock`). The daemon observes this tick in its intake first; observing it again
+        // is a no-op.
+        let stalled = self.observe_clock(t);
 
         if input.emergency_stop {
             self.trim.frozen = true;
@@ -288,6 +292,14 @@ impl ControlEngine {
         );
 
         if let Some(st) = input.status {
+            if self.fed_seq != Some(st.seq) {
+                self.fed_seq = Some(st.seq);
+                // A newer sample ends the stall's re-seat. The stall tick keeps it, so its own sample is not
+                // extrapolated.
+                if !stalled {
+                    self.sample_reseat = false;
+                }
+            }
             let mut q_host = st.q_rad;
             if let Some(trim) = self.trim.cur {
                 for i in 0..LEGS {
@@ -386,15 +398,30 @@ impl ControlEngine {
         }
     }
 
-    /// Records this tick's loop time; true if it is at least `FW_USB_QUIET_S` after the previous tick.
-    fn stalled(&mut self, t: f64) -> bool {
+    /// Observes this tick's loop time (`TickInput::t`) and reports whether it is a host stall: at least
+    /// `FW_USB_QUIET_S` since the previous finite tick. A stall abandons motion (`invalidate_motion`) and re-seats to
+    /// the last measured sample. An idle stall also discards a loaded, not-started trajectory: a host that was away
+    /// cannot vouch for the board's pose, the same rule as a link loss. A non-finite tick is not observed. A tick
+    /// observed again answers the same way without invalidating twice, so `intake` and `step` may both observe it.
+    pub fn observe_clock(&mut self, t: f64) -> bool {
+        if !t.is_finite() {
+            return false;
+        }
+        if t == self.last_t {
+            return self.last_stalled;
+        }
         let stalled = self.last_t.is_finite() && t - self.last_t >= FW_USB_QUIET_S;
         self.last_t = t;
+        self.last_stalled = stalled;
+        if stalled {
+            self.invalidate_motion();
+            self.sample_reseat = true;
+        }
         stalled
     }
 
     fn follow_truth(&mut self, t: f64, is_on: bool, was_on: bool) -> [f64; LEGS] {
-        let now_q = if std::mem::take(&mut self.sample_reseat) {
+        let now_q = if self.sample_reseat {
             self.enc.last_measured()
         } else {
             self.enc.at(self.clock.local(t))

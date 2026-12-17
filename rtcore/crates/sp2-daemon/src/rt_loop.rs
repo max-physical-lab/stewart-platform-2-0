@@ -100,6 +100,7 @@ fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
 }
 
 /// Steps 1–3 of one tick: fold in the freshest serial status, stage uploaded trajectories and apply the IPC commands.
+/// A link loss or a host stall on this tick refuses the drive commands and trajectory loads drained with it.
 fn intake(
     engine: &mut ControlEngine,
     ch: &mut RtChannels,
@@ -122,7 +123,9 @@ fn intake(
     if interrupted {
         engine.invalidate_motion();
     }
-    let driving_allowed = *link_up && !interrupted;
+    // A host stall abandons motion before anything drained on this tick is applied (see `observe_clock`).
+    let stalled = engine.observe_clock(now);
+    let driving_allowed = *link_up && !interrupted && !stalled;
 
     // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
     while let Ok(st) = ch.traj_rx.pop() {
@@ -290,5 +293,277 @@ fn sleep_until(link: &LinkTime, target_s: f64, shutdown: &AtomicBool) {
         }
         let slice = rem.min(0.05);
         thread::sleep(Duration::from_secs_f64(slice));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, clippy::expect_used)]
+
+    use rtrb::RingBuffer;
+    use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+    use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
+
+    use super::*;
+
+    const DT: f64 = 1.0 / 800.0;
+
+    /// The symmetric six-leg rig of `tests/host_stall_reseat.rs` (test-only copy).
+    fn symmetric_ik() -> CrankIK {
+        let center = [0.0, 0.0, 180.0];
+        let (r_base, r_plate, crank) = (135.0, 110.0, 80.0);
+        let mut legs = [LegGeom {
+            upper: [0.0; 3],
+            pivot: [0.0; 3],
+            e1: [1.0, 0.0, 0.0],
+            e2: [0.0, 0.0, 1.0],
+            w: [0.0, 1.0, 0.0],
+            c: crank,
+            rod: 180.0,
+        }; LEGS];
+        for (i, slot) in legs.iter_mut().enumerate() {
+            let pair = (i / 2) as f64;
+            let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let base_ang = pair * (std::f64::consts::TAU / 3.0) + sign * 0.25;
+            let plate_ang = pair * (std::f64::consts::TAU / 3.0) + sign * 0.18;
+            let pivot = [r_base * base_ang.cos(), r_base * base_ang.sin(), 0.0];
+            let upper = [r_plate * plate_ang.cos(), r_plate * plate_ang.sin(), 180.0];
+            let tang = [-base_ang.sin() * sign, base_ang.cos() * sign, 0.0];
+            let lower = [
+                pivot[0] + crank * tang[0],
+                pivot[1] + crank * tang[1],
+                pivot[2],
+            ];
+            let rod = ((upper[0] - lower[0]).powi(2)
+                + (upper[1] - lower[1]).powi(2)
+                + (upper[2] - lower[2]).powi(2))
+            .sqrt();
+            *slot = LegGeom {
+                upper,
+                pivot,
+                e1: tang,
+                e2: [0.0, 0.0, 1.0],
+                w: [base_ang.cos(), base_ang.sin(), 0.0],
+                c: crank,
+                rod,
+            };
+        }
+        CrankIK::new(center, legs)
+    }
+
+    fn status(seq: u16, board: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+        StatusSnapshot {
+            seq,
+            board_state: board,
+            drives: [if board == BoardState::On {
+                DriveState::On
+            } else {
+                DriveState::Off
+            }; LEGS],
+            clearable: false,
+            now_s: t,
+            off_s: 0.0,
+            t_s: [t; LEGS],
+            q_rad: q,
+            qok: QOK_ALL,
+            tgt: seq,
+            ack: 0,
+            cfg: 1,
+            fw: 1,
+            back_mask: None,
+        }
+    }
+
+    /// The daemon's channels, with the test holding the near ends it feeds and the far ends it reads.
+    struct Bench {
+        engine: ControlEngine,
+        ch: RtChannels,
+        serial: Producer<SerialToRt>,
+        cmds: Producer<RtCommand>,
+        trajs: Producer<StagedTrajectory>,
+        events: Consumer<RtEvent>,
+        _far_ends: (
+            Consumer<RtToSerial>,
+            Consumer<StagedTrajectory>,
+            Consumer<TelemetrySnapshot>,
+            Consumer<TapeSample>,
+        ),
+        link_up: bool,
+        latest: Option<StatusSnapshot>,
+    }
+
+    impl Bench {
+        fn new(engine: ControlEngine) -> Self {
+            let (serial, serial_rx) = RingBuffer::new(64);
+            let (serial_tx, serial_out) = RingBuffer::new(64);
+            let (cmds, cmd_rx) = RingBuffer::new(64);
+            let (trajs, traj_rx) = RingBuffer::new(8);
+            let (traj_recycle_tx, recycled) = RingBuffer::new(8);
+            let (telem_tx, telem) = RingBuffer::new(64);
+            let (tape_tx, tape) = RingBuffer::new(64);
+            let (event_tx, events) = RingBuffer::new(64);
+            Self {
+                engine,
+                ch: RtChannels {
+                    serial_rx,
+                    serial_tx,
+                    cmd_rx,
+                    traj_rx,
+                    traj_recycle_tx,
+                    telem_tx,
+                    tape_tx,
+                    event_tx,
+                },
+                serial,
+                cmds,
+                trajs,
+                events,
+                _far_ends: (serial_out, recycled, telem, tape),
+                link_up: false,
+                latest: None,
+            }
+        }
+
+        /// One loop tick as `run_rt_thread` runs it: the serial message (if any), then intake, then the step.
+        fn tick(&mut self, now: f64, fresh: Option<StatusSnapshot>) {
+            if let Some(st) = fresh {
+                assert!(
+                    self.serial
+                        .push(SerialToRt {
+                            link_up: true,
+                            status: Some(st),
+                        })
+                        .is_ok()
+                );
+            }
+            intake(
+                &mut self.engine,
+                &mut self.ch,
+                &mut self.link_up,
+                &mut self.latest,
+                now,
+            );
+            let _ = self.engine.step(TickInput {
+                t: now,
+                link_up: self.link_up,
+                status: self.latest,
+                emergency_stop: false,
+            });
+        }
+
+        /// Off, Off, On, On: the engine reaches `MachineState::On` at the pose `q`.
+        fn bring_on(&mut self, q: [f64; LEGS], t: &mut f64) {
+            for k in 0..4u16 {
+                *t += DT;
+                let board = if k < 2 {
+                    BoardState::Off
+                } else {
+                    BoardState::On
+                };
+                self.tick(*t, Some(status(k, board, *t, q)));
+            }
+            assert_eq!(self.engine.state, MachineState::On);
+        }
+
+        /// Stages a short trajectory under `ipc_id`.
+        fn load(&mut self, ipc_id: u64) {
+            let poses = (0..=64)
+                .map(|k| [0.0, 0.0, 0.1 * (k as f64), 0.0, 0.0, 0.0])
+                .collect();
+            assert!(
+                self.trajs
+                    .push(StagedTrajectory {
+                        ipc_id,
+                        traj_id: ipc_id,
+                        dt: DT,
+                        poses,
+                    })
+                    .is_ok()
+            );
+        }
+
+        fn cmd(&mut self, ipc_id: u64, cmd: EngineCmd) {
+            assert!(
+                self.cmds
+                    .push(RtCommand {
+                        ipc_id: Some(ipc_id),
+                        cmd,
+                    })
+                    .is_ok()
+            );
+        }
+
+        fn replies(&mut self) -> Vec<RtEvent> {
+            let events = &mut self.events;
+            std::iter::from_fn(|| events.pop().ok()).collect()
+        }
+    }
+
+    #[test]
+    fn a_start_drained_on_a_stall_tick_is_refused_and_the_next_one_runs() {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q0, &mut t);
+
+        // Loaded before the stall, so the start would pass the engine's own checks if it were applied.
+        t += DT;
+        bench.load(42);
+        bench.tick(t, Some(status(10, BoardState::On, t, q0)));
+        assert!(matches!(
+            bench.replies().as_slice(),
+            [RtEvent::TrajReply {
+                id: 42,
+                ok: true,
+                ..
+            }]
+        ));
+
+        // A stall: the clock jumps and no new status arrives. Both the load and the start drained on this tick are
+        // refused, not acked and then discarded by the stall.
+        t += 0.3;
+        bench.load(8);
+        bench.cmd(7, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.tick(t, None);
+        assert!(matches!(
+            bench.replies().as_slice(),
+            [
+                RtEvent::TrajReply {
+                    id: 8,
+                    ok: false,
+                    ..
+                },
+                RtEvent::CmdReply {
+                    id: 7,
+                    ok: false,
+                    ..
+                }
+            ]
+        ));
+        assert!(!matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
+        assert_eq!(bench.engine.state, MachineState::On);
+
+        // The next tick runs: a fresh load and start are both applied, and the trajectory runs.
+        t += DT;
+        bench.load(9);
+        bench.cmd(10, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.tick(t, Some(status(11, BoardState::On, t, q0)));
+        assert!(matches!(
+            bench.replies().as_slice(),
+            [
+                RtEvent::TrajReply {
+                    id: 9,
+                    ok: true,
+                    ..
+                },
+                RtEvent::CmdReply {
+                    id: 10,
+                    ok: true,
+                    ..
+                }
+            ]
+        ));
+        assert!(matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
     }
 }

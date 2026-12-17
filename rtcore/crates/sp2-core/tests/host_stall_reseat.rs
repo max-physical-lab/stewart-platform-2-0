@@ -144,6 +144,16 @@ struct Ramp {
     q_end: [f64; LEGS],
 }
 
+/// The 0.66 s cosine ramp from z 0 to 6 mm, one sample per tick.
+fn ramp_samples() -> Vec<[f64; LEGS]> {
+    (0..=RAMP_TICKS)
+        .map(|k| {
+            let s = k as f64 / RAMP_TICKS as f64;
+            [0.0, 0.0, 3.0 * (1.0 - (PI * s).cos()), 0.0, 0.0, 0.0]
+        })
+        .collect()
+}
+
 fn ramp() -> Ramp {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
@@ -151,12 +161,7 @@ fn ramp() -> Ramp {
         .solve(&[0.0, 0.0, 6.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
-    let samples: Vec<[f64; LEGS]> = (0..=RAMP_TICKS)
-        .map(|k| {
-            let s = k as f64 / RAMP_TICKS as f64;
-            [0.0, 0.0, 3.0 * (1.0 - (PI * s).cos()), 0.0, 0.0, 0.0]
-        })
-        .collect();
+    let samples = ramp_samples();
     assert!(eng.traj.load(42, DT, &samples));
     let mut t = 0.0;
     let mut pose = bring_on(&mut eng, q0, &mut t);
@@ -256,4 +261,161 @@ fn a_stall_under_the_threshold_keeps_the_trajectory() {
     assert!(matches!(r.eng.mode, ControlMode::Trajectory { .. }));
     assert!(gap.send_q.is_some());
     assert!(max_leg(&diff(&gap.q_cmd, &r.pose)) > 0.01);
+}
+
+fn bare_engine() -> ControlEngine {
+    ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 4096)
+}
+
+#[test]
+fn a_gap_of_exactly_the_threshold_is_a_stall_and_just_under_is_not() {
+    let mut under = bare_engine();
+    assert!(!under.observe_clock(0.0));
+    assert!(!under.observe_clock(FW_USB_QUIET_S - 1e-9));
+
+    let mut exact = bare_engine();
+    assert!(!exact.observe_clock(0.0));
+    assert!(exact.observe_clock(FW_USB_QUIET_S));
+    // Observed again (the daemon observes a tick in its intake, then in the step), the tick answers the same way.
+    assert!(exact.observe_clock(FW_USB_QUIET_S));
+}
+
+#[test]
+fn a_non_finite_tick_is_not_observed() {
+    let mut eng = bare_engine();
+    assert!(!eng.observe_clock(0.0));
+    assert!(!eng.observe_clock(f64::NAN));
+    // The clock was last seen at 0.0, so reaching 0.3 is a stall.
+    assert!(eng.observe_clock(0.3));
+}
+
+#[test]
+fn an_idle_stall_discards_a_loaded_trajectory() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut t = 0.0;
+    bring_on(&mut eng, q0, &mut t);
+    assert!(eng.traj.load(42, DT, &ramp_samples()));
+    assert!(eng.observe_clock(t + 0.3));
+    // Discarded, like a link loss: a host that was away cannot vouch for the pose it would start from.
+    assert!(!eng.apply_cmd(EngineCmd::StartTrajectory {
+        start_t: t + 0.3 + DT
+    }));
+}
+
+#[test]
+fn a_stall_during_an_emergency_stop_reseats_on_release() {
+    let mut r = ramp();
+    let t_stop = r.t + 1.0;
+    let stale = make_status(r.status_seq, BoardState::On, r.t, r.pose);
+    let stop = r.eng.step(TickInput {
+        t: t_stop,
+        link_up: true,
+        status: Some(stale),
+        emergency_stop: true,
+    });
+    assert!(stop.power_stop && stop.send_q.is_none());
+    // Released on a fresh stopped sample at the measured pose: the release commands that sample, unextrapolated.
+    let t_rel = t_stop + DT;
+    let release = tick(
+        &mut r.eng,
+        t_rel,
+        Some(make_status(r.seq, BoardState::Stopped, t_rel, r.pose)),
+        true,
+    );
+    assert!(release.send_q.is_none());
+    assert!(max_leg(&diff(&release.q_cmd, &r.pose)) < 1e-9);
+    assert!(!matches!(r.eng.mode, ControlMode::Trajectory { .. }));
+}
+
+#[test]
+fn a_stall_during_a_trip_halt_reseats_on_release() {
+    let mut r = ramp();
+    // A 5 degree step on leg 0 trips the 2 degree per tick guard: the engine halts with the motor supply still on.
+    let mut q = r.pose;
+    q[0] += 5.0_f64.to_radians();
+    assert!(r.eng.apply_cmd(EngineCmd::SetCrankTarget {
+        q,
+        expires_at: r.t + 10.0,
+    }));
+    let t_trip = r.t + DT;
+    let trip = fresh_tick(&mut r, t_trip);
+    assert!(trip.tripped.is_some() && trip.power_stop);
+    // A stall while halted: the stale status still says on, so the halt holds.
+    let halted = stall_tick(&mut r, 1.0);
+    assert!(halted.send_q.is_none());
+    // Released on a fresh stopped sample at the measured pose.
+    let t_rel = r.t + 1.0 + DT;
+    let release = tick(
+        &mut r.eng,
+        t_rel,
+        Some(make_status(r.seq, BoardState::Stopped, t_rel, r.pose)),
+        true,
+    );
+    assert!(release.send_q.is_none());
+    assert!(max_leg(&diff(&release.q_cmd, &r.pose)) < 1e-9);
+}
+
+#[test]
+fn a_link_drop_after_a_stall_holds_the_last_sample() {
+    let mut r = ramp();
+    let _ = stall_tick(&mut r, 1.0);
+    let down = tick(&mut r.eng, r.t + 1.0 + DT, None, false);
+    assert!(down.send_q.is_none());
+    // Nothing is fed with the link down, and the re-seat holds the last measured sample: it is not extrapolated.
+    assert!(max_leg(&diff(&down.q_cmd, &r.pose)) < 1e-9);
+}
+
+#[test]
+fn a_fresh_sample_on_the_stall_tick_is_re_seated_not_extrapolated() {
+    let mut r = ramp();
+    let t_stall = r.t + 1.0;
+    // Fresh (a new sequence number), measured at the last pre-stall tick, received after the stall.
+    let fresh_q: [f64; LEGS] = std::array::from_fn(|i| r.pose[i] + 1e-3 * (i as f64 + 1.0));
+    let fresh = StatusSnapshot {
+        t_s: [r.t; LEGS],
+        ..make_status(r.seq, BoardState::On, t_stall, fresh_q)
+    };
+    let gap = tick(&mut r.eng, t_stall, Some(fresh), true);
+    assert!(max_leg(&diff(&gap.q_cmd, &fresh_q)) < 1e-9);
+}
+
+#[test]
+fn an_unsolvable_sample_on_a_stall_holds_without_extrapolation() {
+    let ik = symmetric_ik();
+    let q_home = ik.solve(&ZERO_POSE, None, None).unwrap();
+    // 1.57 rad out on leg 0: the first crank vector on the probe's 0.01 rad grid that forward kinematics cannot solve.
+    let mut q_bad = q_home;
+    q_bad[0] += 1.57;
+    // A velocity whose 0.1 s extrapolation from q_bad lands on the home pose, which forward kinematics solves.
+    let q_prev: [f64; LEGS] =
+        std::array::from_fn(|i| q_bad[i] + 10.0 * DT * (q_bad[i] - q_home[i]));
+    let mut eng = bare_engine();
+    let mut t = 0.0;
+    bring_on(&mut eng, q_home, &mut t);
+    t += DT;
+    tick(
+        &mut eng,
+        t,
+        Some(make_status(20, BoardState::On, t, q_prev)),
+        true,
+    );
+    // The stall: the unsolvable sample arrives 0.3 s later, measured one tick after the previous sample.
+    let t_stall = t + 0.3;
+    let bad = StatusSnapshot {
+        t_s: [t + DT; LEGS],
+        ..make_status(21, BoardState::On, t_stall, q_bad)
+    };
+    let stall = tick(&mut eng, t_stall, Some(bad), true);
+    // Forward kinematics has no pose for q_bad: the stall tick holds it and marks the pose lost.
+    assert!(stall.lost_pose);
+    assert!(max_leg(&diff(&stall.q_cmd, &q_bad)) < 1e-9);
+    assert!(stall.tripped.is_none());
+    // The next tick, same stale sample: still held at q_bad. Extrapolated, it would reach the home pose, which is
+    // solvable and 1.57 rad from the command, and the guard would trip.
+    let hold = tick(&mut eng, t_stall + DT, Some(bad), true);
+    assert!(hold.lost_pose);
+    assert!(max_leg(&diff(&hold.q_cmd, &q_bad)) < 1e-9);
+    assert!(hold.tripped.is_none());
 }
