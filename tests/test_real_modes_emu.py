@@ -212,7 +212,12 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
     plate tilted to the end; the Hold that follows is level, with no guard trip. Another balance asked for while it goes level
     was planned from a tilted pose: refused."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    off = {"ok": True, "pos": np.array([60.0, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2)}
+    # A real BallKF state: ball at rest 60 mm off (one frame at t=0, filter run to 0.1 s). Taken from state() itself,
+    # so a key it reports later is in the stub too.
+    est = BallKF(0.4)  # (any ball: only the calls matter)
+    est.predict(0.1, np.zeros(2))
+    est.correct(0.0, np.array([60.0, 0.0]))
+    off = est.state()
     monkeypatch.setattr(BallKF, "state", lambda self: off)
 
     async def go():
