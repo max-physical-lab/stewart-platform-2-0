@@ -81,6 +81,15 @@ def stamp_name(machine: str, script: str) -> str:
     return f"real-{machine.replace(':', '-').replace('/', '-')}-{script}-{time.strftime('%m%d-%H%M%S')}"
 
 
+def _fault_meta(machine) -> dict:
+    """The firmware fault standing when the recording attaches, if any (#1237: a fault entered
+    before the recording started -- an emulated move home faulting first -- is otherwise lost:
+    the tap sees no fault event and no meta carried it)."""
+    msg = machine.msg
+    fault = None if msg is None else msg.status.fault
+    return {"fault": fault} if fault else {}
+
+
 def _legs_meta(host) -> dict:
     """The mechanism section the host's IK was built from, as the recording's `legs_geom` (the export's FK, #931); {} for CAD's legs."""
     geom = host.legs_geom
@@ -206,6 +215,7 @@ class ServedRecording:
             "cfg": None if msg is None else int(msg.cfg),
             "calibration_sha": tape.calibration_identity()["calibration_sha"],
             **_legs_meta(host),
+            **_fault_meta(machine),
         }  # the calibration the run starts with (as the legs' arm); read first: nothing is tapped if it fails
         self._host = host
         self.t0 = host.t

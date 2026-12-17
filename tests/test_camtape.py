@@ -23,6 +23,7 @@ from host.sense import marker as MR
 from host.served import realrecord, simcam
 from host.tapes import lineio, tape
 from host.tapes.runlog import Health, RunLog
+from host.link.wiremsg import Status, StatusMsg
 from tests.livestub import runner_stub
 from host.tapes.tapeout import write_run
 from hw.camera import Frame
@@ -253,6 +254,23 @@ def _recording(monkeypatch, tmp_path, machine="real:/dev/x"):
     )  # (legs_geom None: CAD's legs, no mechanism section to record, host/served/realrecord.py _legs_meta)
     mach = SimpleNamespace(msg=None, link=None, has_firmware=False, health=lambda: [])
     return host, mach, realrecord.ServedRecording("cam1", "cam test", {"kind": "script", "machine": machine})
+
+
+def test_a_recording_started_in_fault_keeps_the_fault_reason(monkeypatch, tmp_path):
+    """#1237: a fault entered before the recording started (an emulated move home faulting first)
+    was lost -- the tap sees no fault event and the meta carried none. The fault standing at
+    attach is snapshotted into the meta and lands in the tape header."""
+    host, mach, rec = _recording(monkeypatch, tmp_path)
+    fault = "injected fault: leg 2 silent"
+    mach.msg = StatusMsg(0, Status(np.zeros(6), np.zeros(6), state="fault", fault=fault), fw=1, cfg=2)
+    rec.attach(host, cast(Any, mach), _runner())
+    assert rec.meta.get("fault") == fault
+    for k in range(3):
+        host.tick(1000.0 + k * 0.005, SimpleNamespace(t=np.zeros(6), q=np.zeros(6)))
+    rec.detach()
+    realrecord.make(rec.run(), None, "cam1", "cam test", rec.meta, str(tmp_path / "runs"))
+    header = list(lineio.lines(tmp_path / "tapes" / "cam1.tape.mcap"))[0]
+    assert header["meta"].get("fault") == fault
 
 
 def test_a_real_recording_keeps_camds_detections_as_frames_in_the_tape(monkeypatch, tmp_path):
