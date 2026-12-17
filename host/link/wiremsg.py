@@ -267,6 +267,10 @@ class HealthMsg:
     down: tuple | None = None
     # the host silences (#945): (begun, quiet now 0/1, the longest one the host came back from in ms): the tail after the downlink's; None: a layout before it
     quiet: tuple | None = None
+    # the TARGETs the G474 did not take as sent (#1158): (late or replayed dropped, refused — no crank angle, outside the envelope, over the
+    # acceleration limit, each a fault — slewed cut to FW_SLEW): the tail after the silences'; None: a layout before it. With tgt (STATUS) the
+    # host splits "the firmware dropped old frames" from "the USB went deaf" (bad_crc/down say the second).
+    tgt: tuple | None = None
 
 
 @dataclass(frozen=True)

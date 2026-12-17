@@ -76,6 +76,7 @@ void fw_app_report(fw_app *a) {
         }
         h.down_cobs = a->de.cobs; h.down_crc = a->de.crc; h.down_overrun = a->de.overrun; h.down_other = a->de.other;
         h.quiet_n = a->core.quiet_n; h.quiet_now = a->core.host_quiet ? 1 : 0; h.quiet_max_ms = a->core.quiet_max_ms;
+        h.tgt_late = a->core.usb_late; h.tgt_rejected = a->core.usb_rejected; h.tgt_slewed = a->core.usb_slewed; /* (#1158) */
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }

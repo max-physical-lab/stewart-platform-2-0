@@ -143,7 +143,7 @@ static void health_carries_the_fan_as_its_last_tail(void) {
     for (int i = 0; i < r.nout; i++)
         if (up(i, b, &n) && b[0] == WT_HEALTH) {
             found = true;
-            CHECK(n >= 50 && rd16(b + n - 50) == 500 && rd16(b + n - 48) == 145 && rd16(b + n - 46) == FW_FAN_KICK_PM && b[n - 44] == 1); /* level, pm, duty (the kick runs), kick: before the motor's 7 bytes, the ambiguity's 13, the downlink's 16 and the host silences' 7 */
+            CHECK(n >= 62 && rd16(b + n - 62) == 500 && rd16(b + n - 60) == 145 && rd16(b + n - 58) == FW_FAN_KICK_PM && b[n - 56] == 1); /* level, pm, duty (the kick runs), kick: before the motor's 7 bytes, the ambiguity's 13, the downlink's 16, the host silences' 7 and the TARGET drops' 12 (#1158) */
         }
     CHECK(found);
 }

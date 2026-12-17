@@ -188,6 +188,9 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u32(p, h->quiet_n); /* the host-silence tail (#945): after the downlink's, so each older layout still decodes */
     p = u8(p, h->quiet_now);
     p = u16(p, h->quiet_max_ms);
+    p = u32(p, h->tgt_late); /* the TARGET-drops tail (#1158): after the silences', so each older layout still decodes */
+    p = u32(p, h->tgt_rejected);
+    p = u32(p, h->tgt_slewed);
     return frame(body, (size_t)(p - body), out);
 }
 

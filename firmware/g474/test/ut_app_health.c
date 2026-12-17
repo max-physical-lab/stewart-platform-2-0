@@ -15,13 +15,15 @@
 #define HE_UP 148
 #define HE_AUX 168
 #define HE_AMB 210 /* the ambiguity tail (wire rev 3, after the motor's): the mask u8, then six Δ int16 in tenths (fw_app.c copies them from the legs) */
-#define HE_LEN 246 /* with the fan's tail (level, pm, duty u16, kick u8), the motor supply's (on u8, ms u32, dwell_ms u16), the ambiguity's (mask, six int16), the downlink drops (4 u32, #519) and the host silences' (u32, u8, u16: #945) */
+#define HE_TGT 246 /* the TARGET-drops tail (three u32: late, rejected, slewed, #1158) */
+#define HE_LEN 258 /* with the fan's tail (level, pm, duty u16, kick u8), the motor supply's (on u8, ms u32, dwell_ms u16), the ambiguity's (mask, six int16), the downlink drops (4 u32, #519), the host silences' (u32, u8, u16: #945) and the TARGET drops (3 u32, #1158) */
 
 static void health_goes_out_every_80_status_ticks_and_is_not_droppable(void) {
     uint8_t b[FW_WIRE_OUT];
     size_t n;
     ua_start(FW_RESET_LOWPOWER, false);
     r.tec[0] = 7; r.tec[1] = 9; r.rec[0] = 3; r.rec[1] = 4;
+    r.a.core.usb_late = 5; r.a.core.usb_rejected = 6; r.a.core.usb_slewed = 7; /* (#1158) */
     for (int i = 0; i < FW_HEALTH_TICKS - 1; i++) fw_app_report(&r.a);
     CHECK(r.nout == FW_HEALTH_TICKS - 1 && r.ec_calls == 0 && r.a.health_sent == 0);
     fw_app_report(&r.a); /* the 80th tick: its STATUS, then the HEALTH */
@@ -30,6 +32,7 @@ static void health_goes_out_every_80_status_ticks_and_is_not_droppable(void) {
     CHECK(!r.out[FW_HEALTH_TICKS].droppable);    /* not droppable: the STATUS just written is still in flight */
     CHECK(b[HE_TEC] == 7 && b[HE_TEC + 1] == 9 && b[HE_REC] == 3 && b[HE_REC + 1] == 4); /* the FDCAN error counters, per bus */
     CHECK(b[HE_RESET] == FW_RESET_LOWPOWER);     /* why the chip came up, latched at boot */
+    CHECK(ua_rd32(b + HE_TGT) == 5 && ua_rd32(b + HE_TGT + 4) == 6 && ua_rd32(b + HE_TGT + 8) == 7); /* the TARGET drops (#1158) */
     CHECK(r.a.health_sent == 1);
     fw_app_report(&r.a); /* the next tick is a STATUS alone */
     CHECK(ua_up(FW_HEALTH_TICKS + 1, b, &n) && b[0] == WT_STATUS && r.ec_calls == FW_BUSES);
@@ -84,7 +87,7 @@ static void a_frame_with_a_bad_crc_is_dropped_and_the_stream_goes_on(void) {
     ua_send(1.01, body, ua_body_origin(body, 32), false);
     CHECK(r.a.bad_frames == 1 && r.a.configs == 1);
     CHECK(ua_reply_is(0, 32, false, "config: origin: no CONFIG yet"));
-    r.nout = 0; /* the HEALTH frame carries the cause: its tail is cobs, crc, overrun, other (the 16 bytes before the host-silence tail's last 11) */
+    r.nout = 0; /* the HEALTH frame carries the cause: its tail is cobs, crc, overrun, other (the 16 bytes before the host-silence tail's last 11 and the TARGET drops' 12, #1158) */
     for (int i = 0; i < FW_HEALTH_TICKS; i++) fw_app_report(&r.a);
     bool found = false;
     for (int i = 0; i < r.nout; i++) {
@@ -92,7 +95,7 @@ static void a_frame_with_a_bad_crc_is_dropped_and_the_stream_goes_on(void) {
         size_t n;
         if (ua_up(i, b, &n) && b[0] == WT_HEALTH) {
             found = true;
-            CHECK(ua_rd32(b + n - 23) == 0 && ua_rd32(b + n - 19) == 1 && ua_rd32(b + n - 15) == 0 && ua_rd32(b + n - 11) == 0);
+            CHECK(ua_rd32(b + n - 35) == 0 && ua_rd32(b + n - 31) == 1 && ua_rd32(b + n - 27) == 0 && ua_rd32(b + n - 23) == 0);
         }
     }
     CHECK(found);

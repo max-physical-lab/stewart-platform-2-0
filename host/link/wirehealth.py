@@ -24,7 +24,8 @@ _HEALTH_DOWN = struct.Struct(
 )  # HEALTH tail: the downlink frames dropped by cause (fw_wire.c): bad COBS, bad CRC, overrun, other
 _HEALTH_QUIET = struct.Struct(
     "<IBH"
-)  # HEALTH tail (last): host silences begun, quiet now 0/1, the longest come back from (ms) (#945, #953)
+)  # HEALTH tail: host silences begun, quiet now 0/1, the longest come back from (ms) (#945, #953)
+_HEALTH_TGT = struct.Struct("<3I")  # HEALTH tail (last): TARGETs dropped late, refused, slewed cut (#1158)
 
 
 def encode_body(msg: HealthMsg) -> bytes:
@@ -65,6 +66,8 @@ def encode_body(msg: HealthMsg) -> bytes:
                                 body += _HEALTH_DOWN.pack(*msg.down)
                                 if msg.quiet is not None:  # (the host-silence tail follows the downlink's)
                                     body += _HEALTH_QUIET.pack(*msg.quiet)
+                                    if msg.tgt is not None:  # (the TARGET-drops tail follows the silences')
+                                        body += _HEALTH_TGT.pack(*msg.tgt)
     return body
 
 
@@ -78,8 +81,20 @@ def decode_body(p: bytes) -> HealthMsg:
     tail_amb = tail_mpwr + wireamb.TAIL.size
     tail_down = tail_amb + _HEALTH_DOWN.size
     tail_quiet = tail_down + _HEALTH_QUIET.size
+    tail_tgt = tail_quiet + _HEALTH_TGT.size
     # (older layouts: base, then + each tail in order; each reads None for what it lacks)
-    if len(p) not in (base, tail_reset, tail_turns, tail_aux, tail_fan, tail_mpwr, tail_amb, tail_down, tail_quiet):
+    if len(p) not in (
+        base,
+        tail_reset,
+        tail_turns,
+        tail_aux,
+        tail_fan,
+        tail_mpwr,
+        tail_amb,
+        tail_down,
+        tail_quiet,
+        tail_tgt,
+    ):
         raise WireError("health: wrong length")
     v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
     reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
@@ -89,7 +104,8 @@ def decode_body(p: bytes) -> HealthMsg:
     mpwr = wirempwr.decode_tail(p[tail_fan:tail_mpwr]) if len(p) >= tail_mpwr else None
     ambiguous = wireamb.decode_tail(p[tail_mpwr:tail_amb]) if len(p) >= tail_amb else None
     down = _HEALTH_DOWN.unpack(p[tail_amb:tail_down]) if len(p) >= tail_down else None
-    quiet = _HEALTH_QUIET.unpack(p[tail_down:tail_quiet]) if len(p) == tail_quiet else None
+    quiet = _HEALTH_QUIET.unpack(p[tail_down:tail_quiet]) if len(p) >= tail_quiet else None
+    tgt = _HEALTH_TGT.unpack(p[tail_quiet:tail_tgt]) if len(p) == tail_tgt else None
     if reset is not None and reset >= len(RESETS):
         raise WireError("health: reset cause out of range")
     return HealthMsg(
@@ -116,4 +132,5 @@ def decode_body(p: bytes) -> HealthMsg:
         ambiguous,
         down,
         quiet,
+        tgt,
     )

@@ -84,6 +84,9 @@ typedef struct {
     uint32_t quiet_n;                       /* host silences begun (fw_cfg.h FW_USB_QUIET; the tail after the downlink's, #945) */
     uint8_t quiet_now;                      /* 1: the host is quiet now (host_quiet): held at the measured pose; 0: not */
     uint16_t quiet_max_ms;                  /* the longest silence the host came back from */
+    uint32_t tgt_late;                      /* TARGETs dropped as late/replayed or older than the silence budget (fw_admit.c; the tail after the silences', #1158) */
+    uint32_t tgt_rejected;                  /* TARGETs refused: no crank angle, outside the envelope, or over the acceleration limit (a fault each) */
+    uint32_t tgt_slewed;                    /* TARGETs cut to the slew limit (taken, clipped) */
 } fw_health_t;
 
 size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);

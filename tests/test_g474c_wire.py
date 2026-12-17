@@ -394,16 +394,20 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
         ambiguous=(None, math.radians(-9.0), None, None, math.radians(8.0), None),
         down=(7, 8, 9, 10),
         quiet=(3, 1, 450),
+        tgt=(21, 22, 23),
     )
     # the cooling fan (fw_fan.h, 2026-12-07), the motor supply's tail after it, the ambiguity (wire rev 3) and the downlink drops (#519)
     assert wire.decode(wire.encode(f)[:-1]) == f
     assert A.health_bytes(f) == wire.encode(f)  # the C encoder agrees, byte for byte
     assert (
-        wire.decode(wire.encode(replace(f, down=None, quiet=None))[:-1]).down is None
+        wire.decode(wire.encode(replace(f, down=None, quiet=None, tgt=None))[:-1]).down is None
     )  # the layout before the downlink tail: no tail, None
     assert (
-        wire.decode(wire.encode(replace(f, quiet=None))[:-1]).quiet is None
+        wire.decode(wire.encode(replace(f, quiet=None, tgt=None))[:-1]).quiet is None
     )  # the layout before the host-silence tail (#945)
+    assert (
+        wire.decode(wire.encode(replace(f, tgt=None))[:-1]).tgt is None
+    )  # the layout before the TARGET-drops tail (#1158): late, rejected, slewed since boot
 
 
 def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_and_other_lengths_are_refused():

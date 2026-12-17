@@ -31,7 +31,8 @@ CUMULATIVE = (
     "giveups",
     "down",
     "quiet",
-)  # asks / misses move all the time; down: None on an older layout (#519)
+    "tgt",
+)  # asks / misses move all the time; down: None on an older layout (#519); tgt: the TARGET drops (#1158)
 
 
 def row(t: float, m: wire.HealthMsg) -> dict:
@@ -55,6 +56,7 @@ def row(t: float, m: wire.HealthMsg) -> dict:
         "up_ms": m.up_ms,
         "down": None if m.down is None else list(m.down),
         "quiet": None if m.quiet is None else list(m.quiet),
+        "tgt": None if m.tgt is None else list(m.tgt),
     }
 
 
