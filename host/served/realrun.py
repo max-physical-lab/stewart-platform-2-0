@@ -172,6 +172,8 @@ class RealRunner:
             link.wake_tick = self.wake.set
         self._pace(False)
         self.stalls.start()
+        if self.log is not None:  # (the link-stall metric's evidence that the watch ran: host/analysis/linkstall.py)
+            self.log.add("stall_watch", who="python")
 
     def stop(self) -> None:
         self._stop.set()

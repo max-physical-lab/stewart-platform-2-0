@@ -173,3 +173,55 @@ def test_stalls_are_counted_per_thermal_level_and_an_older_hub_counts_as_unknown
         "thermal level at the stall (reader): 0: 1 (max 500 ms), 2: 1 (max 400 ms), ?: 1 (max 900 ms)"
         in linkstall.line(d)
     )
+
+
+def test_a_session_with_no_stall_watch_is_not_measured_and_never_zero(tmp_path):
+    """#1272: the Rust-era logs had no silence events and no watch line, so the metric read 0 by construction. Now: NOT MEASURED."""
+    ticks = {
+        "t": 7100.0,
+        "kind": "ticks",
+        "n": 5_000_000,
+        "p50_ms": 0.03,
+        "p99_ms": 0.4,
+        "max_ms": 0.1,
+        "overruns": 0,
+        "skipped": 0,
+    }
+    _log(tmp_path / "links", "link-20261214-000000.jsonl", [ticks])
+    d = linkstall.daily(tmp_path, now=WALL + 7200, hours=2)
+    assert d["sessions"] == 1 and d["measured"] == 0
+    assert d["reader"] is None and d["target"] is None and d["process"] is None and d["hours"] is None
+    text = linkstall.line(d)
+    assert "NOT MEASURED" in text and "p50 0.03" in text and "0 (" not in text
+
+
+def test_a_stall_watch_line_with_no_silence_is_a_real_zero(tmp_path):
+    """The watch ran (its `stall_watch` line) and no silence reached STALL_MS: 0 is then a measurement."""
+    _log(tmp_path / "links", "link-20261214-000000.jsonl", [{"t": 50.0, "kind": "stall_watch", "who": "python"}])
+    d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
+    assert d["measured"] == 1 and d["reader"] == {"n": 0, "per_hour": 0.0, "max_ms": 0.0}
+    assert "0 (0/h" in linkstall.line(d) and "NOT MEASURED" not in linkstall.line(d)
+
+
+def test_a_daemon_silence_event_alone_marks_the_session_measured(tmp_path):
+    _log(
+        tmp_path / "links",
+        "link-20261214-000000.jsonl",
+        [_stall(100.0, 900.0), {"t": 3000.0, "kind": "health", "seq": 1}],
+    )
+    d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
+    assert d["measured"] == 1 and d["reader"]["n"] == 1
+
+
+def test_unmeasured_sessions_are_counted_apart_and_add_no_hours(tmp_path):
+    folder = tmp_path / "links"
+    _log(folder, "link-20261214-000000.jsonl", [_stall(100.0, 400.0), {"t": 3000.0, "kind": "health", "seq": 1}])
+    _log(
+        folder,
+        "link-20261214-010000.jsonl",
+        [{"t": 3000.0, "kind": "ticks", "n": 9, "p50_ms": 0.1, "p99_ms": 0.2, "max_ms": 0.3}],
+    )
+    d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
+    assert d["sessions"] == 2 and d["measured"] == 1
+    assert d["hours"] == 0.83 and d["reader"]["n"] == 1  # (the measured one only: 3000 s)
+    assert "1 NOT MEASURED" in linkstall.line(d)

@@ -10,6 +10,8 @@ Read from the REAL event logs (`links/link-….jsonl` of the state dir and its o
 opened), one silence once: the watch reports a silence still open at 1 s (`open`) and again when it ends, and only the end is counted (the open
 report still counts for the longest). Wall time is each event's link time through the log's own `clock` lines (host/link/linklog.py wall_time);
 a log from before those lines (2167b803e) is put on the wall by its name, the UTC second its link time 0 began (deploy/hooks/launch.sh).
+A session is measured only when its log says a stall watch ran in it: a `stall_watch` line (the watch's own start, host/served/realrun.py) or
+any silence event. One without is NOT MEASURED, never 0 (#1272: the Rust-era logs had no silence events and no watch line).
 `tools/dailyreport.py` calls `daily` and prints `line`; nothing else computes this."""
 
 from __future__ import annotations
@@ -32,7 +34,12 @@ STALL_MS = 250.0  # the G474 holds after this much host silence: FW_USB_QUIET (f
 READER = "real-link"  # the stall watch's name for the link reader's turn (host/link/linkcore.py beats)
 TARGET = "target"  # and for the last TARGET written with the drives on
 NAME = re.compile(r"link-(\d{8}-\d{6})\.jsonl$")
-KINDS = re.compile(r'"kind": *"(clock|session|thread_stall|process_stall|ticks)"')
+KINDS = re.compile(r'"kind": *"(clock|session|stall_watch|thread_stall|process_stall|ticks)"')
+WATCH_KINDS = (
+    "stall_watch",
+    "thread_stall",
+    "process_stall",
+)  # a session is measured when its log says a stall watch ran in it (the marker, or a silence)
 PROCESS = "(process)"  # the key of the process's own run gaps (`process_stall`: no Python thread of the hub ran) among a session's silences
 
 
@@ -47,6 +54,7 @@ class Session:
     ticks: dict[str, Any] | None = None
     ticks_at: float | None = None
     git: str = ""  # the deploy the hub ran (`deploy/<UTC stamp>-<sha>`, the session line's `git`)
+    watched: bool = False  # a stall watch ran in it: its `stall_watch` line, or a silence event (none of them: not measured, never zero)
 
 
 def _events(path: Path) -> Iterator[dict[str, Any]]:
@@ -85,6 +93,8 @@ def _level(e: dict[str, Any]) -> int | None:
 
 def _record(out: Session, e: dict[str, Any], wall: float) -> None:
     """One event of a session's log: a silence of a thread or of the whole process, or the ticks line it closed with."""
+    if e["kind"] in WATCH_KINDS:
+        out.watched = True
     if e["kind"] == "thread_stall" and isinstance(e.get("ms"), (int, float)):
         out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open")), _level(e)))
     elif e["kind"] == "process_stall" and isinstance(e.get("ms"), (int, float)):
@@ -198,20 +208,23 @@ def _ticks(kept: list[Session], since: float, until: float) -> dict[str, Any] | 
 
 def health(sessions: Iterable[Session], since: float, until: float) -> dict[str, Any]:
     """Metric #8 over [since, until): sessions, hub hours, the reader's silences of STALL_MS or more (count, per hour, the longest of any
-    length), the same for `target` and for the whole process, each deploy's own, and the closing tick lateness."""
+    length), the same for `target` and for the whole process, each deploy's own, and the closing tick lateness. Only the measured sessions
+    (a stall watch ran in them) count: with none, the silences are None (not measured), never 0."""
     kept = [s for s in sessions if s.end >= since and s.start < until]
-    return {
-        "sessions": len(kept),
-        "hours": round(_hours(kept, since, until), 2),
-        "reader": _silences(kept, READER, since, until),
-        "target": _silences(kept, TARGET, since, until),
-        "process": _silences(kept, PROCESS, since, until),
+    of = [s for s in kept if s.watched]
+    base: dict[str, Any] = {"sessions": len(kept), "measured": len(of), "ticks": _ticks(kept, since, until)}
+    if not of:
+        return base | {"hours": None, "reader": None, "target": None, "process": None, "thermal": None, "deploys": []}
+    return base | {
+        "hours": round(_hours(of, since, until), 2),
+        "reader": _silences(of, READER, since, until),
+        "target": _silences(of, TARGET, since, until),
+        "process": _silences(of, PROCESS, since, until),
         "thermal": {
-            "reader": _by_thermal(kept, READER, since, until),
-            "process": _by_thermal(kept, PROCESS, since, until),
+            "reader": _by_thermal(of, READER, since, until),
+            "process": _by_thermal(of, PROCESS, since, until),
         },
-        "deploys": _deploys(kept, since, until),
-        "ticks": _ticks(kept, since, until),
+        "deploys": _deploys(of, since, until),
     }
 
 
@@ -228,13 +241,21 @@ def line(d: dict[str, Any]) -> str:
     """One line for the daily report."""
     if not d["sessions"]:
         return "no REAL hub session in the span"
-    r, t, k = d["reader"], d["target"], d["ticks"]
-    rate = "-" if r["per_hour"] is None else f"{r['per_hour']:g}/h"
+    k = d["ticks"]
     tick = "no session closed" if k is None else f"p50 {k['p50_ms']:g} p99 {k['p99_ms']:g} max {k['max_ms']:g} ms"
+    if not d["measured"]:
+        return (
+            f"link reader silences NOT MEASURED: {d['sessions']} REAL hub session(s) in the span, none with a stall watch "
+            f"(no stall_watch line, no silence event); ticks {tick}"
+        )
+    r, t = d["reader"], d["target"]
+    rate = "-" if r["per_hour"] is None else f"{r['per_hour']:g}/h"
     p = d["process"]
+    unmeasured = d["sessions"] - d["measured"]
+    span = f"{d['measured']} session(s)" + (f" ({unmeasured} NOT MEASURED)" if unmeasured else "")
     head = (
-        f"link reader (thread) silent >= {STALL_MS:g} ms: {r['n']} ({rate}, longest {r['max_ms']:.0f} ms) over {d['hours']:g} h of {d['sessions']} "
-        f"session(s); whole process not run: {p['n']} ({'-' if p['per_hour'] is None else f'{p["per_hour"]:g}/h'}, longest {p['max_ms']:.0f} ms); "
+        f"link reader (thread) silent >= {STALL_MS:g} ms: {r['n']} ({rate}, longest {r['max_ms']:.0f} ms) over {d['hours']:g} h of {span}; "
+        f"whole process not run: {p['n']} ({'-' if p['per_hour'] is None else f'{p["per_hour"]:g}/h'}, longest {p['max_ms']:.0f} ms); "
         f"drives-on TARGET gaps >= {STALL_MS:g} ms: {t['n']} (longest {t['max_ms']:.0f} ms); ticks {tick}"
     )
     rows = [

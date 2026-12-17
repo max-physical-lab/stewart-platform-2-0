@@ -19,6 +19,7 @@ from host.link import stopnote, wire
 from host.link.calmodel import Calib
 from host.link.linkcore import AUX_KEEP
 from host.link.linkio import Clock, EventLog, LinkError
+from host.link.linkwatch import LinkWatch
 from host.link.wiremsg import MpwrState, Status, aux_lost
 from host.machine import realesp
 from host.machine.machine import check_enable, enable_refusal, zeros_refusal
@@ -151,6 +152,8 @@ class RtMachine:
         self.jumps = 0
         self.driven_jumps = (0,) * 6
         self.link: Any = _AuxLink(self)
+        # the G474's HEALTH counters, decoded by sp2-daemon ("health" events): the same log lines and cadence as the Python link (host/link/linkwatch.py)
+        self._health = LinkWatch(self.log, lambda: [], {})
 
     def open(self) -> RtMachine:
         if self._client is not None:
@@ -161,7 +164,7 @@ class RtMachine:
             self._proc = RtDaemonProcess(
                 self._binary, self._device, self._rig_path, cfg, self._rate_hz, self._link_timeout
             )
-            self._client = RtClient(self._proc.sock_path, self._handle_telemetry, self._handle_tape, self._handle_event)
+            self._client = RtClient(self._proc.sock_path, self._handle_telemetry, self._handle_tape, self.handle_event)
             self._client.rpc("ping", timeout_s=2.0)
             self._link_lost, deadline = None, time.monotonic() + 3.0
             while time.monotonic() < deadline and self._snap() is None:
@@ -387,14 +390,29 @@ class RtMachine:
         if self.on_tape_cb is not None:
             self.on_tape_cb(samples)
 
-    def _handle_event(self, ev: dict[str, Any]) -> None:
+    def _on_health(self, ev: dict[str, Any]) -> None:
+        """A decoded HEALTH frame from sp2-daemon: its fields are the HealthMsg fields the log keeps (host/link/linkwatch.py `row`); lists come
+        as JSON arrays and are read as tuples. A frame the host cannot read is logged, never dropped silently."""
+        fields: dict[str, Any] = {k: tuple(v) if isinstance(v, list) else v for k, v in ev.items() if k != "event"}
+        try:
+            msg = wire.HealthMsg(**fields)
+        except TypeError as e:
+            self.log.add("linkwatch_error", where="rt_health", error=repr(e))
+            return
+        self._health.on_health(self.clock.now(), msg)
+
+    def handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
         if kind == "link_state":
             up = bool(ev.get("up", False))
             self._link_lost, self._motor_supply = (None, self._motor_supply) if up else (reason or "link down", None)
             if not up:
                 self.board_fault = None
+            else:
+                self._health.connected()  # the first HEALTH of a connection is a boot report (linkwatch.LinkWatch.connected)
             self.log.add("rt_link_state", up=up, reason=reason)
+        elif kind == "health":
+            self._on_health(ev)
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
         elif kind == "board_fault":
