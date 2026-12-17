@@ -42,6 +42,7 @@ from hw.ball import BALLS, BENCH
 from hw.camera import Camera, Frame
 from vision import cli
 from vision import detect as current
+from vision.score import is_hit
 from vision import sensor as vision_sensor
 from vision.sensor import VisionSensor
 from vision.source import Grab, Source, Want, always, packets
@@ -210,7 +211,7 @@ def verdict(px: np.ndarray | None, d_px: float, truth: np.ndarray, gone: bool, b
         return "unknown"
     if px is None:
         return "miss"
-    return "hit" if np.hypot(*(px - truth)) <= 0.5 * ball_d and 2 / 3 <= d_px / ball_d <= 1.5 else "false"
+    return "hit" if is_hit(np.hypot(*(px - truth)), 0.5 * ball_d, d_px / ball_d) else "false"
 
 
 def first_told(clip: Clip, view: Scene, detector, first: int) -> tuple[float, Frame] | None:

@@ -27,9 +27,11 @@ from kin.crank import pose_rotation
 
 from . import markers, synth
 from .detect import Detector, DetectorSpec
+from .score import is_hit
 from core.rig import rig_of
 
 ASSUMED_PX = 0.6  # what a filter takes as the detector's noise
+OUTLIER_PX = 3  # a pixel error over this is an outlier (the table's column)
 
 
 def camera() -> Camera:
@@ -91,7 +93,7 @@ def evaluate(
             out.n += 1
             if r is None:
                 out.miss += 1
-            elif np.hypot(*(r.px - px)) > 3:
+            elif not is_hit(np.hypot(*(r.px - px)), OUTLIER_PX):
                 out.wrong += 1
             else:
                 out.e.append((*(r.px - px), r.d_px - d, r.conf))
