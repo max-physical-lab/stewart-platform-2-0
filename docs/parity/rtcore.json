@@ -151,6 +151,20 @@
       "safety": true
     },
     {
+      "key": "behaviour:origin_owed_enable_refused",
+      "kind": "measurement",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "enable_refusal(msg.qok, self.link.relabel)"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true,
+      "issue": 1348
+    },
+    {
       "key": "log:health",
       "kind": "log",
       "status": "open",
