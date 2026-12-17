@@ -110,6 +110,7 @@ strict = [
     "bench/heldout/__init__.py",
     "bench/heldout/__main__.py",
     "bench/heldout/gate.py",
+    "tests/test_heldout_gate.py",
     "bench/card/plan.py",
     "bench/card/provenance.py",
     "control/__init__.py",

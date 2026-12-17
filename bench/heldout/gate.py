@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import TypedDict, cast
 
 ROOT = Path(__file__).resolve().parents[2]
 HERE = ROOT / "bench" / "heldout"
@@ -42,8 +43,28 @@ def source_dir() -> Path:
     return Path(os.environ.get("SP2_HELDOUT_SOURCE", "~/sp2-state/heldout-src")).expanduser()
 
 
-def spec() -> dict:
-    return json.loads(SCENES.read_text())
+class Cut(TypedDict):
+    at_s: float
+    secs: float
+
+
+class Scene(TypedDict):
+    scene: str
+    trial: str
+
+
+class Spec(TypedDict):
+    """The parts of bench/heldout/scenes.json that the gate and its tests read."""
+
+    ball: str
+    radius_mm: float
+    cut: Cut
+    scenes: list[Scene]
+    tuning_excluded: list[str]
+
+
+def spec() -> Spec:
+    return cast(Spec, json.loads(SCENES.read_text()))
 
 
 def clip_of(scene: str) -> str:
@@ -58,7 +79,7 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def cut(s: dict) -> None:
+def cut(s: Spec) -> None:
     data, src = data_dir(), source_dir()
     data.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, "SP2_STATE_DIR": str(src), "SP2_DETECT_EVAL": str(data)}
@@ -98,7 +119,7 @@ def write_sums() -> None:
 
 def verify() -> list[str]:
     """The clips that do not match SHA256SUMS (missing or changed): empty when the data is the committed data."""
-    bad = []
+    bad: list[str] = []
     for line in SUMS.read_text().splitlines():
         digest, name = line.split("  ", 1)
         path = data_dir() / name
@@ -112,13 +133,14 @@ def groups(text: str) -> list[str]:
 
 
 def parse(line: str) -> tuple[str, list[float]]:
-    head, rest = GROUP.split(line, maxsplit=1)
-    return head.strip(), [float(x) for x in NUMBER.findall(rest)]
+    m = GROUP.search(line)
+    assert m is not None  # (the caller passes group lines only)
+    return line[: m.start()].strip(), [float(x) for x in NUMBER.findall(line[m.end() :])]
 
 
 def compare(got: list[str], want: list[str], tol: float = TOL) -> list[str]:
     """Each difference between the scored groups and the expected ones, by name and number: empty when they agree within tol."""
-    out = []
+    out: list[str] = []
     if len(got) != len(want):
         out.append(f"{len(got)} groups scored, {len(want)} expected")
     for g, w in zip(got, want, strict=False):
@@ -134,7 +156,7 @@ def compare(got: list[str], want: list[str], tol: float = TOL) -> list[str]:
     return out
 
 
-def check(s: dict, record: bool) -> int:
+def check(record: bool) -> int:
     bad = verify()
     if bad:
         print(f"clips not as committed (run `cut` on the sources, or fix SP2_HELDOUT): {', '.join(bad)}")
@@ -170,11 +192,10 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("check", help="verify, score, compare")
     c.add_argument("--record", action="store_true", help="write expected.txt from this run")
     a = ap.parse_args(argv)
-    s = spec()
     if a.verb == "cut":
-        cut(s)
+        cut(spec())
         return 0
     if a.verb == "sums":
         write_sums()
         return 0
-    return check(s, a.record)
+    return check(a.record)
