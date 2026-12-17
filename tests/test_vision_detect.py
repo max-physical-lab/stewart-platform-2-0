@@ -17,6 +17,7 @@ from vision import ellipse, markers, synth
 from vision.cli import ball_gate
 from vision.detect import HOUGH_D, STILL_PX, Detector, DetectorSpec
 from vision.validate import Case, camera, scene
+from tests.allowance import allowed
 
 
 @pytest.fixture(scope="module")
@@ -272,6 +273,7 @@ REAL_FRAMES = Path(os.environ.get("SP2_DETECT_FRAMES", "~/sp2-state/fixtures/det
 
 
 @pytest.mark.skipif(not (REAL_FRAMES / "calibration.json").exists(), reason="no saved REAL frames on this machine")
+@allowed(premise="the REAL frames are kept outside the repo, where they show the room: this node has none")
 def test_a_search_of_saved_trial_starts_reports_only_the_ball(rig_json):
     """Trial-start frames of REAL runs, kept outside the repo (they show the room), each searched with no prior: what is found is the ball.
     PNGs named <run>_<frame>_<u>_<v> (half size; u, v the ball's full-size px) beside the calibration of the camera that took them (#1032)."""
@@ -292,6 +294,7 @@ EVAL_CLIPS = Path(os.environ.get("SP2_DETECT_EVAL", "~/sp2-state/fixtures/detect
 
 
 @pytest.mark.skipif(not list(EVAL_CLIPS.glob("board-still-*.npz")), reason="no board-still eval clips on this machine")
+@allowed(premise="the detecteval clips are kept outside the repo, where they show the room: this node has none")
 def test_a_search_of_the_marker_board_alone_finds_no_ball():
     """The printed marker board with no ball on it (detecteval clips, kept outside the repo): the search
     answers nothing (ACQUIRE_CONF, #1095: at min_conf 0.5 the board's own circles passed at 0.51-0.53)."""

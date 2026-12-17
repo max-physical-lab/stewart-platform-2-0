@@ -28,6 +28,7 @@ from core import paths
 if os.environ.get("SP2_ASSETS_DIR"):  # tools/lint.sh: before any module below derives a path from the assets directory
     paths.ASSETS = Path(os.environ["SP2_ASSETS_DIR"])
 
+from tests import allowance
 from tests.built import _built, missing_note, model_path
 from tools import estimate  # the time estimates (tools/estimate.py): a line per pytest run, the run recorded
 
@@ -107,6 +108,7 @@ def pytest_configure(config) -> None:
     (the cache is shared by every checkout, source/jitdir.py): warm() on a warm cache still built a
     plant (13 s at load 40) on every pytest call."""
     _raise_fd_limit()
+    config.pluginmanager.register(allowance, "allowance")  # every skip or xfail is declared (tests/allowance.py)
     if hasattr(config, "workerinput"):
         _worker_state(config.workerinput["workerid"])
     else:  # the controller, or a run without workers

@@ -15,6 +15,7 @@ from hw.servo import load
 from host.rules import excite as stream
 from ident import servo, sim
 from space.cores import workers
+from tests.allowance import allowed
 
 pytestmark = (
     pytest.mark.slow
@@ -89,6 +90,9 @@ def chain():
 
 
 @pytest.mark.parametrize("name", NAMES)
+@allowed(
+    gap=738, why="a strict xfail: light settles on a second root the fit does not leave (#738 is closed, not planned)"
+)
 def test_the_drive_is_recovered(name, fits, chain):
     j0, td, p, kp, kv, hist = fits[name]
     mod = CASES[name]
@@ -107,6 +111,9 @@ def test_the_drive_is_recovered(name, fits, chain):
 
 
 @pytest.mark.parametrize("name", NAMES)
+@allowed(
+    gap=738, why="a strict xfail: light settles on a second root the fit does not leave (#738 is closed, not planned)"
+)
 def test_the_kp_is_recovered(name, fits):
     _, _, p, kp, _, _ = fits[name]
     assert abs(kp / (p["kp"] * CASES[name].get("kp", 1.0)) - 1) < GAIN_TOL, fits[name]

@@ -7,6 +7,7 @@ import os
 
 import pytest
 
+from tests.allowance import allowed
 from tests.assets_pull_box import peer_checkout, pull, staged
 from tests.lane_box import Box, is_stale, mark_stale, remote_copy
 from tests.lane_harness import jobdesk_calls
@@ -109,6 +110,7 @@ def test_a_fresh_local_copy_that_appears_before_the_swap_is_kept(tmp_path):
     assert staged(b) == []
 
 
+@allowed(premise="the process is root: mode bits and read-only directories do not bind it")
 def test_a_move_that_fails_says_so_and_leaves_the_local_copy_as_it_was(tmp_path):
     if os.geteuid() == 0:
         pytest.skip("root moves through a read-only directory")
@@ -134,6 +136,7 @@ def test_a_move_that_fails_says_so_and_leaves_the_local_copy_as_it_was(tmp_path)
     assert staged(b) == []
 
 
+@allowed(premise="the process is root: mode bits and read-only directories do not bind it")
 def test_a_second_move_that_fails_puts_the_first_back(tmp_path):
     """web/assets is swapped, then cad/out cannot leave cad/: the swap undoes web/assets, so the local pair is what it was."""
     if os.geteuid() == 0:
@@ -209,6 +212,7 @@ def test_a_busy_checkout_sends_the_job_to_felix_in_run_and_in_the_dry_verdict(tm
     assert r.returncode == 0 and "place: felix" in r.stdout and "queued there if full" in r.stdout, (r.stdout, r.stderr)
 
 
+@allowed(premise="the process is root: mode bits and read-only directories do not bind it")
 def test_a_fresh_copy_that_cannot_be_moved_in_here_sends_the_job_to_felix(tmp_path):
     """assets-pull exit 71 (felix's copy is fresh, the move here failed and was undone): run.sh places the job on felix, never here on the
     stale products."""
@@ -231,6 +235,7 @@ def test_a_fresh_copy_that_cannot_be_moved_in_here_sends_the_job_to_felix(tmp_pa
     assert "could not be moved into place here" in r.stdout + r.stderr and is_stale(b), (r.stdout, r.stderr)
 
 
+@allowed(premise="the process is root: mode bits and read-only directories do not bind it")
 def test_a_refused_take_back_keeps_the_replaced_copy_in_staging(tmp_path):
     """cad/out cannot be moved, so web/assets is rolled back; that take-back is refused, so the placed copy stays in web/assets and the
     replaced copy is kept in the staging dir (the verdict says the copies are kept)."""
@@ -328,6 +333,7 @@ def test_a_taken_out_cad_out_moves_an_older_kept_copy_aside_under_a_stamped_name
     assert staged(b) == []
 
 
+@allowed(premise="the process is root: mode bits and read-only directories do not bind it")
 def test_a_cad_out_that_cannot_be_kept_after_the_swap_is_a_warning_and_exit_0(tmp_path):
     """The pull landed (web/assets is felix's); the local cad/out cannot be moved into cad-out.replaced. The exit says what landed (0), the
     WARNING names the copy's place, and that place is the kept staging dir (not deleted)."""

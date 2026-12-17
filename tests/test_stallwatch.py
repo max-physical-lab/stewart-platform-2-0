@@ -16,6 +16,7 @@ import pytest
 from host.base import stallctx
 from host.base.stallctx import Snapshot
 from host.base.stallwatch import LoopWatch, StallWatch
+from tests.allowance import allowed
 
 ROOT = str(Path(__file__).resolve().parent.parent)
 
@@ -71,7 +72,6 @@ print(repr(got), flush=True)
 """
 
 
-@pytest.mark.skipif(not hasattr(signal, "SIGSTOP"), reason="a POSIX process can be stopped and continued")
 def test_a_span_the_process_did_not_run_through_has_no_cpu_of_its_own():
     """The evidence _ran reads (#510): a child the parent stops for 0.2 s did not run through that span, and the watch reports it with cpu_ms
     0 (a stopped process gains no CPU, whatever the machine's load); its stall is no stall the process made."""
@@ -247,6 +247,7 @@ def test_a_snapshot_says_our_threads_the_busiest_processes_and_the_pager_once_in
 
 @pytest.mark.timing
 @pytest.mark.skipif(sys.platform != "darwin", reason="the kernel's runnable time is read from macOS's proc_pid_rusage")
+@allowed(gap=1284, why="the runnable time is read from macOS's proc_pid_rusage: it runs on darwin only")
 def test_a_spinning_thread_alone_has_not_waited_for_a_core():
     """`core_wait_ms` is the wait, not the runnable time the kernel counts, which includes running: a layout or unit slip shows as the
     spin's own time (or as garbage)."""

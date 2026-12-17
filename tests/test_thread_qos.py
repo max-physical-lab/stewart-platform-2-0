@@ -10,8 +10,10 @@ import pytest
 from hwc.serve.qos import set_class
 
 from host.base import lowthread, threadqos
+from tests.allowance import allowed
 
 pytestmark = pytest.mark.skipif(sys.platform != "darwin", reason="QoS classes are macOS's")
+pytestmark = [pytestmark, allowed(premise="QoS classes are macOS's: this host is not darwin")]
 
 
 def _mine() -> int:

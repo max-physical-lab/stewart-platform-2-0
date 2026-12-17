@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 from source import arrays
+from tests.allowance import allowed
 
 
 @pytest.fixture
@@ -103,6 +104,7 @@ def test_a_file_system_without_locks_builds_in_memory(cache, monkeypatch):
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root writes through mode 0o500")
+@allowed(premise="the process is root: root writes through mode 0o500")
 def test_a_cache_that_cannot_be_written_builds_in_memory(tmp_path, monkeypatch):
     locked = tmp_path / "locked"
     locked.mkdir()

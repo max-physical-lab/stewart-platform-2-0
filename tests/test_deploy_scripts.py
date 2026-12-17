@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.allowance import allowed
 from tests.deploy_harness import harvest, ops_sh, shims
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +47,7 @@ def test_plist_templates_render_and_lint(tmp_path):
 
 
 @pytest.mark.needs_host("macos", "plutil -lint is macOS's: the rendered plists must lint there")
+@allowed(premise="plutil -lint is macOS's: this host is not darwin")
 def test_plist_templates_lint_with_plutil(tmp_path):
     for svc in SERVICES:
         f = tmp_path / f"{svc}.plist"
