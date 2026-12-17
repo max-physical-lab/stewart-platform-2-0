@@ -286,7 +286,7 @@ fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
     board.join().unwrap();
     let _ = fs::remove_dir_all(&dir);
     assert!(
-        matches!(&stall, Some(IpcEvent::ThreadStall { thread, ms }) if thread == "real-link" && *ms >= 250.0),
+        matches!(&stall, Some(IpcEvent::ThreadStall { thread, ms, .. }) if thread == "real-link" && *ms >= 250.0),
         "no real-link thread_stall of 250 ms or more for the pause: {stall:?}"
     );
 }

@@ -171,6 +171,8 @@ class RtMachine:
         self._thermal = (
             stallctx.thermal()
         )  # read as each daemon stall arrives: the level then, as the Python watch logged it
+        # a held silence of the link reader asks for the machine's picture here (`thread_hold`), as StallWatch asks its snapshot (#1272)
+        self._snapshot = stallctx.Snapshot(self._stall_context)
 
     def open(self) -> RtMachine:
         if self._client is not None:
@@ -481,11 +483,8 @@ class RtMachine:
             self.log.add("rt_link_state", up=up, reason=reason)
         elif kind == "health":
             self._on_health(ev)
-        elif kind == "thread_stall":
-            # The daemon's link reader did not run for `ms` (serial_io LINK_STALL_S): one source for linkstall's 250 ms cut.
-            self.log.add(
-                "thread_stall", thread=str(ev.get("thread", "")), ms=float(ev.get("ms", 0.0)), thermal=self._thermal()
-            )
+        elif kind in ("thread_stall", "thread_hold"):
+            self._on_link_silence(kind, ev)
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
         elif kind == "board_fault":
@@ -499,6 +498,36 @@ class RtMachine:
         else:
             self._on_unlisted_event(kind, ev)
 
+    @staticmethod
+    def _measured[T](value: object, kind: Callable[[Any], T]) -> T | None:
+        """The daemon's field converted, or None where it sent none: a value the daemon did not measure is never 0 (rule 13)."""
+        return None if value is None else kind(value)
+
+    def _on_link_silence(self, kind: Any, ev: dict[str, Any]) -> None:
+        """A silence of the daemon's link reader (link_watch.rs, #1272). `thread_hold` is its hold cut: the picture of the machine is asked
+        for, as StallWatch asks its snapshot, and the hold is logged with the phase the reader was in. `thread_stall` is logged: `ms` is
+        exact; `open` marks the report at 1 s of a silence still going, its closing report follows at its end. A field the daemon did
+        not send is None: `core_wait_ms` where the kernel does not give it, and `phase` where the watch never held the silence."""
+        thread = str(ev.get("thread", ""))
+        if kind == "thread_hold":
+            # False where a picture was taken less than EVERY_S ago: logged, so the skip is not silent (rule 13)
+            picture = self._snapshot.take(thread)
+            self.log.add("thread_hold", thread=thread, phase=ev.get("phase"), picture=picture)
+            return
+        phase = ev.get("phase")
+        self.log.add(
+            "thread_stall",
+            thread=thread,
+            ms=self._measured(ev.get("ms"), float),
+            open=self._measured(ev.get("open"), bool),
+            blind_ms=self._measured(ev.get("blind_ms"), float),
+            majflt=self._measured(ev.get("majflt"), int),
+            csw=self._measured(ev.get("csw"), int),
+            core_wait_ms=self._measured(ev.get("core_wait_ms"), float),
+            stacks={thread: [] if phase is None else [str(phase)]},
+            thermal=self._thermal(),
+        )
+
     def _on_unlisted_event(self, kind: Any, ev: dict[str, Any]) -> None:
         """Events `handle_event` does not route. `config_reply` is the daemon's steady CONFIG outcome (no client waits on it).
         Any other event is logged, never dropped (rule 13)."""
@@ -508,3 +537,7 @@ class RtMachine:
             )
         else:
             self.log.add("rt_event_unknown", event=str(kind))
+
+    def _stall_context(self, **fields: Any) -> None:
+        """The picture a held silence asked for (host/base/stallctx.py Snapshot): logged as `stall_context`, from the snapshot's thread."""
+        self.log.add("stall_context", **fields)

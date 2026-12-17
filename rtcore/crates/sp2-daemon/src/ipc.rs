@@ -35,6 +35,7 @@ pub struct IpcChannels {
     pub tape_rx: Consumer<TapeSample>,
     pub ser_event_rx: Consumer<IpcEvent>,
     pub rt_event_rx: Consumer<RtEvent>,
+    pub watch_event_rx: Consumer<IpcEvent>,
 }
 
 fn bind_secure_unix(sock_path: &Path) -> io::Result<UnixListener> {
@@ -86,6 +87,7 @@ pub fn run_ipc_thread(
         while ch.tape_rx.pop().is_ok() {}
         while ch.ser_event_rx.pop().is_ok() {}
         while ch.rt_event_rx.pop().is_ok() {}
+        while ch.watch_event_rx.pop().is_ok() {}
         while ch.traj_recycle_rx.pop().is_ok() {}
 
         match listener.accept() {
@@ -408,6 +410,11 @@ fn flush_to_client(stream: &mut UnixStream, ch: &mut IpcChannels, tape_buf: &mut
     }
     while let Ok(ev) = ch.rt_event_rx.pop() {
         if !send_event(stream, &ev.into_ipc()) {
+            return false;
+        }
+    }
+    while let Ok(ev) = ch.watch_event_rx.pop() {
+        if !send_event(stream, &ev) {
             return false;
         }
     }

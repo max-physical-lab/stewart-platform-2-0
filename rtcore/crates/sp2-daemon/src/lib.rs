@@ -3,9 +3,12 @@
 
 pub mod ipc;
 pub mod link_clock;
+pub mod link_watch;
 pub mod os_rt;
+pub mod process_usage;
 pub mod protocol;
 pub mod rawlog;
+pub mod reader_history;
 pub mod rig;
 pub mod rt_loop;
 pub mod serial_handshake;
@@ -66,6 +69,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let (tape_tx, tape_rx) = RingBuffer::new(2048);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
     let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(128);
+    let (watch_tx, watch_rx) = RingBuffer::new(64);
+    let (beat, beat_stream) = reader_history::channel();
     let engine = ControlEngine::new(
         opts.ik,
         opts.lash,
@@ -75,6 +80,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         MAX_TRAJ_SAMPLES,
     );
 
+    let watch_handle = link_watch::spawn(origin, beat_stream, Arc::clone(&shutdown), watch_tx)?;
     let sh_ser = Arc::clone(&shutdown);
     let psp_ser = Arc::clone(&power_stop_pending);
     let ser_handle = thread::Builder::new()
@@ -90,6 +96,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     ipc_rx: ipc_to_ser_rx,
                     rt_tx: ser_to_rt_tx,
                     event_tx: ev_ser_tx,
+                    beat,
                 },
                 link,
             );
@@ -141,11 +148,13 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
             tape_rx,
             ser_event_rx: ev_ser_rx,
             rt_event_rx: ev_rt_rx,
+            watch_event_rx: watch_rx,
         },
     );
 
     shutdown.store(true, Ordering::Release);
     let _ = rt_handle.join();
     let _ = ser_handle.join();
+    let _ = watch_handle.join();
     ipc_res
 }

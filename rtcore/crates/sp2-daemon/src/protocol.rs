@@ -346,12 +346,25 @@ pub enum IpcEvent {
     Trip {
         reason: String,
     },
-    /// A pass of a daemon thread's loop began `ms` after the previous pass
-    /// ended late: the thread (or the whole daemon) did not run (#1272). Sent
-    /// once the thread runs again, so a paused process reports the whole gap.
+    /// A silence of the link reader (`link_watch`, #1272): `ms` from the reader's last pass before it to the pass that ends it (or to its
+    /// exit), or, when `open`, to the watch's look while it still goes on at OPEN_S. `blind_ms`: how long the watch had not looked before
+    /// this report. The counters are the daemon's over the silence, from the look before its first pass. `phase` is the phase the reader
+    /// was in when the watch held the silence; None where the watch never held it, as the phase is then not known. `core_wait_ms` is
+    /// None where the kernel does not say.
     ThreadStall {
         thread: String,
         ms: f64,
+        open: bool,
+        blind_ms: f64,
+        majflt: u64,
+        csw: u64,
+        core_wait_ms: Option<f64>,
+        phase: Option<String>,
+    },
+    /// The silence of the link reader reached HOLD_S: the host asks for the machine's picture, once per silence (#1272).
+    ThreadHold {
+        thread: String,
+        phase: String,
     },
     Fatal {
         reason: String,

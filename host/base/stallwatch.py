@@ -152,7 +152,7 @@ class StallWatch:
         report: Callable[..., object],
         period: float = PERIOD,
         stall_s: float = STALL_S,
-        snapshot: Callable[[str], None] | None = None,
+        snapshot: Callable[[str], object] | None = None,
     ):
         self.report = report
         self.period = period
