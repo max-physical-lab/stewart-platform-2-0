@@ -94,7 +94,7 @@ def camd_post(path: str, timeout: float = 5.0) -> dict:
         return json.loads(r.read())
 
 
-RECORD_MODES = ("plate", "lens", "video")  # camd's record modes (vision/camd_http.py; the camd verb rows pin these)
+RECORD_MODES = ("plate", "lens", "video")  # camd's record modes (the check in vision/camd.py record(); the camd verb rows pin these)
 PROFILES = ("board", "ball")  # camd's camera profiles (vision/camd.py PROFILES; the camd verb rows pin these)
 
 
