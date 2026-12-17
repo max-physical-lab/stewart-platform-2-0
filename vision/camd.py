@@ -55,6 +55,9 @@ GRAB_IDLE_S = 0.8  # s the grab thread waits between reads at idle (#550 follow-
 # one-window detector (19-23 ms a frame on felix loaded, 11-30)
 DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
 PNG_QUEUE = 16  # saved images waiting for the writer thread (#491): a full queue drops the image (png_dropped), the detector never waits on a PNG
+AGE_KEEP = (
+    900  # frame ages kept for health()'s frame_age_ms summary (≈15 s at 60 fps): the p99 needs a window, not a run
+)
 WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 SNAP_WAIT_S = (
@@ -86,6 +89,53 @@ class Busy(RuntimeError):
 
 class Unavailable(RuntimeError):
     """The camera is down, or has no frame yet (503)."""
+
+
+def frame_age_summary(ages: deque[tuple[float, str]]) -> dict:
+    """p50, p99 and max of the kept frame ages (ms), and which stamp they came from: "driver", "host", or "mixed"; all None
+    while nothing has been detected. The p99 feeds the recovery's speed cap (E / T_detect, T_detect = K/fps + camera latency)."""
+    if not ages:
+        return {"n": 0, "p50": None, "p99": None, "max": None, "stamp": None}
+    ms = np.array([a for a, _ in ages])
+    kinds = {s for _, s in ages}
+    return {
+        "n": len(ms),
+        "p50": round(float(np.percentile(ms, 50)), 2),
+        "p99": round(float(np.percentile(ms, 99)), 2),
+        "max": round(float(ms.max()), 2),
+        "stamp": kinds.pop() if len(kinds) == 1 else "mixed",
+    }
+
+
+def frame_age_bound(
+    stamp: str | None,
+    max_ms: float | None,
+    exposure_ms: float | None,
+    interval_ms: float | None,
+    buffer_ms: float | None = None,
+) -> dict:
+    """The bound a safety cap may use (zero-recovery's E / T_detect). A "driver" stamp is the capture itself: its window max is the
+    upper bound. Anything else (host receipt, or mixed) misses the exposure, the readout, the transfer and the driver's buffering:
+    the receipt age is only a lower bound, and an upper bound needs all four. The buffering is measured nowhere on the host-stamp
+    path (only AvSource's presentation offset measures it, and that is not in use), so until it is, the host upper bound stays None
+    and the cap stays closed. Allowance: exposure_ms (camera_params) + one frame interval (profile fps) + buffer_ms (None: unmeasured)."""
+    if max_ms is None:
+        return {"lower_bound_ms": None, "upper_bound_ms": None, "bound_basis": None}
+    if stamp == "driver":
+        return {"lower_bound_ms": None, "upper_bound_ms": max_ms, "bound_basis": "driver stamp: window max"}
+    allowance = (
+        None
+        if exposure_ms is None or interval_ms is None or buffer_ms is None
+        else exposure_ms + interval_ms + buffer_ms
+    )
+    return {
+        "lower_bound_ms": max_ms,
+        "upper_bound_ms": None if allowance is None else round(max_ms + allowance, 2),
+        "bound_basis": "host stamp: receipt max + exposure + frame interval + buffering"
+        if allowance is not None
+        else None,
+        "allowance_ms": {"exposure_ms": exposure_ms, "frame_ms": interval_ms, "buffering_ms": buffer_ms},
+    }
 
 
 def gray(img: np.ndarray) -> np.ndarray:
@@ -143,6 +193,8 @@ class Camd:
         self.dead: str | None = None
         self.exit = 0  # the process exit code once the camera died (EXIT_DEAD), else 0
         self.errors = 0  # detector exceptions (the head carries on)
+        # (age ms at detection, stamp): the frame's age from capture when the driver stamps it, else from its receipt (#1272 chain)
+        self.ages: deque[tuple[float, str]] = deque(maxlen=AGE_KEEP)
         self.gen = 0  # the camera generation: a closed source's thread must not kill the new one
         self.taps: list[TapSource] = []
         self.png_q: queue.Queue = queue.Queue(maxsize=PNG_QUEUE)  # (path, image) for the writer thread
@@ -251,6 +303,7 @@ class Camd:
             self.next_due = due
             try:
                 img = g.image  # the grab loop normalizes all tap frames
+                cap, stamp = self.note_frame(g, now)
                 (ids, px), (sids, spx) = self.targets(img, now, busy)
                 with self.cv:
                     self.seq += 1
@@ -259,6 +312,8 @@ class Camd:
                         {
                             "seq": self.seq,
                             "mono": g.t_recv,
+                            "cap": cap,
+                            "stamp": stamp,
                             "wall": wall,
                             "ids": ids,
                             "px": px,
@@ -271,6 +326,23 @@ class Camd:
             except Exception:  # noqa: BLE001 a detector exception is counted; the head carries on
                 with self.lock:
                     self.errors += 1
+
+    def _frame_age(self) -> dict:
+        """frame_age_ms for health(): the age summary and its bound. Called under self.lock."""
+        age = frame_age_summary(self.ages)
+        fps = self.src.info.get("fps")
+        params = self.src.info.get("uvc") or {}
+        bound = frame_age_bound(age["stamp"], age["max"], params.get("exposure_ms"), 1e3 / float(fps) if fps else None)
+        return age | bound
+
+    def note_frame(self, g: Grab, now: float) -> tuple[float | None, str]:
+        """The frame's age at detection, from its capture when the driver stamps it (`stamp` "driver"), else from its receipt
+        ("host": the age then misses the exposure, which ident/camlatency measures). Returns the row's (cap, stamp)."""
+        stamp = "driver" if g.t_capture is not None else "host"
+        origin = g.t_capture if g.t_capture is not None else g.t_recv
+        with self.lock:
+            self.ages.append(((now - origin) * 1e3, stamp))
+        return g.t_capture, stamp
 
     def targets(
         self, img: np.ndarray, now: float, busy: bool = True
@@ -451,6 +523,7 @@ class Camd:
         with self.lock:
             corners = len(self.dets[-1]["ids"]) if self.dets else 0
             return {
+                "frame_age_ms": self._frame_age(),
                 "camera": "dead" if self.dead else "ok",
                 "error": self.dead,
                 "profile": self.profile,
