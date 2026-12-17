@@ -1,259 +1,1000 @@
 {
-  "schema": "parity/1",
-  "switch": "pending",
+  "schema": "parity/2",
+  "owner": "Agent-Metrics (#1272)",
+  "opened": "2026-12-17",
+  "state": "open",
+  "switch": {
+    "file": "host/rtclient/env.py",
+    "text": "def enabled("
+  },
+  "old_paths": [
+    "host/base/stallctx.py",
+    "host/base/stallwatch.py",
+    "host/link/ask.py",
+    "host/link/lagwatch.py",
+    "host/link/linkcore.py",
+    "host/link/linkio.py",
+    "host/link/linklog.py",
+    "host/link/linkrx.py",
+    "host/link/linksup.py",
+    "host/link/linkwatch.py",
+    "host/link/rtt.py",
+    "host/link/slowwrite.py",
+    "host/link/stopnote.py",
+    "host/link/targetgap.py",
+    "host/link/turnjump.py",
+    "host/machine/espflash.py",
+    "host/machine/fan.py",
+    "host/machine/light.py",
+    "host/machine/mpwr.py",
+    "host/machine/realesp.py",
+    "host/machine/realmachine.py",
+    "host/served/realrun.py"
+  ],
+  "new_paths": [
+    "host/base/linkvocab.py",
+    "host/base/clock.py",
+    "host/base/eventlog.py",
+    "host/emu/ptyio.py"
+  ],
   "items": [
     {
       "key": "log:camera_fault",
       "kind": "log",
       "status": "open",
-      "old": {"file": "host/served/realrun.py", "text": "runner.log.add(\"camera_fault\""},
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "runner.log.add(\"camera_fault\""
+      },
       "new": null,
-      "test": null
+      "test": null,
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "measurement:tick_lateness",
       "kind": "measurement",
       "status": "open",
-      "old": {"file": "host/served/realrun.py", "text": "def jitter(self) -> dict:"},
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "def jitter(self) -> dict:"
+      },
       "new": null,
-      "test": null
+      "test": null,
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "measurement:overruns",
       "kind": "measurement",
       "status": "open",
-      "old": {"file": "host/served/realrun.py", "text": "self.overruns += 1"},
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.overruns += 1"
+      },
       "new": null,
-      "test": null
+      "test": null,
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "log:host_died",
       "kind": "log",
       "status": "open",
-      "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"host_died\""},
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.log.add(\"host_died\""
+      },
       "new": null,
-      "test": null
+      "test": null,
+      "proved_on": "old",
+      "safety": true
     },
     {
       "key": "measurement:accel_guard",
       "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "self.accel.push("},
-      "new": {"file": "rtcore/crates/sp2-core/src/safety/accel.rs", "text": "pub struct AccelGuard"},
-      "test": "rtcore/crates/sp2-core/src/safety/accel.rs::accel_guard_passes_clean_and_trips_above_limit"
+      "status": "mapped",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.accel.push("
+      },
+      "new": {
+        "file": "rtcore/crates/sp2-core/src/safety/accel.rs",
+        "text": "pub struct AccelGuard"
+      },
+      "test": "rtcore/crates/sp2-core/src/safety/accel.rs::accel_guard_passes_clean_and_trips_above_limit",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "measurement:jump_guard",
       "kind": "measurement",
       "status": "open",
-      "old": {"file": "host/served/realrun.py", "text": "jumped"},
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "jumped"
+      },
       "new": null,
-      "test": null
+      "test": null,
+      "proved_on": "old",
+      "safety": true
     },
     {
       "key": "behaviour:trip_halts_and_holds",
       "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "def _trip(self, e: GuardTrip)"},
-      "new": {"file": "rtcore/crates/sp2-core/src/engine/tick.rs", "text": "self.halting = true"},
-      "test": "rtcore/crates/sp2-core/tests/engine_zero_alloc.rs::halting_clear_trip_and_link_drop_invariants"
+      "status": "mapped",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "def _trip(self, e: GuardTrip)"
+      },
+      "new": {
+        "file": "rtcore/crates/sp2-core/src/engine/tick.rs",
+        "text": "self.halting = true"
+      },
+      "test": "rtcore/crates/sp2-core/tests/engine_zero_alloc.rs::halting_clear_trip_and_link_drop_invariants",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "behaviour:stale_status_refused",
       "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "motion_read_refusal"},
-      "new": {"file": "rtcore/crates/sp2-daemon/src/serial_io.rs", "text": "STATUS too old to drive"},
-      "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::daemon_stops_sending_targets_while_the_board_status_stream_is_behind"
+      "status": "mapped",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "motion_read_refusal"
+      },
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_io.rs",
+        "text": "STATUS too old to drive"
+      },
+      "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::daemon_stops_sending_targets_while_the_board_status_stream_is_behind",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "log:health",
       "kind": "log",
       "status": "open",
-      "old": {"file": "host/link/linkwatch.py", "text": "self.log.add(\"health\""},
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "self.log.add(\"health\""
+      },
       "new": null,
-      "test": null
+      "test": null,
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "log:stall_watch",
       "kind": "log",
-      "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"stall_watch\""},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.log.add(\"stall_watch\""
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": true
     },
     {
       "key": "log:thread_stall",
       "kind": "log",
-      "old": {"file": "host/served/realrun.py", "text": "\"thread_stall\" if \"thread\" in fields"},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "\"thread_stall\" if \"thread\" in fields"
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": true
     },
     {
       "key": "log:process_stall",
       "kind": "log",
-      "old": {"file": "host/served/realrun.py", "text": "\"process_stall\""},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "\"process_stall\""
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": true
     },
     {
       "key": "log:stall_context",
       "kind": "log",
-      "old": {"file": "host/served/realrun.py", "text": "\"stall_context\" if \"context\" in fields"},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "\"stall_context\" if \"context\" in fields"
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "log:source_switch",
       "kind": "log",
-      "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"source_switch\""},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.log.add(\"source_switch\""
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "log:cmd_step",
       "kind": "log",
-      "old": {"file": "host/served/realrun.py", "text": "\"cmd_step\","},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "\"cmd_step\","
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "log:guard_trip",
       "kind": "log",
-      "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"guard_trip\""},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.log.add(\"guard_trip\""
+      },
       "new": null,
       "test": null,
-      "status": "open"
-    },
-    {
-      "key": "measurement:stall_gc",
-      "kind": "measurement",
-      "old": {"file": "host/base/stallwatch.py", "text": "self.gc.within("},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "measurement:stall_usage",
-      "kind": "measurement",
-      "old": {"file": "host/base/stallwatch.py", "text": "**self.usage.since("},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "measurement:stall_thermal",
-      "kind": "measurement",
-      "old": {"file": "host/base/stallctx.py", "text": "thermal"},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "measurement:stall_stacks",
-      "kind": "measurement",
-      "old": {"file": "host/base/stallwatch.py", "text": "stacks=stacks(me)"},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "measurement:stall_threshold",
-      "kind": "measurement",
-      "old": {"file": "host/base/stallwatch.py", "text": "STALL_S = 0.04"},
-      "new": null,
-      "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": true
     },
     {
       "key": "measurement:late_by_cause",
       "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "def late_cause("},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "def late_cause("
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "measurement:skipped_ticks",
       "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "self.skipped += 1"},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.skipped += 1"
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "behaviour:idle_resting_pace",
       "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "def resting(self, st)"},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "def resting(self, st)"
+      },
       "new": null,
       "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": false
     },
     {
       "key": "behaviour:doubt_hook",
       "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "self.doubt(None)"},
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.doubt(None)"
+      },
       "new": null,
       "test": null,
-      "status": "open"
-    },
-    {
-      "key": "behaviour:gc_freeze",
-      "kind": "measurement",
-      "old": {"file": "host/served/realrun.py", "text": "heap.powered("},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "test:stall_watch_silence",
-      "kind": "test",
-      "old": {"file": "tests/test_stallwatch.py", "text": "def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture"},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "test:realrun_cmdstep",
-      "kind": "test",
-      "old": {"file": "tests/test_realrun_cmdstep.py", "text": "def test_a_step_past_half_the_cap_names_its_source_and_the_trims_step"},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "test:realrun_causes",
-      "kind": "test",
-      "old": {"file": "tests/test_realrun_causes.py", "text": "def test_the_loop_counts_an_overrun_under_the_cause_the_tick_before_it_gave"},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "test:idle_tick",
-      "kind": "test",
-      "old": {"file": "tests/test_idle_tick.py", "text": "def test_the_tick_rests_while_off_and_an_enable_wakes_it_at_once"},
-      "new": null,
-      "test": null,
-      "status": "open"
-    },
-    {
-      "key": "test:realrun_gc",
-      "kind": "test",
-      "old": {"file": "tests/test_realrun_gc.py", "text": "def test_no_full_collection_runs_by_itself_while_the_drives_follow"},
-      "new": null,
-      "test": null,
-      "status": "open"
+      "proved_on": "old",
+      "safety": true
     },
     {
       "key": "behaviour:drive_read_step_trips",
       "kind": "measurement",
       "status": "open",
-      "old": {"file": "host/safety/lastpose.py", "text": "def trip_driven("},
+      "old": {
+        "file": "host/safety/lastpose.py",
+        "text": "def trip_driven("
+      },
       "new": null,
-      "test": null
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:write_stall",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "log.add(\"write_stall\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:firmware",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "log.add(\"firmware\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:config_mismatch_powered",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "log.add(\"config_mismatch_powered\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:lag_give_up",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "log.add(\"lag_give_up\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:lag_flush",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "log.add(\"lag_flush\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:clock",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linklog.py",
+        "text": "add(\"clock\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:calibration",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linklog.py",
+        "text": "add(\"calibration\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:light_unclaimed",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkrx.py",
+        "text": "log.add(\"light_unclaimed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:fan_unclaimed",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkrx.py",
+        "text": "log.add(\"fan_unclaimed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:mpwr_unclaimed",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkrx.py",
+        "text": "log.add(\"mpwr_unclaimed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:config_reply",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkrx.py",
+        "text": "log.add(\"config_reply\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:stop.linksup",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"stop\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:stop_refused",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"stop_refused\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:reconnect_failed",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"reconnect_failed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:reply.linksup",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"reply\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:relabel_unanswered",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"relabel_unanswered\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:hold_end",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "add(\"hold_end\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:hold_start",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "add(\"hold_start\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:lost",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"lost\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:connect",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"connect\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:connect_refused",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"connect_refused\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:up",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "log.add(\"up\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:linkwatch_error",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "log.add(\"linkwatch_error\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:fault_snapshot_skipped",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "log.add(\"fault_snapshot_skipped\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:fault_snapshot",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "log.add(\"fault_snapshot\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:slow_write",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/slowwrite.py",
+        "text": "log.add(\"slow_write\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:esp_flash",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/espflash.py",
+        "text": "log.add(\"esp_flash\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:esp",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realesp.py",
+        "text": "log.add(\"esp\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:open_failed",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "log.add(\"open_failed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:stop.realmachine",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "log.add(\"stop\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:stop_failed",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "log.add(\"stop_failed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:closed",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "log.add(\"closed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:reply.realmachine",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "log.add(\"reply\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:power",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "log.add(\"power\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:no_reply",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "log.add(\"no_reply\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "measurement:target_gap",
+      "kind": "measurement",
+      "status": "open",
+      "old": {
+        "file": "host/link/targetgap.py",
+        "text": "def ms(self, now: float, up: bool) -> float:"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "measurement:rtt",
+      "kind": "measurement",
+      "status": "open",
+      "old": {
+        "file": "host/link/rtt.py",
+        "text": "def summary(self) -> dict:"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:config.linkcore",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "\"config\","
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:config.realmachine",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "\"config\", seq=seq, q_ref"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:deaf",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "\"deaf\","
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:turn_jump",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "\"turn_jump\","
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:reader_error",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "\"reader_error\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:reply_unclaimed",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkrx.py",
+        "text": "\"reply_unclaimed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:slow_writes",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/slowwrite.py",
+        "text": "\"slow_writes\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:origin",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "\"origin\", seq=seq"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "measurement:stall_usage",
+      "kind": "measurement",
+      "status": "open",
+      "old": {
+        "file": "host/base/stallwatch.py",
+        "text": "**self.usage.since("
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "measurement:stall_threshold",
+      "kind": "measurement",
+      "status": "open",
+      "old": {
+        "file": "host/base/stallwatch.py",
+        "text": "STALL_S = 0.04"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "test:stall_watch_silence",
+      "kind": "test",
+      "status": "open",
+      "old": {
+        "file": "tests/test_stallwatch.py",
+        "text": "def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "test:realrun_cmdstep",
+      "kind": "test",
+      "status": "open",
+      "old": {
+        "file": "tests/test_realrun_cmdstep.py",
+        "text": "def test_a_step_past_half_the_cap_names_its_source_and_the_trims_step"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "test:realrun_causes",
+      "kind": "test",
+      "status": "open",
+      "old": {
+        "file": "tests/test_realrun_causes.py",
+        "text": "def test_the_loop_counts_an_overrun_under_the_cause_the_tick_before_it_gave"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "test:idle_tick",
+      "kind": "test",
+      "status": "open",
+      "old": {
+        "file": "tests/test_idle_tick.py",
+        "text": "def test_the_tick_rests_while_off_and_an_enable_wakes_it_at_once"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "test:realrun_gc",
+      "kind": "test",
+      "status": "open",
+      "old": {
+        "file": "tests/test_realrun_gc.py",
+        "text": "def test_no_full_collection_runs_by_itself_while_the_drives_follow"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
     }
   ]
 }

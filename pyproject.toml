@@ -287,6 +287,8 @@ strict = [
     "tests/test_camd_priority.py",
     "tests/test_dailyparity.py",
     "tests/test_dailyrunner.py",
+    "tests/test_migration_gate.py",
+    "tests/test_migration_proof.py",
 ]
 pythonVersion = "3.13"
 venvPath = "."

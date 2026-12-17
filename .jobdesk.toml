@@ -34,6 +34,11 @@ needs = []
 reserve = "p90"
 cpu = 2
 
+# CLAUDE.md rule 11 (tools/migration_proof.py): every mapped test of a migration (docs/parity/*.json) passes. A no-op unless the diff touches
+# a migration (its paths, its mapped tests' files, its switch) or a migration turns done; the daily report runs it with --full.
+[task.parity-proof]
+cmd = "uv run python -m tools.migration_proof"
+
 # What `npm run test:changed` does beside the test files, for the split `jobdesk test` form (#778).
 [task.fw-test]          # the G474 core's C unit tests: a change under firmware/g474 needs them, no pytest file runs them
 cmd = "make -s -C firmware/g474 test"
@@ -207,4 +212,5 @@ inputs = ["package.json", "package-lock.json"]
 # rebase 後重寫生成檔，並把 Python 排版好：排版是機械性的，像生成檔一樣由佇列寫，不退件
 # （12-14 的 6 小時內 41 次退件中 10 次含 ruff-format（7 次只有它），每次都讓整疊進二分）
 regen = "sh tools/regen.sh && uv run ruff format -q ."
-gate = ["lint"]
+# 整疊要過的閘：lint（格式、型別、規則、遷移的凍結與結構）與 parity-proof（遷移的對映測試，只在 diff 觸及遷移時真的跑）
+gate = ["lint", "parity-proof"]

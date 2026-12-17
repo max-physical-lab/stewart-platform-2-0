@@ -36,7 +36,7 @@
 8. **推進 main 只經 `jobdesk land`**：commit 後在自己的 checkout 背景跑 `jobdesk land`，**不** `git push` 到 main。退出碼：0＝已在 origin/main（之後 `git pull --rebase`）；1＝被退回，照輸出修好、commit、再 land；75＝佇列出錯，重跑。閘是 `jobdesk lint`（`tools/lint.sh`，含 `ruff format --check` 全 repo）。land 完刪掉分支與 worktree。細節：[推送閘](docs/workflow.md#推送閘)。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
 10. **pose 控制只有三類入口**：即時（`stream`、`balance`）、`move`（含 `park`）、`script`（先編譯軌跡）。新功能接到這三類動詞上；不自寫驅動腳本，不直接改 `host.mode`。守門：`tests/test_one_implementation.py` 的 `MOTION_INSTALLS`。
-11. **重寫必須帶量測**：新實作取代舊實作前，舊實作的每一項量測（數值、紀錄種類、測試）都要在 `docs/parity/<名稱>.json` 列出並對映到新實作的測試，守門 `tests/test_parity.py` 逐項檢查；全部對等才切換，切換後把 `switch` 改為 `switched`。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。
+11. **重寫即遷移，必須帶量測**：每個遷移是一檔 `docs/parity/<名稱>.json`（schema `parity/2`），列出舊檔（`old_paths`，單調遞增：加入後凍結，檔案刪除即完成）、取代它的新檔（`new_paths`）、選擇新舊路徑的開關（`switch`），以及舊實作的每項量測、紀錄種類與測試，各自對映到新實作的測試（`items`）。閘 `tools/migration_gate.py`（lint）：遷移開放期間，舊檔不准新增非空白行（例外 trailer `Old-path: <why>`，列印稽核）；項目只能在 trailer `Parity-drop: <why>` 下移除，舊檔離開 `old_paths` 須 trailer `Old-path-drop: <why>`。`done` 時舊檔與開關必須已消失、每項已對映、對映測試在新實作上通過（`tools/migration_proof.py`，`jobdesk parity-proof`，land 的閘之一）。**即時路徑**：新的即時行為只進 rtcore；Python 執行器凍結、待刪（#1284），由 `rtcore.json` 的 `old_paths` 強制凍結。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。格式：[`docs/parity/README.md`](docs/parity/README.md)。
 12. **問題只在 GitHub Issues**：發現 bug、測試失敗、技術債、風險、或文件與程式不符，當下在該 repo 開 issue（`gh issue create`），不要只寫在回報、docs、memory 或 TODO 註解。標題寫一句話根因；內文寫出錯的 repo 路徑（產品檔在前、測試檔在後）、證據、建議修法；標 `severity:high`／`severity:mid`／`severity:low`。修好的 commit 訊息寫 `Fixes #N`。
 
 ## 3. 多個 session 共用一個資料夾時

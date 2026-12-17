@@ -125,6 +125,8 @@ step complexity uv run python -I tools/complexity_gate.py
 # every "only shrinks" allowance file, judged against BASE (not the tree that raised it): no new key, no raised count (tools/allowance_gate.py, audit-5)
 step allowances uv run python -I tools/allowance_gate.py "$base"
 step test_weaken uv run python -I tools/test_weaken_check.py "$base" HEAD  # CLAUDE.md §9: no weakened test without its trailer; refactors change no test
+# CLAUDE.md rule 11: a migration's old paths take no added line while it is open; items and old paths leave it only with a trailer or once their files are gone (the mapped tests run in jobdesk's parity-proof)
+step migration uv run python -I tools/migration_gate.py "$base" HEAD
 # every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
 step suppression uv run python -I tools/suppression_gate.py
 # every derived fixture is what its generator makes now (tools/regen.py): one line says to run `sh tools/regen.sh`
@@ -188,7 +190,7 @@ stage_basedpyright() {
 }
 # the repo-rule tests (see the header): source scans, run here so a push cannot skip them. ONE pytest process for all of them: the scans read
 # each file's facts from the cache of tests/scanfacts.py (a file parsed once per content, ever), so a run parses what changed.
-step rules $pt tests/test_jobdesk_guard.py tests/test_parity.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_test_weaken_check.py
+step rules $pt tests/test_jobdesk_guard.py tests/test_migration_gate.py tests/test_migration_proof.py tests/test_no_bare_python_hint.py tests/test_repo_rules.py tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py tests/test_stub_conformance.py tests/test_fake_names.py tests/test_import_cycles.py tests/test_entrypoints.py tests/test_lazy_imports.py tests/test_skip_rules.py tests/test_wallclock_rules.py tests/test_one_implementation.py tests/test_legs_retired.py tests/test_jitcache_guard.py tests/test_plan_ids.py tests/test_vendor_three.py tests/test_emu_child_imports.py tests/test_cli_machine_reads.py tests/test_scanfacts.py tests/test_complexity_cache.py tests/test_rust_toolchain_check.py tests/test_test_weaken_check.py
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
 step basedpyright stage_basedpyright  # (the biggest step, ~1.4 GB warm and 2.2 cold)

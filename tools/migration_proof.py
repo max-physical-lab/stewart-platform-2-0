@@ -1,0 +1,127 @@
+"""CLAUDE.md rule 11, the proof half: every mapped test of a migration (docs/parity/<name>.json) passes. `jobdesk parity-proof` runs it.
+
+`python -m tools.migration_proof [base] [--full]`. The static gate (tools/migration_gate.py, in lint) already checks that each mapped test
+exists and reaches the real daemon; this runs them. It runs the migrations the diff touches (a file of the migration, one of its mapped
+tests' files, its switch), each migration on its transition to done or retired, or all of them with --full (the daily report). A Python test passes
+when pytest exits 0 on its node id; a Rust test when `cargo test` with its name exits 0 and runs at least one test. The runs are gate
+runs (SP2_STAGED=1, as lint's are: tests/conftest.py), inside a jobdesk task, which is what pytest needs.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from typing import Any
+
+from tools.migration_gate import ROOT, TERMINAL, git, specs
+
+PASSED = re.compile(r"test result: ok\. (\d+) passed")
+TAIL = 40  # the last lines of a failing run, printed
+
+
+def mapped_tests(spec: dict[str, Any]) -> list[str]:
+    items = spec.get("items")
+    if not isinstance(items, list):
+        return []
+    return [
+        i["test"]
+        for i in items
+        if isinstance(i, dict) and i.get("status") == "mapped" and isinstance(i.get("test"), str)
+    ]
+
+
+def _files(spec: dict[str, Any]) -> set[str]:
+    out = {p for key in ("old_paths", "new_paths") for p in spec.get(key, []) if isinstance(p, str)}
+    switch = spec.get("switch")
+    if isinstance(switch, dict) and isinstance(switch.get("file"), str):
+        out.add(switch["file"])
+    return out | {t.partition("::")[0] for t in mapped_tests(spec)}
+
+
+def selected(
+    old: dict[str, dict[str, Any] | None],
+    new: dict[str, dict[str, Any] | None],
+    touched: set[str],
+    full: bool,
+) -> list[str]:
+    """The migrations whose mapped tests this diff must prove: all with full, each that turns terminal (done or retired), each the diff touches."""
+    out: list[str] = []
+    for rel, spec in new.items():
+        if spec is None:
+            continue
+        turned = spec.get("state") in TERMINAL and (old.get(rel) or {}).get("state") not in TERMINAL
+        if full or turned or rel in touched or _files(spec) & touched:
+            out.append(rel)
+    return out
+
+
+def _tail(text: str) -> str:
+    return "\n".join(text.splitlines()[-TAIL:])
+
+
+def _python(nodes: list[str]) -> str | None:
+    if not nodes:
+        return None
+    run = subprocess.run(
+        ["uv", "run", "pytest", "-q", "-p", "no:cacheprovider", *nodes],
+        cwd=ROOT,
+        env={**os.environ, "SP2_STAGED": "1"},
+        capture_output=True,
+        text=True,
+    )
+    if run.returncode == 0:
+        return None
+    return f"pytest exits {run.returncode} on {len(nodes)} mapped Python test(s):\n" + _tail(run.stdout + run.stderr)
+
+
+def _rust(spec: str) -> str | None:
+    file, _, name = spec.partition("::")
+    parts = file.split("/")
+    if len(parts) < 3 or parts[:2] != ["rtcore", "crates"]:
+        return f"{spec}: a Rust proof lives under rtcore/crates/<crate>/"
+    run = subprocess.run(
+        ["cargo", "test", "--locked", "--manifest-path", "rtcore/Cargo.toml", "-p", parts[2], name],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    output = run.stdout + run.stderr
+    ran = sum(int(n) for n in PASSED.findall(output))
+    if run.returncode == 0 and ran > 0:
+        return None
+    return f"{spec}: cargo test exits {run.returncode}, {ran} test(s) passed:\n" + _tail(output)
+
+
+def run(tests: list[str]) -> list[str]:
+    """Each failing mapped test's report; empty when all pass."""
+    py = [t for t in tests if t.partition("::")[0].endswith(".py")]
+    rs = [t for t in tests if t.partition("::")[0].endswith(".rs")]
+    return [m for m in [_python(py), *(_rust(t) for t in rs)] if m]
+
+
+def main(argv: list[str]) -> int:
+    full = "--full" in argv
+    args = [a for a in argv if a != "--full"]
+    try:
+        base = args[0] if args else git(ROOT, "merge-base", "HEAD", "origin/main").strip()
+        old, new = specs(ROOT, base), specs(ROOT, "HEAD")
+        touched = set(git(ROOT, "diff", "--name-only", base, "HEAD").split())
+    except subprocess.CalledProcessError as err:  # git refused: say so, do not pass
+        print(f"parity-proof: git failed: {err.stderr}", file=sys.stderr)
+        return 2
+    rels = selected(old, new, touched, full)
+    tests = [t for rel in rels if (spec := new.get(rel)) for t in mapped_tests(spec)]
+    if not tests:
+        print("parity-proof: no migration is touched: nothing to prove")
+        return 0
+    bad = run(tests)
+    for message in bad:
+        print(message)
+    print(f"parity-proof: {len(tests)} mapped test(s) of {len(rels)} migration(s): {'FAILED' if bad else 'ok'}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
