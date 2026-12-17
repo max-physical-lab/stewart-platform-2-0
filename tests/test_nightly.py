@@ -47,7 +47,9 @@ def checkout_with_tests(tmp: Path) -> Path:
     (seed / "tests/test_a.py").write_text("import pytest\npytestmark = pytest.mark.timing\n")
     (seed / "tests/test_b.py").write_text("def test_plain():\n    pass\n")
     (seed / "tests/test_c.py").write_text("import pytest\n\n@pytest.mark.timing\ndef test_c():\n    pass\n")
-    (seed / "tests/test_d.py").write_text('"""Names pytest.mark.timing in a docstring only."""\n\n\ndef test_d():\n    pass\n')
+    (seed / "tests/test_d.py").write_text(
+        '"""Names pytest.mark.timing in a docstring only."""\n\n\ndef test_d():\n    pass\n'
+    )
     git(seed, "add", "-A")
     git(seed, "commit", "-q", "-m", "seed")
     git(seed, "remote", "add", "origin", str(origin))
