@@ -50,6 +50,7 @@ IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
 MAX_FPS = 15.0  # frames detected per second while recording or watched (one per IDLE_S otherwise): the CPU budget of 11-28 (6/s at 56 ms a frame,
 IDLE_S = 5.0  # s between detections when nothing records or watches (#550: at 1/s the idle search held ~19% of a core on felix even half-size; a watching consumer ends the wait via the wake)
+GRAB_IDLE_S = 0.8  # s the grab thread waits between reads at idle (#550 follow-up): the frame delivery at the camera's rate, not detection, was the remaining idle CPU
 # ~0.34 of a felix core: the host faults if it is stalled > 250 ms; 10/s with OpenCV's threads held ~1 core) at vision/target.py's
 # one-window detector (19-23 ms a frame on felix loaded, 11-30)
 DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
@@ -180,6 +181,18 @@ class Camd:
             or any(t is not self.board_tap for t in self.taps)
         )
 
+    def _grab_idle(self) -> bool:
+        """Nothing wants the stream now (no recording, no watch, no snap, no stream tap): the grab
+        thread waits between reads instead of draining the camera at its rate (#550). Plain reads,
+        like `_want`."""
+        now = time.monotonic()
+        return (
+            self.rec is None
+            and now >= self.watched
+            and now >= self.snap_until
+            and all(t is self.board_tap for t in self.taps)
+        )
+
     def _grab(self, src: Source, gen: int) -> None:
         nones = 0
         try:
@@ -202,6 +215,8 @@ class Camd:
                     taps = list(self.taps)
                 for t in taps:
                     t.put(Grab(img, g.t_recv, g.t_capture, g.index))
+                if self._grab_idle():
+                    self.wake.wait(GRAB_IDLE_S)
         except Exception as e:  # noqa: BLE001 CameraError and anything else: the camera is gone
             self._die(gen, repr(e))
 
@@ -508,6 +523,7 @@ class Camd:
             self.snap_until = (
                 time.monotonic() + SNAP_WAIT_S
             )  # the frames that come now are decoded: the next one is the snap's
+            self.wake.set()  # (end the grab thread's idle wait, if it is in one)
             seq = self.frame_seq
             self.frame_cv.wait_for(lambda: self.frame_seq != seq or self.dead, SNAP_WAIT_S)
             if self.dead:

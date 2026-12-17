@@ -324,6 +324,35 @@ def _asks_without_pause(max_fps: float = 10.0, secs: float = 1.5) -> tuple[int, 
     return n, took
 
 
+class CountingLive(LiveSrc):
+    def __init__(self) -> None:
+        super().__init__()
+        self.reads = 0
+
+    def read(self, want=None):
+        self.reads += 1
+        return super().read(want)
+
+
+def test_the_grab_thread_waits_at_idle_instead_of_draining_the_camera():
+    """#550 follow-up: at idle (nobody recording/watching/snapping, no stream tap) the grab thread
+    waits GRAB_IDLE_S between reads instead of draining the camera at its full rate -- the frame
+    delivery itself (30/s at the board profile) was the remaining idle CPU on felix after the
+    detection cadence was cut. A watching ask (wake) ends the wait and grabbing resumes."""
+    src = CountingLive()
+    d = camd.Camd(lambda p: src, Target())
+    try:
+        time.sleep(1.0)
+        assert src.reads <= 5, src.reads  # (a 50 fps camera drained at once: ~50 reads)
+        d.detections()  # (watch: busy again)
+        time.sleep(0.1)
+        n0 = src.reads
+        time.sleep(0.3)
+        assert src.reads - n0 > 3, src.reads  # (grabbing at the camera rate again)
+    finally:
+        src.close()
+
+
 def test_a_consumer_that_asks_without_pause_does_not_get_every_frame():
     """Each /detections ask wakes the head (the 1 s idle wait ends), but the spacing of max_fps holds: a stream that asked without pause
     had every frame detected (25/s at a 15 asked, 11-30: the CPU budget the rate is for, gone). Detections are spaced >= 1/max_fps, so the
