@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use rtrb::{Consumer, Producer};
 use sp2_core::LEGS;
@@ -14,7 +14,8 @@ use sp2_core::engine::{
     ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
 };
 
-use crate::os_rt::{elapsed_s, promote_rt_tick};
+use crate::link_clock::LinkTime;
+use crate::os_rt::promote_rt_tick;
 use crate::protocol::{
     RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code, pack_drives,
 };
@@ -100,7 +101,7 @@ fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
 
 pub fn run_rt_thread(
     mut engine: ControlEngine,
-    origin: Instant,
+    link: LinkTime,
     shutdown: Arc<AtomicBool>,
     estop: Arc<AtomicBool>,
     power_stop_pending: Arc<AtomicBool>,
@@ -111,7 +112,7 @@ pub fn run_rt_thread(
     }
 
     let period_s = 1.0 / engine.rate_hz;
-    let mut next_t = elapsed_s(origin) + period_s;
+    let mut next_t = link.wall_s() + period_s;
     let mut link_up = false;
     let mut latest_status: Option<StatusSnapshot> = None;
     let mut ticks: u64 = 0;
@@ -120,11 +121,11 @@ pub fn run_rt_thread(
     let mut jitter = JitterStats::new();
 
     while !shutdown.load(Ordering::Relaxed) {
-        sleep_until(origin, next_t, &shutdown);
+        sleep_until(&link, next_t, &shutdown);
         if shutdown.load(Ordering::Relaxed) {
             break;
         }
-        let now = elapsed_s(origin);
+        let now = link.wall_s();
         let late_s = (now - next_t).max(0.0);
         let behind = late_s >= period_s;
         jitter.record((late_s * 1e3) as f32, behind);
@@ -266,12 +267,12 @@ pub fn run_rt_thread(
     }
 }
 
-fn sleep_until(origin: Instant, target_s: f64, shutdown: &AtomicBool) {
+fn sleep_until(link: &LinkTime, target_s: f64, shutdown: &AtomicBool) {
     loop {
         if shutdown.load(Ordering::Relaxed) {
             return;
         }
-        let rem = target_s - elapsed_s(origin);
+        let rem = target_s - link.wall_s();
         if rem <= 0.0 {
             return;
         }

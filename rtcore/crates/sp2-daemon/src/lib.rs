@@ -12,7 +12,7 @@ pub mod serial_io;
 pub mod serial_port;
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -40,16 +40,20 @@ pub struct DaemonOptions {
     pub clock: Option<PathBuf>,
 }
 
+/// The daemon's link time over the host's clock file, or over the wall clock when there is none. Each thread holds its own
+/// `LinkTime`: a reader keeps its own last values and its own monotone floor.
+fn open_link_time(origin: Instant, clock: Option<&Path>) -> io::Result<LinkTime> {
+    let clock = clock.map(LinkClock::open).transpose()?;
+    Ok(LinkTime::new(origin, clock))
+}
+
 /// Start all three threads and block until `shutdown` is set (via IPC `Shutdown` or signal).
 pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<()> {
     let origin = Instant::now();
     let estop = Arc::new(AtomicBool::new(false));
     let power_stop_pending = Arc::new(AtomicBool::new(false));
-    let link_clock = match opts.clock.as_deref() {
-        Some(path) => Some(LinkClock::open(path)?),
-        None => None,
-    };
-    let link = LinkTime::new(origin, link_clock);
+    let link = open_link_time(origin, opts.clock.as_deref())?;
+    let rt_link = open_link_time(origin, opts.clock.as_deref())?;
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
@@ -98,7 +102,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         .spawn(move || {
             run_rt_thread(
                 engine,
-                origin,
+                rt_link,
                 sh_rt,
                 es_rt,
                 psp_rt,

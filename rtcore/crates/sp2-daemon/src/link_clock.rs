@@ -188,6 +188,11 @@ impl LinkTime {
         }
     }
 
+    /// Wall seconds since the daemon's origin: the RT loop's pacing clock, which the link clock does not move.
+    pub fn wall_s(&self) -> f64 {
+        elapsed_s(self.origin)
+    }
+
     /// Plant time now, in link seconds. NaN while the file cannot be read: a status judged at NaN is stale, so a drive or enable
     /// is refused rather than trusted. The failure is logged when it starts, not on every read.
     pub fn now(&mut self) -> f64 {
