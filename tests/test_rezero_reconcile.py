@@ -3,6 +3,7 @@ machine is a fake that reports a CRC and a read, and takes an ORIGIN or refuses 
 
 from dataclasses import replace
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -112,6 +113,51 @@ def test_the_new_crc_with_wrong_reads_is_undone_on_the_g474(tmp_path):
         and on_disk["turns"] == list(BASE.turns)
         and on_disk["last_abort"]["rolled_back"] is True
     )
+
+
+class ProofFake(Fake):
+    """A machine a camera still can prove the turns on: its ORIGIN lets a still finish during the RPC, so the turns it writes carry a proof (the
+    still reads the epoch after the end before the RPC). `calib_states` is the turns-proven state at each calibration written (host/rules/zeros.py)."""
+
+    admits_turns_proven: bool = True
+    turns_proven: bool = False
+    turns_epoch: int = 0
+
+    def __init__(self, cfg: int | None, q: np.ndarray) -> None:
+        self.calib_states: list[bool] = []
+        super().__init__(cfg, q)
+
+    @property
+    def calib(self) -> calmodel.Calib:
+        return self.calib_now
+
+    @calib.setter
+    def calib(self, value: calmodel.Calib) -> None:
+        self.calib_states.append(self.turns_proven)
+        self.calib_now = value
+
+    def end_turns_proven(self) -> None:
+        self.turns_epoch += 1
+        self.turns_proven = False
+
+    def prove_turns(self, proven: bool, epoch: int) -> None:
+        if self.turns_epoch == epoch:
+            self.turns_proven = proven
+
+    def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
+        self.prove_turns(True, self.turns_epoch)  # a still finishes during the RPC
+        super().origin(turns, origin)
+
+
+def test_the_undo_ends_the_turns_proven_state_before_it_writes_the_zero_back(tmp_path):
+    """Mutant: the undo's end before the zero write-back is removed (reconcile.py). ORIGIN's end is around its RPC, and a still can prove the
+    turns during the undo, so the write-back ends the state itself and does not rely on origin's end (review item 5 of the C(2) change)."""
+    path, store = _journal(tmp_path)
+    m = ProofFake(NEW.config().crc, Q_BAD)
+    out = reconcile.reconcile(m, store, C.load(path))
+    assert m.origins == [{5: 4}]
+    assert m.calib_states[-2:] == [True, False]  # the turns written with the proof standing; the zero written back with the state ended
+    assert m.turns_proven is False and out == m.calib
 
 
 def test_a_failed_undo_holds_enable_and_keeps_the_pending(tmp_path):

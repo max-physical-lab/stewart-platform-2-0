@@ -57,6 +57,7 @@ class _ReadsCheckedMachine(Protocol):
 
 def _read_refusal(m) -> str | None:
     """The Python machine's link reads that are too old to drive (its link's own check); the rtcore machine has no such check."""
+    # structural on purpose: the check belongs to the link, so any machine whose link carries it is asked
     if isinstance(m, _ReadsCheckedMachine) and m.link is not None:
         return m.motion_read_refusal()
     return None

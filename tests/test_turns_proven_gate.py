@@ -33,6 +33,7 @@ from host.safety import lastpose
 from host.safety.accel import GuardTrip
 from host.safety.lastpose import Keeper
 from host.session import scriptverb, streamverb
+from tests.doubtrecorder import DoubtRecorder
 from tests.livestub import live_stub, session_stub
 from tests.machinestub import MachineStub
 from tests.manualclock import ManualClock
@@ -305,8 +306,9 @@ def _zero_check(
 
 
 def test_origin_and_set_calib_end_the_state_even_when_their_rpc_fails():
-    """Mutants: no expiry in RtMachine.origin; none in RtMachine.set_calib. A lost reply can follow an applied ORIGIN (host/rtclient/machine.py),
-    so each ends the state before its RPC. No daemon is connected here: the RPC fails, and the state must stay ended."""
+    """Mutants: no write bracket in RtMachine.origin; none in RtMachine.set_calib (host/rtclient/machine.py).
+    A lost reply can follow an applied ORIGIN, so each ends the state before its RPC and after it. No daemon is
+    connected here: the RPC fails, and the state must stay ended."""
     m = _rt()
     m.turns_proven = True
     with pytest.raises(LinkError):
@@ -316,6 +318,69 @@ def test_origin_and_set_calib_end_the_state_even_when_their_rpc_fails():
     with pytest.raises(ValueError):
         m.set_calib(_calib())  # its config RPC fails, and set_calib raises it as a ValueError
     assert m.turns_proven is False
+
+
+class _StillDuringRpc(DoubtRecorder):
+    """The rtcore machine whose RPC lets a camera still finish during it. The still reads the epoch inside
+    the write and tries to prove the turns. `lost` makes the reply lost (a LinkError): the daemon applied the
+    command and went quiet. `seen` is the state at each RPC's start; `begun` is the epoch a still reads in flight."""
+
+    lost = False
+    seen: list[bool]
+    begun: int
+
+    def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
+        self.seen.append(self.turns_proven)
+        self.begun = self.turns_epoch
+        self.prove_turns(True, self.begun)
+        if self.lost:
+            raise LinkError("reply lost")
+        return ""
+
+
+def _still_during_rpc() -> _StillDuringRpc:
+    m = _StillDuringRpc("/dev/null", _calib(), Path("sp2-daemon"), clock=ManualClock())
+    m.calib_states = []  # the state at each calibration written
+    m.seen = []
+    return m
+
+
+def test_a_still_that_finishes_during_origin_does_not_survive_the_turns_it_writes():
+    """Mutants: no write bracket in RtMachine.origin (a proof is set in flight); no end after it, so the turns are
+    written with a proof standing. The state ends before the RPC, and no proof is set in flight."""
+    m = _still_during_rpc()
+    m.turns_proven = True
+    m.origin({0: 1})
+    assert m.seen == [False] and m.calib_states == [False] and m.turns_proven is False
+
+
+def test_a_still_begun_during_origin_is_void_and_one_begun_after_it_proves():
+    """Mutants: no end counted when the write returns (a still begun in flight proves after it); the write never
+    released (no later still proves)."""
+    m = _still_during_rpc()
+    m.origin({0: 1})
+    m.prove_turns(True, m.begun)
+    assert m.turns_proven is False
+    m.prove_turns(True, m.turns_epoch)
+    assert m.turns_proven is True
+
+
+@pytest.mark.parametrize("lost", [False, True], ids=["acknowledged", "reply-lost"])
+def test_a_still_that_finishes_during_set_calib_does_not_survive_its_write(lost: bool):
+    """Mutants: no write bracket in RtMachine.set_calib (a proof is set in flight); no end after it.
+    A lost reply ends the state too: the daemon may have applied the change."""
+    m = _still_during_rpc()
+    m.lost = lost
+    m.turns_proven = True
+    new = Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.1,) * 6)
+    if lost:
+        with pytest.raises(ValueError):
+            m.set_calib(new)
+        assert m.calib_states == []  # a lost reply writes nothing
+    else:
+        m.set_calib(new)
+        assert m.calib_states == [False]
+    assert m.seen and not any(m.seen) and m.turns_proven is False
 
 
 def test_a_zero_check_that_takes_no_still_ends_the_state(monkeypatch: pytest.MonkeyPatch):
@@ -393,8 +458,10 @@ def test_an_end_and_a_proof_wait_for_the_machines_lock():
 
 
 def _live_over(m: RtMachine):
-    """A live over the rtcore machine `m`: an emulated kind (no stall), no camera, no crank (so a platform)."""
-    return live_stub(session=session_stub(machine=m), spec=SimpleNamespace(kind="emu"), crank=None)
+    """A live over the rtcore machine `m`: an emulated kind (no stall), no camera, no crank (so a platform). The host's look (SC6,
+    host/calrun/consistency.py) is not under test here, so the stub passes it."""
+    passes = SimpleNamespace(refusal=lambda _live, installing=False: None)
+    return live_stub(session=session_stub(machine=m), spec=SimpleNamespace(kind="emu"), crank=None, consistency=passes)
 
 
 def test_a_driving_call_that_installs_nothing_is_held_to_the_allow_list_too():

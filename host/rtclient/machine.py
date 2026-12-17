@@ -7,7 +7,7 @@ from collections import deque
 from dataclasses import replace
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -129,6 +129,7 @@ class RtMachine:
         False  # in memory only (a hub restart clears it): the camera's whole-turn proof (host/rules/zeros.py)
     )
     turns_epoch: int = 0  # counts every end of the state: a proof taken across one is void (host/rules/zeros.py)
+    turns_writes: int = 0  # origin and set_calib in flight: no proof is set meanwhile (host/rules/zeros.py)
     last_trip: str | None = None
     board_fault: str | None = None
     _motor_supply: str | None = None
@@ -321,11 +322,27 @@ class RtMachine:
             self.turns_epoch += 1
             self.turns_proven = False
 
-    def prove_turns(self, proven: bool, epoch: int) -> None:
-        """Sets the proof from a check that read `epoch` before its still, unless an end counted since. Under the lock, so an end cannot land
-        between the epoch test and the set (host/rules/zeros.py)."""
+    @contextlib.contextmanager
+    def _turns_write(self) -> Iterator[None]:
+        """Brackets a command that changes the daemon's turns or the host's calibration (origin, set_calib).
+        In flight no proof is set, and one taken across it is void, even if the command fails (host/rules/zeros.py)."""
         with self.turns_lock:
-            if self.turns_epoch == epoch:
+            self.turns_writes += 1
+            self.turns_epoch += 1
+            self.turns_proven = False
+        try:
+            yield
+        finally:
+            with self.turns_lock:
+                self.turns_writes -= 1
+                self.turns_epoch += 1
+                self.turns_proven = False
+
+    def prove_turns(self, proven: bool, epoch: int) -> None:
+        """Sets the proof unless an end counted since the check read `epoch`, or a turns write is in flight.
+        Under the lock, so an end cannot land between the epoch test and the set (host/rules/zeros.py)."""
+        with self.turns_lock:
+            if self.turns_epoch == epoch and not self.turns_writes:
                 self.turns_proven = proven
 
     def power(self, action: str, leg: int | None = None) -> None:
@@ -333,6 +350,8 @@ class RtMachine:
             self.end_turns_proven()  # any power command but Enable ends the state (host/rules/zeros.py)
         if action == "enable":
             check_enable(self)
+            # turns_proven is read without turns_lock, on purpose: a stale read is benign. Enable moves nothing,
+            # and every motion after it is gated under the state (host/rules/zeros.py)
             if why := (
                 enable_zeros_refusal(self.zeros_unverified, self.zeros_injected, self.turns_proven)
                 or enable_refusal(self.qok, None)
@@ -348,23 +367,25 @@ class RtMachine:
     def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
         if not turns or any(not 0 <= i < wire.N or type(k) is not int or abs(k) > 500 for i, k in turns.items()):
             raise ValueError(f"origin: invalid turns {turns!r}")
-        self.end_turns_proven()  # before the RPC: a lost reply can follow an applied ORIGIN (host/rules/zeros.py)
-        self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
-        self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
+        # a lost reply can follow an applied ORIGIN, and the host's turns are written with it (host/rules/zeros.py)
+        with self._turns_write():
+            self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
+            self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
 
     def set_calib(self, new: Calib) -> None:
         """Publish only after the daemon acknowledges the change. A lost reply can follow an applied ORIGIN."""
-        self.end_turns_proven()  # before any RPC (host/rules/zeros.py)
-        try:
-            ref = (self.boot_ref(new) if self.boot_ref else None) or new.home_crank()
-            if tuple(new.turns) != tuple(self.calib.turns) and self.qok == 0x3F:
-                self._call_rpc("origin", {"turns": [int(k) for k in new.turns]})
-            self._call_rpc("config", {"cfg": _cfg_patch(new, ref)})
-        except (ValueError, LinkError) as e:
-            # Never assume an RPC failure means nothing changed on the board. Do not retry a partial relabel.
-            self.hold_enable = f"cal_pending: daemon calibration not confirmed ({e})"
-            raise ValueError(self.hold_enable) from e
-        self.calib = new
+        # the bracket covers the daemon's turns and zero, and the host's publish (host/rules/zeros.py)
+        with self._turns_write():
+            try:
+                ref = (self.boot_ref(new) if self.boot_ref else None) or new.home_crank()
+                if tuple(new.turns) != tuple(self.calib.turns) and self.qok == 0x3F:
+                    self._call_rpc("origin", {"turns": [int(k) for k in new.turns]})
+                self._call_rpc("config", {"cfg": _cfg_patch(new, ref)})
+            except (ValueError, LinkError) as e:
+                # Never assume an RPC failure means nothing changed on the board. Do not retry a partial relabel.
+                self.hold_enable = f"cal_pending: daemon calibration not confirmed ({e})"
+                raise ValueError(self.hold_enable) from e
+            self.calib = new
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
         if not q_ref or any(not 0 <= i < wire.N for i in q_ref):

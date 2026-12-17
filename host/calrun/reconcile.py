@@ -97,7 +97,8 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
                 _hold(machine, store, oid, f"reconcile could not undo ORIGIN ({e})", RECONCILE, ro)
                 _note(log, op=pend.get("op"), id=oid, branch="unknown")
                 return new
-            # the rollback sets the zero back: the turns-proven state ends first (host/rules/zeros.py)
+            # the zero write-back ends the turns-proven state right before it: each zero write ends the state itself,
+            # and does not rely on origin's end (host/rules/zeros.py)
             zeros.end_turns_proven(machine)
             machine.calib = replace(
                 machine.calib, zero=calib.zero

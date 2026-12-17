@@ -164,19 +164,22 @@ def _live(s, monkeypatch):
     def ask(walks, name, start, target, rate, rig, speed, watch=None):
         asked["start"] = np.asarray(start, float).copy()
         asked["walks"], asked["watch_worker"] = walks, (None if watch is None else watch.worker)
-        return SimpleNamespace(T=1.0, Tmin=0.5, binding="speed")
+        return SimpleNamespace(T=1.0, Tmin=0.5, binding="speed", rate=lambda _t: 0.0)  # (the install reads the plan's rate)
 
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: fake)
     monkeypatch.setattr(realmove, "ask", ask)
     told, driven = [], []
     s.log = SimpleNamespace(add=lambda *a, **k: None)
+    def drive(page, mode, rec, since, epoch, label=None, **_kw):  # (the install's action and planned rate are the gate's, not this test's)
+        driven.append((mode, np.asarray(since, float).copy()))
+
     live = live_stub(
         session=s,
         admitted_epoch=lambda: 0,
         planning=None,
         vision=None,
         _out=told.append,
-        drive=lambda page, mode, rec, since, epoch, label=None: driven.append((mode, np.asarray(since, float).copy())),
+        drive=drive,
     )
     asked["driven"] = driven
     return live, asked, told
