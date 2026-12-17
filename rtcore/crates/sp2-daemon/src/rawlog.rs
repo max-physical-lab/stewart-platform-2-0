@@ -878,4 +878,22 @@ mod tests {
             Some(QuietEvent::Silent { for_s: 60.5 })
         );
     }
+
+    #[test]
+    fn the_replay_fixture_round_trips_through_the_writer() {
+        // Real wire frames (tests/test_rawlog_golden.py decodes the same bytes with `linklog.replay`): the writer must
+        // reproduce them byte for byte.
+        let golden = fs::read(fixtures().join("link-replay.jsonl.raw.0")).unwrap();
+        let dir = scratch("replay");
+        let base = dir.join("link-replay.jsonl.raw");
+        let (mut tap, log) =
+            RawLog::start(config(base.clone(), SEGMENT_BYTES), Box::new(|_| {})).unwrap();
+        for (t, direction, payload) in parse(&golden) {
+            tap.push_at(t, direction, &payload);
+        }
+        finish(tap, log);
+        let sealed = gunzip(&fs::read(segment_path(&base, 0, "gz")).unwrap()).unwrap();
+        assert_eq!(sealed, golden);
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }

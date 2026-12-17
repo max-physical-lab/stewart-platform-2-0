@@ -1008,6 +1008,32 @@
       "test": null,
       "proved_on": "old",
       "safety": false
+    },
+    {
+      "key": "log:raw.down",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "self.log.raw.down(data)"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:raw.up",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "self.log.raw.up(data)"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
     }
   ]
 }

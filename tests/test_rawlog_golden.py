@@ -10,13 +10,16 @@ import struct
 import time
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from host.link.linklog import DOWN, UP, read_raw, segments
+from host.link import wire
+from host.link.linklog import DOWN, UP, read_raw, replay, segments
 from tests.allowance import allowed
 
 FIXTURES = Path(__file__).parent / "fixtures" / "rawlog"
 BASE = FIXTURES / "link-golden.jsonl.raw"
+REPLAY = FIXTURES / "link-replay.jsonl.raw"
 HEAD = struct.Struct("<dBI")
 RECORDS = [(0.25, DOWN, b"\x01\x02"), (0.5, UP, b"\xaa\xbb\xcc"), (1.0, DOWN, b"")]
 
@@ -31,6 +34,29 @@ def test_golden_bytes_are_the_head_layout():
     seg1 = HEAD.pack(RECORDS[2][0], RECORDS[2][1], 0)
     assert (FIXTURES / "link-golden.jsonl.raw.0").read_bytes() == seg0
     assert (FIXTURES / "link-golden.jsonl.raw.1").read_bytes() == seg1
+
+
+def _frame(msg: object) -> bytes:
+    return wire.encode(msg)  # pyright: ignore[reportUnknownMemberType] -- wire.encode is untyped
+
+
+def test_replay_decodes_the_golden_wire_frames():
+    """The records of `link-replay` are real wire frames (a TARGET down, a REPLY up). The Rust test writes the same records
+    and must reproduce these bytes; here `replay`, the shadow's decoder, gives back the messages they were encoded from."""
+    down = wire.Target(tag=0.5, q=np.zeros(6))
+    up = wire.Reply(seq=3, ok=True, text="")
+    records = [(0.5, DOWN, _frame(down)), (0.75, UP, _frame(up))]
+    assert [p.name for p in segments(REPLAY)] == ["link-replay.jsonl.raw.0"]
+    assert (FIXTURES / "link-replay.jsonl.raw.0").read_bytes() == b"".join(
+        HEAD.pack(t, d, len(p)) + p for t, d, p in records
+    )
+    assert list(read_raw(REPLAY)) == records
+    got = list(replay(REPLAY))
+    assert [(t, d) for t, d, _ in got] == [(0.5, DOWN), (0.75, UP)]
+    target, reply = got[0][2], got[1][2]
+    assert isinstance(target, wire.Target) and isinstance(reply, wire.Reply)
+    assert target.tag == down.tag and np.array_equal(target.q, down.q)
+    assert reply == up
 
 
 class _Timespec(ctypes.Structure):
