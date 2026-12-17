@@ -88,6 +88,38 @@ def test_the_pool_exit_change_splits_the_day_before_from_the_time_since(monkeypa
     ]
 
 
+def test_the_felix_block_says_what_was_kept_on_one_mac_and_what_the_rented_nodes_ran(monkeypatch):
+    cut = ops.POOL_EXIT_AT.timestamp()
+    monkeypatch.setattr(ops, "felix_load", lambda a, b: None)
+    monkeypatch.setattr(ops, "cloud_usd", lambda a, b: 0.0)
+    rows = [
+        {**_row(cut - 10, 900.0), "where": "felix", "via": "run.sh", "waited": {"bench": 900.0}},
+        {**_row(cut + 10, 1800.0), "where": "c1", "via": "run.sh", "waited": {"pinned": 1800.0}},
+        {**_row(cut + 20, 600.0), "where": "oscar", "via": None, "waited": {"pinned": 1800.0, "bench": 360.0}},
+    ]
+    got = ops.pool_exit(cut + 3600, rows)
+    assert got["before"]["kept"] == {
+        "pinned_h": 0.0,
+        "unshippable_h": 0.0,
+        "bench_h": 0.25,
+        "rented_tasks": 0,
+        "rented_run_h": 0.0,
+    }
+    assert got["after"]["kept"] == {
+        "pinned_h": 1.0,
+        "unshippable_h": 0.5,
+        "bench_h": 0.1,
+        "rented_tasks": 1,
+        "rented_run_h": 0.5,
+    }
+    text = "\n".join(ops.render_felix(got))
+    assert (
+        "kept on one Mac 1 h (not shippable 0.5 h); bench (felix room kept off) 0.1 h; rented nodes 0.5 run-h in 1 task"
+        in text
+    )
+    assert "kept on one Mac 0 h (not shippable 0 h)" in text
+
+
 def _issue(created, closed=None, labels=("x",)):
     return {
         "createdAt": created.isoformat(),

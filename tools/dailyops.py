@@ -95,6 +95,25 @@ def cloud_usd(since: float, until: float) -> float:
     return round(total, 3)
 
 
+def kept_on_one_mac(rows: list[dict[str, Any]], since: float, until: float) -> dict[str, Any]:
+    """The waits of the tasks that ended in [since, until) under the scheduler's own causes: "pinned" (kept on one Mac: a host outside the task's
+    places had room), of it the part on tasks with no run.sh where they started (via null: they cannot ship), and "bench" (room on felix that its
+    REAL bench kept off); and the hours the rented nodes ran."""
+    mine = [r for r in rows if since <= float(r["at"]) < until]
+
+    def waited(r: dict[str, Any], cause: str) -> float:
+        return float((r.get("waited") or {}).get(cause) or 0.0)
+
+    rented = [r for r in mine if r.get("where") not in (None, "oscar", "felix")]
+    return {
+        "pinned_h": round(sum(waited(r, "pinned") for r in mine) / HOUR, 2),
+        "unshippable_h": round(sum(waited(r, "pinned") for r in mine if "via" in r and r["via"] is None) / HOUR, 2),
+        "bench_h": round(sum(waited(r, "bench") for r in mine) / HOUR, 2),
+        "rented_tasks": len(rented),
+        "rented_run_h": round(sum(float(r.get("run_s") or 0.0) for r in rented) / HOUR, 2),
+    }
+
+
 def felix_load(since: float, until: float) -> dict[str, Any] | None:
     """felix's 1-minute load over [since, until): median, p90 and max of the bench log's samples; None when felix cannot be read."""
     days = sorted(
@@ -129,7 +148,8 @@ def felix_load(since: float, until: float) -> dict[str, Any] | None:
 
 
 def pool_exit(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Before = the 24 h up to POOL_EXIT_AT, after = since it: felix's load, the short tasks' wait, the cloud dollars (after: so far)."""
+    """Before = the 24 h up to POOL_EXIT_AT, after = since it: felix's load, the short tasks' wait, the cloud dollars and the waits kept on one Mac
+    (after: so far)."""
     rows = ledger() if rows is None else rows
     cut = POOL_EXIT_AT.timestamp()
     spans = {"before": (cut - 86400, cut), "after": (cut, max(now, cut))}
@@ -141,6 +161,7 @@ def pool_exit(now: float, rows: list[dict[str, Any]] | None = None) -> dict[str,
                 "load1": felix_load(a, b),
                 "short_wait": short_waits(rows, a, b),
                 "cloud_usd": cloud_usd(a, b),
+                "kept": kept_on_one_mac(rows, a, b) if rows else None,
             }
             for k, (a, b) in spans.items()
         },
@@ -176,6 +197,17 @@ def render_cpu(d: dict[str, Any] | str, prev: dict[str, Any] | None, delta: Any)
     ]
 
 
+def _kept_text(kept: dict[str, Any] | None) -> str:
+    if kept is None:
+        return "kept on one Mac: not measured (no ledger rows)"
+    n = kept["rented_tasks"]
+    return (
+        f"kept on one Mac {kept['pinned_h']:g} h (not shippable {kept['unshippable_h']:g} h); "
+        f"bench (felix room kept off) {kept['bench_h']:g} h; "
+        f"rented nodes {kept['rented_run_h']:g} run-h in {n} task{'' if n == 1 else 's'}"
+    )
+
+
 def render_felix(d: dict[str, Any] | str) -> list[str]:
     if isinstance(d, str):  # "not measured: <why>"
         return [f"  felix out of the jobdesk executor pool: {d}"]
@@ -195,7 +227,9 @@ def render_felix(d: dict[str, Any] | str) -> list[str]:
             if not sw["n"]
             else f"short-task wait median {sw['median_s']:g} s p90 {sw['p90_s']:g} s (n {sw['n']})"
         )
-        out.append(f"    {k} ({x['hours']:g} h): {ld}; {wait}; cloud ${x['cloud_usd']:.2f}")
+        out.append(
+            f"    {k} ({x['hours']:g} h): {ld}; {wait}; cloud ${x['cloud_usd']:.2f}; {_kept_text(x.get('kept'))}"
+        )
     return out
 
 
