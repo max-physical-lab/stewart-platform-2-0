@@ -12,9 +12,8 @@ from kin.crank import pose_rotation
 from host.session.simtrial import Trial, fit_lag
 from plant.plant import Plant
 from evals.scenarios import NAMED, run
-from host.session.host import Follow, Host
-from host.emu.cmachine import CMachine
-from host.session.runner import Runner
+from host.session.host import Follow
+from host.session.siminproc import assemble
 
 
 def test_the_tilt_map_inverts_ball_accel_and_caps_the_tilt():
@@ -27,35 +26,45 @@ def test_the_tilt_map_inverts_ball_accel_and_caps_the_tilt():
     assert np.degrees(np.arccos(pose_rotation(*pose[3:])[2, 2])) == pytest.approx(12.0, abs=1e-9)
 
 
+ACCEL = 2000.0  # deg/s² from rest: the pivot's crank peaks near 2,100 deg/s², the firmware's limit is 5,000 (#1349)
+
+
 def _tilt_kick(about: np.ndarray) -> float:
-    """Ball resting at the center; the plate pitches 0 -> 6° in 60 ms about
-    `about` (plate frame). Its velocity on the plate at the end, minus the
-    rolling-down part, mm/s."""
+    """Ball resting at the center; the plate starts from rest and turns about
+    `about` (plate frame) at ACCEL for 60 ms, still turning at the end. Its
+    velocity on the plate then, minus the rolling-down part, mm/s."""
     p = Plant("golf")
-    m = CMachine(plant=p).boot()
-    host = Host(p.rig)
-    m.calibrate_host(host)
-    loop = Runner(host, m)
+    sim = assemble(np.random.default_rng(1), plant=p, booted=True)
+    host, loop = sim.host, sim.runner
     p.place_ball((0, 0))
     loop.advance(p.t + 0.05)  # (the host holding pose 0: the ball settles)
+    assert host.power == "on"  # (a machine not driven holds: the kick would be gravity alone)
+
+    def theta(dt: float) -> float:  # deg
+        return 0.5 * ACCEL * dt * dt
 
     def ramp(dt: float) -> list:
-        R = pose_rotation(0, 6.0 * dt / 0.06, 0)
-        return [*(about - R @ about), 0, 6.0 * dt / 0.06, 0]
+        R = pose_rotation(0, theta(dt), 0)
+        return [*(about - R @ about), 0, theta(dt), 0]
 
     host.mode = Follow(ramp, 0.06)
     t0 = p.t
     while p.t < t0 + 0.06:
         loop.step()
-    v = p.ball_state()["vel"][0]
+        assert host.power == "on", f"the drives left power at {p.t - t0:.4f} s: the kick is not measured"
+    R, _ = p.plate_frame()
+    assert np.degrees(np.arccos(np.clip(R[2, 2], -1.0, 1.0))) > 0.5 * theta(0.06)  # the plate turned: it was not held
+    ts = np.linspace(0.0, 0.06, 601)
+    tilt = np.radians([theta(t) for t in ts])  # the tilt this ramp gives, integrated over the window
+    # (the ball is an Optional for the type checker: narrowed here)
     assert p.ball is not None
-    gravity = 9810 * np.sin(np.radians(3)) / (1 + p.ball.k) * 0.06  # mean tilt 3° over 60 ms
-    return abs(v - gravity)
+    gravity = 9810 / (1 + p.ball.k) * np.sum(np.sin(tilt)) * (ts[1] - ts[0])
+    return abs(p.ball_state()["vel"][0] - gravity)
 
 
 def test_turning_about_the_pivot_does_not_throw_the_ball():
-    # (1+k)·s̈ = (h + (1+k)·r)·θ̈ + …: about the pose origin (h = 43 mm) the ramp's
-    # start and stop kick the ball; about the pivot they cancel
+    # (1+k)·s̈ = (h + (1+k)·r)·θ̈ + …: about the pose origin (h = 43 mm) the plate's
+    # angular acceleration kicks the ball; about the pivot it does not
     p = Plant("golf")
     origin = _tilt_kick(np.zeros(3))
     about_pivot = _tilt_kick(pivot(p))
