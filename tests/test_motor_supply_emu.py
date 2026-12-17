@@ -355,7 +355,13 @@ def test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_p
         assert holds_within(lambda: not np.isfinite(s.machine.status().q).any(), 30)
         _switch_on(s)
         assert s.wait("off", 30), s.machine.status()
-        assert holds_within(lambda: bool(np.isfinite(s.machine.status().q).all()), 30) and sent == []
+        # the Enable is refused by the host's pose (powerview: pose_lost=host.lost, decided by the host's tick), not by the machine's
+        # reads alone: wait for both (#1302, job 26456 was refused at enable_at_rest with the machine's q already finite)
+        assert holds_within(lambda: s.host.lost is None and bool(np.isfinite(s.machine.status().q).all()), 30), (
+            s.host.lost,
+            s.machine.status(),
+        )
+        assert sent == []
         enable_at_rest(s)
         assert s.wait("on", 30), s.machine.status()
     finally:
