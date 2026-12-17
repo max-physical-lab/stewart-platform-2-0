@@ -134,20 +134,18 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12
 
 基準不隨 weld／proxy 的改動而變：`53c8ead` 與 `d1726a9` 的 mc_base 逐 trial 相同。穩態 rms 由水平誤差決定（與 level 的相關 0.96）：編碼器零點的誤差讓主機以為的姿態與實際差 ~1.8°，球心在板座標裡偏 ~2 mm，積分與 KF 偏差都看不到它（要有傾角計或放球在中心的標定）；這是設計下限。
 
-### 選用設定檔 `windy`（`--ctl windy`）：要風的餘裕才開
+### 已移除的設定檔 `windy`（舊律，僅作紀錄）：要風的餘裕才開
 
-`control/balancer.py` `PROFILES["windy"]` = `i_band` 40、`i_speed` 60、`i_dwell` 0.15（積分只在離目標 40 mm 內、球慢於 60 mm/s、且兩者成立滿 0.15 s 後累積）。預設 `i_band` 10、不閘速度。成對 1000 trial（`292a0bd5` 基準）：
+舊律 `control/balancer.py` 的 `PROFILES["windy"]`（隨 `6fc3af0b6` 移除）= `i_band` 40、`i_speed` 60、`i_dwell` 0.15（積分只在離目標 40 mm 內、球慢於 60 mm/s、且兩者成立滿 0.15 s 後累積）。舊預設 `i_band` 10、不閘速度。成對 1000 trial（`292a0bd5` 基準）：
 
 | 設定 | 風極限 m/s² | push 沉降中位（成對） | push p90 | 成功 | offset／flick／drop p90 |
 |---|---|---|---|---|---|
 | 預設（i_band 10） | 0.476 | 0 | 0 | 1000/1000 | 0 |
 | **`windy`（40／60／dwell 0.15）** | **1.04** | **+0.01 s** | **+0.58 s** | 1000/1000（`cf1beb72`；dwell 實驗的 `292a0bd5` 是 999） | +0.02／+0.01／+0.12 s |
 
-選用的理由：一個有穿堂風的房間（持續負載）值得換。預設不是它的理由：p90 的 +0.58 s 來自大 push（450–780 mm/s² 持續 0.4–0.5 s），沉降 0.6 → 1.4 s。dwell 實驗的 `292a0bd5` 有 1/1000 在時間內不收斂；`cf1beb72` 的自適應雜訊下 1000/1000。
+當時選用的理由：一個有穿堂風的房間（持續負載）值得換。預設不是它的理由：p90 的 +0.58 s 來自大 push（450–780 mm/s² 持續 0.4–0.5 s），沉降 0.6 → 1.4 s。dwell 實驗的 `292a0bd5` 有 1/1000 在時間內不收斂；`cf1beb72` 的自適應雜訊下 1000/1000。
 
-```bash
-sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --ctl windy
-```
+此指令已失效：`--ctl` 只接受 `k=v,…` 的 ControlSpec 覆寫（`control/balancer.py` 的 `overrides`），`windy` 不是 `k=v`，會以 `'windy': not k=v` 失敗。
 
 ### 延遲與雜訊（成對於 mc_base2；之前＝固定 `meas_mm` 的 `53c8ead8`）
 
