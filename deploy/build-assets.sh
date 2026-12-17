@@ -59,6 +59,11 @@ rm -rf "$dir"
 git -C "$repo" worktree prune
 mkdir -p "${dir%/*}" && git -C "$repo" worktree add -q --detach "$dir" "$sha" && cd "$dir" || { say "could not make the build worktree $dir"; exit 1; }
 environment
+# #1285: the daemon first, in this worktree, before any asset decision: a set that is fresh, repaired or rebuilt below reaches the same
+# ship, and a missing cargo fails here, not after the asset build. build-rtcore caches by key, so a repeat is only the copy to felix.
+if [ -n "$ship" ]; then
+  (cd "$dir" && sh deploy/build-rtcore.sh --ship) >&2 || { say "the rtcore daemon of $sha12 did not build or ship (the worktree stays at $dir)"; exit 1; }
+fi
 judge() {  # 0 fresh, 1 stale; a judge that gave no verdict ends the run: a crash is not a stale product (#827)
   said=$(uv run python -m source.assetsfresh 2>&1); rc=$?
   case $rc in 0 | 1) return "$rc" ;; esac
@@ -90,11 +95,6 @@ if ! judge; then
 fi
 kept=$(uv run python -m source.publish --require-set 2>&1 >/dev/null) || { echo "$kept" >&2; say "the set was not kept (the worktree stays at $dir)"; exit 1; }
 echo "$kept" >&2
-# #1285: a deploy's build also builds the commit's rtcore daemon (keyed by its rtcore tree, built in this worktree) and ships it to felix's cache,
-# so the deploy's check finds it; without it the service would run the frozen Python runner. cargo is this Mac's (oscar); a missing one fails here.
-if [ -n "$ship" ]; then
-  (cd "$dir" && sh deploy/build-rtcore.sh --ship) >&2 || { say "the rtcore daemon of $sha12 did not build or ship (the worktree stays at $dir)"; exit 1; }
-fi
 cd "$repo" && git worktree remove --force "$dir"
 say "the set of $sha12 is in the product cache"
 [ -z "$ship" ] && exit 0

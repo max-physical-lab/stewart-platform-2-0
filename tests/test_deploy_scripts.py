@@ -359,3 +359,18 @@ def test_camd_command_logs_the_real_exit_status_and_keeps_stderr_for_the_crash_r
         and "camd exited 2; again in 5 s" in (logs / "camd.out.log").read_text()
     )
     assert (logs / "camd.err.log").read_text() == "boom: usage\n"
+
+
+def test_the_rtcore_daemon_ships_before_any_asset_decision():
+    """#1285 (Boss 12-17): a deploy-build builds and ships the commit's daemon before it judges, repairs, builds or keeps the asset set,
+    so the fresh, repaired and rebuilt paths all reach the ship and no early exit skips it. One ship call, in the sha's worktree, before
+    the first asset step, with no exit 0 between the worktree and the ship."""
+    text = (DEPLOY / "build-assets.sh").read_text()
+    ship = "build-rtcore.sh --ship"
+    assert text.count(ship) == 1, "one ship call: a second copy is a second place to skip it"
+    worktree = text.index('worktree add -q --detach "$dir" "$sha"')
+    at = text.index(ship)
+    assert worktree < at < text.index("assets-pull.sh local"), (
+        "the daemon is built in the sha's worktree, before any asset decision"
+    )
+    assert "exit 0" not in text[worktree:at], "no exit 0 between the worktree and the daemon"
