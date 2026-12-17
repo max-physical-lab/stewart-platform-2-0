@@ -144,6 +144,15 @@ def test_every_route_is_listed():
         )  # ("": the web/ catch-all)
 
 
+def test_every_camd_post_route_is_a_verb_row():
+    """camd's POST routes (camd_http.POST_PATHS) and the camd rows of the verb table name the same actions."""
+    from vision import camd_http
+
+    rows = {v.action for v in verbs.rows() if v.type == "camd"}
+    routes = {p.removeprefix("/") for p in camd_http.POST_PATHS}
+    assert rows == routes, rows ^ routes
+
+
 FIXTURE = "tests/fixtures/verbs.json"  # the table, for tests/control_verbs.test.mjs (node reads no Python)
 
 
