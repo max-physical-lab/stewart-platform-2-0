@@ -120,7 +120,7 @@ def _compiled(v: dict, listed: bool) -> dict:
 
 def _prediction(p: dict) -> dict:
     advice = () if "holds" not in p or p["holds"] is True else ("note",)
-    out = {k: x for k, x in p.items() if k not in ("k", "duration_s", "note") or k in advice}
+    out = {k: x for k, x in p.items() if k not in ("k", "duration_s", "note", "track_deg") or k in advice}
     out["segments"] = [{k: x for k, x in s.items() if k != "track_deg_max"} for s in p["segments"]]
     return out
 

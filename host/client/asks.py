@@ -153,7 +153,7 @@ def _listed(label: str, got: dict) -> dict:
     return got
 
 
-COMPILED_NOTE = "`routines compile ... --save NAME` keeps it in one command, or `routines save NAME --compiled <id>` (check.bad null: it may run); `peak` is the farthest each axis gets from home (x y z mm, roll pitch yaw deg), without sign"
+COMPILED_NOTE = "`--save NAME` (or `routines save NAME --compiled ID`) keeps it; check.bad null: it may run; `peak`: farthest from home per axis, without sign"
 
 
 def runs_picked(got: dict, name: str | None = None, last: float | None = None) -> dict:
