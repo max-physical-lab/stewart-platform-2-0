@@ -93,3 +93,15 @@ def test_a_frame_the_host_cannot_read_is_logged_not_dropped():
     m.handle_event(_frame(1, surprise=5))
     assert [e["kind"] for e in log.events("linkwatch_error")] == ["linkwatch_error"]
     assert log.events("health") == []
+
+
+def test_a_daemon_thread_stall_is_logged_as_the_link_reader_silence_linkstall_counts():
+    """sp2-daemon's `thread_stall` (the link reader's pass began late, serial_io LINK_STALL_S) is the `thread_stall` line the host's link
+    silences are counted from (host/analysis/linkstall.py: ≥250 ms, closed). #1272."""
+    clk, log, m = _machine()
+    clk.t = 2.0
+    m.handle_event({"event": "thread_stall", "thread": "real-link", "ms": 301.5})
+    (stall,) = log.events("thread_stall")
+    assert stall["thread"] == "real-link"
+    assert stall["ms"] == 301.5
+    assert "thermal" in stall  # None off macOS; the level as it arrived otherwise

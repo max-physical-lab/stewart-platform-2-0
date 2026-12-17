@@ -278,7 +278,18 @@ fn pump_connected(
     };
     sample_status_clock(status_clock, st.last_rx, first_stamp);
 
+    // Measured before this pass drains the port: the drain stamps `last_rx`
+    // with the time it runs, so a pause measured after it reads as no silence.
+    let mut prev_pass = elapsed_s(origin);
     while !shutdown.load(Ordering::Relaxed) {
+        let pass = elapsed_s(origin);
+        if let Some(ms) = link_stall_ms(prev_pass, pass) {
+            let _ = ch.event_tx.push(IpcEvent::ThreadStall {
+                thread: LINK_THREAD.to_string(),
+                ms,
+            });
+        }
+        prev_pass = pass;
         if let Err(why) = flush_outbound(
             port,
             cfg,
@@ -355,6 +366,20 @@ fn pump_connected(
         }
     }
     "shutdown".to_string()
+}
+
+/// The name the link reader's stalls carry; the host counts them as `real-link`.
+const LINK_THREAD: &str = "real-link";
+/// A pass later than this after the previous one is a stall worth reporting:
+/// the host's count of link silences starts at 250 ms, so 40 ms keeps one
+/// source for both cuts (the Python-era `STALL_S`).
+pub(crate) const LINK_STALL_S: f64 = 0.040;
+
+/// Milliseconds the link reader stalled between two passes, or None within
+/// [`LINK_STALL_S`].
+pub(crate) fn link_stall_ms(prev_pass: f64, pass: f64) -> Option<f64> {
+    let gap = pass - prev_pass;
+    (gap >= LINK_STALL_S).then_some(gap * 1e3)
 }
 
 fn sample_status_clock(clock: &mut ClockModel, received: f64, stamp: f64) {
@@ -516,6 +541,17 @@ fn flush_outbound(
 #[cfg(test)]
 mod freshness_tests {
     use super::*;
+
+    #[test]
+    fn link_stall_is_reported_only_past_the_threshold() {
+        assert_eq!(link_stall_ms(1.0, 1.001), None);
+        assert_eq!(link_stall_ms(1.0, 1.039), None);
+        assert!(
+            matches!(link_stall_ms(1.0, 1.3), Some(ms) if (ms - 300.0).abs() < 1e-9),
+            "a 300 ms pause must read as 300 ms"
+        );
+        assert!(link_stall_ms(1.0, 1.05).is_some());
+    }
 
     #[test]
     fn motion_budget_matches_firmware() {

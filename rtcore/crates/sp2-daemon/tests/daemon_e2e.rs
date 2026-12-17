@@ -7,6 +7,7 @@ use std::ffi::CStr;
 use std::fs;
 use std::os::fd::RawFd;
 use std::os::unix::net::UnixStream;
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
@@ -21,6 +22,13 @@ use sp2_daemon::serial_io::SerialConfig;
 use sp2_daemon::{DaemonOptions, run_daemon};
 
 fn symmetric_ik() -> CrankIK {
+    let (center, legs) = symmetric_legs();
+    CrankIK::new(center, legs)
+}
+
+/// The rig's platform centre and leg geometry, shared by the in-process
+/// harness and the rig file the binary reads.
+fn symmetric_legs() -> ([f64; 3], [LegGeom; LEGS]) {
     let center = [0.0, 0.0, 180.0];
     let r_base = 135.0;
     let r_plate = 110.0;
@@ -63,7 +71,213 @@ fn symmetric_ik() -> CrankIK {
             rod,
         };
     }
-    CrankIK::new(center, legs)
+    (center, legs)
+}
+
+/// `rig.json` for the binary: each leg's joint axis, crank and upper point, in
+/// the schema `rig.rs` reads (identity mount, so the points are base-frame).
+fn symmetric_rig_json() -> String {
+    let (center, legs) = symmetric_legs();
+    let legs: Vec<serde_json::Value> = legs
+        .iter()
+        .map(|g| {
+            let lower = [
+                g.pivot[0] + g.c * g.e1[0],
+                g.pivot[1] + g.c * g.e1[1],
+                g.pivot[2] + g.c * g.e1[2],
+            ];
+            serde_json::json!({
+                "joints": [{ "point": g.pivot, "dir": g.w }],
+                "lower": lower,
+                "upper": g.upper,
+                "mount": { "R": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], "t": [0.0, 0.0, 0.0] },
+            })
+        })
+        .collect();
+    serde_json::json!({ "platform": { "center": center }, "legs": legs }).to_string()
+}
+
+/// A G474 stand-in for the binary's pty: answers POWER and streams STATUS.
+fn spawn_status_board(
+    master_fd: RawFd,
+    q: [f64; LEGS],
+    want_crc: u32,
+    stop: Arc<AtomicBool>,
+) -> thread::JoinHandle<()> {
+    thread::spawn(move || {
+        let origin = Instant::now();
+        let mut dec = Decoder::new();
+        let mut seq: u16 = 0;
+        let mut ack: u16 = 0;
+        let mut buf = [0u8; 2048];
+        while !stop.load(Ordering::Relaxed) {
+            let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
+            if n > 0 {
+                for msg in dec.feed(&buf[..n as usize]) {
+                    if let WireMsg::Power(p) = msg {
+                        ack = p.seq;
+                        let rep = encode(&WireMsg::Reply(Reply {
+                            seq: p.seq,
+                            ok: true,
+                            text: String::new(),
+                        }))
+                        .unwrap();
+                        unsafe {
+                            libc::write(master_fd, rep.as_ptr().cast(), rep.len());
+                        }
+                    }
+                }
+            }
+            seq = seq.wrapping_add(1);
+            let stamp = origin.elapsed().as_secs_f64();
+            let st = encode(&WireMsg::Status(StatusMsg {
+                seq,
+                status: Status {
+                    t: [stamp; LEGS],
+                    q,
+                    state: BoardState::Off,
+                    drives: [DriveState::Off; LEGS],
+                    fault: None,
+                    clearable: false,
+                    now: stamp,
+                    off: 0.0,
+                    back_mask: None,
+                },
+                fw: 0xDEAD_BEEF,
+                cfg: want_crc,
+                tgt: 0,
+                ack,
+                qok: QOK_ALL,
+            }))
+            .unwrap();
+            unsafe {
+                libc::write(master_fd, st.as_ptr().cast(), st.len());
+            }
+            thread::sleep(Duration::from_millis(2));
+        }
+        unsafe {
+            libc::close(master_fd);
+        }
+    })
+}
+
+/// Reads IPC events until one matches or `within` passes.
+fn await_event(
+    stream: &mut UnixStream,
+    want: impl Fn(&IpcEvent) -> bool,
+    within: Duration,
+) -> Option<IpcEvent> {
+    let deadline = Instant::now() + within;
+    while Instant::now() < deadline {
+        if let Ok((kind, payload)) = read_ipc_frame(stream)
+            && kind == KIND_JSON_EVENT
+        {
+            let ev: IpcEvent = serde_json::from_slice(&payload).unwrap();
+            if want(&ev) {
+                return Some(ev);
+            }
+        }
+    }
+    None
+}
+
+/// Reads telemetry until the link is up (flags bit0), or `within` passes.
+fn await_link_up(stream: &mut UnixStream, within: Duration) -> bool {
+    let deadline = Instant::now() + within;
+    while Instant::now() < deadline {
+        if let Ok((kind, payload)) = read_ipc_frame(stream)
+            && kind == KIND_BIN_TELEMETRY
+        {
+            let snap = TelemetrySnapshot::from_bytes(&payload).unwrap();
+            if snap.flags & 1 != 0 {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// The daemon's link reader is paused as a whole process (SIGSTOP for 300 ms).
+/// The pause must reach the host as one `thread_stall` of the real link, not
+/// vanish because the next drain stamps the port as fresh (#1272).
+#[test]
+fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
+    let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
+    let want_crc = SerialConfig {
+        device: String::new(),
+        expected_fw: None,
+        addr: [1, 2, 3, 4, 5, 6],
+        sign: [1; LEGS],
+        turns: [0; LEGS],
+        current: [CURRENT_DEFAULT; LEGS],
+        q_ref: None,
+        adoptable: Vec::new(),
+        link_timeout_s: 1.0,
+    }
+    .expected_crc();
+    let (master_fd, slave_path) = open_pty();
+    let dir = std::env::temp_dir().join(format!("sp2-pause-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let rig = dir.join("rig.json");
+    fs::write(&rig, symmetric_rig_json()).unwrap();
+    let sock_path = dir.join("sock");
+    let _ = fs::remove_file(&sock_path);
+
+    let board_stop = Arc::new(AtomicBool::new(false));
+    let board = spawn_status_board(master_fd, q0, want_crc, Arc::clone(&board_stop));
+    let mut child = Command::new(env!("CARGO_BIN_EXE_sp2-daemon"))
+        .args([
+            "--sock",
+            sock_path.to_str().unwrap(),
+            "--serial",
+            &slave_path,
+            "--rig",
+            rig.to_str().unwrap(),
+            "--link-timeout",
+            "1",
+        ])
+        .spawn()
+        .expect("spawn sp2-daemon");
+
+    let mut stream = None;
+    for _ in 0..100 {
+        if let Ok(s) = UnixStream::connect(&sock_path) {
+            stream = Some(s);
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    let mut stream = stream.expect("connect to sp2-daemon unix socket");
+    stream
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    // LinkState up is a one-shot event that can precede this client's connect;
+    // the telemetry flag (bit0: link_up) is streamed, so it is race-free.
+    assert!(
+        await_link_up(&mut stream, Duration::from_secs(5)),
+        "the link never came up"
+    );
+
+    let pid = libc::pid_t::try_from(child.id()).unwrap();
+    // SAFETY: the pid is our own child, stopped and continued in turn.
+    unsafe { libc::kill(pid, libc::SIGSTOP) };
+    thread::sleep(Duration::from_millis(300));
+    unsafe { libc::kill(pid, libc::SIGCONT) };
+
+    let stall = await_event(
+        &mut stream,
+        |ev| matches!(ev, IpcEvent::ThreadStall { ms, .. } if *ms >= 250.0),
+        Duration::from_secs(5),
+    );
+    child.kill().unwrap();
+    child.wait().unwrap();
+    board_stop.store(true, Ordering::Release);
+    board.join().unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    assert!(
+        matches!(&stall, Some(IpcEvent::ThreadStall { thread, ms }) if thread == "real-link" && *ms >= 250.0),
+        "no real-link thread_stall of 250 ms or more for the pause: {stall:?}"
+    );
 }
 
 fn open_pty() -> (RawFd, String) {

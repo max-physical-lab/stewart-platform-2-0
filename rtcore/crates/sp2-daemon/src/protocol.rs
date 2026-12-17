@@ -317,13 +317,38 @@ pub enum IpcCommand {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum IpcEvent {
-    Reply { id: u64, ok: bool, text: String },
-    AuxLine { seq: u16, text: String },
-    LinkState { up: bool, reason: String },
-    MotorSupply { on: bool },
-    BoardFault { fault: Option<String> },
-    Trip { reason: String },
-    Fatal { reason: String },
+    Reply {
+        id: u64,
+        ok: bool,
+        text: String,
+    },
+    AuxLine {
+        seq: u16,
+        text: String,
+    },
+    LinkState {
+        up: bool,
+        reason: String,
+    },
+    MotorSupply {
+        on: bool,
+    },
+    BoardFault {
+        fault: Option<String>,
+    },
+    Trip {
+        reason: String,
+    },
+    /// A pass of a daemon thread's loop began `ms` after the previous pass
+    /// ended late: the thread (or the whole daemon) did not run (#1272). Sent
+    /// once the thread runs again, so a paused process reports the whole gap.
+    ThreadStall {
+        thread: String,
+        ms: f64,
+    },
+    Fatal {
+        reason: String,
+    },
 }
 
 pub fn pack_drives(drives: [DriveState; LEGS]) -> u16 {

@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 
 from core import paths
+from host.base import stallctx
 from host.base.rate import HOST_HZ
 from host.link import stopnote, wire
 from host.link.calmodel import Calib
@@ -154,6 +155,7 @@ class RtMachine:
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH counters, decoded by sp2-daemon ("health" events): the same log lines and cadence as the Python link (host/link/linkwatch.py)
         self._health = LinkWatch(self.log, lambda: [], {})
+        self._thermal = stallctx.thermal()  # read as each daemon stall arrives: the level then, as the Python watch logged it
 
     def open(self) -> RtMachine:
         if self._client is not None:
@@ -413,6 +415,9 @@ class RtMachine:
             self.log.add("rt_link_state", up=up, reason=reason)
         elif kind == "health":
             self._on_health(ev)
+        elif kind == "thread_stall":
+            # The daemon's link reader did not run for `ms` (serial_io LINK_STALL_S): one source for linkstall's 250 ms cut.
+            self.log.add("thread_stall", thread=str(ev.get("thread", "")), ms=float(ev.get("ms", 0.0)), thermal=self._thermal())
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
         elif kind == "board_fault":
