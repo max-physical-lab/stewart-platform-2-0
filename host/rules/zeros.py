@@ -37,6 +37,25 @@ REMEDIES: dict[str, tuple[str, str]] = {
 # The text Enable and status show for a doubted zero (the agentbench grader imports it): {reason} is the doubt's reason, {remedy} its kind's remedy.
 REFUSAL = "enable refused: zeros doubted ({reason}): {remedy}"
 
+# Turns proven (phase 2, #1030, #1191): a camera still at rest saw every leg less than a half turn off, so no whole turn is in doubt; the encoder's
+# fraction is not proven. While that holds the zeros stay doubted, and only these two actions pass: Enable, and a slow `move home` (its speed cap is
+# host/cal/zerogate.py). Every other action is refused, and the refusal names this state and the one step that ends it.
+PROVEN_ACTIONS = ("enable", "move_home")
+
+
+def proven_permits(action: str) -> bool:
+    """Whether the turns-proven state lets `action` through (the allow-list: nothing else passes)."""
+    return action in PROVEN_ACTIONS
+
+
+def proven_refusal(action: str) -> str:
+    """What an action the turns-proven state refuses says: the state, the allowed actions, and the step that ends it (an agent can act on it)."""
+    allowed = " and ".join(PROVEN_ACTIONS)
+    return (
+        f"{action} refused: the whole turns are proven at rest but the zeros are still doubted (the fraction is unproven); "
+        f"the only actions allowed are {allowed} (move home at most at the speed cap); a camera still near home then verifies the zeros"
+    )
+
 
 @dataclass(frozen=True)
 class Zeros:
