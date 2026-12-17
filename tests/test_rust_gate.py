@@ -3,6 +3,7 @@ never skips (#1283), and runs the same three cargo commands in order. The cargo 
 
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -96,3 +97,9 @@ def test_lint_runs_the_gate_script_for_its_rust_stage_and_carries_no_copy_of_its
     text = (ROOT / "tools" / "lint.sh").read_text(encoding="utf-8")
     assert "step rust sh tools/rust_gate.sh" in text
     assert "cargo fmt" not in text and "cargo clippy" not in text
+
+
+def test_the_rust_lint_task_is_the_gate_script():
+    """#1315: the jobdesk task rust-lint runs the one gate script, not its own copy of the cargo commands."""
+    task = tomllib.loads((ROOT / ".jobdesk.toml").read_text(encoding="utf-8"))["task"]["rust-lint"]
+    assert task["cmd"] == "sh tools/rust_gate.sh"
