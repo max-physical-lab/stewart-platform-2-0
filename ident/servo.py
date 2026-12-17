@@ -188,14 +188,15 @@ def params(f: Fit, rig: dict, run) -> np.ndarray:
 
 
 def indirect(
-    run, ratio: float, rig: dict, plant, sims: int = 6, tol: float = 1e-3, cap: float = 0.1
+    run, ratio: float, rig: dict, plant, sims: int = 6, tol: float = 1e-3, cap: float = 0.6
 ) -> tuple[np.ndarray, Fit, list]:
     """Indirect inference (Gouriéroux, Monfort & Renault 1993): the decoupled fit `fit` (the auxiliary estimator) is biased on the
     simulated machine by a smooth map f, and f(θ_true) = θ̂ exactly when the simulator reproduces the measured run's process. So θ*
     solves g(θ) = f(θ) − θ̂ = 0, θ = (kp, kv, td) at the fixed J0, found by Broyden's good method in scaled coordinates
     u = (log kp, log kv, td / θ̂.td). f ≈ θ + bias, so ∂g/∂u ≈ I: B_0 = I, one simulation per evaluation (`plant(kp, kv, td) -> stream
-    Run`, the candidate world), each step clipped to `cap` per component and halved while ‖g‖ grows. Stops when every component of g
-    is below `tol`, or after `sims` simulations (the first at θ̂).
+    Run`, the candidate world). Each step is clipped to `cap` per component and halved while ‖g‖ grows. The cap is 0.6 because
+    the first step, −g₀ ≈ 0.35 at the nominal (td 0.33 of it), must stay unclipped: at 0.1 the nominal stalls short of θ (#1293).
+    Stops when every component of g is below `tol`, or after `sims` simulations (the first at θ̂).
     -> (θ of the smallest ‖g‖ seen, the measured run's fit, the history of (θ, f(θ), ‖g‖) per simulation)."""
     f_hat = fit(run, ratio)
     th_hat = params(f_hat, rig, run)
