@@ -1,5 +1,6 @@
-"""deploy/nightly.sh (#736): `jobdesk test` over batches of test files (default and slow tiers), then `jobdesk submit --alone` per
-timing-marked file in batches, each batch waited for. A throwaway repo and a jobdesk shim stand in for the real ones."""
+"""deploy/nightly.sh (#736): `jobdesk test --no-wait` over groups of test files (default and slow tiers), keeping at most
+SP2_NIGHTLY_WINDOW of this run's jobs queued or running; then `jobdesk timing --no-wait` for each timing-marked file once the default
+lane has drained. Each lane is waited for. A throwaway repo and a jobdesk shim stand in for the real ones."""
 
 import os
 import subprocess
@@ -15,19 +16,20 @@ each = true
 [task.timing]
 cmd = "sh tools/rtf.sh uv run pytest -q -p no:cacheprovider -m timing"
 each = true
+needs = ["darwin"]
 """
-TIMING = "sh tools/rtf.sh uv run pytest -q -p no:cacheprovider -m timing"
 DEFAULT_WHY = "nightly full run, default and slow tiers (#736)"
-FILES = ["tests/test_a.py", "tests/test_b.py", "tests/test_c.py"]
+TIMING_WHY = "nightly timing tier (#736)"
+FILES = ["tests/test_a.py", "tests/test_b.py", "tests/test_c.py", "tests/test_d.py"]
 TIMING_FILES = ["tests/test_a.py", "tests/test_c.py"]
 
 
-def dry_submit(f: str) -> str:
-    return f'jobdesk submit --alone --why "nightly timing lane, alone (#736): {f}" -- {TIMING} {f}'
+def dry_test(*files: str) -> str:
+    return 'jobdesk test --no-wait --why "{}" {}'.format(DEFAULT_WHY, " ".join(files))
 
 
-def logged_submit(f: str) -> str:
-    return f"submit --alone --why nightly timing lane, alone (#736): {f} -- {TIMING} {f}"
+def dry_timing(f: str) -> str:
+    return 'jobdesk timing --no-wait --why "{}" {}'.format(TIMING_WHY, f)
 
 
 def git(cwd: Path, *args: str) -> None:
@@ -35,16 +37,17 @@ def git(cwd: Path, *args: str) -> None:
 
 
 def checkout_with_tests(tmp: Path) -> Path:
-    """A clone (stands for the shared checkout) of an origin whose tests/ has two timing files and one ordinary one."""
+    """A clone (stands for the shared checkout) of an origin whose tests/ holds two timing files (module-marked and
+    decorator-marked), a plain one, and one that names the marker in a docstring only."""
     origin, seed, repo = tmp / "origin.git", tmp / "seed", tmp / "repo"
     git(tmp, "init", "-q", "--bare", "-b", "main", str(origin))
     git(tmp, "init", "-q", "-b", "main", str(seed))
     (seed / "tests").mkdir()
     (seed / ".jobdesk.toml").write_text(TOML)
-    # module-level: every test is timing
     (seed / "tests/test_a.py").write_text("import pytest\npytestmark = pytest.mark.timing\n")
     (seed / "tests/test_b.py").write_text("def test_plain():\n    pass\n")
     (seed / "tests/test_c.py").write_text("import pytest\n\n@pytest.mark.timing\ndef test_c():\n    pass\n")
+    (seed / "tests/test_d.py").write_text('"""Names pytest.mark.timing in a docstring only."""\n\n\ndef test_d():\n    pass\n')
     git(seed, "add", "-A")
     git(seed, "commit", "-q", "-m", "seed")
     git(seed, "remote", "add", "origin", str(origin))
@@ -53,7 +56,7 @@ def checkout_with_tests(tmp: Path) -> Path:
     return repo
 
 
-def run_nightly(tmp: Path, repo: Path, *args: str, path: str | None = None, chunk: str | None = None):
+def run_nightly(tmp: Path, repo: Path, *args: str, path: str | None = None, window: str | None = None):
     env = {
         **os.environ,
         "HOME": str(tmp / "home"),
@@ -61,56 +64,70 @@ def run_nightly(tmp: Path, repo: Path, *args: str, path: str | None = None, chun
         "SP2_NIGHTLY_WORK": str(tmp / "work"),
         "PATH": path or os.environ["PATH"],
     }
-    env.pop("SP2_NIGHTLY_CHUNK", None)
-    if chunk is not None:
-        env["SP2_NIGHTLY_CHUNK"] = chunk
+    env.pop("SP2_NIGHTLY_WINDOW", None)
+    if window is not None:
+        env["SP2_NIGHTLY_WINDOW"] = window
     return subprocess.run(
         ["sh", str(ROOT / "deploy/nightly.sh"), *args], env=env, capture_output=True, text=True, timeout=120
     )
 
 
-def test_dry_run_sends_at_most_chunk_files_per_batch_then_times_each_timing_file_alone(tmp_path):
-    repo = checkout_with_tests(tmp_path)
-    done = run_nightly(tmp_path, repo, "--dry-run", chunk="2")
-    assert done.returncode == 0, done.stderr
-    assert done.stdout.splitlines() == [
-        f'jobdesk test --why "{DEFAULT_WHY}" tests/test_a.py tests/test_b.py',
-        f'jobdesk test --why "{DEFAULT_WHY}" tests/test_c.py',
-        *[dry_submit(f) for f in TIMING_FILES],
-    ]
+def jobs_lines(stdout: str) -> list[str]:
+    return [line for line in stdout.splitlines() if line.startswith("jobdesk ")]
 
 
-def test_dry_run_with_the_default_chunk_sends_every_file_in_one_batch(tmp_path):
+def test_dry_run_with_the_default_window_sends_one_group_then_each_timing_file(tmp_path):
     repo = checkout_with_tests(tmp_path)
     done = run_nightly(tmp_path, repo, "--dry-run")
     assert done.returncode == 0, done.stderr
-    assert done.stdout.splitlines() == [
-        f'jobdesk test --why "{DEFAULT_WHY}" {" ".join(FILES)}',
-        *[dry_submit(f) for f in TIMING_FILES],
-    ]
+    assert jobs_lines(done.stdout) == [dry_test(*FILES), *[dry_timing(f) for f in TIMING_FILES]]
 
 
-def test_submit_runs_each_batch_from_the_tree_at_origin_main_and_waits_for_each_timing_batch(tmp_path):
+def test_dry_run_with_a_window_of_three_sends_one_file_per_test_call(tmp_path):
+    repo = checkout_with_tests(tmp_path)
+    done = run_nightly(tmp_path, repo, "--dry-run", window="3")
+    assert done.returncode == 0, done.stderr
+    assert jobs_lines(done.stdout) == [*[dry_test(f) for f in FILES], *[dry_timing(f) for f in TIMING_FILES]]
+
+
+def test_submit_keeps_at_most_the_window_outstanding_and_reports_a_failed_job(tmp_path):
     repo = checkout_with_tests(tmp_path)
     shim = tmp_path / "bin"
     shim.mkdir()
-    log = tmp_path / "calls"
-    # the shim logs each call made from the tree; `submit` answers with a task id, as jobdesk prints it last
-    (shim / "jobdesk").write_text(f'#!/bin/sh\necho "$PWD :: $*" >> "{log}"\ncase "$1" in submit) echo 7 ;; esac\n')
+    log, count = tmp_path / "calls", tmp_path / "count"
+    # the shim logs each call made from the tree; test and timing print a job id (the count), wait 2 fails
+    (shim / "jobdesk").write_text(
+        "#!/bin/sh\n"
+        f'echo "$PWD :: $*" >> "{log}"\n'
+        'case "$1" in\n'
+        f'test | timing) n=$(cat "{count}" 2>/dev/null || echo 0); echo $((n + 1)) > "{count}"; echo $((n + 1)) ;;\n'
+        '  wait) if [ "$2" = 2 ]; then echo "fake: job 2 failed" >&2; exit 1; fi ;;\n'
+        "esac\n"
+    )
     (shim / "jobdesk").chmod(0o755)
-    done = run_nightly(tmp_path, repo, "--submit", path=f"{shim}{os.pathsep}{os.environ['PATH']}", chunk="2")
+    done = run_nightly(tmp_path, repo, "--submit", path=f"{shim}{os.pathsep}{os.environ['PATH']}", window="2")
     assert done.returncode == 0, done.stderr
+    assert "nightly: job 2 finished with failures" in done.stderr
     tree = tmp_path / "work" / "tree"
+    # window 2, one file per call: before the third send the oldest job (1) is waited for; each lane ends by waiting for all of its jobs
     assert log.read_text().splitlines() == [
-        f"{tree} :: test --why {DEFAULT_WHY} tests/test_a.py tests/test_b.py",
-        f"{tree} :: test --why {DEFAULT_WHY} tests/test_c.py",
-        *[f"{tree} :: {logged_submit(f)}" for f in TIMING_FILES],
-        f"{tree} :: wait 7 7",
+        f"{tree} :: test --no-wait --why {DEFAULT_WHY} tests/test_a.py",
+        f"{tree} :: test --no-wait --why {DEFAULT_WHY} tests/test_b.py",
+        f"{tree} :: wait 1",
+        f"{tree} :: test --no-wait --why {DEFAULT_WHY} tests/test_c.py",
+        f"{tree} :: wait 2",
+        f"{tree} :: test --no-wait --why {DEFAULT_WHY} tests/test_d.py",
+        f"{tree} :: wait 3",
+        f"{tree} :: wait 4",
+        f"{tree} :: timing --no-wait --why {TIMING_WHY} tests/test_a.py",
+        f"{tree} :: timing --no-wait --why {TIMING_WHY} tests/test_c.py",
+        f"{tree} :: wait 5",
+        f"{tree} :: wait 6",
     ]
 
 
-def test_a_chunk_that_is_not_a_positive_integer_is_refused(tmp_path):
+def test_a_window_that_is_not_a_positive_integer_is_refused(tmp_path):
     repo = checkout_with_tests(tmp_path)
-    done = run_nightly(tmp_path, repo, "--dry-run", chunk="0")
+    done = run_nightly(tmp_path, repo, "--dry-run", window="0")
     assert done.returncode == 64
-    assert "SP2_NIGHTLY_CHUNK" in done.stderr
+    assert "SP2_NIGHTLY_WINDOW" in done.stderr

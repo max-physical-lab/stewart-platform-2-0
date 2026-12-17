@@ -1,5 +1,5 @@
 """tools/test-one.sh: a file whose tests are all slow is run when it is asked for by name, not reported red for selecting nothing; a file
-whose tests are all timing exits 5 without running them (the nightly runs them alone, #736); only a file with no test in any tier is 5."""
+whose tests are all timing exits 5 without running them (the nightly runs them as its timing tier, #736); only a file with no test in any tier is 5."""
 
 import os
 import subprocess

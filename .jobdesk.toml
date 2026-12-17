@@ -6,9 +6,10 @@
 cmd = "sh tools/test-one.sh"    # .py: pytest; tests/*.mjs: tools/node-test.sh
 each = true
 
-[task.timing]           # the timing tests of one file, judged by tools/rtf.sh (#507, #736); the nightly (deploy/nightly.sh) submits each file with --alone on oscar
+[task.timing]           # the timing tests of one file, judged by tools/rtf.sh (#507, #736); the nightly (deploy/nightly.sh) sends each file after the default tier
 cmd = "sh tools/rtf.sh uv run pytest -q -p no:cacheprovider -m timing"
 each = true
+needs = ["darwin"]      # timing is measured on a Mac, never a rented Linux node (tools/lane-pin.sh); not alone: rtf.sh waits for a quiet machine and records the load
 
 [task.ci-mac]  # nightly Mac-only tests, with the JUnit report in the caller's checkout
 cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py"

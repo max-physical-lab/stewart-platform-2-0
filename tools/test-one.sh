@@ -17,7 +17,7 @@ case $file in
     uv run pytest -q -p no:cacheprovider -m 'slow and not timing' "$file" "$@"
     rc=$?
     # 5 again: the file holds timing tests only, or none. Its timing tests are not run here: a verdict from a shared machine is not an
-    # --alone run (#507). The nightly runs them alone on oscar ([task.timing] in .jobdesk.toml, #736); a file with no test in any tier stays 5
+    # --alone run (#507). The nightly runs them through [task.timing] in .jobdesk.toml, on a Mac (#736); a file with no test in any tier stays 5
     [ $rc = 5 ] && echo "test-one: $file has no default or slow test: its timing tests run in the nightly timing lane (#736)" >&2
     exit $rc ;;
 esac

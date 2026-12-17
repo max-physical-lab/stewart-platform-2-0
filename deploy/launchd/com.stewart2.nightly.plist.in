@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- The nightly full run on oscar (deploy/nightly.sh; `sh deploy/nightly.sh --install` copies the script to @WORK@, renders @HOME@ and @WORK@,
-     loads this). launchd only submits: every test file to jobdesk's default and slow tiers, then each timing-marked file alone.
+     loads this). launchd only submits and waits: every test file through jobdesk's default and slow tiers, then each timing-marked file through jobdesk's timing tier (a Mac, not alone).
      Runs at 03:00 local every day; launchd runs a missed run when the Mac wakes. -->
 <plist version="1.0">
 <dict>
