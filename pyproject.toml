@@ -103,6 +103,7 @@ reportUnnecessaryTypeIgnoreComment = "error"
 # passes strict must be listed. It only grows; a module is listed once basedpyright strict reports 0 diagnostics for it.
 strict = [
     "bench/__init__.py",
+    "conftest.py",
     "bench/card/__init__.py",
     "bench/card/axes.py",
     "bench/card/plan.py",

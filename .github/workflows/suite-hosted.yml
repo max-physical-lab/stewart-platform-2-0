@@ -33,6 +33,10 @@ on:
         default: false
         type: boolean
 
+env:
+  # The queue gate (conftest.py, #1275): a GitHub runner is not a jobdesk task, so its pytest runs say so here and the log says why.
+  SP2_NO_JOBDESK: "ci: GitHub Actions ${{ github.workflow }} run ${{ github.run_id }}"
+
 permissions:
   contents: read
 

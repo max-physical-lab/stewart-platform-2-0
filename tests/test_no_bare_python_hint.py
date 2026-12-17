@@ -2,6 +2,7 @@
 interpreter (#813: slipwatch's REMEASURE). argparse's `prog=` names the module in its usage line and is not a command to copy."""
 
 import ast
+import json
 import re
 from pathlib import Path
 
@@ -49,3 +50,35 @@ def test_the_guard_sees_the_one_it_was_written_for():
     assert BARE.search("python -m host.analysis.imurec level NAME") and not BARE.search(
         "uv run python -m host.analysis.imurec level NAME"
     )
+
+
+# The same rule for what runs, not what is printed (#1274): shell scripts, the git hooks and package.json scripts. A comment line is not run.
+SCRIPT_BARE = re.compile(r"(?<!uv run )(?<![\w./$-])python3? (?=-|[\w./$\"-]+\.py)")
+
+
+def _script_commands() -> list[tuple[str, int, str]]:
+    """(file, line, text) of every command in a shell script, git hook or package.json script."""
+    out: list[tuple[str, int, str]] = []
+    for path in sorted([*ROOT.glob("tools/*.sh"), *ROOT.glob("deploy/*.sh"), *ROOT.glob("tools/hooks/*")]):
+        for i, text in enumerate(path.read_text().splitlines(), 1):
+            if text.lstrip() and not text.lstrip().startswith("#"):
+                out.append((str(path.relative_to(ROOT)), i, text))
+    scripts = json.loads((ROOT / "package.json").read_text()).get("scripts", {})
+    out.extend(("package.json", 0, f"{name}: {cmd}") for name, cmd in scripts.items())
+    return out
+
+
+def _bare_run(text: str) -> bool:
+    """A bare interpreter in the command, not one that `uv run` (with its own flags) starts."""
+    return any("uv run" not in text[: m.start()] for m in SCRIPT_BARE.finditer(text))
+
+
+def test_no_script_runs_a_bare_python():
+    found = [f"{f}:{i}: {t.strip()[:80]!r}" for f, i, t in _script_commands() if _bare_run(t)]
+    assert not found, "run it as `uv run python …`: " + "; ".join(found)
+
+
+def test_the_script_guard_sees_a_bare_run_and_not_a_uv_one():
+    assert _bare_run("python3 -m host.x") and _bare_run('python "$f.py"')
+    assert not _bare_run("uv run python -m host.x") and not _bare_run("uv run python3 tools/x.py")
+    assert not _bare_run("C() { uv run --frozen --no-sync python -m host.client $@ }")

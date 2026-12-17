@@ -9,6 +9,10 @@ on:
     branches: [main]  # main takes the pushes (all-on-main); a PR's own push was linted twice (push + pull_request)
   pull_request:
 
+env:
+  # The queue gate (conftest.py, #1275): a GitHub runner is not a jobdesk task, so its pytest runs say so here and the log says why.
+  SP2_NO_JOBDESK: "ci: GitHub Actions ${{ github.workflow }} run ${{ github.run_id }}"
+
 permissions:
   contents: read
 
@@ -58,3 +62,14 @@ jobs:
             ''|0000000000000000000000000000000000000000) BASE=$(git merge-base origin/main "$HEAD" 2>/dev/null || echo "$HEAD~1") ;;
           esac
           uv run python -I tools/regression_test_check.py "$BASE" "$HEAD"
+
+      - name: STEP files carry their source (CLAUDE.md rule 7; #1277)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          case "$BASE" in
+            ''|0000000000000000000000000000000000000000) BASE=$(git merge-base origin/main "$HEAD" 2>/dev/null || echo "$HEAD~1") ;;
+          esac
+          uv run python -I tools/step_trailer_check.py "$BASE" "$HEAD"
