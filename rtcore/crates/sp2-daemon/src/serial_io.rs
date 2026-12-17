@@ -16,6 +16,7 @@ use sp2_core::clock::ClockModel;
 use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
 
+use crate::link_clock::LinkTime;
 use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, IpcEvent};
 use crate::serial_handshake::{
@@ -136,6 +137,7 @@ pub fn run_serial_thread(
     shutdown: Arc<AtomicBool>,
     power_stop_pending: Arc<AtomicBool>,
     mut ch: SerialChannels,
+    mut link: LinkTime,
 ) {
     let mut seq: u16 = 0;
     let mut backoff_ms = RECONNECT_MIN_MS;
@@ -188,6 +190,7 @@ pub fn run_serial_thread(
                     &power_stop_pending,
                     &mut ch,
                     &mut status_clock,
+                    &mut link,
                     first_snap.now_s,
                 );
                 // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain).
@@ -265,6 +268,7 @@ fn pump_connected(
     power_stop_pending: &AtomicBool,
     ch: &mut SerialChannels,
     status_clock: &mut ClockModel,
+    link: &mut LinkTime,
     first_stamp: f64,
 ) -> String {
     let mut buf = [0u8; 4096];
@@ -276,7 +280,7 @@ fn pump_connected(
         driving: false,
         last_fault: None,
     };
-    sample_status_clock(status_clock, st.last_rx, first_stamp);
+    sample_status_clock(status_clock, link.now(), first_stamp);
 
     // Measured before this pass drains the port: the drain stamps `last_rx`
     // with the time it runs, so a pause measured after it reads as no silence.
@@ -300,6 +304,7 @@ fn pump_connected(
             ch,
             &mut st,
             status_clock,
+            link,
         ) {
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return why;
@@ -310,8 +315,10 @@ fn pump_connected(
                     for msg in dec.feed(&buf[..n]) {
                         let msg = match msg {
                             WireMsg::Status(s) => {
-                                let rx_now = elapsed_s(origin);
-                                st.last_rx = rx_now;
+                                let rx_wall = elapsed_s(origin);
+                                st.last_rx = rx_wall;
+                                // Plant time, not the wall: the host's link clock holds it while the emulator is behind.
+                                let rx_now = link.now();
                                 sample_status_clock(status_clock, rx_now, s.status.now);
                                 let stale = !s.status.now.is_finite()
                                     || status_is_stale(status_clock, rx_now);
@@ -338,7 +345,7 @@ fn pump_connected(
                                     cfg.expected_crc(),
                                     &s,
                                     seq,
-                                    rx_now,
+                                    rx_wall,
                                     &mut st.last_cfg_sent,
                                     &mut st.pending,
                                 ) {
@@ -422,6 +429,7 @@ fn flush_outbound(
     ch: &mut SerialChannels,
     st: &mut ConnState,
     status_clock: &ClockModel,
+    link: &mut LinkTime,
 ) -> Result<(), String> {
     let mut latest_target: Option<(f64, [f64; LEGS])> = None;
     let mut stop_now = power_stop_pending.swap(false, Ordering::AcqRel);
@@ -445,7 +453,7 @@ fn flush_outbound(
         drain_offline(ch, "superseded by emergency stop");
         return Ok(());
     } else if let Some((tag_s, q)) = latest_target {
-        if status_is_stale(status_clock, elapsed_s(origin)) {
+        if status_is_stale(status_clock, link.now()) {
             return Err("STATUS too old to drive".to_string());
         }
         let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| e.0)?;
@@ -458,7 +466,7 @@ fn flush_outbound(
             action: PowerAction::Enable,
             ..
         } = &rpc
-            && status_is_stale(status_clock, elapsed_s(origin))
+            && status_is_stale(status_clock, link.now())
         {
             let _ = ch.event_tx.push(IpcEvent::Reply {
                 id: *ipc_id,

@@ -1,0 +1,210 @@
+{
+  "about": "Link clock golden vectors (#1278). Each case is the 12 float64s of the host's clock file and the monotonic readings with the link time host/link/linkio.py Clock.now returns for them, in order (its monotone guard carries across steps). The Python test (tests/test_link_clock_golden.py) and the Rust test (rtcore/crates/sp2-daemon/tests/link_clock_golden.rs) must both reproduce every value.",
+  "constants": {
+    "AHEAD": 0.002,
+    "EMU_HANG": 8.0,
+    "HOLD_MAX": 8.0
+  },
+  "cases": [
+    {
+      "name": "silent_world_is_the_segment_line",
+      "floats": [
+        1.0,
+        0.0,
+        100.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steps": [
+        {
+          "m": 100.5,
+          "now": 0.5
+        },
+        {
+          "m": 105.0,
+          "now": 5.0
+        }
+      ]
+    },
+    {
+      "name": "starved_world_holds_at_world_plus_ahead",
+      "floats": [
+        1.0,
+        0.0,
+        100.0,
+        1.0,
+        1.0,
+        3.0,
+        103.4,
+        103.4,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steps": [
+        {
+          "m": 103.5,
+          "now": 3.002
+        },
+        {
+          "m": 103.6,
+          "now": 3.002
+        }
+      ]
+    },
+    {
+      "name": "world_ahead_of_the_line_is_not_pulled_forward",
+      "floats": [
+        1.0,
+        0.0,
+        100.0,
+        1.0,
+        1.0,
+        3.0,
+        100.9,
+        100.9,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steps": [
+        {
+          "m": 101.0,
+          "now": 1.0
+        }
+      ]
+    },
+    {
+      "name": "silent_world_releases_the_hold",
+      "floats": [
+        1.0,
+        0.0,
+        100.0,
+        1.0,
+        1.0,
+        3.0,
+        90.0,
+        103.4,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steps": [
+        {
+          "m": 103.5,
+          "now": 3.5
+        }
+      ]
+    },
+    {
+      "name": "world_behind_for_hold_max_releases_the_hold",
+      "floats": [
+        1.0,
+        0.0,
+        100.0,
+        1.0,
+        1.0,
+        3.0,
+        103.4,
+        90.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steps": [
+        {
+          "m": 103.5,
+          "now": 3.5
+        }
+      ]
+    },
+    {
+      "name": "hold_bounds_are_inclusive",
+      "floats": [
+        1.0,
+        0.0,
+        100.0,
+        1.0,
+        1.0,
+        3.0,
+        100.0,
+        100.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steps": [
+        {
+          "m": 108.0,
+          "now": 3.002
+        },
+        {
+          "m": 108.000001,
+          "now": 8.000000999999997
+        }
+      ]
+    },
+    {
+      "name": "scale_applies_to_the_line",
+      "floats": [
+        1.0,
+        5.0,
+        100.0,
+        0.25,
+        1.0,
+        5.5,
+        103.9,
+        103.9,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steps": [
+        {
+          "m": 104.0,
+          "now": 5.502
+        }
+      ]
+    },
+    {
+      "name": "link_time_never_goes_backwards",
+      "floats": [
+        1.0,
+        0.0,
+        100.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steps": [
+        {
+          "m": 103.5,
+          "now": 3.5
+        },
+        {
+          "m": 103.0,
+          "now": 3.5
+        }
+      ]
+    }
+  ]
+}

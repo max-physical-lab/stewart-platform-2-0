@@ -7,6 +7,7 @@
 pub mod clock;
 pub mod engine;
 pub mod kin;
+pub mod linkclock;
 pub mod safety;
 pub mod wire;
 

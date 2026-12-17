@@ -474,6 +474,7 @@ fn exercise_daemon(slow_status: bool) {
                 rate_hz: 400.0,
                 rise: 200e-6,
                 rebase: 1.0,
+                clock: None,
             },
             d_sh,
         );
@@ -692,6 +693,7 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
                 rate_hz: 400.0,
                 rise: 200e-6,
                 rebase: 1.0,
+                clock: None,
             },
             d_sh,
         );

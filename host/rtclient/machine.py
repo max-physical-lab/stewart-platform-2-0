@@ -166,7 +166,13 @@ class RtMachine:
         cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
         try:
             self._proc = RtDaemonProcess(
-                self._binary, self._device, self._rig_path, cfg, self._rate_hz, self._link_timeout
+                self._binary,
+                self._device,
+                self._rig_path,
+                cfg,
+                self._rate_hz,
+                self._link_timeout,
+                clock_path=None if self.clock.path is None else Path(self.clock.path),
             )
             self._client = RtClient(self._proc.sock_path, self._handle_telemetry, self._handle_tape, self.handle_event)
             self._client.rpc("ping", timeout_s=2.0)

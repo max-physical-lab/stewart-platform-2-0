@@ -2,6 +2,7 @@
 //! integration tests run the exact same three-thread real-time daemon.
 
 pub mod ipc;
+pub mod link_clock;
 pub mod os_rt;
 pub mod protocol;
 pub mod rig;
@@ -22,6 +23,7 @@ use sp2_core::engine::{ControlEngine, MAX_TRAJ_SAMPLES};
 use sp2_core::kin::{CrankIK, LashIK};
 
 use crate::ipc::{IpcChannels, run_ipc_thread};
+use crate::link_clock::{LinkClock, LinkTime};
 use crate::rt_loop::{RtChannels, run_rt_thread};
 use crate::serial_io::{SerialChannels, SerialConfig, run_serial_thread};
 
@@ -33,6 +35,9 @@ pub struct DaemonOptions {
     pub rate_hz: f64,
     pub rise: f64,
     pub rebase: f64,
+    /// The host's shared link clock file: the plant time the status freshness is judged on (`link_clock.rs`). None: the
+    /// daemon's own wall clock, which is the real machine's link time (no emulator publishes a progress record).
+    pub clock: Option<PathBuf>,
 }
 
 /// Start all three threads and block until `shutdown` is set (via IPC `Shutdown` or signal).
@@ -40,6 +45,11 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let origin = Instant::now();
     let estop = Arc::new(AtomicBool::new(false));
     let power_stop_pending = Arc::new(AtomicBool::new(false));
+    let link_clock = match opts.clock.as_deref() {
+        Some(path) => Some(LinkClock::open(path)?),
+        None => None,
+    };
+    let link = LinkTime::new(origin, link_clock);
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
@@ -76,6 +86,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     rt_tx: ser_to_rt_tx,
                     event_tx: ev_ser_tx,
                 },
+                link,
             );
         })?;
 

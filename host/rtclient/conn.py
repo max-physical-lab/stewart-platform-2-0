@@ -38,6 +38,7 @@ class RtDaemonProcess:
         link_timeout_s: float | None = None,
         sock_path: Path | None = None,
         startup_timeout_s: float = 5.0,
+        clock_path: Path | None = None,
     ) -> None:
         if not binary.is_file():
             raise RtError(f"sp2-daemon binary not found at {binary}; build with `cargo build --release` in rtcore/")
@@ -56,6 +57,9 @@ class RtDaemonProcess:
         ]
         if link_timeout_s is not None:
             cmd += ["--link-timeout", f"{link_timeout_s:.6g}"]
+        # The host's link clock: the daemon judges status freshness on it (rtcore link_clock.rs).
+        if clock_path is not None:
+            cmd += ["--clock", str(clock_path)]
         if config is not None:
             self._cfg_path = self._tmpdir / "config.json"
             self._cfg_path.write_text(json.dumps(config), encoding="utf-8")
