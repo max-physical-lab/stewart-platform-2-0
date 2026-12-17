@@ -47,6 +47,7 @@ from host.served import playframe, runbundle
 from host.served.runlocations import RunLocations
 from host.tools import deployinfo, hubs, inspect, latencyinfo, monitorfeed, routetable, runsinfo
 from host.routines import predict
+from host.rtclient import env as rtenv
 from host.session import leasing, machsel, simulate
 from host.rules import place, robotjson
 from host.contract import verbs
@@ -268,6 +269,16 @@ def main() -> None:
     port, host, spec, opening = machsel.server_cli(
         [a for a in sys.argv[1:] if a != "--check"]
     )  # felix's deploy binds its Tailscale address
+    # #1285: the runner this hub uses is logged at every start (WARNING for Python, ERROR for a daemon the choice names but is not there), so no
+    # fallback is silent; the status and /api/hubs report the same choice
+    runner, daemon = rtenv.runner(spec.kind)
+    level = logging.ERROR if runner == "rtcore-missing" else logging.WARNING if runner == "python" else logging.INFO
+    jsonlog.event(
+        logging.getLogger(__name__),
+        level,
+        "runner",
+        f"runner {runner} (daemon {daemon or '-'}): {rtenv.runner_reason(spec.kind)}",
+    )
     # before any thread starts: a REAL hub's threads take the interactive class (a GIL holder is not queued behind other work, #1111), a SIM hub's stay below it
     threadqos.install(spec.kind)
     if check:

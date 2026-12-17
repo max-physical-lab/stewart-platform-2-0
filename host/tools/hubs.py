@@ -5,13 +5,17 @@ table. Each hub is the others' sibling (hwc.serve.access siblings): host/server.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
+import aiohttp
+from aiohttp import web
 from hwc.serve import hubs as hwc_hubs
 
-__all__ = ["ENDPOINTS", "SCHEMA", "handler", "hubs", "siblings", "table"]
+__all__ = ["ENDPOINTS", "SCHEMA", "handler", "hubs", "machine_of", "siblings", "table", "with_runners"]
 
 SCHEMA = "sp2.hubs/1"
 ENDPOINTS = Path(__file__).resolve().parent.parent.parent / "deploy" / "ops.json"
@@ -36,6 +40,34 @@ async def hubs(here: str, path: Path = ENDPOINTS) -> dict:
     return await hwc_hubs.hubs(_read(path), here, SCHEMA)
 
 
+async def machine_of(session: aiohttp.ClientSession, origin: str) -> dict[str, Any]:
+    """The runner and daemon key a hub's /api/deploy serves; {} when it does not answer (hwc's probe keeps only its fixed fields)."""
+    try:
+        async with session.get(origin + "/api/deploy", timeout=aiohttp.ClientTimeout(total=2.0)) as r:
+            if r.status != 200:
+                return {}
+            d: dict[str, Any] = await r.json()
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        return {}
+    return {"runner": d.get("runner"), "daemon": d.get("daemon")}
+
+
+async def with_runners(body: dict[str, Any], path: Path = ENDPOINTS) -> dict[str, Any]:
+    """Each hub of `body` with `runner` (rtcore | rtcore-missing | python) and `daemon` (its cache key) as the hub itself reports them (#1285):
+    what runs, so a Python runner is visible where a daemon was expected. null for a hub that is down."""
+    rows = table(path)
+    async with aiohttp.ClientSession() as s:
+        machines = await asyncio.gather(*(machine_of(s, r["origin"]) for r in rows))
+    for h, m in zip(body["hubs"], machines, strict=True):
+        h["runner"] = m.get("runner") if h.get("up") else None
+        h["daemon"] = m.get("daemon") if h.get("up") else None
+    return body
+
+
 def handler() -> Callable:
-    """The GET /api/hubs handler (host/server.py registers it): the machines' hubs as they answer now."""
-    return hwc_hubs.handler(lambda: _read(ENDPOINTS), SCHEMA)
+    """The GET /api/hubs handler (host/server.py registers it): the machines' hubs as they answer now, each with its runner."""
+
+    async def serve(request: web.Request) -> web.Response:
+        return web.json_response(await with_runners(await hubs(request.host)))
+
+    return serve

@@ -8,11 +8,24 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from host.rtclient import env as rtenv
+from host.rtclient.machine import RtMachine
 from host.served import realturn
 from host.session import hostframe
 
 if TYPE_CHECKING:
     from host.served.realsession import Session
+
+
+def runner_of(machine: object, emulated: bool) -> dict:
+    """Which runner drives a session's machine (#1285): `runner` (rtcore | python), the daemon's cache key (None for python), and
+    `runner_why` (the same reason the startup line logs). The machine's class is the truth, not the environment."""
+    rt = isinstance(machine, RtMachine)
+    return {
+        "runner": "rtcore" if rt else "python",
+        "daemon": rtenv.daemon_bin().name.removeprefix("sp2-daemon-") if rt else None,
+        "runner_why": rtenv.runner_reason("emu" if emulated else "real"),
+    }
 
 
 def report(s: Session) -> dict:
@@ -24,8 +37,11 @@ def report(s: Session) -> dict:
     recal = hostframe.recal_legs(s.calib, s.keeper)
     steps = hostframe.next_steps(s.host, s.machine, "real", failed=s.runner.failed, lock=s.runner.lock, recal=recal)
     waiting = realturn.waiting_view(s)
+    # #1285: the runner in use and its daemon's key, in every status
+    which = runner_of(s.machine, s.emulator is not None)
     return {
         "t": round(s.clock.now(), 3),
+        **which,
         "state": st.state,
         "drives": list(st.drives),
         "fault": st.fault,

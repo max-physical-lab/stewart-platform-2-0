@@ -17,6 +17,11 @@ case "$(printf '%s' "${SP2_RTCORE:-1}" | tr '[:upper:]' '[:lower:]')" in
         SP2_DAEMON_BIN=$rt_cache/sp2-daemon-$rt_key
         SP2_RTCORE=1
         export SP2_DAEMON_BIN SP2_RTCORE
+      else
+        # #1285: no daemon for this commit's key, and SP2_RTCORE=0 was not set: the service would run the frozen Python runner without a
+        # trace. The marker is never silent: the deploy's check refuses it (host/tools/preflight.py daemon_problems).
+        SP2_RTCORE_MISSING=${rt_key:-unknown}
+        export SP2_RTCORE_MISSING
       fi
       unset rt_root rt_cache rt_key
     fi

@@ -90,6 +90,11 @@ if ! judge; then
 fi
 kept=$(uv run python -m source.publish --require-set 2>&1 >/dev/null) || { echo "$kept" >&2; say "the set was not kept (the worktree stays at $dir)"; exit 1; }
 echo "$kept" >&2
+# #1285: a deploy's build also builds the commit's rtcore daemon (keyed by its rtcore tree, built in this worktree) and ships it to felix's cache,
+# so the deploy's check finds it; without it the service would run the frozen Python runner. cargo is this Mac's (oscar); a missing one fails here.
+if [ -n "$ship" ]; then
+  (cd "$dir" && sh deploy/build-rtcore.sh --ship) >&2 || { say "the rtcore daemon of $sha12 did not build or ship (the worktree stays at $dir)"; exit 1; }
+fi
 cd "$repo" && git worktree remove --force "$dir"
 say "the set of $sha12 is in the product cache"
 [ -z "$ship" ] && exit 0

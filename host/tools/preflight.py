@@ -10,14 +10,31 @@ writable; the endpoint table parses. It never opens a serial port and never buil
 
 from __future__ import annotations
 
+import os
+from collections.abc import Mapping
+
 from hwc.ops import preflight
 
 from core import paths
 from core.rig import rig_of
+from host.rtclient import env as rtenv
 from host.rules import robotjson
 from host.served.realsensor import check_spec as check_camera
 
-__all__ = ["check"]
+__all__ = ["check", "daemon_problems"]
+
+
+def daemon_problems(env: Mapping[str, str] | None = None) -> list[str]:
+    """#1285: a service that asks for the Rust daemon (SP2_RTCORE not off) with none cached for its commit's key would run the frozen Python
+    runner. deploy/hooks/env.sh marks that case with SP2_RTCORE_MISSING=<key> (an explicit SP2_RTCORE=0 never sets it); the deploy's check
+    refuses it here, with the command that builds and ships the daemon."""
+    key = (os.environ if env is None else env).get("SP2_RTCORE_MISSING", "")
+    if not key:
+        return []
+    return [
+        f"no rtcore daemon for key {key} in the cache: this deploy would run the frozen Python runner. Build and ship it with "
+        "`jobdesk deploy-build <sha>` (it runs deploy/build-rtcore.sh --ship), or set SP2_RTCORE=0 in <state>/env/<svc>.env to run Python on purpose"
+    ]
 
 
 def _machine(spec, camera: str):
@@ -26,7 +43,8 @@ def _machine(spec, camera: str):
     def stewart(facts: dict) -> list[str]:
         from host.session import machsel  # (imports the served machine: only the real check needs it)
 
-        problems: list[str] = []
+        problems: list[str] = daemon_problems()  # #1285: a missing daemon is refused, never a silent Python runner
+        facts["runner"], facts["daemon"] = rtenv.runner(spec.kind)
         try:
             facts["rig"] = machsel.rig_kind()
         except ValueError as e:

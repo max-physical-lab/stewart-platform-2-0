@@ -25,6 +25,7 @@ from core.rig import rig_of
 from host import jsonlog
 from host.base.stallwatch import LoopWatch
 from host.base.rigdata import PLATFORM
+from host.rtclient import env as rtenv
 from host.cal import zerogate
 from host.rules import robotjson
 from host.session import holding, leasing
@@ -99,8 +100,15 @@ def assets() -> dict:
 
 
 def extra_facts(spec, rig: str | None = None) -> dict:
-    """What this project adds to the facts every hub serves: its machine, calibration and assets."""
-    return {"machine": describe(spec, rig), "calibration": calibration(spec), "assets": assets()}
+    """What this project adds to the facts every hub serves: its machine, the runner it uses and its daemon's key (#1285), calibration and assets."""
+    runner, daemon = rtenv.runner(spec.kind)
+    return {
+        "machine": describe(spec, rig),
+        "runner": runner,
+        "daemon": daemon,
+        "calibration": calibration(spec),
+        "assets": assets(),
+    }
 
 
 def _machine_session(live):
