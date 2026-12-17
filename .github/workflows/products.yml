@@ -99,8 +99,8 @@ jobs:
         run: |
           stamp=$(date -u +%Y%m%dT%H%M%SZ)
           name="products-$stamp-$GITHUB_SHA.tar.gz"
-          # COPYFILE_DISABLE: no AppleDouble ._ entries in the archive
-          COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/$name" web/assets cad/out
+          # Keep host metadata out of the portable archive: no AppleDouble entries or xattrs.
+          COPYFILE_DISABLE=1 tar --no-xattrs -czf "$RUNNER_TEMP/$name" web/assets cad/out
           (cd "$RUNNER_TEMP" && shasum -a 256 "$name" > "$name.sha256")
           printf '%s\ndigest=%s\n' "$name" "$DIGEST" > "$RUNNER_TEMP/LATEST"
           echo "NAME=$name" >> "$GITHUB_ENV"
