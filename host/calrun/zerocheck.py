@@ -157,7 +157,7 @@ def run(vc) -> dict:
     e = np.asarray(row["e_deg"], float)
     if refused := _camera_refusal(e, z):
         return refused
-    why = _accuracy_refusal(row, z, e, zero)
+    why = accuracy_refusal(row, z, e, zero)
     if not np.array_equal(zero, running_zero(s)):
         why = "the host zero changed while taking the still"
     if (
@@ -221,7 +221,7 @@ def _plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
         return None, str(err)
 
 
-def _accuracy_refusal(row: dict, z: dict, e, zero_rad) -> str | None:
+def accuracy_refusal(row: dict, z: dict, e, zero_rad) -> str | None:
     """Why this still does not verify the zeros' accuracy, or None when it does."""
     plate, why = _plate_of(row, e)
     if plate is None:

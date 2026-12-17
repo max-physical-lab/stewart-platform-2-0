@@ -10,6 +10,7 @@ import pytest
 
 from host.calrun import imucross, zerostate
 from host.rules import zeroswatch
+from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 
 @pytest.mark.parametrize(
@@ -49,9 +50,8 @@ class _Store:
 
 
 def _vc() -> SimpleNamespace:
-    machine = SimpleNamespace(zeros_unverified=None)
-    session = SimpleNamespace(machine=machine)
-    return SimpleNamespace(live=SimpleNamespace(session=session), slip=SimpleNamespace(clear_if=lambda m, b: True))
+    session = session_stub(machine=resting_machine(zeros_unverified=None))
+    return SimpleNamespace(live=live_stub(session=session), slip=SimpleNamespace(clear_if=lambda m, b: True))
 
 
 def test_a_refused_cross_check_writes_no_trusted_zeros(monkeypatch):
@@ -79,7 +79,7 @@ def test_an_agreeing_or_absent_imu_lets_the_camera_trust(monkeypatch, got):
 def test_a_residual_at_home_is_what_the_check_reads_from_the_window(monkeypatch):
     """check() judges one window: the tilt the FK of the reads gives against the IMU's gravity (slipsolve.tilt_rms), refused over threshold."""
     cal = SimpleNamespace(A=np.eye(3))
-    s = SimpleNamespace(host=SimpleNamespace(cad=object()), machine=SimpleNamespace(status=lambda: None))
+    s = session_stub(host=host_stub(cad=object()), machine=resting_machine(status=lambda: None))
     monkeypatch.setattr(imucross, "store", lambda s: SimpleNamespace(history=lambda: []))
     monkeypatch.setattr(imucross.imucal, "stale_why", lambda h: None)
     monkeypatch.setattr(

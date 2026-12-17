@@ -8,16 +8,16 @@ import pytest
 from host.calrun import zerocheck
 from host.camera import visionzero
 from host.link.calmodel import TURN_DEG
-from tests.test_visionzero import REST, REST_HOME, Fake, _row, _whole_turn_calls
+from tests.test_visionzero import REST, REST_HOME, Fake, fake_row, whole_turn_calls
 
 TURN = TURN_DEG  # deg of crank per whole turn (the gearbox, host/link/calmodel.py)
 CLEAN = (0.1, 0.3, 0.1, 0.2, 0.0, 0.1)  # the verify still once a fault is written
 
 
 def _run(monkeypatch, tmp_path, e, plate, after=CLEAN, target="board"):
-    calls = _whole_turn_calls(monkeypatch)
+    calls = whole_turn_calls(monkeypatch)
     at = {"target": target, "plate": plate}
-    vc = Fake([{**_row(e), **at}, {**_row(e), **at}, {**_row(after), **at}], tmp_path / "calib.json")
+    vc = Fake([{**fake_row(e), **at}, {**fake_row(e), **at}, {**fake_row(after), **at}], tmp_path / "calib.json")
     return calls, visionzero.calibrate(vc)
 
 
@@ -80,7 +80,7 @@ def test_the_zero_check_trusts_only_near_home(monkeypatch):
     }  # (the re-zero's own pose: the still at read_deg is 10° away from it, so it is another pose)
     e = np.zeros(6)
     zero = np.zeros(6)
-    row = _row(e, plate=REST)
-    assert zerocheck._accuracy_refusal(row, z, e, zero) == "the still is not near home"
-    row_home = _row(e, plate=REST_HOME)
-    assert zerocheck._accuracy_refusal(row_home, z, e, zero) is None
+    row = fake_row(e, plate=REST)
+    assert zerocheck.accuracy_refusal(row, z, e, zero) == "the still is not near home"
+    row_home = fake_row(e, plate=REST_HOME)
+    assert zerocheck.accuracy_refusal(row_home, z, e, zero) is None
