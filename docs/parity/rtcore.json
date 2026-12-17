@@ -5,58 +5,63 @@
     {
       "key": "log:camera_fault",
       "kind": "log",
+      "status": "open",
       "old": {"file": "host/served/realrun.py", "text": "runner.log.add(\"camera_fault\""},
-      "new": {"file": "host/served/rtrun.py", "text": "poll_sensor(self, sensor)"},
-      "test": "tests/test_rtclient_e2e.py::test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault"
+      "new": null,
+      "test": null
     },
     {
       "key": "measurement:tick_lateness",
       "kind": "measurement",
+      "status": "open",
       "old": {"file": "host/served/realrun.py", "text": "def jitter(self) -> dict:"},
-      "new": {"file": "host/served/rtrun.py", "text": "def jitter(self) -> dict[str, Any]:"},
-      "test": "tests/test_rtclient_e2e.py::test_rtmachine_and_rtrunner_drive_trajectory_and_tape"
+      "new": null,
+      "test": null
     },
     {
       "key": "measurement:overruns",
       "kind": "measurement",
+      "status": "open",
       "old": {"file": "host/served/realrun.py", "text": "self.overruns += 1"},
-      "new": {"file": "rtcore/crates/sp2-daemon/src/rt_loop.rs", "text": "overruns: jitter.overruns"},
-      "test": "tests/test_rtclient_e2e.py::test_rtmachine_and_rtrunner_drive_trajectory_and_tape"
+      "new": null,
+      "test": null
     },
     {
       "key": "log:host_died",
       "kind": "log",
+      "status": "open",
       "old": {"file": "host/served/realrun.py", "text": "self.log.add(\"host_died\""},
-      "new": {"file": "host/served/rtrun.py", "text": "self.log.add(\"host_died\""},
-      "test": "tests/test_realrun_guard.py::test_a_tick_thread_that_dies_in_its_setup_sets_failed_and_tells_the_drives_stop"
+      "new": null,
+      "test": null
     },
     {
       "key": "measurement:accel_guard",
       "kind": "measurement",
       "old": {"file": "host/served/realrun.py", "text": "self.accel.push("},
       "new": {"file": "rtcore/crates/sp2-core/src/safety/accel.rs", "text": "pub struct AccelGuard"},
-      "test": "tests/test_rtclient_e2e.py::test_120hz_pose_stream_tracks_without_tripping_accel_guard"
+      "test": "rtcore/crates/sp2-core/src/safety/accel.rs::accel_guard_passes_clean_and_trips_above_limit"
     },
     {
       "key": "measurement:jump_guard",
       "kind": "measurement",
+      "status": "open",
       "old": {"file": "host/served/realrun.py", "text": "jumped"},
-      "new": {"file": "rtcore/crates/sp2-core/src/safety/accel.rs", "text": "pub fn check_jump("},
-      "test": "tests/test_real_jump_guard.py::test_a_jump_between_two_ticks_is_told_to_nothing_and_a_slow_move_is_not"
+      "new": null,
+      "test": null
     },
     {
       "key": "behaviour:trip_halts_and_holds",
       "kind": "measurement",
       "old": {"file": "host/served/realrun.py", "text": "def _trip(self, e: GuardTrip)"},
       "new": {"file": "rtcore/crates/sp2-core/src/engine/tick.rs", "text": "self.halting = true"},
-      "test": "tests/test_rtclient_e2e.py::test_abrupt_python_disconnect_triggers_daemon_brake"
+      "test": "rtcore/crates/sp2-core/tests/engine_zero_alloc.rs::halting_clear_trip_and_link_drop_invariants"
     },
     {
       "key": "behaviour:stale_status_refused",
       "kind": "measurement",
       "old": {"file": "host/served/realrun.py", "text": "motion_read_refusal"},
       "new": {"file": "rtcore/crates/sp2-daemon/src/serial_io.rs", "text": "STATUS too old to drive"},
-      "test": "tests/test_link_lag.py::test_receiving_an_old_status_does_not_allow_a_target"
+      "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::daemon_stops_sending_targets_while_the_board_status_stream_is_behind"
     },
     {
       "key": "log:health",
@@ -241,6 +246,14 @@
       "new": null,
       "test": null,
       "status": "open"
+    },
+    {
+      "key": "behaviour:drive_read_step_trips",
+      "kind": "measurement",
+      "status": "open",
+      "old": {"file": "host/safety/lastpose.py", "text": "def trip_driven("},
+      "new": null,
+      "test": null
     }
   ]
 }
