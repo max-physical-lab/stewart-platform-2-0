@@ -14,9 +14,9 @@ import cv2
 import numpy as np
 
 from tests.test_camd import FakeSrc
+from tests.boardsynth import render
 from tests.waiting import holds_within
 from vision import camd
-from vision.boardsynth import render
 from vision.target import Target, detect
 
 K = np.array([[650.0, 0, 642.0], [0, 652.0, 476.0], [0, 0, 1]])

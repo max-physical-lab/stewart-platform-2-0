@@ -1,5 +1,5 @@
 """vision/target.py `Markers` and vision/stickers.py's plate stickers: the target's rules (ids and size, no layout), the sticker ids against the
-board's, the artwork against the rendered texture, and the stickers found on rendered views through the rig's camera (vision/boardsynth.py)."""
+board's, the artwork against the rendered texture, and the stickers found on rendered views through the rig's camera (tests/boardsynth.py)."""
 
 from pathlib import Path
 
@@ -10,9 +10,9 @@ import pytest
 from hw.camera import Camera
 from kin.crank import pose_rotation
 from space.scene import home_pose
+from tests.boardsynth import render
 from vision import plate as P
 from vision import stickers as S
-from vision.boardsynth import render
 from vision.target import MARKER_DICT, Markers, Target, detect, detector, marker_dictionary, nominal
 
 AT = tuple(

@@ -1,7 +1,7 @@
 """host/cal/stickerfit.py: the plate's stickers fitted from the board's frames as the board's second VisionBoard target (host/cal/geomstore.py
 `stickers`: the board's lens and camera, the stickers' own map), with a hidden camera offset the fit does not know and the stickers' sticking and
 print scale unknown; then the plate's pose and the cranks' whole turns from the stickers alone; the store's `stickers` section; and one recording
-of rendered frames (vision/boardsynth.py) through `frames_of`."""
+of rendered frames (tests/boardsynth.py) through `frames_of`."""
 
 import json
 import math

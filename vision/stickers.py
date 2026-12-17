@@ -78,7 +78,7 @@ def sticker_ink(m: Markers, centers) -> list[tuple[float, float, float, float]]:
 
 def sticker_texture(m: Markers, centers, ppm: float = TEXEL, half: float = 140.0) -> np.ndarray:
     """The plate's underside as the camera sees it, `m`'s stickers at `centers` on clear acrylic (grey 110): 8-bit at `ppm` px/mm, 2·half mm square,
-    origin the corner (−half, −half) of the plate frame. What vision/boardsynth.py `render(tex=...)` puts on the plate (the stickers' benches)."""
+    origin the corner (−half, −half) of the plate frame. What tests/boardsynth.py `render(tex=...)` puts on the plate (the stickers' benches)."""
     n = int(round(2 * half * ppm))
     img = np.full((n, n), 110, np.uint8)
     w = sticker_w(m)

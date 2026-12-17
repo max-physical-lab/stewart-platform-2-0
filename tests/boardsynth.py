@@ -11,14 +11,14 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
-from .target import Printed, Target
+from vision.target import Printed, Target
 
 TEXEL = 8.0  # board texture px per mm
 
 
 def texture(target: Target) -> np.ndarray:
     if target.plate is not None:  # printed in part: blank where no square is printed (vision/plate.py)
-        from .plate import texture as printed  # lazy: plate imports target, never this module
+        from vision.plate import texture as printed  # lazy: plate imports target, never this module
 
         return printed(target, TEXEL)
     w, h = (target.size() * TEXEL).round().astype(int)

@@ -80,7 +80,7 @@ PLATE_TARGET = plate_target()
 
 def texture(target: Target, ppm: float = TEXEL) -> np.ndarray:
     """The printed face as an 8-bit image at `ppm` px/mm, origin the board's corner (x right, y down): the board, blank where not printed.
-    What vision/boardsynth.py `render(tex=...)` puts on the plate."""
+    What tests/boardsynth.py `render(tex=...)` puts on the plate."""
     nx, ny = target.squares
     w, h = (target.size() * ppm).round().astype(int)
     img = target.board().generateImage((w, h), marginSize=0, borderBits=1)

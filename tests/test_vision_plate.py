@@ -1,5 +1,5 @@
 """vision/plate.py: the calibration plate's outline and holes against cad/calibration_plate.step, the printed squares and valid corners,
-the vector artwork against the raster it is sampled as, and the plate's board found on rendered views (vision/boardsynth.py)."""
+the vector artwork against the raster it is sampled as, and the plate's board found on rendered views (tests/boardsynth.py)."""
 
 import re
 from pathlib import Path
@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 from hw.camera import Camera
+from tests.boardsynth import render
 from vision import plate as P
-from vision.boardsynth import render
 from vision.target import Target, detect
 
 STEP = Path(__file__).resolve().parent.parent / "cad" / "calibration_plate.step"
@@ -210,7 +210,7 @@ def test_a_scaled_print_keeps_its_printed_squares_and_scales_its_geometry():
 
 
 def test_a_synthetic_view_of_the_plate_prints_only_the_printed_squares():
-    from vision import boardsynth
+    from tests import boardsynth
 
     tex = boardsynth.texture(
         P.PLATE_TARGET

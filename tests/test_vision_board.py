@@ -1,4 +1,4 @@
-"""vision/target.py, vision/intrinsics.py on rendered views (vision/boardsynth.py): the ChArUco corners to a tenth of a pixel, the
+"""vision/target.py, vision/intrinsics.py on rendered views (tests/boardsynth.py): the ChArUco corners to a tenth of a pixel, the
 lens's distortion recovered and mapped out (`to_model`). No rig, no plant."""
 
 from types import SimpleNamespace
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import cv2
 import numpy as np
 
-from vision.boardsynth import corners_px, render
+from tests.boardsynth import corners_px, render
 from vision.intrinsics import Intrinsics, calibrate, to_model
 from vision.target import Target, detect
 
