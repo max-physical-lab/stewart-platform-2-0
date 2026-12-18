@@ -51,6 +51,10 @@ def _snap(tripped: bool, trips: int = 0) -> Telemetry:
         overruns=0,
         trips=trips,
         cfg=0,
+        t_read=(0.0,) * 6,
+        board_now_s=float("nan"),
+        board_off_s=float("nan"),
+        link_s=float("nan"),
     )
 
 

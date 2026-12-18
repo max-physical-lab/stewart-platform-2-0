@@ -276,6 +276,8 @@ pub fn run_rt_thread(
             status_seq: latest_status.map_or(0, |s| s.seq),
             board_state: board_state_code(latest_status.map(|s| s.board_state)),
             qok: latest_status.map_or(0, |s| s.qok),
+            t_read: board_clock(latest_status.as_ref()).0,
+            link_s: link_now,
         };
         if ch.tape_tx.push(sample).is_err() {
             ch.tape_dropped.fetch_add(1, Ordering::Relaxed);
@@ -316,9 +318,21 @@ pub fn run_rt_thread(
                 overruns: jitter.overruns,
                 trips: out.trips,
                 cfg: latest_status.map_or(0, |s| s.cfg),
+                t_read: board_clock(latest_status.as_ref()).0,
+                board_now_s: board_clock(latest_status.as_ref()).1,
+                board_off_s: board_clock(latest_status.as_ref()).2,
+                link_s: link_now,
             });
         }
     }
+}
+
+/// The board's clock in the latest STATUS, as the telemetry and the tape carry it: each drive's encoder read time, the STATUS's `now` and `off`
+/// (G474 s; NaN with no STATUS). Raw: the host masks the legs qok does not set (#1327: the host once stamped every drive with the tick's time).
+fn board_clock(st: Option<&StatusSnapshot>) -> ([f64; LEGS], f64, f64) {
+    st.map_or(([f64::NAN; LEGS], f64::NAN, f64::NAN), |s| {
+        (s.t_s, s.now_s, s.off_s)
+    })
 }
 
 /// The times of one tick, from the instant the loop woke (`wall_s`) and the instant it was due.
@@ -442,6 +456,18 @@ mod tests {
             fw: 1,
             back_mask: None,
         }
+    }
+
+    #[test]
+    fn the_board_clock_is_each_drives_read_time_and_the_statuss_now_and_off_and_nan_with_no_status()
+    {
+        let mut st = status(3, BoardState::On, 2.0, [0.0; LEGS]);
+        st.t_s = [1.0, 1.5, 1.25, 1.75, 1.125, 1.875]; // (each drive read at its own time, none at `now`)
+        st.qok = 0b11_1110; // (raw: leg 0's is the host's to mask)
+        st.off_s = -0.25;
+        assert_eq!(board_clock(Some(&st)), (st.t_s, 2.0, -0.25));
+        let (t, now, off) = board_clock(None);
+        assert!(t.iter().all(|x| x.is_nan()) && now.is_nan() && off.is_nan());
     }
 
     /// The daemon's channels, with the test holding the near ends it feeds and the far ends it reads.

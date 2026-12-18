@@ -21,7 +21,7 @@ from host.link.calmodel import IDENTITY
 from host.machine import silence
 from host.machine.silence import HostSilence
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import Telemetry
+from host.rtclient.protocol import PROTOCOL, Telemetry
 from host.served import realturn
 from host.session import hostframe
 from tests.rtstub import rt_machine
@@ -99,6 +99,10 @@ def _telemetry(m: RtMachine, clk: Clk) -> None:
             overruns=0,
             trips=0,
             cfg=0,
+            t_read=(),
+            board_now_s=float("nan"),
+            board_off_s=float("nan"),
+            link_s=float("nan"),
         )
     )
 
@@ -280,8 +284,10 @@ class _SilentClient:
     def __init__(self, *args, **kwargs):
         pass
 
+    pong = f"pong {PROTOCOL}"
+
     def rpc(self, *args, **kwargs):
-        return None
+        return self.pong
 
     def latest_telemetry(self):
         return None
@@ -436,3 +442,17 @@ def test_a_stamp_after_the_read_is_no_fresh_health_and_the_bound_holds_at_its_ed
     msg = object()
     assert silence.current([(2.0, msg)], 1.0) is None  # a stamp after the read is no answer
     assert silence.current([(1.0, msg)], 1.0) == (1.0, msg)  # age 0: current
+
+
+@pytest.mark.parametrize("pong", ["pong", "pong sp2.rt/9"])
+def test_a_daemon_that_speaks_another_protocol_is_refused_at_open_naming_both_versions(
+    monkeypatch: pytest.MonkeyPatch, pong: str
+):
+    """#1327: v2 frames are other sizes, and a tape batch of one can be a whole number of the other's samples (540 B: 5 of v2, 9 of v1): the
+    sizes cannot refuse a daemon that speaks another version, its ping reply does (a v1 daemon answers a bare "pong")."""
+    monkeypatch.setattr(machine_mod, "RtDaemonProcess", _NoDaemon)
+    monkeypatch.setattr(machine_mod, "RtClient", type("_OldClient", (_SilentClient,), {"pong": pong}))
+    _, _, m = _machine()
+    theirs = pong.removeprefix("pong").strip() or "sp2.rt/1"
+    with pytest.raises(LinkError, match=f"speaks {theirs}, this host {PROTOCOL}"):
+        m.open()

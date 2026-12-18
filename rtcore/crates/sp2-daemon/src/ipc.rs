@@ -335,7 +335,7 @@ fn dispatch_json_cmd(
             &IpcEvent::Reply {
                 id,
                 ok: true,
-                text: "pong".to_string(),
+                text: format!("pong {PROTOCOL}"),
             },
         ),
         IpcCommand::Stop { id } => {

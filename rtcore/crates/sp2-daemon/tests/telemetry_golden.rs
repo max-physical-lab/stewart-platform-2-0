@@ -1,6 +1,6 @@
 //! The telemetry payload both codecs are held to (#1331): tests/fixtures/ipc_telemetry.json is the frame this daemon writes for the
-//! snapshot it names, and host/rtclient/protocol.py decodes the same bytes (tests/test_rtclient_telemetry_golden.py). The board's config CRC is its
-//! last field: a layout change on either side fails one of the two.
+//! snapshot it names, and host/rtclient/protocol.py decodes the same bytes (tests/test_rtclient_telemetry_golden.py). The board's clock (each
+//! drive's read time, its now and off, #1327) is last: a layout change on either side fails one of the two.
 
 #![allow(clippy::expect_used)]
 
@@ -50,6 +50,10 @@ fn snapshot(f: &serde_json::Value) -> TelemetrySnapshot {
         overruns: n("overruns"),
         trips: n("trips"),
         cfg: n("cfg") as u32,
+        t_read: f64s(&f["t_read"]),
+        board_now_s: f["board_now_s"].as_f64().expect("board_now_s"),
+        board_off_s: f["board_off_s"].as_f64().expect("board_off_s"),
+        link_s: f["link_s"].as_f64().expect("link_s"),
     }
 }
 
@@ -58,12 +62,16 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
     let (bytes, fields) = golden();
     assert_eq!(bytes.len(), TELEMETRY_BYTES);
     assert_eq!(
-        TELEMETRY_BYTES, 208,
-        "204 bytes and the board's config CRC (u32)"
+        TELEMETRY_BYTES, 280,
+        "204 bytes, the board's config CRC (u32), each drive's read time, the board's now and off and the tick's link time (9 f64, #1327)"
     );
     let snap = snapshot(&fields);
     assert_eq!(snap.to_bytes().as_slice(), bytes.as_slice());
     let back = TelemetrySnapshot::from_bytes(&bytes).expect("the golden decodes");
     assert_eq!(back, snap);
     assert_eq!(back.cfg, 0x8A24_F36D);
+    assert_eq!(
+        (back.t_read, back.board_now_s, back.board_off_s, back.link_s),
+        ([1.25, 1.375, 1.5, 1.25, 1.375, 1.5], 1.625, -0.125, 1.75)
+    );
 }

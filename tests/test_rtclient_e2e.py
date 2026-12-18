@@ -6,6 +6,7 @@ import math
 import os
 import pty
 import select
+import struct
 import threading
 import time
 import tty
@@ -29,6 +30,7 @@ from host.rtclient.protocol import (
     TAPE_SAMPLE_BYTES,
     TELEMETRY_BYTES,
     Telemetry,
+    decode_tape_batch,
     pack_fast_target,
 )
 from host.served import realreprobe, realturn
@@ -197,10 +199,21 @@ class FakeG474Pty:
 
 
 def test_protocol_constants_match_rust_layout() -> None:
-    assert TELEMETRY_BYTES == 208  # + the board's config CRC, u32 (#1331)
-    assert TAPE_SAMPLE_BYTES == 60
+    assert (
+        TELEMETRY_BYTES == 280
+    )  # + the board's config CRC, u32 (#1331); + each drive's read time, the board's now and off, the tick's link time (#1327)
+    assert TAPE_SAMPLE_BYTES == 116  # + each drive's read time and the tick's link time (#1327)
     pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
     assert len(pkt) == 4 + 1 + 56
+
+
+def test_a_tape_sample_decodes_each_drives_read_time_and_the_ticks_link_time_from_its_tail() -> None:
+    """#1327: the tape ends with each drive's read time and the tick's link time (rtcore protocol.rs TapeSample, its test
+    a_tape_sample_is_its_size_and_ends_with_each_drives_read_time_and_the_ticks_link_time)."""
+    t_read = (1.0, 1.5, 1.25, 1.75, 1.125, 1.875)
+    row = struct.pack("<d6f6fHBB7d", 9.0, *(0.0,) * 12, 7, 3, 0x3F, *t_read, 2.25)
+    (s,) = decode_tape_batch(row)
+    assert (s.t_s, s.status_seq, s.board_state, s.qok, s.t_read, s.link_s) == (9.0, 7, 3, 0x3F, t_read, 2.25)
 
 
 def wait_until(pred, timeout: float = 2.0, step: float = 0.01) -> bool:
@@ -377,7 +390,25 @@ def test_decode_telemetry_preserves_dark_boot_back_mask() -> None:
 
     def pack_with_back(bb: int) -> Telemetry:
         raw = struct.pack(
-            "<d5BHB18dd3f3QI", 1.0, 2, 5, 0, 0, 1, 0x0555, bb, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0, 0
+            "<d5BHB18dd3f3QI9d",
+            1.0,
+            2,
+            5,
+            0,
+            0,
+            1,
+            0x0555,
+            bb,
+            *([0.0] * 18),
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1,
+            0,
+            0,
+            0,
+            *([math.nan] * 9),
         )
         return proto.decode_telemetry(raw)
 
@@ -426,7 +457,10 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     # #1220: TapeSample batches populate Recorder & SentLog so ServedRecording is writable
     from host.rtclient.protocol import TapeSample
 
-    batch = [TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F) for i in range(4)]
+    batch = [
+        TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F, (1.0 + i * 0.0025,) * 6, 1.0 + i * 0.0025)
+        for i in range(4)
+    ]
     runner.on_tape(batch)
     assert rec.ticks() == 4 and rec.spaced() and len(sent) == 4
     runner.set_recording(None, None)
@@ -452,7 +486,27 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     from host.rtclient import protocol as proto
 
     snap = proto.decode_telemetry(
-        struct.pack("<d5BHB18dd3f3QI", 1.0, 2, 3, 0, 0, 1, 0x0555, 0, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0, 0)
+        struct.pack(
+            "<d5BHB18dd3f3QI9d",
+            1.0,
+            2,
+            3,
+            0,
+            0,
+            1,
+            0x0555,
+            0,
+            *([0.0] * 18),
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1,
+            0,
+            0,
+            0,
+            *([math.nan] * 9),
+        )
     )
     assert m.to_status(snap).fault is None
     m.board_fault = "leg 1: stall"
@@ -462,7 +516,29 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     pose = (1.0, -2.0, 32.5, 1.5, -0.5, 0.0)
     snap2 = proto.decode_telemetry(
         struct.pack(
-            "<d5BHB18dd3f3QI", 2.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *pose, *([0.0] * 12), 0.0, 0.0, 0.0, 0.0, 2, 0, 0, 0
+            "<d5BHB18dd3f3QI9d",
+            2.0,
+            5,
+            3,
+            0,
+            0x3F,
+            1,
+            0x0555,
+            0,
+            *pose,
+            *([0.0] * 12),
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            2,
+            0,
+            0,
+            0,
+            *([2.0] * 6),
+            2.0,
+            0.0,
+            2.0,
         )
     )
     runner.start()

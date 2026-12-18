@@ -30,7 +30,7 @@ from host.machine.silence import HostSilence, current as silence_current, of as 
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
-from .protocol import TapeSample, Telemetry
+from .protocol import PROTOCOL, TapeSample, Telemetry
 
 _DEFAULT_TTL_S = 0.05
 # open() waits this long (wall s) for the daemon's first telemetry, and refuses when none comes (#1346 B3: no machine that reports nothing)
@@ -218,7 +218,11 @@ class RtMachine:
                 raw_base=self.log.raw_base,
             )
             self._client = RtClient(self._proc.sock_path, self.handle_telemetry, self._handle_tape, self.handle_event)
-            self._client.rpc("ping", timeout_s=2.0)
+            if (pong := self._client.rpc("ping", timeout_s=2.0)) != f"pong {PROTOCOL}":
+                theirs = pong.removeprefix("pong").strip() or "sp2.rt/1"  # (a v1 daemon answered a bare "pong")
+                raise LinkError(
+                    f"sp2-daemon speaks {theirs}, this host {PROTOCOL}: rebuild it (deploy/build-rtcore.sh)"
+                )
             self._link_lost, deadline = None, time.monotonic() + OPEN_TELEMETRY_S
             while self._snap() is None:
                 if (why := self.reader_failed) is not None:

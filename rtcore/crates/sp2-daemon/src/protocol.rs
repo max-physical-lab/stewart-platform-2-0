@@ -1,4 +1,5 @@
-//! `sp2.rt/1` IPC framing over local Unix domain sockets (`AF_UNIX`).
+//! `sp2.rt/2` IPC framing over local Unix domain sockets (`AF_UNIX`). The version is `PROTOCOL`: the daemon answers a ping with
+//! `pong <PROTOCOL>`, and the host refuses a daemon that speaks another (host/rtclient/machine.py open).
 //!
 //! Frame format: `[u32 len_le][u8 kind][payload (len - 1 bytes)]`.
 //! - `0x01`: JSON control command (`IpcCommand`)
@@ -16,6 +17,9 @@ use sp2_core::engine::{EngineCmd, MachineState, ModeKind};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
+/// The protocol's version. 2 (#1327): the telemetry and the tape carry each drive's encoder read time and the board's STATUS clock (G474 s), so the
+/// host's Status means the same on both runners; a v1 daemon's frames are other sizes.
+pub const PROTOCOL: &str = "sp2.rt/2";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -48,9 +52,20 @@ pub struct TelemetrySnapshot {
     /// The config CRC the G474 reports in its latest STATUS (0: none yet, or a board with no config). The host's status carries it, so a
     /// pending ORIGIN is settled by what the board holds, never by the host's own expectation (#1331).
     pub cfg: u32,
+    /// Each drive's encoder read time in the latest STATUS (G474 s; NaN: no STATUS yet). Raw: the host masks the legs qok does not set, as
+    /// it does their angles (#1327: without it the host stamped every drive with this snapshot's `t_s`, and a silent drive's reads advanced).
+    pub t_read: [f64; LEGS],
+    /// The latest STATUS's `now` (G474 s when it went out) and `off` (its least offset of the host's frames): the board's clock, as the
+    /// Python runner's Status carries them (NaN: none).
+    pub board_now_s: f64,
+    pub board_off_s: f64,
+    /// The link time of the tick that took this snapshot (`TickInput.link_t`, what the engine's clock fit samples on: `theta_s` is the
+    /// G474's clock − this clock). The host maps it onto its own clock with the least offset, as it does `t_s` (#1327; NaN: the daemon's
+    /// clock file was unreadable, so the link time is unknown).
+    pub link_s: f64,
 }
 
-pub const TELEMETRY_BYTES: usize = 8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4;
+pub const TELEMETRY_BYTES: usize = 8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4 + 6 * 8 + 8 + 8 + 8;
 
 impl TelemetrySnapshot {
     pub fn to_bytes(&self) -> [u8; TELEMETRY_BYTES] {
@@ -80,6 +95,12 @@ impl TelemetrySnapshot {
         write_u64(&mut buf, &mut at, self.overruns);
         write_u64(&mut buf, &mut at, self.trips);
         write_u32(&mut buf, &mut at, self.cfg);
+        for v in self.t_read {
+            write_f64(&mut buf, &mut at, v);
+        }
+        write_f64(&mut buf, &mut at, self.board_now_s);
+        write_f64(&mut buf, &mut at, self.board_off_s);
+        write_f64(&mut buf, &mut at, self.link_s);
         buf
     }
 
@@ -124,6 +145,10 @@ impl TelemetrySnapshot {
         let overruns = read_u64(buf, &mut at);
         let trips = read_u64(buf, &mut at);
         let cfg = read_u32(buf, &mut at);
+        let t_read = core::array::from_fn(|_| read_f64(buf, &mut at));
+        let board_now_s = read_f64(buf, &mut at);
+        let board_off_s = read_f64(buf, &mut at);
+        let link_s = read_f64(buf, &mut at);
         Some(Self {
             t_s,
             state,
@@ -144,6 +169,10 @@ impl TelemetrySnapshot {
             overruns,
             trips,
             cfg,
+            t_read,
+            board_now_s,
+            board_off_s,
+            link_s,
         })
     }
 }
@@ -157,9 +186,13 @@ pub struct TapeSample {
     pub status_seq: u16,
     pub board_state: u8,
     pub qok: u8,
+    /// Each drive's encoder read time in the STATUS `status_seq` names (G474 s; NaN: none), as the telemetry's `t_read` (#1327).
+    pub t_read: [f64; LEGS],
+    /// The tick's link time, as the telemetry's `link_s` (NaN: unknown).
+    pub link_s: f64,
 }
 
-pub const TAPE_SAMPLE_BYTES: usize = 8 + 24 + 24 + 4;
+pub const TAPE_SAMPLE_BYTES: usize = 8 + 24 + 24 + 4 + 6 * 8 + 8;
 
 impl TapeSample {
     pub fn encode_into(&self, out: &mut Vec<u8>) {
@@ -173,6 +206,10 @@ impl TapeSample {
         out.extend_from_slice(&self.status_seq.to_le_bytes());
         out.push(self.board_state);
         out.push(self.qok);
+        for v in self.t_read {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        out.extend_from_slice(&self.link_s.to_le_bytes());
     }
 }
 
@@ -722,6 +759,28 @@ mod tests {
     use super::*;
     use sp2_core::wire::{FanState, MpwrState};
     use std::collections::BTreeSet;
+
+    #[test]
+    fn a_tape_sample_is_its_size_and_ends_with_each_drives_read_time_and_the_ticks_link_time() {
+        let t_read = [1.0, 1.5, 1.25, 1.75, 1.125, 1.875];
+        let mut out = Vec::new();
+        TapeSample {
+            t_s: 9.0,
+            q_cmd: [0.0; LEGS],
+            q_read: [0.0; LEGS],
+            status_seq: 7,
+            board_state: 3,
+            qok: 0x3F,
+            t_read,
+            link_s: 2.25,
+        }
+        .encode_into(&mut out);
+        assert_eq!(out.len(), TAPE_SAMPLE_BYTES);
+        let (words, _) = out[TAPE_SAMPLE_BYTES - 56..].as_chunks::<8>();
+        let tail: Vec<f64> = words.iter().map(|b| f64::from_le_bytes(*b)).collect();
+        assert_eq!(tail[..LEGS], t_read);
+        assert_eq!(tail[LEGS], 2.25);
+    }
 
     /// The event's golden shape: its keys are the host's HealthMsg fields plus the tag. tests/test_rtclient_health.py reads the same file.
     const GOLDEN: &str = include_str!("../../../../tests/fixtures/ipc_health_event.json");

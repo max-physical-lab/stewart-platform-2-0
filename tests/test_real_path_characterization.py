@@ -19,7 +19,7 @@ from host.link.calmodel import IDENTITY
 from host.base.eventlog import EventLog
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import Telemetry
+from host.rtclient.protocol import PROTOCOL, Telemetry
 from host.served.rtrun import RtRunner
 from tests.livestub import host_stub
 from tests.machinestub import MachineStub
@@ -79,7 +79,7 @@ class _FakeClient:
         pass
 
     def rpc(self, *args, **kwargs):
-        return None
+        return f"pong {PROTOCOL}"
 
     def latest_telemetry(self):
         return None
@@ -130,6 +130,10 @@ def _telemetry(p50: float, p99: float, max_ms: float) -> Telemetry:
         overruns=0,
         trips=0,
         cfg=0,
+        t_read=(),
+        board_now_s=float("nan"),
+        board_off_s=float("nan"),
+        link_s=float("nan"),
     )
 
 

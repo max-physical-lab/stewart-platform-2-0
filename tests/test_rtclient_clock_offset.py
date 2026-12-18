@@ -36,6 +36,10 @@ def _snap(t_s: float) -> Telemetry:
         overruns=0,
         trips=0,
         cfg=0,
+        t_read=(),
+        board_now_s=float("nan"),
+        board_off_s=float("nan"),
+        link_s=float("nan"),
     )
 
 

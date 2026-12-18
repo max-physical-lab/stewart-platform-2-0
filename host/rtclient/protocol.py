@@ -1,4 +1,5 @@
-"""`sp2.rt/1` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs`."""
+"""`sp2.rt/2` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
 
@@ -7,11 +8,12 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
+PROTOCOL = "sp2.rt/2"  # (#1327: telemetry and tape carry each drive's read time and the board's STATUS clock)
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE, KIND_BIN_CRANK = 0x01, 0x02, 0x03
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI"), struct.Struct("<d6f6fHBB")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9d"), struct.Struct("<d6f6fHBB7d")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -43,6 +45,14 @@ class Telemetry(NamedTuple):
     overruns: int
     trips: int
     cfg: int  # the config CRC the G474's latest STATUS reports (0: none yet): the board's, never the host's expectation (#1331)
+    t_read: tuple[
+        float, ...
+    ]  # each drive's encoder read time in the latest STATUS, G474 s, raw (NaN: none; the qok mask is the reader's, #1327)
+    board_now_s: float  # the latest STATUS's now: G474 s when it went out (NaN: none)
+    board_off_s: float  # its off: the G474's least offset of the host's frames (NaN: none)
+    link_s: (
+        float  # the tick's link time, the clock theta_s is fit on (NaN: the daemon's clock file was unreadable; #1327)
+    )
     back: tuple[int, ...] | None = None
 
     @property
@@ -73,6 +83,10 @@ class TapeSample(NamedTuple):
     status_seq: int
     board_state: int
     qok: int
+    t_read: tuple[
+        float, ...
+    ]  # each drive's encoder read time in the STATUS status_seq names, G474 s (NaN: none; #1327)
+    link_s: float  # the tick's link time, as the telemetry's (NaN: unknown)
 
 
 def pack_frame(kind: int, payload: bytes) -> bytes:
@@ -93,7 +107,9 @@ def pack_fast_target(kind: int, values: tuple[float, ...] | list[float], ttl_s: 
 
 def decode_telemetry(payload: bytes) -> Telemetry:
     if len(payload) != TELEMETRY_BYTES:
-        raise ValueError(f"telemetry payload length {len(payload)} != {TELEMETRY_BYTES}")
+        raise ValueError(
+            f"telemetry payload length {len(payload)} != {TELEMETRY_BYTES} ({PROTOCOL}): the daemon speaks another protocol version"
+        )
     v = _TELEM.unpack(payload)
     sc = int(v[1])
     bc = int(v[2])
@@ -115,18 +131,50 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     ov = int(v[31])
     tr = int(v[32])
     cfg = int(v[33])
+    t_read, now, off, link = tuple(map(float, v[34:40])), float(v[40]), float(v[41]), float(v[42])
     return Telemetry(
-        t0, st, BOARD_STATES.get(bc), mk, qk, fl, drives, p, qc, qr, th, j50, j99, jmx, tk, ov, tr, cfg, back
+        t0,
+        st,
+        BOARD_STATES.get(bc),
+        mk,
+        qk,
+        fl,
+        drives,
+        p,
+        qc,
+        qr,
+        th,
+        j50,
+        j99,
+        jmx,
+        tk,
+        ov,
+        tr,
+        cfg,
+        t_read,
+        now,
+        off,
+        link,
+        back,
     )
 
 
 def decode_tape_batch(payload: bytes) -> list[TapeSample]:
     if len(payload) % TAPE_SAMPLE_BYTES != 0:
-        raise ValueError(f"tape batch length {len(payload)} not multiple of {TAPE_SAMPLE_BYTES}")
+        raise ValueError(
+            f"tape batch length {len(payload)} not multiple of {TAPE_SAMPLE_BYTES} ({PROTOCOL}): the daemon speaks another protocol version"
+        )
     rows = (_TAPE_SAMPLE.unpack_from(payload, off) for off in range(0, len(payload), TAPE_SAMPLE_BYTES))
     return [
         TapeSample(
-            float(v[0]), tuple(map(float, v[1:7])), tuple(map(float, v[7:13])), int(v[13]), int(v[14]), int(v[15])
+            float(v[0]),
+            tuple(map(float, v[1:7])),
+            tuple(map(float, v[7:13])),
+            int(v[13]),
+            int(v[14]),
+            int(v[15]),
+            tuple(map(float, v[16:22])),
+            float(v[22]),
         )
         for v in rows
     ]
