@@ -21,6 +21,7 @@ from host.rtclient.machine import RtMachine
 from host.served import realreport
 from host.tools import hubs, preflight
 from tests.allowance import allowed
+from tests.rtstub import sp2_daemon_binary
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV_SH = ROOT / "deploy" / "hooks" / "env.sh"
@@ -695,3 +696,46 @@ def test_the_status_reports_the_sha_and_key_a_machine_launched_for_after_head_mo
     out = realreport.runner_of(launched, emulated=False)
     assert (out["daemon_sha"], out["daemon_launch_key"], out["daemon_sha256"]) == (sha, key, digest)
     assert _head_sha(repo) != sha  # (HEAD moved; the status did not follow)
+
+
+def test_the_e2e_daemon_is_rebuilt_when_the_stamp_names_another_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """#1455: a binary left from an earlier build is not the daemon of this commit. The #1383 stamp says so, and the helper builds again."""
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n# a later commit\n")
+    _commit(repo, "later", "rtcore/Cargo.toml")
+    head = _hash(repo)
+    before = rtenv.binary()
+    assert before.stale is not None and before.key != head, "the fixture must leave a stale stamped build"
+    found = sp2_daemon_binary()
+    after = rtenv.binary()
+    assert (after.path, after.key, after.stale) == (found, head, None)
+
+
+def test_the_e2e_daemon_is_not_rebuilt_when_the_stamp_names_head(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    cargo = tmp_path / "fake-bin" / "cargo"
+    cargo.write_text("#!/bin/sh\necho cargo ran >&2; exit 1\n")  # a build now would fail the test
+    assert sp2_daemon_binary() == rtenv.binary().path
+
+
+def test_the_e2e_daemon_of_a_dirty_rtcore_tree_is_refused_not_guessed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The script keys a build by the committed tree and refuses to cache a dirty one: the helper reports that, it does not run the old daemon."""
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n# a later commit\n")
+    _commit(repo, "later", "rtcore/Cargo.toml")
+    (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n# not committed\n")
+    with pytest.raises(pytest.fail.Exception, match="dirty rtcore"):
+        sp2_daemon_binary()
+
+
+def test_the_e2e_daemon_named_by_env_must_be_current_too(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    named = tmp_path / "named-daemon"
+    named.write_bytes(b"daemon")  # built by hand: no stamp names it
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(named))
+    with pytest.raises(pytest.fail.Exception, match="stale \\(key unknown: no stamp names this build\\)"):
+        sp2_daemon_binary()
+    assert repo.is_dir()

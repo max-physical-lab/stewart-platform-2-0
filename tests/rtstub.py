@@ -1,15 +1,41 @@
-"""The rtcore machine for a test that runs no daemon: RtMachine's own constructor on a placeholder device the test never opens. open()
-is what starts sp2-daemon, so a test that drives the daemon opens its own machine (tests/test_rtclient_e2e.py). #1284."""
+"""What an rtcore test needs of the daemon. rt_machine: RtMachine's own constructor on a placeholder device the test never opens (open() is
+what starts sp2-daemon, so a test that drives the daemon opens its own machine, tests/test_rtclient_e2e.py; #1284). sp2_daemon_binary: the
+daemon a test that does drive it runs (#1455)."""
 
+import shutil
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from core import paths
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.link.calmodel import IDENTITY, Calib
-from host.rtclient.env import Binary
+from host.rtclient.env import Binary, daemon_bin
 from host.rtclient.machine import RtMachine
+
+
+def sp2_daemon_binary() -> Path:
+    """The daemon binary: built here with cargo when it is absent. A node without a Rust toolchain fails, with the fix: a skip would
+    report a green suite that never ran the rtcore side (#1283)."""
+    bin_path = daemon_bin()
+    if bin_path.is_file():
+        return bin_path
+    cargo = shutil.which("cargo") or str(Path.home() / ".cargo" / "bin" / "cargo")
+    if not Path(cargo).is_file():
+        pytest.fail(
+            "no sp2-daemon binary and no cargo on this node: the rtcore tests cannot run here (#1283). Fix: sh deploy/node-bootstrap.sh "
+            "from the jobdesk checkout (installs rustup and the rust-toolchain.toml pin), or rustup toolchain install <channel in "
+            "rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
+        )
+    manifest = paths.ROOT / "rtcore" / "Cargo.toml"
+    subprocess.run(
+        [cargo, "build", "--release", "--locked", "--manifest-path", str(manifest), "-p", "sp2-daemon"], check=True
+    )
+    return daemon_bin()
 
 
 def rt_machine(

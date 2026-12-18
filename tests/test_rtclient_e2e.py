@@ -6,8 +6,6 @@ import math
 import os
 import pty
 import select
-import shutil
-import subprocess
 import threading
 import time
 import tty
@@ -24,7 +22,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.machine.silence import HostSilence
 from host.rtclient.conn import RtClient, RtDaemonProcess
-from host.rtclient.env import Binary, daemon_bin
+from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import (
     KIND_BIN_POSE,
@@ -39,26 +37,7 @@ from host.session.basicmodes import Follow
 from host.session.host import Host
 from host.tapes.runlog import SentLog
 from kin.crank import CrankIK
-
-
-def _sp2_daemon_binary() -> Path:
-    """The daemon binary: built here with cargo when it is absent. A node without a Rust toolchain fails, with the fix: a skip would
-    report a green suite that never ran the rtcore side (#1283)."""
-    bin_path = daemon_bin()
-    if bin_path.is_file():
-        return bin_path
-    cargo = shutil.which("cargo") or str(Path.home() / ".cargo" / "bin" / "cargo")
-    if not Path(cargo).is_file():
-        pytest.fail(
-            "no sp2-daemon binary and no cargo on this node: the rtcore tests cannot run here (#1283). Fix: sh deploy/node-bootstrap.sh "
-            "from the jobdesk checkout (installs rustup and the rust-toolchain.toml pin), or rustup toolchain install <channel in "
-            "rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
-        )
-    manifest = paths.ROOT / "rtcore" / "Cargo.toml"
-    subprocess.run(
-        [cargo, "build", "--release", "--locked", "--manifest-path", str(manifest), "-p", "sp2-daemon"], check=True
-    )
-    return daemon_bin()
+from tests.rtstub import sp2_daemon_binary
 
 
 def _named(path: Path) -> Binary:
@@ -228,7 +207,7 @@ def _wait_until(pred, timeout: float = 2.0, step: float = 0.01) -> bool:
 
 
 def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
-    bin_path = _sp2_daemon_binary()
+    bin_path = sp2_daemon_binary()
     rig = rig_of()
     ik = CrankIK(rig)
     q0 = ik.solve(np.zeros(6))
@@ -269,7 +248,7 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
 
 def test_follow_mode_forwarding_and_lock_held_power() -> None:
     """Verify Follow mode forwarding via PoseFilter and zero deadlock on lock-held RPC."""
-    bin_path = _sp2_daemon_binary()
+    bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
     board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
@@ -301,7 +280,7 @@ def test_follow_mode_forwarding_and_lock_held_power() -> None:
 def test_abrupt_python_disconnect_triggers_daemon_brake() -> None:
     """Fault injection: if the Python IPC client vanishes abruptly while drives are ON,
     sp2-daemon MUST immediately emit POWER(stop) to the G474 without waiting for Python."""
-    bin_path = _sp2_daemon_binary()
+    bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
     board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
@@ -351,7 +330,7 @@ def test_abrupt_python_disconnect_triggers_daemon_brake() -> None:
 
 def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
     """Verify PoseFilter smooths 120 Hz Python pose updates into 800 Hz targets with zero trips."""
-    bin_path = _sp2_daemon_binary()
+    bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
     board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
@@ -487,7 +466,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
 def test_the_g474_health_frames_reach_the_host_through_the_daemon() -> None:
     """A3 (#1346): sp2-daemon decodes the G474's HEALTH frame and forwards it as a `health` event, so the host's health() and host_silence()
     read the board's own counters. Before A3 the frame was never forwarded: both were empty, and the frames read quiet false for nothing."""
-    bin_path = _sp2_daemon_binary()
+    bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
     cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = _FakeG474Pty(q0, cfg_crc, health=True)
@@ -560,7 +539,7 @@ class _Session:
 def test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_is_fresh() -> None:
     """#1346 (review of A3): the ambiguous leg the daemon decodes from the G474's HEALTH is the one realturn relabels: named_legs -> decide -> send,
     and the G474 takes the q_ref the camera gives (its residue, reference + Δ, agrees with the camera). When the HEALTH stops, no leg is named."""
-    bin_path = _sp2_daemon_binary()
+    bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
     cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = _FakeG474Pty(q0, cfg_crc, health=True)
@@ -599,7 +578,7 @@ def test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_w
     """#1435: the daemon stamps a HEALTH's receipt on the wall clock, the clock its telemetry t_s is stamped with, so the host's telemetry offset
     maps it once. With the link clock LAG_S behind the wall clock (a clock file whose plant time lags, as the SIM's does), a fresh HEALTH must
     read fresh: a receipt on the link clock counted that lag twice, so every frame read stale."""
-    bin_path = _sp2_daemon_binary()
+    bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
     cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = _FakeG474Pty(q0, cfg_crc, health=True)
@@ -640,7 +619,7 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
     """#1419 (review of #1346): a leg the HEALTH names before the drives go off is acted on from a read taken after the release. A HEALTH the
     G474 stopped sending with the release names nothing then: no CONFIG and no reboot for that leg, whatever q_ref it had before. A HEALTH
     that stays fresh names it again, and the leg gets the camera's q_ref and its reboot."""
-    bin_path = _sp2_daemon_binary()
+    bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
     cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = _FakeG474Pty(q0, cfg_crc, health=True)
