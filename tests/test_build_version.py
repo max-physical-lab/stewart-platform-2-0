@@ -41,9 +41,11 @@ from twin.buildterms import VERSION, build_terms
 # 12-13: VERSION 6, the rig JSON's legs[i].motor_id is i + 1 (ADR-0009, #906; was null): assets built at 5 carry null. The closure is 56 files.
 # 12-14: provenance hashes the rig as core/rig.py physics reads it (#948): records change, nothing built does.
 # #1257: removing the unused camera launcher check from the 56 syntax trees restores the previous fingerprint.
+# #1460: core/angle.py gains floor2 (moved from control/envelope.py, #1342); of the 56 syntax trees only core/angle.py differs from da7c83322,
+# and no file of the closure calls floor2: the built model is unchanged, VERSION kept.
 PIN = (
     6,
-    "b261d3da19af5c0a",
+    "9ca626d1ea628f6e",
 )  # (VERSION 6: the rig JSON's legs carry their CAN address; the rebuild is the deploy's prepare)
 
 
