@@ -294,6 +294,7 @@ strict = [
     "tests/test_migration_gate.py",
     "tests/test_migration_proof.py",
     "tests/test_rtclient_clock_offset.py",
+    "tests/test_rtclient_conn.py",
     "vision/camowner.py",
     "tests/test_rawlog_golden.py",
     "tests/test_f5_limits.py",
