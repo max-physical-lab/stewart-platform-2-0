@@ -494,13 +494,18 @@ def test_the_g474_health_frames_reach_the_host_through_the_daemon() -> None:
     try:
         machine = RtMachine(board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
-            assert _wait_until(lambda: bool(machine.health()), 3.0), "no HEALTH came through the daemon"
+            # a current HEALTH: a kept frame may be untimed (before the first telemetry) or stale, and neither gives a silence (#1449)
+            assert _wait_until(lambda: machine.current_health() is not None, 3.0), (
+                "no current HEALTH came through the daemon"
+            )
             _, msg = machine.health()[-1]
             assert msg.seq == 7 and msg.up_ms == 500 and msg.reset == 3 and msg.tgt == (4, 0, 1)
             assert msg.fan == FanState(level=500, pm=480, duty=470, kick=False)
             assert msg.mpwr == MpwrState(on=True, ms=1200, dwell_ms=0)
             assert msg.ambiguous[0] is None and msg.ambiguous[1] == pytest.approx(math.radians(1.5))
-            assert machine.host_silence() == HostSilence(False, 2, 0.5, None)
+            assert _wait_until(lambda: machine.host_silence() == HostSilence(False, 2, 0.5, None), 3.0), (
+                machine.host_silence()
+            )
             assert machine.log.events("g474_boot") and machine.log.events("health"), (
                 "the link's health lines, as the Python link wrote them"
             )
