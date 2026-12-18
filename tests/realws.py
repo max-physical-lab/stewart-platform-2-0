@@ -155,8 +155,12 @@ async def enable_on(ws, live, timeout: float = 30.0) -> None:
     """Enable over the hub until the machine is on, asked again each second it is still braked: the hub brakes a booted machine it finds
     on at connect, and the G474 refuses an Enable while the platform still settles from that ('moving': enable_at_rest's, through a page)."""
     budget, asked = Budget(timeout), None
-    while (state := live.session.status().state) != "on":
-        assert not budget.out(), f"not on within {timeout:g} s (it is {state})"
+    while (st := live.session.status()).state != "on":
+        state = st.state
+        # a fault carries its text (#1448: "it is fault" alone could not say which guard)
+        assert not budget.out(), (
+            f"not on within {timeout:g} s (it is {state}{': ' + str(st.fault) if state == 'fault' else ''})"
+        )
         if state in ("stopped", "off") and (asked is None or asked.out()):
             await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
             asked = Budget(1.0)
