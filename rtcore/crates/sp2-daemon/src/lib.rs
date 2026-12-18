@@ -164,6 +164,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
 
     let watch_handle = link_watch::spawn(
         origin,
+        open_link_time(origin, opts.clock.as_deref())?,
         beat_stream,
         target_stream,
         Arc::clone(&shutdown),

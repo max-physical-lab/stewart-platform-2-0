@@ -18,6 +18,7 @@ use sp2_core::LEGS;
 use sp2_core::engine::MachineState;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
 use sp2_core::wire::*;
+use sp2_daemon::link_clock::monotonic_s;
 use sp2_daemon::protocol::*;
 use sp2_daemon::rawlog::{DOWN, HEADER_LEN, SEGMENT_BYTES, UP};
 use sp2_daemon::serial_io::SerialConfig;
@@ -110,7 +111,10 @@ fn symmetric_rig_json() -> String {
 }
 
 /// A G474 stand-in for the binary's pty: streams STATUS in `state` (its drives on iff On), answers POWER, and counts the TARGETs it
-/// reads (`targets`).
+/// reads (`targets`). Its clock is its own wall, or the link time of `clock` when the daemon is given one (an emulator's board). While
+/// `quiet` is Some, it sends HEALTH every 10th STATUS with that host-quiet flag (1: the board holds after a host silence, so the daemon
+/// writes no TARGET until it is 0).
+#[allow(clippy::too_many_arguments)]
 fn spawn_status_board(
     master_fd: RawFd,
     q: [f64; LEGS],
@@ -118,6 +122,8 @@ fn spawn_status_board(
     stop: Arc<AtomicBool>,
     state: Arc<Mutex<BoardState>>,
     targets: Arc<AtomicUsize>,
+    clock: Option<ClockFile>,
+    quiet: Arc<Mutex<Option<u8>>>,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let origin = Instant::now();
@@ -152,7 +158,9 @@ fn spawn_status_board(
                 }
             }
             seq = seq.wrapping_add(1);
-            let stamp = origin.elapsed().as_secs_f64();
+            let stamp = clock
+                .as_ref()
+                .map_or_else(|| origin.elapsed().as_secs_f64(), ClockFile::now);
             let now_state = *state.lock().unwrap();
             let drive = if now_state == BoardState::On {
                 DriveState::On
@@ -181,6 +189,14 @@ fn spawn_status_board(
             .unwrap();
             unsafe {
                 libc::write(master_fd, st.as_ptr().cast(), st.len());
+            }
+            if let Some(q) = *quiet.lock().unwrap()
+                && seq.is_multiple_of(10)
+            {
+                let h = encode(&WireMsg::Health(Box::new(quiet_health(seq, q)))).unwrap();
+                unsafe {
+                    libc::write(master_fd, h.as_ptr().cast(), h.len());
+                }
             }
             thread::sleep(Duration::from_millis(2));
         }
@@ -253,91 +269,238 @@ fn stalls_of(events: &[IpcEvent], thread: &str, min_ms: f64) -> Vec<f64> {
         .collect()
 }
 
-/// A child sp2-daemon on a status board put in `state` once the link is up (it comes up Off: a board On at connect is owed a stop,
-/// and no TARGET is written while a stop is owed), paused as a whole process (SIGSTOP for 300 ms) and continued. Returns the TARGETs
+/// A HEALTH frame whose only news is the host-quiet flag `quiet_now` (its hold begun at 1; the fields before it zero, the motor supply on).
+fn quiet_health(seq: u16, quiet_now: u8) -> HealthMsg {
+    HealthMsg {
+        seq,
+        f5_deferred: 0,
+        f5_clipped: 0,
+        stray: 0,
+        bad_crc: 0,
+        tx_refused: 0,
+        tec: [0; 2],
+        rec: [0; 2],
+        asks: [0; LEGS],
+        misses: [0; LEGS],
+        skips: [0; LEGS],
+        slips: [0; LEGS],
+        giveups: [0; LEGS],
+        // (the tail is cumulative: the quiet field is on the wire only after every one before it)
+        reset: Some(0),
+        up_ms: Some(0),
+        turns: Some([0; LEGS]),
+        turns_crc: Some(0),
+        aux: Some([0; 7]),
+        fan: Some(FanState {
+            seq: 0,
+            level: 0,
+            pm: 0,
+            duty: 0,
+            kick: false,
+        }),
+        mpwr: Some(MpwrState {
+            seq: 0,
+            on: true,
+            ms: 0,
+            dwell_ms: 0,
+        }),
+        ambiguous: Some([None; LEGS]),
+        down: Some([0; 4]),
+        quiet: Some((1, quiet_now, 0)),
+        tgt: None,
+    }
+}
+
+/// The host's link clock file as an emulator's host writes it (host/base/clock.py: segment [version, link0, wall0, scale], progress,
+/// capacity; 12 native float64s, written under the file's flock), and its link time as the board reads it.
+#[derive(Clone)]
+struct ClockFile {
+    path: std::path::PathBuf,
+    segment: Arc<Mutex<[f64; 3]>>,
+}
+
+impl ClockFile {
+    /// A file whose link time is `link0` now and runs at `scale`.
+    fn new(path: std::path::PathBuf, link0: f64, scale: f64) -> Self {
+        let file = Self {
+            path,
+            segment: Arc::new(Mutex::new([link0, monotonic_s(), scale])),
+        };
+        file.write([link0, monotonic_s(), scale]);
+        file
+    }
+
+    fn now(&self) -> f64 {
+        let [link0, wall0, scale] = *self.segment.lock().unwrap();
+        link0 + (monotonic_s() - wall0) * scale
+    }
+
+    /// Link time goes on at `scale` from where it is (0: held), as host/base/clock.py `set_scale` writes it.
+    fn set_scale(&self, scale: f64) {
+        let mut segment = self.segment.lock().unwrap();
+        let wall = monotonic_s();
+        let link = segment[0] + (wall - segment[1]) * segment[2];
+        *segment = [link, wall, scale];
+        self.write(*segment);
+    }
+
+    fn write(&self, [link0, wall0, scale]: [f64; 3]) {
+        use std::os::fd::AsRawFd;
+        use std::os::unix::fs::FileExt;
+        let mut values = [0.0_f64; 12];
+        values[..4].copy_from_slice(&[1.0, link0, wall0, scale]);
+        let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_ne_bytes()).collect();
+        let file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .read(true)
+            .write(true)
+            .open(&self.path)
+            .unwrap();
+        // SAFETY: flock on a descriptor this function owns; the daemon reads the file under the same lock.
+        unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
+        file.write_all_at(&bytes, 0).unwrap();
+        unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
+    }
+}
+
+/// A child sp2-daemon on a status board, its client connected and the link up, the board put in `state` (it comes up Off: a board On at
+/// connect is owed a stop, and no TARGET is written while a stop is owed) and 300 ms of events read after. With `link`, the daemon and
+/// the board run on a link clock file starting at that link time and scale (an emulator's).
+struct BoardDaemon {
+    child: std::process::Child,
+    stream: UnixStream,
+    targets: Arc<AtomicUsize>,
+    board_stop: Arc<AtomicBool>,
+    board: thread::JoinHandle<()>,
+    clock: Option<ClockFile>,
+    /// The board's host-quiet flag in its HEALTH frames (None: no HEALTH).
+    quiet: Arc<Mutex<Option<u8>>>,
+    dir: std::path::PathBuf,
+}
+
+impl BoardDaemon {
+    fn start(name: &str, state: BoardState, link: Option<(f64, f64)>) -> Self {
+        let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
+        let want_crc = SerialConfig {
+            device: String::new(),
+            expected_fw: None,
+            addr: [1, 2, 3, 4, 5, 6],
+            sign: [1; LEGS],
+            turns: [0; LEGS],
+            current: [CURRENT_DEFAULT; LEGS],
+            q_ref: None,
+            adoptable: Vec::new(),
+            link_timeout_s: 1.0,
+        }
+        .expected_crc();
+        let (master_fd, slave_path) = open_pty();
+        let dir = std::env::temp_dir().join(format!("sp2-pause-{name}-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let rig = dir.join("rig.json");
+        fs::write(&rig, symmetric_rig_json()).unwrap();
+        let sock_path = dir.join("sock");
+        let _ = fs::remove_file(&sock_path);
+        let clock = link.map(|(link0, scale)| ClockFile::new(dir.join("clock"), link0, scale));
+
+        let board_stop = Arc::new(AtomicBool::new(false));
+        let board_state = Arc::new(Mutex::new(BoardState::Off));
+        let targets = Arc::new(AtomicUsize::new(0));
+        let quiet = Arc::new(Mutex::new(None));
+        let board = spawn_status_board(
+            master_fd,
+            q0,
+            want_crc,
+            Arc::clone(&board_stop),
+            Arc::clone(&board_state),
+            Arc::clone(&targets),
+            clock.clone(),
+            Arc::clone(&quiet),
+        );
+        let mut args = vec![
+            "--sock".to_string(),
+            sock_path.to_str().unwrap().to_string(),
+            "--serial".to_string(),
+            slave_path,
+            "--rig".to_string(),
+            rig.to_str().unwrap().to_string(),
+            "--link-timeout".to_string(),
+            "1".to_string(),
+        ];
+        if let Some(clock) = &clock {
+            args.extend([
+                "--clock".to_string(),
+                clock.path.to_str().unwrap().to_string(),
+            ]);
+        }
+        let child = Command::new(env!("CARGO_BIN_EXE_sp2-daemon"))
+            .args(&args)
+            .spawn()
+            .expect("spawn sp2-daemon");
+
+        let mut stream = None;
+        for _ in 0..100 {
+            if let Ok(s) = UnixStream::connect(&sock_path) {
+                stream = Some(s);
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        let mut stream = stream.expect("connect to sp2-daemon unix socket");
+        stream
+            .set_read_timeout(Some(Duration::from_millis(200)))
+            .unwrap();
+        // LinkState up is a one-shot event that can precede this client's connect;
+        // the telemetry flag (bit0: link_up) is streamed, so it is race-free.
+        assert!(
+            await_link_up(&mut stream, Duration::from_secs(5)),
+            "the link never came up"
+        );
+        *board_state.lock().unwrap() = state;
+        let _ = events_for(&mut stream, Duration::from_millis(300));
+        Self {
+            child,
+            stream,
+            targets,
+            board_stop,
+            board,
+            clock,
+            quiet,
+            dir,
+        }
+    }
+
+    fn targets(&self) -> usize {
+        self.targets.load(Ordering::Relaxed)
+    }
+
+    /// The daemon paused as a whole process for `ms` wall ms, and continued.
+    fn pause(&self, ms: u64) {
+        let pid = libc::pid_t::try_from(self.child.id()).unwrap();
+        // SAFETY: the pid is our own child, stopped and continued in turn.
+        unsafe { libc::kill(pid, libc::SIGSTOP) };
+        thread::sleep(Duration::from_millis(ms));
+        unsafe { libc::kill(pid, libc::SIGCONT) };
+    }
+
+    fn finish(mut self) {
+        self.child.kill().unwrap();
+        self.child.wait().unwrap();
+        self.board_stop.store(true, Ordering::Release);
+        self.board.join().unwrap();
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// A child sp2-daemon on a status board put in `state`, paused as a whole process (SIGSTOP for 300 ms) and continued. Returns the TARGETs
 /// the board read before the pause and every event in the 2 s after it.
 fn paused_daemon(name: &str, state: BoardState) -> (usize, Vec<IpcEvent>) {
     let _turn = daemon_turn();
-    let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
-    let want_crc = SerialConfig {
-        device: String::new(),
-        expected_fw: None,
-        addr: [1, 2, 3, 4, 5, 6],
-        sign: [1; LEGS],
-        turns: [0; LEGS],
-        current: [CURRENT_DEFAULT; LEGS],
-        q_ref: None,
-        adoptable: Vec::new(),
-        link_timeout_s: 1.0,
-    }
-    .expected_crc();
-    let (master_fd, slave_path) = open_pty();
-    let dir = std::env::temp_dir().join(format!("sp2-pause-{name}-{}", std::process::id()));
-    fs::create_dir_all(&dir).unwrap();
-    let rig = dir.join("rig.json");
-    fs::write(&rig, symmetric_rig_json()).unwrap();
-    let sock_path = dir.join("sock");
-    let _ = fs::remove_file(&sock_path);
-
-    let board_stop = Arc::new(AtomicBool::new(false));
-    let board_state = Arc::new(Mutex::new(BoardState::Off));
-    let targets = Arc::new(AtomicUsize::new(0));
-    let board = spawn_status_board(
-        master_fd,
-        q0,
-        want_crc,
-        Arc::clone(&board_stop),
-        Arc::clone(&board_state),
-        Arc::clone(&targets),
-    );
-    let mut child = Command::new(env!("CARGO_BIN_EXE_sp2-daemon"))
-        .args([
-            "--sock",
-            sock_path.to_str().unwrap(),
-            "--serial",
-            &slave_path,
-            "--rig",
-            rig.to_str().unwrap(),
-            "--link-timeout",
-            "1",
-        ])
-        .spawn()
-        .expect("spawn sp2-daemon");
-
-    let mut stream = None;
-    for _ in 0..100 {
-        if let Ok(s) = UnixStream::connect(&sock_path) {
-            stream = Some(s);
-            break;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    let mut stream = stream.expect("connect to sp2-daemon unix socket");
-    stream
-        .set_read_timeout(Some(Duration::from_millis(200)))
-        .unwrap();
-    // LinkState up is a one-shot event that can precede this client's connect;
-    // the telemetry flag (bit0: link_up) is streamed, so it is race-free.
-    assert!(
-        await_link_up(&mut stream, Duration::from_secs(5)),
-        "the link never came up"
-    );
-    *board_state.lock().unwrap() = state;
-    let _ = events_for(&mut stream, Duration::from_millis(300));
-    let before = targets.load(Ordering::Relaxed);
-
-    let pid = libc::pid_t::try_from(child.id()).unwrap();
-    // SAFETY: the pid is our own child, stopped and continued in turn.
-    unsafe { libc::kill(pid, libc::SIGSTOP) };
-    thread::sleep(Duration::from_millis(300));
-    unsafe { libc::kill(pid, libc::SIGCONT) };
-
-    let events = events_for(&mut stream, Duration::from_secs(2));
-    child.kill().unwrap();
-    child.wait().unwrap();
-    board_stop.store(true, Ordering::Release);
-    board.join().unwrap();
-    let _ = fs::remove_dir_all(&dir);
+    let mut d = BoardDaemon::start(name, state, None);
+    let before = d.targets();
+    d.pause(300);
+    let events = events_for(&mut d.stream, Duration::from_secs(2));
+    d.finish();
     (before, events)
 }
 
@@ -368,6 +531,94 @@ fn a_paused_daemon_driving_the_board_reports_the_target_silence() {
     assert!(
         !stalls_of(&events, "target", 250.0).is_empty(),
         "no target thread_stall of 250 ms or more for the pause: {events:?}"
+    );
+}
+
+/// max-physical-lab/stewart-platform-2-0#1499: with an emulator's link clock at 0.25, a link time the emulator holds (its world starved,
+/// or paused) holds the loop that writes the TARGETs (it is paced on link time, #1485) and the board's clock alike: no TARGET silence on
+/// the clock the G474 counts FW_USB_QUIET on, and none is reported (host/base/stallwatch.py watched the TARGETs on the link clock).
+#[test]
+fn a_link_time_the_emulator_holds_is_no_target_silence() {
+    let _turn = daemon_turn();
+    let mut d = BoardDaemon::start("held", BoardState::On, Some((100.0, 0.25)));
+    let clock = d.clock.clone().unwrap();
+    let before = d.targets();
+    clock.set_scale(0.0);
+    thread::sleep(Duration::from_millis(250));
+    let held = d.targets() - before;
+    clock.set_scale(0.25);
+    let events = events_for(&mut d.stream, Duration::from_secs(1));
+    let after = d.targets();
+    d.finish();
+    assert!(before > 0, "no TARGET reached the board before the hold");
+    assert!(
+        held < 10,
+        "{held} TARGETs over 250 wall ms of a held link time: the loop did not wait for it"
+    );
+    assert!(
+        after > before + held,
+        "the TARGETs did not come back after the hold"
+    );
+    let target_holds: Vec<_> = events
+        .iter()
+        .filter(|ev| matches!(ev, IpcEvent::ThreadHold { thread, .. } if thread == "target"))
+        .collect();
+    assert!(
+        target_holds.is_empty() && stalls_of(&events, "target", 0.0).is_empty(),
+        "a held link time reported as a target silence: {events:?}"
+    );
+}
+
+/// max-physical-lab/stewart-platform-2-0#1499: a TARGET silence while the daemon runs is watched on link time. The board holds after a
+/// host silence (HEALTH host-quiet 1) for 400 wall ms while its emulator's link time runs at 0.25, so the daemon writes no TARGET for
+/// ~100 link ms: the watch holds the silence while it is under way (the host's picture is asked for once it is HOLD_S of link time old)
+/// and reports it as ~100 link ms once the TARGETs come back, not the wall's 400.
+#[test]
+fn a_target_silence_on_an_emulators_clock_is_held_and_measured_in_link_time() {
+    let _turn = daemon_turn();
+    let mut d = BoardDaemon::start("quiet", BoardState::On, Some((100.0, 0.25)));
+    let before = d.targets();
+    *d.quiet.lock().unwrap() = Some(1);
+    thread::sleep(Duration::from_millis(400));
+    let held = d.targets();
+    *d.quiet.lock().unwrap() = Some(0);
+    let events = events_for(&mut d.stream, Duration::from_secs(1));
+    let after = d.targets();
+    d.finish();
+    assert!(before > 0, "no TARGET reached the board before its hold");
+    assert!(
+        after > held,
+        "the TARGETs did not come back after the board's hold"
+    );
+    assert!(
+        events
+            .iter()
+            .any(|ev| matches!(ev, IpcEvent::ThreadHold { thread, .. } if thread == "target")),
+        "the target silence under way was never held: {events:?}"
+    );
+    let stalls = stalls_of(&events, "target", 0.0);
+    assert!(
+        !stalls.is_empty() && stalls.iter().all(|ms| (60.0..250.0).contains(ms)),
+        "the board's hold is not a target silence of ~100 link ms: {stalls:?} in {events:?}"
+    );
+}
+
+/// max-physical-lab/stewart-platform-2-0#1499: the TARGET silence is measured on link time. The daemon paused 300 wall ms while its
+/// emulator's link time runs at 0.25 is a silence of ~75 link ms to the board, and is reported as that (the wall's 300 ms is not the
+/// board's silence).
+#[test]
+fn a_paused_daemon_on_an_emulators_clock_reports_the_target_silence_in_link_time() {
+    let _turn = daemon_turn();
+    let mut d = BoardDaemon::start("scaled", BoardState::On, Some((100.0, 0.25)));
+    let before = d.targets();
+    d.pause(300);
+    let events = events_for(&mut d.stream, Duration::from_secs(2));
+    d.finish();
+    assert!(before > 0, "no TARGET reached the board before the pause");
+    let stalls = stalls_of(&events, "target", 0.0);
+    assert!(
+        !stalls.is_empty() && stalls.iter().all(|ms| (40.0..200.0).contains(ms)),
+        "the pause's target silence is not ~75 link ms: {stalls:?} in {events:?}"
     );
 }
 

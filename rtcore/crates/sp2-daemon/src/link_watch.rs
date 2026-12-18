@@ -25,6 +25,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use crate::event_tx::EventTx;
+use crate::link_clock::LinkTime;
 
 use crate::os_rt::elapsed_s;
 use crate::process_usage::{Meter, Usage};
@@ -179,9 +180,17 @@ impl Watch {
 /// The watch's thread: looks every PERIOD until `shutdown`, and sends each report to the host as an IPC event. It watches two histories
 /// alike: the link reader's passes (`stream`, `real-link`), and the TARGETs written with the board on (`target`, `target`: what the G474
 /// holds on at FW_USB_QUIET, whichever thread is to blame, as host/base/stallwatch.py watched both, #945). The serial thread writes both, so
-/// a TARGET silence is held at the phase the reader is in.
+/// a TARGET silence is held at the phase the reader is in. Each is judged on its own clock (#1499): the reader's passes on the daemon's
+/// wall clock (it passes every poll, whatever the board sends: its silence is the daemon's own), the TARGETs on link time (`link`), the
+/// board's clock, which FW_USB_QUIET counts on and the loop that writes them is paced on (#1485): a link time the emulator holds is no
+/// TARGET silence, as on host/base/stallwatch.py's link clock. Where the two are one (REAL, no clock file) nothing differs. A report's
+/// `ms` and `blind_ms` are on its watch's clock: wall ms for `real-link`, link ms for `target` (a watch blind while link time is held
+/// reads 0 there). `link` is this thread's own LinkTime, with its own floor: where the file's line goes back, it and the serial thread's
+/// each hold the most they saw, at most one read apart (a few link ms, under HOLD_S). Its first read, which may wait for the file's lock,
+/// is on the watch's thread, not the caller's.
 pub fn spawn(
     origin: Instant,
+    mut link: LinkTime,
     mut stream: Stream,
     mut target: Stream,
     shutdown: Arc<AtomicBool>,
@@ -189,18 +198,18 @@ pub fn spawn(
 ) -> io::Result<JoinHandle<()>> {
     let meter = Meter::default();
     let mut watch = Watch::started(elapsed_s(origin), meter.read());
-    let mut target_watch = Watch::started(elapsed_s(origin), meter.read());
     thread::Builder::new()
         .name("link-watch".to_string())
         .spawn(move || {
+            let mut target_watch = Watch::started(link.tick_s(), meter.read());
             let mut batch = Vec::new();
             while !shutdown.load(Ordering::Relaxed) {
-                let now = elapsed_s(origin);
+                let (wall, link_now) = (elapsed_s(origin), link.tick_s());
                 let usage = meter.read();
                 let phase = stream.phase();
-                for (watch, history, thread) in [
-                    (&mut watch, &mut stream, report::READER),
-                    (&mut target_watch, &mut target, report::TARGET),
+                for (watch, history, thread, now) in [
+                    (&mut watch, &mut stream, report::READER, wall),
+                    (&mut target_watch, &mut target, report::TARGET, link_now),
                 ] {
                     batch.clear();
                     history.drain_into(&mut batch);

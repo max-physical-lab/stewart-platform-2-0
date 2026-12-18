@@ -324,7 +324,7 @@ pub fn run_serial_thread(
                 );
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
                 ch.beat.exit(elapsed_s(origin));
-                ch.target.ended(elapsed_s(origin));
+                ch.target.ended(link.tick_s());
                 // The brake below may not reach the board: it stays owed until a later STATUS shows the board stopped (#1425).
                 stop.raise(StopCause::LinkLoss);
                 // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain). The port is let go right after:
@@ -524,7 +524,7 @@ fn pump_connected(
                                 }
                                 if !stale {
                                     if s.status.state != BoardState::On {
-                                        ch.target.ended(rx_wall);
+                                        ch.target.ended(rx_now);
                                     }
                                     st.driving = s.status.state == BoardState::On
                                         || s.status.drives.contains(&DriveState::On);
@@ -655,13 +655,15 @@ fn flush_outbound(
         return Ok(());
     } else if let Some((tag_s, q)) = latest_target.filter(|_| st.held.is_none()) {
         // (While the board holds after a host silence it refuses every TARGET until a MOTION, SC3 #1199: none is written.)
-        if status_is_stale(status_clock, link.now()) {
+        let link_now = link.now();
+        if status_is_stale(status_clock, link_now) {
             return Err("STATUS too old to drive".to_string());
         }
         let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| e.0)?;
         port.write_all_bounded(&bytes, 80)
             .map_err(|e| format!("write TARGET: {e}"))?;
-        ch.target.written(elapsed_s(origin));
+        // (on link time, finite here: a NaN link time reads stale above. The board counts the host's silence on its own clock: #1499)
+        ch.target.written(link_now);
     }
     while let Ok(rpc) = ch.ipc_rx.pop() {
         if let IpcToSerial::Power {

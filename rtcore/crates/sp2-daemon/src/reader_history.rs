@@ -116,7 +116,8 @@ impl Stream {
 
 /// The TARGET stream's history, on a channel of its own (the `target` silence host/base/stallwatch.py watched, #945): each TARGET written
 /// with the board on is a pass, so a silence is the time since the last one, what the G474 holds on at FW_USB_QUIET. The board seen not
-/// on, or the serial loop's exit, ends it: the board is not waiting for a TARGET then. The serial thread alone records here.
+/// on, or the serial loop's exit, ends it: the board is not waiting for a TARGET then. The serial thread alone records here, on link
+/// time: the board's clock, which FW_USB_QUIET counts on (#1499; the reader's history is on the daemon's wall clock).
 pub struct TargetBeat {
     beat: Beat,
     /// A TARGET has been written since the board was last seen not on: a silence is under way.
@@ -131,13 +132,13 @@ impl TargetBeat {
         }
     }
 
-    /// A TARGET was written at `at` (the engine sends one only while the board is on).
+    /// A TARGET was written at link time `at` (the engine sends one only while the board is on).
     pub fn written(&self, at: f64) {
         self.beat.pass(at);
         self.watched.set(true);
     }
 
-    /// The board was seen not on at `at`, or the loop that writes the TARGETs returned: the silence under way, if any, ends here.
+    /// The board was seen not on at link time `at`, or the loop that writes the TARGETs returned: the silence under way, if any, ends here.
     pub fn ended(&self, at: f64) {
         if self.watched.replace(false) {
             self.beat.exit(at);

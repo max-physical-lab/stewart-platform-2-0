@@ -251,7 +251,7 @@
       },
       "new": {
         "file": "rtcore/crates/sp2-daemon/src/serial_io.rs",
-        "text": "ch.target.written(elapsed_s(origin));"
+        "text": "ch.target.written(link_now);"
       },
       "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::a_paused_daemon_driving_the_board_reports_the_target_silence",
       "proved_on": "new",
