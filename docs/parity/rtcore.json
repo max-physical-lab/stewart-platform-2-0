@@ -716,7 +716,7 @@
     {
       "key": "log:esp_flash",
       "kind": "log",
-      "status": "mapped",
+      "status": "open",
       "old": {
         "file": "host/machine/espflash.py",
         "text": "log.add(\"esp_flash\""
@@ -725,14 +725,15 @@
         "file": "host/machine/espota.py",
         "text": "log.add(\"esp_flash\""
       },
-      "test": "tests/test_espota.py::test_the_esp_flash_verb_runs_on_an_rtmachine_and_logs_the_update",
-      "proved_on": "new",
-      "safety": false
+      "test": null,
+      "proved_on": "old",
+      "safety": false,
+      "issue": 1441
     },
     {
       "key": "log:esp",
       "kind": "log",
-      "status": "mapped",
+      "status": "open",
       "old": {
         "file": "host/machine/realesp.py",
         "text": "log.add(\"esp\""
@@ -741,9 +742,10 @@
         "file": "host/machine/espaux.py",
         "text": "log.add(\"esp\""
       },
-      "test": "tests/test_espaux.py::test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send",
-      "proved_on": "new",
-      "safety": false
+      "test": null,
+      "proved_on": "old",
+      "safety": false,
+      "issue": 1441
     },
     {
       "key": "log:open_failed",

@@ -11,7 +11,7 @@ item on that file. A listed old path absent from the tree is done: no error, ope
 still names it drops that item's parity, so it carries a `Parity-drop` trailer (#1314). Done and retired: the old files and the switch
 are gone, and they never come back: a commit that re-adds an old path or the switch text fails, with no trailer to excuse it. Done: every
 item is mapped and proved on the new side, and every new path exists. Retired: each open item cites an issue. Either way a mapped test must
-exist and reach the real daemon (AST). Per commit: old_paths is a monotone set. A path may join at any time if git has had it (one never in
+exist and, in Python, name the real daemon's spawner (AST: a pre-filter; tools/migration_proof.py checks the run spawned it, #1292). Per commit: old_paths is a monotone set. A path may join at any time if git has had it (one never in
 history is a typo), and a path present when it joins is frozen: an open migration's old paths take no added line (a rename's edits count,
 a pure move does not). An absent path does not come back. A path leaves the list only with an `Old-path-drop` trailer. An open migration
 keeps its items; a terminal one keeps its guard (its items, old paths and switch) and its file. Three trailers are the audited exceptions,

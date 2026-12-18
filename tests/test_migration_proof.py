@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tools.migration_proof import mapped_tests, run, selected
+from tools.migration_proof import mapped_tests, run, selected, unspawned
 
 
 def _migration(state: str = "open", test: str | None = "tests/test_new.py::test_a") -> dict[str, Any]:
@@ -95,3 +95,70 @@ def test_a_node_without_cargo_refuses_the_rust_proof(monkeypatch: pytest.MonkeyP
     problems = run(["rtcore/crates/sp2-core/src/lib.rs::check_jump"])
     assert len(problems) == 1
     assert "no cargo on this node" in problems[0]
+
+
+# -- #1292: a mapped Python test proves the new side only by spawning the real daemon -------------------------------------------------------
+
+FAKE_DAEMON = """#!/bin/sh
+# A stand-in sp2-daemon: makes the socket file RtDaemonProcess waits for, then lives until it is closed.
+while [ $# -gt 0 ]; do
+  if [ "$1" = --sock ]; then sock=$2; fi
+  shift
+done
+touch "$sock"
+exec sleep 30
+"""
+
+TESTS = """import os
+from pathlib import Path
+
+from host.rtclient.conn import RtDaemonProcess
+
+
+def test_names_the_daemon_and_spawns_nothing():
+    assert RtDaemonProcess is not None
+
+
+def test_spawns_the_daemon(tmp_path):
+    RtDaemonProcess(Path(os.environ["FAKE_DAEMON"]), "/dev/null", tmp_path / "rig.json").close()
+"""
+
+
+@pytest.fixture
+def checkout(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """A checkout whose tests the proof runs: one that only names the daemon's spawner, one that spawns a stand-in daemon."""
+    from tools import migration_proof
+
+    daemon = tmp_path / "bin" / "sp2-daemon"
+    daemon.parent.mkdir()
+    daemon.write_text(FAKE_DAEMON)
+    daemon.chmod(0o755)
+    monkeypatch.setenv("FAKE_DAEMON", str(daemon))
+    repo = tmp_path / "repo"
+    (repo / "tests").mkdir(parents=True)
+    (repo / "tests" / "test_fake.py").write_text(TESTS)
+    # (its tests import this repo's host/ as the real ones do)
+    (repo / "conftest.py").write_text(
+        f"import sys\n\nsys.path.insert(0, {str(Path(__file__).resolve().parent.parent)!r})\n"
+    )
+    monkeypatch.setattr(migration_proof, "ROOT", repo)
+    return repo
+
+
+def test_a_mapped_python_test_that_passes_without_spawning_the_daemon_fails_the_proof(checkout: Path) -> None:
+    """#1292: a test that names RtMachine or RtDaemonProcess passes the static gate (its AST names one), yet may never start sp2-daemon
+    (tests/test_espaux.py's AuxRtMachine stands the daemon in at its RPC). Passing is not proof: the run must have spawned it."""
+    problems = run(["tests/test_fake.py::test_names_the_daemon_and_spawns_nothing"])
+    assert len(problems) == 1, problems
+    assert (
+        "tests/test_fake.py::test_names_the_daemon_and_spawns_nothing passed without spawning sp2-daemon" in problems[0]
+    )
+
+
+def test_a_mapped_python_test_that_spawns_the_daemon_proves_it(checkout: Path) -> None:
+    assert run(["tests/test_fake.py::test_spawns_the_daemon"]) == []
+
+
+def test_each_instance_of_a_parametrized_mapped_test_must_spawn_and_one_that_never_ran_is_not_proved() -> None:
+    spawns = {"t.py::a[x]": 1, "t.py::a[y]": 0, "t.py::b[x]": 2, "t.py::bc": 0}
+    assert unspawned(["t.py::a", "t.py::b", "t.py::gone"], spawns) == ["t.py::a", "t.py::gone"]

@@ -1,22 +1,30 @@
 """CLAUDE.md rule 11, the proof half: every mapped test of a migration (docs/parity/<name>.json) passes. `jobdesk parity-proof` runs it.
 
 `python -m tools.migration_proof [base] [--full]`. The static gate (tools/migration_gate.py, in lint) already checks that each mapped test
-exists and reaches the real daemon; this runs them. It runs the migrations the diff touches (a file of the migration, one of its mapped
-tests' files, its switch), each migration on its transition to done or retired, or all of them with --full (the daily report). A Python test passes
-when pytest exits 0 on its node id; a Rust test when `cargo test` with its name exits 0 and runs at least one test. The runs are gate
+exists and names the real daemon's spawner; this runs them. It runs the migrations the diff touches (a file of the migration, one of its
+mapped tests' files, its switch), each migration on its transition to done or retired, or all of them with --full (the daily report). A
+Python test passes when pytest exits 0 on its node id and it spawned sp2-daemon (tools/spawn_witness.py: naming the spawner is not running
+it, #1292); a Rust test when `cargo test` with its name exits 0 and runs at least one test. The runs are gate
 runs (SP2_STAGED=1, as lint's are: tests/conftest.py), inside a jobdesk task, which is what pytest needs.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 from typing import Any
 
 from tools.migration_gate import ROOT, TERMINAL, git, specs
+from tools.spawn_witness import ENV as WITNESS
+
+# This checkout (the tools and host/ the witness plugin imports), whatever ROOT the proof runs its tests in.
+HERE = Path(__file__).resolve().parent.parent
 
 PASSED = re.compile(r"test result: ok\. (\d+) passed")
 TAIL = 40  # the last lines of a failing run, printed
@@ -62,19 +70,45 @@ def _tail(text: str) -> str:
     return "\n".join(text.splitlines()[-TAIL:])
 
 
+def unspawned(nodes: list[str], spawns: dict[str, int]) -> list[str]:
+    """The mapped nodes that ran no test spawning sp2-daemon: each instance of a parametrized one must spawn it, and one that did not run
+    at all is not proved either."""
+    out = []
+    for node in nodes:
+        ran = {k: n for k, n in spawns.items() if k == node or k.startswith(node + "[")}
+        if not ran or not all(ran.values()):
+            out.append(node)
+    return out
+
+
 def _python(nodes: list[str]) -> str | None:
+    """pytest on the mapped Python tests, with tools/spawn_witness.py counting the sp2-daemon spawns of each (#1292): a test that passes
+    without one proves no behaviour of the new side."""
     if not nodes:
         return None
-    run = subprocess.run(
-        ["uv", "run", "pytest", "-q", "-p", "no:cacheprovider", *nodes],
-        cwd=ROOT,
-        env={**os.environ, "SP2_STAGED": "1"},
-        capture_output=True,
-        text=True,
+    with tempfile.TemporaryDirectory(prefix="sp2-proof-") as tmp:
+        witness = Path(tmp) / "spawns.json"
+        run = subprocess.run(
+            ["uv", "run", "pytest", "-q", "-p", "no:cacheprovider", "-p", "tools.spawn_witness", *nodes],
+            cwd=ROOT,
+            env={**os.environ, "SP2_STAGED": "1", WITNESS: str(witness), "PYTHONPATH": str(HERE)},
+            capture_output=True,
+            text=True,
+        )
+        if run.returncode != 0:
+            return f"pytest exits {run.returncode} on {len(nodes)} mapped Python test(s):\n" + _tail(
+                run.stdout + run.stderr
+            )
+        if not witness.is_file():
+            return f"tools/spawn_witness.py wrote no record of the {len(nodes)} mapped Python test(s): the proof cannot say they ran the daemon"
+        spawns = json.loads(witness.read_text())
+    return (
+        "\n".join(
+            f"{node} passed without spawning sp2-daemon (RtDaemonProcess): it proves no behaviour of the new side"
+            for node in unspawned(nodes, spawns)
+        )
+        or None
     )
-    if run.returncode == 0:
-        return None
-    return f"pytest exits {run.returncode} on {len(nodes)} mapped Python test(s):\n" + _tail(run.stdout + run.stderr)
 
 
 def _cargo() -> tuple[str, dict[str, str]] | None:
