@@ -668,7 +668,7 @@
         "file": "host/machine/espota.py",
         "text": "log.add(\"esp_flash\""
       },
-      "test": "tests/test_espota.py::test_rtmachine_carries_the_update_through_the_daemon_and_logs_it",
+      "test": "tests/test_espota.py::test_the_esp_flash_verb_runs_on_an_rtmachine_and_logs_the_update",
       "proved_on": "new",
       "safety": false
     },

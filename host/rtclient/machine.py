@@ -24,7 +24,7 @@ from host.base.linkvocab import AUX_KEEP, LinkError
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import FanState, MpwrState, Status, aux_lost
-from host.machine import espaux
+from host.machine import espaux, espota
 from host.machine.machine import DiagRefused, check_enable, enable_refusal, enable_zeros_refusal
 from host.machine.silence import HostSilence, current as silence_current, of as silence_of
 
@@ -424,6 +424,10 @@ class RtMachine:
 
     def esp_lines(self, n: int = 20) -> list[dict[str, Any]]:
         return espaux.recent(self.link, n)
+
+    def esp_flash(self, image: bytes) -> dict[str, Any]:
+        """A firmware image to the ESP32-C3 through the daemon's AUX path, booted and confirmed (espota.flash; the `esp flash` verb)."""
+        return espota.flash(self.link, image)
 
     def _kv(self, cmd: str, params: dict[str, Any]) -> dict[str, str]:
         return dict(tok.split("=", 1) for tok in self._call_rpc(cmd, params).split() if "=" in tok)

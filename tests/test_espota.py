@@ -15,6 +15,8 @@ from host.link import wire
 from host.link.linkcore import LinkCore
 from host.machine import espota, espaux
 from host.rtclient.machine import RtMachine
+from host.served import realcmd
+from tests.livestub import double_live, session_stub
 from tests.rtstub import AuxRtMachine
 
 
@@ -246,3 +248,32 @@ def test_rtmachine_carries_the_update_through_the_daemon_and_logs_it():
     assert [r for r in log.rows if r[0] == "esp_flash"] == [
         ("esp_flash", {"bytes": len(img), "elf": img[176:180].hex(), "slot": "app1", "resent": 0, "s": got["s"]})
     ]
+
+
+def test_the_esp_flash_verb_runs_on_an_rtmachine_and_logs_the_update():
+    """The `esp flash` verb itself (host/served/realcmd.py `esp`, max-physical-lab/stewart-platform-2-0#1454) on RtMachine, the machine a REAL
+    hub serves: the page's base64 image reaches the ESP through the daemon's `aux` RPC, the reply is the update's report, and the hub log
+    records the confirmed update (log:esp_flash, docs/parity/rtcore.json). The daemon is stood in for at its RPC (tests/rtstub.py
+    AuxRtMachine)."""
+    log = _Rows()
+    m: RtMachine = AuxRtMachine(lambda text: e.put(m.link, text), clock=cast(Any, _Clock()), log=cast(Any, log))
+    e = _Esp(m.link)
+    img = _image()
+    out: list[dict] = []
+    live = double_live(out.append, session=session_stub(machine=m))
+    realcmd.esp(live, "page", {"action": "flash", "image": base64.b64encode(img).decode(), "id": 7})
+    assert e.flashed == img
+    assert (
+        len(out) == 1
+        and out[0]["type"] == "esp"
+        and out[0]["to"] == "page"
+        and out[0]["id"] == 7
+        and out[0]["ok"] is True
+    )
+    assert (
+        out[0]["data"]["bytes"] == len(img)
+        and out[0]["data"]["elf"] == img[176:180].hex()
+        and out[0]["data"]["resent"] == 0
+    )
+    assert {c for c, _ in m.sent} == {"aux"}
+    assert [r[0] for r in log.rows if r[0] == "esp_flash"] == ["esp_flash"]
