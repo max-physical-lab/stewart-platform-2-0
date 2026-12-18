@@ -22,7 +22,8 @@ from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
 from host.session.host import HISTORY, Reading
 
-from .realrun import RealRunner, poll_sensor
+from .realrun import RealRunner
+from .realsensor import poll_sensor
 
 # POSE_TTL_S counts link seconds (the daemon's engine clock, #1309), not wall seconds.
 # At scale s a TTL of T link s lasts T / s wall s: 0.05 is 0.2 s of wall time at scale 0.25.

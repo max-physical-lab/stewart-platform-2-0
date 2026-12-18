@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 import threading
 import time
-from typing import TYPE_CHECKING, Any, Callable, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Callable, Protocol, runtime_checkable
 
 import numpy as np
 
@@ -22,9 +22,8 @@ from host.base.fwcfg import const
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
 from .loopstats import LoopStats
-from .realsensor import measured_plate
+from .realsensor import poll_sensor
 from host.base.rate import HOST_HZ
-from host.session.brake import stop_mode
 
 if TYPE_CHECKING:
     from host.tapes.runlog import SentLog
@@ -50,21 +49,6 @@ STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its
 SLICE = 0.05  # wall s: the longest sleep of the tick's wait (a new clock scale or a stop is seen within it)
 IDLE_PERIOD = 0.02  # link s between ticks while resting: 12x inside FW_USB_QUIET (0.25 s), though the G474 asks nothing of a host while off
 IDLE_WATCH = 0.02  # s between the stall watch's looks while resting: still sees a stall of STALL_S
-
-
-def poll_sensor(runner: Any, sensor: Any) -> None:
-    """Poll `sensor` into `runner.host` and latch its first fault (shared by RealRunner and RtRunner)."""
-    frames = sensor.poll()
-    for f in frames:
-        runner.host.frame(f)
-    if runner.host.setpoint is not None:
-        sensor.look(frames, lambda: measured_plate(runner.host))
-    if sensor.fault is not None and runner.sensor_fault is None:
-        runner.sensor_fault = sensor.fault
-        if runner.host.mode is not None and runner.host.mode.frame is not None:
-            runner.host.mode = stop_mode(runner.host)
-        if runner.log is not None:
-            runner.log.add("camera_fault", why=runner.sensor_fault)
 
 
 def unpowered(st) -> bool:

@@ -19,6 +19,7 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 from host.rules.applied import Applied
+from host.session.brake import stop_mode
 
 if TYPE_CHECKING:
     from hw.camera import Camera
@@ -44,6 +45,21 @@ def measured_plate(host: Any) -> tuple | None:
     from kin.crank import pose_rotation  # lazy: defers numba
 
     return pose_rotation(*got[0][3:]), host.center + got[0][:3]
+
+
+def poll_sensor(runner: Any, sensor: Any) -> None:
+    """Poll `sensor` into `runner.host` and latch its first fault (shared by RealRunner and RtRunner)."""
+    frames = sensor.poll()
+    for f in frames:
+        runner.host.frame(f)
+    if runner.host.setpoint is not None:
+        sensor.look(frames, lambda: measured_plate(runner.host))
+    if sensor.fault is not None and runner.sensor_fault is None:
+        runner.sensor_fault = sensor.fault
+        if runner.host.mode is not None and runner.host.mode.frame is not None:
+            runner.host.mode = stop_mode(runner.host)
+        if runner.log is not None:
+            runner.log.add("camera_fault", why=runner.sensor_fault)
 
 
 @runtime_checkable

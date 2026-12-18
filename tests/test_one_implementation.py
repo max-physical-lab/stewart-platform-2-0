@@ -499,6 +499,7 @@ ENGINE_STARTS = {
 STOPS = {
     "host/served/realhold.py",
     "host/served/realrun.py",
+    "host/served/realsensor.py",  # poll_sensor (A2): a camera fault installs stop_mode only
     "host/served/realsession.py",
     "host/served/realwall.py",
 }  # a Hold or a brake only

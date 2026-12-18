@@ -364,7 +364,7 @@ def test_rtmachine_aux_link_supports_realesp_and_esp_lines_age() -> None:
 
 def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     """Issues #1219, #1220, #1221: RtRunner polls sensor, feeds Recorder from TapeSample, and RtMachine surfaces board_fault."""
-    from host.served.realrun import poll_sensor
+    from host.served.realsensor import poll_sensor
     from host.tapes.runlog import Recorder
 
     rig = rig_of()

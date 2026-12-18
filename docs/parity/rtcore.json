@@ -44,7 +44,7 @@
       "kind": "log",
       "status": "open",
       "old": {
-        "file": "host/served/realrun.py",
+        "file": "host/served/realsensor.py",
         "text": "runner.log.add(\"camera_fault\""
       },
       "new": null,
