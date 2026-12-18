@@ -1,5 +1,5 @@
 """control/reference.py Path and control/balancer.py set_reference: the path's derivatives, its start, its limits, and that the feedforward
-makes a ball follow a sinusoid the fixed-target law chases with a lag (an ideal plate: the ball's accel is the law's own state)."""
+makes a ball follow a sinusoid (an ideal plate: the ball's accel is the law's own state)."""
 
 import inspect
 import math
@@ -58,10 +58,10 @@ def _law(k: float) -> Balancer:
     return law
 
 
-def _track(ff: bool, path: Path, duration: float = 8.0, k: float = 0.4):
+def _track(path: Path, duration: float = 8.0, k: float = 0.4):
     """The law on an ideal plate: the ball's accel is the law's state a (no lag, no camera, no bias), its path from t = 0 at rest on the centre."""
     law = _law(k)
-    law.set_reference(path, 0.0, feedforward=ff)
+    law.set_reference(path, 0.0)
     p, v, dt, err = np.zeros(2), np.zeros(2), 1e-3, []
     for i in range(round(duration / dt)):
         t = i * dt
@@ -73,11 +73,8 @@ def _track(ff: bool, path: Path, duration: float = 8.0, k: float = 0.4):
     return float(np.sqrt(np.mean(np.square(err))))
 
 
-def test_the_feedforward_tracks_a_sinusoid_the_fixed_target_law_chases():
-    path = Path("circle", 40.0, 2.5, 2.5)
-    before, after = _track(False, path), _track(True, path)
-    assert after < 0.1 * before, (before, after)  # the lag of a feedback alone is the whole of `before`
-    assert after < 0.5  # mm: the feedback's own error on the ideal plate
+def test_the_feedforward_tracks_a_sinusoid():
+    assert _track(Path("circle", 40.0, 2.5, 2.5)) < 0.5  # mm: the feedback's own error on the ideal plate
 
 
 def test_a_new_target_replaces_the_path_and_is_the_fixed_target_law():

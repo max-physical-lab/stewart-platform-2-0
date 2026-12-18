@@ -173,7 +173,7 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60
 
 ## 軌跡跟隨（#460，`evals.tracking`）
 
-球的目標改為時變軌跡 r(τ)（圓與 8 字，半徑 20–60 mm，周期 2–4 s；起點靜止在中心，septic smoother-step 長大，r⃛ 全程連續）。前饋把 ṙ、r̈ 放進法則的鏈、r⃛ 加進 w（`control/balancer.py` `set_reference`，推導見 `control/balancer.py` 模組說明）。同一抽樣兩模式成對：before＝固定目標法則追移動點（無前饋）；after＝有前饋。
+球的目標改為時變軌跡 r(τ)（圓與 8 字，半徑 20–60 mm，周期 2–4 s；起點靜止在中心，septic smoother-step 長大，r⃛ 全程連續）。前饋把 ṙ、r̈ 放進法則的鏈、r⃛ 加進 w（`control/balancer.py` `set_reference`，推導見 `control/balancer.py` 模組說明）。（下面的 before／after 是 #460 當時的成對比較；before＝無前饋的對照旗標已於 #1341 移除，現在只有前饋開，`evals.tracking` 只報這一種。）同一抽樣兩模式成對：before＝固定目標法則追移動點（無前饋）；after＝有前饋。
 
 種子 0，n=60，兩模式各 60 筆全部可飛（refused 0/0），取 2 個週期（ramp 後）的 track_rms（球位置與 r(τ) 的均方根誤差）：
 

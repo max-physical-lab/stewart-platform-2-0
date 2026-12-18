@@ -73,7 +73,7 @@ TRANSITIONS = {
 }
 
 
-def track(shape: str, radius: float, period: float, ff: bool = True) -> dict:
+def track(shape: str, radius: float, period: float) -> dict:
     """A tracking case (evals/tracking.py): the ball at rest on the centre, the path (control/reference.py) from t0 for its ramp (one period) and
     two periods after it, judged on those two (tracking())."""
     return {
@@ -82,7 +82,6 @@ def track(shape: str, radius: float, period: float, ff: bool = True) -> dict:
         "radius": radius,
         "period": period,
         "ramp": period,
-        "ff": ff,
         "duration": 3 * period,
     }
 
@@ -113,7 +112,7 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
         p.place_ball(case["xy"], case["height"], [*case["v"], 0])
     elif kind == "track":
         p.place_ball((0, 0))
-        trial.policy.set_reference(RefPath(case["shape"], case["radius"], case["period"], case["ramp"]), t0, case["ff"])
+        trial.policy.set_reference(RefPath(case["shape"], case["radius"], case["period"], case["ramp"]), t0)
     elif kind == "steps":  # (the step test, evals/steps.py: the ball told point after point, each held `every` s)
         p.place_ball((0, 0))
         for i, (x, y) in enumerate(case["to"]):

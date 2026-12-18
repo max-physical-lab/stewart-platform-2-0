@@ -180,7 +180,7 @@ class Balancer:
         self.a_cap = G_MM / (1 + k) * math.sin(cone * DEG)
         self.w_level = G_MM / (1 + k) * spec.level * DEG
         self.limits = None  # control/feasible.py CrankLimits, once bound
-        self.ref, self.ref_t0, self.ref_ff = None, 0.0, True  # the path followed (set_reference)
+        self.ref, self.ref_t0 = None, 0.0  # the path followed (set_reference)
         self.K = None
         self.reset()
 
@@ -213,12 +213,12 @@ class Balancer:
             raise ValueError(f"target {xy!r}: two finite mm")
         self.r, self.ref, self.way_due = r, None, True
 
-    def set_reference(self, path, t0: float, feedforward: bool = True) -> None:
-        """Follow `path` (control/reference.py Path) from host time t0 on, instead of the target; without `feedforward` the
-        fixed-target law chases the moving point (the baseline). ValueError where the path asks more than the plate gives
-        (control/reference.py check: |r̈| ≤ a_cap, |r⃛| ≤ the rate bound, |r⁗| ≤ dw)."""
+    def set_reference(self, path, t0: float) -> None:
+        """Follow `path` (control/reference.py Path) from host time t0 on, instead of the target, with the path's feedforward.
+        ValueError where the path asks more than the plate gives (control/reference.py check: |r̈| ≤ a_cap, |r⃛| ≤ the rate bound,
+        |r⁗| ≤ dw)."""
         check(path, self.a_cap, self.w_cap, self.dw)
-        self.ref, self.ref_t0, self.ref_ff = path, float(t0), bool(feedforward)
+        self.ref, self.ref_t0 = path, float(t0)
 
     def goal(self, t: float) -> np.ndarray:
         """Where the ball should be at host time t (mm, plate): the followed path's point, else the target."""
@@ -262,10 +262,7 @@ class Balancer:
         elif self.ref is not None and t >= self.ref_t0:
             tau = t - self.ref_t0
             r, rd = self.ref.at(tau)[:2]
-            if self.ref_ff:
-                f0, f1, f2 = (self.ref.at(tau + self.lag + n / self.omega)[2] for n in range(3))
-            else:
-                rd = 0.0
+            f0, f1, f2 = (self.ref.at(tau + self.lag + n / self.omega)[2] for n in range(3))
         K = self.K
         assert K is not None  # (shaped: __call__)
         e = est["pos"] - r

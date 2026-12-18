@@ -1,13 +1,11 @@
-"""Trajectory following: the balancer on a moving reference, with and without its feedforward (control/balancer.py set_reference).
+"""Trajectory following: the balancer on a moving reference, with the path's feedforward (control/balancer.py set_reference).
 
 Each trial draws (evals/montecarlo.py's ranges for the ball, the camera and the level error; the path below):
 - the path: shape (circle or figure8), radius R (mm, uniform in RADIUS), period T (s, uniform in PERIOD), the ball starting at rest on the centre;
-- both modes on the same draw, paired:
-  before: the fixed-target law chasing the moving point (feedforward False: the same error, no ṙ, r̈, r⃛);
-  after:  the path's ṙ, r̈ in the law's chain and its jerk r⃛ added to w (feedforward True).
+- the law follows it with the path's ṙ, r̈ in its chain and its jerk r⃛ added to w.
 Judged over the two periods after the ramp by track_rms (root mean square of |p − r(τ)|, mm) and track_max (mm), evals/scenarios.py tracking.
 A path the plate cannot follow (control/reference.py Infeasible: |r̈| over a_cap, |r⃛| over w_cap, |r⁗| over the crank's dw, or the reach) is
-recorded `refused`, not flown; the same draw is refused in both modes.
+recorded `refused`, not flown.
 
     uv run python -m evals.tracking [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [-o DIR]  (default: core/paths.out_dir("balance"))
 """
@@ -35,7 +33,6 @@ from hw.camera import CameraSpec
 
 RADIUS = (20.0, 60.0)  # mm: the path's full size (the reach is 105 mm: control/reference.py check holds it)
 PERIOD = (2.0, 4.0)  # s: one turn
-MODES = (("before", False), ("after", True))
 _laws: dict = {"control": ControlSpec(), "kf": KFSpec(), "perturb": Perturb()}  # the workers' law, set by _init
 
 
@@ -61,22 +58,21 @@ def _init(ctl: str, kf: str, perturb: str = "") -> None:
 def trial(args) -> dict:
     i, case, ball, cam = args
     out: dict = {"i": i, **case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px}
-    for mode, ff in MODES:
-        try:
-            m, _ = run(
-                {**track(case["shape"], case["radius"], case["period"], ff), "level": case["level"]},
-                ball,
-                camera=cam,
-                kf=_laws["kf"],
-                control=_laws["control"],
-                seed=i,
-                perturb=_laws["perturb"],
-            )
-            out[mode] = {**m, "refused": None}
-        except Infeasible as e:  # (the path, not the trial: the same for both modes)
-            out[mode] = {"refused": f"infeasible: {e}"}
-        except EnableHeld as e:  # (the boot's Enable, held: the trial's outcome, as evals/montecarlo.py)
-            out[mode] = {"refused": str(e)}
+    try:
+        m, _ = run(
+            {**track(case["shape"], case["radius"], case["period"]), "level": case["level"]},
+            ball,
+            camera=cam,
+            kf=_laws["kf"],
+            control=_laws["control"],
+            seed=i,
+            perturb=_laws["perturb"],
+        )
+        out.update(m, refused=None)
+    except Infeasible as e:  # (the path, not the trial)
+        out["refused"] = f"infeasible: {e}"
+    except EnableHeld as e:  # (the boot's Enable, held: the trial's outcome, as evals/montecarlo.py)
+        out["refused"] = str(e)
     return out
 
 
@@ -87,28 +83,19 @@ def _stats(x) -> dict:
     return {"n": len(x), "median": float(np.median(x)), "p90": float(np.percentile(x, 90)), "mean": float(x.mean())}
 
 
-def _flown(t: dict, mode: str) -> bool:
-    return t[mode].get("refused") is None
-
-
 def _summary(ts: list[dict]) -> dict:
-    """One shape's (or all) numbers per mode, and the paired difference after − before over the trials both modes flew."""
-    s: dict = {}
-    for mode, _ in MODES:
-        flown = [t[mode] for t in ts if _flown(t, mode)]
-        s[mode] = {
-            **_stats([m["track_rms"] for m in flown]),
-            "refused": sum(not _flown(t, mode) for t in ts),
-            "lost": sum(bool(m.get("lost")) for m in flown),
-            "track_max_median": _stats([m["track_max"] for m in flown])["median"],
-        }
-    both = [t for t in ts if _flown(t, "before") and _flown(t, "after")]
-    s["paired_after_minus_before"] = _stats([t["after"]["track_rms"] - t["before"]["track_rms"] for t in both])
-    return s
+    """One shape's (or all) numbers over the trials flown, and the refusals."""
+    flown = [t for t in ts if t["refused"] is None]
+    return {
+        **_stats([m["track_rms"] for m in flown]),
+        "refused": len(ts) - len(flown),
+        "lost": sum(bool(m.get("lost")) for m in flown),
+        "track_max_median": _stats([m["track_max"] for m in flown])["median"],
+    }
 
 
 def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict]) -> dict:
-    """Per mode and per shape: track_rms (mm) over the trials flown, the paired difference after − before, and the refusals."""
+    """Per shape: track_rms (mm) over the trials flown, and the refusals."""
     summary = {
         shape: _summary([t for t in trials if shape == "all" or t["shape"] == shape]) for shape in ("all", *SHAPES)
     }
@@ -134,11 +121,8 @@ def main() -> None:
     (args.out / "tracking.json").write_text(json.dumps(res))
     for shape in ("all", *SHAPES):
         s = res["summary"][shape]
-        b, a, d = s["before"], s["after"], s["paired_after_minus_before"]
         print(
-            f"{shape:8} before {b['n']:4} flown  track_rms median {b['median'] or 0:6.2f} p90 {b['p90'] or 0:6.2f} mm   "
-            f"after {a['n']:4} flown  median {a['median'] or 0:6.2f} p90 {a['p90'] or 0:6.2f} mm   "
-            f"paired after−before median {d['median'] or 0:+6.2f} mm  refused {b['refused']}/{a['refused']}"
+            f"{shape:8} {s['n']:4} flown  track_rms median {s['median'] or 0:6.2f} p90 {s['p90'] or 0:6.2f} mm  refused {s['refused']}"
         )
     print(f"-> {args.out / 'tracking.json'}")
 
