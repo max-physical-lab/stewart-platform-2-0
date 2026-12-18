@@ -42,3 +42,11 @@ def test_the_tape_a_stalled_client_missed_is_logged_with_its_running_total():
     [e] = log.events("rt_tape_dropped")
     assert e["dropped"] == 4800
     assert log.events("rt_event_unknown") == []
+
+
+def test_the_events_the_daemon_could_not_queue_are_logged_with_their_running_total():
+    log, m = _machine()
+    m.handle_event({"event": "events_dropped", "dropped": 3})
+    [e] = log.events("rt_events_dropped")
+    assert e["dropped"] == 3
+    assert log.events("rt_event_unknown") == []

@@ -47,6 +47,8 @@ pub struct IpcChannels {
     pub tape_rx: Consumer<TapeSample>,
     /// The rt thread's count of tape samples its ring had no room for (rt_loop.rs).
     pub tape_dropped: Arc<AtomicU64>,
+    /// The count of one-shot events the serial thread, the rt thread and the link watch found their ring full for (event_tx.rs, #1458).
+    pub events_refused: Arc<AtomicU64>,
     pub ser_event_rx: Consumer<IpcEvent>,
     pub health_rx: Arc<DropOldestRing<HealthEvent>>,
     pub rt_event_rx: Consumer<RtEvent>,
@@ -158,7 +160,7 @@ fn serve_client(
     // nothing and no other client anything (#1328).
     let mut out = ClientOut::new(OUT_QUEUE_BYTES);
     // The tape the rt thread dropped is told to this client from its own connect on.
-    let mut tape_drops = TapeDrops::new(ch.tape_dropped.load(Ordering::Relaxed));
+    let mut drops = Drops::new(ch);
 
     let why = 'serve: {
         while !shutdown.load(Ordering::Relaxed) {
@@ -182,7 +184,7 @@ fn serve_client(
                 }
             }
 
-            if !flush_to_client(ch, &mut tape_buf, &mut anchors, &mut tape_drops, &mut out) {
+            if !flush_to_client(ch, &mut tape_buf, &mut anchors, &mut drops, &mut out) {
                 break 'serve ended(&out);
             }
             if let Err(e) = out.pump(&mut stream) {
@@ -492,13 +494,28 @@ fn anchor_event(a: &RawAnchor) -> IpcEvent {
 }
 
 /// How much tape the rt thread dropped since a client connected, and how much of that the client was told.
-struct TapeDrops {
+/// What this client is told it lost to a full ring: the tape samples and the one-shot events.
+struct Drops {
+    tape: DropReport,
+    events: DropReport,
+}
+
+impl Drops {
+    fn new(ch: &IpcChannels) -> Self {
+        Self {
+            tape: DropReport::new(ch.tape_dropped.load(Ordering::Relaxed)),
+            events: DropReport::new(ch.events_refused.load(Ordering::Relaxed)),
+        }
+    }
+}
+
+struct DropReport {
     base: u64,
     reported: u64,
     last_report: Option<Instant>,
 }
 
-impl TapeDrops {
+impl DropReport {
     fn new(total_at_connect: u64) -> Self {
         Self {
             base: total_at_connect,
@@ -523,13 +540,14 @@ impl TapeDrops {
 }
 
 /// Moves what the daemon has for this client into its queue. False: something that must not be lost did not fit; the session ends
-/// (`out.gone()` says why). Only telemetry and the tape are ever dropped, and both are counted and told to the client
-/// (`TelemetryDropped`, `TapeDropped`).
+/// (`out.gone()` says why). Only telemetry and the tape are ever dropped for a slow client, and both are counted and told to it
+/// (`TelemetryDropped`, `TapeDropped`); an event the daemon's own threads found their ring full for is counted and told too
+/// (`EventsDropped`).
 fn flush_to_client(
     ch: &mut IpcChannels,
     tape_buf: &mut Vec<u8>,
     anchors: &mut AnchorCursor,
-    tape_drops: &mut TapeDrops,
+    drops: &mut Drops,
     out: &mut ClientOut,
 ) -> bool {
     if !send_anchors(out, ch, anchors) {
@@ -571,9 +589,18 @@ fn flush_to_client(
         return false;
     }
     if out.has_room()
-        && let Some(dropped) =
-            tape_drops.due(ch.tape_dropped.load(Ordering::Relaxed), Instant::now())
+        && let Some(dropped) = drops
+            .tape
+            .due(ch.tape_dropped.load(Ordering::Relaxed), Instant::now())
         && !send_event(out, &IpcEvent::TapeDropped { dropped })
+    {
+        return false;
+    }
+    if out.has_room()
+        && let Some(dropped) = drops
+            .events
+            .due(ch.events_refused.load(Ordering::Relaxed), Instant::now())
+        && !send_event(out, &IpcEvent::EventsDropped { dropped })
     {
         return false;
     }

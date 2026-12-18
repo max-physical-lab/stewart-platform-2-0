@@ -13,6 +13,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use rtrb::{Consumer, Producer};
+
+use crate::event_tx::EventTx;
 use sp2_core::LEGS;
 use sp2_core::clock::ClockModel;
 use sp2_core::engine::StatusSnapshot;
@@ -146,7 +148,7 @@ pub struct SerialChannels {
     pub rt_rx: Consumer<RtToSerial>,
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: Producer<SerialToRt>,
-    pub event_tx: Producer<IpcEvent>,
+    pub event_tx: EventTx<IpcEvent>,
     /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
     pub health_tx: Arc<DropOldestRing<HealthEvent>>,
     pub beat: Beat,
@@ -170,7 +172,7 @@ struct Silence {
 }
 
 impl Silence {
-    fn observe(&mut self, link_up: bool, now: f64, events: &mut Producer<IpcEvent>) {
+    fn observe(&mut self, link_up: bool, now: f64, events: &mut EventTx<IpcEvent>) {
         let bytes = self.stats.appended_bytes.load(Ordering::Relaxed);
         let quiet = match self.watch.observe(link_up, bytes, now) {
             Some(QuietEvent::Silent { for_s }) => Some(IpcEvent::RawSilent { for_s }),
@@ -184,7 +186,7 @@ impl Silence {
     }
 
     /// Reports the log's drops and failure. An event the ring has no room for is offered again on the next look.
-    fn observe_health(&mut self, now: f64, events: &mut Producer<IpcEvent>) {
+    fn observe_health(&mut self, now: f64, events: &mut EventTx<IpcEvent>) {
         let Some(ev) = self.health.observe(&self.stats, now) else {
             return;
         };

@@ -9,6 +9,8 @@ use std::thread;
 use std::time::Duration;
 
 use rtrb::{Consumer, Producer};
+
+use crate::event_tx::EventTx;
 use sp2_core::LEGS;
 use sp2_core::engine::{
     ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
@@ -45,7 +47,7 @@ pub struct RtChannels {
     /// Tape samples the ring had no room for, since the daemon started: counted here, with or without a client; each client is told the
     /// count since it connected (ipc.rs `TapeDrops`).
     pub tape_dropped: Arc<AtomicU64>,
-    pub event_tx: Producer<RtEvent>,
+    pub event_tx: EventTx<RtEvent>,
 }
 
 struct JitterStats {
@@ -462,7 +464,7 @@ mod tests {
                     telem_tx,
                     tape_tx,
                     tape_dropped: Arc::new(AtomicU64::new(0)),
-                    event_tx,
+                    event_tx: EventTx::new(event_tx, Arc::new(AtomicU64::new(0))),
                 },
                 serial,
                 cmds,

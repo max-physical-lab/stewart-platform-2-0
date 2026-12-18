@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use rtrb::Producer;
+use crate::event_tx::EventTx;
 
 use crate::os_rt::elapsed_s;
 use crate::process_usage::{Meter, Usage};
@@ -181,7 +181,7 @@ pub fn spawn(
     origin: Instant,
     mut stream: Stream,
     shutdown: Arc<AtomicBool>,
-    mut events: Producer<IpcEvent>,
+    mut events: EventTx<IpcEvent>,
 ) -> io::Result<JoinHandle<()>> {
     let meter = Meter::default();
     let mut watch = Watch::started(elapsed_s(origin), meter.read());

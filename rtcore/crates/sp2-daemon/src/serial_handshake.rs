@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-use rtrb::Producer;
+use crate::event_tx::EventTx;
 use sp2_core::LEGS;
 use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
@@ -457,7 +457,7 @@ pub(crate) fn handle_wire_msg(
 pub(crate) fn expire_pending(
     pending: &mut HashMap<u16, (ReplyTo, f64)>,
     now: f64,
-    event_tx: &mut Producer<IpcEvent>,
+    event_tx: &mut EventTx<IpcEvent>,
 ) {
     pending.retain(|seq, (to, deadline)| {
         if now >= *deadline {
@@ -471,7 +471,7 @@ pub(crate) fn expire_pending(
 
 pub(crate) fn fail_pending(
     pending: &mut HashMap<u16, (ReplyTo, f64)>,
-    event_tx: &mut Producer<IpcEvent>,
+    event_tx: &mut EventTx<IpcEvent>,
     why: &str,
 ) {
     for (seq, (to, _)) in pending.drain() {
@@ -537,7 +537,8 @@ mod tests {
 
     #[test]
     fn steady_config_timeout_is_a_config_reply_and_a_client_timeout_stays_a_reply() {
-        let (mut tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
+        let (tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
+        let mut tx = EventTx::new(tx, Default::default());
         let mut pending = HashMap::new();
         pending.insert(4u16, (ReplyTo::Steady, 1.0));
         pending.insert(5u16, (ReplyTo::Client(9), 1.0));
@@ -557,7 +558,8 @@ mod tests {
 
     #[test]
     fn a_link_loss_fails_a_steady_config_as_a_config_reply() {
-        let (mut tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(4);
+        let (tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(4);
+        let mut tx = EventTx::new(tx, Default::default());
         let mut pending = HashMap::new();
         pending.insert(7u16, (ReplyTo::Steady, 9.0));
         fail_pending(&mut pending, &mut tx, "port closed");

@@ -3,7 +3,7 @@
 //! thread tells the client the running total, so a lost event leaves a trace.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use rtrb::{Producer, PushError};
 
@@ -21,8 +21,11 @@ impl<T> EventTx<T> {
 
     /// Offers `event` to the ring. A full ring refuses it: it is handed back, and counted.
     pub fn push(&mut self, event: T) -> Result<(), PushError<T>> {
-        let _ = &self.refused;
-        self.tx.push(event)
+        let pushed = self.tx.push(event);
+        if pushed.is_err() {
+            self.refused.fetch_add(1, Ordering::Relaxed);
+        }
+        pushed
     }
 }
 

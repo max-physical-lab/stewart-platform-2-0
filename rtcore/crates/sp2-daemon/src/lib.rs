@@ -30,6 +30,7 @@ use rtrb::RingBuffer;
 use sp2_core::engine::{ControlEngine, MAX_TRAJ_SAMPLES};
 use sp2_core::kin::{CrankIK, LashIK};
 
+use crate::event_tx::EventTx;
 use crate::health_ring::{DropOldestRing, HEALTH_SLOTS};
 use crate::ipc::{IpcChannels, run_ipc_thread};
 use crate::link_clock::{LinkClock, LinkTime, monotonic_s};
@@ -144,6 +145,11 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let health_ser = Arc::clone(&health);
     let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(128);
     let (watch_tx, watch_rx) = RingBuffer::new(64);
+    // Every event the serial thread, the rt thread or the link watch could not queue: the IPC thread tells the client the total (#1458).
+    let events_refused = Arc::new(AtomicU64::new(0));
+    let watch_tx = EventTx::new(watch_tx, Arc::clone(&events_refused));
+    let events_refused_ser = Arc::clone(&events_refused);
+    let events_refused_rt = Arc::clone(&events_refused);
     let (beat, beat_stream) = reader_history::channel();
     let engine = ControlEngine::new(
         opts.ik,
@@ -169,7 +175,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     rt_rx: rt_to_ser_rx,
                     ipc_rx: ipc_to_ser_rx,
                     rt_tx: ser_to_rt_tx,
-                    event_tx: ev_ser_tx,
+                    event_tx: EventTx::new(ev_ser_tx, events_refused_ser),
                     health_tx: health_ser,
                     beat,
                     raw: raw_wire,
@@ -199,7 +205,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     telem_tx,
                     tape_tx,
                     tape_dropped: tape_dropped_rt,
-                    event_tx: ev_rt_tx,
+                    event_tx: EventTx::new(ev_rt_tx, events_refused_rt),
                 },
             );
         }) {
@@ -224,6 +230,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
             telem_rx,
             tape_rx,
             tape_dropped,
+            events_refused,
             ser_event_rx: ev_ser_rx,
             health_rx: health,
             rt_event_rx: ev_rt_rx,
