@@ -128,7 +128,8 @@ def frame(live) -> dict:
         motor = (
             s.machine.motor_supply()
         )  # the G474's motor supply switch as its last HEALTH said (None: no switch to tell)
-        quiet = s.machine.host_silence()  # what the host's silence did, as its last HEALTH said (None: no tail to tell)
+        # what the host's silence did, as its last HEALTH said (None: not measured yet)
+        quiet = s.machine.host_silence()
         keeper = (
             s.keeper
         )  # (the whole-turn continuity: host/safety/lastpose.py; a session without one holds no legs in doubt)

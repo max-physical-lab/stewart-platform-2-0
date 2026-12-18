@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import pty
 import select
@@ -17,8 +18,10 @@ import pytest
 
 from core import paths
 from core.rig import rig_of
+from host.base.linkvocab import FanState, MpwrState
 from host.link import wire
 from host.link.calmodel import IDENTITY
+from host.machine.silence import HostSilence
 from host.rtclient.conn import RtClient, RtDaemonProcess
 from host.rtclient.env import Binary, daemon_bin
 from host.rtclient.machine import RtMachine
@@ -61,16 +64,50 @@ def _named(path: Path) -> Binary:
     return Binary("env", path, present=path.is_file())
 
 
-class _FakeG474Pty:
-    """Minimal fake G474 speaking real COBS+CRC wire protocol over a POSIX PTY."""
+HEALTH_S = 0.1  # the G474 sends its HEALTH at 10 Hz (fw_wire_health)
 
-    def __init__(self, q0: np.ndarray, cfg_crc: int) -> None:
+
+def _health_frame() -> wire.HealthMsg:
+    """A HEALTH frame with every tail set (the layout the G474 sends now): the values the host reads back through the daemon."""
+    return wire.HealthMsg(
+        seq=7,
+        f5_deferred=1,
+        f5_clipped=2,
+        stray=3,
+        bad_crc=4,
+        tx_refused=5,
+        tec=(6, 7),
+        rec=(8, 9),
+        asks=(10,) * 6,
+        misses=(11,) * 6,
+        skips=(12,) * 6,
+        slips=(13,) * 6,
+        giveups=(14,) * 6,
+        reset=3,
+        up_ms=500,
+        turns=(1, -2, 3, 0, 0, 0),
+        turns_crc=48879,
+        aux=(1, 2, 3, 4, 5, 6, 7),
+        fan=FanState(level=500, pm=480, duty=470, kick=False),
+        mpwr=MpwrState(on=True, ms=1200, dwell_ms=0),
+        ambiguous=(None, math.radians(1.5), None, None, None, None),
+        down=(0, 1, 0, 2),
+        quiet=(2, 0, 500),
+        tgt=(4, 0, 1),
+    )
+
+
+class _FakeG474Pty:
+    """Minimal fake G474 speaking real COBS+CRC wire protocol over a POSIX PTY. `health`: it also sends its HEALTH frame at 10 Hz."""
+
+    def __init__(self, q0: np.ndarray, cfg_crc: int, health: bool = False) -> None:
         self.master_fd, self.slave_fd = pty.openpty()
         tty.setraw(self.slave_fd)
         self.slave_path = os.ttyname(self.slave_fd)
         os.set_blocking(self.master_fd, False)
         self._q = np.asarray(q0, dtype=float).copy()
         self._cfg_crc = cfg_crc
+        self._health = health
         self.state = "off"
         self._stop_ev = threading.Event()
         self.targets_seen = 0
@@ -125,7 +162,7 @@ class _FakeG474Pty:
     def _run(self) -> None:
         dec = wire.Decoder()
         origin = time.monotonic()
-        next_st = origin
+        next_st = next_health = origin
         self._seq = self._tgt = self._ack = 0
         try:
             while not self._stop_ev.is_set():
@@ -142,6 +179,9 @@ class _FakeG474Pty:
                 if now_mono >= next_st:
                     next_st = now_mono + 0.002
                     self._emit_status(now_mono - origin)
+                if self._health and now_mono >= next_health:
+                    next_health = now_mono + HEALTH_S
+                    self._write_all(wire.encode(_health_frame()), timeout=0.002)
         except BaseException as exc:
             self.error = exc
 
@@ -430,3 +470,29 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
         assert np.allclose(got, pose, atol=1e-6)
     finally:
         runner.stop()
+
+
+def test_the_g474_health_frames_reach_the_host_through_the_daemon() -> None:
+    """A3 (#1346): sp2-daemon decodes the G474's HEALTH frame and forwards it as a `health` event, so the host's health() and host_silence()
+    read the board's own counters. Before A3 the frame was never forwarded: both were empty, and the frames read quiet false for nothing."""
+    bin_path = _sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    board = _FakeG474Pty(q0, cfg_crc, health=True)
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert _wait_until(lambda: bool(machine.health()), 3.0), "no HEALTH came through the daemon"
+            _, msg = machine.health()[-1]
+            assert msg.seq == 7 and msg.up_ms == 500 and msg.reset == 3 and msg.tgt == (4, 0, 1)
+            assert msg.fan == FanState(level=500, pm=480, duty=470, kick=False)
+            assert msg.mpwr == MpwrState(on=True, ms=1200, dwell_ms=0)
+            assert msg.ambiguous[0] is None and msg.ambiguous[1] == pytest.approx(math.radians(1.5))
+            assert machine.host_silence() == HostSilence(False, 2, 0.5, None)
+            assert machine.log.events("g474_boot") and machine.log.events("health"), (
+                "the link's health lines, as the Python link wrote them"
+            )
+        finally:
+            machine.close()
+    finally:
+        board.close()

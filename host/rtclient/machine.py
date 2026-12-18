@@ -22,10 +22,10 @@ from host.base.clock import Clock
 from host.base.linkvocab import AUX_KEEP, LinkError
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
-from host.base.linkvocab import MpwrState, Status, aux_lost
+from host.base.linkvocab import FanState, MpwrState, Status, aux_lost
 from host.machine import espaux
 from host.machine.machine import DiagRefused, check_enable, enable_refusal, enable_zeros_refusal
-from host.machine.silence import HostSilence
+from host.machine.silence import HostSilence, of as silence_of
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
@@ -33,7 +33,9 @@ from .protocol import TapeSample, Telemetry
 
 _DEFAULT_TTL_S = 0.05
 # open() waits this long (wall s) for the daemon's first telemetry, and refuses when none comes (#1346 B3: no machine that reports nothing)
-_OPEN_TELEMETRY_S = 3.0
+OPEN_TELEMETRY_S = 3.0
+# the HEALTH frames health() keeps: the G474 sends 10 Hz, so about 7 minutes (the Python link kept as many: host/link/linkcore.py HEALTH_KEEP)
+HEALTH_KEEP = 4096
 
 
 def _cfg_patch(calib: Calib, q_ref: tuple[float | None, ...] | None = None) -> dict[str, Any]:
@@ -167,8 +169,11 @@ class RtMachine:
         # read under drive instead (sp2-core engine: a driven relabel is a trip), and RtRunner's doubt seam ends the proof (#1282)
         self.driven_jumps: tuple[int, ...] = (0,) * 6
         self.link: Any = _AuxLink(self)
-        # the G474's HEALTH counters, decoded by sp2-daemon ("health" events): the same log lines and cadence as the Python link (host/link/linkwatch.py)
-        self._health = LinkWatch(self.log, lambda: [], {})
+        # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
+        # host_silence(); logged with the same lines and cadence as the Python link (host/link/linkwatch.py)
+        self._health_rx: deque[tuple[float, Any]] = deque(maxlen=HEALTH_KEEP)
+        self._health_lock = threading.Lock()
+        self._health = LinkWatch(self.log, self.health, {})
         self._thermal = (
             stallctx.thermal()
         )  # read as each daemon stall arrives: the level then, as the Python watch logged it
@@ -180,6 +185,9 @@ class RtMachine:
             raise LinkError("RtMachine already open")
         ref = (self.boot_ref(self.calib) if self.boot_ref else None) or self.calib.home_crank()
         cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
+        # a connection's HEALTH is its own: the last connection's is not this machine's state (host_silence)
+        with self._health_lock:
+            self._health_rx.clear()
         try:
             self._proc = RtDaemonProcess(
                 self.binary.path,
@@ -192,12 +200,12 @@ class RtMachine:
             )
             self._client = RtClient(self._proc.sock_path, self.handle_telemetry, self._handle_tape, self.handle_event)
             self._client.rpc("ping", timeout_s=2.0)
-            self._link_lost, deadline = None, time.monotonic() + _OPEN_TELEMETRY_S
+            self._link_lost, deadline = None, time.monotonic() + OPEN_TELEMETRY_S
             while self._snap() is None:
                 if (why := self.reader_failed) is not None:
                     raise LinkError(why)
                 if time.monotonic() >= deadline:
-                    raise LinkError(f"sp2-daemon sent no telemetry within {_OPEN_TELEMETRY_S:g} s of open")
+                    raise LinkError(f"sp2-daemon sent no telemetry within {OPEN_TELEMETRY_S:g} s of open")
                 time.sleep(0.005)
         except BaseException as e:
             self.close(stop=False)
@@ -439,10 +447,15 @@ class RtMachine:
         return self._motor_supply
 
     def host_silence(self) -> HostSilence | None:
-        return None
+        """The host's silence as the last HEALTH says (host/machine/silence.py); None: no HEALTH has come, so it is not measured."""
+        with self._health_lock:
+            last = [self._health_rx[-1]] if self._health_rx else []
+        return silence_of(last)
 
     def health(self) -> list[tuple[float, Any]]:
-        return []
+        """The HEALTH frames the daemon forwarded, (host s, HealthMsg), oldest first (the last HEALTH_KEEP); [] until one has come."""
+        with self._health_lock:
+            return list(self._health_rx)
 
     def _require_client(self) -> RtClient:
         client = self.client
@@ -468,14 +481,22 @@ class RtMachine:
 
     def _on_health(self, ev: dict[str, Any]) -> None:
         """A decoded HEALTH frame from sp2-daemon: its fields are the HealthMsg fields the log keeps (host/link/linkwatch.py `row`); lists come
-        as JSON arrays and are read as tuples. A frame the host cannot read is logged, never dropped silently."""
+        as JSON arrays and are read as tuples, the fan and motor tails as their states. A frame the host cannot read is logged, never dropped
+        silently. The frame is kept for health() and host_silence()."""
+        now = self.clock.now()
         fields: dict[str, Any] = {k: tuple(v) if isinstance(v, list) else v for k, v in ev.items() if k != "event"}
         try:
+            if isinstance(fields.get("fan"), dict):
+                fields["fan"] = FanState(**fields["fan"])
+            if isinstance(fields.get("mpwr"), dict):
+                fields["mpwr"] = MpwrState(**fields["mpwr"])
             msg = wire.HealthMsg(**fields)
         except TypeError as e:
             self.log.add("linkwatch_error", where="rt_health", error=repr(e))
             return
-        self._health.on_health(self.clock.now(), msg)
+        self._health.on_health(now, msg)
+        with self._health_lock:
+            self._health_rx.append((now, msg))
 
     def handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))

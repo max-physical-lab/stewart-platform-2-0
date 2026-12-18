@@ -55,12 +55,9 @@ def report(s: Session) -> dict:
         "drives": list(st.drives),
         "fault": st.fault,
         "clearable": st.clearable,
-        "quiet": bool(
-            silence and silence.quiet
-        ),  # the host is silent now: the drives hold at the measured pose, nothing faulted or released (host/machine/silence.py)
-        "why": None
-        if silence is None
-        else silence.why,  # while the host is silent: what the machine does and what ends it
+        # the host's silence as its last HEALTH says: quiet while it is live (the drives hold at the measured pose, nothing faulted or released),
+        # why what the machine does and what ends it; quiet null and why "not measured" until a HEALTH has come (host/machine/silence.py)
+        **hostframe.silence_fields(silence),
         "next": realturn.next_commands(steps, waiting, st.back),
         "waiting": waiting,
         "mode": s.mode if s.runner.sensor_fault is None else "idle",

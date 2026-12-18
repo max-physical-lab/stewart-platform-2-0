@@ -27,6 +27,7 @@ from host.base.rigdata import PLATFORM
 from host.base.fwcfg import const
 from host.cal import calib
 from host.machine.absent import AbsentMachine
+from host.machine.silence import HostSilence
 from host.contract import verbs
 from host.safety import boardstate, powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
@@ -69,13 +70,32 @@ def known(a) -> list | None:
     return a.tolist() if np.isfinite(a).all() else None
 
 
+# the simulation has no host link, so no host silence: quiet false, why none
+NO_SILENCE = HostSilence(False, 0, 0.0, None)
+NOT_MEASURED = "not measured: no HEALTH from the G474 yet (sp2-daemon health events): the host's silence is unknown"
+
+
+def silence_fields(silence: HostSilence | None) -> dict:
+    """The frame's silence keys: `quiet` and `why` as the machine's silence says. None: not measured yet, so `quiet` is null and `why` says so;
+    a machine that has sent no HEALTH is never read as not silent (rule 13)."""
+    if silence is None:
+        return {"quiet": None, "why": NOT_MEASURED}
+    return {"quiet": bool(silence.quiet), "why": silence.why}
+
+
 def block(
-    h, st, held: str | None = None, doubted: tuple[int, ...] = (), motor: str | None = None, silence=None
+    h,
+    st,
+    held: str | None = None,
+    doubted: tuple[int, ...] = (),
+    motor: str | None = None,
+    silence: HostSilence | None = NO_SILENCE,
 ) -> dict:
     """The frame's host keys of the machine as its host knows it (`st`: the machine's status now; `held`: why Enable is held, the
     machine's hold_enable, its words for the page: which legs and how far: host/safety/lastpose.py; `doubted`: the legs that hold names in
     doubt, as data, so the page need not read them from its words (#392); `motor`: the motor supply switch, 'on'/'off', None: none to tell;
-    `silence`: the machine's host silence (host/machine/silence.py), None: none to tell: `quiet` and `why` while one is live)."""
+    `silence`: the machine's host silence (host/machine/silence.py): NO_SILENCE for the simulation; None: not measured yet (silence_fields);
+    `quiet` and `why` while a silence is live)."""
     enc = h.enc
     return {
         "power": {
@@ -86,8 +106,7 @@ def block(
             "held": held,
             "doubted": [int(i) for i in doubted],
             "motor": motor,
-            "quiet": bool(silence and silence.quiet),
-            "why": None if silence is None else silence.why,
+            **silence_fields(silence),
         },
         "pose": h.measured().tolist(),
         "setpoint": h.setpoint.tolist(),

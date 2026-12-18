@@ -1,15 +1,28 @@
 """host/rtclient/machine.py: the G474 HEALTH counters that sp2-daemon decodes arrive as `health` events and are logged as the Python link logs
-them (host/link/linkwatch.py: a line on change at most once a second, a baseline each minute, a boot report after each connection). #1272."""
+them (host/link/linkwatch.py: a line on change at most once a second, a baseline each minute, a boot report after each connection). #1272.
+The frames are kept for health() and host_silence(), which say "not measured" until one has come (#1346)."""
 
+import dataclasses
+import json
+import math
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
+import host.rtclient.machine as machine_mod
 from host.base import stallctx
-from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
+from host.base.linkvocab import FanState, LinkError, MpwrState
+from host.link import wire
+from host.link.calmodel import IDENTITY
+from host.machine.silence import HostSilence
+from host.session import hostframe
 from tests.rtstub import rt_machine
+
+# the health event sp2-daemon sends with every tail set: the same file its Rust test reads (rtcore/crates/sp2-daemon/src/protocol.rs)
+GOLDEN = Path(__file__).parent / "fixtures" / "ipc_health_event.json"
 
 
 class Clk(Clock):
@@ -197,3 +210,106 @@ def test_a_daemon_hold_asks_for_the_machines_picture_and_the_picture_is_logged_a
     assert len(log.events("stall_context")) == 1
     m.handle_event({"event": "thread_stall", "thread": "real-link", "ms": 300.0, "phase": "poll"})
     assert asked == ["real-link", "real-link"]
+
+
+def _golden() -> dict:
+    return json.loads(GOLDEN.read_text())
+
+
+class _NoDaemon:
+    """A daemon process that runs and sends nothing (the test starts no daemon)."""
+
+    sock_path = "/nonexistent/sp2-daemon.sock"
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def poll(self):
+        return None
+
+    def close(self):
+        pass
+
+
+class _SilentClient:
+    """An IPC client that answers the ping and sends no telemetry."""
+
+    rx_error = None
+    connected = True
+
+    def __init__(self, *args, **kwargs):
+        pass
+
+    def rpc(self, *args, **kwargs):
+        return None
+
+    def latest_telemetry(self):
+        return None
+
+    def close(self, *args, **kwargs):
+        pass
+
+
+def test_the_daemon_health_event_has_exactly_the_healthmsg_fields():
+    """The contract between sp2-daemon and the host: the event's keys are the HealthMsg fields, no more and no fewer."""
+    assert set(_golden()) - {"event"} == {f.name for f in dataclasses.fields(wire.HealthMsg)}
+
+
+def test_a_health_event_with_every_tail_reads_as_the_host_fields():
+    clk, _, m = _machine()
+    clk.t = 1.0
+    m.handle_event(_golden())
+    ((t, msg),) = m.health()
+    assert t == 1.0 and msg.seq == 7 and msg.reset == 3 and msg.up_ms == 500
+    assert msg.fan == FanState(level=500, pm=480, duty=470, kick=False)
+    assert msg.mpwr == MpwrState(on=True, ms=1200, dwell_ms=0)
+    assert msg.ambiguous[0] is None and msg.ambiguous[1] == pytest.approx(math.radians(1.5)), (
+        "radians, as the daemon sent them"
+    )
+    assert msg.quiet == (3, 1, 250) and msg.down == (0, 1, 0, 2) and msg.tgt == (4, 0, 1)
+    assert msg.turns == (1, -2, 3, 0, 0, 0) and msg.aux == (1, 2, 3, 4, 5, 6, 7)
+
+
+def test_the_host_silence_is_the_last_health_quiet_tail_and_not_measured_before_one():
+    clk, _, m = _machine()
+    assert m.host_silence() is None  # not measured: no HEALTH has come
+    clk.t = 1.0
+    m.handle_event(_frame(1, quiet=[3, 1, 250]))
+    live = m.host_silence()
+    assert live is not None and live.quiet and live.episodes == 3 and live.longest_s == pytest.approx(0.25)
+    assert live.why is not None
+    clk.t = 2.0
+    m.handle_event(_frame(2, quiet=[3, 0, 250]))  # the host came back
+    assert m.host_silence() == HostSilence(False, 3, 0.25, None)
+    clk.t = 3.0
+    m.handle_event(_frame(3, quiet=None))  # a firmware without the tail: nothing is measured
+    assert m.host_silence() is None
+
+
+def test_health_keeps_the_last_frames_oldest_first(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(machine_mod, "HEALTH_KEEP", 3)
+    clk, _, m = _machine()
+    for seq in range(1, 6):
+        clk.t = float(seq)
+        m.handle_event(_frame(seq))
+    assert [(t, msg.seq) for t, msg in m.health()] == [(3.0, 3), (4.0, 4), (5.0, 5)]
+
+
+def test_a_new_open_forgets_the_health_of_the_connection_before(monkeypatch: pytest.MonkeyPatch):
+    """The last connection's HEALTH is not this machine's state: a reopen starts with none, so the silence reads not measured until the new daemon's."""
+    monkeypatch.setattr(machine_mod, "RtDaemonProcess", _NoDaemon)
+    monkeypatch.setattr(machine_mod, "RtClient", _SilentClient)
+    monkeypatch.setattr(machine_mod, "OPEN_TELEMETRY_S", 0.0)  # no telemetry: the open refuses at once
+    clk, _, m = _machine()
+    clk.t = 1.0
+    m.handle_event(_frame(1, quiet=[3, 1, 250]))
+    assert m.host_silence() is not None
+    with pytest.raises(LinkError, match="no telemetry"):
+        m.open()
+    assert m.health() == [] and m.host_silence() is None
+
+
+def test_the_frame_says_not_measured_until_a_health_frame_has_come_and_the_simulation_has_no_silence():
+    assert hostframe.silence_fields(None) == {"quiet": None, "why": hostframe.NOT_MEASURED}
+    assert hostframe.silence_fields(HostSilence(True, 3, 0.25, "held")) == {"quiet": True, "why": "held"}
+    assert hostframe.silence_fields(hostframe.NO_SILENCE) == {"quiet": False, "why": None}

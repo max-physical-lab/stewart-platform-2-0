@@ -3,7 +3,7 @@
 Each test pins current behaviour. A later change flips exactly the test named for it:
 - test_real_runner_choice_per_route: A2 (a REAL start refuses a runner that is not rtcore).
 - test_open_refuses_without_telemetry_after_the_three_second_wait: B3 (open() fails explicitly).
-- test_host_silence_and_health_are_none_and_empty_on_a_fresh_machine: A3 ("not measured" instead of None and []).
+- test_host_silence_and_health_are_none_and_empty_on_a_fresh_machine: A3 keeps this API (None and [] are "not measured"); the frame says so (tests/test_rtclient_health.py).
 - test_loop_stats_window_is_the_summary_and_mark_changes_nothing: B1 (remove the shim, label the stats honestly).
 """
 
