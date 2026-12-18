@@ -4,28 +4,121 @@
 //! them again on a later connection. `StopOwed` keeps a stop owed until a fresh STATUS shows the board has taken it, or
 //! until the board accepts a host power command sent after it. The stop is due once per connection. A reconnect never
 //! clears it.
+//!
+//! Each stop the daemon writes carries its cause, and its outcome goes to the host as one `stop_outcome` event (`outcome`, #1303).
+
+use std::sync::atomic::{AtomicU8, Ordering};
 
 use sp2_core::LEGS;
 use sp2_core::wire::{BoardState, DriveState};
+
+use crate::protocol::IpcEvent;
+
+/// Why the daemon writes a stop to the board (#1303). It travels with the stop, from where it is decided to where it is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum StopCause {
+    /// A client's Stop.
+    Operator = 1,
+    /// A client's session ended: it closed its socket, its socket failed, or it asked the daemon to shut down.
+    ClientEof = 2,
+    /// The board was found driving when the link came up (the handshake's stop).
+    Connect = 3,
+    /// The link went down, or the daemon shut down: the brake written as the port is let go, and the stop owed from it.
+    LinkLoss = 4,
+    /// A guard tripped in the rt tick (sp2-core engine `trip_on`).
+    Trip = 5,
+}
+
+impl StopCause {
+    const ALL: [Self; 5] = [
+        Self::Operator,
+        Self::ClientEof,
+        Self::Connect,
+        Self::LinkLoss,
+        Self::Trip,
+    ];
+
+    /// The cause's name in the `stop_outcome` event: the host logs it as the row's `cause`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Operator => "operator",
+            Self::ClientEof => "client_eof",
+            Self::Connect => "connect",
+            Self::LinkLoss => "link_loss",
+            Self::Trip => "trip",
+        }
+    }
+
+    /// The cause a flag holds; 0, no stop raised, is None.
+    pub fn from_code(code: u8) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| *c as u8 == code)
+    }
+
+    /// Raises a stop with this cause on a flag the rt or serial thread takes (`swap(0)`). A stop raised and not yet taken keeps its
+    /// cause: the first decision names the one stop both lead to.
+    pub fn raise_on(self, flag: &AtomicU8) {
+        let _ = flag.compare_exchange(0, self as u8, Ordering::AcqRel, Ordering::Acquire);
+    }
+}
+
+/// How a stop ended: the host logs `stop`, `stop_refused` or `stop_failed` for it (host/rtclient/machine.py).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StopEnd {
+    /// The board accepted it; or, for the brake written as the link goes down, which no reply can answer, it was written.
+    Taken,
+    /// The board answered it with a refusal.
+    Refused,
+    /// It was not written, or no reply came for it.
+    Failed,
+}
+
+/// The `stop_outcome` event of one stop.
+pub fn outcome(cause: StopCause, end: StopEnd, text: String) -> IpcEvent {
+    IpcEvent::StopOutcome {
+        cause: cause.as_str().to_string(),
+        ok: end == StopEnd::Taken,
+        refused: end == StopEnd::Refused,
+        text,
+    }
+}
+
+/// The outcome of a stop the board answered: taken when its REPLY accepts it, refused otherwise, with the board's words.
+pub fn answered(cause: StopCause, ok: bool, words: &str) -> IpcEvent {
+    let (end, said) = if ok {
+        (StopEnd::Taken, "accepted")
+    } else {
+        (StopEnd::Refused, "refused")
+    };
+    let text = if words.is_empty() {
+        format!("the board {said} it")
+    } else {
+        format!("the board {said} it: {words}")
+    };
+    outcome(cause, end, text)
+}
 
 /// A stop the board has not been seen to take, and whether the current connection still has to write it.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct StopOwed {
     owed: bool,
     due: bool,
+    /// The cause of the latest raise, while the stop is owed.
+    cause: Option<StopCause>,
 }
 
 impl StopOwed {
-    /// A stop was raised: an operator's Stop, or the brake written on a link loss.
-    pub fn raise(&mut self) {
+    /// A stop was raised: an operator's Stop, a client gone, a trip, or the brake written on a link loss. The latest raise names it.
+    pub fn raise(&mut self, cause: StopCause) {
         self.owed = true;
         self.due = true;
+        self.cause = Some(cause);
     }
 
     /// The link is up again. A board that has already stopped releases the stop; otherwise it is due on this connection.
     pub fn connected(&mut self, board: BoardState, drives: &[DriveState; LEGS]) {
         if self.owed && took(board, drives) {
-            self.owed = false;
+            self.release();
         }
         self.due = self.owed;
     }
@@ -33,15 +126,17 @@ impl StopOwed {
     /// A fresh STATUS. A board that has stopped releases the stop.
     pub fn observe(&mut self, board: BoardState, drives: &[DriveState; LEGS]) {
         if self.owed && took(board, drives) {
-            self.owed = false;
-            self.due = false;
+            self.release();
         }
     }
 
     /// The board accepted a host power command other than Stop after the stop: the host has taken the board back.
     pub fn superseded(&mut self) {
-        self.owed = false;
-        self.due = false;
+        self.release();
+    }
+
+    fn release(&mut self) {
+        *self = Self::default();
     }
 
     /// The stop was written on this connection.
@@ -52,6 +147,11 @@ impl StopOwed {
     /// Whether this connection has to write the stop now.
     pub fn is_due(&self) -> bool {
         self.due
+    }
+
+    /// The cause of the stop this connection has to write now, or None when none is due.
+    pub fn due(&self) -> Option<StopCause> {
+        if self.due { self.cause } else { None }
     }
 
     /// Whether a stop is still owed.
@@ -80,7 +180,7 @@ mod tests {
     #[test]
     fn a_raised_stop_is_due_until_written_and_stays_owed_until_the_board_takes_it() {
         let mut stop = StopOwed::default();
-        stop.raise();
+        stop.raise(StopCause::Operator);
         assert!(stop.is_due() && stop.is_owed());
         stop.written();
         assert!(!stop.is_due() && stop.is_owed());
@@ -96,7 +196,7 @@ mod tests {
     #[test]
     fn an_owed_stop_is_due_again_on_the_next_connection() {
         let mut stop = StopOwed::default();
-        stop.raise();
+        stop.raise(StopCause::Operator);
         stop.written();
         stop.connected(BoardState::Fault, &DRIVES_ON);
         assert!(stop.is_due() && stop.is_owed());
@@ -105,7 +205,7 @@ mod tests {
     #[test]
     fn a_board_that_already_stopped_releases_the_stop_on_reconnect() {
         let mut stop = StopOwed::default();
-        stop.raise();
+        stop.raise(StopCause::Operator);
         stop.connected(BoardState::Off, &DRIVES_OFF);
         assert_eq!(stop, StopOwed::default());
     }
@@ -126,9 +226,74 @@ mod tests {
     }
 
     #[test]
+    fn the_due_stop_carries_the_cause_of_its_latest_raise_until_the_board_takes_it() {
+        let mut stop = StopOwed::default();
+        assert_eq!(stop.due(), None);
+        stop.raise(StopCause::Operator);
+        assert_eq!(stop.due(), Some(StopCause::Operator));
+        stop.written();
+        assert_eq!(
+            stop.due(),
+            None,
+            "written on this connection: not due again on it"
+        );
+        stop.raise(StopCause::LinkLoss);
+        stop.connected(BoardState::Fault, &DRIVES_ON);
+        assert_eq!(
+            stop.due(),
+            Some(StopCause::LinkLoss),
+            "the loss brake, owed across the outage, is due on the next connection as a link loss"
+        );
+        stop.observe(BoardState::Stopped, &DRIVES_ON);
+        assert_eq!(stop, StopOwed::default());
+    }
+
+    #[test]
+    fn a_cause_raised_on_a_flag_keeps_the_first_until_it_is_taken() {
+        let flag = AtomicU8::new(0);
+        assert_eq!(StopCause::from_code(0), None);
+        StopCause::Operator.raise_on(&flag);
+        StopCause::ClientEof.raise_on(&flag);
+        assert_eq!(
+            StopCause::from_code(flag.swap(0, Ordering::AcqRel)),
+            Some(StopCause::Operator)
+        );
+        StopCause::ClientEof.raise_on(&flag);
+        assert_eq!(
+            StopCause::from_code(flag.swap(0, Ordering::AcqRel)),
+            Some(StopCause::ClientEof)
+        );
+        for c in StopCause::ALL {
+            assert_eq!(StopCause::from_code(c as u8), Some(c));
+        }
+    }
+
+    #[test]
+    fn an_outcome_is_ok_only_when_taken_and_refused_only_when_refused() {
+        let pick = |ev: IpcEvent| match ev {
+            IpcEvent::StopOutcome {
+                cause, ok, refused, ..
+            } => Some((cause, ok, refused)),
+            _ => None,
+        };
+        assert_eq!(
+            pick(answered(StopCause::Connect, true, "")),
+            Some(("connect".to_string(), true, false))
+        );
+        assert_eq!(
+            pick(answered(StopCause::Operator, false, "stop: not while off")),
+            Some(("operator".to_string(), false, true))
+        );
+        assert_eq!(
+            pick(outcome(StopCause::LinkLoss, StopEnd::Failed, String::new())),
+            Some(("link_loss".to_string(), false, false))
+        );
+    }
+
+    #[test]
     fn an_accepted_host_power_command_supersedes_the_owed_stop() {
         let mut stop = StopOwed::default();
-        stop.raise();
+        stop.raise(StopCause::Operator);
         stop.written();
         stop.superseded();
         assert_eq!(stop, StopOwed::default());

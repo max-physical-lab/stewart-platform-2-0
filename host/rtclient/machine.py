@@ -35,6 +35,9 @@ from .protocol import PROTOCOL, TapeSample, Telemetry
 _DEFAULT_TTL_S = 0.05
 # open() waits this long (wall s) for the daemon's first telemetry, and refuses when none comes (#1346 B3: no machine that reports nothing)
 OPEN_TELEMETRY_S = 3.0
+# s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, serial_io.rs REPLY_TIMEOUT_S) of
+# the write, which follows the Stop within a tick and a serial pass (#1303)
+CLOSE_STOP_S = 1.0
 # the HEALTH frames health() keeps: the G474 sends 10 Hz, so about 7 minutes (the Python link kept as many: host/link/linkcore.py HEALTH_KEEP)
 HEALTH_KEEP = 4096
 
@@ -201,6 +204,9 @@ class RtMachine:
         )  # read as each daemon stall arrives: the level then, as the Python watch logged it
         # a held silence of the link reader asks for the machine's picture here (`thread_hold`), as StallWatch asks its snapshot (#1272)
         self._snapshot = stallctx.Snapshot(self._stall_context)
+        # the stop outcomes heard (`stop_outcome`, #1303): close() waits for the one of its own stop before the daemon ends
+        self._stops = threading.Condition()
+        self._stops_heard = 0
 
     def open(self) -> RtMachine:
         if self._client is not None:
@@ -242,17 +248,52 @@ class RtMachine:
         return self
 
     def close(self, stop: bool = True) -> None:
+        up = self.lost is None
         client, self._client, proc, self._proc = self._client, None, self._proc, None
         if client is not None:
-            for cmd in ("stop", "shutdown") if stop else ("shutdown",):
-                if client.connected:
-                    with contextlib.suppress(RtError):
-                        client.rpc(cmd, timeout_s=0.5)
+            if stop and client.connected:
+                self._close_stop(client, up)
+            if client.connected:
+                with contextlib.suppress(RtError):
+                    client.rpc("shutdown", timeout_s=0.5)
             client.close()
         if proc is not None:
             proc.close()
         self._link_lost, self._motor_supply, self.board_fault = "closed", None, None
         self.log.close()
+
+    def _close_stop(self, client: RtClient, up: bool) -> None:
+        """The close's Stop, and its outcome logged before the daemon ends (`_on_stop_outcome`): once the session ends no client hears it
+        (#1303). With the link down the stop is owed to the board, not written, so no outcome comes: none is waited for."""
+        with self._stops:
+            heard = self._stops_heard
+        try:
+            client.rpc("stop", timeout_s=0.5)
+        except RtError as e:
+            self.log.add("stop_failed", cause="operator", why=f"close: the Stop did not reach sp2-daemon: {e}")
+            return
+        if not up:
+            return
+        with self._stops:
+            if not self._stops.wait_for(lambda: self._stops_heard > heard, CLOSE_STOP_S):
+                self.log.add(
+                    "stop_failed",
+                    cause="operator",
+                    why=f"close: sp2-daemon told no outcome of the Stop within {CLOSE_STOP_S:g} s",
+                )
+
+    def _on_stop_outcome(self, ev: dict[str, Any]) -> None:
+        """A stop sp2-daemon wrote to the board and how it ended (rtcore stop_owed.rs `outcome`, #1303): `stop` when the board took it,
+        `stop_refused` when it answered with a refusal, `stop_failed` when it was not written or no reply came. `cause` is who decided it
+        (operator, client_eof, connect, link_loss, trip); `why` is the daemon's text, with the board's words."""
+        self.log.add(
+            "stop" if ev.get("ok") else "stop_refused" if ev.get("refused") else "stop_failed",
+            cause=str(ev.get("cause", "")),
+            why=str(ev.get("text", "")),
+        )
+        with self._stops:
+            self._stops_heard += 1
+            self._stops.notify_all()
 
     def _snap(self) -> Telemetry | None:
         return (
@@ -653,6 +694,8 @@ class RtMachine:
             self._on_health(ev)
         elif kind in ("thread_stall", "thread_hold"):
             self._on_link_silence(kind, ev)
+        elif kind == "stop_outcome":
+            self._on_stop_outcome(ev)
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
         elif kind == "board_fault":

@@ -521,27 +521,33 @@
     {
       "key": "log:stop.linksup",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "log.add(\"stop\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "\"stop\" if ev.get(\"ok\") else \"stop_refused\" if ev.get(\"refused\") else \"stop_failed\""
+      },
+      "test": "tests/test_rtclient_stop_rows.py::test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_cause_connect",
+      "proved_on": "new",
       "safety": true
     },
     {
       "key": "log:stop_refused",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "log.add(\"stop_refused\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "\"stop\" if ev.get(\"ok\") else \"stop_refused\" if ev.get(\"refused\") else \"stop_failed\""
+      },
+      "test": "tests/test_rtclient_stop_rows.py::test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words",
+      "proved_on": "new",
       "safety": true
     },
     {
@@ -763,27 +769,33 @@
     {
       "key": "log:stop.realmachine",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "log.add(\"stop\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "def _close_stop("
+      },
+      "test": "tests/test_rtclient_stop_rows.py::test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends",
+      "proved_on": "new",
       "safety": true
     },
     {
       "key": "log:stop_failed",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "log.add(\"stop_failed\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "\"stop\" if ev.get(\"ok\") else \"stop_refused\" if ev.get(\"refused\") else \"stop_failed\""
+      },
+      "test": "tests/test_rtclient_stop_rows.py::test_a_stop_the_board_never_answers_is_logged_as_stop_failed",
+      "proved_on": "new",
       "safety": true
     },
     {
@@ -1132,14 +1144,17 @@
     {
       "key": "log:stop_failed.linksup",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "else \"stop_failed\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "\"stop\" if ev.get(\"ok\") else \"stop_refused\" if ev.get(\"refused\") else \"stop_failed\""
+      },
+      "test": "tests/test_rtclient_stop_rows.py::test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed",
+      "proved_on": "new",
       "safety": true
     },
     {

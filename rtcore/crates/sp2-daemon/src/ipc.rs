@@ -2,8 +2,9 @@
 //! Python hub (`host/rtclient/`) to the lock-free `rtrb` queues.
 //!
 //! Client disconnect (`EOF`) immediately raises the atomic `estop` flag so
-//! `rt-tick` brakes and holds within one 1.25 ms tick.
+//! `rt-tick` brakes and holds within one 1.25 ms tick. The flag holds the stop's cause (`StopCause`, #1303).
 
+use std::collections::VecDeque;
 use std::fs;
 use std::io;
 use std::os::fd::AsRawFd;
@@ -11,7 +12,7 @@ use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -26,6 +27,7 @@ use crate::protocol::*;
 use crate::rawlog::{AnchorLog, RawAnchor};
 use crate::rt_loop::StagedTrajectory;
 use crate::serial_io::IpcToSerial;
+use crate::stop_owed::StopCause;
 
 const TAPE_BATCH_MAX: usize = 32;
 /// Most anchors sent to a client in one pass, so a long replay never holds the loop that reads its commands.
@@ -55,6 +57,42 @@ pub struct IpcChannels {
     pub watch_event_rx: Consumer<IpcEvent>,
     /// The anchors of the raw log's segments: every client is told each one, from the first on (#1444).
     pub raw_anchors: Arc<AnchorLog>,
+}
+
+/// The stop outcomes no client was connected to hear (`IpcEvent::StopOutcome`, #1303): the next client is told them first. A stop decided
+/// as a client leaves (`StopCause::ClientEof`) and the handshake's stop before the first client connects end while no client is there.
+/// Bounded: past `HELD_MAX` the oldest goes, and the daemon's log says so.
+#[derive(Default)]
+struct Held(VecDeque<IpcEvent>);
+
+const HELD_MAX: usize = 64;
+
+impl Held {
+    /// Keeps `ev` if it is a stop outcome; any other event is not this host's to keep.
+    fn keep(&mut self, ev: IpcEvent) {
+        if !matches!(ev, IpcEvent::StopOutcome { .. }) {
+            return;
+        }
+        if self.0.len() == HELD_MAX
+            && let Some(old) = self.0.pop_front()
+        {
+            eprintln!(
+                "sp2-daemon ipc: {HELD_MAX} stop outcomes held for the next client; dropped the oldest: {old:?}"
+            );
+        }
+        self.0.push_back(ev);
+    }
+
+    /// Tells the client every held outcome, oldest first; one its queue refuses stays held, with those after it.
+    fn tell(&mut self, out: &mut ClientOut) -> bool {
+        while let Some(ev) = self.0.pop_front() {
+            if !send_event(out, &ev) {
+                self.0.push_front(ev);
+                return false;
+            }
+        }
+        true
+    }
 }
 
 fn bind_secure_unix(sock_path: &Path) -> io::Result<UnixListener> {
@@ -96,22 +134,25 @@ pub fn run_ipc_thread(
     sock_path: &Path,
     mut link: LinkTime,
     shutdown: Arc<AtomicBool>,
-    estop: Arc<AtomicBool>,
+    estop: Arc<AtomicU8>,
     mut ch: IpcChannels,
 ) -> io::Result<()> {
     let listener = bind_secure_unix(sock_path)?;
+    let mut held = Held::default();
 
     while !shutdown.load(Ordering::Relaxed) {
         while ch.telem_rx.pop().is_ok() {}
         while ch.tape_rx.pop().is_ok() {}
-        while ch.ser_event_rx.pop().is_ok() {}
+        while let Ok(ev) = ch.ser_event_rx.pop() {
+            held.keep(ev);
+        }
         while ch.rt_event_rx.pop().is_ok() {}
         while ch.watch_event_rx.pop().is_ok() {}
         while ch.traj_recycle_rx.pop().is_ok() {}
 
         match listener.accept() {
             Ok((stream, _)) => {
-                let why = serve_client(stream, &mut link, &shutdown, &estop, &mut ch);
+                let why = serve_client(stream, &mut link, &shutdown, &estop, &mut ch, &mut held);
                 eprintln!("sp2-daemon ipc: client disconnected: {why}");
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
@@ -145,11 +186,12 @@ fn serve_client(
     mut stream: UnixStream,
     link: &mut LinkTime,
     shutdown: &AtomicBool,
-    estop: &AtomicBool,
+    estop: &AtomicU8,
     ch: &mut IpcChannels,
+    held: &mut Held,
 ) -> String {
     if let Err(e) = stream.set_nonblocking(true) {
-        estop.store(true, Ordering::Release);
+        StopCause::ClientEof.raise_on(estop);
         return format!("its socket could not be set up: {e}");
     }
     let mut reader = FrameReader::new();
@@ -183,7 +225,9 @@ fn serve_client(
                 }
             }
 
-            if !flush_to_client(ch, &mut tape_buf, &mut anchors, &mut drops, &mut out) {
+            if !held.tell(&mut out)
+                || !flush_to_client(ch, &mut tape_buf, &mut anchors, &mut drops, &mut out, held)
+            {
                 break 'serve ended(&out);
             }
             if let Err(e) = out.pump(&mut stream) {
@@ -192,7 +236,7 @@ fn serve_client(
         }
         "the daemon is shutting down".to_string()
     };
-    estop.store(true, Ordering::Release);
+    StopCause::ClientEof.raise_on(estop);
     finish(&mut stream, &mut out);
     match out.telemetry_dropped() {
         0 => why,
@@ -234,7 +278,7 @@ fn handle_client_frame(
     payload: &[u8],
     link: &mut LinkTime,
     shutdown: &AtomicBool,
-    estop: &AtomicBool,
+    estop: &AtomicU8,
     ch: &mut IpcChannels,
 ) -> bool {
     match kind {
@@ -326,7 +370,7 @@ fn dispatch_json_cmd(
     cmd: IpcCommand,
     link: &LinkTime,
     shutdown: &AtomicBool,
-    estop: &AtomicBool,
+    estop: &AtomicU8,
     ch: &mut IpcChannels,
 ) -> bool {
     match cmd {
@@ -339,7 +383,7 @@ fn dispatch_json_cmd(
             },
         ),
         IpcCommand::Stop { id } => {
-            estop.store(true, Ordering::Release);
+            StopCause::Operator.raise_on(estop);
             push_rt_cmd(out, id, EngineCmd::Stop, ch)
         }
         IpcCommand::Hold { id } => push_rt_cmd(out, id, EngineCmd::Hold, ch),
@@ -450,7 +494,7 @@ fn dispatch_json_cmd(
                     text: "shutting down".to_string(),
                 },
             );
-            estop.store(true, Ordering::Release);
+            StopCause::ClientEof.raise_on(estop);
             shutdown.store(true, Ordering::Release);
             false
         }
@@ -551,12 +595,15 @@ fn flush_to_client(
     anchors: &mut AnchorCursor,
     drops: &mut Drops,
     out: &mut ClientOut,
+    held: &mut Held,
 ) -> bool {
     if !send_anchors(out, ch, anchors) {
         return false;
     }
     while let Ok(ev) = ch.ser_event_rx.pop() {
         if !send_event(out, &ev) {
+            // A stop's outcome this client could not take is the next client's (`Held`).
+            held.keep(ev);
             return false;
         }
     }
@@ -671,7 +718,14 @@ mod tests {
     ) -> Vec<(String, u64)> {
         let mut tape_buf = Vec::new();
         let mut anchors = AnchorCursor::default();
-        assert!(flush_to_client(ch, &mut tape_buf, &mut anchors, drops, out));
+        assert!(flush_to_client(
+            ch,
+            &mut tape_buf,
+            &mut anchors,
+            drops,
+            out,
+            &mut Held::default()
+        ));
         let mut wire = Vec::new();
         out.pump(&mut wire).unwrap();
         let mut got = Vec::new();
@@ -804,6 +858,41 @@ mod tests {
     /// #1309: a binary target's TTL counts link seconds, the clock the engine's `link_t` runs on. The link clock reads 1 s at the
     /// start and runs at a quarter of the wall clock, and the wall clock reads about 0 s. The expiry is the link clock's reading
     /// plus the TTL, not the wall clock's plus the TTL.
+    /// #1303: between clients only stop outcomes are kept, and the next client is told them first, oldest first; past HELD_MAX the
+    /// oldest goes.
+    #[test]
+    fn stop_outcomes_no_client_heard_are_told_to_the_next_one_in_order() {
+        let stop = |n: usize| IpcEvent::StopOutcome {
+            cause: "client_eof".to_string(),
+            ok: true,
+            refused: false,
+            text: n.to_string(),
+        };
+        let mut held = Held::default();
+        held.keep(IpcEvent::LinkState {
+            up: true,
+            reason: "connected".to_string(),
+        });
+        for n in 0..HELD_MAX + 2 {
+            held.keep(stop(n));
+        }
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        assert!(held.tell(&mut out));
+        assert!(held.0.is_empty());
+        let mut wire = Vec::new();
+        out.pump(&mut wire).unwrap();
+        let mut bytes = wire.as_slice();
+        let mut reader = FrameReader::new();
+        let mut texts = Vec::new();
+        while let Ok(Some((_, payload))) = reader.try_read(&mut bytes) {
+            let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+            assert_eq!(ev["event"], "stop_outcome");
+            texts.push(ev["text"].as_str().unwrap().to_string());
+        }
+        let want: Vec<String> = (2..HELD_MAX + 2).map(|n| n.to_string()).collect();
+        assert_eq!(texts, want);
+    }
+
     #[test]
     fn binary_targets_expire_on_the_link_clock() {
         let path = clock_file("scale-quarter", [1.0, 0.0, monotonic_s() - 4.0, 0.25]);
@@ -812,7 +901,7 @@ mod tests {
         let mut ch = quiet_channels();
         ch.cmd_tx = cmd_tx;
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
-        let (shutdown, estop) = (AtomicBool::new(false), AtomicBool::new(false));
+        let (shutdown, estop) = (AtomicBool::new(false), AtomicU8::new(0));
         let ttl = 1.0;
         for kind in [KIND_BIN_POSE, KIND_BIN_CRANK] {
             let payload = target_payload(0.0, ttl);

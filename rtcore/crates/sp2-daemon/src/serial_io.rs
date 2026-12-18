@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -33,7 +33,7 @@ use crate::serial_handshake::{
     handle_wire_msg, handshake, maybe_resend_config, read_diag_log, stop_written,
 };
 use crate::serial_port::PortFd;
-use crate::stop_owed::StopOwed;
+use crate::stop_owed::{self, StopCause, StopEnd, StopOwed};
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
 // The G474's FW_READ_FRESH, below its FW_USB_QUIET. Keep the parity test below.
@@ -66,8 +66,12 @@ impl SerialConfig {
 /// Outbound messages from `rt-tick` (highest priority) into `serial-io`.
 #[derive(Debug, Clone, Copy)]
 pub enum RtToSerial {
-    Target { tag_s: f64, q: [f64; LEGS] },
-    PowerStop,
+    Target {
+        tag_s: f64,
+        q: [f64; LEGS],
+    },
+    /// A stop the rt tick decided, with its cause (#1303).
+    PowerStop(StopCause),
 }
 
 /// Outbound RPC commands from `ipc-bridge` into `serial-io`.
@@ -219,7 +223,7 @@ pub fn run_serial_thread(
     mut cfg: SerialConfig,
     origin: Instant,
     shutdown: Arc<AtomicBool>,
-    power_stop_pending: Arc<AtomicBool>,
+    power_stop_pending: Arc<AtomicU8>,
     mut ch: SerialChannels,
     mut link: LinkTime,
 ) {
@@ -266,14 +270,24 @@ pub fn run_serial_thread(
             }
         };
         let mut dec = Decoder::new();
-        match handshake(&port, &cfg, &mut dec, &mut seq, origin, &shutdown) {
+        match handshake(
+            &port,
+            &cfg,
+            &mut dec,
+            &mut seq,
+            origin,
+            &shutdown,
+            &mut ch.event_tx,
+        ) {
             Ok((first_snap, initial_mpwr)) => {
                 backoff_ms = RECONNECT_MIN_MS;
                 drain_offline(&mut ch, &mut cfg, "stale command queued before reconnect");
                 // A stop requested while the link was down is owed on this connection. It is converted before `connected`
                 // decides whether the board has taken it; left latched, the first flush would raise it again after that (#1425).
-                if power_stop_pending.swap(false, Ordering::AcqRel) {
-                    stop.raise();
+                if let Some(cause) =
+                    StopCause::from_code(power_stop_pending.swap(0, Ordering::AcqRel))
+                {
+                    stop.raise(cause);
                 }
                 stop.connected(first_snap.board_state, &first_snap.drives);
                 let _ = ch.rt_tx.push(SerialToRt {
@@ -307,17 +321,35 @@ pub fn run_serial_thread(
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
                 ch.beat.exit(elapsed_s(origin));
                 // The brake below may not reach the board: it stays owed until a later STATUS shows the board stopped (#1425).
-                stop.raise();
-                // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain).
+                stop.raise(StopCause::LinkLoss);
+                // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain). The port is let go right after:
+                // no reply can answer it, so its outcome is its write (#1303).
                 seq = seq.wrapping_add(1);
-                if let Ok(bytes) = encode(&WireMsg::Power(PowerCmd {
+                let written = encode(&WireMsg::Power(PowerCmd {
                     seq,
                     action: PowerAction::Stop,
                     leg: None,
-                })) {
-                    let _ = port.write_resync_frame(&bytes, 20);
-                    thread::sleep(Duration::from_millis(10));
-                }
+                }))
+                .map_err(|e| e.0)
+                .and_then(|bytes| {
+                    port.write_resync_frame(&bytes, 20)
+                        .map_err(|e| e.to_string())
+                });
+                let _ = ch.event_tx.push(match written {
+                    Ok(()) => {
+                        thread::sleep(Duration::from_millis(10));
+                        stop_owed::outcome(
+                            StopCause::LinkLoss,
+                            StopEnd::Taken,
+                            format!("written as the link went down ({why}); no reply can come"),
+                        )
+                    }
+                    Err(e) => stop_owed::outcome(
+                        StopCause::LinkLoss,
+                        StopEnd::Failed,
+                        format!("not written as the link went down ({why}): {e}"),
+                    ),
+                });
                 drain_offline(&mut ch, &mut cfg, &why);
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: false,
@@ -406,7 +438,7 @@ fn pump_connected(
     seq: &mut u16,
     origin: Instant,
     shutdown: &AtomicBool,
-    power_stop_pending: &AtomicBool,
+    power_stop_pending: &AtomicU8,
     ch: &mut SerialChannels,
     status_clock: &mut ClockModel,
     link: &mut LinkTime,
@@ -569,7 +601,7 @@ fn flush_outbound(
     seq: &mut u16,
     origin: Instant,
     shutdown: &AtomicBool,
-    power_stop_pending: &AtomicBool,
+    power_stop_pending: &AtomicU8,
     ch: &mut SerialChannels,
     st: &mut ConnState,
     status_clock: &ClockModel,
@@ -577,26 +609,38 @@ fn flush_outbound(
     stop: &mut StopOwed,
 ) -> Result<(), String> {
     let mut latest_target: Option<(f64, [f64; LEGS])> = None;
-    let mut requested = power_stop_pending.swap(false, Ordering::AcqRel);
+    let mut requested = StopCause::from_code(power_stop_pending.swap(0, Ordering::AcqRel));
     while let Ok(item) = ch.rt_rx.pop() {
         match item {
-            RtToSerial::PowerStop => requested = true,
+            // The latch and the ring carry the same stop: the latch's cause, raised first, names it.
+            RtToSerial::PowerStop(cause) => requested = requested.or(Some(cause)),
             RtToSerial::Target { tag_s, q } => latest_target = Some((tag_s, q)),
         }
     }
-    if requested {
-        stop.raise();
+    if let Some(cause) = requested {
+        stop.raise(cause);
     }
-    if stop.is_due() {
+    if let Some(cause) = stop.due() {
+        // Its outcome goes to the host (#1303): not written now, or the board's reply to it, or no reply (`ReplyTo::Stop`).
+        let failed = |ch: &mut SerialChannels, why: String| {
+            let _ = ch
+                .event_tx
+                .push(stop_owed::outcome(cause, StopEnd::Failed, why.clone()));
+            why
+        };
         *seq = seq.wrapping_add(1);
         let bytes = encode(&WireMsg::Power(PowerCmd {
             seq: *seq,
             action: PowerAction::Stop,
             leg: None,
         }))
-        .map_err(|e| e.0)?;
+        .map_err(|e| failed(ch, e.0))?;
         port.write_resync_frame(&bytes, 80)
-            .map_err(|e| format!("write stop: {e}"))?;
+            .map_err(|e| failed(ch, format!("write stop: {e}")))?;
+        st.pending.insert(
+            *seq,
+            (ReplyTo::Stop(cause), elapsed_s(origin) + REPLY_TIMEOUT_S),
+        );
         stop_written(st, stop);
         // Reject any queued IPC RPCs (e.g. stale Power(enable)) so they cannot override stop.
         drain_offline(ch, cfg, "superseded by emergency stop");

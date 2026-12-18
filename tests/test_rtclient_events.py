@@ -50,3 +50,21 @@ def test_the_events_the_daemon_could_not_queue_are_logged_with_their_running_tot
     [e] = log.events("rt_events_dropped")
     assert e["dropped"] == 3
     assert log.events("rt_event_unknown") == []
+
+
+def test_a_stop_outcome_is_logged_as_stop_stop_refused_or_stop_failed_with_its_cause():
+    """#1303: the daemon's `stop_outcome` is one of the three stop rows, by its `ok` and `refused`, with its cause and text."""
+    log, m = _machine()
+    for cause, ok, refused, text in (
+        ("connect", True, False, "the board accepted it"),
+        ("operator", False, True, "the board refused it: stop: not while off"),
+        ("link_loss", False, False, "not written as the link went down (read: EIO): EIO"),
+    ):
+        m.handle_event({"event": "stop_outcome", "cause": cause, "ok": ok, "refused": refused, "text": text})
+    rows = [(e["kind"], e["cause"], e["why"]) for e in log.events() if e["kind"].startswith("stop")]
+    assert rows == [
+        ("stop", "connect", "the board accepted it"),
+        ("stop_refused", "operator", "the board refused it: stop: not while off"),
+        ("stop_failed", "link_loss", "not written as the link went down (read: EIO): EIO"),
+    ]
+    assert log.events("rt_event_unknown") == []

@@ -491,6 +491,16 @@ pub enum IpcEvent {
         ok: bool,
         text: String,
     },
+    /// How a stop the daemon wrote to the board ended (`stop_owed::outcome`, #1303): `cause` names who decided it (operator, client_eof,
+    /// connect, link_loss, trip); `ok` when the board took it, `refused` when it answered with a refusal, neither when it was not written
+    /// or no reply came; `text` says which, with the board's words. Sent where the stop is written when no reply can follow, else where
+    /// its reply (or the reply's absence) is known. One that no client was connected to hear goes to the next client (ipc.rs `Held`).
+    StopOutcome {
+        cause: String,
+        ok: bool,
+        refused: bool,
+        text: String,
+    },
     AuxLine {
         seq: u16,
         text: String,

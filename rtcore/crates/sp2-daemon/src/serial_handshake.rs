@@ -13,7 +13,7 @@ use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, to_snapshot};
 use crate::serial_port::PortFd;
-use crate::stop_owed::StopOwed;
+use crate::stop_owed::{self, StopCause, StopEnd, StopOwed};
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
 const REPLY_TIMEOUT_S: f64 = 0.5;
@@ -28,6 +28,7 @@ pub fn handshake(
     seq: &mut u16,
     origin: Instant,
     shutdown: &AtomicBool,
+    events: &mut EventTx<IpcEvent>,
 ) -> Result<(StatusSnapshot, Option<bool>), String> {
     let first = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown)?;
     if let Some(want_fw) = cfg.expected_fw
@@ -91,17 +92,33 @@ pub fn handshake(
     let need_stop = matches!(latest.board_state, BoardState::On | BoardState::Enabling)
         || (latest.board_state == BoardState::Booting && latest.drives.contains(&DriveState::On));
     if need_stop {
-        let was_booting = latest.board_state == BoardState::Booting;
+        let found = latest.board_state;
+        let was_booting = found == BoardState::Booting;
+        // The stop's outcome goes to the host as it is known (#1303): not written, no reply, or the board's answer.
+        let failed = |events: &mut EventTx<IpcEvent>, why: String| {
+            let _ = events.push(stop_owed::outcome(
+                StopCause::Connect,
+                StopEnd::Failed,
+                format!("found {found:?} at connect: {why}"),
+            ));
+            why
+        };
         *seq = seq.wrapping_add(1);
         let bytes = encode(&WireMsg::Power(PowerCmd {
             seq: *seq,
             action: PowerAction::Stop,
             leg: None,
         }))
-        .map_err(|e| e.0)?;
+        .map_err(|e| failed(events, e.0))?;
         port.write_resync_frame(&bytes, 100)
-            .map_err(|e| format!("write startup stop: {e}"))?;
-        let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)?;
+            .map_err(|e| failed(events, format!("write startup stop: {e}")))?;
+        let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)
+            .map_err(|e| failed(events, format!("startup stop written, no reply: {e}")))?;
+        let _ = events.push(stop_owed::answered(
+            StopCause::Connect,
+            rep.ok,
+            &format!("found {found:?} at connect; {}", rep.text),
+        ));
         if !rep.ok && !was_booting {
             return Err(format!("startup stop refused: {}", rep.text));
         }
@@ -453,7 +470,9 @@ pub(crate) fn handle_wire_msg(
                 }
             }
             if let Some((to, _)) = st.pending.remove(&r.seq) {
-                let _ = ch.event_tx.push(outcome_event(r.seq, to, r.ok, r.text));
+                let _ = ch
+                    .event_tx
+                    .push(outcome_event(r.seq, to, Some(r.ok), r.text));
             }
         }
         WireMsg::FanState(f) => {
@@ -462,20 +481,20 @@ pub(crate) fn handle_wire_msg(
                     "level={} pm={} duty={} kick={}",
                     f.level, f.pm, f.duty, f.kick
                 );
-                let _ = ch.event_tx.push(outcome_event(f.seq, to, true, text));
+                let _ = ch.event_tx.push(outcome_event(f.seq, to, Some(true), text));
             }
         }
         WireMsg::LightState(l) => {
             if let Some((to, _)) = st.pending.remove(&l.seq) {
                 let text = format!("level={}", l.level);
-                let _ = ch.event_tx.push(outcome_event(l.seq, to, true, text));
+                let _ = ch.event_tx.push(outcome_event(l.seq, to, Some(true), text));
             }
         }
         WireMsg::MpwrState(m) => {
             let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
             if let Some((to, _)) = st.pending.remove(&m.seq) {
                 let text = format!("on={} ms={} dwell_ms={}", m.on, m.ms, m.dwell_ms);
-                let _ = ch.event_tx.push(outcome_event(m.seq, to, true, text));
+                let _ = ch.event_tx.push(outcome_event(m.seq, to, Some(true), text));
             }
         }
         WireMsg::AuxLine(a) => {
@@ -495,7 +514,7 @@ pub(crate) fn expire_pending(
 ) {
     pending.retain(|seq, (to, deadline)| {
         if now >= *deadline {
-            let _ = event_tx.push(outcome_event(*seq, *to, false, "reply timeout".to_string()));
+            let _ = event_tx.push(outcome_event(*seq, *to, None, "reply timeout".to_string()));
             false
         } else {
             true
@@ -509,22 +528,37 @@ pub(crate) fn fail_pending(
     why: &str,
 ) {
     for (seq, (to, _)) in pending.drain() {
-        let _ = event_tx.push(outcome_event(seq, to, false, format!("link lost: {why}")));
+        let _ = event_tx.push(outcome_event(seq, to, None, format!("link lost: {why}")));
     }
 }
 
 /// Who is told the outcome of a pending frame: a client by its IPC id, or nobody for a steady CONFIG, whose outcome is a
-/// `config_reply` event, not a `reply` (#1278).
+/// `config_reply` event, not a `reply` (#1278), or for a stop the daemon wrote, whose outcome is a `stop_outcome` event (#1303).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReplyTo {
     Client(u64),
     Steady,
+    Stop(StopCause),
 }
 
-fn outcome_event(seq: u16, to: ReplyTo, ok: bool, text: String) -> IpcEvent {
-    match to {
-        ReplyTo::Client(id) => IpcEvent::Reply { id, ok, text },
-        ReplyTo::Steady => IpcEvent::ConfigReply { seq, ok, text },
+/// The event that tells a pending frame's outcome. `answer` is the board's (Some(ok)), or None where no reply came: the reply timed
+/// out or the link went down, and `text` says which.
+fn outcome_event(seq: u16, to: ReplyTo, answer: Option<bool>, text: String) -> IpcEvent {
+    match (to, answer) {
+        (ReplyTo::Stop(cause), Some(ok)) => stop_owed::answered(cause, ok, &text),
+        (ReplyTo::Stop(cause), None) => {
+            stop_owed::outcome(cause, StopEnd::Failed, format!("written, no reply: {text}"))
+        }
+        (ReplyTo::Client(id), answer) => IpcEvent::Reply {
+            id,
+            ok: answer.unwrap_or(false),
+            text,
+        },
+        (ReplyTo::Steady, answer) => IpcEvent::ConfigReply {
+            seq,
+            ok: answer.unwrap_or(false),
+            text,
+        },
     }
 }
 
@@ -553,7 +587,7 @@ mod tests {
         };
         let mut stop = StopOwed::default();
         st.power_seqs.insert(5); // an Enable written before the operator's Stop
-        stop.raise();
+        stop.raise(StopCause::Operator);
         stop_written(&mut st, &mut stop);
         power_reply(&mut st, &mut stop, 5, true); // its ok reply lands after the stop was written
         assert!(
@@ -590,6 +624,80 @@ mod tests {
             e,
             IpcEvent::Reply { id: 9, ok: false, text } if text.as_str() == "reply timeout"
         )));
+    }
+
+    /// #1303: a stop the daemon wrote is pending on its seq. Its reply tells the board's answer; no reply by the timeout, or a link
+    /// lost before it, is a failed stop, never a taken one.
+    #[test]
+    fn a_written_stop_ends_as_taken_refused_or_failed_by_its_reply() {
+        let (tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
+        let mut tx = EventTx::new(tx, Default::default());
+        let mut pending = HashMap::new();
+        pending.insert(1u16, (ReplyTo::Stop(StopCause::Operator), 1.0));
+        pending.insert(2u16, (ReplyTo::Stop(StopCause::Trip), 9.0));
+        expire_pending(&mut pending, 2.0, &mut tx);
+        fail_pending(&mut pending, &mut tx, "port closed");
+        let ends = |evs: Vec<IpcEvent>| -> Vec<(String, bool, bool, String)> {
+            evs.into_iter()
+                .filter_map(|e| match e {
+                    IpcEvent::StopOutcome {
+                        cause,
+                        ok,
+                        refused,
+                        text,
+                    } => Some((cause, ok, refused, text)),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(
+            ends(drain(&mut rx)),
+            vec![
+                (
+                    "operator".to_string(),
+                    false,
+                    false,
+                    "written, no reply: reply timeout".to_string()
+                ),
+                (
+                    "trip".to_string(),
+                    false,
+                    false,
+                    "written, no reply: link lost: port closed".to_string()
+                ),
+            ]
+        );
+        let replied = [
+            outcome_event(
+                3,
+                ReplyTo::Stop(StopCause::LinkLoss),
+                Some(true),
+                String::new(),
+            ),
+            outcome_event(
+                4,
+                ReplyTo::Stop(StopCause::Operator),
+                Some(false),
+                "stop: not while off".to_string(),
+            ),
+        ];
+        assert_eq!(
+            ends(replied.into()),
+            vec![
+                (
+                    "link_loss".to_string(),
+                    true,
+                    false,
+                    "the board accepted it".to_string()
+                ),
+                (
+                    "operator".to_string(),
+                    false,
+                    true,
+                    "the board refused it: stop: not while off".to_string()
+                ),
+            ]
+        );
     }
 
     #[test]

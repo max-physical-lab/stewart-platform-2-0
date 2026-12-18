@@ -1551,6 +1551,43 @@ fn a_board_stopped_on_reconnect_takes_the_owed_stop_and_later_commands_pass() {
 /// The configuration REAL runs in: the raw link log on. The daemon's serial thread then also watches the log's health on every pass
 /// (`Silence::observe`), and that pass sits before the thread writes the stop. A stop the pass delayed would reach the board
 /// after the daemon's own link-loss deadline (RIG_LINK_TIMEOUT_S).
+/// #1303: the stop of a client that left is written after its session ended, so no client is there to hear its outcome. The next client
+/// is told it first: a host restarted after a crash logs the stop its predecessor's end caused.
+#[test]
+fn the_next_client_is_told_the_outcome_of_the_stop_a_departed_client_caused() {
+    let _turn = daemon_turn();
+    let mut rig = Rig::start("eof", BoardState::Fault, false);
+    rig.wait_for_first_link();
+    let before = rig.board.stops();
+    rig.stream.shutdown(std::net::Shutdown::Both).unwrap();
+    // The board takes the stop while no client is connected; then the next client connects.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while rig.board.stops() == before && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        rig.board.stops() > before,
+        "no POWER(stop) reached the board after the client left"
+    );
+    thread::sleep(Duration::from_millis(100));
+    rig.stream = connect_when_listening(&rig.sock_path);
+    rig.stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    let told = await_event(
+        &mut rig.stream,
+        |e| matches!(e, IpcEvent::StopOutcome { .. }),
+        Duration::from_secs(2),
+    );
+    assert!(
+        matches!(
+            &told,
+            Some(IpcEvent::StopOutcome { cause, ok: true, refused: false, .. }) if cause.as_str() == "client_eof"
+        ),
+        "the next client was not told the departed client's stop: {told:?}"
+    );
+}
+
 #[test]
 fn a_stop_on_a_live_link_beats_the_link_loss_deadline_with_the_raw_log_on() {
     let _turn = daemon_turn();

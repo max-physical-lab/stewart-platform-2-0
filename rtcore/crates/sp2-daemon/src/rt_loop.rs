@@ -4,7 +4,7 @@
 //! zero heap allocations or deallocations in the tick hot path.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -22,6 +22,7 @@ use crate::protocol::{
     RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code, pack_drives,
 };
 use crate::serial_io::{RtToSerial, SerialToRt};
+use crate::stop_owed::StopCause;
 
 const JITTER_RING: usize = 512;
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
@@ -184,7 +185,8 @@ fn intake(
     }
 }
 
-/// Steps 1–5 of one tick: `intake`, the emergency-stop flag, one control step. The tick's two times arrive here and go to the engine
+/// Steps 1–5 of one tick: `intake`, the emergency-stop flag, one control step. With the step's output comes the cause of the stop it
+/// decides (`power_stop`): the flag's, raised by the IPC thread, or a trip when the engine tripped on its own (#1303). The tick's two times arrive here and go to the engine
 /// as they are: protocol time `now` (the tag) and link time `link_now` (what is judged on the plant's clock). The loop and the tests
 /// both run a tick through this, so a swap of the two shows in a test.
 fn control_step(
@@ -192,32 +194,36 @@ fn control_step(
     ch: &mut RtChannels,
     flags: &mut LinkFlags,
     latest_status: &mut Option<StatusSnapshot>,
-    estop: &AtomicBool,
+    estop: &AtomicU8,
     now: f64,
     link_now: f64,
-) -> TickOutput {
+) -> (TickOutput, Option<StopCause>) {
     // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
     intake(engine, ch, flags, latest_status, now, link_now);
 
-    // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF).
-    let emergency = estop.swap(false, Ordering::AcqRel);
+    // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF): its cause, 0 for none.
+    let emergency = estop.swap(0, Ordering::AcqRel);
 
     // 5. Run one deterministic zero-alloc control step.
-    engine.step(TickInput {
+    let out = engine.step(TickInput {
         t: now,
         link_t: link_now,
         link_up: flags.up,
         status: *latest_status,
-        emergency_stop: emergency,
-    })
+        emergency_stop: emergency != 0,
+    });
+    let cause = out
+        .power_stop
+        .then(|| StopCause::from_code(emergency).unwrap_or(StopCause::Trip));
+    (out, cause)
 }
 
 pub fn run_rt_thread(
     mut engine: ControlEngine,
     mut link: LinkTime,
     shutdown: Arc<AtomicBool>,
-    estop: Arc<AtomicBool>,
-    power_stop_pending: Arc<AtomicBool>,
+    estop: Arc<AtomicU8>,
+    power_stop_pending: Arc<AtomicU8>,
     mut ch: RtChannels,
 ) {
     if let Err(msg) = promote_rt_tick(engine.rate_hz) {
@@ -250,7 +256,7 @@ pub fn run_rt_thread(
         let link_now = link.now();
 
         // 1–5. One tick of intake and control (see `control_step`).
-        let out = control_step(
+        let (out, stop) = control_step(
             &mut engine,
             &mut ch,
             &mut link_flags,
@@ -262,9 +268,9 @@ pub fn run_rt_thread(
         ticks += 1;
 
         // 6. Emit serial output: power_stop uses an atomic latch so it can NEVER be dropped.
-        if out.power_stop {
-            power_stop_pending.store(true, Ordering::Release);
-            let _ = ch.serial_tx.push(RtToSerial::PowerStop);
+        if let Some(cause) = stop {
+            cause.raise_on(&power_stop_pending);
+            let _ = ch.serial_tx.push(RtToSerial::PowerStop(cause));
         } else if let Some(q) = out.send_q {
             let _ = ch.serial_tx.push(RtToSerial::Target { tag_s: now, q });
         }
@@ -496,7 +502,9 @@ mod tests {
         ),
         flags: LinkFlags,
         latest: Option<StatusSnapshot>,
-        estop: AtomicBool,
+        estop: AtomicU8,
+        /// The cause of the stop the last tick decided (`control_step`).
+        stop: Option<StopCause>,
     }
 
     impl Bench {
@@ -529,7 +537,8 @@ mod tests {
                 _far_ends: (serial_out, recycled, telem, tape),
                 flags: LinkFlags::default(),
                 latest: None,
-                estop: AtomicBool::new(false),
+                estop: AtomicU8::new(0),
+                stop: None,
             }
         }
 
@@ -571,7 +580,7 @@ mod tests {
                         .is_ok()
                 );
             }
-            control_step(
+            let (out, stop) = control_step(
                 &mut self.engine,
                 &mut self.ch,
                 &mut self.flags,
@@ -579,7 +588,9 @@ mod tests {
                 &self.estop,
                 now,
                 link_now,
-            )
+            );
+            self.stop = stop;
+            out
         }
 
         /// Off, Off, On, On: the engine reaches `MachineState::On` at the pose `q`.
@@ -814,8 +825,8 @@ mod tests {
                     engine,
                     link,
                     shutdown,
-                    Arc::new(AtomicBool::new(false)),
-                    Arc::new(AtomicBool::new(false)),
+                    Arc::new(AtomicU8::new(0)),
+                    Arc::new(AtomicU8::new(0)),
                     ch,
                 );
             })
@@ -994,6 +1005,30 @@ mod tests {
         assert!(matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
     }
 
+    /// #1303: the stop a tick decides on the IPC thread's flag is told with the flag's cause (a client's Stop, a client gone), and a
+    /// tick with no flag and no trip decides none.
+    #[test]
+    fn a_stop_raised_by_the_ipc_thread_is_decided_with_its_cause() {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 1.0;
+        bench.tick(t, Some(status(1, BoardState::Off, t, q0)));
+        assert_eq!(bench.stop, None);
+        for (k, cause) in [StopCause::Operator, StopCause::ClientEof]
+            .into_iter()
+            .enumerate()
+        {
+            cause.raise_on(&bench.estop);
+            t += DT;
+            bench.tick(t, Some(status(2 + k as u16, BoardState::Off, t, q0)));
+            assert_eq!(bench.stop, Some(cause));
+        }
+        t += DT;
+        bench.tick(t, Some(status(9, BoardState::Off, t, q0)));
+        assert_eq!(bench.stop, None, "the flag is taken once");
+    }
+
     #[test]
     fn a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips() {
         let ik = symmetric_ik();
@@ -1030,7 +1065,7 @@ mod tests {
                     .is_ok()
             );
         }
-        let out = control_step(
+        let (out, stop) = control_step(
             &mut bench.engine,
             &mut bench.ch,
             &mut bench.flags,
@@ -1049,6 +1084,11 @@ mod tests {
         );
         assert_eq!(out.trips, 1);
         assert!(out.power_stop);
+        assert_eq!(
+            stop,
+            Some(StopCause::Trip),
+            "a stop the engine decided on its own trip is told as a trip"
+        );
     }
 
     const A_LIM: f64 = 5000.0; // host/safety/accel.py A_LIM

@@ -122,6 +122,8 @@ class FakeG474Pty:
             False  # True: every MOTION is refused (a board whose hold changed under the host's request)
         )
         self._status_after = 0.0  # no STATUS before this monotonic time (after an accepted MOTION)
+        # how the G474 answers a POWER(stop): "ok"; "refuse", as fw_power.c refuses one not taken from its state; "silent", no REPLY
+        self.stop_reply = "ok"
         self._thread = threading.Thread(target=self._run, name="fake-g474", daemon=True)
         self._thread.start()
 
@@ -164,19 +166,26 @@ class FakeG474Pty:
             if self.state == "on":
                 self._q = np.asarray(msg.q, dtype=float)
         elif isinstance(msg, wire.PowerCmd):
-            self.power_actions.append((msg.action, msg.leg))
-            if msg.action == "release" and self.silent_on_release:
-                self.stop_health()
-            self.state = {"enable": "on", "stop": "stopped", "release": "off", "clear": "off"}.get(
-                msg.action, self.state
-            )
-            if msg.action == "stop":
-                self.stops_seen += 1
-            self.answer(msg.seq, True, "ok")
+            self._power(msg)
         elif isinstance(msg, wire.ConfigCmd):
             self.cfg_crc = wire.config_crc(msg.addr, msg.sign, msg.turns, msg.current)
             self.cfg_q_ref = msg.q_ref
             self.answer(msg.seq, True, "ok")
+
+    def _power(self, msg: wire.PowerCmd) -> None:
+        """A POWER command: the state it leads to, and its REPLY. A Stop is answered as `stop_reply` says."""
+        self.power_actions.append((msg.action, msg.leg))
+        if msg.action == "stop":
+            self.stops_seen += 1
+            if self.stop_reply == "refuse":  # (a refused stop changes nothing)
+                self.answer(msg.seq, False, f"stop: not while {self.state}")
+                return
+        if msg.action == "release" and self.silent_on_release:
+            self.stop_health()
+        self.state = {"enable": "on", "stop": "stopped", "release": "off", "clear": "off"}.get(msg.action, self.state)
+        if msg.action == "stop" and self.stop_reply == "silent":
+            return
+        self.answer(msg.seq, True, "ok")
 
     def answer(self, seq: int, ok: bool, text: str) -> None:
         """Acknowledge command `seq` in the next STATUS and send its REPLY: what the G474 does for every command it handles."""
