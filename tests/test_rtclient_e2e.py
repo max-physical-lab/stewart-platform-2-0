@@ -91,6 +91,7 @@ class FakeG474Pty:
         self.cfg_crc = cfg_crc
         self._health = health
         self.silent_on_release = False  # the G474 stops its HEALTH with a release (the act-time gate, #1419)
+        self.muted = False  # the board is detached: it reads nothing and says nothing, so the daemon's link goes down
         self.power_actions: list[tuple[str, int | None]] = []
         self.state = "off"
         self._stop_ev = threading.Event()
@@ -168,12 +169,14 @@ class FakeG474Pty:
                     except OSError:
                         data = b""
                     for msg in dec.feed(data):
-                        self.handle_msg(msg)
+                        if not self.muted:
+                            self.handle_msg(msg)
                 now_mono = time.monotonic()
                 if now_mono >= next_st:
                     next_st = now_mono + 0.002
-                    self._emit_status(now_mono - origin)
-                if self._health and now_mono >= next_health:
+                    if not self.muted:
+                        self._emit_status(now_mono - origin)
+                if self._health and not self.muted and now_mono >= next_health:
                     next_health = now_mono + HEALTH_S
                     self._write_all(wire.encode(_health_frame()), timeout=0.002)
         except BaseException as exc:

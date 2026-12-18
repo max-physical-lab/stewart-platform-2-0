@@ -71,3 +71,25 @@ def test_clearing_adoptable_after_open_reaches_the_daemon_and_the_board_is_confi
             m.close()
     finally:
         board.close()
+
+
+def test_clearing_adoptable_while_the_link_is_down_is_taken_by_the_daemon():
+    """The daemon answers `adoptable` while the link is down too (#1466): it writes nothing to the board. Refused there, the host's
+    clearing after reconcile raised and the session failed to open. That the reconnect then sees the cleared set is the Rust test
+    `an_adoptable_set_in_an_outage_is_taken_and_a_board_command_is_refused` (the reconnect itself is not run here: on Linux a pty
+    reopened by the daemon never gets its STATUS, max-physical-lab/stewart-platform-2-0#1469)."""
+    board = ConfigRuleBoard(NEW.config().crc, "off")
+    try:
+        m: RtMachine = open_on_pending(board)
+        try:
+            board.muted = True  # the board is detached: no STATUS, and the daemon's link goes down (link_timeout 0.3 s)
+            assert wait_until(lambda: m.lost is not None, 3.0), (
+                "the daemon's link did not go down with the board silent"
+            )
+            m.adoptable = frozenset()  # was refused with "refused: link offline"-style text, raising ValueError
+            assert m.adoptable == frozenset()
+            assert board.configs == []
+        finally:
+            m.close()
+    finally:
+        board.close()
