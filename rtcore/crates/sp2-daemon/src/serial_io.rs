@@ -782,4 +782,40 @@ mod freshness_tests {
         assert_eq!(published_status(status_msg(QOK_ALL), true).qok, 0);
         assert_eq!(published_status(status_msg(QOK_ALL), false).qok, QOK_ALL);
     }
+
+    /// A raw-log health report the ring has no room for is offered again on the next look (`observe_health`): that is a wait, not a
+    /// loss, so it is not counted as a refused event (#1458).
+    #[test]
+    fn a_health_report_waiting_for_room_is_not_counted_as_a_lost_event() {
+        use crate::event_tx::EventTx;
+        let refused = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let (tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(1);
+        let mut events = EventTx::new(tx, Arc::clone(&refused));
+        let stats = Arc::new(RawStats::default());
+        stats.dropped.store(5, Ordering::Relaxed);
+        let mut silence = Silence {
+            watch: QuietWatch::new(QUIET_LIMIT_S),
+            health: HealthWatch::default(),
+            stats,
+        };
+        // The ring's one slot is taken by an event nobody has read yet.
+        events
+            .push(IpcEvent::RawResumed)
+            .unwrap_or_else(|_| unreachable!());
+        let before = refused.load(Ordering::Relaxed);
+        silence.observe_health(1.0, &mut events);
+        silence.observe_health(1.1, &mut events);
+        assert_eq!(
+            refused.load(Ordering::Relaxed),
+            before,
+            "the report is waiting for room, not lost: nothing is counted"
+        );
+        assert!(matches!(rx.pop(), Ok(IpcEvent::RawResumed)));
+        silence.observe_health(1.2, &mut events);
+        assert!(
+            matches!(rx.pop(), Ok(IpcEvent::RawDropped { dropped: 5 })),
+            "once there was room the report was sent"
+        );
+        assert_eq!(refused.load(Ordering::Relaxed), before);
+    }
 }
