@@ -13,7 +13,7 @@ use rtrb::{Consumer, Producer};
 use crate::event_tx::EventTx;
 use sp2_core::LEGS;
 use sp2_core::engine::{
-    ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
+    ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput, TickOutput,
 };
 
 use crate::link_clock::LinkTime;
@@ -174,6 +174,34 @@ fn intake(
     }
 }
 
+/// Steps 1–5 of one tick: `intake`, the emergency-stop flag, one control step. The tick's two times arrive here and go to the engine
+/// as they are: protocol time `now` (the tag) and link time `link_now` (what is judged on the plant's clock). The loop and the tests
+/// both run a tick through this, so a swap of the two shows in a test.
+fn control_step(
+    engine: &mut ControlEngine,
+    ch: &mut RtChannels,
+    link_up: &mut bool,
+    latest_status: &mut Option<StatusSnapshot>,
+    estop: &AtomicBool,
+    now: f64,
+    link_now: f64,
+) -> TickOutput {
+    // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
+    intake(engine, ch, link_up, latest_status, now, link_now);
+
+    // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF).
+    let emergency = estop.swap(false, Ordering::AcqRel);
+
+    // 5. Run one deterministic zero-alloc control step.
+    engine.step(TickInput {
+        t: now,
+        link_t: link_now,
+        link_up: *link_up,
+        status: *latest_status,
+        emergency_stop: emergency,
+    })
+}
+
 pub fn run_rt_thread(
     mut engine: ControlEngine,
     mut link: LinkTime,
@@ -211,27 +239,16 @@ pub fn run_rt_thread(
         // The plant's clock for what is judged on it (a TTL, a host stall, a STATUS sample's age); the pacing and the tag stay on `now`.
         let link_now = link.now();
 
-        // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
-        intake(
+        // 1–5. One tick of intake and control (see `control_step`).
+        let out = control_step(
             &mut engine,
             &mut ch,
             &mut link_up,
             &mut latest_status,
+            &estop,
             now,
             link_now,
         );
-
-        // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF).
-        let emergency = estop.swap(false, Ordering::AcqRel);
-
-        // 5. Run one deterministic zero-alloc control step.
-        let out = engine.step(TickInput {
-            t: now,
-            link_t: link_now,
-            link_up,
-            status: latest_status,
-            emergency_stop: emergency,
-        });
         ticks += 1;
 
         // 6. Emit serial output: power_stop uses an atomic latch so it can NEVER be dropped.
@@ -443,6 +460,7 @@ mod tests {
         ),
         link_up: bool,
         latest: Option<StatusSnapshot>,
+        estop: AtomicBool,
     }
 
     impl Bench {
@@ -475,11 +493,22 @@ mod tests {
                 _far_ends: (serial_out, recycled, telem, tape),
                 link_up: false,
                 latest: None,
+                estop: AtomicBool::new(false),
             }
         }
 
         /// One loop tick as `run_rt_thread` runs it: the serial message (if any), then intake, then the step.
         fn tick(&mut self, now: f64, fresh: Option<StatusSnapshot>) {
+            self.tick_at(now, now, fresh);
+        }
+
+        /// The same tick with the link clock at `link_now`, which is not the tag `now` (the plant's clock holds or runs ahead).
+        fn tick_at(
+            &mut self,
+            now: f64,
+            link_now: f64,
+            fresh: Option<StatusSnapshot>,
+        ) -> TickOutput {
             if let Some(st) = fresh {
                 assert!(
                     self.serial
@@ -490,21 +519,15 @@ mod tests {
                         .is_ok()
                 );
             }
-            intake(
+            control_step(
                 &mut self.engine,
                 &mut self.ch,
                 &mut self.link_up,
                 &mut self.latest,
+                &self.estop,
                 now,
-                now,
-            );
-            let _ = self.engine.step(TickInput {
-                t: now,
-                link_t: now,
-                link_up: self.link_up,
-                status: self.latest,
-                emergency_stop: false,
-            });
+                link_now,
+            )
         }
 
         /// Off, Off, On, On: the engine reaches `MachineState::On` at the pose `q`.
@@ -623,6 +646,79 @@ mod tests {
         assert!(matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
     }
 
+    /// A tick as `run_rt_thread` runs it (`control_step`) with the plant's clock moved by `d_link` and the tag by `d_t`; the replies to a
+    /// trajectory load and start drained on it. The two clocks are not the same number, so a call site that hands the engine one for
+    /// the other changes the answer.
+    fn start_on_a_tick_that_moves(d_t: f64, d_link: f64) -> (Vec<RtEvent>, bool) {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q0, &mut t);
+        let mut link = t;
+        t += DT;
+        link += DT;
+        bench.load(42);
+        let _ = bench.tick_at(t, link, Some(status(10, BoardState::On, link, q0)));
+        let _ = bench.replies();
+        bench.load(8);
+        bench.cmd(7, EngineCmd::StartTrajectory { start_t: 0.0 });
+        let _ = bench.tick_at(t + d_t, link + d_link, None);
+        let running = matches!(bench.engine.mode, ControlMode::Trajectory { .. });
+        (bench.replies(), running)
+    }
+
+    /// The host-stall check (FW_USB_QUIET_S) runs on link time: the board's watchdog counts the plant's clock. A jump of 0.3 s in link
+    /// time alone is a stall, so the load and the start drained with it are refused.
+    #[test]
+    fn a_jump_in_link_time_alone_is_a_host_stall() {
+        let (replies, running) = start_on_a_tick_that_moves(DT, 0.3);
+        assert!(
+            matches!(
+                replies.as_slice(),
+                [
+                    RtEvent::TrajReply {
+                        id: 8,
+                        ok: false,
+                        ..
+                    },
+                    RtEvent::CmdReply {
+                        id: 7,
+                        ok: false,
+                        ..
+                    }
+                ]
+            ),
+            "a 0.3 s gap in link time was not a stall: {replies:?}"
+        );
+        assert!(!running);
+    }
+
+    /// And the tag does not decide it: a jump of 0.3 s in protocol time alone is not a stall, the load and the start are applied.
+    #[test]
+    fn a_jump_in_protocol_time_alone_is_not_a_host_stall() {
+        let (replies, running) = start_on_a_tick_that_moves(0.3, DT);
+        assert!(
+            matches!(
+                replies.as_slice(),
+                [
+                    RtEvent::TrajReply {
+                        id: 8,
+                        ok: true,
+                        ..
+                    },
+                    RtEvent::CmdReply {
+                        id: 7,
+                        ok: true,
+                        ..
+                    }
+                ]
+            ),
+            "a 0.3 s gap in the tag was a stall: {replies:?}"
+        );
+        assert!(running);
+    }
+
     #[test]
     fn a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips() {
         let ik = symmetric_ik();
@@ -658,21 +754,15 @@ mod tests {
                     .is_ok()
             );
         }
-        intake(
+        let out = control_step(
             &mut bench.engine,
             &mut bench.ch,
             &mut bench.link_up,
             &mut bench.latest,
+            &bench.estop,
             b,
             b,
         );
-        let out = bench.engine.step(TickInput {
-            t: b,
-            link_t: b,
-            link_up: bench.link_up,
-            status: bench.latest,
-            emergency_stop: false,
-        });
         assert!(
             matches!(
                 out.tripped,

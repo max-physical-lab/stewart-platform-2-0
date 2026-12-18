@@ -256,9 +256,13 @@ fn the_jump_limit_does_not_grow_with_a_gap_in_link_time() {
     }));
     let mut q = q_hold;
     let out = go(&mut eng, t0 + DT, t0 + 0.1, &mut seq, &mut q);
+    // `ticks` is the span in the trip text: one tick of protocol time, not the 80 ticks the link clock ran.
     assert!(
-        matches!(out.tripped, Some(sp2_core::safety::GuardTrip::Jump { .. })),
-        "a 5 degree step was admitted on a 0.1 s gap in link time: {:?}",
+        matches!(
+            out.tripped,
+            Some(sp2_core::safety::GuardTrip::Jump { ticks, .. }) if (ticks - 1.0).abs() < 1e-6
+        ),
+        "a 5 degree step was admitted on a 0.1 s gap in link time, or its span read link time: {:?}",
         out.tripped
     );
 }
