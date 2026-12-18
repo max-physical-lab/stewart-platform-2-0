@@ -31,9 +31,6 @@ from host.machine.silence import HostSilence
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .protocol import TapeSample, Telemetry
 
-# _DEFAULT_TTL_S counts link seconds (the daemon's engine clock, #1309), not wall seconds.
-# At scale s a TTL of T link s lasts T / s wall s: 0.05 is 0.2 s of wall time at scale 0.25.
-# While the emulator world lags, a TTL'd crank target can outlive its wall budget.
 _DEFAULT_TTL_S = 0.05
 # open() waits this long (wall s) for the daemon's first telemetry, and refuses when none comes (#1346 B3: no machine that reports nothing)
 _OPEN_TELEMETRY_S = 3.0
@@ -456,7 +453,8 @@ class RtMachine:
     def handle_telemetry(self, snap: Telemetry) -> None:
         now = self.clock.now()
         off = now - snap.t_s
-        # A NaN stamp (the daemon's clock file unreadable, #1309) must not latch the offset: min(nan, x) keeps nan.
+        # A NaN stamp must not latch the offset: min(nan, x) keeps nan. Link-time stamps are NaN
+        # while the daemon's clock file is unreadable (#1309).
         if np.isfinite(off):
             self._t_off = off if self._t_off is None else min(self._t_off, off)
         if snap.link_up:

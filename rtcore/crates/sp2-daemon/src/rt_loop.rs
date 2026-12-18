@@ -167,7 +167,7 @@ fn intake(
 
 pub fn run_rt_thread(
     mut engine: ControlEngine,
-    mut link: LinkTime,
+    link: LinkTime,
     shutdown: Arc<AtomicBool>,
     estop: Arc<AtomicBool>,
     power_stop_pending: Arc<AtomicBool>,
@@ -178,8 +178,6 @@ pub fn run_rt_thread(
     }
 
     let period_s = 1.0 / engine.rate_hz;
-    // The first link read may wait once for the host's writer: take it before the pacing clock starts, so it is not jitter.
-    let _ = link.now();
     let mut next_t = link.wall_s() + period_s;
     let mut link_up = false;
     let mut latest_status: Option<StatusSnapshot> = None;
@@ -193,19 +191,15 @@ pub fn run_rt_thread(
         if shutdown.load(Ordering::Relaxed) {
             break;
         }
-        // Pacing runs on the wall clock: the loop keeps the machine's rate, whatever the plant's.
-        let wall = link.wall_s();
-        let late_s = (wall - next_t).max(0.0);
+        let now = link.wall_s();
+        let late_s = (now - next_t).max(0.0);
         let behind = late_s >= period_s;
         jitter.record((late_s * 1e3) as f32, behind);
         next_t = if behind {
-            wall + period_s
+            now + period_s
         } else {
             next_t + period_s
         };
-        // Protocol time is link time (#1309): the clock the host and the emulator's world share, so TARGET tags, trajectory
-        // starts and the engine's `t` agree with the plant at any scale. On REAL there is no clock file: the wall clock again.
-        let (now, scale) = link.now_and_scale();
 
         // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
         intake(&mut engine, &mut ch, &mut link_up, &mut latest_status, now);
@@ -219,7 +213,6 @@ pub fn run_rt_thread(
             link_up,
             status: latest_status,
             emergency_stop: emergency,
-            scale,
         });
         ticks += 1;
 
@@ -455,7 +448,6 @@ mod tests {
                 link_up: self.link_up,
                 status: self.latest,
                 emergency_stop: false,
-                scale: 1.0,
             });
         }
 

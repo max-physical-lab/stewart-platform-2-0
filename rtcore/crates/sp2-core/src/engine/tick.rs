@@ -53,9 +53,6 @@ pub struct ControlEngine {
     accel: AccelGuard,
     switch: SourceSwitch,
     pose_filter: PoseFilter,
-    /// The plant's nominal step in link seconds per tick: `TickInput::scale / rate_hz`, set in `step`. It is the span
-    /// of a chain's first tick and the base of the pose filter's derivative floor (see `tag_span`).
-    plant_dt: f64,
     stream_expired: bool,
 }
 
@@ -106,7 +103,6 @@ impl ControlEngine {
             accel: AccelGuard::new(),
             switch: SourceSwitch::new(rate_hz),
             pose_filter: PoseFilter::new(),
-            plant_dt: 1.0 / rate_hz,
             stream_expired: false,
         }
     }
@@ -270,8 +266,6 @@ impl ControlEngine {
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
             return self.output(None, false, input.status);
         }
-
-        self.plant_dt = input.scale / self.rate_hz;
 
         if let Some(st) = input.status {
             let off = st.off_s.is_finite().then_some(st.off_s);
@@ -476,14 +470,13 @@ impl ControlEngine {
                 }
                 self.command_pose(pose)
             }
-            ControlMode::PoseBrake => self.brake_pose_stream(t),
+            ControlMode::PoseBrake => self.brake_pose_stream(),
             ControlMode::PoseStream { target, expires_at } => {
                 if !expires_at.is_finite() || t > expires_at {
                     self.stream_expired = true;
-                    self.brake_pose_stream(t)
+                    self.brake_pose_stream()
                 } else {
-                    let (dt, dt_prev) = self.tag_span(t);
-                    let pose = self.pose_filter.step(&target, dt, dt_prev, self.plant_dt);
+                    let pose = self.pose_filter.step(&target, 1.0 / self.rate_hz);
                     let q = self.command_pose(pose);
                     if self.unreachable {
                         self.pose_filter.reset(self.setpoint);
@@ -522,25 +515,8 @@ impl ControlEngine {
         }
     }
 
-    /// The span the board measures this tick's tag over (fw_admit.c): the link time since the last tag the guard's chain
-    /// kept, and the span before that (0: none). The chain drops a repeated or backward tag as the board does (accel.rs
-    /// `push`), so a held tick leaves the last tag where it is, and a stream that starts after held or irregular ticks
-    /// measures from the board's last tag. The chain keeps a frame the board drops as too old (FW_PLAY_AGE, fw_admit.c:90):
-    /// across such a gap the board reads over a longer span than the chain does, and that reading stays at most `a_max`,
-    /// since the filter's velocity changes at most `a_max` per second. Link time does not run backward within one reader
-    /// (link_clock.rs keeps a monotone floor); the span is zero only if the tick's reader lags another's floor (#1399). The
-    /// stream then holds until link time passes the last tag, which the board drops too. With no tag since the guard's
-    /// reset there is nothing to measure from: the plant's nominal step.
-    fn tag_span(&self, t: f64) -> (f64, f64) {
-        match self.accel.chain() {
-            Some((t_prev, dt_prev)) => ((t - t_prev).max(0.0), dt_prev),
-            None => (self.plant_dt, 0.0),
-        }
-    }
-
-    fn brake_pose_stream(&mut self, t: f64) -> [f64; LEGS] {
-        let (dt, dt_prev) = self.tag_span(t);
-        let (pose, stopped) = self.pose_filter.brake(dt, dt_prev);
+    fn brake_pose_stream(&mut self) -> [f64; LEGS] {
+        let (pose, stopped) = self.pose_filter.brake(1.0 / self.rate_hz);
         let q = self.command_pose(pose);
         if self.unreachable {
             self.pose_filter.reset(self.setpoint);

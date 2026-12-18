@@ -45,8 +45,7 @@ pub struct DaemonOptions {
 }
 
 /// The daemon's link time over the host's clock file, or over the wall clock when there is none. Each thread holds its own
-/// `LinkTime`: a reader keeps its own last values and its own monotone floor. Readers agree while link time is monotone; across a
-/// dip (a cap re-engagement or a segment re-anchor) each floor holds its own value, so they can differ there.
+/// `LinkTime`: a reader keeps its own last values and its own monotone floor.
 fn open_link_time(origin: Instant, clock: Option<&Path>) -> io::Result<LinkTime> {
     let clock = clock.map(LinkClock::open).transpose()?;
     Ok(LinkTime::new(origin, clock))
@@ -59,7 +58,6 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let power_stop_pending = Arc::new(AtomicBool::new(false));
     let link = open_link_time(origin, opts.clock.as_deref())?;
     let rt_link = open_link_time(origin, opts.clock.as_deref())?;
-    let ipc_link = open_link_time(origin, opts.clock.as_deref())?;
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
@@ -138,7 +136,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
 
     let ipc_res = run_ipc_thread(
         &opts.sock_path,
-        ipc_link,
+        origin,
         Arc::clone(&shutdown),
         estop,
         IpcChannels {

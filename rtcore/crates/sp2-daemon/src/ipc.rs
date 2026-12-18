@@ -19,7 +19,7 @@ use rtrb::{Consumer, Producer};
 use sp2_core::engine::EngineCmd;
 use sp2_core::wire::PowerAction;
 
-use crate::link_clock::LinkTime;
+use crate::os_rt::elapsed_s;
 use crate::protocol::*;
 use crate::rt_loop::StagedTrajectory;
 use crate::serial_io::IpcToSerial;
@@ -75,7 +75,7 @@ fn bind_secure_unix(sock_path: &Path) -> io::Result<UnixListener> {
 
 pub fn run_ipc_thread(
     sock_path: &Path,
-    mut link: LinkTime,
+    origin: Instant,
     shutdown: Arc<AtomicBool>,
     estop: Arc<AtomicBool>,
     mut ch: IpcChannels,
@@ -92,7 +92,7 @@ pub fn run_ipc_thread(
 
         match listener.accept() {
             Ok((stream, _)) => {
-                serve_client(stream, &mut link, &shutdown, &estop, &mut ch);
+                serve_client(stream, origin, &shutdown, &estop, &mut ch);
                 // Client disconnected -> immediately brake & hold!
                 estop.store(true, Ordering::Release);
             }
@@ -122,7 +122,7 @@ fn poll_readable(stream: &UnixStream, timeout_ms: i32) -> bool {
 
 fn serve_client(
     mut stream: UnixStream,
-    link: &mut LinkTime,
+    origin: Instant,
     shutdown: &AtomicBool,
     estop: &AtomicBool,
     ch: &mut IpcChannels,
@@ -140,8 +140,15 @@ fn serve_client(
         loop {
             match reader.try_read(&mut stream) {
                 Ok(Some((kind, payload))) => {
-                    if !handle_client_frame(&mut stream, kind, &payload, link, shutdown, estop, ch)
-                    {
+                    if !handle_client_frame(
+                        &mut stream,
+                        kind,
+                        &payload,
+                        origin,
+                        shutdown,
+                        estop,
+                        ch,
+                    ) {
                         return;
                     }
                 }
@@ -160,7 +167,7 @@ fn handle_client_frame(
     stream: &mut UnixStream,
     kind: u8,
     payload: &[u8],
-    link: &mut LinkTime,
+    origin: Instant,
     shutdown: &AtomicBool,
     estop: &AtomicBool,
     ch: &mut IpcChannels,
@@ -168,8 +175,7 @@ fn handle_client_frame(
     match kind {
         KIND_BIN_POSE => match decode_fast_target(payload) {
             Some((pose, ttl_s)) => {
-                // Expiry is link time, the clock the engine's `t` runs on (#1309): a TTL counts link seconds.
-                let expires_at = link.now() + ttl_s.clamp(0.005, 5.0);
+                let expires_at = elapsed_s(origin) + ttl_s.clamp(0.005, 5.0);
                 let _ = ch.cmd_tx.push(RtCommand {
                     ipc_id: None,
                     cmd: EngineCmd::SetPoseTarget { pose, expires_at },
@@ -187,7 +193,7 @@ fn handle_client_frame(
         },
         KIND_BIN_CRANK => match decode_fast_target(payload) {
             Some((q, ttl_s)) => {
-                let expires_at = link.now() + ttl_s.clamp(0.005, 5.0);
+                let expires_at = elapsed_s(origin) + ttl_s.clamp(0.005, 5.0);
                 let _ = ch.cmd_tx.push(RtCommand {
                     ipc_id: None,
                     cmd: EngineCmd::SetCrankTarget { q, expires_at },
@@ -204,7 +210,7 @@ fn handle_client_frame(
             ),
         },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
-            Ok(cmd) => dispatch_json_cmd(stream, cmd, shutdown, estop, ch),
+            Ok(cmd) => dispatch_json_cmd(stream, cmd, origin, shutdown, estop, ch),
             Err(e) => send_event(
                 stream,
                 &IpcEvent::Reply {
@@ -252,6 +258,7 @@ fn push_rt_cmd(stream: &mut UnixStream, id: u64, cmd: EngineCmd, ch: &mut IpcCha
 fn dispatch_json_cmd(
     stream: &mut UnixStream,
     cmd: IpcCommand,
+    origin: Instant,
     shutdown: &AtomicBool,
     estop: &AtomicBool,
     ch: &mut IpcChannels,
@@ -348,13 +355,12 @@ fn dispatch_json_cmd(
             }
             true
         }
-        // The RT loop owns the start time: it stamps `start_t` with its protocol clock when it drains
-        // the command (rt_loop.rs). The NaN below is a placeholder, never read; the engine would refuse
-        // it (tick.rs apply_cmd).
         IpcCommand::StartTrajectory { id } => push_rt_cmd(
             stream,
             id,
-            EngineCmd::StartTrajectory { start_t: f64::NAN },
+            EngineCmd::StartTrajectory {
+                start_t: elapsed_s(origin),
+            },
             ch,
         ),
         IpcCommand::SetCalZero { id, cal } => {
@@ -482,97 +488,5 @@ fn send_event(stream: &mut UnixStream, ev: &IpcEvent) -> bool {
     match serde_json::to_vec(ev) {
         Ok(bytes) => write_frame_bounded(stream, KIND_JSON_EVENT, &bytes).is_ok(),
         Err(_) => false,
-    }
-}
-
-#[cfg(test)]
-#[allow(clippy::unwrap_used, clippy::expect_used)]
-mod tests {
-    use super::*;
-
-    use rtrb::RingBuffer;
-
-    use crate::link_clock::{LinkClock, monotonic_s};
-
-    /// A link clock file as the host writes it: the segment [version, link0, wall0, scale], then the progress and the capacity
-    /// (all zero: no progress record yet), 12 float64s in native order.
-    fn clock_file(name: &str, segment: [f64; 4]) -> std::path::PathBuf {
-        let path = std::env::temp_dir().join(format!("sp2-ipc-ttl-{}-{name}", std::process::id()));
-        let bytes: Vec<u8> = segment
-            .iter()
-            .copied()
-            .chain([0.0; 8])
-            .flat_map(f64::to_ne_bytes)
-            .collect();
-        fs::write(&path, bytes).unwrap();
-        path
-    }
-
-    /// A binary target: six float64s, then the TTL, little endian (`decode_fast_target`).
-    fn target_payload(value: f64, ttl_s: f64) -> Vec<u8> {
-        let mut p: Vec<u8> = [value; 6]
-            .iter()
-            .copied()
-            .flat_map(f64::to_le_bytes)
-            .collect();
-        p.extend(ttl_s.to_le_bytes());
-        p
-    }
-
-    /// #1309: a binary target's TTL counts link seconds, the clock the engine's `t` runs on. The link clock reads 1 s at the
-    /// start and runs at a quarter of the wall clock, and the wall clock reads about 0 s. The expiry is the link clock's reading
-    /// plus the TTL, not the wall clock's plus the TTL.
-    #[test]
-    fn binary_targets_expire_on_the_link_clock() {
-        let path = clock_file("scale-quarter", [1.0, 0.0, monotonic_s() - 4.0, 0.25]);
-        let mut link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path).unwrap()));
-        let (cmd_tx, mut cmd_rx) = RingBuffer::<RtCommand>::new(8);
-        let (traj_tx, _traj_rx) = RingBuffer::<StagedTrajectory>::new(4);
-        let (_recycle_tx, traj_recycle_rx) = RingBuffer::<StagedTrajectory>::new(4);
-        let (serial_tx, _serial_rx) = RingBuffer::<IpcToSerial>::new(8);
-        let (_telem_tx, telem_rx) = RingBuffer::<TelemetrySnapshot>::new(8);
-        let (_tape_tx, tape_rx) = RingBuffer::<TapeSample>::new(8);
-        let (_ser_event_tx, ser_event_rx) = RingBuffer::<IpcEvent>::new(8);
-        let (_rt_event_tx, rt_event_rx) = RingBuffer::<RtEvent>::new(8);
-        let (_watch_event_tx, watch_event_rx) = RingBuffer::<IpcEvent>::new(8);
-        let mut ch = IpcChannels {
-            cmd_tx,
-            traj_tx,
-            traj_recycle_rx,
-            serial_tx,
-            telem_rx,
-            tape_rx,
-            ser_event_rx,
-            rt_event_rx,
-            watch_event_rx,
-        };
-        let (mut stream, _peer) = UnixStream::pair().unwrap();
-        let (shutdown, estop) = (AtomicBool::new(false), AtomicBool::new(false));
-        let ttl = 1.0;
-        for kind in [KIND_BIN_POSE, KIND_BIN_CRANK] {
-            let payload = target_payload(0.0, ttl);
-            let before = link.now();
-            assert!(handle_client_frame(
-                &mut stream,
-                kind,
-                &payload,
-                &mut link,
-                &shutdown,
-                &estop,
-                &mut ch,
-            ));
-            let after = link.now();
-            // A command that is not a target reads as NaN, which fails the range check below.
-            let expires_at = match cmd_rx.pop().unwrap().cmd {
-                EngineCmd::SetPoseTarget { expires_at, .. }
-                | EngineCmd::SetCrankTarget { expires_at, .. } => expires_at,
-                _ => f64::NAN,
-            };
-            assert!(
-                (before + ttl..=after + ttl).contains(&expires_at),
-                "kind {kind:#x}: the expiry {expires_at} is not the link clock {before}..{after} plus the TTL {ttl}"
-            );
-        }
-        fs::remove_file(&path).unwrap();
     }
 }

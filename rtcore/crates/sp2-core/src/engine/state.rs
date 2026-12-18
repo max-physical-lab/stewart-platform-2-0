@@ -52,8 +52,7 @@ pub const AGE_MAX_S: f64 = 0.1;
 
 /// Host silence after which the G474 holds (`FW_USB_QUIET`, firmware/g474/core/fw_cfg.h; the parity test in
 /// rtcore/crates/sp2-daemon/src/serial_io.rs reads that header). A gap of at least this much on the loop clock
-/// (`TickInput::t`: the protocol clock, link seconds, the wall clock on REAL) is a host stall
-/// (`ControlEngine::observe_clock`). On a sim the board's quiet timeout runs on link time, so the threshold does too.
+/// (`TickInput::t`: seconds since the daemon origin) is a host stall (`ControlEngine::observe_clock`).
 pub const FW_USB_QUIET_S: f64 = 0.25;
 
 /// Fixed ring-buffer length for setpoint history (512 ticks = 0.64 s at 800 Hz).
@@ -282,9 +281,6 @@ pub struct TickInput {
     pub link_up: bool,
     pub status: Option<StatusSnapshot>,
     pub emergency_stop: bool,
-    /// The plant clock's rate: link seconds per wall second (1.0 on REAL). The pose filter steps `scale / rate_hz` per tick, the
-    /// span of the frame tags on the plant clock, so its velocity and acceleration are the ones the board reads from those tags.
-    pub scale: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

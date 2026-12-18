@@ -123,7 +123,6 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
             link_up: true,
             status: Some(make_status(k, state, *t, q_sim, QOK_ALL)),
             emergency_stop: false,
-            scale: 1.0,
         });
         if let Some(q) = out.send_q {
             q_sim = q;
@@ -176,7 +175,6 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
             link_up: true,
             status: Some(make_status((k & 0xFFFF) as u16, state, t, q_obs, QOK_ALL)),
             emergency_stop: false,
-            scale: 1.0,
         });
         if let Some(q) = out.send_q {
             q_sim = q;
@@ -210,7 +208,6 @@ fn halting_clear_trip_and_link_drop_invariants() {
         link_up: true,
         status: Some(make_status(10, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert!(tripped.power_stop);
     assert!(tripped.send_q.is_none());
@@ -230,7 +227,6 @@ fn halting_clear_trip_and_link_drop_invariants() {
         link_up: true,
         status: None,
         emergency_stop: false,
-        scale: 1.0,
     });
     assert_eq!(drop_pkt.state, MachineState::Stopped);
     assert!(drop_pkt.send_q.is_none());
@@ -242,7 +238,6 @@ fn halting_clear_trip_and_link_drop_invariants() {
         link_up: false,
         status: Some(make_status(11, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert_eq!(link_down.state, MachineState::Disconnected);
     assert!(link_down.send_q.is_none());
@@ -254,7 +249,6 @@ fn halting_clear_trip_and_link_drop_invariants() {
         link_up: true,
         status: Some(make_status(12, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert_eq!(still_on.state, MachineState::Stopped);
     assert!(still_on.send_q.is_none());
@@ -266,7 +260,6 @@ fn halting_clear_trip_and_link_drop_invariants() {
         link_up: true,
         status: Some(make_status(13, BoardState::Off, t, q_sim, QOK_ALL)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert_eq!(off.state, MachineState::Off);
     assert!(eng.apply_cmd(EngineCmd::ClearTrip));
@@ -292,7 +285,6 @@ fn qok_fault_resyncs_and_drops_stale_stream_on_recovery() {
         link_up: true,
         status: Some(make_status(20, BoardState::On, t, q_sim, 0x1F)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert_eq!(fault.state, MachineState::Fault);
     assert!(fault.send_q.is_none());
@@ -304,7 +296,6 @@ fn qok_fault_resyncs_and_drops_stale_stream_on_recovery() {
         link_up: true,
         status: Some(make_status(21, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert_eq!(rec.state, MachineState::On);
     assert_eq!(rec.mode_kind, ModeKind::Hold);
@@ -335,7 +326,6 @@ fn crank_stream_timeout_and_stop_never_jump_or_trip() {
             link_up: true,
             status: Some(make_status(k, BoardState::On, t, q_sim, QOK_ALL)),
             emergency_stop: false,
-            scale: 1.0,
         });
         assert!(out.tripped.is_none());
         q_sim = out.send_q.unwrap();
@@ -349,7 +339,6 @@ fn crank_stream_timeout_and_stop_never_jump_or_trip() {
             link_up: true,
             status: Some(make_status(100 + k, BoardState::On, t, q_sim, QOK_ALL)),
             emergency_stop: false,
-            scale: 1.0,
         });
         assert!(out.tripped.is_none(), "tripped on CrankStream expiry");
         q_sim = out.send_q.unwrap();
@@ -388,7 +377,6 @@ fn non_finite_commands_and_ticks_are_rejected_without_panic() {
         link_up: true,
         status: Some(make_status(50, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert!(bad_tick.send_q.is_none());
 }
@@ -413,7 +401,6 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
         link_up: true,
         status: Some(make_status(30, BoardState::Off, t, q_sim, QOK_ALL)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some([0.005; LEGS]))));
     t += dt;
@@ -422,7 +409,6 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
         link_up: true,
         status: Some(make_status(31, BoardState::Off, t, q_sim, QOK_ALL)),
         emergency_stop: false,
-        scale: 1.0,
     });
     assert_eq!(eng.trim.cur, Some([0.005; LEGS]));
 
@@ -461,7 +447,6 @@ fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
             link_up: true,
             status: Some(make_status(k, BoardState::On, t, q_sim, QOK_ALL)),
             emergency_stop: false,
-            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
@@ -479,7 +464,6 @@ fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
             link_up: true,
             status: Some(make_status(500 + k, BoardState::On, t, q_sim, QOK_ALL)),
             emergency_stop: false,
-            scale: 1.0,
         });
         assert!(
             out.tripped.is_none(),
