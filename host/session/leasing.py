@@ -19,6 +19,7 @@ result. No hold: nothing changes."""
 
 from __future__ import annotations
 
+import threading
 import weakref
 from typing import Any
 
@@ -162,6 +163,12 @@ def held_refusal(live, msg: dict, page, policy) -> str | None:
     return None
 
 
+# A deliberate release is one step for the watchdog: the record's end and its let-go mark (admit_hold) are taken under this lock, and watch_hold
+# reads the record and the mark under it too, so no pass sees a released hold without its mark, the #953 fault (#1451). The watchdog never waits
+# on it: a pass that finds it taken skips, and the next pass sees the release whole. Only these reads and writes are under it (no `live.hold`).
+_RELEASE = threading.Lock()
+
+
 def let_go(lease: Lease, hid: str) -> None:
     """The holder let its hold `hid` go on purpose (`hold.release`): the end of work. A hold that merely ran out is a fault (#953)."""
     _LETGO[lease] = hid
@@ -177,8 +184,9 @@ def admit_hold(live, msg: dict, page) -> str | None:
     try:
         path, data = holding.record_path(), None
         if action == "release":
-            holding.release(path, hid)
-            let_go(lease, hid)
+            with _RELEASE:
+                holding.release(path, hid)
+                let_go(lease, hid)
         elif action == "renew":
             used = _USED.get(lease)
             data = holding.renew(path, hid, ttl_s=ttl, used=used[1] if used and used[0] == hid else None)
@@ -219,10 +227,16 @@ def watch_hold(live) -> None:
     lease = live.lease
     if lease is None:
         return
+    if not _RELEASE.acquire(blocking=False):
+        return  # a release is under way: the next pass sees it whole (#1451)
     try:
-        hold = holding.read(holding.record_path())
-        now = hold.id if hold else None
-        before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
+        try:
+            hold = holding.read(holding.record_path())
+            now = hold.id if hold else None
+            before = live.idle.hold_id  # (kept on disk: a holder that vanished while the hub was down is seen as one)
+            let_go_on_purpose = before is not None and before != now and _LETGO.pop(lease, None) == before
+        finally:
+            _RELEASE.release()
         live.idle.saw_hold(now)
         if (
             before is None and now is not None
@@ -230,7 +244,7 @@ def watch_hold(live) -> None:
             live.idle.lift(RAN_OUT)
         if before is None or before == now:
             return
-        if _LETGO.pop(lease, None) == before:
+        if let_go_on_purpose:
             live.hold()
             return
         live.idle.pin(RAN_OUT)
