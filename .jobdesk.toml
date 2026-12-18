@@ -236,3 +236,11 @@ inputs = ["package.json", "package-lock.json"]
 regen = "sh tools/regen.sh && uv run ruff format -q ."
 # 整疊要過的閘：lint（格式、型別、規則、遷移的凍結與結構）與 parity-proof（遷移的對映測試，只在 diff 觸及遷移時真的跑）
 gate = ["lint", "parity-proof"]
+# 整合 worktree 沒有 gitignored 的建置產物（web/assets，parity-proof 的 e2e 測試要讀）：先跟本機取一份對這份程式新鮮的
+# （tools/assets-pull.sh local：kept 產物集、其他 checkout、已部署的 build），再核對 CORE（tests/built.py，唯一清單）都在。
+# assets-pull 的 exit：0 新鮮/已取到/本地沒有且無來源可取；1 本地已陳舊且本機無新鮮來源；其餘（71 搬移失敗、73 沒給出判決、74 鎖、75 忙…）原樣
+# 傳出＝infra 退件。0 會讓「沒產物」溜過，所以接著核對 CORE 缺哪個就 exit 3 並說出檔名（infra，不怪作者）。
+# 接受 rc 1（陳舊）是明知的取捨：讀產物的測試各自判（tests/built.py：缺的失敗、stewart.xml/motion_space.json 陳舊則失敗），
+# 但 rig.json 本身不在 JUDGED：只動 rig 輸入的 commit，rig.json 由 assetsfresh 的 signature 經 motion_space 間接判，不直接判。
+provision = '''sh tools/assets-pull.sh local; rc=$?; [ $rc -le 1 ] || exit $rc; uv run python -c "import sys; from tests.built import ASSETS, CORE; gone = [n for n in CORE if not (ASSETS / n).is_file()]; gone and sys.exit('web/assets lacks ' + ', '.join(gone) + ' after assets-pull: no fresh source on this Mac')" || exit 3'''
+
