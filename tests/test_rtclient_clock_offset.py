@@ -2,19 +2,18 @@
 the host's link-time offset. The offset is the minimum over the finite stamps, so the next finite stamp sets it."""
 
 import math
-from pathlib import Path
 
 from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
 from host.link.linklog import EventLog
-from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import Telemetry
+from tests.rtstub import rt_machine
 
 
 def _machine():
     clk = Clock(1.0)
     log = EventLog(clock=clk)
-    return clk, RtMachine("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clk, log=log)
+    return clk, rt_machine(IDENTITY, clock=clk, log=log)
 
 
 def _snap(t_s: float) -> Telemetry:

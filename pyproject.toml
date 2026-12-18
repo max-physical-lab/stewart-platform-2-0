@@ -226,6 +226,7 @@ strict = [
     "tests/junitstamp.py",
     "tests/lane_box.py",
     "tests/rays.py",
+    "tests/rtstub.py",
     "tests/stories.py",
     "tests/test_agentbench_coverage.py",
     "tests/test_allowance_gate.py",

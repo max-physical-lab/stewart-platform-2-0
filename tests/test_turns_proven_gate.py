@@ -36,6 +36,7 @@ from tests.doubtrecorder import DoubtRecorder
 from tests.livestub import host_stub, live_stub, session_stub
 from tests.machinestub import MachineStub
 from tests.manualclock import ManualClock
+from tests.rtstub import rt_machine
 
 TRIP = "leg 3 read jumped a turn under drive"
 DOUBT = "zeros doubted (test)"
@@ -49,7 +50,7 @@ def _calib() -> Calib:
 
 def _rt() -> RtMachine:
     """The rtcore machine, unconnected: a command that reaches the link ends at a LinkError, after its own expiry."""
-    return RtMachine("/dev/null", _calib(), Path("sp2-daemon"), clock=ManualClock())
+    return rt_machine(_calib(), clock=ManualClock())
 
 
 def _doubted() -> RtMachine:

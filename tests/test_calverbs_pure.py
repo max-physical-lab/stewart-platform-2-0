@@ -16,6 +16,7 @@ from host.served import realcmd
 from host.cal.calstore import CalStore
 from tests import calfixtures
 from tests.livestub import live_stub, session_stub, stops_for
+from tests.rtstub import rt_machine
 
 cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)
 
@@ -215,7 +216,7 @@ def test_daemon_calibration_is_published_only_after_both_replies(cal_file, monke
 
     old = calibio.load(cal_file)
     new = replace(old, turns=(old.turns[0] + 1, *old.turns[1:]))
-    machine = RtMachine("/dev/null", old, cal_file)
+    machine = rt_machine(old, binary=cal_file)
     calls = []
 
     def rpc(cmd, params, timeout_s):
@@ -242,12 +243,11 @@ def test_daemon_calibration_is_published_only_after_both_replies(cal_file, monke
 
 def test_disconnected_daemon_rolls_back_current_and_refuses_restore(cal_file, monkeypatch):
     from host.calrun import calcurrent
-    from host.rtclient.machine import RtMachine
 
     CalStore(cal_file).update("host:save", "a second rev", lambda d: d.update(current_ma=[1100] * 6))
     old = calibio.load(cal_file)
     live = live_in("off", [], old)
-    machine = RtMachine("/dev/null", old, cal_file)
+    machine = rt_machine(old, binary=cal_file)
     monkeypatch.setattr(machine, "status", lambda: SimpleNamespace(state="off"))
     s = live.session
     s.machine = machine

@@ -1,18 +1,16 @@
 """host/rtclient/machine.py: the daemon's steady-CONFIG outcomes (`config_reply`) and any event this host does not know are logged,
 never dropped (#1278, rule 13)."""
 
-from pathlib import Path
-
 from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
 from host.link.linklog import EventLog
-from host.rtclient.machine import RtMachine
+from tests.rtstub import rt_machine
 
 
 def _machine():
     clk = Clock(1.0)
     log = EventLog(clock=clk)
-    return log, RtMachine("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clk, log=log)
+    return log, rt_machine(IDENTITY, clock=clk, log=log)
 
 
 def test_a_steady_config_outcome_is_logged_with_its_seq_and_text():

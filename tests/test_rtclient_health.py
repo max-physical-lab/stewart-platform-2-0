@@ -2,7 +2,6 @@
 them (host/link/linkwatch.py: a line on change at most once a second, a baseline each minute, a boot report after each connection). #1272."""
 
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 
@@ -10,7 +9,7 @@ from host.base import stallctx
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.link.linklog import EventLog
-from host.rtclient.machine import RtMachine
+from tests.rtstub import rt_machine
 
 
 class Clk(Clock):
@@ -53,7 +52,7 @@ def _frame(seq: int, **kw) -> dict:
 def _machine():
     clk = Clk()
     log = EventLog(clock=clk)
-    return clk, log, RtMachine("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clk, log=log)
+    return clk, log, rt_machine(IDENTITY, clock=clk, log=log)
 
 
 def test_the_first_health_of_a_connection_is_a_boot_report_and_its_counters_are_logged():

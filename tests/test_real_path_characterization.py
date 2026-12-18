@@ -7,7 +7,6 @@ Each test pins current behaviour. A later change flips exactly the test named fo
 - test_loop_stats_window_is_the_summary_and_mark_changes_nothing: B1 (remove the shim, label the stats honestly).
 """
 
-from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -24,6 +23,7 @@ from host.served.rtrun import RtRunner
 from tests.livestub import host_stub
 from tests.machinestub import MachineStub
 from tests.manualclock import ManualClock
+from tests.rtstub import rt_machine
 
 
 def test_real_runner_choice_per_route(monkeypatch, tmp_path):
@@ -84,7 +84,7 @@ class _FakeClient:
 
 def _machine() -> RtMachine:
     clk = Clock()
-    return RtMachine("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clk, log=EventLog(clock=clk))
+    return rt_machine(IDENTITY, clock=clk, log=EventLog(clock=clk))
 
 
 def test_open_refuses_without_telemetry_after_the_three_second_wait(monkeypatch):
