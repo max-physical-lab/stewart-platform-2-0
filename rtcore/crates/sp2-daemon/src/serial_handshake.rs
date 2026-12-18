@@ -21,15 +21,18 @@ const REPLY_TIMEOUT_S: f64 = 0.5;
 const CONFIG_RESEND_S: f64 = 0.2;
 const MPWR_QUERY: u8 = 0xFF;
 
+#[allow(clippy::too_many_arguments)]
 pub fn handshake(
     port: &PortFd,
     cfg: &SerialConfig,
     dec: &mut Decoder,
     seq: &mut u16,
+    probes: &mut ProbeSeqs,
     origin: Instant,
     shutdown: &AtomicBool,
     events: &mut EventTx<IpcEvent>,
 ) -> Result<(StatusSnapshot, Option<bool>), String> {
+    let probe = connect_probe(port, dec, probes, origin, shutdown)?;
     let first = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown)?;
     if let Some(want_fw) = cfg.expected_fw
         && first.fw != want_fw
@@ -45,17 +48,9 @@ pub fn handshake(
     if latest.cfg != want_crc && !cfg.adoptable.contains(&latest.cfg) {
         let mut dark = false;
         if latest.cfg == 0 && latest.board_state == BoardState::Fault && latest.all_drives_off() {
-            // Confirm motor supply is actually off via MPWR_QUERY before accepting dark boot.
-            *seq = seq.wrapping_add(1);
-            if let Ok(bytes) = encode(&WireMsg::Mpwr(MpwrCmd {
-                seq: *seq,
-                level: MPWR_QUERY,
-            })) && port.write_all_bounded(&bytes, 100).is_ok()
-                && let Ok(ms) = wait_for_mpwr(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)
-            {
-                mpwr_on = Some(ms.on);
-                dark = !ms.on;
-            }
+            // The motor supply is confirmed off before a dark boot is accepted: the connect probe's MPWR_STATE, answered after the open.
+            mpwr_on = Some(probe.on);
+            dark = !probe.on;
         }
         if !dark {
             let can_cfg = matches!(latest.board_state, BoardState::Off | BoardState::Booting)
@@ -197,6 +192,86 @@ pub fn maybe_resend_config(
             text: format!("not written: {e}"),
         }),
     }
+}
+
+/// The connect probe (#1484): the handshake judges the board only by a STATUS it provably sent after the port was opened. What the host
+/// held from before the open is flushed (`PortFd::open`, TCIFLUSH), but nothing bounds what the layers below the tty (the macOS CDC driver,
+/// IOKit, a pending USB transfer) still deliver after it. So the handshake writes an MPWR_QUERY after the open and waits for the MPWR_STATE
+/// that answers its seq: the board sent that answer after it read the query, and the link is one FIFO byte stream, so every STATUS decoded
+/// after it was sent after the open (`wait_for_status`, the caller). A STATUS or an answer decoded before it is not judged.
+///
+/// The seq: a stale MPWR_STATE from an earlier connection must not pass for the answer. Each probe's seq is drawn at random (`ProbeSeqs`) and
+/// is never one an earlier probe of this process used, so a stale answer to an earlier probe cannot match. Any other stale MPWR_STATE (one
+/// answering an earlier process's probe, or an ordinary MPWR command of this process's `seq` counter, `power motor on|off`) matches only if
+/// the draw equals its seq, with chance 2^-16, and only if it outlived the flush. The query changes nothing on the board (`fw_mpwr_set`:
+/// FW_MPWR_QUERY).
+///
+/// No answer within REPLY_TIMEOUT_S, the bound on any command's REPLY: the handshake fails, the link stays down, and the serial thread
+/// reconnects with its backoff (a board still booting answers a later probe).
+fn connect_probe(
+    port: &PortFd,
+    dec: &mut Decoder,
+    probes: &mut ProbeSeqs,
+    origin: Instant,
+    shutdown: &AtomicBool,
+) -> Result<MpwrState, String> {
+    let seq = probes.draw_unused();
+    let bytes = encode(&WireMsg::Mpwr(MpwrCmd {
+        seq,
+        level: MPWR_QUERY,
+    }))
+    .map_err(|e| e.0)?;
+    port.write_all_bounded(&bytes, 100)
+        .map_err(|e| format!("write connect probe: {e}"))?;
+    wait_for_mpwr(port, dec, seq, origin, REPLY_TIMEOUT_S, shutdown)
+        .map_err(|e| format!("connect probe unanswered: {e}"))
+}
+
+/// The seqs of the connect probes (`connect_probe`): random, and never one an earlier probe of this process used.
+pub struct ProbeSeqs {
+    used: HashSet<u16>,
+    draw: Box<dyn FnMut() -> u16 + Send>,
+}
+
+impl Default for ProbeSeqs {
+    fn default() -> Self {
+        Self::drawing(random_u16)
+    }
+}
+
+impl ProbeSeqs {
+    /// Probe seqs from `draw` (tests: a fixed sequence).
+    pub fn drawing(draw: impl FnMut() -> u16 + Send + 'static) -> Self {
+        Self {
+            used: HashSet::new(),
+            draw: Box::new(draw),
+        }
+    }
+
+    /// The next probe's seq: a draw no earlier probe of this process used (once all 2^16 are used they are forgotten and drawing starts over).
+    pub fn draw_unused(&mut self) -> u16 {
+        if self.used.len() > usize::from(u16::MAX) {
+            self.used.clear();
+        }
+        loop {
+            let s = (self.draw)();
+            if self.used.insert(s) {
+                return s;
+            }
+        }
+    }
+}
+
+/// A random u16 from the standard library's OS-seeded hasher keys (no RNG dependency).
+fn random_u16() -> u16 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+    h.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()),
+    );
+    (h.finish() >> 16) as u16
 }
 
 fn wait_for_status(
@@ -856,5 +931,171 @@ mod tests {
             Ok(pending)
         );
         assert_eq!(enable_refusal(&cfg, Some(pending)), None);
+    }
+
+    /// #1484: the handshake judges the board only by a STATUS decoded after the answer to its own connect probe. The board is On. Before the
+    /// open the port holds Off STATUS frames and an MPWR_STATE with the probe's very seq (an earlier connection's answer): the flush must drop
+    /// them. After the open, frames the flush cannot reach still come first (layers below the tty): an MPWR_STATE with another seq and three
+    /// Off STATUS frames with new seqs, each in its own read. Then the board answers the probe and streams On. The startup stop must be written.
+    #[test]
+    fn the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe() {
+        use std::sync::Arc;
+        use std::sync::atomic::AtomicUsize;
+        use std::time::Duration;
+        const PROBE: u16 = 0x5a5a;
+        const EARLIER_PROBE: u16 = 0x1234;
+        let cfg = serial([0; LEGS]);
+        let crc = cfg.expected_crc();
+        let (mut master, mut slave) = (0, 0);
+        // SAFETY: openpty fills two fds; the name and termios pointers may be null.
+        let rc = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(rc, 0, "openpty");
+        // Raw from the start, as a board's port is: a cooked pty echoes what the board writes back to it, mangled (ECHOCTL).
+        // SAFETY: tcgetattr/cfmakeraw/tcsetattr on the open slave fd with a zeroed termios they fill.
+        unsafe {
+            let mut tio: libc::termios = std::mem::zeroed();
+            assert_eq!(libc::tcgetattr(slave, &mut tio), 0, "tcgetattr");
+            libc::cfmakeraw(&mut tio);
+            assert_eq!(libc::tcsetattr(slave, libc::TCSANOW, &tio), 0, "tcsetattr");
+        }
+        // SAFETY: ttyname on the open slave fd returns a NUL-terminated static buffer.
+        let path = unsafe { std::ffi::CStr::from_ptr(libc::ttyname(slave)) }
+            .to_string_lossy()
+            .into_owned();
+        let put = move |msg: &WireMsg| {
+            let b = encode(msg).expect("encode");
+            // SAFETY: write to the open master fd from a valid buffer.
+            let n = unsafe { libc::write(master, b.as_ptr().cast(), b.len()) };
+            assert_eq!(n, b.len() as isize, "write to the pty");
+        };
+        let status = move |seq: u16, state: BoardState| {
+            let mut s = board(state, DriveState::On, crc);
+            s.seq = seq;
+            if state == BoardState::Off {
+                s.status.drives = [DriveState::Off; LEGS];
+            }
+            WireMsg::Status(s)
+        };
+        let answer = |seq: u16| {
+            WireMsg::MpwrState(MpwrState {
+                seq,
+                on: true,
+                ms: 0,
+                dwell_ms: 0,
+            })
+        };
+        // Before the open: what nobody read while the board was off, and the probe seq's answer from an earlier connection.
+        put(&status(1, BoardState::Off));
+        put(&answer(PROBE));
+        put(&status(2, BoardState::Off));
+        let port = PortFd::open(&path, None).expect("open the pty");
+        let stops = Arc::new(AtomicUsize::new(0));
+        let done = Arc::new(AtomicBool::new(false));
+        let fake = {
+            let (stops, done) = (Arc::clone(&stops), Arc::clone(&done));
+            std::thread::spawn(move || {
+                let mut dec = Decoder::new();
+                let mut buf = [0u8; 512];
+                let (mut seq, mut state, mut heard) = (10u16, BoardState::On, false);
+                while !done.load(Ordering::Relaxed) {
+                    // SAFETY: read from the open master fd into a valid buffer (O_NONBLOCK is not set: poll first).
+                    let mut pfd = libc::pollfd {
+                        fd: master,
+                        events: libc::POLLIN,
+                        revents: 0,
+                    };
+                    let n = if unsafe { libc::poll(&mut pfd, 1, 2) } > 0 {
+                        unsafe { libc::read(master, buf.as_mut_ptr().cast(), buf.len()) }
+                    } else {
+                        0
+                    };
+                    for msg in dec.feed(&buf[..n.max(0) as usize]) {
+                        match msg {
+                            WireMsg::Mpwr(q) => {
+                                if !heard {
+                                    // What the flush could not reach comes first, each frame in its own read.
+                                    heard = true;
+                                    for m in [
+                                        answer(EARLIER_PROBE),
+                                        status(3, BoardState::Off),
+                                        status(4, BoardState::Off),
+                                        status(5, BoardState::Off),
+                                    ] {
+                                        put(&m);
+                                        std::thread::sleep(Duration::from_millis(30));
+                                    }
+                                }
+                                put(&answer(q.seq));
+                            }
+                            WireMsg::Power(p) if p.action == PowerAction::Stop => {
+                                stops.fetch_add(1, Ordering::Relaxed);
+                                state = BoardState::Stopped;
+                                put(&WireMsg::Reply(Reply {
+                                    seq: p.seq,
+                                    ok: true,
+                                    text: String::new(),
+                                }));
+                            }
+                            _ => {}
+                        }
+                    }
+                    if heard {
+                        seq = seq.wrapping_add(1);
+                        put(&status(seq, state));
+                    }
+                }
+            })
+        };
+        let (tx, _rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
+        let mut tx = EventTx::new(tx, Default::default());
+        let mut probes = ProbeSeqs::drawing(|| PROBE);
+        let got = handshake(
+            &port,
+            &cfg,
+            &mut Decoder::new(),
+            &mut 0,
+            &mut probes,
+            Instant::now(),
+            &AtomicBool::new(false),
+            &mut tx,
+        );
+        done.store(true, Ordering::Relaxed);
+        fake.join().expect("the fake board");
+        drop(port);
+        // SAFETY: close the two fds openpty returned.
+        unsafe {
+            libc::close(master);
+            libc::close(slave);
+        }
+        let (snap, _) = got.expect("the handshake");
+        assert_eq!(
+            stops.load(Ordering::Relaxed),
+            1,
+            "the board is On: the startup stop must be written once"
+        );
+        assert_eq!(snap.board_state, BoardState::Stopped);
+    }
+
+    /// The probe seqs never repeat within a process, whatever the draw gives (#1484: a stale answer to an earlier probe cannot match).
+    #[test]
+    fn a_probe_seq_is_never_one_this_process_used() {
+        let mut draws = [7u16, 7, 7, 9, 7, 9, 11].into_iter();
+        let mut probes = ProbeSeqs::drawing(move || draws.next().expect("a draw"));
+        assert_eq!(
+            [
+                probes.draw_unused(),
+                probes.draw_unused(),
+                probes.draw_unused()
+            ],
+            [7, 9, 11]
+        );
     }
 }

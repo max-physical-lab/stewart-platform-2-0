@@ -64,6 +64,12 @@ impl PortFd {
             if libc::tcsetattr(self.fd, libc::TCSANOW, &tio) != 0 {
                 return Err(io::Error::last_os_error());
             }
+            // What the port holds from before this open is the board's past, not its state now: a handshake that read it would judge a
+            // board that is driving by a STATUS from when it was off, and send it no startup stop (#1484). What the flush cannot reach
+            // is `serial_handshake.rs` `connect_probe`'s.
+            if libc::tcflush(self.fd, libc::TCIFLUSH) != 0 {
+                return Err(io::Error::last_os_error());
+            }
         }
         Ok(())
     }

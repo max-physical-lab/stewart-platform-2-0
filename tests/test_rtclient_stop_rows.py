@@ -5,8 +5,6 @@ host/link/linksup.py and host/machine/realmachine.py (docs/parity/rtcore.json)."
 
 from __future__ import annotations
 
-import contextlib
-import os
 from typing import Any
 
 import numpy as np
@@ -32,14 +30,6 @@ def _machine(board: FakeG474Pty) -> RtMachine:
     return RtMachine(board.slave_path, IDENTITY, named(sp2_daemon_binary()), log=log, rate_hz=400.0, link_timeout=0.3)
 
 
-def _drain(board: FakeG474Pty) -> None:
-    """Drops what the board's end of the pty holds unread: the STATUS frames sent before the daemon opened the port."""
-    os.set_blocking(board.slave_fd, False)
-    with contextlib.suppress(BlockingIOError):
-        while os.read(board.slave_fd, 65536):
-            pass
-
-
 def _rows(m: RtMachine, kind: str, cause: str) -> list[dict[str, Any]]:
     return [e for e in m.log.events(kind) if e.get("cause") == cause]
 
@@ -50,13 +40,15 @@ def _stop_rows(m: RtMachine) -> list[tuple[str, str, str]]:
 
 def test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_cause_connect() -> None:
     """linksup.py logged `stop` (why "found on at connect") for the handshake's stop. The daemon writes it before any client is connected:
-    the first client is told it (ipc.rs `Held`)."""
+    the first client is told it (ipc.rs `Held`). The port holds STATUS frames the board sent before the daemon opened it, all from when it
+    was off: the handshake must judge the board as it is now, on, and stop it (max-physical-lab/stewart-platform-2-0#1484: the port is
+    flushed at open and the board is judged by a STATUS after the answer to the daemon's connect probe; the frames that cross the flush
+    are rtcore/crates/sp2-daemon/src/serial_handshake.rs's unit test)."""
     board = _board()
+    # Unread "off" STATUS frames pile up in the pty before the daemon opens it, as a port holds what nobody read. A macOS pty holds
+    # 1022 bytes, 8 STATUS frames of 117 bytes: wait for 4, a backlog on any host.
+    assert wait_until(lambda: board.statuses_sent >= 4, 2.0)
     board.state = "on"
-    # The fake has sent STATUS since it started, and the pty holds what nobody read: the "off" ones from before this line would be the
-    # first the daemon's handshake reads (it takes the first STATUS it decodes, serial_handshake.rs `wait_for_status`:
-    # Refs max-physical-lab/stewart-platform-2-0#1484: the drain goes with its fix).
-    _drain(board)
     try:
         m: RtMachine = _machine(board).open()
         try:

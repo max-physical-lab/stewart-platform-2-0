@@ -126,6 +126,11 @@ fn spawn_status_board(
             let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
             if n > 0 {
                 for msg in dec.feed(&buf[..n as usize]) {
+                    if let Some(a) = probe_answer(&msg) {
+                        unsafe {
+                            libc::write(master_fd, a.as_ptr().cast(), a.len());
+                        }
+                    }
                     if let WireMsg::Power(p) = msg {
                         ack = p.seq;
                         let rep = encode(&WireMsg::Reply(Reply {
@@ -386,6 +391,11 @@ fn exercise_daemon(slow_status: bool) {
             let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
             if n > 0 {
                 for msg in dec.feed(&buf[..n as usize]) {
+                    if let Some(a) = probe_answer(&msg) {
+                        unsafe {
+                            libc::write(master_fd, a.as_ptr().cast(), a.len());
+                        }
+                    }
                     match msg {
                         WireMsg::Target(t) => {
                             tgt = tgt.wrapping_add(1);
@@ -632,6 +642,11 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
             let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
             if n > 0 {
                 for msg in dec.feed(&buf[..n as usize]) {
+                    if let Some(a) = probe_answer(&msg) {
+                        unsafe {
+                            libc::write(master_fd, a.as_ptr().cast(), a.len());
+                        }
+                    }
                     if let WireMsg::Power(p) = msg {
                         if matches!(p.action, PowerAction::Enable) {
                             b_enables.fetch_add(1, Ordering::Relaxed);
@@ -822,6 +837,11 @@ fn spawn_board_that_loses_its_config(
             let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
             if n > 0 {
                 for msg in dec.feed(&buf[..n as usize]) {
+                    if let Some(a) = probe_answer(&msg) {
+                        unsafe {
+                            libc::write(master_fd, a.as_ptr().cast(), a.len());
+                        }
+                    }
                     let reply = match msg {
                         WireMsg::Power(p) => {
                             ack = p.seq;
@@ -1089,6 +1109,11 @@ fn spawn_fake_board(
             let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
             if n > 0 {
                 for msg in dec.feed(&buf[..n as usize]) {
+                    if let Some(a) = probe_answer(&msg) {
+                        unsafe {
+                            libc::write(master_fd, a.as_ptr().cast(), a.len());
+                        }
+                    }
                     if let WireMsg::Power(p) = msg {
                         if p.action == PowerAction::Stop {
                             board.stops.fetch_add(1, Ordering::Relaxed);
@@ -1654,6 +1679,9 @@ fn spawn_recording_board(
             if n > 0 {
                 received.extend_from_slice(&buf[..n as usize]);
                 for msg in dec.feed(&buf[..n as usize]) {
+                    if let Some(a) = probe_answer(&msg) {
+                        write_board(master_fd, &a, &mut written);
+                    }
                     // A finite board is silent once its stream is over: the daemon's Stop at shutdown is not answered, so what the
                     // board wrote is exactly the stream a test compares with the log.
                     if let WireMsg::Power(p) = msg
@@ -1708,6 +1736,22 @@ fn spawn_recording_board(
 }
 
 /// Writes what the pty accepts now, and keeps exactly those bytes.
+/// A fake board's answer to the daemon's connect probe (MPWR_QUERY, max-physical-lab/stewart-platform-2-0#1484): the supply is on.
+fn probe_answer(msg: &WireMsg) -> Option<Vec<u8>> {
+    match msg {
+        WireMsg::Mpwr(m) => Some(
+            encode(&WireMsg::MpwrState(MpwrState {
+                seq: m.seq,
+                on: true,
+                ms: 0,
+                dwell_ms: 0,
+            }))
+            .unwrap(),
+        ),
+        _ => None,
+    }
+}
+
 fn write_board(master_fd: RawFd, bytes: &[u8], written: &mut Vec<u8>) {
     let n = unsafe { libc::write(master_fd, bytes.as_ptr().cast(), bytes.len()) };
     if n > 0 {

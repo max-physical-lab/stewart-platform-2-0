@@ -107,6 +107,7 @@ class FakeG474Pty:
         self._stop_ev = threading.Event()
         self.targets_seen = 0
         self.stops_seen = 0
+        self.statuses_sent = 0  # STATUS frames written to the pty, read or not
         self.cfg_q_ref: tuple | None = (
             None  # the q_ref of the last CONFIG the G474 took (wire rev 2: per leg, float | None)
         )
@@ -171,6 +172,10 @@ class FakeG474Pty:
             self.cfg_crc = wire.config_crc(msg.addr, msg.sign, msg.turns, msg.current)
             self.cfg_q_ref = msg.q_ref
             self.answer(msg.seq, True, "ok")
+        elif isinstance(
+            msg, wire.MpwrCmd
+        ):  # the daemon's connect probe (MPWR_QUERY, #1484): the G474 answers MPWR_STATE with its seq
+            self._write_all(wire.encode(wire.MpwrState(on=True, ms=0, dwell_ms=0, seq=msg.seq)), timeout=0.2)
 
     def _power(self, msg: wire.PowerCmd) -> None:
         """A POWER command: the state it leads to, and its REPLY. A Stop is answered as `stop_reply` says."""
@@ -197,7 +202,8 @@ class FakeG474Pty:
         drives = ("on",) * 6 if self.state == "on" else ("off",) * 6
         st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self.state, drives, None, False, now, 0.0)
         frame = wire.encode(wire.StatusMsg(self._seq, st, 1, self.cfg_crc, self._tgt, self._ack, wire.QOK_ALL))
-        self._write_all(frame, timeout=0.002)
+        if self._write_all(frame, timeout=0.002):
+            self.statuses_sent += 1
 
     def _run(self) -> None:
         dec = wire.Decoder()

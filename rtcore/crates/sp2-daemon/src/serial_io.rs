@@ -29,7 +29,7 @@ use crate::rawlog::{
 };
 use crate::reader_history::{Beat, Phase};
 use crate::serial_handshake::{
-    ConnState, ReplyTo, adopt_reported, enable_refusal, expire_pending, fail_pending,
+    ConnState, ProbeSeqs, ReplyTo, adopt_reported, enable_refusal, expire_pending, fail_pending,
     handle_wire_msg, handshake, maybe_resend_config, read_diag_log, stop_written,
 };
 use crate::serial_port::PortFd;
@@ -228,6 +228,7 @@ pub fn run_serial_thread(
     mut link: LinkTime,
 ) {
     let mut seq: u16 = 0;
+    let mut probes = ProbeSeqs::default();
     let mut backoff_ms = RECONNECT_MIN_MS;
     // Preserve the uplink baseline when reopening the pipe. A late burst is not
     // a new offset, however large; only a backwards board clock starts it over.
@@ -275,6 +276,7 @@ pub fn run_serial_thread(
             &cfg,
             &mut dec,
             &mut seq,
+            &mut probes,
             origin,
             &shutdown,
             &mut ch.event_tx,
