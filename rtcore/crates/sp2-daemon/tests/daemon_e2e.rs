@@ -5,11 +5,12 @@
 use std::f64::consts::TAU;
 use std::ffi::CStr;
 use std::fs;
+use std::io::Read;
 use std::os::fd::RawFd;
 use std::os::unix::net::UnixStream;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -18,6 +19,7 @@ use sp2_core::engine::MachineState;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
 use sp2_core::wire::*;
 use sp2_daemon::protocol::*;
+use sp2_daemon::rawlog::{DOWN, HEADER_LEN, UP};
 use sp2_daemon::serial_io::SerialConfig;
 use sp2_daemon::{DaemonOptions, run_daemon};
 
@@ -475,6 +477,7 @@ fn exercise_daemon(slow_status: bool) {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
+                raw_base: None,
             },
             d_sh,
         );
@@ -694,6 +697,7 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
+                raw_base: None,
             },
             d_sh,
         );
@@ -925,6 +929,7 @@ fn the_steady_config_is_resent_about_every_0_2_s(stale: bool) {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
+                raw_base: None,
             },
             d_sh,
         );
@@ -1174,6 +1179,8 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
+                raw_base: None,
+                raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
         );
@@ -1294,6 +1301,8 @@ impl Rig {
                     rise: 200e-6,
                     rebase: 1.0,
                     clock: None,
+                    raw_base: None,
+                    raw_segment_bytes: SEGMENT_BYTES,
                 },
                 d_sh,
             );
@@ -1507,4 +1516,320 @@ fn a_board_stopped_on_reconnect_takes_the_owed_stop_and_later_commands_pass() {
         before,
         "a board that had taken the stop was sent it again"
     );
+}
+
+/// The fake board of the raw-log tests: answers POWER, streams STATUS, and keeps the bytes it wrote and the bytes it read.
+fn spawn_recording_board(
+    master_fd: RawFd,
+    q: [f64; LEGS],
+    want_crc: u32,
+    stop: Arc<AtomicBool>,
+) -> thread::JoinHandle<(Vec<u8>, Vec<u8>)> {
+    thread::spawn(move || {
+        let origin = Instant::now();
+        let mut dec = Decoder::new();
+        let mut seq: u16 = 0;
+        let mut ack: u16 = 0;
+        let mut buf = [0u8; 2048];
+        let mut written = Vec::new();
+        let mut received = Vec::new();
+        while !stop.load(Ordering::Relaxed) {
+            let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
+            if n > 0 {
+                received.extend_from_slice(&buf[..n as usize]);
+                for msg in dec.feed(&buf[..n as usize]) {
+                    if let WireMsg::Power(p) = msg {
+                        ack = p.seq;
+                        let rep = encode(&WireMsg::Reply(Reply {
+                            seq: p.seq,
+                            ok: true,
+                            text: String::new(),
+                        }))
+                        .unwrap();
+                        write_board(master_fd, &rep, &mut written);
+                    }
+                }
+            }
+            seq = seq.wrapping_add(1);
+            let stamp = origin.elapsed().as_secs_f64();
+            let st = encode(&WireMsg::Status(StatusMsg {
+                seq,
+                status: Status {
+                    t: [stamp; LEGS],
+                    q,
+                    state: BoardState::Off,
+                    drives: [DriveState::Off; LEGS],
+                    fault: None,
+                    clearable: false,
+                    now: stamp,
+                    off: 0.0,
+                    back_mask: None,
+                },
+                fw: 0xDEAD_BEEF,
+                cfg: want_crc,
+                tgt: 0,
+                ack,
+                qok: QOK_ALL,
+            }))
+            .unwrap();
+            write_board(master_fd, &st, &mut written);
+            thread::sleep(Duration::from_millis(2));
+        }
+        unsafe {
+            libc::close(master_fd);
+        }
+        (written, received)
+    })
+}
+
+/// Writes what the pty accepts now, and keeps exactly those bytes.
+fn write_board(master_fd: RawFd, bytes: &[u8], written: &mut Vec<u8>) {
+    let n = unsafe { libc::write(master_fd, bytes.as_ptr().cast(), bytes.len()) };
+    if n > 0 {
+        written.extend_from_slice(&bytes[..n as usize]);
+    }
+}
+
+/// The records of one raw segment as `(link time, direction, payload)`, read the way `linklog.py` reads them.
+fn raw_records(mut data: &[u8]) -> Vec<(f64, u8, Vec<u8>)> {
+    let mut out = Vec::new();
+    while data.len() >= HEADER_LEN {
+        let t = f64::from_le_bytes(data[0..8].try_into().unwrap());
+        let direction = data[8];
+        let n = u32::from_le_bytes(data[9..13].try_into().unwrap()) as usize;
+        let rest = &data[HEADER_LEN..];
+        assert!(rest.len() >= n, "a truncated record in the raw segment");
+        out.push((t, direction, rest[..n].to_vec()));
+        data = &rest[n..];
+    }
+    assert!(data.is_empty(), "trailing bytes after the last raw record");
+    out
+}
+
+/// Connects to the daemon's socket once it listens.
+fn connect_when_listening(sock_path: &std::path::Path) -> UnixStream {
+    let mut stream = None;
+    for _ in 0..100 {
+        if let Ok(s) = UnixStream::connect(sock_path) {
+            stream = Some(s);
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    stream.expect("connect to sp2-daemon unix socket")
+}
+
+/// Reads IPC events as JSON until one matches or `within` passes.
+fn await_json_event(
+    stream: &mut UnixStream,
+    want: impl Fn(&serde_json::Value) -> bool,
+    within: Duration,
+) -> Option<serde_json::Value> {
+    let deadline = Instant::now() + within;
+    while Instant::now() < deadline {
+        if let Ok((kind, payload)) = read_ipc_frame(stream)
+            && kind == KIND_JSON_EVENT
+        {
+            let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+            if want(&ev) {
+                return Some(ev);
+            }
+        }
+    }
+    None
+}
+
+/// The board's thread (its written and read bytes), the board's stop flag, the daemon's thread and its shutdown flag.
+type RawRun = (
+    thread::JoinHandle<(Vec<u8>, Vec<u8>)>,
+    Arc<AtomicBool>,
+    thread::JoinHandle<std::io::Result<()>>,
+    Arc<AtomicBool>,
+);
+
+/// A daemon over a fresh pty with a recording board, its raw log under `dir`.
+fn start_raw_logged_daemon(dir: &std::path::Path) -> RawRun {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let (master_fd, slave_path) = open_pty();
+    let serial_cfg = SerialConfig {
+        device: slave_path,
+        expected_fw: Some(0xDEAD_BEEF),
+        addr: [1, 2, 3, 4, 5, 6],
+        sign: [1, 1, 1, 1, 1, 1],
+        turns: [0; LEGS],
+        current: [CURRENT_DEFAULT; LEGS],
+        q_ref: None,
+        adoptable: Vec::new(),
+        link_timeout_s: 0.2,
+    };
+    let want_crc = serial_cfg.expected_crc();
+    let board_stop = Arc::new(AtomicBool::new(false));
+    let board = spawn_recording_board(master_fd, q0, want_crc, Arc::clone(&board_stop));
+    let daemon_shutdown = Arc::new(AtomicBool::new(false));
+    let d_sh = Arc::clone(&daemon_shutdown);
+    let sock_path = dir.join("daemon.sock");
+    let raw_base = dir.join("link.jsonl.raw");
+    let daemon = thread::spawn(move || {
+        run_daemon(
+            DaemonOptions {
+                sock_path,
+                serial: serial_cfg,
+                ik,
+                lash: None,
+                rate_hz: 400.0,
+                rise: 200e-6,
+                rebase: 1.0,
+                clock: None,
+                raw_base: Some(raw_base),
+            },
+            d_sh,
+        )
+    });
+    (board, board_stop, daemon, daemon_shutdown)
+}
+
+fn raw_test_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("sp2-e2e-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+#[test]
+fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("raw");
+    let sock_path = dir.join("daemon.sock");
+    let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
+    let mut stream = connect_when_listening(&sock_path);
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    assert!(
+        await_link_up(&mut stream, Duration::from_secs(5)),
+        "the link never came up"
+    );
+    thread::sleep(Duration::from_millis(300));
+    drop(stream);
+    daemon_shutdown.store(true, Ordering::Release);
+    daemon.join().unwrap().unwrap();
+    board_stop.store(true, Ordering::Release);
+    let (written, received) = board.join().unwrap();
+
+    // The daemon seals its segments when it stops: segment 0 is `<base>.0.gz`, gzip of the raw bytes.
+    let sealed = dir.join("link.jsonl.raw.0.gz");
+    let packed = fs::read(&sealed).expect("the daemon wrote no link.jsonl.raw.0.gz");
+    let mut data = Vec::new();
+    flate2::read::GzDecoder::new(&packed[..])
+        .read_to_end(&mut data)
+        .unwrap();
+    let records = raw_records(&data);
+    let up: Vec<u8> = records
+        .iter()
+        .filter(|r| r.1 == UP)
+        .flat_map(|r| r.2.clone())
+        .collect();
+    let down: Vec<u8> = records
+        .iter()
+        .filter(|r| r.1 == DOWN)
+        .flat_map(|r| r.2.clone())
+        .collect();
+    assert!(
+        !up.is_empty() && !down.is_empty(),
+        "the raw segment holds {} records, not both directions",
+        records.len()
+    );
+    // Up: what the daemon read is a prefix of what the board wrote. Down: the daemon records a write before it is made, so
+    // every byte the board received is in the log, and the log may hold more.
+    assert!(
+        written.starts_with(&up),
+        "the up records are not the bytes the board wrote"
+    );
+    assert!(
+        down.starts_with(&received),
+        "the down records miss bytes the board received"
+    );
+    assert!(
+        records.iter().all(|r| r.0.is_finite()),
+        "a record carries no link time"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_client_that_connects_late_is_told_the_raw_segment_it_missed() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("raw-anchor");
+    let sock_path = dir.join("daemon.sock");
+    let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
+    // Segment 0 opened when the daemon started: no client was connected to hear it.
+    thread::sleep(Duration::from_millis(300));
+    let mut stream = connect_when_listening(&sock_path);
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    let anchor = await_json_event(
+        &mut stream,
+        |ev| ev["event"] == "raw_segment" && ev["segment"] == 0,
+        Duration::from_secs(3),
+    )
+    .expect("no raw_segment for segment 0 reached the client that connected late");
+    // The anchor pairs the link time with the wall clock at the same instant (clock: None, so the link time is the daemon's
+    // own clock and its scale is 1).
+    assert!(anchor["t"].as_f64().is_some_and(f64::is_finite));
+    assert!(anchor["mono"].as_f64().is_some_and(f64::is_finite));
+    assert!(
+        anchor["wall"].as_f64().is_some_and(|w| w > 1.6e9),
+        "wall is not epoch seconds: {anchor}"
+    );
+    assert_eq!(anchor["scale"].as_f64(), Some(1.0), "{anchor}");
+    drop(stream);
+    daemon_shutdown.store(true, Ordering::Release);
+    daemon.join().unwrap().unwrap();
+    board_stop.store(true, Ordering::Release);
+    let _ = board.join();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("raw-refused");
+    // A file where the raw log's folder must be: the log cannot be opened.
+    let blocker = dir.join("blocked");
+    fs::write(&blocker, b"not a folder").unwrap();
+    let shutdown = Arc::new(AtomicBool::new(false));
+    let d_sh = Arc::clone(&shutdown);
+    let ik = symmetric_ik();
+    let opts = DaemonOptions {
+        sock_path: dir.join("daemon.sock"),
+        serial: SerialConfig {
+            device: "/dev/sp2-no-such-port".to_string(),
+            expected_fw: None,
+            addr: [1, 2, 3, 4, 5, 6],
+            sign: [1, 1, 1, 1, 1, 1],
+            turns: [0; LEGS],
+            current: [CURRENT_DEFAULT; LEGS],
+            q_ref: None,
+            adoptable: Vec::new(),
+            link_timeout_s: 0.2,
+        },
+        ik,
+        lash: None,
+        rate_hz: 400.0,
+        rise: 200e-6,
+        rebase: 1.0,
+        clock: None,
+        raw_base: Some(blocker.join("link.jsonl.raw")),
+    };
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = tx.send(run_daemon(opts, d_sh));
+    });
+    let outcome = rx.recv_timeout(Duration::from_secs(5));
+    shutdown.store(true, Ordering::Release);
+    let res = outcome.expect("the daemon kept running with no raw log");
+    assert!(res.is_err(), "the daemon started with no raw log");
+    fs::remove_dir_all(&dir).unwrap();
 }

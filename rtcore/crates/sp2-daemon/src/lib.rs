@@ -45,6 +45,8 @@ pub struct DaemonOptions {
     /// The host's shared link clock file: the plant time the status freshness is judged on (`link_clock.rs`). None: the
     /// daemon's own wall clock, which is the real machine's link time (no emulator publishes a progress record).
     pub clock: Option<PathBuf>,
+    /// The raw link log's base (`<log>.raw`): segments `<base>.<n>` are written while the daemon runs. None: no raw log.
+    pub raw_base: Option<PathBuf>,
 }
 
 /// The daemon's link time over the host's clock file, or over the wall clock when there is none. Each thread holds its own

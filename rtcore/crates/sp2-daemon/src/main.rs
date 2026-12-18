@@ -191,6 +191,7 @@ fn run(args: &[String]) -> ExitCode {
         rise,
         rebase,
         clock,
+        raw_base: None,
     };
 
     let res = run_daemon(opts, Arc::clone(&shutdown));
