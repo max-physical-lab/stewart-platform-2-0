@@ -284,6 +284,9 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
     } else if (b[0] == WT_MPWR && len == 3) { /* seq, level */
         memcpy(&m->seq, p, 2);
         m->mpwr_level = p[2];
+    } else if (b[0] == WT_MOTION && len == 6) { /* seq, the hold it ends */
+        memcpy(&m->seq, p, 2);
+        memcpy(&m->epoch, p + 2, 4);
     } else if (b[0] == WT_LIGHT && len == 4) { /* seq, level */
         memcpy(&m->seq, p, 2);
         memcpy(&m->light_level, p + 2, 2);

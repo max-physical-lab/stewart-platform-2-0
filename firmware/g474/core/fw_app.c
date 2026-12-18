@@ -215,6 +215,10 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         bool ok = fw_origin(&a->core, now, m->turns);
         a->ack = m->seq;
         reply(a, m->seq, ok, ok ? "" : a->core.err);
+    } else if (m->type == WT_MOTION) { /* SC3 (#1199): the one end of a host-silence hold the host asks for */
+        bool ok = fw_motion(&a->core, now, m->epoch);
+        a->ack = m->seq;
+        reply(a, m->seq, ok, ok ? "" : a->core.err);
     } else if (m->type == WT_AUX) {
         const char *why = aux_send(a, m->aux);
         a->ack = m->seq;

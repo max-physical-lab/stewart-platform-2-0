@@ -62,14 +62,33 @@ static void rejected(fw_t *f, uint32_t *counter, const char *what) {
     f->port.log(f->port.ctx, line);
 }
 
-/* a TARGET is admitted while ON: a host that was quiet is back (fw_cfg.h). The frames across the gap are forgotten (a curve through them would span it)
- * and the acceleration guard's velocity reference starts over; the slew limiter credits the gap at most FW_SLEW_DT. Before usb_t moves. */
+/* a host that was quiet is back (fw_cfg.h): by its MOTION (fw_motion), or, unhardened, by any TARGET (usb_raw). The frames across the gap are forgotten
+ * (a curve through them would span it) and the acceleration guard's velocity reference starts over; the slew limiter credits the gap at most FW_SLEW_DT.
+ * Before usb_t moves. */
 static void host_back(fw_t *f, double now) {
     if (!f->host_quiet) return;
     fw_quiet_note(f, (now - f->usb_t) * 1e3);
     f->host_quiet = false;
     fw_play_reset(&f->play);
     accel_reset(f);
+}
+
+/* MOTION (SC3, #1199): the host's explicit request for a new motion, the one way out of a host-silence hold besides Release and Stop. It names the hold it
+ * ends (quiet_n, which HEALTH reports): a request made before the host saw this hold names an older one and is refused. The silence clock restarts at it,
+ * so the new motion's first TARGET has FW_USB_QUIET to come. */
+bool fw_motion(fw_t *f, double now, uint32_t epoch) {
+    f->now = now;
+    if (f->state != FW_ON || !f->host_quiet) {
+        snprintf(f->err, sizeof f->err, "motion: no host-silence hold to end");
+        return false;
+    }
+    if (epoch != f->quiet_n) {
+        snprintf(f->err, sizeof f->err, "motion: names hold %lu, the hold under way is %lu", (unsigned long)epoch, (unsigned long)f->quiet_n);
+        return false;
+    }
+    host_back(f, now);
+    f->usb_t = now;
+    return true;
 }
 
 static bool qok_ready(fw_t *f) { /* never reached through Enable (it refuses): a TARGET is a crank angle, and a leg's is not known */
@@ -152,7 +171,7 @@ static bool usb_raw(fw_t *f, double now, const double *q, double tag, bool tagge
 }
 
 /* true: the frame is counted (STATUS tgt): taken into the trajectory, or in a state that ignores the host (the host's deaf check
- * runs in every state). false: not taken (late, replayed, not a pose, outside the envelope, or over crank acceleration limit: a fault) */
+ * runs in every state). false: not taken (late, replayed, held after a host silence, not a pose, outside the envelope, or over crank acceleration limit: a fault) */
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     f->now = now;
     if (!f->cfg.hardened) return usb_raw(f, now, q, tag, tagged);
@@ -160,6 +179,11 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     if (!qok_ready(f)) return false;
     bool chained = tagged && !isnan(f->last_tag);
     if (!order_current(f, now, tag, chained)) return false;
+    if (f->host_quiet) { /* SC3 (#1199): held after a host silence, latched until a MOTION names it; the old stream never resumes. Not a sign of life
+                          * (a backlog is dropped as late above): usb_t stays, so the hold stands however long the stream comes back */
+        rejected(f, &f->usb_held, "refused: held after a host silence until a MOTION");
+        return false;
+    }
     if (!valid(f, q)) {
         rejected(f, &f->usb_rejected, "refused: not a pose in the envelope");
         return false;
@@ -169,7 +193,6 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     if (!accel_check(f, q, dt, v)) return false;
     bool cut = slew_clip(f, q, dt, a);
     if (cut) f->usb_slewed++;
-    host_back(f, now);
     accel_commit(f, q, dt, v);
     f->usb_t = now;
     f->last_tag = tagged ? tag : NAN;

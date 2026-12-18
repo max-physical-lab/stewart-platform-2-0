@@ -164,6 +164,20 @@ static void a_target_while_not_on_is_counted_as_taken_and_makes_no_reply(void) {
     CHECK(ua_up(0, b, &n) && ua_rd16(b + ST_TGT) == 2); /* STATUS tgt: the TARGETs the core took */
 }
 
+/* SC3 (#1199): a MOTION is answered and acked like a power command; with no host-silence hold to end it is refused with the core's reason. One of
+ * another length is no frame: dropped, unanswered */
+static void a_motion_with_no_hold_to_end_is_refused_with_its_reason_and_acked(void) {
+    uint8_t body[16], b[FW_WIRE_OUT];
+    size_t n;
+    ua_start(FW_RESET_POWER, false);
+    ua_send(1.0, body, ua_body_motion(body, 11, 0x01020304u), false);
+    CHECK(r.nout == 1 && ua_reply_is(0, 11, false, "motion: no host-silence hold to end"));
+    ua_send(1.1, body, ua_body_motion(body, 12, 1) - 1, false); /* one byte short */
+    CHECK(r.nout == 1 && r.a.bad_frames == 1);
+    fw_app_report(&r.a);
+    CHECK(ua_up(1, b, &n) && ua_rd16(b + ST_ACK) == 11);
+}
+
 static void frames_in_one_read_each_get_their_own_reply_in_order(void) {
     uint8_t body[64], stream[128];
     size_t n = 0, k;
@@ -199,6 +213,7 @@ static void a_partial_frame_of_a_closed_session_is_dropped_so_the_next_command_s
 
 
 void ut_app(void) {
+    a_motion_with_no_hold_to_end_is_refused_with_its_reason_and_acked();
     a_non_power_reset_is_said_on_the_console_and_a_power_up_is_not();
     status_carries_the_identity_and_the_state_of_the_chip();
     status_the_port_refuses_is_counted_as_dropped();

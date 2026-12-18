@@ -243,6 +243,27 @@ static void a_host_stall_is_a_hold_that_the_stream_coming_back_does_not_end(void
     stream(0.2, 0.3, &k); /* the old motion's stream, back: a pose 0.2 rad away */
     CHECK(w.f.state == FW_ON && !w.f.has_fault && w.f.host_quiet && w.f.quiet_n == 1); /* still the same hold */
     for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].target == held[i] && fabs(w.f.leg[i].cmd) < 1e-9); /* nothing walked toward 0.2 */
+    CHECK(!fw_motion(&w.f, w.now, 0) && w.f.host_quiet); /* a request that names an older hold (the host had not seen this one) */
+    CHECK(strstr(w.f.err, "names hold 0, the hold under way is 1") != NULL);
+    CHECK(fw_motion(&w.f, w.now, w.f.quiet_n) && !w.f.host_quiet && w.f.quiet_n == 1); /* the explicit request names it: the hold ends */
+    CHECK(w.f.quiet_max_ms >= 1190 && w.f.quiet_max_ms <= 1210); /* from the last TARGET taken to the request */
+    CHECK(!fw_motion(&w.f, w.now, w.f.quiet_n)); /* and once: no hold to end now */
+    stream(0.05, 0.3, &k); /* the new motion's stream is taken */
+    CHECK(w.f.state == FW_ON && !w.f.has_fault && !w.f.host_quiet && w.f.quiet_n == 1);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].cmd - 0.05) < 1e-9);
+}
+
+/* the silence clock restarts at a MOTION: a host that asks and then stays silent is held again, a new hold with the next count */
+static void a_motion_and_no_stream_after_it_is_a_new_hold(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.host_quiet && w.f.quiet_n == 1 && fw_motion(&w.f, w.now, 1) && !w.f.host_quiet);
+    ud_run(&w, &b, w.now + 0.2); /* within FW_USB_QUIET of the request: not held */
+    CHECK(!w.f.host_quiet);
+    ud_run(&w, &b, w.now + 0.1);
+    CHECK(w.f.state == FW_ON && !w.f.has_fault && w.f.host_quiet && w.f.quiet_n == 2);
+    CHECK(!fw_motion(&w.f, w.now, 1) && fw_motion(&w.f, w.now, 2));
 }
 
 static void a_host_silent_for_ever_stays_held_at_the_measured_pose_and_never_lets_go(void) {
@@ -310,6 +331,7 @@ void ut_silent(void) {
     RUN(a_stop_after_a_fault_settles_to_stopped);
     RUN(a_stop_in_a_fault_settles_when_its_f7s_are_out);
     RUN(a_host_stall_is_a_hold_that_the_stream_coming_back_does_not_end);
+    RUN(a_motion_and_no_stream_after_it_is_a_new_hold);
     RUN(a_host_silent_for_ever_stays_held_at_the_measured_pose_and_never_lets_go);
     RUN(the_longest_status_fault_is_whole);
     RUN(a_silent_leg_keeps_its_command_the_others_hold_where_they_read);

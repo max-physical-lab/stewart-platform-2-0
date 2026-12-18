@@ -110,6 +110,16 @@ size_t ua_body_origin(uint8_t *b, uint16_t seq) {
     return n;
 }
 
+size_t ua_body_motion(uint8_t *b, uint16_t seq, uint32_t epoch) {
+    size_t n = 0;
+    b[n++] = WT_MOTION;
+    ua_put16(b + n, seq);
+    n += 2;
+    ua_put16(b + n, (uint16_t)epoch);
+    ua_put16(b + n + 2, (uint16_t)(epoch >> 16));
+    return n + 4;
+}
+
 /* the frame for a body: its CRC-16 (wrong when bad_crc), COBS-coded, closed by 0x00 */
 size_t ua_host_frame(uint8_t *out, const uint8_t *body, size_t n, bool bad_crc) {
     uint8_t buf[96];

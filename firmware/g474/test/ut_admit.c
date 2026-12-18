@@ -208,6 +208,7 @@ static void a_backlog_is_dropped_and_not_taken_as_a_new_host_clock(void) {
     CHECK(stale >= 99 && w.f.host_quiet && w.f.play.off == off && fabs(w.f.leg[2].cmd) < 1e-9); /* none taken: the machine stays held, nothing walks to 0.3 */
     zeros(q);
     CHECK(!fw_usb(&w.f, w.now, q, tag_of(k + 4000), true) && w.f.host_quiet); /* a frame of now is current, but the hold stands until a MOTION (SC3, #1199) */
+    CHECK(fw_motion(&w.f, w.now, w.f.quiet_n) && fw_usb(&w.f, w.now, q, tag_of(k + 4001), true) && !w.f.host_quiet); /* after it, the frame of now is taken */
 }
 
 static void the_return_value_is_what_tgt_counts(void) {
@@ -349,7 +350,7 @@ static void crank_accel_resets_after_enable_admit_reset_and_host_quiet(void) {
     q[4] = step; /* 3rd frame drops velocity back to 0 => 6,000 deg/s^2 fault */
     CHECK(!fw_usb(&w.f, w.now, q, tag_of(12), true) && w.f.usb_accel == 1);
     a_fault("TARGET: leg 4 crank acceleration");
-    /* 3. host_quiet recovery resets the velocity reference: first two frames back do not trip, 3rd over limit does */
+    /* 3. host_quiet recovery (its MOTION) resets the velocity reference: first two frames back do not trip, 3rd over limit does */
     on();
     zeros(q);
     for (int k = 0; k < 4; k++) send(q, k);
@@ -357,6 +358,7 @@ static void crank_accel_resets_after_enable_admit_reset_and_host_quiet(void) {
     CHECK(w.f.state == FW_ON && w.f.host_quiet);
     int k0 = 400; /* host clock ran on past the quiet gap */
     q[5] = 0.02;
+    CHECK(fw_motion(&w.f, w.now, w.f.quiet_n) && !w.f.host_quiet); /* the hold ends by the host's MOTION (SC3, #1199) */
     CHECK(fw_usb(&w.f, w.now, q, tag_of(k0), true) && !w.f.host_quiet && w.f.state == FW_ON);
     ud_run(&w, &b, w.now + dt);
     q[5] = 0.02 + step;

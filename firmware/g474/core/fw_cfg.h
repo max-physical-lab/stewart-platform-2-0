@@ -87,8 +87,9 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* Host silence (#945: the hub is a Python process on a shared laptop, and stalls of 300 ms and more happen). A silent host is a hold, never a fault and never a release
  * (#953, the user 2026-12-14: a failure keeps the drives enabled and holding until it is fixed, so nothing lets go in an awkward pose):
  *   > FW_USB_QUIET    `host_quiet` (HEALTH): the machine stays ON and every drive holds where it measures now (fw_run.c host_silence: not at the last target, which may be the
- *                     cause), with the F5 stream and the drive heartbeat going on. It has no end of its own: the first TARGET back ends it (fw_admit.c host_back: the frames across
- *                     the gap are forgotten and the slew limiter walks the machine to the host's pose, the event counted); the host's Release or Stop are the others.
+ *                     cause), with the F5 stream and the drive heartbeat going on. It has no end of its own and the stream coming back does not end it (SC3, #1199:
+ *                     its TARGETs are refused, the old motion never resumes): the host's MOTION naming it does (fw_admit.c fw_motion: the frames across the gap are
+ *                     forgotten and the slew limiter walks the machine to the new motion's pose, the event counted); the host's Release or Stop are the others.
  * (FW_USB_QUIET is the old fault threshold, 250 ms: the host's own stall budgets, linkio.py FW_SILENCE_S, stay judged against it.) */
 #define FW_USB_QUIET 0.25
 

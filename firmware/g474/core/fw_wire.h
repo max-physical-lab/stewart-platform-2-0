@@ -23,15 +23,16 @@
 #define FW_ST_PINGS 0x02
 #define FW_ST_BACK_SHIFT 2
 
-enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_ORIGIN = 0x04, WT_AUX = 0x05, WT_FAN = 0x06, WT_MPWR = 0x07, WT_LIGHT = 0x08, WT_STATUS = 0x81, WT_REPLY = 0x82, WT_HEALTH = 0x83, WT_AUXLINE = 0x84, WT_FANST = 0x85, WT_MPWRST = 0x86, WT_LIGHTST = 0x87 };
+enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_ORIGIN = 0x04, WT_AUX = 0x05, WT_FAN = 0x06, WT_MPWR = 0x07, WT_LIGHT = 0x08, WT_MOTION = 0x09, WT_STATUS = 0x81, WT_REPLY = 0x82, WT_HEALTH = 0x83, WT_AUXLINE = 0x84, WT_FANST = 0x85, WT_MPWRST = 0x86, WT_LIGHTST = 0x87 };
 
 uint16_t fw_crc16(const uint8_t *p, size_t n);
 size_t fw_cobs_encode(const uint8_t *in, size_t n, uint8_t *out); /* out: at most n + n/254 + 1 */
 size_t fw_cobs_decode(const uint8_t *in, size_t n, uint8_t *out, bool *ok);
 
 typedef struct {
-    int type;                    /* WT_TARGET, WT_POWER, WT_CONFIG, WT_ORIGIN or WT_AUX */
-    uint16_t seq;                /* POWER, CONFIG, ORIGIN, AUX */
+    int type;                    /* WT_TARGET, WT_POWER, WT_CONFIG, WT_ORIGIN, WT_AUX, ... */
+    uint16_t seq;                /* POWER, CONFIG, ORIGIN, AUX, MOTION */
+    uint32_t epoch;              /* MOTION: the host-silence hold it ends (HEALTH quiet's count) */
     int64_t tag_us;              /* TARGET: the host clock at the frame's tick (FW_NONE_US: none) */
     float q[FW_N];               /* TARGET: crank rad */
     int action;                  /* POWER: FW_POWER_ENABLE.. */

@@ -49,6 +49,7 @@ size_t ua_body_power(uint8_t *b, uint16_t seq, int action, int leg);
 size_t ua_body_config(uint8_t *b, uint16_t seq, const uint8_t *addr);
 size_t ua_body_aux(uint8_t *b, uint16_t seq, const char *text);
 size_t ua_body_origin(uint8_t *b, uint16_t seq);
+size_t ua_body_motion(uint8_t *b, uint16_t seq, uint32_t epoch); /* MOTION: seq, the hold it ends (SC3, #1199) */
 size_t ua_host_frame(uint8_t *out, const uint8_t *body, size_t n, bool bad_crc);
 void ua_send(double now, const uint8_t *body, size_t n, bool bad_crc);
 bool ua_up(int i, uint8_t *body, size_t *len);
