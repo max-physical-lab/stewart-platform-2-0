@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 from dataclasses import replace
 import math
 import threading
@@ -126,11 +125,20 @@ class RtRunner:
             self._thread = None
 
     def _died(self, e: BaseException) -> None:
-        self.failed = f"{type(e).__name__}: {e}"
+        why = f"{type(e).__name__}: {e}"
+        self.failed = why
         if self.log is not None:
-            self.log.add("host_died", why=self.failed)
-        with contextlib.suppress(ValueError, LinkError):
+            self.log.add("host_died", why=why)  # first: the row stands even if the stop below blocks
+        try:
             self.machine.power("stop")
+        except (ValueError, LinkError) as err:
+            # A stop that cannot reach the daemon (most often it is the daemon that died) is not swallowed: it is the stop row of the
+            # stop-row design (b9553354a, host/rtclient/machine.py `_close_stop`) with this cause, and `failed` says so, so nothing reads
+            # "its drives were told stop" (reallive.py) when they were not. What holds the drives then: the board's host-quiet hold.
+            unsent = f"the host's stop did not reach sp2-daemon ({type(err).__name__}: {err}); the board's host-quiet hold is the backstop"
+            self.failed = f"{why} ({unsent})"
+            if self.log is not None:
+                self.log.add("stop_failed", cause="host_died", why=unsent)
 
     def on_telemetry(self, snap: Telemetry) -> None:
         rising = snap.tripped and self.tripped is None

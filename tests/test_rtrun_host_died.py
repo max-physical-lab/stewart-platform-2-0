@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import psutil
 import pytest
 
 from host.rtclient.conn import RtError
@@ -44,6 +45,18 @@ def _dies_with_row_and_stop(s: Session, why: str) -> None:
     assert [r.get("why") for r in rows] == [why], (runner.failed, rows)
     assert s.wait("stopped", 5.0), f"the drives were not told stop after the host died: {s.machine.status().state}"
     assert runner.failed == why, runner.failed
+    assert _host_stop_rows(s) == [], "the stop reached the daemon: no stop_failed row is owed"
+
+
+def _runs(proc: psutil.Process, binary: Path) -> bool:
+    try:
+        return Path(proc.exe()).resolve() == Path(binary).resolve()
+    except psutil.Error:  # (a child that ended while listed)
+        return False
+
+
+def _host_stop_rows(s: Session) -> list[str]:
+    return [str(r.get("why")) for r in s.log.events("stop_failed") if r.get("cause") == "host_died"]
 
 
 def _raise(e: BaseException) -> Callable[[], None]:
@@ -57,7 +70,7 @@ def test_an_unexpected_error_in_the_sync_loop_logs_host_died_and_stops_the_drive
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with _driving(tmp_path, monkeypatch) as s:
-        monkeypatch.setattr(s.runner, "_forward_mode", _raise(ZeroDivisionError("a bug in the sync loop")))
+        monkeypatch.setattr(s.runner, "mirror_host", _raise(ZeroDivisionError("a bug in the sync loop")))
         _dies_with_row_and_stop(s, "ZeroDivisionError: a bug in the sync loop")
 
 
@@ -65,7 +78,7 @@ def test_an_rt_error_in_the_sync_loop_logs_host_died_and_stops_the_drives(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with _driving(tmp_path, monkeypatch) as s:
-        monkeypatch.setattr(s.runner, "_forward_mode", _raise(RtError("the daemon did not answer")))
+        monkeypatch.setattr(s.runner, "mirror_host", _raise(RtError("the daemon did not answer")))
         _dies_with_row_and_stop(s, "RtError: the daemon did not answer")
 
 
@@ -75,3 +88,20 @@ def test_a_failed_link_reader_logs_host_died_and_stops_the_drives(
     with _driving(tmp_path, monkeypatch) as s:
         monkeypatch.setattr(RtMachine, "reader_failed", property(lambda _m: "the telemetry reader died"))
         _dies_with_row_and_stop(s, "RuntimeError: the telemetry reader died")
+
+
+def test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cannot_take(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The realistic reader death: the daemon itself is gone, so the host's stop cannot reach it. That is not swallowed (CLAUDE.md rule
+    13): the stop row of the stop-row design says so with cause host_died, and `failed` says the stop did not reach the drives."""
+    with _driving(tmp_path, monkeypatch) as s:
+        assert isinstance(s.machine, RtMachine)
+        [daemon] = [c for c in psutil.Process().children(recursive=True) if _runs(c, s.machine.binary.path)]
+        daemon.kill()
+        wait_until(lambda: _host_stop_rows(s), 10.0, "the host's stop_failed row", clock=s.clock)
+        [died] = [r.get("why") for r in s.log.events("host_died")]
+        assert str(died).startswith("RuntimeError: sp2-daemon exited unexpectedly"), died
+        [unsent] = _host_stop_rows(s)
+        assert "did not reach sp2-daemon" in unsent and "host-quiet hold is the backstop" in unsent, unsent
+        assert s.runner.failed == f"{died} ({unsent})", s.runner.failed

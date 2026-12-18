@@ -454,7 +454,8 @@ class RealLive:
             nxt += period
             if self._stop.wait(max(0.0, nxt - time.monotonic())):
                 return
-            if (why := self.snapshot()[0].runner.failed) is not None:  # the host died (its drives were told stop)
+            # the host died: its drives were told stop, or `why` says the stop did not reach them (a stop_failed row)
+            if (why := self.snapshot()[0].runner.failed) is not None:
                 self.end.die(f"the host died: {why}")
                 return
             if not self.gate.watched:
