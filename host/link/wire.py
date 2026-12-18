@@ -187,6 +187,12 @@ def _s(us: int) -> float:
     return math.nan if us == NONE_US else us * 1e-6
 
 
+def tag_time(t: float) -> float:
+    """t as a TARGET's tag carries it (whole µs): the time a tick evaluates its angles at, so the board's acceleration guard reads the
+    pose at the time it was computed for (a pose at the unrounded time, under tick jitter, read up to ±125 deg/s² off: #1433)."""
+    return _s(_us(t))
+
+
 def _text(s: str | None) -> bytes:
     raw = (s or "").encode("utf-8")[:MAX_TEXT]
     raw = raw.decode("utf-8", "ignore").encode("utf-8")  # (a cut inside a character: dropped whole)

@@ -24,6 +24,7 @@ from host.base.linkvocab import LinkError
 from .loopstats import LoopStats
 from .realsensor import poll_sensor
 from host.base.rate import HOST_HZ
+from host.link import wire
 
 if TYPE_CHECKING:
     from host.tapes.runlog import SentLog
@@ -238,7 +239,9 @@ class RealRunner:
             ) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
                 raise RuntimeError(why)
             with self.lock:
-                got = self.clock.now()  # the tick's time is this one, taken with the lock: the status is read after it, so no STATUS is newer than the
+                got = wire.tag_time(
+                    self.clock.now()
+                )  # the tick's time is this one (on the tag's µs grid: #1433), taken with the lock: the status is read after it, so no STATUS is newer than the
                 try:  # tick that handles it (`now` above is the schedule's and the period's; a tick that waited for the lock stamped its STATUS early
                     self.tick(
                         got
