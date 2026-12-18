@@ -1,13 +1,14 @@
 """host/session/leasing.py: one lease model for the emulated and the real machine, through the session's admit (host/served/realcmd.py) with
 fake sessions: no plant, no server."""
 
+import threading
 from types import SimpleNamespace
 
 import pytest
 from hwc.serve.access import ALLOW, Allow
 from hwc.serve.lease import LEASE, Lease
 
-from host.session import leasing
+from host.session import holding, leasing
 from host.served import realcmd
 from host.base.clock import Clock as LinkClock
 from host.contract.verbs import policy_for
@@ -133,3 +134,55 @@ def test_the_claim_fact_outlives_the_connection_that_made_it(kind):
     assert leasing.claim_info(live) == {"who": "bench", "idle_s": 90.0, "ttl_s": leasing.CLAIM_HOLD_S}
     assert admit(live, mode, 9) is True
     assert leasing.claim_info(SimpleNamespace(lease=None)) is None
+
+
+class _IdlePark:
+    """What watch_hold tells the idle park (host/served/idlepark.py): the hold it saw, and a pin."""
+
+    def __init__(self) -> None:
+        self.hold_id: str | None = None
+        self.pinned: str | None = None
+
+    def saw_hold(self, hold_id: str | None) -> None:
+        self.hold_id = hold_id
+
+    def pin(self, why: str) -> None:
+        self.pinned = why
+
+    def lift(self, why: str) -> None:
+        if self.pinned == why:
+            self.pinned = None
+
+
+def test_a_watchdog_pass_inside_a_deliberate_release_never_reads_it_as_a_hold_that_ran_out(monkeypatch, tmp_path):
+    """#1451: admit_hold (the command side) ends the hold record and marks the let-go; watch_hold runs on the watchdog thread (reallive.py
+    `watchdog`). A pass that falls between the two must not see a hold gone with no let-go, the #953 fault: power held, the idle park pinned,
+    the keeper's `park --after 0` refused. Here one pass runs on its own thread inside holding.release."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
+    live, _ = _live("real")
+    held: list = []
+    live.idle, live.hold = _IdlePark(), lambda why=None: held.append(why)
+    page = 7
+    leasing.on_page(live.lease)(page, SimpleNamespace(headers={}, host="h:8710", query={"hold": "h1"}, app=APP))
+    holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
+    leasing.watch_hold(live)
+    assert live.idle.hold_id == "h1"
+    real_release = holding.release
+
+    def release_with_a_watchdog_pass_inside(path, hold_id=None):
+        ended = real_release(path, hold_id)
+        watchdog = threading.Thread(target=leasing.watch_hold, args=(live,), name="real-watch")
+        watchdog.start()
+        watchdog.join(5)
+        assert not watchdog.is_alive(), (
+            "a watchdog pass waited on the release: the watchdog must never block on the command side"
+        )
+        return ended
+
+    monkeypatch.setattr(holding, "release", release_with_a_watchdog_pass_inside)
+    assert leasing.admit_hold(live, {"type": "hold", "action": "release"}, page) is None
+    leasing.watch_hold(live)  # the watchdog's next pass
+    assert live.idle.pinned != leasing.RAN_OUT, (
+        "a deliberate release read as a hold that ran out (#953 pin): the keeper's wind-down is refused"
+    )
+    assert held == [None], f"the release must end in one plain hold, the end of work: {held}"
