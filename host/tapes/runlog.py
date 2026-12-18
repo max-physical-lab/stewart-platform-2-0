@@ -394,8 +394,8 @@ class Recorder:
 
     def run(self, **meta) -> RunLog:
         t = self._t.arr()
-        health = (
-            Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]])
+        health = (  # an untimed HEALTH (None: before the machine's first telemetry, host/rtclient/machine.py) belongs to no run's window
+            Health.of([x for x in self.machine.health() if x[0] is not None and t[0] <= x[0] <= t[-1]])
             if self.machine.has_firmware
             else Health.absent()
         )

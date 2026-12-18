@@ -80,21 +80,37 @@ def test_a_file_from_before_the_frames_reads_as_absent_not_zeros(tmp_path):
     assert not RunLog.load(p).health.present
 
 
-def test_a_recorders_run_carries_the_machines_health_and_its_camera_truth_apart(tmp_path):
-    class Fw:  # a machine with a G474: two HEALTH frames, one inside the run's ticks and one before it
+def _recorded(*frames: tuple) -> Recorder:
+    """A Recorder over a machine with a G474 whose health() holds `frames`, after two ticks (0 and 4 ms): the run's window."""
+
+    class Fw:
         has_firmware = True
 
         @staticmethod
         def health():
-            return [_frame(-1.0, 1), _frame(0.002, 2)]
+            return list(frames)
 
     z = np.zeros(6)
     host = SimpleNamespace(tick=lambda t, st: z, frame=lambda f: None, setpoint=z, sync=SimpleNamespace(theta=0.0))
     rec = Recorder().attach(host, Fw())  # pyright: ignore[reportArgumentType]  # a stand-in with only has_firmware and health(), the run's HEALTH source
     for t in (0.0, 0.004):
         host.tick(t, SimpleNamespace(t=z, q=z))
+    return rec
+
+
+def test_a_recorders_run_carries_the_machines_health_and_its_camera_truth_apart(tmp_path):
+    # two HEALTH frames, one inside the run's ticks and one before it
+    rec = _recorded(_frame(-1.0, 1), _frame(0.002, 2))
     rec.frame_seen(0.001, None, 0.5, None)  # (a camera frame the tick did not carry: its truth time is 0.5)
     run = rec.run()
     assert run.health.present and run.health.t.tolist() == [0.002] and run.frame_truth_t.tolist() == [0.5]
     run.save(tmp_path / "rec.npz")  # (the saved file is what the bench reads)
     assert RunLog.load(tmp_path / "rec.npz").health.core["f5_clipped"].tolist() == [4]
+
+
+def test_a_recorders_run_leaves_out_an_untimed_health_and_keeps_the_timed_ones():
+    """An RtMachine keeps a HEALTH that arrived before its first telemetry untimed (None: no offset maps its receipt, #1346) for as long as
+    it holds frames. An untimed frame belongs to no run's window: a run recorded while one is held keeps its timed frames and its tape."""
+    run = _recorded((None, _frame(0.0, 1)[1]), _frame(0.002, 2)).run()
+    assert run.health.present and run.health.t.tolist() == [0.002]
+    assert run.health.core["f5_clipped"].tolist() == [4]
