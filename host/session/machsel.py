@@ -282,6 +282,12 @@ def _open_link(
     if rtenv.enabled(spec.kind):
         if device is None:
             raise MachineRefused(f"rtcore requires a concrete serial device for {spec}")
+        if spec.kind == "real" and (log is None or log.raw_base is None):
+            # the daemon writes the raw link log under the event log's path (`--raw-base`, conn.py): no path, no raw log, and nothing would say so
+            raise MachineRefused(
+                f"refusing to start the real machine ({spec}) without its raw link log: the daemon writes it beside the event log "
+                "(<log>.raw.<n>) and this session has no event-log path. Start the hub with --log PATH (deploy/hooks/launch.sh passes one)"
+            )
         found = rtenv.binary()  # the daemon this machine launches; its status reports this record (#1383)
         rt_machine = RtMachine(device, calib, found, clock, log, link_timeout=link_timeout)
         rt_machine.adoptable = adoptable
