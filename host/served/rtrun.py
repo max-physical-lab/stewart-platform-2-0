@@ -133,11 +133,18 @@ class RtRunner:
         self.failed = f"{why} (telling the drives to stop)"
         try:
             self.machine.power("stop")
-        except (ValueError, LinkError) as err:
+        except Exception as err:  # noqa: BLE001 — a death handler must always finish: any failure of its stop is the stop_failed row
             # A stop that cannot reach the daemon (most often it is the daemon that died) is not swallowed: it is the stop row of the
             # stop-row design (b9553354a, host/rtclient/machine.py `_close_stop`) with this cause, and `failed` says so, so nothing reads
             # "its drives were told stop" (reallive.py) when they were not. What holds the drives then: the board's host-quiet hold.
-            unsent = f"the host's stop did not reach sp2-daemon ({type(err).__name__}: {err}); the board's host-quiet hold is the backstop"
+            # RtMachine.power's own failures are ValueError (a refusal) and LinkError (no daemon, a send or reply that failed); anything
+            # else is a bug on that path, and it still ends here, with its type, rather than escaping with `failed` left "under way".
+            failure = f"{type(err).__name__}: {err}"
+            unsent = (
+                f"the host's stop did not reach sp2-daemon ({failure})"
+                if isinstance(err, (ValueError, LinkError))
+                else f"the host's stop failed before its outcome was known ({failure})"
+            ) + "; the board's host-quiet hold is the backstop"
             self.failed = f"{why} ({unsent})"
             if self.log is not None:
                 self.log.add("stop_failed", cause="host_died", why=unsent)

@@ -130,3 +130,27 @@ def test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_wer
         assert s.runner.failed == f"{why} (telling the drives to stop)", s.runner.failed
         release.set()
         _dies_with_row_and_stop(s, why)
+
+
+def test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_failed_row(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The death handler always finishes: a stop that fails with a type RtMachine.power is not expected to raise (a bug on that path) is
+    still the stop_failed row, with its type, and `failed` leaves the under-way text."""
+    with _driving(tmp_path, monkeypatch) as s:
+        assert isinstance(s.machine, RtMachine)
+        power = s.machine.power
+
+        def broken_stop(action: str, leg: int | None = None) -> None:
+            if action == "stop":
+                raise OSError("a bug on the stop path")
+            power(action, leg)
+
+        monkeypatch.setattr(s.machine, "power", broken_stop)
+        monkeypatch.setattr(s.runner, "mirror_host", _raise(ZeroDivisionError("a bug in the sync loop")))
+        wait_until(lambda: _host_stop_rows(s), 10.0, "the host's stop_failed row", clock=s.clock)
+        why = "ZeroDivisionError: a bug in the sync loop"
+        assert [r.get("why") for r in s.log.events("host_died")] == [why]
+        [unsent] = _host_stop_rows(s)
+        assert "OSError: a bug on the stop path" in unsent and "host-quiet hold is the backstop" in unsent, unsent
+        assert s.runner.failed == f"{why} ({unsent})", s.runner.failed
