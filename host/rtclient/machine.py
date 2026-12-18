@@ -155,6 +155,11 @@ class RtMachine:
     on_tape_cb: Callable[[list[TapeSample]], None] | None = None
     telemetry_cb: Callable[[Telemetry], None] | None = None
     _t_off: float | None = None
+    # host time − the daemon's link time, least seen (None: no telemetry with a known link time yet); whether the last telemetry's link time
+    # was NaN (logged once when it starts); the tape ticks with no host time (no link offset yet, or no link time of their own): counted
+    _link_off: float | None = None
+    _link_unknown: bool = False
+    _untimed: int = 0
     _proc: RtDaemonProcess | None = None
     _client: RtClient | None = None
 
@@ -206,6 +211,7 @@ class RtMachine:
         with self._health_lock:
             self._health_rx.clear()
         self._t_off = None  # a daemon has its own link origin: the last connection's telemetry offset maps nothing here
+        self._link_off, self._link_unknown, self._untimed = None, False, 0
         try:
             self._proc = RtDaemonProcess(
                 self.binary.path,
@@ -295,9 +301,15 @@ class RtMachine:
 
     @property
     def stats(self) -> dict[str, Any]:
+        """The daemon's counters, as the frame's host.link. `link_time_unknown`: the last telemetry carried no link time (the daemon's clock
+        file unreadable), so θ holds its last offset (or is NaN before the first one): said while it lasts, cleared when a link time returns.
+        `untimed_ticks`: the tape ticks not kept for want of a host time (`timed`). (#1327, rule 13: a held or dropped value is shown, never
+        silent.)"""
+        unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed}
         if (s := self._snap()) is None:
-            return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0}
+            return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0, **unknown}
         return {
+            **unknown,
             "rtcore": True,
             "ticks": s.ticks,
             "overruns": s.overruns,
@@ -329,16 +341,53 @@ class RtMachine:
 
     @property
     def t_off(self) -> float:
+        """Host time − the daemon's wall stamp, least seen: what maps a HEALTH frame's receipt (`rx_s`, the daemon's wall clock) onto the
+        host's. Nothing on the link clock reads it (θ and the tick stamps take the link offset)."""
         return 0.0 if self._t_off is None else self._t_off
 
+    def theta(self, snap: Telemetry) -> float:
+        """The G474's clock − the host's link time (host/clock/model.py ClockModel.theta): the daemon's own clock fit (its engine's, sampled on
+        the daemon's link time, `link_s`) moved onto the host's clock by the link offset (the least host time − link_s seen, as `t_off` is
+        taken). The one θ on this runner (#1327): the host fits none of its own. NaN while no telemetry has carried a link time: unknown, never
+        a guess (the wall offset `t_off` is another clock: it ran 0.3 s off in 3 s at scale 1, #1327). Before the board's first STATUS the
+        engine's fit is its initial 0, so θ is a placeholder then; no read exists to map (t_read is NaN). The offset only ever falls, as t_off:
+        a link clock that stepped back within one connection would hold it low until the next open()."""
+        return math.nan if self._link_off is None else snap.theta_s - self._link_off
+
+    def host_time(self, link_s: float) -> float:
+        """A daemon tick's host time: its link time moved by the link offset, the mapping θ takes (#1327: the wall offset `t_off` ran off the
+        host's link clock wherever the two rates differ, so the tape's ticks and the angles sent sat 12 ms off the reads at scale 0.25). NaN
+        while no link time has set the offset, or for a tick that carried none (the status's `link_time_unknown` says so)."""
+        return math.nan if self._link_off is None else link_s + self._link_off
+
+    def timed(self, samples: list[TapeSample]) -> list[tuple[float, TapeSample]]:
+        """The tape's ticks at their host times (host_time); a tick with none (before the first link time, or carrying none) is not kept and
+        is counted in the stats' `untimed_ticks`, never dropped unseen (#1327, rule 13)."""
+        out = [(t, s) for s in samples if math.isfinite(t := self.host_time(s.link_s))]
+        self._untimed += len(samples) - len(out)
+        return out
+
     def to_status(self, snap: Telemetry) -> Status:
-        valid, ts = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool), snap.t_s + self.t_off
-        t_a, q_a = np.where(valid, ts, np.nan), np.where(valid, snap.q_read, np.nan)
+        """The Status the Python runner gives (host/base/linkvocab.py): each drive's encoder read time and the STATUS's now and off in G474
+        s, the legs qok does not set unknown (NaN t and q). #1327: t was this snapshot's time for every valid drive, so a silent drive's
+        reads seemed to advance until the G474 gave up on it."""
+        valid = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool)
+        t_a, q_a = np.where(valid, snap.t_read, np.nan), np.where(valid, snap.q_read, np.nan)
         st = snap.board_state or ("fault" if not snap.link_up else "off")
         fault = (
             self.last_trip if snap.tripped else (self.board_fault if snap.link_up else (self._link_lost or "link down"))
         )
-        return Status(t_a, q_a, st, snap.drives, fault, snap.clearable and snap.link_up, ts, 0.0, snap.back)
+        return Status(
+            t_a,
+            q_a,
+            st,
+            snap.drives,
+            fault,
+            snap.clearable and snap.link_up,
+            snap.board_now_s,
+            snap.board_off_s,
+            snap.back,
+        )
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
         del t
@@ -525,6 +574,14 @@ class RtMachine:
         # while the daemon's clock file is unreadable (#1309).
         if np.isfinite(off):
             self._t_off = off if self._t_off is None else min(self._t_off, off)
+        if math.isfinite(link := now - snap.link_s):
+            self._link_off = link if self._link_off is None else min(self._link_off, link)
+            self._link_unknown = False
+        elif (
+            not self._link_unknown
+        ):  # the daemon's clock file is unreadable: θ keeps its last offset, and the gap is said once
+            self._link_unknown = True
+            self.log.add("rt_link_time_unknown", ticks=snap.ticks, link_off=self._link_off)
         if snap.link_up:
             self._link_lost, self.rx = None, now
         if self.telemetry_cb is not None:

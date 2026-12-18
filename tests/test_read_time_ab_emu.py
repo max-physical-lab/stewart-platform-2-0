@@ -1,0 +1,194 @@
+"""#1327: each drive's encoder read time means the same on both runners, measured by what reads it: the same swing on the emulator, once on the
+Python runner and once on sp2-daemon, and the read history (host/link/readhist.py), the run's tape (host/tapes/runlog.py) and the camera's pairing
+of a read at an instant (ReadHistory.at through the session's clocks) agree within tolerance (same machine, A/B).
+
+Before #1327 the daemon stamped every valid drive with its telemetry's time and θ 0: the history held a read per telemetry (50/s, the board reads
+~100/s of link time), the tape one per tape sample (801 against 98), and the pairing's residual was 20 times the Python runner's (jobs 32449,
+32542). Three schedules: at 0.25 the link time runs slower than the wall clock, at 1 with it (the emulator's world may still hold it), and
+1 then 0.25 mid-swing (a scale change each side sees at its own instant)."""
+
+from __future__ import annotations
+
+import math
+import time
+
+import numpy as np
+import pytest
+
+from host.emu.emulator import USB_ONE_WAY
+from host.link.readhist import machine_feed
+from host.rtclient.machine import RtMachine
+from host.served import realrecord
+from host.served.realsession import Session
+from host.session import machsel
+from host.session.host import Follow
+from tests.emufix import powered
+from tests.rtstub import sp2_daemon_binary
+
+SWING_S = 4.0  # wall s of the swing measured
+# the link clock's scale over the swing: (wall s, scale) segments. A change mid-swing is what a min-filtered link offset could lock a bad sample
+# from (fw-safety R1 R2): each side reads the clock file at its own instant
+SCHEDULES = {"0.25": ((SWING_S, 0.25),), "1": ((SWING_S, 1.0),), "1-to-0.25": ((SWING_S / 2, 1.0), (SWING_S / 2, 0.25))}
+TELEMETRY_HZ = 50.0  # the daemon's telemetry, per wall s (rtcore rt_loop.rs TELEM_STRIDE: 800 Hz / 16)
+READ_HZ = (
+    100.0  # each drive's encoder reads, per link s (the G474's read_hz: firmware fw_run.c, the emulator's default)
+)
+REPLY_LATE_MAX = 1e-3  # s: the latest a drive's reply reaches the wire past its tick (host/emu/world.py World._late's tail, 0.2-1 ms)
+# the stamp uncertainty the link offset leaves: a min filter, so at most one serial frame plus one read's jitter
+STAMP_S = USB_ONE_WAY + REPLY_LATE_MAX
+
+
+def _swing(u: float) -> float:
+    """The A/B's roll (deg) at u link s into the swing: 0.5 Hz, 0 to 12 deg."""
+    return 6 * (1 - math.cos(math.pi * u))
+
+
+LAG_GRID = np.arange(-0.2, 0.3, 0.0005)  # s of link time the paired reads may lag the angles sent
+
+
+def _open(runner: str, scale: float, tmp_path, mp: pytest.MonkeyPatch) -> Session:
+    """An emulated session on one runner, its link clock at `scale`, its own state and calibration."""
+    mp.setenv("SP2_RTCORE", "1" if runner == "daemon" else "0")
+    mp.setenv("SP2_STATE_DIR", str(tmp_path / runner / "state"))
+    mp.setenv("SP2_CALIBRATION", str(tmp_path / runner / "cal.json"))
+    if runner == "daemon":
+        sp2_daemon_binary()
+    return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"seed": 3}), prepare=False)
+
+
+def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray]:
+    """The angles a camera reads over the swing and the link time of each instant, the link clock's scale changed as `segments`
+    says. Each instant is paired at once, as a camera pairs it (a link time maps on the segment it was asked on: host/base/clock.py
+    at_monotonic)."""
+    rows: list[np.ndarray] = []
+    links: list[float] = []
+    start = time.monotonic()
+    changes = [(start + sum(d for d, _ in segments[: i + 1]), k) for i, (_, k) in enumerate(segments[1:])]
+    while (now := time.monotonic()) < start + SWING_S:
+        if changes and now >= changes[0][0]:
+            s.clock.set_scale(changes.pop(0)[1])
+        m = now - 0.05  # (a camera's exposure: a little behind its arrival)
+        rows.append(feed.at(np.array([m]))[0][0])
+        links.append(float(s.clock.at_monotonic(m)))
+        time.sleep(0.01)
+    return np.array(rows), np.array(links)
+
+
+def _crank_dps(s: Session, x0: np.ndarray) -> float:
+    """The swing's fastest crank, deg per link s."""
+    u = np.linspace(0.0, 2.0, 801)
+    q_u = np.array([s.host.ik.solve(x0 + np.array([0, 0, 0, _swing(x), 0, 0])) for x in u])
+    return float(np.degrees(np.abs(np.gradient(q_u, u, axis=0))).max())
+
+
+def _legs(out: dict, run, feed, q: np.ndarray, link: np.ndarray) -> dict:
+    """Per leg: the reads the history and the tape kept, the tape's stale share, and the camera pairing's lag behind the angles
+    sent and its residual (deg) at the best lag."""
+    for leg in range(6):
+        ok = np.isfinite(q[:, leg])
+
+        def err(lag: float, leg: int = leg, ok: np.ndarray = ok) -> float:
+            d = np.interp(link[ok] - lag, run.tick_t, run.sent[:, leg]) - q[ok, leg]
+            return float(np.mean(np.abs(d - d.mean())))
+
+        resid, lag = min((err(L), L) for L in LAG_GRID)
+        out["hist"].append(len(feed.hist.t[leg]))
+        out["tape"].append(len(run.reads(leg)[0]))
+        out["stale"].append(run.stale(leg, skip=0.0))
+        out["lag"].append(lag)
+        out["resid"].append(math.degrees(resid))
+    return out
+
+
+def _measure(runner: str, schedule: str, tmp_path, mp: pytest.MonkeyPatch) -> dict:
+    """The swing's read figures on one runner, its link clock run as SCHEDULES[schedule] says (see _legs)."""
+    segments = SCHEDULES[schedule]
+    s = _open(runner, segments[0][1], tmp_path, mp)
+    try:
+        s.clock.sleep(3.0)
+        s.drive_power("enable")
+        assert s.wait_driving()
+        rec = realrecord.ServedRecording(f"ab1327-{runner}-{schedule}", "session", {})
+        with s.runner.lock:
+            rec.attach(s.host, s.machine, runner=s.runner)
+            x0 = np.array(s.host.setpoint, float)
+            s.host.mode = Follow(lambda u: x0 + np.array([0, 0, 0, _swing(u), 0, 0]))
+        feed = machine_feed(lambda: s)
+        feed.start()
+        q, link = _camera(s, segments, feed)
+        feed.stop()
+        with s.runner.lock:
+            rec.detach()
+        run = rec.run()
+        machine = type(s.machine)
+        crank_dps = _crank_dps(s, x0)
+    finally:
+        s.close()
+    out = {"hist": [], "tape": [], "stale": [], "lag": [], "resid": []}
+    out |= {"link_s": link[-1] - link[0], "machine": machine, "crank_dps": crank_dps}
+    return _legs(out, run, feed, q, link)
+
+
+_SEEN: dict[
+    str, tuple[dict, dict]
+] = {}  # schedule -> (python, daemon): a run where both tests are selected swings once per schedule
+
+
+def _ab(schedule: str, tmp_path) -> tuple[dict, dict]:
+    if schedule not in _SEEN:
+        with pytest.MonkeyPatch.context() as mp:
+            _SEEN[schedule] = (_measure("python", schedule, tmp_path, mp), _measure("daemon", schedule, tmp_path, mp))
+    return _SEEN[schedule]
+
+
+def _off(py: dict, rt: dict, within: dict) -> list[str]:
+    """Every figure of every leg outside its bound, so one run shows the whole picture (python -> daemon)."""
+    return [
+        f"leg {leg} {k}: {py[k][leg]:.4g} -> {rt[k][leg]:.4g}"
+        for k, ok in within.items()
+        for leg in range(6)
+        if not ok(rt[k][leg], py[k][leg])
+    ]
+
+
+@pytest.mark.parametrize("schedule", list(SCHEDULES))
+def test_both_runners_read_the_same_swing_alike(schedule, tmp_path):
+    """What each read keeps: the count per drive and the tape's stale share. The old stamping fails it (tape 3205 against 399 reads, stale
+    0.264: job 32915); the timing lane judges the pairing (test_both_runners_pair_the_swing_alike)."""
+    py, rt = _ab(schedule, tmp_path)
+    assert (
+        rt["machine"] is RtMachine and py["machine"] is not RtMachine
+    )  # (each side on its own runner: the A/B compares two)
+    # the daemon's read counts are pinned to their own physical rates, not to the Python runner's (it drops reads on a loaded host at scale 1:
+    # 281 against 391 on two runs, job 32858): the tape keeps each board read (READ_HZ per link s); the history polls the status, which moves
+    # with the telemetry, so it keeps the fewer of the two (at scale 1 half the board's reads: #1480, no pairing loss measured). A stamp per
+    # telemetry or per tape sample (the bug) reads 2 to 8 times as many.
+    reads = READ_HZ * rt["link_s"]
+    rate = {"hist": sum(min(TELEMETRY_HZ, READ_HZ * k) * d for d, k in SCHEDULES[schedule]), "tape": reads}
+    counts = [
+        f"leg {leg} {k}: daemon {rt[k][leg]} reads, its rate gives {rate[k]:.0f}"
+        for k in ("hist", "tape")
+        for leg in range(6)
+        if not 0.8 * rate[k] <= rt[k][leg] <= 1.2 * rate[k]
+    ]
+    off = _off(py, rt, {"stale": lambda r, p: abs(r - p) <= 0.05})
+    assert not counts + off, "\n".join(counts + off)
+
+
+@pytest.mark.timing  # a latency claim: the pairing's lag within 3 ms and its residual within STAMP_S of crank travel (a speed: a loaded Linux node read -0.13 to -0.2 s, job 33044)
+@pytest.mark.parametrize("schedule", list(SCHEDULES))
+def test_both_runners_pair_the_swing_alike(schedule, tmp_path):
+    """A camera instant pairs with the angle sent at it alike on both runners: the lag behind the angles sent and the residual at it."""
+    py, rt = _ab(schedule, tmp_path)
+    off = _off(
+        py,
+        rt,
+        {
+            "lag": lambda r, p: abs(r - p) <= 0.003,
+            # the residual's slack is the swing's fastest crank speed x STAMP_S, the stamp uncertainty the link offset leaves (14.6 deg/s x
+            # 1.5 ms = 0.022 deg at the home pose): the daemon's varied to 0.0079 deg on one of four runs (job 32956), the old stamping's is
+            # 2-3 deg (job 32915)
+            "resid": lambda r, p: r <= 3 * p + rt["crank_dps"] * STAMP_S,
+        },
+    )
+    assert not off, "\n".join(off)

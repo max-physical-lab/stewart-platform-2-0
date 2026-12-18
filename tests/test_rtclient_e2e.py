@@ -442,6 +442,70 @@ def test_rtmachine_aux_link_supports_realesp_and_esp_lines_age() -> None:
     assert espaux.stream_state(m) == espaux.OFF
 
 
+def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> None:
+    """#1327 (rule 13): a tape tick is timed by the link offset its telemetry sets; one that comes before any link time has no host time, so it
+    is not kept, and the machine's stats (the frame's host.link) count it. Once a telemetry has carried a link time the same ticks are kept."""
+    from host.rtclient.protocol import TapeSample, decode_telemetry
+    from host.tapes.runlog import Recorder
+
+    m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
+    runner = RtRunner(Host(rig_of(), 400.0), m, m.clock, rate=400.0)
+    rec = Recorder().attach(runner.host, m)
+    runner.set_recording(SentLog(), rec)
+    batch = [
+        TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F, (1.0,) * 6, 1.0 + i * 0.0025)
+        for i in range(4)
+    ]
+    runner.on_tape(batch)
+    assert rec.ticks() == 0 and m.stats["untimed_ticks"] == 4
+    m.handle_telemetry(
+        decode_telemetry(
+            struct.pack("<d5BHB18dd3f3QI9d", 1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0)
+        )
+    )
+    runner.on_tape(batch)
+    assert rec.ticks() == 4 and m.stats["untimed_ticks"] == 4
+
+
+def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from() -> None:
+    """#1327 (fw-safety R1 B1): while the link time is unknown (NaN link_s) the daemon may still move the setpoint, so the setpoint history
+    (host.ticks, timed by link time) must not stand as now: a stop then holds where the setpoint is, never brakes back from the last timed
+    ticks."""
+    from host.rtclient.protocol import decode_telemetry
+    from host.session.brake import Brake, stop_mode
+
+    m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
+    runner = RtRunner(Host(rig_of(), 400.0), m, m.clock, rate=400.0)
+
+    def tick(n: int, roll: float, link_s: float) -> None:
+        pose = (0.0, 0.0, 0.0, roll, 0.0, 0.0)
+        snap = decode_telemetry(
+            struct.pack(
+                "<d5BHB18dd3f3QI9d",
+                *(1.0, 5, 3, 0, 0x3F, 1, 0x0555, 0),
+                *pose,
+                *(0.0,) * 12,
+                *(0.0,) * 4,
+                *(n, 0, 0, 0),
+                *(math.nan,) * 8,
+                link_s,
+            )
+        )
+        m.handle_telemetry(snap)
+        runner.on_telemetry(snap)
+        runner.mirror_host()
+
+    tick(1, 1.0, 1.00)
+    tick(2, 2.0, 1.02)  # moving: two timed ticks a stop would brake from
+    assert len(runner.host.ticks) == 2
+    tick(3, 3.0, math.nan)  # the link time is lost while the setpoint goes on
+    runner.host.mode = Follow(
+        lambda u: np.array([0.0, 0.0, 0.0, 3.0 + u, 0.0, 0.0])
+    )  # (a run under way: what a stop brakes)
+    mode = stop_mode(runner.host)
+    assert not isinstance(mode, Brake) and np.allclose(mode.target, runner.host.setpoint), (type(mode), mode.target)
+
+
 def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     """Issues #1219, #1220, #1221: RtRunner polls sensor, feeds Recorder from TapeSample, and RtMachine surfaces board_fault."""
     from host.served.realsensor import poll_sensor
@@ -455,7 +519,14 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     runner.set_recording(sent, rec)
 
     # #1220: TapeSample batches populate Recorder & SentLog so ServedRecording is writable
-    from host.rtclient.protocol import TapeSample
+    from host.rtclient.protocol import TapeSample, decode_telemetry
+
+    # (a telemetry first: its link time sets the offset the tape's ticks are timed by, #1327; a tick with none is not kept)
+    m.handle_telemetry(
+        decode_telemetry(
+            struct.pack("<d5BHB18dd3f3QI9d", 1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0)
+        )
+    )
 
     batch = [
         TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F, (1.0 + i * 0.0025,) * 6, 1.0 + i * 0.0025)
@@ -482,7 +553,6 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     assert len(seen) == 1
 
     # #1221: to_status surfaces G474 board_fault text when link is up
-    import struct
     from host.rtclient import protocol as proto
 
     snap = proto.decode_telemetry(

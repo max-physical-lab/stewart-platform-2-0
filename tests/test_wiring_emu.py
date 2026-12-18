@@ -4,6 +4,9 @@
 Every test runs on both runners, the Python one and sp2-daemon (SP2_RTCORE): the daemon's silent drive, error counters and silent bus once
 read as healthy wiring and only a daemon run showed it (#1327)."""
 
+import math
+import time
+
 import pytest
 
 
@@ -98,3 +101,25 @@ def test_a_swap_of_two_ids_on_the_emulator_fails_their_last_rest_lines(runner):
     finally:
         s1.close()
     assert {f"ID 4 (leg 3){W.REST_SUFFIX}", f"ID 5 (leg 4){W.REST_SUFFIX}"} <= bad, sorted(bad)
+
+
+def test_a_muted_drives_read_time_stands_still_while_its_angle_is_still_valid(runner):
+    """#1327: Status.t is each drive's encoder read time (host/base/linkvocab.py), on both runners. A muted drive is read no more, and until
+    the G474 gives up on it (its q still valid, ~1.9 s at this scale) its read time stays at its last read; the daemon once stamped every
+    valid drive with its own tick's time, so a silent drive's reads seemed to advance (95 distinct times in a window where the board's
+    was one: job 32449)."""
+    s = _open(runner, {"booted": True, "seed": 3})
+    try:
+        assert s.emulator is not None
+        s.emulator.command("fault 4 mute")  # leg 4: drive ID 5
+        t_end, seen = time.monotonic() + 1.0, []
+        time.sleep(0.1)  # (a read in flight when the mute came may still land)
+        while time.monotonic() < t_end:
+            t4 = float(s.machine.status().t[4])
+            if math.isfinite(t4):
+                seen.append(t4)
+            time.sleep(0.005)
+    finally:
+        s.close()
+    assert len(seen) >= 20, len(seen)  # (the angle still valid: the read time is there to judge)
+    assert len(set(seen)) == 1, (len(set(seen)), seen[0], seen[-1])

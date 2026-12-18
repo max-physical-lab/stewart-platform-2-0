@@ -91,7 +91,6 @@ class RtRunner:
         self._applied_ticks = -1
         self._settle_ok = 0
         self._traj_id = 0
-        self._tape_seq, self._tape_ts = -1, float("nan")
 
     def set_recording(self, sent_log: Any, tape_rec: Any = None) -> None:
         with self._rec_lock:
@@ -152,21 +151,23 @@ class RtRunner:
             )  # (once per trip: the trip stays latched in the telemetry)
 
     def on_tape(self, samples: list[TapeSample]) -> None:
-        off = self.machine.t_off
+        timed = self.machine.timed(
+            samples
+        )  # (each tick at its host time on the link clock; one with none is counted, not kept: #1327)
         sp = np.zeros(6) if self.host.setpoint is None else self.host.setpoint
         with self._rec_lock:
             if (sink := self.sent_log) is not None:
-                for s in samples:
-                    sink.append((s.t_s + off, np.asarray(s.q_cmd, dtype=float)))
+                for t, s in timed:
+                    sink.append((t, np.asarray(s.q_cmd, dtype=float)))
             if (rec := self._tape_rec) is not None:
-                nan = float("nan")
-                for s in samples:
-                    ts, mask = s.t_s + off, s.qok
-                    if s.status_seq != self._tape_seq:
-                        self._tape_seq, self._tape_ts = s.status_seq, ts
-                    st_t = [self._tape_ts if (mask >> i) & 1 else nan for i in range(6)]
-                    q_r = [s.q_read[i] if (mask >> i) & 1 else nan for i in range(6)]
-                    rec.record_tick(ts, 0.0, s.q_cmd, sp, st_t, q_r)
+                # each drive's read time (G474 s) and the clock fit that maps it (the daemon's, as mirror_host keeps it), as the Python runner's
+                # tape keeps them (#1327: every read was stamped with its STATUS's arrival, θ 0)
+                nan, theta = float("nan"), self.host.sync.theta
+                for t, s in timed:
+                    ok = [(s.qok >> i) & 1 for i in range(6)]
+                    st_t = [s.t_read[i] if ok[i] else nan for i in range(6)]
+                    q_r = [s.q_read[i] if ok[i] else nan for i in range(6)]
+                    rec.record_tick(t, theta, s.q_cmd, sp, st_t, q_r)
 
     def _z_geom(self) -> np.ndarray:
         ik, cad = self.host.ik, self.host.cad
@@ -176,16 +177,21 @@ class RtRunner:
             else np.arctan2(np.einsum("ij,ij->i", ik.e1, cad.e2), np.einsum("ij,ij->i", ik.e1, cad.e1))
         )
 
-    def _mirror_host(self) -> None:
+    def mirror_host(self) -> None:
+        """Mirror the latest telemetry into the host (the runner loop's step; once per telemetry tick)."""
         if (snap := self._pending_snap) is None or snap.ticks == self._applied_ticks:
             return
         self._applied_ticks, st, now = snap.ticks, self.machine.to_status(snap), self.clock.now()
-        ts = snap.t_s + self.machine.t_off
+        ts = self.machine.host_time(snap.link_s)  # (NaN: no link time; the setpoint history keeps only timed ticks)
         with self.lock:
             self.host.t, self.host.power, self.host.unreachable = now, snap.board_state or "fault", snap.unreachable
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
             self.host.setpoint = np.asarray(snap.pose, dtype=float)
-            if not self.host.ticks or ts >= self.host.ticks[-1][0]:
+            if not math.isfinite(ts):
+                # no host time for this tick, while the daemon may still move the setpoint: a history left standing would be read as now
+                # (stop_mode's brake from its last two ticks, a jump back to them). None is kept, so a stop holds the setpoint (#1327)
+                self.host.ticks.clear()
+            elif not self.host.ticks or ts >= self.host.ticks[-1][0]:
                 self.host.ticks.append((ts, self.host.setpoint.copy()))
                 while len(self.host.ticks) > 1 and self.host.ticks[1][0] < ts - HISTORY:
                     self.host.ticks.popleft()
@@ -193,16 +199,13 @@ class RtRunner:
             self.host.trim = None if trim is None else np.asarray(trim, float).copy()
             self.host.q = np.asarray(snap.q_cmd, dtype=float) - z
             if snap.link_up:
-                t_a, q_a = (
-                    np.where(np.isfinite(st.t), now, np.nan),
-                    st.q if self.host.trim is None else st.q + self.host.trim,
-                )
+                q_a = st.q if self.host.trim is None else st.q + self.host.trim
                 self.host.enc = (
-                    Reading(t_a.copy(), q_a.copy(), np.zeros(6))
+                    Reading(st.t.copy(), q_a.copy(), np.zeros(6))
                     if self.host.enc is None
-                    else self.host.enc.update(replace(st, t=t_a, q=q_a))
-                )
-                self.host.sync.theta = 0.0
+                    else self.host.enc.update(replace(st, q=q_a))
+                )  # (each drive's G474 read time, as the Python runner's: #1327 stamped every read now)
+                self.host.sync.theta = self.machine.theta(snap)
 
     def _loop(self) -> None:
         while not self._stop.is_set():
@@ -210,7 +213,7 @@ class RtRunner:
             if (err := self.machine.reader_failed) is not None:
                 self.failed = err
                 break
-            self._mirror_host()
+            self.mirror_host()
             if (sensor := self.sensor) is not None:
                 with self.lock:
                     poll_sensor(self, sensor)

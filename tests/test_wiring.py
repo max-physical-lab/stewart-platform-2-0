@@ -3,7 +3,9 @@ fails with the line that names its bus and drive ID. The emulator's run through 
 commanded, and nothing is written: the calibration file is the same bytes after the check."""
 
 import json
+from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from host.calrun import wiring as W
@@ -234,3 +236,65 @@ def test_the_esp_link_line_warns_when_absent_or_silent_and_passes_with_its_rate_
         and not fresh["warn"]
         and fresh["value"].startswith("good 60 (50/s), bad 1, uart errors 1, missed 2, last seq 62")
     )
+
+
+class _OnePathBroken:
+    """A healthy simulated machine with one of the three ways the check hears a drive broken for leg 4 (drive ID 5), the other two intact
+    (#1327): `read time` its read time stops (its q still valid, its requests answered), `qok` the G474 calls its q invalid (its reads still
+    advancing), `misses` its requests go unanswered (reads and qok fine)."""
+
+    LEG = 4
+
+    def __init__(self, path: str):
+        self.m = CMachine(None, booted=True)
+        self.m.boot()
+        self.path, self._frozen, self._frames = path, None, {}
+
+    def __getattr__(self, name):
+        return getattr(self.m, name)
+
+    def status(self):
+        st = self.m.status()
+        if self.path != "read time":
+            return st
+        t = np.array(st.t, float)
+        self._frozen = t[self.LEG] if self._frozen is None else self._frozen
+        t[self.LEG] = self._frozen
+        return replace(st, t=t)
+
+    @property
+    def msg(self):
+        msg = self.m.msg
+        st = self.status()
+        return replace(msg, status=st, qok=msg.qok & ~(1 << self.LEG) if self.path == "qok" else msg.qok)
+
+    def health(self):
+        if self.path != "misses":
+            return self.m.health()
+        out = []
+        for (
+            t,
+            h,
+        ) in (
+            self.m.health()
+        ):  # (the same object for the same frame: the check finds the window's new frames by identity)
+            if id(h) not in self._frames:
+                misses = list(h.misses)
+                misses[self.LEG] += h.seq
+                self._frames[id(h)] = (h, replace(h, misses=tuple(misses)))
+            out.append((t, self._frames[id(h)][1]))
+        return out
+
+
+@pytest.mark.parametrize(
+    ("path", "says"),
+    [("read time", "silent: no encoder read"), ("qok", "its q is not valid"), ("misses", "unanswered: misses")],
+)
+def test_each_way_the_check_hears_a_drive_fails_its_line_alone(path, says):
+    """#1327: the check hears a drive three ways (its read time advancing, its qok, its HEALTH counts), and each alone fails the drive's
+    line, saying which: on sp2-daemon the read time once copied qok, so one of the three was the other twice."""
+    m = _OnePathBroken(path)
+    lines = _run(m)
+    bad = {x["name"]: x["value"] for x in _failing(lines)}
+    assert set(bad) == {"ID 5 (leg 4)"}, bad
+    assert says in bad["ID 5 (leg 4)"] and bad["ID 5 (leg 4)"].count(";") == 0, bad

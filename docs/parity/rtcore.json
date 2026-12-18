@@ -1167,6 +1167,22 @@
       "test": null,
       "proved_on": "old",
       "safety": false
+    },
+    {
+      "key": "measurement:per_drive_read_time",
+      "kind": "measurement",
+      "status": "mapped",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "q, t = st.q.copy(), st.t.copy()"
+      },
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/rt_loop.rs",
+        "text": "fn board_clock("
+      },
+      "test": "tests/test_read_time_ab_emu.py::test_both_runners_read_the_same_swing_alike",
+      "proved_on": "new",
+      "safety": true
     }
   ]
 }

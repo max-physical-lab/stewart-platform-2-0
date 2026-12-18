@@ -102,7 +102,8 @@ def _telemetry(m: RtMachine, clk: Clk) -> None:
             t_read=(),
             board_now_s=float("nan"),
             board_off_s=float("nan"),
-            link_s=float("nan"),
+            link_s=clk.t
+            - DAEMON_OFFSET,  # (the daemon's link time, its wall clock on REAL: a known one, so no link-time gap is logged)
         )
     )
 

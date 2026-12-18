@@ -34,7 +34,7 @@ import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
-from typing import IO, Iterator
+from typing import IO, Any, Iterator
 
 from core import durable, storage
 from host import jsonlog
@@ -399,7 +399,7 @@ class EventLog:
         raw = self.raw
         return {"log_errors": log_errors, "raw_dropped": 0 if raw is None else raw.dropped_count()}
 
-    def events(self, kind: str | None = None) -> list:
+    def events(self, kind: str | None = None) -> list[dict[str, Any]]:
         with self.lock:
             return [e for e in self.ring if kind is None or e["kind"] == kind]
 
