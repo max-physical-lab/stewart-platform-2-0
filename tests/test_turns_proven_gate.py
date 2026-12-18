@@ -194,6 +194,20 @@ def test_the_install_refuses_a_motion_outside_the_allow_list_under_the_state():
     assert m.turns_proven is False
 
 
+def test_a_refused_motion_ends_the_state_and_the_doubt_refuses_the_next_motion_too():
+    """The state ends, the doubt does not: the zeros stay refused (zeros_unverified), so a motion after the end
+    is refused by the install gate as well (host/cal/zerogate.py drive_gate, installing).
+    Mutant: an end that clears the doubt."""
+    m = _doubted()
+    live = live_stub(session=session_stub(machine=m))
+    # refused under the state, which ends
+    assert zerogate.drive_gate(live, installing=True, action="move") is not None
+    assert m.turns_proven is False
+    assert m.zeros_unverified == DOUBT
+    # refused by the doubt
+    assert zerogate.drive_gate(live, installing=True, action="move") is not None
+
+
 # ---- the keeper's ends and the adopt ----
 
 
