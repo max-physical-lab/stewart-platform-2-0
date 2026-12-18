@@ -73,6 +73,10 @@ pub enum RtToSerial {
 /// Outbound RPC commands from `ipc-bridge` into `serial-io`.
 #[derive(Debug, Clone)]
 pub enum IpcToSerial {
+    /// The host's explicit request for a new motion (SC3, #1199): a MOTION naming the hold the board reports, written only while it holds.
+    ResumeMotion {
+        ipc_id: u64,
+    },
     Power {
         ipc_id: u64,
         action: PowerAction,
@@ -123,6 +127,8 @@ pub enum IpcToSerial {
 pub struct SerialToRt {
     pub link_up: bool,
     pub status: Option<StatusSnapshot>,
+    /// The board holds after a host silence (HEALTH quiet, SC3 #1199): its motion is over until a MOTION ends the hold (`resume_motion`).
+    pub held: bool,
 }
 
 pub(crate) fn to_snapshot(m: &StatusMsg) -> StatusSnapshot {
@@ -245,6 +251,7 @@ pub fn run_serial_thread(
         let _ = ch.rt_tx.push(SerialToRt {
             link_up: false,
             status: None,
+            held: false,
         });
         let port = match PortFd::open(&cfg.device, tap.clone()) {
             Ok(p) => p,
@@ -272,6 +279,7 @@ pub fn run_serial_thread(
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: true,
                     status: Some(first_snap),
+                    held: false,
                 });
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: true,
@@ -314,6 +322,7 @@ pub fn run_serial_thread(
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: false,
                     status: None,
+                    held: false,
                 });
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: false,
@@ -336,6 +345,7 @@ pub fn run_serial_thread(
 fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
     match rpc {
         IpcToSerial::Power { ipc_id, .. }
+        | IpcToSerial::ResumeMotion { ipc_id }
         | IpcToSerial::Origin { ipc_id, .. }
         | IpcToSerial::Config { ipc_id, .. }
         | IpcToSerial::Adopt { ipc_id, .. }
@@ -415,6 +425,8 @@ fn pump_connected(
         driving: false,
         last_fault: None,
         power_seqs: HashSet::new(),
+        held: None,
+        pending_motion: None,
     };
     sample_status_clock(status_clock, link.now(), first_stamp);
 
@@ -589,7 +601,8 @@ fn flush_outbound(
         // Reject any queued IPC RPCs (e.g. stale Power(enable)) so they cannot override stop.
         drain_offline(ch, cfg, "superseded by emergency stop");
         return Ok(());
-    } else if let Some((tag_s, q)) = latest_target {
+    } else if let Some((tag_s, q)) = latest_target.filter(|_| st.held.is_none()) {
+        // (While the board holds after a host silence it refuses every TARGET until a MOTION, SC3 #1199: none is written.)
         if status_is_stale(status_clock, link.now()) {
             return Err("STATUS too old to drive".to_string());
         }
@@ -637,6 +650,16 @@ fn flush_outbound(
             });
             continue;
         }
+        if let IpcToSerial::ResumeMotion { ipc_id } = &rpc
+            && st.held.is_none()
+        {
+            let _ = ch.event_tx.push(IpcEvent::Reply {
+                id: *ipc_id,
+                ok: true,
+                text: "no host-silence hold to end".to_string(),
+            });
+            continue;
+        }
         if let IpcToSerial::Diag { ipc_id, wait_s } = rpc {
             let (ok, text) = if st.driving {
                 (
@@ -660,6 +683,11 @@ fn flush_outbound(
         *seq = seq.wrapping_add(1);
         let s = *seq;
         let (ipc_id, msg) = match rpc {
+            IpcToSerial::ResumeMotion { ipc_id } => {
+                st.pending_motion = Some(s);
+                let epoch = st.held.unwrap_or_default();
+                (ipc_id, WireMsg::Motion(MotionCmd { seq: s, epoch }))
+            }
             IpcToSerial::Power {
                 ipc_id,
                 action,

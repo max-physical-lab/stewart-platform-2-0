@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import os
 import pty
@@ -22,7 +23,7 @@ from host.base.linkvocab import FanState, MpwrState
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.machine.silence import HostSilence
-from host.rtclient.conn import RtClient, RtDaemonProcess
+from host.rtclient.conn import RtClient, RtDaemonProcess, RtRpcRefused
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import (
@@ -81,6 +82,9 @@ def _health_frame() -> wire.HealthMsg:
     )
 
 
+MOTION_STATUS_GAP_S = 0.05  # s: a STATUS gap after an accepted MOTION, under the daemon's 0.1 s staleness (serial_io.rs MOTION_READ_MAX_AGE_S)
+
+
 class FakeG474Pty:
     """Minimal fake G474 speaking real COBS+CRC wire protocol over a POSIX PTY. `health`: it also sends its HEALTH frame at 10 Hz."""
 
@@ -103,6 +107,14 @@ class FakeG474Pty:
             None  # the q_ref of the last CONFIG the G474 took (wire rev 2: per leg, float | None)
         )
         self.error: BaseException | None = None
+        self.quiet = _health_frame().quiet or (
+            0,
+            0,
+            0,
+        )  # HEALTH quiet: host silences begun, held now, the longest ms (SC3, #1199)
+        self.held_targets = 0  # TARGETs that came while held: the G474 refuses them
+        self.motions: list[tuple[int, bool]] = []  # the MOTION requests: (epoch, accepted)
+        self._status_after = 0.0  # no STATUS before this monotonic time (after an accepted MOTION)
         self._thread = threading.Thread(target=self._run, name="fake-g474", daemon=True)
         self._thread.start()
 
@@ -123,8 +135,23 @@ class FakeG474Pty:
                 return False
         return True
 
+    def hold(self) -> None:
+        """The G474 begins a host-silence hold (fw_run.c host_silence): it refuses every TARGET until a MOTION names this hold."""
+        self.quiet = (self.quiet[0] + 1, 1, self.quiet[2])
+
     def handle_msg(self, msg: object) -> None:
-        if isinstance(msg, wire.Target):
+        if isinstance(msg, wire.Target) and self.quiet[1]:
+            self.held_targets += 1
+        elif isinstance(msg, wire.MotionCmd):
+            ok = bool(self.quiet[1]) and msg.epoch == self.quiet[0]
+            self.motions.append((msg.epoch, ok))
+            if ok:
+                self.quiet = (self.quiet[0], 0, self.quiet[2])
+                # Its next STATUS comes MOTION_STATUS_GAP_S after the REPLY: the daemon must clear the hold from the REPLY itself, or a
+                # start the client sends at once is refused as still held (serial_handshake.rs Reply arm).
+                self._status_after = time.monotonic() + MOTION_STATUS_GAP_S
+            self.answer(msg.seq, ok, "" if ok else "motion: no matching hold")
+        elif isinstance(msg, wire.Target):
             self._tgt = (self._tgt + 1) & 0xFFFF
             self.targets_seen += 1
             if self.state == "on":
@@ -174,13 +201,13 @@ class FakeG474Pty:
                         if not self.muted:
                             self.handle_msg(msg)
                 now_mono = time.monotonic()
-                if now_mono >= next_st:
+                if now_mono >= next_st and now_mono >= self._status_after:
                     next_st = now_mono + 0.002
                     if not self.muted:
                         self._emit_status(now_mono - origin)
                 if self._health and not self.muted and now_mono >= next_health:
                     next_health = now_mono + HEALTH_S
-                    self._write_all(wire.encode(_health_frame()), timeout=0.002)
+                    self._write_all(wire.encode(dataclasses.replace(_health_frame(), quiet=self.quiet)), timeout=0.002)
         except BaseException as exc:
             self.error = exc
 
@@ -260,6 +287,62 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
             machine.power("release")
         finally:
             runner.stop()
+            machine.close()
+    finally:
+        board.close()
+
+
+def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes() -> None:
+    """SC3 (#1199), through the real sp2-daemon: when the G474 reports a host-silence hold (HEALTH quiet), the trajectory under way is
+    abandoned, no TARGET is written while it lasts and no new motion is taken. `resume_motion` sends one MOTION naming the hold; then a new
+    trajectory runs. With no hold, `resume_motion` writes nothing."""
+    bin_path = sp2_daemon_binary()
+    rig = rig_of()
+    q0 = CrankIK(rig).solve(np.zeros(6))
+    board = FakeG474Pty(
+        q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
+    )
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            machine.power("enable")
+            assert wait_until(lambda: machine.status().state == "on", 2.0)
+            client = machine.client
+            assert client is not None
+            dt = 1.0 / 400.0
+            slow = [[0.0, 0.0, 2.0 * k / 799.0, 0.0, 0.0, 0.0] for k in range(800)]  # 2 s
+            client.rpc("resume_motion")  # no hold: answered, nothing written
+            client.load_trajectory(1, dt, slow)
+            client.rpc("start_trajectory")
+            assert wait_until(lambda: board.targets_seen > 20, 1.0)
+            assert board.motions == []
+
+            board.hold()
+            assert wait_until(lambda: board.held_targets > 0, 1.0)
+            time.sleep(0.3)  # the daemon hears the hold in the next HEALTH (10 Hz) and stops writing TARGETs
+            held = board.held_targets
+            time.sleep(0.2)
+            assert board.held_targets == held, (
+                f"TARGETs still written while the board holds ({held} -> {board.held_targets})"
+            )
+            with pytest.raises(RtRpcRefused):  # no new motion is taken while the board holds
+                client.load_trajectory(2, dt, slow[:40])
+            seen = board.targets_seen
+            time.sleep(0.2)
+            assert board.targets_seen == seen, "the old trajectory resumed"
+
+            client.rpc("resume_motion")
+            assert (
+                board.motions == [(3, True)] and board.quiet[1] == 0
+            )  # (the frame's two earlier silences, then this one)
+            client.load_trajectory(3, dt, slow[:40])
+            client.rpc("start_trajectory")
+            assert wait_until(lambda: board.targets_seen > seen + 20, 1.0), "the new trajectory did not run"
+            client.rpc("resume_motion")  # the hold is over: nothing written
+            assert board.motions == [(3, True)] and board.error is None
+            machine.power("release")
+        finally:
             machine.close()
     finally:
         board.close()

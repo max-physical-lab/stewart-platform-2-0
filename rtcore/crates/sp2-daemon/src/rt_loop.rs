@@ -104,13 +104,21 @@ fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
     }
 }
 
+/// The link as the loop last heard it: up, and whether the board reports its host-silence hold (SC3, #1199).
+#[derive(Debug, Clone, Copy, Default)]
+struct LinkFlags {
+    up: bool,
+    held: bool,
+}
+
 /// Steps 1–3 of one tick: fold in the serial status (every STATUS frame judged, the freshest kept), stage uploaded
 /// trajectories and apply the IPC commands.
-/// A link loss or a host stall on this tick refuses the drive commands and trajectory loads drained with it.
+/// A link loss or a host stall on this tick refuses the drive commands and trajectory loads drained with it. So does a host-silence hold
+/// the board reports (`held`, SC3 #1199): the motion under way is abandoned when it begins, and none starts until a MOTION ends it.
 fn intake(
     engine: &mut ControlEngine,
     ch: &mut RtChannels,
-    link_up: &mut bool,
+    flags: &mut LinkFlags,
     latest_status: &mut Option<StatusSnapshot>,
     now: f64,
     link_now: f64,
@@ -119,13 +127,15 @@ fn intake(
     // tick that drains several loses none of them; the freshest one is this tick's status.
     let mut interrupted = false;
     while let Ok(s) = ch.serial_rx.pop() {
-        interrupted |= *link_up && !s.link_up;
-        *link_up = s.link_up;
-        if let Some(st) = s.status.filter(|_| *link_up) {
+        interrupted |= flags.up && !s.link_up;
+        interrupted |= s.link_up && s.held && !flags.held;
+        flags.up = s.link_up;
+        flags.held = s.link_up && s.held;
+        if let Some(st) = s.status.filter(|_| flags.up) {
             engine.judge_arrival(&st);
             *latest_status = Some(st);
         }
-        if !*link_up {
+        if !flags.up {
             *latest_status = None;
         }
     }
@@ -134,7 +144,7 @@ fn intake(
     }
     // A host stall abandons motion before anything drained on this tick is applied (see `observe_clock`).
     let stalled = engine.observe_clock(link_now);
-    let driving_allowed = *link_up && !interrupted && !stalled;
+    let driving_allowed = flags.up && !interrupted && !stalled && !flags.held;
 
     // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
     while let Ok(st) = ch.traj_rx.pop() {
@@ -180,14 +190,14 @@ fn intake(
 fn control_step(
     engine: &mut ControlEngine,
     ch: &mut RtChannels,
-    link_up: &mut bool,
+    flags: &mut LinkFlags,
     latest_status: &mut Option<StatusSnapshot>,
     estop: &AtomicBool,
     now: f64,
     link_now: f64,
 ) -> TickOutput {
     // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
-    intake(engine, ch, link_up, latest_status, now, link_now);
+    intake(engine, ch, flags, latest_status, now, link_now);
 
     // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF).
     let emergency = estop.swap(false, Ordering::AcqRel);
@@ -196,7 +206,7 @@ fn control_step(
     engine.step(TickInput {
         t: now,
         link_t: link_now,
-        link_up: *link_up,
+        link_up: flags.up,
         status: *latest_status,
         emergency_stop: emergency,
     })
@@ -216,7 +226,7 @@ pub fn run_rt_thread(
 
     let period_s = 1.0 / engine.rate_hz;
     let mut next_t = link.wall_s() + period_s;
-    let mut link_up = false;
+    let mut link_flags = LinkFlags::default();
     let mut latest_status: Option<StatusSnapshot> = None;
     let mut ticks: u64 = 0;
     let mut prev_state = MachineState::Disconnected;
@@ -243,7 +253,7 @@ pub fn run_rt_thread(
         let out = control_step(
             &mut engine,
             &mut ch,
-            &mut link_up,
+            &mut link_flags,
             &mut latest_status,
             &estop,
             now,
@@ -287,7 +297,7 @@ pub fn run_rt_thread(
         if ticks.is_multiple_of(TELEM_STRIDE) || out.state != prev_state {
             prev_state = out.state;
             let (p50, p99, max) = jitter.summary();
-            let flags = u8::from(link_up)
+            let flags = u8::from(link_flags.up)
                 | (u8::from(out.unreachable) << 1)
                 | (u8::from(out.lost_pose) << 2)
                 | (u8::from(out.stream_expired) << 3)
@@ -484,7 +494,7 @@ mod tests {
             Consumer<TelemetrySnapshot>,
             Consumer<TapeSample>,
         ),
-        link_up: bool,
+        flags: LinkFlags,
         latest: Option<StatusSnapshot>,
         estop: AtomicBool,
     }
@@ -517,7 +527,7 @@ mod tests {
                 trajs,
                 events,
                 _far_ends: (serial_out, recycled, telem, tape),
-                link_up: false,
+                flags: LinkFlags::default(),
                 latest: None,
                 estop: AtomicBool::new(false),
             }
@@ -535,12 +545,28 @@ mod tests {
             link_now: f64,
             fresh: Option<StatusSnapshot>,
         ) -> TickOutput {
+            self.tick_full(now, link_now, fresh, false)
+        }
+
+        /// A tick whose status comes with the board's host-silence hold flag (SC3, #1199).
+        fn tick_held(&mut self, now: f64, fresh: Option<StatusSnapshot>, held: bool) {
+            let _ = self.tick_full(now, now, fresh, held);
+        }
+
+        fn tick_full(
+            &mut self,
+            now: f64,
+            link_now: f64,
+            fresh: Option<StatusSnapshot>,
+            held: bool,
+        ) -> TickOutput {
             if let Some(st) = fresh {
                 assert!(
                     self.serial
                         .push(SerialToRt {
                             link_up: true,
                             status: Some(st),
+                            held,
                         })
                         .is_ok()
                 );
@@ -548,7 +574,7 @@ mod tests {
             control_step(
                 &mut self.engine,
                 &mut self.ch,
-                &mut self.link_up,
+                &mut self.flags,
                 &mut self.latest,
                 &self.estop,
                 now,
@@ -812,6 +838,7 @@ mod tests {
                 let _ = self.serial.push(SerialToRt {
                     link_up: true,
                     status: Some(status(self.seq, board, t, self.q)),
+                    held: false,
                 });
                 self.seq += 1;
             }
@@ -902,6 +929,71 @@ mod tests {
         assert_eq!(state, Some(MachineState::On));
     }
 
+    /// SC3 (#1199): a host-silence hold the board reports abandons the trajectory under way, and no start or load is taken while it
+    /// lasts; once the board no longer holds (a MOTION ended it), a fresh load and start run.
+    #[test]
+    fn a_board_hold_abandons_the_motion_and_refuses_a_start_until_it_ends() {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q0, &mut t);
+        t += DT;
+        bench.load(1);
+        bench.cmd(2, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.tick(t, Some(status(10, BoardState::On, t, q0)));
+        let _ = bench.replies();
+        assert!(matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
+
+        // The board reports a hold: the trajectory is abandoned, and a load and a start drained while it lasts are refused.
+        t += DT;
+        bench.tick_held(t, Some(status(11, BoardState::On, t, q0)), true);
+        assert!(!matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
+        t += DT;
+        bench.load(3);
+        bench.cmd(4, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.tick_held(t, Some(status(12, BoardState::On, t, q0)), true);
+        assert!(matches!(
+            bench.replies().as_slice(),
+            [
+                RtEvent::TrajReply {
+                    id: 3,
+                    ok: false,
+                    ..
+                },
+                RtEvent::CmdReply {
+                    id: 4,
+                    ok: false,
+                    ..
+                }
+            ]
+        ));
+        assert!(!matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
+        assert_eq!(bench.engine.state, MachineState::On);
+
+        // The hold ended (a MOTION): a fresh load and start run.
+        t += DT;
+        bench.load(5);
+        bench.cmd(6, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.tick(t, Some(status(13, BoardState::On, t, q0)));
+        assert!(matches!(
+            bench.replies().as_slice(),
+            [
+                RtEvent::TrajReply {
+                    id: 5,
+                    ok: true,
+                    ..
+                },
+                RtEvent::CmdReply {
+                    id: 6,
+                    ok: true,
+                    ..
+                }
+            ]
+        ));
+        assert!(matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
+    }
+
     #[test]
     fn a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips() {
         let ik = symmetric_ik();
@@ -933,6 +1025,7 @@ mod tests {
                     .push(SerialToRt {
                         link_up: true,
                         status: Some(st),
+                        held: false,
                     })
                     .is_ok()
             );
@@ -940,7 +1033,7 @@ mod tests {
         let out = control_step(
             &mut bench.engine,
             &mut bench.ch,
-            &mut bench.link_up,
+            &mut bench.flags,
             &mut bench.latest,
             &bench.estop,
             b,

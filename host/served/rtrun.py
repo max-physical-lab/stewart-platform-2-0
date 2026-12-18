@@ -68,6 +68,7 @@ class RtRunner:
     _thread: threading.Thread | None = None
     _held: Any = None
     _traj: Any = None
+    _stream: Any = None  # the pose-stream mode the board was last asked to move for (SC3, #1199: one resume_motion per mode, never per tick)
     _last_cal: tuple[float, ...] | None = None
     _pending_snap: Telemetry | None = None
 
@@ -244,6 +245,9 @@ class RtRunner:
         n = max(2, math.ceil(dur / max(1.0 / self.rate, dur / 15000.0)) + 1) if dur > 0 else 1
         dt = dur / (n - 1) if n > 1 else 1.0 / self.rate
         try:
+            client.rpc(
+                "resume_motion", timeout_s=1.0
+            )  # SC3 (#1199): a new motion is the explicit request that ends a host-silence hold
             client.load_trajectory(self._traj_id, dt, [list(map(float, mode.plan(k * dt))) for k in range(n)])
             client.rpc("start_trajectory", timeout_s=1.0)
             with self.lock:
@@ -267,9 +271,10 @@ class RtRunner:
     def _forward_mode(self) -> None:
         if (client := self.machine.client) is None or not client.connected:
             return
-        send_hold, pose_vec, start_mode = False, None, None
+        send_hold, pose_vec, start_mode, new_stream = False, None, None, False
         with self.lock:
             mode = self.host.mode
+            stream = None
             if isinstance(mode, Hold):
                 send_hold, pose_vec = self._step_hold(mode)
             elif self.host.power != "on":
@@ -277,8 +282,15 @@ class RtRunner:
             elif hasattr(mode, "plan") and hasattr(mode.plan, "T"):
                 self._held, self._settle_ok, start_mode = None, 0, (None if mode is self._traj else mode)
             else:
-                self._held, self._settle_ok, self._traj = None, 0, None
+                self._held, self._settle_ok, self._traj, stream = None, 0, None, mode
                 pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
+            new_stream, self._stream = stream is not None and stream is not self._stream, stream
+        if new_stream:  # a new stream mode is a new motion: its explicit request ends a host-silence hold (SC3, #1199)
+            try:
+                client.rpc("resume_motion", timeout_s=1.0)
+            except RtRpcRefused:
+                self._stream = None  # (refused: the board's hold changed under it; the next tick asks again)
+                return
         if start_mode is not None:
             self._start_traj(client, start_mode)
         elif send_hold:

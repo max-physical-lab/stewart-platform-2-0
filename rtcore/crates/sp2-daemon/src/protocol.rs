@@ -303,6 +303,11 @@ pub enum IpcCommand {
     Hold {
         id: u64,
     },
+    /// The explicit request for a new motion (SC3, #1199): ends the board's host-silence hold with a MOTION naming it. Answered ok with no
+    /// frame when the board reports no hold; refused when the board refuses (its hold changed).
+    ResumeMotion {
+        id: u64,
+    },
     Power {
         id: u64,
         action: String,

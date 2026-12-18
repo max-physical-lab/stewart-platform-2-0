@@ -373,6 +373,10 @@ pub(crate) struct ConnState {
     pub last_fault: Option<String>,
     /// Seqs of the non-Stop power commands written on this connection. A reply that accepts one supersedes an owed stop (#1425).
     pub power_seqs: HashSet<u16>,
+    /// The host-silence hold the board reports (HEALTH quiet: its count while quiet now), None when it is not held (SC3, #1199).
+    pub held: Option<u32>,
+    /// The seq of the MOTION written to end it: its accepted REPLY ends the hold here at once, before the client hears it.
+    pub pending_motion: Option<u16>,
 }
 
 /// The owed stop was written on this connection. A host power command written before it is ordered before the stop on the wire, so its
@@ -410,9 +414,13 @@ pub(crate) fn handle_wire_msg(
             let _ = ch.rt_tx.push(SerialToRt {
                 link_up: true,
                 status: Some(to_snapshot(&s)),
+                held: st.held.is_some(),
             });
         }
         WireMsg::Health(h) => {
+            if let Some((begun, quiet_now, _)) = h.quiet {
+                st.held = (quiet_now == 1).then_some(begun);
+            }
             if let Some(m) = h.mpwr {
                 let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
             }
@@ -423,6 +431,18 @@ pub(crate) fn handle_wire_msg(
         }
         WireMsg::Reply(r) => {
             power_reply(st, stop, r.seq, r.ok);
+            if st.pending_motion == Some(r.seq) {
+                st.pending_motion = None;
+                if r.ok {
+                    // The board ended its hold: RT hears it before the client's reply goes out, so the client's next start is not refused.
+                    st.held = None;
+                    let _ = ch.rt_tx.push(SerialToRt {
+                        link_up: true,
+                        status: None,
+                        held: false,
+                    });
+                }
+            }
             if let Some(turns) = st.pending_origins.remove(&r.seq)
                 && r.ok
             {
@@ -528,6 +548,8 @@ mod tests {
             driving: false,
             last_fault: None,
             power_seqs: HashSet::new(),
+            held: None,
+            pending_motion: None,
         };
         let mut stop = StopOwed::default();
         st.power_seqs.insert(5); // an Enable written before the operator's Stop
