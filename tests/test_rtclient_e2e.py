@@ -21,6 +21,7 @@ import pytest
 from core import paths
 from core.rig import rig_of
 from host.base.clock import Clock, shared_clock
+from host.base.eventlog import EventLog
 from host.base.linkvocab import FanState, MpwrState
 from host.link import wire
 from host.link.calmodel import IDENTITY
@@ -37,6 +38,7 @@ from host.rtclient.protocol import (
     pack_fast_target,
 )
 from host.served import realreprobe, realturn
+from host.served.realhold import broken
 from host.served.rtrun import RtRunner
 from host.session.basicmodes import Follow, Hold
 from host.session.host import Host
@@ -357,7 +359,6 @@ def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion(
     """SC3 (#1199), the watchdog (host/served/realhold.py `broken`) on the daemon's RtMachine.motion_hold: a run installed before the hold
     began is abandoned; one installed during it (`since`: the hold RtMachine said was live at the install) is left to its MOTION, unless
     that was refused (the host in Hold); the MOTION ends the hold and nothing is abandoned. tests/test_silence_hold_watchdog.py: the cases."""
-    from host.served.realhold import broken
 
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
@@ -403,7 +404,8 @@ def test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once(kind: str) 
     )
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
-        runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
+        log = EventLog(clock=machine.clock)
+        runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0, log=log)
         runner.start()
         try:
             assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
@@ -413,6 +415,7 @@ def test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once(kind: str) 
             board.refuse_motion = True
             board.hold()
             assert wait_until(lambda: machine.motion_hold() is not None, 1.0), "the daemon never said the board holds"
+            held = machine.motion_hold()  # (the hold live at the install: RealLive.started_hold)
             with runner.lock:
                 if kind == "stream":
                     asked: Any = Follow(lambda s: np.zeros(6))
@@ -428,6 +431,9 @@ def test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once(kind: str) 
             mode = runner.host.mode
             assert isinstance(mode, Hold) and mode.label == "idle", mode
             assert board.motions == [(board.quiet[0], False)], board.motions  # one MOTION, refused
+            assert [e["kind"] for e in log.ring if e["kind"] == "motion_refused"] == ["motion_refused"]
+            # the watchdog ends the run for its reason: the MOTION it was left to is refused, the board still holds
+            assert broken(SimpleNamespace(machine=machine), None, False, by=1, since=held, mode=mode) is not None
             machine.power("release")
         finally:
             runner.stop()
