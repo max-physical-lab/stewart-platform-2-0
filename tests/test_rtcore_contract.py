@@ -5,6 +5,7 @@ its commit's key (SP2_RTCORE_MISSING=<key>; an explicit SP2_RTCORE=0 is the only
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import os
 import shutil
 import subprocess
@@ -29,6 +30,11 @@ def _key() -> str:
         ["sh", str(ROOT / "deploy" / "build-rtcore.sh"), "--hash"], capture_output=True, text=True, check=True, cwd=ROOT
     )
     return out.stdout.strip()
+
+
+def _stamp(binary: Path, key: str) -> None:
+    """The stamp build-rtcore.sh writes beside a binary: its key, and the sha256 of its bytes (#1383 rule 2)."""
+    binary.with_name(binary.name + ".stamp").write_text(f"{key} {hashlib.sha256(binary.read_bytes()).hexdigest()}\n")
 
 
 def _hook(tmp: Path, **knobs: str) -> tuple[str, str]:
@@ -98,7 +104,8 @@ def test_runner_is_python_when_rtcore_is_off(monkeypatch: pytest.MonkeyPatch) ->
 
 def test_runner_names_the_cached_daemon_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     binary = tmp_path / "sp2-daemon-abc123"
-    binary.write_text("")
+    binary.write_bytes(b"daemon")
+    _stamp(binary, "abc123")  # the key is the stamp's, not the name's (rule 1)
     monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(binary))
     assert rtenv.runner("sim") == ("rtcore", "abc123")
@@ -109,7 +116,8 @@ def test_runner_says_missing_when_the_named_daemon_is_not_there(
 ) -> None:
     monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(tmp_path / "sp2-daemon-zzz"))
-    assert rtenv.runner("sim") == ("rtcore-missing", "zzz")
+    # a daemon that is not there has no stamp to name its key (rule 1)
+    assert rtenv.runner("sim") == ("rtcore-missing", None)
 
 
 def test_each_hub_carries_the_runner_it_reports(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -145,18 +153,20 @@ def test_status_shows_the_python_choice_with_no_key(monkeypatch: pytest.MonkeyPa
 def test_status_shows_the_daemon_key_when_the_rust_runner_drives_the_machine(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    binary = tmp_path / "sp2-daemon-abc123"
-    binary.write_text("")
+    key = _key()
+    binary = tmp_path / "sp2-daemon"
+    binary.write_bytes(b"daemon")
+    _stamp(binary, key)
     monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(binary))
     machine = RtMachine("/dev/null", IDENTITY, rtenv.binary())  # launched with the daemon that SP2_DAEMON_BIN names
     out = realreport.runner_of(machine, emulated=True)
     assert out == {
         "runner": "rtcore",
-        "daemon": "abc123",
+        "daemon": key,
         "daemon_source": "env",
         "daemon_stale": None,
-        "runner_why": f"SP2_RTCORE=1: the Rust daemon; the daemon is SP2_DAEMON_BIN {binary} (key abc123)",
+        "runner_why": f"SP2_RTCORE=1: the Rust daemon; the daemon is SP2_DAEMON_BIN {binary} (key {key})",
     }
 
 
@@ -338,6 +348,7 @@ def test_binary_names_the_cache_it_came_from_and_the_key_it_was_built_for(
     cached = cache / f"sp2-daemon-{key}"
     cached.write_text("#!/bin/sh\n")
     cached.chmod(0o755)
+    _stamp(cached, key)
     monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
     monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
     b = rtenv.binary()
@@ -348,15 +359,86 @@ def test_binary_names_the_cache_it_came_from_and_the_key_it_was_built_for(
     assert rtenv.runner_reason("real") == expected
 
 
-def test_binary_names_the_env_daemon_and_the_key_in_its_name(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    daemon = tmp_path / "sp2-daemon-abc123"
-    daemon.write_bytes(b"")
+def test_binary_names_the_env_daemon_and_the_key_its_stamp_names(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    key = _key()
+    daemon = tmp_path / "sp2-daemon-abc123"  # the name says nothing about the key (rule 1)
+    daemon.write_bytes(b"daemon")
+    _stamp(daemon, key)
     monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(daemon))
     b = rtenv.binary()
-    assert (b.source, b.path, b.key, b.stale) == ("env", daemon, "abc123", None)
-    expected = f"SP2_RTCORE=1: the Rust daemon; the daemon is SP2_DAEMON_BIN {daemon} (key abc123)"
+    assert (b.source, b.path, b.key, b.stale) == ("env", daemon, key, None)
+    expected = f"SP2_RTCORE=1: the Rust daemon; the daemon is SP2_DAEMON_BIN {daemon} (key {key})"
     assert rtenv.runner_reason("sim") == expected
+
+
+def test_an_env_daemon_named_for_head_with_no_stamp_is_stale_by_rule_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    # named for HEAD's key, but nothing stamps it: the name is not evidence (rule 1)
+    daemon = tmp_path / f"sp2-daemon-{_hash(repo)}"
+    daemon.write_bytes(b"daemon")
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(daemon))
+    b = rtenv.binary()
+    assert (b.source, b.key) == ("env", None)
+    assert b.stale == "stale (key unknown: no stamp names this build)"
+    assert "fix: sh deploy/build-rtcore.sh" in rtenv.runner_reason("real")
+
+
+def test_an_env_daemon_stamped_for_another_key_is_stale_and_names_both_keys(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    head = _hash(repo)
+    daemon = tmp_path / "explicit" / "sp2-daemon"
+    daemon.parent.mkdir()
+    daemon.write_bytes(b"daemon")
+    _stamp(daemon, "abc123")
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(daemon))
+    b = rtenv.binary()
+    assert (b.key, b.stale) == ("abc123", f"stale (built for key abc123, HEAD is {head})")
+    assert rtenv.real_refusal() is None  # a stale daemon still runs and is named (rule 13); B1 turns it into a refusal
+
+
+def test_an_env_daemon_stamped_with_head_is_current_whatever_its_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    head = _hash(repo)
+    daemon = tmp_path / "explicit" / "sp2-daemon"
+    daemon.parent.mkdir()
+    daemon.write_bytes(b"daemon")
+    _stamp(daemon, head)
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(daemon))
+    b = rtenv.binary()
+    assert (b.key, b.stale) == (head, None)
+
+
+def test_an_env_daemon_with_no_head_key_is_stale_and_names_why(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # no build-rtcore.sh here: HEAD's key cannot be read, so the stamp cannot be checked
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    daemon = tmp_path / "sp2-daemon"
+    daemon.write_bytes(b"daemon")
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(daemon))
+    b = rtenv.binary()
+    assert (b.key, b.stale) == (None, "stale (key unknown: HEAD's key could not be read)")
+
+
+def test_a_cached_daemon_with_no_stamp_is_stale_and_still_runs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    # the cache is keyed by HEAD, and its bytes are not stamped
+    cached = tmp_path / "status-cache" / f"sp2-daemon-{_hash(repo)}"
+    cached.parent.mkdir()
+    cached.write_bytes(b"daemon")
+    cached.chmod(0o755)
+    b = rtenv.binary()
+    assert (b.source, b.path, b.key) == ("cache", cached, None)
+    assert b.stale == "stale (key unknown: no stamp names this build)"
+    assert rtenv.runner("real") == ("rtcore", None)
+    assert rtenv.real_refusal() is None
 
 
 def test_a_local_build_the_cache_lacks_names_the_miss(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

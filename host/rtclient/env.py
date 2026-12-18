@@ -20,8 +20,10 @@ class Binary:
     source: str  # "env" (SP2_DAEMON_BIN), "cache" (HEAD's key) or "root" (the local build)
     path: Path
     present: bool
-    key: str | None = None  # None when not known: a local build with no stamp, or a name without the sp2-daemon- prefix
-    stale: str | None = None  # root only: why a local build is not HEAD's; None when it is, and for env and cache
+    # key: the key the build's stamp names for its own bytes; None when no stamp does (never the file name)
+    key: str | None = None
+    # stale: why the build is not HEAD's; None when it is current or missing (a stale build still runs, and is named)
+    stale: str | None = None
     cache_miss: str | None = None  # root only: HEAD's key, when the cache holds no runnable build for it
     lookup_why: str | None = None  # why the cached-daemon lookup failed; None when it did not
 
@@ -56,12 +58,20 @@ def _ask(root: str, cache: str, *args: str) -> tuple[str, str]:
     return done.stdout.strip(), ""
 
 
+def _head_key(root: str, cache: str) -> tuple[str | None, str]:
+    """HEAD's key, and why it could not be read ("" when it was). Asked afresh on every resolution: a failure is never kept (#1430)."""
+    head, why = _ask(root, cache, "--hash")
+    if why or not head:
+        return None, why or "--hash printed no key"
+    return head, ""
+
+
 def _lookup(root: str, cache: str) -> tuple[str | None, Path | None, str]:
     """HEAD's key, and the cached binary for it, with why the lookup failed ("" when it did not). Asked afresh on every
     resolution: a resolution is rare (a REAL start, a startup line, a tool), and a failure is never kept (#1430)."""
-    head, why = _ask(root, cache, "--hash")
-    if why or not head:
-        return None, None, why or "--hash printed no key"
+    head, why = _head_key(root, cache)
+    if head is None:
+        return None, None, why
     cached, why = _ask(root, cache, "--bin")
     if why or not cached:
         return head, None, why or "--bin printed no path"
@@ -84,55 +94,65 @@ def _stamped_key(root: str, cache: str, path: Path) -> str | None:
     return _STAMPED[memo]
 
 
+def _verified(root: str, cache: str, path: Path, head: str | None) -> tuple[str | None, str | None]:
+    """The key a build's stamp names for its own bytes, and why the build is stale (None when it is HEAD's). One check for every
+    source (rule 1): the env source and the cache are judged as the local build is, and a file's name never gives its key."""
+    key = _stamped_key(root, cache, path)
+    if head is None:
+        return key, "stale (key unknown: HEAD's key could not be read)"
+    if key is None:
+        return key, "stale (key unknown: no stamp names this build)"
+    if key != head:
+        return key, f"stale (built for key {key}, HEAD is {head})"
+    return key, None
+
+
 def _runnable(path: Path) -> bool:
     return path.is_file() and os.access(path, os.X_OK)
 
 
-def _name_key(path: Path) -> str | None:
-    """The key in a daemon's name (`sp2-daemon-<key>`); None for any other name."""
-    return path.name.removeprefix("sp2-daemon-") if path.name.startswith("sp2-daemon-") else None
+def _record(
+    source: str, path: Path, root: str, cache: str, head: str | None, *, cache_miss: str | None = None, why: str = ""
+) -> Binary:
+    """A resolved daemon's record, read now: nothing is kept across a resolution, so a rebuild or a moved HEAD shows at once."""
+    if not path.is_file():
+        return Binary(source, path, False, cache_miss=cache_miss, lookup_why=why or None)
+    key, stale = _verified(root, cache, path, head)
+    return Binary(source, path, True, key, stale, cache_miss, why or None)
 
 
 def binary() -> Binary:
     """The daemon a hub runs now (#1383): SP2_DAEMON_BIN, else the cached build for HEAD's key, else the local build.
-    A local build is named with its key and staleness. A cache with no runnable build for HEAD's key is a named miss,
-    so the fallback to the local build is never silent (CLAUDE.md rule 13)."""
-    if named := os.environ.get("SP2_DAEMON_BIN"):
-        env_path = Path(named)
-        return Binary("env", env_path, env_path.is_file(), _name_key(env_path))
+    Every source is judged by the same stamp check (rule 1). A local build is named with its key and staleness. A cache with no
+    runnable build for HEAD's key is a named miss, so the fallback to the local build is never silent (CLAUDE.md rule 13)."""
     root, cache = str(paths.ROOT), os.environ.get("SP2_RTCORE_CACHE", "")
+    if named := os.environ.get("SP2_DAEMON_BIN"):
+        head, _ = _head_key(root, cache)
+        return _record("env", Path(named), root, cache, head)
     head, cached, why = _lookup(root, cache)
     if cached is not None and _runnable(cached):
-        return Binary("cache", cached, True, head)
+        return _record("cache", cached, root, cache, head)
     release = paths.ROOT / "rtcore" / "target" / "release" / "sp2-daemon"
     debug = paths.ROOT / "rtcore" / "target" / "debug" / "sp2-daemon"
     path = release if release.is_file() else debug
-    present = path.is_file()
-    key = _stamped_key(root, cache, path) if present else None
-    stale = None
-    if present and head is None:
-        stale = "stale (key unknown: HEAD's key could not be read)"
-    elif present and key is None:
-        stale = "stale (key unknown: no stamp names this build)"
-    elif present and key != head:
-        stale = f"stale (built for key {key}, HEAD is {head})"
-    miss = head if cached is not None else None
-    return Binary("root", path, present, key, stale, cache_miss=miss, lookup_why=why or None)
+    return _record("root", path, root, cache, head, cache_miss=head if cached is not None else None, why=why)
 
 
 def _describe(b: Binary) -> str:
     """One clause of the status (#1383): the daemon, its key, and each fault with the one command that clears it."""
     key = b.key or "unknown"
     if b.source == "env":
-        return f"the daemon is SP2_DAEMON_BIN {b.path} (key {key}{'' if b.present else ', missing'})"
-    if b.source == "cache":
-        return f"the daemon is the cached build {b.path} (key {key})"
-    if not b.present:
+        text = f"the daemon is SP2_DAEMON_BIN {b.path} (key {key}{'' if b.present else ', missing'})"
+    elif b.source == "cache":
+        text = f"the daemon is the cached build {b.path} (key {key})"
+    elif not b.present:
         text = f"the daemon is missing: no local build at {b.path}"
     elif b.stale:
         text = f"the daemon is the local build {b.path}, {b.stale}"
     else:
         text = f"the daemon is the local build {b.path} (key {key}, current)"
+    if b.stale and b.source != "root":  # (a local build's staleness is in its clause above)
+        text += f", {b.stale}"
     if b.cache_miss:
         text += f"; no runnable cached build for key {b.cache_miss}"
     if not b.present or b.stale or b.cache_miss:
