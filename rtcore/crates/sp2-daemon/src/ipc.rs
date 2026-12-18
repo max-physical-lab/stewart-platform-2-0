@@ -11,7 +11,7 @@ use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -45,6 +45,8 @@ pub struct IpcChannels {
     pub serial_tx: Producer<IpcToSerial>,
     pub telem_rx: Consumer<TelemetrySnapshot>,
     pub tape_rx: Consumer<TapeSample>,
+    /// The rt thread's count of tape samples its ring had no room for (rt_loop.rs).
+    pub tape_dropped: Arc<AtomicU64>,
     pub ser_event_rx: Consumer<IpcEvent>,
     pub health_rx: Arc<DropOldestRing<HealthEvent>>,
     pub rt_event_rx: Consumer<RtEvent>,
@@ -154,6 +156,8 @@ fn serve_client(
     // What the daemon writes to this client goes through its own bounded queue: a client that reads slowly costs the daemon
     // nothing and no other client anything (#1328).
     let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+    // The tape the rt thread dropped is told to this client from its own connect on.
+    let mut tape_drops = TapeDrops::new(ch.tape_dropped.load(Ordering::Relaxed));
 
     let why = 'serve: {
         while !shutdown.load(Ordering::Relaxed) {
@@ -177,7 +181,7 @@ fn serve_client(
                 }
             }
 
-            if !flush_to_client(ch, &mut tape_buf, &mut anchors, &mut out) {
+            if !flush_to_client(ch, &mut tape_buf, &mut anchors, &mut tape_drops, &mut out) {
                 break 'serve ended(&out);
             }
             if let Err(e) = out.pump(&mut stream) {
@@ -485,12 +489,45 @@ fn anchor_event(a: &RawAnchor) -> IpcEvent {
     }
 }
 
+/// How much tape the rt thread dropped since a client connected, and how much of that the client was told.
+struct TapeDrops {
+    base: u64,
+    reported: u64,
+    last_report: Option<Instant>,
+}
+
+impl TapeDrops {
+    fn new(total_at_connect: u64) -> Self {
+        Self {
+            base: total_at_connect,
+            reported: 0,
+            last_report: None,
+        }
+    }
+
+    /// The running total since connect, when it grew since the last report and the last report is a second old.
+    fn due(&mut self, total: u64, now: Instant) -> Option<u64> {
+        let dropped = total.saturating_sub(self.base);
+        let old_enough = self
+            .last_report
+            .is_none_or(|t| now.duration_since(t) >= Duration::from_secs(1));
+        if dropped <= self.reported || !old_enough {
+            return None;
+        }
+        self.reported = dropped;
+        self.last_report = Some(now);
+        Some(dropped)
+    }
+}
+
 /// Moves what the daemon has for this client into its queue. False: something that must not be lost did not fit; the session ends
-/// (`out.gone()` says why). Only telemetry is ever dropped, and counted.
+/// (`out.gone()` says why). Only telemetry and the tape are ever dropped, and both are counted and told to the client
+/// (`TelemetryDropped`, `TapeDropped`).
 fn flush_to_client(
     ch: &mut IpcChannels,
     tape_buf: &mut Vec<u8>,
     anchors: &mut AnchorCursor,
+    tape_drops: &mut TapeDrops,
     out: &mut ClientOut,
 ) -> bool {
     if !send_anchors(out, ch, anchors) {
@@ -531,7 +568,14 @@ fn flush_to_client(
     {
         return false;
     }
-    // The tape is recorded data, not telemetry: it stays in its ring until the queue has room for it.
+    if out.has_room()
+        && let Some(dropped) = tape_drops.due(ch.tape_dropped.load(Ordering::Relaxed), Instant::now())
+        && !send_event(out, &IpcEvent::TapeDropped { dropped })
+    {
+        return false;
+    }
+    // The tape is recorded data, not telemetry: it stays in its ring until the queue has room for it. A ring that fills meanwhile (a
+    // client stalled past 2.56 s) drops its newest samples; the rt thread counts them, and `TapeDropped` says how many.
     if out.has_room() {
         tape_buf.clear();
         let mut n = 0;

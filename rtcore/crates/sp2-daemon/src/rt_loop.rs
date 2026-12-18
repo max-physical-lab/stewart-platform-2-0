@@ -4,7 +4,7 @@
 //! zero heap allocations or deallocations in the tick hot path.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -42,6 +42,9 @@ pub struct RtChannels {
     pub traj_recycle_tx: Producer<StagedTrajectory>,
     pub telem_tx: Producer<TelemetrySnapshot>,
     pub tape_tx: Producer<TapeSample>,
+    /// Tape samples the ring had no room for, since the daemon started: counted here, with or without a client; each client is told the
+    /// count since it connected (ipc.rs `TapeDrops`).
+    pub tape_dropped: Arc<AtomicU64>,
     pub event_tx: Producer<RtEvent>,
 }
 
@@ -243,16 +246,19 @@ pub fn run_rt_thread(
             }
         }
 
-        // 8. Stream 800 Hz tape sample (drop if consumer lags — never block RT!).
+        // 8. Stream 800 Hz tape sample (a full ring drops the sample, and counts it: never block RT, never lose one unseen).
         let q_wire = out.send_q.unwrap_or(out.q_cmd);
-        let _ = ch.tape_tx.push(TapeSample {
+        let sample = TapeSample {
             t_s: now,
             q_cmd: core::array::from_fn(|i| q_wire[i] as f32),
             q_read: core::array::from_fn(|i| out.q_read[i] as f32),
             status_seq: latest_status.map_or(0, |s| s.seq),
             board_state: board_state_code(latest_status.map(|s| s.board_state)),
             qok: latest_status.map_or(0, |s| s.qok),
-        });
+        };
+        if ch.tape_tx.push(sample).is_err() {
+            ch.tape_dropped.fetch_add(1, Ordering::Relaxed);
+        }
 
         // 9. Emit telemetry snapshot at 50 Hz or immediately on state transition.
         if ticks.is_multiple_of(TELEM_STRIDE) || out.state != prev_state {
@@ -455,6 +461,7 @@ mod tests {
                     traj_recycle_tx,
                     telem_tx,
                     tape_tx,
+                    tape_dropped: Arc::new(AtomicU64::new(0)),
                     event_tx,
                 },
                 serial,

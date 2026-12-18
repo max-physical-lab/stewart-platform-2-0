@@ -21,7 +21,7 @@ pub mod stop_owed;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -133,6 +133,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let (traj_recycle_tx, traj_recycle_rx) = RingBuffer::new(8);
     let (telem_tx, telem_rx) = RingBuffer::new(64);
     let (tape_tx, tape_rx) = RingBuffer::new(2048);
+    let tape_dropped = Arc::new(AtomicU64::new(0));
+    let tape_dropped_rt = Arc::clone(&tape_dropped);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
     // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault. A full ring drops its OLDEST frame
     // and counts it (health_ring.rs), so the newest frame, with the G474's latest latched ambiguity, is never the one lost; each frame it keeps
@@ -195,6 +197,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     traj_recycle_tx,
                     telem_tx,
                     tape_tx,
+                    tape_dropped: tape_dropped_rt,
                     event_tx: ev_rt_tx,
                 },
             );
@@ -219,6 +222,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
             serial_tx: ipc_to_ser_tx,
             telem_rx,
             tape_rx,
+            tape_dropped,
             ser_event_rx: ev_ser_rx,
             health_rx: health,
             rt_event_rx: ev_rt_rx,

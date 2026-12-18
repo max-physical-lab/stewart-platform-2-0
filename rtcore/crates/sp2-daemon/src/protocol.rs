@@ -510,6 +510,12 @@ pub enum IpcEvent {
     TelemetryDropped {
         dropped: u64,
     },
+    /// Tape samples (800 Hz) the daemon dropped since this client connected because its tape ring was full: the running total, at most
+    /// once a second, sent once the queue has room. The ring holds 2048 samples, about 2.56 s; a client that stops reading for longer
+    /// than that, and whose queue is half full of tape, leaves a gap in the tape that this event names (#1328).
+    TapeDropped {
+        dropped: u64,
+    },
     /// Records the raw log did not write (its ring was full, or it had stopped): the running total, at most once a second
     /// (`rawlog::HealthWatch`, #1445).
     RawDropped {
