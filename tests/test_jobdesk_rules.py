@@ -196,3 +196,10 @@ def test_the_nightly_mac_job_runs_every_test_file_only_a_mac_can_judge():
     names = [f"tests/{p.name}" for p in (paths.ROOT / "tests").glob("test_*.py")]
     only_mac = [n for n in names if any(re.search(m, f"sh tools/test-one.sh {n}") for m in darwin)]
     assert only_mac and [n for n in only_mac if n not in shlex.split(command)] == []
+
+
+@pytest.mark.parametrize("name", ["deploy-build", "deploy-prepare", "deploy"])
+def test_a_deploy_step_runs_the_script_of_the_commit_it_names(name):
+    """jobdesk#120: run from the submitting checkout, a deploy ran its copy of the script (the shared checkout was 151 commits behind) and a step
+    the sha added was skipped with rc 0; the commit it names is where it runs."""
+    assert TASKS[name].get("sha") is True
