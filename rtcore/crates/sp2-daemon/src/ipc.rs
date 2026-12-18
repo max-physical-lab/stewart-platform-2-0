@@ -111,8 +111,6 @@ pub fn run_ipc_thread(
             Ok((stream, _)) => {
                 let why = serve_client(stream, origin, &shutdown, &estop, &mut ch);
                 eprintln!("sp2-daemon ipc: client disconnected: {why}");
-                // Client disconnected -> immediately brake & hold!
-                estop.store(true, Ordering::Release);
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(5));
@@ -139,6 +137,8 @@ fn poll_readable(stream: &UnixStream, timeout_ms: i32) -> bool {
 }
 
 /// Serves one client until it ends the session or the daemon shuts down. Returns why it ended, for the log.
+/// However the session ends, the estop flag is raised before anything else is done for the client (the brake-and-hold of a
+/// gone client must not wait for the up-to-20 ms flush of its last replies): this function is the one place that raises it.
 fn serve_client(
     mut stream: UnixStream,
     origin: Instant,
@@ -147,6 +147,7 @@ fn serve_client(
     ch: &mut IpcChannels,
 ) -> String {
     if let Err(e) = stream.set_nonblocking(true) {
+        estop.store(true, Ordering::Release);
         return format!("its socket could not be set up: {e}");
     }
     let mut reader = FrameReader::new();
@@ -190,6 +191,7 @@ fn serve_client(
         }
         "the daemon is shutting down".to_string()
     };
+    estop.store(true, Ordering::Release);
     finish(&mut stream, &mut out);
     match out.telemetry_dropped() {
         0 => why,
@@ -569,7 +571,8 @@ fn flush_to_client(
         return false;
     }
     if out.has_room()
-        && let Some(dropped) = tape_drops.due(ch.tape_dropped.load(Ordering::Relaxed), Instant::now())
+        && let Some(dropped) =
+            tape_drops.due(ch.tape_dropped.load(Ordering::Relaxed), Instant::now())
         && !send_event(out, &IpcEvent::TapeDropped { dropped })
     {
         return false;
