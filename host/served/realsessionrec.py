@@ -66,6 +66,7 @@ def start(live, name: str | None, label: str | None, owner: dict | None = None) 
     name = name or realrecord.stamp_name(str(live.spec), "session")
     label = label or f"{live.spec} machine: session"
     rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec), **(owner or {})})
+    rec.await_kind = "rec_start"  # the tape begins at the marker logged after the attach (#557)
     # (the swap, as demote takes it: a demote between the read above and here is seen, not attached to)
     with handover(live, s) as given, live.swap, s.runner.lock:
         if live.absent or live.session is not s:

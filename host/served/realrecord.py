@@ -144,6 +144,7 @@ class ServedRecording:
             None  # the ESP's IMU stream this recording holds: started at attach, stopped at detach (host/served/recimu.py)
         )
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
+        self.await_kind: str | None = None  # a session recording's start marker: nothing before it is kept (#557)
 
     def ticks(self) -> int:
         return self._tap.ticks()
@@ -152,11 +153,16 @@ class ServedRecording:
         """Two ticks at distinct host times (Recorder.spaced): a recording with no sample period is no file (save_soon refuses it)."""
         return self._tap.spaced()
 
-    def _tee(self, ev: dict) -> None:
-        """One event-log line, kept (the log's observer)."""
+    def tee(self, ev: dict) -> None:
+        """One event-log line, kept (the log's observer). With a start marker named, nothing before the marker is kept: a line another
+        thread logged while the recording attached can reach the observer first, and the tape must begin at its marker (#557)."""
         if ev["kind"] in TEE_SKIP:
             return
         with self._tee_lock:
+            if self.await_kind is not None:
+                if ev["kind"] != self.await_kind:
+                    return
+                self.await_kind = None
             if len(self.events) >= EVENTS_MAX:
                 self.events_dropped += 1
             else:
@@ -224,7 +230,7 @@ class ServedRecording:
         self.t0 = host.t
         try:
             if log is not None:
-                self._log, log.observer = log, self._tee
+                self._log, log.observer = log, self.tee
             self._tap.attach(host, machine)
             link = machine.link  # (None: no device)
             heard = (

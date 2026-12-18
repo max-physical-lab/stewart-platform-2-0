@@ -375,3 +375,13 @@ def test_sim_retention_uses_its_own_subdirectory_and_a_hot_delete_hides_the_mirr
     (tmp_path / "away").rename(disk)
     assert [r["name"] for r in runbundle.listing()] == ["sim"]
     assert (disk / "sim/runs/both.json").read_text() == "{}"
+
+
+def test_the_tape_begins_at_its_start_marker():
+    """A line another thread logged while the recording attached is not the tape's first: the tape begins at rec_start (#557)."""
+    rec = realrecord.ServedRecording("s1", "label", {"kind": "session"})
+    rec.await_kind = "rec_start"
+    rec.tee({"t": 0.1, "kind": "esp"})
+    rec.tee({"t": 0.2, "kind": "rec_start"})
+    rec.tee({"t": 0.3, "kind": "move"})
+    assert [e["kind"] for e in rec.events] == ["rec_start", "move"]
