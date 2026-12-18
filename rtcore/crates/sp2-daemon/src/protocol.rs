@@ -343,9 +343,10 @@ pub struct HealthEvent {
     pub down: Option<[u32; 4]>,
     pub quiet: Option<(u32, u8, u16)>,
     pub tgt: Option<[u32; 3]>,
-    /// The receipt on the daemon's link clock (link s, read by serial-io with the serial bytes that carried the frame). The host maps it onto
-    /// its own clock with the telemetry offset (host/rtclient/machine.py `_on_health`), so a frame the ring or the socket held reads as old as
-    /// it waited, never as the current state (#1420). NaN where the link clock was unreadable: it goes out as null, which the host refuses.
+    /// The receipt on the daemon's wall clock (wall s: the clock telemetry `t_s` is stamped with, rt_loop.rs), read by serial-io with the serial
+    /// bytes that carried the frame. The host maps it onto its own clock with the telemetry offset (host/rtclient/machine.py `_on_health`), so a
+    /// frame the ring or the socket held reads as old as it waited, never as the current state (#1420). A receipt that is not finite goes out as
+    /// null, which the host refuses.
     pub rx_s: f64,
 }
 
@@ -369,7 +370,7 @@ pub struct MpwrEvent {
 }
 
 impl HealthEvent {
-    /// The event for one decoded HEALTH frame, received at `rx_s` (link s). The ambiguity goes from tenths of a degree (the wire) to radians
+    /// The event for one decoded HEALTH frame, received at `rx_s` (wall s). The ambiguity goes from tenths of a degree (the wire) to radians
     /// (the host's decode).
     pub fn of(h: &HealthMsg, rx_s: f64) -> Self {
         Self {
@@ -717,14 +718,14 @@ mod tests {
     }
 
     #[test]
-    fn a_health_frame_keeps_its_receipt_on_the_link_clock() {
+    fn a_health_frame_keeps_its_receipt_on_the_wall_clock() {
         let v = serde_json::to_value(HealthEvent::of(&frame(), 2.0)).expect("serializes");
         assert_eq!(v["rx_s"], 2.0);
         let unreadable =
             serde_json::to_value(HealthEvent::of(&frame(), f64::NAN)).expect("serializes");
         assert!(
             unreadable["rx_s"].is_null(),
-            "an unreadable link clock goes out as null, which the host refuses"
+            "a receipt that is not finite goes out as null, which the host refuses"
         );
     }
 

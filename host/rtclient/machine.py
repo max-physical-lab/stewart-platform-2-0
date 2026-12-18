@@ -493,7 +493,7 @@ class RtMachine:
         as JSON arrays and are read as tuples, the fan and motor tails as their states. A frame the host cannot read is logged, never dropped
         silently. The frame is kept for health(), current_health() and host_silence().
 
-        Its host time is the daemon's receipt (`rx_s`: the serial read that carried the frame, on the daemon's link clock) mapped onto the host
+        Its host time is the daemon's receipt (`rx_s`: the serial read that carried the frame, on the daemon's wall clock, the clock its telemetry is stamped with) mapped onto the host
         clock with the telemetry offset (`_t_off`, the mapping the status times use). A frame the ring or the socket held reads as old as it
         waited, never as the current state (#1420). A frame with no receipt is logged and refused; one read before any telemetry has set the
         offset is kept untimed (None): its named legs hold at any age, and it measures no silence (#1346)."""
