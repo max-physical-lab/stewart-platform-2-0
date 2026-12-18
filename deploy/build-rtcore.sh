@@ -4,7 +4,8 @@
 # With `--ship`, copies the cached arm64 binary to felix (`~/.cache/sp2-rtcore/`), so felix
 # does not need a Rust toolchain installed to run `SP2_RTCORE=1`.
 # `--hash` prints that key; `--bin` prints where the cached binary for it lives (no build, no dirty check, no existence check).
-# This script is the one place the key and the cache layout are computed: host/rtclient/env.py asks it for `--bin`.
+# This script is the one place the key and the cache layout are computed: host/rtclient/env.py and deploy/hooks/env.sh
+# ask it for `--bin`.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 root=$(dirname "$here")

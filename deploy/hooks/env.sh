@@ -10,11 +10,12 @@ case "$(printf '%s' "${SP2_RTCORE:-1}" | tr '[:upper:]' '[:lower:]')" in
   *)
     if [ -z "${SP2_DAEMON_BIN:-}" ]; then
       rt_root=${HWC_ROOT:-$(ops_root 2>/dev/null || true)}
-      rt_cache=${SP2_RTCORE_CACHE:-$HOME/.cache/sp2-rtcore}
       rt_key=
+      rt_bin=
       [ -z "$rt_root" ] || rt_key=$(sh "$rt_root/deploy/build-rtcore.sh" --hash 2>/dev/null || true)
-      if [ -n "$rt_key" ] && [ -x "$rt_cache/sp2-daemon-$rt_key" ]; then
-        SP2_DAEMON_BIN=$rt_cache/sp2-daemon-$rt_key
+      [ -z "$rt_root" ] || rt_bin=$(sh "$rt_root/deploy/build-rtcore.sh" --bin 2>/dev/null || true)
+      if [ -n "$rt_key" ] && [ -n "$rt_bin" ] && [ -x "$rt_bin" ]; then
+        SP2_DAEMON_BIN=$rt_bin
         SP2_RTCORE=1
         export SP2_DAEMON_BIN SP2_RTCORE
       else
@@ -23,7 +24,7 @@ case "$(printf '%s' "${SP2_RTCORE:-1}" | tr '[:upper:]' '[:lower:]')" in
         SP2_RTCORE_MISSING=${rt_key:-unknown}
         export SP2_RTCORE_MISSING
       fi
-      unset rt_root rt_cache rt_key
+      unset rt_root rt_key rt_bin
     fi
     ;;
 esac

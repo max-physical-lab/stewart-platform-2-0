@@ -18,14 +18,14 @@ def enabled(kind: str = "") -> bool:
 
 
 @functools.lru_cache(maxsize=None)
-def _cached_bin(root: str, cache: str) -> Path | None:
+def _lookup(root: str, cache: str) -> tuple[Path | None, str]:
     """The cached daemon for HEAD's key, as `deploy/build-rtcore.sh --bin` names it.
-    The script is the one implementation of the key and the cache layout; Python repeats
-    neither. Memoized per process: a hub runs the daemon it started with, and status asks
-    often. A failed lookup (no script, no git, no HEAD:rtcore) is None; the caller falls through."""
+    Returns (path, "") when found, or (None, why) when the lookup itself failed. The script
+    is the one implementation of the key and the cache layout; Python repeats neither.
+    Memoized per process: a hub runs the daemon it started with, and status asks often."""
     script = Path(root) / "deploy" / "build-rtcore.sh"
     if not script.is_file():
-        return None
+        return None, f"no {script}"
     try:
         done = subprocess.run(
             ["sh", str(script), "--bin"],
@@ -35,17 +35,32 @@ def _cached_bin(root: str, cache: str) -> Path | None:
             text=True,
             timeout=30,
         )
-    except (OSError, subprocess.SubprocessError):
-        return None
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, str(exc)
     line = done.stdout.strip()
-    return Path(line) if done.returncode == 0 and line else None
+    if done.returncode != 0 or not line:
+        err = done.stderr.strip().splitlines()
+        return None, (err[-1] if err else f"exit {done.returncode}")
+    return Path(line), ""
+
+
+def _lookup_note() -> str:
+    """A failed cached-daemon lookup, named in the status and the startup line (#1383).
+    daemon_bin() then falls back to the local build. Empty when the lookup did not fail,
+    or was not consulted because SP2_DAEMON_BIN names the daemon."""
+    if os.environ.get("SP2_DAEMON_BIN"):
+        return ""
+    _, why = _lookup(str(paths.ROOT), os.environ.get("SP2_RTCORE_CACHE", ""))
+    if not why:
+        return ""
+    return f"; the cached-daemon lookup failed ({why}), so daemon_bin() falls back to the local build"
 
 
 def daemon_bin() -> Path:
     """SP2_DAEMON_BIN; else the executable cached for HEAD's key; else the local build (release, then debug)."""
     if env_bin := os.environ.get("SP2_DAEMON_BIN"):
         return Path(env_bin)
-    cached = _cached_bin(str(paths.ROOT), os.environ.get("SP2_RTCORE_CACHE", ""))
+    cached, _ = _lookup(str(paths.ROOT), os.environ.get("SP2_RTCORE_CACHE", ""))
     if cached is not None and cached.is_file() and os.access(cached, os.X_OK):
         return cached
     release = paths.ROOT / "rtcore" / "target" / "release" / "sp2-daemon"
@@ -59,9 +74,9 @@ def runner_reason(kind: str = "") -> str:
     if raw in {"0", "false", "no", "off"}:
         return f"SP2_RTCORE={raw}: the Python runner by choice"
     if raw in {"1", "true", "yes", "on"}:
-        return f"SP2_RTCORE={raw}: the Rust daemon"
+        return f"SP2_RTCORE={raw}: the Rust daemon{_lookup_note()}"
     if kind == "real":
-        return "no SP2_RTCORE: a real hub takes the daemon when one is cached"
+        return f"no SP2_RTCORE: a real hub takes the daemon when one is cached{_lookup_note()}"
     return f"no SP2_RTCORE: the {kind or 'simulated'} hub runs the Python runner"
 
 

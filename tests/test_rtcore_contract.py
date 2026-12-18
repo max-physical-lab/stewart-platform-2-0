@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -188,11 +189,24 @@ def test_daemon_bin_falls_back_to_the_local_build_when_nothing_is_cached(
     monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
     local = {ROOT / "rtcore" / "target" / "release", ROOT / "rtcore" / "target" / "debug"}
     assert rtenv.daemon_bin().parent in local
+    assert "lookup failed" not in rtenv.runner_reason("real")  # a lookup that succeeds is not reported as a failure
 
 
 def test_daemon_bin_falls_through_when_the_lookup_has_no_script(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
+    monkeypatch.delenv("SP2_RTCORE", raising=False)
     monkeypatch.setattr(paths, "ROOT", tmp_path)  # a checkout without deploy/build-rtcore.sh
     assert rtenv.daemon_bin() == tmp_path / "rtcore" / "target" / "debug" / "sp2-daemon"
+    assert "cached-daemon lookup failed (no " in rtenv.runner_reason("real")
+
+
+def test_a_lookup_that_runs_and_fails_names_its_cause(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    (tmp_path / "deploy").mkdir()
+    shutil.copy(ROOT / "deploy" / "build-rtcore.sh", tmp_path / "deploy" / "build-rtcore.sh")
+    monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
+    monkeypatch.delenv("SP2_RTCORE", raising=False)
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "no-repository"))  # git finds no repository, wherever tmp_path is
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    assert "cached-daemon lookup failed (build-rtcore: cannot resolve HEAD:rtcore)" in rtenv.runner_reason("real")
