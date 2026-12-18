@@ -408,8 +408,10 @@ class RtMachine:
         """Take `calib` as this machine's calibration iff the G474 reports its CRC: an ORIGIN it applied before the host could write it down
         (host/calrun/reconcile.py). sp2-daemon checks the board's latest STATUS and, on a match, expects the whole config, its q_ref as
         set_calib gives it, writing no CONFIG (the firmware refuses one unless OFF or BOOTING); if the board later loses it, the daemon's
-        CONFIG restores the adopted turns, not the old ones (#1331). False and nothing changed when the board holds another config: the
-        daemon's reason is logged (`adopt_refused`). A link failure raises (LinkError): it says nothing about the board's config."""
+        CONFIG restores the adopted turns, not the old ones (#1331). False when the board holds another config: the daemon's expected config
+        and this machine's calibration stay as they were and the daemon's reason is logged (`adopt_refused`), but the turns proof is void
+        even then, as for any turns write (`_turns_write`, set_calib's rule, host/rules/zeros.py). A link failure raises (LinkError): it
+        says nothing about the board's config."""
         # the bracket covers the daemon's turns and the host's publish, as set_calib's (host/rules/zeros.py)
         with self._turns_write():
             ref = (self.boot_ref(calib) if self.boot_ref else None) or calib.home_crank()
