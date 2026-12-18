@@ -4,7 +4,7 @@ lines the G474's USB lost show as a gap in its AUXLINE count; and the emulated G
 import os
 import threading
 from collections import deque
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -13,7 +13,9 @@ from host.link import wire
 from host.link.linkcore import LinkCore
 from host.base.linkvocab import aux_lost
 from host.machine import realesp
+from host.rtclient.machine import RtMachine
 from tests.emufix import cold_fixture
+from tests.rtstub import AuxRtMachine
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
@@ -110,3 +112,40 @@ def test_the_sim_plate_imu_gravity_matches_the_reads_as_the_bench_does(emu):
     q = np.asarray(st.q, float) + emu.calib.zero_error
     v = imucal.plate_vertical(emu.host.ik, np.array([0.0, 0.0, 1.0]), q)
     assert imucal.angle_deg(v, IM.sensor_axes() @ imuturn.gravity(emu.machine)) < 1.0
+
+
+class _Rows:
+    """The hub log's `add`, kept: (kind, fields) in order."""
+
+    def __init__(self):
+        self.rows: list = []
+
+    def add(self, kind, **kw):
+        self.rows.append((kind, kw))
+
+
+def test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send():
+    """The `esp` verb on RtMachine (host/rtclient/machine.py `_AuxLink`): the line goes to sp2-daemon's `aux` RPC, the ESP's answer comes
+    back on the AUX facade, and the hub log records every send as `esp`, a refused one with the daemon's words (log:esp,
+    docs/parity/rtcore.json). The daemon is stood in for at its RPC (tests/rtstub.py AuxRtMachine): the RPC itself is
+    tests/test_rtclient_e2e.py's."""
+    log = _Rows()
+
+    said: list[str] = []
+
+    def answer(text: str) -> None:
+        said.append(text)
+        if text == "nope":
+            raise ValueError("no ESP link on this machine")  # (the daemon's refusal)
+        m.link.feed(m.clock.now(), len(said), "pong 123")
+
+    m: RtMachine = AuxRtMachine(answer, log=cast(Any, log))
+    got = m.esp("ping", 0.1)
+    assert m.sent == [("aux", {"text": "ping"})]
+    assert [x["text"] for x in got["lines"]] == ["pong 123"] and got["lost"] == 0
+    with pytest.raises(ValueError, match="no ESP link"):
+        m.esp("nope", 0.0)
+    assert log.rows == [
+        ("esp", {"text": "ping", "ok": True}),
+        ("esp", {"text": "nope", "ok": False, "why": "esp: no ESP link on this machine"}),
+    ]

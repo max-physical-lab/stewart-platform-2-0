@@ -7,13 +7,15 @@ import base64
 import hashlib
 import threading
 from collections import deque
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
 from host.link import wire
 from host.link.linkcore import LinkCore
 from host.machine import espflash, realesp
+from host.rtclient.machine import RtMachine
+from tests.rtstub import AuxRtMachine
 
 
 def _image(n: int = 5000, elf: bytes = b"\x4e\xca\x0c\xfd") -> bytes:
@@ -219,3 +221,30 @@ def test_what_is_not_an_esp_image_is_refused_before_anything_is_sent():
 def test_a_data_line_is_one_line_body():
     body = f"D{0xFFFFFF:06x}{base64.b64encode(bytes(espflash.LINE_BYTES)).decode()}"
     assert len(body) == wire.AUX_TEXT - 1 and wire.aux_body_ok(body)
+
+
+class _Rows:
+    """The hub log's `add`, kept: (kind, fields) in order."""
+
+    def __init__(self):
+        self.rows: list = []
+
+    def add(self, kind, **kw):
+        self.rows.append((kind, kw))
+
+
+def test_rtmachine_carries_the_update_through_the_daemon_and_logs_it():
+    """The same update on RtMachine: every line goes to sp2-daemon's `aux` RPC through RtMachine.link (host/rtclient/machine.py
+    `_AuxLink`), the ESP's K and answers come back on it, and the hub log records the confirmed update as `esp_flash` (log:esp_flash,
+    docs/parity/rtcore.json). The daemon is stood in for at its RPC (tests/rtstub.py AuxRtMachine): the RPC itself is
+    tests/test_rtclient_e2e.py's."""
+    log = _Rows()
+    m: RtMachine = AuxRtMachine(lambda text: e.put(m.link, text), clock=cast(Any, _Clock()), log=cast(Any, log))
+    e = _Esp(m.link)
+    img = _image()
+    got = espflash.flash(cast(LinkCore, m.link), img)
+    assert e.flashed == img and got["resent"] == 0
+    assert {c for c, _ in m.sent} == {"aux"} and len(m.sent) == e.puts
+    assert [r for r in log.rows if r[0] == "esp_flash"] == [
+        ("esp_flash", {"bytes": len(img), "elf": img[176:180].hex(), "slot": "app1", "resent": 0, "s": got["s"]})
+    ]
