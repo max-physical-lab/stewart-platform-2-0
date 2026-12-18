@@ -221,6 +221,18 @@ impl RawTap {
     }
 }
 
+#[cfg(test)]
+impl RawTap {
+    /// A tap into a bare ring, stamping every record with `t`, for tests outside this module: the consumer holds the encoded records.
+    pub(crate) fn into_ring(t: f64) -> (Self, Consumer<u8>) {
+        let (producer, consumer) = RingBuffer::new(QUEUE_BYTES);
+        (
+            Self::new(producer, Box::new(move || t), Arc::default()),
+            consumer,
+        )
+    }
+}
+
 /// What [`RawLog::start`] needs.
 pub struct RawLogConfig {
     /// Segments are `<base>.<n>`: `.part` while open, `.gz` once sealed.

@@ -33,7 +33,43 @@ impl PortFd {
         }
         let port = Self { fd, tap };
         port.configure_raw()?;
+        port.drain_held()?;
         Ok(port)
+    }
+
+    /// Reads what the port already holds at the open, records it in the raw log as the up bytes it is, and hands none of it on.
+    ///
+    /// Those bytes are the board's past, not its state now: a handshake that decoded them would judge a board that is driving by a STATUS
+    /// from when it was off, and send it no startup stop (#1484). They are still bytes that crossed the link, so they go to the raw log,
+    /// stamped with the link time of the open, and a line on stderr says how many there were (#1487). A flush would drop them unrecorded:
+    /// a Linux pty holds what the board wrote before the open, which the raw log then missed. Only the count held at the open is read; what
+    /// arrives after it, and what the layers below the tty still deliver, is `serial_handshake.rs` `connect_probe`'s.
+    fn drain_held(&self) -> io::Result<()> {
+        let mut held: libc::c_int = 0;
+        // SAFETY: FIONREAD writes one c_int through a valid pointer.
+        #[allow(clippy::useless_conversion)]
+        if unsafe { libc::ioctl(self.fd, libc::FIONREAD as _, &mut held) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut left = usize::try_from(held).unwrap_or(0);
+        let total = left;
+        let mut buf = [0u8; 4096];
+        while left > 0 {
+            let want = left.min(buf.len());
+            match self.read_nonblock(&mut buf[..want])? {
+                0 => break, // (the count was a bound, not a promise: nothing more to read now)
+                n => left -= n,
+            }
+        }
+        let drained = total - left;
+        if drained > 0 {
+            // (a write, not `eprintln!`: the serial thread must not panic when stderr is gone)
+            let _ = writeln!(
+                io::stderr().lock(),
+                "sp2-daemon serial: {drained} bytes held from before the open: in the raw log, not decoded"
+            );
+        }
+        Ok(())
     }
 
     fn configure_raw(&self) -> io::Result<()> {
@@ -62,12 +98,6 @@ impl PortFd {
                 return Err(io::Error::last_os_error());
             }
             if libc::tcsetattr(self.fd, libc::TCSANOW, &tio) != 0 {
-                return Err(io::Error::last_os_error());
-            }
-            // What the port holds from before this open is the board's past, not its state now: a handshake that read it would judge a
-            // board that is driving by a STATUS from when it was off, and send it no startup stop (#1484). What the flush cannot reach
-            // is `serial_handshake.rs` `connect_probe`'s.
-            if libc::tcflush(self.fd, libc::TCIFLUSH) != 0 {
                 return Err(io::Error::last_os_error());
             }
         }
@@ -196,5 +226,109 @@ impl Drop for PortFd {
         unsafe {
             libc::close(self.fd);
         }
+    }
+}
+
+/// Test support: what the tty behind `fd` holds in its input queue, waiting (up to 2 s) until it holds `want`. A Linux pty hands a master's
+/// write to the line discipline from a worker, so bytes written just before an open may not be held yet: a test that means "the port holds
+/// these at the open" waits for it here (#1487; without the wait the #1484 handshake test failed 3 of 40 runs on Linux, job 33442).
+#[cfg(test)]
+pub(crate) fn held_after(fd: RawFd, want: usize) -> usize {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        let mut held: libc::c_int = 0;
+        // SAFETY: FIONREAD writes one c_int through a valid pointer.
+        #[allow(clippy::useless_conversion)]
+        let rc = unsafe { libc::ioctl(fd, libc::FIONREAD as _, &mut held) };
+        let held = if rc == 0 {
+            usize::try_from(held).unwrap_or(0)
+        } else {
+            0
+        };
+        if held >= want || Instant::now() >= deadline {
+            return held;
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use crate::rawlog::{HEADER_LEN, UP};
+
+    /// #1487: what the port holds at the open crossed the link, so it is in the raw log, as up bytes, whole; and the reader gets none of it
+    /// (#1484: it is the board's past). The pty's slave stays open, so the bytes are held on macOS as on Linux.
+    #[test]
+    fn the_bytes_held_at_the_open_go_to_the_raw_log_and_never_to_the_reader() {
+        let (mut master, mut slave) = (0, 0);
+        // SAFETY: openpty fills two fds; the name and termios pointers may be null.
+        let rc = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(rc, 0, "openpty");
+        // SAFETY: tcgetattr/cfmakeraw/tcsetattr on the open slave fd with a zeroed termios they fill (raw: a cooked pty would echo).
+        unsafe {
+            let mut tio: libc::termios = std::mem::zeroed();
+            assert_eq!(libc::tcgetattr(slave, &mut tio), 0, "tcgetattr");
+            libc::cfmakeraw(&mut tio);
+            assert_eq!(libc::tcsetattr(slave, libc::TCSANOW, &tio), 0, "tcsetattr");
+        }
+        // SAFETY: ttyname on the open slave fd returns a NUL-terminated static buffer.
+        let path = unsafe { std::ffi::CStr::from_ptr(libc::ttyname(slave)) }
+            .to_string_lossy()
+            .into_owned();
+        let past: Vec<u8> = (0..600u32).map(|i| (i % 251) as u8).collect(); // (under any pty's input queue: the write must not block)
+        // SAFETY: write to the open master fd from a valid buffer.
+        let n = unsafe { libc::write(master, past.as_ptr().cast(), past.len()) };
+        assert_eq!(n, past.len() as isize, "write to the pty");
+        assert_eq!(
+            held_after(slave, past.len()),
+            past.len(),
+            "the pty holds what was written"
+        );
+        let (tap, mut ring) = RawTap::into_ring(7.5);
+        let port = PortFd::open(&path, Some(Rc::new(RefCell::new(tap)))).expect("open the pty");
+        let mut rest = [0u8; 64];
+        let after = port.read_nonblock(&mut rest).expect("read after the open");
+        drop(port);
+        // SAFETY: close the two fds openpty returned.
+        unsafe {
+            libc::close(master);
+            libc::close(slave);
+        }
+        assert_eq!(
+            after, 0,
+            "the reader got {after} bytes from before the open"
+        );
+        let mut bytes = Vec::new();
+        while let Ok(b) = ring.pop() {
+            bytes.push(b);
+        }
+        let mut up = Vec::new();
+        let mut at = 0;
+        while at < bytes.len() {
+            let t = f64::from_le_bytes(bytes[at..at + 8].try_into().unwrap());
+            let dir = bytes[at + 8];
+            let len =
+                u32::from_le_bytes(bytes[at + 9..at + HEADER_LEN].try_into().unwrap()) as usize;
+            assert_eq!((t, dir), (7.5, UP), "a record of the drain");
+            up.extend_from_slice(&bytes[at + HEADER_LEN..at + HEADER_LEN + len]);
+            at += HEADER_LEN + len;
+        }
+        assert_eq!(
+            up,
+            past,
+            "the raw log holds {} of the {} bytes held at the open",
+            up.len(),
+            past.len()
+        );
     }
 }

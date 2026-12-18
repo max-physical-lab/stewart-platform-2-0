@@ -195,15 +195,16 @@ pub fn maybe_resend_config(
 }
 
 /// The connect probe (#1484): the handshake judges the board only by a STATUS it provably sent after the port was opened. What the host
-/// held from before the open is flushed (`PortFd::open`, TCIFLUSH), but nothing bounds what the layers below the tty (the macOS CDC driver,
-/// IOKit, a pending USB transfer) still deliver after it. So the handshake writes an MPWR_QUERY after the open and waits for the MPWR_STATE
-/// that answers its seq: the board sent that answer after it read the query, and the link is one FIFO byte stream, so every STATUS decoded
-/// after it was sent after the open (`wait_for_status`, the caller). A STATUS or an answer decoded before it is not judged.
+/// held from before the open is read off and never decoded (`PortFd::open`, `drain_held`), but nothing bounds what the layers below the
+/// tty (the macOS CDC driver, IOKit, a pending USB transfer) still deliver after it. So the handshake writes an MPWR_QUERY after the open and
+/// waits for the MPWR_STATE that answers its seq: the board sent that answer after it read the query, and the link is one FIFO byte stream,
+/// so every STATUS decoded after it was sent after the open (`wait_for_status`, the caller). A STATUS or an answer decoded before it is not
+/// judged.
 ///
 /// The seq: a stale MPWR_STATE from an earlier connection must not pass for the answer. Each probe's seq is drawn at random (`ProbeSeqs`) and
 /// is never one an earlier probe of this process used, so a stale answer to an earlier probe cannot match. Any other stale MPWR_STATE (one
 /// answering an earlier process's probe, or an ordinary MPWR command of this process's `seq` counter, `power motor on|off`) matches only if
-/// the draw equals its seq, with chance 2^-16, and only if it outlived the flush. The query changes nothing on the board (`fw_mpwr_set`:
+/// the draw equals its seq, with chance 2^-16, and only if it outlived the drain. The query changes nothing on the board (`fw_mpwr_set`:
 /// FW_MPWR_QUERY).
 ///
 /// No answer within REPLY_TIMEOUT_S, the bound on any command's REPLY: the handshake fails, the link stays down, and the serial thread
@@ -934,9 +935,10 @@ mod tests {
     }
 
     /// #1484: the handshake judges the board only by a STATUS decoded after the answer to its own connect probe. The board is On. Before the
-    /// open the port holds Off STATUS frames and an MPWR_STATE with the probe's very seq (an earlier connection's answer): the flush must drop
-    /// them. After the open, frames the flush cannot reach still come first (layers below the tty): an MPWR_STATE with another seq and three
-    /// Off STATUS frames with new seqs, each in its own read. Then the board answers the probe and streams On. The startup stop must be written.
+    /// open the port holds Off STATUS frames and an MPWR_STATE with the probe's very seq (an earlier connection's answer): the drain must read
+    /// them off, undecoded. After the open, frames the drain cannot reach still come first (layers below the tty): an MPWR_STATE with another
+    /// seq and three Off STATUS frames with new seqs, each in its own read. Then the board answers the probe and streams On. The startup stop
+    /// must be written.
     #[test]
     fn the_handshake_judges_the_board_only_after_the_answer_to_its_own_probe() {
         use std::sync::Arc;
@@ -993,9 +995,19 @@ mod tests {
             })
         };
         // Before the open: what nobody read while the board was off, and the probe seq's answer from an earlier connection.
-        put(&status(1, BoardState::Off));
-        put(&answer(PROBE));
-        put(&status(2, BoardState::Off));
+        let past = [
+            status(1, BoardState::Off),
+            answer(PROBE),
+            status(2, BoardState::Off),
+        ];
+        past.iter().for_each(&put);
+        let want: usize = past.iter().map(|m| encode(m).expect("encode").len()).sum();
+        // The port holds them at the open: a Linux pty may still be handing them to the line discipline (`held_after`).
+        assert_eq!(
+            crate::serial_port::held_after(slave, want),
+            want,
+            "the pty holds what was written"
+        );
         let port = PortFd::open(&path, None).expect("open the pty");
         let stops = Arc::new(AtomicUsize::new(0));
         let done = Arc::new(AtomicBool::new(false));
@@ -1021,7 +1033,7 @@ mod tests {
                         match msg {
                             WireMsg::Mpwr(q) => {
                                 if !heard {
-                                    // What the flush could not reach comes first, each frame in its own read.
+                                    // What the drain could not reach comes first, each frame in its own read.
                                     heard = true;
                                     for m in [
                                         answer(EARLIER_PROBE),
