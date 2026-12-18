@@ -51,6 +51,8 @@ pub struct DaemonOptions {
     pub clock: Option<PathBuf>,
     /// The raw link log's base (`<log>.raw`): segments `<base>.<n>` are written while the daemon runs. None: no raw log.
     pub raw_base: Option<PathBuf>,
+    /// Bytes at which a raw log segment rotates (`rawlog::SEGMENT_BYTES` in a run; tests make it small to rotate).
+    pub raw_segment_bytes: u64,
 }
 
 /// The daemon's link time over the host's clock file, or over the wall clock when there is none. Each thread holds its own
@@ -65,6 +67,7 @@ fn open_link_time(origin: Instant, clock: Option<&Path>) -> io::Result<LinkTime>
 /// run without the record it was asked to keep (rule 13).
 fn start_raw_log(
     base: &Path,
+    segment_bytes: u64,
     origin: Instant,
     clock: Option<&Path>,
     anchors: &Arc<Mutex<Vec<RawAnchor>>>,
@@ -92,7 +95,7 @@ fn start_raw_log(
     let cfg = RawLogConfig {
         base: base.to_path_buf(),
         first_segment: 0,
-        segment_bytes: SEGMENT_BYTES,
+        segment_bytes,
         queue_bytes: QUEUE_BYTES,
         now: Box::new(move || tap_link.now()),
     };
@@ -112,7 +115,15 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let raw = opts
         .raw_base
         .as_deref()
-        .map(|base| start_raw_log(base, origin, opts.clock.as_deref(), &raw_anchors))
+        .map(|base| {
+            start_raw_log(
+                base,
+                opts.raw_segment_bytes,
+                origin,
+                opts.clock.as_deref(),
+                &raw_anchors,
+            )
+        })
         .transpose()?;
     let (raw_wire, raw_log) = raw.unzip();
 

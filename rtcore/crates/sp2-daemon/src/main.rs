@@ -197,6 +197,7 @@ fn run(args: &[String]) -> ExitCode {
         rebase,
         clock,
         raw_base,
+        raw_segment_bytes: sp2_daemon::rawlog::SEGMENT_BYTES,
     };
 
     let res = run_daemon(opts, Arc::clone(&shutdown));

@@ -19,7 +19,7 @@ use sp2_core::engine::MachineState;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
 use sp2_core::wire::*;
 use sp2_daemon::protocol::*;
-use sp2_daemon::rawlog::{DOWN, HEADER_LEN, UP};
+use sp2_daemon::rawlog::{DOWN, HEADER_LEN, SEGMENT_BYTES, UP};
 use sp2_daemon::serial_io::SerialConfig;
 use sp2_daemon::{DaemonOptions, run_daemon};
 
@@ -478,6 +478,7 @@ fn exercise_daemon(slow_status: bool) {
                 rebase: 1.0,
                 clock: None,
                 raw_base: None,
+                raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
         );
@@ -698,6 +699,7 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
                 rebase: 1.0,
                 clock: None,
                 raw_base: None,
+                raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
         );
@@ -930,6 +932,7 @@ fn the_steady_config_is_resent_about_every_0_2_s(stale: bool) {
                 rebase: 1.0,
                 clock: None,
                 raw_base: None,
+                raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
         );
@@ -1649,6 +1652,11 @@ type RawRun = (
 
 /// A daemon over a fresh pty with a recording board, its raw log under `dir`.
 fn start_raw_logged_daemon(dir: &std::path::Path) -> RawRun {
+    start_raw_logged_daemon_rotating(dir, SEGMENT_BYTES)
+}
+
+/// As [`start_raw_logged_daemon`], with the raw log's segments rotating at `raw_segment_bytes`.
+fn start_raw_logged_daemon_rotating(dir: &std::path::Path, raw_segment_bytes: u64) -> RawRun {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let (master_fd, slave_path) = open_pty();
@@ -1682,6 +1690,7 @@ fn start_raw_logged_daemon(dir: &std::path::Path) -> RawRun {
                 rebase: 1.0,
                 clock: None,
                 raw_base: Some(raw_base),
+                raw_segment_bytes,
             },
             d_sh,
         )
@@ -1792,6 +1801,60 @@ fn a_client_that_connects_late_is_told_the_raw_segment_it_missed() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The segment numbers of the next `n` raw_segment events on `stream`, in the order they arrive.
+fn await_raw_segments(stream: &mut UnixStream, n: usize, within: Duration) -> Vec<u64> {
+    let deadline = Instant::now() + within;
+    let mut segments = Vec::new();
+    while segments.len() < n && Instant::now() < deadline {
+        if let Ok((kind, payload)) = read_ipc_frame(stream)
+            && kind == KIND_JSON_EVENT
+        {
+            let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+            if ev["event"] == "raw_segment" {
+                segments.push(
+                    ev["segment"]
+                        .as_u64()
+                        .expect("a raw_segment without a segment"),
+                );
+            }
+        }
+    }
+    segments
+}
+
+#[test]
+fn a_connected_client_hears_each_new_raw_segment_and_a_later_one_hears_them_all() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("raw-live-anchor");
+    let sock_path = dir.join("daemon.sock");
+    // Segments rotate every 2 KiB, so the link's own traffic opens segment after segment while a client is connected.
+    let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon_rotating(&dir, 2048);
+    let mut live = connect_when_listening(&sock_path);
+    live.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    assert_eq!(
+        await_raw_segments(&mut live, 3, Duration::from_secs(10)),
+        vec![0, 1, 2],
+        "a connected client must hear every segment once, in order, from the first"
+    );
+    drop(live);
+    // A client that connects after the first left is told the segments from the first on, then the new ones.
+    let mut later = connect_when_listening(&sock_path);
+    later
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    let heard = await_raw_segments(&mut later, 4, Duration::from_secs(10));
+    assert!(
+        heard.len() == 4 && heard.windows(2).all(|w| w[1] == w[0] + 1) && heard[0] == 0,
+        "a late client must hear 0, 1, 2, … with no gap: {heard:?}"
+    );
+    drop(later);
+    daemon_shutdown.store(true, Ordering::Release);
+    daemon.join().unwrap().unwrap();
+    board_stop.store(true, Ordering::Release);
+    let _ = board.join();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
     let _turn = daemon_turn();
@@ -1822,6 +1885,7 @@ fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
         rebase: 1.0,
         clock: None,
         raw_base: Some(blocker.join("link.jsonl.raw")),
+        raw_segment_bytes: SEGMENT_BYTES,
     };
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
