@@ -19,7 +19,7 @@ OLD_TEXT = "OLD_A = 1\n" + "".join(f"OLD_{chr(65 + i)} = {i}\n" for i in range(1
 BASE_FILES = {
     "host/old.py": OLD_TEXT,  # the old implementation: an open migration's old path
     "host/new.py": "NEW_A = 1\n",  # the new implementation
-    "host/sel.py": "USE_NEW = True\n",  # the switch that picks the new side
+    "host/sel.py": "from host import new\nUSE_NEW = True\n",  # the switch that picks the new side: a live user of it
     # The proof: a Python test whose body names the real daemon's spawner.
     "tests/test_new.py": "def test_a():\n    RtDaemonProcess()\n",
 }
@@ -119,7 +119,7 @@ def test_an_open_item_has_its_old_side_and_no_new_side_or_test(repo: Path) -> No
     assert structure(repo) == []
 
 
-def test_an_open_item_with_a_new_side_fails(repo: Path) -> None:
+def test_an_open_item_with_a_proof_fails(repo: Path) -> None:
     spec = _spec()
     spec["items"][0]["status"] = "open"
     _put(repo, spec)
@@ -319,11 +319,46 @@ def test_a_module_only_old_paths_import_retires_with_them(repo: Path) -> None:
     assert structure(repo) == []
 
 
-def test_a_module_the_migration_names_on_its_new_side_is_not_retiring(repo: Path) -> None:
-    """A module declared new (new_paths, or an item's new side) is not asked to retire, though only old paths import it yet: that its new user is
-    missing is review's (max-physical-lab/stewart-platform-2-0#1454: espota.py)."""
+def test_a_mapped_items_new_side_that_only_old_paths_import_fails(repo: Path) -> None:
+    """max-physical-lab/stewart-platform-2-0#1454: espota.py, imported only by realmachine.py (old), held log:esp_flash mapped through a test that
+    calls it directly. A mapped item's Python new side needs a user that stays: an importer that is neither an old path nor a test."""
+    (repo / "host/sel.py").write_text("USE_NEW = True\n")
     (repo / "host/old.py").write_text(OLD_TEXT + "from host import new\n")
+    (repo / "tests/test_uses_new.py").write_text("from host import new\n")
     _put(repo, _spec())
+    assert any(
+        p.endswith(
+            "mapped item measurement:a: its new side host/new.py is used only by old paths (imported by host/old.py)"
+        )
+        for p in structure(repo)
+    ), structure(repo)
+    (repo / "host/live.py").write_text("import host.new\n")  # a live user: the running code reaches it
+    assert structure(repo) == []
+
+
+def test_new_paths_alone_does_not_exempt_a_module_only_old_paths_import(repo: Path) -> None:
+    """Listing a module in new_paths says nothing of who uses it: one that only old paths import still retires with them (the exemption that hid
+    max-physical-lab/stewart-platform-2-0#1454)."""
+    (repo / "host/helper.py").write_text("HELP = 1\n")
+    (repo / "host/old.py").write_text(OLD_TEXT + "from host import helper\n")
+    _put(repo, _spec(new_paths=["host/new.py", "host/helper.py"]))
+    assert any(
+        p.endswith(
+            "host/helper.py is imported only by old paths (host/old.py): it retires with them, so list it in old_paths"
+        )
+        for p in structure(repo)
+    ), structure(repo)
+
+
+def test_an_open_items_planned_new_side_is_not_retiring_and_names_its_issue(repo: Path) -> None:
+    """An open item may name the new side it is to be mapped to: that module is not retiring though only old paths import it yet, and the item
+    carries the issue that wires it in (log:esp_flash, max-physical-lab/stewart-platform-2-0#1454)."""
+    (repo / "host/sel.py").write_text("USE_NEW = True\n")
+    (repo / "host/old.py").write_text(OLD_TEXT + "from host import new\n")
+    planned = {**_spec()["items"][0], "status": "open", "proved_on": "old", "test": None}
+    _put(repo, _spec(items=[planned]))
+    assert any("names its planned new side needs issue: N" in p for p in structure(repo)), structure(repo)
+    _put(repo, _spec(items=[{**planned, "issue": 1454}]))
     assert structure(repo) == []
 
 

@@ -291,17 +291,24 @@ def _tagged(key: str, *found: str | None) -> list[str]:
     return [f"{key}: {m}" for m in found if m]
 
 
+def _status_problems(cwd: Path, item: dict[str, Any], key: str) -> list[str]:
+    """What the item's status asks of its proof: mapped is proved on the new side by a test; open is proved on the old side, with no test, and
+    a planned new side it names comes with the issue that wires it in."""
+    if item["status"] == "mapped":
+        if item["proved_on"] != "new" or item["new"] is None or item["test"] is None:
+            return [f"{key}: mapped needs proved_on 'new', a new side and a test"]
+        return _tagged(key, _side(cwd, item["new"], True), mapped_problem(cwd, item["test"]))
+    if item["proved_on"] != "old" or item["test"] is not None:
+        return [f"{key}: open needs proved_on 'old' and no test"]
+    if item["new"] is not None and "issue" not in item:
+        return [f"{key}: an open item that names its planned new side needs issue: N (the work that wires it in)"]
+    return []
+
+
 def _item_problems(cwd: Path, item: dict[str, Any], state: str, gone: set[str]) -> list[str]:
     key = item["key"]
     mapped = item["status"] == "mapped"
-    out: list[str] = []
-    if mapped:
-        if item["proved_on"] != "new" or item["new"] is None or item["test"] is None:
-            out.append(f"{key}: mapped needs proved_on 'new', a new side and a test")
-        else:
-            out += _tagged(key, _side(cwd, item["new"], True), mapped_problem(cwd, item["test"]))
-    elif item["proved_on"] != "old" or item["new"] is not None or item["test"] is not None:
-        out.append(f"{key}: open needs proved_on 'old' and no new side or test")
+    out = _status_problems(cwd, item, key)
     if not mapped and state == "done":
         out.append(f"{key}: still open at done")
     if not mapped and state == "retired" and "issue" not in item:
@@ -477,13 +484,28 @@ def importers(cwd: Path) -> dict[str, set[str]]:
     return out
 
 
+def _new_sides(spec: dict[str, Any]) -> set[str]:
+    return {i["new"]["file"] for i in spec["items"] if i.get("new")}
+
+
+def _unused_new_sides(cwd: Path, spec: dict[str, Any], users: dict[str, set[str]], olds: set[str]) -> list[str]:
+    """A mapped item's Python new side is used by something that stays: an importer that is neither an old path nor a test. Otherwise the
+    mapping is proved by a test that calls it directly while the running code never reaches it (#1454: espota.py, imported only by
+    realmachine.py, held log:esp_flash mapped). A Rust new side is reached through the daemon, out of this check."""
+    out: list[str] = []
+    for item in spec["items"]:
+        f = item["new"]["file"] if item["status"] == "mapped" and item.get("new") else None
+        if f and f.endswith(".py") and (cwd / f).is_file() and not users.get(f, set()) - olds:
+            by = ", ".join(sorted(users.get(f, set()))) or "nothing"
+            out.append(f"mapped item {item['key']}: its new side {f} is used only by old paths (imported by {by})")
+    return out
+
+
 def _retiring(cwd: Path, spec: dict[str, Any], users: dict[str, set[str]], olds: set[str]) -> list[str]:
     """A module this migration's old paths import that nothing but old paths imports (tests aside) retires with them: it is an old path too, or
     what it writes and does leaves the migration's view (#1439 review: host/link/faulttext.py wrote `state` and `fault_text` for linkcore.py)."""
     mine = {p for p in spec["old_paths"] if (cwd / p).is_file()}
-    new_side = set(spec["new_paths"]) | {
-        i["new"]["file"] for i in spec["items"] if i.get("new")
-    }  # declared new: not retiring (its user is review's)
+    new_side = _new_sides(spec)  # an item's new side, mapped or planned: not retiring (new_paths alone exempts nothing)
     out: list[str] = []
     for m in sorted({m for m, by in users.items() if by & mine} - olds - new_side):
         if Path(m).name != "__init__.py" and users[m] <= olds:
@@ -505,7 +527,7 @@ def _state_problems(
     if not terminal:
         out += _coverage(cwd, spec)
         if users is not None:
-            out += _retiring(cwd, spec, users, set(olds))
+            out += _retiring(cwd, spec, users, set(olds)) + _unused_new_sides(cwd, spec, users, set(olds))
     keys = [i["key"] for i in spec["items"]]
     return out + [f"duplicate key {k}" for k in sorted({k for k in keys if keys.count(k) > 1})]
 
