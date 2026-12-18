@@ -170,6 +170,10 @@ def test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_
     + [
         (f"{TASKS['deploy-prepare']['cmd']} 3183fba7f648 && sh tools/test-one.sh tests/test_delivery.py", True),
         # jobdesk runs `sh -c '<string>'`: a second command rides in through a substitution, a backtick or a newline as well as `&&`, `;` and `|`
+        # #1462: the cargo alternative of the lint rule
+        (f"{TASKS['rust-test']['cmd']} $(sh tools/test-one.sh tests/test_delivery.py)", True),
+        ("cargo clippy `sh tools/test-one.sh tests/test_delivery.py`", True),
+        (f"{TASKS['rust-test']['cmd']}\nsh tools/test-one.sh tests/test_delivery.py", True),
         (f"{TASKS['deploy-build']['cmd']} $(sh tools/test-one.sh tests/test_delivery.py)", True),
         (f"{TASKS['deploy-build']['cmd']} `sh tools/test-one.sh tests/test_delivery.py`", True),
         (f"{TASKS['deploy-prepare']['cmd']} 3183fba7f648\nsh tools/test-one.sh tests/test_delivery.py", True),
