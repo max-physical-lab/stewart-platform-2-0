@@ -1,10 +1,12 @@
 //! The raw link log: every byte that crosses the serial link, stamped with the link time it crossed at, written as the
 //! segment files `host/link/linklog.py` reads back (`read_raw`, `segments`, `sweep`).
 //!
-//! The serial thread pushes records into a bounded ring and never waits on the disk. The writer thread appends them to
-//! `<base>.<n>.part`, holding its lock. At rotation the finished segment goes to the sealer thread, which compresses it to
-//! `<base>.<n>.gz` (gzip level 1), reads that back and compares it, keeps the mtime, renames it into place and removes the
-//! `.part`. A full ring drops the record and counts it. A failed write stops the log: every later record is counted as
+//! The serial thread pushes whole records into a byte ring of [`QUEUE_BYTES`] and never waits on the disk: a record that
+//! does not fit is dropped and counted, so a stalled writer holds at most that many bytes (#1352). A push allocates
+//! nothing (#1353): the record is built in a buffer the tap keeps. The writer thread takes the bytes off the ring, cuts
+//! them into records and appends them to `<base>.<n>.part`, holding its lock. At rotation the finished segment goes to
+//! the sealer thread, which compresses it to `<base>.<n>.gz` (gzip level 1), reads that back and compares it, keeps the
+//! mtime, renames it into place and removes the `.part`. A failed write stops the log: every later record is counted as
 //! dropped, as in `linklog.py`.
 
 use std::fs::{self, File, OpenOptions};
@@ -28,13 +30,12 @@ pub const DOWN: u8 = 0;
 pub const UP: u8 = 1;
 /// Rotation size (`linklog.py` SEGMENT).
 pub const SEGMENT_BYTES: u64 = 32 << 20;
-/// Records the ring holds before a push is dropped (`linklog.py` QUEUE).
-pub const QUEUE_RECORDS: usize = 8192;
+/// Bytes the ring holds before a record is dropped: the most a stalled writer can keep in the daemon (#1352). Replaces the
+/// record count of `linklog.py` QUEUE, which bounded nothing when records are large.
+pub const QUEUE_BYTES: usize = 8 << 20;
 /// Silence after which a log with the link up counts as quiet (see [`QuietWatch`]).
 pub const QUIET_LIMIT_S: f64 = 60.0;
 
-/// Records the writer takes from the ring per batch (`linklog.py` BATCH).
-const BATCH_RECORDS: usize = 512;
 /// Bytes queued before the writer writes them out.
 const FLUSH_BYTES: usize = 1 << 20;
 /// Longest payload in one record; longer data is split into records with the same link time.
@@ -44,53 +45,30 @@ const IDLE: Duration = Duration::from_millis(5);
 /// gzip level of sealed segments (`linklog.py` seal default).
 const GZIP_LEVEL: u32 = 1;
 
-/// Link time as `host/base/clock.py`'s `Clock` gives it on the real machine: `link0 + (monotonic − wall0) · scale`,
-/// where `wall0` is the monotonic reading when the hub made its clock.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct LinkClock {
-    pub link0: f64,
-    pub wall0: f64,
-    pub scale: f64,
-}
-
-impl LinkClock {
-    /// Link time at the monotonic reading `mono` (seconds).
-    pub fn at(&self, mono: f64) -> f64 {
-        self.link0 + (mono - self.wall0) * self.scale
-    }
-
-    /// Link time now.
-    pub fn now(&self) -> f64 {
-        self.at(monotonic_s())
-    }
-}
-
-/// Seconds on the clock CPython's `time.monotonic()` reads. On macOS that is `CLOCK_MONOTONIC_RAW`; `CLOCK_MONOTONIC`
-/// runs a constant 4.244 s away from it (measured 12-17), so a record stamped from it would not line up with the hub's
-/// event log. NaN only if the kernel refuses a valid clock id, which it does not.
-pub fn monotonic_s() -> f64 {
-    let mut ts = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `ts` is a valid, writable timespec for the duration of the call, and CLOCK_MONOTONIC_RAW is a supported
-    // clock id on macOS and Linux.
-    let rc = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC_RAW, &mut ts) };
-    if rc != 0 {
-        return f64::NAN;
-    }
-    ts.tv_sec as f64 + ts.tv_nsec as f64 * 1e-9
-}
-
-/// One record, byte for byte `linklog.py`'s `HEAD.pack(t, direction, len(payload)) + payload`.
-pub fn encode(t: f64, direction: u8, payload: &[u8]) -> Vec<u8> {
+/// Appends one record, byte for byte `linklog.py`'s `HEAD.pack(t, direction, len(payload)) + payload`.
+fn encode_into(out: &mut Vec<u8>, t: f64, direction: u8, payload: &[u8]) {
     debug_assert!(payload.len() <= MAX_PAYLOAD);
+    out.extend_from_slice(&t.to_le_bytes());
+    out.push(direction);
+    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    out.extend_from_slice(payload);
+}
+
+/// One record in a fresh buffer: the format's definition for tests and fixtures.
+pub fn encode(t: f64, direction: u8, payload: &[u8]) -> Vec<u8> {
     let mut rec = Vec::with_capacity(HEADER_LEN + payload.len());
-    rec.extend_from_slice(&t.to_le_bytes());
-    rec.push(direction);
-    rec.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-    rec.extend_from_slice(payload);
+    encode_into(&mut rec, t, direction, payload);
     rec
+}
+
+/// A diagnostic to stderr. A failed stderr write is not the log's failure, so its result is dropped: a panic here would take
+/// the writer or sealer thread down with the records it holds (#1356).
+fn warn(msg: &str) {
+    warn_to(&mut io::stderr().lock(), msg);
+}
+
+fn warn_to(out: &mut impl Write, msg: &str) {
+    let _ = writeln!(out, "{msg}");
 }
 
 /// Counters the log keeps; any thread may read them.
@@ -110,39 +88,70 @@ pub struct RawStats {
     pub failed: AtomicBool,
 }
 
-/// The serial thread's end of the log. Pushing never waits: a full ring drops the record.
+/// The serial thread's end of the log. Pushing never waits: a record that does not fit the ring is dropped and counted.
 pub struct RawTap {
-    producer: Producer<Vec<u8>>,
-    clock: LinkClock,
+    producer: Producer<u8>,
+    /// The link time now, in seconds. Read once per push, so each record carries the time it crossed at.
+    now: Box<dyn FnMut() -> f64 + Send>,
     stats: Arc<RawStats>,
+    /// The record being built. Reserved at start and reused, so a push allocates nothing (#1353).
+    scratch: Vec<u8>,
 }
 
 impl RawTap {
+    fn new(
+        producer: Producer<u8>,
+        now: Box<dyn FnMut() -> f64 + Send>,
+        stats: Arc<RawStats>,
+    ) -> Self {
+        Self {
+            producer,
+            now,
+            stats,
+            scratch: Vec::with_capacity(HEADER_LEN + MAX_PAYLOAD),
+        }
+    }
+
     /// Bytes the board sent us, stamped with the link time now.
     pub fn up(&mut self, data: &[u8]) {
-        let t = self.clock.now();
+        let t = (self.now)();
         self.push_at(t, UP, data);
     }
 
     /// Bytes we sent the board, stamped with the link time now.
     pub fn down(&mut self, data: &[u8]) {
-        let t = self.clock.now();
+        let t = (self.now)();
         self.push_at(t, DOWN, data);
     }
 
     /// A record with link time `t`. Empty data is one empty record, as in `linklog.py`; longer data than `MAX_PAYLOAD`
-    /// becomes several records with the same `t`.
+    /// becomes several records with the same `t`. A NaN `t` (the link clock unreadable) has no time to carry: the data
+    /// is counted dropped.
     pub fn push_at(&mut self, t: f64, direction: u8, data: &[u8]) {
+        if t.is_nan() {
+            let records = if data.is_empty() {
+                1
+            } else {
+                data.len().div_ceil(MAX_PAYLOAD)
+            };
+            self.stats
+                .dropped
+                .fetch_add(records as u64, Ordering::Relaxed);
+            return;
+        }
         if data.is_empty() {
-            self.enqueue(encode(t, direction, &[]));
+            self.enqueue(t, direction, &[]);
         }
         for piece in data.chunks(MAX_PAYLOAD) {
-            self.enqueue(encode(t, direction, piece));
+            self.enqueue(t, direction, piece);
         }
     }
 
-    fn enqueue(&mut self, rec: Vec<u8>) {
-        if self.producer.push(rec).is_err() {
+    /// Puts one whole record in the ring or counts it dropped: the ring takes a record all at once or not at all.
+    fn enqueue(&mut self, t: f64, direction: u8, payload: &[u8]) {
+        self.scratch.clear();
+        encode_into(&mut self.scratch, t, direction, payload);
+        if self.producer.push_entire_slice(&self.scratch).is_err() {
             self.stats.dropped.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -155,8 +164,10 @@ pub struct RawLogConfig {
     /// The first number to try. The caller counts the segments that already exist, twins included.
     pub first_segment: u64,
     pub segment_bytes: u64,
-    pub queue_records: usize,
-    pub clock: LinkClock,
+    /// Bytes the ring holds before a record is dropped (see [`QUEUE_BYTES`]).
+    pub queue_bytes: usize,
+    /// The link time now, in seconds. Each record is stamped with it when it is pushed.
+    pub now: Box<dyn FnMut() -> f64 + Send>,
 }
 
 /// The handle of one raw log: its writer thread and its counters.
@@ -172,13 +183,20 @@ impl RawLog {
         cfg: RawLogConfig,
         opened: Box<dyn FnMut(u64) + Send>,
     ) -> io::Result<(RawTap, RawLog)> {
-        if cfg.queue_records == 0 || cfg.segment_bytes == 0 {
+        if cfg.queue_bytes < HEADER_LEN + MAX_PAYLOAD || cfg.segment_bytes == 0 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "raw log: queue and segment sizes must be non-zero",
+                "raw log: the ring must hold one largest record, and segments must be non-zero",
             ));
         }
-        let dir = parent_dir(&cfg.base).to_path_buf();
+        let RawLogConfig {
+            base,
+            first_segment,
+            segment_bytes,
+            queue_bytes,
+            now,
+        } = cfg;
+        let dir = parent_dir(&base).to_path_buf();
         fs::create_dir_all(&dir)?;
         let stats = Arc::new(RawStats::default());
         let (sealer_tx, sealer_rx) = mpsc::channel();
@@ -186,9 +204,9 @@ impl RawLog {
             .name("raw-seal".to_string())
             .spawn(move || run_sealer(&dir, sealer_rx))?;
         let mut writer = Writer {
-            base: cfg.base,
-            next: cfg.first_segment,
-            segment_bytes: cfg.segment_bytes,
+            base,
+            next: first_segment,
+            segment_bytes,
             open: None,
             pending: Vec::new(),
             pending_records: 0,
@@ -197,15 +215,11 @@ impl RawLog {
             opened,
         };
         writer.open_next()?;
-        let (producer, consumer) = RingBuffer::new(cfg.queue_records);
+        let (producer, consumer) = RingBuffer::new(queue_bytes);
         let handle = thread::Builder::new()
             .name("raw-log".to_string())
             .spawn(move || run_writer(consumer, writer, sealer))?;
-        let tap = RawTap {
-            producer,
-            clock: cfg.clock,
-            stats: Arc::clone(&stats),
-        };
+        let tap = RawTap::new(producer, now, Arc::clone(&stats));
         Ok((
             tap,
             RawLog {
@@ -315,9 +329,30 @@ impl Writer {
         self.stats.errors.fetch_add(1, Ordering::Relaxed);
         self.stats.dropped.fetch_add(records, Ordering::Relaxed);
         self.stats.failed.store(true, Ordering::Release);
-        eprintln!(
+        warn(&format!(
             "sp2-daemon raw log: cannot write a segment: {e}; the log has stopped and counts what it drops"
-        );
+        ));
+    }
+
+    /// Appends each whole record at the front of `bytes` and returns how many bytes that took. The rest is a record still
+    /// arriving, which the caller keeps for the next pass.
+    fn append_records(&mut self, bytes: &[u8]) -> usize {
+        let mut at = 0;
+        while bytes.len() - at >= HEADER_LEN {
+            let len = u32::from_le_bytes([
+                bytes[at + 9],
+                bytes[at + 10],
+                bytes[at + 11],
+                bytes[at + 12],
+            ]) as usize;
+            let end = at + HEADER_LEN + len;
+            if end > bytes.len() {
+                break;
+            }
+            self.append(&bytes[at..end]);
+            at = end;
+        }
+        at
     }
 
     /// Closes the open segment and opens the next one. A failed write leaves the log stopped.
@@ -375,25 +410,32 @@ impl Writer {
     }
 }
 
-fn run_writer(mut consumer: Consumer<Vec<u8>>, mut writer: Writer, sealer: JoinHandle<()>) {
+fn run_writer(mut consumer: Consumer<u8>, mut writer: Writer, sealer: JoinHandle<()>) {
+    // Bytes taken off the ring whose record has not all arrived yet.
+    let mut carry: Vec<u8> = Vec::new();
     loop {
         // Read the producer's state before draining: once it is gone, what it pushed is all there is.
         let gone = consumer.is_abandoned();
-        let mut taken = 0;
-        while taken < BATCH_RECORDS {
-            let Ok(rec) = consumer.pop() else {
-                break;
-            };
-            writer.append(&rec);
-            taken += 1;
+        let available = consumer.slots();
+        if let Ok(chunk) = consumer.read_chunk(available) {
+            let (first, second) = chunk.as_slices();
+            carry.extend_from_slice(first);
+            carry.extend_from_slice(second);
+            chunk.commit_all();
         }
+        let used = writer.append_records(&carry);
+        carry.drain(..used);
         writer.flush();
-        if taken == 0 {
+        if available == 0 {
             if gone {
                 break;
             }
             thread::sleep(IDLE);
         }
+    }
+    if !carry.is_empty() {
+        // The producer pushes whole records only, so these bytes are a record it never finished: counted, not written.
+        writer.stats.dropped.fetch_add(1, Ordering::Relaxed);
     }
     writer.close();
     // Dropping the writer ends the sealer's queue after the last segment.
@@ -405,10 +447,10 @@ fn run_sealer(dir: &Path, parts: mpsc::Receiver<PathBuf>) {
     sweep(dir);
     for part in parts {
         if let Err(e) = seal(&part) {
-            eprintln!(
+            warn(&format!(
                 "sp2-daemon raw log: cannot seal {}: {e}; it stays a .part and the next start's sweep seals it",
                 part.display()
-            );
+            ));
         }
     }
 }
@@ -512,10 +554,10 @@ pub fn sweep(dir: &Path) {
             continue;
         }
         if let Err(e) = seal_locked(&file, &part) {
-            eprintln!(
+            warn(&format!(
                 "sp2-daemon raw log: cannot seal {}: {e}; it stays a .part",
                 part.display()
-            );
+            ));
         }
     }
 }
@@ -615,21 +657,14 @@ mod tests {
         dir
     }
 
-    fn clock() -> LinkClock {
-        LinkClock {
-            link0: 0.0,
-            wall0: 0.0,
-            scale: 1.0,
-        }
-    }
-
     fn config(base: PathBuf, segment_bytes: u64) -> RawLogConfig {
         RawLogConfig {
             base,
             first_segment: 0,
             segment_bytes,
-            queue_records: QUEUE_RECORDS,
-            clock: clock(),
+            queue_bytes: QUEUE_BYTES,
+            // The tests stamp records with `push_at`, so the clock is not read.
+            now: Box::new(|| 0.0),
         }
     }
 
@@ -811,49 +846,131 @@ mod tests {
     }
 
     #[test]
-    fn a_full_ring_drops_and_counts() {
-        let (producer, _consumer) = RingBuffer::new(2);
+    fn a_stalled_writer_holds_at_most_the_byte_budget() {
+        // No writer runs here, so the ring only fills: what it keeps is bounded by QUEUE_BYTES however much is pushed (#1352).
+        let (producer, consumer) = RingBuffer::new(QUEUE_BYTES);
         let stats = Arc::new(RawStats::default());
-        let mut tap = RawTap {
-            producer,
-            clock: clock(),
-            stats: Arc::clone(&stats),
-        };
-        for _ in 0..5 {
-            tap.push_at(0.0, DOWN, &[7]);
+        let mut tap = RawTap::new(producer, Box::new(|| 0.0), Arc::clone(&stats));
+        let record = HEADER_LEN + MAX_PAYLOAD;
+        let fits = QUEUE_BYTES / record;
+        for _ in 0..20 {
+            tap.push_at(0.0, DOWN, &vec![7u8; MAX_PAYLOAD]);
         }
-        assert_eq!(stats.dropped.load(Ordering::Relaxed), 3);
+        assert_eq!(consumer.slots(), fits * record);
+        assert_eq!(stats.dropped.load(Ordering::Relaxed), 20 - fits as u64);
     }
 
     #[test]
     fn long_data_splits_and_empty_data_is_one_record() {
-        let (producer, mut consumer) = RingBuffer::new(4);
+        let (producer, mut consumer) = RingBuffer::new(QUEUE_BYTES);
         let stats = Arc::new(RawStats::default());
-        let mut tap = RawTap {
-            producer,
-            clock: clock(),
-            stats,
-        };
+        let mut tap = RawTap::new(producer, Box::new(|| 0.0), stats);
         tap.push_at(2.0, UP, &vec![1u8; MAX_PAYLOAD + 5]);
         tap.push_at(3.0, DOWN, &[]);
-        let lengths: Vec<usize> = std::iter::from_fn(|| consumer.pop().ok())
-            .map(|rec| parse(&rec)[0].2.len())
-            .collect();
+        let mut bytes = Vec::new();
+        while let Ok(b) = consumer.pop() {
+            bytes.push(b);
+        }
+        let lengths: Vec<usize> = parse(&bytes).iter().map(|rec| rec.2.len()).collect();
         assert_eq!(lengths, vec![MAX_PAYLOAD, 5, 0]);
     }
 
     #[test]
-    fn link_time_is_link0_plus_scaled_monotonic() {
-        let link = LinkClock {
-            link0: 5.0,
-            wall0: 100.0,
-            scale: 2.0,
-        };
-        assert_eq!(link.at(100.0), 5.0);
-        assert_eq!(link.at(102.0), 9.0);
-        let a = monotonic_s();
-        let b = monotonic_s();
-        assert!(a > 0.0 && b >= a);
+    fn a_record_with_no_link_time_is_dropped_and_counted() {
+        let (producer, consumer) = RingBuffer::new(QUEUE_BYTES);
+        let stats = Arc::new(RawStats::default());
+        let mut tap = RawTap::new(producer, Box::new(|| f64::NAN), Arc::clone(&stats));
+        tap.up(&[1, 2, 3]);
+        assert_eq!(consumer.slots(), 0);
+        assert_eq!(stats.dropped.load(Ordering::Relaxed), 1);
+    }
+
+    /// Counts the allocations one thread makes while it is armed. Other threads of the test binary are not counted, so the
+    /// count does not depend on them (a process-wide count is flaky, #1333).
+    mod allocations {
+        use std::alloc::{GlobalAlloc, Layout, System};
+        use std::cell::Cell;
+
+        thread_local! {
+            static ARMED: Cell<bool> = const { Cell::new(false) };
+            static COUNT: Cell<usize> = const { Cell::new(0) };
+        }
+
+        struct Counting;
+
+        #[global_allocator]
+        static GLOBAL: Counting = Counting;
+
+        fn note() {
+            ARMED.with(|armed| {
+                if armed.get() {
+                    COUNT.with(|count| count.set(count.get() + 1));
+                }
+            });
+        }
+
+        // SAFETY: every method forwards its arguments unchanged to `System`, which upholds the `GlobalAlloc` contract.
+        unsafe impl GlobalAlloc for Counting {
+            unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+                note();
+                unsafe { System.alloc(layout) }
+            }
+            unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+                unsafe { System.dealloc(ptr, layout) }
+            }
+            unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+                note();
+                unsafe { System.realloc(ptr, layout, new_size) }
+            }
+        }
+
+        /// Starts counting this thread's allocations from zero.
+        pub fn arm() {
+            COUNT.with(|count| count.set(0));
+            ARMED.with(|armed| armed.set(true));
+        }
+
+        /// Stops counting and returns the allocations this thread made since [`arm`].
+        pub fn disarm() -> usize {
+            ARMED.with(|armed| armed.set(false));
+            COUNT.with(Cell::get)
+        }
+    }
+
+    #[test]
+    fn a_push_allocates_nothing() {
+        let (producer, mut consumer) = RingBuffer::new(QUEUE_BYTES);
+        let stats = Arc::new(RawStats::default());
+        let mut tap = RawTap::new(producer, Box::new(|| 1.5), stats);
+        let payload = vec![9u8; 512];
+        let mut drained = 0usize;
+        allocations::arm();
+        for _ in 0..1000 {
+            tap.down(&payload);
+            while consumer.pop().is_ok() {
+                drained += 1;
+            }
+        }
+        let allocs = allocations::disarm();
+        assert!(drained > 0);
+        assert_eq!(
+            allocs, 0,
+            "a push allocated {allocs} times on the producer thread"
+        );
+    }
+
+    #[test]
+    fn a_failed_stderr_write_is_not_a_panic() {
+        struct Closed;
+        impl Write for Closed {
+            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+                Err(io::Error::other("stderr is closed"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+        warn_to(&mut Closed, "a diagnostic that cannot be written");
     }
 
     #[test]
