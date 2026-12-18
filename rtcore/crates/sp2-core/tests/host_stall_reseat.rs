@@ -255,12 +255,12 @@ fn stall_with_a_link_drop_does_not_reverse() {
 /// 0.10 s, not 0.24 s: a 240 ms gap moves the trajectory's first frame about 2.4 degrees, past the one-tick limit
 /// (`a_gap_just_under_the_stall_threshold_is_judged_by_the_jump_limit`).
 #[test]
-fn a_stall_under_the_threshold_keeps_the_trajectory() {
+fn a_short_stall_keeps_the_trajectory() {
     const UNDER_S: f64 = 0.10;
     const _: () = assert!(UNDER_S < FW_USB_QUIET_S);
     let mut r = ramp();
     let gap = stall_tick(&mut r, UNDER_S);
-    // Under the threshold nothing is abandoned: the trajectory carries on from its own clock.
+    // Below the stall threshold nothing is abandoned, and the first frame after this gap is inside the one-tick limit.
     assert!(matches!(r.eng.mode, ControlMode::Trajectory { .. }));
     assert!(gap.send_q.is_some());
     assert!(max_leg(&diff(&gap.q_cmd, &r.pose)) > 0.01);
