@@ -367,6 +367,124 @@ static void crank_accel_resets_after_enable_admit_reset_and_host_quiet(void) {
     a_fault("TARGET: leg 5 crank acceleration");
 }
 
+/* ---- What the host's tag spacing does to the acceleration guard (#1433, #1448, #1463) ----
+ * The guard reads the second divided difference of the TARGET angles over their tags. Three facts, each measured on the real core:
+ *  1. A pose held constant reads 0 deg/s^2 whatever the tags do (jitter, near-duplicate gaps): the hub's Enable-time targets are a constant q
+ *     on a tag spacing of 0.7-1.8 ms (jobs 31800: dq < 5e-7 deg over 40 targets, dt_us 671..1837).
+ *  2. One step of q at the third target after Enable trips at delta = A_LIM * dt * dt_avg: 0.0078 deg at 1.25 ms, 4x smaller at half the dt,
+ *     so a read that moves by about 0.01 deg between two ticks is enough (6,080 deg/s^2 in job 31403).
+ *  3. A smooth pose at A_PLAN, sent as f32 (the wire's width) at the tag's time, reads under A_LIM for every gap >= 625 us, and trips on gaps of
+ *     a few us where one f32 step of q divided by gap * dt_avg is the whole second difference (#1463). */
+static uint32_t lcg_state = 12345u;
+static double rnd01(void) {
+    lcg_state = lcg_state * 1664525u + 1013904223u;
+    return (double)(lcg_state >> 8) / (double)(1u << 24);
+}
+
+#define SWEEP_N 12
+/* one Enable-to-fault run: `n` targets whose tag gaps are `gap_us[k]`, q[3] = q0 + a t^2 / 2 at the tag's time (a in rad/s^2; a == 0 is a held pose),
+ * every angle cast to f32 when `f32`. true when the guard faulted */
+static bool sweep_run(const double *gap_us, int n, double a, double q0, bool f32) {
+    double q[FW_N], tu = 0.0;
+    on();
+    for (int k = 0; k < n; k++) {
+        tu += gap_us[k];
+        double t = tu * 1e-6; /* the tag's time, whole us: 10.0 + tu * 1e-6 */
+        for (int i = 0; i < FW_N; i++) q[i] = 0.1 * i;
+        q[3] = q0 + 0.5 * a * t * t;
+        if (f32) for (int i = 0; i < FW_N; i++) q[i] = (double)(float)q[i];
+        double tag = 10.0 + tu * 1e-6;
+        fw_usb(&w.f, w.now, q, tag, true);
+        ud_run(&w, &b, w.now + gap_us[k] * 1e-6);
+        if (w.f.state == FW_FAULT) return true;
+    }
+    return false;
+}
+
+static void a_held_pose_reads_zero_acceleration_whatever_the_tag_spacing(void) {
+    double gaps[40];
+    static const double jit[] = {100.0, 500.0, 1200.0};
+    for (size_t j = 0; j < sizeof jit / sizeof jit[0]; j++)
+        for (int rep = 0; rep < 2; rep++) {
+            for (int k = 0; k < 40; k++) {
+                gaps[k] = 1250.0 + jit[j] * (2.0 * rnd01() - 1.0);
+                if (k % 7 == 3) gaps[k] = 1.0 + 19.0 * rnd01(); /* a near-duplicate tag, 1-20 us after the last */
+                gaps[k] = floor(gaps[k] + 0.5);
+                if (gaps[k] < 1.0) gaps[k] = 1.0;
+            }
+            CHECK(!sweep_run(gaps, 40, 0.0, 0.3, true) && w.f.usb_accel == 0);
+        }
+}
+
+/* the step that trips, from the arithmetic of accel_check: T1 = T2 = q0, T3 = q0 + delta, so dv = delta / dt3 and the guard reads
+ * delta / (dt3 * (dt3 + dt2) / 2) against FW_ACCEL_LIM */
+static void one_step_at_the_third_target_trips_at_a_dt_dependent_threshold(void) {
+    static const double dt_us[] = {625.0, 1250.0, 1875.0};
+    for (size_t j = 0; j < sizeof dt_us / sizeof dt_us[0]; j++) {
+        double dt = dt_us[j] * 1e-6, lim = FW_ACCEL_LIM_RAD * dt * dt; /* dt3 == dt2 */
+        for (int pass = 0; pass < 2; pass++) {
+            double q[FW_N];
+            on();
+            zeros(q);
+            fw_usb(&w.f, w.now, q, 10.0, true);
+            ud_run(&w, &b, w.now + dt);
+            fw_usb(&w.f, w.now, q, 10.0 + dt, true);
+            ud_run(&w, &b, w.now + dt);
+            q[2] = pass == 0 ? 0.98 * lim : 1.02 * lim;
+            bool ok = fw_usb(&w.f, w.now, q, 10.0 + 2 * dt, true);
+            if (pass == 0) CHECK(ok && w.f.state == FW_ON);
+            else {
+                CHECK(!ok && w.f.usb_accel == 1);
+                a_fault("TARGET: leg 2 crank acceleration");
+            }
+        }
+        printf("  one step trips above %.5f deg at a tag gap of %.0f us\n", lim * 180.0 / 3.14159265358979323846, dt_us[j]);
+    }
+}
+
+static void a_smooth_pose_in_f32_trips_only_on_tags_a_few_us_apart(void) {
+    static const double gap_us[] = {3.0, 7.0, 20.0, 100.0, 300.0, 625.0, 750.0};
+    double a = 4943.0 * 3.14159265358979323846 / 180.0; /* A_PLAN (host/safety/accel.py): the plan the host certifies */
+    for (size_t j = 0; j < sizeof gap_us / sizeof gap_us[0]; j++) {
+        int trips = 0, runs = 12;
+        for (int p = 0; p < runs; p++) {
+            double gaps[SWEEP_N] = {1250, 1250, 1250, 1250, gap_us[j], 1250, 1250, 1250, 1250, 1250, 1250, 1250};
+            trips += sweep_run(gaps, SWEEP_N, a, 0.2 + 1.5 * rnd01(), true);
+        }
+        printf("  f32 pose at A_PLAN, one tag %.0f us after the last: %d of %d runs tripped\n", gap_us[j], trips, runs);
+        if (gap_us[j] >= 625.0) CHECK(trips == 0);
+    }
+    /* the same sweep in doubles: the arithmetic of a smooth pose at its tag's time is exact at any gap, so f32 is the whole effect */
+    for (size_t j = 0; j < 3; j++) {
+        int trips = 0;
+        for (int p = 0; p < 12; p++) {
+            double gaps[SWEEP_N] = {1250, 1250, 1250, 1250, gap_us[j], 1250, 1250, 1250, 1250, 1250, 1250, 1250};
+            trips += sweep_run(gaps, SWEEP_N, a, 0.2 + 1.5 * rnd01(), false);
+        }
+        printf("  double pose at A_PLAN, one tag %.0f us after the last: %d of %d runs tripped\n", gap_us[j], trips, 12);
+    }
+}
+
+/* jittered tags alone (no near-duplicate): the smallest jitter that crosses A_LIM for a smooth f32 pose at A_PLAN */
+static void tag_jitter_alone_does_not_cross_the_limit_up_to_500_us(void) {
+    double a = 4943.0 * 3.14159265358979323846 / 180.0;
+    static const double jits[] = {100.0, 300.0, 500.0, 1000.0, 1200.0};
+    for (size_t jj = 0; jj < sizeof jits / sizeof jits[0]; jj++) {
+        double jit = jits[jj];
+        int trips = 0, runs = 12;
+        for (int p = 0; p < runs; p++) {
+            double gaps[SWEEP_N];
+            for (int k = 0; k < SWEEP_N; k++) {
+                gaps[k] = floor(1250.0 + jit * (2.0 * rnd01() - 1.0) + 0.5);
+                if (gaps[k] < 1.0) gaps[k] = 1.0;
+            }
+            trips += sweep_run(gaps, SWEEP_N, a, 0.2 + 1.5 * rnd01(), true);
+        }
+        printf("  f32 pose at A_PLAN, tag jitter +-%.0f us: %d of %d runs tripped\n", jit, trips, runs);
+        if (jit <= 500.0) CHECK(trips == 0);
+    }
+}
+
 void ut_admit(void) {
     the_certified_envelope_is_pinned_and_the_odd_legs_mirror_it();
     the_return_value_is_what_tgt_counts();
@@ -384,4 +502,8 @@ void ut_admit(void) {
     crank_accel_6000_deg_s2_faults_holds_and_counts();
     crank_accel_non_uniform_dt_uses_average_interval();
     crank_accel_resets_after_enable_admit_reset_and_host_quiet();
+    a_held_pose_reads_zero_acceleration_whatever_the_tag_spacing();
+    one_step_at_the_third_target_trips_at_a_dt_dependent_threshold();
+    a_smooth_pose_in_f32_trips_only_on_tags_a_few_us_apart();
+    tag_jitter_alone_does_not_cross_the_limit_up_to_500_us();
 }
