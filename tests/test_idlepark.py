@@ -345,3 +345,27 @@ def test_a_new_hold_lifts_only_the_ran_out_pin(monkeypatch):
     holding.take(holding.record_path(), "h2", "agent1", "the next job")
     leasing.watch_hold(f.live)
     assert "after a Stop" in (f.idle.pinned or "")
+
+
+def test_park_after_0_winds_down_at_the_next_pass(monkeypatch):
+    """#1112: what the keeper (host/client/keeper.py) says when its hold ends: no wait, the same idle park."""
+    f = Fake(monkeypatch)
+    f.idle.watch()
+    f.idle.say(0)
+    assert f.after(0) == [(None, {})]
+
+
+@pytest.mark.parametrize(
+    "what, why",
+    [
+        (lambda f: setattr(f, "fault", "leg 2 lost its enable"), "fault"),
+        (lambda f: setattr(f.s.host, "power", "stopped"), "stopped"),
+    ],
+)
+def test_a_wind_down_asked_of_a_machine_that_must_hold_power_says_why_and_parks_nothing(monkeypatch, what, why):
+    """#1112: a fault, or a Stop with the drives on, holds power at the measured pose; the hub's status (`park.why_not`) and so the keeper's output say it."""
+    f = Fake(monkeypatch)
+    f.idle.watch()
+    what(f)
+    f.idle.say(0)
+    assert f.after(0) == [] and why in f.said()["why_not"]

@@ -1,0 +1,178 @@
+"""#1112 (SC8): when a REAL task's bench hold ends, the machine is wound down at once by the hub's idle park (host/served/idlepark.py), not left
+holding for PARK_AFTER (600 s). A keeper-run command that ends with rc 1 and a keeper that is sent SIGTERM each end with the machine at the park pose and
+its drives released, within a bound. A machine that is faulted is never released: it holds power where it stands, and `park.why_not` says why, in the hub's
+frame and in the keeper's own output. A hold left to run out (the keeper killed with -9, its command with it) is the #953 fault: no wind-down, power held,
+the reason in `park.why_not`.
+
+All on the emulated machine through a hub (as tests/test_hold_hub.py); the keeper is the real process, `python -m host.client.keeper`."""
+
+import asyncio
+import json
+import os
+import signal
+import sys
+
+import pytest
+
+from host.served import realmove, realpark
+from host.session import holding, powerverb
+
+from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
+
+START_S = 20.0  # wall s from the end of the bench hold to the idle park's move being under way (PARK_AFTER is 600)
+PARKED_S = 150.0  # wall s the move to the park pose and the release take at most on the emulated machine (tests/test_idlepark.py waits 120)
+EXPIRY_S = holding.TTL_S + 25.0  # wall s a hold left alone takes to run out and the hub to see it
+
+HOLD_WINDOW = "import time; time.sleep(600)"  # a command that holds the bench until it is stopped
+BEGAN = "import os\nopen(os.environ['W1112_STARTED'], 'w').close()\n"  # what every command says first: it is running
+EXIT_1 = "import sys; sys.exit(1)"
+
+
+@pytest.fixture(autouse=True)
+def _own_state(tmp_path, monkeypatch):
+    monkeypatch.setenv(
+        "SP2_STATE_DIR", str(tmp_path)
+    )  # (the hold record and the park record are files of a hub's state directory)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.delenv(holding.ENV, raising=False)
+
+
+async def machine_on(c, hub):
+    """The booted machine enabled and left alone: on, holding at home, nobody leading."""
+    pumping(c)
+    a = await c.ws_connect("/ws?role=agent")
+    await next_msg(a, "hello", 120)
+    await a.send_str(json.dumps({"type": "claim"}))
+    await enable_on(a, hub.live)
+    await a.close()  # (a page that closes lets the lease go)
+    return hub.live
+
+
+async def keeper(c, command: str, tmp_path, *opts: str):
+    """`python -m host.client.keeper … -- python -c COMMAND` as its own process group: the keeper and its command, as `jobdesk real` starts them."""
+    return await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-m",
+        "host.client.keeper",
+        "--hub",
+        str(c.server.make_url("")),
+        "--id",
+        "w1112",
+        "--who",
+        "me",
+        *opts,
+        "--",
+        sys.executable,
+        "-c",
+        BEGAN + command,
+        stderr=asyncio.subprocess.PIPE,
+        start_new_session=True,
+        env={**os.environ, "SP2_STATE_DIR": str(tmp_path), "W1112_STARTED": str(tmp_path / "started")},
+    )
+
+
+async def held(tmp_path):
+    """The hold is taken and the command has begun (a TERM before it would leave it unstarted, and its stderr open past the keeper's end)."""
+    await until(lambda: (tmp_path / holding.FILE).exists() and (tmp_path / "started").exists(), 90)
+
+
+async def wound_down(live):
+    """The idle park's own move is under way within START_S of the hold's end, and ends with the machine at the park pose, off."""
+
+    def parking() -> bool:
+        mode = live.session.host.mode
+        return live.session.status().state == "off" or (isinstance(mode, realmove.Go) and mode.park)
+
+    try:
+        await until(parking, START_S)
+    except AssertionError:
+        raise AssertionError(
+            f"the machine was not wound down within {START_S:g} s: the park says {live.idle.view(live.session)}"
+        ) from None
+    await until(lambda: live.session.status().state == "off", PARKED_S)
+    assert realpark.at_park(live.session.host.measured())
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_a_keeper_command_that_ends_with_rc_1_winds_the_machine_down(tmp_path):
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            live = await machine_on(c, hub)
+            k = await keeper(c, f"import time; time.sleep(3); {EXIT_1}", tmp_path)
+            await held(tmp_path)
+            assert await asyncio.wait_for(k.wait(), 90) == 1
+            await wound_down(live)
+
+    run(go(), 400)
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_a_keeper_sent_sigterm_winds_the_machine_down(tmp_path):
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            live = await machine_on(c, hub)
+            k = await keeper(c, HOLD_WINDOW, tmp_path)
+            await held(tmp_path)
+            k.send_signal(signal.SIGTERM)
+            assert await asyncio.wait_for(k.wait(), 90) == 128 + signal.SIGTERM
+            await wound_down(live)
+
+    run(go(), 400)
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_a_hold_left_to_run_out_stays_a_fault_that_holds_power_and_says_why(tmp_path, monkeypatch):
+    """kill -9 of the keeper and its command: nothing runs after it. The hold running out is a fault (#953), not an end of work: no wind-down, the drives
+    stay on where they stand, and `park.why_not` says why."""
+    released = []
+    real_power = powerverb.power
+    monkeypatch.setattr(powerverb, "power", lambda live, msg: (released.append(msg), real_power(live, msg))[1])
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            live = await machine_on(c, hub)
+            k = await keeper(c, HOLD_WINDOW, tmp_path)
+            await held(tmp_path)
+            released.clear()
+            os.killpg(k.pid, signal.SIGKILL)
+            await k.wait()
+            await until(lambda: "ran out" in ((live.idle.view(live.session) or {}).get("why_not") or ""), EXPIRY_S)
+            await asyncio.sleep(5.0)  # (the watchdog's passes: a wind-down would have begun)
+            mode = live.session.host.mode
+            assert not (isinstance(mode, realmove.Go) and mode.park), mode
+            assert live.session.status().state == "on"
+            assert not [m for m in released if m.get("action") == "release"], released
+            assert "ran out" in live.idle.view(live.session)["why_not"]
+
+    run(go(), 400)
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_a_faulted_machine_is_not_released_and_the_reason_is_said(tmp_path, monkeypatch):
+    released = []
+    real_power = powerverb.power
+    monkeypatch.setattr(powerverb, "power", lambda live, msg: (released.append(msg), real_power(live, msg))[1])
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, _):
+            live = await machine_on(c, hub)
+            flag = tmp_path / "end"
+            k = await keeper(
+                c, f"import os, time\nwhile not os.path.exists({str(flag)!r}): time.sleep(0.2)\n{EXIT_1}", tmp_path
+            )
+            await held(tmp_path)
+            live.session.emulator.command("fault 2 lose_enable")  # (a drive loses its enable: the machine faults)
+            await until(lambda: live.session.status().fault, 60)
+            released.clear()
+            flag.write_text("")
+            _, said = await asyncio.wait_for(k.communicate(), 90)
+            await asyncio.sleep(3.0)  # (the watchdog's passes)
+            assert live.session.status().fault and live.session.status().state != "off"
+            assert not [m for m in released if m.get("action") == "release"], (
+                released
+            )  # a fault holds power where it stands
+            why = (live.idle.view(live.session) or {}).get("why_not")
+            assert why and "fault" in why, live.idle.view(live.session)  # the hub's status
+            assert why in said.decode(), said.decode()  # and the keeper's own output
+
+    run(go(), 400)
