@@ -164,7 +164,7 @@ fn ramp() -> Ramp {
         .unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
     let samples = ramp_samples();
-    assert!(eng.traj.load(42, DT, &samples));
+    assert!(eng.traj.load(42, DT, &samples, &spline_curvature(&samples)));
     let mut t = 0.0;
     let mut pose = bring_on(&mut eng, q0, &mut t);
     assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t + DT }));
@@ -380,7 +380,10 @@ fn an_idle_stall_discards_a_loaded_trajectory() {
     let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
     let mut t = 0.0;
     bring_on(&mut eng, q0, &mut t);
-    assert!(eng.traj.load(42, DT, &ramp_samples()));
+    assert!(
+        eng.traj
+            .load(42, DT, &ramp_samples(), &spline_curvature(&ramp_samples()))
+    );
     assert!(eng.observe_clock(t + 0.3));
     // Discarded, like a link loss: a host that was away cannot vouch for the pose it would start from.
     assert!(!eng.apply_cmd(EngineCmd::StartTrajectory {

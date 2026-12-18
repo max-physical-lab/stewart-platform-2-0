@@ -149,7 +149,7 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
             [0.0, 0.0, 2.0 * (1.0 - (PI * s).cos()), 0.0, 0.0, 0.0]
         })
         .collect();
-    assert!(eng.traj.load(7, DT, &ramp));
+    assert!(eng.traj.load(7, DT, &ramp, &spline_curvature(&ramp)));
     let mut p = Print(0xcbf2_9ce4_8422_2325);
     let (mut t, mut k, mut seq, mut q) = (0.0, 0, 0u16, q0);
     // Off, then on: the engine takes the board's pose.
@@ -211,9 +211,13 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
     }
     assert_eq!(
         p.0, FINGERPRINT,
-        "the outputs changed: {:#018x} (origin/main 8353330cc gave {FINGERPRINT:#018x})",
+        "the outputs changed: {:#018x} (the fingerprint is {FINGERPRINT:#018x}; see its note)",
         p.0
     );
 }
 
-const FINGERPRINT: u64 = 0x440b_64c6_8482_3c3d;
+// Re-taken for max-physical-lab/stewart-platform-2-0#1488: the stored plan is now the cubic spline through its samples (`TrajectoryStore::eval`), so
+// the scenario's trajectory ticks give other angles. On origin/main 425c2c262, with the linear interpolation, this scenario hashes to
+// 0x440b_64c6_8482_3c3d (job 33448): the whole difference is the trajectory's interpolation; the pose stream, the crank stream and the stall
+// are as before.
+const FINGERPRINT: u64 = 0x7f40_a802_07d2_d404;

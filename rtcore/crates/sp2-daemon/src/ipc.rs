@@ -455,12 +455,7 @@ fn dispatch_json_cmd(
         } => {
             if ch
                 .traj_tx
-                .push(StagedTrajectory {
-                    ipc_id: id,
-                    traj_id,
-                    dt,
-                    poses,
-                })
+                .push(StagedTrajectory::new(id, traj_id, dt, poses))
                 .is_err()
             {
                 return send_event(

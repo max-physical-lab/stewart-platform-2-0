@@ -149,7 +149,7 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
             [0.0, 0.0, z, 0.0, 0.0, 0.0]
         })
         .collect();
-    assert!(eng.traj.load(42, dt, &samples));
+    assert!(eng.traj.load(42, dt, &samples, &spline_curvature(&samples)));
     assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some([0.001; LEGS]))));
 
     let mut t = 0.0;

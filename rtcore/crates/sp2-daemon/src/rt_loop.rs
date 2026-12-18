@@ -31,10 +31,26 @@ const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
 /// Returned via `traj_recycle_tx` so `rt-tick` NEVER deallocates the `Vec`.
 #[derive(Debug)]
 pub struct StagedTrajectory {
-    pub ipc_id: u64,
-    pub traj_id: u64,
-    pub dt: f64,
-    pub poses: Vec<[f64; LEGS]>,
+    ipc_id: u64,
+    traj_id: u64,
+    dt: f64,
+    poses: Vec<[f64; LEGS]>,
+    /// `spline_curvature(&poses)`, solved where the plan is staged (`new`, the only constructor: the fields are private, so a plan never
+    /// carries another plan's curvature), so `rt-tick` only copies.
+    curv: Vec<[f64; LEGS]>,
+}
+
+impl StagedTrajectory {
+    pub fn new(ipc_id: u64, traj_id: u64, dt: f64, poses: Vec<[f64; LEGS]>) -> Self {
+        let curv = sp2_core::engine::spline_curvature(&poses);
+        Self {
+            ipc_id,
+            traj_id,
+            dt,
+            poses,
+            curv,
+        }
+    }
 }
 
 pub struct RtChannels {
@@ -151,7 +167,8 @@ fn intake(
     while let Ok(st) = ch.traj_rx.pop() {
         let busy = matches!(engine.mode, ControlMode::Trajectory { .. });
         let samples = st.poses.len();
-        let ok = driving_allowed && !busy && engine.traj.load(st.traj_id, st.dt, &st.poses);
+        let ok =
+            driving_allowed && !busy && engine.traj.load(st.traj_id, st.dt, &st.poses, &st.curv);
         let _ = ch.event_tx.push(RtEvent::TrajReply {
             id: st.ipc_id,
             ok,
@@ -614,12 +631,7 @@ mod tests {
                 .collect();
             assert!(
                 self.trajs
-                    .push(StagedTrajectory {
-                        ipc_id,
-                        traj_id: ipc_id,
-                        dt: DT,
-                        poses,
-                    })
+                    .push(StagedTrajectory::new(ipc_id, ipc_id, DT, poses))
                     .is_ok()
             );
         }
@@ -894,12 +906,7 @@ mod tests {
             .collect();
         assert!(
             trajs
-                .push(StagedTrajectory {
-                    ipc_id: 1,
-                    traj_id: 1,
-                    dt: 0.075,
-                    poses,
-                })
+                .push(StagedTrajectory::new(1, 1, 0.075, poses))
                 .is_ok()
         );
         assert!(

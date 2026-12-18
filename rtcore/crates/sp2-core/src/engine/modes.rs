@@ -56,6 +56,9 @@ impl ControlMode {
 #[derive(Debug, Clone)]
 pub struct TrajectoryStore {
     samples: Vec<[f64; LEGS]>,
+    /// The second derivatives of the spline through `samples`, per sample interval squared (`spline_curvature`, solved off the real-time
+    /// thread and handed to `load`; `eval` reads them).
+    curv: Vec<[f64; LEGS]>,
     len: usize,
     dt: f64,
     id: u64,
@@ -65,6 +68,7 @@ impl TrajectoryStore {
     pub fn with_capacity(cap: usize) -> Self {
         Self {
             samples: vec![[0.0; LEGS]; cap],
+            curv: vec![[0.0; LEGS]; cap],
             len: 0,
             dt: 1.0 / 800.0,
             id: 0,
@@ -75,17 +79,23 @@ impl TrajectoryStore {
         self.samples.len()
     }
 
-    /// Load a compiled trajectory into the pre-allocated buffer (returns `false` if invalid/too large).
-    pub fn load(&mut self, id: u64, dt: f64, poses: &[[f64; LEGS]]) -> bool {
-        if poses.is_empty() || poses.len() > self.samples.len() || !(dt > 0.0 && dt.is_finite()) {
+    /// Load a compiled trajectory into the pre-allocated buffer (returns `false` if invalid/too large). `curv` is `spline_curvature(poses)`,
+    /// computed by the caller off the real-time thread: this call only copies, so a load costs the tick no more than a copy of the samples.
+    pub fn load(&mut self, id: u64, dt: f64, poses: &[[f64; LEGS]], curv: &[[f64; LEGS]]) -> bool {
+        if poses.is_empty()
+            || poses.len() > self.samples.len()
+            || curv.len() != poses.len()
+            || !(dt > 0.0 && dt.is_finite())
+        {
             return false;
         }
-        for p in poses {
+        for p in poses.iter().chain(curv) {
             if !p.iter().all(|v| v.is_finite()) {
                 return false;
             }
         }
         self.samples[..poses.len()].copy_from_slice(poses);
+        self.curv[..poses.len()].copy_from_slice(curv);
         self.len = poses.len();
         self.dt = dt;
         self.id = id;
@@ -112,7 +122,14 @@ impl TrajectoryStore {
         self.id
     }
 
-    /// Linearly interpolate pose at elapsed time `elapsed_s`; returns `(pose, finished)`.
+    /// The plan's pose at elapsed time `elapsed_s`; returns `(pose, finished)`.
+    ///
+    /// The cubic spline through the stored samples (`fit`): pose, slope and acceleration are continuous at every sample. The board differences
+    /// the poses it is sent twice over the tag spacings (`accel_check`, `firmware/g474/core/fw_admit.c`): a polyline between the samples has a
+    /// slope step `a * dt_store` at every knot, and a window across one reads `a * dt_store / s` for a tag spacing `s`: 4x the plan's own
+    /// acceleration for a 75 s plan stored at 5 ms and ticked at 1.25 ms, 6.4x for a 120 s plan (`tests/trajectory_reading.rs`,
+    /// max-physical-lab/stewart-platform-2-0#1488). A curve with only a continuous slope (Catmull-Rom) still reads up to 19 % over a smooth
+    /// plan at a quarter of the stored spacing; the spline reads the plan's own acceleration at any spacing.
     pub fn eval(&self, elapsed_s: f64) -> ([f64; LEGS], bool) {
         if self.len == 0 {
             return ([0.0; LEGS], true);
@@ -129,15 +146,77 @@ impl TrajectoryStore {
             return (self.samples[max_idx], true);
         }
         let i = f.floor() as usize;
-        let alpha = f - (i as f64);
-        let a = self.samples[i];
-        let b = self.samples[i + 1];
+        let u = f - (i as f64);
+        let v = 1.0 - u;
+        let (p0, p1, m0, m1) = (
+            &self.samples[i],
+            &self.samples[i + 1],
+            &self.curv[i],
+            &self.curv[i + 1],
+        );
+        let (cu, cv) = ((u * u * u - u) / 6.0, (v * v * v - v) / 6.0);
         let mut out = [0.0; LEGS];
         for k in 0..LEGS {
-            out[k] = a[k] + (b[k] - a[k]) * alpha;
+            out[k] = v * p0[k] + u * p1[k] + cu * m1[k] + cv * m0[k];
         }
         (out, false)
     }
+}
+
+/// The not-a-knot cubic spline through the samples (the host's own plans are cubic splines: host/routines/model.py), as its second
+/// derivatives. Not-a-knot makes the third derivative continuous across the second and the second-to-last sample, so any cubic is
+/// reproduced exactly, ends included: a plan that ends in an acceleration is not given a velocity step there by the interpolation.
+/// In sample units the interior rows are `M[i-1] + 4 M[i] + M[i+1] = 6 (p[i-1] - 2 p[i] + p[i+1])`; the end conditions
+/// `M[0] = 2 M[1] - M[2]` and `M[n-1] = 2 M[n-2] - M[n-3]` make `M[1]` and `M[n-2]` alone in their rows, and the rest is a tridiagonal solve
+/// (about 1e6 flops for a 15,001-sample plan: it allocates and runs where the plan is staged, never on the real-time tick).
+pub fn spline_curvature(p: &[[f64; LEGS]]) -> Vec<[f64; LEGS]> {
+    let n = p.len();
+    let mut m = vec![[0.0; LEGS]; n];
+    if n < 3 {
+        return m;
+    }
+    let d = |i: usize, k: usize| 6.0 * (p[i - 1][k] - 2.0 * p[i][k] + p[i + 1][k]);
+    if n == 3 {
+        for k in 0..LEGS {
+            let second = d(1, k) / 6.0;
+            for row in &mut m {
+                row[k] = second;
+            }
+        }
+        return m;
+    }
+    let mut fac = vec![0.0; n];
+    for k in 0..LEGS {
+        m[1][k] = d(1, k) / 6.0;
+        m[n - 2][k] = d(n - 2, k) / 6.0;
+        // The unknowns M[2..=n-3]: forward elimination (the diagonal is 4, the off-diagonals 1), then back substitution.
+        let unknowns = n - 4;
+        for j in 0..unknowns {
+            let i = j + 2;
+            let mut rhs = d(i, k);
+            if i == 2 {
+                rhs -= m[1][k];
+            }
+            if i == n - 3 {
+                rhs -= m[n - 2][k];
+            }
+            let (prev_fac, prev_rhs) = if j == 0 {
+                (0.0, 0.0)
+            } else {
+                (fac[j - 1], m[i - 1][k])
+            };
+            let denom = 4.0 - prev_fac;
+            fac[j] = 1.0 / denom;
+            m[i][k] = (rhs - prev_rhs) / denom;
+        }
+        for j in (0..unknowns.saturating_sub(1)).rev() {
+            let i = j + 2;
+            m[i][k] -= fac[j] * m[i + 1][k];
+        }
+        m[0][k] = 2.0 * m[1][k] - m[2][k];
+        m[n - 1][k] = 2.0 * m[n - 2][k] - m[n - 3][k];
+    }
+    m
 }
 
 /// Commands accepted by the engine from the IPC layer (all `Copy`, zero heap).
@@ -263,11 +342,30 @@ impl PoseFilter {
 mod tests {
     use super::*;
 
+    /// `load` is a copy: the spline is solved by the caller (`spline_curvature`, where the plan is staged), never on the real-time tick, so a
+    /// staged plan without its solve is refused rather than solved there (max-physical-lab/stewart-platform-2-0#1488).
+    #[test]
+    fn load_only_copies_and_refuses_a_plan_without_its_solve() {
+        let mut store = TrajectoryStore::with_capacity(MAX_TRAJ_SAMPLES);
+        let pts: Vec<[f64; LEGS]> = (0..MAX_TRAJ_SAMPLES)
+            .map(|k| [0.001 * k as f64, 0.0, 0.0, 0.0, 0.0, 0.0])
+            .collect();
+        let curv = spline_curvature(&pts);
+        assert_eq!(curv.len(), pts.len());
+        assert!(store.load(1, 0.001, &pts, &curv));
+        assert!(!store.load(2, 0.001, &pts, &curv[1..]));
+        assert!(!store.load(3, 0.001, &pts, &[]));
+        let mut nan = curv.clone();
+        nan[5][0] = f64::NAN;
+        assert!(!store.load(4, 0.001, &pts, &nan));
+        assert_eq!(store.id(), 1);
+    }
+
     #[test]
     fn trajectory_store_interpolates_and_completes() {
         let mut store = TrajectoryStore::with_capacity(16);
         let pts = [[0.0; LEGS], [10.0, 0.0, 0.0, 0.0, 0.0, 0.0]];
-        assert!(store.load(1, 0.01, &pts));
+        assert!(store.load(1, 0.01, &pts, &spline_curvature(&pts)));
         let (mid, done) = store.eval(0.005);
         assert!(!done);
         assert!((mid[0] - 5.0).abs() < 1e-12);
