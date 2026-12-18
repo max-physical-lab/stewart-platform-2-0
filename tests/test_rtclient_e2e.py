@@ -835,6 +835,24 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
         runner.stop()
 
 
+def test_a_session_on_the_daemon_logs_that_its_stall_watch_runs() -> None:
+    """#1303 condition 7 (log:stall_watch): the link-stall metric counts a session only when its log says a stall watch ran in it
+    (host/analysis/linkstall.py); a session with no silence and no such line is NOT MEASURED, never 0. On the daemon the watch is its own
+    (link_watch.rs), started before the IPC thread that answers the ping: the open that hears the ping logs the line, once."""
+    bin_path = sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    board = FakeG474Pty(q0, cfg_crc)
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert [(e["kind"], e.get("who")) for e in machine.log.events("stall_watch")] == [("stall_watch", "rust")]
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
 def test_the_g474_health_frames_reach_the_host_through_the_daemon() -> None:
     """A3 (#1346): sp2-daemon decodes the G474's HEALTH frame and forwards it as a `health` event, so the host's health() and host_silence()
     read the board's own counters. Before A3 the frame was never forwarded: both were empty, and the frames read quiet false for nothing."""

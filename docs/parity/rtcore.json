@@ -231,14 +231,17 @@
     {
       "key": "log:stall_watch",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "self.log.add(\"stall_watch\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"stall_watch\", who=\"rust\")"
+      },
+      "test": "tests/test_rtclient_e2e.py::test_a_session_on_the_daemon_logs_that_its_stall_watch_runs",
+      "proved_on": "new",
       "safety": true
     },
     {

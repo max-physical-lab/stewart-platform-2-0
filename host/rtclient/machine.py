@@ -235,6 +235,10 @@ class RtMachine:
                 raise LinkError(
                     f"sp2-daemon speaks {theirs}, this host {PROTOCOL}: rebuild it (deploy/build-rtcore.sh)"
                 )
+            # The daemon's link watch runs (link_watch.rs): it is started before the IPC thread that answered the ping, and a daemon whose watch
+            # did not start exits without answering (sp2-daemon lib.rs run_daemon). The link-stall metric's evidence that a watch ran in this
+            # session (host/analysis/linkstall.py): without it a session with no silence is NOT MEASURED, never 0 (#1272).
+            self.log.add("stall_watch", who="rust")
             self._link_lost, deadline = None, time.monotonic() + OPEN_TELEMETRY_S
             while self._snap() is None:
                 if (why := self.reader_failed) is not None:
