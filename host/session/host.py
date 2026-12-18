@@ -51,9 +51,8 @@ from host.base.rate import HOST_HZ
 from host.base.rigdata import FK_SEEDS
 from host.sense.campose import CameraPose
 
-BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
-LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
+LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); the plate pose belief reads it that late
 NO_POSE = "the crank angles have no platform pose"  # the reason a pose is lost, the same words every frame (host.lost; modegate reads it)
 FAR_SEEDS = tuple(
     np.array(s) for s in FK_SEEDS
@@ -114,15 +113,13 @@ class Mode(Protocol):
 class Host:
     ik: CrankIK  # declared: use_ik assigns an untyped legs IK, and the FK code reads its folded() as (pose, legs)
 
-    def __init__(self, rig: dict, rate: float = HOST_HZ, belief: str = "lagged"):
+    def __init__(self, rig: dict, rate: float = HOST_HZ):
         if not rate > 0:
             raise ValueError(f"host rate {rate} Hz: need > 0")
-        if belief not in BELIEFS:
-            raise ValueError(f"belief {belief!r}: one of {BELIEFS}")
         self.ik = self.cad = CrankIK(
             rig
         )  # `cad`: the CAD legs, kept when `use_ik` takes identified ones: the IMU fit and its watches are on them (#941)
-        self.rate, self.belief_kind = rate, belief
+        self.rate = rate
         self.center = self.ik.center
         self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
         self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = (
@@ -505,18 +502,14 @@ class Host:
                 )  # a frame cannot be exposed after it arrived (the filters would run ahead of the host)
             frame(f, self)
 
-    def pose_at(self, t: float, kind: str | None = None) -> np.ndarray:
-        """The pose the host believes the plate had at time t (mm, deg). `kind` another belief than the host's own."""
-        kind = kind or self.belief_kind
-        if kind == "lagged":  # the platform follows its setpoint LAG late: that setpoint is where it was
-            return _last(self.ticks, t - LAG - 1e-12, ZERO)
-        if kind == "command":  # the tick at t itself is not in force yet
-            return _last(self.ticks, t - 1e-12, ZERO)
-        raise ValueError(f"belief {kind!r}: one of {BELIEFS}")
+    def pose_at(self, t: float) -> np.ndarray:
+        """The pose the host believes the plate had at time t (mm, deg): the platform follows its setpoint LAG late, so that
+        setpoint is where it was."""
+        return _last(self.ticks, t - LAG - 1e-12, ZERO)
 
-    def belief(self, t: float, kind: str | None = None) -> tuple[np.ndarray, np.ndarray]:
+    def belief(self, t: float) -> tuple[np.ndarray, np.ndarray]:
         """(R, plate origin mm) at time t: pose_at as the camera needs it."""
-        pose = self.pose_at(t, kind)
+        pose = self.pose_at(t)
         return pose_rotation(*pose[3:]), self.center + pose[:3]
 
     def reads(self, t: float, base) -> tuple[np.ndarray, np.ndarray] | None:

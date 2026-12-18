@@ -3,7 +3,7 @@
 The plate wobbles (roll and pitch sines, `amp_deg`) under a ball let go off
 center; the host streams those poses and runs the sensor and estimator
 (host/session/simtrial.py), reading frames with its belief of the plate pose
-(`belief`: its setpoint 4 ms earlier, or the setpoint; host/session/host.py). Compared
+(its setpoint 4 ms earlier: host/session/host.py pose_at). Compared
 with the truth:
 - frame: each frame's position against where the ball was at its exposure;
 - estimate: the filter's position and velocity for *now* against now;
@@ -35,12 +35,10 @@ def wobble(amp_deg: float = 1.5):
     return policy
 
 
-def check(
-    ball: str = "golf", belief: str = "lagged", duration: float = 1.5, seed: int = 1, camera: CameraSpec | None = None
-) -> dict:
+def check(ball: str = "golf", duration: float = 1.5, seed: int = 1, camera: CameraSpec | None = None) -> dict:
     p = Plant(ball)
     camera = CameraSpec() if camera is None else camera
-    trial = Trial(p, wobble(), camera=camera, seed=seed, belief=belief)
+    trial = Trial(p, wobble(), camera=camera, seed=seed)
     t0 = p.t  # the run's start: the machine's boot has taken plant time
     p.place_ball((20, -10))
     log = trial.run(duration)
@@ -60,7 +58,6 @@ def check(
     rms = lambda a: np.sqrt(np.mean(np.asarray(a) ** 2, axis=0)).tolist()
     return {
         "ball": ball,
-        "belief": belief,
         "latency": camera.latency,
         "fps": camera.fps,
         "noise_px": camera.noise_px,
@@ -86,17 +83,17 @@ def main() -> None:
     ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    res = {f"{b}/{belief}": check(b, belief) for b in ("golf", "pingpong") for belief in ("lagged", "command")}
+    res = {b: check(b) for b in ("golf", "pingpong")}
     (args.out / "sensing.json").write_text(json.dumps(res))
     for k, r in res.items():
         print(
-            f"{k:18} seen {r['seen']:.0%}  frame rms {np.round(r['frame_rms'], 3)} mm  "
+            f"{k:9} seen {r['seen']:.0%}  frame rms {np.round(r['frame_rms'], 3)} mm  "
             f"now: estimate {np.round(r['est_rms'], 3)} mm, {np.round(r['vel_rms'], 1)} mm/s; "
             f"latest frame {np.round(r['latest_rms'], 2)} mm  (speed ≤ {r['speed_max']:.0f} mm/s)"
         )
     from evals.plots import sensing_figure  # lazy: defers matplotlib
 
-    sensing_figure(res["golf/command"], args.out)
+    sensing_figure(res["golf"], args.out)
     print(f"-> {args.out}")
 
 

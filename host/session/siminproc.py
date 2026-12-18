@@ -65,7 +65,6 @@ def assemble(
     fit: dict | None = None,
     booted: bool = True,
     rate: float = HOST_HZ,
-    belief: str = "lagged",
     sensor=None,
     *,
     plant: Plant | None = None,
@@ -108,7 +107,7 @@ def assemble(
             machine_around(p, tim, 0, booted, level, keep=keep, gate=gate_of),
             None,
         )  # seed 0: the lumped runs' machine as it has always been
-    host = Host(p.rig, rate, belief)
+    host = Host(p.rig, rate)
     machine.calibrate_host(host)
     if (
         zero is not None

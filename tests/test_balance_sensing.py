@@ -87,7 +87,7 @@ def test_the_filter_learns_an_unmodeled_push():
 
 
 def test_open_loop_sensing_is_sharp_and_beats_the_latest_frame():
-    r = check("golf", "command", duration=1.2)
+    r = check("golf", duration=1.2)
     assert r["seen"] == 1.0
     assert max(r["frame_rms"]) < 0.2 and max(r["est_rms"]) < 0.3 and max(r["vel_rms"]) < 10
     assert min(r["latest_rms"]) > 2.5 * max(r["est_rms"])  # the latency is compensated (~4×)
@@ -116,9 +116,8 @@ def test_frames_must_come_after_the_filter_and_within_its_history():
 
 def test_the_host_reads_frames_with_its_belief_of_the_plate():
     # wobbling plate: the setpoint leads the platform by the servo lag (~4 ms); read LAG late it is where the platform
-    # was, so frames land closer; both well under the filter's 0.5 mm
-    a, b = check("golf", "command", duration=1.0), check("golf", "lagged", duration=1.0)
-    assert max(a["frame_rms"]) < 0.12 and max(b["frame_rms"]) < 0.12 and max(b["frame_rms"]) <= max(a["frame_rms"])
+    # was, so frames land well under the filter's 0.5 mm
+    assert max(check("golf", duration=1.0)["frame_rms"]) < 0.12
 
 
 def test_diameter_given_its_pixel_is_the_diameter_projected_anew(cam):

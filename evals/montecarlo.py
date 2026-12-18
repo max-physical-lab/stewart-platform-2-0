@@ -13,7 +13,7 @@ A trial succeeds when the ball stays on the plate and settles (scenarios.py). A 
 gate (the real machine's, host/machine/machine.py check_enable) held the boot, on a whole turn between the G474's reads and where the
 machine stood; it is an outcome of the trial beside success and lost, never flown, never an exception that ends the sweep (#343).
 
-    uv run python -m evals.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--belief lagged|command] [--perturb k=v,…] [--level deg] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o DIR]  (default: core/paths.out_dir("balance"))
+    uv run python -m evals.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--perturb k=v,…] [--level deg] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o DIR]  (default: core/paths.out_dir("balance"))
 """
 
 from __future__ import annotations
@@ -27,7 +27,6 @@ import numpy as np
 
 from core import procpool
 from core import paths
-from host.session.host import BELIEFS
 from space import shard
 from space.cores import count, workers
 
@@ -43,7 +42,6 @@ KINDS = ("offset", "flick", "push", "drop")
 _laws: dict = {
     "control": ControlSpec(),
     "kf": KFSpec(),
-    "belief": "lagged",
     "perturb": Perturb(),
 }  # the workers' balancer, set by _init
 
@@ -84,8 +82,8 @@ def _f(x) -> str:
     return "  —  " if x is None else f"{x:.2f}"
 
 
-def _init(ctl: str, kf: str, belief: str = "lagged", perturb: str = "") -> None:
-    _laws["belief"], _laws["perturb"] = belief, parse(perturb)
+def _init(ctl: str, kf: str, perturb: str = "") -> None:
+    _laws["perturb"] = parse(perturb)
     _laws["control"] = replace(ControlSpec(), **overrides(ctl))
     _laws["kf"] = replace(KFSpec(), **overrides(kf))
 
@@ -114,7 +112,6 @@ def trial(args) -> dict:
                 kf=_laws["kf"],
                 control=_laws["control"],
                 seed=i,
-                belief=_laws["belief"],
                 perturb=_laws["perturb"],
             )[0],
             "refused": None,
@@ -134,9 +131,7 @@ def _crank(ts: list[dict]) -> dict:
     }
 
 
-def result(
-    n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str = "lagged", opts: dict | None = None
-) -> dict:
+def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], opts: dict | None = None) -> dict:
     """The run's report from its trials (all of them): the settling per kind, printed."""
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
     summary = {}
@@ -162,7 +157,6 @@ def result(
         "seed": seed,
         "ctl": ctl,
         "kf": kf,
-        "belief": belief,
         "opts": opts or {},
         "summary": summary,
         "trials": trials,
@@ -176,12 +170,6 @@ def main() -> None:
     ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes")
     ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
     ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
-    ap.add_argument(
-        "--belief",
-        default="lagged",
-        choices=BELIEFS,
-        help="the host's plate pose for reading frames (host/session/host.py)",
-    )
     ap.add_argument("--perturb", default="", help="the truth off the host's nominal, k=v,k=v (evals/perturb.py)")
     ap.add_argument("--level", type=float, default=LEVEL, help="the hidden level error range, ±deg")
     ap.add_argument("--latency", type=span, default=LATENCY_MS, help="camera latency range lo:hi, ms")
@@ -195,7 +183,7 @@ def main() -> None:
         [(i, *draw(rng, args.latency, args.noise, args.level)) for i in range(args.n)], args.shard
     )  # all drawn first: k shards = the whole run
     with procpool.pool(
-        args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.belief, args.perturb)
+        args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.perturb)
     ) as ex:  # space/cores.py
         trials = list(ex.map(trial, jobs))
     res = result(
@@ -204,7 +192,6 @@ def main() -> None:
         args.ctl,
         args.kf,
         trials,
-        args.belief,
         {"perturb": args.perturb, "level": args.level, "latency": args.latency, "noise": args.noise},
     )
     if args.shard:  # shard: trials only

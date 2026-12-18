@@ -64,29 +64,13 @@ def test_a_mis_leveled_home_is_tilted_and_reads_home():
     )  # the encoders see home (z: the P droop, 0.081 mm measured 12-01; the rest ≤ 0.001)
 
 
-def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
-    host = Host(rig_json, belief="command")
-    m = CMachine(None)
-    for k in range(5):
-        host.mode = Hold([0, 0, k, 0, 0, 0])
-        host.tick(k * 1e-3, m.status())
-    assert host.pose_at(2.5e-3)[2] == 2  # the one in force then
-    assert host.pose_at(2e-3)[2] == 1  # a tick at the exposure itself is not yet in force
-
-
-def test_the_lagged_belief_is_the_default_and_reads_the_setpoint_the_platform_follows_late(rig_json):
+def test_the_belief_reads_the_setpoint_the_platform_follows_late(rig_json):
     host = Host(rig_json)
     m = CMachine(None)
     for k in range(12):
         host.mode = Hold(np.array([0.0, 0, k, 0, 0, 0]))
         host.tick(k * 1e-3, m.status())
-    assert host.belief_kind == "lagged"
     assert host.pose_at(9.5e-3)[2] == 5  # LAG (4 ms) earlier: the tick at 5 ms was in force at 5.5 ms
-    assert host.pose_at(9.5e-3, "command")[2] == 9 and host.pose_at(9.5e-3)[2] == host.pose_at(9.5e-3, "lagged")[2]
-    with pytest.raises(ValueError, match="one of"):
-        host.pose_at(9.5e-3, "encoders")
-    with pytest.raises(ValueError, match="one of"):
-        Host(rig_json, belief="encoders")
 
 
 def test_rates_come_from_each_drives_own_reads():
