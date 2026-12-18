@@ -355,14 +355,17 @@
     {
       "key": "behaviour:doubt_hook",
       "kind": "measurement",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "self.doubt(None)"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/served/rtrun.py",
+        "text": "self.doubt("
+      },
+      "test": "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_calls_the_doubt_seam_once",
+      "proved_on": "new",
       "safety": true
     },
     {
@@ -418,6 +421,23 @@
       "new": null,
       "test": null,
       "proved_on": "old",
+      "safety": true,
+      "issue": 1478
+    },
+    {
+      "key": "behaviour:no_config_under_power",
+      "kind": "measurement",
+      "status": "mapped",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "\"on\" not in st.drives or unconfigured"
+      },
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_handshake.rs",
+        "text": "fn config_due("
+      },
+      "test": "rtcore/crates/sp2-daemon/src/serial_handshake.rs::a_steady_config_never_goes_to_a_board_under_power",
+      "proved_on": "new",
       "safety": true
     },
     {

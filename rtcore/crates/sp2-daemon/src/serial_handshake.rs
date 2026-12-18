@@ -112,6 +112,26 @@ pub fn handshake(
     Ok((latest, mpwr_on))
 }
 
+/// Whether a steady CONFIG goes to the board now: it holds another config than the expected one (not an adoptable one), and it is off or
+/// booting with no drive on, or holds none at all (a dark start: no wiring under the drives' power-up). Never under power: a board on,
+/// enabling, stopped or in fault, or booting with drives it found on, keeps the config it holds and is sent nothing (the Python link's
+/// `config_mismatch_powered`, host/link/linkcore.py; Enable is refused with both CRCs, `enable_refusal`). Not sooner than CONFIG_RESEND_S
+/// after the last one.
+fn config_due(
+    cfg: &SerialConfig,
+    want_crc: u32,
+    s: &StatusMsg,
+    now: f64,
+    last_cfg_sent: f64,
+) -> bool {
+    let can_cfg = matches!(s.status.state, BoardState::Off | BoardState::Booting)
+        && (!s.status.drives.contains(&DriveState::On) || s.cfg == 0);
+    s.cfg != want_crc
+        && !cfg.adoptable.contains(&s.cfg)
+        && can_cfg
+        && now - last_cfg_sent > CONFIG_RESEND_S
+}
+
 /// Non-blocking post-handshake `CONFIG` supervision (mirrors `linkcore.py` after a dark boot). It runs on every status, fresh
 /// or stale: `linkcore.py` never gates it on freshness. Each CONFIG it writes is registered as `ReplyTo::Steady`, so its
 /// outcome is reported as `config_reply`. A write that fails is returned at once, to be reported.
@@ -126,13 +146,7 @@ pub fn maybe_resend_config(
     last_cfg_sent: &mut f64,
     pending: &mut HashMap<u16, (ReplyTo, f64)>,
 ) -> Option<IpcEvent> {
-    let can_cfg = matches!(s.status.state, BoardState::Off | BoardState::Booting)
-        && (!s.status.drives.contains(&DriveState::On) || s.cfg == 0);
-    if s.cfg == want_crc
-        || cfg.adoptable.contains(&s.cfg)
-        || !can_cfg
-        || now - *last_cfg_sent <= CONFIG_RESEND_S
-    {
+    if !config_due(cfg, want_crc, s, now, *last_cfg_sent) {
         return None;
     }
     *seq = seq.wrapping_add(1);
@@ -593,6 +607,72 @@ mod tests {
             current: [3000; LEGS],
             q_ref: Some([Some(0.5), None, None, None, None, Some(-0.25)]),
         }
+    }
+
+    fn board(state: BoardState, drive: DriveState, cfg: u32) -> StatusMsg {
+        StatusMsg {
+            seq: 1,
+            status: Status {
+                t: [0.0; LEGS],
+                q: [0.0; LEGS],
+                state,
+                drives: [drive; LEGS],
+                fault: None,
+                clearable: false,
+                now: 1.0,
+                off: 0.0,
+                back_mask: None,
+            },
+            fw: 1,
+            cfg,
+            tgt: 0,
+            ack: 0,
+            qok: QOK_ALL,
+        }
+    }
+
+    /// #1303 (log:config_mismatch_powered): a board holding a foreign config under power is never sent a CONFIG, however long it holds it;
+    /// off with its drives off, or holding none (a dark start), it is, once CONFIG_RESEND_S has passed; the expected or an adoptable
+    /// config is never resent.
+    #[test]
+    fn a_steady_config_never_goes_to_a_board_under_power() {
+        let mut cfg = serial(OLD);
+        let want = cfg.expected_crc();
+        let foreign = want ^ 0x5A5A_5A5A;
+        let late = 10.0 * CONFIG_RESEND_S;
+        let due = |cfg: &SerialConfig, state, drive, crc, now| {
+            config_due(cfg, want, &board(state, drive, crc), now, 0.0)
+        };
+        for state in [
+            BoardState::On,
+            BoardState::Enabling,
+            BoardState::Stopped,
+            BoardState::Fault,
+        ] {
+            assert!(
+                !due(&cfg, state, DriveState::On, foreign, late),
+                "{state:?}"
+            );
+        }
+        assert!(!due(
+            &cfg,
+            BoardState::Booting,
+            DriveState::On,
+            foreign,
+            late
+        )); // (drives it found on)
+        assert!(due(&cfg, BoardState::Booting, DriveState::On, 0, late)); // (a dark start holds none)
+        assert!(due(&cfg, BoardState::Off, DriveState::Off, foreign, late));
+        assert!(!due(
+            &cfg,
+            BoardState::Off,
+            DriveState::Off,
+            foreign,
+            CONFIG_RESEND_S
+        ));
+        assert!(!due(&cfg, BoardState::Off, DriveState::Off, want, late));
+        cfg.adoptable.push(foreign);
+        assert!(!due(&cfg, BoardState::Off, DriveState::Off, foreign, late));
     }
 
     const OLD: [i16; LEGS] = [0, 1, -2, 3, 0, 5];
