@@ -80,6 +80,14 @@ match = '^(sh tools/lint\.sh|sh tools/rust_gate\.sh|npm run lint|make -s -C firm
 needs = []
 assets = false
 
+[[rule]]
+# A deploy step works in a worktree and a cache of its own (deploy-build: ~/.cache/sp2-build/<sha12>, the product cache; deploy-prepare and the
+# switch: ~/deploy/sp2-<sha12>) and judges those products. The submitting checkout's are never read, so none is judged or pulled for it: judging
+# them printed that checkout's stale lines at the head of deploy-prepare's output, as if they were the deployed set's (#1432).
+match = '^sh deploy/(deploy-felix|build-assets)\.sh [^&|;]*$'
+needs = []
+assets = false
+
 [task.linux]            # jobdesk linux [--out path …] <command …>: a command on a rented Linux aarch64 node (tools/linux-run.sh): per-platform goldens, Linux-only failures
 cmd = "sh tools/linux-run.sh"
 needs = ["linux"]

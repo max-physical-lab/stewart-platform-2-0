@@ -160,8 +160,15 @@ def test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_
         (TASKS["fw-test"]["cmd"], False),
         (TASKS["rust-test"]["cmd"], False),
         (TASKS["rust-lint"]["cmd"], False),
+        # #1432: a deploy step works in a worktree and a cache of its own and judges those products. The submitting checkout's are never
+        # read, yet judging them printed that checkout's stale lines in the prepare's output as if they were the deployed set's.
+        (f"{TASKS['deploy-prepare']['cmd']} 3183fba7f648c7a8b3b632bb59043eeaae1bd670", False),
+        (f"{TASKS['deploy-build']['cmd']} 3183fba7f648c7a8b3b632bb59043eeaae1bd670", False),
+        (f"{TASKS['asset-full']['cmd']} 3183fba7f648c7a8b3b632bb59043eeaae1bd670", False),
+        (f"{TASKS['deploy']['cmd']} sim 3183fba7f648c7a8b3b632bb59043eeaae1bd670", False),
     ]
     + [
+        (f"{TASKS['deploy-prepare']['cmd']} 3183fba7f648 && sh tools/test-one.sh tests/test_delivery.py", True),
         ("sh tools/lint.sh && sh tools/test-one.sh tests/test_delivery.py", True),
         (f"{TASKS['rust-test']['cmd']} && sh tools/test-one.sh tests/test_delivery.py", True),
         ("sh tools/test-one.sh tests/test_delivery.py", True),
