@@ -26,7 +26,8 @@ def outside_every_zone(files: list[str], config: dict) -> list[str]:
     return sorted(
         f
         for f in files
-        if not _under(f, ignore) and not any(_under(f, z.get("paths", [])) and not _under(f, z.get("exclude", [])) for z in zones)
+        if not _under(f, ignore)
+        and not any(_under(f, z.get("paths", [])) and not _under(f, z.get("exclude", [])) for z in zones)
     )
 
 
