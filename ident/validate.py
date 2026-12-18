@@ -82,7 +82,6 @@ def analyse_servo(d: Dossier) -> dict:
         "td_fit": float(th[2]),
         "j0": j0,
         "iterations": len(hist),
-        "converged": res.converged,
         "rms_motor_rad": float(f.rms.mean()),
         "td_legs": f.td.tolist(),
         "kp_nominal": p["kp"],
@@ -220,7 +219,10 @@ def main() -> None:
             if kept
             else record(hidden(a.case), a.out / "machine", pool, ik)
         )
-        est = analyse(real)
+        try:
+            est = analyse(real)
+        except servo.NotConverged as e:  # no estimate, so no verdict: the message names the next step (#1388)
+            raise SystemExit(f"validate: {e}") from None
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
         sim = record(refit_world(est, perturb), a.out / "sim", pool, ik, calibrated=False)
     from .sim import tap_trace  # lazy: defers coal/mujoco/numba/scipy

@@ -65,9 +65,10 @@ def one(name):
         rig = json.load(fh)
     p, fixed = load()
     run = sim.stream(world(name, p), stream.excite, stream.T_MULTI + 0.5)
+    # indirect raises NotConverged unless g = 0 is solved within tol (#1388)
     res = servo.indirect(run, drive(rig, fixed["j0"])["ratio"], rig, plant_of(p, fixed))
     th = res.theta
-    return th[2], p, th[0], th[1], res.hist, res.converged  # kv: the plant's (the fit's params), not the effective
+    return th[2], p, th[0], th[1], res.hist  # kv: the plant's (the fit's params), not the effective
 
 
 @pytest.fixture(scope="module")
@@ -83,7 +84,7 @@ def chain():
 
 @pytest.mark.parametrize("name", list(CASES))
 def test_the_drive_is_recovered(name, fits, chain):
-    td, p, kp, kv, hist, converged = fits[name]
+    td, p, kp, kv, hist = fits[name]
     mod = CASES[name]
     print(
         f"{name} sims {len(hist)} |g| " + " ".join(f"{h[2]:.3e}" for h in hist) + f" theta_0 {hist[0][0].tolist()}",
@@ -96,23 +97,22 @@ def test_the_drive_is_recovered(name, fits, chain):
     assert abs(td - chain - (p["td"] + mod.get("td", 0.0))) < TD_TOL, (chain, fits[name])
     assert abs(kv / (p["kv"] * mod.get("kv", 1.0)) - 1) < GAIN_TOL, fits[name]
     assert abs(kp * kv / (p["kp"] * mod.get("kp", 1.0) * p["kv"] * mod.get("kv", 1.0)) - 1) < STIFF_TOL, fits[name]
-    assert converged, fits[name]  # g = 0 within tol; a spent budget is not a solution (#1388)
 
 
 @pytest.mark.parametrize("name", list(CASES))
 def test_the_kp_is_recovered(name, fits):
-    _, p, kp, _, _, _ = fits[name]
+    _, p, kp, _, _ = fits[name]
     assert abs(kp / (p["kp"] * CASES[name].get("kp", 1.0)) - 1) < GAIN_TOL, fits[name]
 
 
-def test_an_unconverged_fit_says_so():
-    """One simulation cannot solve g = 0: `converged` must be False, not θ passed off as the solution (#1388)."""
+def test_an_unconverged_fit_raises_with_the_next_step():
+    """One simulation cannot solve g = 0: `indirect` raises NotConverged naming the next step, and returns no θ (#1388)."""
     with open(ASSETS / "rig.json") as fh:
         rig = json.load(fh)
     p, fixed = load()
     run = sim.stream(world("nominal", p), stream.excite, stream.T_MULTI + 0.5)
-    res = servo.indirect(run, drive(rig, fixed["j0"])["ratio"], rig, plant_of(p, fixed), sims=1)
-    assert len(res.hist) == 1 and res.converged is False, res.hist[0][2]
+    with pytest.raises(servo.NotConverged, match="Raise the default"):
+        servo.indirect(run, drive(rig, fixed["j0"])["ratio"], rig, plant_of(p, fixed), sims=1)
 
 
 def slow_run(_) -> dict:

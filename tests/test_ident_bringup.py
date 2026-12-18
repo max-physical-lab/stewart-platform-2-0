@@ -169,6 +169,30 @@ def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, ex
         assert not h7.ok and "do not tune around it" in h7.note
 
 
+def test_an_unconverged_servo_fit_fails_its_gate_and_stores_no_servo_section(tmp_path, monkeypatch):
+    """#1388: an unsolved indirect fit fails the servo step, names the next step, and writes no `servo` section."""
+    from ident import servo, validate
+    from ident.step_drive import DRY, analyse_servo
+
+    c = ctx_of(tmp_path)
+    c.cal.set_section("servo_dry", {str(s): {"ok": True, "peak_rpm": 1.0, "mode": "sim"} for s in DRY}, "servo-dry")
+    c.runs.mkdir(parents=True, exist_ok=True)
+    for name in ("servo.npz", "tap.npz"):
+        c.path(name).touch()
+
+    def unsolved(d):
+        raise servo.NotConverged(
+            "indirect inference did not solve g = 0 within tol 0.001 in 10 simulations. "
+            "Raise the default `sims` in ident/servo.py (indirect), or check that the candidate world reproduces the run (#1388)."
+        )
+
+    monkeypatch.setattr(validate, "analyse_servo", unsolved)
+    o = analyse_servo(c)
+    gate = next(x for x in o.checks if x.name.startswith("indirect inference"))
+    assert not o.ok and not gate.ok and "Raise the default" in gate.note
+    assert o.sections == {}
+
+
 def make_applied(tmp_path, upto: str | None = "camera") -> Applied:
     """A file whose steps up to `upto` passed in the run's order, with the sections of the ones that fit something."""
     f = CalFile(tmp_path / "a.json", "sim")

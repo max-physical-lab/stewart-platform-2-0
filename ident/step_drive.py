@@ -118,7 +118,11 @@ def analyse_servo(ctx: Ctx) -> Outcome:
     d = Dossier(ctx.runs)
     ctx.need("servo.npz", RECIPE_SERVO)
     ctx.need("tap.npz", RECIPE_SERVO)
-    a = fit(d)
+    try:
+        a = fit(d)
+    except servo.NotConverged as e:  # a failed gate: the check names the next step, and no `servo` section is written
+        o.check("indirect inference solved g = 0 within tol", "no", "yes", False, note=str(e))
+        return o
     rpm = peak_rpm(d.run("servo"), float(ctx.rig["gearbox"]["ratio"]))
     kp_r, kv_r = a["kp"] / a["kp_nominal"], a["kv"] / a["kv_nominal"]
     for name, v in (("kp / fitted drive", kp_r), ("kv / fitted drive", kv_r)):
@@ -131,13 +135,7 @@ def analyse_servo(ctx: Ctx) -> Outcome:
             warn=ok and not 0.7 <= v <= 1.4,
             note="outside what the mode sweeps tested: stop and report",
         )
-    o.check(
-        "indirect inference solved g = 0 within tol",
-        "yes" if a["converged"] else "no",
-        "yes",
-        a["converged"],
-        note="the budget ran out or no step decreased ‖g‖: raise sims in ident/servo.py indirect, or check the candidate world (#1388)",
-    )
+    o.check("indirect inference solved g = 0 within tol", "yes", "yes", True)
     o.under("td, leg mean (ms)", 1e3 * a["td_fit"], 4.0, warn_at=1e3 * TD_MAX, note="Balance tolerates 2-4 ms extra")
     o.under("fit residual (rad of motor)", a["rms_motor_rad"], RMS_MOTOR)
     o.under("peak motor speed, full stream (RPM)", rpm, RPM_FULL)

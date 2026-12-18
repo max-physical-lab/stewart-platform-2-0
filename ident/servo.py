@@ -187,15 +187,18 @@ def params(f: Fit, rig: dict, run) -> np.ndarray:
     return np.array([f.kp, kv, td])
 
 
+class NotConverged(RuntimeError):
+    """`indirect` did not solve g = 0 within `tol`: the budget ran out, or no step decreased ‖g‖.
+    No θ is returned as a result (#1388)."""
+
+
 @dataclass(frozen=True)
 class Indirect:
-    """`indirect`'s result. `converged`: every component of g at `theta` is below `tol`, the solver's own stop test. False: the
-    budget ran out, or no step decreased ‖g‖; `theta` is then the best point evaluated, not a solution (#1388)."""
+    """`indirect`'s result: g = 0 was solved within `tol`, so `theta` is the solution (#1388)."""
 
-    theta: np.ndarray  # [kp, kv, td] of the evaluated point with the smallest max|g|
+    theta: np.ndarray  # [kp, kv, td] at which every component of g is below tol
     fit: Fit  # the measured run's fit (the auxiliary estimator)
     hist: list  # (θ, f(θ), ‖g‖) per simulation, the first at θ̂
-    converged: bool
 
 
 def indirect(run, ratio: float, rig: dict, plant, sims: int = 10, tol: float = 1e-3, cap: float = 0.6) -> Indirect:
@@ -206,8 +209,9 @@ def indirect(run, ratio: float, rig: dict, plant, sims: int = 10, tol: float = 1
     Run`, the candidate world). Each step is clipped to `cap` per component and halved while ‖g‖ grows. The cap is 0.6 because
     the first step, −g₀ ≈ 0.35 at the nominal (td 0.33 of it), must stay unclipped: at 0.1 the nominal stalls short of θ (#1293).
     Stops when every component of g is below `tol`, or after `sims` simulations (the first at θ̂). The default, 10, covers the four
-    test cases, which solve in 3 to 7 simulations (#1388); a budget that runs out is reported by `converged`, not returned as a solution.
-    -> Indirect: θ of the evaluated point with the smallest max|g|, converged = that max|g| < tol, the measured run's fit, the history."""
+    test cases, which solve in 3 to 7 simulations (#1388). A budget that runs out raises NotConverged, which names the next step:
+    no θ is returned as a solution.
+    -> Indirect: θ of the evaluated point with the smallest max|g| (below tol), the measured run's fit, the history."""
     f_hat = fit(run, ratio)
     th_hat = params(f_hat, rig, run)
     td_s = th_hat[2]
@@ -247,4 +251,10 @@ def indirect(run, ratio: float, rig: dict, plant, sims: int = 10, tol: float = 1
         B = B + np.outer(y - B @ s, s) / (s @ s)  # Broyden's good update
         u, g = u + s, g_new
     best = min(range(len(hist)), key=lambda k: gmax[k])
-    return Indirect(hist[best][0], f_hat, hist, converged=gmax[best] < tol)
+    if gmax[best] >= tol:
+        raise NotConverged(
+            f"indirect inference did not solve g = 0 within tol {tol:g} in {len(hist)} simulations "
+            f"(best max|g| {gmax[best]:.3g}). Raise the default `sims` in ident/servo.py (indirect), or check that the "
+            "candidate world reproduces the measured run (#1388)."
+        )
+    return Indirect(hist[best][0], f_hat, hist)
