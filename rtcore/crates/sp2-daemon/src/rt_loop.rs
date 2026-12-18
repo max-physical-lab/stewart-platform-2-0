@@ -290,9 +290,10 @@ struct TickTimes {
     now: f64,
     /// How late the tick woke (never negative).
     late_s: f64,
-    /// Whether the loop missed a whole period (the schedule restarts from `now`).
+    /// Whether the loop missed a whole period: the overrun the telemetry counts.
     behind: bool,
-    /// When the next tick is due.
+    /// When the next tick is due: the old grid's, or `wall + period` once the tick was `period / 2` late (so no two tags are closer than
+    /// half a period: a few us apart, the board reads the f32 rounding of q as acceleration, max-physical-lab/stewart-platform-2-0#1463).
     next_t: f64,
 }
 
@@ -304,7 +305,7 @@ fn tick_times(wall_s: f64, next_t: f64, period_s: f64) -> TickTimes {
         now,
         late_s,
         behind,
-        next_t: if behind {
+        next_t: if late_s >= period_s / 2.0 {
             wall_s + period_s
         } else {
             next_t + period_s
@@ -659,6 +660,9 @@ mod tests {
         assert!(out.power_stop);
     }
 
+    const A_LIM: f64 = 5000.0; // host/safety/accel.py A_LIM
+    const PERIOD: f64 = 1.0 / 800.0;
+
     /// A TARGET as the G474 reads it: the frame the daemon's serial writer sends, decoded.
     fn on_the_wire(tag_s: f64, q: [f64; LEGS]) -> (f64, [f64; LEGS]) {
         let frame =
@@ -706,8 +710,6 @@ mod tests {
     #[test]
     fn a_ticks_time_is_its_targets_tag_so_the_board_reads_the_pose_at_the_time_it_was_computed_for()
     {
-        const A_LIM: f64 = 5000.0; // host/safety/accel.py A_LIM
-        const PERIOD: f64 = 1.0 / 800.0;
         let mut seed: u64 = 1433;
         let mut uniform = move || {
             seed = seed
@@ -741,5 +743,28 @@ mod tests {
             at_wall > A_LIM,
             "the measure sees the unrounded time: {at_wall}"
         );
+    }
+
+    /// max-physical-lab/stewart-platform-2-0#1463: a tick that wakes just under one period late must not leave the next tick due almost at
+    /// once. Two TARGET tags a few us apart make the board's second difference read the f32 quantization of q as acceleration (5117 deg/s^2 at
+    /// 3 us on a move held to A_PLAN). One tick k is made late by PERIOD - g, every other wakes 2 us after it is due; whichever tick it is,
+    /// the move reads under A_LIM at every gap.
+    #[test]
+    fn a_tick_almost_a_period_late_leaves_no_two_tags_a_few_us_apart() {
+        for gap_us in [3.0, 5.0, 7.0, 12.0] {
+            let mut worst = 0.0_f64;
+            for k in 1..100 {
+                let mut next_t = 30.0;
+                let mut pairs = Vec::new();
+                for i in 0..120 {
+                    let late = if i == k { PERIOD - gap_us * 1e-6 } else { 2e-6 };
+                    let times = tick_times(next_t + late, next_t, PERIOD);
+                    next_t = times.next_t;
+                    pairs.push((times.now, times.now));
+                }
+                worst = worst.max(move_peak(&pairs));
+            }
+            assert!(worst < A_LIM, "gap {gap_us} us: the move reads {worst}");
+        }
     }
 }
