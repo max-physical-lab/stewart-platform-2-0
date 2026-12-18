@@ -50,7 +50,7 @@ def current(health: list, now: float) -> tuple[float, Any] | None:
     """The last of `health` ((host s, HealthMsg) pairs, oldest first) when it arrived within HEALTH_STALE_S of `now`, on the same clock; None: no
     HEALTH, or a stale one. A NaN `now` is stale too: no comparison with it holds. The age must read in [0, HEALTH_STALE_S]: a stamp after `now`
     (no clock runs backwards, so only a broken one) is no answer either."""
-    if not health:
+    if not health or health[-1][0] is None:  # an untimed HEALTH (no telemetry offset yet) has no age: no answer
         return None
     age = now - health[-1][0]
     if not 0.0 <= age <= HEALTH_STALE_S:

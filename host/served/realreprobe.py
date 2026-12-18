@@ -119,8 +119,9 @@ def recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
 def _named_picks(s, st, silent: list[int]):
     """(the silent legs the G474 names ambiguous at any age of its HEALTH, one Pick each whose retry is due). A named leg with no fresh HEALTH has no
     Δ: its pick is refused, never sent, and recover_then_reboot holds the leg (#1346)."""
-    named_all = realturn.named_legs(s.machine)
-    named = [i for i in silent if i in named_all]
+    unknown = not s.machine.health()  # no HEALTH since open: the ambiguity is unknown, and unknown is never clear (#1346, Boss ruling)
+    named_all = {} if unknown else realturn.named_legs(s.machine)
+    named = list(silent) if unknown else [i for i in silent if i in named_all]
     if not named:
         return named, []
     s.turns.gone |= set(

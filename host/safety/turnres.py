@@ -87,7 +87,7 @@ def pick(leg: int, reference: float | None, delta: float | None, camera: float |
         return Pick(
             leg,
             None,
-            f"leg {leg}: not named ambiguous by a fresh G474 HEALTH (a stale one gives no Δ): its residue is not known, not guessed",
+            f"leg {leg}: not named ambiguous by a fresh G474 HEALTH (none since open, or a stale one gives no Δ): its residue is not known, not guessed",
         )
     if reference is None:
         return Pick(leg, None, f"leg {leg}: no reference angle (no last pose, no CONFIG q_ref sent)")

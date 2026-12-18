@@ -172,7 +172,7 @@ class RtMachine:
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
         # host_silence(); logged with the same lines and cadence as the Python link (host/link/linkwatch.py)
-        self._health_rx: deque[tuple[float, Any]] = deque(maxlen=HEALTH_KEEP)
+        self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)  # (None: untimed, no telemetry offset yet)
         self._health_lock = threading.Lock()
         self._health = LinkWatch(self.log, self.health, {})
         self._thermal = (
@@ -460,8 +460,9 @@ class RtMachine:
         last = self.current_health()
         return silence_of([last] if last is not None else [])
 
-    def health(self) -> list[tuple[float, Any]]:
-        """The HEALTH frames the daemon forwarded, (host s, HealthMsg), oldest first (the last HEALTH_KEEP); [] until one has come."""
+    def health(self) -> list[tuple[float | None, Any]]:
+        """The HEALTH frames the daemon forwarded, (host s, HealthMsg), oldest first (the last HEALTH_KEEP); [] until one has come since open.
+        A frame that came before any telemetry has a None time (untimed: no age, so no delta and no silence; its ambiguity still holds, #1346)."""
         with self._health_lock:
             return list(self._health_rx)
 
@@ -494,16 +495,16 @@ class RtMachine:
 
         Its host time is the daemon's receipt (`rx_s`: the serial read that carried the frame, on the daemon's link clock) mapped onto the host
         clock with the telemetry offset (`_t_off`, the mapping the status times use). A frame the ring or the socket held reads as old as it
-        waited, never as the current state (#1420). A frame with no receipt, or read before any telemetry has set the offset, is logged and
-        refused: it is no freshness at all."""
+        waited, never as the current state (#1420). A frame with no receipt is logged and refused; one read before any telemetry has set the
+        offset is kept untimed (None): its named legs hold at any age, and it measures no silence (#1346)."""
         rx = ev.get("rx_s")
         if not isinstance(rx, (int, float)) or isinstance(rx, bool) or not math.isfinite(rx):
             self.log.add("linkwatch_error", where="rt_health", error=f"no usable rx_s in a health frame: {rx!r}")
             return
-        if self._t_off is None:
-            self.log.add("linkwatch_error", where="rt_health", error="no clock offset yet: no telemetry since open")
-            return
-        stamp = rx + self._t_off  # the host time the daemon received the frame
+        # no telemetry since open: no offset maps this receipt, so its host time is unknown (None). The frame is kept untimed (#1346 Boss ruling):
+        # its named legs hold at any age (the ambiguity is latched board state), its delta is None (only a timed, fresh HEALTH gives one), and it
+        # measures no silence (silence.current)
+        stamp = None if self._t_off is None else rx + self._t_off  # the host time the daemon received the frame
         fields: dict[str, Any] = {
             k: tuple(v) if isinstance(v, list) else v for k, v in ev.items() if k not in ("event", "rx_s")
         }
@@ -516,7 +517,8 @@ class RtMachine:
         except TypeError as e:
             self.log.add("linkwatch_error", where="rt_health", error=repr(e))
             return
-        self._health.on_health(stamp, msg)
+        if stamp is not None:
+            self._health.on_health(stamp, msg)
         with self._health_lock:
             self._health_rx.append((stamp, msg))
 
