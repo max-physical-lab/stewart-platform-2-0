@@ -111,8 +111,8 @@ def _run(host) -> None:
 
     st = SimpleNamespace(state="on", q=np.zeros(6))
     m = SimpleNamespace(
-        status=lambda: st, send=lambda q, t: None, link=None, msg=None
-    )  # (no device: ServedMachine.link, .msg)
+        status=lambda: st, send=lambda q, t: None, link=None, msg=None, motion_hold=lambda: None
+    )  # (no device: ServedMachine.link, .msg; no host-silence hold)
     r = RealRunner(host, m, SimpleNamespace(now=lambda: 0.0))  # pyright: ignore[reportArgumentType]  # SimpleNamespace stands in for the machine and the clock (a test double)
     for i in range(12):
         r.tick(i / HOST_HZ)

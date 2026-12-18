@@ -53,6 +53,10 @@ class AppAdapter(A.AppC):
     def origin(self, t: float, turns) -> wire.Reply:
         return self._send(t, wire.OriginCmd(self._next(), tuple(turns)))
 
+    def motion(self, t: float, epoch: int) -> wire.Reply:
+        """A MOTION naming host-silence hold `epoch` (HEALTH quiet's count): the host's explicit request for a new motion (SC3, #1199)."""
+        return self._send(t, wire.MotionCmd(self._next(), epoch))
+
     def run(self, t: float) -> None:
         super().run(t)
         for m in self.messages():

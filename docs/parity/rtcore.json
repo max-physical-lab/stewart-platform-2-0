@@ -1183,6 +1183,45 @@
       "test": "tests/test_read_time_ab_emu.py::test_both_runners_read_the_same_swing_alike",
       "proved_on": "new",
       "safety": true
+    },
+    {
+      "key": "log:motion",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "link.log.add(\"motion\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:motion_abandoned",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.log.add(\"motion_abandoned\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:motion_refused",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/served/realrun.py",
+        "text": "self.log.add(\"motion_refused\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
     }
   ]
 }

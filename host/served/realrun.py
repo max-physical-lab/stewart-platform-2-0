@@ -110,6 +110,9 @@ class RealRunner:
             None  # the last angles sent while the drives were on (the jump guard's reference)
         )
         self._sent_t = 0.0  # and the link time they were sent at
+        self._in_hold = (
+            False  # the G474's host-silence hold is live and the host has been left holding (`_board_hold`, SC3 #1199)
+        )
         self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
         self._trim_deg: np.ndarray | None = (
             None  # the host's trim at the last tick (deg): its step goes into `cmd_step`
@@ -274,8 +277,9 @@ class RealRunner:
         if (sensor := self.sensor) is not None:
             poll_sensor(self, sensor)
         self.doubt(None)
+        held = self._board_hold()
         q = self.host.tick(t, st)
-        if self._halting(st):
+        if self._withheld(st, held):
             return
         if (
             st.state == "on"
@@ -314,6 +318,46 @@ class RealRunner:
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))
+
+    def _board_hold(self) -> bool:
+        """SC3 (#1199): a host-silence hold the G474 reports abandons the motion under way. The host is left holding where the encoders say the
+        platform stands (the watchdog ends the run and says why: host/served/realhold.py `broken`), and nothing is sent: the G474 refuses
+        TARGETs until a MOTION. A Hold is no motion; any other mode is a motion asked for after the hold began, and its explicit request ends
+        the hold. True: the hold stands."""
+        if self.machine.motion_hold() is None:
+            self._in_hold = False
+            return False
+        host = self.host
+        if isinstance(host.mode, Hold):
+            self._in_hold = True
+            return True
+        if not self._in_hold:  # the hold has just begun: the motion under way is abandoned
+            self._in_hold = True
+            host.mode = Hold(host.measured(), host.mode.label)
+            if self.log is not None:
+                self.log.add("motion_abandoned", why="the G474 holds after a host silence; a new motion ends it")
+            return True
+        try:
+            self.machine.resume_motion()
+        except (
+            LinkError,
+            ValueError,
+        ) as e:  # the hold stands, and the motion asked is abandoned too (asked once, not per tick)
+            host.mode = Hold(host.measured(), "idle")
+            if self.log is not None:
+                self.log.add("motion_refused", why=str(e))
+            return True
+        self._in_hold = False
+        return False
+
+    def _withheld(self, st, held: bool) -> bool:
+        """Nothing is sent this tick: the G474 holds after a host silence (`held`: it refuses TARGETs, and the next one after the hold is
+        judged from the drives' read), or a trip's stop is on its way (`_halting`)."""
+        if held:
+            self._sent = None
+            self.accel.reset()
+            return True
+        return self._halting(st)
 
     def _require_fresh_reads(self, st) -> None:
         if self._halt or self._said(st) != "on":

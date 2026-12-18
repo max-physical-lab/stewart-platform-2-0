@@ -106,6 +106,12 @@ class AbsentMachine:
     def host_silence(self) -> None:
         return None
 
+    def motion_hold(self) -> None:
+        return None
+
+    def resume_motion(self) -> None:
+        pass  # (no G474: no hold to end)
+
     def esp_flash(self, image: bytes) -> dict:
         raise ValueError(f"no_device: {self.why}")
 

@@ -561,6 +561,17 @@ class RtMachine:
         with self._health_lock:
             return list(self._health_rx)
 
+    def motion_hold(self) -> int | None:
+        """The host-silence hold the G474's last fresh HEALTH says is live (its count); None: none, or not measured (SC3, #1199). The daemon
+        abandons the motion under way and writes no TARGET while it lasts."""
+        hs = self.host_silence()
+        return hs.episodes if hs is not None and hs.quiet else None
+
+    def resume_motion(self) -> None:
+        """A new motion's explicit request (SC3, #1199): the daemon writes the MOTION that ends the hold, naming the hold its latest HEALTH says
+        (no hold: nothing is written). RtRpcRefused: the G474 refused it, so the hold stands."""
+        self._require_client().rpc("resume_motion", timeout_s=1.0)
+
     def _require_client(self) -> RtClient:
         client = self.client
         if client is None or not client.connected:

@@ -57,6 +57,12 @@ class MachineStub(RtMachine):
     def host_silence(self) -> None:
         return None
 
+    def motion_hold(self) -> None:
+        return None
+
+    def resume_motion(self) -> None:
+        pass
+
     def motor_supply(self) -> None:
         return None  # no switch, as AbsentMachine answers
 

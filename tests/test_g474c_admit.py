@@ -135,7 +135,9 @@ def _moving(want, w0):
     return lambda s: want + np.where(np.arange(6) == 0, 0.2 * (0.5 * s * s / r if s < r else s - 0.5 * r), 0.0)
 
 
-def test_a_host_stall_of_400_ms_mid_move_is_a_hold_and_the_stream_resumes_by_itself():
+def test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end():
+    """SC3 (#1199): past 250 ms of host silence the G474 holds at the measured pose, no fault. The stream coming back is refused, so the old
+    motion never resumes; only the host's MOTION naming the hold ends it, and the stream after it is taken (walked, slew-limited)."""
     w, ad, want = on_machine()
     q_of = _moving(want, w)
     stream(w, ad, q_of, 0.3)  # moving
@@ -151,12 +153,20 @@ def test_a_host_stall_of_400_ms_mid_move_is_a_hold_and_the_stream_resumes_by_its
         ad.health[-1].quiet is not None and ad.health[-1].quiet[1] == 1 and len(ad.health) > n0
     )  # HEALTH says host_quiet now
     t0 = w.p.t
-    stream(w, ad, lambda s: q_of(w.p.t - t0 + 0.3 + 0.5), 0.5)  # the host is back, 0.5 s further along the same sweep
-    assert ad.state == "on" and not ad.status(w.p.t)["fault"]  # resumed, nobody touched it
+    stream(
+        w, ad, lambda s: q_of(w.p.t - t0 + 0.3 + 0.5), 0.5
+    )  # the stream comes back, 0.5 s further along the same sweep
+    assert ad.state == "on" and not ad.status(w.p.t)["fault"]
+    assert abs(ad.get(2, 0) - held) < 2e-3  # refused: the old motion did not resume
     q = ad.health[-1].quiet
-    assert (
-        q is not None and q[0] == 1 and q[1] == 0 and 400 <= q[2] <= 600
-    )  # one episode, now clear, the longest 0.4-0.5 s
+    assert q is not None and q[0] == 1 and q[1] == 1  # one episode, still live
+    assert ad.motion(w.p.t, q[0]).ok  # the host's explicit request for a new motion ends it
+    stream(w, ad, lambda s: q_of(w.p.t - t0 + 0.8), 0.5)  # the new motion: where the sweep has got to
+    assert ad.state == "on" and not ad.status(w.p.t)["fault"]
+    q = ad.health[-1].quiet
+    assert q is not None and q[0] == 1 and q[1] == 0 and abs(q[2] - 1000) <= 2.5, (
+        q
+    )  # one episode, ended by the MOTION 1.0 s after the last frame taken (ms, within two 1.25 ms frames)
     assert (
         np.abs(ad.get(2, 0) - q_of(w.p.t - t0 + 0.8)[0]) < 0.1
     )  # and it caught up with the host (walked, slew-limited)

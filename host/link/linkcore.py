@@ -24,6 +24,7 @@ from host.base.clock import Clock
 from host.base.linkvocab import AUX_KEEP, REPLY_TIMEOUT, LinkBusy, LinkClosed, LinkError
 from host.base.eventlog import EventLog
 from .lagwatch import LagWatch, flush
+from .wirehealth import HEALTH_STALE_S
 from .linkwatch import LinkWatch
 from .rtt import Rtt
 from .slowwrite import SlowWrites
@@ -46,6 +47,10 @@ IDLE_GATHER = 0.004  # link s the reader lets STATUS frames pile up while the ti
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
+# A host silence this close to the G474's own budget may have begun its hold (SC3, #1199), which its next HEALTH says (within HEALTH_STALE_S).
+# Until then a TARGET count that stands is the hold's refusal, not deafness. The margin covers the gap the host measures at its writes
+# against the one the G474 measures at their arrival (named, not measured).
+HOLD_MARGIN_S = 0.05
 
 
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
@@ -56,6 +61,7 @@ SLOW_WRITE_LINE = 0.02  # s: a slow write over this is also its own `slow_write`
 class LinkCore:
     lock_wait = REAL_LOCK_WAIT  # s a write waits for another thread's: the real port's write budget; machsel gives the emulator EMU_LOCK_WAIT
     idle = False  # the tick rests (host/served/realrun.py): the reader batches
+    held: int | None  # the host-silence hold the G474 says is live (set in __init__, SC3 #1199)
     wake_tick: Callable[[], None] = staticmethod(
         lambda: None
     )  # the runner's, set as it starts: an Enable wakes the resting tick
@@ -101,7 +107,11 @@ class LinkCore:
         self.up = False  # connected and past the handshake (a runtime CONFIG resend is the reader's only then)
         self.rx = -math.inf  # link time of the last valid frame
         self.lost: str | None = NOT_OPENED
-        self.deaf = False  # TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing
+        # deaf: TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing. held: the host-silence hold the
+        # G474 last said is live (HEALTH quiet's count, host/link/linkrx.py), None: none; while it lasts the G474 refuses every TARGET, so
+        # none is written and its standing count is no deafness; only a MOTION naming it ends it (SC3, #1199)
+        # hold_unheard_until: link time until which a standing count may be a hold no HEALTH has told of yet (`target_sent`)
+        self.deaf, self.held, self.hold_unheard_until = False, None, -math.inf
         self.sent_times: deque[float] = deque(maxlen=512)  # link time of each TARGET written on this connection
         # jumps: STATUS-to-STATUS steps of a leg of half a turn or more, a relabel (host/safety/lastpose.py follows the reads while none comes);
         # driven_jumps: those seen with the drives on, per leg (#929: no CONFIG or ORIGIN re-labels a leg then)
@@ -211,6 +221,7 @@ class LinkCore:
             self.replies = {}
             self.up = False
             self.deaf = False
+            self.held, self.hold_unheard_until = None, -math.inf
             self.trouble = None
             self.cfg_note = ""
             self.enable_seq = None
@@ -267,6 +278,8 @@ class LinkCore:
         stale = frame is not None and now - frame.tag > FW_SILENCE_S
         with self._stats_lock:
             if not stale:
+                if self.sent_times and now - self.sent_times[-1] >= FW_SILENCE_S - HOLD_MARGIN_S:
+                    self.hold_unheard_until = now + HEALTH_STALE_S  # (the G474 may hold since: its HEALTH will say)
                 self.sent_times.append(now)
             self.stats["sent"] += 1
             self.gap.note(now, self.last_state == "on")
@@ -552,7 +565,12 @@ class LinkCore:
             self.tgt_last, self.tgt_changed, self.tgt_changed_g = m.tgt, now, m.status.now
             return
         stood = m.status.now - self.tgt_changed_g
-        if self.deaf or (stood if math.isfinite(stood) else now - self.tgt_changed) < DEAF_STALL:
+        if (
+            self.deaf
+            or self.held is not None
+            or now < self.hold_unheard_until
+            or (stood if math.isfinite(stood) else now - self.tgt_changed) < DEAF_STALL
+        ):  # (a hold refuses TARGETs: a count that stands then is the hold's, heard of or not yet, SC3 #1199)
             return
         changed = self.tgt_changed_g + self.lagwatch.least
         lo, hi = (changed if math.isfinite(changed) else self.tgt_changed), made - DEAF_WINDOW

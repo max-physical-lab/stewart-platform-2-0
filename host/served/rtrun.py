@@ -245,9 +245,7 @@ class RtRunner:
         n = max(2, math.ceil(dur / max(1.0 / self.rate, dur / 15000.0)) + 1) if dur > 0 else 1
         dt = dur / (n - 1) if n > 1 else 1.0 / self.rate
         try:
-            client.rpc(
-                "resume_motion", timeout_s=1.0
-            )  # SC3 (#1199): a new motion is the explicit request that ends a host-silence hold
+            self.machine.resume_motion()  # SC3 (#1199): a new motion is the explicit request that ends a host-silence hold
             client.load_trajectory(self._traj_id, dt, [list(map(float, mode.plan(k * dt))) for k in range(n)])
             client.rpc("start_trajectory", timeout_s=1.0)
             with self.lock:
@@ -287,7 +285,7 @@ class RtRunner:
             new_stream, self._stream = stream is not None and stream is not self._stream, stream
         if new_stream:  # a new stream mode is a new motion: its explicit request ends a host-silence hold (SC3, #1199)
             try:
-                client.rpc("resume_motion", timeout_s=1.0)
+                self.machine.resume_motion()
             except RtRpcRefused:
                 self._stream = None  # (refused: the board's hold changed under it; the next tick asks again)
                 return

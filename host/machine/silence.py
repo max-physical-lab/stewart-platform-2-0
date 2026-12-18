@@ -2,7 +2,8 @@
 host/link/wirehealth.py).
 
 A host that goes silent is held, not faulted and never released: past QUIET the machine stays `on`, every drive frozen where it stands (the measured pose, not the
-last command), for as long as the silence lasts; the first TARGET back ends it. `why` says so while it lasts, so an agent reads the state and the next step from the
+last command), for as long as the silence lasts. The stream coming back does not end it: the G474 refuses TARGETs until the host asks for a
+new motion (MOTION, SC3 #1199), and the motion under way is abandoned. `why` says so while it lasts, so an agent reads the state and the next step from the
 status, not from the console."""
 
 from __future__ import annotations
@@ -10,19 +11,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from host.base.fwcfg import CORE, const
+from host.base.fwcfg import const
+from host.link.wirehealth import HEALTH_PERIOD_S as HEALTH_PERIOD_S, HEALTH_STALE_FRAMES as HEALTH_STALE_FRAMES
+from host.link.wirehealth import HEALTH_STALE_S as HEALTH_STALE_S
 
 QUIET_S = const("USB_QUIET")  # s of host silence the G474 reports host_quiet at
-# The G474 sends a HEALTH frame every FW_HEALTH_TICKS STATUS ticks (fw_app.h), each FW_TICK long (fw_cfg.h): 10 Hz on its own clock, which is link
-# time (host/base/clock.py). A HEALTH older than HEALTH_STALE_FRAMES of those periods is no answer: the G474 has stopped reporting, so its silence
-# and its ambiguous legs are not measured. HEALTH_STALE_FRAMES is named, not measured.
-# HEALTH_STALE_S is in seconds of the host clock (host/base/clock.py), the clock a HEALTH's receipt is mapped onto (host/rtclient/machine.py
-# `_on_health`, with the telemetry offset). On REAL that is the wall (Clock(1.0)); on SIM it is the emulator's world, so a SIM bound is
-# HEALTH_STALE_S / scale wall seconds. A held link stands still, so a HEALTH's age does not grow while it is held. The bound measures how long
-# the G474 has been silent, not how old the state it reports is.
-HEALTH_PERIOD_S = const("HEALTH_TICKS", CORE / "fw_app.h") * const("TICK")
-HEALTH_STALE_FRAMES = 3
-HEALTH_STALE_S = HEALTH_STALE_FRAMES * HEALTH_PERIOD_S
+# HEALTH's period and staleness bound: host/link/wirehealth.py (the link reads them too, below this layer).
 
 
 @dataclass(frozen=True)
@@ -39,7 +33,7 @@ def of(health: list) -> HostSilence | None:
         return None
     episodes, now, longest_ms = health[-1][1].quiet
     why = (
-        "host silent: the drives hold at the measured pose (not released); the next TARGET from the host resumes"
+        "host silent: the drives hold at the measured pose (not released); the motion under way is abandoned, a new motion ends the hold"
         if now == 1
         else None
     )

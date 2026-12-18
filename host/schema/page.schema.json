@@ -817,7 +817,7 @@
               "type": "boolean"
             },
             "why": {
-              "description": "while the host's silence lasts: what the machine is doing (holding at the measured pose, not released) and what ends it (the next TARGET) (host/machine/silence.py); null: no silence is live.",
+              "description": "while the host's silence lasts: what the machine is doing (holding at the measured pose, not released) and what ends it (a new motion: the stream coming back does not, SC3 #1199) (host/machine/silence.py); null: no silence is live.",
               "type": [
                 "string",
                 "null"

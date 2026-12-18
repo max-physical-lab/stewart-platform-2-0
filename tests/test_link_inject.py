@@ -65,7 +65,10 @@ def test_a_mode_that_does_not_exist_is_refused():
 
 
 @pytest.mark.parametrize("mode", ["drop", "delay", "repeat"])
-def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move_and_the_move_lands(mode):
+def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move(mode):
+    """A repeat is no silence: the Move lands. A drop or a delay is a silence past the G474's limit: it holds, and (SC3, #1199) the Move is
+    abandoned, the stream coming back does not end the hold, and a new Move's MOTION does; that one lands."""
+
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             a = await c.ws_connect("/ws")
@@ -75,7 +78,8 @@ def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move_and_the_move_
             await enable_on(a, live, 60)
             link = live.session.machine.link
             target = np.asarray(live.session.ready()[0].home, float) + np.array([0, 0, 6.0, 0, 0, 0])
-            await a.send_str(json.dumps({"type": "move", "target": target.tolist(), "speed": 0.2}))
+            move = json.dumps({"type": "move", "target": target.tolist(), "speed": 0.2})
+            await a.send_str(move)
             await until(
                 lambda: (realscripts.home_offset(live.session) or 0.0) > 0.3 and live.started_by is not None, 120
             )  # moving
@@ -89,11 +93,19 @@ def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move_and_the_move_
             link.write, applied = spy, link.msg.tgt
             await a.send_str(json.dumps({"type": "link", "action": "inject", "mode": mode, "secs": 0.6}))
             await next_msg(a, "link")
+            if (
+                mode != "repeat"
+            ):  # the board held: the Move is abandoned, the hold stands with the link up, a new Move ends it
+                await until(lambda: live.started_by is None and link.health()[-1][1].quiet[1] == 1, 60)
+                assert live.session.machine.lost is None and not link.deaf
+                await a.send_str(move)
+                await until(lambda: live.started_by is not None, 60)
             await until(lambda: link.inject.mode is None, 60)  # the window is over: the stream flows again
             after = link.health()[-1][1].seq
             await until(
                 lambda: (link.health()[-1][1].seq - after) % 65536 >= 2 and link.health()[-1][1].quiet[1] == 0, 60
             )  # and the board says so
+            await until(lambda: live.started_by is None, 240)  # the Move ran to its end
             sent, applied = len(written), (link.msg.tgt - applied) % 65536
             stale = sum(
                 late - min(written) > FW_AGE_S for late in written
@@ -101,12 +113,11 @@ def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move_and_the_move_
             quiet = link.health()[-1][1].quiet
             if mode == "repeat":  # each old tag is left out of the board's count, and is no silence
                 assert quiet[0] == 0 and applied < 0.8 * sent, (quiet, sent, applied)
-            else:  # the board saw no TARGET for longer than its limit, held, and took the host back
+            else:  # the board saw no TARGET for longer than its limit, held, and took the host back at its MOTION
                 assert quiet[0] == 1 and quiet[2] >= 1000 * FW_QUIET_S, quiet
                 # drop writes nothing late, so all of it is taken; delay writes the window's frames at once: only those younger than
                 # the gate's age are taken (about FW_AGE_S of the 0.6 s), the older ones are dropped uncounted
                 assert (stale > 0) == (mode == "delay") and abs(sent - applied - stale) <= SLACK, (sent, applied, stale)
-            await until(lambda: live.started_by is None, 240)  # the Move ran to its end
             st = live.session.machine.status()
             assert st.state == "on" and not st.fault, st
             await a.close()

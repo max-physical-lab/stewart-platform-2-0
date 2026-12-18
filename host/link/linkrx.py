@@ -24,8 +24,21 @@ def on_other(core: LinkCore, m, now: float) -> None:
     elif isinstance(m, wire.HealthMsg):
         with core.cond:
             core.health_rx.append((now, m))
+            if m.quiet is not None:
+                on_quiet(core, m.quiet)
         core.watch.on_health(now, m)
         crc_witness(core, m)
+
+
+def on_quiet(core: LinkCore, quiet: tuple[int, int, int]) -> None:
+    """HEALTH's host-silence tail (begun, quiet now 0/1, longest ms): the hold it says is live, by its count, or none (SC3, #1199). TARGETs
+    written into a hold the host had not heard of yet were refused, not unheard: they leave the deaf check (`check_heard`). Under `cond`."""
+    begun, now, _ = quiet
+    held = begun if now == 1 else None
+    if held is not None and core.held is None:
+        with core._stats_lock:
+            core.sent_times.clear()
+    core.held = held
 
 
 def on_aux(core: LinkCore, m: wire.AuxLine, now: float) -> None:

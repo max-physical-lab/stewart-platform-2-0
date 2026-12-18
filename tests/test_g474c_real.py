@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from host.emu.process import launch
+from host.link.linkcore import DEAF_FRAMES
 from host.link.linkio import SerialTransport
 from host.base.eventlog import EventLog
 from host.machine.realmachine import RealMachine
@@ -97,9 +98,38 @@ def test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link(rig):
     assert "release" not in [e.get("action") for e in m.log.events("power")]
 
 
+def test_a_stream_back_before_the_g474_reports_its_hold_is_no_deafness(rig):
+    """SC3 (#1199): the G474 begins its hold 250 ms into a host silence and says so in its next HEALTH (10 Hz). A stream that comes back
+    before that HEALTH is refused, so the G474's TARGET count stands: that is the hold's, not a deaf USB receive, and the link stays up
+    until the HEALTH tells the host of the hold."""
+    m = rig.m
+    assert rig.state("off", 20)
+    rig.hold = m.status().q.copy()
+    rig.stream.set()
+    m.power("enable")
+    assert rig.state("on", 10)
+    assert rig.until(lambda: bool(m.health()), 2.0)
+    seen = m.health()[-1][1]
+    assert rig.until(lambda: m.health()[-1][1] is not seen, 1.0)
+    rig.stream.clear()  # right after a HEALTH: the next ones are made about 0.1, 0.2 and 0.3 s on, the hold at 0.25
+    rig.clock.sleep(0.27)
+    assert m.motion_hold() is None  # (the hold has begun; no HEALTH has said so yet)
+    for _ in range(3 * DEAF_FRAMES):  # the stream comes back, faster than the G474's next HEALTH
+        m.send(rig.hold, rig.clock.now())
+    assert rig.until(lambda: m.motion_hold() is not None, 1.0)  # the HEALTH told the host of the hold
+    assert m.lost is None and m.stats["losses"] == 0 and not m.log.events("deaf"), (m.lost, m.link.trouble)
+
+
+def _held_where_it_stood(rig) -> None:
+    """The G474 still on, with no fault, every leg where the hold found it."""
+    st = rig.m.status()
+    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05, st
+
+
 def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
-    """#945: a stall of the PC is not a fault: past 250 ms the G474 holds (host_quiet), the stream coming back carries on with nobody touching it;
-    a silence that never ends stays a hold (#953: no timer lets the drives go), and the host sent no stop or release of its own."""
+    """#945: a stall of the PC is not a fault: past 250 ms the G474 holds (host_quiet). SC3 (#1199): the stream coming back does not end it (its
+    TARGETs are refused, and are no deafness); the host's MOTION does. A silence that never ends stays a hold (#953: no timer lets the drives
+    go), and the host sent no stop or release of its own."""
     m = rig.m
     assert rig.state("off", 20)
     rig.hold = m.status().q.copy()
@@ -108,22 +138,27 @@ def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
     assert rig.state("on", 10)
     rig.stream.clear()  # the PC stops sending (the link itself stays up: STATUS keeps coming)
     rig.clock.sleep(0.6)  # past the old 250 ms fault
-    st = m.status()
-    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05
+    _held_where_it_stood(rig)
     quiet = m.link.health()[-1][1].quiet  # HEALTH says so
     assert quiet is not None and quiet[1] == 1
-    rig.stream.set()  # the PC comes back: it carries on by itself
+    rig.stream.set()  # the PC comes back: its stream does not end the hold
     rig.clock.sleep(1.0)
-    st = m.status()
-    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05
+    _held_where_it_stood(rig)
     quiet = m.link.health()[-1][1].quiet
-    assert quiet is not None and quiet[0] == 1 and quiet[1] == 0 and quiet[2] >= 500
+    assert quiet is not None and quiet[0] == 1 and quiet[1] == 1, quiet  # still the one hold
+    assert m.lost is None and not m.link.deaf and m.motion_hold() == 1  # its TARGETs were not written: no deafness
+    assert (
+        m.stats.get("dropped_held", 0) > 0
+    )  # (the stream's TARGETs were dropped at the link, not written into the hold)
+    m.resume_motion()  # the host's explicit request for a new motion ends it
+    assert m.motion_hold() is None
+    assert rig.until(lambda: m.link.health()[-1][1].quiet[1] == 0, 2.0)
+    _held_where_it_stood(rig)
+    quiet = m.link.health()[-1][1].quiet
+    assert quiet[0] == 1 and quiet[2] >= 1500, quiet  # one hold, ended by the MOTION: 0.6 s silent + 1.0 s refused
     rig.stream.clear()  # and now it does not come back
     rig.clock.sleep(9.0)  # well past the old 5.8 s release time
-    st = m.status()
-    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05, (
-        st
-    )  # still enabled, still where it stood
+    _held_where_it_stood(rig)  # still enabled, still where it stood
     assert rig.until(lambda: m.link.health()[-1][1].quiet[1] == 1, 2.0)
     assert "release" not in [e.get("action") for e in m.log.events("power")] and "stop" not in [
         e.get("action") for e in m.log.events("power")

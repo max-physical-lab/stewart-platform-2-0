@@ -175,6 +175,14 @@ class ServedMachine(MachineView, Protocol):
     @property
     def reader_failed(self) -> str | None: ...  # why the link's reader thread died; None while it runs
 
+    def motion_hold(
+        self,
+    ) -> int | None: ...  # the host-silence hold the G474 says is live (its count); None: none (SC3, #1199)
+
+    def resume_motion(
+        self,
+    ) -> None: ...  # a new motion's explicit request: the MOTION that ends the hold (no hold: nothing sent; SC3, #1199)
+
     @property
     def link(self) -> LinkCore | None: ...  # the USB link (its `on_aux` hook, the AUX recording's tap); None: no device
 

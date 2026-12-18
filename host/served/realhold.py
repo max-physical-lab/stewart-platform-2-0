@@ -134,11 +134,14 @@ def _new_trip(run) -> str | None:
     return run.tripped or "a runtime guard stopped the drives"
 
 
-def broken(s, trip: str | None, cut: bool) -> str | None:
-    """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1), or
-    the machine no longer `on` (a fault, the supply, a reboot: #870). None: neither."""
+def broken(s, trip: str | None, cut: bool, by=None) -> str | None:
+    """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1),
+    the G474's host-silence hold while a run is on (`by`: who started it; SC3 #1199: the motion is abandoned, the drives hold at the measured
+    pose), or the machine no longer `on` (a fault, the supply, a reboot: #870). None: none."""
     if trip is not None:
         return f"guard trip: {trip}"
+    if by is not None and (held := s.machine.motion_hold()) is not None:
+        return f"the G474 holds after a host silence (hold {held}): the motion is abandoned, and a new motion ends the hold"
     if not cut:
         return None
     st = s.machine.status()
@@ -155,7 +158,7 @@ def watch(live) -> None:
             trip = _new_trip(s.runner)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
         if (
-            why := broken(s, trip, cut)
+            why := broken(s, trip, cut, by)
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)

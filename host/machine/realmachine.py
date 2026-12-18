@@ -233,6 +233,9 @@ class RealMachine:
                 "dropped"
             )  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
             return
+        if link.held is not None:  # a host-silence hold: the G474 refuses TARGETs until a MOTION ends it (SC3, #1199)
+            link._count("dropped_held")
+            return
         try:
             link.inject.write(
                 wire.Target(now if t is None else t, q), now, msg.status.state == "on", link.write, link.target_sent
@@ -485,6 +488,43 @@ class RealMachine:
             self.silent_reboots = 0
         if not rep.ok:
             raise ValueError(rep.text or f"{action} refused")
+
+    def motion_hold(self) -> int | None:
+        """The host-silence hold the G474 last said is live (its count, HEALTH quiet); None: none (SC3, #1199)."""
+        return self.link.held
+
+    def resume_motion(self) -> None:
+        """The host's explicit request for a new motion (SC3, #1199): a MOTION naming the hold under way ends it, and the G474 takes TARGETs
+        again. No hold: nothing is sent. LinkError: not sent, or not answered; ValueError: the G474 refused it (its reason: it names another
+        hold, or none is under way), so the hold stands."""
+        link = self.link
+        epoch = link.held
+        if epoch is None:
+            return
+        self._require_live("motion")
+        seq = link._next()
+        link._mark_waiting(seq)
+        try:
+            link.write(wire.MotionCmd(seq, epoch))
+        except LinkBusy as e:  # not sent, and the pipe is not known to have failed: the hold stands
+            link._unmark_waiting(seq)
+            raise LinkError(f"motion: not sent ({e})") from e
+        except LinkClosed as e:
+            link._unmark_waiting(seq)
+            self.supervisor.lose(f"write: {e}")
+            raise LinkError(f"link lost: {e}") from e
+        try:
+            rep = link._await_reply(seq)
+        except LinkError as e:
+            link.log.add("no_reply", action="motion", seq=seq, note=link.ack_note(seq), blind=link.blind)
+            raise LinkError(f"motion: {e}") from e
+        link.log.add("motion", seq=seq, epoch=epoch, ok=rep.ok, text=rep.text)
+        if not rep.ok:
+            raise ValueError(rep.text or "motion refused")
+        with link.cond:
+            if link.held == epoch:  # (a HEALTH after the REPLY says so too; the TARGETs from here on are applied)
+                link.held = None
+            link.tgt_last = -1  # (the count stood through the hold: the deaf check starts from the next STATUS)
 
     def _stop(self) -> None:
         """`stop` goes out whenever a pipe is open, a loss in progress included (brake and hold is never the wrong thing to say)."""
