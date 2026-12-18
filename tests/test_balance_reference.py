@@ -1,6 +1,7 @@
 """control/reference.py Path and control/balancer.py set_reference: the path's derivatives, its start, its limits, and that the feedforward
 makes a ball follow a sinusoid the fixed-target law chases with a lag (an ideal plate: the ball's accel is the law's own state)."""
 
+import inspect
 import math
 
 import numpy as np
@@ -10,6 +11,7 @@ from control.balancer import Balancer, ControlSpec
 from control.reference import Infeasible, Path, check
 from core.angle import DEG
 from core.units import G_MM
+from evals.scenarios import track
 
 PIVOT = (0.0, 0.0, 60.0)
 
@@ -89,3 +91,12 @@ def test_a_new_target_replaces_the_path_and_is_the_fixed_target_law():
     for i in range(1, 200):
         est = {"ok": True, "pos": np.array([0.5 * i, 0.0]), "vel": np.zeros(2), "bias": np.zeros(2)}
         assert np.array_equal(a(i * 1e-3, est), b(i * 1e-3, est))
+
+
+def test_following_a_path_has_one_implementation_with_its_feedforward_and_no_switch():
+    """#1341: the unfed baseline was an experiment, not a mode: set_reference, the law's state and the tracking case carry no feedforward flag."""
+    assert list(inspect.signature(Balancer.set_reference).parameters) == ["self", "path", "t0"]
+    law = _law(0.4)
+    law.set_reference(Path("circle", 40.0, 2.5, 2.5), 0.0)
+    assert not hasattr(law, "ref_ff")
+    assert "ff" not in track("circle", 40.0, 2.5) and "ff" not in inspect.signature(track).parameters
