@@ -41,7 +41,8 @@
     "host/base/linkvocab.py",
     "host/emu/ptyio.py",
     "host/machine/espaux.py",
-    "host/machine/espota.py"
+    "host/machine/espota.py",
+    "host/machine/motorsupply.py"
   ],
   "items": [
     {

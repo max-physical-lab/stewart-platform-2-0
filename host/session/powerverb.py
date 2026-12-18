@@ -14,7 +14,7 @@ import logging
 
 from host import jsonlog
 from host.link import wire
-from host.machine import mpwr
+from host.machine import motorsupply
 from host.cal import zerogate
 from host.base.rigdata import CRANK
 from host.session.backends import rig_kind_of
@@ -147,19 +147,19 @@ def restore_supply(s) -> None:
             want.note(want.why, now)
             return
         want.note(None, now)
-        s.machine.motor_power(mpwr.LEVEL["on"])
+        s.machine.motor_power(motorsupply.LEVEL["on"])
     jsonlog.event(
         _LOG, logging.WARNING, "motor_power_restored", "the motor supply was off with `on` asked last: sent ON again"
     )
 
 
 def motor(live, msg: dict) -> dict:
-    """`power motor on|off|ask` (host/machine/mpwr.py): one MPWR to the G474 -> the state it answers (mpwr.state), and `unsaved` when what was asked could not be recorded; a refusal (the G474's words) is a ValueError. OFF is
+    """`power motor on|off|ask` (host/machine/motorsupply.py): one MPWR to the G474 -> the state it answers (motorsupply.state), and `unsaved` when what was asked could not be recorded; a refusal (the G474's words) is a ValueError. OFF is
     preceded by the last-pose write (Keeper.flush), is always taken and logged with who (the lease holder), then the platform holds (as every verb but Enable does); ON is refused here while a mode
     runs or a drive is on, and by the G474 within its off-dwell."""
     state = msg.get("state")
-    if state not in mpwr.STATES:
-        raise ValueError(f"power motor: {state!r}: one of {mpwr.STATES}")
+    if state not in motorsupply.STATES:
+        raise ValueError(f"power motor: {state!r}: one of {motorsupply.STATES}")
     s = live.session
     if (
         state == "off" and s.keeper is not None
@@ -171,7 +171,7 @@ def motor(live, msg: dict) -> dict:
             raise ValueError(f"power motor on: {why}")
         if state == "off":  # (recorded before the cut: a hub that dies here still leaves it off, #912)
             unsaved = _asked(s, state)
-        said = mpwr.state(s.machine.motor_power(mpwr.LEVEL[state]))
+        said = motorsupply.state(s.machine.motor_power(motorsupply.LEVEL[state]))
         if state == "on":
             unsaved = _asked(s, state)
     if state == "off":

@@ -18,7 +18,7 @@ from host.emu.process import EmuProcess
 from host.served import realpowerup
 from host.served.realpowerup import Powerup
 from host.served.realsession import Session
-from host.machine import mpwr
+from host.machine import motorsupply
 from host.served.realtwin import Twin
 from host.session import machsel
 from tests.emufix import SCALE
@@ -63,7 +63,7 @@ def _power_on(s: Session) -> None:
     while True:  # (the G474 refuses an ON inside the off-dwell of its boot, FW_MPWR_DWELL_S: the operator's `power motor on` waits it out)
         try:
             with s.runner.lock:
-                s.machine.motor_power(mpwr.LEVEL["on"])
+                s.machine.motor_power(motorsupply.LEVEL["on"])
             return
         except ValueError as e:
             if "off-dwell" not in str(e) or time.monotonic() > end:

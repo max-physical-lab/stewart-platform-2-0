@@ -1,4 +1,4 @@
-"""The motor supply's wanted state (#912). The G474's switch (PE4, host/machine/mpwr.py) is OFF after every G474 reset, so the hub keeps what it was
+"""The motor supply's wanted state (#912). The G474's switch (PE4, host/machine/motorsupply.py) is OFF after every G474 reset, so the hub keeps what it was
 last asked (`power motor on|off`, host/session/powerverb.py) and sends ON again when it finds the supply off while `on` is wanted (restore_supply there,
 called by the power-up companion). A deliberate off stays off. No record: `on` is wanted, on every machine (the supply is on normally and off only by
 command; an emulated machine is new at each hub start, so it has none then: host/served/realsession.py own_file). A record that cannot be read may have
@@ -13,7 +13,7 @@ from pathlib import Path
 
 from core.durable import replace_file
 from host import jsonlog
-from host.machine import mpwr
+from host.machine import motorsupply
 
 RESTORES_MAX = 3  # restores within WINDOW_S, then none: a board that resets on every power-up is not fed for ever
 WINDOW_S = 60.0
@@ -90,10 +90,8 @@ class SupplyWant:
             return False
         if self._off_since is None:
             self._off_since = now
-        if now - self._off_since < mpwr.DWELL_S:
-            self.why = (
-                f"the supply has read off for {now - self._off_since:.2f} s of the {mpwr.DWELL_S:.2f} s dwell (link s)"
-            )
+        if now - self._off_since < motorsupply.DWELL_S:
+            self.why = f"the supply has read off for {now - self._off_since:.2f} s of the {motorsupply.DWELL_S:.2f} s dwell (link s)"
             return False
         if len(self._restores) == RESTORES_MAX and now - self._restores[0] < WINDOW_S:
             if not self._gave_up:

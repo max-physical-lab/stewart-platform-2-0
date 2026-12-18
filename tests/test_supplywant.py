@@ -6,14 +6,14 @@ import json
 
 import pytest
 
-from host.machine import mpwr
+from host.machine import motorsupply
 from host.safety.supplywant import RESTORES_MAX, WINDOW_S, SupplyWant
 
 
 def _owed(want: SupplyWant, t: float) -> bool:
     """The supply read off from `t` through the off-dwell: is an ON owed at its end?"""
     want.due("off", t)
-    return want.due("off", t + mpwr.DWELL_S)
+    return want.due("off", t + motorsupply.DWELL_S)
 
 
 def test_an_on_is_owed_only_after_the_dwell_and_only_while_on_was_asked_last(tmp_path):
@@ -21,8 +21,8 @@ def test_an_on_is_owed_only_after_the_dwell_and_only_while_on_was_asked_last(tmp
     want.ask("on")
     assert (
         not want.due("off", 10.0)
-        and not want.due("off", 10.0 + mpwr.DWELL_S - 0.01)
-        and want.due("off", 10.0 + mpwr.DWELL_S)
+        and not want.due("off", 10.0 + motorsupply.DWELL_S - 0.01)
+        and want.due("off", 10.0 + motorsupply.DWELL_S)
     )
     assert not want.due("on", 20.0) and not want.due(None, 21.0)
     want.ask("off")
@@ -76,7 +76,7 @@ def test_an_ask_that_could_not_be_saved_says_what_the_next_start_does(tmp_path, 
 def test_a_supply_that_keeps_going_off_is_left_off_until_asked_again(tmp_path):
     want = SupplyWant(tmp_path / "motor_supply.json")
     want.ask("on")
-    step = 2 * mpwr.DWELL_S
+    step = 2 * motorsupply.DWELL_S
     assert [_owed(want, step * i) for i in range(RESTORES_MAX + 2)] == [True] * RESTORES_MAX + [False, False]
     want.ask("on")
     assert _owed(want, step * (RESTORES_MAX + 3))

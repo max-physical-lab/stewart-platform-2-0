@@ -159,7 +159,9 @@ class Snapshot:
     kind: str | None = None  # emu | real; None: unknown, every mode is refused
     rig: str = PLATFORM
     power: str = "off"
-    motor: str | None = None  # the motor supply's switch: on | off; None: no switch to tell (host/machine/mpwr.py)
+    motor: str | None = (
+        None  # the motor supply's switch: on | off; None: no switch to tell (host/machine/motorsupply.py)
+    )
     lost: str | None = None  # the pose's reason it is unknown (host.lost), or None
     busy: bool = False  # a script is running
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale

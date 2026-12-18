@@ -56,7 +56,7 @@ class View:
         None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
     )
     motor: str | None = (
-        None  # the motor supply switch as the G474's last HEALTH says (host/machine/mpwr.py): 'on' / 'off'; None: no switch to tell
+        None  # the motor supply switch as the G474's last HEALTH says (host/machine/motorsupply.py): 'on' / 'off'; None: no switch to tell
     )
     link: str | None = None  # why the link to the machine is down (MachineView.lost), None: up
     recal: tuple[int, ...] | None = (

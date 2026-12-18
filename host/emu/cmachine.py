@@ -31,7 +31,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
 
 from host.base.linkvocab import HealthMsg, Status, StatusMsg
-from host.machine import mpwr, silence
+from host.machine import motorsupply, silence
 from host.machine.machine import BootReference, check_enable, machine_clocks
 
 from hw.ball import BENCH
@@ -238,10 +238,10 @@ class CMachine:
 
     def _supply_on(self) -> None:
         """The bench's start: the G474 boots with its motor supply off (the gate's pull-down), and the host switches it on once the off-dwell has passed
-        (the firmware refuses an ON inside it: host/machine/mpwr.py DWELL_S). The plant runs through the dwell first."""
+        (the firmware refuses an ON inside it: host/machine/motorsupply.py DWELL_S). The plant runs through the dwell first."""
         if self.app.motor_on():
             return
-        while self.plant.t < self.t_app + mpwr.DWELL_S:
+        while self.plant.t < self.t_app + motorsupply.DWELL_S:
             self._tick()  # (not step(): its _up would boot again, from inside the boot)
             self.plant.step()
         self._mpwr(wire.MPWR_ON)
@@ -336,7 +336,7 @@ class CMachine:
         return answer[-1]
 
     def motor_supply(self) -> str | None:
-        return mpwr.supply(self.health())
+        return motorsupply.supply(self.health())
 
     def host_silence(self) -> silence.HostSilence | None:
         return silence.of(self.health())

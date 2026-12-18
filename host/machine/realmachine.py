@@ -25,7 +25,7 @@ import numpy as np
 
 from host.base.threadguard import guarded
 from host.link import wire
-from host.machine import espota, fan, light, mpwr, realdiag, espaux, silence
+from host.machine import espota, fan, light, motorsupply, mpwr, realdiag, espaux, silence
 from host.machine.machine import DiagRefused, check_enable, enable_refusal, zeros_refusal
 from host.link.calmodel import Calib
 from host.base.linkvocab import MAX_TURNS, Status
@@ -525,8 +525,8 @@ class RealMachine:
         return mpwr.ask(self.link, level)
 
     def motor_supply(self) -> str | None:
-        """'on' or 'off' as the G474's last HEALTH says; None: no HEALTH yet, or a firmware without the switch (host/machine/mpwr.py supply)."""
-        return mpwr.supply(self.link.health())
+        """'on' or 'off' as the G474's last HEALTH says; None: no HEALTH yet, or a firmware without the switch (host/machine/motorsupply.py supply)."""
+        return motorsupply.supply(self.link.health())
 
     def host_silence(self) -> silence.HostSilence | None:
         """The host's silence as the G474's last HEALTH says (host/machine/silence.py); None: no HEALTH yet, or a firmware without the tail."""

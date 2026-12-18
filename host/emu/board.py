@@ -20,7 +20,7 @@ from hw.drive import REPLY_LATE
 from host.base.rigdata import HOME_TOL
 from host.link import wire
 from host.base.fwcfg import const
-from host.machine.mpwr import DWELL_S
+from host.machine.motorsupply import DWELL_S
 from host.base.linkvocab import RATIO
 from host.link.calmodel import IDENTITY, TURN, Calib
 from host.machine.machine import machine_clocks
@@ -206,7 +206,9 @@ def switch_on(board: Board, dwelt: bool = False) -> None:
     (a powered start's), the off-dwell needs no run."""
     w, app = board.world, board.app
     if not dwelt:
-        run_to(board, w.p.t + DWELL_S)  # the off-dwell first: the core refuses an ON inside it (host/machine/mpwr.py)
+        run_to(
+            board, w.p.t + DWELL_S
+        )  # the off-dwell first: the core refuses an ON inside it (host/machine/motorsupply.py)
     app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_ON)))
     w.emit()
     run_to(board, w.p.t + emu_world.UP_ENABLE[1] + const("UP_READY") + 0.25)

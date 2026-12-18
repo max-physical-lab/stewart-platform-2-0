@@ -18,7 +18,7 @@ from host.emu import world as emu_world
 from host.emu.cmachine import CMachine
 from host.emu.drivelink import Supply
 from host.link import wire
-from host.machine import mpwr
+from host.machine import motorsupply
 from host.served.realpowerup import Powerup
 from host.served.realsession import Session
 from host.served.realtwin import Twin
@@ -77,7 +77,7 @@ def _cycled(m: CMachine) -> int:
     _run(m, 0.4)
     n = len(m.world.sent)
     m.motor_power(wire.MPWR_OFF)
-    _run(m, mpwr.DWELL_S + 0.05)
+    _run(m, motorsupply.DWELL_S + 0.05)
     m.motor_power(wire.MPWR_ON)
     return n
 
@@ -89,7 +89,7 @@ def test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command(
     assert m.status().state == "off"
     n = len(m.world.sent)
     m.motor_power(wire.MPWR_OFF)
-    _run(m, mpwr.DWELL_S + 0.05)
+    _run(m, motorsupply.DWELL_S + 0.05)
     st = m.status()
     assert st.state == "fault" and "motor power off" in (st.fault or "") and m.qok == 0
     assert len(m.world.sent) == n  # not one frame to a drive whose supply is off: no read, no heartbeat
@@ -149,7 +149,7 @@ def test_an_off_under_enabled_drives_is_taken_and_the_next_on_boots_them(machine
     assert m.status().state == "on"
     before = m.truth()
     m.motor_power(wire.MPWR_OFF)  # the strongest stop: taken in every state
-    _run(m, mpwr.DWELL_S + 0.05)
+    _run(m, motorsupply.DWELL_S + 0.05)
     st = m.status()
     assert st.state == "fault" and "motor power off" in (st.fault or "") and all(d == "off" for d in st.drives)
     with pytest.raises(ValueError, match="the motor supply is off"):
@@ -169,7 +169,7 @@ def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
     _run(m, 0.4)
     assert m.status().state == "off"
     m.motor_power(wire.MPWR_OFF)
-    _run(m, mpwr.DWELL_S + 0.05)
+    _run(m, motorsupply.DWELL_S + 0.05)
     m.motor_power(wire.MPWR_ON)
     _run(m, emu_world.UP_ANSWER[0] / 2)  # (no drive answers yet)
     m.motor_power(wire.MPWR_OFF)
@@ -181,7 +181,7 @@ def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
     )  # and no drive finished a power-up whose supply was cut
     with pytest.raises(ValueError, match="refused"):
         m.motor_power(wire.MPWR_ON)  # (inside the off-dwell)
-    _run(m, mpwr.DWELL_S)
+    _run(m, motorsupply.DWELL_S)
     m.motor_power(wire.MPWR_ON)
     _run(m, UP_MAX + 0.6)
     assert m.status().state == "off" and m.qok == 0b111111
@@ -198,7 +198,7 @@ def test_an_off_after_a_drive_said_enabled_and_before_its_power_up_ended_is_reco
         dv.enabled and dv.supply is Supply.STARTING for dv in m.world.p.drives
     )  # (a drive said enabled; its power-up has not ended)
     m.motor_power(wire.MPWR_OFF)
-    _run(m, mpwr.DWELL_S + 0.05)
+    _run(m, motorsupply.DWELL_S + 0.05)
     st = m.status()
     assert st.state == "fault" and "motor power off" in (st.fault or "")
     assert all(
@@ -319,7 +319,7 @@ def fresh_session(tmp_path, monkeypatch):
 
 def _switch_on(s: Session) -> None:
     """`power motor on` as the verb sends it (host/session/powerverb.py motor: one MPWR), once the G474's off-dwell has passed."""
-    end = s.clock.now() + 4 * mpwr.DWELL_S
+    end = s.clock.now() + 4 * motorsupply.DWELL_S
     while True:
         try:
             s.machine.motor_power(wire.MPWR_ON)
@@ -390,7 +390,7 @@ def test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_de
         _verb(s, "off")
         assert holds_within(lambda: _supply(s) == "off", 10)
         assert s.drive_power("release") is None  # (done already: not refused)
-        assert not holds_within(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S, clock=s.clock)
+        assert not holds_within(lambda: _supply(s) == "on", 2 * motorsupply.DWELL_S, clock=s.clock)
     finally:
         p.stop()
 
@@ -402,12 +402,12 @@ def test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_sta
     p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))))
     p.start()
     try:
-        s.clock.sleep(mpwr.DWELL_S)  # (the boot's off-dwell)
+        s.clock.sleep(motorsupply.DWELL_S)  # (the boot's off-dwell)
         _verb(s, "on")
         assert holds_within(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
         s.emulator.command("reboot 2")
         assert holds_within(lambda: _supply(s) == "off", 10), "the reset did not open the switch"
-        assert holds_within(lambda: _supply(s) == "on", 10 * SCALE + 2 * mpwr.DWELL_S, clock=s.clock), (
+        assert holds_within(lambda: _supply(s) == "on", 10 * SCALE + 2 * motorsupply.DWELL_S, clock=s.clock), (
             "the supply asked on was not restored"
         )
         assert s.wait("off", 30), s.machine.status()
@@ -415,7 +415,7 @@ def test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_sta
         _verb(s, "off")
         assert holds_within(lambda: _supply(s) == "off", 10)
         s.emulator.command("reboot 2")
-        assert not holds_within(lambda: _supply(s) == "on", 2 * mpwr.DWELL_S, clock=s.clock), (
+        assert not holds_within(lambda: _supply(s) == "on", 2 * motorsupply.DWELL_S, clock=s.clock), (
             "a supply asked off came back on"
         )
     finally:
@@ -443,7 +443,7 @@ def test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_
         dv.supply is Supply.DARK for dv in w.p.drives
     )  # `power motor off` is no longer a no-op: the drives are dark
     assert "motor power off" in str(app.status(0.0)["fault"])
-    emu_board.run_to(b, w.p.t + mpwr.DWELL_S + 0.05)
+    emu_board.run_to(b, w.p.t + motorsupply.DWELL_S + 0.05)
     app.rx(w.p.t, wire.encode(wire.MpwrCmd(2, wire.MPWR_ON)))
     w.emit()
     emu_board.run_to(b, w.p.t + emu_world.UP_READY[1] + 0.2)

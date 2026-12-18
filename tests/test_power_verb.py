@@ -76,7 +76,7 @@ def motor_live(*, drives, supply, **fields):
 
     def motor_power(level):
         sent.append(level)
-        return wire.MpwrState(on=level == powerverb.mpwr.LEVEL["on"], ms=40, dwell_ms=900)
+        return wire.MpwrState(on=level == powerverb.motorsupply.LEVEL["on"], ms=40, dwell_ms=900)
 
     machine = SimpleNamespace(motor_power=motor_power, motor_supply=lambda: supply)
     session = session_stub(
@@ -100,7 +100,7 @@ def test_motor_on_is_taken_when_the_supply_is_off_whatever_the_last_read_of_a_dr
     # a drive read 'on' before the supply was cut stays 'on' in the last status (no reads come): refusing on it kept the supply off for ever (bench 12-11)
     live, sent = motor_live(drives=["off"] * 5 + ["on"], supply="off")
     powerverb.power(live, {"type": "power", "action": "motor", "state": "on"})
-    assert sent == [powerverb.mpwr.LEVEL["on"]]
+    assert sent == [powerverb.motorsupply.LEVEL["on"]]
 
 
 @pytest.mark.parametrize("state", ["off", "on"])
@@ -115,7 +115,7 @@ def test_a_motor_command_that_could_not_be_saved_is_done_and_says_so(tmp_path, m
 
     monkeypatch.setattr(supplywant, "replace_file", full)
     said = powerverb.motor(live, {"state": state})
-    assert sent == [powerverb.mpwr.LEVEL[state]] * 2 and said["on"] is (
+    assert sent == [powerverb.motorsupply.LEVEL[state]] * 2 and said["on"] is (
         state == "on"
     )  # (the switch is never held back)
     assert f"motor {state} was not saved" in said["unsaved"] and "switches the motor supply on again" in said["unsaved"]

@@ -317,7 +317,7 @@ def test_the_motor_supply_gate_is_pe4_and_only_its_driver_names_it():
 
 
 def test_the_motor_supply_levels_are_the_wires_and_the_dwell_is_the_firmwares():
-    """An MPWR's level (fw_mpwr.h FW_MPWR_*) is the host's wiremsg.MPWR_*; the off-dwell (fw_cfg.h FW_MPWR_DWELL_S) is read by the host's verb (host/machine/mpwr.py)."""
+    """An MPWR's level (fw_mpwr.h FW_MPWR_*) is the host's wiremsg.MPWR_*; the off-dwell (fw_cfg.h FW_MPWR_DWELL_S) is read by the host's verb (host/machine/motorsupply.py)."""
     text = strip_c((CORE / "fw_mpwr.h").read_text())
     got = {
         k: int(v.rstrip("U"), 0)

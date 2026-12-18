@@ -125,7 +125,7 @@ class MachineView(Protocol):
 
     def power(self, action: str, leg: int | None = None) -> None: ...
 
-    def motor_power(self, level: int) -> MpwrState: ...  # the motor supply's switch (host/machine/mpwr.py)
+    def motor_power(self, level: int) -> MpwrState: ...  # the motor supply's switch (host/machine/motorsupply.py)
 
     def motor_supply(self) -> str | None: ...  # 'on' / 'off' as the board last said it; None: no switch
 
