@@ -2229,3 +2229,40 @@ fn a_client_whose_replies_cannot_be_queued_is_disconnected_and_the_next_client_i
     );
     assert!(pong.is_some(), "the next client was not served");
 }
+
+/// The 800 Hz tape of a client that reads nothing is not kept past what the daemon can hold (its ring is 2.56 s; the client's queue
+/// takes tape only up to half). What the daemon throws away it counts and tells the client once the client reads again: a stalled
+/// but live client keeps its session, so a silent loss would be a gap nobody knows of (#1328, rule 13).
+#[test]
+fn a_client_that_stopped_reading_is_told_how_many_tape_samples_it_missed() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("stall-tape");
+    let sock_path = dir.join("daemon.sock");
+    let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
+    let mut stream = connect_when_listening(&sock_path);
+    stream
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    assert!(
+        await_link_up(&mut stream, Duration::from_secs(5)),
+        "the link never came up"
+    );
+    // The queue takes tape up to half of its bytes first (128 KiB, about 2200 samples of TAPE_SAMPLE_BYTES), then the ring holds 2048
+    // more: (2200 + 2048) samples at this daemon's 400 Hz is 10.6 s, so 13 s overflows both (REAL's 800 Hz would need 5.3 s).
+    thread::sleep(Duration::from_secs(13));
+    let told = await_json_event(
+        &mut stream,
+        |ev| ev["event"] == "tape_dropped" && ev["dropped"].as_u64().is_some_and(|n| n > 0),
+        Duration::from_secs(10),
+    );
+    drop(stream);
+    daemon_shutdown.store(true, Ordering::Release);
+    daemon.join().unwrap().unwrap();
+    board_stop.store(true, Ordering::Release);
+    board.join().unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+    assert!(
+        told.is_some(),
+        "the client was never told how many tape samples it missed"
+    );
+}

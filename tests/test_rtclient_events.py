@@ -34,3 +34,11 @@ def test_the_telemetry_a_slow_client_missed_is_logged_with_its_running_total():
     [e] = log.events("rt_telemetry_dropped")
     assert e["dropped"] == 130
     assert log.events("rt_event_unknown") == []
+
+
+def test_the_tape_a_stalled_client_missed_is_logged_with_its_running_total():
+    log, m = _machine()
+    m.handle_event({"event": "tape_dropped", "dropped": 4800})
+    [e] = log.events("rt_tape_dropped")
+    assert e["dropped"] == 4800
+    assert log.events("rt_event_unknown") == []
