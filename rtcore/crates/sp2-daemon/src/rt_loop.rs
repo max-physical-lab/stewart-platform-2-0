@@ -719,6 +719,163 @@ mod tests {
         assert!(running);
     }
 
+    /// The loop as the daemon runs it (`run_rt_thread`), its link clock a file the test writes: a jump of the file's segment moves link time
+    /// by 10 s while the wall clock keeps its pace. Only the loop's own hand-off of its two clocks to `control_step` can tell the host stall
+    /// it is (the stall check judges link time) from a tag that merely moved. A trajectory runs; then link time jumps; the loop must
+    /// abandon the motion with no trip: a stall that was missed leaves the trajectory running, and a link time taken for the tag
+    /// moves the trajectory 10 s on and trips the jump guard.
+    #[test]
+    fn the_loop_judges_a_host_stall_on_the_link_clock_it_reads() {
+        use std::os::unix::fs::FileExt;
+        use std::time::Instant;
+
+        use crate::link_clock::{LinkClock, monotonic_s};
+        use sp2_core::engine::ModeKind;
+
+        // The host's file: the segment [version, link0, wall0, scale] and no progress; link time = monotonic - wall0 + link0.
+        let wall0 = monotonic_s();
+        let mut bytes = Vec::new();
+        for v in [1.0, 0.0, wall0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] {
+            bytes.extend_from_slice(&f64::to_ne_bytes(v));
+        }
+        let path = std::env::temp_dir().join(format!("sp2-rt-loop-clock-{}", std::process::id()));
+        std::fs::write(&path, &bytes).unwrap();
+        let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+        let link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path).unwrap()));
+
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let Bench {
+            engine,
+            ch,
+            serial,
+            mut cmds,
+            mut trajs,
+            _far_ends: (_serial_out, _recycled, telem, _tape),
+            ..
+        } = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let handle = {
+            let shutdown = Arc::clone(&shutdown);
+            thread::spawn(move || {
+                run_rt_thread(
+                    engine,
+                    link,
+                    shutdown,
+                    Arc::new(AtomicBool::new(false)),
+                    Arc::new(AtomicBool::new(false)),
+                    ch,
+                );
+            })
+        };
+
+        // What the test pushes is stamped with the plant's clock, as the board stamps its STATUS.
+        struct Run {
+            serial: Producer<SerialToRt>,
+            telem: Consumer<TelemetrySnapshot>,
+            q: [f64; LEGS],
+            wall0: f64,
+            jumped: f64,
+            seq: u16,
+            last: Option<TelemetrySnapshot>,
+            worst_trips: u64,
+        }
+        impl Run {
+            fn feed(&mut self, board: BoardState) {
+                let t = monotonic_s() - self.wall0 + self.jumped;
+                let _ = self.serial.push(SerialToRt {
+                    link_up: true,
+                    status: Some(status(self.seq, board, t, self.q)),
+                });
+                self.seq += 1;
+            }
+
+            /// Feeds a status every 5 ms and reads telemetry until `done` holds on the newest snapshot, for at most 3 s.
+            fn until(&mut self, done: impl Fn(&TelemetrySnapshot) -> bool) -> bool {
+                let end = Instant::now() + Duration::from_secs(3);
+                while Instant::now() < end {
+                    self.feed(BoardState::On);
+                    while let Ok(snap) = self.telem.pop() {
+                        self.worst_trips = self.worst_trips.max(snap.trips);
+                        self.last = Some(snap);
+                    }
+                    if self.last.as_ref().is_some_and(&done) {
+                        return true;
+                    }
+                    thread::sleep(Duration::from_millis(5));
+                }
+                false
+            }
+        }
+        let mut run = Run {
+            serial,
+            telem,
+            q: q0,
+            wall0,
+            jumped: 0.0,
+            seq: 0,
+            last: None,
+            worst_trips: 0,
+        };
+
+        run.feed(BoardState::Off);
+        run.feed(BoardState::Off);
+        assert!(
+            run.until(|s| s.state == MachineState::On),
+            "the loop never reached On"
+        );
+        // A trajectory of 4 s: z 0 to 4 mm.
+        let poses = (0..800)
+            .map(|k| [0.0, 0.0, 0.005 * (k as f64), 0.0, 0.0, 0.0])
+            .collect();
+        assert!(
+            trajs
+                .push(StagedTrajectory {
+                    ipc_id: 1,
+                    traj_id: 1,
+                    dt: 5e-3,
+                    poses,
+                })
+                .is_ok()
+        );
+        assert!(
+            cmds.push(RtCommand {
+                ipc_id: Some(2),
+                cmd: EngineCmd::StartTrajectory { start_t: 0.0 },
+            })
+            .is_ok()
+        );
+        assert!(
+            run.until(|s| s.mode_kind == ModeKind::Trajectory),
+            "the trajectory never started"
+        );
+        // It keeps running while the clocks agree.
+        thread::sleep(Duration::from_millis(200));
+        assert!(
+            run.until(|s| s.mode_kind == ModeKind::Trajectory),
+            "the trajectory ended without a jump"
+        );
+        assert_eq!(run.worst_trips, 0, "a trip before the jump");
+
+        // Link time jumps 10 s; the wall clock does not.
+        run.jumped = 10.0;
+        file.write_all_at(&f64::to_ne_bytes(run.jumped), 8).unwrap();
+        let abandoned = run.until(|s| s.mode_kind != ModeKind::Trajectory);
+        let state = run.last.as_ref().map(|s| s.state);
+        shutdown.store(true, Ordering::Relaxed);
+        handle.join().unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(
+            abandoned,
+            "a 10 s jump of link time did not stop the trajectory: the loop judged the host stall on the wrong clock"
+        );
+        assert_eq!(
+            run.worst_trips, 0,
+            "the loop tripped on the jump: it took link time for the tag"
+        );
+        assert_eq!(state, Some(MachineState::On));
+    }
+
     #[test]
     fn a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips() {
         let ik = symmetric_ik();
