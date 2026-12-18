@@ -154,3 +154,34 @@ def test_an_unexpected_error_from_the_host_death_stop_still_ends_with_a_stop_fai
         [unsent] = _host_stop_rows(s)
         assert "OSError: a bug on the stop path" in unsent and "host-quiet hold is the backstop" in unsent, unsent
         assert s.runner.failed == f"{why} ({unsent})", s.runner.failed
+
+
+def test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A guard trip stops the drives and faults the session, and the hub keeps serving (the trip's own fault state): it is not the host's
+    death. After the daemon's jump guard trips, no host_died row, `failed` stays None, and the sync loop keeps beating (the doubt seam and
+    an autonomous recovery need it). The trip is the one tests/test_trip_doubt_daemon_emu.py makes: a trajectory whose first pose jumps."""
+    with _driving(tmp_path, monkeypatch) as s:
+        assert isinstance(s.machine, RtMachine)
+        client = s.machine.client
+        assert client is not None
+        client.load_trajectory(1, 1.0 / 400.0, [[0.0, 0.0, 10.0, 0.0, 0.0, 0.0]] * 20)
+        client.rpc("start_trajectory")
+        wait_until(lambda: s.runner.tripped is not None, 10.0, "the daemon's trip", clock=s.clock)
+        beat = s.runner.beat_at
+        wait_until(
+            lambda: (s.runner.beat_at or 0.0) > (beat or 0.0),
+            5.0,
+            "the sync loop's next beat after the trip",
+            clock=s.clock,
+        )
+        s.clock.sleep(1.0)
+        assert s.log.events("host_died") == [] and s.runner.failed is None, (s.log.events("host_died"), s.runner.failed)
+        beat = s.runner.beat_at
+        wait_until(
+            lambda: (s.runner.beat_at or 0.0) > (beat or 0.0),
+            5.0,
+            "the sync loop still beating 1 s after the trip",
+            clock=s.clock,
+        )
