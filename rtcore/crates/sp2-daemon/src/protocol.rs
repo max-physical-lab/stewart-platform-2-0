@@ -505,6 +505,17 @@ pub enum IpcEvent {
     },
     /// The silence of the raw log ended: bytes were appended again, or the link went down.
     RawResumed,
+    /// Records the raw log did not write (its ring was full, or it had stopped): the running total, at most once a second
+    /// (`rawlog::HealthWatch`, #1445).
+    RawDropped {
+        dropped: u64,
+    },
+    /// The raw log stopped writing, once: how many write errors, the records dropped so far, and the first error.
+    RawFailed {
+        errors: u64,
+        dropped: u64,
+        reason: String,
+    },
 }
 
 pub fn pack_drives(drives: [DriveState; LEGS]) -> u16 {

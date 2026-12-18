@@ -93,6 +93,25 @@ pub struct RawStats {
     pub segments_opened: AtomicU64,
     /// The log has stopped writing.
     pub failed: AtomicBool,
+    /// Why it stopped: the first write error (later ones are only counted).
+    first_error: Mutex<Option<String>>,
+}
+
+impl RawStats {
+    /// The error that stopped the log, once it has stopped.
+    pub fn failure(&self) -> Option<String> {
+        self.first_error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn record_failure(&self, e: &io::Error) {
+        self.first_error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get_or_insert_with(|| e.to_string());
+    }
 }
 
 /// The anchor of one segment, taken when it opens: the link time `t` it opened at, with the wall clock `wall` (epoch seconds),
@@ -376,6 +395,7 @@ impl Writer {
     /// Stops the log after a failed write: the file is closed and every later record is dropped.
     fn fail(&mut self, e: &io::Error, records: u64) {
         self.open = None;
+        self.stats.record_failure(e);
         self.stats.errors.fetch_add(1, Ordering::Relaxed);
         self.stats.dropped.fetch_add(records, Ordering::Relaxed);
         self.stats.failed.store(true, Ordering::Release);
@@ -696,6 +716,62 @@ impl QuietWatch {
             return Some(QuietEvent::Silent { for_s });
         }
         None
+    }
+}
+
+/// Seconds between two reports of a growing drop count: a log that drops a record per tick must not send an event per tick.
+pub const DROP_REPORT_S: f64 = 1.0;
+
+/// What [`HealthWatch`] reports of the log's counters.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RawHealth {
+    /// Records not written (the ring was full, or the log had stopped): the running total.
+    Dropped { dropped: u64 },
+    /// The log stopped writing, once, with the first error that stopped it.
+    Failed {
+        errors: u64,
+        dropped: u64,
+        reason: String,
+    },
+}
+
+/// Watches the log's counters so a record that is lost and a log that stopped are never silent (rule 13, #1445). It reports
+/// the failure once and a growing drop count at most every [`DROP_REPORT_S`]. A report counts as made only once the caller
+/// says it was sent ([`HealthWatch::sent`]): an event ring that is full leaves it to be offered again.
+#[derive(Debug, Default)]
+pub struct HealthWatch {
+    reported_dropped: u64,
+    last_report_s: Option<f64>,
+    failed_reported: bool,
+}
+
+impl HealthWatch {
+    /// What to report now, at monotonic time `now` seconds, or None.
+    pub fn observe(&self, stats: &RawStats, now: f64) -> Option<RawHealth> {
+        let dropped = stats.dropped.load(Ordering::Relaxed);
+        if stats.failed.load(Ordering::Acquire) && !self.failed_reported {
+            return Some(RawHealth::Failed {
+                errors: stats.errors.load(Ordering::Relaxed),
+                dropped,
+                reason: stats.failure().unwrap_or_else(|| {
+                    "the log stopped for a reason it did not record".to_string()
+                }),
+            });
+        }
+        let due = self.last_report_s.is_none_or(|t| now - t >= DROP_REPORT_S);
+        (dropped > self.reported_dropped && due).then_some(RawHealth::Dropped { dropped })
+    }
+
+    /// The event `ev`, offered at `now`, was sent.
+    pub fn sent(&mut self, ev: &RawHealth, now: f64) {
+        self.last_report_s = Some(now);
+        match ev {
+            RawHealth::Dropped { dropped } => self.reported_dropped = *dropped,
+            RawHealth::Failed { dropped, .. } => {
+                self.failed_reported = true;
+                self.reported_dropped = *dropped;
+            }
+        }
     }
 }
 
@@ -1186,5 +1262,83 @@ mod tests {
         assert_eq!(out.len(), ANCHOR_CAP);
         assert_eq!(out[0].segment, extra, "the oldest went first");
         assert_eq!(out[ANCHOR_CAP - 1].segment, ANCHOR_CAP as u64 + extra - 1);
+    }
+
+    fn stats_with(dropped: u64) -> RawStats {
+        let stats = RawStats::default();
+        stats.dropped.store(dropped, Ordering::Relaxed);
+        stats
+    }
+
+    #[test]
+    fn health_watch_reports_a_growing_drop_count_at_most_once_a_second() {
+        let stats = stats_with(0);
+        let mut watch = HealthWatch::default();
+        assert_eq!(
+            watch.observe(&stats, 0.0),
+            None,
+            "nothing dropped, nothing to report"
+        );
+        stats.dropped.store(3, Ordering::Relaxed);
+        let first = watch
+            .observe(&stats, 10.0)
+            .expect("the first drop is reported at once");
+        assert_eq!(first, RawHealth::Dropped { dropped: 3 });
+        watch.sent(&first, 10.0);
+        assert_eq!(watch.observe(&stats, 10.5), None, "no growth, nothing new");
+        stats.dropped.store(9, Ordering::Relaxed);
+        assert_eq!(
+            watch.observe(&stats, 10.5),
+            None,
+            "growth inside the period waits"
+        );
+        assert_eq!(
+            watch.observe(&stats, 11.0),
+            Some(RawHealth::Dropped { dropped: 9 }),
+            "and goes out with the running total once the period is up"
+        );
+    }
+
+    #[test]
+    fn health_watch_offers_a_report_again_until_it_was_sent() {
+        let stats = stats_with(2);
+        let mut watch = HealthWatch::default();
+        let ev = watch.observe(&stats, 1.0).unwrap();
+        // The event ring was full: not sent, so the next look offers it again, unchanged.
+        assert_eq!(watch.observe(&stats, 1.0), Some(ev.clone()));
+        watch.sent(&ev, 1.1);
+        assert_eq!(watch.observe(&stats, 5.0), None);
+    }
+
+    #[test]
+    fn health_watch_reports_a_failed_log_once_with_its_reason() {
+        let stats = stats_with(5);
+        stats.record_failure(&io::Error::other("disk gone"));
+        stats.record_failure(&io::Error::other("a later error"));
+        stats.errors.store(2, Ordering::Relaxed);
+        stats.failed.store(true, Ordering::Release);
+        let mut watch = HealthWatch::default();
+        let ev = watch.observe(&stats, 1.0).unwrap();
+        assert_eq!(
+            ev,
+            RawHealth::Failed {
+                errors: 2,
+                dropped: 5,
+                reason: "disk gone".to_string()
+            },
+            "the first error is the reason"
+        );
+        watch.sent(&ev, 1.0);
+        assert_eq!(
+            watch.observe(&stats, 1.5),
+            None,
+            "the failure is reported once"
+        );
+        stats.dropped.store(8, Ordering::Relaxed);
+        assert_eq!(
+            watch.observe(&stats, 2.0),
+            Some(RawHealth::Dropped { dropped: 8 }),
+            "what it drops after that is still counted"
+        );
     }
 }

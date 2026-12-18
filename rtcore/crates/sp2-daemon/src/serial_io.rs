@@ -22,7 +22,9 @@ use crate::health_ring::DropOldestRing;
 use crate::link_clock::LinkTime;
 use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
-use crate::rawlog::{QUIET_LIMIT_S, QuietEvent, QuietWatch, RawStats, RawTap};
+use crate::rawlog::{
+    HealthWatch, QUIET_LIMIT_S, QuietEvent, QuietWatch, RawHealth, RawStats, RawTap,
+};
 use crate::reader_history::{Beat, Phase};
 use crate::serial_handshake::{
     ConnState, ReplyTo, adopt_reported, enable_refusal, expire_pending, fail_pending,
@@ -158,22 +160,49 @@ pub struct RawWire {
     pub stats: Arc<RawStats>,
 }
 
-/// The silence watch over the raw log, fed by the serial thread: a log that stops growing while the link is up is reported
-/// once, and its end once (`QuietWatch`, #1319). The reports are IPC events.
+/// The watches over the raw log, fed by the serial thread: a log that stops growing while the link is up is reported once,
+/// and its end once (`QuietWatch`, #1319); the records it drops and a write that stopped it are reported (`HealthWatch`,
+/// #1445). The reports are IPC events.
 struct Silence {
     watch: QuietWatch,
+    health: HealthWatch,
     stats: Arc<RawStats>,
 }
 
 impl Silence {
     fn observe(&mut self, link_up: bool, now: f64, events: &mut Producer<IpcEvent>) {
         let bytes = self.stats.appended_bytes.load(Ordering::Relaxed);
-        let ev = match self.watch.observe(link_up, bytes, now) {
-            Some(QuietEvent::Silent { for_s }) => IpcEvent::RawSilent { for_s },
-            Some(QuietEvent::Cleared) => IpcEvent::RawResumed,
-            None => return,
+        let quiet = match self.watch.observe(link_up, bytes, now) {
+            Some(QuietEvent::Silent { for_s }) => Some(IpcEvent::RawSilent { for_s }),
+            Some(QuietEvent::Cleared) => Some(IpcEvent::RawResumed),
+            None => None,
         };
-        let _ = events.push(ev);
+        if let Some(ev) = quiet {
+            let _ = events.push(ev);
+        }
+        self.observe_health(now, events);
+    }
+
+    /// Reports the log's drops and failure. An event the ring has no room for is offered again on the next look.
+    fn observe_health(&mut self, now: f64, events: &mut Producer<IpcEvent>) {
+        let Some(ev) = self.health.observe(&self.stats, now) else {
+            return;
+        };
+        let wire = match &ev {
+            RawHealth::Dropped { dropped } => IpcEvent::RawDropped { dropped: *dropped },
+            RawHealth::Failed {
+                errors,
+                dropped,
+                reason,
+            } => IpcEvent::RawFailed {
+                errors: *errors,
+                dropped: *dropped,
+                reason: reason.clone(),
+            },
+        };
+        if events.push(wire).is_ok() {
+            self.health.sent(&ev, now);
+        }
     }
 }
 
@@ -198,6 +227,7 @@ pub fn run_serial_thread(
             Some(Rc::new(RefCell::new(tap))),
             Some(Silence {
                 watch: QuietWatch::new(QUIET_LIMIT_S),
+                health: HealthWatch::default(),
                 stats,
             }),
         ),
