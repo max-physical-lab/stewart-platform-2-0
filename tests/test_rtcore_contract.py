@@ -19,6 +19,7 @@ from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
 from host.served import realreport
 from host.tools import hubs, preflight
+from tests.allowance import allowed
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV_SH = ROOT / "deploy" / "hooks" / "env.sh"
@@ -259,6 +260,9 @@ def _fixture_repo(monkeypatch: pytest.MonkeyPatch, tmp: Path) -> Path:
     (repo / "rtcore").mkdir()
     (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n")
     (repo / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.100.1"\n')
+    (repo / ".gitignore").write_text(
+        "rtcore/target/\n"
+    )  # as the checkout ignores its build output: a second build must not see a dirty rtcore/
     subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
     _commit(repo, "fixture")
     cargo = tmp / "fake-bin" / "cargo"
@@ -496,3 +500,107 @@ def test_the_status_reports_the_daemon_a_machine_launched_with(monkeypatch: pyte
     out = realreport.runner_of(launched, emulated=False)
     assert (out["daemon"], out["daemon_stale"]) == (built, None)  # the record it launched with, not HEAD now
     assert f"(key {built}, current)" in out["runner_why"]
+
+
+# --- #1383 round 5, rule 2: the cache write and --ship both stamp the binary they write ---
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _key_of(repo: Path, binary: Path) -> str:
+    out = subprocess.run(
+        ["sh", str(repo / "deploy" / "build-rtcore.sh"), "--key-of", str(binary)],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+    )
+    return out.stdout.strip()
+
+
+def test_a_cache_write_stamps_the_cached_binary_beside_it(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    key = _hash(repo)
+    cached = tmp_path / "built" / f"sp2-daemon-{key}"
+    assert (tmp_path / "built" / f"sp2-daemon-{key}.stamp").read_text() == f"{key} {_sha256(cached)}\n"
+    assert _key_of(repo, cached) == key  # `--key-of` reads the cache's stamp as it reads the local build's
+
+
+def test_an_env_daemon_that_is_a_cache_write_is_current_by_its_stamp(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    key = _hash(repo)
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(tmp_path / "built" / f"sp2-daemon-{key}"))
+    b = rtenv.binary()
+    assert (b.source, b.key, b.stale) == ("env", key, None)
+
+
+def test_a_cached_binary_with_no_stamp_is_built_again_and_stamped(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A cache entry written before the stamp existed has no proof of its bytes: the next build writes it again, with its stamp."""
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    key = _hash(repo)
+    cached = tmp_path / "built" / f"sp2-daemon-{key}"
+    cached.with_name(cached.name + ".stamp").unlink()
+    cached.write_bytes(b"a binary nobody can vouch for")
+    _build(repo, tmp_path)
+    assert cached.read_bytes() == b"daemon" and _key_of(repo, cached) == key
+
+
+def _ship_rig(monkeypatch: pytest.MonkeyPatch, tmp: Path) -> tuple[Path, dict[str, str]]:
+    """A fixture checkout whose felix is this machine's own HOME: a fake ssh runs the remote command here, so what --ship sends lands in tmp/home."""
+    repo = _fixture_repo(monkeypatch, tmp)
+    (repo / "tools").mkdir()
+    (repo / "tools" / "plat.sh").write_text(
+        "ops_need() { :; }\nops_get() { echo felix-host; }\nplat_machine() { echo oscar; }\n"
+    )
+    ssh = tmp / "fake-bin" / "ssh"
+    ssh.write_text(
+        '#!/bin/sh\n# ssh -o BatchMode=yes HOST COMMAND: the command runs here, with this HOME\nshift 3\nexec sh -c "$1"\n'
+    )
+    ssh.chmod(0o755)
+    (tmp / "home").mkdir(exist_ok=True)
+    return repo, {**os.environ, "SP2_RTCORE_CACHE": str(tmp / "built")}
+
+
+def needs_arm_mac(fn):
+    """--ship refuses anything but Darwin/arm64: on any other host these tests skip, declared (tests/allowance.py)."""
+    fn = allowed(premise="--ship refuses anything but Darwin/arm64: this host is not a Mac")(fn)
+    return pytest.mark.needs_host("macos", "--ship refuses anything but Darwin/arm64")(fn)
+
+
+@needs_arm_mac
+def test_ship_stamps_the_binary_it_sends_so_felix_s_env_source_judges_it_current(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo, env = _ship_rig(monkeypatch, tmp_path)
+    shipped_ok = subprocess.run(
+        ["sh", str(repo / "deploy" / "build-rtcore.sh"), "--ship"], cwd=repo, env=env, capture_output=True
+    )
+    assert shipped_ok.returncode == 0
+    key = _hash(repo)
+    shipped = tmp_path / "home" / ".cache" / "sp2-rtcore" / f"sp2-daemon-{key}"
+    assert (shipped.with_name(shipped.name + ".stamp")).read_text() == f"{key} {_sha256(shipped)}\n"
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(shipped))
+    b = rtenv.binary()
+    assert (b.source, b.key, b.stale) == ("env", key, None)
+
+
+@needs_arm_mac
+def test_ship_sends_a_binary_whose_cache_stamp_was_wrong_only_after_writing_it_again(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo, env = _ship_rig(monkeypatch, tmp_path)
+    script = str(repo / "deploy" / "build-rtcore.sh")
+    subprocess.run(["sh", script], cwd=repo, env=env, check=True, capture_output=True)
+    key = _hash(repo)
+    (tmp_path / "built" / f"sp2-daemon-{key}.stamp").write_text(f"{key} {'0' * 64}\n")  # a stamp for other bytes
+    assert subprocess.run(["sh", script, "--ship"], cwd=repo, env=env, capture_output=True).returncode == 0
+    shipped = tmp_path / "home" / ".cache" / "sp2-rtcore" / f"sp2-daemon-{key}"
+    assert _key_of(repo, shipped) == key  # what arrived is vouched for by what arrived with it

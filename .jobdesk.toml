@@ -12,7 +12,7 @@ each = true
 needs = ["darwin"]      # timing is measured on a Mac, never a rented Linux node (tools/lane-pin.sh); not alone: rtf.sh waits for a quiet machine and records the load
 
 [task.ci-mac]  # nightly Mac-only tests, with the JUnit report in the caller's checkout
-cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py"
+cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py tests/test_rtcore_contract.py"
 cpu = 1
 gb = 1
 needs = ["darwin"]

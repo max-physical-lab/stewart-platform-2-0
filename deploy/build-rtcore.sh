@@ -4,8 +4,10 @@
 # With `--ship`, copies the cached arm64 binary to felix (`~/.cache/sp2-rtcore/`), so felix
 # does not need a Rust toolchain installed to run `SP2_RTCORE=1`.
 # `--hash` prints that key; `--bin` prints where the cached binary for it lives (no build, no dirty check, no existence check).
-# A build also stamps the local build it made, `rtcore/target/release/sp2-daemon.stamp` ("<key> <sha256 of the binary>"), so the
-# local build can say which key it answers to; `--key-of FILE` prints that key when the stamp names FILE's own bytes, else nothing.
+# Every binary this script writes is stamped beside it ("<key> <sha256 of the binary>"): the local build (`rtcore/target/release/sp2-daemon.stamp`),
+# the cache write (`sp2-daemon-<key>.stamp`) and the copy `--ship` sends to felix (`sp2-daemon-<key>.stamp` there). `--key-of FILE` prints the key
+# the stamp beside FILE names when it names FILE's own bytes, else nothing: the one check for every source. A cached binary no stamp vouches for
+# is built again (a cache written before the stamp existed has no proof of its bytes).
 # This script is the one place the key, the cache layout and the stamp are computed: host/rtclient/env.py and deploy/hooks/env.sh
 # ask it for `--bin`, and host/rtclient/env.py for `--hash` and `--key-of`.
 set -eu
@@ -35,15 +37,19 @@ sha256_of() {
   if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'; else sha256sum "$1" | awk '{print $1}'; fi
 }
 
-if [ -n "$key_of" ]; then
-  # the key the stamp beside FILE names, when the stamp names FILE's own bytes; nothing otherwise (a binary built by hand has none)
-  if [ -f "$key_of" ] && [ -f "$key_of.stamp" ]; then
-    stamp_key=$(awk 'NR == 1 { print $1 }' "$key_of.stamp")
-    stamp_sha=$(awk 'NR == 1 { print $2 }' "$key_of.stamp")
-    if [ -n "$stamp_key" ] && [ -n "$stamp_sha" ] && [ "$stamp_sha" = "$(sha256_of "$key_of")" ]; then
+# the key the stamp beside FILE names, when the stamp names FILE's own bytes; nothing otherwise (a binary built by hand has none)
+stamped_key() {
+  if [ -f "$1" ] && [ -f "$1.stamp" ]; then
+    stamp_key=$(awk 'NR == 1 { print $1 }' "$1.stamp")
+    stamp_sha=$(awk 'NR == 1 { print $2 }' "$1.stamp")
+    if [ -n "$stamp_key" ] && [ -n "$stamp_sha" ] && [ "$stamp_sha" = "$(sha256_of "$1")" ]; then
       printf '%s\n' "$stamp_key"
     fi
   fi
+}
+
+if [ -n "$key_of" ]; then
+  stamped_key "$key_of"
   exit 0
 fi
 
@@ -73,7 +79,7 @@ if [ -n "$dirty" ]; then
 fi
 
 mkdir -p "$cache_dir"
-if [ ! -x "$bin" ]; then
+if [ ! -x "$bin" ] || [ "$(stamped_key "$bin")" != "$key" ]; then
   PATH="$HOME/.cargo/bin:$PATH"
   command -v cargo >/dev/null 2>&1 || { echo "build-rtcore: cargo not found on this machine" >&2; exit 1; }
   cargo build --release --locked --manifest-path "$root/rtcore/Cargo.toml" -p sp2-daemon
@@ -84,10 +90,11 @@ if [ ! -x "$bin" ]; then
   chmod 755 "$tmp"
   mv -f "$tmp" "$bin"
   trap - EXIT INT TERM
-  # the stamp names the key this local build answers to and the bytes it is for; `--key-of` reads it back
+  # each stamp names the key its binary answers to and the bytes it is for, written just after the binary; `--key-of` reads it back
   built_sha=$(sha256_of "$built")
   [ -n "$built_sha" ] || { echo "build-rtcore: failed to hash $built" >&2; exit 1; }
   printf '%s %s\n' "$key" "$built_sha" > "$built.stamp"
+  printf '%s %s\n' "$key" "$built_sha" > "$bin.stamp"
 fi
 echo "build-rtcore: ready $bin" >&2
 
@@ -106,6 +113,6 @@ if [ "$ship" = 1 ]; then
   fi
   want_sha=$(sha256_of "$bin")
   [ -n "$want_sha" ] || { echo "build-rtcore: failed to hash $bin" >&2; exit 1; }
-  ssh -o BatchMode=yes "$host" "mkdir -p ~/.cache/sp2-rtcore && tmp=~/.cache/sp2-rtcore/sp2-daemon-$key.tmp.\$\$ && trap 'rm -f \"\$tmp\"' EXIT INT TERM && cat > \"\$tmp\" && got_sha=\$(shasum -a 256 \"\$tmp\" | awk '{print \$1}') && [ \"\$got_sha\" = \"$want_sha\" ] && chmod 755 \"\$tmp\" && mv -f \"\$tmp\" ~/.cache/sp2-rtcore/sp2-daemon-$key && trap - EXIT INT TERM" < "$bin"
+  ssh -o BatchMode=yes "$host" "mkdir -p ~/.cache/sp2-rtcore && tmp=~/.cache/sp2-rtcore/sp2-daemon-$key.tmp.\$\$ && trap 'rm -f \"\$tmp\"' EXIT INT TERM && cat > \"\$tmp\" && got_sha=\$(shasum -a 256 \"\$tmp\" | awk '{print \$1}') && [ \"\$got_sha\" = \"$want_sha\" ] && chmod 755 \"\$tmp\" && mv -f \"\$tmp\" ~/.cache/sp2-rtcore/sp2-daemon-$key && printf '%s %s\\n' \"$key\" \"$want_sha\" > ~/.cache/sp2-rtcore/sp2-daemon-$key.stamp && trap - EXIT INT TERM" < "$bin"
   echo "build-rtcore: shipped sp2-daemon-$key to $host (sha256=$want_sha)" >&2
 fi
