@@ -824,7 +824,7 @@ mod tests {
             run.until(|s| s.state == MachineState::On),
             "the loop never reached On"
         );
-        // A trajectory of 4 s: z 0 to 4 mm.
+        // A trajectory of 60 s (800 samples 75 ms apart: z 0 to 4 mm), far longer than the test's waits, so only a stall can end it.
         let poses = (0..800)
             .map(|k| [0.0, 0.0, 0.005 * (k as f64), 0.0, 0.0, 0.0])
             .collect();
@@ -833,7 +833,7 @@ mod tests {
                 .push(StagedTrajectory {
                     ipc_id: 1,
                     traj_id: 1,
-                    dt: 5e-3,
+                    dt: 0.075,
                     poses,
                 })
                 .is_ok()
