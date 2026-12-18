@@ -252,21 +252,20 @@ impl ControlEngine {
         // The turn judge sees every STATUS frame in arrival order: the daemon judges each frame it drains before this
         // tick (`judge_arrival`), and a frame that reaches `step` alone is judged here (a judged frame is skipped). A
         // whole-turn relabel with the drives on is a trip: the drives stop, and the host doubts the pose (#1282). The
-        // first cause latches: while an earlier trip holds the drives off, a relabel is no new trip. When the board goes
-        // Off, `halting` clears but the latch stays until `ClearTrip` or the next driven tick; that tick's drives are set
-        // after this judge, so a relabel on it must still trip.
+        // first cause latches: while an earlier trip holds the drives off, a relabel is no new trip and keeps the cause,
+        // but it still re-sends the power stop. When the board goes Off, `halting` clears but the latch stays until
+        // `ClearTrip` or the next driven tick; that tick's drives are set after this judge, so a relabel on it must trip.
         let latest = self.judge_turns(input.status).filter(|r| r.driven);
         let relabel = self.pending_relabel.take().or(latest);
-        let tripped_now = match relabel {
-            Some(r) if self.tripped.is_none() || !self.halting => {
-                self.trip_on(GuardTrip::TurnRelabel {
-                    legs: r.legs,
-                    was_deg: r.was_rad.map(f64::to_degrees),
-                });
-                true
-            }
-            _ => false,
-        };
+        let relabeled = relabel.is_some();
+        if let Some(r) = relabel
+            && (self.tripped.is_none() || !self.halting)
+        {
+            self.trip_on(GuardTrip::TurnRelabel {
+                legs: r.legs,
+                was_deg: r.was_rad.map(f64::to_degrees),
+            });
+        }
 
         if input.emergency_stop {
             self.trim.frozen = true;
@@ -292,7 +291,7 @@ impl ControlEngine {
             self.was_on = false;
             self.prev_board = board;
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
-            return self.output(None, tripped_now, input.status);
+            return self.output(None, relabeled, input.status);
         }
 
         if let Some(st) = input.status {
@@ -304,8 +303,8 @@ impl ControlEngine {
         let was_on = self.was_on;
         self.prev_board = board;
 
-        // The trip above stops the drives on this tick: the output carries the power stop.
-        if tripped_now {
+        // A relabel with the drives on stops them on this tick, a new trip or not: the output carries the power stop.
+        if relabeled {
             self.was_on = false;
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
             return self.output(None, true, input.status);

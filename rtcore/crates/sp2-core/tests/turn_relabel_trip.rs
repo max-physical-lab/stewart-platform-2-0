@@ -213,7 +213,7 @@ fn a_relabel_while_an_earlier_trip_holds_the_drives_off_is_no_new_trip() {
     let out = r.frame(BoardState::On);
     assert_eq!(tripped_legs(&out.tripped), Some(0b100));
     assert_eq!(out.trips, 1);
-    assert!(!out.power_stop);
+    assert!(out.power_stop);
     assert_eq!(out.send_q, None);
 }
 
@@ -231,7 +231,7 @@ fn an_estop_tick_that_reads_a_relabel_is_the_trip_and_the_first_cause_latches() 
     let next = r.frame(BoardState::On);
     assert_eq!(tripped_legs(&next.tripped), Some(0b100));
     assert_eq!(next.trips, 1);
-    assert!(!next.power_stop);
+    assert!(next.power_stop);
     assert_eq!(next.send_q, None);
 }
 
