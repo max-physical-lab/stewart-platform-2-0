@@ -2,6 +2,7 @@
 //! integration tests run the exact same three-thread real-time daemon.
 
 pub mod client_out;
+pub mod event_tx;
 pub mod health_ring;
 pub mod ipc;
 pub mod link_clock;
