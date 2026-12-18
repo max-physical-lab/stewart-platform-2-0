@@ -26,3 +26,11 @@ def test_an_event_the_host_does_not_know_is_logged_not_dropped():
     m.handle_event({"event": "from_a_newer_daemon", "x": 1})
     [e] = log.events("rt_event_unknown")
     assert e["event"] == "from_a_newer_daemon"
+
+
+def test_the_telemetry_a_slow_client_missed_is_logged_with_its_running_total():
+    log, m = _machine()
+    m.handle_event({"event": "telemetry_dropped", "dropped": 130})
+    [e] = log.events("rt_telemetry_dropped")
+    assert e["dropped"] == 130
+    assert log.events("rt_event_unknown") == []

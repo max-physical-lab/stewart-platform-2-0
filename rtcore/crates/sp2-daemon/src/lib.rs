@@ -1,6 +1,7 @@
 //! Library entry point for `sp2-daemon` so both `main.rs` and end-to-end
 //! integration tests run the exact same three-thread real-time daemon.
 
+pub mod client_out;
 pub mod health_ring;
 pub mod ipc;
 pub mod link_clock;

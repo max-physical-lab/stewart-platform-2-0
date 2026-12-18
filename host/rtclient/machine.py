@@ -672,12 +672,15 @@ class RtMachine:
         )
 
     def _on_unlisted_event(self, kind: Any, ev: dict[str, Any]) -> None:
-        """Events `handle_event` does not route. `config_reply` is the daemon's steady CONFIG outcome (no client waits on it).
-        Any other event is logged, never dropped (rule 13)."""
+        """Events `handle_event` does not route. `config_reply` is the daemon's steady CONFIG outcome (no client waits on it);
+        `telemetry_dropped` is the running total of telemetry frames this client missed because its socket was behind (rtcore
+        client_out.rs, #1328). Any other event is logged, never dropped (rule 13)."""
         if kind == "config_reply":
             self.log.add(
                 "rt_config_reply", seq=int(ev.get("seq", 0)), ok=bool(ev.get("ok", False)), text=str(ev.get("text", ""))
             )
+        elif kind == "telemetry_dropped":
+            self.log.add("rt_telemetry_dropped", dropped=self._measured(ev.get("dropped"), int))
         else:
             self.log.add("rt_event_unknown", event=str(kind))
 

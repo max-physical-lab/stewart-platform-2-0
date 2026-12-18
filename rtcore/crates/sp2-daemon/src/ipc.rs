@@ -19,6 +19,7 @@ use rtrb::{Consumer, Producer};
 use sp2_core::engine::EngineCmd;
 use sp2_core::wire::PowerAction;
 
+use crate::client_out::{ClientOut, OUT_QUEUE_BYTES};
 use crate::health_ring::DropOldestRing;
 use crate::os_rt::elapsed_s;
 use crate::protocol::*;
@@ -106,7 +107,8 @@ pub fn run_ipc_thread(
 
         match listener.accept() {
             Ok((stream, _)) => {
-                serve_client(stream, origin, &shutdown, &estop, &mut ch);
+                let why = serve_client(stream, origin, &shutdown, &estop, &mut ch);
+                eprintln!("sp2-daemon ipc: client disconnected: {why}");
                 // Client disconnected -> immediately brake & hold!
                 estop.store(true, Ordering::Release);
             }
@@ -134,53 +136,93 @@ fn poll_readable(stream: &UnixStream, timeout_ms: i32) -> bool {
     rc > 0 && (pfd.revents & (libc::POLLIN | libc::POLLHUP | libc::POLLERR)) != 0
 }
 
+/// Serves one client until it ends the session or the daemon shuts down. Returns why it ended, for the log.
 fn serve_client(
     mut stream: UnixStream,
     origin: Instant,
     shutdown: &AtomicBool,
     estop: &AtomicBool,
     ch: &mut IpcChannels,
-) {
-    if stream.set_nonblocking(true).is_err() {
-        return;
+) -> String {
+    if let Err(e) = stream.set_nonblocking(true) {
+        return format!("its socket could not be set up: {e}");
     }
     let mut reader = FrameReader::new();
     let mut tape_buf = Vec::with_capacity(TAPE_BATCH_MAX * TAPE_SAMPLE_BYTES);
     // A new client starts at the first segment: it hears every anchor, those from before it connected too (#1444).
     let mut anchors = AnchorCursor::default();
+    // What the daemon writes to this client goes through its own bounded queue: a client that reads slowly costs the daemon
+    // nothing and no other client anything (#1328).
+    let mut out = ClientOut::new(OUT_QUEUE_BYTES);
 
-    while !shutdown.load(Ordering::Relaxed) {
-        while ch.traj_recycle_rx.pop().is_ok() {}
+    let why = 'serve: {
+        while !shutdown.load(Ordering::Relaxed) {
+            while ch.traj_recycle_rx.pop().is_ok() {}
 
-        let _ = poll_readable(&stream, 2);
-        loop {
-            match reader.try_read(&mut stream) {
-                Ok(Some((kind, payload))) => {
-                    if !handle_client_frame(
-                        &mut stream,
-                        kind,
-                        &payload,
-                        origin,
-                        shutdown,
-                        estop,
-                        ch,
-                    ) {
-                        return;
+            let _ = poll_readable(&stream, 2);
+            loop {
+                match reader.try_read(&mut stream) {
+                    Ok(Some((kind, payload))) => {
+                        if !handle_client_frame(
+                            &mut out, kind, &payload, origin, shutdown, estop, ch,
+                        ) {
+                            break 'serve ended(&out);
+                        }
                     }
+                    Ok(None) => break,
+                    Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
+                        break 'serve "the client closed the connection".to_string();
+                    }
+                    Err(e) => break 'serve format!("reading from the client failed: {e}"),
                 }
-                Ok(None) => break,
-                Err(_) => return,
+            }
+
+            if !flush_to_client(ch, &mut tape_buf, &mut anchors, &mut out) {
+                break 'serve ended(&out);
+            }
+            if let Err(e) = out.pump(&mut stream) {
+                break 'serve format!("writing to the client failed: {e}");
             }
         }
+        "the daemon is shutting down".to_string()
+    };
+    finish(&mut stream, &mut out);
+    match out.telemetry_dropped() {
+        0 => why,
+        n => format!("{why} ({n} telemetry frames were dropped for it)"),
+    }
+}
 
-        if !flush_to_client(&mut stream, ch, &mut tape_buf, &mut anchors) {
+/// The reason a session the daemon ended gives.
+fn ended(out: &ClientOut) -> String {
+    out.gone()
+        .map_or_else(|| "the session ended".to_string(), str::to_string)
+}
+
+/// Writes what is still queued, for at most 20 ms: the reply to a command that ends the session goes out before the socket closes.
+fn finish(stream: &mut UnixStream, out: &mut ClientOut) {
+    let deadline = Instant::now() + Duration::from_millis(20);
+    loop {
+        if out.pump(stream).is_err() || out.is_empty() {
             return;
         }
+        let now = Instant::now();
+        if now >= deadline {
+            return;
+        }
+        let mut pfd = libc::pollfd {
+            fd: stream.as_raw_fd(),
+            events: libc::POLLOUT,
+            revents: 0,
+        };
+        let rem = ((deadline - now).as_millis() as i32).clamp(1, 10);
+        // SAFETY: valid pollfd pointer for 1 fd.
+        let _ = unsafe { libc::poll(&mut pfd, 1, rem) };
     }
 }
 
 fn handle_client_frame(
-    stream: &mut UnixStream,
+    out: &mut ClientOut,
     kind: u8,
     payload: &[u8],
     origin: Instant,
@@ -199,7 +241,7 @@ fn handle_client_frame(
                 true
             }
             None => send_event(
-                stream,
+                out,
                 &IpcEvent::Reply {
                     id: 0,
                     ok: false,
@@ -217,7 +259,7 @@ fn handle_client_frame(
                 true
             }
             None => send_event(
-                stream,
+                out,
                 &IpcEvent::Reply {
                     id: 0,
                     ok: false,
@@ -226,9 +268,9 @@ fn handle_client_frame(
             ),
         },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
-            Ok(cmd) => dispatch_json_cmd(stream, cmd, origin, shutdown, estop, ch),
+            Ok(cmd) => dispatch_json_cmd(out, cmd, origin, shutdown, estop, ch),
             Err(e) => send_event(
-                stream,
+                out,
                 &IpcEvent::Reply {
                     id: 0,
                     ok: false,
@@ -237,8 +279,9 @@ fn handle_client_frame(
             ),
         },
         other => {
+            out.end(format!("it sent an unknown IPC frame kind 0x{other:02x}"));
             let _ = send_event(
-                stream,
+                out,
                 &IpcEvent::Reply {
                     id: 0,
                     ok: false,
@@ -250,7 +293,7 @@ fn handle_client_frame(
     }
 }
 
-fn push_rt_cmd(stream: &mut UnixStream, id: u64, cmd: EngineCmd, ch: &mut IpcChannels) -> bool {
+fn push_rt_cmd(out: &mut ClientOut, id: u64, cmd: EngineCmd, ch: &mut IpcChannels) -> bool {
     if ch
         .cmd_tx
         .push(RtCommand {
@@ -260,7 +303,7 @@ fn push_rt_cmd(stream: &mut UnixStream, id: u64, cmd: EngineCmd, ch: &mut IpcCha
         .is_err()
     {
         return send_event(
-            stream,
+            out,
             &IpcEvent::Reply {
                 id,
                 ok: false,
@@ -272,7 +315,7 @@ fn push_rt_cmd(stream: &mut UnixStream, id: u64, cmd: EngineCmd, ch: &mut IpcCha
 }
 
 fn dispatch_json_cmd(
-    stream: &mut UnixStream,
+    out: &mut ClientOut,
     cmd: IpcCommand,
     origin: Instant,
     shutdown: &AtomicBool,
@@ -281,7 +324,7 @@ fn dispatch_json_cmd(
 ) -> bool {
     match cmd {
         IpcCommand::Ping { id } => send_event(
-            stream,
+            out,
             &IpcEvent::Reply {
                 id,
                 ok: true,
@@ -290,9 +333,9 @@ fn dispatch_json_cmd(
         ),
         IpcCommand::Stop { id } => {
             estop.store(true, Ordering::Release);
-            push_rt_cmd(stream, id, EngineCmd::Stop, ch)
+            push_rt_cmd(out, id, EngineCmd::Stop, ch)
         }
-        IpcCommand::Hold { id } => push_rt_cmd(stream, id, EngineCmd::Hold, ch),
+        IpcCommand::Hold { id } => push_rt_cmd(out, id, EngineCmd::Hold, ch),
         IpcCommand::Power { id, action, leg } => match PowerAction::parse(&action) {
             Ok(act) => {
                 // On Power(stop), freeze engine trim/hold without triggering a second duplicate
@@ -304,7 +347,7 @@ fn dispatch_json_cmd(
                     });
                 }
                 forward_serial(
-                    stream,
+                    out,
                     id,
                     IpcToSerial::Power {
                         ipc_id: id,
@@ -315,7 +358,7 @@ fn dispatch_json_cmd(
                 )
             }
             Err(e) => send_event(
-                stream,
+                out,
                 &IpcEvent::Reply {
                     id,
                     ok: false,
@@ -324,31 +367,31 @@ fn dispatch_json_cmd(
             ),
         },
         IpcCommand::Origin { id, turns } => {
-            forward_serial(stream, id, IpcToSerial::Origin { ipc_id: id, turns }, ch)
+            forward_serial(out, id, IpcToSerial::Origin { ipc_id: id, turns }, ch)
         }
         IpcCommand::Config { id, cfg } => {
-            forward_serial(stream, id, IpcToSerial::Config { ipc_id: id, cfg }, ch)
+            forward_serial(out, id, IpcToSerial::Config { ipc_id: id, cfg }, ch)
         }
         IpcCommand::Adopt { id, cfg } => {
-            forward_serial(stream, id, IpcToSerial::Adopt { ipc_id: id, cfg }, ch)
+            forward_serial(out, id, IpcToSerial::Adopt { ipc_id: id, cfg }, ch)
         }
         IpcCommand::Adoptable { id, crcs } => {
-            forward_serial(stream, id, IpcToSerial::Adoptable { ipc_id: id, crcs }, ch)
+            forward_serial(out, id, IpcToSerial::Adoptable { ipc_id: id, crcs }, ch)
         }
         IpcCommand::Diag { id, wait_s } => {
-            forward_serial(stream, id, IpcToSerial::Diag { ipc_id: id, wait_s }, ch)
+            forward_serial(out, id, IpcToSerial::Diag { ipc_id: id, wait_s }, ch)
         }
         IpcCommand::Fan { id, level } => {
-            forward_serial(stream, id, IpcToSerial::Fan { ipc_id: id, level }, ch)
+            forward_serial(out, id, IpcToSerial::Fan { ipc_id: id, level }, ch)
         }
         IpcCommand::Light { id, level } => {
-            forward_serial(stream, id, IpcToSerial::Light { ipc_id: id, level }, ch)
+            forward_serial(out, id, IpcToSerial::Light { ipc_id: id, level }, ch)
         }
         IpcCommand::Mpwr { id, level } => {
-            forward_serial(stream, id, IpcToSerial::Mpwr { ipc_id: id, level }, ch)
+            forward_serial(out, id, IpcToSerial::Mpwr { ipc_id: id, level }, ch)
         }
         IpcCommand::Aux { id, text } => {
-            forward_serial(stream, id, IpcToSerial::Aux { ipc_id: id, text }, ch)
+            forward_serial(out, id, IpcToSerial::Aux { ipc_id: id, text }, ch)
         }
         IpcCommand::LoadTrajectory {
             id,
@@ -367,7 +410,7 @@ fn dispatch_json_cmd(
                 .is_err()
             {
                 return send_event(
-                    stream,
+                    out,
                     &IpcEvent::Reply {
                         id,
                         ok: false,
@@ -378,20 +421,19 @@ fn dispatch_json_cmd(
             true
         }
         IpcCommand::StartTrajectory { id } => push_rt_cmd(
-            stream,
+            out,
             id,
             EngineCmd::StartTrajectory {
                 start_t: elapsed_s(origin),
             },
             ch,
         ),
-        IpcCommand::SetCalZero { id, cal } => {
-            push_rt_cmd(stream, id, EngineCmd::SetCalZero(cal), ch)
-        }
-        IpcCommand::ClearTrip { id } => push_rt_cmd(stream, id, EngineCmd::ClearTrip, ch),
+        IpcCommand::SetCalZero { id, cal } => push_rt_cmd(out, id, EngineCmd::SetCalZero(cal), ch),
+        IpcCommand::ClearTrip { id } => push_rt_cmd(out, id, EngineCmd::ClearTrip, ch),
         IpcCommand::Shutdown { id } => {
+            out.end("it asked the daemon to shut down".to_string());
             let _ = send_event(
-                stream,
+                out,
                 &IpcEvent::Reply {
                     id,
                     ok: true,
@@ -405,15 +447,10 @@ fn dispatch_json_cmd(
     }
 }
 
-fn forward_serial(
-    stream: &mut UnixStream,
-    id: u64,
-    rpc: IpcToSerial,
-    ch: &mut IpcChannels,
-) -> bool {
+fn forward_serial(out: &mut ClientOut, id: u64, rpc: IpcToSerial, ch: &mut IpcChannels) -> bool {
     if ch.serial_tx.push(rpc).is_err() {
         return send_event(
-            stream,
+            out,
             &IpcEvent::Reply {
                 id,
                 ok: false,
@@ -425,10 +462,10 @@ fn forward_serial(
 }
 
 /// Tells the client the anchors of the segments it has not heard, at most [`ANCHOR_BATCH_MAX`] a pass.
-fn send_anchors(stream: &mut UnixStream, ch: &IpcChannels, cursor: &mut AnchorCursor) -> bool {
+fn send_anchors(out: &mut ClientOut, ch: &IpcChannels, cursor: &mut AnchorCursor) -> bool {
     ch.raw_anchors.since(cursor.next, &mut cursor.buf);
     for a in cursor.buf.iter().take(ANCHOR_BATCH_MAX) {
-        if !send_event(stream, &anchor_event(a)) {
+        if !send_event(out, &anchor_event(a)) {
             return false;
         }
         cursor.next = a.segment + 1;
@@ -448,33 +485,37 @@ fn anchor_event(a: &RawAnchor) -> IpcEvent {
     }
 }
 
+/// Moves what the daemon has for this client into its queue. False: something that must not be lost did not fit; the session ends
+/// (`out.gone()` says why). Only telemetry is ever dropped, and counted.
 fn flush_to_client(
-    stream: &mut UnixStream,
     ch: &mut IpcChannels,
     tape_buf: &mut Vec<u8>,
     anchors: &mut AnchorCursor,
+    out: &mut ClientOut,
 ) -> bool {
-    if !send_anchors(stream, ch, anchors) {
+    if !send_anchors(out, ch, anchors) {
         return false;
     }
     while let Ok(ev) = ch.ser_event_rx.pop() {
-        if !send_event(stream, &ev) {
+        if !send_event(out, &ev) {
             return false;
         }
     }
-    while let Some(ev) = ch.health_rx.pop() {
-        // Sent with its receipt (protocol.rs `rx_s`): a frame the ring held while the client was away reads as old as its wait (#1420).
-        if !send_event(stream, &IpcEvent::Health(Box::new(ev))) {
+    // HEALTH is state, not a record: while the queue has no room a frame stays in its ring, which drops its own oldest (DropOldestRing).
+    // Sent with its receipt (protocol.rs `rx_s`): a frame the ring held while the client was away reads as old as its wait (#1420).
+    while out.has_room() {
+        let Some(ev) = ch.health_rx.pop() else { break };
+        if !send_event(out, &IpcEvent::Health(Box::new(ev))) {
             return false;
         }
     }
     while let Ok(ev) = ch.rt_event_rx.pop() {
-        if !send_event(stream, &ev.into_ipc()) {
+        if !send_event(out, &ev.into_ipc()) {
             return false;
         }
     }
     while let Ok(ev) = ch.watch_event_rx.pop() {
-        if !send_event(stream, &ev) {
+        if !send_event(out, &ev) {
             return false;
         }
     }
@@ -483,71 +524,40 @@ fn flush_to_client(
         newest = Some(snap);
     }
     if let Some(snap) = newest {
-        let bytes = snap.to_bytes();
-        if write_frame_bounded(stream, KIND_BIN_TELEMETRY, &bytes).is_err() {
+        out.push_telemetry(&snap.to_bytes());
+    }
+    if let Some(dropped) = out.take_drop_report(Instant::now())
+        && !send_event(out, &IpcEvent::TelemetryDropped { dropped })
+    {
+        return false;
+    }
+    // The tape is recorded data, not telemetry: it stays in its ring until the queue has room for it.
+    if out.has_room() {
+        tape_buf.clear();
+        let mut n = 0;
+        while n < TAPE_BATCH_MAX {
+            match ch.tape_rx.pop() {
+                Ok(sample) => {
+                    sample.encode_into(tape_buf);
+                    n += 1;
+                }
+                Err(_) => break,
+            }
+        }
+        if !tape_buf.is_empty() && !out.push(KIND_BIN_TAPE, tape_buf) {
             return false;
         }
     }
-    tape_buf.clear();
-    let mut n = 0;
-    while n < TAPE_BATCH_MAX {
-        match ch.tape_rx.pop() {
-            Ok(sample) => {
-                sample.encode_into(tape_buf);
-                n += 1;
-            }
-            Err(_) => break,
-        }
-    }
-    tape_buf.is_empty() || write_frame_bounded(stream, KIND_BIN_TAPE, tape_buf).is_ok()
+    true
 }
 
-fn write_frame_bounded(stream: &mut UnixStream, kind: u8, payload: &[u8]) -> io::Result<()> {
-    let mut raw = Vec::with_capacity(5 + payload.len());
-    write_ipc_frame(&mut raw, kind, payload)?;
-    let mut written = 0;
-    let deadline = Instant::now() + Duration::from_millis(20);
-    while written < raw.len() {
-        match io::Write::write(stream, &raw[written..]) {
-            Ok(0) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::WriteZero,
-                    "ipc client write zero",
-                ));
-            }
-            Ok(n) => written += n,
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
-                ) =>
-            {
-                let now = Instant::now();
-                if now >= deadline {
-                    return Err(io::Error::new(
-                        io::ErrorKind::TimedOut,
-                        "ipc client write timeout",
-                    ));
-                }
-                let mut pfd = libc::pollfd {
-                    fd: stream.as_raw_fd(),
-                    events: libc::POLLOUT,
-                    revents: 0,
-                };
-                let rem = ((deadline - now).as_millis() as i32).clamp(1, 10);
-                // SAFETY: valid pollfd pointer.
-                let _ = unsafe { libc::poll(&mut pfd, 1, rem) };
-            }
-            Err(e) => return Err(e),
-        }
-    }
-    Ok(())
-}
-
-fn send_event(stream: &mut UnixStream, ev: &IpcEvent) -> bool {
+fn send_event(out: &mut ClientOut, ev: &IpcEvent) -> bool {
     match serde_json::to_vec(ev) {
-        Ok(bytes) => write_frame_bounded(stream, KIND_JSON_EVENT, &bytes).is_ok(),
-        Err(_) => false,
+        Ok(bytes) => out.push(KIND_JSON_EVENT, &bytes),
+        Err(e) => {
+            out.end(format!("an event could not be encoded: {e}"));
+            false
+        }
     }
 }
 

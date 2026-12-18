@@ -505,6 +505,11 @@ pub enum IpcEvent {
     },
     /// The silence of the raw log ended: bytes were appended again, or the link went down.
     RawResumed,
+    /// Telemetry frames this client did not get because its socket was behind: the running total for the session, at most once
+    /// a second, sent once the queue has room (`client_out::ClientOut`, #1328).
+    TelemetryDropped {
+        dropped: u64,
+    },
     /// Records the raw log did not write (its ring was full, or it had stopped): the running total, at most once a second
     /// (`rawlog::HealthWatch`, #1445).
     RawDropped {
