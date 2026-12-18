@@ -55,7 +55,7 @@
 - `test` 為 `file::name`。`.py`：該函式的本體或參數須觸及 `RtDaemonProcess` 或 `RtMachine`（真 daemon 的 spawner；清單只在閘工具內，檔案不含 marker）。`.rs`：位於 `rtcore/` 下即算。
 - 檔案不得有 `marker` 或其他欄位；頂層鍵恰為上例所列，項目的鍵恰為上例所列，另可加 `issue` 與 `safety`。
 
-**開放中的遷移**：舊檔的每個 `log.add("kind"` 都要在該舊檔上有一個項目：`old.file` 即該檔，key 為 `log:<kind>`；同一種類由多個舊檔寫出時，key 為 `log:<kind>.<檔名（不含副檔名）>`（未列出的紀錄種類，閘會報）。經變數傳入的種類只認閘內清單（三個 stall 種類）。**閘不檢查**量測（`measurement`）是否列全，由審查負責。
+**開放中的遷移**：舊檔寫出的每個紀錄種類都要在該舊檔上有一個項目：`old.file` 即該檔，key 為 `log:<kind>`；同一種類由多個舊檔寫出時，key 為 `log:<kind>.<檔名（不含副檔名）>`（未列出的紀錄種類，閘會報）。閘從 AST 讀種類（`written_kinds`，#1446），不是比對文字：EventLog 是 `<x>.log`、名稱 `log`，或檔內綁到這兩者或 `EventLog(...)` 的名稱；它的 `add` 第一個引數須是字串常數或其條件式（各分支都算），否則閘報該行讀不到。EventLog 的其他寫入者也算：`<log>.raw.down(`／`.up(`／`.add(` 寫出 raw 紀錄與每個 raw 段開啟時的 `clock` 錨點行（閘內 `VIA_WRITER`，#1439），`<log>.calibration(` 寫出 `calibration`（`VIA_METHOD`），`EventLog(..., raw=…)` 在建構時就寫第一段的 `clock`。`tests/test_migration_gate.py` 要求兩張表與 `host/base/eventlog.py` 一致。名稱綁定含逐元素拆包（`a, log_ = x, self.log`）。經其他途徑取得的 log（別名參數、容器）閘看不到，由審查負責。**隨舊檔退役的模組**：開放中遷移的舊檔所 import、而 tests/ 以外只有舊檔 import 的模組（`source/closure.py` 的讀法，`__init__.py` 除外），本身也要列進 `old_paths`，否則閘報它的名字（它寫的紀錄與行為會在舊檔刪除時一起消失；#1439 審查：`host/link/faulttext.py`）。遷移宣告在新側的模組（`new_paths` 或項目的 `new.file`）不算，它缺少新使用者由審查負責。**閘不檢查**量測（`measurement`）是否列全，由審查負責。
 
 **不再回來**：列出的舊檔路徑若在父 commit 不存在，任何 commit 都不得讓它重新出現（開放或終態皆然，含整檔新增、rename 帶入；`Old-path` trailer 不放行）。`done`、`retired` 的開關文字同此。閘在 HEAD 與每個 commit 檢查。
 

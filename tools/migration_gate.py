@@ -28,10 +28,17 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(
+    0, str(ROOT)
+)  # `python -I tools/migration_gate.py` puts neither the script's folder nor the cwd on sys.path
+
+from source import closure  # (after the path: one reading of an import, source/closure.py)
+
 PARITY = "docs/parity/"
 SCHEMA = "parity/2"
 STATES = ("open", "done", "retired")
@@ -51,10 +58,23 @@ PROOF_NAMES = frozenset({"RtDaemonProcess", "RtMachine"})
 OLD_PATH = re.compile(r"^Old-path:[ \t]*(\S.*?)[ \t]*$", re.M)
 PARITY_DROP = re.compile(r"^Parity-drop:[ \t]*(\S.*?)[ \t]*$", re.M)
 OLD_PATH_DROP = re.compile(r"^Old-path-drop:[ \t]*(\S.*?)[ \t]*$", re.M)
-# The log kinds an old file writes: `log.add("kind"` (also when the kind starts its own line), and the three kinds realrun.py's _stalled
-# picks through a variable, which the call alone does not name.
-LOG_KIND = re.compile(r"\blog\.add\(\s*\"([a-z_]+)\"")
-VIA_VARIABLE = re.compile(r"\"(thread_stall|process_stall|stall_context)\"")
+# The log kinds an old file writes are read from its AST (`written_kinds`), not from its text: a kind with a digit, one chosen by a conditional
+# expression and a log held under another name all escaped a `log.add("[a-z_]+"` pattern (#1446). The EventLog an old file writes to is `<x>.log`,
+# a name `log`, or a name the file binds to one of those or to `EventLog(...)`; its raw log is `<that>.raw`, or a name bound to it. A log reached
+# any other way (a parameter of another name, a container) is not seen: that is review's.
+# The raw log's writers (`<log>.raw.<writer>(`, host/base/eventlog.py RawLog), and every log kind each writes: its records, and the `clock` line each
+# raw segment opens with (EventLog._anchor, the pair `wall_time` maps the records' link times by, #1067; #1439).
+VIA_WRITER: dict[str, tuple[str, ...]] = {
+    "down": ("raw.down", "clock"),
+    "up": ("raw.up", "clock"),
+    "add": ("raw.down", "raw.up", "clock"),
+}
+# The EventLog's own writers other than `add` (`<log>.<method>(`), and the kind each adds. tests/test_migration_gate.py holds this table and
+# VIA_WRITER to host/base/eventlog.py: every kind the event log adds itself is owed by one of them.
+VIA_METHOD: dict[str, tuple[str, ...]] = {"calibration": ("calibration",)}
+# `EventLog(path, clock, keep, raw, ...)` with a `raw` that is not False opens its raw log's first segment in the constructor, so it writes
+# that segment's `clock` line with no raw writer called: `raw` is this positional index, or the keyword.
+RAW_ARG = 3
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -312,15 +332,127 @@ def _covers(spec: dict[str, Any], path: str, kind: str) -> bool:
     return any(i["key"] in names and i["old"]["file"] == path for i in spec["items"])
 
 
+def _kinds_of(arg: ast.expr) -> set[str] | None:
+    """The kinds a kind argument can be: a string constant, or each arm of a conditional of them; None when the gate cannot read it."""
+    if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+        return {arg.value}
+    if isinstance(arg, ast.IfExp):
+        body, orelse = _kinds_of(arg.body), _kinds_of(arg.orelse)
+        return None if body is None or orelse is None else body | orelse
+    return None
+
+
+def _names_to_values(target: ast.expr, value: ast.expr) -> list[tuple[str, ast.expr]]:
+    """(name, value) for each name an assignment binds: `a = v`, and element-wise `a, b = v, w` (nested too). A tuple target from anything
+    else (`a, b = f()`) binds no value the gate can read."""
+    if isinstance(target, ast.Name):
+        return [(target.id, value)]
+    if (
+        isinstance(target, ast.Tuple | ast.List)
+        and isinstance(value, ast.Tuple | ast.List)
+        and len(target.elts) == len(value.elts)
+    ):
+        return [pair for t, v in zip(target.elts, value.elts, strict=True) for pair in _names_to_values(t, v)]
+    return []
+
+
+def _bound(tree: ast.AST, held: Callable[[ast.expr, set[str]], bool]) -> set[str]:
+    """The names the file binds (`name = <value>`) to a value `held` accepts, given the names found so far: an alias of an alias included."""
+    pairs = [
+        pair
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Assign | ast.AnnAssign) and n.value is not None
+        for t in (n.targets if isinstance(n, ast.Assign) else [n.target])
+        for pair in _names_to_values(t, n.value)
+    ]
+    names: set[str] = set()
+    while new := {name for name, value in pairs if name not in names and held(value, names)}:
+        names |= new
+    return names
+
+
+def _is_event_log_call(node: ast.expr) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    f = node.func
+    return (isinstance(f, ast.Name) and f.id == "EventLog") or (isinstance(f, ast.Attribute) and f.attr == "EventLog")
+
+
+def _raw_on(call: ast.Call) -> bool:
+    """An `EventLog(...)` whose `raw` argument is given and not a False-like constant: the constructor opens the raw log's first segment."""
+    raw = next(
+        (k.value for k in call.keywords if k.arg == "raw"), call.args[RAW_ARG] if len(call.args) > RAW_ARG else None
+    )
+    return raw is not None and not (isinstance(raw, ast.Constant) and not raw.value)
+
+
+def _is_log(node: ast.expr, logs: set[str]) -> bool:
+    """`<x>.log`, a name `log`, or a name in `logs` (bound to an EventLog)."""
+    if isinstance(node, ast.Attribute):
+        return node.attr == "log"
+    return isinstance(node, ast.Name) and (node.id == "log" or node.id in logs)
+
+
+def _is_raw(node: ast.expr, logs: set[str], raws: set[str]) -> bool:
+    """`<log>.raw`, or a name in `raws` (bound to one)."""
+    if isinstance(node, ast.Attribute):
+        return node.attr == "raw" and _is_log(node.value, logs)
+    return isinstance(node, ast.Name) and node.id in raws
+
+
+def _call_kinds(node: ast.Call, logs: set[str], raws: set[str]) -> set[str] | None:
+    """The kinds one call writes (empty: not a log write), or None for an `add` whose kind the gate cannot read."""
+    if _is_event_log_call(node):
+        return {"clock"} if _raw_on(node) else set()
+    f = node.func
+    if not isinstance(f, ast.Attribute):
+        return set()
+    if _is_raw(f.value, logs, raws) and f.attr in VIA_WRITER:
+        return set(VIA_WRITER[f.attr])
+    if _is_log(f.value, logs) and f.attr in VIA_METHOD:
+        return set(VIA_METHOD[f.attr])
+    if _is_log(f.value, logs) and f.attr == "add":
+        return _kinds_of(node.args[0]) if node.args else None
+    return set()
+
+
+def written_kinds(text: str) -> tuple[set[str], list[int]]:
+    """The log kinds a Python file writes (each EventLog `add`; each other EventLog and raw-log writer it calls, VIA_METHOD and VIA_WRITER; the
+    `clock` line of an `EventLog(..., raw=...)` it builds), and the lines of each `add` whose kind the gate cannot read."""
+    tree = ast.parse(text)
+    logs = _bound(tree, lambda v, names: _is_log(v, names) or _is_event_log_call(v))
+    raws = _bound(tree, lambda v, names: _is_raw(v, logs, names))
+    kinds: set[str] = set()
+    unread: list[int] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            got = _call_kinds(node, logs, raws)
+            if got is None:
+                unread.append(node.lineno)
+            else:
+                kinds |= got
+    return kinds, sorted(unread)
+
+
 def _coverage(cwd: Path, spec: dict[str, Any]) -> list[str]:
-    """Every log kind an old Python file writes has an item on that file: an unlisted kind is invisible to the gate otherwise."""
+    """Every log kind an old Python file writes (`written_kinds`) has an item on that file: an unlisted kind is invisible to the gate otherwise."""
     out: list[str] = []
     for path in _paths_of(spec):
         f = cwd / path
         if not (path.endswith(".py") and f.is_file()):
             continue
-        text = f.read_text(errors="replace")
-        for kind in sorted(set(LOG_KIND.findall(text)) | set(VIA_VARIABLE.findall(text))):
+        try:
+            kinds, unread = written_kinds(f.read_text(errors="replace"))
+        except SyntaxError as e:
+            out.append(
+                f"{path} does not parse ({e.msg}, line {e.lineno}): the gate cannot read the log kinds it writes"
+            )
+            continue
+        out += [
+            f"{path}:{line} adds a log kind the gate cannot read (not a string, or a conditional of strings): name it at the call"
+            for line in unread
+        ]
+        for kind in sorted(kinds):
             if not _covers(spec, path, kind):
                 out.append(
                     f"{path} writes log kind {kind!r} with no item log:{kind} (or log:{kind}.{Path(path).stem}) on that file"
@@ -328,7 +460,42 @@ def _coverage(cwd: Path, spec: dict[str, Any]) -> list[str]:
     return out
 
 
-def _state_problems(cwd: Path, spec: dict[str, Any]) -> list[str]:
+def importers(cwd: Path) -> dict[str, set[str]]:
+    """Each repo file -> the repo files outside tests/ that import it directly (source/closure.py's reading of an import): a test is not a
+    user that keeps a module alive."""
+    files = git(cwd, "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py").split()
+    out: dict[str, set[str]] = {}
+    for f in files:
+        if f.startswith("tests/") or not (cwd / f).is_file():
+            continue
+        try:
+            found = closure.direct(cwd, f)
+        except SyntaxError:
+            continue  # (an unparsable file names no import; the coverage check reports an old one)
+        for m in found:
+            out.setdefault(m, set()).add(f)
+    return out
+
+
+def _retiring(cwd: Path, spec: dict[str, Any], users: dict[str, set[str]], olds: set[str]) -> list[str]:
+    """A module this migration's old paths import that nothing but old paths imports (tests aside) retires with them: it is an old path too, or
+    what it writes and does leaves the migration's view (#1439 review: host/link/faulttext.py wrote `state` and `fault_text` for linkcore.py)."""
+    mine = {p for p in spec["old_paths"] if (cwd / p).is_file()}
+    new_side = set(spec["new_paths"]) | {
+        i["new"]["file"] for i in spec["items"] if i.get("new")
+    }  # declared new: not retiring (its user is review's)
+    out: list[str] = []
+    for m in sorted({m for m, by in users.items() if by & mine} - olds - new_side):
+        if Path(m).name != "__init__.py" and users[m] <= olds:
+            out.append(
+                f"{m} is imported only by old paths ({', '.join(sorted(users[m]))}): it retires with them, so list it in old_paths"
+            )
+    return out
+
+
+def _state_problems(
+    cwd: Path, spec: dict[str, Any], users: dict[str, set[str]] | None = None, olds: frozenset[str] = frozenset()
+) -> list[str]:
     state = spec["state"]
     terminal = state in TERMINAL
     gone = {path for path in spec["old_paths"] if not (cwd / path).is_file()}
@@ -337,6 +504,8 @@ def _state_problems(cwd: Path, spec: dict[str, Any]) -> list[str]:
         out += _item_problems(cwd, item, state, gone)
     if not terminal:
         out += _coverage(cwd, spec)
+        if users is not None:
+            out += _retiring(cwd, spec, users, set(olds))
     keys = [i["key"] for i in spec["items"]]
     return out + [f"duplicate key {k}" for k in sorted({k for k in keys if keys.count(k) > 1})]
 
@@ -344,8 +513,16 @@ def _state_problems(cwd: Path, spec: dict[str, Any]) -> list[str]:
 def structure(cwd: Path) -> list[str]:
     """Every migration file in the working tree: its shape, then its state."""
     out: list[str] = []
-    for rel, spec in specs(cwd, None).items():
-        problems = ["not a JSON object"] if spec is None else _shape(spec) or _state_problems(cwd, spec)
+    found = specs(cwd, None)
+    open_ = [
+        s
+        for s in found.values()
+        if isinstance(s, dict) and s.get("state") == "open" and isinstance(s.get("old_paths"), list)
+    ]
+    olds = frozenset(p for s in open_ for p in s["old_paths"] if isinstance(p, str) and (cwd / p).is_file())
+    users = importers(cwd) if open_ else None
+    for rel, spec in found.items():
+        problems = ["not a JSON object"] if spec is None else _shape(spec) or _state_problems(cwd, spec, users, olds)
         out += [f"{rel}: {p}" for p in problems]
     return out
 

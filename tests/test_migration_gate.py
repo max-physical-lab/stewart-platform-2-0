@@ -4,6 +4,7 @@ Each case builds a tmp git repo: a base commit with one open migration (the pari
 cases read the working tree; the history cases run the gate over the commit under test.
 """
 
+import ast
 import json
 import subprocess
 from collections.abc import Mapping
@@ -12,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from tools.migration_gate import history, structure
+from tools.migration_gate import RAW_ARG, VIA_METHOD, VIA_WRITER, history, structure, written_kinds
 
 OLD_TEXT = "OLD_A = 1\n" + "".join(f"OLD_{chr(65 + i)} = {i}\n" for i in range(1, 8))
 BASE_FILES = {
@@ -189,6 +190,181 @@ def test_an_old_log_kind_with_no_item_fails_and_an_item_satisfies_it(repo: Path)
     )
     _put(repo, spec)
     assert structure(repo) == []
+
+
+def _log_item(key: str, file: str = "host/old.py") -> dict[str, Any]:
+    return {
+        "key": key,
+        "kind": "log",
+        "status": "open",
+        "proved_on": "old",
+        "old": {"file": file, "text": "OLD_A = 1"},
+        "new": None,
+        "test": None,
+    }
+
+
+def test_a_raw_log_write_owes_its_records_and_the_clock_anchor_each_segment_opens_with(repo: Path) -> None:
+    """#1439: an old file that writes the raw log (`log.raw.up(`) writes two kinds no `log.add` names: the records, and the `clock` line each
+    raw segment opens with (host/base/eventlog.py EventLog._anchor). A migration that maps the records but not the anchor fails."""
+    (repo / "host/old.py").write_text(OLD_TEXT + "self.log.raw.up(data)\n")
+    spec = _spec()
+    spec["items"].append(_log_item("log:raw.up"))
+    _put(repo, spec)
+    problems = structure(repo)
+    assert any("writes log kind 'clock' with no item log:clock" in p for p in problems), problems
+    assert not any("'raw.up'" in p for p in problems), problems
+    spec["items"].append(_log_item("log:clock"))
+    _put(repo, spec)
+    assert structure(repo) == []
+
+
+def _self_add(node: ast.AST) -> ast.Call | None:
+    """A `self.add(...)` call; None for any other node."""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "add" and node.args:
+        owner = node.func.value
+        return node if isinstance(owner, ast.Name) and owner.id == "self" else None
+    return None
+
+
+def _kind(call: ast.Call) -> str | None:
+    first = call.args[0]
+    return first.value if isinstance(first, ast.Constant) and isinstance(first.value, str) else None
+
+
+def _eventlog_classes() -> dict[str, ast.ClassDef]:
+    tree = ast.parse((Path(__file__).resolve().parent.parent / "host/base/eventlog.py").read_text())
+    return {node.name: node for node in tree.body if isinstance(node, ast.ClassDef)}
+
+
+def _methods(cls: ast.ClassDef) -> dict[str, ast.FunctionDef]:
+    return {f.name: f for f in cls.body if isinstance(f, ast.FunctionDef)}
+
+
+def test_every_kind_the_event_log_writes_itself_is_owed_by_a_raw_writer_or_one_of_its_methods() -> None:
+    """VIA_WRITER and VIA_METHOD are the gate's only view of the kinds the event log writes behind an old file's back (#1439, #1446). EventLog
+    names each kind it adds (no kind through a variable), and each is owed by a raw writer or by the public method that adds it."""
+    event_log = _eventlog_classes()["EventLog"]
+    kinds = {_kind(c) for node in ast.walk(event_log) if (c := _self_add(node))}
+    assert None not in kinds, "EventLog adds a kind through a variable: the gate cannot owe it"
+    owed = {kind for table in (VIA_WRITER, VIA_METHOD) for made in table.values() for kind in made}
+    assert kinds - owed == set(), "a kind the event log adds itself that no writer the gate knows owes"
+
+
+def test_the_methods_the_gate_knows_are_the_event_logs_own_writers_with_their_kinds() -> None:
+    """VIA_METHOD is exactly EventLog's public methods other than `add` that add a kind, each with the kinds it adds: a method added, renamed or
+    changed fails here, so a call to it in an old file is never unseen (#1446: `log.calibration`)."""
+    methods = {
+        name: tuple(sorted({k for node in ast.walk(f) if (c := _self_add(node)) and (k := _kind(c))}))
+        for name, f in _methods(_eventlog_classes()["EventLog"]).items()
+        if not name.startswith("_") and name != "add"
+    }
+    assert {name: tuple(sorted(kinds)) for name, kinds in VIA_METHOD.items()} == {n: k for n, k in methods.items() if k}
+
+
+def test_raw_arg_is_where_the_event_log_takes_raw() -> None:
+    """RAW_ARG is the position of `raw` in EventLog(...) (self not counted): a reordered signature would leave a positional raw unseen."""
+    init = _methods(_eventlog_classes()["EventLog"])["__init__"]
+    assert [a.arg for a in init.args.args[1:]].index("raw") == RAW_ARG
+
+
+OLD_HEAD = "import x\n"
+
+
+@pytest.mark.parametrize(
+    ("code", "kinds"),
+    [
+        ('self.log.add(\n    "g474_boot", up_ms=1)\n', {"g474_boot"}),  # a digit, the kind on its own line
+        ('link.log.add("stop" if e is None else "stop_failed", why=w)\n', {"stop", "stop_failed"}),
+        ('self.log.add("a" if x else "b" if y else "c")\n', {"a", "b", "c"}),  # nested conditionals
+        (
+            'clock, log_ = self.link.clock, self.link.log\nlog_.add("hold_end")\n',
+            {"hold_end"},
+        ),  # an alias by unpacking (linksup.py)
+        ('(a, (b, log_)) = (1, (2, self.log))\nlog_.add("deep")\n', {"deep"}),  # nested unpacking
+        ('a, log_ = f()\nlog_.add("unseen")\n', set[str]()),  # a value the gate cannot read binds nothing
+        ('a = self.log\nb = a\nb.add("held")\n', {"held"}),  # an alias of an alias
+        ("raw = self.log.raw\nraw.up(data)\n", {"raw.up", "clock"}),  # the raw log under another name
+        ("self.log.calibration(c)\n", {"calibration"}),  # the event log's own writer
+        ("log = EventLog(path, clock, raw=True)\n", {"clock"}),  # the constructor opens the first segment
+        ("log = EventLog(path, clock, 100, True)\n", {"clock"}),  # raw by position
+        ('ev = EventLog(clock=c)\nev.add("up")\n', {"up"}),  # a log without raw, bound under its own name
+        ("self.log = EventLog(path, clock, raw=False)\n", set[str]()),
+        ('self.waiting.add(seq)\nother.add("x")\n', set[str]()),  # not an event log
+    ],
+)
+def test_the_gate_reads_each_shape_of_log_write_an_old_file_uses(code: str, kinds: set[str]) -> None:
+    """#1446: a kind with a digit, one chosen by a conditional, one written through an alias, by an EventLog method or by the constructor of a raw
+    log escaped the `log.add("[a-z_]+"` pattern. Each shape is read from the AST."""
+    assert written_kinds(OLD_HEAD + code) == (kinds, [])
+
+
+def test_a_module_only_old_paths_import_retires_with_them(repo: Path) -> None:
+    """#1439 review: host/link/faulttext.py wrote `state` and `fault_text` for linkcore.py alone, outside old_paths, so its kinds had no items and
+    the gate was green. A module the old paths import that nothing else imports (a test is not a user) must be an old path itself."""
+    (repo / "host/helper.py").write_text("HELP = 1\n")
+    (repo / "host/old.py").write_text(OLD_TEXT + "from host import helper\n")
+    (repo / "tests/test_helper.py").write_text("from host import helper\n")
+    _put(repo, _spec())
+    assert any(
+        p.endswith(
+            "host/helper.py is imported only by old paths (host/old.py): it retires with them, so list it in old_paths"
+        )
+        for p in structure(repo)
+    ), structure(repo)
+    _put(repo, _spec(old_paths=["host/old.py", "host/helper.py"]))
+    assert structure(repo) == []
+    _put(repo, _spec())
+    (repo / "host/live.py").write_text("import host.helper\n")  # a live user keeps it
+    assert structure(repo) == []
+
+
+def test_a_module_the_migration_names_on_its_new_side_is_not_retiring(repo: Path) -> None:
+    """A module declared new (new_paths, or an item's new side) is not asked to retire, though only old paths import it yet: that its new user is
+    missing is review's (max-physical-lab/stewart-platform-2-0#1454: espota.py)."""
+    (repo / "host/old.py").write_text(OLD_TEXT + "from host import new\n")
+    _put(repo, _spec())
+    assert structure(repo) == []
+
+
+def test_a_kind_the_gate_cannot_read_fails_coverage(repo: Path) -> None:
+    """A kind passed through a variable is not a kind the gate can owe: the call is named, by line (#1446)."""
+    (repo / "host/old.py").write_text(OLD_TEXT + "self.log.add(kind, x=1)\n")
+    _put(repo, _spec())
+    line = OLD_TEXT.count("\n") + 1
+    assert any(f"host/old.py:{line} adds a log kind the gate cannot read" in p for p in structure(repo)), structure(
+        repo
+    )
+
+
+def _raw_writers(raw_log: ast.ClassDef) -> set[str]:
+    """RawLog's public writers: `add`, and each public method that calls `self.add`."""
+    return {
+        n
+        for n, f in _methods(raw_log).items()
+        if not n.startswith("_") and (n == "add" or any(_self_add(x) for x in ast.walk(f)))
+    }
+
+
+def _opened_hooks(event_log: ast.ClassDef) -> list[str]:
+    """The EventLog methods passed as `opened=` where the event log builds its RawLog."""
+    calls = [
+        n
+        for n in ast.walk(event_log)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "RawLog"
+    ]
+    return [k.value.attr for c in calls for k in c.keywords if k.arg == "opened" and isinstance(k.value, ast.Attribute)]
+
+
+def test_the_raw_writers_the_gate_knows_are_the_raw_logs_writers_and_each_segment_writes_the_clock() -> None:
+    """VIA_WRITER lists exactly RawLog's public writers, and the event log builds its raw log with `opened=` the method that adds `clock`: a
+    writer added, renamed or no longer writing, or the anchor unhooked, fails here (#1439)."""
+    classes = _eventlog_classes()
+    assert set(VIA_WRITER) == _raw_writers(classes["RawLog"])
+    hooks = _opened_hooks(classes["EventLog"])
+    assert hooks, "the event log builds its raw log with no `opened=` hook: no segment writes its clock line"
+    hook = _methods(classes["EventLog"])[hooks[0]]
+    assert "clock" in {_kind(c) for node in ast.walk(hook) if (c := _self_add(node))}
 
 
 def _open(key: str, text: str, **over: Any) -> dict[str, Any]:

@@ -36,9 +36,8 @@ def named(node, pkg) -> list[str]:
     return [a.name for a in node.names]
 
 
-@cache
-def _direct(root: Path, f: str) -> tuple[str, ...]:
-    """The repo files f (repo-relative, under root) imports directly."""
+def direct(root: Path, f: str) -> tuple[str, ...]:
+    """The repo files f (repo-relative, under root) imports directly, read now (tools/migration_gate.py reads a tree that changes under it)."""
     tree, pkg, out = ast.parse((root / f).read_text()), Path(f).parent, []
     for node in _imported(tree):
         for m in named(node, pkg):
@@ -46,6 +45,9 @@ def _direct(root: Path, f: str) -> tuple[str, ...]:
                 if (root / cand).exists():
                     out.append(cand)
     return tuple(out)
+
+
+_direct = cache(direct)  # (imports() reads each file once per process)
 
 
 def imports(roots) -> set[str]:
