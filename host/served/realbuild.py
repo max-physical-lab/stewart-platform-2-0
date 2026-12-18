@@ -14,7 +14,6 @@ from host.session.scriptrun import ScriptRun  # the crank rig's run (the engine 
 from host.contract import verbs
 from host import jsonlog
 from host.base import heap, progress
-from host.rtclient import env as rtenv
 from core import paths
 from ..cal.calstore import CalStore, Conflict
 from host.base.linkvocab import LinkError
@@ -197,22 +196,15 @@ def settle() -> None:
         heap.settle()
 
 
-def require_rtcore() -> None:
-    """A REAL session runs on the rtcore daemon or does not start (#1346 A2): `build` calls it for a REAL spec before anything is opened.
-    The runner decision and the refusal's wording live in env.py (rtenv.real_refusal, placed there by the Boss's decision on #1346)."""
-    why = rtenv.real_refusal()
-    if why is not None:
-        raise machsel.MachineRefused(why)
-
-
 def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
     ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor. The twin is the hub's: made here, handed to
     every session the hub opens (a relink's too), and closed with the hub (RealLive.twin; a build that fails closes it). The runner check
-    (require_rtcore) comes first for a REAL spec: a refused start opens nothing. An emu spec is not checked: the check is the REAL start's (#1346 A2)."""
+    (machsel.require_rtcore, the gate _open_link applies too) comes first for a REAL spec: a refused start opens nothing. An emu spec is not
+    checked: the check is the REAL start's (#1346 A2)."""
     if spec.kind == "real":
-        require_rtcore()
+        machsel.require_rtcore()
     settle()
     twin = Twin(opening.ball)
     try:

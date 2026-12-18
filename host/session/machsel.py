@@ -257,6 +257,15 @@ def open_machine(
         raise
 
 
+def require_rtcore() -> None:
+    """A REAL machine runs on the rtcore daemon or does not start (#1346 A2, #1429): the one gate for a REAL open. realbuild.build calls it
+    first (fail-fast: a refused start opens nothing), and _open_link calls it before any machine is built, so the relink (Session.opened)
+    cannot fall through to the Python RealMachine. The runner decision and the refusal's wording live in env.py (rtenv.real_refusal)."""
+    why = rtenv.real_refusal()
+    if why is not None:
+        raise MachineRefused(why)
+
+
 def _open_link(
     spec: MachineSpec,
     calib: Calib,
@@ -266,6 +275,8 @@ def _open_link(
     link_timeout: float | None,
     adoptable: frozenset[int],
 ):
+    if spec.kind == "real":
+        require_rtcore()  # every REAL open, start and relink alike, passes here: no REAL spec reaches RealMachine on another runner (#1429)
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
     if rtenv.enabled(spec.kind):

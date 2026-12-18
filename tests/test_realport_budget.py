@@ -77,7 +77,7 @@ class _OpenOnly:
 
 @pytest.fixture
 def real_write_timeout(monkeypatch) -> float:
-    """The write timeout host/machsel gives a real spec, read off the transport it builds."""
+    """The write timeout host/machsel gives a real spec, read off the transport it builds. The runner is not its subject: no daemon here."""
     monkeypatch.setattr(machsel, "SerialTransport", _RecordingSerial)
     monkeypatch.setattr(machsel, "RealMachine", _OpenOnly)
     machine, emulator = machsel.open_machine(machsel.parse("real:/dev/stub"), IDENTITY, Clock())
@@ -86,6 +86,7 @@ def real_write_timeout(monkeypatch) -> float:
 
 
 @pytest.mark.parametrize("stall", [0.005, 0.0058, 0.0075, 0.008])
+@pytest.mark.usefixtures("real_start_check_off")
 def test_a_5_to_8_ms_stalled_write_on_the_real_port_is_not_a_dead_link(stall, real_write_timeout):
     tp = _transport(stall, real_write_timeout)
     target = b"\x00" * 37  # a TARGET: it goes, late; no LinkClosed
@@ -95,6 +96,7 @@ def test_a_5_to_8_ms_stalled_write_on_the_real_port_is_not_a_dead_link(stall, re
     assert tp.port.written == target  # pyright: ignore[reportAttributeAccessIssue] — the stub port records what went out
 
 
+@pytest.mark.usefixtures("real_start_check_off")
 def test_the_real_port_budget_is_80_ms_and_a_stall_past_it_is_a_dead_link(real_write_timeout):
     assert real_write_timeout == pytest.approx(0.08)
     tp = _transport(0.10, real_write_timeout)
