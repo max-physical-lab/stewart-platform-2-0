@@ -18,9 +18,8 @@ from host.base import stallctx
 from host.base.rate import HOST_HZ
 from host.link import stopnote, wire
 from host.link.calmodel import Calib
-from host.link.linkcore import AUX_KEEP
 from host.base.clock import Clock
-from host.base.linkvocab import LinkError
+from host.base.linkvocab import AUX_KEEP, LinkError
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import MpwrState, Status, aux_lost

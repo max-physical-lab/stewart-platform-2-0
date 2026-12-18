@@ -13,8 +13,7 @@ from __future__ import annotations
 import math
 import time
 
-from host.base.linkvocab import LinkError
-from host.link.linksup import IDLE_STATES
+from host.base.linkvocab import IDLE_STATES, LinkError
 
 OFF_WAIT_S = 2.0  # s the release gets to show in STATUS before the rest is waited for (REAL 2026-12-13: flush saw `on` 0.01 s after release and gave up, #951)
 SETTLE_WAIT_S = 12.0  # s the reads get to come to rest after the release (the 2.0's heaviest sag took > 1.3 s, #938)

@@ -36,7 +36,7 @@ from .anchor import HOLD_S, PULL_S, SETTLE_S, STILL, Anchors, Pull
 from .events import Events, Power, Reply, Status, Supply, SupplyState, Target
 from .metrics import Windows
 from host.link import wire
-from host.link.linkcore import REPLY_TIMEOUT
+from host.base.linkvocab import REPLY_TIMEOUT
 
 LEAD = 0.02  # link s the plant stays behind the newest record (a STATUS in flight may still come)
 CHUNK = 0.01  # link s simulated between looks at the events

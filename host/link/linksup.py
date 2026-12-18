@@ -23,17 +23,13 @@ import time
 import traceback
 
 from . import wire
-from .linkcore import CONFIG_STATES, NO_CONFIG, REPLY_TIMEOUT, LinkCore
+from .linkcore import CONFIG_STATES, NO_CONFIG, LinkCore
 from .linkio import LinkClosed, PortUnavailable
 from host.base.clock import EMU_HANG, HOLD_MAX
-from host.base.linkvocab import LinkError, PortOpenError
+from host.base.linkvocab import IDLE_STATES, REPLY_TIMEOUT, LinkError, PortOpenError
 
 CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
 RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to
-IDLE_STATES = (
-    "off",
-    "booting",
-)  # a loss here needs no stop: the drives are disabled, unless `booting` reports a drive on (`running`)
 RUNNING = ("on", "enabling")  # states a connect or a close stops
 RELABEL_PACE = 0.2  # s between tries of a relabel the G474 has not taken yet (refused, or its REPLY did not come)
 log = logging.getLogger("host.link")

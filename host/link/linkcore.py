@@ -21,7 +21,7 @@ from .faulttext import FaultText
 from host.base.fwcfg import const
 from .linkio import FW_SILENCE_S, REAL_LOCK_WAIT, WRITE_STALL_S, LinkClosed, Transport
 from host.base.clock import Clock
-from host.base.linkvocab import LinkBusy, LinkError
+from host.base.linkvocab import AUX_KEEP, REPLY_TIMEOUT, LinkBusy, LinkError
 from host.base.eventlog import EventLog
 from .lagwatch import LagWatch, flush
 from .linkwatch import LinkWatch
@@ -37,8 +37,6 @@ LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STAT
 MOTION_READ_MAX_AGE = const(
     "READ_FRESH"
 )  # use the board's position freshness budget, below its host silence budget (#1119)
-REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-to-REPLY (214 samples): p50 0.37, p90 0.77, p99 1.22, max 1.36 ms.
-# 0.5 s has no derivation (0.1 s was proposed, not applied).
 Q_MAX = 3.0  # rad: a crank angle beyond this is a bug, not a pose (the crank swings -2.5..+1.5 over the full space)
 CONFIG_RESEND = 0.2  # s between CONFIGs to a G474 that reset (reports another CRC while off/booting)
 NO_CONFIG = 0  # the CRC a G474 reports until it is given a config (a dark start, #512)
@@ -51,8 +49,6 @@ DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it
 
 
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
-AUX_KEEP = 16384  # ESP32-C3 lines kept (AUXLINE: host/machine/realesp.py reads them): an answer's WAIT_MAX (5 s) of lines at the
-# link's most (~2200/s: 45-byte lines at 1 Mbaud) fits, so a stream listened to for `wait` is whole
 SLOW_WRITE = 0.002  # s: a write that took longer is counted (`slow_writes`, one line a window: host/link/slowwrite.py)
 SLOW_WRITE_LINE = 0.02  # s: a slow write over this is also its own `slow_write` line (#495: the rest are counted only)
 

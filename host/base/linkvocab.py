@@ -321,3 +321,15 @@ class Unanswered(LinkError):
 class LinkBusy(LinkError):
     """A write could not take the pipe within the lock wait: the frame was not sent. Contention, not a dead pipe, so it is never a loss by itself
     (a holder that overran its write budget fails its own write, which declares the loss)."""
+
+
+# The link's timing and buffer constants that code outside the Python link reads (moved from host/link/linkcore.py and
+# host/link/linksup.py, values unchanged, #1303).
+REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-to-REPLY (214 samples): p50 0.37, p90 0.77, p99 1.22, max 1.36 ms.
+# 0.5 s has no derivation (0.1 s was proposed, not applied).
+AUX_KEEP = 16384  # ESP32-C3 lines kept (AUXLINE: host/machine/realesp.py reads them): an answer's WAIT_MAX (5 s) of lines at the
+# link's most (~2200/s: 45-byte lines at 1 Mbaud) fits, so a stream listened to for `wait` is whole
+IDLE_STATES = (
+    "off",
+    "booting",
+)  # a loss here needs no stop: the drives are disabled, unless `booting` reports a drive on (`running`)

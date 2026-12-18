@@ -299,7 +299,7 @@ OWNERS: dict[str, str | None] = {
     "FIRST_SCALE": "host/safety/ladder.py",
     "MM": "core/units.py",
     "FW_TICK": "host/machine/machine.py",
-    "REPLY_TIMEOUT": "host/link/linkcore.py",
+    "REPLY_TIMEOUT": "host/base/linkvocab.py",
     "QOK_ALL": "host/base/fwcfg.py",
     "HOME_TOL": "host/base/rigdata.py",
     "AT_HOME_DEG": None,  # retired (#854): calrecord reads HOME_TOL, the one home tolerance
