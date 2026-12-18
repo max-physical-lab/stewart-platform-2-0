@@ -92,7 +92,8 @@ def test_a_host_that_died_is_not_rebuilt_by_the_next_page():
             await ws.close()
             ws = await c.ws_connect("/ws")
             e = await next_msg(ws, "error")
-            assert e["fatal"] and "the host died" in e["message"] and hub.live is None
+            assert e["fatal"] and "the host died" in e["message"]
+            await until(lambda: hub.live is None)  # the hub clears its session after it has answered the page, not before: wait for the clear (#1452)
             await ws.close()
 
     run(go())
