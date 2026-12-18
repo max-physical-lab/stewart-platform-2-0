@@ -130,6 +130,8 @@ pub struct SerialChannels {
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: Producer<SerialToRt>,
     pub event_tx: Producer<IpcEvent>,
+    /// HEALTH frames at 10 Hz (IpcEvent::Health): a ring of their own, so they cannot displace the events on `event_tx`.
+    pub health_tx: Producer<IpcEvent>,
     pub beat: Beat,
 }
 

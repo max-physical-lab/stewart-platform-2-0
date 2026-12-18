@@ -331,8 +331,10 @@ pub(crate) fn handle_wire_msg(
             if let Some(m) = h.mpwr {
                 let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
             }
+            // HEALTH has its own ring (lib.rs): 10 Hz frames must not displace BoardFault or outcomes.
+            // A full ring drops the frame, as the other event rings do.
             let _ = ch
-                .event_tx
+                .health_tx
                 .push(IpcEvent::Health(Box::new(HealthEvent::of(&h))));
         }
         WireMsg::Reply(r) => {

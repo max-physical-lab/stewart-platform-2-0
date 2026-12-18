@@ -34,6 +34,7 @@ pub struct IpcChannels {
     pub telem_rx: Consumer<TelemetrySnapshot>,
     pub tape_rx: Consumer<TapeSample>,
     pub ser_event_rx: Consumer<IpcEvent>,
+    pub health_rx: Consumer<IpcEvent>,
     pub rt_event_rx: Consumer<RtEvent>,
     pub watch_event_rx: Consumer<IpcEvent>,
 }
@@ -404,6 +405,11 @@ fn forward_serial(
 
 fn flush_to_client(stream: &mut UnixStream, ch: &mut IpcChannels, tape_buf: &mut Vec<u8>) -> bool {
     while let Ok(ev) = ch.ser_event_rx.pop() {
+        if !send_event(stream, &ev) {
+            return false;
+        }
+    }
+    while let Ok(ev) = ch.health_rx.pop() {
         if !send_event(stream, &ev) {
             return false;
         }

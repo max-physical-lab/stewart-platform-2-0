@@ -68,6 +68,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let (telem_tx, telem_rx) = RingBuffer::new(64);
     let (tape_tx, tape_rx) = RingBuffer::new(2048);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
+    // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault.
+    let (health_tx, health_rx) = RingBuffer::new(64);
     let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(128);
     let (watch_tx, watch_rx) = RingBuffer::new(64);
     let (beat, beat_stream) = reader_history::channel();
@@ -96,6 +98,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     ipc_rx: ipc_to_ser_rx,
                     rt_tx: ser_to_rt_tx,
                     event_tx: ev_ser_tx,
+                    health_tx,
                     beat,
                 },
                 link,
@@ -147,6 +150,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
             telem_rx,
             tape_rx,
             ser_event_rx: ev_ser_rx,
+            health_rx,
             rt_event_rx: ev_rt_rx,
             watch_event_rx: watch_rx,
         },
