@@ -1,7 +1,6 @@
 """A Stop holds everything, the trim ramp and Vision Follow included (round 5). Pinned here: a frozen trim does not move a held
 machine, a trim increment a Stop voided is refused before the zero changes, and Follow's estimate is dropped once Follow is off."""
 
-import json
 import pytest
 from types import SimpleNamespace
 from typing import Any, cast
@@ -9,10 +8,10 @@ from typing import Any, cast
 import numpy as np
 
 from host.served.stopadmission import TrimFreeze
+from tests import built
 from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
 from tests.trim_freeze_support import drive_host, make_live, run
 
-from core import paths
 from host.camera import visiontrim
 from host.calrun import caltrim
 from host.base.linkvocab import Status
@@ -21,15 +20,13 @@ from host.session.host import Hold, Host
 from kin.crank import ZERO
 from host.served.realmodes import Plan, Request
 
-RIG = json.loads(paths.rig_json().read_text())
-
 
 def _status(t: float, q: np.ndarray) -> Status:
     return Status(t=np.full(6, t), q=q, state="on", drives=("on",) * 6, fault=None, now=t)
 
 
 def test_a_frozen_trim_does_not_move_a_held_machine_while_its_zero_is_off():
-    host = Host(RIG, 800)
+    host = Host(built.fresh_rig(), 800)
     q_hold = host.ik.solve(ZERO, np.zeros(host.ik.n))
     host.cal = np.array([0.05, 0, 0, 0, 0, 0], float)  # a zero error the trim ramps toward (not yet taken)
     host.trim = np.zeros(6)

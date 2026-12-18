@@ -3,16 +3,12 @@ declared loss; on the way back "on" the mode becomes Hold where the machine stan
 machine no longer has), and `cancelled` says which motion was dropped and why, until the next motion runs. The frame carries it
 (hostframe.block). Before, the drop was silent."""
 
-import json
-
 import numpy as np
 
-from core import paths
+from tests import built
 from host.base.linkvocab import Status
 from host.session.host import Follow, Hold, Host
 from kin.crank import ZERO
-
-RIG = json.loads(paths.rig_json().read_text())
 
 
 def _status(t: float, q: np.ndarray, state: str = "on", fault: str | None = None) -> Status:
@@ -22,7 +18,7 @@ def _status(t: float, q: np.ndarray, state: str = "on", fault: str | None = None
 
 
 def test_a_motion_cut_by_a_status_gap_is_held_and_said_until_the_next_motion():
-    host = Host(RIG, 800)
+    host = Host(built.fresh_rig(), 800)
     q_hold = host.ik.solve(ZERO, np.zeros(host.ik.n))
     dt = 1 / 800
     t = 0.0
@@ -60,7 +56,7 @@ def test_a_motion_cut_by_a_status_gap_is_held_and_said_until_the_next_motion():
 
 
 def test_a_hold_cut_by_a_gap_is_not_reported_as_a_cancelled_motion():
-    host = Host(RIG, 800)
+    host = Host(built.fresh_rig(), 800)
     q_hold = host.ik.solve(ZERO, np.zeros(host.ik.n))
     dt = 1 / 800
     t = 0.0
@@ -78,7 +74,7 @@ def test_a_hold_cut_by_a_gap_is_not_reported_as_a_cancelled_motion():
 def test_the_frame_block_carries_the_cancelled_motion():
     from host.session import hostframe
 
-    host = Host(RIG, 800)
+    host = Host(built.fresh_rig(), 800)
     host.cancelled = (
         "Follow cancelled at t=1.000 s: the machine was link lost: x; it holds where it is, re-issue the motion"
     )

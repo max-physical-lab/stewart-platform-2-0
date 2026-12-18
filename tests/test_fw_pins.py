@@ -3,14 +3,13 @@
 A host module that keeps its own value must equal the header's; the firmware's refusals must quote the header's numbers, since
 they are built from the macros (C preprocessing, so the test reads what the compiler sees)."""
 
-import json
 import re
 import shutil
 import subprocess
 
 import numpy as np
 
-from core import paths
+from tests import built
 from host.base import currents
 from host.base.rate import FIRMWARE_HZ
 from host.link import linkio
@@ -124,7 +123,7 @@ def test_the_can_rate_guard_sees_every_spelling_of_the_rate():
 def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
     """The gearbox ratio has one owner, the rig (rig JSON gearbox.ratio, built by twin/gearbox.py): the header's FW_RATIO (the core's
     copy, which the port cannot read at run time) and the host's RATIO are pinned to it, and every other copy in host/ reads the host's."""
-    rig = json.loads(paths.rig_json().read_text())
+    rig = built.rig()
     assert const("RATIO") == rig["gearbox"]["ratio"] == wiremsg.RATIO
     from ident import tap
 

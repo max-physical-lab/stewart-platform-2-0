@@ -11,6 +11,7 @@ from host.link import calgeom
 from host.link import linkio
 from host.session import machsel
 from host.tools import preflight
+from tests import built
 from core import paths
 from source import assetsfresh, provenance
 
@@ -45,7 +46,7 @@ def state(monkeypatch, tmp_path):
 
 def rig() -> dict:
     """rig JSON as the file is read (not through the module under test: the test must fail by assertion where the check is missing)."""
-    return json.loads(paths.rig_json().read_text())
+    return built.fresh_rig()
 
 
 def test_check_emu_ok_without_serial():
