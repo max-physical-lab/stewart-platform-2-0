@@ -33,7 +33,8 @@ class FakeG474:
         self.st, self.stuck, self.refuses, self.sent, self.t = st, stuck, refuses, [], [0.0]
         self.refused_at: float | None = None
         self.fresh_health: tuple[float, SimpleNamespace] | None = None  # a test sets it; None: no leg named ambiguous
-        self.stale_health: tuple[float, SimpleNamespace] | None = None  # a test sets it: the last HEALTH, stale (no fresh one)
+        # a test sets it: the last HEALTH, stale (no fresh one)
+        self.stale_health: tuple[float, SimpleNamespace] | None = None
         self.heard = True  # a test clears it: no HEALTH has arrived since open (#1346 Boss ruling)
         self.health_stops_on_release = (
             False  # a test sets it: the release silences the HEALTH (the G474 reads none once the drives are off)
@@ -49,10 +50,12 @@ class FakeG474:
             )
         return self.st
 
-    def health(self) -> list:  # the last HEALTH, fresh or stale (host/served/realturn.py named_legs); none since open: []
+    # the last HEALTH, fresh or stale (host/served/realturn.py named_legs); none since open: []
+    def health(self) -> list:
         if not self.heard:
             return []
-        last = self.fresh_health or self.stale_health or (0.0, SimpleNamespace(ambiguous=(None,) * 6))  # a clear HEALTH has come
+        # otherwise a clear HEALTH has come
+        last = self.fresh_health or self.stale_health or (0.0, SimpleNamespace(ambiguous=(None,) * 6))
         return [last]
 
     def current_health(self) -> tuple[float, SimpleNamespace] | None:  # the fresh HEALTH, if set (realturn.named_legs)
@@ -335,7 +338,9 @@ def test_a_leg_its_stale_health_names_is_neither_sent_nor_rebooted_and_the_wait_
     monkeypatch.setattr(realturn, "camera_crank", lambda _s: np.array([NAN, 0.8 + delta, NAN, NAN, NAN, NAN]))
     assert Session.reprobe(s) == [0, 3]
     assert g.config == [] and g.sent == [("reboot", 0), ("reboot", 3)]
-    s.waiting = Waiting([0, 1, 3], "the G474 names legs [1] ambiguous: their drives came back over a moved shaft", None, False)
+    s.waiting = Waiting(
+        [0, 1, 3], "the G474 names legs [1] ambiguous: their drives came back over a moved shaft", None, False
+    )
     view = realturn.waiting_view(s)
     assert view is not None and "not guessed" in view["turns"]["1"], view
 

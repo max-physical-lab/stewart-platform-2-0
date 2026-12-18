@@ -172,7 +172,8 @@ class RtMachine:
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
         # host_silence(); logged with the same lines and cadence as the Python link (host/link/linkwatch.py)
-        self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)  # (None: untimed, no telemetry offset yet)
+        # (host s, HealthMsg); the host s is None while untimed: no telemetry offset yet
+        self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)
         self._health_lock = threading.Lock()
         self._health = LinkWatch(self.log, self.health, {})
         self._thermal = (
