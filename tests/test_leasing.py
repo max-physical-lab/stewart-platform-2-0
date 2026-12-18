@@ -186,3 +186,33 @@ def test_a_watchdog_pass_inside_a_deliberate_release_never_reads_it_as_a_hold_th
         "a deliberate release read as a hold that ran out (#953 pin): the keeper's wind-down is refused"
     )
     assert held == [None], f"the release must end in one plain hold, the end of work: {held}"
+
+
+def test_a_watchdog_pass_inside_a_takeover_never_reads_it_as_a_hold_that_ran_out(monkeypatch, tmp_path):
+    """#1451: `claim.take` (admit_claim, a person taking the machine over) ends the bench hold and tells the idle park no hold is seen; a watchdog
+    pass between the two must not see a hold gone with no let-go, the #953 fault. Here one pass runs on its own thread inside holding.release."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
+    live, _ = _live("real")
+    held: list = []
+    live.idle, live.hold = _IdlePark(), lambda why=None: held.append(why)
+    holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
+    leasing.watch_hold(live)
+    assert live.idle.hold_id == "h1"
+    real_release = holding.release
+
+    def release_with_a_watchdog_pass_inside(path, hold_id=None):
+        ended = real_release(path, hold_id)
+        watchdog = threading.Thread(target=leasing.watch_hold, args=(live,), name="real-watch")
+        watchdog.start()
+        watchdog.join(5)
+        assert not watchdog.is_alive(), (
+            "a watchdog pass waited on the takeover: the watchdog must never block on the command side"
+        )
+        return ended
+
+    monkeypatch.setattr(holding, "release", release_with_a_watchdog_pass_inside)
+    assert leasing.admit_claim(live, {"type": "claim", "action": "take"}, 8) == "claimed"
+    leasing.watch_hold(live)  # the watchdog's next pass
+    assert live.idle.pinned != leasing.RAN_OUT, "a takeover read as a hold that ran out (#953 pin)"
+    assert held == [], f"a takeover is no hold that ended unsaid: {held}"
+    assert holding.read(holding.record_path()) is None and live.idle.hold_id is None
