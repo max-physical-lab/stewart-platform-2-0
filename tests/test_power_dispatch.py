@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from host.cranklevel import rigverbs
-from host.served.realsession import Session
+from host.served.realsession import ON_SETTLE_S, Session
 from host.base.refused import Refused
 from host.session.host import Hold
 from host.cranklevel.rigengine import Engine
@@ -89,6 +89,19 @@ def test_platform_enable_goes_to_the_machine_only_when_the_pose_is_known():
     s = platform(Machine(state="off"), host(reads=None))
     s.drive_power("enable")
     assert s.machine.calls == [("enable", None)]
+
+
+def test_a_platform_enable_written_stands_as_the_hosts_own_request_for_as_long_as_a_drive_waits_on_it():
+    """#1500: the host counts the drives as energizing from its own Enable write (host/session/host.py enable_until), not only from the
+    machine's word, which its newest STATUS may not say yet. A refused Enable wrote nothing: no request."""
+    s = platform(Machine(state="off"), host(reads=None, lost="link lost"))
+    with pytest.raises(Refused):
+        s.drive_power("enable")
+    assert not hasattr(s.host, "enable_until")
+    s = platform(Machine(state="off"), host(reads=None))
+    before = s.clock.now()
+    s.drive_power("enable")
+    assert before + ON_SETTLE_S <= s.host.enable_until <= s.clock.now() + ON_SETTLE_S
 
 
 def test_platform_reboot_needs_a_leg_and_is_refused_on_a_running_machine():

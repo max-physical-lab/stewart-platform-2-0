@@ -22,11 +22,10 @@ from host.rules.level import ramp
 # command; power on: the reads), so its bound is the held one, T_hold = 2 x q99 of the held per-run max |e| (host/base/rigdata.py, 196 runs:
 # p99 0.228, max 0.276 deg); #384's measured residual, 0.0625°, is under it.
 SWITCH_MAX = np.radians(0.46)
-ADMITTING = ("enabling", "on")  # the host's power states in which the board may already admit its targets (#1377)
 
 
 class SourceSwitch:
-    """Continuity of the sent angles across the host's switches of source (one per host, while the board may admit them: ADMITTING)."""
+    """Continuity of the sent angles across the host's switches of source (one per host, while the board may admit them: Host.admitting)."""
 
     def __init__(self, rate: float):
         self.rate = float(rate)
@@ -83,10 +82,11 @@ class SourceSwitch:
 def tick(self: Any, t: float, status: Status) -> np.ndarray:
     """Host.tick (host/session/host.py: `tick = tick`): the host's tick at t, its sent angles made continuous. The source of a tick is its
     mode branch or its truth branch, and whether the pose is lost (the held cranks, the found reads). `self._tick` makes the angles."""
-    prev = self.power
+    prev = self.admitting
     q = self._tick(t, status)
     # Continued from enabling on: the board admits targets from its ON, which the host hears a STATUS later (#1377). ON heard is a switch
     # of its own: that STATUS's read may find the carried one overshot (job 33590: 0.0074°, 5278 deg/s² on the board), a step within
-    # the truth branch that is taken out like any other switch's.
-    driven = prev in ADMITTING and self.power in ADMITTING
+    # the truth branch that is taken out like any other switch's. Enabling is the host's own word too (Host.energizing: from its Enable
+    # request), as its newest STATUS may still say off while the board is on (#1500).
+    driven = prev and self.admitting
     return self.switch(q, (self.path == "mode", self.lost is None, self.power == "on"), driven, t)

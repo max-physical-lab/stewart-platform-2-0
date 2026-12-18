@@ -47,10 +47,14 @@ from host.rules.level import ramp, settle
 from host.session.basicmodes import Follow as Follow, Hold  # (Follow: re-exported, its importers name it here)
 from host.session.switch import SourceSwitch, tick as switch_tick
 from host.base.linkvocab import Status
+from host.safety.powerrules import STATES
 from host.base.rate import HOST_HZ
 from host.base.rigdata import FK_SEEDS
 from host.sense.campose import CameraPose
 
+ENABLE_FROM = STATES[
+    "enable"
+]  # the machine states an Enable starts from (host/safety/powerrules.py): the host's own request stands in them
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); the plate pose belief reads it that late
 NO_POSE = "the crank angles have no platform pose"  # the reason a pose is lost, the same words every frame (host.lost; modegate reads it)
@@ -147,9 +151,12 @@ class Host:
         self._cut: tuple[str, str] | None = (
             None  # (the mode's name, the status's fault or state) when the machine last stopped being driven under a motion
         )
-        # the angles held while the drives energize (`_truth`): the truth as it was when the machine began enabling, sent unchanged until
-        # it is on (#1500)
+        # the angles held while the drives energize (`_truth`): the truth as it was at the first tick of it, sent unchanged until it is on (#1500)
         self._enabling: np.ndarray | None = None
+        # link s: the host's own Enable request (its write is out: realsession.py send_power) stands until then, or until the machine is heard
+        # out of the states an Enable starts from (ENABLE_FROM); past it, still in one, the machine took no Enable (or failed it: a fault)
+        self.enable_until: float | None = None
+        self.energizing = False  # the last tick's word: the drives energize, by the machine's word (enabling) or the host's own request (`enable_until`, #1500)
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
         self.unsolved, self.far_t = (
             0,
@@ -204,6 +211,12 @@ class Host:
 
     tick = switch_tick  # the tick's angles, continuous across the source switches (host/session/switch.py)
 
+    @property
+    def admitting(self) -> bool:
+        """The last tick's word: the board may already admit the host's targets (the drives on, or energizing: it turns on before the host
+        hears it, #1377, #1500). The switch's continuity holds while it does (switch.py)."""
+        return self.power == "on" or self.energizing
+
     def _tick(self, t: float, status: Status) -> np.ndarray:
         self.retrim(t)
         if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
@@ -213,6 +226,7 @@ class Host:
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
         self.t = t
         was, self.power = self.power, status.state
+        self._energize(t)
         if was == "on" and self.power != "on" and not isinstance(self.mode, Hold):
             self._cut = (type(self.mode).__name__, status.fault or status.state)
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
@@ -227,18 +241,28 @@ class Host:
             self.q, self.setpoint = q, pose.copy()
         return self._keep(t)
 
+    def _energize(self, t: float) -> None:
+        """`energizing` at the tick at t, from the machine's word just heard (`power`) and the host's own Enable request (`enable_until`)."""
+        if self.power not in ENABLE_FROM or (self.enable_until is not None and t > self.enable_until):
+            self.enable_until = None  # (heard enabling or on: the machine's word from here; still where an Enable starts past it: none taken)
+        self.energizing = self.power == "enabling" or self.enable_until is not None
+
     def _truth(self, t: float, was: str, enc: Reading) -> np.ndarray:
         self.path = f"truth: power {self.power}, was {was}, lost {self.lost}"
         local = self.sync.local(t)
         # (#1124: a leg whose read is older than the carry holds at its last measured angle, never
         # at the carried-on extrapolation -- fault-holds-power is measured position)
         held = np.where(local - enc.t <= AGE_MAX, enc.at(local), enc.q)
-        # While enabling, one constant: the angles as they were when it began. The drives' reads zig-zag as they energize, and the
-        # carried reads follow each turn (0.04 deg steps, 25000-32000 deg/s^2 on the tags, job 33765), which a board already on, or
-        # coming on, reads as a fault (#1500): the drives settling is no motion to track. The switch into on is a continuity of its
-        # own (switch.py ADMITTING), from this constant to the first read on. (The daemon sends nothing until on: enable_continuity.rs.)
-        if self.power == "enabling":
-            if was != "enabling" or self._enabling is None:
+        # While the drives energize, one constant: the angles as they were at the first tick of it. Their reads zig-zag as they energize,
+        # and the carried reads follow each turn (0.04 deg steps, 25000-32000 deg/s^2 on the tags, job 33765), which a board already on,
+        # or coming on, reads as a fault (#1500): the drives settling is no motion to track. It starts at the host's own Enable request
+        # (`enable_until`), not at the machine's word: the host's newest STATUS may still say off while the board is enabling or on (its
+        # reader behind under load, or the window, 24-51 ms in job 33730, between two ticks), and a board on admits the targets before
+        # the host hears it. The switch into on is a continuity of its own (`admitting`, switch.py), from this constant to the first read on.
+        # The reported pose is the constant too, measured at that first tick, for the 25-50 ms of it (2 s at most: `enable_until`): the
+        # drives are not driven yet, so nothing is judged on it. (The daemon sends nothing until on: enable_continuity.rs.)
+        if self.energizing:
+            if self._enabling is None:
                 self._enabling = held.copy()
             held = self._enabling.copy()
         else:

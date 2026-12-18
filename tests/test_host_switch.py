@@ -16,6 +16,7 @@ from host.base.rate import HOST_HZ
 from host.base.linkvocab import Status
 from host.rules.level import RAMP_ACC
 from host.served.realrun import RealRunner
+from host.served.realsession import ON_SETTLE_S
 from host.session.host import Host
 from host.session.switch import SWITCH_MAX, SourceSwitch
 from host.safety.accel import A_LIM
@@ -282,26 +283,50 @@ def test_the_targets_are_continuous_when_the_first_read_on_finds_the_carried_rea
 ENABLE_TRACE = Path(__file__).parent / "fixtures" / "enable_zigzag_33765.json"
 
 
+def _replay_enable(host: Host, ticks: list[dict], k: int, asked_after: int | None = None) -> tuple[float, int, float]:
+    """The trace's ticks into `host` (the host's own Enable request made after tick `asked_after`, as Session.send_power makes it), and
+    the most the board reads on their tags from two ticks before tick k, the first the measured board was not off: -> (deg/s², the leg,
+    ms after tick k)."""
+    sent, tags = [], []
+    for i, x in enumerate(ticks):
+        st = Status(t=np.array(x["st"]), q=np.array(x["q"]), state=x["state"])
+        sent.append(np.array(host.tick(x["t"], st), float))
+        tags.append(x["t"])
+        if i == asked_after:
+            host.enable_until = x["t"] + ON_SETTLE_S
+    S, T = np.array(sent), np.array(tags)
+    assert ticks[-1]["state"] == "on" and k > 2  # (the trace spans the Enable and the ON)
+    v = np.diff(S[k - 2 :], axis=0) / np.diff(T[k - 2 :])[:, None]
+    gaps = np.diff(T[k - 2 :])
+    read = np.degrees(np.abs(np.diff(v, axis=0)) / ((gaps[1:] + gaps[:-1]) / 2)[:, None])
+    i, leg = np.unravel_index(int(read.argmax()), read.shape)
+    return float(read.max()), int(leg), (T[k + i] - T[k]) * 1e3
+
+
 def test_the_targets_hold_still_while_the_drives_energize(rig_json):
     """#1500 as measured: while the machine is enabling, its drives' reads turn every ~10 ms as they settle (+0.041 deg, then -0.012,
     +0.005, ...), and the host carried each at its rate, so its targets zig-zagged (32000 deg/s² on the tags). The board reads the targets
     it admits from its own ON, before the host hears it: it faulted at 25402 deg/s² on leg 4 at the host's ON tick. Replayed, every
     target from the Enable on stays under the board's cap, on the tags as they were sent."""
     trace = json.loads(ENABLE_TRACE.read_text())
-    host = Host(rig_json)
-    sent, tags = [], []
-    for x in trace["ticks"]:
-        st = Status(t=np.array(x["st"]), q=np.array(x["q"]), state=x["state"])
-        sent.append(np.array(host.tick(x["t"], st), float))
-        tags.append(x["t"])
-    S, T = np.array(sent), np.array(tags)
     k = next(i for i, x in enumerate(trace["ticks"]) if x["state"] != "off")
-    assert trace["ticks"][-1]["state"] == "on" and k > 2  # (the trace spans the Enable and the ON)
-    v = np.diff(S[k - 2 :], axis=0) / np.diff(T[k - 2 :])[:, None]
-    gaps = np.diff(T[k - 2 :])
-    read = np.degrees(np.abs(np.diff(v, axis=0)) / ((gaps[1:] + gaps[:-1]) / 2)[:, None])
-    i, leg = np.unravel_index(int(read.argmax()), read.shape)
-    assert read.max() <= A_LIM, (
-        f"the board reads {read.max():.0f} deg/s² on leg {leg} at {(T[k + i] - T[k]) * 1e3:.1f} ms after the Enable "
-        f"(the board faulted at {trace['fault']['deg_s2']})"
+    read, leg, ms = _replay_enable(Host(rig_json), trace["ticks"], k)
+    assert read <= A_LIM, (
+        f"the board reads {read:.0f} deg/s² on leg {leg} at {ms:.1f} ms after the Enable (it faulted at {trace['fault']['deg_s2']})"
     )
+
+
+def test_the_targets_hold_still_from_the_hosts_own_enable_when_it_never_hears_enabling(rig_json):
+    """#1500, the path the machine's word misses: the host's newest STATUS still says off while the board is enabling and on (its reader
+    behind under load: RealMachine.status is the newest frame parsed), and the next one it reads says on. The same measured ticks, each
+    one through the enabling window holding the last frame that said off: the jump from it to the first read on, sent as it is, reads
+    42000 deg/s² on the board already admitting. Held from the host's own Enable request (the tick after its write, Session.send_power:
+    here after the last tick before the board said enabling, the latest the write can have been) and carried into on by the switch, the
+    targets stay under the cap."""
+    ticks = json.loads(ENABLE_TRACE.read_text())["ticks"]
+    k = next(i for i, x in enumerate(ticks) if x["state"] != "off")
+    off = ticks[k - 1]
+    behind = [{**x, "st": off["st"], "q": off["q"], "state": "off"} if x["state"] == "enabling" else x for x in ticks]
+    assert not any(x["state"] == "enabling" for x in behind)  # (the host never hears enabling: off, then on)
+    read, leg, ms = _replay_enable(Host(rig_json), behind, k, asked_after=k - 1)
+    assert read <= A_LIM, f"the board reads {read:.0f} deg/s² on leg {leg} at {ms:.1f} ms after the Enable"
