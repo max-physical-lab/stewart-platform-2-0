@@ -1,6 +1,7 @@
 //! Library entry point for `sp2-daemon` so both `main.rs` and end-to-end
 //! integration tests run the exact same three-thread real-time daemon.
 
+pub mod health_ring;
 pub mod ipc;
 pub mod link_clock;
 pub mod link_watch;
@@ -26,6 +27,7 @@ use rtrb::RingBuffer;
 use sp2_core::engine::{ControlEngine, MAX_TRAJ_SAMPLES};
 use sp2_core::kin::{CrankIK, LashIK};
 
+use crate::health_ring::{DropOldestRing, HEALTH_SLOTS};
 use crate::ipc::{IpcChannels, run_ipc_thread};
 use crate::link_clock::{LinkClock, LinkTime};
 use crate::rt_loop::{RtChannels, run_rt_thread};
@@ -68,9 +70,11 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let (telem_tx, telem_rx) = RingBuffer::new(64);
     let (tape_tx, tape_rx) = RingBuffer::new(2048);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
-    // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault. A full ring drops the newest;
-    // each frame it keeps carries its receipt (protocol.rs HealthEvent::rx_s), so a backlog reads old at the host (#1420).
-    let (health_tx, health_rx) = RingBuffer::new(64);
+    // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault. A full ring drops its OLDEST frame
+    // and counts it (health_ring.rs), so the newest frame, with the G474's latest latched ambiguity, is never the one lost; each frame it keeps
+    // carries its receipt (protocol.rs HealthEvent::rx_s), so a backlog reads old at the host (#1420).
+    let health = Arc::new(DropOldestRing::new(HEALTH_SLOTS));
+    let health_ser = Arc::clone(&health);
     let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(128);
     let (watch_tx, watch_rx) = RingBuffer::new(64);
     let (beat, beat_stream) = reader_history::channel();
@@ -99,7 +103,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     ipc_rx: ipc_to_ser_rx,
                     rt_tx: ser_to_rt_tx,
                     event_tx: ev_ser_tx,
-                    health_tx,
+                    health_tx: health_ser,
                     beat,
                 },
                 link,
@@ -151,7 +155,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
             telem_rx,
             tape_rx,
             ser_event_rx: ev_ser_rx,
-            health_rx,
+            health_rx: health,
             rt_event_rx: ev_rt_rx,
             watch_event_rx: watch_rx,
         },

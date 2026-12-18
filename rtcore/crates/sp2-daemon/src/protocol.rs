@@ -729,24 +729,30 @@ mod tests {
         );
     }
 
-    /// #1420: a consumer stalled past the health ring's 64 slots keeps the first 64 frames (a full ring drops the newest). Each keeps its own
-    /// receipt, so the backlog reads as old as it waited, never as the current state.
+    /// #1420: a consumer stalled past the health ring's 64 slots gets the newest 64 frames (a full ring drops its oldest and counts it), so
+    /// the last frame, with the G474's latest latched ambiguity, is never the one lost. Each keeps its own receipt, so the backlog reads as
+    /// old as it waited, never as the current state.
     #[test]
     fn a_stalled_consumer_gets_each_frame_with_its_own_receipt() {
-        let (mut tx, mut rx) = rtrb::RingBuffer::<HealthEvent>::new(64);
+        let ring = crate::health_ring::DropOldestRing::new(crate::health_ring::HEALTH_SLOTS);
         for i in 0..70 {
-            let _ = tx.push(HealthEvent::of(&frame(), f64::from(i) * 0.1));
+            ring.push(HealthEvent::of(&frame(), f64::from(i) * 0.1));
         }
-        let receipts: Vec<f64> = std::iter::from_fn(|| rx.pop().ok())
+        let receipts: Vec<f64> = std::iter::from_fn(|| ring.pop())
             .map(|ev| ev.rx_s)
             .collect();
         assert_eq!(
             receipts.len(),
             64,
-            "the frames past capacity are dropped, not the held ones"
+            "the ring holds its 64 slots, the newest frames"
+        );
+        assert_eq!(
+            ring.dropped(),
+            6,
+            "each of the 6 oldest frames evicted is counted"
         );
         assert!(
-            receipts[0].abs() < 1e-9 && (receipts[63] - 6.3).abs() < 1e-9,
+            (receipts[0] - 0.6).abs() < 1e-9 && (receipts[63] - 6.9).abs() < 1e-9,
             "{receipts:?}"
         );
     }

@@ -16,6 +16,7 @@ use sp2_core::clock::ClockModel;
 use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
 
+use crate::health_ring::DropOldestRing;
 use crate::link_clock::LinkTime;
 use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
@@ -130,8 +131,8 @@ pub struct SerialChannels {
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: Producer<SerialToRt>,
     pub event_tx: Producer<IpcEvent>,
-    /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`.
-    pub health_tx: Producer<HealthEvent>,
+    /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
+    pub health_tx: Arc<DropOldestRing<HealthEvent>>,
     pub beat: Beat,
 }
 

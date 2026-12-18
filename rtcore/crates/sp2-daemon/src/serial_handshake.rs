@@ -332,9 +332,10 @@ pub(crate) fn handle_wire_msg(
             if let Some(m) = h.mpwr {
                 let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
             }
-            // HEALTH has its own ring (lib.rs): 10 Hz frames must not displace BoardFault or outcomes. A full ring drops the newest frame, as
-            // the other event rings do; each frame carries its receipt (`rx_s`), so a backlog reads old at the host (#1420).
-            let _ = ch.health_tx.push(HealthEvent::of(&h, rx_s));
+            // HEALTH has its own ring (lib.rs): 10 Hz frames must not displace BoardFault or outcomes. A full ring drops its oldest frame and
+            // counts it (health_ring.rs), so the newest frame is always kept; each frame carries its receipt (`rx_s`), so a backlog reads old
+            // at the host (#1420).
+            ch.health_tx.push(HealthEvent::of(&h, rx_s));
         }
         WireMsg::Reply(r) => {
             if let Some(turns) = st.pending_origins.remove(&r.seq)

@@ -19,6 +19,7 @@ use rtrb::{Consumer, Producer};
 use sp2_core::engine::EngineCmd;
 use sp2_core::wire::PowerAction;
 
+use crate::health_ring::DropOldestRing;
 use crate::os_rt::elapsed_s;
 use crate::protocol::*;
 use crate::rt_loop::StagedTrajectory;
@@ -34,7 +35,7 @@ pub struct IpcChannels {
     pub telem_rx: Consumer<TelemetrySnapshot>,
     pub tape_rx: Consumer<TapeSample>,
     pub ser_event_rx: Consumer<IpcEvent>,
-    pub health_rx: Consumer<HealthEvent>,
+    pub health_rx: Arc<DropOldestRing<HealthEvent>>,
     pub rt_event_rx: Consumer<RtEvent>,
     pub watch_event_rx: Consumer<IpcEvent>,
 }
@@ -409,7 +410,7 @@ fn flush_to_client(stream: &mut UnixStream, ch: &mut IpcChannels, tape_buf: &mut
             return false;
         }
     }
-    while let Ok(ev) = ch.health_rx.pop() {
+    while let Some(ev) = ch.health_rx.pop() {
         // Sent with its receipt (protocol.rs `rx_s`): a frame the ring held while the client was away reads as old as its wait (#1420).
         if !send_event(stream, &IpcEvent::Health(Box::new(ev))) {
             return false;
