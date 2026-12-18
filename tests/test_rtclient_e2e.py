@@ -347,10 +347,15 @@ def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
             while time.monotonic() < end and machine.status().state != "on":
                 time.sleep(0.01)
             assert machine.client is not None
+            # The pose is a function of the clock, not of the loop count (#1453): a sleep that returns late on a loaded node (no real-time
+            # class) then sends the pose of that later time on the same 1/120 s grid of deadlines, one the filter tracks, instead of the next
+            # sample of a sine that stood still while the sender did (a jump the stream filter and the board's acceleration guard read as a trip).
+            period, start = 29.0 / 120.0, time.monotonic()
             for k in range(30):
-                z = 3.0 * float(np.sin(2.0 * np.pi * k / 29.0))
+                if (wait := start + k / 120.0 - time.monotonic()) > 0.0:
+                    time.sleep(wait)
+                z = 3.0 * float(np.sin(2.0 * np.pi * (time.monotonic() - start) / period))
                 machine.client.send_pose_target([0.0, 0.0, z, 0.0, 0.0, 0.0], 0.05)
-                time.sleep(1.0 / 120.0)
             time.sleep(0.08)
             assert machine.stats["trips"] == 0
             assert board.targets_seen >= 30
