@@ -182,6 +182,8 @@ pub struct LinkTime {
     origin: Instant,
     clock: Option<LinkClock>,
     failing: bool,
+    /// The last link time read, with the wall second it was read at: what `tick_s` extends while the file cannot be read.
+    last_good: Option<(f64, f64)>,
 }
 
 impl LinkTime {
@@ -190,12 +192,43 @@ impl LinkTime {
             origin,
             clock,
             failing: false,
+            last_good: None,
         }
     }
 
     /// Wall seconds since the daemon's origin: the RT loop's pacing clock, which the link clock does not move.
     pub fn wall_s(&self) -> f64 {
         elapsed_s(self.origin)
+    }
+
+    /// The time the RT loop paces and tags its ticks on: link time, the clock the plant's STATUS times and the board's clock fit (`up`) are
+    /// on. Where the file cannot be read, the last link time read, carried on at the scale last seen (1 before any): the loop must keep
+    /// time, while the statuses it judges on this clock are stale (max-physical-lab/stewart-platform-2-0#1485).
+    pub fn tick_s(&mut self) -> f64 {
+        self.tick_pair().0
+    }
+
+    /// `tick_s`, and the link time as `now` gives it: the same number when the file was read, NaN when it was not (what a status is judged on).
+    pub fn tick_pair(&mut self) -> (f64, f64) {
+        let wall = self.wall_s();
+        let t = self.now();
+        if t.is_finite() {
+            self.last_good = Some((t, wall));
+            return (t, t);
+        }
+        let carried = match self.last_good {
+            Some((link, at)) => link + (wall - at) * self.scale_hint(),
+            None => wall,
+        };
+        (carried, t)
+    }
+
+    /// Link seconds per wall second, as last seen; 1 on the wall clock and before the file was read.
+    pub fn scale_hint(&self) -> f64 {
+        match self.clock.as_ref().and_then(|c| c.last_scale()) {
+            Some(scale) if scale.is_finite() && scale > 0.0 => scale,
+            _ => 1.0,
+        }
     }
 
     /// Link time now, and the scale it runs at (link seconds per monotonic second): what a raw segment's anchor pairs with the
@@ -233,24 +266,25 @@ impl LinkTime {
     }
 }
 
+/// The 12 float64s the host writes, in native order: segment [version, link0, wall0, scale], progress [version, world, advanced, caught],
+/// capacity (unused here). The one writer of the file's layout the daemon's tests share.
+#[cfg(test)]
+pub(crate) fn file_bytes(segment: [f64; 4], progress: [f64; 4]) -> Vec<u8> {
+    let capacity = [0.0_f64; 4];
+    segment
+        .iter()
+        .chain(progress.iter())
+        .chain(capacity.iter())
+        .flat_map(|v| v.to_ne_bytes())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn temp_path(name: &str) -> std::path::PathBuf {
         std::env::temp_dir().join(format!("sp2-link-clock-{}-{name}", std::process::id()))
-    }
-
-    /// The 12 float64s the host writes, in native order: segment [version, link0, wall0, scale], progress
-    /// [version, world, advanced, caught], capacity (unused here).
-    fn file_bytes(segment: [f64; 4], progress: [f64; 4]) -> Vec<u8> {
-        let capacity = [0.0_f64; 4];
-        segment
-            .iter()
-            .chain(progress.iter())
-            .chain(capacity.iter())
-            .flat_map(|v| v.to_ne_bytes())
-            .collect()
     }
 
     fn write_file(name: &str, bytes: &[u8]) -> io::Result<std::path::PathBuf> {
@@ -408,6 +442,106 @@ mod tests {
         assert!(
             second_took < Duration::from_millis(100),
             "the second read fails at once: {second_took:?}"
+        );
+        Ok(())
+    }
+
+    /// A clock file whose link time runs at `scale`, 2 wall s along: link time 10 + 2 scale now.
+    fn running_at(name: &str, scale: f64) -> io::Result<std::path::PathBuf> {
+        let wall0 = monotonic_s() - 2.0;
+        write_file(name, &file_bytes([1.0, 10.0, wall0, scale], [0.0; 4]))
+    }
+
+    /// max-physical-lab/stewart-platform-2-0#1485: the loop's time is link time, not the daemon's wall clock.
+    #[test]
+    fn a_tick_is_timed_on_link_time_at_the_scale_the_file_runs() -> io::Result<()> {
+        let path = running_at("tick-scale", 0.25)?;
+        let mut link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path)?));
+        let (t, raw) = link.tick_pair();
+        let wall = link.wall_s();
+        std::fs::remove_file(&path)?;
+        assert!((t - 10.5).abs() < 0.05, "link time {t}, expected ~10.5");
+        assert_eq!(t, raw, "a readable file: the carried time is the one read");
+        assert!(
+            wall < 0.05 && (t - wall).abs() > 10.0,
+            "wall {wall} is not the tick's clock"
+        );
+        assert_eq!(link.scale_hint(), 0.25);
+        Ok(())
+    }
+
+    #[test]
+    fn with_no_clock_file_a_tick_is_timed_on_the_wall() {
+        let mut link = LinkTime::new(Instant::now(), None);
+        let (t, raw) = link.tick_pair();
+        assert!((t - link.wall_s()).abs() < 0.01 && raw.is_finite());
+        assert_eq!(link.scale_hint(), 1.0);
+    }
+
+    /// A file that cannot be read: the loop's time carries on (from the wall until a read, then from the last one read), while the time a
+    /// status is judged at is NaN, as before.
+    #[test]
+    fn an_unreadable_file_keeps_the_loops_time_but_not_the_judged_time() -> io::Result<()> {
+        let path = running_at("tick-gap", 0.25)?;
+        let holder = File::open(&path)?;
+        assert!(lock(holder.as_raw_fd(), Duration::ZERO)?);
+        let mut link = LinkTime::new(
+            Instant::now(),
+            Some(LinkClock::open_with_first_wait(&path, Duration::ZERO)?),
+        );
+        let (t, raw) = link.tick_pair();
+        assert!(
+            raw.is_nan() && t.is_finite(),
+            "unreadable: judged {raw}, carried {t}"
+        );
+        unlock(holder.as_raw_fd());
+        drop(holder);
+        let (t, raw) = link.tick_pair();
+        std::fs::remove_file(&path)?;
+        assert!(
+            raw.is_finite() && (t - 10.5).abs() < 0.05,
+            "readable again: {t}"
+        );
+        Ok(())
+    }
+
+    /// A time carried through read errors goes on from the last time read at the scale last seen, so it never goes back while the errors last;
+    /// the file read again is the time (it may be behind the carried one: the loop reads that as a clock that resumed, `rt_loop::clock_resumed`).
+    #[test]
+    fn a_carried_time_goes_on_through_read_errors_and_the_file_read_again_is_the_time()
+    -> io::Result<()> {
+        let path = running_at("tick-carried", 0.25)?;
+        let mut link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path)?));
+        let (first, _) = link.tick_pair();
+        // the file is cut short (the write the host does in place): the reads fail, and the loop's time is carried on
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)?
+            .set_len(0)?;
+        let (a, raw) = link.tick_pair();
+        thread::sleep(Duration::from_millis(100));
+        let (b, _) = link.tick_pair();
+        thread::sleep(Duration::from_millis(100));
+        let (c, _) = link.tick_pair();
+        assert!(raw.is_nan(), "the cut file was read: {raw}");
+        assert!(
+            first <= a && a < b && b < c,
+            "the carried time went back: {first} {a} {b} {c}"
+        );
+        assert!(
+            (c - first - 0.05).abs() < 0.03,
+            "carried on at the scale 0.25: {} link s for ~0.2 wall s",
+            c - first
+        );
+        // the file is whole again, and says link time is behind what was carried
+        let wall0 = monotonic_s() - 2.0;
+        std::fs::write(&path, file_bytes([1.0, 9.0, wall0, 0.25], [0.0; 4]))?;
+        let (after, raw) = link.tick_pair();
+        std::fs::remove_file(&path)?;
+        assert_eq!(after, raw, "the time read is the loop's time");
+        assert!(
+            after < c,
+            "the file does not read behind: {after} against {c}"
         );
         Ok(())
     }

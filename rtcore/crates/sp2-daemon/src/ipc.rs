@@ -301,7 +301,7 @@ fn handle_client_frame(
             ),
         },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
-            Ok(cmd) => dispatch_json_cmd(out, cmd, link, shutdown, estop, ch),
+            Ok(cmd) => dispatch_json_cmd(out, cmd, shutdown, estop, ch),
             Err(e) => send_event(
                 out,
                 &IpcEvent::Reply {
@@ -350,7 +350,6 @@ fn push_rt_cmd(out: &mut ClientOut, id: u64, cmd: EngineCmd, ch: &mut IpcChannel
 fn dispatch_json_cmd(
     out: &mut ClientOut,
     cmd: IpcCommand,
-    link: &LinkTime,
     shutdown: &AtomicBool,
     estop: &AtomicU8,
     ch: &mut IpcChannels,
@@ -454,9 +453,8 @@ fn dispatch_json_cmd(
         IpcCommand::StartTrajectory { id } => push_rt_cmd(
             out,
             id,
-            EngineCmd::StartTrajectory {
-                start_t: link.wall_s(),
-            },
+            // (the start time is the RT loop's to set: the tick's own time, which is the clock the trajectory is evaluated on)
+            EngineCmd::StartTrajectory { start_t: 0.0 },
             ch,
         ),
         IpcCommand::SetCalZero { id, cal } => push_rt_cmd(out, id, EngineCmd::SetCalZero(cal), ch),

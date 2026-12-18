@@ -245,7 +245,13 @@ pub fn run_rt_thread(
     }
 
     let period_s = 1.0 / engine.rate_hz;
-    let mut next_t = link.wall_s() + period_s;
+    // The loop keeps time on link time: a tick's tag, its pacing and the plant's STATUS times are then one clock, and the board's clock fit
+    // (θ = (off − up) / 2, `off` against the tags, `up` against link time) has no clock of its own to be wrong by. Wall time is the telemetry's
+    // stamp (`t_s`, `rx_s` of a HEALTH frame), which the host maps with its own offset. At scale 1 and with no clock file the two are one.
+    let (start_s, start_raw) = link.tick_pair();
+    let mut next_t = start_s + period_s;
+    // (the last tick's time, and whether it was read from the file: what `clock_resumed` compares the next with)
+    let mut last_tick = (start_s, start_raw.is_finite());
     let mut link_flags = LinkFlags::default();
     let mut latest_status: Option<StatusSnapshot> = None;
     let mut ticks: u64 = 0;
@@ -254,20 +260,28 @@ pub fn run_rt_thread(
     let mut jitter = JitterStats::new();
 
     while !shutdown.load(Ordering::Relaxed) {
-        sleep_until(&link, next_t, &shutdown);
+        sleep_until(&mut link, next_t, &shutdown);
         if shutdown.load(Ordering::Relaxed) {
             break;
         }
+        let (woke_link, link_now) = link.tick_pair();
+        let wall_s = sp2_core::wire::tag_time(link.wall_s());
+        let resumed = clock_resumed(last_tick, (woke_link, link_now.is_finite()));
         let TickTimes {
             now,
             late_s,
             behind,
             next_t: due,
-        } = tick_times(link.wall_s(), next_t, period_s);
-        jitter.record((late_s * 1e3) as f32, behind);
+        } = tick_times(woke_link, next_t, period_s, resumed);
+        last_tick = (woke_link, link_now.is_finite());
+        // (the jitter is the host's to read in wall ms: link seconds late over the scale the link clock runs at; a clock that resumed has no
+        // lateness, the time having moved by the clock and not by the loop)
+        if !resumed {
+            jitter.record((late_s / link.scale_hint() * 1e3) as f32, behind);
+        }
         next_t = due;
-        // The plant's clock for what is judged on it (a TTL, a host stall, a STATUS sample's age); the pacing and the tag stay on `now`.
-        let link_now = link.now();
+        // `link_now` is what is judged on the plant's clock (a TTL, a host stall, a STATUS sample's age): the tick's own time, unrounded; NaN while
+        // the file cannot be read, as before: a status judged at NaN is stale. The tag and the pacing carry on through such a gap.
 
         // 1–5. One tick of intake and control (see `control_step`).
         let (out, stop) = control_step(
@@ -300,7 +314,7 @@ pub fn run_rt_thread(
         // 8. Stream 800 Hz tape sample (a full ring drops the sample, and counts it: never block RT, never lose one unseen).
         let q_wire = out.send_q.unwrap_or(out.q_cmd);
         let sample = TapeSample {
-            t_s: now,
+            t_s: wall_s,
             q_cmd: core::array::from_fn(|i| q_wire[i] as f32),
             q_read: core::array::from_fn(|i| out.q_read[i] as f32),
             status_seq: latest_status.map_or(0, |s| s.seq),
@@ -329,7 +343,7 @@ pub fn run_rt_thread(
                 .and_then(|s| s.back_mask)
                 .map_or(0, |m| 0x80 | (m & 0x3F));
             let _ = ch.telem_tx.push(TelemetrySnapshot {
-                t_s: now,
+                t_s: wall_s,
                 state: out.state,
                 board_state: board_state_code(latest_status.map(|s| s.board_state)),
                 mode_kind: out.mode_kind,
@@ -365,9 +379,9 @@ fn board_clock(st: Option<&StatusSnapshot>) -> ([f64; LEGS], f64, f64) {
     })
 }
 
-/// The times of one tick, from the instant the loop woke (`wall_s`) and the instant it was due.
+/// The times of one tick, from the link time the loop woke at (`link_s`) and the link time it was due.
 struct TickTimes {
-    /// The time the tick's pose is computed at, stamped on the TARGET and on the tape: the wall instant on the tag's whole-us grid.
+    /// The time the tick's pose is computed at, stamped on the TARGET: the link time on the tag's whole-us grid.
     now: f64,
     /// How late the tick woke (never negative).
     late_s: f64,
@@ -378,32 +392,50 @@ struct TickTimes {
     next_t: f64,
 }
 
-fn tick_times(wall_s: f64, next_t: f64, period_s: f64) -> TickTimes {
-    let now = sp2_core::wire::tag_time(wall_s);
-    let late_s = (wall_s - next_t).max(0.0);
+/// Whether the loop's clock resumed between two ticks, `(time, read from the file)` each: the time is not after the last tick's (the file
+/// read again behind a time carried through a read error), or it is the file's after a time that was carried (the daemon's wall clock before
+/// the first good read, which the file's link time can be far ahead of or behind: max-physical-lab/stewart-platform-2-0#1485). The
+/// time moved by the clock, not by the loop: the tick has no lateness (no overrun, no jitter), and the next is due a period on from it.
+fn clock_resumed(last: (f64, bool), now: (f64, bool)) -> bool {
+    now.0 <= last.0 || now.0.is_nan() || (now.1 && !last.1)
+}
+
+fn tick_times(link_s: f64, next_t: f64, period_s: f64, resumed: bool) -> TickTimes {
+    let now = sp2_core::wire::tag_time(link_s);
+    if resumed {
+        return TickTimes {
+            now,
+            late_s: 0.0,
+            behind: false,
+            next_t: link_s + period_s,
+        };
+    }
+    let late_s = (link_s - next_t).max(0.0);
     let behind = late_s >= period_s;
     TickTimes {
         now,
         late_s,
         behind,
         next_t: if late_s >= period_s / 2.0 {
-            wall_s + period_s
+            link_s + period_s
         } else {
             next_t + period_s
         },
     }
 }
 
-fn sleep_until(link: &LinkTime, target_s: f64, shutdown: &AtomicBool) {
+/// Sleep until link time `target_s`: wall sleeps of what is left over the scale the link clock runs at, in slices, and re-read each time (a
+/// link time the emulator holds keeps the loop waiting, as the Python runner's clock does).
+fn sleep_until(link: &mut LinkTime, target_s: f64, shutdown: &AtomicBool) {
     loop {
         if shutdown.load(Ordering::Relaxed) {
             return;
         }
-        let rem = target_s - link.wall_s();
+        let rem = target_s - link.tick_s();
         if rem <= 0.0 {
             return;
         }
-        let slice = rem.min(0.05);
+        let slice = (rem / link.scale_hint()).min(0.05);
         thread::sleep(Duration::from_secs_f64(slice));
     }
 }
@@ -1159,7 +1191,7 @@ mod tests {
             let (mut tick_pairs, mut wall_pairs) = (Vec::new(), Vec::new());
             for _ in 0..120 {
                 let wall = next_t - 10e-6 * uniform().ln(); // woke an exponential lateness after it was due
-                let times = tick_times(wall, next_t, PERIOD);
+                let times = tick_times(wall, next_t, PERIOD, false);
                 next_t = times.next_t;
                 // The tick's own time is the tag's: the frame carries it back unchanged.
                 assert_eq!(
@@ -1193,13 +1225,225 @@ mod tests {
                 let mut pairs = Vec::new();
                 for i in 0..120 {
                     let late = if i == k { PERIOD - gap_us * 1e-6 } else { 2e-6 };
-                    let times = tick_times(next_t + late, next_t, PERIOD);
+                    let times = tick_times(next_t + late, next_t, PERIOD, false);
                     next_t = times.next_t;
                     pairs.push((times.now, times.now));
                 }
                 worst = worst.max(move_peak(&pairs));
             }
             assert!(worst < A_LIM, "gap {gap_us} us: the move reads {worst}");
+        }
+    }
+
+    /// max-physical-lab/stewart-platform-2-0#1485: the loop waits for a link time, so at scale 0.25 a link millisecond takes four wall ones, and
+    /// a tick's tag is the link time it woke at.
+    #[test]
+    fn the_loop_paces_on_link_time_at_the_scale_the_clock_file_runs() {
+        let path = std::env::temp_dir().join(format!("sp2-rt-pace-{}", std::process::id()));
+        let wall0 = crate::link_clock::monotonic_s() - 2.0;
+        // (link time 10 s at 2 s of the file's wall, at scale 0.25: ~10.5 s now)
+        let bytes = crate::link_clock::file_bytes([1.0, 10.0, wall0, 0.25], [0.0; 4]);
+        std::fs::write(&path, bytes).unwrap();
+        let mut link = LinkTime::new(
+            std::time::Instant::now(),
+            Some(crate::link_clock::LinkClock::open(&path).unwrap()),
+        );
+        let shutdown = AtomicBool::new(false);
+        let due = link.tick_s() + 0.02; // 20 link ms: 80 wall ms at 0.25
+        let started = std::time::Instant::now();
+        sleep_until(&mut link, due, &shutdown);
+        let waited = started.elapsed().as_secs_f64();
+        let tick = tick_times(link.tick_s(), due, PERIOD, false);
+        std::fs::remove_file(&path).unwrap();
+        assert!(
+            (0.07..0.2).contains(&waited),
+            "waited {waited} wall s for 20 link ms at scale 0.25"
+        );
+        assert!(
+            (tick.now - 10.52).abs() < 0.05,
+            "the tag {} is link time",
+            tick.now
+        );
+    }
+
+    /// max-physical-lab/stewart-platform-2-0#1485: before the first good read of the clock file the loop's time is the daemon's wall clock, and
+    /// the file's link time can then be behind it (the emulator a little ahead of the wait) or far ahead: either way the tick it is read at
+    /// has no lateness and the next is due a period on from it (no jitter of (link - wall) / scale, no sleep of the difference).
+    fn a_clock_resumes_after_a_carried_time(case: &str, link_at_read: f64) {
+        use crate::link_clock::{LinkClock, file_bytes, monotonic_s};
+        let path =
+            std::env::temp_dir().join(format!("sp2-rt-resume-{}-{case}", std::process::id()));
+        std::fs::write(&path, file_bytes([1.0, 0.0, monotonic_s(), 1.0], [0.0; 4])).unwrap();
+        let mut link = LinkTime::new(
+            std::time::Instant::now(),
+            Some(LinkClock::open(&path).unwrap()),
+        );
+        // the file is cut short (a write the host has not finished): reads fail
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(0)
+            .unwrap();
+        let (start, raw) = link.tick_pair();
+        assert!(raw.is_nan(), "{case}: the short file was read");
+        let mut next_t = start + PERIOD;
+        let mut last = (start, false);
+        thread::sleep(Duration::from_millis(30));
+        let (t1, raw) = link.tick_pair();
+        assert!(raw.is_nan() && t1 > start);
+        // while the file cannot be read the loop is on its own time: a late tick is a late tick
+        assert!(!clock_resumed(last, (t1, false)), "{case}: carried time on");
+        let times = tick_times(t1, next_t, PERIOD, false);
+        next_t = times.next_t;
+        last = (t1, false);
+        // the host's file is whole: the link time it says is `link_at_read`
+        let wall0 = monotonic_s() - link_at_read;
+        std::fs::write(&path, file_bytes([1.0, 0.0, wall0, 1.0], [0.0; 4])).unwrap();
+        let (read, raw) = link.tick_pair();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(read, raw, "{case}: the file was not read");
+        let resumed = clock_resumed(last, (read, true));
+        assert!(
+            resumed,
+            "{case}: the first good read after a carried time ({t1} -> {read}) is a resumed clock"
+        );
+        let times = tick_times(read, next_t, PERIOD, resumed);
+        assert_eq!(
+            times.late_s, 0.0,
+            "{case}: a lateness of {} s",
+            times.late_s
+        );
+        assert!(!times.behind, "{case}: counted an overrun");
+        assert_eq!(
+            times.next_t,
+            read + PERIOD,
+            "{case}: the next tick is due a period on"
+        );
+    }
+
+    /// The file's link time is behind the time carried on the wall (the emulator a little ahead of the wait).
+    #[test]
+    fn a_clock_that_resumes_behind_the_carried_time_is_not_a_late_tick() {
+        a_clock_resumes_after_a_carried_time("behind", 0.001);
+    }
+
+    /// The file's link time is far ahead of the time carried on the wall.
+    #[test]
+    fn a_clock_that_resumes_ahead_of_the_carried_time_is_not_a_late_tick() {
+        a_clock_resumes_after_a_carried_time("ahead", 40.0);
+    }
+
+    /// max-physical-lab/stewart-platform-2-0#1485: the loop as the daemon runs it (`run_rt_thread`) at the scale 0.25 the emulator runs at, link
+    /// time (~100 s) far from the daemon's wall clock (a few s): the TARGETs it writes to the board are tagged on link time, 1 / rate link s
+    /// apart. A loop that tags on the wall clock (the tag and the engine's time back to wall, the pacing on link) writes tags the board's
+    /// clock fit reads as a wrong offset; the A/B only sees that part of the time.
+    #[test]
+    fn the_loop_writes_its_targets_tagged_on_link_time_at_the_scale_the_clock_file_runs() {
+        use std::time::Instant;
+
+        use crate::link_clock::{LinkClock, file_bytes, monotonic_s};
+
+        const LINK0: f64 = 100.0;
+        const SCALE: f64 = 0.25;
+        let wall0 = monotonic_s();
+        let path = std::env::temp_dir().join(format!("sp2-rt-tags-{}", std::process::id()));
+        std::fs::write(&path, file_bytes([1.0, LINK0, wall0, SCALE], [0.0; 4])).unwrap();
+        let link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path).unwrap()));
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let Bench {
+            engine,
+            ch,
+            mut serial,
+            _far_ends: (mut serial_out, _recycled, _telem, _tape),
+            ..
+        } = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let shutdown = Arc::new(AtomicBool::new(false));
+        let handle = {
+            let shutdown = Arc::clone(&shutdown);
+            thread::spawn(move || {
+                run_rt_thread(
+                    engine,
+                    link,
+                    shutdown,
+                    Arc::new(AtomicU8::new(0)),
+                    Arc::new(AtomicU8::new(0)),
+                    ch,
+                );
+            })
+        };
+        // The plant's clock is link time; the board answers every 5 wall ms: Off twice, then On.
+        let mut tags = Vec::new();
+        let mut seq = 0u16;
+        let end = Instant::now() + Duration::from_millis(1500);
+        while Instant::now() < end && tags.len() < 120 {
+            let link_t = LINK0 + (monotonic_s() - wall0) * SCALE;
+            let board = if seq < 2 {
+                BoardState::Off
+            } else {
+                BoardState::On
+            };
+            let _ = serial.push(SerialToRt {
+                link_up: true,
+                status: Some(status(seq, board, link_t, q0)),
+                held: false,
+            });
+            seq = seq.saturating_add(1);
+            while let Ok(msg) = serial_out.pop() {
+                if let RtToSerial::Target { tag_s, .. } = msg {
+                    tags.push(tag_s);
+                }
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        shutdown.store(true, Ordering::Relaxed);
+        handle.join().unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert!(tags.len() >= 40, "only {} TARGETs written", tags.len());
+        assert!(
+            tags.iter().all(|t| (LINK0..LINK0 + 1.0).contains(t)),
+            "a tag is not on link time (~{LINK0} s): {:?}",
+            &tags[..tags.len().min(8)]
+        );
+        // (the board drops a tag that is not after the last admitted one, `fw_admit.c order_current`: none is written)
+        assert!(
+            tags.windows(2).all(|w| w[1] > w[0]),
+            "a tag is not after the one before it"
+        );
+        let mut gaps: Vec<f64> = tags.windows(2).map(|w| w[1] - w[0]).collect();
+        gaps.sort_by(f64::total_cmp);
+        let median = gaps[gaps.len() / 2];
+        assert!(
+            (median - PERIOD).abs() < 0.1 * PERIOD,
+            "the tags are {median} s apart at the median, not 1 / 800 link s"
+        );
+    }
+
+    /// A trajectory started on a tick starts at that tick's own time, whatever the command carried: the clock the tick evaluates it on
+    /// (max-physical-lab/stewart-platform-2-0#1485: the IPC thread once stamped it on the wall, the loop on link time).
+    #[test]
+    fn a_trajectory_starts_at_the_ticks_own_time_not_the_commands() {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q0, &mut t);
+        t += DT;
+        bench.load(42);
+        bench.tick(t, Some(status(10, BoardState::On, t, q0)));
+        let _ = bench.replies();
+        bench.cmd(7, EngineCmd::StartTrajectory { start_t: 1.0e9 });
+        t += DT;
+        bench.tick(t, Some(status(11, BoardState::On, t, q0)));
+        match bench.engine.mode {
+            ControlMode::Trajectory { start_t, .. } => {
+                assert!(
+                    (start_t - t).abs() < 1e-6,
+                    "started at {start_t}, the tick is at {t}"
+                )
+            }
+            other => panic!("not a trajectory: {other:?}"),
         }
     }
 }

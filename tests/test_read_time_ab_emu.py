@@ -29,7 +29,7 @@ SWING_S = 4.0  # wall s of the swing measured
 # the link clock's scale over the swing: (wall s, scale) segments. A change mid-swing is what a min-filtered link offset could lock a bad sample
 # from (fw-safety R1 R2): each side reads the clock file at its own instant
 SCHEDULES = {"0.25": ((SWING_S, 0.25),), "1": ((SWING_S, 1.0),), "1-to-0.25": ((SWING_S / 2, 1.0), (SWING_S / 2, 0.25))}
-TELEMETRY_HZ = 50.0  # the daemon's telemetry, per wall s (rtcore rt_loop.rs TELEM_STRIDE: 800 Hz / 16)
+TELEMETRY_HZ = 50.0  # the daemon's telemetry, per link s (rtcore rt_loop.rs TELEM_STRIDE: 800 Hz / 16, its loop on link time since #1485)
 READ_HZ = (
     100.0  # each drive's encoder reads, per link s (the G474's read_hz: firmware fw_run.c, the emulator's default)
 )
@@ -171,10 +171,10 @@ def test_both_runners_read_the_same_swing_alike(schedule, tmp_path):
     # 281 against 391 on two runs, job 32858): the tape keeps each board read (READ_HZ per link s); the history polls the status, which moves
     # with the telemetry, so it keeps the fewer of the two (at scale 1 half the board's reads: #1480, no pairing loss measured). A stamp per
     # telemetry or per tape sample (the bug) reads 2 to 8 times as many. Both on the link time measured, segment by segment for the
-    # history (telemetry per wall s, reads per link s): the emulator holds link time under load, and the nominal schedule then names
+    # history (telemetry and reads both per link s: the daemon's loop runs on link time, #1485): the emulator holds link time under load, and the nominal schedule then names
     # reads the board never made (#1497: 93-105 against 150, job 33651).
     reads = READ_HZ * rt["link_s"]
-    rate = {"hist": sum(min(TELEMETRY_HZ * wall, READ_HZ * link) for wall, link in rt["spans"]), "tape": reads}
+    rate = {"hist": sum(min(TELEMETRY_HZ, READ_HZ) * link_s for _wall_s, link_s in rt["spans"]), "tape": reads}
     counts = [
         f"leg {leg} {k}: daemon {rt[k][leg]} reads, its rate gives {rate[k]:.0f}"
         for k in ("hist", "tape")
