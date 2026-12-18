@@ -14,28 +14,35 @@ from core import paths
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.link.calmodel import IDENTITY, Calib
-from host.rtclient.env import Binary, daemon_bin
+from host.rtclient import env as rtenv
+from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 
 
 def sp2_daemon_binary() -> Path:
-    """The daemon binary: built here with cargo when it is absent. A node without a Rust toolchain fails, with the fix: a skip would
-    report a green suite that never ran the rtcore side (#1283)."""
-    bin_path = daemon_bin()
-    if bin_path.is_file():
-        return bin_path
-    cargo = shutil.which("cargo") or str(Path.home() / ".cargo" / "bin" / "cargo")
-    if not Path(cargo).is_file():
+    """The daemon an rtcore test runs: the one the #1383 stamp check calls current for HEAD (host/rtclient/env.py binary(), the one reader of
+    the stamp). When it is missing or its stamp names another key, deploy/build-rtcore.sh builds it (the script that owns the key and the
+    stamp; it refuses a dirty rtcore/ tree, and says so). Still not current after that (a SP2_DAEMON_BIN naming an old build), the test fails
+    with the record's reason: a stale daemon is never run (#1455), and a node with no Rust toolchain fails with the fix, not a skip (#1283)."""
+    found = rtenv.binary()
+    if found.present and found.stale is None:
+        return found.path
+    if not shutil.which("cargo") and not (Path.home() / ".cargo" / "bin" / "cargo").is_file():
         pytest.fail(
-            "no sp2-daemon binary and no cargo on this node: the rtcore tests cannot run here (#1283). Fix: sh deploy/node-bootstrap.sh "
-            "from the jobdesk checkout (installs rustup and the rust-toolchain.toml pin), or rustup toolchain install <channel in "
-            "rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
+            f"the sp2-daemon for these tests is not current ({found.stale or f'missing: {found.path}'}) and there is no cargo on this node to "
+            "build it (#1283). Fix: sh deploy/node-bootstrap.sh from the jobdesk checkout (installs rustup and the rust-toolchain.toml pin), "
+            "or rustup toolchain install <channel in rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
         )
-    manifest = paths.ROOT / "rtcore" / "Cargo.toml"
-    subprocess.run(
-        [cargo, "build", "--release", "--locked", "--manifest-path", str(manifest), "-p", "sp2-daemon"], check=True
+    built = subprocess.run(
+        ["sh", str(paths.ROOT / "deploy" / "build-rtcore.sh")], cwd=paths.ROOT, capture_output=True, text=True
     )
-    return daemon_bin()
+    found = rtenv.binary()
+    if built.returncode != 0 or not found.present or found.stale is not None:
+        pytest.fail(
+            f"sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc {built.returncode}; the daemon is {found.path}, "
+            f"{found.stale or 'missing'}): {built.stderr.strip() or built.stdout.strip()}"
+        )
+    return found.path
 
 
 def rt_machine(
