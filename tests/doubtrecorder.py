@@ -4,6 +4,7 @@ that doubts the zeros ends the state before it writes, so every recorded flag is
 from pathlib import Path
 
 from host.link.calmodel import Calib
+from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from tests.manualclock import ManualClock
 
@@ -41,7 +42,7 @@ class DoubtRecorder(RtMachine):
 def doubt_recorder() -> DoubtRecorder:
     """The rtcore machine, unconnected, with the turns-proven state standing (what a camera still at rest leaves) and its zeros trusted."""
     calib = Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
-    m = DoubtRecorder("/dev/null", calib, Path("sp2-daemon"), clock=ManualClock())
+    m = DoubtRecorder("/dev/null", calib, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
     m.doubts_seen = []
     m.turns_proven = True
     return m

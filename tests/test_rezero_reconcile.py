@@ -17,6 +17,7 @@ from host.link import wire
 from host.base.linkvocab import Status
 from host.cal.calstore import CalStore
 from host.machine.realmachine import RealMachine
+from host.rtclient.env import Binary
 from tests.calfixtures import seed_cal
 from tests.doubtrecorder import DoubtRecorder
 from tests.manualclock import ManualClock
@@ -150,7 +151,7 @@ def test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back(tmp_pat
     """Mutant: the undo's end before the zero write-back is removed (host/calrun/reconcile.py). The write-back then sees the
     proof standing (calib_states [True, True]); the fake's ORIGIN keeps the proof, so only that end clears it."""
     path, store = _journal(tmp_path)
-    m = _UndoRecorder("/dev/null", BASE, Path("sp2-daemon"), clock=ManualClock())
+    m = _UndoRecorder("/dev/null", BASE, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
     m.calib_states = []
     m.turns_proven = True
     m.stub_msg, m.stub_q, m.origins = SimpleNamespace(cfg=NEW.config().crc, qok=wire.QOK_ALL), Q_BAD, []

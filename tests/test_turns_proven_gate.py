@@ -25,6 +25,7 @@ from host.link.calmodel import TURN_DEG, Calib
 from host.base.linkvocab import LinkError, Status
 from host.machine.machine import enable_zeros_refusal
 from host.rtclient import machine as rtmachine
+from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.rules import zeros
 from host.safety import continuity as c
@@ -355,7 +356,7 @@ class _StillDuringRpc(DoubtRecorder):
 
 
 def _still_during_rpc() -> _StillDuringRpc:
-    m = _StillDuringRpc("/dev/null", _calib(), Path("sp2-daemon"), clock=ManualClock())
+    m = _StillDuringRpc("/dev/null", _calib(), Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
     m.calib_states = []  # the state at each calibration written
     m.seen = []
     return m
