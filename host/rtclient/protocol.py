@@ -11,7 +11,7 @@ MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE, KIND_BIN_CRANK = 0x01, 0x02, 0x03
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3Q"), struct.Struct("<d6f6fHBB")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI"), struct.Struct("<d6f6fHBB")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -42,6 +42,7 @@ class Telemetry(NamedTuple):
     ticks: int
     overruns: int
     trips: int
+    cfg: int  # the config CRC the G474's latest STATUS reports (0: none yet): the board's, never the host's expectation (#1331)
     back: tuple[int, ...] | None = None
 
     @property
@@ -113,7 +114,10 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     tk = int(v[30])
     ov = int(v[31])
     tr = int(v[32])
-    return Telemetry(t0, st, BOARD_STATES.get(bc), mk, qk, fl, drives, p, qc, qr, th, j50, j99, jmx, tk, ov, tr, back)
+    cfg = int(v[33])
+    return Telemetry(
+        t0, st, BOARD_STATES.get(bc), mk, qk, fl, drives, p, qc, qr, th, j50, j99, jmx, tk, ov, tr, cfg, back
+    )
 
 
 def decode_tape_batch(payload: bytes) -> list[TapeSample]:

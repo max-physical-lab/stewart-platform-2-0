@@ -315,6 +315,9 @@ fn dispatch_json_cmd(
         IpcCommand::Config { id, cfg } => {
             forward_serial(stream, id, IpcToSerial::Config { ipc_id: id, cfg }, ch)
         }
+        IpcCommand::Adopt { id, cfg } => {
+            forward_serial(stream, id, IpcToSerial::Adopt { ipc_id: id, cfg }, ch)
+        }
         IpcCommand::Diag { id, wait_s } => {
             forward_serial(stream, id, IpcToSerial::Diag { ipc_id: id, wait_s }, ch)
         }

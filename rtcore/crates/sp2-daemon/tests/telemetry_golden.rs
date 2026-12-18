@@ -1,0 +1,69 @@
+//! The telemetry payload both codecs are held to (#1331): tests/fixtures/ipc_telemetry.json is the frame this daemon writes for the
+//! snapshot it names, and host/rtclient/protocol.py decodes the same bytes (tests/test_rtclient_telemetry_golden.py). The board's config CRC is its
+//! last field: a layout change on either side fails one of the two.
+
+#![allow(clippy::expect_used)]
+
+use sp2_core::engine::{MachineState, ModeKind};
+use sp2_daemon::protocol::{TELEMETRY_BYTES, TelemetrySnapshot};
+
+const GOLDEN: &str = include_str!("../../../../tests/fixtures/ipc_telemetry.json");
+
+fn golden() -> (Vec<u8>, serde_json::Value) {
+    let doc: serde_json::Value = serde_json::from_str(GOLDEN).expect("the golden parses");
+    let hex = doc["hex"].as_str().expect("a hex payload");
+    let bytes = (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex"))
+        .collect();
+    (bytes, doc["fields"].clone())
+}
+
+fn f64s(v: &serde_json::Value) -> [f64; 6] {
+    core::array::from_fn(|i| v[i].as_f64().expect("a number"))
+}
+
+fn snapshot(f: &serde_json::Value) -> TelemetrySnapshot {
+    assert_eq!(
+        (f["state"].as_u64(), f["mode_kind"].as_u64()),
+        (Some(5), Some(0)),
+        "the golden is an On machine in Hold"
+    );
+    let n = |k: &str| f[k].as_u64().expect("an integer");
+    TelemetrySnapshot {
+        t_s: f["t_s"].as_f64().expect("t_s"),
+        state: MachineState::On,
+        board_state: n("board_state") as u8,
+        mode_kind: ModeKind::Hold,
+        qok: n("qok") as u8,
+        flags: n("flags") as u8,
+        drives_packed: n("drives_packed") as u16,
+        back_byte: n("back_byte") as u8,
+        pose: f64s(&f["pose"]),
+        q_cmd: f64s(&f["q_cmd"]),
+        q_read: f64s(&f["q_read"]),
+        theta_s: f["theta_s"].as_f64().expect("theta_s"),
+        jitter_p50_ms: f["jitter"][0].as_f64().expect("p50") as f32,
+        jitter_p99_ms: f["jitter"][1].as_f64().expect("p99") as f32,
+        jitter_max_ms: f["jitter"][2].as_f64().expect("max") as f32,
+        ticks: n("ticks"),
+        overruns: n("overruns"),
+        trips: n("trips"),
+        cfg: n("cfg") as u32,
+    }
+}
+
+#[test]
+fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_config_crc() {
+    let (bytes, fields) = golden();
+    assert_eq!(bytes.len(), TELEMETRY_BYTES);
+    assert_eq!(
+        TELEMETRY_BYTES, 208,
+        "204 bytes and the board's config CRC (u32)"
+    );
+    let snap = snapshot(&fields);
+    assert_eq!(snap.to_bytes().as_slice(), bytes.as_slice());
+    let back = TelemetrySnapshot::from_bytes(&bytes).expect("the golden decodes");
+    assert_eq!(back, snap);
+    assert_eq!(back.cfg, 0x8A24_F36D);
+}

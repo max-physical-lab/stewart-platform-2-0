@@ -45,9 +45,12 @@ pub struct TelemetrySnapshot {
     pub ticks: u64,
     pub overruns: u64,
     pub trips: u64,
+    /// The config CRC the G474 reports in its latest STATUS (0: none yet, or a board with no config). The host's status carries it, so a
+    /// pending ORIGIN is settled by what the board holds, never by the host's own expectation (#1331).
+    pub cfg: u32,
 }
 
-pub const TELEMETRY_BYTES: usize = 8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24;
+pub const TELEMETRY_BYTES: usize = 8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4;
 
 impl TelemetrySnapshot {
     pub fn to_bytes(&self) -> [u8; TELEMETRY_BYTES] {
@@ -76,6 +79,7 @@ impl TelemetrySnapshot {
         write_u64(&mut buf, &mut at, self.ticks);
         write_u64(&mut buf, &mut at, self.overruns);
         write_u64(&mut buf, &mut at, self.trips);
+        write_u32(&mut buf, &mut at, self.cfg);
         buf
     }
 
@@ -119,6 +123,7 @@ impl TelemetrySnapshot {
         let ticks = read_u64(buf, &mut at);
         let overruns = read_u64(buf, &mut at);
         let trips = read_u64(buf, &mut at);
+        let cfg = read_u32(buf, &mut at);
         Some(Self {
             t_s,
             state,
@@ -138,6 +143,7 @@ impl TelemetrySnapshot {
             ticks,
             overruns,
             trips,
+            cfg,
         })
     }
 }
@@ -270,6 +276,12 @@ pub enum IpcCommand {
         turns: [i16; LEGS],
     },
     Config {
+        id: u64,
+        cfg: ConfigPatch,
+    },
+    /// The board already holds `cfg` (its reported CRC equals the patch's): the daemon takes it as its expected config, writing no frame.
+    /// Refused with the reason, and nothing changed, unless the board's latest STATUS reports that CRC (#1331).
+    Adopt {
         id: u64,
         cfg: ConfigPatch,
     },
@@ -627,6 +639,10 @@ fn write_f32(b: &mut [u8], at: &mut usize, v: f32) {
     b[*at..*at + 4].copy_from_slice(&v.to_le_bytes());
     *at += 4;
 }
+fn write_u32(b: &mut [u8], at: &mut usize, v: u32) {
+    b[*at..*at + 4].copy_from_slice(&v.to_le_bytes());
+    *at += 4;
+}
 fn write_u64(b: &mut [u8], at: &mut usize, v: u64) {
     b[*at..*at + 8].copy_from_slice(&v.to_le_bytes());
     *at += 8;
@@ -638,6 +654,11 @@ fn read_f64(b: &[u8], at: &mut usize) -> f64 {
 }
 fn read_f32(b: &[u8], at: &mut usize) -> f32 {
     let x = f32::from_le_bytes(b[*at..*at + 4].try_into().unwrap_or([0; 4]));
+    *at += 4;
+    x
+}
+fn read_u32(b: &[u8], at: &mut usize) -> u32 {
+    let x = u32::from_le_bytes(b[*at..*at + 4].try_into().unwrap_or([0; 4]));
     *at += 4;
     x
 }

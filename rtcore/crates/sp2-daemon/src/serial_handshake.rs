@@ -10,7 +10,7 @@ use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
 
 use crate::os_rt::elapsed_s;
-use crate::protocol::{HealthEvent, IpcEvent};
+use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, to_snapshot};
 use crate::serial_port::PortFd;
 use crate::stop_owed::StopOwed;
@@ -300,11 +300,42 @@ fn extract_diag_text(raw: &[u8]) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// `adopt` (#1331): the board already holds `patch` (an ORIGIN it applied before the host could write it down), so the daemon takes the
+/// patch as its expected config, whole (addr, sign, turns, current, q_ref), and writes no frame: the firmware refuses a CONFIG unless OFF or
+/// BOOTING (firmware/g474/core/fw_config.c), and the board needs none. It is the only path that sets the expectation without a write. From
+/// then on `maybe_resend_config` restores the adopted config, not the old one, if the board loses it. -> the adopted CRC; Err (the reason,
+/// nothing changed) unless the board's latest STATUS reports the patch's CRC.
+pub(crate) fn adopt_reported(
+    cfg: &mut SerialConfig,
+    board_cfg: Option<u32>,
+    patch: ConfigPatch,
+) -> Result<u32, String> {
+    let want = config_crc(&patch.addr, &patch.sign, &patch.turns, &patch.current);
+    match board_cfg {
+        None => Err(format!(
+            "adopt refused: no STATUS from the board yet, so the config it holds is unknown (adopt wants {want:#010x})"
+        )),
+        Some(board) if board != want => Err(format!(
+            "adopt refused: the board reports config {board:#010x}, not {want:#010x}; nothing changed"
+        )),
+        Some(_) => {
+            cfg.addr = patch.addr;
+            cfg.sign = patch.sign;
+            cfg.turns = patch.turns;
+            cfg.current = patch.current;
+            cfg.q_ref = patch.q_ref;
+            Ok(want)
+        }
+    }
+}
+
 pub(crate) struct ConnState {
     pub pending: HashMap<u16, (ReplyTo, f64)>,
     pub pending_origins: HashMap<u16, [i16; LEGS]>,
     pub last_rx: f64,
     pub last_cfg_sent: f64,
+    /// The config CRC of the board's latest STATUS (the handshake's, then each one read): what `adopt_reported` checks a patch against.
+    pub board_cfg: Option<u32>,
     pub driving: bool,
     pub last_fault: Option<String>,
     /// Seqs of the non-Stop power commands written on this connection. A reply that accepts one supersedes an owed stop (#1425).
@@ -336,6 +367,7 @@ pub(crate) fn handle_wire_msg(
 ) {
     match msg {
         WireMsg::Status(s) => {
+            st.board_cfg = Some(s.cfg);
             if s.status.fault != st.last_fault {
                 st.last_fault = s.status.fault.clone();
                 let _ = ch.event_tx.push(IpcEvent::BoardFault {
@@ -445,6 +477,7 @@ fn outcome_event(seq: u16, to: ReplyTo, ok: bool, text: String) -> IpcEvent {
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::expect_used)]
     use super::*;
 
     fn drain(rx: &mut rtrb::Consumer<IpcEvent>) -> Vec<IpcEvent> {
@@ -458,6 +491,7 @@ mod tests {
             pending_origins: HashMap::new(),
             last_rx: 0.0,
             last_cfg_sent: f64::NEG_INFINITY,
+            board_cfg: None,
             driving: false,
             last_fault: None,
             power_seqs: HashSet::new(),
@@ -514,5 +548,61 @@ mod tests {
             got.as_slice(),
             [IpcEvent::ConfigReply { seq: 7, ok: false, text }] if text.as_str() == "link lost: port closed"
         ));
+    }
+
+    fn serial(turns: [i16; LEGS]) -> SerialConfig {
+        SerialConfig {
+            device: String::new(),
+            expected_fw: None,
+            addr: [1, 2, 3, 4, 5, 6],
+            sign: [1, -1, 1, -1, 1, -1],
+            turns,
+            current: [3000; LEGS],
+            q_ref: None,
+            adoptable: Vec::new(),
+            link_timeout_s: 0.3,
+        }
+    }
+
+    fn patch(turns: [i16; LEGS]) -> ConfigPatch {
+        ConfigPatch {
+            addr: [1, 2, 3, 4, 5, 6],
+            sign: [1, -1, 1, -1, 1, -1],
+            turns,
+            current: [3000; LEGS],
+            q_ref: Some([Some(0.5), None, None, None, None, Some(-0.25)]),
+        }
+    }
+
+    const OLD: [i16; LEGS] = [0, 1, -2, 3, 0, 5];
+    const NEW: [i16; LEGS] = [0, 1, -2, 3, 0, 6];
+
+    /// #1331: the board reports the patch's CRC, so the daemon expects the patch whole (turns, q_ref and all); nothing is written.
+    #[test]
+    fn adopt_takes_the_patch_the_board_reports_as_the_expected_config() {
+        let mut cfg = serial(OLD);
+        let want = serial(NEW).expected_crc();
+        assert_eq!(adopt_reported(&mut cfg, Some(want), patch(NEW)), Ok(want));
+        assert_eq!(cfg.expected_crc(), want);
+        assert_eq!(cfg.turns, NEW);
+        assert_eq!(cfg.q_ref, patch(NEW).q_ref);
+    }
+
+    /// #1331: a board reporting another CRC, or none yet, refuses the adopt with the reason and leaves the expected config as it was.
+    #[test]
+    fn adopt_refuses_a_patch_the_board_does_not_report_and_changes_nothing() {
+        let mut cfg = serial(OLD);
+        let old = cfg.expected_crc();
+        let want = serial(NEW).expected_crc();
+        let why =
+            adopt_reported(&mut cfg, Some(old), patch(NEW)).expect_err("a mismatch is refused");
+        assert!(
+            why.contains(&format!("{old:#010x}")) && why.contains(&format!("{want:#010x}")),
+            "{why}"
+        );
+        let why = adopt_reported(&mut cfg, None, patch(NEW)).expect_err("no STATUS yet is refused");
+        assert!(why.contains("no STATUS"), "{why}");
+        assert_eq!(cfg.expected_crc(), old);
+        assert_eq!((cfg.turns, cfg.q_ref), (OLD, None));
     }
 }

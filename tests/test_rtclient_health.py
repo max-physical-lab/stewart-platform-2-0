@@ -98,6 +98,7 @@ def _telemetry(m: RtMachine, clk: Clk) -> None:
             ticks=0,
             overruns=0,
             trips=0,
+            cfg=0,
         )
     )
 

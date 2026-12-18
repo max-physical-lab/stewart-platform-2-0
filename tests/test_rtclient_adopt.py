@@ -98,3 +98,26 @@ def test_after_adopt_a_silent_board_reboot_is_configured_with_the_new_turns():
             m.close()
     finally:
         board.close()
+
+
+def test_adopt_of_a_config_the_board_does_not_report_is_refused_with_its_reason_and_changes_nothing():
+    board = ConfigRuleBoard(
+        BASE.config().crc, "on"
+    )  # the board still holds the file's config: the journal's ORIGIN never reached it
+    try:
+        m: RtMachine = open_on_pending(board)
+        try:
+            expect = m.expect
+            assert m.adopt(NEW) is False and m.calib == BASE and m.expect == expect == BASE.config().crc
+            refused = [e for e in m.log.ring if e["kind"] == "adopt_refused"]
+            assert len(refused) == 1 and f"{BASE.config().crc:#010x}" in refused[0]["reason"], refused
+            assert refused[0]["want"] == f"{NEW.config().crc:#010x}"
+            board.set_board("off", FOREIGN_CRC)  # OFF now: the daemon may write, and must restore what it still expects
+            assert wait_until(lambda: bool(board.configs), 3.0), (
+                "the daemon sent no CONFIG to a board holding a foreign config"
+            )
+            assert _carries(board.configs[0], BASE), "a refused adopt changed the config the daemon restores"
+        finally:
+            m.close()
+    finally:
+        board.close()

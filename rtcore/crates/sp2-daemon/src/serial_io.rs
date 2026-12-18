@@ -22,7 +22,7 @@ use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::reader_history::{Beat, Phase};
 use crate::serial_handshake::{
-    ConnState, ReplyTo, expire_pending, fail_pending, handle_wire_msg, handshake,
+    ConnState, ReplyTo, adopt_reported, expire_pending, fail_pending, handle_wire_msg, handshake,
     maybe_resend_config, read_diag_log, stop_written,
 };
 use crate::serial_port::PortFd;
@@ -76,6 +76,11 @@ pub enum IpcToSerial {
         turns: [i16; LEGS],
     },
     Config {
+        ipc_id: u64,
+        cfg: ConfigPatch,
+    },
+    /// The board's config taken as the daemon's expected one, no frame written (serial_handshake.rs `adopt_reported`, #1331).
+    Adopt {
         ipc_id: u64,
         cfg: ConfigPatch,
     },
@@ -206,6 +211,7 @@ pub fn run_serial_thread(
                     &mut link,
                     first_snap.now_s,
                     &mut stop,
+                    first_snap.cfg,
                 );
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
                 ch.beat.exit(elapsed_s(origin));
@@ -249,6 +255,7 @@ fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
         IpcToSerial::Power { ipc_id, .. }
         | IpcToSerial::Origin { ipc_id, .. }
         | IpcToSerial::Config { ipc_id, .. }
+        | IpcToSerial::Adopt { ipc_id, .. }
         | IpcToSerial::Diag { ipc_id, .. }
         | IpcToSerial::Fan { ipc_id, .. }
         | IpcToSerial::Light { ipc_id, .. }
@@ -289,6 +296,7 @@ fn pump_connected(
     link: &mut LinkTime,
     first_stamp: f64,
     stop: &mut StopOwed,
+    first_cfg: u32,
 ) -> String {
     let mut buf = [0u8; 4096];
     let mut st = ConnState {
@@ -296,6 +304,7 @@ fn pump_connected(
         pending_origins: HashMap::new(),
         last_rx: elapsed_s(origin),
         last_cfg_sent: f64::NEG_INFINITY,
+        board_cfg: Some(first_cfg),
         driving: false,
         last_fault: None,
         power_seqs: HashSet::new(),
@@ -493,6 +502,21 @@ fn flush_outbound(
             });
             continue;
         }
+        if let IpcToSerial::Adopt { ipc_id, cfg: patch } = rpc {
+            let (ok, text) = match adopt_reported(cfg, st.board_cfg, patch) {
+                Ok(crc) => (
+                    true,
+                    format!("adopted config {crc:#010x}: the board holds it"),
+                ),
+                Err(why) => (false, why),
+            };
+            let _ = ch.event_tx.push(IpcEvent::Reply {
+                id: ipc_id,
+                ok,
+                text,
+            });
+            continue;
+        }
         if let IpcToSerial::Diag { ipc_id, wait_s } = rpc {
             let (ok, text) = if st.driving {
                 (
@@ -559,7 +583,7 @@ fn flush_outbound(
                 (ipc_id, WireMsg::Mpwr(MpwrCmd { seq: s, level }))
             }
             IpcToSerial::Aux { ipc_id, text } => (ipc_id, WireMsg::Aux(AuxCmd { seq: s, text })),
-            IpcToSerial::Diag { .. } => unreachable!(),
+            IpcToSerial::Diag { .. } | IpcToSerial::Adopt { .. } => unreachable!(),
         };
         match encode(&msg) {
             Ok(bytes) => {

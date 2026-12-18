@@ -279,6 +279,7 @@ pub fn run_rt_thread(
                 ticks,
                 overruns: jitter.overruns,
                 trips: out.trips,
+                cfg: latest_status.map_or(0, |s| s.cfg),
             });
         }
     }

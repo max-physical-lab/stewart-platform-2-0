@@ -297,6 +297,7 @@ strict = [
     "vision/camowner.py",
     "tests/test_rawlog_golden.py",
     "tests/test_f5_limits.py",
+    "tests/test_rtclient_telemetry_golden.py",
 ]
 pythonVersion = "3.13"
 venvPath = "."

@@ -265,11 +265,12 @@ class RtMachine:
 
     @property
     def msg(self) -> wire.StatusMsg | None:
+        """The G474's status as the daemon streams it; `cfg` is the config CRC the board reports, never the host's `expect` (#1331)."""
         s = self._snap()
         return (
             None
             if (s is None or not s.link_up)
-            else wire.StatusMsg(s.ticks & 0xFFFF, self.to_status(s), 0, self.expect, s.ticks & 0xFFFF, 0, s.qok)
+            else wire.StatusMsg(s.ticks & 0xFFFF, self.to_status(s), 0, s.cfg, s.ticks & 0xFFFF, 0, s.qok)
         )
 
     @property
@@ -402,6 +403,23 @@ class RtMachine:
                 self.hold_enable = f"cal_pending: daemon calibration not confirmed ({e})"
                 raise ValueError(self.hold_enable) from e
             self.calib = new
+
+    def adopt(self, calib: Calib) -> bool:
+        """Take `calib` as this machine's calibration iff the G474 reports its CRC: an ORIGIN it applied before the host could write it down
+        (host/calrun/reconcile.py). sp2-daemon checks the board's latest STATUS and, on a match, expects the whole config, its q_ref as
+        set_calib gives it, writing no CONFIG (the firmware refuses one unless OFF or BOOTING); if the board later loses it, the daemon's
+        CONFIG restores the adopted turns, not the old ones (#1331). False and nothing changed when the board holds another config: the
+        daemon's reason is logged (`adopt_refused`). A link failure raises (LinkError): it says nothing about the board's config."""
+        # the bracket covers the daemon's turns and the host's publish, as set_calib's (host/rules/zeros.py)
+        with self._turns_write():
+            ref = (self.boot_ref(calib) if self.boot_ref else None) or calib.home_crank()
+            try:
+                self._call_rpc("adopt", {"cfg": _cfg_patch(calib, ref)})
+            except ValueError as e:
+                self.log.add("adopt_refused", want=f"{calib.config().crc:#010x}", reason=str(e))
+                return False
+            self.calib = calib
+        return True
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
         if not q_ref or any(not 0 <= i < wire.N for i in q_ref):

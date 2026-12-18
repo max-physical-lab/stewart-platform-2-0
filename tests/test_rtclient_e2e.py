@@ -194,7 +194,7 @@ class FakeG474Pty:
 
 
 def test_protocol_constants_match_rust_layout() -> None:
-    assert TELEMETRY_BYTES == 204
+    assert TELEMETRY_BYTES == 208  # + the board's config CRC, u32 (#1331)
     assert TAPE_SAMPLE_BYTES == 60
     pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
     assert len(pkt) == 4 + 1 + 56
@@ -368,7 +368,9 @@ def test_decode_telemetry_preserves_dark_boot_back_mask() -> None:
     from host.rtclient import protocol as proto
 
     def pack_with_back(bb: int) -> Telemetry:
-        raw = struct.pack("<d5BHB18dd3f3Q", 1.0, 2, 5, 0, 0, 1, 0x0555, bb, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0)
+        raw = struct.pack(
+            "<d5BHB18dd3f3QI", 1.0, 2, 5, 0, 0, 1, 0x0555, bb, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0, 0
+        )
         return proto.decode_telemetry(raw)
 
     assert pack_with_back(0x00).back is None
@@ -442,7 +444,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     from host.rtclient import protocol as proto
 
     snap = proto.decode_telemetry(
-        struct.pack("<d5BHB18dd3f3Q", 1.0, 2, 3, 0, 0, 1, 0x0555, 0, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0)
+        struct.pack("<d5BHB18dd3f3QI", 1.0, 2, 3, 0, 0, 1, 0x0555, 0, *([0.0] * 18), 0.0, 0.0, 0.0, 0.0, 1, 0, 0, 0)
     )
     assert m.to_status(snap).fault is None
     m.board_fault = "leg 1: stall"
@@ -452,7 +454,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     pose = (1.0, -2.0, 32.5, 1.5, -0.5, 0.0)
     snap2 = proto.decode_telemetry(
         struct.pack(
-            "<d5BHB18dd3f3Q", 2.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *pose, *([0.0] * 12), 0.0, 0.0, 0.0, 0.0, 2, 0, 0
+            "<d5BHB18dd3f3QI", 2.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *pose, *([0.0] * 12), 0.0, 0.0, 0.0, 0.0, 2, 0, 0, 0
         )
     )
     runner.start()

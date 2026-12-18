@@ -129,6 +129,7 @@ def _telemetry(p50: float, p99: float, max_ms: float) -> Telemetry:
         ticks=0,
         overruns=0,
         trips=0,
+        cfg=0,
     )
 
 

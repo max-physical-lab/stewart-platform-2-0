@@ -50,6 +50,7 @@ def _snap(tripped: bool, trips: int = 0) -> Telemetry:
         ticks=1,
         overruns=0,
         trips=trips,
+        cfg=0,
     )
 
 

@@ -146,6 +146,22 @@
       "safety": true
     },
     {
+      "key": "behaviour:adopt_only_the_reported_config",
+      "kind": "measurement",
+      "status": "mapped",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "def _adopt_reported(self, calib: Calib) -> bool:"
+      },
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_handshake.rs",
+        "text": "pub(crate) fn adopt_reported("
+      },
+      "test": "tests/test_rtclient_adopt.py::test_adopt_of_a_config_the_board_does_not_report_is_refused_with_its_reason_and_changes_nothing",
+      "proved_on": "new",
+      "safety": true
+    },
+    {
       "key": "behaviour:stale_status_refused",
       "kind": "measurement",
       "status": "mapped",

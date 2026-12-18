@@ -1,0 +1,36 @@
+"""The telemetry payload both codecs are held to (#1331): host/rtclient/protocol.py decodes tests/fixtures/ipc_telemetry.json into the
+fields it names, the same bytes rtcore's TelemetrySnapshot writes for them (rtcore/crates/sp2-daemon/tests/telemetry_golden.rs). The board's
+config CRC is the last field: a layout change on either side fails one of the two."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from host.rtclient.protocol import (
+    BOARD_STATES,
+    DRIVE_STATES,
+    MACHINE_STATES,
+    MODE_KINDS,
+    TELEMETRY_BYTES,
+    decode_telemetry,
+)
+
+GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").read_text())
+
+
+def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
+    payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
+    assert len(payload) == TELEMETRY_BYTES == 208
+    t = decode_telemetry(payload)
+    assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
+        f["t_s"],
+        MACHINE_STATES[f["state"]],
+        BOARD_STATES[f["board_state"]],
+        MODE_KINDS[f["mode_kind"]],
+    )
+    assert (t.qok, t.flags, t.drives, t.back) == (f["qok"], f["flags"], (DRIVE_STATES[0],) * 6, None)
+    assert (t.pose, t.q_cmd, t.q_read) == (tuple(f["pose"]), tuple(f["q_cmd"]), tuple(f["q_read"]))
+    assert (t.theta_s, (t.jitter_p50_ms, t.jitter_p99_ms, t.jitter_max_ms)) == (f["theta_s"], tuple(f["jitter"]))
+    assert (t.ticks, t.overruns, t.trips) == (f["ticks"], f["overruns"], f["trips"])
+    assert t.cfg == f["cfg"] == 0x8A24F36D

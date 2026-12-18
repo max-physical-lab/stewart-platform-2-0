@@ -35,6 +35,7 @@ def _snap(t_s: float) -> Telemetry:
         ticks=0,
         overruns=0,
         trips=0,
+        cfg=0,
     )
 
 
