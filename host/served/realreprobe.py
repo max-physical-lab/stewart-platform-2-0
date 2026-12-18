@@ -117,14 +117,16 @@ def recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
 
 
 def _named_picks(s, st, silent: list[int]):
-    """(the silent legs the G474 names ambiguous, one Pick each whose retry is due)."""
-    delta = realturn.named_legs(s.machine)
-    named = [i for i in silent if i in delta]
+    """(the silent legs the G474 names ambiguous at any age of its HEALTH, one Pick each whose retry is due). A named leg with no fresh HEALTH has no
+    Δ: its pick is refused, never sent, and recover_then_reboot holds the leg (#1346)."""
+    named_all = realturn.named_legs(s.machine)
+    named = [i for i in silent if i in named_all]
     if not named:
         return named, []
     s.turns.gone |= set(
         range(len(st.q))
     )  # a shaft moved unpowered: a leg whole turns off reads inside the G474's window, unnamed (REAL 12-13, #751)
+    delta = {i: d for i, d in named_all.items() if d is not None}
     return named, realturn.decide(s, s.turns, delta, named, s.clock.now())
 
 

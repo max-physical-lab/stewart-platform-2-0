@@ -14,6 +14,7 @@ import pytest
 from host.base.linkvocab import LinkError, Unanswered
 from host.base.linkvocab import Status
 from host.served import realturn
+from host.served.realreprobe import Waiting
 from host.served.realsession import Session
 from host.served.realturn import Turns
 from host.served.relink import cause_of
@@ -32,6 +33,7 @@ class FakeG474:
         self.st, self.stuck, self.refuses, self.sent, self.t = st, stuck, refuses, [], [0.0]
         self.refused_at: float | None = None
         self.fresh_health: tuple[float, SimpleNamespace] | None = None  # a test sets it; None: no leg named ambiguous
+        self.stale_health: tuple[float, SimpleNamespace] | None = None  # a test sets it: the last HEALTH, stale (no fresh one)
         self.health_stops_on_release = (
             False  # a test sets it: the release silences the HEALTH (the G474 reads none once the drives are off)
         )
@@ -46,10 +48,9 @@ class FakeG474:
             )
         return self.st
 
-    def health(
-        self,
-    ) -> list:  # (no HEALTH has come: the G474 names no leg ambiguous, host/served/realturn.py named_legs)
-        return []
+    def health(self) -> list:  # the last HEALTH, fresh or stale (host/served/realturn.py named_legs); none has come: no leg is named
+        last = self.fresh_health or self.stale_health
+        return [] if last is None else [last]
 
     def current_health(self) -> tuple[float, SimpleNamespace] | None:  # the fresh HEALTH, if set (realturn.named_legs)
         return self.fresh_health
@@ -308,6 +309,31 @@ def test_a_leg_named_before_the_release_whose_health_stops_with_it_is_neither_se
     monkeypatch.setattr(realturn, "camera_crank", lambda _s: np.array([NAN, 0.8 + delta, NAN, NAN, NAN, NAN]))
     assert Session.reprobe(s) == [0, 3]
     assert g.config == [] and g.sent == [("release", None), ("reboot", 0), ("reboot", 3)]
+
+
+def test_a_leg_its_stale_health_names_is_neither_sent_nor_rebooted_and_the_wait_says_why(monkeypatch):
+    """#1346 (FwSafety): the G474's ambiguity persists, so its last HEALTH holds leg 1 at any age; its Δ comes from a fresh HEALTH only. With that
+    HEALTH stale, leg 1's pick is refused (not guessed): nothing is sent for it, it is not rebooted, the legs it does not name are, and the waiting
+    view says why."""
+    g = FakeG474(
+        Status(
+            np.zeros(6),
+            np.array([NAN, NAN, 0.1, NAN, 0.2, 0.3]),
+            state="fault",
+            drives=("off",) * 6,
+            fault=FAULT,
+        )
+    )
+    delta = math.radians(1.5)
+    g.stale_health = (0.0, SimpleNamespace(ambiguous=(None, delta, None, None, None, None)))
+    s, _ = _session(g)
+    s.turns.applied[1] = 0.8  # the q_ref the G474 holds for leg 1 (the basis of its pick)
+    monkeypatch.setattr(realturn, "camera_crank", lambda _s: np.array([NAN, 0.8 + delta, NAN, NAN, NAN, NAN]))
+    assert Session.reprobe(s) == [0, 3]
+    assert g.config == [] and g.sent == [("reboot", 0), ("reboot", 3)]
+    s.waiting = Waiting([0, 1, 3], "the G474 names legs [1] ambiguous: their drives came back over a moved shaft", None, False)
+    view = realturn.waiting_view(s)
+    assert view is not None and "not guessed" in view["turns"]["1"], view
 
 
 def test_the_q_ref_sent_after_a_release_is_the_camera_angle_read_after_it(monkeypatch):

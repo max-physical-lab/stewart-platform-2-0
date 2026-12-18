@@ -361,8 +361,9 @@ def test_the_frame_says_not_measured_until_a_health_frame_has_come_and_the_simul
 
 
 def test_a_health_is_current_within_the_bound_and_stale_after_it_while_the_history_keeps_it():
-    """The G474 has stopped reporting when no HEALTH has come within HEALTH_STALE_S of the host's clock: then its silence and its named legs are
-    not measured (None, {}), and the frame stays in health() for the logs and the calibration that read the history (#1346, reviewer item 1)."""
+    """The G474 has stopped reporting when no HEALTH has come within HEALTH_STALE_S of the host's clock: then its silence is not measured (None)
+    and its named legs keep their names with no Δ ({1: None}: the ambiguity persists at any age, #1434), and the frame stays in health() for the
+    logs and the calibration that read the history (#1346, reviewer item 1)."""
     d = math.radians(1.5)
     clk, _, m = _machine()
     clk.t = 1.0
@@ -373,7 +374,8 @@ def test_a_health_is_current_within_the_bound_and_stale_after_it_while_the_histo
     clk.t = 1.0 + silence.HEALTH_STALE_S + 0.01
     assert m.current_health() is None
     assert m.host_silence() is None
-    assert realturn.named_legs(m) == {}
+    # the ambiguity persists at any age (the gate); a stale HEALTH gives no Δ (#1346)
+    assert realturn.named_legs(m) == {1: None}
     assert [msg.seq for _, msg in m.health()] == [1]
 
 

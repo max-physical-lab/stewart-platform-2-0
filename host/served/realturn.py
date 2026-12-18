@@ -26,6 +26,7 @@ from __future__ import annotations
 import enum
 import logging
 import math
+from collections.abc import Mapping
 
 import numpy as np
 
@@ -101,17 +102,19 @@ class Turns:
         return done
 
 
-def named_legs(machine) -> dict[int, float]:
-    """The legs the G474 names ambiguous (its structured field in the last fresh HEALTH, wire rev 3): leg -> Δ (rad). Empty when no fresh HEALTH
-    has come (current_health: a stale one is no answer), or the G474 is a layout without the field (its text is for people: a leg is not named
-    from it, so the host refuses it, saying so)."""
-    last = machine.current_health()
-    if last is None or last[1].ambiguous is None:
+def named_legs(machine) -> dict[int, float | None]:
+    """The legs the G474 names ambiguous in its last HEALTH (its structured field, wire rev 3), at any age: the ambiguity persists until a clean
+    pick or a CONFIG q_ref takes it off (fw_turn.c, fw_config.c), so a stale HEALTH still holds the leg (#1346). leg -> Δ (rad) from a fresh HEALTH,
+    None from a stale one: a stale HEALTH is no answer for the Δ, and a leg without one is refused, never guessed. Empty when no HEALTH has come, or
+    the G474 is a layout without the field (its text is for people: a leg is not named from it, so the host refuses it, saying so)."""
+    health = machine.health()
+    if not health or health[-1][1].ambiguous is None:
         return {}
-    return {i: d for i, d in enumerate(last[1].ambiguous) if d is not None}
+    fresh = machine.current_health() is not None
+    return {i: (d if fresh else None) for i, d in enumerate(health[-1][1].ambiguous) if d is not None}
 
 
-def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, str]]:
+def states(turns: Turns, st, named: dict[int, float | None]) -> dict[int, tuple[Leg, str]]:
     """Every leg's state at this look (the Status `st`, the legs the G474 names ambiguous (`named`, named_legs), `turns`): leg -> (Leg, the reason, or "")."""
     back = set(st.back or ())
     out: dict[int, tuple[Leg, str]] = {}
@@ -200,7 +203,7 @@ def basis(s, turns: Turns, leg: int) -> float | None:
     return None if last is None else float(last.q[leg])
 
 
-def decide(s, turns: Turns, delta: dict[int, float], legs: list[int], now: float) -> list[Pick]:
+def decide(s, turns: Turns, delta: Mapping[int, float | None], legs: list[int], now: float) -> list[Pick]:
     """One Pick per leg of `legs` (the ambiguous ones the fault text names) whose retry is due. No writes."""
     cam = camera_crank(s)
     due = [leg for leg in legs if now - turns.attempts.get(leg, -math.inf) >= turnres.RETRY_S]

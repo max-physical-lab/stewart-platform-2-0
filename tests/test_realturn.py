@@ -122,7 +122,7 @@ def test_every_leg_has_exactly_one_state_and_the_first_that_holds_wins():
     t.verified = {2}
     t.bad = {5: "leg 5: relabelled, not trusted"}
     st = _st(q=(NAN, NAN, 0.2, NAN, NAN, 0.3), back=(0, 4))
-    named = {
+    named: dict[int, float | None] = {
         0: math.radians(9.0),
         1: math.radians(-9.0),
         4: math.radians(8.0),

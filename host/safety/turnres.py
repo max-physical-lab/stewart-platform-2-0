@@ -78,7 +78,7 @@ def pick(leg: int, reference: float | None, delta: float | None, camera: float |
 
     reference: the angle the G474's refusal was measured from (the host's last CONFIG q_ref for the leg, else its pre-silence angle from the
                last-pose file); None when the host has neither.
-    delta:     the G474's Δ for the leg (its HEALTH tail's ambiguity, realturn.named_legs), rad; None when the G474 does not name the leg.
+    delta:     the G474's Δ for the leg (its fresh HEALTH tail's ambiguity, realturn.named_legs), rad; None when no fresh HEALTH gives it (not named, or stale).
     camera:    the camera's crank for the leg (the one IK of the camera's pose, minus the zero error), rad; None when no fresh trusted pose.
     rezeroing: a camera re-zero is under way (host/camera/visionzero.py): a leg the camera disagrees with is read on the encoder's own turn
                nearest the camera (Pick.slip), since the re-zero replaces its zero anyway. Never otherwise: a turn is not guessed.
@@ -87,7 +87,7 @@ def pick(leg: int, reference: float | None, delta: float | None, camera: float |
         return Pick(
             leg,
             None,
-            f"leg {leg}: not named ambiguous by the G474 (its HEALTH tail): its residue is not known, not guessed",
+            f"leg {leg}: not named ambiguous by a fresh G474 HEALTH (a stale one gives no Δ): its residue is not known, not guessed",
         )
     if reference is None:
         return Pick(leg, None, f"leg {leg}: no reference angle (no last pose, no CONFIG q_ref sent)")

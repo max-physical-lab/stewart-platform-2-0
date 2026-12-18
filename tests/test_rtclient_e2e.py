@@ -569,11 +569,11 @@ def test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_i
             )
             delta = realturn.named_legs(machine)
             assert delta == {1: pytest.approx(math.radians(1.5))}
+            d1 = delta[1]
+            assert d1 is not None  # a fresh HEALTH gives the Δ
             reference = 0.8  # the q_ref the host last sent for leg 1 (turns.applied: the G474 holds it)
             camera = np.zeros(6)
-            camera[1] = (
-                reference + delta[1]
-            )  # the camera agrees with the residue, so the relabel takes the camera's angle
+            camera[1] = reference + d1  # the camera agrees with the residue, so the relabel takes the camera's angle
             session = _Session(machine, camera)
             turns = realturn.Turns()
             turns.applied[1] = reference
@@ -582,10 +582,10 @@ def test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_i
             assert realturn.send(session, turns, picks, now=0.0) == [1]
             assert _wait_until(lambda: board.cfg_q_ref is not None, 3.0), "the G474 took no CONFIG"
             assert board.cfg_q_ref is not None
-            assert board.cfg_q_ref[1] == pytest.approx(reference + delta[1])
+            assert board.cfg_q_ref[1] == pytest.approx(reference + d1)
             board.stop_health()
             assert _wait_until(lambda: machine.current_health() is None, 3.0), "a stale HEALTH still counted as fresh"
-            assert realturn.named_legs(machine) == {}
+            assert realturn.named_legs(machine) == {1: None}, "a stale HEALTH must keep leg 1 named with no Δ (#1434)"
         finally:
             machine.close()
     finally:
@@ -618,9 +618,11 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
             assert _wait_until(lambda: machine.status().state == "on", 3.0), "the G474 did not enable"
             delta = realturn.named_legs(machine)
             assert delta == {1: pytest.approx(math.radians(1.5))}
+            d1 = delta[1]
+            assert d1 is not None  # a fresh HEALTH gives the Δ
             reference = 0.8  # the q_ref the host last sent for leg 1 (turns.applied: the G474 holds it)
             camera = np.zeros(6)
-            camera[1] = reference + delta[1]
+            camera[1] = reference + d1
             session = _Session(machine, camera)
             session.turns.applied[1] = reference
             rebooted = realreprobe.recover_then_reboot(session, machine.status(), [1], off_wait=2.0)
@@ -633,7 +635,7 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
                 assert _wait_until(lambda: board.cfg_q_ref is not None, 3.0), "the G474 took no CONFIG"
                 sent = board.cfg_q_ref
                 assert sent is not None
-                assert sent[1] == pytest.approx(reference + delta[1])
+                assert sent[1] == pytest.approx(reference + d1)
                 assert ("reboot", 1) in board.power_actions
         finally:
             machine.close()
