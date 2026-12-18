@@ -102,8 +102,11 @@ def _record(out: Session, e: dict[str, Any], wall: float) -> None:
         out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open")), _level(e)))
     elif e["kind"] == "process_stall" and isinstance(e.get("ms"), (int, float)):
         out.silences.setdefault(PROCESS, []).append((wall, float(e["ms"]), False, _level(e)))
-    elif e["kind"] == "rt_events_dropped" and isinstance(e.get("dropped"), int):
-        out.lost = max(out.lost, e["dropped"])
+    elif e["kind"] == "rt_events_dropped":
+        n = e.get(
+            "dropped"
+        )  # (None: a total the daemon did not send, logged as None, never 0: a loss of unknown size, counted as one)
+        out.lost = max(out.lost, n if isinstance(n, int) else 1)
     elif e["kind"] == "ticks" and e.get("n"):
         out.ticks, out.ticks_at = e, wall
 
