@@ -28,6 +28,7 @@ from host.machine.machine import DiagRefused, check_enable, enable_refusal, enab
 from host.machine.silence import HostSilence
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
+from .env import Binary
 from .protocol import TapeSample, Telemetry
 
 _DEFAULT_TTL_S = 0.05
@@ -143,7 +144,7 @@ class RtMachine:
         self,
         device: str,
         calib: Calib,
-        binary: Path,
+        binary: Binary,  # the daemon to launch, resolved once by the hub; status reports this record (#1383)
         clock: Clock | None = None,
         log: EventLog | None = None,
         rate_hz: float = HOST_HZ,
@@ -151,7 +152,7 @@ class RtMachine:
         rig_path: Path | None = None,
     ) -> None:
         self._device = device
-        self._binary = binary
+        self.binary = binary
         self._rate_hz = float(rate_hz)
         self._link_timeout = link_timeout
         self._rig_path, self.calib, self.clock = rig_path or (paths.ASSETS / "rig.json"), calib, clock or Clock()
@@ -181,7 +182,7 @@ class RtMachine:
         cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
         try:
             self._proc = RtDaemonProcess(
-                self._binary,
+                self.binary.path,
                 self._device,
                 self._rig_path,
                 cfg,

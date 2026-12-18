@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import os
 import subprocess
 from dataclasses import dataclass
@@ -15,20 +14,23 @@ _STAMPED: dict[tuple[str, int, int], str] = {}  # (path, mtime_ns, size) -> the 
 
 @dataclass(frozen=True)
 class Binary:
-    """The daemon a hub runs (#1383): its source, the key it was built for, and whether a local build is HEAD's."""
+    """The daemon a hub runs (#1383): where it came from, the key it answers to, and what is wrong with it.
+    A hub resolves it once, at launch, and keeps this record (RtMachine.binary); its status reports the record."""
 
-    source: str  # "env" (SP2_DAEMON_BIN), "cache" (the cached build for HEAD's key) or "root" (the local build)
+    source: str  # "env" (SP2_DAEMON_BIN), "cache" (HEAD's key) or "root" (the local build)
     path: Path
     present: bool
-    key: str | None  # None when not known: a local build with no stamp, or a daemon name without the sp2-daemon- prefix
-    stale: str | None  # root only: why a local build is not HEAD's; None when it is, and for env and cache
+    key: str | None = None  # None when not known: a local build with no stamp, or a name without the sp2-daemon- prefix
+    stale: str | None = None  # root only: why a local build is not HEAD's; None when it is, and for env and cache
+    cache_miss: str | None = None  # root only: HEAD's key, when the cache holds no runnable build for it
+    lookup_why: str | None = None  # why the cached-daemon lookup failed; None when it did not
 
 
 def enabled(kind: str = "") -> bool:
     raw = os.environ.get("SP2_RTCORE", "").strip().lower()
     if raw in {"0", "false", "no", "off"}:
         return False
-    return True if raw in {"1", "true", "yes", "on"} else (kind == "real" and daemon_bin().is_file())
+    return True if raw in {"1", "true", "yes", "on"} else (kind == "real" and binary().present)
 
 
 def _ask(root: str, cache: str, *args: str) -> tuple[str, str]:
@@ -54,15 +56,16 @@ def _ask(root: str, cache: str, *args: str) -> tuple[str, str]:
     return done.stdout.strip(), ""
 
 
-@functools.lru_cache(maxsize=None)
 def _lookup(root: str, cache: str) -> tuple[str | None, Path | None, str]:
-    """HEAD's key and the cached binary for it, with why the lookup failed ("" when it did not).
-    Memoized per process: a hub runs the daemon it started with, and status asks often."""
+    """HEAD's key, and the cached binary for it, with why the lookup failed ("" when it did not). Asked afresh on every
+    resolution: a resolution is rare (a REAL start, a startup line, a tool), and a failure is never kept (#1430)."""
     head, why = _ask(root, cache, "--hash")
-    if why:
-        return None, None, why
+    if why or not head:
+        return None, None, why or "--hash printed no key"
     cached, why = _ask(root, cache, "--bin")
-    return head or None, (Path(cached) if cached else None), why
+    if why or not cached:
+        return head, None, why or "--bin printed no path"
+    return head, Path(cached), ""
 
 
 def _stamped_key(root: str, cache: str, path: Path) -> str | None:
@@ -81,16 +84,8 @@ def _stamped_key(root: str, cache: str, path: Path) -> str | None:
     return _STAMPED[memo]
 
 
-def _choose() -> tuple[str, Path]:
-    """Which binary a hub runs, by source: SP2_DAEMON_BIN; else the cached one for HEAD's key; else the local build."""
-    if env_bin := os.environ.get("SP2_DAEMON_BIN"):
-        return "env", Path(env_bin)
-    _, cached, _ = _lookup(str(paths.ROOT), os.environ.get("SP2_RTCORE_CACHE", ""))
-    if cached is not None and cached.is_file() and os.access(cached, os.X_OK):
-        return "cache", cached
-    release = paths.ROOT / "rtcore" / "target" / "release" / "sp2-daemon"
-    debug = paths.ROOT / "rtcore" / "target" / "debug" / "sp2-daemon"
-    return "root", (release if release.is_file() else debug)
+def _runnable(path: Path) -> bool:
+    return path.is_file() and os.access(path, os.X_OK)
 
 
 def _name_key(path: Path) -> str | None:
@@ -99,16 +94,20 @@ def _name_key(path: Path) -> str | None:
 
 
 def binary() -> Binary:
-    """The daemon a hub runs, with its source, key and staleness (#1383).
-
-    Only a local build can be stale: the cached one is HEAD's by construction, and SP2_DAEMON_BIN is the
-    operator's choice, reported as it is."""
-    source, path = _choose()
-    present = path.is_file()
-    if source != "root":
-        return Binary(source, path, present, _name_key(path), None)
+    """The daemon a hub runs now (#1383): SP2_DAEMON_BIN, else the cached build for HEAD's key, else the local build.
+    A local build is named with its key and staleness. A cache with no runnable build for HEAD's key is a named miss,
+    so the fallback to the local build is never silent (CLAUDE.md rule 13)."""
+    if named := os.environ.get("SP2_DAEMON_BIN"):
+        env_path = Path(named)
+        return Binary("env", env_path, env_path.is_file(), _name_key(env_path))
     root, cache = str(paths.ROOT), os.environ.get("SP2_RTCORE_CACHE", "")
-    head, _, _ = _lookup(root, cache)
+    head, cached, why = _lookup(root, cache)
+    if cached is not None and _runnable(cached):
+        return Binary("cache", cached, True, head)
+    release = paths.ROOT / "rtcore" / "target" / "release" / "sp2-daemon"
+    debug = paths.ROOT / "rtcore" / "target" / "debug" / "sp2-daemon"
+    path = release if release.is_file() else debug
+    present = path.is_file()
     key = _stamped_key(root, cache, path) if present else None
     stale = None
     if present and head is None:
@@ -117,50 +116,58 @@ def binary() -> Binary:
         stale = "stale (key unknown: no stamp names this build)"
     elif present and key != head:
         stale = f"stale (built for key {key}, HEAD is {head})"
-    return Binary(source, path, present, key, stale)
+    miss = head if cached is not None else None
+    return Binary("root", path, present, key, stale, cache_miss=miss, lookup_why=why or None)
 
 
 def _describe(b: Binary) -> str:
-    """One clause of the status (#1383): the daemon, its key, and what is wrong with it."""
+    """One clause of the status (#1383): the daemon, its key, and each fault with the one command that clears it."""
     key = b.key or "unknown"
     if b.source == "env":
         return f"the daemon is SP2_DAEMON_BIN {b.path} (key {key}{'' if b.present else ', missing'})"
     if b.source == "cache":
         return f"the daemon is the cached build {b.path} (key {key})"
     if not b.present:
-        return f"the daemon is missing: no cached build, and no local build at {b.path}"
-    if b.stale:
-        return f"the daemon is the local build {b.path}, {b.stale}; fix: sh deploy/build-rtcore.sh"
-    return f"the daemon is the local build {b.path} (key {key}, current)"
+        text = f"the daemon is missing: no local build at {b.path}"
+    elif b.stale:
+        text = f"the daemon is the local build {b.path}, {b.stale}"
+    else:
+        text = f"the daemon is the local build {b.path} (key {key}, current)"
+    if b.cache_miss:
+        text += f"; no runnable cached build for key {b.cache_miss}"
+    if not b.present or b.stale or b.cache_miss:
+        text += "; fix: sh deploy/build-rtcore.sh"
+    return text
 
 
-def _lookup_note() -> str:
-    """A failed cached-daemon lookup, named in the status and the startup line (#1383).
-    The hub then runs the local build. Empty when the lookup did not fail, or SP2_DAEMON_BIN names the daemon."""
-    if os.environ.get("SP2_DAEMON_BIN"):
-        return ""
-    _, _, why = _lookup(str(paths.ROOT), os.environ.get("SP2_RTCORE_CACHE", ""))
-    if not why:
-        return ""
-    return f"; the cached-daemon lookup failed ({why}), so daemon_bin() falls back to the local build"
+def _lookup_clause(b: Binary) -> str:
+    """The failed cached-daemon lookup, named wherever the daemon is (#1383); "" when it did not fail."""
+    return f"; the cached-daemon lookup failed ({b.lookup_why})" if b.lookup_why else ""
 
 
 def daemon_bin() -> Path:
-    """The daemon a hub runs: SP2_DAEMON_BIN, else the cached one for HEAD's key, else the local build."""
-    return _choose()[1]
+    """The daemon a hub would run now: binary().path."""
+    return binary().path
 
 
-def runner_reason(kind: str = "") -> str:
-    """Why this hub runs the runner it runs (#1285), and which daemon (#1383).
-    The startup line and the status both say it. An explicit SP2_RTCORE names the choice (0 is the Python runner
-    by choice); without it a real hub takes the daemon it finds, and an emulated hub runs Python."""
+def _daemon_clause(found: Binary | None) -> str:
+    """The daemon as its record names it: the one a hub launched, else the one that would run now."""
+    b = binary() if found is None else found
+    return f"{_describe(b)}{_lookup_clause(b)}"
+
+
+def runner_reason(kind: str = "", found: Binary | None = None) -> str:
+    """Why this hub runs its runner (#1285), and which daemon (#1383). The startup line and the status both say it.
+    `found` is the daemon the hub launched; without it, the daemon is resolved now.
+    SP2_RTCORE names the choice when set (0 is the Python runner by choice).
+    When unset, a real hub takes the daemon it finds; an emulated hub runs Python."""
     raw = os.environ.get("SP2_RTCORE", "").strip().lower()
     if raw in {"0", "false", "no", "off"}:
         return f"SP2_RTCORE={raw}: the Python runner by choice"
     if raw in {"1", "true", "yes", "on"}:
-        return f"SP2_RTCORE={raw}: the Rust daemon; {_describe(binary())}{_lookup_note()}"
+        return f"SP2_RTCORE={raw}: the Rust daemon; {_daemon_clause(found)}"
     if kind == "real":
-        return f"no SP2_RTCORE: a real hub takes the daemon it finds; {_describe(binary())}{_lookup_note()}"
+        return f"no SP2_RTCORE: a real hub takes the daemon it finds; {_daemon_clause(found)}"
     return f"no SP2_RTCORE: the {kind or 'simulated'} hub runs the Python runner"
 
 
@@ -176,12 +183,16 @@ def runner(kind: str = "") -> tuple[str, str | None]:
 def real_refusal() -> str | None:
     """Why a REAL session may not start on this runner, None when it may (#1346 A2).
     A REAL session runs on the rtcore daemon only. The refusal names the runner this module resolved, the daemon it
-    looked for, and the fix (CLAUDE.md rule 13). Its wording is its own; runner_reason's unset text reads wrong here."""
+    looked for, the cache miss or failed lookup that left no daemon (CLAUDE.md rule 13), and the fix.
+    Its wording is its own: runner_reason's unset text reads wrong here."""
     label, _ = runner("real")
     if label == "rtcore":
         return None
+    b = binary()
+    miss = f"; no runnable cached build for key {b.cache_miss}" if b.cache_miss else ""
     return (
-        f"REAL refuses the {label} runner (daemon {daemon_bin()}): a REAL session runs on the rtcore daemon only. "
+        f"REAL refuses the {label} runner (daemon {b.path}{miss}{_lookup_clause(b)}): "
+        "a REAL session runs on the rtcore daemon only. "
         "Build it with deploy/build-rtcore.sh, then source deploy/hooks/env.sh "
         "(or set SP2_RTCORE=1 SP2_DAEMON_BIN=<the built sp2-daemon>)."
     )

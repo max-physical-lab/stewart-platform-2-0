@@ -20,7 +20,7 @@ from core.rig import rig_of
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.conn import RtClient, RtDaemonProcess
-from host.rtclient.env import daemon_bin
+from host.rtclient.env import Binary, daemon_bin
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import (
     KIND_BIN_POSE,
@@ -54,6 +54,11 @@ def _sp2_daemon_binary() -> Path:
         [cargo, "build", "--release", "--locked", "--manifest-path", str(manifest), "-p", "sp2-daemon"], check=True
     )
     return daemon_bin()
+
+
+def _named(path: Path) -> Binary:
+    """The daemon a test names, the way SP2_DAEMON_BIN names one: the record RtMachine launches (#1383)."""
+    return Binary("env", path, present=path.is_file())
 
 
 class _FakeG474Pty:
@@ -173,7 +178,7 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
     q0 = ik.solve(np.zeros(6))
     board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
-        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
+        machine = RtMachine(board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
         tape_rows = SentLog()
         runner.sent_log = tape_rows
@@ -213,7 +218,7 @@ def test_follow_mode_forwarding_and_lock_held_power() -> None:
     q0 = CrankIK(rig).solve(np.zeros(6))
     board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
-        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
+        machine = RtMachine(board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
         runner.start()
         try:
@@ -297,7 +302,7 @@ def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
     q0 = CrankIK(rig).solve(np.zeros(6))
     board = _FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
-        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3)
+        machine = RtMachine(board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3)
         machine.open()
         try:
             end = time.monotonic() + 3.0
@@ -343,7 +348,7 @@ def test_rtmachine_aux_link_supports_realesp_and_esp_lines_age() -> None:
     from host.clock.registry import Clocks
     from host.machine import espaux
 
-    m = RtMachine("/dev/null", IDENTITY, Path("/bin/true"))
+    m = RtMachine("/dev/null", IDENTITY, _named(Path("/bin/true")))
     m.hear(LatencyMeter(Clocks(0.01, 1.0)))
     assert espaux.stream_state(m) == espaux.OFF
 
@@ -368,7 +373,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     from host.tapes.runlog import Recorder
 
     rig = rig_of()
-    m = RtMachine("/dev/null", IDENTITY, Path("/bin/true"))
+    m = RtMachine("/dev/null", IDENTITY, _named(Path("/bin/true")))
     runner = RtRunner(Host(rig, 400.0), m, m.clock, rate=400.0)
     rec = Recorder().attach(runner.host, m)
     sent = SentLog()

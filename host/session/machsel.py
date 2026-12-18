@@ -282,7 +282,8 @@ def _open_link(
     if rtenv.enabled(spec.kind):
         if device is None:
             raise MachineRefused(f"rtcore requires a concrete serial device for {spec}")
-        rt_machine = RtMachine(device, calib, rtenv.daemon_bin(), clock, log, link_timeout=link_timeout)
+        found = rtenv.binary()  # the daemon this machine launches; its status reports this record (#1383)
+        rt_machine = RtMachine(device, calib, found, clock, log, link_timeout=link_timeout)
         rt_machine.adoptable = adoptable
         if spec.kind == "real":
             lp = cont.read_last_pose(

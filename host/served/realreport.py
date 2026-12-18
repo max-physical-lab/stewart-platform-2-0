@@ -19,17 +19,17 @@ if TYPE_CHECKING:
 
 def runner_of(machine: object, emulated: bool) -> dict:
     """Which runner drives a session's machine (#1285, #1383): `runner` (rtcore | python).
-    For rtcore: `daemon` (the key, None when not known), `daemon_source` (env | cache | root),
-    and `daemon_stale` (a local build that is not HEAD's, with its fix; None when current).
-    `runner_why` is the reason the startup line logs. The machine's class is the truth."""
-    rt = isinstance(machine, RtMachine)
-    b = rtenv.binary() if rt else None
+    For rtcore, the fields describe the daemon the machine launched with, not a later resolution:
+    `daemon` (the key, None when not known), `daemon_source` (env | cache | root), and `daemon_stale`
+    (its fault and fix; None when current). `runner_why` is the reason the startup line logs.
+    The machine's class is the truth."""
+    found = machine.binary if isinstance(machine, RtMachine) else None
     return {
-        "runner": "rtcore" if rt else "python",
-        "daemon": b.key if b else None,
-        "daemon_source": b.source if b else None,
-        "daemon_stale": b.stale if b else None,
-        "runner_why": rtenv.runner_reason("emu" if emulated else "real"),
+        "runner": "python" if found is None else "rtcore",
+        "daemon": None if found is None else found.key,
+        "daemon_source": None if found is None else found.source,
+        "daemon_stale": None if found is None else found.stale,
+        "runner_why": rtenv.runner_reason("emu" if emulated else "real", found=found),
     }
 
 

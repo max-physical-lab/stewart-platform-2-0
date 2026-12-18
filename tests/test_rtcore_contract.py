@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from core import paths
+from host.link.calmodel import IDENTITY
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
 from host.served import realreport
@@ -148,7 +149,8 @@ def test_status_shows_the_daemon_key_when_the_rust_runner_drives_the_machine(
     binary.write_text("")
     monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(binary))
-    out = realreport.runner_of(RtMachine.__new__(RtMachine), emulated=True)
+    machine = RtMachine("/dev/null", IDENTITY, rtenv.binary())  # launched with the daemon that SP2_DAEMON_BIN names
+    out = realreport.runner_of(machine, emulated=True)
     assert out == {
         "runner": "rtcore",
         "daemon": "abc123",
@@ -185,7 +187,7 @@ def test_cached_daemon_for_this_key_is_found_where_env_sh_finds_it(
     assert daemon == str(cached)
 
 
-def test_daemon_bin_falls_back_to_the_local_build_when_nothing_is_cached(
+def test_daemon_bin_falls_back_to_the_local_build_and_names_the_cache_miss(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     repo = _fixture_repo(monkeypatch, tmp_path)
@@ -198,7 +200,8 @@ def test_daemon_bin_falls_back_to_the_local_build_when_nothing_is_cached(
     assert rtenv.daemon_bin() == local
     b = rtenv.binary()
     assert (b.source, b.stale) == ("root", "stale (key unknown: no stamp names this build)")
-    assert "lookup failed" not in rtenv.runner_reason("real")  # a lookup that succeeds is not reported as a failure
+    assert b.cache_miss == _hash(repo)  # not runnable: a named miss, not a silent fallback (rule 13)
+    assert f"no runnable cached build for key {_hash(repo)}" in rtenv.runner_reason("real")
 
 
 def test_daemon_bin_falls_through_when_the_lookup_has_no_script(
@@ -293,12 +296,11 @@ def test_a_local_build_stamped_for_another_key_is_stale_with_the_fix_and_is_not_
     (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n# a later commit\n")
     _commit(repo, "later", "rtcore/Cargo.toml")
     head = _hash(repo)
-    rtenv._lookup.cache_clear()  # HEAD is read once per process; this test moves it under a running hub
-    b = rtenv.binary()
+    b = rtenv.binary()  # HEAD has moved under the build: a resolution asks git again, nothing is kept from before
     assert (b.source, b.key) == ("root", built)
     assert b.stale == f"stale (built for key {built}, HEAD is {head})"
     reason = rtenv.runner_reason("real")
-    assert b.stale in reason
+    assert f"stale (built for key {built}, HEAD is {head})" in reason
     assert "fix: sh deploy/build-rtcore.sh" in reason
     assert rtenv.real_refusal() is None  # before B1 a stale daemon still runs; B1 turns stale into a refusal
     assert rtenv.runner("real") == ("rtcore", built)
@@ -355,3 +357,60 @@ def test_binary_names_the_env_daemon_and_the_key_in_its_name(monkeypatch: pytest
     assert (b.source, b.path, b.key, b.stale) == ("env", daemon, "abc123", None)
     expected = f"SP2_RTCORE=1: the Rust daemon; the daemon is SP2_DAEMON_BIN {daemon} (key abc123)"
     assert rtenv.runner_reason("sim") == expected
+
+
+def test_a_local_build_the_cache_lacks_names_the_miss(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)  # built into tmp/built; the status cache (tmp/status-cache) holds no build for HEAD
+    head = _hash(repo)
+    b = rtenv.binary()
+    assert (b.source, b.stale, b.cache_miss) == ("root", None, head)
+    reason = rtenv.runner_reason("real")
+    expected = f"(key {head}, current); no runnable cached build for key {head}; fix: sh deploy/build-rtcore.sh"
+    assert expected in reason
+    assert rtenv.real_refusal() is None  # the local build runs: a named fallback, not a refusal
+
+
+def test_a_failed_lookup_is_asked_again_and_not_kept(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    script = repo / "deploy" / "build-rtcore.sh"
+    kept = tmp_path / "build-rtcore.sh.kept"
+    script.rename(kept)
+    assert rtenv.binary().lookup_why is not None  # no script: the lookup fails, and the record names why
+    kept.rename(script)
+    assert rtenv.binary().lookup_why is None  # the next resolution asks again: a failure is not remembered
+
+
+def test_a_refusal_names_a_failed_lookup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
+    monkeypatch.delenv("SP2_RTCORE", raising=False)
+    monkeypatch.setattr(paths, "ROOT", tmp_path)  # no deploy/build-rtcore.sh: the lookup fails and no daemon exists
+    why = rtenv.real_refusal()
+    assert why is not None
+    assert "cached-daemon lookup failed (no " in why
+    assert "Build it with deploy/build-rtcore.sh" in why
+
+
+def test_a_refusal_with_no_local_build_names_the_cache_miss(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    head = _hash(repo)
+    cache = tmp_path / "status-cache"
+    cache.mkdir()
+    (cache / f"sp2-daemon-{head}").write_text("")  # present but not executable: no runnable build for HEAD
+    why = rtenv.real_refusal()
+    assert why is not None
+    assert f"no runnable cached build for key {head}" in why
+
+
+def test_the_status_reports_the_daemon_a_machine_launched_with(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    built = _hash(repo)
+    launched = RtMachine("/dev/null", IDENTITY, rtenv.binary())  # what machsel does at launch
+    (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n# a later commit\n")
+    _commit(repo, "later", "rtcore/Cargo.toml")
+    head = _hash(repo)
+    assert rtenv.binary().stale == f"stale (built for key {built}, HEAD is {head})"  # a fresh resolution sees the move
+    out = realreport.runner_of(launched, emulated=False)
+    assert (out["daemon"], out["daemon_stale"]) == (built, None)  # the record it launched with, not HEAD now
+    assert f"(key {built}, current)" in out["runner_why"]

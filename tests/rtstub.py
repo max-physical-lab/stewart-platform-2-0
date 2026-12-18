@@ -6,8 +6,9 @@ from pathlib import Path
 from typing import Any
 
 from host.base.clock import Clock
-from host.link.calmodel import IDENTITY, Calib
 from host.base.eventlog import EventLog
+from host.link.calmodel import IDENTITY, Calib
+from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 
 
@@ -18,8 +19,9 @@ def rt_machine(
     log: EventLog | None = None,
     binary: Path = Path("sp2-daemon"),
 ) -> RtMachine:
-    """RtMachine(device, calib, binary, clock=, log=) with the placeholder device and the daemon's name as the default binary (not run here)."""
-    return RtMachine("/dev/null", calib, binary, clock=clock, log=log)
+    """RtMachine(device, calib, record, clock=, log=) on the placeholder device (not run here).
+    The daemon is named the way SP2_DAEMON_BIN names one (source env), so its record is the path given."""
+    return RtMachine("/dev/null", calib, Binary("env", binary, present=binary.is_file()), clock=clock, log=log)
 
 
 class AuxRtMachine(RtMachine):
@@ -30,7 +32,7 @@ class AuxRtMachine(RtMachine):
     def __init__(
         self, answer: Callable[[str], None], *, clock: Clock | None = None, log: EventLog | None = None
     ) -> None:
-        super().__init__("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clock, log=log)
+        super().__init__("/dev/null", IDENTITY, Binary("env", Path("sp2-daemon"), present=False), clock=clock, log=log)
         self.answer = answer
         self.sent: list[tuple[str, dict[str, Any] | None]] = []
 
