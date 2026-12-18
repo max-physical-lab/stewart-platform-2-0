@@ -56,12 +56,15 @@ def _open(runner: str, scale: float, tmp_path, mp: pytest.MonkeyPatch) -> Sessio
     return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"seed": 3}), prepare=False)
 
 
-def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray]:
+def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float]]]:
     """The angles a camera reads over the swing and the link time of each instant, the link clock's scale changed as `segments`
     says. Each instant is paired at once, as a camera pairs it (a link time maps on the segment it was asked on: host/base/clock.py
-    at_monotonic)."""
+    at_monotonic). And each segment's (wall s, link s) as they passed: the emulator holds link time while its world is starved (the
+    clock's cap), so under load a segment's link time falls short of its wall time x scale (#1497: 1.1 of 2.5 s, job 33651)."""
     rows: list[np.ndarray] = []
     links: list[float] = []
+    walls: list[float] = []
+    nows: list[float] = []
     start = time.monotonic()
     changes = [(start + sum(d for d, _ in segments[: i + 1]), k) for i, (_, k) in enumerate(segments[1:])]
     while (now := time.monotonic()) < start + SWING_S:
@@ -70,8 +73,13 @@ def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray]:
         m = now - 0.05  # (a camera's exposure: a little behind its arrival)
         rows.append(feed.at(np.array([m]))[0][0])
         links.append(float(s.clock.at_monotonic(m)))
+        walls.append(now)
+        nows.append(float(s.clock.at_monotonic(now)))
         time.sleep(0.01)
-    return np.array(rows), np.array(links)
+    edges = [start + sum(d for d, _ in segments[:i]) for i in range(len(segments) + 1)]
+    at = np.interp(edges, walls, nows)
+    spans = [(edges[i + 1] - edges[i], float(at[i + 1] - at[i])) for i in range(len(segments))]
+    return np.array(rows), np.array(links), spans
 
 
 def _crank_dps(s: Session, x0: np.ndarray) -> float:
@@ -115,7 +123,7 @@ def _measure(runner: str, schedule: str, tmp_path, mp: pytest.MonkeyPatch) -> di
             s.host.mode = Follow(lambda u: x0 + np.array([0, 0, 0, _swing(u), 0, 0]))
         feed = machine_feed(lambda: s)
         feed.start()
-        q, link = _camera(s, segments, feed)
+        q, link, spans = _camera(s, segments, feed)
         feed.stop()
         with s.runner.lock:
             rec.detach()
@@ -125,7 +133,7 @@ def _measure(runner: str, schedule: str, tmp_path, mp: pytest.MonkeyPatch) -> di
     finally:
         s.close()
     out = {"hist": [], "tape": [], "stale": [], "lag": [], "resid": []}
-    out |= {"link_s": link[-1] - link[0], "machine": machine, "crank_dps": crank_dps}
+    out |= {"link_s": link[-1] - link[0], "spans": spans, "machine": machine, "crank_dps": crank_dps}
     return _legs(out, run, feed, q, link)
 
 
@@ -162,9 +170,11 @@ def test_both_runners_read_the_same_swing_alike(schedule, tmp_path):
     # the daemon's read counts are pinned to their own physical rates, not to the Python runner's (it drops reads on a loaded host at scale 1:
     # 281 against 391 on two runs, job 32858): the tape keeps each board read (READ_HZ per link s); the history polls the status, which moves
     # with the telemetry, so it keeps the fewer of the two (at scale 1 half the board's reads: #1480, no pairing loss measured). A stamp per
-    # telemetry or per tape sample (the bug) reads 2 to 8 times as many.
+    # telemetry or per tape sample (the bug) reads 2 to 8 times as many. Both on the link time measured, segment by segment for the
+    # history (telemetry per wall s, reads per link s): the emulator holds link time under load, and the nominal schedule then names
+    # reads the board never made (#1497: 93-105 against 150, job 33651).
     reads = READ_HZ * rt["link_s"]
-    rate = {"hist": sum(min(TELEMETRY_HZ, READ_HZ * k) * d for d, k in SCHEDULES[schedule]), "tape": reads}
+    rate = {"hist": sum(min(TELEMETRY_HZ * wall, READ_HZ * link) for wall, link in rt["spans"]), "tape": reads}
     counts = [
         f"leg {leg} {k}: daemon {rt[k][leg]} reads, its rate gives {rate[k]:.0f}"
         for k in ("hist", "tape")
