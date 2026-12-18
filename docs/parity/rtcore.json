@@ -1049,42 +1049,66 @@
     {
       "key": "log:raw.down",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linkcore.py",
         "text": "self.log.raw.down(data)"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_port.rs",
+        "text": "tap.borrow_mut().down(data);"
+      },
+      "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::the_raw_log_holds_every_byte_that_crossed_the_serial_link",
+      "proved_on": "new",
       "safety": false
     },
     {
       "key": "log:raw.up",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linkcore.py",
         "text": "self.log.raw.up(data)"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_port.rs",
+        "text": "tap.borrow_mut().up(&buf[..got]);"
+      },
+      "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::the_raw_log_holds_every_byte_that_crossed_the_serial_link",
+      "proved_on": "new",
       "safety": false
     },
     {
       "key": "log:clock",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
+      "old": {
+        "file": "host/base/eventlog.py",
+        "text": "self.add(\"clock\", wall=time.time(), mono=time.monotonic(), scale=self.clock.scale, segment=segment)"
+      },
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "def _on_raw_segment(self, ev: dict[str, Any]) -> None:"
+      },
+      "test": "tests/test_rtclient_rawlog_e2e.py::test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_time",
+      "proved_on": "new",
+      "safety": false
+    },
+    {
+      "key": "log:clock.linkcore",
+      "kind": "log",
+      "status": "mapped",
       "old": {
         "file": "host/link/linkcore.py",
         "text": "self.log.raw.down(data)"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1444
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "def _on_raw_segment(self, ev: dict[str, Any]) -> None:"
+      },
+      "test": "tests/test_rtclient_rawlog_e2e.py::test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_time",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:g474_boot",
