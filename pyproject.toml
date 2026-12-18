@@ -296,6 +296,7 @@ strict = [
     "tests/test_rtclient_clock_offset.py",
     "vision/camowner.py",
     "tests/test_rawlog_golden.py",
+    "tests/test_f5_limits.py",
 ]
 pythonVersion = "3.13"
 venvPath = "."

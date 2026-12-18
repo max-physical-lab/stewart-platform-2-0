@@ -14,7 +14,8 @@ use crate::wire::GEAR_RATIO;
 /// One motor turn in crank rad (`host/link/calmodel.py` TURN).
 pub const TURN_RAD: f64 = 2.0 * PI / GEAR_RATIO;
 /// The crank's fastest, rad/s: the F5 speed field's top, `F5_RPM_MAX` (3000 RPM, `hw/servo.py`), through the gearbox.
-/// `host/link/turnjump.py` derives its `V_MAX` from that same constant; this value mirrors it by hand.
+/// `host/link/turnjump.py` derives its `V_MAX` from that same constant; `tests/fixtures/f5_limits.json` pins that RPM, and
+/// one Rust and one Python test read it.
 pub const V_MAX_RAD_S: f64 = 3000.0 * 2.0 * PI / 60.0 / GEAR_RATIO;
 /// G474 stamp seconds a leg stays unsettled after its first read, a gap or a stamp going back (`SETTLE`).
 pub const SETTLE_S: f64 = 1.0;
@@ -122,6 +123,8 @@ impl TurnJudge {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
     use crate::wire::QOK_ALL;
 
@@ -289,5 +292,18 @@ mod tests {
                 "skip {skip}"
             );
         }
+    }
+
+    /// `V_MAX_RAD_S` is the F5 field's top through the gearbox, with the ceiling read from the fixture the host's
+    /// `F5_RPM_MAX` is pinned to (`tests/test_f5_limits.py`): a drift on either side fails a test.
+    #[test]
+    #[allow(clippy::unwrap_used, clippy::expect_used)]
+    fn v_max_is_the_shared_f5_ceiling_through_the_gearbox() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/fixtures/f5_limits.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let rpm = fixture["f5_rpm_max"].as_f64().unwrap();
+        assert!((V_MAX_RAD_S - rpm * std::f64::consts::TAU / 60.0 / GEAR_RATIO).abs() < 1e-12);
     }
 }
