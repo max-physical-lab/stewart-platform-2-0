@@ -22,10 +22,11 @@ from host.rules.level import ramp
 # command; power on: the reads), so its bound is the held one, T_hold = 2 x q99 of the held per-run max |e| (host/base/rigdata.py, 196 runs:
 # p99 0.228, max 0.276 deg); #384's measured residual, 0.0625°, is under it.
 SWITCH_MAX = np.radians(0.46)
+ADMITTING = ("enabling", "on")  # the host's power states in which the board may already admit its targets (#1377)
 
 
 class SourceSwitch:
-    """Continuity of the sent angles across the host's switches of source (one per host, the drives' on-time only)."""
+    """Continuity of the sent angles across the host's switches of source (one per host, while the board may admit them: ADMITTING)."""
 
     def __init__(self, rate: float):
         self.rate = float(rate)
@@ -44,16 +45,18 @@ class SourceSwitch:
     )
 
     def __call__(self, q: np.ndarray, label: tuple, on: bool, t: float) -> np.ndarray:
-        """The angles to send for the tick at t: q from the source `label`, with the drives on (`on`). Not on: nothing is continued."""
+        """The angles to send for the tick at t: q from the source `label`, with the drives on (`on`). Not on: nothing is continued, but
+        what was sent is kept: the board turns on before the host hears it, and it has already taken those targets (#1377: at 5856 deg/s²
+        the step from them to the first hold faulted it). So the first tick driven continues from the last angles sent, whatever their
+        source, like any other switch."""
         if not on:
             self.reset()
+            self.label, self.last, self.t = label, np.array(q, float), t
             return q
         dt = (
             1 / self.rate if self.t is None else min(max(t - self.t, 0.0), 4 / self.rate)
         )  # (a stall is not a leap: as the trim's ramp)
-        if (
-            self.last is None
-        ):  # the first tick on: the reads are the truth (host/session/host.py), nothing to be continuous with
+        if self.last is None:  # nothing sent yet: nothing to be continuous with
             self.label, self.last, self.t = label, np.array(q, float), t
             return q
         if label != self.label:
@@ -82,4 +85,8 @@ def tick(self: Any, t: float, status: Status) -> np.ndarray:
     mode branch or its truth branch, and whether the pose is lost (the held cranks, the found reads). `self._tick` makes the angles."""
     prev = self.power
     q = self._tick(t, status)
-    return self.switch(q, (self.path == "mode", self.lost is None), prev == "on" and self.power == "on", t)
+    # Continued from enabling on: the board admits targets from its ON, which the host hears a STATUS later (#1377). ON heard is a switch
+    # of its own: that STATUS's read may find the carried one overshot (job 33590: 0.0074°, 5278 deg/s² on the board), a step within
+    # the truth branch that is taken out like any other switch's.
+    driven = prev in ADMITTING and self.power in ADMITTING
+    return self.switch(q, (self.path == "mode", self.lost is None, self.power == "on"), driven, t)

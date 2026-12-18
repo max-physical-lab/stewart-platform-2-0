@@ -160,5 +160,116 @@ def test_the_switch_takes_out_a_held_residual_passes_a_larger_one_on_and_keeps_e
     big = small - 2 * SWITCH_MAX
     assert np.allclose(sw(big, ("mode", True), True, 4000 * dt), big)  # (passed on: the guards decide)
     assert sw.switches == 2 and sw.seen["taken"] is False
-    sw(small, ("truth", True), False, 4001 * dt)  # (power off: nothing is continued)
-    assert sw.off is None and sw.last is None
+    assert np.allclose(sw(small, ("truth", True), False, 4001 * dt), small)  # (power off: nothing is continued)
+    # but what was sent is kept: the board has taken it (#1377)
+    assert sw.off is None and sw.last is not None and np.allclose(sw.last, small)
+
+
+STEP = np.radians(
+    0.0075
+)  # #1377 (max-physical-lab/stewart-platform-2-0#1489 diagnosis): the held pose's IK sat this far under the reads on leg 0
+CREEP = np.radians(0.0007)  # and the reads crept this much per tick before ON (measured, job 33539 i=11)
+
+
+def test_the_targets_are_continuous_from_the_enable_into_the_hold(rig_json):
+    """#1377: the board turns on before the host hears it, so it admits the targets the host sends while it still follows the reads.
+    When the host hears ON, it goes from following the reads to holding the measured pose, whose IK need not equal the reads (measured:
+    0.0075° on leg 0, read on the board as 5856 deg/s², a fault). The switch from the reads to the hold is a source switch like any
+    other: the board must see no step from the last targets it took. Every second divided difference of the sent cranks, from two ticks
+    before the host's ON (already admitted by the board) on, stays under the cap."""
+    host = Host(rig_json)
+    q0 = host.ik.solve(np.zeros(6), np.zeros(6))
+    orig = host.solve_fk
+
+    def solve_fk(
+        q,
+    ):  # the held pose's IK is STEP under the reads on leg 0 (what the measured step was, whatever its source)
+        return orig(np.asarray(q, float) - STEP * np.eye(6)[0])
+
+    host.solve_fk = solve_fk
+    on_at, n = 100, 200
+    sent = []
+    read = q0.copy()
+    for k in range(n):
+        t = k / HOST_HZ
+        state = "on" if k >= on_at else "enabling"
+        if (
+            k <= on_at
+        ):  # the plate creeps while the host follows it (the STATUS that says ON carries a read from before the drives held)
+            read = read + CREEP * np.eye(6)[0]
+        elif sent:
+            read = sent[-1].copy()  # driven: the drives track the command
+        sent.append(np.array(host.tick(t, Status(t=np.full(6, t), q=read.copy(), state=state)), float))
+    S = np.array(sent)
+    d2 = np.degrees(np.abs(S[on_at - 2 :][2:] - 2 * S[on_at - 2 :][1:-1] + S[on_at - 2 :][:-2])) * HOST_HZ**2
+    assert d2.max() <= A_LIM, f"a step at ON: {d2.max():.0f} deg/s² (tick {int(d2.max(axis=1).argmax()) + on_at})"
+    assert np.abs(S[-1] - S[-2]).max() < np.radians(1e-6)  # and it comes to rest at the hold
+
+
+# #1377 measured (job 33590 i=7, 20 busy processes: the board faulted at 5278 deg/s² on leg 0). Leg 0's sent angles, deg, at the
+# send tags (µs from the board's ON row): the host carries the last read at its rate (Reading.at); the read before ON says the leg
+# moves +0.563 deg/s, the next read, the first STATUS that says ON, finds it still. The transition tick sends that read as it is.
+TRACE_US = (
+    -11906,
+    -10946,
+    -9434,
+    -8267,
+    -7094,
+    -5443,
+    -4605,
+    -3441,
+    -1922,
+    -541,
+    591,
+    1946,
+    2769,
+    4368,
+    5473,
+    6908,
+    8040,
+)
+READ_A = (-9434, -5.78900)  # (µs, deg): the read the sends from -9434 carry: they creep +0.563 deg/s to -541's -5.78399
+QD_A = 0.5634  # deg/s: that creep, (-5.78399 - -5.78900) / 8.893 ms
+READ_B = (
+    591,
+    -5.79142,
+)  # the first read that says ON: the leg did not move on (the sends after it are flat at -5.79142)
+BOARD_FROM_US = -541  # the board's first admitted target: its 3rd (1946) is the one it read 5278 deg/s² at
+
+
+def test_the_targets_are_continuous_when_the_first_read_on_finds_the_carried_read_overshot(rig_json):
+    """#1377 as measured: the host carries the last read at its rate, the board turns on, and the first STATUS that says ON brings a read
+    that is 0.0074° short of where the host had carried it (the leg did not keep moving). Sent as it is, that is a step the board, which
+    already admits the host's targets, reads at 5278 deg/s² (a fault). The targets the board admits stay under its cap."""
+    host = Host(rig_json)
+    q0 = host.ik.solve(np.zeros(6), np.zeros(6))
+
+    def read_at(deg: float) -> np.ndarray:
+        q = q0.copy()
+        q[0] += np.radians(deg - READ_A[1])
+        return q
+
+    prev = (READ_A[0] - 20000, read_at(READ_A[1] - QD_A * 0.020))  # the read before A: what gives A its rate
+    sent, tags = [], []
+    for us in TRACE_US:
+        t = 10.0 + us * 1e-6
+        r_us, r_q = (
+            (READ_B[0], read_at(READ_B[1]))
+            if us >= READ_B[0]
+            else ((READ_A[0], read_at(READ_A[1])) if us >= READ_A[0] else prev)
+        )
+        state = "on" if us >= READ_B[0] else "enabling"
+        st = Status(t=np.full(6, 10.0 + r_us * 1e-6), q=r_q, state=state)
+        sent.append(np.array(host.tick(t, st), float))
+        tags.append(t)
+    S, T = np.array(sent), np.array(tags)
+    pre = np.degrees(S[T < 10.0 + READ_B[0] * 1e-6][-1, 0] - S[0, 0])
+    assert pre > 0.004, (
+        f"the carried read did not creep as measured: {pre:.5f}°"
+    )  # (the trace is what the host replays)
+    k = int(np.searchsorted(T, 10.0 + BOARD_FROM_US * 1e-6))
+    v = np.diff(S[k:], axis=0) / np.diff(T[k:])[:, None]
+    read = np.degrees(np.abs(np.diff(v, axis=0)) / ((np.diff(T[k:])[1:] + np.diff(T[k:])[:-1]) / 2)[:, None])
+    assert read.max() <= A_LIM, (
+        f"the board reads {read.max():.0f} deg/s² at tag {TRACE_US[k + 2 + int(read.max(axis=1).argmax())]} µs"
+    )
