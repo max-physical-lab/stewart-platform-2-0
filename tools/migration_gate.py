@@ -7,7 +7,8 @@ each citing its fix-forward issue (`issue: N`).
 
 `python -I tools/migration_gate.py <base> <head>` is the lint gate. It runs no tests. At head it checks each file's shape and state. Open:
 the switch is still in the code, each old file still in the tree holds its items' old text, and every log kind an old file writes has an
-item on that file. A listed old path absent from the tree is done: no error, open or not. Done and retired: the old files and the switch
+item on that file. A listed old path absent from the tree is done: no error, open or not; the commit that deletes it while an open item
+still names it drops that item's parity, so it carries a `Parity-drop` trailer (#1314). Done and retired: the old files and the switch
 are gone, and they never come back: a commit that re-adds an old path or the switch text fails, with no trailer to excuse it. Done: every
 item is mapped and proved on the new side, and every new path exists. Retired: each open item cites an issue. Either way a mapped test must
 exist and reach the real daemon (AST). Per commit: old_paths is a monotone set. A path may join at any time if git has had it (one never in
@@ -15,7 +16,8 @@ history is a typo), and a path present when it joins is frozen: an open migratio
 a pure move does not). An absent path does not come back. A path leaves the list only with an `Old-path-drop` trailer. An open migration
 keeps its items; a terminal one keeps its guard (its items, old paths and switch) and its file. Three trailers are the audited exceptions,
 printed as `audit:` lines: `Old-path: <why>` (the open freeze), `Old-path-drop: <why>` (a path leaves old_paths) and `Parity-drop: <why>`
-(an item removal from an open migration, and any drop from a terminal one). Running the mapped tests is tools/migration_proof.py. Format:
+(an item removal from an open migration, an old file deleted under an open item, and any drop from a terminal one). Running the mapped
+tests is tools/migration_proof.py. Format:
 docs/parity/README.md.
 """
 
@@ -692,6 +694,44 @@ def _edits(
     return out
 
 
+def _open_on(spec: dict[str, Any], files: set[str]) -> list[str]:
+    """The open items of a migration whose old file is one of `files`, each as `key (file)`."""
+    items = spec.get("items")
+    found = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
+    return [
+        f"{i['key']} ({i['old']['file']})"
+        for i in found
+        if i.get("status") == "open" and isinstance(i.get("old"), dict) and i["old"].get("file") in files
+    ]
+
+
+def _orphaned(
+    cwd: Path,
+    p: str,
+    c: str,
+    sha: str,
+    before: dict[str, dict[str, Any] | None],
+    after: dict[str, dict[str, Any] | None],
+    body: str,
+) -> list[str]:
+    """An old file deleted (or renamed away) while its migration stays open and an item on it is still open: that file was the only place the
+    item's measurement, log or test lived, so its parity goes with it, audited as an item removal is (#1314). Mapping the item in the same
+    commit (its new side carries it) or retiring the migration (each open item then cites its issue) needs no trailer."""
+    still_open = {rel: spec for rel, spec in after.items() if spec is not None and _is_open(spec)}
+    if not still_open:
+        return []
+    before_tree, after_tree = _tree(cwd, p), _tree(cwd, c)
+    out: list[str] = []
+    for rel in sorted(still_open):
+        listed = set(_paths_of(before.get(rel))) | set(
+            _paths_of(still_open[rel])
+        )  # (a path dropped from the list in the same commit too)
+        gone = _open_on(still_open[rel], {path for path in listed if path in before_tree and path not in after_tree})
+        if gone:
+            out += _audited(sha, rel, gone, body, "old path deleted under its open items")
+    return out
+
+
 def _protected(before: dict[str, dict[str, Any] | None], after: dict[str, dict[str, Any] | None]) -> dict[str, str]:
     """The old paths of every migration open before or after the commit, each with its migration."""
     out: dict[str, str] = {}
@@ -773,6 +813,7 @@ def _commit_problems(cwd: Path, c: str) -> list[str]:
         + _joins(cwd, c, sha, before, after)
         + _reintroduced(cwd, p, c, sha, before, after)
         + _edits(sha, body, before, after)
+        + _orphaned(cwd, p, c, sha, before, after, body)
     )
 
 

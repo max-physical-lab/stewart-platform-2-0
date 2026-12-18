@@ -582,6 +582,52 @@ def test_a_listed_old_path_deleted_while_open_passes(repo: Path) -> None:
     assert _under_test(repo, {"host/old.py": None}, "a codemod deletes the old file") == []
 
 
+def _with_open_item(repo: Path) -> None:
+    """The fixture's migration with an open item on its old file too: an old measurement the new side does not carry yet."""
+    spec = _spec(items=[_spec()["items"][0], _open("measurement:b", "OLD_B = 1")])
+    _commit(repo, {"docs/parity/m.json": json.dumps(spec)}, "list an open item")
+
+
+def test_deleting_an_old_path_that_an_open_item_names_needs_a_parity_drop_trailer(repo: Path) -> None:
+    """#1314: the old file is the only place an open item's measurement lives; deleting it drops that parity, as removing the item does."""
+    _with_open_item(repo)
+    problems = _under_test(repo, {"host/old.py": None}, "a codemod deletes the old file")
+    assert any("old path deleted" in p and "measurement:b" in p and "Parity-drop" in p for p in problems), problems
+
+
+def test_renaming_away_an_old_path_that_an_open_item_names_needs_a_parity_drop_trailer(repo: Path) -> None:
+    _with_open_item(repo)
+    problems = _under_test(repo, {"host/old.py": None, "host/moved.py": OLD_TEXT}, "move the old file")
+    assert any("old path deleted" in p and "measurement:b" in p for p in problems), problems
+
+
+def test_deleting_an_old_path_that_an_open_item_names_with_a_parity_drop_trailer_is_audited(repo: Path) -> None:
+    _with_open_item(repo)
+    problems = _under_test(
+        repo, {"host/old.py": None}, "delete the old file\n\nParity-drop: b is measured nowhere now, #1"
+    )
+    assert problems and all(p.startswith("audit: ") for p in problems), problems
+    assert any("measurement:b" in p for p in problems)
+
+
+def test_deleting_an_old_path_passes_when_the_commit_maps_its_open_item(repo: Path) -> None:
+    _with_open_item(repo)
+    mapped = {**_spec()["items"][0], "key": "measurement:b", "old": {"file": "host/old.py", "text": "OLD_B = 1"}}
+    spec = _spec(items=[_spec()["items"][0], mapped])
+    assert (
+        _under_test(repo, {"host/old.py": None, "docs/parity/m.json": json.dumps(spec)}, "map b, delete the old file")
+        == []
+    )
+
+
+def test_retiring_with_an_open_item_on_the_deleted_old_path_needs_no_trailer(repo: Path) -> None:
+    """Retiring is its own audit: each open item then cites its fix-forward issue (the structure check)."""
+    _with_open_item(repo)
+    retired = _spec(state="retired", items=[_spec()["items"][0], _open("measurement:b", "OLD_B = 1", issue=1285)])
+    files = {"host/old.py": None, "host/sel.py": "", "docs/parity/m.json": json.dumps(retired)}
+    assert _under_test(repo, files, "retire the old code") == []
+
+
 def test_an_absent_open_path_may_not_come_back(repo: Path) -> None:
     assert _under_test(repo, {"host/old.py": None}, "a codemod deletes the old file") == []
     problems = _under_test(repo, {"host/old.py": OLD_TEXT}, "bring the old file back")

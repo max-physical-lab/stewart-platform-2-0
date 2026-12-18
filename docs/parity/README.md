@@ -46,7 +46,7 @@
 
 **字段**
 
-- `old_paths`：整檔、可刪除的舊檔，單調集合。可隨時加入：路徑須在 git 歷史上存在過（否則為筆誤，拒絕）；加入當下存在的路徑即凍結（之後不准新增非空白行，除 `Old-path` trailer）。列出但不在樹上的路徑視為已完成，不報錯，開放或終態皆然。條目移出須 `Old-path-drop` trailer。`done`、`retired` 時所列路徑必須皆不存在，條目保留為守護。`new_paths`：取代它的新檔；`open`、`retired` 時可為規劃中（尚未存在），`done` 時必須存在。
+- `old_paths`：整檔、可刪除的舊檔，單調集合。可隨時加入：路徑須在 git 歷史上存在過（否則為筆誤，拒絕）；加入當下存在的路徑即凍結（之後不准新增非空白行，除 `Old-path` trailer）。列出但不在樹上的路徑視為已完成，不報錯，開放或終態皆然；但刪除（或改名移走）它的那個 commit，若遷移仍開放、且仍有 `status: open` 的項目以它為 `old.file`，等於拿掉那些項目的對等，須 `Parity-drop` trailer（#1314；同一 commit 把項目改為 mapped，或把遷移轉 `retired`，則不需要）。條目移出須 `Old-path-drop` trailer。`done`、`retired` 時所列路徑必須皆不存在，條目保留為守護。`new_paths`：取代它的新檔；`open`、`retired` 時可為規劃中（尚未存在），`done` 時必須存在。
 - `switch`：選擇新舊路徑的那一行（`file` 含 `text`）。`open` 時在；`done`、`retired` 時不在。
 - `items`：舊實作的每一項量測（`measurement`）、紀錄種類（`log`）或測試（`test`）。`old` 是舊實作仍含的文字；`done`、`retired` 時該文字必須已自 `old.file` 消失（保留檔適用同一條）。
 - `status` 與 `proved_on` 互推：`mapped` ⇔ `proved_on: "new"` ⇔ `new` 與 `test` 皆非 null；`open` ⇔ `proved_on: "old"` ⇔ `test` 為 null；`open` 項目可寫出規劃中的 `new`（要對應到的新側），此時須附 `issue: N`（把它接上的工作）。
@@ -63,7 +63,7 @@
 
 - `Old-path: <why>`：放行該 commit 對開放中遷移的舊檔新增行。
 - `Old-path-drop: <why>`：放行該 commit 把路徑移出 `old_paths`（開放或終態皆然）。
-- `Parity-drop: <why>`：放行下列移除：開放中遷移的項目；`done`、`retired` 遷移的開關與整檔（項目亦然）。
+- `Parity-drop: <why>`：放行下列移除：開放中遷移的項目；開放中遷移裡、仍有開放項目指向的舊檔被刪除（#1314）；`done`、`retired` 遷移的開關與整檔（項目亦然）。
 
 **done 的條件**：`old_paths` 皆不存在；`switch` 已移除；`items` 全部 mapped 且 `proved_on: "new"`；`new_paths` 皆存在；每個對映測試通過（`jobdesk parity-proof`）。
 
