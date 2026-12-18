@@ -2,6 +2,7 @@
 with nothing moving, the calibration saved, and the host's zero following. A failure leaves the machine as it was (the journal)."""
 
 import math
+import time
 from dataclasses import replace
 
 import numpy as np
@@ -49,6 +50,14 @@ def _verify_zeros(s, monkeypatch) -> None:
     monkeypatch.setattr(zerocheck, "trusted_still", lambda vc, label: trusted_row(s))
     out = zerocheck.run(check_vc(s))
     assert out["ok"] and s.machine.zeros_unverified is None
+
+
+def _until_frame(s, want, limit_s: float = 10.0) -> None:
+    """Bounded wait for the STATUS to show `want` again after an undo. The rollback returns before the G474 holds the
+    restored config; the host resends it meanwhile (host/machine/realmachine.py, "sending it again"). #1320"""
+    deadline = time.monotonic() + limit_s
+    while not np.allclose(s.machine.status().q, want, atol=1e-6) and time.monotonic() < deadline:
+        time.sleep(0.05)
 
 
 def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tmp_path, monkeypatch):
@@ -377,6 +386,7 @@ def test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_o
         assert len(calls) == 2  # the ORIGIN and its undo, nothing else
         doc = CalStore(path).read()
         assert "pending" not in doc and doc["last_abort"]["rolled_back"] is True
+        _until_frame(s, before.q)
         assert np.allclose(s.machine.status().q, before.q, atol=1e-6)  # the G474 frame is back where it was
     finally:
         s.close()
