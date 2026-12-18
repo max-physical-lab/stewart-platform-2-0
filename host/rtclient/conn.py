@@ -8,9 +8,11 @@ import os
 import socket
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -27,7 +29,13 @@ class RtRpcRefused(RtError):
     pass
 
 
+STDERR_TAIL = 20  # lines of the daemon's stderr an early-exit error carries (#1470)
+
+
 class RtDaemonProcess:
+    """The daemon's process. Its stderr is passed through to the hub's line by line, and the last STDERR_TAIL lines are kept,
+    so a daemon that exits at start names its own reason in the error (#1470: a land gate saw only `code 1`)."""
+
     def __init__(
         self,
         binary: Path,
@@ -68,12 +76,17 @@ class RtDaemonProcess:
             self._cfg_path = self._tmpdir / "config.json"
             self._cfg_path.write_text(json.dumps(config), encoding="utf-8")
             cmd += ["--config", str(self._cfg_path)]
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL)
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self._stderr_tail: deque[str] = deque(maxlen=STDERR_TAIL)
+        self._stderr_pump = threading.Thread(target=self._pump_stderr, name="sp2-daemon-stderr", daemon=True)
+        self._stderr_pump.start()
         try:
             deadline = time.monotonic() + startup_timeout_s
             while time.monotonic() < deadline:
                 if (rc := self.proc.poll()) is not None:
-                    raise RtError(f"sp2-daemon exited prematurely with code {rc}")
+                    self._stderr_pump.join(timeout=1.0)  # the pipe closes with the process: the tail is complete
+                    tail = "\n".join(self._stderr_tail) or "(nothing on stderr)"
+                    raise RtError(f"sp2-daemon exited prematurely with code {rc}; its stderr ends:\n{tail}")
                 if self.sock_path.exists():
                     return
                 time.sleep(0.01)
@@ -81,6 +94,20 @@ class RtDaemonProcess:
         except BaseException:
             self.close()
             raise
+
+    def _pump_stderr(self) -> None:
+        """The daemon's stderr, passed to the hub's as it comes; the last lines kept for an early-exit error."""
+        pipe = self.proc.stderr
+        if pipe is None:
+            return
+        with pipe:
+            for raw in pipe:
+                line = raw.decode("utf-8", "replace")
+                self._stderr_tail.append(line.rstrip("\n"))
+                # The pump never stops reading: a pipe left full would block the daemon's next write to stderr.
+                with contextlib.suppress(OSError, ValueError, AttributeError):
+                    sys.stderr.write(line)
+                    sys.stderr.flush()
 
     def poll(self) -> int | None:
         return self.proc.poll()
