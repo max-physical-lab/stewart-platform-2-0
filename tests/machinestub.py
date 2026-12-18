@@ -1,54 +1,49 @@
-"""`MachineStub`: a RealMachine with no link, the base of every machine double. A test subclasses it and writes only what it drives.
+"""`MachineStub`: an RtMachine with no daemon, the base of every machine double. A test subclasses it and writes only what it drives.
 
-Built by RealMachine's own constructor, so a field the product adds is on every double in the same commit (#1179). The facts a RealMachine reads
-from its link are answered here by a healthy, idle G474 that is off; tests/test_stub_conformance.py refuses a new link-backed property that
-is not, and an override that does not take the method's arguments. `send`, `power` and `motor_power` are not answered: a double that is driven
-writes them."""
+Built by RtMachine's own constructor (no daemon starts until `open()`), so a field the product adds is on every double in the same commit (#1179).
+The facts an RtMachine reads from its link or its daemon are answered here by a healthy, idle G474 that is off; tests/test_stub_conformance.py
+refuses a new link-backed property that is not, and an override that does not take the method's arguments. `send`, `power` and `motor_power`
+are not answered: a double that is driven writes them."""
 
 from __future__ import annotations
 
 import time
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest import mock
 
 import numpy as np
 
 from host.link import wire
 from host.base.linkvocab import Status
-from host.machine import realmachine
+from host.rtclient.machine import RtMachine
 
 
-class MachineStub(realmachine.RealMachine):
+class MachineStub(RtMachine):
     link: Any = None  # no device (ServedMachine.link)
     msg: Any = None  # no STATUS message kept
     lost: Any = None
+    client: Any = None  # no daemon client
+    reader_failed: Any = None  # no daemon to fail
     qok: Any = wire.QOK_ALL
     has_firmware: Any = False
     stats: Any = {}
     expect: Any = 0
+    t_off: Any = 0.0
     clock: Any = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
     log: Any = SimpleNamespace(add=lambda *a, **k: None)
     jumps: Any = 0
-    driven_jumps: Any = ()
     rx: Any = 0.0
     calib: Any = None
     adoptable: Any = frozenset()
     lock_wait: Any = 0.0
 
     def __init__(self) -> None:
-        with (
-            mock.patch.object(realmachine, "LinkCore", lambda *a: SimpleNamespace()),
-            mock.patch.object(realmachine, "Supervisor", lambda link: None),
-        ):
-            super().__init__(cast(Any, None), cast(Any, None))
-        del self.link  # (the class's answers: None, or the double's own class attribute)
+        super().__init__(cast(Any, None), cast(Any, None), cast(Any, None))
+        # RtMachine sets these per instance: the class's answers (None, or the double's own) stand instead
+        del self.link, self.log, self.clock
 
     def status(self) -> Status:
         return Status(np.zeros(6), np.zeros(6), state="off")
-
-    def motion_read_refusal(self) -> str | None:
-        return None  # a healthy G474: its position reads are fresh (host/machine/realmachine.py, #1364)
 
     def holds(self, cfg: int) -> bool:
         return False

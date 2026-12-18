@@ -21,7 +21,7 @@ TRIP = "leg 3 read jumped a turn under drive"
 
 
 class _Crank(MachineStub):
-    """A RealMachine double (tests/machinestub.py) whose STATUS is an on G474 and whose daemon trip reason is TRIP: the one fields the chain reads."""
+    """An RtMachine double (tests/machinestub.py) whose STATUS is an on G474 and whose daemon trip reason is TRIP: the one fields the chain reads."""
 
     last_trip = TRIP
     driven_jumps = (0,) * 6  # (rtcore never relabels under drive: the daemon's trip is the only sign of a lost turn)
@@ -79,7 +79,7 @@ def _keeper(tmp_path, clock: ManualClock) -> tuple[Keeper, str]:
     m.clock = clock
     m.calib = Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
     path = str(tmp_path / "last_pose.json")
-    k = Keeper(m, path)
+    k = Keeper(cast(Any, m), path)  # the RtMachine double is cast, as _runner does
     c.seed_last_pose(path, [0.0] * 6, k.frame(), 1, 0.0, qok=0x3F)
     return k, path
 

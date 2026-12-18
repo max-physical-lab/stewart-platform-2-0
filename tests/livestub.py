@@ -106,7 +106,7 @@ def host_stub(**fields: Any) -> Any:
 
 
 def resting_machine(**fields: Any) -> Any:
-    """A RealMachine with nothing wrong and no link (tests/machinestub.py MachineStub), the test's own fields and methods beside it."""
+    """An RtMachine with nothing wrong and no daemon (tests/machinestub.py MachineStub), the test's own fields and methods beside it."""
     from tests.machinestub import MachineStub  # lazy: the link's import is heavy
 
     machine = MachineStub()
