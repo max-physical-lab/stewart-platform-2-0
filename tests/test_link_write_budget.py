@@ -14,7 +14,9 @@ import pytest
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
-from host.link.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S, WRITE_TIMEOUT, LinkClosed
+from host.base.fdwrite import WRITE_TIMEOUT
+from host.base.linkvocab import LinkClosed
+from host.link.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status

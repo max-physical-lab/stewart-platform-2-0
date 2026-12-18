@@ -16,7 +16,8 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.link.linkio import LinkClosed, SerialTransport
+from host.base.linkvocab import LinkClosed
+from host.link.linkio import SerialTransport
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.machine.realmachine import RealMachine

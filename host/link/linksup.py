@@ -24,9 +24,9 @@ import traceback
 
 from . import wire
 from .linkcore import CONFIG_STATES, NO_CONFIG, LinkCore
-from .linkio import LinkClosed, PortUnavailable
+from .linkio import PortUnavailable
 from host.base.clock import EMU_HANG, HOLD_MAX
-from host.base.linkvocab import IDLE_STATES, REPLY_TIMEOUT, LinkError, PortOpenError
+from host.base.linkvocab import IDLE_STATES, REPLY_TIMEOUT, LinkClosed, LinkError, PortOpenError
 
 CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
 RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to

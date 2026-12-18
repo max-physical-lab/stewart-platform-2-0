@@ -30,9 +30,9 @@ from host.machine.machine import DiagRefused, check_enable, enable_refusal, zero
 from host.link.calmodel import Calib
 from host.base.linkvocab import MAX_TURNS, Status
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, LinkCore
-from host.link.linkio import LinkClosed, Transport
+from host.link.linkio import Transport
 from host.base.clock import Clock
-from host.base.linkvocab import REPLY_TIMEOUT, LinkBusy, LinkError, Unanswered
+from host.base.linkvocab import REPLY_TIMEOUT, LinkBusy, LinkClosed, LinkError, Unanswered
 from host.base.eventlog import EventLog
 from host.link.linksup import Supervisor, running
 

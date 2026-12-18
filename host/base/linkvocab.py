@@ -323,6 +323,10 @@ class LinkBusy(LinkError):
     (a holder that overran its write budget fails its own write, which declares the loss)."""
 
 
+class LinkClosed(OSError):
+    """The pipe is gone (unplugged, closed, or a write that cannot go)."""
+
+
 # The link's timing and buffer constants that code outside the Python link reads (moved from host/link/linkcore.py and
 # host/link/linksup.py, values unchanged, #1303).
 REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-to-REPLY (214 samples): p50 0.37, p90 0.77, p99 1.22, max 1.36 ms.

@@ -12,7 +12,8 @@ import serial  # noqa: F401 (pyserial is required: a missing one fails this modu
 
 from core import owner
 from hwc.ops import owner as impl
-from host.link.linkio import LinkClosed, PortUnavailable, SerialTransport
+from host.base.linkvocab import LinkClosed
+from host.link.linkio import PortUnavailable, SerialTransport
 
 
 @pytest.fixture(autouse=True)

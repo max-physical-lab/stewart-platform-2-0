@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, TypeVar
 
 from host.link import wire
-from host.link.linkio import LinkClosed
+from host.base.linkvocab import LinkClosed
 from host.base.linkvocab import LinkBusy, LinkError
 
 if TYPE_CHECKING:

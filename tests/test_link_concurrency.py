@@ -10,7 +10,8 @@ import numpy as np
 
 from host.base import eventlog
 from host.link import calmodel, linkcore, linkwatch, wire
-from host.link.linkio import LinkClosed, Transport
+from host.base.linkvocab import LinkClosed
+from host.link.linkio import Transport
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch

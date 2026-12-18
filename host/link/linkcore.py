@@ -19,9 +19,9 @@ from . import linkrx, stopnote, wire
 from .calmodel import Calib
 from .faulttext import FaultText
 from host.base.fwcfg import const
-from .linkio import FW_SILENCE_S, REAL_LOCK_WAIT, WRITE_STALL_S, LinkClosed, Transport
+from .linkio import FW_SILENCE_S, REAL_LOCK_WAIT, WRITE_STALL_S, Transport
 from host.base.clock import Clock
-from host.base.linkvocab import AUX_KEEP, REPLY_TIMEOUT, LinkBusy, LinkError
+from host.base.linkvocab import AUX_KEEP, REPLY_TIMEOUT, LinkBusy, LinkClosed, LinkError
 from host.base.eventlog import EventLog
 from .lagwatch import LagWatch, flush
 from .linkwatch import LinkWatch

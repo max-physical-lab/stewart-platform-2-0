@@ -14,6 +14,7 @@ import pytest
 from host.session import machsel
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
+from host.base.linkvocab import LinkClosed
 from host.link import linkio
 
 
@@ -98,5 +99,5 @@ def test_the_real_port_budget_is_80_ms_and_a_stall_past_it_is_a_dead_link(real_w
     assert real_write_timeout == pytest.approx(0.08)
     tp = _transport(0.10, real_write_timeout)
     tp.port.drain_later()  # pyright: ignore[reportAttributeAccessIssue] — the stub port
-    with pytest.raises(linkio.LinkClosed, match="write stuck"):
+    with pytest.raises(LinkClosed, match="write stuck"):
         tp.write(b"\x00")

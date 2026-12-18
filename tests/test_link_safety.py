@@ -9,7 +9,7 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
-from host.link.linkio import WRITE_TIMEOUT
+from host.base.fdwrite import WRITE_TIMEOUT
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
 from host.base.eventlog import EventLog

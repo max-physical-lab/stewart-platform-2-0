@@ -13,7 +13,9 @@ import pytest
 
 from host.base import eventlog
 from host.link import wire
-from host.link.linkio import WRITE_TIMEOUT, LinkClosed, SerialTransport
+from host.base.fdwrite import WRITE_TIMEOUT
+from host.base.linkvocab import LinkClosed
+from host.link.linkio import SerialTransport
 from host.base.clock import Clock
 from host.emu.ptyio import FdTransport
 from host.base.eventlog import EventLog

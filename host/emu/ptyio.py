@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import os
 import select
-from host.link.linkio import LinkClosed, WRITE_TIMEOUT, write_within
+from host.base.fdwrite import WRITE_TIMEOUT, write_within
+from host.base.linkvocab import LinkClosed
 
 
 class FdTransport:

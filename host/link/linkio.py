@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import errno
 import math
-import os
 import select
 import time
 from typing import Protocol
@@ -23,11 +22,8 @@ from typing import Protocol
 from core import owner
 from host.base.fwcfg import const
 from host.base.clock import EMU_HANG
-
-WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, and anything not the real port): the tick is 1.25 ms, a CDC write
-# is ~0.1 ms there. The real port's budget is REAL_WRITE_TIMEOUT below. Real-port writes (32 link records, 3,625 writes over 2 ms): p50 2.8,
-# p90 6.2, p99 16.6 ms; 516 over 5 ms and 1 over 80 ms (max 170 ms): a 5 ms budget would refuse latency, not a dead link. The 5 ms itself has no
-# derivation: pty write times are unmeasured.
+from host.base.fdwrite import WRITE_TIMEOUT, write_within
+from host.base.linkvocab import LinkClosed
 
 # The real port's write budget, derived (X43, 2026-11-29). The G474 holds safe after FW_SILENCE_S of host silence (R38). A write may take at most
 # half of what the worst loop gap leaves of that budget: a stall the host can ride out is latency, not a dead link. The G474 shares its USB 2.0
@@ -46,10 +42,6 @@ GATHER_S = 0.0005  # s a read that ends mid-frame waits for the rest of the fram
 FULL_READ = 2000  # B: a read this big came off a full buffer (macOS hands over at most 2040 B at a read; more is waiting: no wait for the frame's rest, #1115)
 REAL_LOCK_WAIT = REAL_WRITE_TIMEOUT  # s a command waits for another thread's write to the real port (LinkCore.lock_wait). The holder's write may take
 # REAL_WRITE_TIMEOUT, so the wait is that same bound: one derivation, not two numbers kept equal by hand
-
-
-class LinkClosed(OSError):
-    """The pipe is gone (unplugged, closed, or a write that cannot go)."""
 
 
 class PortUnavailable(LinkClosed):
@@ -81,32 +73,6 @@ def open_serial(device: str, baud: int = 115200, *, timeout: float = 0, write_ti
     import serial  # pyserial: only the real link needs it
 
     return serial.Serial(device, baud, timeout=timeout, write_timeout=write_timeout, exclusive=True)
-
-
-def write_within(fd: int, data, budget: float, name: str) -> None:
-    """All of `data` to `fd`, LinkClosed ("write stuck") once the fd has taken none of what is left for `budget` s. The deadline is judged only
-    by asking the fd: after any wait past it (this thread not run: a process stall, #342) the fd is still asked once with no wait, so bytes it
-    takes then are a late write, not a dead link. A fd that says ready and then would block (a pty under load) is asked again until the deadline."""
-    view = memoryview(data)
-    deadline = time.monotonic() + budget
-    try:
-        while view:
-            _, ready, _ = select.select([], [fd], [], max(deadline - time.monotonic(), 0.0))
-            if not ready:
-                raise LinkClosed(
-                    f"{name}: write stuck ({len(view)} of {len(data)} bytes not taken in {1e3 * budget:.0f} ms)"
-                )
-            try:
-                view = view[os.write(fd, view) :]
-            except BlockingIOError:
-                if time.monotonic() >= deadline:
-                    raise LinkClosed(
-                        f"{name}: write stuck ({len(view)} of {len(data)} bytes would block past {1e3 * budget:.0f} ms)"
-                    ) from None
-    except LinkClosed:
-        raise
-    except (OSError, ValueError, TypeError) as e:  # (TypeError: a fd of None; ValueError: a negative one)
-        raise LinkClosed(f"{name}: {e}") from e
 
 
 class SerialTransport:

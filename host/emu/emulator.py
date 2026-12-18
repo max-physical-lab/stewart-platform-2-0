@@ -50,7 +50,7 @@ from host.emu.record import KEEP
 from host.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
 from host.link import wire
-from host.link.linkio import LinkClosed
+from host.base.linkvocab import LinkClosed
 from host.base.clock import HOLD_MAX, Clock
 from host.emu.ptyio import FdTransport
 from core.rig import rig_of
