@@ -240,7 +240,7 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
         runner.sent_log = tape_rows
         runner.start()
         try:
-            assert _wait_until(lambda: machine.lost is None, 3.0)
+            assert _wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             with runner.lock:
                 machine.power("enable")
             assert _wait_until(lambda: machine.status().state == "on", 2.0)
@@ -278,9 +278,7 @@ def test_follow_mode_forwarding_and_lock_held_power() -> None:
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
         runner.start()
         try:
-            end = time.monotonic() + 3.0
-            while time.monotonic() < end and machine.lost is not None:
-                time.sleep(0.01)
+            assert _wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             with runner.lock:
                 machine.power("enable")
             end = time.monotonic() + 2.0
@@ -361,9 +359,7 @@ def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
         machine = RtMachine(board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3)
         machine.open()
         try:
-            end = time.monotonic() + 3.0
-            while time.monotonic() < end and machine.lost is not None:
-                time.sleep(0.01)
+            assert _wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             machine.power("enable")
             end = time.monotonic() + 2.0
             while time.monotonic() < end and machine.status().state != "on":
