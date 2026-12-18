@@ -25,7 +25,9 @@ MADE_BY = {
 # The products the freshness judge vouches for (source/assetsfresh.py stale()): a test that loads one refuses with the judge's line when
 # the built model is stale, the refusal a Plant gives (its checks: the motion space, the build, the signature; not the delivery, which
 # a session judges), instead of loading the stale model.
-JUDGED = frozenset({"stewart.xml", "motion_space.json"})
+# The rig JSON is made by the same build as the model (provenance "build": cad/hardware.json, plate_design.json ...), so the build check that refuses a
+# stale model refuses a stale rig as well; the daemon reads it as --rig (tests/rtstub.py sp2_daemon_binary asks rig_path(), #1473).
+JUDGED = frozenset({"stewart.xml", "motion_space.json", "rig.json"})
 # The products `npm run assets` makes and tests read without going through _built() too (production code, hosts in a subprocess).
 CORE = ("rig.json", "stewart.xml", "motion_space.json", "servo.json")
 
@@ -70,6 +72,11 @@ def _built(name: str, by: str | None = None) -> Path:
     if name in JUDGED and (line := judged(ASSETS.resolve())) is not None:
         pytest.fail(line)
     return path
+
+
+def rig_path() -> Path:
+    """The built rig a test, or the daemon it launches (--rig), reads: fails the test with the judge's line when the built assets are stale (#1473)."""
+    return _built("rig.json")
 
 
 def model_path() -> Path:

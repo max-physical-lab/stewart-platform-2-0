@@ -17,13 +17,16 @@ from host.link.calmodel import IDENTITY, Calib
 from host.rtclient import env as rtenv
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
+from tests import built
 
 
 def sp2_daemon_binary() -> Path:
     """The daemon an rtcore test runs: the one the #1383 stamp check calls current for HEAD (host/rtclient/env.py binary(), the one reader of
     the stamp). When it is missing or its stamp names another key, deploy/build-rtcore.sh builds it (the script that owns the key and the
     stamp; it refuses a dirty rtcore/ tree, and says so). Still not current after that (a SP2_DAEMON_BIN naming an old build), the test fails
-    with the record's reason: a stale daemon is never run (#1455), and a node with no Rust toolchain fails with the fix, not a skip (#1283)."""
+    with the record's reason: a stale daemon is never run (#1455), and a node with no Rust toolchain fails with the fix, not a skip (#1283).
+    The rig the daemon will read (--rig) is judged first, with the model's freshness judge: a stale rig refuses with its line (#1473)."""
+    built.rig_path()
     found = rtenv.binary()
     if found.present and found.stale is None:
         return found.path
@@ -33,14 +36,14 @@ def sp2_daemon_binary() -> Path:
             "build it (#1283). Fix: sh deploy/node-bootstrap.sh from the jobdesk checkout (installs rustup and the rust-toolchain.toml pin), "
             "or rustup toolchain install <channel in rust-toolchain.toml> --profile minimal -c rustfmt -c clippy"
         )
-    built = subprocess.run(
+    ran = subprocess.run(
         ["sh", str(paths.ROOT / "deploy" / "build-rtcore.sh")], cwd=paths.ROOT, capture_output=True, text=True
     )
     found = rtenv.binary()
-    if built.returncode != 0 or not found.present or found.stale is not None:
+    if ran.returncode != 0 or not found.present or found.stale is not None:
         pytest.fail(
-            f"sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc {built.returncode}; the daemon is {found.path}, "
-            f"{found.stale or 'missing'}): {built.stderr.strip() or built.stdout.strip()}"
+            f"sh deploy/build-rtcore.sh left no current sp2-daemon for these tests (rc {ran.returncode}; the daemon is {found.path}, "
+            f"{found.stale or 'missing'}): {ran.stderr.strip() or ran.stdout.strip()}"
         )
     return found.path
 

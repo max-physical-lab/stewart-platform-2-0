@@ -288,6 +288,38 @@ def test_the_built_model_loader_refuses_with_the_judges_line(monkeypatch, tmp_pa
         built.judged.cache_clear()
 
 
+def test_a_stale_rig_refuses_with_the_judges_line_where_a_test_loads_it_and_where_a_daemon_would_read_it(
+    monkeypatch, tmp_path
+):
+    """#1473: the rig JSON is made by the same build as the model (provenance "build"), so the judge that refuses a stale model refuses a stale rig
+    too: where a test loads it (tests/built.py) and at the daemon launch every rtcore test goes through (tests/rtstub.py sp2_daemon_binary),
+    which reads the rig as the daemon's --rig. A fresh judge lets both through."""
+    from host.rtclient.env import Binary
+    from tests import built, rtstub
+
+    (tmp_path / "stewart.xml").write_text("<mujoco/>")
+    (tmp_path / "rig.json").write_text("{}")
+    monkeypatch.setattr(built, "ASSETS", tmp_path)
+    monkeypatch.setattr(
+        rtstub.rtenv, "binary", lambda: Binary(source="env", path=tmp_path / "sp2-daemon", present=True)
+    )
+    try:
+        monkeypatch.setattr(
+            assetsfresh, "stale", lambda *a, **k: "stale assets (check: build content hashes): run `npm run build`"
+        )
+        built.judged.cache_clear()
+        with pytest.raises(pytest.fail.Exception, match="npm run build"):
+            built.rig_path()
+        with pytest.raises(pytest.fail.Exception, match="npm run build"):
+            rtstub.sp2_daemon_binary()
+        monkeypatch.setattr(assetsfresh, "stale", lambda *a, **k: None)
+        built.judged.cache_clear()
+        assert built.rig_path() == tmp_path / "rig.json"
+        assert rtstub.sp2_daemon_binary() == tmp_path / "sp2-daemon"
+    finally:
+        built.judged.cache_clear()
+
+
 def test_cli_repairable_accepts_what_repair_can_remedy_and_nothing_more(monkeypatch, tmp_path, capsys):
     """#915: `--repairable DIR` says which copies a repair alone would make fresh: the cheap products and the lone collision stamp."""
     lag = "ball_lag.json      stale: term x (`npm run lag`)"
