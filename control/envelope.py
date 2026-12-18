@@ -48,7 +48,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import tempfile
 import time
 from concurrent.futures import FIRST_EXCEPTION, Executor, wait
@@ -56,6 +55,7 @@ from pathlib import Path
 
 import numpy as np
 
+from control.cone import certify_cone
 from core import procpool
 from space.cores import workers
 from space.space import FAST
@@ -66,6 +66,7 @@ from plant.ballbody import pivot
 from kin.tilt import lean, tilt_pose, toward
 from plant.plant import Plant
 from core import durable, paths
+from core.angle import floor2
 from source import kept, provenance
 from twin import materials
 
@@ -104,10 +105,6 @@ def _all(ex: Executor, f, jobs: list) -> list:
         raise
 
 
-def floor2(t: float) -> float:
-    return math.floor(t * 100) / 100
-
-
 _space: Space | None = None  # a worker process's own (space/runtime.py: coal holds the GIL, so not threads)
 
 
@@ -127,8 +124,6 @@ def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's v
 
 
 def _cone(job):  # -> (ball, certify_cone's record) on this worker's engine (it carries the error ball)
-    from control.cone import certify_cone  # (cone imports this module)  # lazy: breaks import cycle
-
     name, cap, home, c = job
     assert _space is not None
     return name, certify_cone(_space.srv.space, home, c, cap)

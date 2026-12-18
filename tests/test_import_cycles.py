@@ -20,7 +20,6 @@ SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add an import;
 PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["root_packages"])
 CYCLES: frozenset[tuple[str, ...]] = frozenset(
     {  # the strongly connected groups of modules (sorted names), measured at the audit-3 base
-        ("control.cone", "control.envelope"),
         (
             "host.contract.calrows",
             "host.contract.routinerows",

@@ -37,9 +37,9 @@ from space.space import FAST
 
 from kin.tilt import tilt_pose
 
-from control.envelope import floor2
+from core.angle import floor2
 
-RES = 0.01  # deg: the cap's resolution (envelope.floor2's grid)
+RES = 0.01  # deg: the cap's resolution (core.angle.floor2's grid)
 TH0, PH0 = 4, 8  # the first grid: θ in TH0 cells, φ in PH0 (then each split halves the side that asks more)
 DEPTH = 24  # splits at most (one side halved each): a cell that still asks a ball below e there fails
 BUDGET = 40_000  # corner checks one grid pass (`_cells`) may spend. A cap whose cells keep failing along a wall (the cap AT the walk's own

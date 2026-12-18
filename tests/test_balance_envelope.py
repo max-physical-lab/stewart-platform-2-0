@@ -12,8 +12,9 @@ import pytest
 from hw.ball import BALLS
 from control.balancer import Balancer, ControlSpec
 from plant.ballbody import pivot
-from control.envelope import ASSET, floor2, lean, reach
+from control.envelope import ASSET, lean, reach
 from kin.tilt import tilt_pose, toward as tilt
+from core.angle import floor2
 from core.units import G_MM
 from plant.plant import Plant
 from space.runtime import Space
