@@ -18,6 +18,7 @@ import pytest
 
 from core import paths
 from core.rig import rig_of
+from host.base.clock import Clock, shared_clock
 from host.base.linkvocab import FanState, MpwrState
 from host.link import wire
 from host.link.calmodel import IDENTITY
@@ -66,6 +67,7 @@ def _named(path: Path) -> Binary:
 
 
 HEALTH_S = 0.1  # the G474 sends its HEALTH at 10 Hz (fw_wire_health)
+LAG_S = 2.0  # #1435: the link clock is held this far behind the daemon's wall clock (less the daemon's start delay after the clock file was made)
 
 
 def _health_frame() -> wire.HealthMsg:
@@ -590,6 +592,38 @@ def test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_i
             machine.close()
     finally:
         board.close()
+
+
+def test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_wall_clock() -> None:
+    """#1435: the daemon stamps a HEALTH's receipt on the wall clock, the clock its telemetry t_s is stamped with, so the host's telemetry offset
+    maps it once. With the link clock LAG_S behind the wall clock (a clock file whose plant time lags, as the SIM's does), a fresh HEALTH must
+    read fresh: a receipt on the link clock counted that lag twice, so every frame read stale."""
+    bin_path = _sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    board = _FakeG474Pty(q0, cfg_crc, health=True)
+    clock_path = shared_clock()
+    clk = Clock(path=clock_path)
+    try:
+        _, link0, wall0, scale = clk.recs.read(0)
+        assert clk.recs.write(0, (link0 - LAG_S, wall0, scale)), "the clock file's segment is locked"
+        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3, clock=clk).open()
+        try:
+            assert _wait_until(lambda: machine.current_health() is not None, 3.0), (
+                "a fresh HEALTH reads stale on the host (#1435)"
+            )
+            current = machine.current_health()
+            assert current is not None and current[0] is not None, (
+                "the fresh HEALTH went stale or untimed before it was read (#1435)"
+            )
+            age = machine.clock.now() - current[0]
+            assert 0.0 <= age <= 3 * HEALTH_S, f"the HEALTH's host stamp is {age:.3f} s old (#1435)"
+        finally:
+            machine.close()
+    finally:
+        board.close()
+        clk.detach()
+        os.unlink(clock_path)
 
 
 @pytest.mark.parametrize(
