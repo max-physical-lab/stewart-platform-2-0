@@ -227,7 +227,7 @@ def test_a_session_whose_daemon_lost_events_counts_at_least_never_exactly(tmp_pa
     )
     d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
     assert not d["reader"]["at_least"] and ": 0 (" in linkstall.line(d) and "rt_events_dropped" not in linkstall.line(d)
-    _log(  # a total the daemon did not send is logged as None (machine.py `_measured`): a loss of unknown size, never none
+    _log(  # a total the daemon did not send is logged as None (host/rtclient/machine.py `_measured`): a loss of unknown size, never none
         tmp_path / "links",
         "link-20261214-000000.jsonl",
         [watch, {"t": 200.0, "kind": "rt_events_dropped", "dropped": None}],
