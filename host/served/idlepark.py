@@ -6,11 +6,15 @@ The wait is PARK_AFTER s, or what `park --after S` said (for the wait under way,
 on, the host holds with nothing under way and nobody has the machine (no hold on the bench, no live lease: host/session/leasing.py holder); any motion or holder
 starts it anew, and the idle park's own move stops where it is when someone takes the machine.
 
+A hold the keeper lets go (host/client/keeper.py: on every way out it can run, an end, an error, a TERM) is wound down at once: it says `park --after 0` and this
+one owner applies its checks, so an answer that is no is `park.why_not` (the keeper prints it). A hold that merely ran out (kill -9, a crash, the TTL) is not an
+end of work but a fault (#953): see the pin below.
+
 The hold is pinned (not parked by itself; frame `park.why_not`) after a Stop that left the drives on, after a bench hold ran out with its holder gone (#953: a
 fault; until the next bench hold is taken, #1171), once a park was refused, and after a move that did not end done (host/served/realmove.py ended): until a motion, `power enable` or the drives off. The pin and the bench hold last seen are a file in the hub's state
 directory, so a hub restart keeps them; `park --after` does not lift a pin. A simulated machine's hub has a file of
 its own (realsession.own_file), so on one state directory it neither reads nor lifts the real machine's pin. Nothing parks with the pose unknown or a guard tripped. A fault holds power: the
-machine is not `on` then, so nothing is counted."""
+machine is not `on` then, nothing is counted, and `park.why_not` says the fault (a Stop with the drives on likewise: `power enable` takes it again)."""
 
 from __future__ import annotations
 
@@ -46,6 +50,9 @@ class IdlePark:
             None  # the bench hold last seen live (leasing.watch_hold): one that ends unsaid is a fault, across a restart too
         )
         self.waits_for: str | None = None  # who has the machine, as of the last pass
+        self.unfit: str | None = (
+            None  # why the drives are not to be wound down: a fault, or a Stop that left them on (as of the last pass)
+        )
         self._stops = 0  # the Stop count already answered for: a later one pins the hold
         self._busy = False
         self._path = Path(realsession.own_file(FILE, live.spec.kind == "emu"))
@@ -118,9 +125,21 @@ class IdlePark:
             return f"a guard tripped: {s.runner.tripped}"
         return None
 
+    @staticmethod
+    def _unfit(power: str, fault: str | None) -> str | None:
+        """Why drives that are not simply `on` are held, not wound down: a fault holds power at the measured pose until it is fixed (#953), and a Stop
+        leaves them on where it braked. Drives that are off (parked, released) or not yet read have nothing to say."""
+        if fault or power == "fault":
+            return f"the machine is faulted ({fault or 'no reason given'}): it holds power where it stands until the fault is fixed"
+        if power == "stopped":
+            return "stopped with the drives on: they hold where the Stop braked; `power enable` takes the machine again"
+        return None
+
     def view(self, s) -> dict | None:
         """The frame's `park`: {in_s, after_s} of a hold that is waiting, {waits_for, after_s} of one somebody has, {why_not} of one that is not to be
-        parked, {after_s} said for the next; None: nothing."""
+        parked (a fault or a Stop with the drives on too: they hold power), {after_s} said for the next; None: nothing."""
+        if self.unfit:
+            return {"why_not": self.unfit}
         if self.since is None and self.waits_for is None:
             return None if self.after is None else {"after_s": self.after}
         if why := self._why_not(s):
@@ -159,10 +178,12 @@ class IdlePark:
                 power != "on" or fault
             ):  # nothing is counted; only drives that are off have nothing left to pin ("unknown": before the first STATUS)
                 self.since = self.after = self.waits_for = None
+                self.unfit = self._unfit(power, fault)
                 self._busy = False
                 if power == "off" and not fault:
                     self._stops, self.pinned = live.stops.epoch, None
                 return
+            self.unfit = None
             working = self._in_use(s.host)
             act = self._working(s.host) if working else self._due(s)
         if not act:

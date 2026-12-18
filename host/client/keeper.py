@@ -1,6 +1,9 @@
 """Have the bench for a while: `python -m host.client.keeper [--why W] [--id NAME] [--scope motion] [--hub real] [-- CMD ...]`, what `jobdesk real` runs.
 
-It takes the hold on the hub (host/session/holding.py), renews it, and lets it go when it ends: the machine holds where it is, and the hub parks it once left unused (host/served/idlepark.py). `--scope motion`: what
+It takes the hold on the hub (host/session/holding.py), renews it, and lets it go when it ends, on every way out it can run (the command's end whatever its status, an error, a TERM): the machine holds where it is,
+and the keeper asks the hub's idle park to wind it down now (`park --after 0`, host/served/idlepark.py: the park pose, then released), not after its long wait. The hub is the one owner of that:
+a fault, a Stop with the drives on or a refused park are not wound down, and the keeper prints why (`park.why_not`). A keeper that cannot run (kill -9) leaves a hold
+that runs out: the hub counts that a fault (#953), holds power where the machine stands and says so (`park.why_not`). `--scope motion`: what
 runs under the hold may send the motion, observe and routine verbs only (the verb table's `scope`; a refused verb is an answer, not a crash). With a command it runs
 it with SP2_HOLD set, so everything the command starts is the holder; the hold lives as long as the command. Without one it prints the id to
 export and holds for `--for`, or until it is stopped (cancel its task) or 10 min pass with no command of the holder's."""
@@ -78,6 +81,36 @@ class Keeper:
             say(f"not released ({type(e).__name__}: {e}); it runs out in {holding.TTL_S:.0f} s")
         self.close()
 
+    def wind_down(self) -> None:
+        """Ask the idle park to wind the machine down now (`park --after 0`), and say what the hub answers: that it will, or `park.why_not`. A hub that
+        does not answer leaves the machine holding where it is, for the idle park's own wait."""
+        refused, park = None, None
+        try:
+            if self.client is None:
+                self.client = api.Client(self.url, who=self.who)
+            self.client.claim()
+            if self.client.frame(fresh=True)["host"]["power"]["state"] == "off":
+                say("the drives are off already: nothing to wind down")
+                return
+            try:
+                self.client.command({"type": "park", "after": 0})
+            except api.Refused as e:
+                refused = str(e)
+            park = self.client.frame(fresh=True)["host"].get("park")
+        except Exception as e:  # noqa: BLE001 said, not swallowed: the hold has been let go
+            say(
+                f"not asked to wind the machine down ({type(e).__name__}: {e}); the machine holds where it is until the idle park takes it (its own wait, `park` in the frames)"
+            )
+            return
+        finally:
+            self.close()
+        if why := (park or {}).get("why_not"):
+            say(f"the machine is NOT wound down: {why}")
+        elif refused:
+            say(f"the machine is NOT wound down: {refused}")
+        else:
+            say(f"winding the machine down now (park: {park})")
+
     def close(self) -> None:
         if self.client is not None:
             self.client.close()
@@ -151,6 +184,7 @@ def main(argv: list[str] | None = None) -> int:
             child.terminate()
             child.wait()
         keeper.release()
+        keeper.wind_down()
 
 
 if __name__ == "__main__":
