@@ -121,6 +121,7 @@ fn go(eng: &mut ControlEngine, p: &mut Print, t: f64, seq: &mut u16, q: &mut [f6
     *seq = seq.wrapping_add(1);
     let out = eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: Some(status),
         emergency_stop: false,
@@ -163,6 +164,7 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
         seq += 1;
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(status),
             emergency_stop: false,

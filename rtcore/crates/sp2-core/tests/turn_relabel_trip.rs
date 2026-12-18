@@ -116,6 +116,7 @@ impl Rig {
         };
         let out = self.eng.step(TickInput {
             t: self.t,
+            link_t: self.t,
             link_up: true,
             status: Some(st),
             emergency_stop,
@@ -325,6 +326,7 @@ fn two_frames_drained_in_one_tick_are_judged_in_arrival_order() {
     r.eng.judge_arrival(&b);
     let out = r.eng.step(TickInput {
         t: b.now_s,
+        link_t: b.now_s,
         link_up: true,
         status: Some(b),
         emergency_stop: false,

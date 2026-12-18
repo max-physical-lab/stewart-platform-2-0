@@ -277,7 +277,12 @@ impl SetpointHistory {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TickInput {
+    /// Protocol time of this tick, seconds: the instant the tick's pose is computed for, stamped on the TARGET it sends. Every
+    /// quantity the board differences (the pose filter, a trajectory's progress, the accel and jump guards) runs on it.
     pub t: f64,
+    /// Link time of this tick, seconds: the plant's clock, the one a TTL expires on, the host-stall check judges gaps on, and a
+    /// STATUS frame's age is read against. On REAL (no clock file) it is `t`.
+    pub link_t: f64,
     pub link_up: bool,
     pub status: Option<StatusSnapshot>,
     pub emergency_stop: bool,

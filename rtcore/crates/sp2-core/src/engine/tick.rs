@@ -242,12 +242,13 @@ impl ControlEngine {
 
     pub fn step(&mut self, input: TickInput) -> TickOutput {
         let t = input.t;
+        let link_t = input.link_t;
         let board = input.status.map(|s| s.board_state);
         let qok = input.status.map_or(0, |s| s.qok);
 
         // Host stall (see `observe_clock`). The daemon observes this tick in its intake first; observing it again
         // is a no-op.
-        let stalled = self.observe_clock(t);
+        let stalled = self.observe_clock(link_t);
 
         // The turn judge sees every STATUS frame in arrival order: the daemon judges each frame it drains before this
         // tick (`judge_arrival`), and a frame that reaches `step` alone is judged here (a judged frame is skipped). A
@@ -296,7 +297,7 @@ impl ControlEngine {
 
         if let Some(st) = input.status {
             let off = st.off_s.is_finite().then_some(st.off_s);
-            self.clock.sample(t, st.now_s, off);
+            self.clock.sample(link_t, st.now_s, off);
         }
 
         let is_on = input.link_up && board == Some(BoardState::On) && qok == QOK_ALL;
@@ -351,9 +352,9 @@ impl ControlEngine {
         }
 
         let (raw_q, is_mode_path) = if !is_on || !was_on || self.lost_pose {
-            (self.follow_truth(t, is_on, was_on), false)
+            (self.follow_truth(t, link_t, is_on, was_on), false)
         } else {
-            (self.step_mode(t), true)
+            (self.step_mode(t, link_t), true)
         };
 
         self.history.push(t, self.setpoint);
@@ -489,11 +490,11 @@ impl ControlEngine {
         stalled
     }
 
-    fn follow_truth(&mut self, t: f64, is_on: bool, was_on: bool) -> [f64; LEGS] {
+    fn follow_truth(&mut self, t: f64, link_t: f64, is_on: bool, was_on: bool) -> [f64; LEGS] {
         let now_q = if self.sample_reseat {
             self.enc.last_measured()
         } else {
-            self.enc.at(self.clock.local(t))
+            self.enc.at(self.clock.local(link_t))
         };
         match self.solve_fk(t, &now_q) {
             Some(pose) => {
@@ -517,7 +518,7 @@ impl ControlEngine {
         }
     }
 
-    fn step_mode(&mut self, t: f64) -> [f64; LEGS] {
+    fn step_mode(&mut self, t: f64, link_t: f64) -> [f64; LEGS] {
         match self.mode {
             ControlMode::Hold { pose } => self.command_pose(pose),
             ControlMode::HoldCrank { q } => {
@@ -534,7 +535,7 @@ impl ControlEngine {
             }
             ControlMode::PoseBrake => self.brake_pose_stream(),
             ControlMode::PoseStream { target, expires_at } => {
-                if !expires_at.is_finite() || t > expires_at {
+                if !expires_at.is_finite() || link_t > expires_at {
                     self.stream_expired = true;
                     self.brake_pose_stream()
                 } else {
@@ -550,7 +551,7 @@ impl ControlEngine {
                 q_target,
                 expires_at,
             } => {
-                if !expires_at.is_finite() || t > expires_at {
+                if !expires_at.is_finite() || link_t > expires_at {
                     self.stream_expired = true;
                     let next = self.hold_current_mode();
                     self.mode = next;

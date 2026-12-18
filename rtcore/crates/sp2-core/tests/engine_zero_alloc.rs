@@ -120,6 +120,7 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
         };
         let out = eng.step(TickInput {
             t: *t,
+            link_t: *t,
             link_up: true,
             status: Some(make_status(k, state, *t, q_sim, QOK_ALL)),
             emergency_stop: false,
@@ -172,6 +173,7 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
         };
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status((k & 0xFFFF) as u16, state, t, q_obs, QOK_ALL)),
             emergency_stop: false,
@@ -205,6 +207,7 @@ fn halting_clear_trip_and_link_drop_invariants() {
     t += dt;
     let tripped = eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: Some(make_status(10, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
@@ -224,6 +227,7 @@ fn halting_clear_trip_and_link_drop_invariants() {
     t += dt;
     let drop_pkt = eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: None,
         emergency_stop: false,
@@ -235,6 +239,7 @@ fn halting_clear_trip_and_link_drop_invariants() {
     t += dt;
     let link_down = eng.step(TickInput {
         t,
+        link_t: t,
         link_up: false,
         status: Some(make_status(11, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
@@ -246,6 +251,7 @@ fn halting_clear_trip_and_link_drop_invariants() {
     t += dt;
     let still_on = eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: Some(make_status(12, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
@@ -257,6 +263,7 @@ fn halting_clear_trip_and_link_drop_invariants() {
     t += dt;
     let off = eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: Some(make_status(13, BoardState::Off, t, q_sim, QOK_ALL)),
         emergency_stop: false,
@@ -282,6 +289,7 @@ fn qok_fault_resyncs_and_drops_stale_stream_on_recovery() {
     t += dt;
     let fault = eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: Some(make_status(20, BoardState::On, t, q_sim, 0x1F)),
         emergency_stop: false,
@@ -293,6 +301,7 @@ fn qok_fault_resyncs_and_drops_stale_stream_on_recovery() {
     t += dt;
     let rec = eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: Some(make_status(21, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
@@ -323,6 +332,7 @@ fn crank_stream_timeout_and_stop_never_jump_or_trip() {
         }));
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(k, BoardState::On, t, q_sim, QOK_ALL)),
             emergency_stop: false,
@@ -336,6 +346,7 @@ fn crank_stream_timeout_and_stop_never_jump_or_trip() {
         t += dt;
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(100 + k, BoardState::On, t, q_sim, QOK_ALL)),
             emergency_stop: false,
@@ -374,6 +385,7 @@ fn non_finite_commands_and_ticks_are_rejected_without_panic() {
 
     let bad_tick = eng.step(TickInput {
         t: f64::NAN,
+        link_t: f64::NAN,
         link_up: true,
         status: Some(make_status(50, BoardState::On, t, q_sim, QOK_ALL)),
         emergency_stop: false,
@@ -398,6 +410,7 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
     t += dt;
     eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: Some(make_status(30, BoardState::Off, t, q_sim, QOK_ALL)),
         emergency_stop: false,
@@ -406,6 +419,7 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
     t += dt;
     eng.step(TickInput {
         t,
+        link_t: t,
         link_up: true,
         status: Some(make_status(31, BoardState::Off, t, q_sim, QOK_ALL)),
         emergency_stop: false,
@@ -444,6 +458,7 @@ fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
         }
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(k, BoardState::On, t, q_sim, QOK_ALL)),
             emergency_stop: false,
@@ -461,6 +476,7 @@ fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
         t += dt;
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(500 + k, BoardState::On, t, q_sim, QOK_ALL)),
             emergency_stop: false,

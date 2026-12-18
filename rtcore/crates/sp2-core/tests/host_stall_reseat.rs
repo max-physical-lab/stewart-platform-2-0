@@ -94,6 +94,7 @@ fn tick(
 ) -> TickOutput {
     eng.step(TickInput {
         t,
+        link_t: t,
         link_up,
         status,
         emergency_stop: false,
@@ -394,6 +395,7 @@ fn a_stall_during_an_emergency_stop_reseats_on_release() {
     let stale = make_status(r.status_seq, BoardState::On, r.t, r.pose);
     let stop = r.eng.step(TickInput {
         t: t_stop,
+        link_t: t_stop,
         link_up: true,
         status: Some(stale),
         emergency_stop: true,

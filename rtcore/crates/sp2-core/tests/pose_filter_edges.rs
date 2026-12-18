@@ -82,6 +82,7 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
         *t += dt;
         eng.step(TickInput {
             t: *t,
+            link_t: *t,
             link_up: true,
             status: Some(make_status(k, BoardState::Off, *t, q0)),
             emergency_stop: false,
@@ -92,6 +93,7 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
         *t += dt;
         let out = eng.step(TickInput {
             t: *t,
+            link_t: *t,
             link_up: true,
             status: Some(make_status(k, BoardState::On, *t, q_sim)),
             emergency_stop: false,
@@ -120,6 +122,7 @@ fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
         }));
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
@@ -139,6 +142,7 @@ fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
         t += dt;
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(200 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
@@ -186,6 +190,7 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
         }));
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
@@ -208,6 +213,7 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
         }));
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(2500 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
@@ -234,6 +240,7 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
         }));
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(3000 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
@@ -255,6 +262,7 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
         }));
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(3500 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
@@ -301,6 +309,7 @@ fn fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips() {
         }));
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
@@ -352,6 +361,7 @@ fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
         }
         let out = eng.step(TickInput {
             t,
+            link_t: t,
             link_up: true,
             status: Some(make_status(200 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,

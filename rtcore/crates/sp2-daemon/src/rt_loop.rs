@@ -108,6 +108,7 @@ fn intake(
     link_up: &mut bool,
     latest_status: &mut Option<StatusSnapshot>,
     now: f64,
+    link_now: f64,
 ) {
     // 1. Drain serial status. Each STATUS frame is judged by the turn judge as it is drained (`judge_arrival`), so a
     // tick that drains several loses none of them; the freshest one is this tick's status.
@@ -127,7 +128,7 @@ fn intake(
         engine.invalidate_motion();
     }
     // A host stall abandons motion before anything drained on this tick is applied (see `observe_clock`).
-    let stalled = engine.observe_clock(now);
+    let stalled = engine.observe_clock(link_now);
     let driving_allowed = *link_up && !interrupted && !stalled;
 
     // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
@@ -204,7 +205,14 @@ pub fn run_rt_thread(
         next_t = due;
 
         // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
-        intake(&mut engine, &mut ch, &mut link_up, &mut latest_status, now);
+        intake(
+            &mut engine,
+            &mut ch,
+            &mut link_up,
+            &mut latest_status,
+            now,
+            now,
+        );
 
         // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF).
         let emergency = estop.swap(false, Ordering::AcqRel);
@@ -212,6 +220,7 @@ pub fn run_rt_thread(
         // 5. Run one deterministic zero-alloc control step.
         let out = engine.step(TickInput {
             t: now,
+            link_t: now,
             link_up,
             status: latest_status,
             emergency_stop: emergency,
@@ -476,9 +485,11 @@ mod tests {
                 &mut self.link_up,
                 &mut self.latest,
                 now,
+                now,
             );
             let _ = self.engine.step(TickInput {
                 t: now,
+                link_t: now,
                 link_up: self.link_up,
                 status: self.latest,
                 emergency_stop: false,
@@ -642,9 +653,11 @@ mod tests {
             &mut bench.link_up,
             &mut bench.latest,
             b,
+            b,
         );
         let out = bench.engine.step(TickInput {
             t: b,
+            link_t: b,
             link_up: bench.link_up,
             status: bench.latest,
             emergency_stop: false,
