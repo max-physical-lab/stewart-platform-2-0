@@ -38,11 +38,16 @@ class Binary:
     sha256: str | None = None  # None when the daemon is missing
 
 
-def enabled(kind: str = "") -> bool:
+def enabled(kind: str = "", found: Binary | None = None) -> bool:
+    """Whether this hub's choice is the rtcore daemon. `found`: the daemon to judge by (a REAL start's own resolution), else the hub's record."""
     raw = os.environ.get("SP2_RTCORE", "").strip().lower()
     if raw in {"0", "false", "no", "off"}:
         return False
-    return True if raw in {"1", "true", "yes", "on"} else (kind == "real" and reported().present)
+    return (
+        True
+        if raw in {"1", "true", "yes", "on"}
+        else (kind == "real" and (found if found is not None else reported()).present)
+    )
 
 
 def _ask(root: str, cache: str, *args: str) -> tuple[str, str]:
@@ -225,12 +230,12 @@ def runner_reason(kind: str = "", found: Binary | None = None) -> str:
     return f"no SP2_RTCORE: the {kind or 'simulated'} hub runs the Python runner"
 
 
-def runner(kind: str = "") -> tuple[str, str | None]:
+def runner(kind: str = "", found: Binary | None = None) -> tuple[str, str | None]:
     """The runner this hub uses, as the hub reports it (#1285): ('rtcore', the daemon's key), ('rtcore-missing', key)
-    when the choice names a daemon that is not there, or ('python', None). The key is None when not known."""
-    if not enabled(kind):
+    when the choice names a daemon that is not there, or ('python', None). The key is None when not known. `found`: as enabled()."""
+    if not enabled(kind, found):
         return "python", None
-    b = reported()
+    b = found if found is not None else reported()
     return ("rtcore" if b.present else "rtcore-missing"), b.key
 
 
@@ -238,11 +243,13 @@ def real_refusal() -> str | None:
     """Why a REAL session may not start on this runner, None when it may (#1346 A2).
     A REAL session runs on the rtcore daemon only. The refusal names the runner this module resolved, the daemon it
     looked for, the cache miss or failed lookup that left no daemon (CLAUDE.md rule 13), and the fix.
-    Its wording is its own: runner_reason's unset text reads wrong here."""
-    label, _ = runner("real")
+    Its wording is its own: runner_reason's unset text reads wrong here.
+    It asks afresh, for the decision and the words alike: a build may have come since the hub started (the status keeps the hub's start record,
+    which asks nobody), and a daemon that went since is refused (#1456)."""
+    b = binary()
+    label, _ = runner("real", b)
     if label == "rtcore":
         return None
-    b = binary()  # (a REAL start asks afresh: a build may have come since the hub did)
     miss = f"; no runnable cached build for key {b.cache_miss}" if b.cache_miss else ""
     return (
         f"REAL refuses the {label} runner (daemon {b.path}{miss}{_lookup_clause(b)}): "

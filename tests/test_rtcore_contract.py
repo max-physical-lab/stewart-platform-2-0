@@ -488,6 +488,27 @@ def test_a_refusal_names_a_failed_lookup(monkeypatch: pytest.MonkeyPatch, tmp_pa
     assert "Build it with deploy/build-rtcore.sh" in why
 
 
+def test_a_real_start_asks_the_daemon_afresh_while_the_status_keeps_the_hubs_start_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#1456: a daemon built after the hub started is found by the start of a REAL session, which refused it with a fix already done (the start
+    record said missing); one removed after the start is refused. The status of a hub, which asks nobody, keeps the record it took at start."""
+    _fixture_repo(monkeypatch, tmp_path)
+    daemon = tmp_path / "sp2-daemon-late"
+    monkeypatch.setenv("SP2_RTCORE", "1")
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(daemon))
+    monkeypatch.setattr(rtenv, "started", None)
+    rtenv.start()  # the hub starts with no daemon
+    daemon.write_bytes(b"")  # ...and a build comes after
+    assert rtenv.real_refusal() is None
+    assert rtenv.runner("real")[0] == "rtcore-missing"  # (the status: the hub's start record)
+    rtenv.start()  # a hub that starts with the daemon...
+    daemon.unlink()  # ...and loses it
+    refusal = rtenv.real_refusal()
+    assert refusal is not None and "REAL refuses the rtcore-missing runner" in refusal
+    assert rtenv.runner("real")[0] == "rtcore"  # (the status: still the start record)
+
+
 def test_a_refusal_with_no_local_build_names_the_cache_miss(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     repo = _fixture_repo(monkeypatch, tmp_path)
     head = _hash(repo)
