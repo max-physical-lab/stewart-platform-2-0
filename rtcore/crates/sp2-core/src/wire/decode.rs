@@ -6,7 +6,7 @@ use super::framing::{MAX_FRAME, WireError, cobs_decode, crc16};
 use super::health::{decode_fan_tail, decode_health_body, decode_mpwr_tail};
 use super::msg::*;
 
-fn from_us(us: i64) -> f64 {
+pub(crate) fn from_us(us: i64) -> f64 {
     if us == NONE_US {
         f64::NAN
     } else {

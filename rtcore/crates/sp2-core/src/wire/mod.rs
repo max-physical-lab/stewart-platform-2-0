@@ -11,6 +11,14 @@ pub use encode::encode;
 pub use framing::{MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, crc32, frame};
 pub use msg::*;
 
+/// The time a TARGET's tag carries: `t` rounded to whole microseconds as `encode` writes it and `decode` reads it back
+/// (`host/link/wire.py tag_time`; both round half to even). A tick computes its pose at this time, so the board, which
+/// reads the pose at the tag's time, reads the plan and not the plan plus the rounding (max-physical-lab/stewart-platform-2-0#1433).
+/// A time `encode` refuses (out of range) is returned as it is.
+pub fn tag_time(t: f64) -> f64 {
+    encode::to_us(t).map_or(t, decode::from_us)
+}
+
 /// Streaming COBS deframer (`host/link/wire.py Decoder`).
 #[derive(Debug, Default)]
 pub struct Decoder {

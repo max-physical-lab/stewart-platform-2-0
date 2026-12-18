@@ -194,15 +194,14 @@ pub fn run_rt_thread(
         if shutdown.load(Ordering::Relaxed) {
             break;
         }
-        let now = link.wall_s();
-        let late_s = (now - next_t).max(0.0);
-        let behind = late_s >= period_s;
+        let TickTimes {
+            now,
+            late_s,
+            behind,
+            next_t: due,
+        } = tick_times(link.wall_s(), next_t, period_s);
         jitter.record((late_s * 1e3) as f32, behind);
-        next_t = if behind {
-            now + period_s
-        } else {
-            next_t + period_s
-        };
+        next_t = due;
 
         // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
         intake(&mut engine, &mut ch, &mut link_up, &mut latest_status, now);
@@ -285,6 +284,34 @@ pub fn run_rt_thread(
     }
 }
 
+/// The times of one tick, from the instant the loop woke (`wall_s`) and the instant it was due.
+struct TickTimes {
+    /// The time the tick's pose is computed at, stamped on the TARGET and on the tape: the wall instant on the tag's whole-us grid.
+    now: f64,
+    /// How late the tick woke (never negative).
+    late_s: f64,
+    /// Whether the loop missed a whole period (the schedule restarts from `now`).
+    behind: bool,
+    /// When the next tick is due.
+    next_t: f64,
+}
+
+fn tick_times(wall_s: f64, next_t: f64, period_s: f64) -> TickTimes {
+    let now = sp2_core::wire::tag_time(wall_s);
+    let late_s = (wall_s - next_t).max(0.0);
+    let behind = late_s >= period_s;
+    TickTimes {
+        now,
+        late_s,
+        behind,
+        next_t: if behind {
+            wall_s + period_s
+        } else {
+            next_t + period_s
+        },
+    }
+}
+
 fn sleep_until(link: &LinkTime, target_s: f64, shutdown: &AtomicBool) {
     loop {
         if shutdown.load(Ordering::Relaxed) {
@@ -301,7 +328,7 @@ fn sleep_until(link: &LinkTime, target_s: f64, shutdown: &AtomicBool) {
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used)]
+    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
     use rtrb::RingBuffer;
     use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
@@ -630,5 +657,89 @@ mod tests {
         );
         assert_eq!(out.trips, 1);
         assert!(out.power_stop);
+    }
+
+    /// A TARGET as the G474 reads it: the frame the daemon's serial writer sends, decoded.
+    fn on_the_wire(tag_s: f64, q: [f64; LEGS]) -> (f64, [f64; LEGS]) {
+        let frame =
+            sp2_core::wire::encode(&sp2_core::wire::WireMsg::Target(sp2_core::wire::Target {
+                tag_s,
+                q,
+            }))
+            .unwrap();
+        match sp2_core::wire::decode(&frame[..frame.len() - 1]).unwrap() {
+            sp2_core::wire::WireMsg::Target(t) => (t.tag_s, t.q),
+            other => panic!("not a TARGET: {other:?}"),
+        }
+    }
+
+    /// The board's reading of a minimum-jerk crank move planned at A_PLAN (host/safety/accel.py `guard_readings`, its arithmetic):
+    /// tag times from the frames, angles carried as the f32 the frame holds; deg/s^2, the peak over the move.
+    fn move_peak(ticks: &[(f64, f64)]) -> f64 {
+        const A_PLAN: f64 = 4943.0; // host/safety/accel.py A_PLAN
+        let d = 12.44_f64.to_radians();
+        let dur = (10.0 / 3.0_f64.sqrt() * 12.44 / A_PLAN).sqrt();
+        let first = ticks[0].1;
+        let read: Vec<(f64, f64)> = ticks
+            .iter()
+            .map(|&(tag, at)| {
+                let u = ((at - first) / dur).clamp(0.0, 1.0);
+                let q = d * (10.0 * u.powi(3) - 15.0 * u.powi(4) + 6.0 * u.powi(5));
+                let (tag, q) = on_the_wire(tag, [q; LEGS]);
+                (tag, q[0].to_degrees())
+            })
+            .collect();
+        let v: Vec<f64> = read
+            .windows(2)
+            .map(|w| (w[1].1 - w[0].1) / (w[1].0 - w[0].0))
+            .collect();
+        let dt: Vec<f64> = read.windows(2).map(|w| w[1].0 - w[0].0).collect();
+        (1..v.len())
+            .map(|k| (v[k] - v[k - 1]).abs() / ((dt[k] + dt[k - 1]) / 2.0))
+            .fold(0.0, f64::max)
+    }
+
+    /// #1433, the twin of tests/test_realrun_tick_time.py: the loop computes a tick's pose at the time the TARGET's tag will carry
+    /// (the wire rounds a tag to whole us), so the board's second difference reads the plan, not the plan plus the rounding.
+    /// The same replay: 100 schedules 10 us late on average; at the tag's time every one reads under A_LIM (host/safety/accel.py,
+    /// 5000 deg/s^2), at the unrounded wall time (the loop before the fix) the same schedules read over it.
+    #[test]
+    fn a_ticks_time_is_its_targets_tag_so_the_board_reads_the_pose_at_the_time_it_was_computed_for()
+    {
+        const A_LIM: f64 = 5000.0; // host/safety/accel.py A_LIM
+        const PERIOD: f64 = 1.0 / 800.0;
+        let mut seed: u64 = 1433;
+        let mut uniform = move || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((seed >> 11) as f64 + 0.5) / (1u64 << 53) as f64
+        };
+        let (mut at_tick, mut at_wall) = (0.0_f64, 0.0_f64);
+        for _ in 0..100 {
+            let start = 30.0 + uniform() * 1e-3;
+            let mut next_t = start;
+            let (mut tick_pairs, mut wall_pairs) = (Vec::new(), Vec::new());
+            for _ in 0..120 {
+                let wall = next_t - 10e-6 * uniform().ln(); // woke an exponential lateness after it was due
+                let times = tick_times(wall, next_t, PERIOD);
+                next_t = times.next_t;
+                // The tick's own time is the tag's: the frame carries it back unchanged.
+                assert_eq!(
+                    on_the_wire(times.now, [0.0; LEGS]).0,
+                    times.now,
+                    "wall {wall}"
+                );
+                tick_pairs.push((times.now, times.now));
+                wall_pairs.push((times.now, wall));
+            }
+            at_tick = at_tick.max(move_peak(&tick_pairs));
+            at_wall = at_wall.max(move_peak(&wall_pairs));
+        }
+        assert!(at_tick < A_LIM, "read at the tick's time: {at_tick}");
+        assert!(
+            at_wall > A_LIM,
+            "the measure sees the unrounded time: {at_wall}"
+        );
     }
 }
