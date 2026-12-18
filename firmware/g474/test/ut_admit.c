@@ -207,7 +207,7 @@ static void a_backlog_is_dropped_and_not_taken_as_a_new_host_clock(void) {
     for (int j = 1; j < 100; j++) stale += !fw_usb(&w.f, w.now, q, tag_of(k + j), true); /* its backlog, delivered at once */
     CHECK(stale >= 99 && w.f.host_quiet && w.f.play.off == off && fabs(w.f.leg[2].cmd) < 1e-9); /* none taken: the machine stays held, nothing walks to 0.3 */
     zeros(q);
-    CHECK(fw_usb(&w.f, w.now, q, tag_of(k + 4000), true) && !w.f.host_quiet); /* the host's clock goes on: its frame of now is current, and is taken */
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(k + 4000), true) && w.f.host_quiet); /* a frame of now is current, but the hold stands until a MOTION (SC3, #1199) */
 }
 
 static void the_return_value_is_what_tgt_counts(void) {

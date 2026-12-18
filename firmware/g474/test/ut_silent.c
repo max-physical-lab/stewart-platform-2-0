@@ -222,12 +222,13 @@ static void a_stop_after_a_fault_settles_to_stopped(void) {
     CHECK(count_from(at, 0xF3, 0) == 0 && count_from(at, 0xF5, 0) == 0);
 }
 
-/* #945: the host's silence is a hold, not a fault. Past FW_USB_QUIET the machine is `host_quiet` and stays ON, nothing is released or faulted; the first TARGET
- * back ends it (no operator), the frames across the gap forgotten, the longest silence kept. #953: it never lets go by itself, however long it lasts. */
-static void a_host_stall_is_a_hold_and_the_stream_resumes_by_itself(void) {
+/* #945: the host's silence is a hold, not a fault. Past FW_USB_QUIET the machine is `host_quiet` and stays ON, nothing is released or faulted. #953: it never lets
+ * go by itself, however long it lasts. SC3 (#1199): the stream coming back does not end it: its TARGETs are refused, nothing walks to them, and the
+ * machine stays held where it measures. */
+static void a_host_stall_is_a_hold_that_the_stream_coming_back_does_not_end(void) {
     int k = 0;
     on_and_streaming(&k);
-    for (int i = 0; i < FW_N; i++) b.d[i].frozen = false; /* (the drives follow now: a hold re-targets to where one reads, and a scripted frozen one would read as not following the walk back) */
+    for (int i = 0; i < FW_N; i++) b.d[i].frozen = false; /* (the drives follow now: a hold re-targets to where one reads) */
     stream(0.0, 0.5, &k);
     int at = w.n;
     ud_run(&w, &b, w.now + 0.4); /* past the old 250 ms fault */
@@ -236,12 +237,12 @@ static void a_host_stall_is_a_hold_and_the_stream_resumes_by_itself(void) {
     CHECK(count_from(at, 0xF3, 0) == 0 && count_from(at, 0xF7, 0) == 0); /* nothing released, nothing braked */
     ud_run(&w, &b, w.now + 0.5);
     CHECK(w.f.state == FW_ON && w.f.quiet_n == 1); /* one episode, however long it lasts */
+    double held[FW_N];
+    for (int i = 0; i < FW_N; i++) held[i] = w.f.leg[i].target;
     k += 1000; /* the host's clock ran on: its next tag is later */
-    stream(0.0, 0.05, &k);
-    CHECK(w.f.state == FW_ON && !w.f.host_quiet && w.f.quiet_n == 1);
-    CHECK(w.f.quiet_max_ms >= 890 && w.f.quiet_max_ms <= 910);
-    stream(0.0, 0.5, &k);
-    CHECK(w.f.state == FW_ON && w.f.quiet_n == 1); /* and it stays resumed */
+    stream(0.2, 0.3, &k); /* the old motion's stream, back: a pose 0.2 rad away */
+    CHECK(w.f.state == FW_ON && !w.f.has_fault && w.f.host_quiet && w.f.quiet_n == 1); /* still the same hold */
+    for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].target == held[i] && fabs(w.f.leg[i].cmd) < 1e-9); /* nothing walked toward 0.2 */
 }
 
 static void a_host_silent_for_ever_stays_held_at_the_measured_pose_and_never_lets_go(void) {
@@ -308,7 +309,7 @@ static void the_longest_status_fault_is_whole(void) {
 void ut_silent(void) {
     RUN(a_stop_after_a_fault_settles_to_stopped);
     RUN(a_stop_in_a_fault_settles_when_its_f7s_are_out);
-    RUN(a_host_stall_is_a_hold_and_the_stream_resumes_by_itself);
+    RUN(a_host_stall_is_a_hold_that_the_stream_coming_back_does_not_end);
     RUN(a_host_silent_for_ever_stays_held_at_the_measured_pose_and_never_lets_go);
     RUN(the_longest_status_fault_is_whole);
     RUN(a_silent_leg_keeps_its_command_the_others_hold_where_they_read);
