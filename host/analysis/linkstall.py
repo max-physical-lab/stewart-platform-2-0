@@ -34,7 +34,7 @@ STALL_MS = 250.0  # the G474 holds after this much host silence: FW_USB_QUIET (f
 READER = "real-link"  # the stall watch's name for the link reader's turn (host/link/linkcore.py beats)
 TARGET = "target"  # and for the last TARGET written with the drives on
 NAME = re.compile(r"link-(\d{8}-\d{6})\.jsonl$")
-KINDS = re.compile(r'"kind": *"(clock|session|stall_watch|thread_stall|process_stall|ticks)"')
+KINDS = re.compile(r'"kind": *"(clock|session|stall_watch|thread_stall|process_stall|ticks|rt_events_dropped)"')
 WATCH_KINDS = (
     "stall_watch",
     "thread_stall",
@@ -55,6 +55,9 @@ class Session:
     ticks_at: float | None = None
     git: str = ""  # the deploy the hub ran (`deploy/<UTC stamp>-<sha>`, the session line's `git`)
     watched: bool = False  # a stall watch ran in it: its `stall_watch` line, or a silence event (none of them: not measured, never zero)
+    # the daemon's events it could not queue to the host (`rt_events_dropped`, its running total: the largest seen), silences among them
+    # (link_watch.rs pushes into the same ring): above 0, the session's counts are at least what it logged, never exact
+    lost: int = 0
 
 
 def _events(path: Path) -> Iterator[dict[str, Any]]:
@@ -99,6 +102,8 @@ def _record(out: Session, e: dict[str, Any], wall: float) -> None:
         out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open")), _level(e)))
     elif e["kind"] == "process_stall" and isinstance(e.get("ms"), (int, float)):
         out.silences.setdefault(PROCESS, []).append((wall, float(e["ms"]), False, _level(e)))
+    elif e["kind"] == "rt_events_dropped" and isinstance(e.get("dropped"), int):
+        out.lost = max(out.lost, e["dropped"])
     elif e["kind"] == "ticks" and e.get("n"):
         out.ticks, out.ticks_at = e, wall
 
@@ -153,7 +158,8 @@ def _hours(of: Iterable[Session], since: float, until: float) -> float:
 
 
 def _silences(of: list[Session], name: str, since: float, until: float) -> dict[str, Any]:
-    """The silences of `name` inside [since, until) over the sessions `of`: those of STALL_MS or more that ended (count, per hub hour) and the longest."""
+    """The silences of `name` inside [since, until) over the sessions `of`: those of STALL_MS or more that ended (count, per hub hour) and the longest;
+    `at_least`: a session among them lost daemon events (`Session.lost`), so the count is a lower bound, not an exact one."""
     inside = [(ms, opened) for s in of for wall, ms, opened, _ in s.silences.get(name, []) if since <= wall < until]
     n = sum(1 for ms, opened in inside if ms >= STALL_MS and not opened)
     h = _hours(of, since, until)
@@ -161,6 +167,7 @@ def _silences(of: list[Session], name: str, since: float, until: float) -> dict[
         "n": n,
         "per_hour": round(n / h, 2) if h > 0 else None,
         "max_ms": max((ms for ms, _ in inside), default=0.0),
+        "at_least": any(s.lost > 0 for s in of),
     }
 
 
@@ -237,6 +244,11 @@ def daily(root: Path | None = None, now: float | None = None, hours: float = 24.
     return health([s for p in found if (s := session(p)) is not None], since, until) | {"since": since, "until": until}
 
 
+def _n(x: dict[str, Any]) -> str:
+    """A count as the report says it: `>= n` where a session lost daemon events (a lower bound), else `n`."""
+    return f">={x['n']}" if x.get("at_least") else str(x["n"])
+
+
 def line(d: dict[str, Any]) -> str:
     """One line for the daily report."""
     if not d["sessions"]:
@@ -254,13 +266,13 @@ def line(d: dict[str, Any]) -> str:
     unmeasured = d["sessions"] - d["measured"]
     span = f"{d['measured']} session(s)" + (f" ({unmeasured} NOT MEASURED)" if unmeasured else "")
     head = (
-        f"link reader (thread) silent >= {STALL_MS:g} ms: {r['n']} ({rate}, longest {r['max_ms']:.0f} ms) over {d['hours']:g} h of {span}; "
-        f"whole process not run: {p['n']} ({'-' if p['per_hour'] is None else f'{p["per_hour"]:g}/h'}, longest {p['max_ms']:.0f} ms); "
-        f"drives-on TARGET gaps >= {STALL_MS:g} ms: {t['n']} (longest {t['max_ms']:.0f} ms); ticks {tick}"
+        f"link reader (thread) silent >= {STALL_MS:g} ms: {_n(r)} ({rate}, longest {r['max_ms']:.0f} ms) over {d['hours']:g} h of {span}; "
+        f"whole process not run: {_n(p)} ({'-' if p['per_hour'] is None else f'{p["per_hour"]:g}/h'}, longest {p['max_ms']:.0f} ms); "
+        f"drives-on TARGET gaps >= {STALL_MS:g} ms: {_n(t)} (longest {t['max_ms']:.0f} ms); ticks {tick}"
     )
     rows = [
-        f"    deploy {x['git']}: {x['hours']:g} h, thread {x['reader']['n']} ({x['reader']['per_hour']}/h, max {x['reader']['max_ms']:.0f} ms), "
-        f"process {x['process']['n']} ({x['process']['per_hour']}/h, max {x['process']['max_ms']:.0f} ms)"
+        f"    deploy {x['git']}: {x['hours']:g} h, thread {_n(x['reader'])} ({x['reader']['per_hour']}/h, max {x['reader']['max_ms']:.0f} ms), "
+        f"process {_n(x['process'])} ({x['process']['per_hour']}/h, max {x['process']['max_ms']:.0f} ms)"
         for x in d["deploys"]
     ]
     th = d.get("thermal") or {}
@@ -270,7 +282,12 @@ def line(d: dict[str, Any]) -> str:
         for k in ("reader", "process")
         if k in th
     ]
-    return "\n".join([head, *rows, *heat])
+    lost = (
+        ["    daemon events lost (rt_events_dropped): the counts marked >= are at least what was logged, never exact"]
+        if r.get("at_least")
+        else []
+    )
+    return "\n".join([head, *lost, *rows, *heat])
 
 
 def main(argv: list[str] | None = None) -> int:

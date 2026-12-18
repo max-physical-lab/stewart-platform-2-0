@@ -72,8 +72,8 @@ def test_one_silence_is_counted_once_per_hub_hour_and_the_ticks_are_listed_besid
     )  # another machine's: not this metric
     d = linkstall.daily(tmp_path, now=WALL + 7201, hours=2)  # (the ticks line is at wall + 7200)
     assert d["sessions"] == 1 and d["hours"] == 2.0
-    assert d["reader"] == {"n": 3, "per_hour": 1.5, "max_ms": 2905.0}
-    assert d["target"] == {"n": 1, "per_hour": 0.5, "max_ms": 400.0}
+    assert d["reader"] == {"n": 3, "per_hour": 1.5, "max_ms": 2905.0, "at_least": False}
+    assert d["target"] == {"n": 1, "per_hour": 0.5, "max_ms": 400.0, "at_least": False}
     assert d["ticks"] == {"sessions": 1, "p50_ms": 0.03, "p99_ms": 0.4, "max_ms": 12.0}
     assert "3 (1.5/h, longest 2905 ms) over 2 h of 1 session(s)" in linkstall.line(d)
 
@@ -87,7 +87,7 @@ def test_only_the_span_asked_is_counted_by_wall_time(tmp_path):
     later = linkstall.daily(
         tmp_path, now=WALL + 7200, hours=1
     )  # the 260 ms one at wall + 5100 (its clock line, not link time 5000)
-    assert later["reader"] == {"n": 1, "per_hour": 1.0, "max_ms": 260.0}
+    assert later["reader"] == {"n": 1, "per_hour": 1.0, "max_ms": 260.0, "at_least": False}
 
 
 def test_a_log_from_before_the_clock_lines_is_put_on_the_wall_by_its_name(tmp_path):
@@ -199,8 +199,34 @@ def test_a_stall_watch_line_with_no_silence_is_a_real_zero(tmp_path):
     """The watch ran (its `stall_watch` line) and no silence reached STALL_MS: 0 is then a measurement."""
     _log(tmp_path / "links", "link-20261214-000000.jsonl", [{"t": 50.0, "kind": "stall_watch", "who": "python"}])
     d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
-    assert d["measured"] == 1 and d["reader"] == {"n": 0, "per_hour": 0.0, "max_ms": 0.0}
+    assert d["measured"] == 1 and d["reader"] == {"n": 0, "per_hour": 0.0, "max_ms": 0.0, "at_least": False}
     assert "0 (0/h" in linkstall.line(d) and "NOT MEASURED" not in linkstall.line(d)
+
+
+def test_a_session_whose_daemon_lost_events_counts_at_least_never_exactly(tmp_path):
+    """The daemon's silences reach the log through its event ring (link_watch.rs, ipc.rs); a full ring refuses one and counts it in the
+    running total the host logs as `rt_events_dropped` (host/rtclient/machine.py). A session with such a loss read as an exact count would be
+    the false zero #1272 forbids (the ring fills when the IPC thread is starved, when silences happen): its counts are lower bounds. A total
+    of 0 lost nothing."""
+    watch = {"t": 50.0, "kind": "stall_watch", "who": "rust"}
+    _log(
+        tmp_path / "links",
+        "link-20261214-000000.jsonl",
+        [watch, _stall(100.0, 900.0), {"t": 200.0, "kind": "rt_events_dropped", "dropped": 3}],
+    )
+    d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
+    assert d["measured"] == 1 and d["reader"]["n"] == 1
+    assert d["reader"]["at_least"] and d["target"]["at_least"] and d["process"]["at_least"]
+    assert d["deploys"][0]["reader"]["at_least"]
+    text = linkstall.line(d)
+    assert "silent >= 250 ms: >=1 (" in text and "TARGET gaps >= 250 ms: >=0 (" in text and "rt_events_dropped" in text
+    _log(
+        tmp_path / "links",
+        "link-20261214-000000.jsonl",
+        [watch, {"t": 200.0, "kind": "rt_events_dropped", "dropped": 0}],
+    )
+    d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
+    assert not d["reader"]["at_least"] and ": 0 (" in linkstall.line(d) and "rt_events_dropped" not in linkstall.line(d)
 
 
 def test_a_daemon_silence_event_alone_marks_the_session_measured(tmp_path):

@@ -237,7 +237,10 @@ class RtMachine:
                 )
             # The daemon's link watch runs (link_watch.rs): it is started before the IPC thread that answered the ping, and a daemon whose watch
             # did not start exits without answering (sp2-daemon lib.rs run_daemon). The link-stall metric's evidence that a watch ran in this
-            # session (host/analysis/linkstall.py): without it a session with no silence is NOT MEASURED, never 0 (#1272).
+            # session (host/analysis/linkstall.py): without it a session with no silence is NOT MEASURED, never 0 (#1272). It says the watch's
+            # thread was started, not that it has looked, nor that it lives on (a later panic of it is not seen: as the Python StallWatch's
+            # thread); a stale socket file answers nothing (no listener). Its silences reach this log through the daemon's event ring, so a
+            # session that lost events (`rt_events_dropped`) reads its counts as a lower bound (linkstall `at_least`).
             self.log.add("stall_watch", who="rust")
             self._link_lost, deadline = None, time.monotonic() + OPEN_TELEMETRY_S
             while self._snap() is None:
