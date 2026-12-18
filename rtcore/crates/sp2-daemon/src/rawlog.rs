@@ -1,18 +1,22 @@
 //! The raw link log: every byte that crosses the serial link, stamped with the link time it crossed at, written as the
-//! segment files `host/link/linklog.py` reads back (`read_raw`, `segments`, `sweep`).
+//! segment files `host/base/eventlog.py` reads back (`read_raw`, `segments`, `sweep`).
 //!
 //! The serial thread pushes whole records into a byte ring of [`QUEUE_BYTES`] and never waits on the disk: a record that
-//! does not fit is dropped and counted, so a stalled writer holds at most that many bytes (#1352). A push allocates
-//! nothing (#1353): the record is built in a buffer the tap keeps. The writer thread takes the bytes off the ring, cuts
-//! them into records and appends them to `<base>.<n>.part`, holding its lock. At rotation the finished segment goes to
-//! the sealer thread, which compresses it to `<base>.<n>.gz` (gzip level 1), reads that back and compares it, keeps the
-//! mtime, renames it into place and removes the `.part`. A failed write stops the log: every later record is counted as
-//! dropped, as in `linklog.py`.
+//! does not fit is dropped and counted, so the ring holds at most that many bytes (#1352). A push allocates nothing
+//! (#1353): the record is built in a buffer the tap keeps. The writer thread takes at most one chunk off the ring per pass
+//! (`READ_CHUNK` bytes), cuts what it took into records and appends them to `<base>.<n>.part`, holding its lock. So a
+//! stalled disk holds the ring, plus outside it one chunk, one flush batch and two records. At rotation the finished
+//! segment goes to the sealer thread, which compresses it to `<base>.<n>.gz` (gzip level 1), reads that back and compares
+//! it, keeps the mtime, renames it into place and removes the `.part`. A failed write stops the log: every later record is
+//! counted as dropped, as in `host/base/eventlog.py`.
+
+// Diagnostics go through `warn`, which cannot panic (#1356); a bare `eprintln!` here would panic the writer when stderr is gone.
+#![deny(clippy::print_stderr)]
 
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -24,28 +28,30 @@ use rtrb::{Consumer, Producer, RingBuffer};
 
 /// Bytes of a record header: `<dBI` (link time as f64, direction as u8, payload length as u32), little-endian.
 pub const HEADER_LEN: usize = 13;
-/// Host to board (`linklog.py` DOWN).
+/// Host to board (`host/base/eventlog.py` DOWN).
 pub const DOWN: u8 = 0;
-/// Board to host (`linklog.py` UP).
+/// Board to host (`host/base/eventlog.py` UP).
 pub const UP: u8 = 1;
-/// Rotation size (`linklog.py` SEGMENT).
+/// Rotation size (`host/base/eventlog.py` SEGMENT).
 pub const SEGMENT_BYTES: u64 = 32 << 20;
 /// Bytes the ring holds before a record is dropped: the most a stalled writer can keep in the daemon (#1352). Replaces the
-/// record count of `linklog.py` QUEUE, which bounded nothing when records are large.
+/// record count of `host/base/eventlog.py` QUEUE, which bounded nothing when records are large.
 pub const QUEUE_BYTES: usize = 8 << 20;
 /// Silence after which a log with the link up counts as quiet (see [`QuietWatch`]).
 pub const QUIET_LIMIT_S: f64 = 60.0;
 
 /// Bytes queued before the writer writes them out.
 const FLUSH_BYTES: usize = 1 << 20;
+/// Most bytes the writer takes off the ring in one pass. A stalled disk holds the ring and at most this much more (#1352).
+const READ_CHUNK: usize = FLUSH_BYTES;
 /// Longest payload in one record; longer data is split into records with the same link time.
 const MAX_PAYLOAD: usize = 1 << 20;
 /// Sleep of the writer when the ring is empty.
 const IDLE: Duration = Duration::from_millis(5);
-/// gzip level of sealed segments (`linklog.py` seal default).
+/// gzip level of sealed segments (`host/base/eventlog.py` seal default).
 const GZIP_LEVEL: u32 = 1;
 
-/// Appends one record, byte for byte `linklog.py`'s `HEAD.pack(t, direction, len(payload)) + payload`.
+/// Appends one record, byte for byte `host/base/eventlog.py`'s `HEAD.pack(t, direction, len(payload)) + payload`.
 fn encode_into(out: &mut Vec<u8>, t: f64, direction: u8, payload: &[u8]) {
     debug_assert!(payload.len() <= MAX_PAYLOAD);
     out.extend_from_slice(&t.to_le_bytes());
@@ -88,6 +94,18 @@ pub struct RawStats {
     pub failed: AtomicBool,
 }
 
+/// The anchor of one segment, taken when it opens: the link time `t` it opened at, with the wall clock `wall` (epoch seconds),
+/// the monotonic clock `mono` and the `scale` link seconds run at per monotonic second, all at the same instant. The host
+/// writes the same pair as its `clock` line (`host/base/eventlog.py` `_anchor`, #1067).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RawAnchor {
+    pub segment: u64,
+    pub t: f64,
+    pub wall: f64,
+    pub mono: f64,
+    pub scale: f64,
+}
+
 /// The serial thread's end of the log. Pushing never waits: a record that does not fit the ring is dropped and counted.
 pub struct RawTap {
     producer: Producer<u8>,
@@ -124,21 +142,10 @@ impl RawTap {
         self.push_at(t, DOWN, data);
     }
 
-    /// A record with link time `t`. Empty data is one empty record, as in `linklog.py`; longer data than `MAX_PAYLOAD`
-    /// becomes several records with the same `t`. A NaN `t` (the link clock unreadable) has no time to carry: the data
-    /// is counted dropped.
+    /// A record with link time `t`. Empty data is one empty record, as in `host/base/eventlog.py`; longer data than
+    /// `MAX_PAYLOAD` becomes several records with the same `t`. A NaN `t` (the link clock unreadable) is written as NaN,
+    /// as the Python writer writes whatever its clock returns: the bytes are kept, and their time is unknown.
     pub fn push_at(&mut self, t: f64, direction: u8, data: &[u8]) {
-        if t.is_nan() {
-            let records = if data.is_empty() {
-                1
-            } else {
-                data.len().div_ceil(MAX_PAYLOAD)
-            };
-            self.stats
-                .dropped
-                .fetch_add(records as u64, Ordering::Relaxed);
-            return;
-        }
         if data.is_empty() {
             self.enqueue(t, direction, &[]);
         }
@@ -232,6 +239,11 @@ impl RawLog {
     /// The counters.
     pub fn stats(&self) -> &RawStats {
         &self.stats
+    }
+
+    /// The counters, shared: the serial thread watches the log's byte count through them.
+    pub fn counters(&self) -> Arc<RawStats> {
+        Arc::clone(&self.stats)
     }
 
     /// Waits up to `limit` for the writer to end. It ends once the tap is dropped and its queue is written and sealed.
@@ -410,23 +422,37 @@ impl Writer {
     }
 }
 
+/// Moves up to `limit` bytes off the ring onto the end of `carry`. Returns how many it moved.
+fn take_chunk(consumer: &mut Consumer<u8>, carry: &mut Vec<u8>, limit: usize) -> usize {
+    let n = consumer.slots().min(limit);
+    if n == 0 {
+        return 0;
+    }
+    let Ok(chunk) = consumer.read_chunk(n) else {
+        return 0;
+    };
+    let (first, second) = chunk.as_slices();
+    carry.extend_from_slice(first);
+    carry.extend_from_slice(second);
+    chunk.commit_all();
+    n
+}
+
 fn run_writer(mut consumer: Consumer<u8>, mut writer: Writer, sealer: JoinHandle<()>) {
     // Bytes taken off the ring whose record has not all arrived yet.
     let mut carry: Vec<u8> = Vec::new();
     loop {
         // Read the producer's state before draining: once it is gone, what it pushed is all there is.
         let gone = consumer.is_abandoned();
-        let available = consumer.slots();
-        if let Ok(chunk) = consumer.read_chunk(available) {
-            let (first, second) = chunk.as_slices();
-            carry.extend_from_slice(first);
-            carry.extend_from_slice(second);
-            chunk.commit_all();
+        if gone {
+            // rtrb's contract after `is_abandoned` returns true: the producer's last pushes are visible after this fence.
+            fence(Ordering::Acquire);
         }
+        let taken = take_chunk(&mut consumer, &mut carry, READ_CHUNK);
         let used = writer.append_records(&carry);
         carry.drain(..used);
         writer.flush();
-        if available == 0 {
+        if taken == 0 {
             if gone {
                 break;
             }
@@ -529,7 +555,7 @@ fn seal_locked(src: &File, part: &Path) -> io::Result<()> {
     fs::remove_file(part)
 }
 
-/// Seals the segments a dead writer left open in `dir` (`linklog.py` `sweep`): each `<base>.raw.<n>.part` that no one
+/// Seals the segments a dead writer left open in `dir` (`host/base/eventlog.py` `sweep`): each `<base>.raw.<n>.part` that no one
 /// holds the lock of and that has bytes. An empty one stays, since its writer may not have locked it yet.
 pub fn sweep(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {
@@ -876,13 +902,68 @@ mod tests {
     }
 
     #[test]
-    fn a_record_with_no_link_time_is_dropped_and_counted() {
-        let (producer, consumer) = RingBuffer::new(QUEUE_BYTES);
+    fn a_record_with_no_link_time_is_kept_with_a_nan_time() {
+        // An unreadable link clock costs the time, not the bytes: the record is written with a NaN time, as the Python
+        // writer writes whatever its clock returns.
+        let (producer, mut consumer) = RingBuffer::new(QUEUE_BYTES);
         let stats = Arc::new(RawStats::default());
         let mut tap = RawTap::new(producer, Box::new(|| f64::NAN), Arc::clone(&stats));
         tap.up(&[1, 2, 3]);
-        assert_eq!(consumer.slots(), 0);
-        assert_eq!(stats.dropped.load(Ordering::Relaxed), 1);
+        assert_eq!(consumer.slots(), HEADER_LEN + 3);
+        assert_eq!(stats.dropped.load(Ordering::Relaxed), 0);
+        let mut bytes = Vec::new();
+        while let Ok(b) = consumer.pop() {
+            bytes.push(b);
+        }
+        let records = parse(&bytes);
+        assert_eq!(records.len(), 1);
+        assert!(records[0].0.is_nan());
+        assert_eq!(records[0].1, UP);
+        assert_eq!(records[0].2, vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn a_writer_pass_takes_one_chunk_not_the_whole_ring() {
+        // A stalled disk holds the ring and one chunk, not the whole queue: a pass takes at most READ_CHUNK bytes (#1352).
+        let (producer, mut consumer) = RingBuffer::new(QUEUE_BYTES);
+        let stats = Arc::new(RawStats::default());
+        let mut tap = RawTap::new(producer, Box::new(|| 0.0), stats);
+        let record = HEADER_LEN + MAX_PAYLOAD;
+        let fits = QUEUE_BYTES / record;
+        for _ in 0..fits {
+            tap.push_at(0.0, DOWN, &vec![7u8; MAX_PAYLOAD]);
+        }
+        let queued = consumer.slots();
+        assert_eq!(queued, fits * record);
+        let mut carry = Vec::new();
+        assert_eq!(
+            take_chunk(&mut consumer, &mut carry, READ_CHUNK),
+            READ_CHUNK
+        );
+        assert_eq!(carry.len(), READ_CHUNK);
+        assert_eq!(consumer.slots(), queued - READ_CHUNK);
+    }
+
+    #[test]
+    fn records_larger_than_a_pass_are_written_whole() {
+        // Each largest record is bigger than one pass takes (READ_CHUNK), so every one crosses a pass boundary.
+        let dir = scratch("multipass");
+        let base = dir.join("link.jsonl.raw");
+        let (mut tap, log) =
+            RawLog::start(config(base.clone(), SEGMENT_BYTES), Box::new(|_| {})).unwrap();
+        let mut sent = Vec::new();
+        for i in 0..5u8 {
+            let payload = vec![i; MAX_PAYLOAD];
+            tap.push_at(f64::from(i), UP, &payload);
+            sent.push((f64::from(i), UP, payload));
+        }
+        finish(tap, log);
+        let sealed = gunzip(&fs::read(segment_path(&base, 0, "gz")).unwrap()).unwrap();
+        assert!(
+            parse(&sealed) == sent,
+            "a record that crossed a pass boundary was not written whole"
+        );
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Counts the allocations one thread makes while it is armed. Other threads of the test binary are not counted, so the
@@ -941,18 +1022,27 @@ mod tests {
     fn a_push_allocates_nothing() {
         let (producer, mut consumer) = RingBuffer::new(QUEUE_BYTES);
         let stats = Arc::new(RawStats::default());
-        let mut tap = RawTap::new(producer, Box::new(|| 1.5), stats);
-        let payload = vec![9u8; 512];
+        let mut tap = RawTap::new(producer, Box::new(|| 1.5), Arc::clone(&stats));
+        let small = vec![9u8; 512];
+        let largest = vec![9u8; MAX_PAYLOAD];
         let mut drained = 0usize;
         allocations::arm();
         for _ in 0..1000 {
-            tap.down(&payload);
+            tap.down(&small);
             while consumer.pop().is_ok() {
                 drained += 1;
             }
         }
+        // The largest record, pushed until the ring is full: the pushes that do not fit are dropped, and that allocates nothing.
+        for _ in 0..16 {
+            tap.down(&largest);
+        }
         let allocs = allocations::disarm();
         assert!(drained > 0);
+        assert!(
+            stats.dropped.load(Ordering::Relaxed) > 0,
+            "the full ring should have dropped records"
+        );
         assert_eq!(
             allocs, 0,
             "a push allocated {allocs} times on the producer thread"
@@ -960,7 +1050,7 @@ mod tests {
     }
 
     #[test]
-    fn a_failed_stderr_write_is_not_a_panic() {
+    fn warn_survives_a_failed_write() {
         struct Closed;
         impl Write for Closed {
             fn write(&mut self, _: &[u8]) -> io::Result<usize> {
