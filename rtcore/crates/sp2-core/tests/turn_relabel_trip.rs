@@ -87,6 +87,11 @@ impl Rig {
     }
 
     fn frame(&mut self, state: BoardState) -> TickOutput {
+        self.frame_with(state, false)
+    }
+
+    /// One frame; `emergency_stop` is the operator's stop on this tick.
+    fn frame_with(&mut self, state: BoardState, emergency_stop: bool) -> TickOutput {
         self.t += DT;
         self.seq = self.seq.wrapping_add(1);
         let st = StatusSnapshot {
@@ -113,7 +118,7 @@ impl Rig {
             t: self.t,
             link_up: true,
             status: Some(st),
-            emergency_stop: false,
+            emergency_stop,
         });
         if let Some(q) = out.send_q {
             self.plant = q;
@@ -187,4 +192,100 @@ fn a_step_across_lost_status_under_drive_is_motion_when_the_crank_could_make_it(
     assert_eq!(out.tripped, None);
     assert_eq!(out.trips, 0);
     assert!(!out.power_stop);
+}
+
+/// The legs of the whole-turn relabel the engine tripped on, when that is its trip.
+fn tripped_legs(trip: &Option<GuardTrip>) -> Option<u8> {
+    match trip {
+        Some(GuardTrip::TurnRelabel { legs, .. }) => Some(*legs),
+        _ => None,
+    }
+}
+
+#[test]
+fn a_relabel_while_an_earlier_trip_holds_the_drives_off_is_no_new_trip() {
+    let mut r = Rig::new();
+    r.bring_on();
+    r.plant[2] += TURN_RAD;
+    assert_eq!(r.frame(BoardState::On).trips, 1);
+    // Another leg's turn while the board is still on: the first trip holds the drives off and keeps its cause.
+    r.plant[0] += TURN_RAD;
+    let out = r.frame(BoardState::On);
+    assert_eq!(tripped_legs(&out.tripped), Some(0b100));
+    assert_eq!(out.trips, 1);
+    assert!(!out.power_stop);
+    assert_eq!(out.send_q, None);
+}
+
+#[test]
+fn an_estop_tick_that_reads_a_relabel_is_the_trip_and_the_first_cause_latches() {
+    let mut r = Rig::new();
+    r.bring_on();
+    r.plant[2] += TURN_RAD;
+    let stopped = r.frame_with(BoardState::On, true);
+    assert_eq!(tripped_legs(&stopped.tripped), Some(0b100));
+    assert_eq!(stopped.trips, 1);
+    assert!(stopped.power_stop);
+    assert_eq!(stopped.send_q, None);
+    r.plant[0] += TURN_RAD;
+    let next = r.frame(BoardState::On);
+    assert_eq!(tripped_legs(&next.tripped), Some(0b100));
+    assert_eq!(next.trips, 1);
+    assert!(!next.power_stop);
+    assert_eq!(next.send_q, None);
+}
+
+#[test]
+fn an_estop_tick_alone_trips_nothing_and_a_relabel_after_it_trips_once() {
+    let mut r = Rig::new();
+    r.bring_on();
+    let stopped = r.frame_with(BoardState::On, true);
+    assert_eq!(stopped.tripped, None);
+    assert_eq!(stopped.trips, 0);
+    r.plant[2] += TURN_RAD;
+    let out = r.frame(BoardState::On);
+    assert_eq!(tripped_legs(&out.tripped), Some(0b100));
+    assert_eq!(out.trips, 1);
+    assert!(out.power_stop);
+    assert_eq!(out.send_q, None);
+}
+
+#[test]
+fn a_half_turn_on_the_first_on_frame_after_off_trips_and_the_drives_run_once_the_host_clears_it() {
+    let mut r = Rig::new();
+    r.bring_on();
+    r.frame(BoardState::Off);
+    r.plant[2] += TURN_RAD;
+    let out = r.frame(BoardState::On);
+    assert_eq!(tripped_legs(&out.tripped), Some(0b100));
+    assert_eq!(out.trips, 1);
+    assert!(out.power_stop);
+    assert_eq!(out.send_q, None);
+    // The board goes Off and the host clears the trip: the next On frame drives, with no new trip.
+    for _ in 0..10 {
+        r.frame(BoardState::Off);
+    }
+    assert!(r.eng.apply_cmd(EngineCmd::ClearTrip));
+    let on = r.frame(BoardState::On);
+    assert!(on.send_q.is_some(), "the drives run again");
+    assert_eq!(on.tripped, None);
+    assert_eq!(on.trips, 1);
+    assert!(!on.power_stop);
+}
+
+#[test]
+fn a_relabel_on_the_first_on_frame_after_a_trip_is_a_new_trip_before_the_host_clears_it() {
+    let mut r = Rig::new();
+    r.bring_on();
+    r.plant[2] += TURN_RAD;
+    assert_eq!(r.frame(BoardState::On).trips, 1);
+    // The board goes Off: `halting` clears but the latch stays. The next On frame's relabel must trip, or its drives
+    // would run over it: the engine clears the latch only on a driven tick, which is judged before it drives.
+    r.frame(BoardState::Off);
+    r.plant[1] += TURN_RAD;
+    let out = r.frame(BoardState::On);
+    assert_eq!(tripped_legs(&out.tripped), Some(0b010));
+    assert_eq!(out.trips, 2);
+    assert!(out.power_stop);
+    assert_eq!(out.send_q, None);
 }

@@ -246,15 +246,22 @@ impl ControlEngine {
         // is a no-op.
         let stalled = self.observe_clock(t);
 
-        // The turn judge sees every new STATUS frame, on every tick (host/link/turnjump.py judges every one). A
-        // whole-turn relabel with the drives on is a trip: the drives stop, and the host doubts the pose (#1282).
-        let relabel = self.judge_turns(input.status, board).filter(|r| r.driven);
-        if let Some(r) = relabel {
-            self.trip_on(GuardTrip::TurnRelabel {
-                legs: r.legs,
-                was_deg: r.was_rad.map(f64::to_degrees),
-            });
-        }
+        // The turn judge sees every new STATUS frame (host/link/turnjump.py judges every one). A whole-turn relabel with
+        // the drives on is a trip: the drives stop, and the host doubts the pose (#1282). The first cause latches: while
+        // an earlier trip holds the drives off, a relabel is no new trip. When the board goes Off, `halting` clears but
+        // the latch stays until `ClearTrip` or the next driven tick; that tick's drives are set after this judge, so a
+        // relabel on it must still trip.
+        let relabel = self.judge_turns(input.status).filter(|r| r.driven);
+        let tripped_now = match relabel {
+            Some(r) if self.tripped.is_none() || !self.halting => {
+                self.trip_on(GuardTrip::TurnRelabel {
+                    legs: r.legs,
+                    was_deg: r.was_rad.map(f64::to_degrees),
+                });
+                true
+            }
+            _ => false,
+        };
 
         if input.emergency_stop {
             self.trim.frozen = true;
@@ -280,7 +287,7 @@ impl ControlEngine {
             self.was_on = false;
             self.prev_board = board;
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
-            return self.output(None, relabel.is_some(), input.status);
+            return self.output(None, tripped_now, input.status);
         }
 
         if let Some(st) = input.status {
@@ -293,7 +300,7 @@ impl ControlEngine {
         self.prev_board = board;
 
         // The trip above stops the drives on this tick: the output carries the power stop.
-        if relabel.is_some() {
+        if tripped_now {
             self.was_on = false;
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
             return self.output(None, true, input.status);
@@ -400,11 +407,7 @@ impl ControlEngine {
     }
 
     /// The turn judge on a STATUS frame it has not judged yet: `None` without a frame, or for the frame already judged.
-    fn judge_turns(
-        &mut self,
-        status: Option<StatusSnapshot>,
-        board: Option<BoardState>,
-    ) -> Option<Relabel> {
+    fn judge_turns(&mut self, status: Option<StatusSnapshot>) -> Option<Relabel> {
         let st = status?;
         if self.judged_seq == Some(st.seq) {
             return None;
@@ -412,7 +415,7 @@ impl ControlEngine {
         self.judged_seq = Some(st.seq);
         self.turns.frame(
             st.seq,
-            board == Some(BoardState::On),
+            st.board_state == BoardState::On,
             st.qok,
             &st.q_rad,
             &st.t_s,
