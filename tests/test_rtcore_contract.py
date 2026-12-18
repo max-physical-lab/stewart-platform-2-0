@@ -698,7 +698,9 @@ def test_the_status_reports_the_sha_and_key_a_machine_launched_for_after_head_mo
     assert _head_sha(repo) != sha  # (HEAD moved; the status did not follow)
 
 
-def test_the_e2e_daemon_is_rebuilt_when_the_stamp_names_another_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_the_e2e_daemon_is_rebuilt_when_the_stamp_names_another_key(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """#1455: a binary left from an earlier build is not the daemon of this commit. The #1383 stamp says so, and the helper builds again."""
     repo = _fixture_repo(monkeypatch, tmp_path)
     _build(repo, tmp_path)
@@ -712,7 +714,9 @@ def test_the_e2e_daemon_is_rebuilt_when_the_stamp_names_another_key(monkeypatch:
     assert (after.path, after.key, after.stale) == (found, head, None)
 
 
-def test_the_e2e_daemon_is_not_rebuilt_when_the_stamp_names_head(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_the_e2e_daemon_is_not_rebuilt_when_the_stamp_names_head(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     repo = _fixture_repo(monkeypatch, tmp_path)
     _build(repo, tmp_path)
     cargo = tmp_path / "fake-bin" / "cargo"
@@ -720,7 +724,9 @@ def test_the_e2e_daemon_is_not_rebuilt_when_the_stamp_names_head(monkeypatch: py
     assert sp2_daemon_binary() == rtenv.binary().path
 
 
-def test_the_e2e_daemon_of_a_dirty_rtcore_tree_is_refused_not_guessed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_the_e2e_daemon_of_a_dirty_rtcore_tree_is_refused_not_guessed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """The script keys a build by the committed tree and refuses to cache a dirty one: the helper reports that, it does not run the old daemon."""
     repo = _fixture_repo(monkeypatch, tmp_path)
     _build(repo, tmp_path)
