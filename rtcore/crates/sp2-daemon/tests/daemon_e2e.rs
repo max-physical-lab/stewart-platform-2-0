@@ -1856,6 +1856,54 @@ fn a_connected_client_hears_each_new_raw_segment_and_a_later_one_hears_them_all(
 }
 
 #[test]
+fn a_raw_log_that_fails_to_write_tells_the_client_why_and_counts_what_it_drops() {
+    use std::os::unix::fs::PermissionsExt;
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("raw-failed");
+    let sock_path = dir.join("daemon.sock");
+    let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon_rotating(&dir, 2048);
+    let mut client = connect_when_listening(&sock_path);
+    client
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    // Segment 0 is open. A folder nobody may write to stops the next segment from opening, so the log fails at its rotation.
+    assert_eq!(
+        await_raw_segments(&mut client, 1, Duration::from_secs(10)),
+        vec![0]
+    );
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o500)).unwrap();
+    let failed = await_json_event(
+        &mut client,
+        |ev| ev["event"] == "raw_failed",
+        Duration::from_secs(10),
+    );
+    let dropped = await_json_event(
+        &mut client,
+        |ev| ev["event"] == "raw_dropped" && ev["dropped"].as_u64().is_some_and(|n| n > 0),
+        Duration::from_secs(10),
+    );
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+    drop(client);
+    daemon_shutdown.store(true, Ordering::Release);
+    daemon.join().unwrap().unwrap();
+    board_stop.store(true, Ordering::Release);
+    let _ = board.join();
+    let failed = failed.expect("a raw log that stopped writing was never reported to the client");
+    assert_eq!(failed["errors"].as_u64(), Some(1), "{failed}");
+    assert!(
+        failed["reason"].as_str().is_some_and(|r| !r.is_empty()),
+        "the failure came without its reason: {failed}"
+    );
+    let dropped =
+        dropped.expect("the records a stopped raw log dropped were never counted to the client");
+    assert!(
+        dropped["dropped"].as_u64().unwrap() >= failed["dropped"].as_u64().unwrap(),
+        "the drop count went back: {dropped} after {failed}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
     let _turn = daemon_turn();
     let dir = raw_test_dir("raw-refused");
