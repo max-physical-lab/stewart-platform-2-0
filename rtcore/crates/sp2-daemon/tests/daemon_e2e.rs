@@ -1252,6 +1252,10 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
     );
 }
 
+/// The link-loss deadline of a `Rig`'s daemon (SerialConfig.link_timeout_s): past it the daemon reports the link lost, so a Stop it has
+/// not written by then is a stop the daemon's own supervision would call late.
+const RIG_LINK_TIMEOUT_S: f64 = 0.2;
+
 /// One daemon on its own pty, with a `FakeBoard` on the far side and the operator's socket. Dropping it shuts both down.
 struct Rig {
     stream: UnixStream,
@@ -1266,6 +1270,17 @@ impl Rig {
     /// A daemon whose board reports `state`, with its drives on. `silent` starts the board with no STATUS: the link stays down
     /// until `restore_link`.
     fn start(name: &str, state: BoardState, silent: bool) -> Self {
+        Self::start_with(name, state, silent, None)
+    }
+
+    /// As [`Rig::start`], with the raw link log at `raw_base` when given: REAL always runs with it (realsession raw = kind != "emu"),
+    /// so a safety test that is about what the daemon does for the board runs the way REAL does.
+    fn start_with(
+        name: &str,
+        state: BoardState,
+        silent: bool,
+        raw_base: Option<std::path::PathBuf>,
+    ) -> Self {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
         let (master_fd, slave_path) = open_pty();
@@ -1282,7 +1297,7 @@ impl Rig {
             current: [CURRENT_DEFAULT; LEGS],
             q_ref: None,
             adoptable: Vec::new(),
-            link_timeout_s: 0.2,
+            link_timeout_s: RIG_LINK_TIMEOUT_S,
         };
         let want_crc = serial_cfg.expected_crc();
 
@@ -1304,7 +1319,7 @@ impl Rig {
                     rise: 200e-6,
                     rebase: 1.0,
                     clock: None,
-                    raw_base: None,
+                    raw_base,
                     raw_segment_bytes: SEGMENT_BYTES,
                 },
                 d_sh,
@@ -1395,6 +1410,22 @@ impl Rig {
             |e| matches!(e, IpcEvent::Reply { id: i, .. } if *i == id),
             within,
         )
+    }
+
+    /// How long the board takes to count one more stop after the operator's Stop frame is written, or `None` past 2 s. The reads keep
+    /// the daemon's client writes flowing, as `wait_for_stops` does.
+    fn stop_latency(&mut self, id: u64) -> Option<Duration> {
+        let before = self.board.stops();
+        let cmd = serde_json::to_vec(&IpcCommand::Stop { id }).unwrap();
+        let sent = Instant::now();
+        write_ipc_frame(&mut self.stream, KIND_JSON_CMD, &cmd).unwrap();
+        while sent.elapsed() < Duration::from_secs(2) {
+            if self.board.stops() > before {
+                return Some(sent.elapsed());
+            }
+            let _ = await_event(&mut self.stream, |_| false, Duration::from_millis(2));
+        }
+        None
     }
 
     /// Waits up to 2 s for the board to have counted `at_least` stops, and returns its count.
@@ -1518,6 +1549,63 @@ fn a_board_stopped_on_reconnect_takes_the_owed_stop_and_later_commands_pass() {
         rig.board.stops(),
         before,
         "a board that had taken the stop was sent it again"
+    );
+}
+
+/// The configuration REAL runs in: the raw link log on. The daemon's serial thread then also watches the log's health on every pass
+/// (`Silence::observe`), and that pass sits before the thread writes the stop. A stop the pass delayed would reach the board
+/// after the daemon's own link-loss deadline (RIG_LINK_TIMEOUT_S).
+#[test]
+fn a_stop_on_a_live_link_beats_the_link_loss_deadline_with_the_raw_log_on() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("stop-raw-live");
+    let mut rig = Rig::start_with(
+        "stop-raw-live",
+        BoardState::Fault,
+        false,
+        Some(dir.join("link.jsonl.raw")),
+    );
+    rig.wait_for_first_link();
+    let took = rig
+        .stop_latency(7)
+        .expect("the Stop never reached the board");
+    assert!(
+        took.as_secs_f64() < RIG_LINK_TIMEOUT_S,
+        "the Stop took {took:?} to reach the board with the raw log on: past the {RIG_LINK_TIMEOUT_S} s link-loss deadline"
+    );
+}
+
+/// #1425 with the raw log on: the stop raised during an outage is written when the link comes back, and the serial thread's
+/// raw-log pass may not hold it past the link-loss deadline.
+#[test]
+fn a_stop_owed_across_an_outage_beats_the_link_loss_deadline_with_the_raw_log_on() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("stop-raw-owed");
+    let mut rig = Rig::start_with(
+        "stop-raw-owed",
+        BoardState::Fault,
+        false,
+        Some(dir.join("link.jsonl.raw")),
+    );
+    rig.wait_for_first_link();
+    rig.board.set_state(BoardState::On);
+    rig.drop_link();
+    rig.stop_over_ipc(7);
+    rig.board.set_state(BoardState::Fault);
+    let before = rig.board.stops();
+    rig.restore_link();
+    let back = Instant::now();
+    while rig.board.stops() <= before && back.elapsed() < Duration::from_secs(2) {
+        let _ = await_event(&mut rig.stream, |_| false, Duration::from_millis(2));
+    }
+    assert!(
+        rig.board.stops() > before,
+        "the stop owed across the outage never reached the board"
+    );
+    assert!(
+        back.elapsed().as_secs_f64() < RIG_LINK_TIMEOUT_S,
+        "the owed stop took {:?} after the link came back with the raw log on: past the {RIG_LINK_TIMEOUT_S} s link-loss deadline",
+        back.elapsed()
     );
 }
 
