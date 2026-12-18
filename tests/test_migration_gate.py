@@ -610,6 +610,17 @@ def test_deleting_an_old_path_that_an_open_item_names_with_a_parity_drop_trailer
     assert any("measurement:b" in p for p in problems)
 
 
+def test_deleting_an_old_path_while_repointing_its_open_item_elsewhere_needs_a_parity_drop_trailer(repo: Path) -> None:
+    """fw-safety's review of #1314: the commit that deletes the old file also points the open item at a file outside old_paths holding a
+    copy of its text. The item is still open and its measurement left with the deleted file: the parent's view of the item decides."""
+    _with_open_item(repo)
+    elsewhere = _open("measurement:b", "OLD_B = 1", old={"file": "host/copy.py", "text": "OLD_B = 1"})
+    spec = _spec(items=[_spec()["items"][0], elsewhere])
+    files = {"host/old.py": None, "host/copy.py": "OLD_B = 1\n", "docs/parity/m.json": json.dumps(spec)}
+    problems = _under_test(repo, files, "move b's text out of the old file and delete it")
+    assert any("old path deleted" in p and "measurement:b" in p and "Parity-drop" in p for p in problems), problems
+
+
 def test_deleting_an_old_path_passes_when_the_commit_maps_its_open_item(repo: Path) -> None:
     _with_open_item(repo)
     mapped = {**_spec()["items"][0], "key": "measurement:b", "old": {"file": "host/old.py", "text": "OLD_B = 1"}}

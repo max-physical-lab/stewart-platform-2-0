@@ -694,15 +694,33 @@ def _edits(
     return out
 
 
-def _open_on(spec: dict[str, Any], files: set[str]) -> list[str]:
-    """The open items of a migration whose old file is one of `files`, each as `key (file)`."""
-    items = spec.get("items")
+def _open_on(spec: dict[str, Any] | None, files: set[str]) -> dict[str, str]:
+    """{key: old file} of a migration's open items whose old file is one of `files`."""
+    items = (spec or {}).get("items")
     found = [i for i in items if isinstance(i, dict)] if isinstance(items, list) else []
-    return [
-        f"{i['key']} ({i['old']['file']})"
+    return {
+        i["key"]: i["old"]["file"]
         for i in found
         if i.get("status") == "open" and isinstance(i.get("old"), dict) and i["old"].get("file") in files
-    ]
+    }
+
+
+def _mapped_keys(spec: dict[str, Any]) -> set[str]:
+    items = spec.get("items")
+    return (
+        {i["key"] for i in items if isinstance(i, dict) and i.get("status") == "mapped"}
+        if isinstance(items, list)
+        else set()
+    )
+
+
+def _orphans(before: dict[str, Any] | None, after: dict[str, Any], deleted: set[str]) -> list[str]:
+    """`key (file)` of each item open on a deleted file: open on it after the commit, or open on it before and still open after wherever its
+    old side now points (fw-safety on #1314: a copy of the text moved outside old_paths in the same commit). A key the commit removes is
+    _edits' to audit; one it maps is carried by its new side."""
+    still = _keys_of(after) - _mapped_keys(after)
+    on = {k: f for k, f in _open_on(before, deleted).items() if k in still} | _open_on(after, deleted)
+    return [f"{k} ({f})" for k, f in sorted(on.items())]
 
 
 def _orphaned(
@@ -723,10 +741,10 @@ def _orphaned(
     before_tree, after_tree = _tree(cwd, p), _tree(cwd, c)
     out: list[str] = []
     for rel in sorted(still_open):
-        listed = set(_paths_of(before.get(rel))) | set(
-            _paths_of(still_open[rel])
-        )  # (a path dropped from the list in the same commit too)
-        gone = _open_on(still_open[rel], {path for path in listed if path in before_tree and path not in after_tree})
+        # (a path dropped from the list in the same commit counts too)
+        listed = set(_paths_of(before.get(rel))) | set(_paths_of(still_open[rel]))
+        deleted = {path for path in listed if path in before_tree and path not in after_tree}
+        gone = _orphans(before.get(rel), still_open[rel], deleted)
         if gone:
             out += _audited(sha, rel, gone, body, "old path deleted under its open items")
     return out
