@@ -29,7 +29,8 @@
     "host/machine/mpwr.py",
     "host/machine/realesp.py",
     "host/machine/realmachine.py",
-    "host/served/realrun.py"
+    "host/served/realrun.py",
+    "tests/pymachinestub.py"
   ],
   "new_paths": [
     "host/base/clock.py",
