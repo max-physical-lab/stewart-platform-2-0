@@ -25,8 +25,7 @@ from host.link.linklog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import MpwrState, Status, aux_lost
 from host.machine import realesp
-from host.machine.machine import check_enable, enable_refusal, enable_zeros_refusal
-from host.machine.realmachine import DiagRefused
+from host.machine.machine import DiagRefused, check_enable, enable_refusal, enable_zeros_refusal
 from host.machine.silence import HostSilence
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused

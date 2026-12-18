@@ -65,6 +65,14 @@ class EnableHeld(ValueError):
     is; a sweep of simulated trials tells a held boot (a trial outcome) from a bug by this type (evals/scenarios.py run)."""
 
 
+class DiagRefused(ValueError):
+    """`diag` refused: `code` names why (streaming: a drive may be on; no_link: no live pipe; busy: the reader or the writer did not let go)."""
+
+    def __init__(self, code: str, why: str):
+        super().__init__(f"fw log refused ({code}): {why}")
+        self.code = code
+
+
 def check_enable(m: EnableGate) -> None:
     """The one Enable gate, run by each machine's power("enable") before its POWER frame (RealMachine.power, CMachine.power): the whole-turn
     check first (it may set the hold), then the hold. Refused: EnableHeld (a ValueError) `enable: <why>` (the verdict code is its prefix, powerrules.held_code)."""

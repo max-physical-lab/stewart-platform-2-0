@@ -26,7 +26,7 @@ import numpy as np
 from host.base.threadguard import guarded
 from host.link import wire
 from host.machine import espflash, fan, light, mpwr, realdiag, realesp, silence
-from host.machine.machine import check_enable, enable_refusal, zeros_refusal
+from host.machine.machine import DiagRefused, check_enable, enable_refusal, zeros_refusal
 from host.link.calmodel import Calib
 from host.base.linkvocab import MAX_TURNS, Status
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
@@ -35,14 +35,6 @@ from host.base.clock import Clock
 from host.base.linkvocab import LinkBusy, LinkError, Unanswered
 from host.link.linklog import EventLog
 from host.link.linksup import Supervisor, running
-
-
-class DiagRefused(ValueError):
-    """`diag` refused: `code` names why (streaming: a drive may be on; no_link: no live pipe; busy: the reader or the writer did not let go)."""
-
-    def __init__(self, code: str, why: str):
-        super().__init__(f"fw log refused ({code}): {why}")
-        self.code = code
 
 
 class RealMachine:

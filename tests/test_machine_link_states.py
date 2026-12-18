@@ -13,7 +13,7 @@ from host.session import hostframe, machsel
 from host.served import realcmd, realframe
 from host.served import relink as relink_mod
 from host.machine.absent import AbsentMachine
-from host.machine.realmachine import DiagRefused
+from host.machine.machine import DiagRefused
 from host.served.realsession import Session
 from host.served.reallive import RealLive
 

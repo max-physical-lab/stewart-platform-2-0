@@ -23,8 +23,9 @@ from host.session import leasing, powerverb, scriptverb, settle, streamverb
 from host.contract import verbs
 from host.link import stopnote
 from . import emuadmit, idlepark
-from host.machine import fan as fanmod, light as lightmod, realmachine
+from host.machine import fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
+from host.machine.machine import DiagRefused
 from host.served import (
     realball,
     realsense,
@@ -112,7 +113,7 @@ def fw_log(live, page, msg: dict) -> None:
     (streaming, no_link, busy) as a ValueError, which the page gets as a refusal."""
     try:
         got = live.session.machine.diag(float(msg.get("wait", 1.0)))
-    except realmachine.DiagRefused as e:
+    except DiagRefused as e:
         raise ValueError(str(e)) from e
     live._out(
         {"type": "fw", "to": page, **got, "id": msg.get("id"), "ok": True, "data": got}

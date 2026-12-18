@@ -12,7 +12,7 @@ import numpy as np
 
 
 from host.base.linkvocab import Status
-from host.machine.realmachine import DiagRefused
+from host.machine.machine import DiagRefused
 
 
 # why no session is open on the device (`AbsentMachine.cause`, sorted by host/served/relink.py cause_of; host/safety/boardstate.py says each to the pages):

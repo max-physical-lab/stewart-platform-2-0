@@ -7,7 +7,7 @@ import pytest
 
 from host.session import machsel
 from host.link.fwdiag import parse_log
-from host.machine.realmachine import DiagRefused
+from host.machine.machine import DiagRefused
 from host.served.realsession import Session
 from tests.realws import on_again
 from tests.emufix import cold_fixture, powered
