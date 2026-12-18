@@ -491,6 +491,20 @@ pub enum IpcEvent {
     Fatal {
         reason: String,
     },
+    /// A raw log segment opened: its anchor (`rawlog::RawAnchor`). `t` is null where the link clock was unreadable.
+    RawSegment {
+        segment: u64,
+        t: Option<f64>,
+        wall: f64,
+        mono: f64,
+        scale: Option<f64>,
+    },
+    /// The raw log has been silent for `for_s` seconds while the link is up (`rawlog::QuietWatch`).
+    RawSilent {
+        for_s: f64,
+    },
+    /// The silence of the raw log ended: bytes were appended again, or the link went down.
+    RawResumed,
 }
 
 pub fn pack_drives(drives: [DriveState; LEGS]) -> u16 {

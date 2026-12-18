@@ -58,6 +58,7 @@ fn run(args: &[String]) -> ExitCode {
     let mut rate_hz = sp2_core::HOST_HZ;
     let mut link_timeout_s = LINK_TIMEOUT_S;
     let mut clock: Option<PathBuf> = None;
+    let mut raw_base: Option<PathBuf> = None;
 
     let mut i = 0;
     while i < args.len() {
@@ -82,6 +83,10 @@ fn run(args: &[String]) -> ExitCode {
             }
             ("--clock", Some(v)) => {
                 clock = Some(PathBuf::from(v));
+                i += 2;
+            }
+            ("--raw-base", Some(v)) => {
+                raw_base = Some(PathBuf::from(v));
                 i += 2;
             }
             ("--rate", Some(v)) => match parse_pos_finite("--rate", v) {
@@ -113,7 +118,7 @@ fn run(args: &[String]) -> ExitCode {
 
     let (Some(sock_path), Some(device), Some(rig_file)) = (sock, serial, rig_path) else {
         eprintln!(
-            "usage: sp2-daemon --sock PATH --serial DEV --rig RIG.JSON [--config CFG.JSON] [--rate 800] [--clock SHARED_CLOCK_FILE]"
+            "usage: sp2-daemon --sock PATH --serial DEV --rig RIG.JSON [--config CFG.JSON] [--rate 800] [--clock SHARED_CLOCK_FILE] [--raw-base LOG.raw]"
         );
         return ExitCode::from(2);
     };
@@ -191,7 +196,7 @@ fn run(args: &[String]) -> ExitCode {
         rise,
         rebase,
         clock,
-        raw_base: None,
+        raw_base,
     };
 
     let res = run_daemon(opts, Arc::clone(&shutdown));

@@ -19,10 +19,10 @@ pub mod stop_owed;
 
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rtrb::RingBuffer;
 use sp2_core::engine::{ControlEngine, MAX_TRAJ_SAMPLES};
@@ -30,9 +30,13 @@ use sp2_core::kin::{CrankIK, LashIK};
 
 use crate::health_ring::{DropOldestRing, HEALTH_SLOTS};
 use crate::ipc::{IpcChannels, run_ipc_thread};
-use crate::link_clock::{LinkClock, LinkTime};
+use crate::link_clock::{LinkClock, LinkTime, monotonic_s};
+use crate::rawlog::{QUEUE_BYTES, RawAnchor, RawLog, RawLogConfig, SEGMENT_BYTES};
 use crate::rt_loop::{RtChannels, run_rt_thread};
-use crate::serial_io::{SerialChannels, SerialConfig, run_serial_thread};
+use crate::serial_io::{RawWire, SerialChannels, SerialConfig, run_serial_thread};
+
+/// How long the daemon waits for the raw log's writer to finish its queue once the link has stopped.
+const RAW_LOG_JOIN: Duration = Duration::from_secs(10);
 
 pub struct DaemonOptions {
     pub sock_path: PathBuf,
@@ -56,6 +60,47 @@ fn open_link_time(origin: Instant, clock: Option<&Path>) -> io::Result<LinkTime>
     Ok(LinkTime::new(origin, clock))
 }
 
+/// Opens the raw log under `base` (`<log>.raw`), so the link's bytes are recorded from the first byte on. Segment 0 opens here
+/// and every segment after it, with its anchor added to `anchors`. A log that cannot be opened is an error: the daemon does not
+/// run without the record it was asked to keep (rule 13).
+fn start_raw_log(
+    base: &Path,
+    origin: Instant,
+    clock: Option<&Path>,
+    anchors: &Arc<Mutex<Vec<RawAnchor>>>,
+) -> io::Result<(RawWire, RawLog)> {
+    let mut tap_link = open_link_time(origin, clock)?;
+    let mut anchor_link = open_link_time(origin, clock)?;
+    let anchors = Arc::clone(anchors);
+    let opened = Box::new(move |segment: u64| {
+        let (t, scale) = anchor_link.now_and_scale();
+        let wall = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(f64::NAN, |d| d.as_secs_f64());
+        let anchor = RawAnchor {
+            segment,
+            t,
+            wall,
+            mono: monotonic_s(),
+            scale,
+        };
+        anchors
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(anchor);
+    });
+    let cfg = RawLogConfig {
+        base: base.to_path_buf(),
+        first_segment: 0,
+        segment_bytes: SEGMENT_BYTES,
+        queue_bytes: QUEUE_BYTES,
+        now: Box::new(move || tap_link.now()),
+    };
+    let (tap, log) = RawLog::start(cfg, opened)?;
+    let stats = log.counters();
+    Ok((RawWire { tap, stats }, log))
+}
+
 /// Start all three threads and block until `shutdown` is set (via IPC `Shutdown` or signal).
 pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<()> {
     let origin = Instant::now();
@@ -63,6 +108,13 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let power_stop_pending = Arc::new(AtomicBool::new(false));
     let link = open_link_time(origin, opts.clock.as_deref())?;
     let rt_link = open_link_time(origin, opts.clock.as_deref())?;
+    let raw_anchors: Arc<Mutex<Vec<RawAnchor>>> = Arc::new(Mutex::new(Vec::new()));
+    let raw = opts
+        .raw_base
+        .as_deref()
+        .map(|base| start_raw_log(base, origin, opts.clock.as_deref(), &raw_anchors))
+        .transpose()?;
+    let (raw_wire, raw_log) = raw.unzip();
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
@@ -108,6 +160,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     event_tx: ev_ser_tx,
                     health_tx: health_ser,
                     beat,
+                    raw: raw_wire,
                 },
                 link,
             );
@@ -167,6 +220,15 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     shutdown.store(true, Ordering::Release);
     let _ = rt_handle.join();
     let _ = ser_handle.join();
+    // The serial thread's tap ends with the thread: the writer then drains its queue and seals its last segment.
+    if let Some(log) = raw_log
+        && !log.join(RAW_LOG_JOIN)
+    {
+        eprintln!(
+            "sp2-daemon: the raw log did not finish within {} s; its last segment is sealed by the next start's sweep",
+            RAW_LOG_JOIN.as_secs()
+        );
+    }
     let _ = watch_handle.join();
     ipc_res
 }

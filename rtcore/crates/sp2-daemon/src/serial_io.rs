@@ -4,7 +4,9 @@
 //! Runs completely decoupled from `rt-tick` via `rtrb` ring buffers so even a
 //! 170 ms USB bulk-out stall never blocks the 800 Hz state machine.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -20,6 +22,7 @@ use crate::health_ring::DropOldestRing;
 use crate::link_clock::LinkTime;
 use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
+use crate::rawlog::{QUIET_LIMIT_S, QuietEvent, QuietWatch, RawStats, RawTap};
 use crate::reader_history::{Beat, Phase};
 use crate::serial_handshake::{
     ConnState, ReplyTo, adopt_reported, enable_refusal, expire_pending, fail_pending,
@@ -145,6 +148,33 @@ pub struct SerialChannels {
     /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
     pub health_tx: Arc<DropOldestRing<HealthEvent>>,
     pub beat: Beat,
+    /// The raw link log this thread writes every byte of the link to; None: no raw log.
+    pub raw: Option<RawWire>,
+}
+
+/// The raw log as the serial thread takes it over: the tap its ports record through, and the log's counters.
+pub struct RawWire {
+    pub tap: RawTap,
+    pub stats: Arc<RawStats>,
+}
+
+/// The silence watch over the raw log, fed by the serial thread: a log that stops growing while the link is up is reported
+/// once, and its end once (`QuietWatch`, #1319). The reports are IPC events.
+struct Silence {
+    watch: QuietWatch,
+    stats: Arc<RawStats>,
+}
+
+impl Silence {
+    fn observe(&mut self, link_up: bool, now: f64, events: &mut Producer<IpcEvent>) {
+        let bytes = self.stats.appended_bytes.load(Ordering::Relaxed);
+        let ev = match self.watch.observe(link_up, bytes, now) {
+            Some(QuietEvent::Silent { for_s }) => IpcEvent::RawSilent { for_s },
+            Some(QuietEvent::Cleared) => IpcEvent::RawResumed,
+            None => return,
+        };
+        let _ = events.push(ev);
+    }
 }
 
 pub fn run_serial_thread(
@@ -162,14 +192,28 @@ pub fn run_serial_thread(
     let mut status_clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
     // The stop still owed to the board. It outlives the link: see `StopOwed` (#1425).
     let mut stop = StopOwed::default();
+    // One tap for the whole thread: every reconnect's port records through it, so the raw log goes on across reconnects.
+    let (tap, mut silence) = match ch.raw.take() {
+        Some(RawWire { tap, stats }) => (
+            Some(Rc::new(RefCell::new(tap))),
+            Some(Silence {
+                watch: QuietWatch::new(QUIET_LIMIT_S),
+                stats,
+            }),
+        ),
+        None => (None, None),
+    };
     while !shutdown.load(Ordering::Relaxed) {
+        if let Some(s) = silence.as_mut() {
+            s.observe(false, elapsed_s(origin), &mut ch.event_tx);
+        }
         // The power-stop latch is not cleared here: it becomes the owed stop when the link comes up (#1425).
         drain_offline(&mut ch, "link offline");
         let _ = ch.rt_tx.push(SerialToRt {
             link_up: false,
             status: None,
         });
-        let port = match PortFd::open(&cfg.device) {
+        let port = match PortFd::open(&cfg.device, tap.clone()) {
             Ok(p) => p,
             Err(e) => {
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
@@ -214,6 +258,7 @@ pub fn run_serial_thread(
                     &mut ch,
                     &mut status_clock,
                     &mut link,
+                    &mut silence,
                     first_snap.now_s,
                     &mut stop,
                     first_snap.cfg,
@@ -300,6 +345,7 @@ fn pump_connected(
     ch: &mut SerialChannels,
     status_clock: &mut ClockModel,
     link: &mut LinkTime,
+    silence: &mut Option<Silence>,
     first_stamp: f64,
     stop: &mut StopOwed,
     first_cfg: u32,
@@ -318,6 +364,9 @@ fn pump_connected(
     sample_status_clock(status_clock, link.now(), first_stamp);
 
     while !shutdown.load(Ordering::Relaxed) {
+        if let Some(s) = silence.as_mut() {
+            s.observe(true, elapsed_s(origin), &mut ch.event_tx);
+        }
         // Recorded before the pass drains the port: a pass that stalls inside the drain leaves its record behind (#1272).
         ch.beat.pass(elapsed_s(origin));
         ch.beat.enter(Phase::Flush);

@@ -105,6 +105,11 @@ impl LinkClock {
         self.now_at(monotonic_s())
     }
 
+    /// The scale (link seconds per monotonic second) of the segment the last read saw; None before any read.
+    pub fn last_scale(&self) -> Option<f64> {
+        self.last.as_ref().map(|(segment, _)| segment.scale)
+    }
+
     fn read_pair(&mut self) -> io::Result<(Segment, Option<Progress>)> {
         let fd = self.file.as_raw_fd();
         let wait = self.first_wait.take().unwrap_or(Duration::ZERO);
@@ -191,6 +196,17 @@ impl LinkTime {
     /// Wall seconds since the daemon's origin: the RT loop's pacing clock, which the link clock does not move.
     pub fn wall_s(&self) -> f64 {
         elapsed_s(self.origin)
+    }
+
+    /// Link time now, and the scale it runs at (link seconds per monotonic second): what a raw segment's anchor pairs with the
+    /// wall clock. The scale is 1 on the wall clock, and NaN where the clock file has not been read yet.
+    pub fn now_and_scale(&mut self) -> (f64, f64) {
+        let t = self.now();
+        let scale = match self.clock.as_ref() {
+            None => 1.0,
+            Some(clock) => clock.last_scale().unwrap_or(f64::NAN),
+        };
+        (t, scale)
     }
 
     /// Plant time now, in link seconds. NaN while the file cannot be read: a status judged at NaN is stale, so a drive or enable

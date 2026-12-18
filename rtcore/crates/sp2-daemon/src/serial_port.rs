@@ -1,17 +1,24 @@
 //! Low-level POSIX non-blocking serial/pty port wrapper with `flock` + `TIOCEXCL`
 //! exclusive locking, verified raw termios, and bounded writes.
 
+use std::cell::RefCell;
 use std::ffi::CString;
 use std::io;
 use std::os::fd::RawFd;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
+
+use crate::rawlog::RawTap;
 
 pub struct PortFd {
     fd: RawFd,
+    /// The raw link log's tap: every byte read from or written to this port is recorded through it. Shared by the ports of
+    /// one serial thread, so a reconnect keeps the same log. None: no raw log.
+    tap: Option<Rc<RefCell<RawTap>>>,
 }
 
 impl PortFd {
-    pub fn open(path: &str) -> io::Result<Self> {
+    pub fn open(path: &str, tap: Option<Rc<RefCell<RawTap>>>) -> io::Result<Self> {
         let c_path = CString::new(path)
             .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "NUL in serial path"))?;
         // SAFETY: POSIX open on a valid NUL-terminated path with O_CLOEXEC.
@@ -24,7 +31,7 @@ impl PortFd {
         if fd < 0 {
             return Err(io::Error::last_os_error());
         }
-        let port = Self { fd };
+        let port = Self { fd, tap };
         port.configure_raw()?;
         Ok(port)
     }
@@ -97,7 +104,11 @@ impl PortFd {
         if n == 0 {
             return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "serial EOF"));
         }
-        Ok(n as usize)
+        let got = n as usize;
+        if let Some(tap) = &self.tap {
+            tap.borrow_mut().up(&buf[..got]);
+        }
+        Ok(got)
     }
 
     /// Write a frame prefixed by a `0x00` COBS resync delimiter so a partial prior
@@ -110,6 +121,10 @@ impl PortFd {
     }
 
     pub fn write_all_bounded(&self, data: &[u8], timeout_ms: u64) -> io::Result<()> {
+        // Recorded before the write: what was tried is data, also where the write then fails (`linkcore.py` logs those too).
+        if let Some(tap) = &self.tap {
+            tap.borrow_mut().down(data);
+        }
         let mut written = 0;
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
         while written < data.len() {
