@@ -42,6 +42,7 @@ pub const T_AUX: u8 = 0x05;
 pub const T_FAN: u8 = 0x06;
 pub const T_MPWR: u8 = 0x07;
 pub const T_LIGHT: u8 = 0x08;
+pub const T_MOTION: u8 = 0x09;
 pub const T_STATUS: u8 = 0x81;
 pub const T_REPLY: u8 = 0x82;
 pub const T_HEALTH: u8 = 0x83;
@@ -293,6 +294,14 @@ pub struct LightCmd {
     pub level: u16,
 }
 
+/// MOTION (SC3, #1199): the host's explicit request for a new motion. It ends the G474's host-silence hold `epoch` names (HEALTH quiet's
+/// count) and nothing else; answered by a REPLY.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MotionCmd {
+    pub seq: u16,
+    pub epoch: u32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LightState {
     pub seq: u16,
@@ -384,6 +393,7 @@ pub enum WireMsg {
     Aux(AuxCmd),
     Fan(FanCmd),
     Light(LightCmd),
+    Motion(MotionCmd),
     Mpwr(MpwrCmd),
     Status(StatusMsg),
     Reply(Reply),

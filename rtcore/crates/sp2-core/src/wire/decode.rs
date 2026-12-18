@@ -111,6 +111,7 @@ pub fn decode(raw: &[u8]) -> Result<WireMsg, WireError> {
         }
         T_LIGHTST => decode_light(p, false)
             .map(|(seq, level)| WireMsg::LightState(LightState { seq, level })),
+        T_MOTION => decode_motion(p).map(WireMsg::Motion),
         T_MPWR => decode_mpwr_cmd(p).map(WireMsg::Mpwr),
         T_MPWRST => decode_mpwr_state(p).map(WireMsg::MpwrState),
         _ => Err(WireError::new(format!("unknown frame type 0x{kind:02x}"))),
@@ -359,6 +360,16 @@ fn decode_light(p: &[u8], allow_query: bool) -> Result<(u16, u16), WireError> {
         return Err(WireError::new("light level out of range"));
     }
     Ok((seq, level))
+}
+
+fn decode_motion(p: &[u8]) -> Result<MotionCmd, WireError> {
+    if p.len() != 6 {
+        return Err(WireError::new("motion: wrong length"));
+    }
+    let mut at = 0;
+    let seq = read_u16(p, &mut at)?;
+    let epoch = read_u32(p, &mut at)?;
+    Ok(MotionCmd { seq, epoch })
 }
 
 fn decode_mpwr_cmd(p: &[u8]) -> Result<MpwrCmd, WireError> {

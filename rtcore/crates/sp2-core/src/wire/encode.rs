@@ -60,6 +60,12 @@ pub fn encode(msg: &WireMsg) -> Result<Vec<u8>, WireError> {
         WireMsg::FanState(f) => encode_fan_state(f),
         WireMsg::Light(l) => encode_light(T_LIGHT, l.seq, l.level, true),
         WireMsg::LightState(l) => encode_light(T_LIGHTST, l.seq, l.level, false),
+        WireMsg::Motion(m) => {
+            let mut p = [0u8; 6];
+            p[0..2].copy_from_slice(&m.seq.to_le_bytes());
+            p[2..6].copy_from_slice(&m.epoch.to_le_bytes());
+            frame(T_MOTION, &p)
+        }
         WireMsg::Mpwr(m) => encode_mpwr_cmd(m),
         WireMsg::MpwrState(m) => encode_mpwr_state(m),
         WireMsg::Status(s) => encode_status(s),

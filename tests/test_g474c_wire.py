@@ -265,6 +265,13 @@ def _lightstate_c(f: dict, raw: bytes) -> None:  # the G474 only writes LIGHTST:
     assert A.lightst_bytes(wire.LightState(f["level"], f["seq"])) == raw
 
 
+def _motion_c(
+    f: dict, raw: bytes
+) -> None:  # the G474 only reads MOTION (SC3, #1199): its deframer takes the golden bytes to the same fields
+    (m,) = A.decode(raw).msgs
+    assert (m.type, m.seq, m.epoch) == (wire.T_MOTION, f["seq"], f["epoch"])
+
+
 def _health_prefan_c(
     f: dict, raw: bytes
 ) -> (
@@ -301,6 +308,7 @@ _ONE_WAY = {
     "fanstate": _fanstate_c,
     "light": _light_c,
     "lightstate": _lightstate_c,
+    "motion": _motion_c,
     "health_prefan": _health_prefan_c,
     "health_nomotor": _health_nomotor_c,
     "mpwr": _mpwr_c,

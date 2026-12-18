@@ -224,6 +224,10 @@ fn build_msg(f: &Value) -> WireMsg {
             seq: f["seq"].as_u64().unwrap() as u16,
             level: f["level"].as_u64().unwrap() as u16,
         }),
+        "motion" => WireMsg::Motion(MotionCmd {
+            seq: f["seq"].as_u64().unwrap() as u16,
+            epoch: f["epoch"].as_u64().unwrap() as u32,
+        }),
         "lightstate" => WireMsg::LightState(LightState {
             seq: f["seq"].as_u64().unwrap() as u16,
             level: f["level"].as_u64().unwrap() as u16,

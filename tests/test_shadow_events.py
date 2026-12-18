@@ -1,6 +1,6 @@
 """The link's records as typed events (host/shadow/events.py): the golden frames (tests/fixtures/wire_frames.json) decode to
 their events; a frame cut across two records decodes once; HEALTH, the ESP tunnel (AUX, AUXLINE) and the fan and the lamp (FAN, FANSTATE, LIGHT, LIGHTSTATE) are not
-events; the motor supply (MPWR, MPWRSTATE) is."""
+events, nor is a MOTION (the shadow's tape host never falls silent); the motor supply (MPWR, MPWRSTATE) is."""
 
 import json
 from pathlib import Path
@@ -31,7 +31,8 @@ NOT_EVENTS = {
     "fanstate",
     "light",
     "lightstate",
-}  # HEALTH, the ESP tunnel, the fan and the lamp (host/shadow/events.py event)
+    "motion",
+}  # HEALTH, the ESP tunnel, the fan and the lamp, a host-silence hold's end (host/shadow/events.py event)
 EVENTFUL = [f for f in FRAMES if f["fields"]["type"] not in NOT_EVENTS]
 
 

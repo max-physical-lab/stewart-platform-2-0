@@ -125,6 +125,9 @@ static const uint8_t V_LIGHT_QUERY[9] __attribute__((unused)) = {
 static const uint8_t V_LIGHTSTATE[9] __attribute__((unused)) = {
     0x03, 0x87, 0x18, 0x05, 0xF4, 0x01, 0x48, 0x05, 0x00,
 };
+static const uint8_t V_MOTION[11] __attribute__((unused)) = {
+    0x03, 0x09, 0x1A, 0x02, 0x03, 0x01, 0x01, 0x03, 0x58, 0xDD, 0x00,
+};
 static const uint8_t COBS_ONE_ZERO_DATA[1] __attribute__((unused)) = {
     0x00,
 };

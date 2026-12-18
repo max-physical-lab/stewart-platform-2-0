@@ -38,6 +38,7 @@ class Msg(C.Structure):
         ("fan_level", C.c_uint16),
         ("light_level", C.c_uint16),
         ("mpwr_level", C.c_uint8),
+        ("epoch", C.c_uint32),  # MOTION: the host-silence hold it ends (SC3, #1199)
     ]
 
 

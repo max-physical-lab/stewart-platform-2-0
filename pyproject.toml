@@ -171,6 +171,7 @@ strict = [
     "host/link/wirefan.py",
     "host/link/wirelight.py",
     "host/link/wirempwr.py",
+    "host/link/wiremotion.py",
     "host/machine/__init__.py",
     "host/machine/realdiag.py",
     "host/rules/__init__.py",

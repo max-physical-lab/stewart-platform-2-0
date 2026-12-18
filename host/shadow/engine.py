@@ -15,7 +15,8 @@ times against the shadow's crank truth, recorded at every host tick. A call simu
 takes in wall time: the result is the log's alone (#1066). Across a gap of more than CATCH_UP s in the records it skips ahead (masked
 `behind`) and anchors again.
 Not replayed: after a silence fault the real G474 forgets every leg's q (`fw_q_forget`) and refuses enable/release
-with qok_bad until each leg reboots, and the shadow skips reboots. Those readings are masked (the machine is not on) until the next anchor."""
+with qok_bad until each leg reboots, and the shadow skips reboots. Those readings are masked (the machine is not on) until the next anchor. Nor a host-silence hold (SC3 #1199): the tape host sends
+every tick, so the shadow's firmware never holds; while the real G474 holds, the log has no TARGET and the shadow holds the last one."""
 
 from __future__ import annotations
 

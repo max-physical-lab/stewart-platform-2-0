@@ -176,6 +176,15 @@ static void lamp_frames(void) {
     CHECK(n == sizeof V_LIGHTSTATE && memcmp(out, V_LIGHTSTATE, n) == 0);
 }
 
+/* MOTION (SC3, #1199): what the PC sends is read to the same fields */
+static void motion_frame(void) {
+    fw_deframer d;
+    fw_down m;
+    fw_deframer_init(&d);
+    CHECK(feed(&d, V_MOTION, sizeof V_MOTION, &m) == WT_MOTION && m.seq == 26 && m.epoch == 3);
+    CHECK(d.frames == 1 && d.bad == 0);
+}
+
 /* the motor supply's frames (fw_mpwr.c's levels, fw_wire.c's MPWR down and MPWRST up): what the PC sends is read to the same fields, the answer is those bytes */
 static void motor_supply_frames(void) {
     fw_deframer d;
@@ -227,6 +236,7 @@ static void downlink_drops_are_counted_by_their_cause(void) {
 void ut_wire(void) {
     motor_supply_frames();
     lamp_frames();
+    motion_frame();
     status_full();
     status_booting_nothing_read();
     health_golden();

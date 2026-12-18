@@ -37,6 +37,7 @@ _WT = dict(enum("fw_wire.h", "WT_NONE", "WT_"))  # the message types (fw_wire.h)
 T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (
     _WT[k] for k in ("target", "power", "config", "origin", "status", "reply", "health")
 )
+T_MOTION = _WT["motion"]  # the host's explicit request for a new motion: ends a host-silence hold (SC3, #1199)
 T_AUX, T_AUXLINE = _WT["aux"], _WT["auxline"]  # the ESP32-C3 tunnel: a line down to it, a line up from it
 T_FAN, T_FANST = _WT["fan"], _WT["fanst"]  # the cooling fan: a level down, the board's state up
 FAN_LEVEL_MAX = int(
@@ -160,6 +161,15 @@ class FanState:
     duty: int
     kick: bool
     seq: int = 0
+
+
+@dataclass(frozen=True)
+class MotionCmd:
+    """MOTION (host/link/wire.py): the host's explicit request for a new motion. It ends the G474's host-silence hold `epoch` names (HEALTH
+    quiet's count) and nothing else does (SC3, #1199); answered by a Reply."""
+
+    seq: int
+    epoch: int
 
 
 @dataclass(frozen=True)

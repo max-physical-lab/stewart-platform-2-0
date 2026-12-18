@@ -49,6 +49,8 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x07 MPWR    seq u16, level u8 (0 off, 1 on, 0xFF = only ask)                                                                  -> MPWRST
                The 24 V to the drives: the MOSFET gate on PE4 (firmware/g474/core/fw_mpwr.c). OFF is accepted in every state and is the no-reply fault at once
                (the drives are unpowered); ON when off and the off-dwell has passed (FW_MPWR_DWELL_S); a refusal is a REPLY ok=0. The boot is OFF.
+  0x09 MOTION  seq u16, epoch u32 (the host-silence hold it ends: HEALTH quiet's count)                              -> REPLY
+               The host's explicit request for a new motion (SC3, #1199): a hold ends by it, Release or Stop, never by the stream coming back.
   0x08 LIGHT   seq u16, level u16 (the duty per mille, 0 off, 0xFFFF = only ask)                                               -> LIGHTST
                The lamp beside the camera on PE3 (a MOSFET gate, 2 kHz PWM, TIM20 CH2; firmware/g474/src/hal_pwm.c). A level above 1000 (and not 0xFFFF)
                is answered by a REPLY ok=0 and changes nothing. Any machine state takes it; a reset leaves it off.
@@ -95,7 +97,7 @@ import struct
 
 import numpy as np
 
-from . import wirefan, wirehealth, wirelight, wirempwr
+from . import wirefan, wirehealth, wirelight, wiremotion, wirempwr
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 
 from host.base.currents import (  # noqa: F401 — kept so wire.CURRENT_* still resolve (host/base/currents.py owns them)
@@ -128,6 +130,7 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     T_FANST,
     T_LIGHT,
     T_LIGHTST,
+    T_MOTION,
     T_MPWR,
     T_MPWRST,
     T_POWER,
@@ -149,6 +152,7 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     MPWR_OFF,
     MPWR_ON,
     MPWR_QUERY,
+    MotionCmd,
     MpwrCmd,
     MpwrState,
     HealthMsg,
@@ -235,6 +239,8 @@ def _encode(msg) -> bytes:
         return wirefan.encode(msg)
     if isinstance(msg, LightCmd | LightState):
         return wirelight.encode(msg)
+    if isinstance(msg, MotionCmd):
+        return wiremotion.encode(msg)
     if isinstance(msg, MpwrCmd | MpwrState):
         return wirempwr.encode(msg)
     raise WireError(f"cannot encode {type(msg).__name__}")
@@ -428,6 +434,7 @@ _DECODERS = {
     T_FANST: wirefan.decode_state,
     T_LIGHT: wirelight.decode_cmd,
     T_LIGHTST: wirelight.decode_state,
+    T_MOTION: wiremotion.decode_cmd,
     T_MPWR: wirempwr.decode_cmd,
     T_MPWRST: wirempwr.decode_state,
 }
