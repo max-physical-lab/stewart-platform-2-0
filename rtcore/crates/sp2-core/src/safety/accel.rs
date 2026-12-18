@@ -287,6 +287,36 @@ mod tests {
         assert!(check_jump(&q, Some((&prev, 0.0)), &[0.0; LEGS], 0.1, 800.0).is_ok());
     }
 
+    /// The first frame after an Enable is judged against the drives' reads, at the enable gap (3 degrees), not the one-tick limit:
+    /// 2026-11-27 an Enable sent each crank 9 degrees from where it stood and tore the rods apart (`host/served/realrun.py` ENABLE_GAP).
+    /// A read that is not finite must refuse the frame (a NaN gap is no pass).
+    #[test]
+    fn an_enable_frame_more_than_the_enable_gap_from_the_reads_is_refused() {
+        let reads = [0.1, -0.2, 0.3, -0.4, 0.5, -0.6];
+        let mut near = reads;
+        near[3] += 2.9_f64.to_radians(); // over one tick (2 degrees), under the enable gap
+        assert!(check_jump(&near, None, &reads, 0.0, 800.0).is_ok());
+        let far: [f64; LEGS] = core::array::from_fn(|i| reads[i] + 9.0_f64.to_radians());
+        let out = check_jump(&far, None, &reads, 0.0, 800.0);
+        assert!(
+            matches!(out, Err(GuardTrip::Jump { limit_deg, from_reads: true, .. }) if (limit_deg - 3.0).abs() < 1e-9),
+            "a 9 degree Enable frame must trip the enable gap against the reads, got {out:?}"
+        );
+        let mut blind = reads;
+        blind[2] = f64::NAN;
+        let out = check_jump(&reads, None, &blind, 0.0, 800.0);
+        assert!(
+            matches!(
+                out,
+                Err(GuardTrip::Jump {
+                    from_reads: true,
+                    ..
+                })
+            ),
+            "an Enable frame against a read that is not finite must trip, got {out:?}"
+        );
+    }
+
     #[test]
     fn the_limit_is_one_tick_for_any_span_of_one_tick_or_less() {
         let prev = [0.0; LEGS];

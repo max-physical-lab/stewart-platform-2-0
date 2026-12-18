@@ -119,14 +119,17 @@
     {
       "key": "measurement:jump_guard",
       "kind": "measurement",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "jumped"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "rtcore/crates/sp2-core/src/safety/accel.rs",
+        "text": "pub fn check_jump"
+      },
+      "test": "rtcore/crates/sp2-core/src/safety/accel.rs::an_enable_frame_more_than_the_enable_gap_from_the_reads_is_refused",
+      "proved_on": "new",
       "safety": true
     },
     {
