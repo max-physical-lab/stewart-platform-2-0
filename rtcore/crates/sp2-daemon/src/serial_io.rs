@@ -313,8 +313,9 @@ fn pump_connected(
         match polled {
             Ok(true) => match port.read_nonblock(&mut buf) {
                 Ok(n) if n > 0 => {
-                    // The receipt of this read: a HEALTH frame in it carries this time on the link clock (protocol.rs `rx_s`, #1420).
-                    let rx_s = link.now();
+                    // The receipt of this read: a HEALTH frame in it carries this time on the wall clock, the clock telemetry t_s is stamped with
+                    // (protocol.rs `rx_s`, #1420). link.now() is plant time when a clock file is given, and the host's wall offset would count it twice (#1346).
+                    let rx_s = link.wall_s();
                     for msg in dec.feed(&buf[..n]) {
                         let msg = match msg {
                             WireMsg::Status(s) => {
