@@ -91,7 +91,9 @@ def test_open_refuses_without_telemetry_after_the_three_second_wait(monkeypatch)
     monkeypatch.setattr(machine_mod, "RtDaemonProcess", _FakeProc)
     monkeypatch.setattr(machine_mod, "RtClient", _FakeClient)
     m = _machine()
-    with pytest.raises(LinkError, match="no telemetry"):  # the loop ends at its 3 s deadline with no snapshot: a refusal
+    with pytest.raises(
+        LinkError, match="no telemetry"
+    ):  # the loop ends at its 3 s deadline with no snapshot: a refusal
         m.open()
     assert m.client is None  # the failed open closed the client and the process it had started
 
