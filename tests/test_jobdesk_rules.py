@@ -169,6 +169,14 @@ def test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_
     ]
     + [
         (f"{TASKS['deploy-prepare']['cmd']} 3183fba7f648 && sh tools/test-one.sh tests/test_delivery.py", True),
+        # jobdesk runs `sh -c '<string>'`: a second command rides in through a substitution, a backtick or a newline as well as `&&`, `;` and `|`
+        (f"{TASKS['deploy-build']['cmd']} $(sh tools/test-one.sh tests/test_delivery.py)", True),
+        (f"{TASKS['deploy-build']['cmd']} `sh tools/test-one.sh tests/test_delivery.py`", True),
+        (f"{TASKS['deploy-prepare']['cmd']} 3183fba7f648\nsh tools/test-one.sh tests/test_delivery.py", True),
+        (f"{TASKS['deploy-prepare']['cmd']} 3183fba7f648; sh tools/test-one.sh tests/test_delivery.py", True),
+        (f"{TASKS['deploy-prepare']['cmd']} 3183fba7f648 | sh tools/test-one.sh tests/test_delivery.py", True),
+        # a deploy step at the end of a chain: the rule is anchored at its start
+        (f"sh tools/test-one.sh tests/test_delivery.py && {TASKS['deploy-build']['cmd']} 3183fba7f648", True),
         ("sh tools/lint.sh && sh tools/test-one.sh tests/test_delivery.py", True),
         (f"{TASKS['rust-test']['cmd']} && sh tools/test-one.sh tests/test_delivery.py", True),
         ("sh tools/test-one.sh tests/test_delivery.py", True),
