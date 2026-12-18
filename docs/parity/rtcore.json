@@ -30,7 +30,10 @@
     "host/machine/realesp.py",
     "host/machine/realmachine.py",
     "host/served/realrun.py",
-    "tests/pymachinestub.py"
+    "tests/pymachinestub.py",
+    "host/link/faulttext.py",
+    "host/machine/realdiag.py",
+    "host/served/loopstats.py"
   ],
   "new_paths": [
     "host/base/clock.py",
@@ -1029,6 +1032,72 @@
       "old": {
         "file": "host/link/linkcore.py",
         "text": "self.log.raw.up(data)"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:clock",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkcore.py",
+        "text": "self.log.raw.down(data)"
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false,
+      "issue": 1444
+    },
+    {
+      "key": "log:g474_boot",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "\"g474_boot\","
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:stop_failed.linksup",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linksup.py",
+        "text": "else \"stop_failed\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true
+    },
+    {
+      "key": "log:state",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/faulttext.py",
+        "text": "log.add(\"state\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false
+    },
+    {
+      "key": "log:fault_text",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/faulttext.py",
+        "text": "log.add(\"fault_text\""
       },
       "new": null,
       "test": null,
