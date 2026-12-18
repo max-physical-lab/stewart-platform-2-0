@@ -143,8 +143,9 @@ CRANK_LEN_MM = 108.6  # the built crank (cad/hardware.json crank_len)
 CAMD_HZ = 15.0  # camd's frame rate (host/calrun/slipguard.py: "camd's 15 Hz")
 SLIP_K = 3  # rows in a row the slip guard needs (host/calrun/slipguard.py K)
 # UNMEASURED: camd's frame age p99, capture to host receipt. Owed by metrics-rt. Until it is measured the cap is closed and a move home is refused.
-# Measuring it is not enough to open the cap: on the rtcore runner a relabel under drive is not seen (RtMachine.driven_jumps is always zero, so
-# Keeper.driven_relabel never fires; #1282 is open), and a proof can go stale under drive without detection. Close #1282 first.
+# Measuring it is not enough to open the cap: a whole-turn read under drive must end the turns-proven state. On the rtcore runner the daemon trips on
+# it (sp2-core engine/tick.rs, #1282), and RtRunner's doubt seam hands that trip to Keeper.trip_driven, which ends the proof. RtMachine.driven_jumps
+# stays zero there: the daemon's trip is the signal. The cap itself is still unmeasured (above).
 CAM_AGE_P99_S: float | None = None
 E_DEG = math.degrees(E_BALL_MM / CRANK_LEN_MM)
 # The whole-turn test's fraction bound (SAFE_DEG = TURN/2, host/calrun/zerocheck.py): the largest one-event belt tooth slip in crank degrees (stage 2,

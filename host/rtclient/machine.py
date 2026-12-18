@@ -162,8 +162,8 @@ class RtMachine:
         self.turns_lock = threading.Lock()
         self.rx = 0.0
         self.jumps = 0
-        # always zero under rtcore: no Python judge runs here (host/link/turnjump.py), and the daemon's check_jump
-        # (rtcore/crates/sp2-core/src/safety/accel.rs) guards commands, not encoder reads under drive. Open: #1282
+        # always zero under rtcore: no Python judge runs here (host/link/turnjump.py). The daemon's judge trips on a whole-turn
+        # read under drive instead (sp2-core engine: a driven relabel is a trip), and RtRunner's doubt seam ends the proof (#1282)
         self.driven_jumps: tuple[int, ...] = (0,) * 6
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH counters, decoded by sp2-daemon ("health" events): the same log lines and cadence as the Python link (host/link/linkwatch.py)
