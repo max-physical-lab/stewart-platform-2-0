@@ -73,7 +73,8 @@ def analyse_servo(d: Dossier) -> dict:
             stream.T_MULTI + 0.5,
         )
 
-    th, f, hist = servo.indirect(run, ratio, rig, plant)
+    res = servo.indirect(run, ratio, rig, plant)
+    th, f, hist = res.theta, res.fit, res.hist
     return {
         "kp": float(th[0]),
         "kv": float(th[1]),
@@ -81,6 +82,7 @@ def analyse_servo(d: Dossier) -> dict:
         "td_fit": float(th[2]),
         "j0": j0,
         "iterations": len(hist),
+        "converged": res.converged,
         "rms_motor_rad": float(f.rms.mean()),
         "td_legs": f.td.tolist(),
         "kp_nominal": p["kp"],

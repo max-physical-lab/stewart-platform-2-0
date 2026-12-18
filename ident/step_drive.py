@@ -131,6 +131,13 @@ def analyse_servo(ctx: Ctx) -> Outcome:
             warn=ok and not 0.7 <= v <= 1.4,
             note="outside what the mode sweeps tested: stop and report",
         )
+    o.check(
+        "indirect inference solved g = 0 within tol",
+        "yes" if a["converged"] else "no",
+        "yes",
+        a["converged"],
+        note="the budget ran out or no step decreased ‖g‖: raise sims in ident/servo.py indirect, or check the candidate world (#1388)",
+    )
     o.under("td, leg mean (ms)", 1e3 * a["td_fit"], 4.0, warn_at=1e3 * TD_MAX, note="Balance tolerates 2-4 ms extra")
     o.under("fit residual (rad of motor)", a["rms_motor_rad"], RMS_MOTOR)
     o.under("peak motor speed, full stream (RPM)", rpm, RPM_FULL)

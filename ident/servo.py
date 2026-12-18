@@ -187,17 +187,27 @@ def params(f: Fit, rig: dict, run) -> np.ndarray:
     return np.array([f.kp, kv, td])
 
 
-def indirect(
-    run, ratio: float, rig: dict, plant, sims: int = 6, tol: float = 1e-3, cap: float = 0.6
-) -> tuple[np.ndarray, Fit, list]:
+@dataclass(frozen=True)
+class Indirect:
+    """`indirect`'s result. `converged`: every component of g at `theta` is below `tol`, the solver's own stop test. False: the
+    budget ran out, or no step decreased ‖g‖; `theta` is then the best point evaluated, not a solution (#1388)."""
+
+    theta: np.ndarray  # [kp, kv, td] of the evaluated point with the smallest max|g|
+    fit: Fit  # the measured run's fit (the auxiliary estimator)
+    hist: list  # (θ, f(θ), ‖g‖) per simulation, the first at θ̂
+    converged: bool
+
+
+def indirect(run, ratio: float, rig: dict, plant, sims: int = 10, tol: float = 1e-3, cap: float = 0.6) -> Indirect:
     """Indirect inference (Gouriéroux, Monfort & Renault 1993): the decoupled fit `fit` (the auxiliary estimator) is biased on the
     simulated machine by a smooth map f, and f(θ_true) = θ̂ exactly when the simulator reproduces the measured run's process. So θ*
     solves g(θ) = f(θ) − θ̂ = 0, θ = (kp, kv, td) at the fixed J0, found by Broyden's good method in scaled coordinates
     u = (log kp, log kv, td / θ̂.td). f ≈ θ + bias, so ∂g/∂u ≈ I: B_0 = I, one simulation per evaluation (`plant(kp, kv, td) -> stream
     Run`, the candidate world). Each step is clipped to `cap` per component and halved while ‖g‖ grows. The cap is 0.6 because
     the first step, −g₀ ≈ 0.35 at the nominal (td 0.33 of it), must stay unclipped: at 0.1 the nominal stalls short of θ (#1293).
-    Stops when every component of g is below `tol`, or after `sims` simulations (the first at θ̂).
-    -> (θ of the smallest ‖g‖ seen, the measured run's fit, the history of (θ, f(θ), ‖g‖) per simulation)."""
+    Stops when every component of g is below `tol`, or after `sims` simulations (the first at θ̂). The default, 10, covers the four
+    test cases, which solve in 3 to 7 simulations (#1388); a budget that runs out is reported by `converged`, not returned as a solution.
+    -> Indirect: θ of the evaluated point with the smallest max|g|, converged = that max|g| < tol, the measured run's fit, the history."""
     f_hat = fit(run, ratio)
     th_hat = params(f_hat, rig, run)
     td_s = th_hat[2]
@@ -210,6 +220,7 @@ def indirect(
 
     u_hat = to_u(th_hat)
     hist: list = []
+    gmax: list = []  # max|g| per simulation: the stop test's measure
 
     def evaluate(u):  # one simulation: g in u coordinates, θ, f(θ)
         th = to_th(u)
@@ -217,6 +228,7 @@ def indirect(
         f = params(fit(s_run, ratio), rig, s_run)
         g = to_u(f) - u_hat
         hist.append((th.copy(), f.copy(), float(np.linalg.norm(g))))
+        gmax.append(float(np.max(np.abs(g))))
         return g, th
 
     u = u_hat.copy()
@@ -234,5 +246,5 @@ def indirect(
         s, y = lam * du, g_new - g
         B = B + np.outer(y - B @ s, s) / (s @ s)  # Broyden's good update
         u, g = u + s, g_new
-    best = min(range(len(hist)), key=lambda k: hist[k][2])
-    return hist[best][0], f_hat, hist
+    best = min(range(len(hist)), key=lambda k: gmax[k])
+    return Indirect(hist[best][0], f_hat, hist, converged=gmax[best] < tol)
