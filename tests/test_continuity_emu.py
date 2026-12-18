@@ -65,7 +65,8 @@ def test_no_last_q_fails_closed_then_seeds(emu):
         s.runner.lock
     ):  # (#389) the frame says it before Enable is pressed: its code, and its words for the page (host.power.held)
         assert hostframe.can(s.host, s.machine, "emu")["enable"] == "turn_doubt"
-        assert hostframe.block(s.host, s.machine.status(), s.machine.hold_enable)["power"]["held"] == s.keeper.held
+        blk = hostframe.block(s.host, s.machine.status(), s.machine.hold_enable, silence=hostframe.NO_SILENCE)
+        assert blk["power"]["held"] == s.keeper.held
     before = s.machine.status().q.copy()
     rezero.rezero(s, before, [0])  # a rezero commit is the one seed, and it lifts the hold
     verify_zeros(s)
@@ -149,9 +150,10 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
     assert s.keeper.doubted == (
         3,
     )  # the leg in doubt as data (#392): the frame carries it, so the page's "Let the IMU choose" needs no words
-    assert hostframe.block(s.host, s.machine.status(), s.machine.hold_enable, s.keeper.doubted)["power"]["doubted"] == [
-        3
-    ]
+    blk = hostframe.block(
+        s.host, s.machine.status(), s.machine.hold_enable, s.keeper.doubted, silence=hostframe.NO_SILENCE
+    )
+    assert blk["power"]["doubted"] == [3]
     rezero.rezero(s, truth, [3], keep_fraction=True)  # the one exit: the zero apply, a commit that seeds the reference
     verify_zeros(s)
     s.clock.sleep(0.3)

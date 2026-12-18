@@ -82,7 +82,7 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
     st, silent = _returned(s, st, ping_wait)
     if st.state not in ("fault", "off") or not silent:
         return []
-    rebooted = _recover_then_reboot(s, st, silent, off_wait)
+    rebooted = recover_then_reboot(s, st, silent, off_wait)
     found = (st.fault, tuple(st.drives), tuple(silent))
     # (the wait looks every 0.1 s: a look that rebooted nothing and found what the last one logged is no event, or it washes the event ring, #657)
     if rebooted or found != s.turns.looked:
@@ -91,18 +91,25 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
     return rebooted
 
 
-def _recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
+def recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
     """The legs the G474 named ambiguous (its HEALTH tail: realturn.named_legs) get their whole turn from the host's own sources first
-    (host/served/realturn.py): only those the host can stand behind are rebooted, with the q_ref they were given; the others as before."""
+    (host/served/realturn.py): only those the host can stand behind are rebooted, with the q_ref they were given; the others as before.
+    Once the drives are off the picks are read again, and only those are sent (#1419): a HEALTH or a camera pose read before the release is
+    not what the G474 holds after it. A leg named at either read is rebooted only once its q_ref was sent."""
     named, picks = _named_picks(s, st, silent)
-    sent = [p.leg for p in picks if p.accepted]
+    accepted = [p.leg for p in picks if p.accepted]
     if (
-        any(st.drives[i] != "off" for i in silent) or (sent and st.state != "off")
+        any(st.drives[i] != "off" for i in silent) or (accepted and st.state != "off")
     ):  # (a silent leg's own drive came up enabled: off first, the G474 refuses to reboot THAT leg while it holds torque; CONFIG q_ref is taken off only)
         _drives_off(
             s, off_wait
         )  # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
         # release is refused while a leg's boot failed, so waiting for every drive off while a leg is still to come back was a deadlock, bench 12-11)
+        named_now, picks = _named_picks(
+            s, st, silent
+        )  # the act-time read (#1419): the HEALTH and the camera as the release left them
+        named = sorted(set(named) | set(named_now))
+    sent: list[int] = []
     if picks:
         sent = realturn.send(s, s.turns, picks, s.clock.now())
         realturn.prune(s.turns, silent)

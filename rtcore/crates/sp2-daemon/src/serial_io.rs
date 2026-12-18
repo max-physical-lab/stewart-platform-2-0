@@ -18,7 +18,7 @@ use sp2_core::wire::*;
 
 use crate::link_clock::LinkTime;
 use crate::os_rt::elapsed_s;
-use crate::protocol::{ConfigPatch, IpcEvent};
+use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::reader_history::{Beat, Phase};
 use crate::serial_handshake::{
     ConnState, ReplyTo, expire_pending, fail_pending, handle_wire_msg, handshake,
@@ -130,8 +130,8 @@ pub struct SerialChannels {
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: Producer<SerialToRt>,
     pub event_tx: Producer<IpcEvent>,
-    /// HEALTH frames at 10 Hz (IpcEvent::Health): a ring of their own, so they cannot displace the events on `event_tx`.
-    pub health_tx: Producer<IpcEvent>,
+    /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`.
+    pub health_tx: Producer<HealthEvent>,
     pub beat: Beat,
 }
 
@@ -313,6 +313,8 @@ fn pump_connected(
         match polled {
             Ok(true) => match port.read_nonblock(&mut buf) {
                 Ok(n) if n > 0 => {
+                    // The receipt of this read: a HEALTH frame in it carries this time on the link clock (protocol.rs `rx_s`, #1420).
+                    let rx_s = link.now();
                     for msg in dec.feed(&buf[..n]) {
                         let msg = match msg {
                             WireMsg::Status(s) => {
@@ -356,7 +358,7 @@ fn pump_connected(
                             }
                             other => other,
                         };
-                        handle_wire_msg(msg, cfg, ch, &mut st);
+                        handle_wire_msg(msg, cfg, ch, &mut st, rx_s);
                     }
                 }
                 Ok(_) => {}

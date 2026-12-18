@@ -133,7 +133,7 @@ class MachineView(Protocol):
         self,
     ) -> (
         HostSilence | None
-    ): ...  # what the host's silence did, as the board last said it (host/machine/silence.py); None: no HEALTH tail
+    ): ...  # what the host's silence did, as the board last said it (host/machine/silence.py); None: no fresh HEALTH (not measured)
 
     @property
     def qok(self) -> int: ...  # STATUS.qok: bit i set = leg i's angle is valid
@@ -154,6 +154,12 @@ class MachineView(Protocol):
     ) -> bool: ...  # True: a G474 answers (its health() frames are the machine's); the simulation has none
 
     def health(self) -> list: ...  # [(host s, wire.HealthMsg)] the G474's diagnostic frames, oldest first
+
+    def current_health(
+        self,
+    ) -> (
+        tuple | None
+    ): ...  # the last of health() while it is fresh (host/machine/silence.py current); None: none, or a stale one
 
 
 class ServedMachine(MachineView, Protocol):

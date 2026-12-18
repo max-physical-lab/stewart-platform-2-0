@@ -34,7 +34,7 @@ pub struct IpcChannels {
     pub telem_rx: Consumer<TelemetrySnapshot>,
     pub tape_rx: Consumer<TapeSample>,
     pub ser_event_rx: Consumer<IpcEvent>,
-    pub health_rx: Consumer<IpcEvent>,
+    pub health_rx: Consumer<HealthEvent>,
     pub rt_event_rx: Consumer<RtEvent>,
     pub watch_event_rx: Consumer<IpcEvent>,
 }
@@ -410,7 +410,8 @@ fn flush_to_client(stream: &mut UnixStream, ch: &mut IpcChannels, tape_buf: &mut
         }
     }
     while let Ok(ev) = ch.health_rx.pop() {
-        if !send_event(stream, &ev) {
+        // Sent with its receipt (protocol.rs `rx_s`): a frame the ring held while the client was away reads as old as its wait (#1420).
+        if !send_event(stream, &IpcEvent::Health(Box::new(ev))) {
             return false;
         }
     }

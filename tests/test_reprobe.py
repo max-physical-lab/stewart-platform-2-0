@@ -4,6 +4,7 @@ rebooted once each; anything else is left alone. Fakes only, no hardware."""
 
 from __future__ import annotations
 
+import math
 from types import SimpleNamespace
 from typing import cast
 
@@ -12,6 +13,7 @@ import pytest
 
 from host.base.linkvocab import LinkError, Unanswered
 from host.base.linkvocab import Status
+from host.served import realturn
 from host.served.realsession import Session
 from host.served.realturn import Turns
 from host.served.relink import cause_of
@@ -29,6 +31,12 @@ class FakeG474:
     def __init__(self, st: Status, stuck: bool = False, refuses: int = 0):
         self.st, self.stuck, self.refuses, self.sent, self.t = st, stuck, refuses, [], [0.0]
         self.refused_at: float | None = None
+        self.fresh_health: tuple[float, SimpleNamespace] | None = None  # a test sets it; None: no leg named ambiguous
+        self.health_stops_on_release = (
+            False  # a test sets it: the release silences the HEALTH (the G474 reads none once the drives are off)
+        )
+        self.released = False  # the release has been sent (a test's camera pose moves with it)
+        self.config: list[dict[int, float]] = []  # the CONFIG q_refs the host sent (config_ref)
 
     def status(self) -> Status:
         if self.refused_at is not None and self.t[0] >= self.refused_at + 0.05:
@@ -43,10 +51,19 @@ class FakeG474:
     ) -> list:  # (no HEALTH has come: the G474 names no leg ambiguous, host/served/realturn.py named_legs)
         return []
 
+    def current_health(self) -> tuple[float, SimpleNamespace] | None:  # the fresh HEALTH, if set (realturn.named_legs)
+        return self.fresh_health
+
+    def config_ref(self, took: dict[int, float]) -> None:
+        self.config.append(dict(took))
+
     def power(self, action, leg=None):
         self.sent.append((action, leg))
         if action == "release":
             self.st = Status(self.st.t, self.st.q, state="off", drives=("off",) * 6, fault=None)
+            self.released = True
+            if self.health_stops_on_release:
+                self.fresh_health = None
             if self.stuck or self.refuses > 0:
                 self.refuses -= 1
                 self.refused_at = self.t[0]
@@ -107,7 +124,10 @@ def test_a_look_that_reboots_nothing_is_logged_once_not_at_every_look():
     used to add the same event, washing the 5,000 of the ring in 9 minutes. Logged again when what is found changes."""
     st = Status(np.zeros(6), np.array([NAN, 0.0, 0.0, 0.0, 0.0, 0.0]), state="fault", drives=("off",) * 6, fault=FAULT)
     g = FakeG474(st)
-    g.health = lambda: [(0.0, SimpleNamespace(ambiguous=(0.2, None, None, None, None, None)))]
+    # the G474 names leg 0 ambiguous, its HEALTH fresh
+    fresh = (0.0, SimpleNamespace(ambiguous=(0.2, None, None, None, None, None)))
+    g.health = lambda: [fresh]
+    g.fresh_health = fresh  # named_legs reads the current HEALTH (host/served/realturn.py)
     s, logged = _session(g)
     s.turns.attempts[0] = 0.0  # (asked just now: not due again)
     for _ in range(50):
@@ -266,3 +286,52 @@ def test_another_legs_drive_on_does_not_hold_back_the_reboot_of_a_silent_leg_who
     g = FakeG474(_heartbeat(back=(0, 1, 3), drives=("off", "off", "off", "off", "on", "off")))
     s, _ = _session(g)
     assert Session.reprobe(s) == [0, 1, 3] and g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)]
+
+
+def test_a_leg_named_before_the_release_whose_health_stops_with_it_is_neither_sent_nor_rebooted(monkeypatch):
+    """#1419: leg 1 was named ambiguous by the HEALTH read before the drives went off, and its pick was accepted then. The release silences that HEALTH:
+    the pick is not sent (the G474 holds a turn the host can no longer stand behind), and leg 1 is not rebooted; legs 0 and 3 are, as before."""
+    g = FakeG474(
+        Status(
+            np.zeros(6),
+            np.array([NAN, NAN, 0.1, NAN, 0.2, 0.3]),
+            state="fault",
+            drives=("on",) + ("off",) * 5,
+            fault=FAULT,
+        )
+    )
+    delta = math.radians(1.5)
+    g.fresh_health = (0.0, SimpleNamespace(ambiguous=(None, delta, None, None, None, None)))
+    g.health_stops_on_release = True
+    s, _ = _session(g)
+    s.turns.applied[1] = 0.8  # the q_ref the G474 holds for leg 1 (the basis of its pick)
+    monkeypatch.setattr(realturn, "camera_crank", lambda _s: np.array([NAN, 0.8 + delta, NAN, NAN, NAN, NAN]))
+    assert Session.reprobe(s) == [0, 3]
+    assert g.config == [] and g.sent == [("release", None), ("reboot", 0), ("reboot", 3)]
+
+
+def test_the_q_ref_sent_after_a_release_is_the_camera_angle_read_after_it(monkeypatch):
+    """#1419: the camera pose is read again once the drives are off, and the CONFIG names that read: a camera that moved with the release gives the
+    q_ref the G474 is sent, not the one read before it. The HEALTH stays fresh throughout, so leg 1 is named and sent, then rebooted."""
+    g = FakeG474(
+        Status(
+            np.zeros(6),
+            np.array([NAN, NAN, 0.1, NAN, 0.2, 0.3]),
+            state="fault",
+            drives=("on",) + ("off",) * 5,
+            fault=FAULT,
+        )
+    )
+    delta = math.radians(1.5)
+    g.fresh_health = (0.0, SimpleNamespace(ambiguous=(None, delta, None, None, None, None)))
+    s, _ = _session(g)
+    s.turns.applied[1] = 0.8
+    moved = 0.005  # rad (0.29°): within AGREE, so the camera read after the release is the one named
+    monkeypatch.setattr(
+        realturn,
+        "camera_crank",
+        lambda _s: np.array([NAN, 0.8 + delta + (moved if g.released else 0.0), NAN, NAN, NAN, NAN]),
+    )
+    assert Session.reprobe(s) == [0, 1, 3]
+    assert g.config == [{1: pytest.approx(0.8 + delta + moved)}]
+    assert g.sent == [("release", None), ("reboot", 0), ("reboot", 1), ("reboot", 3)]

@@ -51,6 +51,9 @@ class ShadowMachine:
     def health(self) -> list:
         return self.m.health()
 
+    def current_health(self) -> tuple | None:
+        return self.m.current_health()
+
     @property
     def qok(self) -> int:
         return self.m.qok

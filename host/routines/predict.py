@@ -61,7 +61,7 @@ def predict(gen: str, params: dict, spaces: dict | None = None) -> dict:
     the script's start, `k` the slow-down of the speed cap. `segments`: the generator's (generators.segments), else the whole path."""
     from host.routines.compile import compile_routine  # lazy: scipy
     from host.session.host import Host  # lazy: numba
-    from host.session.hostframe import block  # lazy: numba
+    from host.session.hostframe import NO_SILENCE, block  # lazy: numba
 
     try:
         made = compile_routine(gen, params)
@@ -74,7 +74,7 @@ def predict(gen: str, params: dict, spaces: dict | None = None) -> dict:
     t, setpoint, pose = [], [], []
     for elapsed in on.steps():
         if elapsed >= 0:
-            h = block(sim.host, sim.machine.status(), sim.machine.hold_enable)
+            h = block(sim.host, sim.machine.status(), sim.machine.hold_enable, silence=NO_SILENCE)
             t.append(elapsed)
             setpoint.append(np.array(h["setpoint"], float))
             pose.append(encoders.fk(np.array(h["q"], float)))

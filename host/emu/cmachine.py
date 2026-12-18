@@ -338,8 +338,14 @@ class CMachine:
     def motor_supply(self) -> str | None:
         return motorsupply.supply(self.health())
 
+    def current_health(self) -> tuple | None:
+        """The emulated G474's last HEALTH while it is fresh, on the plant's clock (the clock its frames are stamped with: `_messages`); None: none, or
+        a stale one."""
+        return silence.current(self.health(), self.plant.t)
+
     def host_silence(self) -> silence.HostSilence | None:
-        return silence.of(self.health())
+        last = self.current_health()
+        return silence.of([last] if last is not None else [])
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
         """CONFIG with a whole-turn reference per leg (host/machine/realmachine.py config_ref, the same frame): the firmware's own fw_config_ref. A

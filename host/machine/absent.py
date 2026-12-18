@@ -79,6 +79,9 @@ class AbsentMachine:
     def health(self) -> list:
         return []  # (no G474: no diagnostic frames)
 
+    def current_health(self) -> None:
+        return None  # (no G474: no fresh frame)
+
     def power(self, action: str, leg: int | None = None) -> None:
         raise ValueError(f"no_device: {self.why}")
 

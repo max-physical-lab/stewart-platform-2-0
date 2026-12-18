@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import math
 from collections import deque
 from dataclasses import replace
 import threading
@@ -25,7 +26,7 @@ from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import FanState, MpwrState, Status, aux_lost
 from host.machine import espaux
 from host.machine.machine import DiagRefused, check_enable, enable_refusal, enable_zeros_refusal
-from host.machine.silence import HostSilence, of as silence_of
+from host.machine.silence import HostSilence, current as silence_current, of as silence_of
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
@@ -188,6 +189,7 @@ class RtMachine:
         # a connection's HEALTH is its own: the last connection's is not this machine's state (host_silence)
         with self._health_lock:
             self._health_rx.clear()
+        self._t_off = None  # a daemon has its own link origin: the last connection's telemetry offset maps nothing here
         try:
             self._proc = RtDaemonProcess(
                 self.binary.path,
@@ -446,11 +448,17 @@ class RtMachine:
     def motor_supply(self) -> str | None:
         return self._motor_supply
 
-    def host_silence(self) -> HostSilence | None:
-        """The host's silence as the last HEALTH says (host/machine/silence.py); None: no HEALTH has come, so it is not measured."""
+    def current_health(self) -> tuple[float, Any] | None:
+        """The last HEALTH, while it is fresh: it arrived within HEALTH_STALE_S of the host's link time (host/machine/silence.py). None: none has
+        come, or the last is stale (the G474 has stopped reporting), so nothing is measured from it."""
         with self._health_lock:
             last = [self._health_rx[-1]] if self._health_rx else []
-        return silence_of(last)
+        return silence_current(last, self.clock.now())
+
+    def host_silence(self) -> HostSilence | None:
+        """The host's silence as the last fresh HEALTH says (host/machine/silence.py); None: no fresh HEALTH, so it is not measured."""
+        last = self.current_health()
+        return silence_of([last] if last is not None else [])
 
     def health(self) -> list[tuple[float, Any]]:
         """The HEALTH frames the daemon forwarded, (host s, HealthMsg), oldest first (the last HEALTH_KEEP); [] until one has come."""
@@ -482,9 +490,23 @@ class RtMachine:
     def _on_health(self, ev: dict[str, Any]) -> None:
         """A decoded HEALTH frame from sp2-daemon: its fields are the HealthMsg fields the log keeps (host/link/linkwatch.py `row`); lists come
         as JSON arrays and are read as tuples, the fan and motor tails as their states. A frame the host cannot read is logged, never dropped
-        silently. The frame is kept for health() and host_silence()."""
-        now = self.clock.now()
-        fields: dict[str, Any] = {k: tuple(v) if isinstance(v, list) else v for k, v in ev.items() if k != "event"}
+        silently. The frame is kept for health(), current_health() and host_silence().
+
+        Its host time is the daemon's receipt (`rx_s`: the serial read that carried the frame, on the daemon's link clock) mapped onto the host
+        clock with the telemetry offset (`_t_off`, the mapping the status times use). A frame the ring or the socket held reads as old as it
+        waited, never as the current state (#1420). A frame with no receipt, or read before any telemetry has set the offset, is logged and
+        refused: it is no freshness at all."""
+        rx = ev.get("rx_s")
+        if not isinstance(rx, (int, float)) or isinstance(rx, bool) or not math.isfinite(rx):
+            self.log.add("linkwatch_error", where="rt_health", error=f"no usable rx_s in a health frame: {rx!r}")
+            return
+        if self._t_off is None:
+            self.log.add("linkwatch_error", where="rt_health", error="no clock offset yet: no telemetry since open")
+            return
+        stamp = rx + self._t_off  # the host time the daemon received the frame
+        fields: dict[str, Any] = {
+            k: tuple(v) if isinstance(v, list) else v for k, v in ev.items() if k not in ("event", "rx_s")
+        }
         try:
             if isinstance(fields.get("fan"), dict):
                 fields["fan"] = FanState(**fields["fan"])
@@ -494,9 +516,9 @@ class RtMachine:
         except TypeError as e:
             self.log.add("linkwatch_error", where="rt_health", error=repr(e))
             return
-        self._health.on_health(now, msg)
+        self._health.on_health(stamp, msg)
         with self._health_lock:
-            self._health_rx.append((now, msg))
+            self._health_rx.append((stamp, msg))
 
     def handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))

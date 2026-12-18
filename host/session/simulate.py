@@ -95,7 +95,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
     from plant import joints
 
     from host.rules.dynamics import model_for
-    from host.session.hostframe import block, drawn
+    from host.session.hostframe import NO_SILENCE, block, drawn
 
     t_wall = time.perf_counter()
     on = OnMachine(name, SCENARIOS[name], spaces)
@@ -103,7 +103,7 @@ def run(name: str, spaces: dict | None = None) -> dict:
     adr, frames = drawn(p).adr, []
     for elapsed in on.steps():
         if elapsed >= 0:  # (negative on the way home)
-            h = block(host, machine.status(), machine.hold_enable)
+            h = block(host, machine.status(), machine.hold_enable, silence=NO_SILENCE)
             frames.append(
                 {
                     "t": round(elapsed, 5),

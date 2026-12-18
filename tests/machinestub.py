@@ -51,6 +51,9 @@ class MachineStub(RtMachine):
     def health(self) -> list:
         return []
 
+    def current_health(self) -> None:
+        return None
+
     def host_silence(self) -> None:
         return None
 

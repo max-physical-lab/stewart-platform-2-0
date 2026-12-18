@@ -41,7 +41,10 @@ def _session(q_seen=None, fresh=True, machine=None, keeper=None, age=None):
         calib=SimpleNamespace(zero_error=np.zeros(6)),
         machine=machine
         or SimpleNamespace(
-            health=lambda: [], config_ref=lambda q_ref: None, status=lambda: SimpleNamespace(q=np.zeros(6))
+            health=lambda: [],
+            current_health=lambda: None,
+            config_ref=lambda q_ref: None,
+            status=lambda: SimpleNamespace(q=np.zeros(6)),
         ),
         keeper=keeper,
         log=log,
@@ -148,6 +151,9 @@ class _Health:
 
     def health(self):
         return list(self._h)
+
+    def current_health(self):
+        return self._h[-1] if self._h else None  # (the stub's frames are fresh: it has no clock to age them on)
 
 
 def _msg(ambiguous=None):
@@ -291,7 +297,11 @@ def test_a_landing_confirms_an_unconfirmed_leg_and_the_wait_ends():
 
 def test_send_records_the_accepted_q_refs_and_refuses_the_rest():
     sent: list = []
-    s, _ = _session(machine=SimpleNamespace(health=lambda: [], config_ref=lambda q_ref: sent.append(q_ref)))
+    s, _ = _session(
+        machine=SimpleNamespace(
+            health=lambda: [], current_health=lambda: None, config_ref=lambda q_ref: sent.append(q_ref)
+        )
+    )
     t = Turns()
     took = realturn.send(s, t, [Pick(0, 0.1), Pick(3, None, "leg 3: no fresh trusted camera pose")], now=5.0)
     assert took == [0] and sent == [{0: 0.1}]
@@ -304,7 +314,7 @@ def test_a_g474_refusal_of_the_config_refuses_its_picks_and_paces_them():
     def refuse(q_ref):
         raise ValueError("config refused: not while the drives run")
 
-    s, _ = _session(machine=SimpleNamespace(health=lambda: [], config_ref=refuse))
+    s, _ = _session(machine=SimpleNamespace(health=lambda: [], current_health=lambda: None, config_ref=refuse))
     t = Turns()
     took = realturn.send(s, t, [Pick(0, 0.1), Pick(1, 0.2)], now=7.0)
     assert took == [] and not t.applied and not t.expect
@@ -316,7 +326,7 @@ def test_no_answer_to_the_config_is_refused_too_and_the_leg_is_asked_again_later
     def silent(q_ref):
         raise LinkError("no answer")
 
-    s, _ = _session(machine=SimpleNamespace(health=lambda: [], config_ref=silent))
+    s, _ = _session(machine=SimpleNamespace(health=lambda: [], current_health=lambda: None, config_ref=silent))
     t = Turns()
     assert realturn.send(s, t, [Pick(4, 0.3)], now=2.0) == []
     assert "no answer" in t.refused[4]
@@ -325,7 +335,11 @@ def test_no_answer_to_the_config_is_refused_too_and_the_leg_is_asked_again_later
 
 def test_no_accepted_pick_makes_no_write():
     calls: list = []
-    s, _ = _session(machine=SimpleNamespace(health=lambda: [], config_ref=lambda q_ref: calls.append(q_ref)))
+    s, _ = _session(
+        machine=SimpleNamespace(
+            health=lambda: [], current_health=lambda: None, config_ref=lambda q_ref: calls.append(q_ref)
+        )
+    )
     realturn.send(s, Turns(), [Pick(0, None, "why")], now=1.0)
     assert calls == []
 
@@ -391,7 +405,10 @@ def test_seed_only_after_a_camera_verified_relabel_and_agreeing_legs(monkeypatch
     reads = last.copy()
     reads[2] = last[2] + TURN  # leg 2 relabelled by a whole turn (flipped), the others unchanged
     s, seen = _session(
-        keeper=keeper, machine=SimpleNamespace(health=lambda: [], status=lambda: SimpleNamespace(q=reads))
+        keeper=keeper,
+        machine=SimpleNamespace(
+            health=lambda: [], current_health=lambda: None, status=lambda: SimpleNamespace(q=reads)
+        ),
     )
     t = Turns()
     t.verified = {2}
@@ -409,7 +426,12 @@ def test_no_seed_when_another_leg_disagrees_with_the_file(monkeypatch):
     reads = last.copy()
     reads[2] = last[2] + TURN
     reads[4] = last[4] + TURN  # not verified, and not the same turn as the file: a doubt the keeper keeps
-    s, _ = _session(keeper=keeper, machine=SimpleNamespace(health=lambda: [], status=lambda: SimpleNamespace(q=reads)))
+    s, _ = _session(
+        keeper=keeper,
+        machine=SimpleNamespace(
+            health=lambda: [], current_health=lambda: None, status=lambda: SimpleNamespace(q=reads)
+        ),
+    )
     t = Turns()
     t.verified = {2}
     assert realturn.seed_recovered(s, t) is False and seeded == []

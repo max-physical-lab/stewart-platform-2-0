@@ -102,12 +102,13 @@ class Turns:
 
 
 def named_legs(machine) -> dict[int, float]:
-    """The legs the G474 names ambiguous (its structured field in the last HEALTH, wire rev 3): leg -> Δ (rad). Empty when no HEALTH has come, or the
-    G474 is a layout without the field (its text is for people: a leg is not named from it, so the host refuses it, saying so)."""
-    health = machine.health()
-    if not health or health[-1][1].ambiguous is None:
+    """The legs the G474 names ambiguous (its structured field in the last fresh HEALTH, wire rev 3): leg -> Δ (rad). Empty when no fresh HEALTH
+    has come (current_health: a stale one is no answer), or the G474 is a layout without the field (its text is for people: a leg is not named
+    from it, so the host refuses it, saying so)."""
+    last = machine.current_health()
+    if last is None or last[1].ambiguous is None:
         return {}
-    return {i: d for i, d in enumerate(health[-1][1].ambiguous) if d is not None}
+    return {i: d for i, d in enumerate(last[1].ambiguous) if d is not None}
 
 
 def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, str]]:

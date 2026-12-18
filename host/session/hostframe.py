@@ -27,7 +27,7 @@ from host.base.rigdata import PLATFORM
 from host.base.fwcfg import const
 from host.cal import calib
 from host.machine.absent import AbsentMachine
-from host.machine.silence import HostSilence
+from host.machine.silence import HEALTH_STALE_S, HostSilence
 from host.contract import verbs
 from host.safety import boardstate, powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
@@ -72,12 +72,15 @@ def known(a) -> list | None:
 
 # the simulation has no host link, so no host silence: quiet false, why none
 NO_SILENCE = HostSilence(False, 0, 0.0, None)
-NOT_MEASURED = "not measured: no HEALTH from the G474 yet (sp2-daemon health events): the host's silence is unknown"
+NOT_MEASURED = (
+    f"not measured: no HEALTH from the G474 within the last {HEALTH_STALE_S:g} s (none has come, or the last is stale; sp2-daemon health "
+    "events): the host's silence is unknown"
+)
 
 
 def silence_fields(silence: HostSilence | None) -> dict:
-    """The frame's silence keys: `quiet` and `why` as the machine's silence says. None: not measured yet, so `quiet` is null and `why` says so;
-    a machine that has sent no HEALTH is never read as not silent (rule 13)."""
+    """The frame's silence keys: `quiet` and `why` as the machine's silence says. None: not measured (no fresh HEALTH), so `quiet` is null and
+    `why` says so; a machine with no fresh HEALTH is never read as not silent (rule 13)."""
     if silence is None:
         return {"quiet": None, "why": NOT_MEASURED}
     return {"quiet": bool(silence.quiet), "why": silence.why}
@@ -89,7 +92,8 @@ def block(
     held: str | None = None,
     doubted: tuple[int, ...] = (),
     motor: str | None = None,
-    silence: HostSilence | None = NO_SILENCE,
+    *,
+    silence: HostSilence | None,
 ) -> dict:
     """The frame's host keys of the machine as its host knows it (`st`: the machine's status now; `held`: why Enable is held, the
     machine's hold_enable, its words for the page: which legs and how far: host/safety/lastpose.py; `doubted`: the legs that hold names in

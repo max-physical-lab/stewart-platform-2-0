@@ -32,6 +32,7 @@ from host.rtclient.protocol import (
     Telemetry,
     pack_fast_target,
 )
+from host.served import realreprobe, realturn
 from host.served.rtrun import RtRunner
 from host.session.basicmodes import Follow
 from host.session.host import Host
@@ -108,10 +109,15 @@ class _FakeG474Pty:
         self._q = np.asarray(q0, dtype=float).copy()
         self._cfg_crc = cfg_crc
         self._health = health
+        self.silent_on_release = False  # the G474 stops its HEALTH with a release (the act-time gate, #1419)
+        self.power_actions: list[tuple[str, int | None]] = []
         self.state = "off"
         self._stop_ev = threading.Event()
         self.targets_seen = 0
         self.stops_seen = 0
+        self.cfg_q_ref: tuple | None = (
+            None  # the q_ref of the last CONFIG the G474 took (wire rev 2: per leg, float | None)
+        )
         self.error: BaseException | None = None
         self._thread = threading.Thread(target=self._run, name="fake-g474", daemon=True)
         self._thread.start()
@@ -141,6 +147,9 @@ class _FakeG474Pty:
                 self._q = np.asarray(msg.q, dtype=float)
         elif isinstance(msg, wire.PowerCmd):
             self._ack = msg.seq
+            self.power_actions.append((msg.action, msg.leg))
+            if msg.action == "release" and self.silent_on_release:
+                self.stop_health()
             self.state = {"enable": "on", "stop": "stopped", "release": "off", "clear": "off"}.get(
                 msg.action, self.state
             )
@@ -150,6 +159,7 @@ class _FakeG474Pty:
         elif isinstance(msg, wire.ConfigCmd):
             self._ack = msg.seq
             self._cfg_crc = wire.config_crc(msg.addr, msg.sign, msg.turns, msg.current)
+            self.cfg_q_ref = msg.q_ref
             self._write_all(wire.encode(wire.Reply(msg.seq, True, "ok")), timeout=0.2)
 
     def _emit_status(self, now: float) -> None:
@@ -184,6 +194,10 @@ class _FakeG474Pty:
                     self._write_all(wire.encode(_health_frame()), timeout=0.002)
         except BaseException as exc:
             self.error = exc
+
+    def stop_health(self) -> None:
+        """The G474 goes silent on its HEALTH (its status goes on): the host's last HEALTH ages past the bound."""
+        self._health = False
 
     def close(self) -> None:
         self._stop_ev.set()
@@ -492,6 +506,135 @@ def test_the_g474_health_frames_reach_the_host_through_the_daemon() -> None:
             assert machine.log.events("g474_boot") and machine.log.events("health"), (
                 "the link's health lines, as the Python link wrote them"
             )
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
+class _Camera:
+    """The camera's fresh pose, whatever it is: the IK below answers for it (host/served/realturn.camera_crank)."""
+
+    def fresh(self, _t: float) -> object:
+        return object()
+
+
+class _IK:
+    """The host's IK: every leg closes, at the crank angles it is given (the model frame)."""
+
+    def __init__(self, q: np.ndarray) -> None:
+        self.q = q
+
+    def reach(self, _pose: object) -> tuple[np.ndarray, np.ndarray]:
+        return self.q, np.ones(len(self.q), dtype=bool)
+
+
+class _Host:
+    t = 0.0
+
+    def __init__(self, camera: np.ndarray) -> None:
+        self.camera = _Camera()
+        self.ik = _IK(camera)
+
+
+class _Calib:
+    zero_error = np.zeros(6)
+
+
+class _Session:
+    """What one look of realturn reads from its session: the machine, the camera through the host's IK, and no keeper (so no last-pose file)."""
+
+    keeper = None
+
+    def __init__(self, machine: RtMachine, camera: np.ndarray) -> None:
+        self.machine = machine
+        self.clock = machine.clock
+        self.turns = realturn.Turns()
+        self.host = _Host(camera)
+        self.calib = _Calib()
+
+
+def test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_is_fresh() -> None:
+    """#1346 (review of A3): the ambiguous leg the daemon decodes from the G474's HEALTH is the one realturn relabels: named_legs -> decide -> send,
+    and the G474 takes the q_ref the camera gives (its residue, reference + Δ, agrees with the camera). When the HEALTH stops, no leg is named."""
+    bin_path = _sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    board = _FakeG474Pty(q0, cfg_crc, health=True)
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert _wait_until(lambda: machine.current_health() is not None, 3.0), (
+                "no fresh HEALTH came through the daemon"
+            )
+            delta = realturn.named_legs(machine)
+            assert delta == {1: pytest.approx(math.radians(1.5))}
+            reference = 0.8  # the q_ref the host last sent for leg 1 (turns.applied: the G474 holds it)
+            camera = np.zeros(6)
+            camera[1] = (
+                reference + delta[1]
+            )  # the camera agrees with the residue, so the relabel takes the camera's angle
+            session = _Session(machine, camera)
+            turns = realturn.Turns()
+            turns.applied[1] = reference
+            picks = realturn.decide(session, turns, delta, [1], now=0.0)
+            assert [p.leg for p in picks] == [1] and picks[0].q_ref is not None, [p.why for p in picks]
+            assert realturn.send(session, turns, picks, now=0.0) == [1]
+            assert _wait_until(lambda: board.cfg_q_ref is not None, 3.0), "the G474 took no CONFIG"
+            assert board.cfg_q_ref is not None
+            assert board.cfg_q_ref[1] == pytest.approx(reference + delta[1])
+            board.stop_health()
+            assert _wait_until(lambda: machine.current_health() is None, 3.0), "a stale HEALTH still counted as fresh"
+            assert realturn.named_legs(machine) == {}
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
+@pytest.mark.parametrize(
+    "health_stops_with_release",
+    [True, False],
+    ids=["health_stops_with_the_release", "health_stays_fresh"],
+)
+def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what_it_names(
+    health_stops_with_release: bool,
+) -> None:
+    """#1419 (review of #1346): a leg the HEALTH names before the drives go off is acted on from a read taken after the release. A HEALTH the
+    G474 stopped sending with the release names nothing then: no CONFIG and no reboot for that leg, whatever q_ref it had before. A HEALTH
+    that stays fresh names it again, and the leg gets the camera's q_ref and its reboot."""
+    bin_path = _sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    board = _FakeG474Pty(q0, cfg_crc, health=True)
+    board.silent_on_release = health_stops_with_release
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert _wait_until(lambda: machine.current_health() is not None, 3.0), (
+                "no fresh HEALTH came through the daemon"
+            )
+            machine.power("enable")
+            assert _wait_until(lambda: machine.status().state == "on", 3.0), "the G474 did not enable"
+            delta = realturn.named_legs(machine)
+            assert delta == {1: pytest.approx(math.radians(1.5))}
+            reference = 0.8  # the q_ref the host last sent for leg 1 (turns.applied: the G474 holds it)
+            camera = np.zeros(6)
+            camera[1] = reference + delta[1]
+            session = _Session(machine, camera)
+            session.turns.applied[1] = reference
+            rebooted = realreprobe.recover_then_reboot(session, machine.status(), [1], off_wait=2.0)
+            if health_stops_with_release:
+                assert rebooted == [], "a leg the release left unnamed is not rebooted"
+                assert board.cfg_q_ref is None, "a leg the release left unnamed gets no CONFIG"
+                assert ("reboot", 1) not in board.power_actions
+            else:
+                assert rebooted == [1]
+                assert _wait_until(lambda: board.cfg_q_ref is not None, 3.0), "the G474 took no CONFIG"
+                sent = board.cfg_q_ref
+                assert sent is not None
+                assert sent[1] == pytest.approx(reference + delta[1])
+                assert ("reboot", 1) in board.power_actions
         finally:
             machine.close()
     finally:

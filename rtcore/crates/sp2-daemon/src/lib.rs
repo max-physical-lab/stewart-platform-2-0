@@ -68,7 +68,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let (telem_tx, telem_rx) = RingBuffer::new(64);
     let (tape_tx, tape_rx) = RingBuffer::new(2048);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
-    // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault.
+    // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault. A full ring drops the newest;
+    // each frame it keeps carries its receipt (protocol.rs HealthEvent::rx_s), so a backlog reads old at the host (#1420).
     let (health_tx, health_rx) = RingBuffer::new(64);
     let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(128);
     let (watch_tx, watch_rx) = RingBuffer::new(64);

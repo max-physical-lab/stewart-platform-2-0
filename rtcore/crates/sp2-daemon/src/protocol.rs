@@ -343,6 +343,10 @@ pub struct HealthEvent {
     pub down: Option<[u32; 4]>,
     pub quiet: Option<(u32, u8, u16)>,
     pub tgt: Option<[u32; 3]>,
+    /// The receipt on the daemon's link clock (link s, read by serial-io with the serial bytes that carried the frame). The host maps it onto
+    /// its own clock with the telemetry offset (host/rtclient/machine.py `_on_health`), so a frame the ring or the socket held reads as old as
+    /// it waited, never as the current state (#1420). NaN where the link clock was unreadable: it goes out as null, which the host refuses.
+    pub rx_s: f64,
 }
 
 /// The fan's tail of a HEALTH frame (FanState: `seq` is 0 there).
@@ -365,8 +369,9 @@ pub struct MpwrEvent {
 }
 
 impl HealthEvent {
-    /// The event for one decoded HEALTH frame. The ambiguity goes from tenths of a degree (the wire) to radians (the host's decode).
-    pub fn of(h: &HealthMsg) -> Self {
+    /// The event for one decoded HEALTH frame, received at `rx_s` (link s). The ambiguity goes from tenths of a degree (the wire) to radians
+    /// (the host's decode).
+    pub fn of(h: &HealthMsg, rx_s: f64) -> Self {
         Self {
             seq: h.seq,
             f5_deferred: h.f5_deferred,
@@ -405,6 +410,7 @@ impl HealthEvent {
             down: h.down,
             quiet: h.quiet,
             tgt: h.tgt,
+            rx_s,
         }
     }
 }
@@ -696,16 +702,51 @@ mod tests {
 
     #[test]
     fn a_health_event_has_the_host_fields_and_the_ambiguity_in_radians() {
-        let v = serde_json::to_value(IpcEvent::Health(Box::new(HealthEvent::of(&frame()))))
+        let v = serde_json::to_value(IpcEvent::Health(Box::new(HealthEvent::of(&frame(), 2.5))))
             .expect("serializes");
         let golden: serde_json::Value = serde_json::from_str(GOLDEN).expect("the golden parses");
         assert_eq!(keys(&v), keys(&golden));
         assert_eq!(v["event"], "health");
+        assert_eq!(v["rx_s"], 2.5);
         assert_eq!(v["quiet"], serde_json::json!([3, 1, 250]));
         assert_eq!(v["fan"]["kick"], false);
         assert_eq!(v["mpwr"]["dwell_ms"], 0);
         assert!(v["ambiguous"][0].is_null());
         let rad = v["ambiguous"][1].as_f64().expect("a delta");
         assert!((rad - 1.5_f64.to_radians()).abs() < 1e-12, "{rad}");
+    }
+
+    #[test]
+    fn a_health_frame_keeps_its_receipt_on_the_link_clock() {
+        let v = serde_json::to_value(HealthEvent::of(&frame(), 2.0)).expect("serializes");
+        assert_eq!(v["rx_s"], 2.0);
+        let unreadable =
+            serde_json::to_value(HealthEvent::of(&frame(), f64::NAN)).expect("serializes");
+        assert!(
+            unreadable["rx_s"].is_null(),
+            "an unreadable link clock goes out as null, which the host refuses"
+        );
+    }
+
+    /// #1420: a consumer stalled past the health ring's 64 slots keeps the first 64 frames (a full ring drops the newest). Each keeps its own
+    /// receipt, so the backlog reads as old as it waited, never as the current state.
+    #[test]
+    fn a_stalled_consumer_gets_each_frame_with_its_own_receipt() {
+        let (mut tx, mut rx) = rtrb::RingBuffer::<HealthEvent>::new(64);
+        for i in 0..70 {
+            let _ = tx.push(HealthEvent::of(&frame(), f64::from(i) * 0.1));
+        }
+        let receipts: Vec<f64> = std::iter::from_fn(|| rx.pop().ok())
+            .map(|ev| ev.rx_s)
+            .collect();
+        assert_eq!(
+            receipts.len(),
+            64,
+            "the frames past capacity are dropped, not the held ones"
+        );
+        assert!(
+            receipts[0].abs() < 1e-9 && (receipts[63] - 6.3).abs() < 1e-9,
+            "{receipts:?}"
+        );
     }
 }

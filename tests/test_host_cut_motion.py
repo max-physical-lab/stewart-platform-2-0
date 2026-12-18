@@ -82,5 +82,5 @@ def test_the_frame_block_carries_the_cancelled_motion():
     host.cancelled = (
         "Follow cancelled at t=1.000 s: the machine was link lost: x; it holds where it is, re-issue the motion"
     )
-    blk = hostframe.block(host, _status(1.0, host.q))
+    blk = hostframe.block(host, _status(1.0, host.q), silence=hostframe.NO_SILENCE)
     assert blk["cancelled"] == host.cancelled

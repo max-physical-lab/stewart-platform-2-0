@@ -170,6 +170,10 @@ class RealMachine:
     def health(self) -> list:
         return self.link.health()
 
+    def current_health(self) -> tuple | None:
+        """The G474's last HEALTH while it is fresh (host/machine/silence.py current); None: none, or a stale one."""
+        return silence.current(self.link.health(), self.clock.now())
+
     def holds(self, cfg: int) -> bool:
         return self.link.holds(cfg)
 
@@ -529,8 +533,9 @@ class RealMachine:
         return motorsupply.supply(self.link.health())
 
     def host_silence(self) -> silence.HostSilence | None:
-        """The host's silence as the G474's last HEALTH says (host/machine/silence.py); None: no HEALTH yet, or a firmware without the tail."""
-        return silence.of(self.link.health())
+        """The host's silence as the G474's last fresh HEALTH says (host/machine/silence.py); None: no fresh HEALTH, or a firmware without the tail."""
+        last = self.current_health()
+        return silence.of([last] if last is not None else [])
 
     def esp_flash(self, image: bytes) -> dict:
         """A firmware image to the ESP32-C3 through the G474, booted and confirmed (espota.flash: ~15 s for 340 kB)."""
