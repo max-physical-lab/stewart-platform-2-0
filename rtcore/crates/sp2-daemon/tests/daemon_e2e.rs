@@ -2060,3 +2060,56 @@ fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
     assert!(res.is_err(), "the daemon started with no raw log");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A host that reads nothing fills its socket, and a telemetry write then misses its 20 ms deadline. The daemon used to drop
+/// the client there: the host read EOF, its session died and the machine braked (#1328). A live client keeps its session.
+#[test]
+fn a_slow_but_live_client_keeps_its_session_when_its_socket_stalls() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("stall");
+    let sock_path = dir.join("daemon.sock");
+    let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
+    let mut stream = connect_when_listening(&sock_path);
+    stream
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    assert!(
+        await_link_up(&mut stream, Duration::from_secs(5)),
+        "the link never came up"
+    );
+    // The host reads nothing for 2 s: the daemon's telemetry writes stall past their deadline.
+    thread::sleep(Duration::from_secs(2));
+    // It reads again. The session must still be open, and telemetry must still arrive.
+    let mut telemetry = 0;
+    let mut closed = None;
+    let until = Instant::now() + Duration::from_secs(2);
+    while Instant::now() < until {
+        match read_ipc_frame(&mut stream) {
+            Ok((kind, _)) if kind == KIND_BIN_TELEMETRY => telemetry += 1,
+            Ok(_) => {}
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                ) => {}
+            Err(e) => {
+                closed = Some(e.to_string());
+                break;
+            }
+        }
+    }
+    drop(stream);
+    daemon_shutdown.store(true, Ordering::Release);
+    daemon.join().unwrap().unwrap();
+    board_stop.store(true, Ordering::Release);
+    board.join().unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+    assert!(
+        closed.is_none(),
+        "the daemon closed a live client after its socket stalled: {closed:?}"
+    );
+    assert!(
+        telemetry > 0,
+        "no telemetry reached the client after its socket stalled"
+    );
+}
