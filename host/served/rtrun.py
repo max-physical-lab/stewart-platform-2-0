@@ -126,9 +126,11 @@ class RtRunner:
 
     def _died(self, e: BaseException) -> None:
         why = f"{type(e).__name__}: {e}"
-        self.failed = why
         if self.log is not None:
             self.log.add("host_died", why=why)  # first: the row stands even if the stop below blocks
+        # Dead from now (powerrules refuses Enable on it), but the stop's outcome is not known yet: it can block up to the RPC timeout, and
+        # reallive ends the session on the first `failed` it reads, so the text says the stop is under way, never that it was taken.
+        self.failed = f"{why} (telling the drives to stop)"
         try:
             self.machine.power("stop")
         except (ValueError, LinkError) as err:
@@ -139,6 +141,8 @@ class RtRunner:
             self.failed = f"{why} ({unsent})"
             if self.log is not None:
                 self.log.add("stop_failed", cause="host_died", why=unsent)
+        else:
+            self.failed = why
 
     def on_telemetry(self, snap: Telemetry) -> None:
         rising = snap.tripped and self.tripped is None

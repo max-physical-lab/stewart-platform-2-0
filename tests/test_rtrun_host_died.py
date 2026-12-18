@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+import threading
 
 import psutil
 import pytest
@@ -44,7 +45,7 @@ def _dies_with_row_and_stop(s: Session, why: str) -> None:
     rows = s.log.events("host_died")
     assert [r.get("why") for r in rows] == [why], (runner.failed, rows)
     assert s.wait("stopped", 5.0), f"the drives were not told stop after the host died: {s.machine.status().state}"
-    assert runner.failed == why, runner.failed
+    wait_until(lambda: runner.failed == why, 5.0, f"failed == {why!r} once the stop is taken", clock=s.clock)
     assert _host_stop_rows(s) == [], "the stop reached the daemon: no stop_failed row is owed"
 
 
@@ -105,3 +106,27 @@ def test_a_dead_daemon_logs_host_died_and_a_stop_failed_row_for_the_stop_it_cann
         [unsent] = _host_stop_rows(s)
         assert "did not reach sp2-daemon" in unsent and "host-quiet hold is the backstop" in unsent, unsent
         assert s.runner.failed == f"{died} ({unsent})", s.runner.failed
+
+
+def test_while_the_host_death_stop_is_under_way_failed_never_says_the_drives_were_told_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The stop can block up to the RPC timeout, and reallive ends the session on the first `failed` it reads: in that window the host is
+    already dead (powerrules refuses Enable on `failed`) and the text says the stop is under way; it says `why` alone only once it is taken."""
+    with _driving(tmp_path, monkeypatch) as s:
+        assert isinstance(s.machine, RtMachine)
+        machine, release = s.machine, threading.Event()
+        power = machine.power
+
+        def held_stop(action: str, leg: int | None = None) -> None:
+            if action == "stop":
+                release.wait(10.0)
+            power(action, leg)
+
+        monkeypatch.setattr(machine, "power", held_stop)
+        monkeypatch.setattr(s.runner, "mirror_host", _raise(ZeroDivisionError("a bug in the sync loop")))
+        why = "ZeroDivisionError: a bug in the sync loop"
+        wait_until(lambda: s.runner.failed is not None, 5.0, "the sync loop's death", clock=s.clock)
+        assert s.runner.failed == f"{why} (telling the drives to stop)", s.runner.failed
+        release.set()
+        _dies_with_row_and_stop(s, why)
