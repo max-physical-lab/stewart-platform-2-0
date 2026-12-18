@@ -40,7 +40,8 @@ WATCH_KINDS = (
     "thread_stall",
     "process_stall",
 )  # a session is measured when its log says a stall watch ran in it (the marker, or a silence)
-PROCESS = "(process)"  # the key of the process's own run gaps (`process_stall`: no Python thread of the hub ran) among a session's silences
+PROCESS = "(process)"  # the key of the hub process's own run gaps (`process_stall`: no Python thread of the hub ran) among a session's silences
+DAEMON = "(daemon watch)"  # the daemon's (`process_stall` who="rust": its watch thread woke late, link_watch.rs RunGap; the RT tick may have run)
 
 
 @dataclass
@@ -101,7 +102,8 @@ def _record(out: Session, e: dict[str, Any], wall: float) -> None:
     if e["kind"] == "thread_stall" and isinstance(e.get("ms"), (int, float)):
         out.silences.setdefault(str(e.get("thread")), []).append((wall, float(e["ms"]), bool(e.get("open")), _level(e)))
     elif e["kind"] == "process_stall" and isinstance(e.get("ms"), (int, float)):
-        out.silences.setdefault(PROCESS, []).append((wall, float(e["ms"]), False, _level(e)))
+        key = DAEMON if e.get("who") == "rust" else PROCESS  # (not one quantity: a whole process, or one daemon thread)
+        out.silences.setdefault(key, []).append((wall, float(e["ms"]), False, _level(e)))
     elif e["kind"] == "rt_events_dropped":
         n = e.get(
             "dropped"
@@ -198,6 +200,7 @@ def _deploys(kept: list[Session], since: float, until: float) -> list[dict[str, 
                 "hours": round(_hours(of, since, until), 2),
                 "reader": _silences(of, READER, since, until),
                 "process": _silences(of, PROCESS, since, until),
+                "daemon_watch": _silences(of, DAEMON, since, until),
             }
         )
     return rows
@@ -224,15 +227,25 @@ def health(sessions: Iterable[Session], since: float, until: float) -> dict[str,
     of = [s for s in kept if s.watched]
     base: dict[str, Any] = {"sessions": len(kept), "measured": len(of), "ticks": _ticks(kept, since, until)}
     if not of:
-        return base | {"hours": None, "reader": None, "target": None, "process": None, "thermal": None, "deploys": []}
+        return base | {
+            "hours": None,
+            "reader": None,
+            "target": None,
+            "process": None,
+            "daemon_watch": None,
+            "thermal": None,
+            "deploys": [],
+        }
     return base | {
         "hours": round(_hours(of, since, until), 2),
         "reader": _silences(of, READER, since, until),
         "target": _silences(of, TARGET, since, until),
         "process": _silences(of, PROCESS, since, until),
+        "daemon_watch": _silences(of, DAEMON, since, until),
         "thermal": {
             "reader": _by_thermal(of, READER, since, until),
             "process": _by_thermal(of, PROCESS, since, until),
+            "daemon_watch": _by_thermal(of, DAEMON, since, until),
         },
         "deploys": _deploys(of, since, until),
     }
@@ -265,24 +278,27 @@ def line(d: dict[str, Any]) -> str:
         )
     r, t = d["reader"], d["target"]
     rate = "-" if r["per_hour"] is None else f"{r['per_hour']:g}/h"
-    p = d["process"]
+    p, w = d["process"], d["daemon_watch"]
     unmeasured = d["sessions"] - d["measured"]
     span = f"{d['measured']} session(s)" + (f" ({unmeasured} NOT MEASURED)" if unmeasured else "")
     head = (
         f"link reader (thread) silent >= {STALL_MS:g} ms: {_n(r)} ({rate}, longest {r['max_ms']:.0f} ms) over {d['hours']:g} h of {span}; "
         f"whole process not run: {_n(p)} ({'-' if p['per_hour'] is None else f'{p["per_hour"]:g}/h'}, longest {p['max_ms']:.0f} ms); "
+        f"daemon watch thread woke >= {STALL_MS:g} ms late: {_n(w)} ({'-' if w['per_hour'] is None else f'{w["per_hour"]:g}/h'}, "
+        f"longest {w['max_ms']:.0f} ms); "
         f"drives-on TARGET gaps >= {STALL_MS:g} ms: {_n(t)} (longest {t['max_ms']:.0f} ms); ticks {tick}"
     )
     rows = [
         f"    deploy {x['git']}: {x['hours']:g} h, thread {_n(x['reader'])} ({x['reader']['per_hour']}/h, max {x['reader']['max_ms']:.0f} ms), "
-        f"process {_n(x['process'])} ({x['process']['per_hour']}/h, max {x['process']['max_ms']:.0f} ms)"
+        f"process {_n(x['process'])} ({x['process']['per_hour']}/h, max {x['process']['max_ms']:.0f} ms), "
+        f"daemon watch {_n(x['daemon_watch'])} ({x['daemon_watch']['per_hour']}/h, max {x['daemon_watch']['max_ms']:.0f} ms)"
         for x in d["deploys"]
     ]
     th = d.get("thermal") or {}
     heat = [
         f"    thermal level at the stall ({k}): "
         + (", ".join(f"{lv}: {v['n']} (max {v['max_ms']:.0f} ms)" for lv, v in th[k].items()) or "none")
-        for k in ("reader", "process")
+        for k in ("reader", "process", "daemon_watch")
         if k in th
     ]
     lost = (

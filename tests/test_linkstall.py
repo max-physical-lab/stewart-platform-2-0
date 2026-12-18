@@ -152,6 +152,25 @@ def test_process_stalls_are_counted_apart_from_the_reader_and_split_by_deploy(tm
     assert "deploy deploy/B-bbb" in linkstall.line(d)
 
 
+def test_a_daemon_run_gap_is_counted_apart_from_the_hub_process_run_gap(tmp_path):
+    """#1303 (log:process_stall): the daemon's `process_stall` (who="rust") is one watch thread waking late, not the whole process (the RT
+    tick may have run), so it is counted under its own key, never added to the hub process's run gaps."""
+    events = [
+        _process_stall(100.0, 900.0),  # the Python hub's own: no thread of it ran
+        _process_stall(200.0, 400.0) | {"who": "rust", "thermal": 1},  # the daemon's watch thread
+        _process_stall(300.0, 100.0) | {"who": "rust"},  # under STALL_MS
+    ]
+    _log(tmp_path / "links", "link-20261214-000000.jsonl", events, git="deploy/A-aaa")
+    d = linkstall.daily(tmp_path, now=WALL + 3600, hours=1)
+    assert (d["process"]["n"], d["process"]["max_ms"]) == (1, 900.0)
+    assert (d["daemon_watch"]["n"], d["daemon_watch"]["max_ms"]) == (1, 400.0)
+    assert d["thermal"]["daemon_watch"] == {"1": {"n": 1, "max_ms": 400.0}}
+    (row,) = d["deploys"]
+    assert (row["process"]["n"], row["daemon_watch"]["n"]) == (1, 1)
+    text = linkstall.line(d)
+    assert "whole process not run: 1 (" in text and "daemon watch thread woke >= 250 ms late: 1 (" in text
+
+
 def test_stalls_are_counted_per_thermal_level_and_an_older_hub_counts_as_unknown(tmp_path):
     hot = _stall(100.0, 400.0) | {"thermal": 2}
     events = [

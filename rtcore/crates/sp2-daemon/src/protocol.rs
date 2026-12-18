@@ -532,6 +532,16 @@ pub enum IpcEvent {
         core_wait_ms: Option<f64>,
         phase: Option<String>,
     },
+    /// A run gap of the daemon (`link_watch` RunGap, #1303): its watch thread woke `ms` later than its period, at least RUN_GAP_S, so for
+    /// that long the OS ran none of its work it could see (the host logs it as `process_stall`, the Python hub's own). The counters are
+    /// the daemon's over the gap; `core_wait_ms` is the time it waited for a core (None where the kernel does not say): near `ms`, the
+    /// machine's other load held it off.
+    ProcessStall {
+        ms: f64,
+        majflt: u64,
+        csw: u64,
+        core_wait_ms: Option<f64>,
+    },
     /// The silence of the link reader reached HOLD_S: the host asks for the machine's picture, once per silence (#1272).
     ThreadHold {
         thread: String,

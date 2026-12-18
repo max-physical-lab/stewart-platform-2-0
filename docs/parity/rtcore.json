@@ -263,14 +263,17 @@
     {
       "key": "log:process_stall",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "\"process_stall\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "if kind == \"process_stall\":"
+      },
+      "test": "tests/test_rtclient_e2e.py::test_a_frozen_daemon_logs_its_run_gap_as_a_process_stall_and_a_running_one_logs_none",
+      "proved_on": "new",
       "safety": true
     },
     {

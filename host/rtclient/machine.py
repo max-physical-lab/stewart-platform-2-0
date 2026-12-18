@@ -701,8 +701,8 @@ class RtMachine:
             self._on_link_state(bool(ev.get("up", False)), reason)
         elif kind == "health":
             self._on_health(ev)
-        elif kind in ("thread_stall", "thread_hold"):
-            self._on_link_silence(kind, ev)
+        elif kind in ("thread_stall", "thread_hold", "process_stall"):
+            self._on_watch(kind, ev)
         elif kind == "stop_outcome":
             self._on_stop_outcome(ev)
         elif kind == "motor_supply":
@@ -770,6 +770,13 @@ class RtMachine:
         """The daemon's field converted, or None where it sent none: a value the daemon did not measure is never 0 (rule 13)."""
         return None if value is None else kind(value)
 
+    def _on_watch(self, kind: str, ev: dict[str, Any]) -> None:
+        """The events of the daemon's watch thread (link_watch.rs): a silence of its link reader, or a run gap of the whole daemon."""
+        if kind == "process_stall":
+            self._on_run_gap(ev)
+        else:
+            self._on_link_silence(kind, ev)
+
     def _on_link_silence(self, kind: Any, ev: dict[str, Any]) -> None:
         """A silence of the daemon's link reader (link_watch.rs, #1272). `thread_hold` is its hold cut: the picture of the machine is asked
         for, as StallWatch asks its snapshot, and the hold is logged with the phase the reader was in. `thread_stall` is logged: `ms` is
@@ -792,6 +799,23 @@ class RtMachine:
             csw=self._measured(ev.get("csw"), int),
             core_wait_ms=self._measured(ev.get("core_wait_ms"), float),
             stacks={thread: [] if phase is None else [str(phase)]},
+            thermal=self._thermal(),
+        )
+
+    def _on_run_gap(self, ev: dict[str, Any]) -> None:
+        """A run gap of the daemon (link_watch.rs RunGap, #1303): its watch thread woke `ms` late. That thread is not the RT tick (which runs
+        SCHED_FIFO and may have run), so this is no "whole process not run": it is logged as `process_stall` with `who="rust"`, and the
+        link-stall metric counts it apart from the Python hub's own run gaps (host/analysis/linkstall.py DAEMON). `core_wait_ms` near `ms`:
+        the machine's other load held it off. A field the daemon did not send is None, never 0.
+        Not observed on the RT path (Parity-drop, Agent0 12-19): the hub process's own Python run gaps (host/base/stallwatch.py). The hub
+        still carries Stop, the pose stream, power and the lease there, but RtRunner starts no StallWatch."""
+        self.log.add(
+            "process_stall",
+            who="rust",
+            ms=self._measured(ev.get("ms"), float),
+            majflt=self._measured(ev.get("majflt"), int),
+            csw=self._measured(ev.get("csw"), int),
+            core_wait_ms=self._measured(ev.get("core_wait_ms"), float),
             thermal=self._thermal(),
         )
 

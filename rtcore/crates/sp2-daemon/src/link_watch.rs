@@ -28,7 +28,7 @@ use crate::event_tx::EventTx;
 use crate::link_clock::LinkTime;
 
 use crate::os_rt::elapsed_s;
-use crate::process_usage::{Meter, Usage};
+use crate::process_usage::{Counters, Meter, Usage};
 use crate::protocol::IpcEvent;
 use crate::reader_history::{Event, Phase, Stream};
 use crate::serial_io::LINK_STALL_S;
@@ -42,6 +42,30 @@ pub const HOLD_S: f64 = LINK_STALL_S;
 pub const OPEN_S: f64 = 1.0;
 /// Seconds between two looks of the watch.
 const PERIOD: Duration = Duration::from_millis(5);
+
+/// Seconds late that is a run gap of the daemon (`RunGap`): the Python hub's process stall (host/base/stallwatch.py STALL_S), over half of the
+/// G474's 250 ms host-quiet budget less the worst loop gap.
+pub const RUN_GAP_S: f64 = 0.04;
+
+/// The daemon's own run gaps, seen from the watch's thread (log:process_stall, #1303): a look that comes RUN_GAP_S or more after the period
+/// the thread slept is a span in which the OS did not run it. There is no interpreter lock here, so one thread late is not every thread
+/// late; it is the thread that sees every other's silence, and for that long it saw none (the silences it then reports carry `blind_ms`).
+/// The counters over the gap (`core_wait_ms`: waiting for a core) tell the machine's load from the daemon's own.
+#[derive(Clone, Copy, Debug)]
+struct RunGap {
+    last: f64,
+    usage: Usage,
+}
+
+impl RunGap {
+    /// The look at `now` (wall s): `(ms late, counters over the gap)` where it is RUN_GAP_S or more late.
+    fn look(&mut self, now: f64, usage: Usage) -> Option<(f64, Counters)> {
+        let late = now - self.last - PERIOD.as_secs_f64();
+        let then = self.usage;
+        (self.last, self.usage) = (now, usage);
+        (late >= RUN_GAP_S).then(|| (late * 1e3, usage.since(then)))
+    }
+}
 /// A silence under way: the pass it began at, and the daemon's counters at the look before that pass, where its counters start.
 #[derive(Clone, Copy, Debug)]
 struct Silence {
@@ -202,10 +226,22 @@ pub fn spawn(
         .name("link-watch".to_string())
         .spawn(move || {
             let mut target_watch = Watch::started(link.tick_s(), meter.read());
+            let mut gap = RunGap {
+                last: elapsed_s(origin),
+                usage: meter.read(),
+            };
             let mut batch = Vec::new();
             while !shutdown.load(Ordering::Relaxed) {
                 let (wall, link_now) = (elapsed_s(origin), link.tick_s());
                 let usage = meter.read();
+                if let Some((ms, c)) = gap.look(wall, usage) {
+                    let _ = events.push(IpcEvent::ProcessStall {
+                        ms,
+                        majflt: c.majflt,
+                        csw: c.csw,
+                        core_wait_ms: c.core_wait_ms,
+                    });
+                }
                 let phase = stream.phase();
                 for (watch, history, thread, now) in [
                     (&mut watch, &mut stream, report::READER, wall),
@@ -228,7 +264,28 @@ pub fn spawn(
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;
-    use crate::process_usage::Counters;
+
+    /// A look on time is no run gap, nor is one RUN_GAP_S less a hair late; one RUN_GAP_S late is, measured from the period, with the
+    /// counters over the gap; the next look runs from the late one.
+    #[test]
+    fn a_look_run_gap_s_after_its_period_is_a_run_gap_with_its_counters() {
+        let p = PERIOD.as_secs_f64();
+        let mut gap = RunGap {
+            last: 0.0,
+            usage: usage(1, 10, 0.5),
+        };
+        assert_eq!(gap.look(p, usage(1, 11, 0.5)), None);
+        assert_eq!(
+            gap.look(2.0 * p + RUN_GAP_S - 1e-6, usage(1, 12, 0.5)),
+            None
+        );
+        let t = 3.0 * p + 2.0 * RUN_GAP_S;
+        let (ms, c) = gap.look(t, usage(3, 20, 0.53)).expect("a run gap");
+        assert!((ms - (RUN_GAP_S * 1e3 + 1e-3)).abs() < 1e-6, "{ms}");
+        assert_eq!((c.majflt, c.csw), (2, 8));
+        assert!(close(c.core_wait_ms.unwrap(), 30.0));
+        assert_eq!(gap.look(t + p, usage(3, 21, 0.53)), None);
+    }
 
     /// The watch's clock at `ms` milliseconds.
     fn at(ms: u32) -> f64 {

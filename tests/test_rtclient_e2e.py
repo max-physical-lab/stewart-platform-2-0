@@ -7,6 +7,7 @@ import math
 import os
 import pty
 import select
+import signal
 import struct
 import threading
 import time
@@ -16,6 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+import psutil
 import pytest
 
 from core import paths
@@ -847,6 +849,52 @@ def test_a_session_on_the_daemon_logs_that_its_stall_watch_runs() -> None:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
             assert [(e["kind"], e.get("who")) for e in machine.log.events("stall_watch")] == [("stall_watch", "rust")]
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
+def test_a_frozen_daemon_logs_its_run_gap_as_a_process_stall_and_a_running_one_logs_none() -> None:
+    """#1303 condition 7 (log:process_stall): the daemon's own run gap (link_watch.rs RunGap: its watch thread woke RUN_GAP_S, 40 ms, or
+    more past its period) reaches the session log as `process_stall`, the Python hub's line the link-stall metric counts. The daemon
+    frozen for 0.2 s (SIGSTOP, then SIGCONT) logs one, as long as the freeze; the same span running logs none of the freeze's size. A gap
+    under half the freeze is the node's own scheduling (a loaded node deschedules the watch thread for 40 ms and more), not the freeze, so
+    neither side counts it."""
+    frozen_s = 0.2
+    big_ms = frozen_s * 1e3 / 2  # half the freeze: a gap this long is the freeze's size
+    bin_path = sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    board = FakeG474Pty(q0, cfg_crc)
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=1.0).open()
+        try:
+            # the daemon this open started: the one child of this process running its binary (no private reach into RtMachine)
+            (pid,) = [c.pid for c in psutil.Process().children(recursive=True) if c.cmdline()[:1] == [str(bin_path)]]
+            n0 = len(machine.log.events("process_stall"))
+            time.sleep(frozen_s + 0.1)  # (running: the looks are 5 ms apart)
+            running = [e["ms"] for e in machine.log.events("process_stall")[n0:]]
+            assert not [ms for ms in running if ms >= big_ms], f"a running daemon logged run gaps of {running} ms"
+            n1 = len(machine.log.events("process_stall"))
+            os.kill(pid, signal.SIGSTOP)
+            try:
+                time.sleep(frozen_s)
+            finally:
+                os.kill(pid, signal.SIGCONT)
+
+            def big() -> list[dict[str, Any]]:
+                return [e for e in machine.log.events("process_stall")[n1:] if e["ms"] >= big_ms]
+
+            assert wait_until(lambda: len(big()) > 0, 2.0), "no process_stall after the freeze"
+            (gap,) = big()
+            assert frozen_s * 1e3 - 10.0 <= gap["ms"] <= frozen_s * 1e3 + 100.0, gap
+            assert (
+                gap["who"] == "rust"
+                and isinstance(gap["majflt"], int)
+                and isinstance(gap["csw"], int)
+                and "thermal" in gap
+            )
         finally:
             machine.close()
     finally:
