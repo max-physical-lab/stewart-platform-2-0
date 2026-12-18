@@ -1083,22 +1083,6 @@
       "kind": "log",
       "status": "mapped",
       "old": {
-        "file": "host/base/eventlog.py",
-        "text": "self.add(\"clock\", wall=time.time(), mono=time.monotonic(), scale=self.clock.scale, segment=segment)"
-      },
-      "new": {
-        "file": "host/rtclient/machine.py",
-        "text": "def _on_raw_segment(self, ev: dict[str, Any]) -> None:"
-      },
-      "test": "tests/test_rtclient_rawlog_e2e.py::test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_time",
-      "proved_on": "new",
-      "safety": false
-    },
-    {
-      "key": "log:clock.linkcore",
-      "kind": "log",
-      "status": "mapped",
-      "old": {
         "file": "host/link/linkcore.py",
         "text": "self.log.raw.down(data)"
       },
