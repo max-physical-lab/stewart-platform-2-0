@@ -15,6 +15,7 @@ import pytest
 
 from core import paths
 from host.link.calmodel import IDENTITY
+from host.machine.absent import AbsentMachine
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
 from host.served import realreport
@@ -36,6 +37,12 @@ def _key() -> str:
 def _stamp(binary: Path, key: str) -> None:
     """The stamp build-rtcore.sh writes beside a binary: its key, and the sha256 of its bytes (#1383 rule 2)."""
     binary.with_name(binary.name + ".stamp").write_text(f"{key} {hashlib.sha256(binary.read_bytes()).hexdigest()}\n")
+
+
+def _head_sha(repo: Path) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
 
 
 def _hook(tmp: Path, **knobs: str) -> tuple[str, str]:
@@ -167,6 +174,9 @@ def test_status_shows_the_daemon_key_when_the_rust_runner_drives_the_machine(
         "daemon": key,
         "daemon_source": "env",
         "daemon_stale": None,
+        "daemon_sha": _head_sha(ROOT),
+        "daemon_launch_key": key,
+        "daemon_sha256": hashlib.sha256(b"daemon").hexdigest(),
         "runner_why": f"SP2_RTCORE=1: the Rust daemon; the daemon is SP2_DAEMON_BIN {binary} (key {key})",
     }
 
@@ -604,3 +614,84 @@ def test_ship_sends_a_binary_whose_cache_stamp_was_wrong_only_after_writing_it_a
     assert subprocess.run(["sh", script, "--ship"], cwd=repo, env=env, capture_output=True).returncode == 0
     shipped = tmp_path / "home" / ".cache" / "sp2-rtcore" / f"sp2-daemon-{key}"
     assert _key_of(repo, shipped) == key  # what arrived is vouched for by what arrived with it
+
+
+# --- #1383 round 5, rule 3: a hub resolves its daemon once, at start; a status report spawns nothing ---
+
+
+def _count_subprocesses(monkeypatch: pytest.MonkeyPatch) -> list:
+    """Every subprocess rtenv starts from here on (build-rtcore.sh, git), counted and still run."""
+    calls: list = []
+    real = subprocess.run
+    monkeypatch.setattr(rtenv.subprocess, "run", lambda *a, **k: calls.append(a) or real(*a, **k))
+    return calls
+
+
+def test_an_absent_hubs_status_reads_the_record_resolved_at_start_and_spawns_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    head = _hash(repo)
+    monkeypatch.setattr(rtenv, "started", None)  # (restored after the test: start() sets a module record)
+    started = rtenv.start()  # the hub's one resolution (host/server.py main)
+    assert (started.key, started.stale) == (head, None)
+    calls = _count_subprocesses(monkeypatch)
+    out = realreport.runner_of(AbsentMachine("no device"), emulated=False)
+    assert calls == []  # a status report asks nobody
+    assert f"(key {head}, current)" in out["runner_why"]
+    (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n# a later commit\n")
+    _commit(repo, "later", "rtcore/Cargo.toml")
+    calls.clear()  # (the test's own git ran through the same module: only what the status asks counts)
+    out = realreport.runner_of(AbsentMachine("no device"), emulated=False)
+    assert calls == [] and f"(key {head}, current)" in out["runner_why"]  # the record, not HEAD now
+
+
+def test_the_facts_and_the_runner_a_hub_serves_spawn_nothing_after_its_start(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    head = _hash(repo)
+    monkeypatch.setattr(rtenv, "started", None)
+    rtenv.start()
+    calls = _count_subprocesses(monkeypatch)
+    assert rtenv.runner("real") == ("rtcore", head)
+    assert rtenv.runner_reason("real").startswith("no SP2_RTCORE: a real hub takes the daemon it finds")
+    assert calls == []
+
+
+# --- rule 4: the launch record carries the sha, the key it was launched for and the sha256 ---
+
+
+def test_the_launch_record_carries_the_sha_the_key_and_the_bytes_digest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    b = rtenv.binary()
+    assert (b.sha, b.launch_key, b.sha256) == (_head_sha(repo), _hash(repo), _sha256(b.path))
+
+
+def test_a_missing_daemon_has_no_digest_and_a_checkout_outside_git_has_no_sha(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("SP2_RTCORE", raising=False)
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(tmp_path / "nowhere"))
+    monkeypatch.setattr(paths, "ROOT", tmp_path)  # no git, no script
+    b = rtenv.binary()
+    assert (b.sha, b.launch_key, b.sha256, b.present) == (None, None, None, False)
+
+
+def test_the_status_reports_the_sha_and_key_a_machine_launched_for_after_head_moves(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    launched = RtMachine("/dev/null", IDENTITY, rtenv.binary())
+    sha, key, digest = _head_sha(repo), _hash(repo), launched.binary.sha256
+    (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n# a later commit\n")
+    _commit(repo, "later", "rtcore/Cargo.toml")
+    out = realreport.runner_of(launched, emulated=False)
+    assert (out["daemon_sha"], out["daemon_launch_key"], out["daemon_sha256"]) == (sha, key, digest)
+    assert _head_sha(repo) != sha  # (HEAD moved; the status did not follow)

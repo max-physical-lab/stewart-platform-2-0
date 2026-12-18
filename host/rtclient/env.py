@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 from dataclasses import dataclass
@@ -10,6 +11,9 @@ from pathlib import Path
 from core import paths
 
 _STAMPED: dict[tuple[str, int, int], str] = {}  # (path, mtime_ns, size) -> the key its stamp names; known keys only
+started: Binary | None = (
+    None  # the daemon the hub resolved at its start (start()); a status of a hub with no daemon of its own reads it
+)
 
 
 @dataclass(frozen=True)
@@ -26,13 +30,19 @@ class Binary:
     stale: str | None = None
     cache_miss: str | None = None  # root only: HEAD's key, when the cache holds no runnable build for it
     lookup_why: str | None = None  # why the cached-daemon lookup failed; None when it did not
+    # the launch record (#1383 rule 4): the checkout's commit and the key it needs when the daemon was resolved, and the digest of its bytes
+    sha: str | None = None  # None outside git
+    launch_key: str | None = (
+        None  # HEAD's key at that moment (what a current daemon answers to); None when it could not be read
+    )
+    sha256: str | None = None  # None when the daemon is missing
 
 
 def enabled(kind: str = "") -> bool:
     raw = os.environ.get("SP2_RTCORE", "").strip().lower()
     if raw in {"0", "false", "no", "off"}:
         return False
-    return True if raw in {"1", "true", "yes", "on"} else (kind == "real" and binary().present)
+    return True if raw in {"1", "true", "yes", "on"} else (kind == "real" and reported().present)
 
 
 def _ask(root: str, cache: str, *args: str) -> tuple[str, str]:
@@ -111,14 +121,25 @@ def _runnable(path: Path) -> bool:
     return path.is_file() and os.access(path, os.X_OK)
 
 
+def _head_sha(root: str) -> str | None:
+    """The checkout's commit, None outside git."""
+    try:
+        done = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() or None if done.returncode == 0 else None
+
+
 def _record(
     source: str, path: Path, root: str, cache: str, head: str | None, *, cache_miss: str | None = None, why: str = ""
 ) -> Binary:
     """A resolved daemon's record, read now: nothing is kept across a resolution, so a rebuild or a moved HEAD shows at once."""
+    sha = _head_sha(root)
     if not path.is_file():
-        return Binary(source, path, False, cache_miss=cache_miss, lookup_why=why or None)
+        return Binary(source, path, False, cache_miss=cache_miss, lookup_why=why or None, sha=sha, launch_key=head)
     key, stale = _verified(root, cache, path, head)
-    return Binary(source, path, True, key, stale, cache_miss, why or None)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    return Binary(source, path, True, key, stale, cache_miss, why or None, sha, head, digest)
 
 
 def binary() -> Binary:
@@ -136,6 +157,19 @@ def binary() -> Binary:
     debug = paths.ROOT / "rtcore" / "target" / "debug" / "sp2-daemon"
     path = release if release.is_file() else debug
     return _record("root", path, root, cache, head, cache_miss=head if cached is not None else None, why=why)
+
+
+def start() -> Binary:
+    """Resolve the daemon once, at the hub's start (host/server.py main): the record a status of a hub with no daemon of its own reads, so a status
+    report asks nobody (#1383 rule 3). A machine that launches a daemon resolves again, at its launch (machsel), and reports that record."""
+    global started
+    started = binary()
+    return started
+
+
+def reported() -> Binary:
+    """The daemon a status reports when no machine has launched one: the hub's start record; resolved now only where no hub started (a tool)."""
+    return started if started is not None else binary()
 
 
 def _describe(b: Binary) -> str:
@@ -171,8 +205,8 @@ def daemon_bin() -> Path:
 
 
 def _daemon_clause(found: Binary | None) -> str:
-    """The daemon as its record names it: the one a hub launched, else the one that would run now."""
-    b = binary() if found is None else found
+    """The daemon as its record names it: the one a hub launched, else the one the hub resolved at its start."""
+    b = reported() if found is None else found
     return f"{_describe(b)}{_lookup_clause(b)}"
 
 
@@ -196,7 +230,7 @@ def runner(kind: str = "") -> tuple[str, str | None]:
     when the choice names a daemon that is not there, or ('python', None). The key is None when not known."""
     if not enabled(kind):
         return "python", None
-    b = binary()
+    b = reported()
     return ("rtcore" if b.present else "rtcore-missing"), b.key
 
 
@@ -208,7 +242,7 @@ def real_refusal() -> str | None:
     label, _ = runner("real")
     if label == "rtcore":
         return None
-    b = binary()
+    b = binary()  # (a REAL start asks afresh: a build may have come since the hub did)
     miss = f"; no runnable cached build for key {b.cache_miss}" if b.cache_miss else ""
     return (
         f"REAL refuses the {label} runner (daemon {b.path}{miss}{_lookup_clause(b)}): "

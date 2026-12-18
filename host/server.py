@@ -271,6 +271,7 @@ def main() -> None:
     )  # felix's deploy binds its Tailscale address
     # #1285: the runner this hub uses is logged at every start (WARNING for Python, ERROR for a daemon the choice names but is not there), so no
     # fallback is silent; the status and /api/hubs report the same choice
+    rtenv.start()  # the one resolution of this hub's daemon: its status and facts read this record (#1383)
     runner, daemon = rtenv.runner(spec.kind)
     level = logging.ERROR if runner == "rtcore-missing" else logging.WARNING if runner == "python" else logging.INFO
     jsonlog.event(
