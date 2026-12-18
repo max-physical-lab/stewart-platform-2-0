@@ -1,11 +1,14 @@
 """The host (host/session/host.py) and the simulated machine behind it (host/emu/cmachine.py: the G474's C firmware)."""
 
+import inspect
+
 import numpy as np
 import pytest
 
 from core.profile import min_jerk
 from kin.crank import CrankIK
 from plant.plant import Plant
+import host.session.host as host_module
 from host.session.host import Follow, Hold, Host
 from host.emu.cmachine import CMachine
 from host.session.runner import Runner
@@ -120,3 +123,14 @@ def test_a_held_pose_is_solved_once_and_every_change_is_solved_again(rig_json, m
     assert len(calls) == 5
     host.mode = Hold([0, 0, 11, 0, 0, 0])  # back to the held pose: solved again (the unreachable try dropped the cache)
     assert np.array_equal(host.tick(1e-2, m.status()), q) and not host.unreachable and len(calls) == 6
+
+
+def test_the_host_has_one_belief_of_the_plate_the_lagged_one():
+    """#1341: the command belief was an ablation, not a mode: no kind to pick on the host, its readers, or the sweep's report."""
+    assert not hasattr(host_module, "BELIEFS")
+    assert list(inspect.signature(Host.__init__).parameters) == ["self", "rig", "rate"]
+    assert list(inspect.signature(Host.pose_at).parameters) == ["self", "t"]
+    assert list(inspect.signature(Host.belief).parameters) == ["self", "t"]
+    from evals.montecarlo import result
+
+    assert "belief" not in result(0, 0, "", "", [])
