@@ -43,12 +43,16 @@ class Brake(Hold):
 
 def stop_mode(host, label: str | None = None) -> Hold:
     """The mode a host is left in when what drives it stops: a Brake from the last two ticks' command (its velocity), a Hold when it is
-    still, and the brake already under way when it is one (a second stop does not move its end). `label`: the session mode the hold says
-    ("idle", or a run's: a finished move still says move); None: the label of the mode it replaces."""
+    still, and the hold already in when it is one, a brake under way included (a second stop does not move its end). A host in Hold has no
+    command velocity: its last two ticks may be the step from the command to the hold (the runner's Hold at the measured pose,
+    host/served/realrun.py _board_hold), and braking along that step left the move's path by tens of mm (#1479). `label`: the session mode the
+    hold says ("idle", or a run's: a finished move still says move); None: the label of the mode it replaces."""
     label = host.mode.label if label is None else label
     if isinstance(host.mode, Brake):
         host.mode.label = label
         return host.mode
+    if isinstance(host.mode, Hold):
+        return Hold(host.mode.target, label)
     if len(host.ticks) < 2:
         return Hold(host.setpoint, label)
     (t0, x0), (t1, x1) = host.ticks[-2], host.ticks[-1]
