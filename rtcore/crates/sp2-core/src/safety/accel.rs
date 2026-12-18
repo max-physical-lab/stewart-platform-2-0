@@ -13,7 +13,6 @@ pub const A_TRIM: f64 = 180.0 / PI; // 1 rad/s^2 in deg/s^2
 pub const A_PLAN: f64 = A_LIM - A_TRIM;
 pub const JUMP_PER_TICK_RAD: f64 = 2.0 * PI / 180.0;
 pub const ENABLE_GAP_RAD: f64 = 3.0 * PI / 180.0;
-pub const FW_HOLD_S: f64 = 0.025;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GuardTrip {
@@ -178,7 +177,9 @@ impl AccelGuard {
     }
 }
 
-/// Check per-tick jump against previous sent target or initial drive reads.
+/// Check a frame's jump against the previous sent frame, or against the measured drive angles before the first send
+/// after a reset. Every frame gets one tick's allowance however long the span since the previous frame: the allowance
+/// never grows with a clock gap, so a late tick trips instead of walking. `ticks` is the span, for diagnosis only.
 pub fn check_jump(
     q_rad: &[f64; LEGS],
     last_sent: Option<(&[f64; LEGS], f64)>,
@@ -195,16 +196,7 @@ pub fn check_jump(
         }
     }
     let (reference, ticks, limit, from_reads) = match last_sent {
-        Some((prev, prev_t)) => {
-            let ticks =
-                if rate_hz.is_finite() && rate_hz > 0.0 && t.is_finite() && prev_t.is_finite() {
-                    let hi = (FW_HOLD_S * rate_hz).max(1.0);
-                    ((t - prev_t) * rate_hz).clamp(1.0, hi)
-                } else {
-                    1.0
-                };
-            (prev, ticks, JUMP_PER_TICK_RAD * ticks, false)
-        }
+        Some((prev, prev_t)) => (prev, (t - prev_t) * rate_hz, JUMP_PER_TICK_RAD, false),
         None => (reads_rad, 1.0, ENABLE_GAP_RAD, true),
     };
     let mut gap = 0.0f64;
@@ -251,5 +243,48 @@ mod tests {
             g.push(2.0 * dt, &[step; LEGS]),
             Err(GuardTrip::Accel { .. })
         ));
+    }
+
+    #[test]
+    fn a_frame_over_one_tick_is_refused_after_a_late_tick() {
+        // 100 ms late (80 ticks): a 5 degree frame is over the one-tick allowance, so it trips.
+        let prev = [0.0; LEGS];
+        let mut q = prev;
+        q[0] = 5.0_f64.to_radians();
+        let out = check_jump(&q, Some((&prev, 0.0)), &[0.0; LEGS], 0.1, 800.0);
+        assert!(
+            matches!(
+                out,
+                Err(GuardTrip::Jump { limit_deg, from_reads: false, .. })
+                    if (limit_deg - 2.0).abs() < 1e-9
+            ),
+            "a 5 degree frame 100 ms late must trip the one-tick limit, got {out:?}"
+        );
+    }
+
+    #[test]
+    fn a_frame_within_one_tick_is_sent_after_a_late_tick() {
+        let prev = [0.0; LEGS];
+        let mut q = prev;
+        q[0] = 1.5_f64.to_radians();
+        assert!(check_jump(&q, Some((&prev, 0.0)), &[0.0; LEGS], 0.1, 800.0).is_ok());
+    }
+
+    #[test]
+    fn the_limit_is_one_tick_for_any_span_of_one_tick_or_less() {
+        let prev = [0.0; LEGS];
+        let mut q = prev;
+        q[0] = 1.5_f64.to_radians();
+        // 5.7 us is 0.00456 ticks at 800 Hz: a short span still admits one whole tick (pin).
+        assert!(check_jump(&q, Some((&prev, 0.0)), &[0.0; LEGS], 5.7e-6, 800.0).is_ok());
+        let mut over = prev;
+        over[0] = 2.5_f64.to_radians();
+        for span in [5.7e-6, 1.0 / 800.0] {
+            let out = check_jump(&over, Some((&prev, 0.0)), &[0.0; LEGS], span, 800.0);
+            assert!(
+                matches!(out, Err(GuardTrip::Jump { limit_deg, .. }) if (limit_deg - 2.0).abs() < 1e-9),
+                "a 2.5 degree frame over {span:e} s must trip the one-tick limit, got {out:?}"
+            );
+        }
     }
 }
