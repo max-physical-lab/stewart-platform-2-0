@@ -329,6 +329,25 @@ pub(crate) fn adopt_reported(
     }
 }
 
+/// Enable is refused unless the board reports the config the daemon expects (#1348): any other CRC means the G474's whole turns are not
+/// the calibration's (an ORIGIN it applied that no one adopted, a lost ORIGIN reply, or a foreign config), and Enable would drive on
+/// them. The Python runner refuses while an ORIGIN is owed (host/machine/machine.py enable_refusal); here the daemon owns the check, so
+/// every client is held to it. An adoptable CRC is not enough: it only keeps the daemon from writing over the board until reconcile
+/// adopts it (`adopt_reported`, which makes it the expected config) or clears it. -> the reason; None: Enable may go.
+pub(crate) fn enable_refusal(cfg: &SerialConfig, board_cfg: Option<u32>) -> Option<String> {
+    let want = cfg.expected_crc();
+    match board_cfg {
+        Some(board) if board == want => None,
+        Some(board) => Some(format!(
+            "enable refused: the board reports config {board:#010x}, not the expected {want:#010x}: its whole turns are not the \
+             calibration's (an ORIGIN not adopted, or a foreign config); adopt it or let the daemon configure the board first"
+        )),
+        None => Some(format!(
+            "enable refused: no STATUS from the board yet, so its config is unknown (expected {want:#010x})"
+        )),
+    }
+}
+
 pub(crate) struct ConnState {
     pub pending: HashMap<u16, (ReplyTo, f64)>,
     pub pending_origins: HashMap<u16, [i16; LEGS]>,
@@ -604,5 +623,26 @@ mod tests {
         assert!(why.contains("no STATUS"), "{why}");
         assert_eq!(cfg.expected_crc(), old);
         assert_eq!((cfg.turns, cfg.q_ref), (OLD, None));
+    }
+
+    /// #1348: Enable goes only on the expected config; a pending (adoptable) or foreign CRC, or none yet, is refused with both CRCs.
+    #[test]
+    fn enable_is_refused_unless_the_board_reports_the_expected_config() {
+        let mut cfg = serial(OLD);
+        let want = cfg.expected_crc();
+        let pending = serial(NEW).expected_crc();
+        cfg.adoptable = vec![pending];
+        assert_eq!(enable_refusal(&cfg, Some(want)), None);
+        let why = enable_refusal(&cfg, Some(pending)).unwrap_or_default();
+        assert!(
+            why.contains(&format!("{pending:#010x}")) && why.contains(&format!("{want:#010x}")),
+            "{why}"
+        );
+        assert!(enable_refusal(&cfg, None).is_some());
+        assert_eq!(
+            adopt_reported(&mut cfg, Some(pending), patch(NEW)),
+            Ok(pending)
+        );
+        assert_eq!(enable_refusal(&cfg, Some(pending)), None);
     }
 }

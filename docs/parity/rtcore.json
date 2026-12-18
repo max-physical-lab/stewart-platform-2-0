@@ -162,6 +162,22 @@
       "safety": true
     },
     {
+      "key": "behaviour:adoptable_cleared_after_reconcile",
+      "kind": "measurement",
+      "status": "mapped",
+      "old": {
+        "file": "host/machine/realmachine.py",
+        "text": "def adoptable(self, crcs: frozenset[int]) -> None:"
+      },
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "def adoptable(self, crcs: frozenset[int]) -> None:"
+      },
+      "test": "tests/test_rtclient_enable_owed.py::test_clearing_adoptable_after_open_reaches_the_daemon_and_the_board_is_configured_back",
+      "proved_on": "new",
+      "safety": true
+    },
+    {
       "key": "behaviour:stale_status_refused",
       "kind": "measurement",
       "status": "mapped",
@@ -180,16 +196,18 @@
     {
       "key": "behaviour:origin_owed_enable_refused",
       "kind": "measurement",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "enable_refusal(msg.qok, self.link.relabel)"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1348
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_handshake.rs",
+        "text": "pub(crate) fn enable_refusal("
+      },
+      "test": "tests/test_rtclient_enable_owed.py::test_the_daemon_refuses_a_direct_enable_while_the_board_holds_a_config_it_does_not_expect",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "log:health",

@@ -121,7 +121,22 @@ class _AuxLink:
 
 
 class RtMachine:
-    has_firmware, adoptable = True, frozenset[int]()
+    has_firmware = True
+    _adoptable = frozenset[int]()
+
+    @property
+    def adoptable(self) -> frozenset[int]:
+        """The config CRCs the G474 may keep with no CONFIG written over them (a calibration journal's pending ORIGIN: machsel passes it,
+        reconcile settles it). sp2-daemon owns the set (#1348): it is the spawn config's before open, and a change after open is sent to
+        the daemon (`adoptable`), so realsession's clearing after reconcile reaches the one place that acts on it."""
+        return self._adoptable
+
+    @adoptable.setter
+    def adoptable(self, crcs: frozenset[int]) -> None:
+        if self._client is not None:
+            self._call_rpc("adoptable", {"crcs": [int(x) for x in sorted(crcs)]})
+        self._adoptable = frozenset(crcs)
+
     boot_ref: Callable[[Calib], tuple[float | None, ...] | None] | None = None
     enable_check: Callable[[], None] | None = None
     hold_enable: str | None = None
@@ -368,7 +383,8 @@ class RtMachine:
         if action == "enable":
             check_enable(self)
             # turns_proven is read without turns_lock, on purpose: a stale read is benign. Enable moves nothing,
-            # and every motion after it is gated under the state (host/rules/zeros.py)
+            # and every motion after it is gated under the state (host/rules/zeros.py). An owed ORIGIN (owed=None here) is sp2-daemon's
+            # refusal: it refuses Enable unless the board reports the expected config (serial_handshake.rs enable_refusal, #1348)
             if why := (
                 enable_zeros_refusal(self.zeros_unverified, self.zeros_injected, self.turns_proven)
                 or enable_refusal(self.qok, None)

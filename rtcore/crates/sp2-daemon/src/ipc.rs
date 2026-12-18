@@ -318,6 +318,9 @@ fn dispatch_json_cmd(
         IpcCommand::Adopt { id, cfg } => {
             forward_serial(stream, id, IpcToSerial::Adopt { ipc_id: id, cfg }, ch)
         }
+        IpcCommand::Adoptable { id, crcs } => {
+            forward_serial(stream, id, IpcToSerial::Adoptable { ipc_id: id, crcs }, ch)
+        }
         IpcCommand::Diag { id, wait_s } => {
             forward_serial(stream, id, IpcToSerial::Diag { ipc_id: id, wait_s }, ch)
         }

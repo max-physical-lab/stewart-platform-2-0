@@ -285,6 +285,12 @@ pub enum IpcCommand {
         id: u64,
         cfg: ConfigPatch,
     },
+    /// The config CRCs the board may keep without a CONFIG over them (a calibration journal's pending ORIGIN, #1348): the daemon owns the
+    /// set; the host's spawn config seeds it and this replaces it (realsession clears it once reconcile settles the journal).
+    Adoptable {
+        id: u64,
+        crcs: Vec<u32>,
+    },
     Diag {
         id: u64,
         wait_s: f64,

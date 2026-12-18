@@ -22,8 +22,8 @@ use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::reader_history::{Beat, Phase};
 use crate::serial_handshake::{
-    ConnState, ReplyTo, adopt_reported, expire_pending, fail_pending, handle_wire_msg, handshake,
-    maybe_resend_config, read_diag_log, stop_written,
+    ConnState, ReplyTo, adopt_reported, enable_refusal, expire_pending, fail_pending,
+    handle_wire_msg, handshake, maybe_resend_config, read_diag_log, stop_written,
 };
 use crate::serial_port::PortFd;
 use crate::stop_owed::StopOwed;
@@ -83,6 +83,11 @@ pub enum IpcToSerial {
     Adopt {
         ipc_id: u64,
         cfg: ConfigPatch,
+    },
+    /// The daemon's `adoptable` set replaced (#1348).
+    Adoptable {
+        ipc_id: u64,
+        crcs: Vec<u32>,
     },
     Diag {
         ipc_id: u64,
@@ -256,6 +261,7 @@ fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
         | IpcToSerial::Origin { ipc_id, .. }
         | IpcToSerial::Config { ipc_id, .. }
         | IpcToSerial::Adopt { ipc_id, .. }
+        | IpcToSerial::Adoptable { ipc_id, .. }
         | IpcToSerial::Diag { ipc_id, .. }
         | IpcToSerial::Fan { ipc_id, .. }
         | IpcToSerial::Light { ipc_id, .. }
@@ -493,12 +499,28 @@ fn flush_outbound(
             action: PowerAction::Enable,
             ..
         } = &rpc
-            && status_is_stale(status_clock, link.now())
         {
+            let why = if status_is_stale(status_clock, link.now()) {
+                Some("STATUS too old to enable; wait for fresh board reads".to_string())
+            } else {
+                enable_refusal(cfg, st.board_cfg)
+            };
+            if let Some(text) = why {
+                let _ = ch.event_tx.push(IpcEvent::Reply {
+                    id: *ipc_id,
+                    ok: false,
+                    text,
+                });
+                continue;
+            }
+        }
+        if let IpcToSerial::Adoptable { ipc_id, crcs } = rpc {
+            let text = format!("adoptable: {} config CRC(s)", crcs.len());
+            cfg.adoptable = crcs;
             let _ = ch.event_tx.push(IpcEvent::Reply {
-                id: *ipc_id,
-                ok: false,
-                text: "STATUS too old to enable; wait for fresh board reads".to_string(),
+                id: ipc_id,
+                ok: true,
+                text,
             });
             continue;
         }
@@ -583,7 +605,11 @@ fn flush_outbound(
                 (ipc_id, WireMsg::Mpwr(MpwrCmd { seq: s, level }))
             }
             IpcToSerial::Aux { ipc_id, text } => (ipc_id, WireMsg::Aux(AuxCmd { seq: s, text })),
-            IpcToSerial::Diag { .. } | IpcToSerial::Adopt { .. } => unreachable!(),
+            IpcToSerial::Diag { .. }
+            | IpcToSerial::Adopt { .. }
+            | IpcToSerial::Adoptable { .. } => {
+                unreachable!()
+            }
         };
         match encode(&msg) {
             Ok(bytes) => {
