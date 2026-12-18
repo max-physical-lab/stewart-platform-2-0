@@ -62,17 +62,18 @@ def _open(runner: str, scale: float, tmp_path, mp: pytest.MonkeyPatch) -> Sessio
     return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"seed": 3}), prepare=False)
 
 
-def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float]], float]:
+def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float]], float, set[str]]:
     """The angles a camera reads over the swing and the link time of each instant, the link clock's scale changed as `segments`
     says. Each instant is paired at once, as a camera pairs it (a link time maps on the segment it was asked on: host/base/clock.py
     at_monotonic). And each segment's (wall s, link s) as they passed: the emulator holds link time while its world is starved (the
     clock's cap), so under load a segment's link time falls short of its wall time x scale (#1497: 1.1 of 2.5 s, job 33651). And how far
-    the board's `off` moved over the swing (NaN: it read none twice; see OFF_DRIFT_MAX)."""
+    the board's `off` moved over the swing (NaN: it read none twice; see OFF_DRIFT_MAX), and every state the machine was in over it."""
     rows: list[np.ndarray] = []
     links: list[float] = []
     walls: list[float] = []
     nows: list[float] = []
     offs: list[float] = []
+    states: set[str] = set()
     start = time.monotonic()
     changes = [(start + sum(d for d, _ in segments[: i + 1]), k) for i, (_, k) in enumerate(segments[1:])]
     while (now := time.monotonic()) < start + SWING_S:
@@ -83,13 +84,15 @@ def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray, list[tu
         links.append(float(s.clock.at_monotonic(m)))
         walls.append(now)
         nows.append(float(s.clock.at_monotonic(now)))
-        offs.append(float(s.machine.status().off))
+        st = s.machine.status()
+        offs.append(float(st.off))
+        states.add(st.state)
         time.sleep(0.01)
     edges = [start + sum(d for d, _ in segments[:i]) for i in range(len(segments) + 1)]
     at = np.interp(edges, walls, nows)
     spans = [(edges[i + 1] - edges[i], float(at[i + 1] - at[i])) for i in range(len(segments))]
     off = np.array(offs)[np.isfinite(offs)]
-    return np.array(rows), np.array(links), spans, float(off[-1] - off[0]) if len(off) >= 2 else math.nan
+    return np.array(rows), np.array(links), spans, float(off[-1] - off[0]) if len(off) >= 2 else math.nan, states
 
 
 def _crank_dps(s: Session, x0: np.ndarray) -> float:
@@ -133,7 +136,7 @@ def _measure(runner: str, schedule: str, tmp_path, mp: pytest.MonkeyPatch) -> di
             s.host.mode = Follow(lambda u: x0 + np.array([0, 0, 0, _swing(u), 0, 0]))
         feed = machine_feed(lambda: s)
         feed.start()
-        q, link, spans, off_drift = _camera(s, segments, feed)
+        q, link, spans, off_drift, states = _camera(s, segments, feed)
         feed.stop()
         with s.runner.lock:
             rec.detach()
@@ -147,6 +150,7 @@ def _measure(runner: str, schedule: str, tmp_path, mp: pytest.MonkeyPatch) -> di
         "link_s": link[-1] - link[0],
         "spans": spans,
         "off_drift": off_drift,
+        "states": states,
         "machine": machine,
         "crank_dps": crank_dps,
     }
@@ -208,6 +212,13 @@ def test_both_runners_read_the_same_swing_alike(schedule, tmp_path):
         f"{OFF_DRIFT_MAX * 1e3:.0f} ms, or NaN: never read)"
         for side, d in (("python", py), ("daemon", rt))
         if not abs(d["off_drift"]) <= OFF_DRIFT_MAX
+    ]
+    # A board that leaves on during the swing admits nothing more: its `off` stops, and what was read before is all there is to judge
+    # (job 33816: in 2 of 5 runs the clock-mix mutant's `off` moved only 10.5 and 1.4 ms at [1-to-0.25], against -1.44 to -1.49 s in the other 3).
+    clock += [
+        f"{side}: the machine left on during the swing: {sorted(d['states'])}"
+        for side, d in (("python", py), ("daemon", rt))
+        if d["states"] != {"on"}
     ]
     off += clock  # (one failure shows the whole picture)
     assert not counts + off, "\n".join(counts + off)
