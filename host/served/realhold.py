@@ -134,13 +134,15 @@ def _new_trip(run) -> str | None:
     return run.tripped or "a runtime guard stopped the drives"
 
 
-def broken(s, trip: str | None, cut: bool, by=None) -> str | None:
+def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None, mode=None) -> str | None:
     """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1),
-    the G474's host-silence hold while a run is on (`by`: who started it; SC3 #1199: the motion is abandoned, the drives hold at the measured
-    pose), or the machine no longer `on` (a fault, the supply, a reboot: #870). None: none."""
+    the G474's host-silence hold while a run is on (`by`: who started it; SC3 #1199), or the machine no longer `on` (a fault, the supply, a
+    reboot: #870). None: none. The hold abandons a run installed before it began (`since`: the hold the G474 said was live at the install,
+    RealLive.started_hold) or whose MOTION was refused (the runner put the host in Hold); a run asked for during the hold is that explicit
+    request, so it is the runner's to end the hold with its MOTION (realrun.py _board_hold, rtrun.py), not the watchdog's to abandon."""
     if trip is not None:
         return f"guard trip: {trip}"
-    if by is not None and (held := s.machine.motion_hold()) is not None:
+    if by is not None and (held := s.machine.motion_hold()) is not None and (held != since or isinstance(mode, Hold)):
         return f"the G474 holds after a host silence (hold {held}): the motion is abandoned, and a new motion ends the hold"
     if not cut:
         return None
@@ -158,7 +160,7 @@ def watch(live) -> None:
             trip = _new_trip(s.runner)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
         if (
-            why := broken(s, trip, cut, by)
+            why := broken(s, trip, cut, by, live.started_hold, m)
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)

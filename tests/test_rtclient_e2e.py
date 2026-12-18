@@ -12,6 +12,7 @@ import threading
 import time
 import tty
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -341,6 +342,44 @@ def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never
             assert wait_until(lambda: board.targets_seen > seen + 20, 1.0), "the new trajectory did not run"
             client.rpc("resume_motion")  # the hold is over: nothing written
             assert board.motions == [(3, True)] and board.error is None
+            machine.power("release")
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
+def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion() -> None:
+    """SC3 (#1199), the watchdog (host/served/realhold.py `broken`) on the daemon's RtMachine.motion_hold: a run installed before the hold
+    began is abandoned; one installed during it (`since`: the hold RtMachine said was live at the install) is left to its MOTION, unless
+    that was refused (the host in Hold); the MOTION ends the hold and nothing is abandoned. tests/test_silence_hold_watchdog.py: the cases."""
+    from host.served.realhold import broken
+    from host.session.basicmodes import Hold
+
+    bin_path = sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    board = FakeG474Pty(
+        q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
+    )
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        s, run = SimpleNamespace(machine=machine), object()
+        try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            machine.power("enable")
+            assert wait_until(lambda: machine.status().state == "on", 2.0)
+            assert machine.motion_hold() is None
+            since = machine.motion_hold()  # (a run installed now, before any hold)
+            board.hold()
+            assert wait_until(lambda: machine.motion_hold() is not None, 1.0), "the daemon never said the board holds"
+            held = machine.motion_hold()
+            assert broken(s, None, False, by=1, since=since, mode=run) is not None  # the run from before: abandoned
+            assert broken(s, None, False, by=1, since=held, mode=run) is None  # asked for during it: left to its MOTION
+            assert broken(s, None, False, by=1, since=held, mode=Hold()) is not None  # its MOTION refused: over
+            machine.resume_motion()
+            assert board.motions and board.motions[-1][1] and board.quiet[1] == 0
+            assert wait_until(lambda: machine.motion_hold() is None, 1.0), "the daemon still says the board holds"
+            assert broken(s, None, False, by=1, since=held, mode=run) is None
             machine.power("release")
         finally:
             machine.close()

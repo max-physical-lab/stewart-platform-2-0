@@ -400,6 +400,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live), ball=s.ball)
         live.trials.trial, live.trials.meter = tr, meter
         live.trials.sig, live.trials.mark, live.started_by = sig, s.runner.mark(), page
+        live.started_hold = s.machine.motion_hold()  # (as at any install: realhold.broken, SC3 #1199)
         live.recs.recording = rec
         # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
         live.stops.thaw_if_no_stop(seen)

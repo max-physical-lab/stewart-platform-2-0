@@ -147,6 +147,9 @@ class RealLive:
         self.started_by = (
             None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
         )
+        self.started_hold: int | None = (
+            None  # the G474's host-silence hold (its count) live as that mode was installed (SC3, #1199)
+        )
         self.companions: list = []  # objects with start()/stop(): the session's own threads are these classes'; stopped before the drives are told stop
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = (
@@ -575,6 +578,9 @@ class RealLive:
                 page,
                 recording,
             )  # (the mode carries the session's label: Move, Script, Stream, #199, #843)
+            self.started_hold = (
+                s.machine.motion_hold()
+            )  # (a run asked for during a hold is its explicit end: realhold.broken)
             # a NEW drive thaws the trim a Stop froze: last, after every fallible step, and only if no Stop came since (docs/pitfalls.md#trim-freeze-rule;
             # the Stop writes its freeze under the admission lock alone, so that lock orders the thaw, not the runner's)
             self.stops.thaw_if_no_stop(seen)

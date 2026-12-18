@@ -11,6 +11,7 @@ from host.base import fwcfg
 from host.link import wire
 from host.link.targetgap import FLUSH_LATE_S, TargetFault
 from host.served import realscripts
+from host.session.brake import Brake
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
 FW_QUIET_S = fwcfg.const("USB_QUIET")  # host silence past this: the G474 holds
@@ -64,6 +65,12 @@ def test_a_mode_that_does_not_exist_is_refused():
         TargetFault().arm("reorder", now=0.0, after=0.0, secs=0.5)
 
 
+def braked(host) -> bool:
+    """The host's stop has come to rest: no Brake, or its time T is over (host/session/brake.py)."""
+    m = host.mode
+    return not isinstance(m, Brake) or host.t >= m.t0 + m.T
+
+
 @pytest.mark.parametrize("mode", ["drop", "delay", "repeat"])
 def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move(mode):
     """A repeat is no silence: the Move lands. A drop or a delay is a silence past the G474's limit: it holds, and (SC3, #1199) the Move is
@@ -98,6 +105,10 @@ def test_the_board_takes_an_injected_fault_in_the_middle_of_a_move(mode):
             ):  # the board held: the Move is abandoned, the hold stands with the link up, a new Move ends it
                 await until(lambda: live.started_by is None and link.health()[-1][1].quiet[1] == 1, 60)
                 assert live.session.machine.lost is None and not link.deaf
+                await until(
+                    lambda: link.clock.now() >= link.inject.end and braked(live.session.host), 60
+                )  # a Move sent sooner meets the window's own silence (a second hold: it is abandoned) or the brake's moving setpoint
+                # (refused: the machine moved while it was certified, tests/test_real_modes_emu.py pins that refusal); 32833, 32834
                 await a.send_str(move)
                 await until(lambda: live.started_by is not None, 60)
             await until(lambda: link.inject.mode is None, 60)  # the window is over: the stream flows again
