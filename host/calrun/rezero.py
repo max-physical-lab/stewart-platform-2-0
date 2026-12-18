@@ -109,7 +109,7 @@ def read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarr
         clock.sleep(0.01)
 
 
-def _payload(legs: list[int], k_of: dict[int, int], want, new: Calib, floor0: dict[int, int]) -> dict:
+def payload(legs: list[int], k_of: dict[int, int], want, new: Calib, floor0: dict[int, int]) -> dict:
     """What the journal says the operation is: enough for reconcile to tell, after a crash, whether the G474 took it, and where to put the
     G474 back (`floor0`: each leg's whole turn before the operation; the G474 may hold it, not the file's turn)."""
     return {
@@ -378,7 +378,7 @@ def zero_round(
     doc = store.begin(
         "rezero",
         ACTOR,
-        _payload(legs, k_of, want, new, floor0),
+        payload(legs, k_of, want, new, floor0),
         expect_rev=base.rev,
         op_id=op.op_id,
         seed=None if store.path.exists() else base.to_json(),

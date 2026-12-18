@@ -71,7 +71,7 @@ def _journal(tmp_path, op_id="abc"):
     path = tmp_path / "cal.json"
     seed_cal(BASE, path)
     store = CalStore(path, fullsync=False)
-    store.begin("rezero", "host:rezero", rezero._payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id=op_id)
+    store.begin("rezero", "host:rezero", rezero.payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id=op_id)
     return path, store
 
 
@@ -191,7 +191,7 @@ def test_reconcile_waits_for_a_valid_status_then_holds(tmp_path):
 def test_a_second_round_updates_the_same_pending(tmp_path):
     path, store = _journal(tmp_path)
     doc = store.begin(
-        "rezero", "host:rezero", rezero._payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc"
+        "rezero", "host:rezero", rezero.payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc"
     )
     assert doc["pending"]["round"] == 2 and doc["pending"]["id"] == "abc"
 
