@@ -111,6 +111,13 @@ def gui_refusal(live, msg: dict, page) -> str | None:
     return None
 
 
+# A deliberate end of the bench hold is one step for the watchdog: the record's end and what says it was on purpose (admit_hold's let-go mark,
+# admit_claim's takeover: the idle park told no hold is seen) are taken under this lock, and watch_hold reads the record and the mark under it
+# too, so no pass sees a hold ended on purpose as one that ran out, the #953 fault (#1451). The watchdog never waits on it: a pass that finds it
+# taken skips, and the next pass sees the end whole. Only these reads and writes are under it (no `live.hold`).
+_RELEASE = threading.Lock()
+
+
 def admit_claim(live, msg: dict, page) -> str:
     """A claim (taken: "claimed", the hub then gives the page the lease) or `claim.take` (a GUI's: the lease is handed over now)."""
     w = msg.get("who")
@@ -119,10 +126,11 @@ def admit_claim(live, msg: dict, page) -> str:
         _PAGES.setdefault(lease, {}).setdefault(page, {"role": "agent"})["who"] = w[:WHO_MAX]
         _LAST_WHO[lease] = w[:WHO_MAX]
     if msg.get("action") == "take" and lease is not None:
-        holding.release(
-            holding.record_path()
-        )  # a person takes over: the hold is over, and the drives are the person's as they stand
-        live.idle.saw_hold(None)
+        with _RELEASE:  # (one step for the watchdog, as hold.release is: a takeover is no hold that ran out, #1451)
+            holding.release(
+                holding.record_path()
+            )  # a person takes over: the hold is over, and the drives are the person's as they stand
+            live.idle.saw_hold(None)
         lease.hand(page)
     return "claimed"
 
@@ -161,12 +169,6 @@ def held_refusal(live, msg: dict, page, policy) -> str | None:
     if not free:  # (a read or a stop is not the holder using the bench: only its commands keep an idle hold alive)
         _USED[live.lease] = (hold.id, now)
     return None
-
-
-# A deliberate release is one step for the watchdog: the record's end and its let-go mark (admit_hold) are taken under this lock, and watch_hold
-# reads the record and the mark under it too, so no pass sees a released hold without its mark, the #953 fault (#1451). The watchdog never waits
-# on it: a pass that finds it taken skips, and the next pass sees the release whole. Only these reads and writes are under it (no `live.hold`).
-_RELEASE = threading.Lock()
 
 
 def let_go(lease: Lease, hid: str) -> None:
