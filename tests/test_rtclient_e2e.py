@@ -13,6 +13,7 @@ import time
 import tty
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -37,7 +38,7 @@ from host.rtclient.protocol import (
 )
 from host.served import realreprobe, realturn
 from host.served.rtrun import RtRunner
-from host.session.basicmodes import Follow
+from host.session.basicmodes import Follow, Hold
 from host.session.host import Host
 from host.tapes.runlog import SentLog
 from kin.crank import CrankIK
@@ -115,6 +116,9 @@ class FakeG474Pty:
         )  # HEALTH quiet: host silences begun, held now, the longest ms (SC3, #1199)
         self.held_targets = 0  # TARGETs that came while held: the G474 refuses them
         self.motions: list[tuple[int, bool]] = []  # the MOTION requests: (epoch, accepted)
+        self.refuse_motion = (
+            False  # True: every MOTION is refused (a board whose hold changed under the host's request)
+        )
         self._status_after = 0.0  # no STATUS before this monotonic time (after an accepted MOTION)
         self._thread = threading.Thread(target=self._run, name="fake-g474", daemon=True)
         self._thread.start()
@@ -144,7 +148,7 @@ class FakeG474Pty:
         if isinstance(msg, wire.Target) and self.quiet[1]:
             self.held_targets += 1
         elif isinstance(msg, wire.MotionCmd):
-            ok = bool(self.quiet[1]) and msg.epoch == self.quiet[0]
+            ok = bool(self.quiet[1]) and msg.epoch == self.quiet[0] and not self.refuse_motion
             self.motions.append((msg.epoch, ok))
             if ok:
                 self.quiet = (self.quiet[0], 0, self.quiet[2])
@@ -354,7 +358,6 @@ def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion(
     began is abandoned; one installed during it (`since`: the hold RtMachine said was live at the install) is left to its MOTION, unless
     that was refused (the host in Hold); the MOTION ends the hold and nothing is abandoned. tests/test_silence_hold_watchdog.py: the cases."""
     from host.served.realhold import broken
-    from host.session.basicmodes import Hold
 
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
@@ -385,6 +388,73 @@ def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion(
             machine.close()
     finally:
         board.close()
+
+
+@pytest.mark.parametrize("kind", ["stream", "trajectory"])
+def test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once(kind: str) -> None:
+    """SC3 (#1199), the daemon runner (host/served/rtrun.py): a motion asked for during a hold sends one MOTION. Refused (the board names
+    another hold, or none), the motion is abandoned as on the Python runner (realrun.py _board_hold): the host holds where it stands, its
+    label idle, so the watchdog ends the run (realhold.broken), and no second MOTION is sent for it."""
+    bin_path = sp2_daemon_binary()
+    rig = rig_of()
+    q0 = CrankIK(rig).solve(np.zeros(6))
+    board = FakeG474Pty(
+        q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
+    )
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
+        runner.start()
+        try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            with runner.lock:
+                machine.power("enable")
+            assert wait_until(lambda: machine.status().state == "on" and runner.host.power == "on", 2.0)
+            board.refuse_motion = True
+            board.hold()
+            assert wait_until(lambda: machine.motion_hold() is not None, 1.0), "the daemon never said the board holds"
+            with runner.lock:
+                if kind == "stream":
+                    asked: Any = Follow(lambda s: np.zeros(6))
+                else:
+                    asked = _Traj()
+                runner.host.mode = asked
+            assert wait_until(lambda: len(board.motions) >= 1, 1.0), "no MOTION for the motion asked"
+            assert wait_until(lambda: runner.host.mode is not asked, 1.0), "the refused motion was not abandoned"
+            ticks = runner.ticks
+            assert wait_until(
+                lambda: runner.ticks >= ticks + 40, 2.0
+            )  # (40 more ticks: the sync would have asked again by now)
+            mode = runner.host.mode
+            assert isinstance(mode, Hold) and mode.label == "idle", mode
+            assert board.motions == [(board.quiet[0], False)], board.motions  # one MOTION, refused
+            machine.power("release")
+        finally:
+            runner.stop()
+            machine.close()
+    finally:
+        board.close()
+
+
+class _Traj:
+    """A certified motion as RtRunner forwards it: a plan with a length, loaded as a trajectory (rtrun.py _start_traj)."""
+
+    label = "move"
+    frame = None
+
+    def __init__(self) -> None:
+        self.t0 = 0.0
+        self.plan = _Plan()
+
+    def pose(self, t: float, host: object) -> np.ndarray:
+        return np.zeros(6)
+
+
+class _Plan:
+    T = 0.5
+
+    def __call__(self, s: float) -> np.ndarray:
+        return np.zeros(6)
 
 
 def test_follow_mode_forwarding_and_lock_held_power() -> None:
