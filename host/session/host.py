@@ -147,6 +147,9 @@ class Host:
         self._cut: tuple[str, str] | None = (
             None  # (the mode's name, the status's fault or state) when the machine last stopped being driven under a motion
         )
+        # the angles held while the drives energize (`_truth`): the truth as it was when the machine began enabling, sent unchanged until
+        # it is on (#1500)
+        self._enabling: np.ndarray | None = None
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
         self.unsolved, self.far_t = (
             0,
@@ -230,6 +233,16 @@ class Host:
         # (#1124: a leg whose read is older than the carry holds at its last measured angle, never
         # at the carried-on extrapolation -- fault-holds-power is measured position)
         held = np.where(local - enc.t <= AGE_MAX, enc.at(local), enc.q)
+        # While enabling, one constant: the angles as they were when it began. The drives' reads zig-zag as they energize, and the
+        # carried reads follow each turn (0.04 deg steps, 25000-32000 deg/s^2 on the tags, job 33765), which a board already on, or
+        # coming on, reads as a fault (#1500): the drives settling is no motion to track. The switch into on is a continuity of its
+        # own (switch.py ADMITTING), from this constant to the first read on. (The daemon sends nothing until on: enable_continuity.rs.)
+        if self.power == "enabling":
+            if was != "enabling" or self._enabling is None:
+                self._enabling = held.copy()
+            held = self._enabling.copy()
+        else:
+            self._enabling = None
         self._seen = None
         pose, why = self.solve_fk(held)
         if why:  # no pose to drive from: the cranks held where they were when it was lost (the reads while not driven: #361; booting: none known)

@@ -4,6 +4,8 @@ source switches (the mode's pose, the cranks held while lost, the reads of a fou
 the cranks held before the stop, 4° from where the drives read, and the jump guard stopped the host. A switch that is not a residual (more
 than SWITCH_MAX) still reaches the guards."""
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -263,13 +265,43 @@ def test_the_targets_are_continuous_when_the_first_read_on_finds_the_carried_rea
         sent.append(np.array(host.tick(t, st), float))
         tags.append(t)
     S, T = np.array(sent), np.array(tags)
-    pre = np.degrees(S[T < 10.0 + READ_B[0] * 1e-6][-1, 0] - S[0, 0])
-    assert pre > 0.004, (
-        f"the carried read did not creep as measured: {pre:.5f}°"
-    )  # (the trace is what the host replays)
+    # The sends while enabling are one constant since #1500 (the host no longer carries the reads while the drives energize): the
+    # creep the board read is gone, and the first read on (READ_B, 0.0024° from READ_A) is the step the switch must carry into ON.
+    enabling = S[T < 10.0 + READ_B[0] * 1e-6]
+    assert len(enabling) > 3 and np.abs(enabling - enabling[0]).max() == 0.0
     k = int(np.searchsorted(T, 10.0 + BOARD_FROM_US * 1e-6))
     v = np.diff(S[k:], axis=0) / np.diff(T[k:])[:, None]
     read = np.degrees(np.abs(np.diff(v, axis=0)) / ((np.diff(T[k:])[1:] + np.diff(T[k:])[:-1]) / 2)[:, None])
     assert read.max() <= A_LIM, (
         f"the board reads {read.max():.0f} deg/s² at tag {TRACE_US[k + 2 + int(read.max(axis=1).argmax())]} µs"
+    )
+
+
+# #1500 measured (job 33765, run 19: main 38fdd4517, 20 busy processes): every host tick from 280 ms before Enable to the board's fault,
+# its STATUS as the host heard it. The drives' reads zig-zag as they energize, and the host carried each one at its rate.
+ENABLE_TRACE = Path(__file__).parent / "fixtures" / "enable_zigzag_33765.json"
+
+
+def test_the_targets_hold_still_while_the_drives_energize(rig_json):
+    """#1500 as measured: while the machine is enabling, its drives' reads turn every ~10 ms as they settle (+0.041 deg, then -0.012,
+    +0.005, ...), and the host carried each at its rate, so its targets zig-zagged (32000 deg/s² on the tags). The board reads the targets
+    it admits from its own ON, before the host hears it: it faulted at 25402 deg/s² on leg 4 at the host's ON tick. Replayed, every
+    target from the Enable on stays under the board's cap, on the tags as they were sent."""
+    trace = json.loads(ENABLE_TRACE.read_text())
+    host = Host(rig_json)
+    sent, tags = [], []
+    for x in trace["ticks"]:
+        st = Status(t=np.array(x["st"]), q=np.array(x["q"]), state=x["state"])
+        sent.append(np.array(host.tick(x["t"], st), float))
+        tags.append(x["t"])
+    S, T = np.array(sent), np.array(tags)
+    k = next(i for i, x in enumerate(trace["ticks"]) if x["state"] != "off")
+    assert trace["ticks"][-1]["state"] == "on" and k > 2  # (the trace spans the Enable and the ON)
+    v = np.diff(S[k - 2 :], axis=0) / np.diff(T[k - 2 :])[:, None]
+    gaps = np.diff(T[k - 2 :])
+    read = np.degrees(np.abs(np.diff(v, axis=0)) / ((gaps[1:] + gaps[:-1]) / 2)[:, None])
+    i, leg = np.unravel_index(int(read.argmax()), read.shape)
+    assert read.max() <= A_LIM, (
+        f"the board reads {read.max():.0f} deg/s² on leg {leg} at {(T[k + i] - T[k]) * 1e3:.1f} ms after the Enable "
+        f"(the board faulted at {trace['fault']['deg_s2']})"
     )
