@@ -15,6 +15,7 @@ pub mod rt_loop;
 pub mod serial_handshake;
 pub mod serial_io;
 pub mod serial_port;
+pub mod stop_owed;
 
 use std::io;
 use std::path::{Path, PathBuf};

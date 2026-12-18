@@ -4,7 +4,7 @@
 //! Runs completely decoupled from `rt-tick` via `rtrb` ring buffers so even a
 //! 170 ms USB bulk-out stall never blocks the 800 Hz state machine.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -23,9 +23,10 @@ use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::reader_history::{Beat, Phase};
 use crate::serial_handshake::{
     ConnState, ReplyTo, expire_pending, fail_pending, handle_wire_msg, handshake,
-    maybe_resend_config, read_diag_log,
+    maybe_resend_config, read_diag_log, stop_written,
 };
 use crate::serial_port::PortFd;
+use crate::stop_owed::StopOwed;
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
 // The G474's FW_READ_FRESH, below its FW_USB_QUIET. Keep the parity test below.
@@ -149,9 +150,11 @@ pub fn run_serial_thread(
     // Preserve the uplink baseline when reopening the pipe. A late burst is not
     // a new offset, however large; only a backwards board clock starts it over.
     let mut status_clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+    // The stop still owed to the board. It outlives the link: see `StopOwed` (#1425).
+    let mut stop = StopOwed::default();
     while !shutdown.load(Ordering::Relaxed) {
+        // The power-stop latch is not cleared here: it becomes the owed stop when the link comes up (#1425).
         drain_offline(&mut ch, "link offline");
-        power_stop_pending.store(false, Ordering::Release);
         let _ = ch.rt_tx.push(SerialToRt {
             link_up: false,
             status: None,
@@ -173,7 +176,12 @@ pub fn run_serial_thread(
             Ok((first_snap, initial_mpwr)) => {
                 backoff_ms = RECONNECT_MIN_MS;
                 drain_offline(&mut ch, "stale command queued before reconnect");
-                power_stop_pending.store(false, Ordering::Release);
+                // A stop requested while the link was down is owed on this connection. It is converted before `connected`
+                // decides whether the board has taken it; left latched, the first flush would raise it again after that (#1425).
+                if power_stop_pending.swap(false, Ordering::AcqRel) {
+                    stop.raise();
+                }
+                stop.connected(first_snap.board_state, &first_snap.drives);
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: true,
                     status: Some(first_snap),
@@ -197,9 +205,12 @@ pub fn run_serial_thread(
                     &mut status_clock,
                     &mut link,
                     first_snap.now_s,
+                    &mut stop,
                 );
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
                 ch.beat.exit(elapsed_s(origin));
+                // The brake below may not reach the board: it stays owed until a later STATUS shows the board stopped (#1425).
+                stop.raise();
                 // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain).
                 seq = seq.wrapping_add(1);
                 if let Ok(bytes) = encode(&WireMsg::Power(PowerCmd {
@@ -277,6 +288,7 @@ fn pump_connected(
     status_clock: &mut ClockModel,
     link: &mut LinkTime,
     first_stamp: f64,
+    stop: &mut StopOwed,
 ) -> String {
     let mut buf = [0u8; 4096];
     let mut st = ConnState {
@@ -286,6 +298,7 @@ fn pump_connected(
         last_cfg_sent: f64::NEG_INFINITY,
         driving: false,
         last_fault: None,
+        power_seqs: HashSet::new(),
     };
     sample_status_clock(status_clock, link.now(), first_stamp);
 
@@ -304,6 +317,7 @@ fn pump_connected(
             &mut st,
             status_clock,
             link,
+            stop,
         ) {
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return why;
@@ -343,6 +357,7 @@ fn pump_connected(
                                 if !stale {
                                     st.driving = s.status.state == BoardState::On
                                         || s.status.drives.contains(&DriveState::On);
+                                    stop.observe(s.status.state, &s.status.drives);
                                 }
                                 if let Some(ev) = maybe_resend_config(
                                     port,
@@ -360,7 +375,7 @@ fn pump_connected(
                             }
                             other => other,
                         };
-                        handle_wire_msg(msg, cfg, ch, &mut st, rx_s);
+                        handle_wire_msg(msg, cfg, ch, &mut st, rx_s, stop);
                     }
                 }
                 Ok(_) => {}
@@ -428,16 +443,20 @@ fn flush_outbound(
     st: &mut ConnState,
     status_clock: &ClockModel,
     link: &mut LinkTime,
+    stop: &mut StopOwed,
 ) -> Result<(), String> {
     let mut latest_target: Option<(f64, [f64; LEGS])> = None;
-    let mut stop_now = power_stop_pending.swap(false, Ordering::AcqRel);
+    let mut requested = power_stop_pending.swap(false, Ordering::AcqRel);
     while let Ok(item) = ch.rt_rx.pop() {
         match item {
-            RtToSerial::PowerStop => stop_now = true,
+            RtToSerial::PowerStop => requested = true,
             RtToSerial::Target { tag_s, q } => latest_target = Some((tag_s, q)),
         }
     }
-    if stop_now {
+    if requested {
+        stop.raise();
+    }
+    if stop.is_due() {
         *seq = seq.wrapping_add(1);
         let bytes = encode(&WireMsg::Power(PowerCmd {
             seq: *seq,
@@ -447,6 +466,7 @@ fn flush_outbound(
         .map_err(|e| e.0)?;
         port.write_resync_frame(&bytes, 80)
             .map_err(|e| format!("write stop: {e}"))?;
+        stop_written(st, stop);
         // Reject any queued IPC RPCs (e.g. stale Power(enable)) so they cannot override stop.
         drain_offline(ch, "superseded by emergency stop");
         return Ok(());
@@ -545,6 +565,12 @@ fn flush_outbound(
             Ok(bytes) => {
                 port.write_all_bounded(&bytes, 80)
                     .map_err(|e| format!("write RPC: {e}"))?;
+                // A host power command other than Stop: its accepted reply supersedes an owed stop (#1425).
+                if let WireMsg::Power(p) = &msg
+                    && p.action != PowerAction::Stop
+                {
+                    st.power_seqs.insert(s);
+                }
                 st.pending.insert(
                     s,
                     (ReplyTo::Client(ipc_id), elapsed_s(origin) + REPLY_TIMEOUT_S),

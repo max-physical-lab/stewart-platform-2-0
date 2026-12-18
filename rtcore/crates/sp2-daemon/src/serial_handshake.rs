@@ -1,6 +1,6 @@
 //! G474 link handshake (`host/link/linksup.py _handshake`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
@@ -13,6 +13,7 @@ use crate::os_rt::elapsed_s;
 use crate::protocol::{HealthEvent, IpcEvent};
 use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, to_snapshot};
 use crate::serial_port::PortFd;
+use crate::stop_owed::StopOwed;
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
 const REPLY_TIMEOUT_S: f64 = 0.5;
@@ -306,6 +307,23 @@ pub(crate) struct ConnState {
     pub last_cfg_sent: f64,
     pub driving: bool,
     pub last_fault: Option<String>,
+    /// Seqs of the non-Stop power commands written on this connection. A reply that accepts one supersedes an owed stop (#1425).
+    pub power_seqs: HashSet<u16>,
+}
+
+/// The owed stop was written on this connection. A host power command written before it is ordered before the stop on the wire, so its
+/// reply cannot supersede the stop: only one written after it can (#1425).
+pub(crate) fn stop_written(st: &mut ConnState, stop: &mut StopOwed) {
+    stop.written();
+    st.power_seqs.clear();
+}
+
+/// The reply to a host power command other than Stop. An accepted one supersedes the owed stop when it was written after the stop: the host
+/// has taken the board back (#1425).
+pub(crate) fn power_reply(st: &mut ConnState, stop: &mut StopOwed, seq: u16, ok: bool) {
+    if st.power_seqs.remove(&seq) && ok {
+        stop.superseded();
+    }
 }
 
 pub(crate) fn handle_wire_msg(
@@ -314,6 +332,7 @@ pub(crate) fn handle_wire_msg(
     ch: &mut SerialChannels,
     st: &mut ConnState,
     rx_s: f64,
+    stop: &mut StopOwed,
 ) {
     match msg {
         WireMsg::Status(s) => {
@@ -338,6 +357,7 @@ pub(crate) fn handle_wire_msg(
             ch.health_tx.push(HealthEvent::of(&h, rx_s));
         }
         WireMsg::Reply(r) => {
+            power_reply(st, stop, r.seq, r.ok);
             if let Some(turns) = st.pending_origins.remove(&r.seq)
                 && r.ok
             {
@@ -429,6 +449,37 @@ mod tests {
 
     fn drain(rx: &mut rtrb::Consumer<IpcEvent>) -> Vec<IpcEvent> {
         std::iter::from_fn(|| rx.pop().ok()).collect()
+    }
+
+    #[test]
+    fn a_power_reply_supersedes_the_owed_stop_only_when_its_command_came_after_the_stop() {
+        let mut st = ConnState {
+            pending: HashMap::new(),
+            pending_origins: HashMap::new(),
+            last_rx: 0.0,
+            last_cfg_sent: f64::NEG_INFINITY,
+            driving: false,
+            last_fault: None,
+            power_seqs: HashSet::new(),
+        };
+        let mut stop = StopOwed::default();
+        st.power_seqs.insert(5); // an Enable written before the operator's Stop
+        stop.raise();
+        stop_written(&mut st, &mut stop);
+        power_reply(&mut st, &mut stop, 5, true); // its ok reply lands after the stop was written
+        assert!(
+            stop.is_owed(),
+            "an Enable written before the stop must not clear it"
+        );
+        st.power_seqs.insert(6); // an Enable the host sends after the stop
+        power_reply(&mut st, &mut stop, 6, false);
+        assert!(stop.is_owed(), "a refused Enable does not clear it");
+        st.power_seqs.insert(7);
+        power_reply(&mut st, &mut stop, 7, true);
+        assert!(
+            !stop.is_owed(),
+            "an accepted Enable written after the stop supersedes it"
+        );
     }
 
     #[test]
