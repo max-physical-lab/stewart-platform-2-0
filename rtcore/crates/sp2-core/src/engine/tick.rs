@@ -497,8 +497,12 @@ impl ControlEngine {
 
     fn step_mode(&mut self, t: f64, link_t: f64) -> [f64; LEGS] {
         match self.mode {
-            ControlMode::Hold { pose } => self.command_pose(pose),
+            ControlMode::Hold { pose } => {
+                self.pose_filter.note_spacing(1.0 / self.rate_hz);
+                self.command_pose(pose)
+            }
             ControlMode::Trajectory { start_t, .. } => {
+                self.pose_filter.note_spacing(1.0 / self.rate_hz);
                 let (pose, done) = self.traj.eval(t - start_t);
                 if done {
                     self.mode = ControlMode::Hold { pose };

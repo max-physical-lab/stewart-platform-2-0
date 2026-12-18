@@ -6,9 +6,15 @@
 
 pub mod clock;
 pub mod engine;
+
+/// The firmware's numbers this crate mirrors, generated from fw_cfg.h by build.rs (never typed).
+pub mod fw_cfg {
+    include!(concat!(env!("OUT_DIR"), "/fw_cfg_gen.rs"));
+}
 pub mod kin;
 pub mod linkclock;
 pub mod safety;
+pub mod tag_grid;
 pub mod wire;
 
 /// Number of Stewart platform legs.

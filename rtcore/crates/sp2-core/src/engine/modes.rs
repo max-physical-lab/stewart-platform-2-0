@@ -1,6 +1,7 @@
 //! Control modes and pre-allocated trajectory player for the 800 Hz tick loop.
 
 use crate::LEGS;
+use crate::tag_grid::{FILTER_DT_MAX_S, a_cap};
 
 /// Maximum pre-allocated trajectory samples (60 s @ 800 Hz = 48,000 samples, ~2.3 MB).
 pub const MAX_TRAJ_SAMPLES: usize = 48_000;
@@ -233,6 +234,10 @@ pub enum EngineCmd {
 pub struct PoseFilter {
     pub x: [f64; LEGS],
     pub v: [f64; LEGS],
+    /// The spacing of the last step the board was sent (0: none yet). The board reads a step at `a * 2 rho / (1 + rho)`, `rho` this step's spacing
+    /// over this one (`tag_grid`), so a step is planned under `a_cap(dt, dt_prev)`. It belongs to the tag stream, not to the filter's state: `reset`
+    /// moves the pose and keeps it, and the engine tells it the spacing of the ticks the filter did not step (`note_spacing`).
+    dt_prev: f64,
 }
 
 const STREAM_OMEGA: f64 = 135.0; // rad/s (~21 Hz bandwidth)
@@ -249,6 +254,14 @@ impl PoseFilter {
         Self {
             x: [0.0; LEGS],
             v: [0.0; LEGS],
+            dt_prev: 0.0,
+        }
+    }
+
+    /// A tick the filter did not step (a Hold, a trajectory) was sent at spacing `dt`: the next step's ratio is to it.
+    pub fn note_spacing(&mut self, dt: f64) {
+        if dt.is_finite() && dt > 0.0 {
+            self.dt_prev = dt.min(FILTER_DT_MAX_S);
         }
     }
 
@@ -265,19 +278,29 @@ impl PoseFilter {
         if !dt.is_finite() || dt <= 0.0 {
             return self.x;
         }
-        let dt = dt.min(0.005);
+        let dt = dt.min(FILTER_DT_MAX_S);
+        // The acceleration the budget allows the axes that are moving or have a distance to go. The stopping envelope is planned under this
+        // same limit, so what the filter can shed is what it planned to shed: it stops at or before the target (the one the wall gate walked).
+        let mut active = [false; LEGS];
+        for i in 0..LEGS {
+            active[i] = self.v[i].abs() > ACTIVE_EPS
+                || (target[i].is_finite() && (target[i] - self.x[i]).abs() > ACTIVE_EPS);
+        }
+        let lim = self.accel_limits(&active, dt);
         let mut acc = [0.0; LEGS];
         for i in 0..LEGS {
             if !target[i].is_finite() {
                 continue;
             }
-            let a_max = STREAM_A_MAX[i];
+            let a_max = lim[i];
             let e = target[i] - self.x[i];
             let v = self.v[i];
             // Exact discrete-time stopping-velocity envelope for semi-implicit Euler:
             // stops at target within a_max with zero overshoot and zero chattering.
             let adt = a_max * dt;
-            let v_cap = 0.5 * (-adt + (adt * adt + 8.0 * a_max * e.abs()).sqrt());
+            // (the sum of whole steps exceeds the smooth stopping distance by at most a dt^2 / 8: planned for)
+            let d = (e.abs() - a_max * dt * dt / 8.0).max(0.0);
+            let v_cap = 0.5 * (-adt + (adt * adt + 8.0 * a_max * d).sqrt());
             let v_env = e.signum() * v_cap;
             let a_pd =
                 (STREAM_OMEGA * STREAM_OMEGA * e - 2.0 * STREAM_OMEGA * v).clamp(-a_max, a_max);
@@ -289,43 +312,74 @@ impl PoseFilter {
             };
             acc[i] = ((v_target - v) / dt).clamp(-a_max, a_max);
         }
-        // Combined 6-DOF crank-acceleration budget (worst-case Jacobian gains ~0.50 deg/mm,
-        // ~2.60 deg/deg) so simultaneous multi-axis stream updates never trip the 5,000 deg/s² guard.
-        const QDD_BUDGET: f64 = 3600.0;
-        let qdd_est = 0.50 * (acc[0].abs() + acc[1].abs() + acc[2].abs())
-            + 2.60 * (acc[3].abs() + acc[4].abs() + acc[5].abs());
-        let scale = if qdd_est > QDD_BUDGET {
-            QDD_BUDGET / qdd_est
-        } else {
-            1.0
-        };
         for i in 0..LEGS {
-            self.v[i] += acc[i] * scale * dt;
+            self.v[i] += acc[i] * dt;
             self.x[i] += self.v[i] * dt;
         }
+        self.dt_prev = dt;
         self.x
     }
 
-    /// Smoothly decelerate velocity to zero within `STREAM_A_MAX`; returns `(pose, stopped)`.
+    /// Smoothly decelerate velocity to zero under the acceleration the budget allows the moving axes (the limit `step` planned its stopping
+    /// envelope under, so a brake never passes the target `step` was approaching); returns `(pose, stopped)`.
     pub fn brake(&mut self, dt: f64) -> ([f64; LEGS], bool) {
         if !dt.is_finite() || dt <= 0.0 {
             return (self.x, !self.is_moving());
         }
-        let dt = dt.min(0.005);
+        let dt = dt.min(FILTER_DT_MAX_S);
+        let mut active = [false; LEGS];
+        for i in 0..LEGS {
+            active[i] = self.v[i].abs() > ACTIVE_EPS;
+        }
+        let lim = self.accel_limits(&active, dt);
         let mut moving = false;
         for i in 0..LEGS {
-            let dv = STREAM_A_MAX[i] * dt;
-            if self.v[i].abs() <= dv {
+            let shed = (lim[i] * dt).min(self.v[i].abs());
+            let v = self.v[i] - self.v[i].signum() * shed;
+            if v.abs() <= STOPPED_V {
                 self.v[i] = 0.0;
             } else {
-                self.v[i] -= self.v[i].signum() * dv;
+                self.v[i] = v;
                 moving = true;
             }
             self.x[i] += self.v[i] * dt;
         }
+        self.dt_prev = dt;
         (self.x, !moving)
     }
+
+    /// Per-axis acceleration limits (`STREAM_A_MAX` scaled alike) such that the `active` axes together stay within the crank-acceleration budget:
+    /// `QDD_BUDGET`, and under the board's reading of the spacing (`tag_grid::a_cap`).
+    fn accel_limits(&self, active: &[bool; LEGS], dt: f64) -> [f64; LEGS] {
+        let mut worst = [0.0; LEGS];
+        for i in 0..LEGS {
+            if active[i] {
+                worst[i] = STREAM_A_MAX[i];
+            }
+        }
+        let budget = QDD_BUDGET.min(a_cap(dt, self.dt_prev));
+        let est = crank_accel_est(&worst);
+        let k = if est > budget { budget / est } else { 1.0 };
+        STREAM_A_MAX.map(|a| a * k)
+    }
 }
+
+/// The crank acceleration (deg/s^2) a pose acceleration `acc` (mm/s^2 for the three linear axes, deg/s^2 for the three angular) can ask of
+/// any one crank: the worst-case Jacobian gains, ~0.50 deg/mm and ~2.60 deg/deg, summed in absolute value.
+fn crank_accel_est(acc: &[f64; LEGS]) -> f64 {
+    0.50 * (acc[0].abs() + acc[1].abs() + acc[2].abs())
+        + 2.60 * (acc[3].abs() + acc[4].abs() + acc[5].abs())
+}
+
+/// The combined crank-acceleration budget of a stream step (deg/s^2): 72% of the guard, the margin the filter's own estimate needs.
+const QDD_BUDGET: f64 = 3600.0;
+
+/// A braking axis at or under this speed (`PoseFilter::is_moving`'s threshold) has stopped: a brake held under `a_cap` sheds a fraction of the
+/// speed a step and would otherwise approach zero for ever.
+const STOPPED_V: f64 = 1e-3;
+
+/// An axis with a speed or a distance to its target above this (mm, deg, per second) counts as one the acceleration budget is shared among.
+const ACTIVE_EPS: f64 = 1e-6;
 
 #[cfg(test)]
 mod tests {

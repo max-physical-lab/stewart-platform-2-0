@@ -6,7 +6,8 @@ pub mod tick;
 pub mod trim;
 
 pub use modes::{
-    ControlMode, EngineCmd, MAX_TRAJ_SAMPLES, ModeKind, TrajectoryStore, spline_curvature,
+    ControlMode, EngineCmd, MAX_TRAJ_SAMPLES, ModeKind, PoseFilter, TrajectoryStore,
+    spline_curvature,
 };
 pub use state::{
     AGE_MAX_S, EncoderReading, FW_USB_QUIET_S, HISTORY_LEN, MachineState, SetpointHistory,
