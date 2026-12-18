@@ -328,14 +328,17 @@
     {
       "key": "behaviour:drive_read_step_trips",
       "kind": "measurement",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/safety/lastpose.py",
         "text": "def trip_driven("
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "rtcore/crates/sp2-core/src/safety/turnjump.rs",
+        "text": "pub fn frame("
+      },
+      "test": "rtcore/crates/sp2-core/tests/turn_relabel_trip.rs::a_whole_turn_read_step_under_drive_trips_and_stops_the_drives",
+      "proved_on": "new",
       "safety": true
     },
     {

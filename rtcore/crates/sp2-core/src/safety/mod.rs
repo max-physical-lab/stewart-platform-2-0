@@ -3,6 +3,7 @@
 pub mod accel;
 pub mod level;
 pub mod switch;
+pub mod turnjump;
 
 pub use accel::{
     A_LIM, A_PLAN, A_TRIM, AccelGuard, ENABLE_GAP_RAD, GuardTrip, JUMP_PER_TICK_RAD, check_jump,

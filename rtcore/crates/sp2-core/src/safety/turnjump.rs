@@ -1,0 +1,292 @@
+//! Whole-turn relabels in the G474's reads: the rtcore port of `host/link/turnjump.py` `TurnJumps.judge` (#1282).
+//!
+//! Per leg, every read is judged against the leg's last usable read and the G474's own stamps. A step of half a turn
+//! or more is a relabel when the crank could not have made it: with the drives on, however long the gap, unless STATUS
+//! frames were lost (the step then spans reads the engine never saw, and is judged at the drive's fastest); otherwise
+//! across a gap, a stamp that went back, or the settle after a leg's first read. The engine trips on a relabel with the
+//! drives on (`engine/tick.rs`), and the host doubts the pose on that trip (`host/served/rtrun.py`).
+
+use std::f64::consts::PI;
+
+use crate::LEGS;
+use crate::wire::GEAR_RATIO;
+
+/// One motor turn in crank rad (`host/link/calmodel.py` TURN).
+pub const TURN_RAD: f64 = 2.0 * PI / GEAR_RATIO;
+/// The crank's fastest, rad/s: the F5 speed field's 3000 RPM through the gearbox (`host/link/turnjump.py` V_MAX).
+pub const V_MAX_RAD_S: f64 = 3000.0 * 2.0 * PI / 60.0 / GEAR_RATIO;
+/// G474 stamp seconds a leg stays unsettled after its first read, a gap or a stamp going back (`SETTLE`).
+pub const SETTLE_S: f64 = 1.0;
+
+/// The legs one STATUS relabelled: bit `i` of `legs`, and each one's read before the step (`was_rad[i]`, rad).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Relabel {
+    pub legs: u8,
+    pub was_rad: [f64; LEGS],
+    /// The drives were on in this frame or in the one before it.
+    pub driven: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Leg {
+    /// The leg's last usable read: (angle rad, G474 stamp s).
+    last: Option<(f64, f64)>,
+    /// A read came with the leg's angle unknown since `last`.
+    gap: bool,
+    /// The stamp the leg's unsettled stretch ends at.
+    until: f64,
+}
+
+/// The turn judge of one engine, fed every new STATUS frame in arrival order.
+#[derive(Debug, Clone)]
+pub struct TurnJudge {
+    legs: [Leg; LEGS],
+    prev_seq: Option<u16>,
+    prev_on: bool,
+}
+
+impl Default for TurnJudge {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TurnJudge {
+    pub fn new() -> Self {
+        Self {
+            legs: [Leg {
+                last: None,
+                gap: false,
+                until: f64::NEG_INFINITY,
+            }; LEGS],
+            prev_seq: None,
+            prev_on: false,
+        }
+    }
+
+    /// One STATUS frame: its sequence number, whether the G474 reports the drives on, the per-leg validity bits, the
+    /// reads (rad) and their G474 stamps (s). `Some` when at least one leg was relabelled.
+    pub fn frame(
+        &mut self,
+        seq: u16,
+        on: bool,
+        qok: u8,
+        q: &[f64; LEGS],
+        t: &[f64; LEGS],
+    ) -> Option<Relabel> {
+        // Frames went missing between this one and the last: the step may span reads the engine never saw.
+        let lost = self
+            .prev_seq
+            .is_some_and(|prev| seq.wrapping_sub(prev).wrapping_sub(1) != 0);
+        let driven = self.prev_on || on;
+        self.prev_seq = Some(seq);
+        self.prev_on = on;
+
+        let mut legs = 0u8;
+        let mut was_rad = [0.0; LEGS];
+        for (i, leg) in self.legs.iter_mut().enumerate() {
+            if (qok >> i) & 1 == 0 || !q[i].is_finite() || !t[i].is_finite() {
+                leg.gap = leg.last.is_some();
+                continue;
+            }
+            let ti = t[i];
+            // A repeated stamp is no going back: the G474's 800 Hz STATUS repeats one (#943).
+            let fresh = match leg.last {
+                None => true,
+                Some((_, t_prev)) => leg.gap || ti < t_prev,
+            };
+            if let Some((q_prev, t_prev)) = leg.last {
+                let step = (q[i] - q_prev).abs();
+                let dt = ti - t_prev;
+                if step >= TURN_RAD / 2.0
+                    && ((driven && !lost) || fresh || ti < leg.until || step > V_MAX_RAD_S * dt)
+                {
+                    legs |= 1 << i;
+                    was_rad[i] = q_prev;
+                }
+            }
+            if fresh {
+                leg.until = ti + SETTLE_S;
+            }
+            leg.last = Some((q[i], ti));
+            leg.gap = false;
+        }
+        (legs != 0).then_some(Relabel {
+            legs,
+            was_rad,
+            driven,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wire::QOK_ALL;
+
+    /// Feeds STATUS frames with consecutive sequence numbers unless told the frames were lost.
+    struct Feed {
+        j: TurnJudge,
+        seq: u16,
+    }
+
+    impl Feed {
+        fn new() -> Self {
+            Self {
+                j: TurnJudge::new(),
+                seq: 0,
+            }
+        }
+
+        fn frame(&mut self, qok: u8, q: [f64; LEGS], t: [f64; LEGS], on: bool) -> Option<Relabel> {
+            self.seq = self.seq.wrapping_add(1);
+            self.j.frame(self.seq, on, qok, &q, &t)
+        }
+
+        /// The next frame with leg 0 reading `q0` at stamp `t` and every other leg reading 0 at the same stamp.
+        fn leg0(&mut self, q0: f64, t: f64, on: bool) -> u8 {
+            self.leg0_qok(QOK_ALL, q0, t, on)
+        }
+
+        fn leg0_qok(&mut self, qok: u8, q0: f64, t: f64, on: bool) -> u8 {
+            let mut q = [0.0; LEGS];
+            q[0] = q0;
+            self.frame(qok, q, [t; LEGS], on).map_or(0, |r| r.legs)
+        }
+
+        /// STATUS frames the engine never saw: the next frame's sequence number skips them.
+        fn lost(&mut self, n: u16) {
+            self.seq = self.seq.wrapping_add(n);
+        }
+    }
+
+    #[test]
+    fn a_turn_one_status_after_a_gap_is_a_relabel_though_the_crank_could_move_it() {
+        let mut f = Feed::new();
+        assert_eq!(f.leg0(0.0, 1.0, false), 0);
+        assert_eq!(f.leg0_qok(QOK_ALL & !1, 0.0, 1.1, false), 0); // leg 0 unknown
+        assert_eq!(f.leg0((-8.09_f64).to_radians(), 4.0, false), 0); // its first angle back
+        // 22.5 deg in 47 ms is under V_MAX x dt (52 deg), still a relabel: a fresh leg after a gap is never motion
+        assert_eq!(
+            f.leg0((-8.09_f64).to_radians() - TURN_RAD, 4.047, false),
+            0b1
+        );
+    }
+
+    #[test]
+    fn the_same_step_after_the_settle_is_motion_when_the_crank_could_make_it() {
+        let mut f = Feed::new();
+        f.leg0(0.0, 1.0, false);
+        f.leg0(0.0, 1.0 + SETTLE_S + 0.1, false);
+        // 22.5 deg in 47 ms: the crank could make it
+        assert_eq!(f.leg0(TURN_RAD, 1.0 + SETTLE_S + 0.147, false), 0);
+    }
+
+    #[test]
+    fn a_stamp_that_went_back_opens_a_new_settle() {
+        let mut f = Feed::new();
+        f.leg0(0.0, 50.0, false);
+        f.leg0(0.0, 51.0 + SETTLE_S, false);
+        assert_eq!(f.leg0(0.0, 3.0, false), 0); // a G474 reset: the stamps restart
+        assert_eq!(f.leg0(TURN_RAD, 3.047, false), 0b1);
+    }
+
+    #[test]
+    fn the_first_read_of_a_session_opens_the_settle_too() {
+        let mut f = Feed::new();
+        assert_eq!(f.leg0(0.0, 0.0, false), 0);
+        assert_eq!(f.leg0(TURN_RAD, 0.047, false), 0b1);
+        assert_eq!(f.leg0(TURN_RAD + 0.001, SETTLE_S + 0.5, false), 0);
+    }
+
+    #[test]
+    fn a_repeated_stamp_is_no_going_back_so_it_does_not_reopen_the_settle() {
+        // #943: the G474 repeats one read's stamp across several reads (seven at one stamp on the bench). A repeat
+        // judges as its one copy does, at a gap where the crank could make the step, and where it could not.
+        for gap in [0.030, 0.200] {
+            let mut verdicts = Vec::new();
+            for copies in [1, 7] {
+                let mut f = Feed::new();
+                f.leg0(0.0, 1.0, false); // the first read opens the settle to 2.0
+                for _ in 0..copies {
+                    f.leg0(0.0, 2.1, false); // settled, and its stamp repeated
+                }
+                verdicts.push(f.leg0(TURN_RAD, 2.1 + gap, false));
+            }
+            assert_eq!(verdicts, [0, 0], "gap {gap}");
+        }
+    }
+
+    #[test]
+    fn a_driven_step_across_lost_status_is_motion_when_the_crank_could_make_it() {
+        // #1109: 72 % of the STATUS were lost; a step of half a turn between two received reads 215 ms apart is motion.
+        for (lost, want) in [(false, 0b1), (true, 0)] {
+            let mut f = Feed::new();
+            f.leg0(0.0, 1.0, true);
+            f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true);
+            if lost {
+                f.lost(3);
+            }
+            assert_eq!(
+                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.215, true),
+                want,
+                "lost {lost}"
+            );
+        }
+    }
+
+    #[test]
+    fn lost_status_excuses_only_what_the_crank_could_have_moved() {
+        let mut f = Feed::new();
+        f.leg0(0.0, 1.0, false);
+        f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true);
+        f.lost(1);
+        // 22.5 deg in 1 ms: no crank does that
+        assert_eq!(f.leg0(TURN_RAD, 1.0 + SETTLE_S + 0.101, true), 0b1);
+    }
+
+    #[test]
+    fn a_half_turn_under_drive_is_a_relabel_however_long_the_gap() {
+        // #934: a driven leg is read at most 30 ms apart, so a half-turn step with the drives on is a relabel at any
+        // gap. With the drives off the same 2 s gap is motion the crank could make.
+        for (on, want) in [(true, 0b1), (false, 0)] {
+            let mut f = Feed::new();
+            f.leg0(0.0, 1.0, on);
+            f.leg0(0.0, 2.1, on);
+            assert_eq!(f.leg0(TURN_RAD / 2.0, 4.1, on), want, "on {on}");
+        }
+    }
+
+    #[test]
+    fn the_drives_of_the_previous_frame_count_as_driven() {
+        // linkcore.py: "on" in either the previous STATUS or this one. Off after on, the step is still under drive.
+        let mut f = Feed::new();
+        f.leg0(0.0, 1.0, true);
+        f.leg0(0.0, 2.1, true);
+        let r = f.frame(
+            QOK_ALL,
+            [TURN_RAD / 2.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            [4.1; LEGS],
+            false,
+        );
+        assert_eq!(r.map(|r| (r.legs, r.driven)), Some((0b1, true)));
+    }
+
+    #[test]
+    fn a_wrapped_sequence_number_is_no_loss_and_a_skip_across_the_wrap_is() {
+        for (skip, want) in [(0u16, 0b1), (1u16, 0)] {
+            let mut f = Feed {
+                j: TurnJudge::new(),
+                seq: 0xFFFF,
+            };
+            f.leg0(0.0, 1.0, true); // seq 0x0000
+            f.leg0(0.0, 1.0 + SETTLE_S + 0.1, true); // seq 0x0001
+            f.lost(skip);
+            assert_eq!(
+                f.leg0(TURN_RAD / 2.0, 1.0 + SETTLE_S + 0.215, true),
+                want,
+                "skip {skip}"
+            );
+        }
+    }
+}

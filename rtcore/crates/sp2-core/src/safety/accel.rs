@@ -30,6 +30,11 @@ pub enum GuardTrip {
         accel_deg_s2: f64,
         t: f64,
     },
+    /// A leg's read stepped half a turn or more with the drives on: the G474 relabelled that leg's turn (turnjump.rs).
+    TurnRelabel {
+        legs: u8,
+        was_deg: [f64; LEGS],
+    },
 }
 
 impl fmt::Display for GuardTrip {
@@ -50,6 +55,18 @@ impl fmt::Display for GuardTrip {
                     f,
                     "the host's angles jumped {gap_deg:.1} deg (> {limit_deg:.1} deg) from {src} angles in {ticks:.1} ticks"
                 )
+            }
+            Self::TurnRelabel { legs, was_deg } => {
+                write!(f, "the G474 read a whole turn under drive (")?;
+                let mut first = true;
+                for (i, deg) in was_deg.iter().enumerate() {
+                    if ((*legs >> i) & 1) == 1 {
+                        let sep = if first { "" } else { ", " };
+                        write!(f, "{sep}leg {i} from {deg:.1} deg")?;
+                        first = false;
+                    }
+                }
+                write!(f, ")")
             }
             Self::NonFinite { leg } => write!(f, "non-finite crank angle on leg {leg}"),
             Self::Accel {
