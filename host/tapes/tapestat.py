@@ -29,6 +29,9 @@ FINE_STEP = 1e-4  # s: the fine delay search's grid (its 0.1 ms resolution, stat
 MIN_PEAK = COUNT_DEG / FINE_STEP  # deg/s: 13.7
 MAX_DELAY = 0.060  # s: the search bound. Measured per-leg lag 10.9-14.8 ms (W-B), 11.8-14.6 ms over 66 provenance runs; 60 ms is not
 # derived; a best lag that sits on this bound means the bound is too small.
+MIN_READS = (
+    20  # a leg's delay is fitted from at least this many reads (the run's own floor: fewer ticks than this is no run)
+)
 MIN_PEAK_LEG = (
     MIN_PEAK  # deg/s (13.7): the same bound per leg. A leg that moves less than one count per fine step cannot show its
 )
@@ -36,25 +39,64 @@ MIN_PEAK_LEG = (
 # gave 26-53 ms, legs 0-1 at 61 deg/s gave 12 ms). Derived, not tuned: the run's MIN_PEAK stays as the whole run's gate.
 
 
-def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_LEG) -> dict:
-    """t (s, N), cmd and read (deg, N x 6) -> {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "delay_legs", "rms", "rms_leg", "max",
-    "bias"}. The delay is the mean over the legs that move fast enough (`delay_legs`, peak >= min_leg); the other legs' delay_leg_ms is None.
-    No such leg: {"slow": True, "delay_ms": None, "delay_reason"}. The error statistics use the one D for all six legs.
-    A tick time that is not finite raises ValueError: a clock fault is no verdict on the run, so no "slow" is made from it (#1382)."""
-    t, cmd, rd = np.asarray(t, float), np.asarray(cmd, float), np.asarray(read, float)
+def _require_finite(t: np.ndarray, cmd: np.ndarray) -> None:
+    """stat's tick times and commands come from the host's own clock and code: one that is not finite is a fault, and raises ValueError
+    naming it (#1382, #1386). A read is not refused: a drive that gives no read is NaN by design (host/rtclient/machine.py to_status), and
+    stat masks it per leg (`unread_leg`)."""
     bad = ~np.isfinite(t)
     if bad.any():
         raise ValueError(
             f"{int(bad.sum())} of {len(t)} tick times are not finite (first at tick {int(np.argmax(bad))}): the tick clock gave no "
             "reading while they were written; re-record the run with a readable clock"
         )
-    if len(t) < 20:
+    bad = ~np.isfinite(cmd)
+    if bad.any():
+        k, leg = (int(v) for v in np.argwhere(bad)[0])
+        raise ValueError(
+            f"{int(bad.sum())} command sample(s) are not finite (first at tick {k}, leg {leg}): the host commanded no number there"
+        )
+
+
+def _errors(t: np.ndarray, cmd: np.ndarray, rd: np.ndarray, D: float, unread: list[int]) -> dict:
+    """The error once the one delay D is taken out, over each leg's reads (an unread sample is left out, #1386): rms, rms per leg (None:
+    a leg with no read), max, bias."""
+    e = np.stack([rd[:, i] - np.interp(t - D, t, cmd[:, i]) for i in range(6)], 1)
+    read_n = len(t) - np.asarray(
+        unread
+    )  # (each leg's reads: its rms over them, the same column sum as a full leg's mean)
+    return {
+        "rms": float(np.sqrt(np.nanmean(e**2))),
+        "rms_leg": [
+            None if k == 0 else float(r)
+            for k, r in zip(
+                read_n, np.sqrt(np.where(np.isnan(e), 0.0, e**2).sum(0) / np.maximum(read_n, 1)), strict=True
+            )
+        ],
+        "max": float(np.nanmax(np.abs(e))),
+        "bias": float(np.nanmean(e)),
+    }
+
+
+def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_LEG) -> dict:
+    """t (s, N), cmd and read (deg, N x 6) -> {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "delay_legs", "rms", "rms_leg", "max",
+    "bias", "unread_leg"}. The delay is the mean over the legs that move fast enough (`delay_legs`, peak >= min_leg) and have at least
+    MIN_READS reads; the other legs' delay_leg_ms is None. No such leg: {"slow": True, "delay_ms": None, "delay_reason"}. The error
+    statistics use the one D for all six legs.
+    A tick time or command that is not finite raises ValueError: a clock or host fault is no verdict on the run, so no "slow" is made from it
+    (#1382). A read that is not finite is a drive that gave none: it is left out of its leg's fit and error statistics and counted
+    (`unread_leg`), never read as 0. A leg under MIN_READS reads has no delay (as a slow leg has none); its rms_leg is over the reads it has,
+    None only with none (#1386: one NaN read made every candidate delay's error NaN, and argmin then said 0 ms)."""
+    t, cmd, rd = np.asarray(t, float), np.asarray(cmd, float), np.asarray(read, float)
+    _require_finite(t, cmd)
+    rd = np.where(np.isfinite(rd), rd, np.nan)  # (an inf read is no measurement either)
+    unread = (~np.isfinite(rd)).sum(0).astype(int).tolist()
+    if len(t) < MIN_READS:
         return {"slow": True, "n": int(len(t))}
     peak = float(np.abs(np.gradient(cmd, t, axis=0)).max())
     if peak < min_peak:
         return {"slow": True, "n": int(len(t)), "peak": peak}
     leg_peak = np.abs(np.gradient(cmd, t, axis=0)).max(0)
-    legs = [i for i in range(6) if leg_peak[i] >= min_leg]
+    legs = [i for i in range(6) if leg_peak[i] >= min_leg and len(t) - unread[i] >= MIN_READS]
     if not legs:
         return {
             "slow": True,
@@ -62,11 +104,16 @@ def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_
             "peak": peak,
             "delay_ms": None,
             "delay_legs": [],
-            "delay_reason": f"no leg moves at least {min_leg:.1f} deg/s (one encoder count per {FINE_STEP * 1e3:.1f} ms)",
+            "delay_reason": (
+                f"no leg moves at least {min_leg:.1f} deg/s (one encoder count per {FINE_STEP * 1e3:.1f} ms)"
+                if not (leg_peak >= min_leg).any()
+                else f"no leg that moves has {MIN_READS} reads (unread per leg {unread})"
+            ),
+            "unread_leg": unread,
         }
 
     def mse(i, tau):
-        return float(np.mean((rd[:, i] - np.interp(t - tau, t, cmd[:, i])) ** 2))
+        return float(np.nanmean((rd[:, i] - np.interp(t - tau, t, cmd[:, i])) ** 2))  # (its reads only: #1386)
 
     best = {}
     for i in legs:
@@ -75,7 +122,6 @@ def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_
         fine = np.arange(max(0.0, c - 0.001), min(MAX_DELAY, c + 0.001) + 1e-9, FINE_STEP)
         best[i] = float(fine[int(np.argmin([mse(i, x) for x in fine]))])
     D = float(np.mean([best[i] for i in legs]))
-    e = np.stack([rd[:, i] - np.interp(t - D, t, cmd[:, i]) for i in range(6)], 1)
     return {
         "slow": False,
         "n": int(len(t)),
@@ -83,10 +129,8 @@ def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_
         "delay_ms": 1e3 * D,
         "delay_legs": legs,
         "delay_leg_ms": [1e3 * best[i] if i in best else None for i in range(6)],
-        "rms": float(np.sqrt((e**2).mean())),
-        "rms_leg": np.sqrt((e**2).mean(0)).tolist(),
-        "max": float(np.abs(e).max()),
-        "bias": float(e.mean()),
+        **_errors(t, cmd, rd, D, unread),
+        "unread_leg": unread,
     }
 
 

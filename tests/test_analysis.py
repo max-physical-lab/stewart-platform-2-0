@@ -77,6 +77,7 @@ def test_runstat_output_keys_and_slow_runs():
         "rms_leg",
         "max",
         "bias",
+        "unread_leg",
     }
     assert tapestat.stat(t[:10], cmd[:10], read[:10]) == {"slow": True, "n": 10}
     r = tapestat.stat(t, 16 + 0.001 * (cmd - 16), read)  # peak below 10 deg/s: no identifiable delay
@@ -87,9 +88,10 @@ def test_runstat_of_the_recorded_real_run_is_its_own_stat_line():
     rec = tape.read(REAL)
     assert rec.stat is not None and len(rec.ticks) == 2031
     now = tapestat.stat_of(rec)
-    assert set(now) - set(rec.stat) == {"delay_legs"} and set(rec.stat) <= set(
+    assert set(now) - set(rec.stat) == {"delay_legs", "unread_leg"} and set(rec.stat) <= set(
         now
-    )  # the recording's stat line predates delay_legs
+    )  # the recording's stat line predates both delay_legs and unread_leg (#1386)
+    assert now["unread_leg"] == [0] * 6  # (every leg read on every tick of it)
     assert (
         abs(now["delay_ms"] - rec.stat["delay_ms"]) < 0.05 and 12.0 < now["delay_ms"] < 13.5
     )  # (the fixture's ticks are rounded)

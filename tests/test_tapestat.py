@@ -40,6 +40,7 @@ GOLDEN = {
     ],
     "max": 0.7497713709678422,
     "bias": 0.048290843148161545,
+    "unread_leg": [0, 0, 0, 0, 0, 0],
 }
 GAP_GOLDEN = [
     "run                                    machine  peak  delay ms  spread  rms deg  max deg    bias",
@@ -178,6 +179,90 @@ def test_a_tick_time_that_is_not_finite_raises_and_is_not_called_slow():
     inf[3] = np.inf
     with pytest.raises(ValueError, match=r"1 of 40 tick times are not finite \(first at tick 3\)"):
         tapestat.stat(inf, cmd, cmd)
+
+
+def _lagged(n: int = 200, lag: float = 0.010) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A 2 Hz sine of 20 deg on every leg (a phase each), read `lag` s behind its command: (t, cmd, read)."""
+    t = np.arange(n) * 1e-3
+    cmd = np.stack([20.0 * np.sin(2 * np.pi * 2.0 * t + i) for i in range(6)], 1)
+    read = np.stack([20.0 * np.sin(2 * np.pi * 2.0 * (t - lag) + i) for i in range(6)], 1)
+    return t, cmd, read
+
+
+def test_a_leg_with_unread_samples_keeps_the_other_legs_and_is_fitted_on_its_reads():
+    """#1386: one NaN read made every candidate delay's error NaN, so argmin chose 0 ms for that leg with no error (delay_leg_ms
+    [10, 10, 10, 0.0, 10, 10]). A drive that gives no read is NaN by design (host/rtclient/machine.py to_status): its leg is fitted on the
+    reads it has, the others are untouched, and the unread samples are counted, never read as 0."""
+    t, cmd, read = _lagged()
+    clean = tapestat.stat(t, cmd, read)
+    assert clean["slow"] is False and clean["delay_leg_ms"] == pytest.approx([10.0] * 6, abs=0.2)
+    assert clean["unread_leg"] == [0] * 6
+    for bad in (np.nan, np.inf):
+        rd = read.copy()
+        rd[100:140, 3] = bad  # leg 3 silent for 40 ticks
+        got = tapestat.stat(t, cmd, rd)
+        assert got["slow"] is False and got["unread_leg"] == [0, 0, 0, 40, 0, 0]
+        assert got["delay_leg_ms"] == pytest.approx([10.0] * 6, abs=0.2) and got["delay_ms"] == pytest.approx(
+            10.0, abs=0.2
+        )
+        assert all(np.isfinite(x) for x in (got["rms"], got["max"], got["bias"], *got["rms_leg"]))
+
+
+def test_a_leg_with_too_few_reads_has_no_delay_and_never_zero():
+    """#1386: a leg with fewer than MIN_READS reads gets no delay (None, as a slow leg); its rms is over the reads it has, and None only with
+    none. The run's delay is the other legs'. With every leg unread there is no delay at all, and the reason says so."""
+    t, cmd, read = _lagged()
+    rd = read.copy()
+    rd[:, 2] = np.nan
+    rd[: len(t) - tapestat.MIN_READS + 1, 5] = np.nan  # one read short of the floor
+    got = tapestat.stat(t, cmd, rd)
+    assert got["delay_leg_ms"][2] is None and got["delay_leg_ms"][5] is None and got["delay_legs"] == [0, 1, 3, 4]
+    assert got["rms_leg"][2] is None and got["unread_leg"][2] == len(t)
+    assert got["rms_leg"][5] is not None and np.isfinite(got["rms_leg"][5])  # (19 reads: an rms over them, no delay)
+    assert got["delay_ms"] == pytest.approx(10.0, abs=0.2)
+    none = tapestat.stat(t, cmd, np.full_like(read, np.nan))
+    assert (
+        none["delay_ms"] is None
+        and none["delay_legs"] == []
+        and none["delay_reason"].startswith(f"no leg that moves has {tapestat.MIN_READS} reads")
+    )
+    assert none["unread_leg"] == [len(t)] * 6
+
+
+def test_a_command_sample_that_is_not_finite_raises():
+    """#1386: the command is the host's own number; a NaN there made the peak NaN and the run "slow". It raises, naming the count, the first
+    tick and its leg, as a non-finite tick time does (#1382)."""
+    t, cmd, read = _lagged()
+    c = cmd.copy()
+    c[50, :] = np.nan
+    with pytest.raises(ValueError, match=r"6 command sample\(s\) are not finite \(first at tick 50, leg 0\)"):
+        tapestat.stat(t, c, read)
+
+
+def test_a_run_with_a_silent_drive_keeps_its_stat():
+    """#1386: a drive that stops answering during a run is `on` with a NaN read until the G474 latches it (rigengine records the tick), so
+    the run's buffer holds NaN reads on that leg; the run's stat keeps the other legs' delay and says how many reads that leg lacks."""
+    from host.cranklevel import stopstate
+
+    class Eng:
+        def log(self, *args: object) -> None:
+            pass
+
+    t, cmd, read = _lagged()
+    read[150:, 4] = np.nan
+
+    class Run:
+        buf = [(float(t[k]), cmd[k].tolist(), read[k].tolist()) for k in range(len(t))]
+        stat: dict[str, object] | None = None
+
+        def settle(self, stat: dict[str, object] | None = None) -> None:
+            pass
+
+    run = Run()
+    stopstate.run_stat(Eng(), run)
+    got = run.stat
+    assert got is not None and "error" not in got, got
+    assert got["unread_leg"] == [0, 0, 0, 0, 50, 0] and got["delay_ms"] == pytest.approx(10.0, abs=0.2)
 
 
 def test_a_run_whose_stat_fails_is_an_error_on_the_run_not_a_slow_verdict():
