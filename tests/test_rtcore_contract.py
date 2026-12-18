@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from core import paths
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
 from host.served import realreport
@@ -148,3 +149,50 @@ def test_status_shows_the_daemon_key_when_the_rust_runner_drives_the_machine(
     monkeypatch.setenv("SP2_DAEMON_BIN", str(binary))
     out = realreport.runner_of(RtMachine.__new__(RtMachine), emulated=True)
     assert out == {"runner": "rtcore", "daemon": "abc123", "runner_why": "SP2_RTCORE=1: the Rust daemon"}
+
+
+def test_explicit_daemon_bin_wins_over_the_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    cached = cache / f"sp2-daemon-{_key()}"
+    cached.write_text("#!/bin/sh\n")
+    cached.chmod(0o755)
+    explicit = tmp_path / "explicit" / "sp2-daemon"
+    monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(explicit))
+    assert rtenv.daemon_bin() == explicit
+
+
+def test_cached_daemon_for_this_key_is_found_where_env_sh_finds_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    cached = cache / f"sp2-daemon-{_key()}"
+    cached.write_text("#!/bin/sh\n")
+    cached.chmod(0o755)
+    monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
+    monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
+    assert rtenv.daemon_bin() == cached
+    _, daemon = _hook(tmp_path)  # env.sh resolves the same file from the same cache
+    assert daemon == str(cached)
+
+
+def test_daemon_bin_falls_back_to_the_local_build_when_nothing_is_cached(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / f"sp2-daemon-{_key()}").write_text("")  # present but not executable: not a cached daemon
+    monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
+    monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
+    local = {ROOT / "rtcore" / "target" / "release", ROOT / "rtcore" / "target" / "debug"}
+    assert rtenv.daemon_bin().parent in local
+
+
+def test_daemon_bin_falls_through_when_the_lookup_has_no_script(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
+    monkeypatch.setattr(paths, "ROOT", tmp_path)  # a checkout without deploy/build-rtcore.sh
+    assert rtenv.daemon_bin() == tmp_path / "rtcore" / "target" / "debug" / "sp2-daemon"

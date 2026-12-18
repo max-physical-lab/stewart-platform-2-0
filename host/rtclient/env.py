@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import functools
 import os
+import subprocess
 from pathlib import Path
 
 from core import paths
@@ -15,9 +17,37 @@ def enabled(kind: str = "") -> bool:
     return True if raw in {"1", "true", "yes", "on"} else (kind == "real" and daemon_bin().is_file())
 
 
+@functools.lru_cache(maxsize=None)
+def _cached_bin(root: str, cache: str) -> Path | None:
+    """The cached daemon for HEAD's key, as `deploy/build-rtcore.sh --bin` names it.
+    The script is the one implementation of the key and the cache layout; Python repeats
+    neither. Memoized per process: a hub runs the daemon it started with, and status asks
+    often. A failed lookup (no script, no git, no HEAD:rtcore) is None; the caller falls through."""
+    script = Path(root) / "deploy" / "build-rtcore.sh"
+    if not script.is_file():
+        return None
+    try:
+        done = subprocess.run(
+            ["sh", str(script), "--bin"],
+            cwd=root,
+            env={**os.environ, "SP2_RTCORE_CACHE": cache},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = done.stdout.strip()
+    return Path(line) if done.returncode == 0 and line else None
+
+
 def daemon_bin() -> Path:
+    """SP2_DAEMON_BIN; else the executable cached for HEAD's key; else the local build (release, then debug)."""
     if env_bin := os.environ.get("SP2_DAEMON_BIN"):
         return Path(env_bin)
+    cached = _cached_bin(str(paths.ROOT), os.environ.get("SP2_RTCORE_CACHE", ""))
+    if cached is not None and cached.is_file() and os.access(cached, os.X_OK):
+        return cached
     release = paths.ROOT / "rtcore" / "target" / "release" / "sp2-daemon"
     return release if release.is_file() else (paths.ROOT / "rtcore" / "target" / "debug" / "sp2-daemon")
 

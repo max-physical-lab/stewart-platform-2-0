@@ -1,18 +1,22 @@
 #!/bin/sh
-# deploy/build-rtcore.sh [--ship] [--hash]: build and cache the release `sp2-daemon` binary
+# deploy/build-rtcore.sh [--ship] [--hash] [--bin]: build and cache the release `sp2-daemon` binary
 # keyed by the git tree hash of `rtcore/` + `rust-toolchain.toml`.
 # With `--ship`, copies the cached arm64 binary to felix (`~/.cache/sp2-rtcore/`), so felix
 # does not need a Rust toolchain installed to run `SP2_RTCORE=1`.
+# `--hash` prints that key; `--bin` prints where the cached binary for it lives (no build, no dirty check, no existence check).
+# This script is the one place the key and the cache layout are computed: host/rtclient/env.py asks it for `--bin`.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 root=$(dirname "$here")
 ship=0
 hash_only=0
+bin_only=0
 for arg in "$@"; do
   case "$arg" in
     --ship) ship=1 ;;
     --hash) hash_only=1 ;;
-    *) echo "usage: sh deploy/build-rtcore.sh [--ship] [--hash]" >&2; exit 64 ;;
+    --bin) bin_only=1 ;;
+    *) echo "usage: sh deploy/build-rtcore.sh [--ship] [--hash] [--bin]" >&2; exit 64 ;;
   esac
 done
 
@@ -28,14 +32,19 @@ if [ "$hash_only" = 1 ]; then
   exit 0
 fi
 
+cache_dir=${SP2_RTCORE_CACHE:-$HOME/.cache/sp2-rtcore}
+bin=$cache_dir/sp2-daemon-$key
+if [ "$bin_only" = 1 ]; then
+  printf '%s\n' "$bin"
+  exit 0
+fi
+
 dirty=$(git -C "$root" status --porcelain -- rtcore rust-toolchain.toml)
 if [ -n "$dirty" ]; then
   echo "build-rtcore: refusing to cache dirty rtcore/ working tree under HEAD key $key; commit first" >&2
   exit 2
 fi
 
-cache_dir=${SP2_RTCORE_CACHE:-$HOME/.cache/sp2-rtcore}
-bin=$cache_dir/sp2-daemon-$key
 mkdir -p "$cache_dir"
 if [ ! -x "$bin" ]; then
   PATH="$HOME/.cargo/bin:$PATH"
