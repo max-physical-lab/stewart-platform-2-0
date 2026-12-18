@@ -362,13 +362,7 @@ impl ControlEngine {
                     send_q = Some(q_cont);
                 }
                 Err(trip) => {
-                    self.tripped = Some(trip);
-                    self.trips += 1;
-                    self.halting = true;
-                    self.last_sent = None;
-                    self.accel.reset();
-                    self.switch.reset();
-                    self.mode = self.hold_current_mode();
+                    self.trip_on(trip);
                     power_stop = true;
                 }
             }
@@ -380,6 +374,17 @@ impl ControlEngine {
         self.was_on = is_on && !self.halting;
         self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
         self.output(send_q, power_stop, input.status)
+    }
+
+    /// A guard trip: the drives stop (`halting`), the trip is latched for telemetry, and the motion in hand is dropped.
+    fn trip_on(&mut self, trip: GuardTrip) {
+        self.tripped = Some(trip);
+        self.trips += 1;
+        self.halting = true;
+        self.last_sent = None;
+        self.accel.reset();
+        self.switch.reset();
+        self.mode = self.hold_current_mode();
     }
 
     fn output(
