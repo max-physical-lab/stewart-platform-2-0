@@ -325,3 +325,13 @@ def test_the_motor_supply_levels_are_the_wires_and_the_dwell_is_the_firmwares():
     }
     assert got == {"OFF": wiremsg.MPWR_OFF, "ON": wiremsg.MPWR_ON, "QUERY": wiremsg.MPWR_QUERY}
     assert const("MPWR_DWELL_S") == 3.0
+
+
+def test_the_esp_refusals_the_host_reads_are_the_g474s_own_words():
+    """The host tells a G474 with no ESP behind it (host/calrun/restwindow.py: "no ESP", #1295) and a full transmit buffer (espaux.Full) from the
+    G474's REPLY text alone, so both must stay the firmware's words (firmware/g474/core/fw_app.c aux_send)."""
+    from host.machine import espaux
+
+    src = (CORE / "fw_app.c").read_text()
+    assert f'"{espaux.NO_ESP}"' in src
+    assert espaux.FULL in src

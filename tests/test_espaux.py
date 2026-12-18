@@ -143,7 +143,9 @@ def test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send():
     got = m.esp("ping", 0.1)
     assert m.sent == [("aux", {"text": "ping"})]
     assert [x["text"] for x in got["lines"]] == ["pong 123"] and got["lost"] == 0
-    with pytest.raises(ValueError, match="no ESP link"):
+    with pytest.raises(
+        espaux.NoEsp, match="no ESP link"
+    ):  # (the daemon carries the G474's words: the one type every reader catches)
         m.esp("nope", 0.0)
     assert log.rows == [
         ("esp", {"text": "ping", "ok": True}),

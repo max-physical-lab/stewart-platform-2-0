@@ -43,7 +43,7 @@ def due(live: Any, st: Any) -> str | None:
 
 def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tuple[Any, np.ndarray] | str:
     """Run `read(between)` inside the stillness check, and inside the stream gate when no stream is running or held: (what `read` returned, the crank's
-    pose after it), or why none was to be had ("no ESP"; "stream": a changeover holds the gate, or a stream is held or just ended and is not flowing;
+    pose after it), or why none was to be had ("no ESP": no ESP link, or a G474 that says it has no ESP behind it; "stream": a changeover holds the gate, or a stream is held or just ended and is not flowing;
     "moved"). `between` is called after each read of the stream, so a move and back inside the window is seen (#541); the crank must stay within
     STILL_DEG over all of it. A stream that is flowing is listened to by `read` (host/calrun/imuwindow.py) and changed in no way, so there is nothing
     to guard."""
@@ -63,6 +63,8 @@ def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tu
         return "stream"
     try:
         out = read(lambda: qs.append(np.asarray(s.machine.status().q, float) + s.calib.zero_error))
+    except espaux.NoEsp:
+        return "no ESP"  # (a G474 with no ESP behind it refuses the first line in its own words: the link has no other sign of it, #1295)
     finally:
         if gate is not None:
             gate.release()

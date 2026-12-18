@@ -178,3 +178,27 @@ def test_a_powered_hold_left_by_a_run_is_at_rest_for_the_claims_window(monkeypat
     assert guard.imu_tilts(claim) is not None, "a new window"
     monkeypatch.setattr(espaux, "streaming", lambda m: True)
     assert guard.imu_tilts(claim) is not None, "the last window"
+
+
+def test_a_g474_with_no_esp_behind_it_is_no_window_not_an_error(monkeypatch, rig):
+    """#1295: a G474 with no ESP on its USART3 (the emulator's crude plant; a firmware without the link) refuses the first line in its own words
+    (espaux.NO_ESP). That is "no ESP", as when there is no link at all, so the zeros' cross-check leaves the camera alone
+    (host/calrun/imucross.py UNAVAILABLE). Any other refusal still raises. The stream's gate is given back either way."""
+    q = np.zeros(6)
+    live, status = plate(monkeypatch, rig, q, sensor_g(rig, q))
+    gate = threading.Lock()
+    monkeypatch.setattr(espaux, "stream_gate", lambda m: gate)
+
+    def refused(error: type[ValueError], words: str):
+        def read(between):
+            raise error(f"esp: {words}")
+
+        return read
+
+    assert restwindow.still_read(live.session, status, refused(espaux.NoEsp, espaux.NO_ESP)) == "no ESP"
+    assert gate.acquire(blocking=False)
+    gate.release()
+    with pytest.raises(ValueError, match=espaux.FULL):
+        restwindow.still_read(live.session, status, refused(espaux.Full, f"the ESP link's {espaux.FULL}"))
+    assert gate.acquire(blocking=False)
+    gate.release()

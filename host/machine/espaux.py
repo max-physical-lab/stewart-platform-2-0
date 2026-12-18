@@ -45,11 +45,17 @@ class Full(ValueError):
     """The G474's transmit buffer toward the ESP had no room for the line (a burst ahead of the UART): not sent; try again shortly."""
 
 
+class NoEsp(ValueError):
+    """The G474 has no ESP behind its USART3 (NO_ESP, its own words: the emulator's crude plant, a firmware without the link): no line
+    reaches one, now or later. The one reading of that refusal, for every reader of the stream (#1295)."""
+
+
 class NotSent(ValueError):
     """The link did not carry the line (lost, closed, busy): it may or may not have reached the G474."""
 
 
 FULL = "transmit buffer is full"  # (the G474's refusal: firmware/g474/core/fw_app.c aux_send)
+NO_ESP = "no ESP link on this machine"  # (the G474's refusal when no ESP is behind its USART3: firmware/g474/core/fw_app.c aux_send)
 BEAT = "ESP,"  # the ESP's heartbeat body (firmware/esp32c3-link/src/main.cpp: `ESP,<seq>,<up_ms>` every 20 ms): liveness, no sample
 
 
@@ -60,7 +66,7 @@ def is_beat(text: str) -> bool:
 
 def put(link: LinkCore, text: str) -> None:
     """`text` (a valid line body: wire.aux_body_ok) to the ESP, returned once the G474 has queued it (its REPLY). Full: no room now;
-    ValueError: refused (no ESP link here), or a link that did not take it."""
+    NoEsp: no ESP behind the G474; ValueError: refused otherwise, or a link that did not take it."""
     seq = link._next()
     link._mark_waiting(seq)
     try:
@@ -70,7 +76,7 @@ def put(link: LinkCore, text: str) -> None:
         link._unmark_waiting(seq)
         raise NotSent(f"esp: not sent ({e})") from e
     if not rep.ok:
-        raise (Full if FULL in rep.text else ValueError)(f"esp: {rep.text}")
+        raise (Full if FULL in rep.text else NoEsp if NO_ESP in rep.text else ValueError)(f"esp: {rep.text}")
 
 
 def send(link: LinkCore, text: str, wait: float) -> dict:
