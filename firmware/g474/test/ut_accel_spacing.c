@@ -45,14 +45,20 @@ static void on(void) {
     ud_run(&w, &b, w.now + 0.3);
 }
 
+/* The board's time base is the wire's: an i64 of microseconds from the host's clock, which has run a day by the time it matters, converted as
+ * fw_app.c does ((double)tag_us * 1e-6). The spacings are the rounded ones, and the filter and rho use them. */
+#define EPOCH_US 86400000000LL
+
 static outcome run(const stream *st) {
     on();
     outcome o = {0, 0.0};
-    double q = st->q0, v = 0.0, tag = 10.0, t_tag = 0.0;
+    double q = st->q0, v = 0.0, t_tag = 0.0;
+    long long tag_us = EPOCH_US;
     double t_arr0 = w.now + 0.01;
     double prev_q = NAN, prev_v = NAN, prev_s = NAN, s_last = NAN;
     for (int k = 0; k < st->n; k++) {
-        double s = st->s[k];
+        long long s_us = llround(st->s[k] * 1e6);
+        double s = (double)s_us * 1e-6;
         if (k > 0) {
             double ph = fmod(t_tag, 0.04);
             double sign = (ph >= 0.01 && ph < 0.03) ? -1.0 : 1.0; /* zero-mean: the stream stays inside the envelope */
@@ -64,14 +70,14 @@ static outcome run(const stream *st) {
             double acc = (a + st->ramp_deg) / DEG;
             v += sign * acc * s;
             q += v * s;
-            tag += s;
+            tag_us += s_us;
             t_tag += s;
         }
         double sent = q + ((k & 1) ? -st->err : st->err);
         double qv[FW_N] = {0};
         qv[0] = sent;
-        double now = t_arr0 + (tag - 10.0) + 0.002; /* a frame 2 ms old on arrival, always */
-        bool ok = fw_usb(&w.f, now, qv, tag, true);
+        double now = t_arr0 + (double)(tag_us - EPOCH_US) * 1e-6 + 0.002; /* a frame 2 ms old on arrival, always */
+        bool ok = fw_usb(&w.f, now, qv, (double)tag_us * 1e-6, true);
         if (!ok || w.f.state == FW_FAULT) {
             o.faulted = 1;
             break;
@@ -123,7 +129,13 @@ static void faults(const stream *st) {
 
 /* The joint budget at the least spacing FW_PLAY_DT: the filter's cap, the trim ramp (two ramps, switch and trim, RAMP_ACC = 1 rad/s^2 each) and
  * the host's f32 rounding of a crank at 2.37 rad (the envelope's largest: ulp 2^-22; the second difference of an alternating error of
- * +-ulp/2 is 2 ulp per s^2). */
+ * +-ulp/2 is 2 ulp per s^2, the most round-to-nearest allows).
+ *
+ * Why the point is the least spacing and rho = 1, and why the ramp is not under the cap: at a ratio rho the board reads
+ * A_G + 115 * 2 rho / (1 + rho) + 437 / rho. The ramp rides on top of the filter (it is not limited by rho); for rho >= 1 the sum is largest at
+ * rho = 1 (4950) and falls to 4627 as rho grows; for rho < 1 the f32 term is bounded by s >= FW_PLAY_DT. The sums are same-sign, the largest
+ * |sum|. This holds while the filter is the crank angles' last stage with the ramp after it (tag_grid.rs): a filter in pose space would add the
+ * IK's curvature term (Jdot qdot) as a fourth. */
 static double budget_a_g(void) {
     double ramp = 2.0 * (1.0 / PI * 180.0);
     double f32 = 2.0 * ldexp(1.0, -22) / (FW_PLAY_DT * FW_PLAY_DT) * DEG;
