@@ -10,7 +10,7 @@ use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
 
 use crate::os_rt::elapsed_s;
-use crate::protocol::IpcEvent;
+use crate::protocol::{HealthEvent, IpcEvent};
 use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, to_snapshot};
 use crate::serial_port::PortFd;
 
@@ -331,6 +331,9 @@ pub(crate) fn handle_wire_msg(
             if let Some(m) = h.mpwr {
                 let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
             }
+            let _ = ch
+                .event_tx
+                .push(IpcEvent::Health(Box::new(HealthEvent::of(&h))));
         }
         WireMsg::Reply(r) => {
             if let Some(turns) = st.pending_origins.remove(&r.seq)

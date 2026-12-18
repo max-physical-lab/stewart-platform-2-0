@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use sp2_core::LEGS;
 use sp2_core::engine::{EngineCmd, MachineState, ModeKind};
 use sp2_core::safety::GuardTrip;
-use sp2_core::wire::{BoardState, DriveState};
+use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
@@ -314,6 +314,101 @@ pub enum IpcCommand {
     },
 }
 
+/// One HEALTH frame of the G474 (IpcEvent::Health, #1346 A3): the board's counters and tails as the host reads them. The field names are
+/// wire.HealthMsg's (host/base/linkvocab.py), so the host's `_on_health` decodes the event as it decodes a frame it reads itself. Lists are
+/// JSON arrays; `fan` and `mpwr` are objects; `ambiguous` is in radians, as host/link/wireamb.py decodes it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct HealthEvent {
+    pub seq: u16,
+    pub f5_deferred: u32,
+    pub f5_clipped: u32,
+    pub stray: u32,
+    pub bad_crc: u32,
+    pub tx_refused: u32,
+    pub tec: [u8; BUSES],
+    pub rec: [u8; BUSES],
+    pub asks: [u32; LEGS],
+    pub misses: [u32; LEGS],
+    pub skips: [u32; LEGS],
+    pub slips: [u32; LEGS],
+    pub giveups: [u32; LEGS],
+    pub reset: Option<u8>,
+    pub up_ms: Option<u32>,
+    pub turns: Option<[i16; LEGS]>,
+    pub turns_crc: Option<u32>,
+    pub aux: Option<[u32; 7]>,
+    pub fan: Option<FanEvent>,
+    pub mpwr: Option<MpwrEvent>,
+    pub ambiguous: Option<[Option<f64>; LEGS]>,
+    pub down: Option<[u32; 4]>,
+    pub quiet: Option<(u32, u8, u16)>,
+    pub tgt: Option<[u32; 3]>,
+}
+
+/// The fan's tail of a HEALTH frame (FanState: `seq` is 0 there).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FanEvent {
+    pub seq: u16,
+    pub level: u16,
+    pub pm: u16,
+    pub duty: u16,
+    pub kick: bool,
+}
+
+/// The motor supply's tail of a HEALTH frame (MpwrState: `seq` is 0 there).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MpwrEvent {
+    pub seq: u16,
+    pub on: bool,
+    pub ms: u32,
+    pub dwell_ms: u16,
+}
+
+impl HealthEvent {
+    /// The event for one decoded HEALTH frame. The ambiguity goes from tenths of a degree (the wire) to radians (the host's decode).
+    pub fn of(h: &HealthMsg) -> Self {
+        Self {
+            seq: h.seq,
+            f5_deferred: h.f5_deferred,
+            f5_clipped: h.f5_clipped,
+            stray: h.stray,
+            bad_crc: h.bad_crc,
+            tx_refused: h.tx_refused,
+            tec: h.tec,
+            rec: h.rec,
+            asks: h.asks,
+            misses: h.misses,
+            skips: h.skips,
+            slips: h.slips,
+            giveups: h.giveups,
+            reset: h.reset,
+            up_ms: h.up_ms,
+            turns: h.turns,
+            turns_crc: h.turns_crc,
+            aux: h.aux,
+            fan: h.fan.map(|f| FanEvent {
+                seq: f.seq,
+                level: f.level,
+                pm: f.pm,
+                duty: f.duty,
+                kick: f.kick,
+            }),
+            mpwr: h.mpwr.map(|m| MpwrEvent {
+                seq: m.seq,
+                on: m.on,
+                ms: m.ms,
+                dwell_ms: m.dwell_ms,
+            }),
+            ambiguous: h
+                .ambiguous
+                .map(|a| a.map(|d| d.map(|t| (f64::from(t) / 10.0).to_radians()))),
+            down: h.down,
+            quiet: h.quiet,
+            tgt: h.tgt,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
 pub enum IpcEvent {
@@ -340,6 +435,8 @@ pub enum IpcEvent {
     MotorSupply {
         on: bool,
     },
+    /// The G474's HEALTH frame (10 Hz): the host's view of the board's counters and tails (HealthEvent, #1346 A3).
+    Health(Box<HealthEvent>),
     BoardFault {
         fault: Option<String>,
     },
@@ -541,4 +638,74 @@ fn read_u64(b: &[u8], at: &mut usize) -> u64 {
     let x = u64::from_le_bytes(b[*at..*at + 8].try_into().unwrap_or([0; 8]));
     *at += 8;
     x
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use sp2_core::wire::{FanState, MpwrState};
+    use std::collections::BTreeSet;
+
+    /// The event's golden shape: its keys are the host's HealthMsg fields plus the tag. tests/test_rtclient_health.py reads the same file.
+    const GOLDEN: &str = include_str!("../../../../tests/fixtures/ipc_health_event.json");
+
+    fn frame() -> HealthMsg {
+        HealthMsg {
+            seq: 7,
+            f5_deferred: 1,
+            f5_clipped: 2,
+            stray: 3,
+            bad_crc: 4,
+            tx_refused: 5,
+            tec: [6, 7],
+            rec: [8, 9],
+            asks: [10; LEGS],
+            misses: [11; LEGS],
+            skips: [12; LEGS],
+            slips: [13; LEGS],
+            giveups: [14; LEGS],
+            reset: Some(3),
+            up_ms: Some(500),
+            turns: Some([1, -2, 3, 0, 0, 0]),
+            turns_crc: Some(0xBEEF),
+            aux: Some([1, 2, 3, 4, 5, 6, 7]),
+            fan: Some(FanState {
+                seq: 0,
+                level: 500,
+                pm: 480,
+                duty: 470,
+                kick: false,
+            }),
+            mpwr: Some(MpwrState {
+                seq: 0,
+                on: true,
+                ms: 1200,
+                dwell_ms: 0,
+            }),
+            ambiguous: Some([None, Some(15), None, None, None, None]),
+            down: Some([0, 1, 0, 2]),
+            quiet: Some((3, 1, 250)),
+            tgt: Some([4, 0, 1]),
+        }
+    }
+
+    fn keys(v: &serde_json::Value) -> BTreeSet<String> {
+        v.as_object().expect("an object").keys().cloned().collect()
+    }
+
+    #[test]
+    fn a_health_event_has_the_host_fields_and_the_ambiguity_in_radians() {
+        let v = serde_json::to_value(IpcEvent::Health(Box::new(HealthEvent::of(&frame()))))
+            .expect("serializes");
+        let golden: serde_json::Value = serde_json::from_str(GOLDEN).expect("the golden parses");
+        assert_eq!(keys(&v), keys(&golden));
+        assert_eq!(v["event"], "health");
+        assert_eq!(v["quiet"], serde_json::json!([3, 1, 250]));
+        assert_eq!(v["fan"]["kick"], false);
+        assert_eq!(v["mpwr"]["dwell_ms"], 0);
+        assert!(v["ambiguous"][0].is_null());
+        let rad = v["ambiguous"][1].as_f64().expect("a delta");
+        assert!((rad - 1.5_f64.to_radians()).abs() < 1e-12, "{rad}");
+    }
 }
