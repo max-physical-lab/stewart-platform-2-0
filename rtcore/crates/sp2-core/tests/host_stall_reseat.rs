@@ -476,7 +476,9 @@ fn an_unsolvable_sample_on_a_stall_holds_without_extrapolation() {
         std::array::from_fn(|i| q_bad[i] + 10.0 * DT * (q_bad[i] - q_home[i]));
     let mut eng = bare_engine();
     let mut t = 0.0;
-    bring_on(&mut eng, q_home, &mut t);
+    // The engine boots on the pose its next sample reads. From home that sample is 1.57 rad away under drive, a whole-turn
+    // relabel that trips (#1282). The velocity at the stall is unchanged: the last two samples are q_prev and q_bad.
+    bring_on(&mut eng, q_prev, &mut t);
     t += DT;
     tick(
         &mut eng,
