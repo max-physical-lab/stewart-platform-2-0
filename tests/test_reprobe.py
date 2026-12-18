@@ -34,6 +34,7 @@ class FakeG474:
         self.refused_at: float | None = None
         self.fresh_health: tuple[float, SimpleNamespace] | None = None  # a test sets it; None: no leg named ambiguous
         self.stale_health: tuple[float, SimpleNamespace] | None = None  # a test sets it: the last HEALTH, stale (no fresh one)
+        self.heard = True  # a test clears it: no HEALTH has arrived since open (#1346 Boss ruling)
         self.health_stops_on_release = (
             False  # a test sets it: the release silences the HEALTH (the G474 reads none once the drives are off)
         )
@@ -48,9 +49,11 @@ class FakeG474:
             )
         return self.st
 
-    def health(self) -> list:  # the last HEALTH, fresh or stale (host/served/realturn.py named_legs); none has come: no leg is named
-        last = self.fresh_health or self.stale_health
-        return [] if last is None else [last]
+    def health(self) -> list:  # the last HEALTH, fresh or stale (host/served/realturn.py named_legs); none since open: []
+        if not self.heard:
+            return []
+        last = self.fresh_health or self.stale_health or (0.0, SimpleNamespace(ambiguous=(None,) * 6))  # a clear HEALTH has come
+        return [last]
 
     def current_health(self) -> tuple[float, SimpleNamespace] | None:  # the fresh HEALTH, if set (realturn.named_legs)
         return self.fresh_health
@@ -83,6 +86,7 @@ def _session(g: FakeG474):
 
     logged: list = []
     s = SimpleNamespace(
+        keeper=None,  # the session's pose keeper: none while the session has no reference to keep (basis reads it for a leg with no q_ref sent)
         clock=SimpleNamespace(now=lambda: t[0], sleep=sleep),
         host=SimpleNamespace(enc=object(), camera=SimpleNamespace(fresh=lambda t: None), t=0.0),
         turns=Turns(),
@@ -334,6 +338,25 @@ def test_a_leg_its_stale_health_names_is_neither_sent_nor_rebooted_and_the_wait_
     s.waiting = Waiting([0, 1, 3], "the G474 names legs [1] ambiguous: their drives came back over a moved shaft", None, False)
     view = realturn.waiting_view(s)
     assert view is not None and "not guessed" in view["turns"]["1"], view
+
+
+def test_no_health_since_open_holds_every_silent_leg_and_says_why():
+    """#1346 (Boss ruling): no HEALTH has arrived since open, so the G474's ambiguity is unknown, and unknown is never clear: the act-time gate holds
+    every silent leg (nothing sent, nothing rebooted), and each leg says why."""
+    g = FakeG474(
+        Status(
+            np.zeros(6),
+            np.array([NAN, NAN, 0.1, NAN, 0.2, 0.3]),
+            state="fault",
+            drives=("off",) * 6,
+            fault=FAULT,
+        )
+    )
+    g.heard = False
+    s, _ = _session(g)
+    assert Session.reprobe(s) == []
+    assert g.sent == [] and g.config == []
+    assert all("since open" in s.turns.refused.get(leg, "") for leg in (0, 1, 3)), s.turns.refused
 
 
 def test_the_q_ref_sent_after_a_release_is_the_camera_angle_read_after_it(monkeypatch):

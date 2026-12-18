@@ -349,9 +349,10 @@ def test_a_new_open_forgets_the_health_of_the_connection_before(monkeypatch: pyt
     with pytest.raises(LinkError, match="no telemetry"):
         m.open()
     assert m.health() == [] and m.host_silence() is None
-    # no telemetry since the reopen: no offset maps this receipt, so it is refused
+    # no telemetry since the reopen: no offset maps this receipt, so its time is unknown: kept untimed (its named legs hold at any age, no delta,
+    # no silence; #1346 Boss ruling), not dropped
     _arrive(m, clk, 2, quiet=[3, 1, 250])
-    assert m.health() == [] and m.host_silence() is None
+    assert [t for t, _ in m.health()] == [None] and m.host_silence() is None
 
 
 def test_the_frame_says_not_measured_until_a_health_frame_has_come_and_the_simulation_has_no_silence():
@@ -425,7 +426,9 @@ def test_a_health_frame_with_no_usable_receipt_or_before_any_telemetry_is_logged
     assert m.health() == [] and m.current_health() is None
     unmapped = RtMachine("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clk, log=log)
     unmapped.handle_event(_frame(1, rx_s=clk.t - DAEMON_OFFSET))
-    assert unmapped.health() == [] and len(log.events("linkwatch_error")) == 4
+    # kept untimed (Boss ruling, #1346)
+    assert [t for t, _ in unmapped.health()] == [None] and unmapped.current_health() is None
+    assert len(log.events("linkwatch_error")) == 3  # the three unusable receipts only; the untimed frame is no error
 
 
 def test_a_stamp_after_the_read_is_no_fresh_health_and_the_bound_holds_at_its_edge():
