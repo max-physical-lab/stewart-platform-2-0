@@ -25,6 +25,9 @@ pub enum GuardTrip {
     NonFinite {
         leg: usize,
     },
+    /// The loop clock is not a finite time: a fault in the clock, not a host stall. The engine holds its last command,
+    /// and the drives stay on.
+    NonFiniteClock,
     Accel {
         leg: usize,
         accel_deg_s2: f64,
@@ -69,6 +72,10 @@ impl fmt::Display for GuardTrip {
                 write!(f, ")")
             }
             Self::NonFinite { leg } => write!(f, "non-finite crank angle on leg {leg}"),
+            Self::NonFiniteClock => write!(
+                f,
+                "non-finite loop clock: held at the last command, the drives stay on"
+            ),
             Self::Accel {
                 leg,
                 accel_deg_s2,

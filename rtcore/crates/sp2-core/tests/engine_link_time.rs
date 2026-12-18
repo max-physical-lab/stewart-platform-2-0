@@ -212,6 +212,78 @@ fn a_non_finite_link_time_is_not_a_tick() {
     );
 }
 
+/// A link clock unreadable for a while is the emulator's clock file (`LinkTime::now`, sp2-daemon/src/link_clock.rs): no fault. Nothing is
+/// driven while link time is NaN, nothing trips, and once the file reads again the engine drives again: in a hold, the stream
+/// abandoned as a stall abandons it (#1395).
+#[test]
+fn a_link_time_that_reads_again_drives_on_with_no_trip() {
+    let (mut eng, mut q, mut seq, t0) = on_at_rest();
+    assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        pose: [0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
+        expires_at: t0 + 10.0,
+    }));
+    let mut t = t0;
+    for _ in 0..8 {
+        t += DT;
+        go(&mut eng, t, t, &mut seq, &mut q);
+    }
+    for _ in 0..4 {
+        t += DT;
+        let out = go(&mut eng, t, f64::NAN, &mut seq, &mut q);
+        assert!(
+            out.send_q.is_none(),
+            "a tick with no link time drove the board"
+        );
+        assert!(
+            out.tripped.is_none(),
+            "an unreadable link clock tripped: {:?}",
+            out.tripped
+        );
+    }
+    let mut sent = 0;
+    for _ in 0..8 {
+        t += DT;
+        let out = go(&mut eng, t, t, &mut seq, &mut q);
+        assert!(
+            out.tripped.is_none(),
+            "the link clock read again and the engine tripped: {:?}",
+            out.tripped
+        );
+        sent += usize::from(out.send_q.is_some());
+    }
+    assert!(
+        sent >= 7,
+        "the engine drove {sent} of 8 ticks after the link clock read again"
+    );
+    assert_eq!(eng.state, MachineState::On);
+}
+
+/// A NaN protocol time is a fault in the loop's clock wherever link time comes from: on REAL there is no clock file and link time is the
+/// wall clock (`LinkTime::now` with no clock, sp2-daemon/src/link_clock.rs), finite. The engine trips `NonFiniteClock`, and the trip
+/// latches: the next finite tick sends nothing while the board is on (#1395).
+#[test]
+fn a_nan_protocol_time_under_a_readable_link_clock_trips_and_latches() {
+    let (mut eng, mut q, mut seq, t0) = on_at_rest();
+    let nan = go(&mut eng, f64::NAN, t0 + DT, &mut seq, &mut q);
+    assert_eq!(
+        nan.tripped,
+        Some(sp2_core::safety::GuardTrip::NonFiniteClock)
+    );
+    assert!(nan.send_q.is_none());
+    for k in 2..6 {
+        let t = t0 + k as f64 * DT;
+        let out = go(&mut eng, t, t, &mut seq, &mut q);
+        assert_eq!(
+            out.tripped,
+            Some(sp2_core::safety::GuardTrip::NonFiniteClock)
+        );
+        assert!(
+            out.send_q.is_none(),
+            "a latched clock fault drove the board"
+        );
+    }
+}
+
 /// The guards judge what the board differences: the TARGETs over their tags (`t`), never over the link clock. Here `t` is a regular grid
 /// and the link clock holds (two ticks the same link time) and jitters by a millisecond: on `t` the pose stream is clean; a guard that
 /// read the link clock would see zero-length and short spans.

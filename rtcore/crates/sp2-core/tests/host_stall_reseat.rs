@@ -517,43 +517,132 @@ fn an_unsolvable_sample_on_a_stall_holds_without_extrapolation() {
     assert!(hold.tripped.is_none());
 }
 
-/// Policy (`ControlEngine::step`): a non-finite loop clock is not a tick, so the first finite tick takes the
-/// follow-truth path and holds the measured pose. That pose lags the last command, so the hold reverses it: the
-/// acceleration guard trips while the trajectory moves. The engine halts, and the trajectory never resumes.
+/// Policy (`ControlEngine::step`): a non-finite loop clock is a fault. The engine trips
+/// with `NonFiniteClock`, and it holds the last command with the drives on. The hold does not reverse toward the
+/// measured pose, so the acceleration guard does not trip, and the trajectory does not resume.
 #[test]
-fn a_non_finite_tick_aborts_an_active_trajectory_with_an_accel_trip() {
+fn a_non_finite_tick_halts_on_a_clock_fault_and_holds_the_last_command() {
     let mut r = ramp();
     assert!(matches!(r.eng.mode, ControlMode::Trajectory { .. }));
 
     let nan = tick(&mut r.eng, f64::NAN, None, true);
+    assert_eq!(nan.tripped, Some(GuardTrip::NonFiniteClock));
     assert!(nan.send_q.is_none());
+    assert!(!nan.power_stop, "the drives stay on");
+    assert!(matches!(r.eng.mode, ControlMode::Hold { .. }));
+    assert!(max_leg(&diff(&nan.q_cmd, &r.cmd)) < 1e-6);
 
-    let t_next = r.t + DT;
-    let next = fresh_tick(&mut r, t_next);
-    assert!(
-        matches!(r.eng.mode, ControlMode::Hold { .. }),
-        "the first finite tick must abort the trajectory"
-    );
-    assert!(
-        matches!(next.tripped, Some(GuardTrip::Accel { .. })),
-        "the reversal to the measured pose must trip the acceleration guard, got {:?}",
-        next.tripped
-    );
-    assert!(next.send_q.is_none());
-    assert!(max_leg(&diff(&next.q_cmd, &r.pose)) < 1e-6);
-
-    // Halted, not resumed: every later tick sends nothing and holds the measured pose.
-    let mut t = t_next;
-    let mut last = next.q_cmd;
+    // Halted, not resumed: each later tick keeps the trip, sends nothing, and holds the last command.
+    let mut t = r.t;
     for _ in 0..RAMP_TICKS {
         t += DT;
         let out = fresh_tick(&mut r, t);
-        assert!(
-            matches!(r.eng.mode, ControlMode::Hold { .. }),
-            "an aborted trajectory must not resume"
-        );
+        assert_eq!(out.tripped, Some(GuardTrip::NonFiniteClock));
         assert!(out.send_q.is_none());
-        last = out.q_cmd;
+        assert!(!out.power_stop);
+        assert!(max_leg(&diff(&out.q_cmd, &r.cmd)) < 1e-6);
     }
-    assert!(max_leg(&diff(&last, &r.pose)) < 1e-6);
+}
+
+/// A clock fault on an idle engine is a fault too: it trips and holds with the drives on, whether or not a motion is
+/// in hand.
+#[test]
+fn a_non_finite_clock_on_an_idle_engine_trips_and_keeps_the_drives_on() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut t = 0.0;
+    let q_hold = bring_on(&mut eng, q0, &mut t);
+
+    let nan = tick(&mut eng, f64::NAN, None, true);
+    assert_eq!(nan.tripped, Some(GuardTrip::NonFiniteClock));
+    assert!(nan.send_q.is_none());
+    assert!(!nan.power_stop);
+
+    // The trip still holds on the next finite tick: nothing is sent while the board is on.
+    let t_next = t + DT;
+    let next = tick(
+        &mut eng,
+        t_next,
+        Some(make_status(10, BoardState::On, t_next, q_hold)),
+        true,
+    );
+    assert_eq!(next.tripped, Some(GuardTrip::NonFiniteClock));
+    assert!(next.send_q.is_none());
+    assert!(!next.power_stop);
+}
+
+/// The first cause latches: a clock fault during a jump trip keeps the jump, as a relabel does (`tick.rs`).
+#[test]
+fn a_non_finite_clock_during_a_trip_keeps_the_first_cause() {
+    let mut r = ramp();
+    // A 5 degree step on leg 0 trips the jump guard. The clock fault that follows is no new trip.
+    // The crank stream is gone (b57ea2b25): a hold 5 degrees away on leg 0 is the step, as in `engine_link_time.rs`.
+    let mut q = r.pose;
+    q[0] += 5.0_f64.to_radians();
+    let pose = r
+        .eng
+        .ik
+        .forward(&q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
+        .unwrap();
+    r.eng.mode = ControlMode::Hold { pose };
+    let t_trip = r.t + DT;
+    let trip = fresh_tick(&mut r, t_trip);
+    assert!(matches!(trip.tripped, Some(GuardTrip::Jump { .. })));
+
+    let nan = tick(&mut r.eng, f64::NAN, None, true);
+    assert!(
+        matches!(nan.tripped, Some(GuardTrip::Jump { .. })),
+        "the first cause latches, got {:?}",
+        nan.tripped
+    );
+    assert!(nan.send_q.is_none());
+}
+
+/// A link time the loop cannot read (the emulator's clock file, #1371), `n` ticks mid-trajectory, then fresh ticks: it goes the way a stall
+/// goes (`ControlEngine::step`). Nothing is sent on a NaN tick, the trajectory is abandoned, and no tick after it trips: the hold does not
+/// reverse toward the lagging measured pose into an accel trip, which would latch (#1395 round 1: one NaN tick tripped Accel leg 5,
+/// 7,969 deg/s², job 34506).
+fn link_nan_mid_ramp(n: usize) {
+    let mut r = ramp();
+    let mut t = r.t;
+    for _ in 0..n {
+        t += DT;
+        let out = r.eng.step(TickInput {
+            t,
+            link_t: f64::NAN,
+            link_up: true,
+            status: None,
+            emergency_stop: false,
+        });
+        assert!(
+            out.send_q.is_none(),
+            "a tick with no link time drove the board"
+        );
+        assert!(
+            out.tripped.is_none(),
+            "an unreadable link clock tripped: {:?}",
+            out.tripped
+        );
+    }
+    assert!(!matches!(r.eng.mode, ControlMode::Trajectory { .. }));
+    for k in 0..RAMP_TICKS {
+        t += DT;
+        let out = fresh_tick(&mut r, t);
+        assert!(
+            out.tripped.is_none(),
+            "{n} NaN link tick(s), then fresh tick {k} tripped: {:?}",
+            out.tripped
+        );
+    }
+}
+
+#[test]
+fn a_link_time_nan_mid_trajectory_abandons_it_with_no_trip() {
+    link_nan_mid_ramp(1);
+}
+
+#[test]
+fn four_link_time_nans_mid_trajectory_abandon_it_with_no_trip() {
+    link_nan_mid_ramp(4);
 }

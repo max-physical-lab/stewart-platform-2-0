@@ -272,13 +272,26 @@ impl ControlEngine {
             return self.output(None, true, input.status);
         }
 
-        // A non-finite loop clock (protocol or link: the link clock file unreadable gives NaN) is not a tick: nothing is driven or fed on it, and `was_on` is cleared. The next
-        // finite tick takes the follow-truth path and holds the measured pose. That pose lags the last command, so
-        // the hold reverses it, and the acceleration guard trips while the trajectory moves: the engine halts and
-        // the trajectory never resumes. A stall avoids the trip because `invalidate_motion` resets the guard. With
-        // no pose in the measured sample, the engine holds with `lost_pose` and does not step the trajectory.
-        // Pinned by `a_non_finite_tick_aborts_an_active_trajectory_with_an_accel_trip`
-        // (sp2-core/tests/host_stall_reseat.rs).
+        // A non-finite protocol clock is a fault in the clock, not a tick. It trips with `NonFiniteClock` as every other trip
+        // does (`trip_on`: the acceleration guard is reset and the engine holds its last command, so the hold cannot reverse
+        // toward the measured pose and trip the guard), with the drives on: nothing is driven or fed until the board goes
+        // off and the trip clears. The first cause latches, as a relabel does. Pinned by
+        // `a_non_finite_tick_halts_on_a_clock_fault_and_holds_the_last_command` (sp2-core/tests/host_stall_reseat.rs).
+        // A non-finite link time (the host's clock file unreadable, #1371) is not a tick either, but no fault: it is the
+        // emulator's clock file, and it recovers when the file reads again (REAL has no clock file: link time is the
+        // wall clock). Nothing is driven or fed on it. It goes the way a host stall goes: a tick the loop cannot place
+        // in link time cannot vouch for the board's pose, so `invalidate_motion` abandons the motion in hand and resets
+        // the acceleration guard. Without it the next finite tick held the measured pose, which lags the last command,
+        // and the reversal tripped the guard (one NaN tick mid-trajectory: an accel trip, latched). Pinned by
+        // `a_non_finite_link_time_is_not_a_tick` (sp2-core/tests/engine_link_time.rs) and
+        // `a_link_time_nan_mid_trajectory_abandons_it_with_no_trip` (sp2-core/tests/host_stall_reseat.rs).
+        if !t.is_finite() {
+            if self.tripped.is_none() || !self.halting {
+                self.trip_on(GuardTrip::NonFiniteClock);
+            }
+        } else if !link_t.is_finite() {
+            self.invalidate_motion();
+        }
         if !t.is_finite() || !link_t.is_finite() {
             self.was_on = false;
             self.prev_board = board;
