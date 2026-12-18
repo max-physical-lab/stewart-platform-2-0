@@ -30,10 +30,14 @@ def test_a_daemon_guard_trip_calls_the_doubt_seam_once(tmp_path: Path, monkeypat
         s.clock.sleep(3.0)
         s.drive_power("enable")
         assert s.wait_driving()
-        assert s.emulator is not None
-        s.emulator.command(
-            "fault 1 turn 1"
-        )  # (a driven leg's turn relabelled: the daemon's turn-relabel trip, the guard the pose filter cannot smooth)
+        client = s.machine.client
+        assert client is not None
+        # A trajectory whose first pose is 10 mm from the platform's (5 deg of crank against the guard's 2 deg a tick): the daemon's jump guard trips
+        # on its first tick, by the daemon's own judgement. (The emulator's `fault 1 turn 1` was tried and dropped: the board goes to state `fault` on it at
+        # once, and whether the daemon still sees one driven relabel frame first is a race; red in 4 of 5 runs, trace in job 33550,
+        # max-physical-lab/stewart-platform-2-0#1492.)
+        client.load_trajectory(1, 1.0 / 400.0, [[0.0, 0.0, 10.0, 0.0, 0.0, 0.0]] * 20)
+        client.rpc("start_trajectory")
         wait_until(lambda: bool(calls), 10.0, "the daemon's trip at the seam", clock=s.clock)
         s.clock.sleep(1.0)  # (the trip stays latched in the telemetry: no second call)
         assert len(calls) == 1 and runner.tripped is not None, (calls, runner.tripped)
