@@ -39,7 +39,9 @@
     "host/base/fdwrite.py",
     "host/base/fwcfg.py",
     "host/base/linkvocab.py",
-    "host/emu/ptyio.py"
+    "host/emu/ptyio.py",
+    "host/machine/espaux.py",
+    "host/machine/espota.py"
   ],
   "items": [
     {
@@ -656,27 +658,33 @@
     {
       "key": "log:esp_flash",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/espflash.py",
         "text": "log.add(\"esp_flash\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/machine/espota.py",
+        "text": "log.add(\"esp_flash\""
+      },
+      "test": "tests/test_espota.py::test_rtmachine_carries_the_update_through_the_daemon_and_logs_it",
+      "proved_on": "new",
       "safety": false
     },
     {
       "key": "log:esp",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/realesp.py",
         "text": "log.add(\"esp\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/machine/espaux.py",
+        "text": "log.add(\"esp\""
+      },
+      "test": "tests/test_espaux.py::test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send",
+      "proved_on": "new",
       "safety": false
     },
     {

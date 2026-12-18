@@ -2,7 +2,7 @@
 watch, the slip guard's IMU veto, the whole-turn judge and the slip flow read a window of it. They listen to a stream that is running and change
 nothing about it (no `imu N`, no `imu 0`, no ranges); with none running they ask for one and stop it after, as before.
 
-The ESP here is a real `realesp.Heard` on a link whose stream flows while link time passes: `realesp.streaming`, the gate and the listener are the
+The ESP here is a real `espaux.Heard` on a link whose stream flows while link time passes: `espaux.streaming`, the gate and the listener are the
 production ones (the earlier tests stubbed `streaming`, which is how a stream that never closed went unseen)."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from host.cal import imucal
 from host.calrun import imuturn, imuwindow, restwindow, slipguard as SG, slipsolve, tiltwatch
 from host.link import wire
 from host.link.linkcore import LinkCore
-from host.machine import realesp
+from host.machine import espaux
 from host.served import recimu
 from host.session.basicmodes import Hold
 from host.sense import imumount as IM
@@ -47,7 +47,7 @@ class _Meter:
 
 class Esp:
     """A LinkCore's AUX side with the real Heard on it, and the ESP behind it: its plate IMU stream flows at `rate` Hz while link time passes (the clock's
-    `wall`, which `realesp.listen` waits on), `esp` answers a command as the ESP does and `sent` keeps what was sent."""
+    `wall`, which `espaux.listen` waits on), `esp` answers a command as the ESP does and `sent` keeps what was sent."""
 
     def __init__(self, counts, *, stream: bool = True, rate: int = 200, cfg: str | None = CFG):
         self.cond = threading.Condition()
@@ -57,7 +57,7 @@ class Esp:
         self.dies_at: float | None = None  # link s the stream ends at (a recording's `imu 0`)
         self.sent: list[str] = []
         self.clock = SimpleNamespace(now=lambda: self.t, wall=self._pass)
-        self.on_aux = realesp.Heard(_Meter())
+        self.on_aux = espaux.Heard(_Meter())
         if cfg is not None:
             self.say(cfg)
 
@@ -105,7 +105,7 @@ class Esp:
             self.stream, self._next = int(w[1]) > 0, self.t
             self.rate = int(w[1]) or self.rate
             self.say(f"ok imu rate={w[1]}")
-        return {"lines": realesp.listen(cast(LinkCore, self), t0, wait), "lost": 0}
+        return {"lines": espaux.listen(cast(LinkCore, self), t0, wait), "lost": 0}
 
 
 @pytest.fixture
@@ -223,7 +223,7 @@ def test_a_recording_starting_the_stream_holds_the_gate_and_the_window_waits(mon
     esp = Esp(counts_at(rig, q), stream=False)
     live, *_ = world(monkeypatch, rig, esp, q)
     w = tiltwatch.TiltWatch(live, tmp_path)
-    gate = realesp.stream_gate(live.session.machine)
+    gate = espaux.stream_gate(live.session.machine)
     assert gate is not None
     gate.acquire()
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream" and esp.sent == []
@@ -239,11 +239,11 @@ def test_the_tail_of_a_stream_that_just_ended_is_not_listened_to_nor_asked_over(
     esp.stream = False
     esp.run_for(0.4)
     live, session, status, *_ = world(monkeypatch, rig, esp, q)
-    assert realesp.streaming(session.machine) and not realesp.flowing(session.machine)
+    assert espaux.streaming(session.machine) and not espaux.flowing(session.machine)
     w = tiltwatch.TiltWatch(live, tmp_path)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream" and esp.sent == []
     assert restwindow.gravity_window(session, status) == "stream" and esp.sent == []
-    esp.run_for(realesp.STREAM_LIVE_S)
+    esp.run_for(espaux.STREAM_LIVE_S)
     assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
 
 
@@ -331,9 +331,9 @@ def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(m
     share = recimu.share_of(esp.on_aux)
     share.n, share.ours = 1, True  # (a recording holds it, and turned it on)
     esp.stream = False  # the samples stall; the recording never sent `imu 0`
-    esp.run_for(2 * realesp.STREAM_LIVE_S)
+    esp.run_for(2 * espaux.STREAM_LIVE_S)
     live, session, status, *_ = world(monkeypatch, rig, esp, q)
-    assert realesp.streaming(session.machine) is False  # (the samples alone say: none running)
+    assert espaux.streaming(session.machine) is False  # (the samples alone say: none running)
     assert restwindow.due(live, status) == "stream"
     w = tiltwatch.TiltWatch(live, tmp_path)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream"
@@ -345,25 +345,25 @@ def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(m
     assert w.sample() == "ok" and esp.sent == [] and esp.stream
     share.n, share.ours = 0, False  # the recording ended and stopped it
     esp.stream = False
-    esp.run_for(2 * realesp.STREAM_LIVE_S)
+    esp.run_for(2 * espaux.STREAM_LIVE_S)
     assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
 
 
 def _sends_to(monkeypatch, esp, refuse: str | None = None) -> None:
-    """recimu's sends (realesp.send) go to `esp` as RealMachine.esp's do; `refuse`: a line the G474 has no room for."""
+    """recimu's sends (espaux.send) go to `esp` as RealMachine.esp's do; `refuse`: a line the G474 has no room for."""
 
     def send(link, text, wait):
         if text == refuse:
-            raise realesp.Full("esp: transmit buffer is full")
+            raise espaux.Full("esp: transmit buffer is full")
         return esp.esp(text, wait)
 
-    monkeypatch.setattr(realesp, "send", send)
+    monkeypatch.setattr(espaux, "send", send)
 
 
 def test_samples_after_a_stop_overrule_a_stale_rate_of_0(monkeypatch, rig, tmp_path):
     """Pre-deploy review of a8996dbda (4): the ESP's answer to a later `imu N` was lost (ANSWER_S), so `rate` kept the 0 of the stop before it while
     samples flowed: the stream read as off, a reader would send `imu cfg`, `imu 100` and `imu 0` over it, and a recording took it for none running and
-    sent `imu 0` at its end, ending someone else's stream. Samples past the stop's tail (realesp.STOP_TAIL_S) are a stream that runs."""
+    sent `imu 0` at its end, ending someone else's stream. Samples past the stop's tail (espaux.STOP_TAIL_S) are a stream that runs."""
     q = np.zeros(6)
     esp = Esp(counts_at(rig, q), stream=False)
     esp.esp("imu 0")  # a stream stopped, its answer heard
@@ -373,7 +373,7 @@ def test_samples_after_a_stop_overrule_a_stale_rate_of_0(monkeypatch, rig, tmp_p
     _sends_to(monkeypatch, esp)
     live, session, *_ = world(monkeypatch, rig, esp, q)
     assert esp.on_aux.rate == 0  # (the stale answer)
-    assert realesp.streaming(session.machine) is True and realesp.stream_state(session.machine) == realesp.FLOWING
+    assert espaux.streaming(session.machine) is True and espaux.stream_state(session.machine) == espaux.FLOWING
     w = tiltwatch.TiltWatch(live, tmp_path)
     assert w.sample() == "ok" and esp.sent == []  # listened to, nothing sent over it
     rec = recimu.begin(session.machine)
@@ -396,16 +396,16 @@ def test_a_stream_a_recording_found_running_is_not_taken_over_when_its_samples_s
     rec = recimu.begin(session.machine)
     assert rec is not None and rec.report["was"] == "on" and rec.starter is None
     esp.stream = False
-    esp.run_for(2 * realesp.STREAM_LIVE_S)  # its samples stall
-    assert realesp.streaming(session.machine) is False and realesp.stream_state(session.machine) == realesp.TAIL
+    esp.run_for(2 * espaux.STREAM_LIVE_S)  # its samples stall
+    assert espaux.streaming(session.machine) is False and espaux.stream_state(session.machine) == espaux.TAIL
     w = tiltwatch.TiltWatch(live, tmp_path)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream"
     with pytest.raises(Refused, match="holds the stream"):
         imuwindow.read_texts(session.machine)
     assert esp.sent == []
     esp.esp("imu 0")  # its owner stops it: nothing left to hold
-    esp.run_for(2 * realesp.STREAM_LIVE_S)
-    assert realesp.stream_state(session.machine) == realesp.OFF
+    esp.run_for(2 * espaux.STREAM_LIVE_S)
+    assert espaux.stream_state(session.machine) == espaux.OFF
     rec.stop()
     rec.settle()
     _sends_to(monkeypatch, esp, refuse=f"imu {recimu.IMU_HZ}")
@@ -413,7 +413,7 @@ def test_a_stream_a_recording_found_running_is_not_taken_over_when_its_samples_s
     bad = recimu.begin(session.machine)  # a recording whose start the G474 has no room for
     assert bad is not None and bad.starter is not None
     bad.starter.join(5.0)
-    assert bad.report["started"] is False and realesp.stream_state(session.machine) == realesp.OFF
+    assert bad.report["started"] is False and espaux.stream_state(session.machine) == espaux.OFF
     assert w.sample() == "ok" and esp.sent[-2:] == [f"imu {imuwindow.STREAM_HZ}", "imu 0"]  # (the reader's own window)
     bad.stop()
     bad.settle()

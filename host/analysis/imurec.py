@@ -211,7 +211,7 @@ class Tap:
 
 
 def esp(c, text: str) -> list[str]:
-    """`text` to the ESP; the texts of its lines within 0.5 s (host/machine/realesp.py send)."""
+    """`text` to the ESP; the texts of its lines within 0.5 s (host/machine/espaux.py send)."""
     got = c.ask({"type": "esp", "action": "send", "text": text, "wait": 0.5}, timeout=5.0) or {}
     return [ln["text"] for ln in got.get("lines", [])]
 

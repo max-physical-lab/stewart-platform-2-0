@@ -78,7 +78,7 @@ static bool read7(int16_t v[7], int64_t *at, char *out, size_t cap) {
     }
 }
 
-// the line: the stamp is 10 µs units mod 100 s, 7 digits (the longest line is then 60: FW_AUX_TEXT; the host unwraps it: host/machine/realesp.py Heard)
+// the line: the stamp is 10 µs units mod 100 s, 7 digits (the longest line is then 60: FW_AUX_TEXT; the host unwraps it: host/machine/espaux.py Heard)
 static void format(const int16_t v[7], int64_t at, char *out, size_t cap) {
     snprintf(out, cap, "imu %d %d %d %d %d %d %d %07lu", v[0], v[1], v[2], v[4], v[5], v[6], v[3], (unsigned long)(at / 10 % 10000000));
 }

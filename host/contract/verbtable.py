@@ -396,7 +396,7 @@ _ROWS: tuple[Verb, ...] = (
         cli="fw settle [--wait S]",
         summary="before a planned G474 reset (a flash): release the drives that hold, wait for the reads to come to rest, write that pose as the reference; answers whether it settled and the crank degrees before and after, never refuses",
     ),
-    # ---- the ESP32-C3 behind the G474 (host/machine/realesp.py, espflash.py): a line to it through the G474, its lines back, its firmware ----
+    # ---- the ESP32-C3 behind the G474 (host/machine/espaux.py, espota.py): a line to it through the G474, its lines back, its firmware ----
     Verb(
         "esp",
         "send",
@@ -411,7 +411,7 @@ _ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         args=args("image:blob@"),
         cli="esp flash FILE",
-        summary="a firmware image (.bin) to the ESP32-C3 through the G474, booted and confirmed (host/machine/espflash.py; ~15 s); else it keeps the image it had",
+        summary="a firmware image (.bin) to the ESP32-C3 through the G474, booted and confirmed (host/machine/espota.py; ~15 s); else it keeps the image it had",
     ),
     Verb(
         "esp",

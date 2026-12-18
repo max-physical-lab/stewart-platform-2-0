@@ -1,4 +1,4 @@
-"""Each stream's arrival latency (host/clock/latency.py LatencyMeter) and the ESP's stamped lines into it (host/machine/realesp.py Heard):
+"""Each stream's arrival latency (host/clock/latency.py LatencyMeter) and the ESP's stamped lines into it (host/machine/espaux.py Heard):
 the stamp placed past its 100 s wrap and through a reader's stall, a boot that restarts the ESP's clock, a pong placed whole, a ping's downlink making the latencies absolute, the table the hub
 serves (host/tools/latencyinfo.py)."""
 
@@ -9,7 +9,7 @@ import pytest
 from host.clock.latency import LatencyMeter, summary
 from host.clock.registry import Clocks
 from host.base.fwcfg import const
-from host.machine.realesp import Heard
+from host.machine.espaux import Heard
 from host.tools import latencyinfo
 from tests.livestub import live_stub
 

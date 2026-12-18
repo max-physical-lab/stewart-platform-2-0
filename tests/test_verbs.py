@@ -89,7 +89,7 @@ DELIBERATE = {
             ("cal", "next"),
             ("cal", "wiring"),
             ("ladder", "status"),
-            ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/realesp.py)
+            ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/espaux.py)
             (
                 "sense",
                 None,

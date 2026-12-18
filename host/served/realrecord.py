@@ -23,7 +23,7 @@ import numpy as np
 
 from core import paths
 from host.emu import geomread
-from host.machine.realesp import is_beat
+from host.machine.espaux import is_beat
 from host.served import recimu, recvideo, runbundle
 from host.sense.marker import N_IDS, pad
 from host.tapes import tape
@@ -126,9 +126,7 @@ class ServedRecording:
             tuple[float, int, str]
         ] = []  # the ESP's AUX lines as the link filed them (host s, seq, text: the plate IMU's raw samples,
         # its `imu cfg` answers, its boots), while tapped (`_aux`); written to the tape only (#423)
-        self._heard = (
-            None  # the link's AUX listener (host/machine/realesp.py Heard) this recording taps, while attached
-        )
+        self._heard = None  # the link's AUX listener (host/machine/espaux.py Heard) this recording taps, while attached
         self._stream, self._at = (
             None,
             None,
@@ -180,7 +178,7 @@ class ServedRecording:
 
     def _aux(self, now: float, m) -> None:
         """One AUX line as the link's reader filed it (Heard's tap: the reader's thread), kept under AUX_MAX. The ESP's heartbeat is not kept:
-        50 lines a second with no sample (realesp.is_beat); with it the IMU's 200 Hz would fill AUX_MAX after 120 s, not 150 s."""
+        50 lines a second with no sample (espaux.is_beat); with it the IMU's 200 Hz would fill AUX_MAX after 120 s, not 150 s."""
         if is_beat(m.text):
             return
         with self._tee_lock:
@@ -235,7 +233,7 @@ class ServedRecording:
             link = machine.link  # (None: no device)
             heard = (
                 None if link is None else link.on_aux
-            )  # (the link's realesp.Heard: the real and the emulated machine alike, realsession.py hear)
+            )  # (the link's espaux.Heard: the real and the emulated machine alike, realsession.py hear)
             if heard is not None and hasattr(heard, "tap"):
                 if (
                     heard.tap is not None

@@ -3,7 +3,7 @@
 
 The ESP's stream is shared, not owned by the reader (#1065): one a recording keeps open for the whole powered time is listened to and left as it is
 (host/calrun/imuwindow.py); only with none running and none held does the reader turn one on and off, under the stream's gate (#541). Whether one is
-held is the recordings' word (`realesp.stream_state`: the hold, then the samples), not the samples alone: an owner whose samples stall is still the owner.
+held is the recordings' word (`espaux.stream_state`: the hold, then the samples), not the samples alone: an owner whose samples stall is still the owner.
 
 A window is refused, not guessed: `due` names the plate's owner, `still_read` the gate's or the crank's."""
 
@@ -17,12 +17,12 @@ import numpy as np
 from host.cal import imucal
 from host.calrun import imuturn, slipsolve
 from host.calrun.calreads import store
-from host.machine import realesp
+from host.machine import espaux
 from host.session.basicmodes import at_rest
 
 STILL_DEG = 0.1  # crank deg: the reads may not move more than this across the window
 REUSE_S = (
-    2 * realesp.STREAM_LIVE_S
+    2 * espaux.STREAM_LIVE_S
 )  # s: one window also answers a claim made just after it at the same reads (REAL 12-13: tripped on it)
 
 
@@ -35,10 +35,10 @@ def due(live: Any, st: Any) -> str | None:
         return f"busy: {s.mode}"
     if st.fault:
         return f"fault: {st.fault}"
-    state = realesp.stream_state(s.machine)
+    state = espaux.stream_state(s.machine)
     if state is None:
         return "no ESP"
-    return "stream" if state == realesp.TAIL else None
+    return "stream" if state == espaux.TAIL else None
 
 
 def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tuple[Any, np.ndarray] | str:
@@ -49,15 +49,15 @@ def still_read(s: Any, st: Any, read: Callable[[Callable[[], None]], Any]) -> tu
     to guard."""
     q0 = np.asarray(st.q, float) + s.calib.zero_error
     qs = [q0]
-    state = realesp.stream_state(s.machine)
+    state = espaux.stream_state(s.machine)
     if state is None:
         return "no ESP"
-    if state == realesp.TAIL:
+    if state == espaux.TAIL:
         return (
             "stream"  # (a stalled or ended stream: the next look asks again, as a claim's window is reused meanwhile)
         )
     gate = (
-        realesp.stream_gate(s.machine) if state == realesp.OFF else None
+        espaux.stream_gate(s.machine) if state == espaux.OFF else None
     )  # (a recording that begins inside this read waits for it: host/served/recimu.py, #541)
     if gate is not None and not gate.acquire(blocking=False):
         return "stream"

@@ -10,7 +10,7 @@ are not modelled); the first still did (12-04: +1.04 g on x at rest: x up). `pic
 
 A line. `imu ax ay az gx gy gz t ts` (firmware/esp32c3-link/src/imu.cpp): counts at the ranges `imu cfg` set (accel ±2·2^a g, gyro
 ±250·2^g dps over the int16 range), the die's temperature (MPU-6500: count / 333.87 + 21 °C), and the ESP's clock in 10 µs units mod
-100 s (host/machine/realesp.py Heard unwraps it)."""
+100 s (host/machine/espaux.py Heard unwraps it)."""
 
 from __future__ import annotations
 

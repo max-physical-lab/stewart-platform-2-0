@@ -2,7 +2,7 @@
 // G474's `$G474,<seq>*HH` lines, and print the counts once a second on the USB serial.
 //
 // Commands, one per line, from the USB serial or from the host through the G474 (any line that is not its `G474,` heartbeat: the
-// host's `esp send`, host/machine/realesp.py). Each is answered with one line to where it came from (the defaults come back at reset):
+// host's `esp send`, host/machine/espaux.py). Each is answered with one line to where it came from (the defaults come back at reset):
 //   ping           pong <us>   (µs since boot: the ESP's clock, whole; an imu line's stamp is the same clock in 10 µs units mod 100 s)
 //   status         tx=<heartbeats sent> good=<good lines in> bad=<bad lines in> g474=<the G474's last heartbeat seq>
 //   rate <hz>      heartbeat lines per second; 0 = back to back (as fast as the UART takes them)
@@ -116,12 +116,12 @@ void setup() {
 #endif
     Serial.begin(115200);
     Serial1.setTxBufferSize(1024);
-    Serial1.setRxBufferSize(8192);  // the update's window in flight (host/machine/espflash.py WINDOW) while a flash sector is erased
+    Serial1.setRxBufferSize(8192);  // the update's window in flight (host/machine/espota.py WINDOW) while a flash sector is erased
     Serial1.begin(baud, SERIAL_8N1, PIN_RX, PIN_TX);
     pinMode(PIN_LED, OUTPUT);
     digitalWrite(PIN_LED, HIGH);
     imu_begin();
-    link_line("boot");  // the ESP's clock begins again: the host's map of it starts anew (host/machine/realesp.py Heard)
+    link_line("boot");  // the ESP's clock begins again: the host's map of it starts anew (host/machine/espaux.py Heard)
     enableLoopWDT();  // a loop stuck 5 s resets (and an image on probation then rolls back: src/ota.h)
 }
 

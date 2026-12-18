@@ -104,7 +104,7 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
 
     from host.cal import imucal, zerogate
     from host.calrun import tiltwatch
-    from host.machine import realesp
+    from host.machine import espaux
     from tests.built import fresh_rig
 
     r = fresh_rig()
@@ -133,8 +133,8 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
         monkeypatch.setattr(
             tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1)))
         )
-        monkeypatch.setattr(realesp, "streaming", lambda m: False)
-        monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
+        monkeypatch.setattr(espaux, "streaming", lambda m: False)
+        monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
         monkeypatch.setattr(
             tiltwatch.zerocheck, "owe", lambda s, why: setattr(s.machine, "zeros_unverified", why)
         )  # (the file write is zerocheck's)

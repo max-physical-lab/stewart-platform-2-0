@@ -1,7 +1,7 @@
 """The ESP's IMU stream for a recording (#423): a recording on a machine with an ESP starts the plate IMU at IMU_HZ when no stream is running,
 and stops it at its end, restoring what it found (a stream that was on stays on; one the recordings started is stopped).
 
-The recordings share the stream (`realesp.Share`, one per ESP; the readers of the stream look at it, too): recordings follow each other with no tick between them (the automatic session
+The recordings share the stream (`espaux.Share`, one per ESP; the readers of the stream look at it, too): recordings follow each other with no tick between them (the automatic session
 recording rolls into its next segment, or gives the tap to an explicit one: host/served/realsessionrec.py, #1004), so the stream a recording
 started is kept on while the next one holds it, and the last one out turns it off. Its stop waits for the stream's gate and looks again
 before it sends: a recording that began meanwhile keeps the stream on; one that begins while the stop is being sent starts it again once the
@@ -20,15 +20,15 @@ from __future__ import annotations
 import contextlib
 import threading
 
-from host.machine import realesp
+from host.machine import espaux
 from host.sense import imumount as IM
 
 IMU_HZ = 200  # the rate a recording asks: the campaigns' STREAM_HZ (host/analysis/imurec.py); 200 Hz reads as the stream off on the G474 (#333)
-ANSWER_S = 0.5  # s an answer is listened for (realesp.send's wait)
+ANSWER_S = 0.5  # s an answer is listened for (espaux.send's wait)
 
 
-def share_of(heard) -> realesp.Share:
-    """The recordings' hold on the stream of the ESP `heard` listens to (realesp.Share: one per ESP, its readers see it too)."""
+def share_of(heard) -> espaux.Share:
+    """The recordings' hold on the stream of the ESP `heard` listens to (espaux.Share: one per ESP, its readers see it too)."""
     return heard.share
 
 
@@ -39,14 +39,14 @@ class ImuStream:
     def __init__(
         self,
         link,
-        share: realesp.Share,
+        share: espaux.Share,
         was_on: bool,
         gate: threading.Lock | None = None,
         held: bool = False,
         known: bool = True,
         shared: bool = False,
     ):
-        """`gate`: the stream's changeover lock (realesp.stream_gate, #541); `held`: this recording took it at construction (a sampler holding it
+        """`gate`: the stream's changeover lock (espaux.stream_gate, #541); `held`: this recording took it at construction (a sampler holding it
         means the stream `was_on` is the sampler's: not on, and the start waits on its own thread for the gate). `known`: the link has heard
         the sensor's ranges. `shared`: the stream is the one a recording before this one turned on, kept on for this one (nothing is sent)."""
         self.link, self.share = link, share  # (the share's count already holds this one: begin)
@@ -86,9 +86,9 @@ class ImuStream:
                 gate.release()
 
     def _ask(self, text: str, what: str) -> None:
-        """One send to the ESP and its answer into the report (the link's log keeps the words too: realesp.send logs them)."""
+        """One send to the ESP and its answer into the report (the link's log keeps the words too: espaux.send logs them)."""
         try:
-            lines = realesp.send(self.link, text, wait=ANSWER_S)["lines"]
+            lines = espaux.send(self.link, text, wait=ANSWER_S)["lines"]
         except ValueError as e:  # (not sent: no room, no link, the link busy; the G474's refusal)
             self.report["refused" if what == "start" else f"{what}_refused"] = str(e)
             return
@@ -119,12 +119,12 @@ def begin(machine) -> ImuStream | None:
     """The stream hold for a recording on `machine`: None when the machine has no ESP link (the in-process simulator). A stream a recording
     turned on and no stop is being sent for is shared; else its `was` is read from the samples heard just now (a stop being sent: off), and a
     stream running that no recording started is left as it is."""
-    on = realesp.streaming(machine)
+    on = espaux.streaming(machine)
     if on is None:
         return None
-    gate = realesp.stream_gate(machine)
+    gate = espaux.stream_gate(machine)
     heard = machine.link.on_aux  # (a Heard: `streaming` answered None above otherwise)
-    known = isinstance(heard, realesp.Heard) and heard.cfg is not None
+    known = isinstance(heard, espaux.Heard) and heard.cfg is not None
     share = share_of(heard)
     with share.lock:
         share.n += 1
@@ -147,7 +147,7 @@ def begin(machine) -> ImuStream | None:
     return ImuStream(machine.link, share, was_on=was_on, gate=gate, held=held, known=known)
 
 
-def give(share: realesp.Share, send_stop, gate: threading.Lock | None) -> threading.Thread | None:
+def give(share: espaux.Share, send_stop, gate: threading.Lock | None) -> threading.Thread | None:
     """One hold given up (`share.n` down by one). The last one out of a stream a recording turned on stops it on a thread of its own (returned):
     after the latest start and under the gate (after a tilt watch's read), sent (`send_stop`) only if no hold has been taken since."""
     with share.lock:
@@ -191,7 +191,7 @@ def pinned(machine):
     handover). The stop of the one that leaves is then decided after the next one has taken its hold: the stream stays on, nothing is sent."""
     link = None if machine is None else machine.link  # (no machine: a session being closed, host/served/realwall.py)
     heard = None if link is None else link.on_aux  # (one with no ESP link pins nothing)
-    if not isinstance(heard, realesp.Heard):
+    if not isinstance(heard, espaux.Heard):
         yield
         return
     share = share_of(heard)
@@ -200,12 +200,12 @@ def pinned(machine):
     try:
         yield
     finally:
-        give(share, lambda: _stop_quietly(machine.link), realesp.stream_gate(machine))
+        give(share, lambda: _stop_quietly(machine.link), espaux.stream_gate(machine))
 
 
 def _stop_quietly(link) -> None:
     """The pin's stop (no recording holds the stream: there is no report to put the answer in; the link's log keeps the words)."""
     try:
-        realesp.send(link, "imu 0", wait=ANSWER_S)
+        espaux.send(link, "imu 0", wait=ANSWER_S)
     except ValueError:  # (not sent: the stream stays on until the next recording's start or a person's `imu 0`)
         pass

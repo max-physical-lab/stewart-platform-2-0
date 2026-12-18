@@ -331,7 +331,7 @@ class LinkClosed(OSError):
 # host/link/linksup.py, values unchanged, #1303).
 REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-to-REPLY (214 samples): p50 0.37, p90 0.77, p99 1.22, max 1.36 ms.
 # 0.5 s has no derivation (0.1 s was proposed, not applied).
-AUX_KEEP = 16384  # ESP32-C3 lines kept (AUXLINE: host/machine/realesp.py reads them): an answer's WAIT_MAX (5 s) of lines at the
+AUX_KEEP = 16384  # ESP32-C3 lines kept (AUXLINE: host/machine/espaux.py reads them): an answer's WAIT_MAX (5 s) of lines at the
 # link's most (~2200/s: 45-byte lines at 1 Mbaud) fits, so a stream listened to for `wait` is whole
 IDLE_STATES = (
     "off",

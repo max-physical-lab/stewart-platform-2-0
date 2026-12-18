@@ -822,7 +822,7 @@
     "args": {
       "image": "blob"
     },
-    "summary": "a firmware image (.bin) to the ESP32-C3 through the G474, booted and confirmed (host/machine/espflash.py; ~15 s); else it keeps the image it had"
+    "summary": "a firmware image (.bin) to the ESP32-C3 through the G474, booted and confirmed (host/machine/espota.py; ~15 s); else it keeps the image it had"
   },
   {
     "type": "esp",

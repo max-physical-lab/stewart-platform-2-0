@@ -25,7 +25,7 @@ import numpy as np
 
 from host.base.threadguard import guarded
 from host.link import wire
-from host.machine import espflash, fan, light, mpwr, realdiag, realesp, silence
+from host.machine import espota, fan, light, mpwr, realdiag, espaux, silence
 from host.machine.machine import DiagRefused, check_enable, enable_refusal, zeros_refusal
 from host.link.calmodel import Calib
 from host.base.linkvocab import MAX_TURNS, Status
@@ -506,11 +506,11 @@ class RealMachine:
             "stop", why=f"operator, link lost ({link.lost})"
         )  # (no answer is waited for: the pipe is being dropped)
 
-    # ---- the ESP32-C3 behind the G474 (esp.send, esp.lines: host/machine/realesp.py) ----
+    # ---- the ESP32-C3 behind the G474 (esp.send, esp.lines: host/machine/espaux.py) ----
     def esp(self, text: str, wait: float = 0.5) -> dict:
-        """`text` to the ESP32-C3 through the G474, and the lines it answers within `wait` s (realesp.send). Any state: the G474 passes
+        """`text` to the ESP32-C3 through the G474, and the lines it answers within `wait` s (espaux.send). Any state: the G474 passes
         the line on without reading it, and nothing on the motor side changes."""
-        return realesp.send(self.link, text, wait)
+        return espaux.send(self.link, text, wait)
 
     # ---- the fan (PC7) and the lamp (PE3) on the G474, a per-mille level or a query (host/machine/fan.py, light.py): any machine state ----
     def fan(self, level: int) -> wire.FanState:
@@ -533,16 +533,16 @@ class RealMachine:
         return silence.of(self.link.health())
 
     def esp_flash(self, image: bytes) -> dict:
-        """A firmware image to the ESP32-C3 through the G474, booted and confirmed (espflash.flash: ~15 s for 340 kB)."""
-        return espflash.flash(self.link, image)
+        """A firmware image to the ESP32-C3 through the G474, booted and confirmed (espota.flash: ~15 s for 340 kB)."""
+        return espota.flash(self.link, image)
 
     def hear(self, meter) -> None:
         """The ESP's stamped lines and its pings into `meter` (host/clock/latency.py LatencyMeter: the session host's), as they come."""
-        self.link.on_aux = realesp.Heard(meter)
+        self.link.on_aux = espaux.Heard(meter)
 
     def esp_lines(self, n: int = 20) -> list[dict]:
-        """The ESP's last `n` lines, whenever they came (realesp.recent)."""
-        return realesp.recent(self.link, n)
+        """The ESP's last `n` lines, whenever they came (espaux.recent)."""
+        return espaux.recent(self.link, n)
 
     # ---- the console read (fw.log) ----
     def diag(self, wait: float = 1.0) -> dict:

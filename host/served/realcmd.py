@@ -135,7 +135,7 @@ def fw(live, page, msg: dict) -> None:
 
 
 def esp(live, page, msg: dict) -> None:
-    """esp.send / esp.flash / esp.lines: the ESP32-C3 behind the G474 (RealMachine.esp, esp_flash: host/machine/realesp.py, espflash.py);
+    """esp.send / esp.flash / esp.lines: the ESP32-C3 behind the G474 (RealMachine.esp, esp_flash: host/machine/espaux.py, espota.py);
     a refusal is a ValueError."""
     m = live.session.machine
     if msg.get("action") == "send":

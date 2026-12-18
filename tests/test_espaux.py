@@ -1,4 +1,4 @@
-"""The ESP32-C3 tunnel on the host side (host/machine/realesp.py): an answer is the lines after our write, ended by a quiet spell or `wait`;
+"""The ESP32-C3 tunnel on the host side (host/machine/espaux.py): an answer is the lines after our write, ended by a quiet spell or `wait`;
 lines the G474's USB lost show as a gap in its AUXLINE count; and the emulated G474, which has no ESP, refuses through the whole path."""
 
 import os
@@ -12,7 +12,7 @@ import pytest
 from host.link import wire
 from host.link.linkcore import LinkCore
 from host.base.linkvocab import aux_lost
-from host.machine import realesp
+from host.machine import espaux
 from host.rtclient.machine import RtMachine
 from tests.emufix import cold_fixture
 from tests.rtstub import AuxRtMachine
@@ -32,7 +32,7 @@ class _Clock:
 
 
 class _Link:
-    """What realesp reads of a LinkCore: the lines, their condition, the clock."""
+    """What espaux reads of a LinkCore: the lines, their condition, the clock."""
 
     def __init__(self, lines, now: float):
         self.cond = threading.Condition()
@@ -46,20 +46,20 @@ def _link(lines, now: float = 100.0) -> LinkCore:
 
 def test_an_answer_is_the_lines_from_our_write_until_a_quiet_spell():
     lines = [(99.0, wire.AuxLine(1, "old")), (100.001, wire.AuxLine(2, "pong 5")), (100.002, wire.AuxLine(3, "more"))]
-    link = _link(lines, 100.002 + realesp.QUIET)  # (now: the quiet spell has passed)
-    got = realesp.listen(link, 100.0, 0.5)
+    link = _link(lines, 100.002 + espaux.QUIET)  # (now: the quiet spell has passed)
+    got = espaux.listen(link, 100.0, 0.5)
     assert [x["text"] for x in got] == ["pong 5", "more"] and got[0]["t"] == 0.001
 
 
 def test_with_no_line_it_listens_until_wait():
     link = _link([], 100.5)
-    assert realesp.listen(link, 100.0, 0.5) == []
+    assert espaux.listen(link, 100.0, 0.5) == []
 
 
 def test_recent_lines_are_the_last_n_oldest_first():
     link = _link([(t, wire.AuxLine(i, f"l{i}")) for i, t in enumerate((97.0, 98.0, 99.5))])
-    got = realesp.recent(link, 2)
-    assert [(x["text"], x["age"]) for x in got] == [("l1", 2.0), ("l2", 0.5)] and realesp.recent(link, 0) == []
+    got = espaux.recent(link, 2)
+    assert [(x["text"], x["age"]) for x in got] == [("l1", 2.0), ("l2", 0.5)] and espaux.recent(link, 0) == []
 
 
 def test_a_gap_in_the_g474s_line_count_is_counted_lost_and_a_restart_is_not():
@@ -80,15 +80,15 @@ def test_a_gap_in_the_g474s_line_count_is_counted_lost_and_a_restart_is_not():
 @pytest.mark.parametrize("text", ["", "a$b", "x" * (wire.AUX_TEXT + 1)])
 def test_a_line_that_is_not_one_is_refused_before_anything_is_sent(text):
     with pytest.raises(ValueError, match="printable ASCII"):
-        realesp.send(None, text, 0.5)  # type: ignore[arg-type]  (refused before the link is touched)
+        espaux.send(None, text, 0.5)  # type: ignore[arg-type]  (refused before the link is touched)
 
 
 def test_an_imu_stream_above_what_the_g474_carries_is_refused_before_anything_is_sent():
     """#333: at 1 kHz the G474's CAN delivery degraded (tx_refused x5-9); the host asks no more than IMU_RATE_MAX."""
     with pytest.raises(ValueError, match="#333"):
-        realesp.send(None, f"imu {realesp.IMU_RATE_MAX + 1}", 0.5)  # type: ignore[arg-type]  (refused before the link is touched)
+        espaux.send(None, f"imu {espaux.IMU_RATE_MAX + 1}", 0.5)  # type: ignore[arg-type]  (refused before the link is touched)
     with pytest.raises(AttributeError):  # (at the cap it goes on to the link: None here)
-        realesp.send(None, f"imu {realesp.IMU_RATE_MAX}", 0.5)  # type: ignore[arg-type]  (a link the cap is reached before)
+        espaux.send(None, f"imu {espaux.IMU_RATE_MAX}", 0.5)  # type: ignore[arg-type]  (a link the cap is reached before)
 
 
 emu = cold_fixture("emu")

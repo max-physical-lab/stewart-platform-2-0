@@ -1,4 +1,4 @@
-/* The firmware-update data line of the ESP32-C3 link (src/ota.cpp; the host's end: host/machine/espflash.py): `D<offset><data>`, the
+/* The firmware-update data line of the ESP32-C3 link (src/ota.cpp; the host's end: host/machine/espota.py): `D<offset><data>`, the
  * offset 6 hex digits (the byte of the image the data starts at), the data standard base64 (RFC 4648, `=` padded). Both alphabets are
  * printable and have no `$` or `*`, so one line body (NMEA_MAX - 4 = 60 characters) carries 1 + 6 + 52 = 59: 39 bytes of image.
  * Plain C99 (no Arduino): host-tested by firmware/esp32c3-link/test/test_otaline.c. */

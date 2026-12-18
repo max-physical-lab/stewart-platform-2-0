@@ -29,7 +29,7 @@ def on_other(core: LinkCore, m, now: float) -> None:
 
 
 def on_aux(core: LinkCore, m: wire.AuxLine, now: float) -> None:
-    """A line from the ESP32-C3 (host/machine/realesp.py reads them); a jump in the G474's count is lines its USB could not take."""
+    """A line from the ESP32-C3 (host/machine/espaux.py reads them); a jump in the G474's count is lines its USB could not take."""
     with core.cond:
         if lost := aux_lost(core.aux_seq, m.seq):
             core._count("aux_lost", lost)

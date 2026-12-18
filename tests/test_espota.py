@@ -1,4 +1,4 @@
-"""The ESP32-C3 firmware update through the G474 (host/machine/espflash.py) against a stand-in for the ESP's end
+"""The ESP32-C3 firmware update through the G474 (host/machine/espota.py) against a stand-in for the ESP's end
 (firmware/esp32c3-link/src/ota.cpp: K per data line, an out-of-order line answered with where it is, MD5 at the end, a reboot into an
 image that must answer `info` with its ELF id): the whole image arrives in order, a lost line is resent from the last K, a G474 buffer
 that is full is waited out, and an image that does not come up is reported, not confirmed."""
@@ -13,16 +13,16 @@ import pytest
 
 from host.link import wire
 from host.link.linkcore import LinkCore
-from host.machine import espflash, realesp
+from host.machine import espota, espaux
 from host.rtclient.machine import RtMachine
 from tests.rtstub import AuxRtMachine
 
 
 def _image(n: int = 5000, elf: bytes = b"\x4e\xca\x0c\xfd") -> bytes:
     b = bytearray(n)
-    b[0] = espflash.MAGIC
+    b[0] = espota.MAGIC
     b[32:36] = b"\x32\x54\xcd\xab"
-    b[espflash.DESC_ELF : espflash.DESC_ELF + 4] = elf
+    b[espota.DESC_ELF : espota.DESC_ELF + 4] = elf
     for i in range(240, n):
         b[i] = (i * 7) & 0xFF
     return bytes(b)
@@ -78,15 +78,13 @@ class _Esp:
     def put(self, link, text: str):
         if self.full and text.startswith("D"):  # (a burst: only the data lines come fast enough to fill it)
             self.full -= 1
-            raise realesp.Full("esp: the ESP link's transmit buffer is full")
+            raise espaux.Full("esp: the ESP link's transmit buffer is full")
         self.puts += 1
         if (
             self.outage and text.startswith("D") and self.puts > 40
         ):  # (the link lost mid-update for `outage` data lines: not carried)
             self.outage -= 1
-            raise realesp.NotSent(
-                "esp: not sent (no reply to command 1 (the G474 applied none of our last 22 TARGETs))"
-            )
+            raise espaux.NotSent("esp: not sent (no reply to command 1 (the G474 applied none of our last 22 TARGETs))")
         if text.startswith("D"):
             self.data(int(text[1:7], 16), base64.b64decode(text[7:]))
         elif text.startswith("ota begin"):
@@ -107,7 +105,7 @@ class _Esp:
             self.buf += data
             self.got += len(data)
             if (
-                self.deaf and self.got // espflash.SECTOR > (self.got - len(data)) // espflash.SECTOR
+                self.deaf and self.got // espota.SECTOR > (self.got - len(data)) // espota.SECTOR
             ):  # its K once the write is done
                 self.deaf_until, k = self.link.clock.now() + self.deaf, f"K{self.got:06x}"
                 self.link.clock.due.append((self.deaf_until, lambda: self.say(k)))
@@ -121,7 +119,7 @@ class _Esp:
 
     def on_reboot(self) -> str:
         if self.flashed is not None and self.boots:
-            self.running = self.flashed[espflash.DESC_ELF : espflash.DESC_ELF + 4]
+            self.running = self.flashed[espota.DESC_ELF : espota.DESC_ELF + 4]
         return "rebooting"
 
     def on_info(self) -> str:
@@ -142,9 +140,9 @@ class _Link:
         self.stats: dict = {}
         self.log = _Log()
         self.lost, self.up = None, True
-        self.on_aux = None  # (realesp.send asks the link for its stream listener: none here)
+        self.on_aux = None  # (espaux.send asks the link for its stream listener: none here)
 
-    def stats_snapshot(self) -> dict:  # (LinkCore.stats_snapshot: a copy of the counters, as realesp reads them)
+    def stats_snapshot(self) -> dict:  # (LinkCore.stats_snapshot: a copy of the counters, as espaux reads them)
         return dict(self.stats)
 
 
@@ -153,7 +151,7 @@ def esp(monkeypatch):
     def make(**kw):
         link = _Link()
         e = _Esp(link, **kw)
-        monkeypatch.setattr(realesp, "put", e.put)
+        monkeypatch.setattr(espaux, "put", e.put)
         return cast(LinkCore, link), e
 
     return make
@@ -162,7 +160,7 @@ def esp(monkeypatch):
 def test_the_whole_image_arrives_in_order_and_the_new_image_is_confirmed(esp):
     link, e = esp(full=3)  # (and the G474's buffer was full three times: waited out)
     img = _image()
-    got = espflash.flash(link, img)
+    got = espota.flash(link, img)
     assert e.flashed == img and got["elf"] == img[176:180].hex() and got["resent"] == 0 and got["slot"] == "app1"
 
 
@@ -170,14 +168,14 @@ def test_a_buffer_that_never_drains_fails_the_update_instead_of_waiting_forever(
     """#1125: a G474 buffer toward the ESP that stays full ends the update (the ESP is told to abort); it does not hold the hub's command loop."""
     link, e = esp(full=10**9)
     with pytest.raises(ValueError, match="stayed full"):
-        espflash.flash(link, _image())
+        espota.flash(link, _image())
     assert e.flashed is None
 
 
 def test_a_lost_line_is_sent_again_from_the_last_k(esp):
     link, e = esp(drop={39 * 10, 39 * 100})  # (two windows apart: each its own stall)
     img = _image()
-    got = espflash.flash(link, img)
+    got = espota.flash(link, img)
     assert e.flashed == img and got["resent"] == 2
 
 
@@ -189,37 +187,37 @@ def test_many_lost_lines_far_apart_do_not_end_the_update_while_the_esp_keeps_adv
     }  # (55 lines lost, each over a window (2048 B) from the next: more stalls than RESENDS, each followed by progress)
     link, e = esp(drop=drops)
     img = _image(39 * 60 * 57)
-    got = espflash.flash(link, img)
-    assert e.flashed == img and got["resent"] > espflash.RESENDS
+    got = espota.flash(link, img)
+    assert e.flashed == img and got["resent"] > espota.RESENDS
 
 
 def test_nothing_is_sent_while_the_esp_writes_a_sector(esp):
     link, e = esp(deaf=0.03)  # (the ESP's flash write: 30 ms of a UART that drops what comes)
     img = _image(20000)
-    got = espflash.flash(link, img)
+    got = espota.flash(link, img)
     assert e.flashed == img and e.lost == 0 and got["resent"] == 0
 
 
 def test_a_link_lost_mid_update_comes_back_and_the_update_goes_on_from_the_last_k(esp):
     link, e = esp(outage=5)
     img = _image()
-    got = espflash.flash(link, img)
+    got = espota.flash(link, img)
     assert e.flashed == img and got["resent"] == 5
 
 
 def test_an_image_that_does_not_come_up_is_not_confirmed(esp):
     link, _ = esp(boots=False)
     with pytest.raises(ValueError, match="did not boot"):
-        espflash.flash(link, _image())
+        espota.flash(link, _image())
 
 
 def test_what_is_not_an_esp_image_is_refused_before_anything_is_sent():
     with pytest.raises(ValueError, match="not an ESP32 app image"):
-        espflash.image_id(b"\x00" * 400)
+        espota.image_id(b"\x00" * 400)
 
 
 def test_a_data_line_is_one_line_body():
-    body = f"D{0xFFFFFF:06x}{base64.b64encode(bytes(espflash.LINE_BYTES)).decode()}"
+    body = f"D{0xFFFFFF:06x}{base64.b64encode(bytes(espota.LINE_BYTES)).decode()}"
     assert len(body) == wire.AUX_TEXT - 1 and wire.aux_body_ok(body)
 
 
@@ -242,7 +240,7 @@ def test_rtmachine_carries_the_update_through_the_daemon_and_logs_it():
     m: RtMachine = AuxRtMachine(lambda text: e.put(m.link, text), clock=cast(Any, _Clock()), log=cast(Any, log))
     e = _Esp(m.link)
     img = _image()
-    got = espflash.flash(cast(LinkCore, m.link), img)
+    got = espota.flash(cast(LinkCore, m.link), img)
     assert e.flashed == img and got["resent"] == 0
     assert {c for c, _ in m.sent} == {"aux"} and len(m.sent) == e.puts
     assert [r for r in log.rows if r[0] == "esp_flash"] == [

@@ -13,7 +13,7 @@ from kin.crank import CrankIK
 
 from host.cal import imucal
 from host.calrun import restwindow, slipguard as SG, slipsolve
-from host.machine import realesp
+from host.machine import espaux
 from host.session.basicmodes import Hold
 from host.sense import imumount as IM
 from tests.built import fresh_rig
@@ -48,8 +48,8 @@ def plate(monkeypatch, rig, q_reported, g_reads, mode="idle"):
     monkeypatch.setattr(
         restwindow.imuturn, "gravity", lambda m, c, between=None: (between and between(), np.asarray(g_reads, float))[1]
     )
-    monkeypatch.setattr(realesp, "streaming", lambda m: False)
-    monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
+    monkeypatch.setattr(espaux, "streaming", lambda m: False)
+    monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
     monkeypatch.setattr(SG.calreads, "store", lambda s: SimpleNamespace(history=lambda: []))
     return live_stub(session=session), status
 
@@ -92,8 +92,8 @@ def test_rest_tilt_holds_one_window_off_the_wire_against_the_calibrated_reads(mo
     )
     monkeypatch.setattr(restwindow, "store", lambda s: SimpleNamespace(read=lambda: {}))
     monkeypatch.setattr(restwindow.imucal, "of", lambda doc: rig[1])
-    monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
-    monkeypatch.setattr(realesp, "streaming", lambda m: False)
+    monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
+    monkeypatch.setattr(espaux, "streaming", lambda m: False)
     fits = restwindow.rest_tilt(s)
     status.q = status.q + np.array([0, 0, np.radians(15.0), 0, 0, 0])
     off = restwindow.rest_tilt(s)
@@ -105,7 +105,7 @@ def test_a_window_refused_while_a_recording_holds_the_stream_gate(monkeypatch, r
     q = np.zeros(6)
     live, status = plate(monkeypatch, rig, q, sensor_g(rig, q))
     gate = threading.Lock()
-    monkeypatch.setattr(realesp, "stream_gate", lambda m: gate)
+    monkeypatch.setattr(espaux, "stream_gate", lambda m: gate)
     gate.acquire()
     assert restwindow.still_read(live.session, status, lambda between: "x") == "stream"
     gate.release()
@@ -157,7 +157,7 @@ def test_a_second_claim_is_answered_from_the_window_while_its_stream_still_reads
     claim = np.array([0, 0, 15.0, 0, 0, 0])
     first = guard.imu_tilts(claim)
     assert first is not None
-    monkeypatch.setattr(realesp, "streaming", lambda m: True)
+    monkeypatch.setattr(espaux, "streaming", lambda m: True)
     assert guard.imu_tilts(claim) == pytest.approx(first)
     status.q = q + np.radians(1.0)  # (the reads moved: the window says nothing about this pose)
     assert guard.imu_tilts(claim) is None
@@ -176,5 +176,5 @@ def test_a_powered_hold_left_by_a_run_is_at_rest_for_the_claims_window(monkeypat
     monkeypatch.setattr(SG, "time", SimpleNamespace(monotonic=lambda: 100.0))  # (both asks within REUSE_S)
     guard, claim = SG.SlipGuard(live), np.array([0, 0, 15.0, 0, 0, 0])
     assert guard.imu_tilts(claim) is not None, "a new window"
-    monkeypatch.setattr(realesp, "streaming", lambda m: True)
+    monkeypatch.setattr(espaux, "streaming", lambda m: True)
     assert guard.imu_tilts(claim) is not None, "the last window"

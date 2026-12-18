@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 
 from host.emu import espwire as E
-from host.machine import realesp
-from host.machine.realesp import Heard
+from host.machine import espaux
+from host.machine.espaux import Heard
 from host.served import realrecord, recimu
 from host.tapes import imutape, tape
 from host.tapes.runlog import Health, RunLog
@@ -51,7 +51,7 @@ def _esp():
 
 
 def _send(esp, sent: list, delay: float = REPLY_S, fail: Exception | None = None):
-    """realesp.send as the link does it: the line answered by the emulated ESP, after `delay` (the REPLY), its answer heard on the AUX tap."""
+    """espaux.send as the link does it: the line answered by the emulated ESP, after `delay` (the REPLY), its answer heard on the AUX tap."""
 
     def send(link, text, wait):
         sent.append(text)
@@ -114,7 +114,7 @@ def test_a_recording_starts_the_stream_off_the_tick_and_its_tape_holds_the_sampl
     detach turns it off again. attach and detach return before the REPLY: the tick's lock (held over them) is not waited on for the ESP."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent))
     rec = realrecord.ServedRecording("imu-start", "imu", {"kind": "script", "machine": "real:/dev/x"})
     runner_lock = threading.Lock()
     t0 = time.monotonic()
@@ -142,7 +142,7 @@ def test_a_stream_that_is_on_is_left_on(monkeypatch, tmp_path):
     """A campaign's stream (imurec: it sets its ranges first) is running: the recording sends nothing, and its end turns nothing off."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent))
     esp.heard(9.0, SimpleNamespace(seq=1, text=esp.wire.answer(CFG)), 0)
     esp.wire.answer("imu 200")  # (the campaign's own stream)
     _stream(esp, 9.0, 0.2)  # samples heard just now
@@ -160,7 +160,7 @@ def test_a_stream_on_whose_ranges_were_never_heard_is_told_them_and_left_on(monk
     the stream as it was. A reboot of the ESP forgets what was heard: it is at its reset ranges again (#490)."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent))
     esp.wire.answer("imu 200")
     _stream(esp, 9.0, 0.2)
     esp.clock.t = 9.2
@@ -183,7 +183,7 @@ def test_a_refused_start_records_with_no_samples_and_says_why(monkeypatch, tmp_p
     """The link refuses the line (no room, not sent): the recording goes on, its meta says so, and nothing is turned off at its end."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent, fail=realesp.Full("esp: transmit buffer is full")))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent, fail=espaux.Full("esp: transmit buffer is full")))
     rec = realrecord.ServedRecording("imu-refused", "imu", {"kind": "script", "machine": "real:/dev/x"})
     rec.attach(host_stub(), cast(Any, esp.machine))
     cast(Any, rec.imu).settle()
@@ -201,7 +201,7 @@ def test_a_machine_with_no_esp_link_starts_nothing(monkeypatch, tmp_path):
     """The in-process simulator has no link (machine.link None): no stream to start, and the meta says nothing about one."""
     _setup(monkeypatch, tmp_path)
     sent: list = []
-    monkeypatch.setattr(realesp, "send", _send(_esp(), sent))
+    monkeypatch.setattr(espaux, "send", _send(_esp(), sent))
     rec = realrecord.ServedRecording("imu-none", "imu", {"kind": "script", "machine": "emu"})
     rec.attach(host_stub(), cast(Any, SimpleNamespace(msg=None, link=None, has_firmware=False, health=lambda: [])))
     rec.detach()
@@ -214,7 +214,7 @@ def test_a_recording_that_begins_inside_a_tilt_watch_read_starts_the_stream_afte
     as off (it is the tilt watch's), and starts its own once the tilt watch is done, so the tilt watch's `imu 0` cannot land after the start."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent, delay=0.01))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent, delay=0.01))
     gate = cast(Any, esp.heard).gate
     gate.acquire()  # (the tilt watch's read in progress)
     rec = realrecord.ServedRecording("imu-gate", "imu", {"kind": "script", "machine": "real:/dev/x"})
@@ -250,7 +250,7 @@ def test_a_recording_that_takes_over_with_no_tick_between_keeps_the_stream_on_an
     that follows says it shares it, and the last one out turns it off."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent))
     a = _started(esp, sent, "imu-a")
     b = realrecord.ServedRecording("imu-b", "imu", {"kind": "session", "machine": "real:/dev/x"})
     with recimu.pinned(esp.machine):  # (the hand-over: the runner's lock is held over these two)
@@ -273,7 +273,7 @@ def test_a_stop_waiting_for_the_gate_looks_again_and_leaves_the_stream_to_a_reco
     the stop, once it has the gate, sends nothing."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent, delay=0.01))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent, delay=0.01))
     a = _started(esp, sent, "imu-a")
     gate = cast(Any, esp.heard).gate
     gate.acquire()  # (a tilt watch's read in progress)
@@ -293,7 +293,7 @@ def test_a_recording_that_begins_while_the_stop_is_sent_turns_the_stream_on_agai
     watchdog pass later): the new one's start waits for the stop's answer and then turns the stream on again; it is the new one's to stop."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent))
     a = _started(esp, sent, "imu-a")
     a.detach()
     deadline = time.monotonic() + 5.0
@@ -317,7 +317,7 @@ def test_a_recording_that_begins_just_after_another_ended_starts_the_stream_agai
     (`ok imu rate=0`) says it is off: the next recording starts it."""
     _setup(monkeypatch, tmp_path)
     esp, sent = _esp(), []
-    monkeypatch.setattr(realesp, "send", _send(esp, sent, delay=0.0))
+    monkeypatch.setattr(espaux, "send", _send(esp, sent, delay=0.0))
     first = realrecord.ServedRecording("tour", "imu", {"kind": "script", "machine": "real:/dev/x"})
     first.attach(host_stub(), cast(Any, esp.machine))
     cast(Any, first.imu).starter.join()
@@ -325,7 +325,7 @@ def test_a_recording_that_begins_just_after_another_ended_starts_the_stream_agai
     first.detach()
     cast(Any, first.imu).settle()
     assert (
-        sent == [CFG, "imu 200", "imu 0"] and esp.wire.rate == 0 and realesp.streaming(esp.machine) is False
+        sent == [CFG, "imu 200", "imu 0"] and esp.wire.rate == 0 and espaux.streaming(esp.machine) is False
     )  # (the answer heard: off, whatever the tail says)
     auto = realrecord.ServedRecording("auto", "imu", {"kind": "session", "machine": "real:/dev/x"})
     auto.attach(host_stub(), cast(Any, esp.machine))  # (at once: the clock has not moved since the last sample)

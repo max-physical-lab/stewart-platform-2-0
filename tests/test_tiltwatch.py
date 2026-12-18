@@ -16,7 +16,7 @@ from kin.crank import CrankIK
 
 from host.cal import imucal, zerogate
 from host.calrun import consistency, imuwindow, tiltwatch
-from host.machine import realesp
+from host.machine import espaux
 from host.rules import zeroswatch
 from host.session.basicmodes import Hold
 from tests.built import fresh_rig
@@ -79,8 +79,8 @@ def watch_of(
     monkeypatch.setattr(tiltwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
     monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
     monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: stale)
-    monkeypatch.setattr(realesp, "streaming", lambda m: streaming)
-    monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
+    monkeypatch.setattr(espaux, "streaming", lambda m: streaming)
+    monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
 
     def samples(m, between=None):
         if move is not None:
@@ -227,7 +227,7 @@ def test_a_hold_is_skipped_when_a_recording_is_turning_the_stream_on(monkeypatch
     q = np.zeros(6)
     w, _, _, _ = watch_of(monkeypatch, rig, tmp_path, q, sensor_g(rig, q))
     gate = threading.Lock()
-    monkeypatch.setattr(realesp, "stream_gate", lambda m: gate)
+    monkeypatch.setattr(espaux, "stream_gate", lambda m: gate)
     gate.acquire()  # (a recording's start in progress)
     assert w.sample() == tiltwatch.SKIPPED and w.last is not None and w.last["skipped"] == "stream"
     gate.release()
@@ -311,8 +311,8 @@ def test_the_watch_looks_at_the_plate_a_finished_move_holds(monkeypatch, tmp_pat
             monkeypatch.setattr(tiltwatch, "store", lambda _: SimpleNamespace(read=lambda: {}, history=lambda: []))
             monkeypatch.setattr(tiltwatch.imucal, "of", lambda doc: cal)
             monkeypatch.setattr(tiltwatch.imucal, "stale", lambda history: False)
-            monkeypatch.setattr(realesp, "stream_state", lambda m: realesp.OFF)
-            monkeypatch.setattr(realesp, "stream_gate", lambda m: None)
+            monkeypatch.setattr(espaux, "stream_state", lambda m: espaux.OFF)
+            monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
             monkeypatch.setattr(
                 tiltwatch, "samples", lambda m, between=None: (np.linspace(0.0, 1.0, 100), np.tile(g, (100, 1)))
             )

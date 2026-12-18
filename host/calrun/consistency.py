@@ -92,12 +92,12 @@ def blind(live: Any) -> str | None:
         return None
     from host.cal import imucal  # lazy: the watches import this module
     from host.calrun import calreads  # lazy: the watches import this module
-    from host.machine import realesp  # lazy: the watches import this module
+    from host.machine import espaux  # lazy: the watches import this module
 
     tilt, s = live.tilt, live.session
     if tilt is None or not tilt.on:
         return "the IMU tilt watch is off"
-    if realesp.stream_state(s.machine) is None:
+    if espaux.stream_state(s.machine) is None:
         return "no ESP"
     store = calreads.store(s)
     if imucal.of(store.read()).r_mm is None:

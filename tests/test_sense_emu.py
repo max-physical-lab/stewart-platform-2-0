@@ -7,7 +7,7 @@ import time
 
 from host.camera import camproxy
 from host.client.api import Client
-from host.machine import realesp
+from host.machine import espaux
 from tests.realws import emu_server, run
 
 TILT = [0.0, 0.0, 36.0, 5.0, -3.0, 0.0]  # x y z mm, roll pitch yaw deg
@@ -25,10 +25,10 @@ def test_sense_reads_the_tilt_while_another_client_drives_and_starts_no_stream(m
             plan = a.move(TILT, 1.0, False, 30.0)
             a.finish_move(plan, TILT, 30.0, a.frame()["t"])
             time.sleep(1.5)  # (at rest: the accelerometer reads gravity, and no stream is left from anyone)
-            assert realesp.streaming(machine) is False
+            assert espaux.streaming(machine) is False
             got = [b.ask({"type": "sense"}, 15.0) for _ in range(3)]
             assert b.frame()["driver"] != b.you  # (the reader took no lease)
-            return got, realesp.streaming(machine)
+            return got, espaux.streaming(machine)
 
     async def body() -> tuple:
         async with emu_server(booted=True, scale=1.0, camera="emu") as (c, _hub, live):

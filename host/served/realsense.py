@@ -15,7 +15,7 @@ from host.cal import imucal
 from host.calrun.calreads import store
 from host.camera import camproxy
 from host.base.fwcfg import const
-from host.machine import realesp
+from host.machine import espaux
 from host.sense import imumount as IM
 from host.served import realball
 from host.tapes import imutape
@@ -29,20 +29,20 @@ _ASKING = threading.Lock()
 
 def _newest(link) -> tuple[str, float] | None:
     """(the line, its age s) of the newest sample heard within FRESH_S."""
-    for row in reversed(realesp.recent(link, 16)):
+    for row in reversed(espaux.recent(link, 16)):
         if row["age"] <= FRESH_S and row["text"].startswith("imu ") and IM.parse(row["text"]) is not None:
             return row["text"], row["age"]
     return None
 
 
 def _sample(link) -> tuple[str, float] | None:
-    """(the line, its age s): a stream's, else one asked for. ValueError: the line to the ESP was not taken (realesp.send's words)."""
+    """(the line, its age s): a stream's, else one asked for. ValueError: the line to the ESP was not taken (espaux.send's words)."""
     if got := _newest(link):
         return got
     with _ASKING:
         if got := _newest(link):  # (another reader asked while this one waited)
             return got
-        lines = realesp.sample(link, WAIT_S)
+        lines = espaux.sample(link, WAIT_S)
     return next(((x, 0.0) for x in reversed(lines) if IM.parse(x) is not None), None)
 
 
@@ -73,7 +73,7 @@ def imu(session) -> dict:
         return {"why": "the ESP32-C3 gave no sample (`esp send status` says what it has)"}
     text, age = got
     heard = link.on_aux
-    ranges = IM.parse_cfg(heard.cfg or "") if isinstance(heard, realesp.Heard) else None
+    ranges = IM.parse_cfg(heard.cfg or "") if isinstance(heard, espaux.Heard) else None
     ranges = ranges or imutape.by_gravity(
         [IM.parse(text)]
     )  # (no range answer heard: the two ranges anything sets differ by 2 in |g|)

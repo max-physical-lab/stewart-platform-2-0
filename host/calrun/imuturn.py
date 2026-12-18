@@ -31,7 +31,7 @@ class Rest:
 def rest(machine, cal: imucal.Cal | None = None, between: Callable[[], None] | None = None) -> Rest:
     """The plate IMU's mean specific force and mean rate at rest (host/calrun/imuwindow.py: a stream that is running is listened to and left as it is;
     with none, it is asked for and stopped after), gravity's bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of
-    quiet (host/machine/realesp.py QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal.
+    quiet (host/machine/espaux.py QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal.
     `between`: called after each read (the tilt watch looks at the reads there: a move and back inside the window is seen, #541)."""
     texts, reads = read_texts(machine, between)
     return mean_rest(texts, cal, reads)

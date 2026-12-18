@@ -18,7 +18,7 @@ import hashlib
 import time
 from typing import TYPE_CHECKING
 
-from host.machine import realesp
+from host.machine import espaux
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
@@ -53,7 +53,7 @@ def image_id(image: bytes) -> str:
 
 def _answer(link: LinkCore, text: str, want: str, wait: float = 2.0) -> str:
     """One command and the first answer line that starts with `want`; ValueError with the ESP's words otherwise."""
-    got = realesp.send(link, text, wait)["lines"]
+    got = espaux.send(link, text, wait)["lines"]
     for x in got:
         if x["text"].startswith(want):
             return x["text"]
@@ -65,8 +65,8 @@ def _put(link: LinkCore, text: str) -> None:
     deadline = link.clock.now() + FULL_MAX
     while True:
         try:
-            return realesp.put(link, text)
-        except realesp.Full:
+            return espaux.put(link, text)
+        except espaux.Full:
             if link.clock.now() >= deadline:
                 raise ValueError(
                     f"esp flash: the G474's buffer toward the ESP stayed full for {FULL_MAX:g} s"
@@ -118,7 +118,7 @@ def stream(link: LinkCore, image: bytes, t0: float) -> int:
             try:
                 _put(link, f"D{off:06x}{base64.b64encode(chunk).decode()}")
             except (
-                realesp.NotSent
+                espaux.NotSent
             ) as e:  # (the link was lost mid-update: back to the last K once it is up; lines in flight may be gone)
                 _relink(link, e)
                 resent += 1
@@ -151,7 +151,7 @@ def flash(link: LinkCore, image: bytes) -> dict:
         if not done.startswith("ota done"):
             raise ValueError(f"esp flash: {done}")
     except ValueError:
-        realesp.send(link, "ota abort", 0.2)
+        espaux.send(link, "ota abort", 0.2)
         raise
     sent_s = round(time.monotonic() - start, 2)
     _answer(link, "reboot", "rebooting")

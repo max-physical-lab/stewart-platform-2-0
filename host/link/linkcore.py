@@ -143,7 +143,7 @@ class LinkCore:
             None  # the last AUXLINE's seq: a jump is lines the G474's USB could not take (stats aux_lost)
         )
         self.on_aux: Callable[[float, wire.AuxLine, int], None] | None = (
-            None  # (now, AuxLine, lost) for each line, on the reader thread after it is filed (realesp.Heard: the ESP's clock)
+            None  # (now, AuxLine, lost) for each line, on the reader thread after it is filed (espaux.Heard: the ESP's clock)
         )
         self._stats_lock = threading.Lock()  # leaf lock: guards `stats` and `sent_times` (never nests another lock)
         self.stats = {

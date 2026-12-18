@@ -161,7 +161,7 @@ class Host:
         self.sync = self.clocks["g474"]
         self.latency = LatencyMeter(
             self.clocks
-        )  # each stream's arrival − its stamp mapped (the G474's STATUS here; the ESP's lines: realesp.Heard)
+        )  # each stream's arrival − its stamp mapped (the G474's STATUS here; the ESP's lines: espaux.Heard)
         self.trim: np.ndarray | None = (
             None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         )

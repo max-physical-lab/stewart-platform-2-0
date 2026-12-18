@@ -23,7 +23,7 @@ from host.base.linkvocab import AUX_KEEP, LinkError
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import MpwrState, Status, aux_lost
-from host.machine import realesp
+from host.machine import espaux
 from host.machine.machine import DiagRefused, check_enable, enable_refusal, enable_zeros_refusal
 from host.machine.silence import HostSilence
 
@@ -62,7 +62,7 @@ def _calib_to_daemon_config(
 
 
 class _AuxLink:
-    """Minimal LinkCore AUX facade over `sp2-daemon` so `realesp`, `TiltWatch`, `realsense`, `recimu` and recordings work on `RtMachine`."""
+    """Minimal LinkCore AUX facade over `sp2-daemon` so `espaux`, `TiltWatch`, `realsense`, `recimu` and recordings work on `RtMachine`."""
 
     msg = None
     stopped: Any = None
@@ -278,7 +278,7 @@ class RtMachine:
         return self.lost is None and cfg == self.expect
 
     def hear(self, meter: Any) -> None:
-        self.link.on_aux = realesp.Heard(meter)
+        self.link.on_aux = espaux.Heard(meter)
 
     def status(self) -> Status:
         if (s := self._snap()) is not None:
@@ -408,10 +408,10 @@ class RtMachine:
         return {"text": text, "complete": "LOG end\n" in text, "wait": wait}
 
     def esp(self, text: str, wait: float = 0.5) -> dict[str, Any]:
-        return realesp.send(self.link, text, wait)
+        return espaux.send(self.link, text, wait)
 
     def esp_lines(self, n: int = 20) -> list[dict[str, Any]]:
-        return realesp.recent(self.link, n)
+        return espaux.recent(self.link, n)
 
     def _kv(self, cmd: str, params: dict[str, Any]) -> dict[str, str]:
         return dict(tok.split("=", 1) for tok in self._call_rpc(cmd, params).split() if "=" in tok)
