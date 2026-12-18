@@ -18,12 +18,17 @@ if TYPE_CHECKING:
 
 
 def runner_of(machine: object, emulated: bool) -> dict:
-    """Which runner drives a session's machine (#1285): `runner` (rtcore | python), the daemon's cache key (None for python), and
-    `runner_why` (the same reason the startup line logs). The machine's class is the truth, not the environment."""
+    """Which runner drives a session's machine (#1285, #1383): `runner` (rtcore | python).
+    For rtcore: `daemon` (the key, None when not known), `daemon_source` (env | cache | root),
+    and `daemon_stale` (a local build that is not HEAD's, with its fix; None when current).
+    `runner_why` is the reason the startup line logs. The machine's class is the truth."""
     rt = isinstance(machine, RtMachine)
+    b = rtenv.binary() if rt else None
     return {
         "runner": "rtcore" if rt else "python",
-        "daemon": rtenv.daemon_bin().name.removeprefix("sp2-daemon-") if rt else None,
+        "daemon": b.key if b else None,
+        "daemon_source": b.source if b else None,
+        "daemon_stale": b.stale if b else None,
         "runner_why": rtenv.runner_reason("emu" if emulated else "real"),
     }
 

@@ -149,7 +149,13 @@ def test_status_shows_the_daemon_key_when_the_rust_runner_drives_the_machine(
     monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(binary))
     out = realreport.runner_of(RtMachine.__new__(RtMachine), emulated=True)
-    assert out == {"runner": "rtcore", "daemon": "abc123", "runner_why": "SP2_RTCORE=1: the Rust daemon"}
+    assert out == {
+        "runner": "rtcore",
+        "daemon": "abc123",
+        "daemon_source": "env",
+        "daemon_stale": None,
+        "runner_why": f"SP2_RTCORE=1: the Rust daemon; the daemon is SP2_DAEMON_BIN {binary} (key abc123)",
+    }
 
 
 def test_explicit_daemon_bin_wins_over_the_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -182,13 +188,16 @@ def test_cached_daemon_for_this_key_is_found_where_env_sh_finds_it(
 def test_daemon_bin_falls_back_to_the_local_build_when_nothing_is_cached(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    cache = tmp_path / "cache"
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    cache = tmp_path / "status-cache"
     cache.mkdir()
-    (cache / f"sp2-daemon-{_key()}").write_text("")  # present but not executable: not a cached daemon
-    monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
-    monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
-    local = {ROOT / "rtcore" / "target" / "release", ROOT / "rtcore" / "target" / "debug"}
-    assert rtenv.daemon_bin().parent in local
+    (cache / f"sp2-daemon-{_hash(repo)}").write_text("")  # present but not executable: not a cached daemon
+    local = repo / "rtcore" / "target" / "release" / "sp2-daemon"
+    local.parent.mkdir(parents=True)
+    local.write_bytes(b"daemon")  # a local build that nothing stamped
+    assert rtenv.daemon_bin() == local
+    b = rtenv.binary()
+    assert (b.source, b.stale) == ("root", "stale (key unknown: no stamp names this build)")
     assert "lookup failed" not in rtenv.runner_reason("real")  # a lookup that succeeds is not reported as a failure
 
 
@@ -198,8 +207,15 @@ def test_daemon_bin_falls_through_when_the_lookup_has_no_script(
     monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
     monkeypatch.delenv("SP2_RTCORE", raising=False)
     monkeypatch.setattr(paths, "ROOT", tmp_path)  # a checkout without deploy/build-rtcore.sh
-    assert rtenv.daemon_bin() == tmp_path / "rtcore" / "target" / "debug" / "sp2-daemon"
-    assert "cached-daemon lookup failed (no " in rtenv.runner_reason("real")
+    debug = tmp_path / "rtcore" / "target" / "debug" / "sp2-daemon"
+    debug.parent.mkdir(parents=True)
+    debug.write_bytes(b"daemon")  # a local debug build that nothing stamped
+    b = rtenv.binary()
+    assert (b.source, b.path) == ("root", debug)
+    assert b.stale == "stale (key unknown: HEAD's key could not be read)"
+    reason = rtenv.runner_reason("real")
+    assert "cached-daemon lookup failed (no " in reason
+    assert "stale (key unknown: HEAD's key could not be read)" in reason
 
 
 def test_a_lookup_that_runs_and_fails_names_its_cause(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -210,3 +226,132 @@ def test_a_lookup_that_runs_and_fails_names_its_cause(monkeypatch: pytest.Monkey
     monkeypatch.setenv("GIT_DIR", str(tmp_path / "no-repository"))  # git finds no repository, wherever tmp_path is
     monkeypatch.setattr(paths, "ROOT", tmp_path)
     assert "cached-daemon lookup failed (build-rtcore: cannot resolve HEAD:rtcore)" in rtenv.runner_reason("real")
+
+
+FAKE_CARGO = "#!/bin/sh\nmkdir -p rtcore/target/release && printf daemon > rtcore/target/release/sp2-daemon\n"
+
+
+def _commit(repo: Path, message: str, *files: str) -> None:
+    git = ["git", "-C", str(repo), "-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    subprocess.run([*git, "add", *(files or ("-A",))], check=True)
+    subprocess.run([*git, "commit", "-q", "-m", message], check=True)
+
+
+def _fixture_repo(monkeypatch: pytest.MonkeyPatch, tmp: Path) -> Path:
+    """A committed checkout with build-rtcore.sh, rtcore/ and rust-toolchain.toml, and a fake cargo on PATH
+    that writes the release daemon. HOME is empty, so the script's ~/.cargo/bin cannot shadow the fake."""
+    repo = tmp / "repo"
+    (repo / "deploy").mkdir(parents=True)
+    shutil.copy(ROOT / "deploy" / "build-rtcore.sh", repo / "deploy" / "build-rtcore.sh")
+    (repo / "rtcore").mkdir()
+    (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n")
+    (repo / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.100.1"\n')
+    subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+    _commit(repo, "fixture")
+    cargo = tmp / "fake-bin" / "cargo"
+    cargo.parent.mkdir()
+    cargo.write_text(FAKE_CARGO)
+    cargo.chmod(0o755)
+    monkeypatch.setattr(paths, "ROOT", repo)
+    monkeypatch.setenv("PATH", f"{cargo.parent}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("HOME", str(tmp / "home"))
+    monkeypatch.setenv("SP2_RTCORE_CACHE", str(tmp / "status-cache"))  # the status reads an empty cache
+    monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
+    monkeypatch.delenv("SP2_RTCORE", raising=False)
+    return repo
+
+
+def _build(repo: Path, tmp: Path) -> None:
+    """Build the daemon as a checkout does; its cache is tmp/built, which the status does not read."""
+    env = {**os.environ, "SP2_RTCORE_CACHE": str(tmp / "built")}
+    subprocess.run(["sh", str(repo / "deploy" / "build-rtcore.sh")], cwd=repo, env=env, check=True, capture_output=True)
+
+
+def _hash(repo: Path) -> str:
+    out = subprocess.run(
+        ["sh", str(repo / "deploy" / "build-rtcore.sh"), "--hash"], cwd=repo, capture_output=True, text=True, check=True
+    )
+    return out.stdout.strip()
+
+
+def test_a_local_build_stamped_with_head_is_current(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    head = _hash(repo)
+    b = rtenv.binary()
+    assert (b.source, b.present, b.key, b.stale) == ("root", True, head, None)
+    assert rtenv.runner("real") == ("rtcore", head)
+    assert f"(key {head}, current)" in rtenv.runner_reason("real")
+
+
+def test_a_local_build_stamped_for_another_key_is_stale_with_the_fix_and_is_not_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    built = _hash(repo)
+    (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n# a later commit\n")
+    _commit(repo, "later", "rtcore/Cargo.toml")
+    head = _hash(repo)
+    rtenv._lookup.cache_clear()  # HEAD is read once per process; this test moves it under a running hub
+    b = rtenv.binary()
+    assert (b.source, b.key) == ("root", built)
+    assert b.stale == f"stale (built for key {built}, HEAD is {head})"
+    reason = rtenv.runner_reason("real")
+    assert b.stale in reason
+    assert "fix: sh deploy/build-rtcore.sh" in reason
+    assert rtenv.real_refusal() is None  # before B1 a stale daemon still runs; B1 turns stale into a refusal
+    assert rtenv.runner("real") == ("rtcore", built)
+
+
+def test_a_local_build_with_no_stamp_is_stale_and_its_key_is_unknown(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    local = repo / "rtcore" / "target" / "release" / "sp2-daemon"
+    local.parent.mkdir(parents=True)
+    local.write_bytes(b"daemon")  # built by hand: nothing stamps it
+    b = rtenv.binary()
+    assert (b.source, b.path, b.key) == ("root", local, None)
+    assert b.stale == "stale (key unknown: no stamp names this build)"
+    assert "fix: sh deploy/build-rtcore.sh" in rtenv.runner_reason("real")
+
+
+def test_a_stamp_names_its_bytes_so_a_binary_replaced_after_its_build_has_no_key(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    (repo / "rtcore" / "target" / "release" / "sp2-daemon").write_bytes(b"replaced after its build")
+    b = rtenv.binary()
+    assert (b.key, b.stale) == (None, "stale (key unknown: no stamp names this build)")
+
+
+def test_binary_names_the_cache_it_came_from_and_the_key_it_was_built_for(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    key = _key()
+    cached = cache / f"sp2-daemon-{key}"
+    cached.write_text("#!/bin/sh\n")
+    cached.chmod(0o755)
+    monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
+    monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
+    b = rtenv.binary()
+    assert (b.source, b.path, b.key, b.stale) == ("cache", cached, key, None)
+    expected = (
+        f"no SP2_RTCORE: a real hub takes the daemon it finds; the daemon is the cached build {cached} (key {key})"
+    )
+    assert rtenv.runner_reason("real") == expected
+
+
+def test_binary_names_the_env_daemon_and_the_key_in_its_name(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    daemon = tmp_path / "sp2-daemon-abc123"
+    daemon.write_bytes(b"")
+    monkeypatch.setenv("SP2_RTCORE", "1")
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(daemon))
+    b = rtenv.binary()
+    assert (b.source, b.path, b.key, b.stale) == ("env", daemon, "abc123", None)
+    expected = f"SP2_RTCORE=1: the Rust daemon; the daemon is SP2_DAEMON_BIN {daemon} (key abc123)"
+    assert rtenv.runner_reason("sim") == expected
