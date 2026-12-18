@@ -59,7 +59,9 @@ def _open(runner: str, scale: float, tmp_path, mp: pytest.MonkeyPatch) -> Sessio
     mp.setenv("SP2_CALIBRATION", str(tmp_path / runner / "cal.json"))
     if runner == "daemon":
         sp2_daemon_binary()
-    return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"seed": 3}), prepare=False)
+    # (its event log kept beside its state: a stop mid-swing is judged on the rt_trip / stop rows, max-physical-lab/stewart-platform-2-0#1505)
+    log = str(tmp_path / runner / "events.jsonl")
+    return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"seed": 3}), prepare=False, log_path=log)
 
 
 def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float]], float, set[str]]:
@@ -216,7 +218,7 @@ def test_both_runners_read_the_same_swing_alike(schedule, tmp_path):
     # A board that leaves on during the swing admits nothing more: its `off` stops, and what was read before is all there is to judge
     # (job 33816: in 2 of 5 runs the clock-mix mutant's `off` moved only 10.5 and 1.4 ms at [1-to-0.25], against -1.44 to -1.49 s in the other 3).
     clock += [
-        f"{side}: the machine left on during the swing: {sorted(d['states'])}"
+        f"{side}: the machine left on during the swing: {sorted(d['states'])} (why: {tmp_path / side / 'events.jsonl'}, its stop and rt_trip rows)"
         for side, d in (("python", py), ("daemon", rt))
         if d["states"] != {"on"}
     ]
