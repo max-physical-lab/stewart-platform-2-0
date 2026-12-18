@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 use std::ffi::CString;
-use std::io;
+use std::io::{self, Write};
 use std::os::fd::RawFd;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -175,6 +175,23 @@ impl PortFd {
 
 impl Drop for PortFd {
     fn drop(&mut self) {
+        // The exclusive mode `configure_raw` set goes with this connection. A Linux pty keeps its tty while the master is open, and with it
+        // the flag: left set, this daemon's own reopen fails with EBUSY and the link never comes back (#1469). A real tty drops it at the
+        // last close, so there the clear changes nothing. A failure is reported, not raised: the close must happen either way.
+        // SAFETY: fd was opened by this struct; TIOCNXCL takes no argument.
+        #[allow(clippy::useless_conversion)]
+        let cleared = unsafe { libc::ioctl(self.fd, libc::TIOCNXCL as _) };
+        if cleared != 0 {
+            let err = io::Error::last_os_error();
+            if err.raw_os_error() != Some(libc::ENOTTY) && err.raw_os_error() != Some(libc::ENOTSUP)
+            {
+                // (a write, not `eprintln!`: a drop must not panic when stderr is gone)
+                let _ = writeln!(
+                    io::stderr().lock(),
+                    "sp2-daemon serial: TIOCNXCL at close: {err}"
+                );
+            }
+        }
         // SAFETY: fd was opened by this struct.
         unsafe {
             libc::close(self.fd);
