@@ -43,9 +43,12 @@ from twin.buildterms import VERSION, build_terms
 # #1257: removing the unused camera launcher check from the 56 syntax trees restores the previous fingerprint.
 # #1460: core/angle.py gains floor2 (moved from control/envelope.py, #1342); of the 56 syntax trees only core/angle.py differs from da7c83322,
 # and no file of the closure calls floor2: the built model is unchanged, VERSION kept.
+# 3ec8db45f: source/closure.py's `_direct` (cached) is now `direct` (public, uncached) with `_direct = cache(direct)`: imports() reads each file the same
+# way once per process. Of the 56 syntax trees only source/closure.py differs from 342238739 (whose pin 9ca626d1ea628f6e it reproduces), and the
+# closure is the same 56 files: the built model is unchanged, VERSION kept.
 PIN = (
     6,
-    "9ca626d1ea628f6e",
+    "0f9d6489a1f445aa",
 )  # (VERSION 6: the rig JSON's legs carry their CAN address; the rebuild is the deploy's prepare)
 
 
