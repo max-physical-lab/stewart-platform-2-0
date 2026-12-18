@@ -149,8 +149,10 @@ step knip npx --no-install knip --include exports,types,nsExports --no-progress 
 step eslint npx --no-install eslint web
 # firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
 step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
-# rtcore/ Rust fmt + clippy gate when rtcore/ or rust-toolchain.toml changed (or --all); single sequential step avoids parallel rustup toolchain races
-rs_changed=$( { git diff --name-only --no-renames "$base" -- 'rtcore/**' 'rust-toolchain.toml'; git ls-files --others --exclude-standard -- 'rtcore/**' 'rust-toolchain.toml'; } | head -n 1)
+# rtcore/ Rust fmt + clippy gate when rtcore/ or a file of deploy/rtcore-inputs.txt changed (or --all); single sequential step avoids parallel rustup toolchain races
+rs_inputs=$(grep -v -e '^#' -e '^$' deploy/rtcore-inputs.txt)  # the files outside rtcore/ the daemon's build reads (build key, this gate, rtcore.yml's paths)
+# shellcheck disable=SC2086
+rs_changed=$( { git diff --name-only --no-renames "$base" -- 'rtcore/**' $rs_inputs; git ls-files --others --exclude-standard -- 'rtcore/**' $rs_inputs; } | head -n 1)
 if [ -f rtcore/Cargo.toml ] && { [ -n "$all" ] || [ -n "$rs_changed" ]; }; then
   # a node without cargo fails this gate with the fix (tools/rust_toolchain_check.sh, #1283): a skipped Rust gate is not a pass
   step rust sh tools/rust_gate.sh

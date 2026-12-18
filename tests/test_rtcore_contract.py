@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -262,15 +263,26 @@ def _commit(repo: Path, message: str, *files: str) -> None:
     subprocess.run([*git, "commit", "-q", "-m", message], check=True)
 
 
+def _inputs() -> list[str]:
+    """The files outside rtcore/ the daemon's build reads (deploy/rtcore-inputs.txt): the one list behind the key, the dirty check, lint's Rust stage."""
+    lines = (ROOT / "deploy" / "rtcore-inputs.txt").read_text().splitlines()
+    return [x for x in lines if x and not x.startswith("#")]
+
+
 def _fixture_repo(monkeypatch: pytest.MonkeyPatch, tmp: Path) -> Path:
     """A committed checkout with build-rtcore.sh, rtcore/ and rust-toolchain.toml, and a fake cargo on PATH
     that writes the release daemon. HOME is empty, so the script's ~/.cargo/bin cannot shadow the fake."""
     repo = tmp / "repo"
     (repo / "deploy").mkdir(parents=True)
     shutil.copy(ROOT / "deploy" / "build-rtcore.sh", repo / "deploy" / "build-rtcore.sh")
+    shutil.copy(ROOT / "deploy" / "rtcore-inputs.txt", repo / "deploy" / "rtcore-inputs.txt")
     (repo / "rtcore").mkdir()
     (repo / "rtcore" / "Cargo.toml").write_text("[workspace]\n")
     (repo / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.100.1"\n')
+    for name in _inputs():  # every file of the build's input list, as the checkout has it
+        if name != "rust-toolchain.toml":
+            (repo / name).parent.mkdir(parents=True, exist_ok=True)
+            (repo / name).write_text("#define FW_ACCEL_LIM 5000.0\n")
     (repo / ".gitignore").write_text(
         "rtcore/target/\n"
     )  # as the checkout ignores its build output: a second build must not see a dirty rtcore/
@@ -766,3 +778,46 @@ def test_the_e2e_daemon_named_by_env_must_be_current_too(monkeypatch: pytest.Mon
     with pytest.raises(pytest.fail.Exception, match="stale \\(key unknown: no stamp names this build\\)"):
         sp2_daemon_binary()
     assert repo.is_dir()
+
+
+@pytest.mark.parametrize("name", ["rust-toolchain.toml", "firmware/g474/core/fw_cfg.h"])
+def test_a_change_to_any_one_input_file_outside_rtcore_changes_the_key(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str
+) -> None:
+    """sp2-core reads fw_cfg.h at build time (rtcore/crates/sp2-core/build.rs): a header-only change must name another daemon, or tests and deploy
+    run the cached one with the board's old numbers (max-physical-lab/stewart-platform-2-0#1455, the same class)."""
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    before = _hash(repo)
+    (repo / name).write_text((repo / name).read_text() + "\n# changed\n")
+    _commit(repo, f"{name} changed", name)
+    assert _hash(repo) != before, f"the key ignores {name}"
+
+
+def test_an_uncommitted_change_to_an_input_file_is_refused_like_one_in_rtcore(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    header = repo / "firmware" / "g474" / "core" / "fw_cfg.h"
+    header.write_text(header.read_text() + "#define FW_PLAY_DT 0.5e-3\n")
+    env = {**os.environ, "SP2_RTCORE_CACHE": str(tmp_path / "built")}
+    ran = subprocess.run(
+        ["sh", str(repo / "deploy" / "build-rtcore.sh")], cwd=repo, env=env, capture_output=True, text=True
+    )
+    assert ran.returncode == 2 and "refusing to cache dirty rtcore/" in ran.stderr, (ran.returncode, ran.stderr)
+
+
+def test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_the_build_script_reads_only_listed_files() -> (
+    None
+):
+    """The one list (deploy/rtcore-inputs.txt) is what lint's rs_changed reads; the workflow's paths filter is static YAML, so it is held to the list
+    here; and a file build.rs names to cargo (`rerun-if-changed`) that is not in the list is a build input the key forgets."""
+    inputs = _inputs()
+    assert "firmware/g474/core/fw_cfg.h" in inputs
+    assert "deploy/rtcore-inputs.txt" in (ROOT / "tools" / "lint.sh").read_text()
+    workflow = (ROOT / ".github" / "workflows" / "rtcore.yml").read_text()
+    for name in inputs:
+        assert workflow.count(f'"{name}"') == 2, f"{name} is not in both paths filters of rtcore.yml"
+    build_rs = (ROOT / "rtcore" / "crates" / "sp2-core" / "build.rs").read_text()
+    assert "firmware/g474/core/fw_cfg.h" in build_rs and "../../../" in build_rs
+    for header in re.findall(r'"\.\./\.\./\.\./([^"]+)"', build_rs):
+        assert header in inputs, f"build.rs reads {header}, which deploy/rtcore-inputs.txt does not list"

@@ -1,6 +1,6 @@
 #!/bin/sh
 # deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE]: build and cache the release `sp2-daemon` binary
-# keyed by the git tree hash of `rtcore/` + `rust-toolchain.toml`.
+# keyed by the git tree hash of `rtcore/` and the blob of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads).
 # With `--ship`, copies the cached arm64 binary to felix (`~/.cache/sp2-rtcore/`), so felix
 # does not need a Rust toolchain installed to run `SP2_RTCORE=1`.
 # `--hash` prints that key; `--bin` prints where the cached binary for it lives (no build, no dirty check, no existence check).
@@ -54,11 +54,17 @@ if [ -n "$key_of" ]; then
 fi
 
 rt_tree=$(git -C "$root" rev-parse --verify -q HEAD:rtcore) || { echo "build-rtcore: cannot resolve HEAD:rtcore" >&2; exit 1; }
-tc_blob=$(git -C "$root" rev-parse --verify -q HEAD:rust-toolchain.toml) || { echo "build-rtcore: cannot resolve HEAD:rust-toolchain.toml" >&2; exit 1; }
+# the build's other inputs, one path a line (comments and blank lines skipped): their committed blobs are part of the key, their working copies part of the dirty check
+inputs=$(grep -v -e '^#' -e '^$' "$here/rtcore-inputs.txt") || { echo "build-rtcore: cannot read deploy/rtcore-inputs.txt" >&2; exit 1; }
+key_text=$rt_tree
+for input in $inputs; do
+  blob=$(git -C "$root" rev-parse --verify -q "HEAD:$input") || { echo "build-rtcore: cannot resolve HEAD:$input" >&2; exit 1; }
+  key_text=$(printf '%s\n%s' "$key_text" "$blob")
+done
 if command -v shasum >/dev/null 2>&1; then
-  key=$(printf '%s\n%s\n' "$rt_tree" "$tc_blob" | shasum -a 256 | cut -c1-12)
+  key=$(printf '%s\n' "$key_text" | shasum -a 256 | cut -c1-12)
 else
-  key=$(printf '%s\n%s\n' "$rt_tree" "$tc_blob" | sha256sum | cut -c1-12)
+  key=$(printf '%s\n' "$key_text" | sha256sum | cut -c1-12)
 fi
 if [ "$hash_only" = 1 ]; then
   printf '%s\n' "$key"
@@ -72,7 +78,7 @@ if [ "$bin_only" = 1 ]; then
   exit 0
 fi
 
-dirty=$(git -C "$root" status --porcelain -- rtcore rust-toolchain.toml)
+dirty=$(git -C "$root" status --porcelain -- rtcore $inputs)
 if [ -n "$dirty" ]; then
   echo "build-rtcore: refusing to cache dirty rtcore/ working tree under HEAD key $key; commit first" >&2
   exit 2

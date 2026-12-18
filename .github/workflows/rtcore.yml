@@ -4,9 +4,9 @@ name: rtcore
 on:
   push:
     branches: [main]
-    paths: ["rtcore/**", "rust-toolchain.toml", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
+    paths: ["rtcore/**", "rust-toolchain.toml", "firmware/g474/core/fw_cfg.h", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
   pull_request:
-    paths: ["rtcore/**", "rust-toolchain.toml", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
+    paths: ["rtcore/**", "rust-toolchain.toml", "firmware/g474/core/fw_cfg.h", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
 
 permissions:
   contents: read
