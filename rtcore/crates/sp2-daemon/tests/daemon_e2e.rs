@@ -477,7 +477,11 @@ fn exercise_daemon(slow_status: bool) {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
-                raw_base: None,
+                raw_base: raw_base_in(if slow_status {
+                    "exercise-slow"
+                } else {
+                    "exercise"
+                }),
                 raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
@@ -698,7 +702,7 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
-                raw_base: None,
+                raw_base: raw_base_in("enable-refused"),
                 raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
@@ -931,7 +935,7 @@ fn the_steady_config_is_resent_about_every_0_2_s(stale: bool) {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
-                raw_base: None,
+                raw_base: raw_base_in(if stale { "steady-stale" } else { "steady" }),
                 raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
@@ -1182,7 +1186,7 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
-                raw_base: None,
+                raw_base: raw_base_in("outage"),
                 raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
@@ -1270,17 +1274,9 @@ impl Rig {
     /// A daemon whose board reports `state`, with its drives on. `silent` starts the board with no STATUS: the link stays down
     /// until `restore_link`.
     fn start(name: &str, state: BoardState, silent: bool) -> Self {
-        Self::start_with(name, state, silent, None)
-    }
-
-    /// As [`Rig::start`], with the raw link log at `raw_base` when given: REAL always runs with it (realsession raw = kind != "emu"),
-    /// so a safety test that is about what the daemon does for the board runs the way REAL does.
-    fn start_with(
-        name: &str,
-        state: BoardState,
-        silent: bool,
-        raw_base: Option<std::path::PathBuf>,
-    ) -> Self {
+        // The raw link log is on, as REAL runs (realsession raw = kind != "emu"): the serial thread does its raw-log work on every pass
+        // before it writes a stop, so a test about what the daemon does for the board runs with it.
+        let raw_base = raw_base_in(&format!("rig-{name}"));
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
         let (master_fd, slave_path) = open_pty();
@@ -1558,13 +1554,7 @@ fn a_board_stopped_on_reconnect_takes_the_owed_stop_and_later_commands_pass() {
 #[test]
 fn a_stop_on_a_live_link_beats_the_link_loss_deadline_with_the_raw_log_on() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("stop-raw-live");
-    let mut rig = Rig::start_with(
-        "stop-raw-live",
-        BoardState::Fault,
-        false,
-        Some(dir.join("link.jsonl.raw")),
-    );
+    let mut rig = Rig::start("stop-raw-live", BoardState::Fault, false);
     rig.wait_for_first_link();
     let took = rig
         .stop_latency(7)
@@ -1580,13 +1570,7 @@ fn a_stop_on_a_live_link_beats_the_link_loss_deadline_with_the_raw_log_on() {
 #[test]
 fn a_stop_owed_across_an_outage_beats_the_link_loss_deadline_with_the_raw_log_on() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("stop-raw-owed");
-    let mut rig = Rig::start_with(
-        "stop-raw-owed",
-        BoardState::Fault,
-        false,
-        Some(dir.join("link.jsonl.raw")),
-    );
+    let mut rig = Rig::start("stop-raw-owed", BoardState::Fault, false);
     rig.wait_for_first_link();
     rig.board.set_state(BoardState::On);
     rig.drop_link();
@@ -1784,6 +1768,11 @@ fn start_raw_logged_daemon_rotating(dir: &std::path::Path, raw_segment_bytes: u6
         )
     });
     (board, board_stop, daemon, daemon_shutdown)
+}
+
+/// The raw link log of a test daemon, in its own directory: the configuration REAL runs in.
+fn raw_base_in(name: &str) -> Option<std::path::PathBuf> {
+    Some(raw_test_dir(name).join("link.jsonl.raw"))
 }
 
 fn raw_test_dir(name: &str) -> std::path::PathBuf {
