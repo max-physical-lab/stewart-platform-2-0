@@ -1,7 +1,7 @@
 //! The link reader's history, recorded by the reader and drained by the link watch (#1272): every pass of its loop and its loop's exit,
 //! and the phase it is in now. The reader only pushes onto a ring and stores its phase, so the watch can measure every gap exactly.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
@@ -114,6 +114,37 @@ impl Stream {
     }
 }
 
+/// The TARGET stream's history, on a channel of its own (the `target` silence host/base/stallwatch.py watched, #945): each TARGET written
+/// with the board on is a pass, so a silence is the time since the last one, what the G474 holds on at FW_USB_QUIET. The board seen not
+/// on, or the serial loop's exit, ends it: the board is not waiting for a TARGET then. The serial thread alone records here.
+pub struct TargetBeat {
+    beat: Beat,
+    /// A TARGET has been written since the board was last seen not on: a silence is under way.
+    watched: Cell<bool>,
+}
+
+impl TargetBeat {
+    pub fn new(beat: Beat) -> Self {
+        Self {
+            beat,
+            watched: Cell::new(false),
+        }
+    }
+
+    /// A TARGET was written at `at` (the engine sends one only while the board is on).
+    pub fn written(&self, at: f64) {
+        self.beat.pass(at);
+        self.watched.set(true);
+    }
+
+    /// The board was seen not on at `at`, or the loop that writes the TARGETs returned: the silence under way, if any, ends here.
+    pub fn ended(&self, at: f64) {
+        if self.watched.replace(false) {
+            self.beat.exit(at);
+        }
+    }
+}
+
 /// The two halves of the reader's history: the reader's and the watch's.
 pub fn channel() -> (Beat, Stream) {
     let (tx, rx) = RingBuffer::new(RING);
@@ -157,6 +188,30 @@ mod tests {
                 Event::Pass { at: at(1500) },
                 Event::Pass { at: at(1600) },
                 Event::Exit { at: at(1700) },
+            ]
+        );
+    }
+
+    #[test]
+    fn the_target_history_ends_once_when_the_board_is_seen_not_on_and_not_again_until_a_target_is_written()
+     {
+        let (beat, mut stream) = channel();
+        let target = TargetBeat::new(beat);
+        target.ended(at(1000)); // (no TARGET yet: nothing under way)
+        target.written(at(1100));
+        target.written(at(1200));
+        target.ended(at(1300));
+        target.ended(at(1400));
+        target.written(at(1500));
+        let mut got = Vec::new();
+        stream.drain_into(&mut got);
+        assert_eq!(
+            got,
+            [
+                Event::Pass { at: at(1100) },
+                Event::Pass { at: at(1200) },
+                Event::Exit { at: at(1300) },
+                Event::Pass { at: at(1500) },
             ]
         );
     }

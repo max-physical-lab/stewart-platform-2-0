@@ -109,12 +109,15 @@ fn symmetric_rig_json() -> String {
     serde_json::json!({ "platform": { "center": center }, "legs": legs }).to_string()
 }
 
-/// A G474 stand-in for the binary's pty: answers POWER and streams STATUS.
+/// A G474 stand-in for the binary's pty: streams STATUS in `state` (its drives on iff On), answers POWER, and counts the TARGETs it
+/// reads (`targets`).
 fn spawn_status_board(
     master_fd: RawFd,
     q: [f64; LEGS],
     want_crc: u32,
     stop: Arc<AtomicBool>,
+    state: Arc<Mutex<BoardState>>,
+    targets: Arc<AtomicUsize>,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let origin = Instant::now();
@@ -130,6 +133,9 @@ fn spawn_status_board(
                         unsafe {
                             libc::write(master_fd, a.as_ptr().cast(), a.len());
                         }
+                    }
+                    if let WireMsg::Target(_) = msg {
+                        targets.fetch_add(1, Ordering::Relaxed);
                     }
                     if let WireMsg::Power(p) = msg {
                         ack = p.seq;
@@ -147,13 +153,19 @@ fn spawn_status_board(
             }
             seq = seq.wrapping_add(1);
             let stamp = origin.elapsed().as_secs_f64();
+            let now_state = *state.lock().unwrap();
+            let drive = if now_state == BoardState::On {
+                DriveState::On
+            } else {
+                DriveState::Off
+            };
             let st = encode(&WireMsg::Status(StatusMsg {
                 seq,
                 status: Status {
                     t: [stamp; LEGS],
                     q,
-                    state: BoardState::Off,
-                    drives: [DriveState::Off; LEGS],
+                    state: now_state,
+                    drives: [drive; LEGS],
                     fault: None,
                     clearable: false,
                     now: stamp,
@@ -214,11 +226,37 @@ fn await_link_up(stream: &mut UnixStream, within: Duration) -> bool {
     false
 }
 
-/// The daemon's link reader is paused as a whole process (SIGSTOP for 300 ms).
-/// The pause must reach the host as one `thread_stall` of the real link, not
-/// vanish because the next drain stamps the port as fresh (#1272).
-#[test]
-fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
+/// Every IPC event read over `within`.
+fn events_for(stream: &mut UnixStream, within: Duration) -> Vec<IpcEvent> {
+    let mut got = Vec::new();
+    let deadline = Instant::now() + within;
+    while Instant::now() < deadline {
+        if let Ok((kind, payload)) = read_ipc_frame(stream)
+            && kind == KIND_JSON_EVENT
+        {
+            got.push(serde_json::from_slice(&payload).unwrap());
+        }
+    }
+    got
+}
+
+/// The silences (`ThreadStall`, ms) of `thread` of `min_ms` or more among `events`.
+fn stalls_of(events: &[IpcEvent], thread: &str, min_ms: f64) -> Vec<f64> {
+    events
+        .iter()
+        .filter_map(|ev| match ev {
+            IpcEvent::ThreadStall { thread: t, ms, .. } if t == thread && *ms >= min_ms => {
+                Some(*ms)
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// A child sp2-daemon on a status board put in `state` once the link is up (it comes up Off: a board On at connect is owed a stop,
+/// and no TARGET is written while a stop is owed), paused as a whole process (SIGSTOP for 300 ms) and continued. Returns the TARGETs
+/// the board read before the pause and every event in the 2 s after it.
+fn paused_daemon(name: &str, state: BoardState) -> (usize, Vec<IpcEvent>) {
     let _turn = daemon_turn();
     let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
     let want_crc = SerialConfig {
@@ -234,7 +272,7 @@ fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
     }
     .expected_crc();
     let (master_fd, slave_path) = open_pty();
-    let dir = std::env::temp_dir().join(format!("sp2-pause-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("sp2-pause-{name}-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     let rig = dir.join("rig.json");
     fs::write(&rig, symmetric_rig_json()).unwrap();
@@ -242,7 +280,16 @@ fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
     let _ = fs::remove_file(&sock_path);
 
     let board_stop = Arc::new(AtomicBool::new(false));
-    let board = spawn_status_board(master_fd, q0, want_crc, Arc::clone(&board_stop));
+    let board_state = Arc::new(Mutex::new(BoardState::Off));
+    let targets = Arc::new(AtomicUsize::new(0));
+    let board = spawn_status_board(
+        master_fd,
+        q0,
+        want_crc,
+        Arc::clone(&board_stop),
+        Arc::clone(&board_state),
+        Arc::clone(&targets),
+    );
     let mut child = Command::new(env!("CARGO_BIN_EXE_sp2-daemon"))
         .args([
             "--sock",
@@ -275,6 +322,9 @@ fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
         await_link_up(&mut stream, Duration::from_secs(5)),
         "the link never came up"
     );
+    *board_state.lock().unwrap() = state;
+    let _ = events_for(&mut stream, Duration::from_millis(300));
+    let before = targets.load(Ordering::Relaxed);
 
     let pid = libc::pid_t::try_from(child.id()).unwrap();
     // SAFETY: the pid is our own child, stopped and continued in turn.
@@ -282,19 +332,42 @@ fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
     thread::sleep(Duration::from_millis(300));
     unsafe { libc::kill(pid, libc::SIGCONT) };
 
-    let stall = await_event(
-        &mut stream,
-        |ev| matches!(ev, IpcEvent::ThreadStall { ms, .. } if *ms >= 250.0),
-        Duration::from_secs(5),
-    );
+    let events = events_for(&mut stream, Duration::from_secs(2));
     child.kill().unwrap();
     child.wait().unwrap();
     board_stop.store(true, Ordering::Release);
     board.join().unwrap();
     let _ = fs::remove_dir_all(&dir);
+    (before, events)
+}
+
+/// The daemon's link reader is paused as a whole process (SIGSTOP for 300 ms).
+/// The pause must reach the host as one `thread_stall` of the real link, not
+/// vanish because the next drain stamps the port as fresh (#1272). The board is
+/// off: no TARGET is written, and no TARGET silence is reported.
+#[test]
+fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
+    let (targets, events) = paused_daemon("off", BoardState::Off);
     assert!(
-        matches!(&stall, Some(IpcEvent::ThreadStall { thread, ms, .. }) if thread == "real-link" && *ms >= 250.0),
-        "no real-link thread_stall of 250 ms or more for the pause: {stall:?}"
+        !stalls_of(&events, "real-link", 250.0).is_empty(),
+        "no real-link thread_stall of 250 ms or more for the pause: {events:?}"
+    );
+    assert_eq!(targets, 0, "TARGETs written to a board that is off");
+    assert!(
+        stalls_of(&events, "target", 0.0).is_empty(),
+        "a target silence reported for a board that is off: {events:?}"
+    );
+}
+
+/// The same pause with the board on: the TARGETs stop with it, the silence the G474 holds on at FW_USB_QUIET (#945). It reaches the
+/// host as a `thread_stall` of `target`, as host/base/stallwatch.py reported it in the Python runner (log:thread_stall, #1303).
+#[test]
+fn a_paused_daemon_driving_the_board_reports_the_target_silence() {
+    let (targets, events) = paused_daemon("on", BoardState::On);
+    assert!(targets > 0, "no TARGET reached the board before the pause");
+    assert!(
+        !stalls_of(&events, "target", 250.0).is_empty(),
+        "no target thread_stall of 250 ms or more for the pause: {events:?}"
     );
 }
 
@@ -1064,6 +1137,8 @@ struct FakeBoard {
     silent: AtomicBool,
     stop: AtomicBool,
     stops: AtomicUsize,
+    /// The TARGETs it has read.
+    targets: AtomicUsize,
     state: Mutex<BoardState>,
     stop_to: Mutex<Option<BoardState>>,
 }
@@ -1074,6 +1149,7 @@ impl FakeBoard {
             silent: AtomicBool::new(false),
             stop: AtomicBool::new(false),
             stops: AtomicUsize::new(0),
+            targets: AtomicUsize::new(0),
             state: Mutex::new(state),
             stop_to: Mutex::new(None),
         }
@@ -1113,6 +1189,9 @@ fn spawn_fake_board(
                         unsafe {
                             libc::write(master_fd, a.as_ptr().cast(), a.len());
                         }
+                    }
+                    if let WireMsg::Target(_) = msg {
+                        board.targets.fetch_add(1, Ordering::Relaxed);
                     }
                     if let WireMsg::Power(p) = msg {
                         if p.action == PowerAction::Stop {
@@ -1472,6 +1551,32 @@ impl Drop for Rig {
         }
         let _ = fs::remove_file(&self.sock_path);
     }
+}
+
+/// A TARGET silence ends when the board is seen not on (log:thread_stall, #1303): the engine writes no TARGET then and the board waits
+/// for none, so the time since the last one is no silence of the host's. A board that goes off from on is not reported, at HOLD_S or
+/// at the 1 s `open` report.
+#[test]
+fn a_board_that_goes_off_ends_the_target_silence_unreported() {
+    let _turn = daemon_turn();
+    let mut rig = Rig::start("tgt-off", BoardState::Off, false);
+    rig.wait_for_first_link();
+    rig.board.set_state(BoardState::On);
+    let _ = events_for(&mut rig.stream, Duration::from_millis(300));
+    let written = rig.board.targets.load(Ordering::Relaxed);
+    assert!(written > 0, "no TARGET reached the board while it was on");
+    rig.board.set_state(BoardState::Off);
+    let events = events_for(&mut rig.stream, Duration::from_millis(1500));
+    assert!(
+        stalls_of(&events, "target", 0.0).is_empty(),
+        "a target silence reported after the board went off: {events:?}"
+    );
+    assert!(
+        !events
+            .iter()
+            .any(|ev| matches!(ev, IpcEvent::ThreadHold { thread, .. } if thread == "target")),
+        "a target hold after the board went off: {events:?}"
+    );
 }
 
 /// #1425, the loss brake: a driving link drops with no operator Stop, and the board returns faulted with its drives on. The

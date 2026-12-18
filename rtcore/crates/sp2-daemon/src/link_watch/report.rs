@@ -5,7 +5,9 @@ use crate::protocol::IpcEvent;
 use crate::reader_history::Phase;
 
 /// The name the host counts the link reader's silences by (`host/analysis/linkstall.py` READER).
-const THREAD: &str = "real-link";
+pub const READER: &str = "real-link";
+/// And the TARGETs' written with the board on (`host/analysis/linkstall.py` TARGET; the beat host/link/linkcore.py `beats` gave StallWatch).
+pub const TARGET: &str = "target";
 
 /// What the watch reports: a silence of HOLD_S (the picture is asked for), a silence still going at OPEN_S (`open`), or a silence closed.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,10 +25,11 @@ pub enum Report {
 }
 
 impl Report {
-    pub(super) fn event(self) -> IpcEvent {
+    /// The event of this report of `thread`'s silence (READER or TARGET).
+    pub(super) fn event(self, thread: &str) -> IpcEvent {
         match self {
             Self::Hold { phase } => IpcEvent::ThreadHold {
-                thread: THREAD.to_string(),
+                thread: thread.to_string(),
                 phase: phase.name().to_string(),
             },
             Self::Stall {
@@ -36,7 +39,7 @@ impl Report {
                 counters,
                 phase,
             } => IpcEvent::ThreadStall {
-                thread: THREAD.to_string(),
+                thread: thread.to_string(),
                 ms,
                 open,
                 blind_ms,

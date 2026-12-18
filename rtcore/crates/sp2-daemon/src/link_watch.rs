@@ -176,27 +176,39 @@ impl Watch {
     }
 }
 
-/// The watch's thread: looks every PERIOD until `shutdown`, and sends each report to the host as an IPC event.
+/// The watch's thread: looks every PERIOD until `shutdown`, and sends each report to the host as an IPC event. It watches two histories
+/// alike: the link reader's passes (`stream`, `real-link`), and the TARGETs written with the board on (`target`, `target`: what the G474
+/// holds on at FW_USB_QUIET, whichever thread is to blame, as host/base/stallwatch.py watched both, #945). The serial thread writes both, so
+/// a TARGET silence is held at the phase the reader is in.
 pub fn spawn(
     origin: Instant,
     mut stream: Stream,
+    mut target: Stream,
     shutdown: Arc<AtomicBool>,
     mut events: EventTx<IpcEvent>,
 ) -> io::Result<JoinHandle<()>> {
     let meter = Meter::default();
     let mut watch = Watch::started(elapsed_s(origin), meter.read());
+    let mut target_watch = Watch::started(elapsed_s(origin), meter.read());
     thread::Builder::new()
         .name("link-watch".to_string())
         .spawn(move || {
             let mut batch = Vec::new();
             while !shutdown.load(Ordering::Relaxed) {
                 let now = elapsed_s(origin);
-                batch.clear();
-                stream.drain_into(&mut batch);
-                // The events drained all lie before a hole, if there is one: it follows the last of them.
-                let hole = stream.take_overflowed();
-                for report in watch.look(now, &batch, stream.phase(), meter.read(), hole) {
-                    let _ = events.push(report.event());
+                let usage = meter.read();
+                let phase = stream.phase();
+                for (watch, history, thread) in [
+                    (&mut watch, &mut stream, report::READER),
+                    (&mut target_watch, &mut target, report::TARGET),
+                ] {
+                    batch.clear();
+                    history.drain_into(&mut batch);
+                    // The events drained all lie before a hole, if there is one: it follows the last of them.
+                    let hole = history.take_overflowed();
+                    for report in watch.look(now, &batch, phase, usage, hole) {
+                        let _ = events.push(report.event(thread));
+                    }
                 }
                 thread::sleep(PERIOD);
             }

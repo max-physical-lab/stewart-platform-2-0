@@ -27,7 +27,7 @@ use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::rawlog::{
     HealthWatch, QUIET_LIMIT_S, QuietEvent, QuietWatch, RawHealth, RawStats, RawTap,
 };
-use crate::reader_history::{Beat, Phase};
+use crate::reader_history::{Beat, Phase, TargetBeat};
 use crate::serial_handshake::{
     ConnState, ProbeSeqs, ReplyTo, adopt_reported, enable_refusal, expire_pending, fail_pending,
     handle_wire_msg, handshake, maybe_resend_config, read_diag_log, stop_written,
@@ -162,6 +162,8 @@ pub struct SerialChannels {
     /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
     pub health_tx: Arc<DropOldestRing<HealthEvent>>,
     pub beat: Beat,
+    /// The TARGETs written with the board on (the link watch's `target` silence, #945).
+    pub target: TargetBeat,
     /// The raw link log this thread writes every byte of the link to; None: no raw log.
     pub raw: Option<RawWire>,
 }
@@ -322,6 +324,7 @@ pub fn run_serial_thread(
                 );
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
                 ch.beat.exit(elapsed_s(origin));
+                ch.target.ended(elapsed_s(origin));
                 // The brake below may not reach the board: it stays owed until a later STATUS shows the board stopped (#1425).
                 stop.raise(StopCause::LinkLoss);
                 // Best-effort brake-and-hold stop on loss or shutdown (0x00 resync + 10 ms drain). The port is let go right after:
@@ -520,6 +523,9 @@ fn pump_connected(
                                     return why;
                                 }
                                 if !stale {
+                                    if s.status.state != BoardState::On {
+                                        ch.target.ended(rx_wall);
+                                    }
                                     st.driving = s.status.state == BoardState::On
                                         || s.status.drives.contains(&DriveState::On);
                                     stop.observe(s.status.state, &s.status.drives);
@@ -655,6 +661,7 @@ fn flush_outbound(
         let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| e.0)?;
         port.write_all_bounded(&bytes, 80)
             .map_err(|e| format!("write TARGET: {e}"))?;
+        ch.target.written(elapsed_s(origin));
     }
     while let Ok(rpc) = ch.ipc_rx.pop() {
         if let IpcToSerial::Power {
@@ -943,6 +950,7 @@ mod offline_tests {
         let (to_rt_tx, _to_rt_rx) = RingBuffer::new(8);
         let (event_tx, event_rx) = RingBuffer::new(8);
         let (beat, _stream) = reader_history::channel();
+        let (target, _target_stream) = reader_history::channel();
         let ch = SerialChannels {
             rt_rx,
             ipc_rx,
@@ -950,6 +958,7 @@ mod offline_tests {
             event_tx: EventTx::new(event_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             health_tx: Arc::new(DropOldestRing::new(4)),
             beat,
+            target: TargetBeat::new(target),
             raw: None,
         };
         (ch, ipc_tx, event_rx)

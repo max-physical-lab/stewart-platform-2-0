@@ -152,6 +152,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let events_refused_ser = Arc::clone(&events_refused);
     let events_refused_rt = Arc::clone(&events_refused);
     let (beat, beat_stream) = reader_history::channel();
+    let (target, target_stream) = reader_history::channel();
     let engine = ControlEngine::new(
         opts.ik,
         opts.lash,
@@ -161,7 +162,13 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         MAX_TRAJ_SAMPLES,
     );
 
-    let watch_handle = link_watch::spawn(origin, beat_stream, Arc::clone(&shutdown), watch_tx)?;
+    let watch_handle = link_watch::spawn(
+        origin,
+        beat_stream,
+        target_stream,
+        Arc::clone(&shutdown),
+        watch_tx,
+    )?;
     let sh_ser = Arc::clone(&shutdown);
     let psp_ser = Arc::clone(&power_stop_pending);
     let ser_handle = thread::Builder::new()
@@ -179,6 +186,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     event_tx: EventTx::new(ev_ser_tx, events_refused_ser),
                     health_tx: health_ser,
                     beat,
+                    target: reader_history::TargetBeat::new(target),
                     raw: raw_wire,
                 },
                 link,

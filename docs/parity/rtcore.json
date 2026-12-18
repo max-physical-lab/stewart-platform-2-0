@@ -244,14 +244,17 @@
     {
       "key": "log:thread_stall",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "\"thread_stall\" if \"thread\" in fields"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_io.rs",
+        "text": "ch.target.written(elapsed_s(origin));"
+      },
+      "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::a_paused_daemon_driving_the_board_reports_the_target_silence",
+      "proved_on": "new",
       "safety": true
     },
     {
