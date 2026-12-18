@@ -185,7 +185,8 @@ impl Silence {
         self.observe_health(now, events);
     }
 
-    /// Reports the log's drops and failure. An event the ring has no room for is offered again on the next look.
+    /// Reports the log's drops and failure. An event the ring has no room for is offered again on the next look: a wait, so it is offered
+    /// without a count (`EventTx::offer`), unlike the quiet report, which is not offered again.
     fn observe_health(&mut self, now: f64, events: &mut EventTx<IpcEvent>) {
         let Some(ev) = self.health.observe(&self.stats, now) else {
             return;
@@ -202,7 +203,7 @@ impl Silence {
                 reason: reason.clone(),
             },
         };
-        if events.push(wire).is_ok() {
+        if events.offer(wire).is_ok() {
             self.health.sent(&ev, now);
         }
     }

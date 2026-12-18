@@ -19,6 +19,11 @@ impl<T> EventTx<T> {
         Self { tx, refused }
     }
 
+    /// Offers `event` to the ring and keeps no count of a refusal: for a caller that keeps the event and offers it again (a wait, not a loss).
+    pub fn offer(&mut self, event: T) -> Result<(), PushError<T>> {
+        self.tx.push(event)
+    }
+
     /// Offers `event` to the ring. A full ring refuses it: it is handed back, and counted.
     pub fn push(&mut self, event: T) -> Result<(), PushError<T>> {
         let pushed = self.tx.push(event);
