@@ -8,7 +8,7 @@ import pytest
 
 from host.link import wire
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.link.linklog import replay
 from host.link.linkwatch import BASELINE, SNAP_GAP, TAIL_S, TREND_S, LinkWatch, row
 from tests.fake_g474 import FakeG474

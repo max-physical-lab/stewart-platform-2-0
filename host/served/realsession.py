@@ -37,7 +37,7 @@ from host.session.host import Host
 from ..safety.lastpose import Keeper
 from ..safety.supplywant import SupplyWant
 from host.base.clock import Clock, shared_clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.base.rate import HOST_HZ
 from host.base.refused import Refused
 from host.session.ready import NotReady, await_ready

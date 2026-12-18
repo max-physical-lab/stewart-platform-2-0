@@ -16,7 +16,7 @@ from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
 from host.link.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S, WRITE_TIMEOUT, LinkClosed
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 from tests.linkkit import IDENTITY_CRC, StubPipe
@@ -186,7 +186,7 @@ def test_a_stop_that_cannot_get_the_line_is_a_loss_not_a_refusal():
     lost and its pipe let go, so no TARGET follows and the G474 holds by itself after 250 ms of silence."""
     from host.base.clock import Clock
     from host.base.linkvocab import LinkError
-    from host.link.linklog import EventLog
+    from host.base.eventlog import EventLog
     from host.machine.realmachine import RealMachine
     from tests.linkkit import StubPipe
 

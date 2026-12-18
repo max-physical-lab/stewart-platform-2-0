@@ -17,7 +17,7 @@ import pytest
 
 from host.emu.process import launch
 from host.link.linkio import SerialTransport
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.machine.realmachine import RealMachine
 from tests.emufix import powered
 

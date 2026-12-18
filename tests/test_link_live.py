@@ -15,8 +15,8 @@ from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError, Unanswered
 from host.emu.ptyio import FdTransport
-from host.link.linklog import EventLog
-from host.link.linklog import DOWN, UP
+from host.base.eventlog import EventLog
+from host.base.eventlog import DOWN, UP
 from host.link.linklog import replay
 from host.machine.realmachine import LINK_TIMEOUT, RealMachine
 from tests.linkkit import machine, make_fixture, Sender

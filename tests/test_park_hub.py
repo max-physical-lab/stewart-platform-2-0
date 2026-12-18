@@ -9,7 +9,7 @@ import pytest
 
 from host.base.rigdata import PARK_POSE
 from host.link.linkio import SerialTransport
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.machine.realmachine import RealMachine
 from host.served import realpark
 from host.session import holding

@@ -14,7 +14,7 @@ from host.link.calmodel import IDENTITY, Calib
 from host.link.linkio import SerialTransport
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.machine.realmachine import RealMachine
 from host.rules import zeros
 from tests.waiting import holds_within

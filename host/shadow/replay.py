@@ -1,4 +1,4 @@
-"""The shadow offline: a raw log (host/link/linklog.py read_raw: every byte the link carried) fed through the Shadow
+"""The shadow offline: a raw log (host/base/eventlog.py read_raw: every byte the link carried) fed through the Shadow
 (host/shadow/engine.py), in link time, in this process. Pure parts: chunks() (the records by link time, 20 Hz) and theta_track()
 (the G474's clock minus the host's, from the STATUS records by their arrival time: the G474 ClockModel rule, host/clock/model.py). The loop: one Shadow, fed each chunk until it has caught up with the
 newest record; every completed window is kept.
@@ -30,7 +30,7 @@ from host.cal import calhist, calib
 from host.clock.model import ClockModel
 from host.link.calmodel import validate
 from host.base.fwcfg import const
-from host.link.linklog import read_raw, segments
+from host.base.eventlog import read_raw, segments
 from host.shadow import events as ev
 from host.shadow.metrics import card, card_text
 from host.tapes import pins

@@ -9,7 +9,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.link.linkio import LinkClosed
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.machine.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 

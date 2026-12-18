@@ -17,7 +17,7 @@ from host.link.linkcore import LinkCore
 from host.link.linkio import SerialTransport
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError, Unanswered
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.machine.realmachine import RealMachine
 from host.safety.accel import GuardTrip
 from host.served.realrun import RealRunner

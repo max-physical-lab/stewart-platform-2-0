@@ -9,7 +9,7 @@ import pytest
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 from host.served.realsession import Session

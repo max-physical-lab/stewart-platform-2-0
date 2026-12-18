@@ -184,7 +184,7 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
     from host.link.linkio import SerialTransport
     from host.base.clock import Clock
     from host.base.linkvocab import LinkError
-    from host.link.linklog import EventLog
+    from host.base.eventlog import EventLog
     from host.machine.realmachine import RealMachine
 
     emu = launch(timescale=SCALE, **powered({"booted": True, "seed": 5}))

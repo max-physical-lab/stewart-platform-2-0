@@ -10,7 +10,7 @@ import pytest
 
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
 from host.served import realsession, realtwin
 from host.served.realsession import Session

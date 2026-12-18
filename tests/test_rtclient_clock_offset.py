@@ -5,7 +5,7 @@ import math
 
 from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.rtclient.protocol import Telemetry
 from tests.rtstub import rt_machine
 

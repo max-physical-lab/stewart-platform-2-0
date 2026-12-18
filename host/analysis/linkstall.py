@@ -8,7 +8,7 @@ over each one's last 8,192 ticks, host/served/realrun.py jitter). The tick laten
 
 Read from the REAL event logs (`links/link-….jsonl` of the state dir and its offload twin, core/storage.twins; the raw segments are never
 opened), one silence once: the watch reports a silence still open at 1 s (`open`) and again when it ends, and only the end is counted (the open
-report still counts for the longest). Wall time is each event's link time through the log's own `clock` lines (host/link/linklog.py wall_time);
+report still counts for the longest). Wall time is each event's link time through the log's own `clock` lines (host/base/eventlog.py wall_time);
 a log from before those lines (2167b803e) is put on the wall by its name, the UTC second its link time 0 began (deploy/hooks/launch.sh).
 A session is measured only when its log says a stall watch ran in it: a `stall_watch` line (the watch's own start, host/served/realrun.py) or
 any silence event. One without is NOT MEASURED, never 0 (#1272: the Rust-era logs had no silence events and no watch line).

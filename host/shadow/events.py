@@ -1,4 +1,4 @@
-"""The link's records as typed events: what the shadow's engine replays, from a raw log (host/link/linklog.py read_raw). One wire.Decoder a direction, as
+"""The link's records as typed events: what the shadow's engine replays, from a raw log (host/base/eventlog.py read_raw). One wire.Decoder a direction, as
 linklog.replay: a frame cut across two records is decoded once, whole. Not events here: HEALTH (a diagnostic sample), the ESP tunnel's frames
 (AUX, AUXLINE: the ESP's lines, not the machine's) and the fan and the lamp (FAN, FANSTATE, LIGHT, LIGHTSTATE: the simulated machine has neither, and they move no drive or
 crank). The motor supply (MPWR, MPWRSTATE) is an event: its OFF unpowers the drives. Times are the link clock's (the record's stamp: when the
@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from host.link import wire
-from host.link.linklog import DOWN, UP
+from host.base.eventlog import DOWN, UP
 
 
 @dataclass(frozen=True)

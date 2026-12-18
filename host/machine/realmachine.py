@@ -33,7 +33,7 @@ from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
 from host.link.linkio import LinkClosed, Transport
 from host.base.clock import Clock
 from host.base.linkvocab import LinkBusy, LinkError, Unanswered
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.link.linksup import Supervisor, running
 
 

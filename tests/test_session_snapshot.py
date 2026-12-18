@@ -9,7 +9,7 @@ from typing import Any, cast
 
 from host.link import calmodel
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.served import realhold
 from host.served.reallive import RealLive
 from host.served.realsession import Session

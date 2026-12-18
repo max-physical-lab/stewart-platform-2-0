@@ -12,7 +12,7 @@ from host.link.calmodel import IDENTITY, Calib
 from host.link.linkio import WRITE_TIMEOUT
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 from tests.linkkit import IDENTITY_CRC, machine, make_fixture, StubPipe
@@ -323,7 +323,7 @@ def test_a_port_that_cannot_be_opened_keeps_its_type_through_the_handshake_wrap(
     from host.link.linkio import PortUnavailable
     from host.base.clock import Clock
     from host.base.linkvocab import LinkError, PortOpenError
-    from host.link.linklog import EventLog
+    from host.base.eventlog import EventLog
     from host.link.calmodel import IDENTITY
     from host.machine.realmachine import RealMachine
 

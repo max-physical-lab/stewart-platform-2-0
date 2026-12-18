@@ -36,7 +36,7 @@ def cal_file(tmp_path, monkeypatch):
 
 
 class _Log:
-    """The session's event log (host/link/linklog.py `add`): a failed save is written here as trim_not_saved."""
+    """The session's event log (host/base/eventlog.py `add`): a failed save is written here as trim_not_saved."""
 
     def __init__(self):
         self.events = []

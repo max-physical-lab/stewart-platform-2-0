@@ -5,7 +5,7 @@ from pathlib import Path
 
 from host.base.clock import Clock
 from host.link.calmodel import Calib
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.rtclient.machine import RtMachine
 
 

@@ -34,6 +34,7 @@
   "new_paths": [
     "host/base/clock.py",
     "host/base/clockfile.py",
+    "host/base/eventlog.py",
     "host/base/fwcfg.py",
     "host/base/linkvocab.py",
     "host/emu/ptyio.py"

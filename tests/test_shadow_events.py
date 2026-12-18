@@ -9,7 +9,7 @@ import numpy as np
 
 from host.link import wire
 from host.shadow import events as ev
-from host.link.linklog import DOWN, UP
+from host.base.eventlog import DOWN, UP
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
 KIND = {

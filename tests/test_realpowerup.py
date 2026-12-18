@@ -15,7 +15,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError, Unanswered
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
 from host.safety import powerview

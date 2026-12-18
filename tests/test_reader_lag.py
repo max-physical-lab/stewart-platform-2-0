@@ -18,8 +18,8 @@ from host.link import wire
 from host.link.calmodel import IDENTITY, TURN
 from host.link.linkcore import LinkCore
 from host.base.clock import Clock
-from host.link.linklog import EventLog
-from host.link.linklog import DOWN, read_raw
+from host.base.eventlog import EventLog
+from host.base.eventlog import DOWN, read_raw
 from tests.linkkit import StubPipe
 
 FIXTURE = Path(__file__).parent / "fixtures" / "reader_lag_1109.raw"

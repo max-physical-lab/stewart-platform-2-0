@@ -15,7 +15,7 @@ import host.rtclient.machine as machine_mod
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
 from host.link.calmodel import IDENTITY
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import Telemetry

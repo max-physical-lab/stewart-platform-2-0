@@ -3,7 +3,7 @@ never dropped (#1278, rule 13)."""
 
 from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from tests.rtstub import rt_machine
 
 

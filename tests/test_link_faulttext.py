@@ -10,7 +10,7 @@ from host.link import faulttext, wire
 from host.link.calmodel import IDENTITY
 from host.link.linkcore import LinkCore
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
 from tests.linkkit import StubPipe
 

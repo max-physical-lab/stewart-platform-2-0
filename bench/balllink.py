@@ -1,4 +1,4 @@
-"""The link log of the hub that ran a tape (host/link/linklog.py): its stalls and faults during the run. bench/ballrun.py puts them in its report."""
+"""The link log of the hub that ran a tape (host/base/eventlog.py): its stalls and faults during the run. bench/ballrun.py puts them in its report."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def link_log(path: Path) -> list[dict[str, Any]]:
 
 
 def link_events(mode_t: float) -> tuple[str, list[dict[str, Any]]] | None:
-    """The link log (host/link/linklog.py) of the hub that ran a tape: the one holding the tape's `mode` line's time. None: not here."""
+    """The link log (host/base/eventlog.py) of the hub that ran a tape: the one holding the tape's `mode` line's time. None: not here."""
     for path in sorted((paths.state_dir() / "links").glob("link-*.jsonl"), reverse=True):
         events = link_log(path)
         if any(e.get("kind") == "mode" and abs(e.get("t", -1e9) - mode_t) < 0.05 for e in events):

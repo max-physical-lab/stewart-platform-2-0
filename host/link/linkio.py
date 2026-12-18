@@ -8,7 +8,7 @@ schedule) is in link seconds, `wall()` converts a duration for a blocking call.
 `Transport`: a byte pipe with timeouts, over pyserial (a CDC port: the G474's USB) or a raw fd (the
 emulator's pty). A dead pipe is `LinkClosed`; a timeout is an empty read, not an error.
 
-`EventLog`, `RawLog`: what happened on the link and every byte that crossed it (host/link/linklog.py).
+`EventLog`, `RawLog`: what happened on the link and every byte that crossed it (host/base/eventlog.py).
 """
 
 from __future__ import annotations

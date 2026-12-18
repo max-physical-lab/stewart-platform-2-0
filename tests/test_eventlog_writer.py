@@ -1,4 +1,4 @@
-"""host/link/linklog.py EventLog (#1127): `add` is called from the link's tick and reader, so it never waits on the disk. The file is written
+"""host/base/eventlog.py EventLog (#1127): `add` is called from the link's tick and reader, so it never waits on the disk. The file is written
 by one thread from a bounded queue; the ring keeps every event; what the file could not take is counted."""
 
 import json
@@ -9,8 +9,8 @@ from typing import Any, cast
 
 import pytest
 
-from host.link import linklog
-from host.link.linklog import EventLog
+from host.base import eventlog
+from host.base.eventlog import EventLog
 
 
 STALL_S = 10.0  # s a write of the stalled file blocks
@@ -46,7 +46,7 @@ def test_a_stalled_disk_does_not_hold_add(tmp_path):
 
 
 def test_lines_the_writer_is_too_far_behind_for_are_counted_not_waited_for(tmp_path, monkeypatch):
-    monkeypatch.setattr(linklog, "EVENT_QUEUE", 3)
+    monkeypatch.setattr(eventlog, "EVENT_QUEUE", 3)
     log = EventLog(tmp_path / "events.jsonl")
     stalled = _Stalled()
     log.file = cast(Any, stalled)
@@ -102,7 +102,7 @@ def test_a_log_without_a_file_has_no_writer(path):
 
 
 def test_close_counts_and_says_the_lines_a_stuck_writer_left_queued(tmp_path, monkeypatch, caplog):
-    monkeypatch.setattr(linklog, "CLOSE_WAIT", STALL_S / 50)
+    monkeypatch.setattr(eventlog, "CLOSE_WAIT", STALL_S / 50)
     log = EventLog(tmp_path / "events.jsonl")
     stalled = _Stalled()
     log.file = cast(Any, stalled)

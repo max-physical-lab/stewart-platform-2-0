@@ -1,5 +1,5 @@
 """host/jsonlog.py: the host's one log format. Every line the server writes through `logging` is one JSON object with ts, level and
-event (issue #153). The converted call sites (linklog, readypush) are the ones exercised: no server is started."""
+event (issue #153). The converted call sites (eventlog, readypush) are the ones exercised: no server is started."""
 
 import io
 import json
@@ -10,7 +10,7 @@ from datetime import datetime
 import pytest
 
 from host import jsonlog
-from host.link.linklog import EventLog, io_error
+from host.base.eventlog import EventLog, io_error
 from host.served import readypush
 
 
@@ -35,7 +35,7 @@ def test_every_server_log_line_is_json_with_ts_level_and_event(stream):
     logging.getLogger("host.test.plain").error("plain stdlib call, no event name")
     io_error(
         "the event log", "cannot write", OSError(28, "No space left on device")
-    )  # a converted call site (host/link/linklog.py)
+    )  # a converted call site (host/base/eventlog.py)
     readypush.say("readiness: RuntimeError: x")  # a converted call site (host/served/readypush.py)
     rows = _lines(stream)
     assert [r["event"] for r in rows] == ["thing_failed", "host.test.plain", "log_write_failed", "readiness_failed"]

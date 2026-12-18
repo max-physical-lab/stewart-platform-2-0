@@ -15,7 +15,7 @@ from host.session.runner import Runner
 from host.shadow import engine
 from host.shadow import machine as shm
 from host.shadow.engine import Shadow
-from host.link.linklog import DOWN, UP
+from host.base.eventlog import DOWN, UP
 
 SEED = 7
 

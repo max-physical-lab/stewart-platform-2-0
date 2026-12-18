@@ -14,7 +14,7 @@ from host.clock.model import ClockModel
 from host.base.fwcfg import const
 from host.shadow import events as ev
 from host.shadow import replay
-from host.link.linklog import DOWN, UP
+from host.base.eventlog import DOWN, UP
 from host.tapes import pins
 from tests.calfixtures import GOOD, write_cal_file
 

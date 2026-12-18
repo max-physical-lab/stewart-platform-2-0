@@ -7,7 +7,7 @@ import pytest
 from host.link.calmodel import Calib
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.machine.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 

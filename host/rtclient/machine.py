@@ -21,7 +21,7 @@ from host.link.calmodel import Calib
 from host.link.linkcore import AUX_KEEP
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import MpwrState, Status, aux_lost
 from host.machine import realesp

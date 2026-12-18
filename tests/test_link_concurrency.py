@@ -8,11 +8,11 @@ from pathlib import Path
 
 import numpy as np
 
-from host.link import linklog
+from host.base import eventlog
 from host.link import calmodel, linkcore, linkwatch, wire
 from host.link.linkio import LinkClosed, Transport
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import Status
 from host.machine.realmachine import RealMachine
@@ -216,11 +216,11 @@ def test_rawlog_dropped_count_is_exact_under_concurrent_producer_and_writer_drop
     """N7: concurrent producer queue.Full overflows and writer-side write failures never lose increments in RawLog.dropped_count()."""
     clock = Clock()
     in_first, release_first = threading.Event(), threading.Event()
-    tiny = linklog.RawLog(tmp_path / "tiny.raw", clock, queued=1)
+    tiny = eventlog.RawLog(tmp_path / "tiny.raw", clock, queued=1)
     assert tiny.file is not None
     monkeypatch.setattr(tiny, "file", _GatedFailFile(tiny.file, in_first, release_first))
     # Seed 1 record so the writer thread enters write #1 and pauses while producers overflow queued=1.
-    tiny.add(linklog.DOWN, b"seed" * 16)
+    tiny.add(eventlog.DOWN, b"seed" * 16)
     assert in_first.wait(5.0)
 
     barrier = threading.Barrier(5)
@@ -231,7 +231,7 @@ def test_rawlog_dropped_count_is_exact_under_concurrent_producer_and_writer_drop
         try:
             barrier.wait(5.0)
             for _ in range(n_per):
-                tiny.add(linklog.DOWN, b"x" * 64)
+                tiny.add(eventlog.DOWN, b"x" * 64)
         except BaseException as e:
             errors.append(e)
 
@@ -246,7 +246,7 @@ def test_rawlog_dropped_count_is_exact_under_concurrent_producer_and_writer_drop
         assert not t.is_alive()
     tiny.close()
     assert not errors
-    written = sum(1 for _ in linklog.read_raw(tmp_path / "tiny.raw"))
+    written = sum(1 for _ in eventlog.read_raw(tmp_path / "tiny.raw"))
     assert written == 1
     assert tiny.errors == 1
     assert tiny.dropped_count() == 4 * n_per

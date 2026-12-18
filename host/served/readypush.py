@@ -32,7 +32,7 @@ from host import jsonlog
 from host.session import modegate
 
 if TYPE_CHECKING:
-    from host.link.linklog import EventLog
+    from host.base.eventlog import EventLog
 
 _LOG = logging.getLogger("host.served.readypush")
 READY_FAILS = 10  # consecutive failures before the pages are told (once per streak)

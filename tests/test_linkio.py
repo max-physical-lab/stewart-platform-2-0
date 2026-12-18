@@ -1,4 +1,4 @@
-"""What the link stands on (host/link/linkio.py, host/link/linklog.py): one process on the port, a short write timeout, the raw log."""
+"""What the link stands on (host/link/linkio.py, host/base/eventlog.py): one process on the port, a short write timeout, the raw log."""
 
 import gzip
 import hashlib
@@ -11,13 +11,13 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host.link import linklog
+from host.base import eventlog
 from host.link import wire
 from host.link.linkio import WRITE_TIMEOUT, LinkClosed, SerialTransport
 from host.base.clock import Clock
 from host.emu.ptyio import FdTransport
-from host.link.linklog import EventLog
-from host.link.linklog import DOWN, UP, RawLog, read_raw, segments
+from host.base.eventlog import EventLog
+from host.base.eventlog import DOWN, UP, RawLog, read_raw, segments
 from host.link.linklog import replay
 
 
@@ -125,9 +125,9 @@ def test_each_segment_opens_with_a_wall_clock_line_that_maps_link_time(tmp_path)
     assert [e["segment"] for e in lines] == list(range(len(segments(tmp_path / "link.jsonl.raw")))) and len(lines) > 2
     assert all(before <= e["wall"] <= time.time() and e["scale"] == 0.5 for e in lines)
     t = clock.now() + 1.0
-    assert linklog.wall_time(log.events(), t) == pytest.approx(time.time() + 2.0, abs=0.05)
-    assert linklog.wall_time(log.events(), lines[1]["t"]) == lines[1]["wall"]
-    assert linklog.wall_time([{"t": 0.0, "kind": "session"}], 1.0) is None
+    assert eventlog.wall_time(log.events(), t) == pytest.approx(time.time() + 2.0, abs=0.05)
+    assert eventlog.wall_time(log.events(), lines[1]["t"]) == lines[1]["wall"]
+    assert eventlog.wall_time([{"t": 0.0, "kind": "session"}], 1.0) is None
 
 
 def test_a_restarted_log_appends_new_segments_and_a_cut_record_is_skipped(tmp_path):
@@ -166,8 +166,8 @@ def test_an_open_segment_is_a_part_file_that_no_other_writer_seals(tmp_path):
 def test_a_segment_that_cannot_be_proven_compressed_keeps_its_original(tmp_path, monkeypatch):
     seg = tmp_path / "a.raw.0.part"
     seg.write_bytes(b"x" * 1000)
-    monkeypatch.setattr(linklog.gzip, "decompress", lambda data: b"other")
-    linklog.seal(seg)
+    monkeypatch.setattr(eventlog.gzip, "decompress", lambda data: b"other")
+    eventlog.seal(seg)
     assert seg.read_bytes() == b"x" * 1000 and not (tmp_path / "a.raw.0.gz").exists()
 
 
@@ -195,7 +195,7 @@ def test_segments_are_read_from_the_state_dir_and_the_offload_disk_and_a_lost_on
 def test_the_raw_writer_writes_a_backlog_in_batches_and_its_losses_show_in_the_link_stats(tmp_path):
     """#325: one write per record fell behind a loaded host (1 kHz STATUS and ESP lines) and its losses showed only at close. A backlog
     goes out joined (whole records, in order), and the drop count is in `health()`, which the link's stats (the frame) carry."""
-    from host.link import linklog
+    from host.base import eventlog
 
     clock = Clock()
     raw = RawLog(tmp_path / "r", clock)
@@ -222,7 +222,7 @@ def test_the_raw_writer_writes_a_backlog_in_batches_and_its_losses_show_in_the_l
     go.set()
     raw.close()
     assert [x for _, _, x in read_raw(tmp_path / "r")] == [str(i).encode() for i in range(1001)] and raw.dropped == 0
-    assert len(calls) <= 1 + -(-1000 // linklog.BATCH)  # (the held one, then the backlog in batches)
+    assert len(calls) <= 1 + -(-1000 // eventlog.BATCH)  # (the held one, then the backlog in batches)
     log = EventLog(tmp_path / "e.jsonl", clock, raw=True)
     assert log.health() == {"log_errors": 0, "raw_dropped": 0}
     log.close()

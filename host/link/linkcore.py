@@ -22,7 +22,7 @@ from host.base.fwcfg import const
 from .linkio import FW_SILENCE_S, REAL_LOCK_WAIT, WRITE_STALL_S, LinkClosed, Transport
 from host.base.clock import Clock
 from host.base.linkvocab import LinkBusy, LinkError
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from .lagwatch import LagWatch, flush
 from .linkwatch import LinkWatch
 from .rtt import Rtt

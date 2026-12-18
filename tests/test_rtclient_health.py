@@ -8,7 +8,7 @@ import pytest
 from host.base import stallctx
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
-from host.link.linklog import EventLog
+from host.base.eventlog import EventLog
 from tests.rtstub import rt_machine
 
 

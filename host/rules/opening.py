@@ -14,7 +14,7 @@ from hw.ball import BENCH
 @dataclass(frozen=True)
 class Opening:
     scale: float = 1.0  # link s per wall s (the emulated machine's shared clock; a real G474's is 1)
-    log_path: str | None = None  # the session's event log (host/link/linklog.py)
+    log_path: str | None = None  # the session's event log (host/base/eventlog.py)
     ball: str = BENCH  # the ball the host believes it has (a name of BALLS): its twin's, Balance's; the emulator's too unless `truth`
     booted: bool = False  # the emulator on at pose 0, not cold on its stops (a new ball on a machine that was on)
     camera: str = "none"  # host/served/realsensor.py's spec ("emu": the emulator's camera looks at its ball)
