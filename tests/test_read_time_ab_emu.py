@@ -36,6 +36,12 @@ READ_HZ = (
 REPLY_LATE_MAX = 1e-3  # s: the latest a drive's reply reaches the wire past its tick (host/emu/world.py World._late's tail, 0.2-1 ms)
 # the stamp uncertainty the link offset leaves: a min filter, so at most one serial frame plus one read's jitter
 STAMP_S = USB_ONE_WAY + REPLY_LATE_MAX
+# s the board's `off` (G474 s − the host's tag, a leaky minimum: firmware/g474/core/fw_play.c fw_play_put) may move over the swing on a runner
+# whose tags are on the board's clock: its leak (FW_RISE 200 us/s over SWING_S, 0.8 ms) and its latency's spread. A tag on another clock moves
+# it by every s that clock gains on link time, whatever the window and however long the emulator holds link time (#1498). Measured on main
+# (jobs 33760 under 20 spinners, 33761 unloaded): within 2.4 ms on both runners and every schedule; the clock-mix mutant (the daemon's tag on
+# its wall clock) -0.14 to -3.0 s under load in every schedule, and unloaded -1.45 to -3.0 s at [0.25] and [1-to-0.25].
+OFF_DRIFT_MAX = 0.01
 
 
 def _swing(u: float) -> float:
@@ -56,15 +62,17 @@ def _open(runner: str, scale: float, tmp_path, mp: pytest.MonkeyPatch) -> Sessio
     return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"seed": 3}), prepare=False)
 
 
-def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float]]]:
+def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray, list[tuple[float, float]], float]:
     """The angles a camera reads over the swing and the link time of each instant, the link clock's scale changed as `segments`
     says. Each instant is paired at once, as a camera pairs it (a link time maps on the segment it was asked on: host/base/clock.py
     at_monotonic). And each segment's (wall s, link s) as they passed: the emulator holds link time while its world is starved (the
-    clock's cap), so under load a segment's link time falls short of its wall time x scale (#1497: 1.1 of 2.5 s, job 33651)."""
+    clock's cap), so under load a segment's link time falls short of its wall time x scale (#1497: 1.1 of 2.5 s, job 33651). And how far
+    the board's `off` moved over the swing (NaN: it read none twice; see OFF_DRIFT_MAX)."""
     rows: list[np.ndarray] = []
     links: list[float] = []
     walls: list[float] = []
     nows: list[float] = []
+    offs: list[float] = []
     start = time.monotonic()
     changes = [(start + sum(d for d, _ in segments[: i + 1]), k) for i, (_, k) in enumerate(segments[1:])]
     while (now := time.monotonic()) < start + SWING_S:
@@ -75,11 +83,13 @@ def _camera(s: Session, segments, feed) -> tuple[np.ndarray, np.ndarray, list[tu
         links.append(float(s.clock.at_monotonic(m)))
         walls.append(now)
         nows.append(float(s.clock.at_monotonic(now)))
+        offs.append(float(s.machine.status().off))
         time.sleep(0.01)
     edges = [start + sum(d for d, _ in segments[:i]) for i in range(len(segments) + 1)]
     at = np.interp(edges, walls, nows)
     spans = [(edges[i + 1] - edges[i], float(at[i + 1] - at[i])) for i in range(len(segments))]
-    return np.array(rows), np.array(links), spans
+    off = np.array(offs)[np.isfinite(offs)]
+    return np.array(rows), np.array(links), spans, float(off[-1] - off[0]) if len(off) >= 2 else math.nan
 
 
 def _crank_dps(s: Session, x0: np.ndarray) -> float:
@@ -123,7 +133,7 @@ def _measure(runner: str, schedule: str, tmp_path, mp: pytest.MonkeyPatch) -> di
             s.host.mode = Follow(lambda u: x0 + np.array([0, 0, 0, _swing(u), 0, 0]))
         feed = machine_feed(lambda: s)
         feed.start()
-        q, link, spans = _camera(s, segments, feed)
+        q, link, spans, off_drift = _camera(s, segments, feed)
         feed.stop()
         with s.runner.lock:
             rec.detach()
@@ -133,7 +143,13 @@ def _measure(runner: str, schedule: str, tmp_path, mp: pytest.MonkeyPatch) -> di
     finally:
         s.close()
     out = {"hist": [], "tape": [], "stale": [], "lag": [], "resid": []}
-    out |= {"link_s": link[-1] - link[0], "spans": spans, "machine": machine, "crank_dps": crank_dps}
+    out |= {
+        "link_s": link[-1] - link[0],
+        "spans": spans,
+        "off_drift": off_drift,
+        "machine": machine,
+        "crank_dps": crank_dps,
+    }
     return _legs(out, run, feed, q, link)
 
 
@@ -161,8 +177,9 @@ def _off(py: dict, rt: dict, within: dict) -> list[str]:
 
 @pytest.mark.parametrize("schedule", list(SCHEDULES))
 def test_both_runners_read_the_same_swing_alike(schedule, tmp_path):
-    """What each read keeps: the count per drive and the tape's stale share. The old stamping fails it (tape 3205 against 399 reads, stale
-    0.264: job 32915); the timing lane judges the pairing (test_both_runners_pair_the_swing_alike)."""
+    """What each read keeps: the count per drive and the tape's stale share, and whose clock each runner's tags are on (the board's
+    `off`). The old stamping fails it (tape 3205 against 399 reads, stale 0.264: job 32915); the timing lane judges the pairing
+    (test_both_runners_pair_the_swing_alike)."""
     py, rt = _ab(schedule, tmp_path)
     assert (
         rt["machine"] is RtMachine and py["machine"] is not RtMachine
@@ -182,6 +199,17 @@ def test_both_runners_read_the_same_swing_alike(schedule, tmp_path):
         if not 0.8 * rate[k] <= rt[k][leg] <= 1.2 * rate[k]
     ]
     off = _off(py, rt, {"stale": lambda r, p: abs(r - p) <= 0.05})
+    # One clock (#1485, #1498): each runner's tags on the board's clock, judged by the board itself. The stale share above only shows a
+    # clock mix while the daemon's θ is inside its rebase window during the swing, which depends on its spawn time and on how long the
+    # emulator holds link time (the mutant red 3 of 6 unloaded and 0 of 5 under load: jobs 33733, 33732); the board's `off` shows it always.
+    # NaN: the board's `off` never read twice, so nothing is judged: a failure, not a pass.
+    clock = [
+        f"{side}: the board's off moved {d['off_drift'] * 1e3:.2f} ms over the swing (its tags are not on the board's clock: > "
+        f"{OFF_DRIFT_MAX * 1e3:.0f} ms, or NaN: never read)"
+        for side, d in (("python", py), ("daemon", rt))
+        if not abs(d["off_drift"]) <= OFF_DRIFT_MAX
+    ]
+    off += clock  # (one failure shows the whole picture)
     assert not counts + off, "\n".join(counts + off)
 
 
