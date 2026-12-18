@@ -639,6 +639,138 @@ fn send_event(out: &mut ClientOut, ev: &IpcEvent) -> bool {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+    use rtrb::RingBuffer;
+
+    /// IpcChannels whose far ends nobody holds: every ring is empty and stays so; only the two drop counters are the test's to move.
+    fn quiet_channels() -> IpcChannels {
+        IpcChannels {
+            cmd_tx: RingBuffer::new(1).0,
+            traj_tx: RingBuffer::new(1).0,
+            traj_recycle_rx: RingBuffer::new(1).1,
+            serial_tx: RingBuffer::new(1).0,
+            telem_rx: RingBuffer::new(1).1,
+            tape_rx: RingBuffer::new(1).1,
+            tape_dropped: Arc::new(AtomicU64::new(0)),
+            events_refused: Arc::new(AtomicU64::new(0)),
+            ser_event_rx: RingBuffer::new(1).1,
+            health_rx: Arc::new(DropOldestRing::new(1)),
+            rt_event_rx: RingBuffer::new(1).1,
+            watch_event_rx: RingBuffer::new(1).1,
+            raw_anchors: Arc::new(AnchorLog::default()),
+        }
+    }
+
+    /// One pass of `flush_to_client` and its write to the client: what reached it, as (event name, dropped) pairs for
+    /// the two drop reports.
+    fn flush_once(
+        ch: &mut IpcChannels,
+        drops: &mut Drops,
+        out: &mut ClientOut,
+    ) -> Vec<(String, u64)> {
+        let mut tape_buf = Vec::new();
+        let mut anchors = AnchorCursor::default();
+        assert!(flush_to_client(ch, &mut tape_buf, &mut anchors, drops, out));
+        let mut wire = Vec::new();
+        out.pump(&mut wire).unwrap();
+        let mut got = Vec::new();
+        let mut bytes = wire.as_slice();
+        let mut reader = FrameReader::new();
+        while let Ok(Some((kind, payload))) = reader.try_read(&mut bytes) {
+            if kind != KIND_JSON_EVENT {
+                continue;
+            }
+            let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+            if let Some(name) = ev["event"].as_str().filter(|n| n.ends_with("_dropped")) {
+                got.push((name.to_string(), ev["dropped"].as_u64().unwrap()));
+            }
+        }
+        got
+    }
+
+    /// Fills the client's queue until it has no room.
+    fn fill(out: &mut ClientOut) {
+        let filler = format!(r#"{{"event":"filler","pad":"{}"}}"#, " ".repeat(4096));
+        let filler = filler.as_bytes();
+        while out.has_room() {
+            assert!(out.push(KIND_JSON_EVENT, filler));
+        }
+    }
+
+    #[test]
+    fn a_rising_count_of_refused_events_is_told_to_the_client_as_a_running_total_since_it_connected()
+     {
+        let mut ch = quiet_channels();
+        ch.events_refused.store(5, Ordering::Relaxed);
+        let mut drops = Drops::new(&ch);
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        assert_eq!(
+            flush_once(&mut ch, &mut drops, &mut out),
+            vec![],
+            "nothing was refused since this client connected: the 5 before it are not its gap"
+        );
+        ch.events_refused.store(8, Ordering::Relaxed);
+        ch.tape_dropped.store(40, Ordering::Relaxed);
+        assert_eq!(
+            flush_once(&mut ch, &mut drops, &mut out),
+            vec![
+                ("tape_dropped".to_string(), 40),
+                ("events_dropped".to_string(), 3)
+            ],
+            "both counts are told, each with its own total"
+        );
+    }
+
+    #[test]
+    fn a_count_that_rises_while_the_queue_has_no_room_is_told_when_room_returns() {
+        let mut ch = quiet_channels();
+        let mut drops = Drops::new(&ch);
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        fill(&mut out);
+        ch.events_refused.store(2, Ordering::Relaxed);
+        let first = flush_once(&mut ch, &mut drops, &mut out);
+        assert!(
+            first.iter().all(|(name, _)| name != "events_dropped"),
+            "no room: the report waits, it does not end the session or disappear ({first:?})"
+        );
+        ch.events_refused.store(6, Ordering::Relaxed);
+        let mut told = None;
+        for _ in 0..3 {
+            let got = flush_once(&mut ch, &mut drops, &mut out);
+            if let Some((_, n)) = got.into_iter().find(|(name, _)| name == "events_dropped") {
+                told = Some(n);
+            }
+        }
+        assert_eq!(
+            told,
+            Some(6),
+            "once the queue drained, the client is told the whole running total, the rises it waited through included"
+        );
+    }
+
+    #[test]
+    fn a_report_is_at_most_once_a_second_and_the_next_one_carries_every_rise_in_between() {
+        let t0 = Instant::now();
+        let second = Duration::from_secs(1);
+        let mut report = DropReport::new(10);
+        assert_eq!(report.due(10, t0), None, "no rise since connect");
+        assert_eq!(report.due(13, t0), Some(3));
+        assert_eq!(
+            report.due(17, t0 + second / 2),
+            None,
+            "a second has not passed since the last report"
+        );
+        assert_eq!(
+            report.due(17, t0 + second),
+            Some(7),
+            "the next report carries the rises it held back: 10 -> 17 is 7"
+        );
+        assert_eq!(
+            report.due(17, t0 + second * 5),
+            None,
+            "the same total is never told twice"
+        );
+        assert_eq!(report.due(18, t0 + second * 6), Some(8));
+    }
 
     #[test]
     fn an_anchor_whose_link_clock_was_unreadable_is_sent_with_null_time_and_scale() {
