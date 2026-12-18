@@ -2,7 +2,7 @@
 
 Each test pins current behaviour. A later change flips exactly the test named for it:
 - test_real_runner_choice_per_route: A2 (a REAL start refuses a runner that is not rtcore).
-- test_open_returns_without_telemetry_after_the_three_second_wait: B3 (open() fails explicitly).
+- test_open_refuses_without_telemetry_after_the_three_second_wait: B3 (open() fails explicitly).
 - test_host_silence_and_health_are_none_and_empty_on_a_fresh_machine: A3 ("not measured" instead of None and []).
 - test_loop_stats_window_is_the_summary_and_mark_changes_nothing: B1 (remove the shim, label the stats honestly).
 """
@@ -10,8 +10,11 @@ Each test pins current behaviour. A later change flips exactly the test named fo
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
+
 import host.rtclient.machine as machine_mod
 from host.base.clock import Clock
+from host.base.linkvocab import LinkError
 from host.link.calmodel import IDENTITY
 from host.link.linklog import EventLog
 from host.rtclient import env as rtenv
@@ -56,6 +59,9 @@ class _FakeProc:
     def poll(self):
         return None
 
+    def close(self):
+        pass
+
 
 class _FakeClient:
     """An IPC client that connects, answers the ping, and never sends telemetry."""
@@ -81,12 +87,13 @@ def _machine() -> RtMachine:
     return RtMachine("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clk, log=EventLog(clock=clk))
 
 
-def test_open_returns_without_telemetry_after_the_three_second_wait(monkeypatch):
+def test_open_refuses_without_telemetry_after_the_three_second_wait(monkeypatch):
     monkeypatch.setattr(machine_mod, "RtDaemonProcess", _FakeProc)
     monkeypatch.setattr(machine_mod, "RtClient", _FakeClient)
     m = _machine()
-    assert m.open() is m  # no LinkError: the loop ends at its 3 s deadline with no snapshot
-    assert m.qok == 0  # no snapshot: qok reads 0, and nothing is raised
+    with pytest.raises(LinkError, match="no telemetry"):  # the loop ends at its 3 s deadline with no snapshot: a refusal
+        m.open()
+    assert m.client is None  # the failed open closed the client and the process it had started
 
 
 def test_host_silence_and_health_are_none_and_empty_on_a_fresh_machine():

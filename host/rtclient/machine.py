@@ -36,6 +36,8 @@ from .protocol import TapeSample, Telemetry
 # At scale s a TTL of T link s lasts T / s wall s: 0.05 is 0.2 s of wall time at scale 0.25.
 # While the emulator world lags, a TTL'd crank target can outlive its wall budget.
 _DEFAULT_TTL_S = 0.05
+# open() waits this long (wall s) for the daemon's first telemetry, and refuses when none comes (#1346 B3: no machine that reports nothing)
+_OPEN_TELEMETRY_S = 3.0
 
 
 def _cfg_patch(calib: Calib, q_ref: tuple[float | None, ...] | None = None) -> dict[str, Any]:
@@ -194,10 +196,12 @@ class RtMachine:
             )
             self._client = RtClient(self._proc.sock_path, self.handle_telemetry, self._handle_tape, self.handle_event)
             self._client.rpc("ping", timeout_s=2.0)
-            self._link_lost, deadline = None, time.monotonic() + 3.0
-            while time.monotonic() < deadline and self._snap() is None:
+            self._link_lost, deadline = None, time.monotonic() + _OPEN_TELEMETRY_S
+            while self._snap() is None:
                 if (why := self.reader_failed) is not None:
                     raise LinkError(why)
+                if time.monotonic() >= deadline:
+                    raise LinkError(f"sp2-daemon sent no telemetry within {_OPEN_TELEMETRY_S:g} s of open")
                 time.sleep(0.005)
         except BaseException as e:
             self.close(stop=False)
