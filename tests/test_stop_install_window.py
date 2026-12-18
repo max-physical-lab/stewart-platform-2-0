@@ -13,6 +13,7 @@ from host.served import realscripts
 from host.session.host import Hold
 from host.served.realstops import StopQueue
 from tests.livestub import double_live, session_stub
+from tests.machinestub import MachineStub
 
 
 def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch):
@@ -23,7 +24,7 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     )  # the recording's save is not what this test is about
     runner = SimpleNamespace(lock=threading.RLock())
     host = SimpleNamespace(ticks=(), mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None)
-    session = session_stub(runner=runner, host=host, machine=None)
+    session = session_stub(runner=runner, host=host, machine=MachineStub())
     live = double_live(lambda m: None, session=session)
     live.vision = None
     live.session = session
@@ -37,7 +38,7 @@ def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch)
     stop_thread: list[threading.Thread] = []
 
     class Recording:  # attach runs inside drive's locked section, after its check and before its install
-        def attach(self, h, machine, _runner, camera=None):
+        def attach(self, h, machine, _runner, camera=None, *, ball=None):
             live.stops.admit(
                 "stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset()
             )  # admitted now (the admission lock only)
