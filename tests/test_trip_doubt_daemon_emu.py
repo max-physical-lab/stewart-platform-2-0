@@ -31,7 +31,9 @@ def test_a_daemon_guard_trip_calls_the_doubt_seam_once(tmp_path: Path, monkeypat
         s.drive_power("enable")
         assert s.wait_driving()
         assert s.emulator is not None
-        s.emulator.command("fault 1 turn 1")  # (a driven leg's turn relabelled: the daemon's turn-relabel trip, the guard the pose filter cannot smooth)
+        s.emulator.command(
+            "fault 1 turn 1"
+        )  # (a driven leg's turn relabelled: the daemon's turn-relabel trip, the guard the pose filter cannot smooth)
         wait_until(lambda: bool(calls), 10.0, "the daemon's trip at the seam", clock=s.clock)
         s.clock.sleep(1.0)  # (the trip stays latched in the telemetry: no second call)
         assert len(calls) == 1 and runner.tripped is not None, (calls, runner.tripped)
