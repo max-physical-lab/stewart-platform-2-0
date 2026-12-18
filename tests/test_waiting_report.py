@@ -10,12 +10,12 @@ import numpy as np
 from host.client import digest
 from host.served import realturn
 from host.served.realreprobe import Waiting
-from tests.livestub import session_stub
+from tests.livestub import resting_machine, session_stub
 
 CAM = "cal vision-measure"
 
 
-def _session(*, named=(), unconfirmed=None, refused=None, camera_age=None):
+def _session(*, named=(), unconfirmed=None, refused=None, camera_age=None, stale_health=False):
     turns = realturn.Turns()
     turns.unconfirmed.update(unconfirmed or {})
     turns.refused.update(refused or {})
@@ -23,7 +23,11 @@ def _session(*, named=(), unconfirmed=None, refused=None, camera_age=None):
     health = [(0.0, SimpleNamespace(ambiguous=amb))]
     q = np.array([0.1 if i not in named and i not in (refused or {}) else np.nan for i in range(6)])
     st = SimpleNamespace(q=q, back=None)
-    machine = SimpleNamespace(status=lambda: st, health=lambda: health)
+    # (an RtMachine's own double: realturn.named_legs reads health() at any age and current_health() for whether it is fresh, #1434; stale_health:
+    # the G474 named the legs in a HEALTH that is no longer current, so the legs are held with no Δ rather than dropped)
+    machine = resting_machine(
+        status=lambda: st, health=lambda: health, current_health=lambda: None if stale_health else health[-1]
+    )
     pose = None if camera_age is None else SimpleNamespace(q=np.zeros(6))
     host = SimpleNamespace(
         t=0.0,
@@ -54,6 +58,16 @@ def test_a_leg_waiting_on_the_camera_is_named_with_the_way_out_and_a_waiting_leg
     assert (
         w is not None and w["turns"]["1"].startswith("ambiguous") and w["next"] == []
     )  # the host is picking the turn from the pose it has
+
+
+def test_legs_named_in_a_health_that_is_no_longer_current_are_still_ambiguous_with_no_delta():
+    """#1434: the G474's ambiguity persists until a clean pick or a CONFIG q_ref takes it off, so a stale HEALTH still names the leg (fail closed: held, never
+    dropped); only a fresh HEALTH gives it a Δ."""
+    s = _session(named=(1, 2), stale_health=True)
+    assert realturn.named_legs(s.machine) == {1: None, 2: None}
+    w = realturn.waiting_view(s)
+    assert w is not None and w["turns"]["1"].startswith("ambiguous") and w["turns"]["2"].startswith("ambiguous")
+    assert realturn.named_legs(_session(named=(1, 2)).machine) == {1: 0.3, 2: 0.3}  # (fresh: the Δ the G474 gave)
 
 
 def test_a_session_that_waits_for_nothing_says_nothing():
