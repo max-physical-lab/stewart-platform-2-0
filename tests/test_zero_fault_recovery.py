@@ -10,7 +10,6 @@ from host.camera import visionzero
 from host.link.calmodel import TURN_DEG
 from tests.test_visionzero import REST, REST_HOME, Fake, fake_row, whole_turn_calls
 
-TURN = TURN_DEG  # deg of crank per whole turn (the gearbox, host/link/calmodel.py)
 CLEAN = (0.1, 0.3, 0.1, 0.2, 0.0, 0.1)  # the verify still once a fault is written
 
 
@@ -24,7 +23,7 @@ def _run(monkeypatch, tmp_path, e, plate, after=CLEAN, target="board"):
 @pytest.mark.parametrize("plate", [REST, REST_HOME], ids=["away", "home"])
 def test_one_leg_a_whole_turn_off_is_recovered_by_the_camera(monkeypatch, tmp_path, plate):
     """One leg a whole turn off: away from home the whole turn is written and the encoder's fraction kept; at home the full truth is written."""
-    e = (0.1, 0.3, 0.1, 0.2, TURN, 0.1)
+    e = (0.1, 0.3, 0.1, 0.2, TURN_DEG, 0.1)
     calls, r = _run(monkeypatch, tmp_path, e, plate)
     assert calls == [([4], plate is REST)] and r["ok"] is True and r["near"] is (plate is REST_HOME)
 
@@ -35,7 +34,7 @@ def test_one_leg_a_whole_turn_off_is_recovered_by_the_camera(monkeypatch, tmp_pa
 def test_alternating_legs_a_whole_turn_off_are_recovered_together(monkeypatch, tmp_path, plate, sign, target):
     """#1030: legs 0, 2, 4 a whole turn one way and 1, 3, 5 the other (the pattern the IMU cannot see): all six are named and recovered, judged
     on the board or on the stickers (the sticker check at home is the one that must catch it with the board off)."""
-    e = tuple(sign * TURN * (1 if i % 2 == 0 else -1) for i in range(6))
+    e = tuple(sign * TURN_DEG * (1 if i % 2 == 0 else -1) for i in range(6))
     calls, r = _run(monkeypatch, tmp_path, e, plate, target=target)
     assert calls == [([0, 1, 2, 3, 4, 5], plate is REST)] and r["ok"] is True
 
