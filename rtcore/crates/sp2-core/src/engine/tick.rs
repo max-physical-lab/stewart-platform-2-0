@@ -281,14 +281,14 @@ impl ControlEngine {
             return self.output(None, true, input.status);
         }
 
-        // A non-finite loop clock is not a tick: nothing is driven or fed on it, and `was_on` is cleared. The next
+        // A non-finite loop clock (protocol or link: the link clock file unreadable gives NaN) is not a tick: nothing is driven or fed on it, and `was_on` is cleared. The next
         // finite tick takes the follow-truth path and holds the measured pose. That pose lags the last command, so
         // the hold reverses it, and the acceleration guard trips while the trajectory moves: the engine halts and
         // the trajectory never resumes. A stall avoids the trip because `invalidate_motion` resets the guard. With
         // no pose in the measured sample, the engine holds with `lost_pose` and does not step the trajectory.
         // Pinned by `a_non_finite_tick_aborts_an_active_trajectory_with_an_accel_trip`
         // (sp2-core/tests/host_stall_reseat.rs).
-        if !t.is_finite() {
+        if !t.is_finite() || !link_t.is_finite() {
             self.was_on = false;
             self.prev_board = board;
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);

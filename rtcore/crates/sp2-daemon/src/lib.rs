@@ -126,6 +126,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         })
         .transpose()?;
     let (raw_wire, raw_log) = raw.unzip();
+    let ipc_link = open_link_time(origin, opts.clock.as_deref())?;
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
@@ -219,7 +220,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
 
     let ipc_res = run_ipc_thread(
         &opts.sock_path,
-        origin,
+        ipc_link,
         Arc::clone(&shutdown),
         estop,
         IpcChannels {

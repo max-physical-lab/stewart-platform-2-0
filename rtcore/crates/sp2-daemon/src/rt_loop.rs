@@ -176,7 +176,7 @@ fn intake(
 
 pub fn run_rt_thread(
     mut engine: ControlEngine,
-    link: LinkTime,
+    mut link: LinkTime,
     shutdown: Arc<AtomicBool>,
     estop: Arc<AtomicBool>,
     power_stop_pending: Arc<AtomicBool>,
@@ -208,6 +208,8 @@ pub fn run_rt_thread(
         } = tick_times(link.wall_s(), next_t, period_s);
         jitter.record((late_s * 1e3) as f32, behind);
         next_t = due;
+        // The plant's clock for what is judged on it (a TTL, a host stall, a STATUS sample's age); the pacing and the tag stay on `now`.
+        let link_now = link.now();
 
         // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
         intake(
@@ -216,7 +218,7 @@ pub fn run_rt_thread(
             &mut link_up,
             &mut latest_status,
             now,
-            now,
+            link_now,
         );
 
         // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF).
@@ -225,7 +227,7 @@ pub fn run_rt_thread(
         // 5. Run one deterministic zero-alloc control step.
         let out = engine.step(TickInput {
             t: now,
-            link_t: now,
+            link_t: link_now,
             link_up,
             status: latest_status,
             emergency_stop: emergency,

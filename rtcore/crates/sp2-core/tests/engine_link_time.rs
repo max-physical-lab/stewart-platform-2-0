@@ -1,0 +1,320 @@
+//! The engine's two times (#1309): a tick has a protocol time `t` (what the board differences: the pose filter, the guards, the TARGET tag)
+//! and a link time `link_t` (the plant's clock: a stream's TTL, the host-stall check, the clock a STATUS sample is mapped on). At a link
+//! scale other than 1, and while the emulator holds link time, the two differ; each judgement must read its own.
+#![allow(clippy::unwrap_used)]
+
+use std::f64::consts::TAU;
+
+use sp2_core::LEGS;
+use sp2_core::engine::*;
+use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
+
+const DT: f64 = 1.0 / 800.0;
+
+fn symmetric_ik() -> CrankIK {
+    let center = [0.0, 0.0, 180.0];
+    let r_base = 135.0;
+    let r_plate = 110.0;
+    let crank = 80.0;
+    let mut legs = [LegGeom {
+        upper: [0.0; 3],
+        pivot: [0.0; 3],
+        e1: [1.0, 0.0, 0.0],
+        e2: [0.0, 0.0, 1.0],
+        w: [0.0, 1.0, 0.0],
+        c: crank,
+        rod: 180.0,
+    }; LEGS];
+
+    for (i, slot) in legs.iter_mut().enumerate() {
+        let pair = (i / 2) as f64;
+        let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
+        let base_ang = pair * (TAU / 3.0) + sign * 0.25;
+        let plate_ang = pair * (TAU / 3.0) + sign * 0.18;
+        let pivot = [r_base * base_ang.cos(), r_base * base_ang.sin(), 0.0];
+        let upper = [r_plate * plate_ang.cos(), r_plate * plate_ang.sin(), 180.0];
+        let radial = [base_ang.cos(), base_ang.sin(), 0.0];
+        let tang = [-base_ang.sin() * sign, base_ang.cos() * sign, 0.0];
+        let lower = [
+            pivot[0] + crank * tang[0],
+            pivot[1] + crank * tang[1],
+            pivot[2],
+        ];
+        let rod = ((upper[0] - lower[0]).powi(2)
+            + (upper[1] - lower[1]).powi(2)
+            + (upper[2] - lower[2]).powi(2))
+        .sqrt();
+        *slot = LegGeom {
+            upper,
+            pivot,
+            e1: tang,
+            e2: [0.0, 0.0, 1.0],
+            w: [radial[0], radial[1], 0.0],
+            c: crank,
+            rod,
+        };
+    }
+    CrankIK::new(center, legs)
+}
+
+fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+    StatusSnapshot {
+        seq,
+        board_state: state,
+        drives: [if state == BoardState::On {
+            DriveState::On
+        } else {
+            DriveState::Off
+        }; LEGS],
+        clearable: false,
+        now_s: t,
+        off_s: 0.0,
+        t_s: [t; LEGS],
+        q_rad: q,
+        qok: QOK_ALL,
+        tgt: seq,
+        ack: 0,
+        cfg: 1,
+        fw: 1,
+        back_mask: None,
+    }
+}
+
+/// One tick at protocol time `t`, link time `link_t`, fed the status the board would hold at its last command (its clock is link time).
+fn go(
+    eng: &mut ControlEngine,
+    t: f64,
+    link_t: f64,
+    seq: &mut u16,
+    q: &mut [f64; LEGS],
+) -> TickOutput {
+    let status = make_status(*seq, BoardState::On, link_t, *q);
+    *seq = seq.wrapping_add(1);
+    let out = eng.step(TickInput {
+        t,
+        link_t,
+        link_up: true,
+        status: Some(status),
+        emergency_stop: false,
+    });
+    if let Some(sent) = out.send_q {
+        *q = sent;
+    }
+    out
+}
+
+/// The engine on, at the rest pose, with the board's clock and the loop's agreeing at 0 (link time `link0` at protocol time `t0`).
+fn on_at_rest() -> (ControlEngine, [f64; LEGS], u16, f64) {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let (mut seq, mut q, mut t) = (0u16, q0, 0.0);
+    for state in [
+        BoardState::Off,
+        BoardState::Off,
+        BoardState::On,
+        BoardState::On,
+    ] {
+        t += DT;
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(seq, state, t, q)),
+            emergency_stop: false,
+        });
+        seq += 1;
+        if let Some(sent) = out.send_q {
+            q = sent;
+        }
+    }
+    assert_eq!(eng.state, MachineState::On);
+    (eng, q, seq, t)
+}
+
+/// At link scale 0.25 the plant runs a quarter as fast as the loop's own clock: a stream's TTL of 50 ms is 50 ms of link time, 200 ms
+/// of tick time (160 ticks), not 40 ticks.
+#[test]
+fn a_streams_ttl_counts_link_time() {
+    const SCALE: f64 = 0.25;
+    const TTL: f64 = 0.05;
+    let (mut eng, mut q, mut seq, t0) = on_at_rest();
+    let pose = [0.0, 0.0, 0.5, 0.0, 0.0, 0.0];
+    assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        pose,
+        expires_at: t0 + TTL,
+    }));
+    let mut expired_at = None;
+    for k in 1..=400u32 {
+        let (t, link_t) = (t0 + f64::from(k) * DT, t0 + f64::from(k) * DT * SCALE);
+        let out = go(&mut eng, t, link_t, &mut seq, &mut q);
+        if out.stream_expired && expired_at.is_none() {
+            expired_at = Some(k);
+        }
+    }
+    assert!(expired_at.is_some(), "the stream never expired");
+    let k = expired_at.unwrap();
+    let want = (TTL / (DT * SCALE)).round() as u32; // 160
+    assert!(
+        k.abs_diff(want) <= 2,
+        "expired at tick {k}: the TTL is {TTL} s of link time, {want} ticks at scale {SCALE} (a TTL on tick time would end at {})",
+        (TTL / DT).round()
+    );
+}
+
+/// A stall is a gap in link time. A loop that ticks on a 1 s gap of its own clock while the plant moved 4 ms is no stall; a plant that
+/// jumped FW_USB_QUIET_S while the loop's clock moved one tick is one.
+#[test]
+fn a_host_stall_is_a_gap_in_link_time() {
+    // A trajectory loaded and started: a stall abandons it, no stall keeps it.
+    let started = |gap_t: f64, gap_link: f64| {
+        let (mut eng, mut q, mut seq, t0) = on_at_rest();
+        let ramp: Vec<[f64; LEGS]> = (0..=400)
+            .map(|k| [0.0, 0.0, 0.01 * f64::from(k) / 400.0, 0.0, 0.0, 0.0])
+            .collect();
+        assert!(eng.traj.load(1, DT, &ramp));
+        assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t0 + DT }));
+        let (mut t, mut link_t) = (t0, t0);
+        for _ in 0..20 {
+            t += DT;
+            link_t += DT;
+            go(&mut eng, t, link_t, &mut seq, &mut q);
+        }
+        assert!(matches!(eng.mode, ControlMode::Trajectory { .. }));
+        go(&mut eng, t + gap_t, link_t + gap_link, &mut seq, &mut q);
+        matches!(eng.mode, ControlMode::Trajectory { .. })
+    };
+    assert!(
+        !started(DT, FW_USB_QUIET_S),
+        "a gap of FW_USB_QUIET_S in link time is a stall: the trajectory is abandoned"
+    );
+    assert!(
+        started(FW_USB_QUIET_S, 4.0 * DT),
+        "a gap in the loop's own clock alone is no stall: the trajectory goes on"
+    );
+}
+
+/// A link clock that cannot be read gives a NaN link time: that is not a tick (nothing driven, nothing fed), and a stream's TTL cannot
+/// count on it.
+#[test]
+fn a_non_finite_link_time_is_not_a_tick() {
+    let (mut eng, mut q, mut seq, t0) = on_at_rest();
+    assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        pose: [0.0, 0.0, 0.5, 0.0, 0.0, 0.0],
+        expires_at: t0 + 10.0,
+    }));
+    let out = go(&mut eng, t0 + DT, f64::NAN, &mut seq, &mut q);
+    assert!(
+        out.send_q.is_none(),
+        "a tick with no link time drove the board"
+    );
+}
+
+/// The guards judge what the board differences: the TARGETs over their tags (`t`), never over the link clock. Here `t` is a regular grid
+/// and the link clock holds (two ticks the same link time) and jitters by a millisecond: on `t` the pose stream is clean; a guard that
+/// read the link clock would see zero-length and short spans.
+#[test]
+fn the_guards_read_protocol_time_while_link_time_holds_and_jitters() {
+    let (mut eng, mut q, mut seq, t0) = on_at_rest();
+    let mut tripped = None;
+    assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        pose: [0.0, 0.0, 2.0, 0.0, 0.0, 0.0],
+        expires_at: t0 + 100.0,
+    }));
+    let mut link_t = t0;
+    for k in 1..=600u32 {
+        let t = t0 + f64::from(k) * DT;
+        // the plant's clock: it holds on every 7th tick and runs short or long by up to 1 ms on the others
+        link_t = if k % 7 == 0 {
+            link_t
+        } else {
+            t + 0.001 * (f64::from(k % 5) / 4.0 - 0.5)
+        }
+        .max(link_t);
+        let out = go(&mut eng, t, link_t, &mut seq, &mut q);
+        if out.tripped.is_some() && tripped.is_none() {
+            tripped = Some((k, out.tripped));
+        }
+    }
+    assert!(
+        tripped.is_none(),
+        "the guards tripped on link-time jitter: {tripped:?}"
+    );
+}
+
+/// The jump limit is one tick of protocol time, however far the link clock ran: a plant that jumped 0.1 s of link time (less than a
+/// stall) while the TARGET tags stayed one tick apart must not admit a 5 degree step. A limit that grew with link time would walk it.
+#[test]
+fn the_jump_limit_does_not_grow_with_a_gap_in_link_time() {
+    let (mut eng, q_hold, mut seq, t0) = on_at_rest();
+    let mut q_target = q_hold;
+    q_target[0] += 5.0_f64.to_radians();
+    assert!(eng.apply_cmd(EngineCmd::SetCrankTarget {
+        q: q_target,
+        expires_at: t0 + 100.0,
+    }));
+    let mut q = q_hold;
+    let out = go(&mut eng, t0 + DT, t0 + 0.1, &mut seq, &mut q);
+    assert!(
+        matches!(out.tripped, Some(sp2_core::safety::GuardTrip::Jump { .. })),
+        "a 5 degree step was admitted on a 0.1 s gap in link time: {:?}",
+        out.tripped
+    );
+}
+
+/// The first tick the board is on takes the board's measured pose (`follow_truth`): extrapolated to the plant's clock, link time, from
+/// the STATUS samples (which carry the board's own clock). `t` is only the tag the pose is sent under. So the pose does not move with
+/// `t` and moves with `link_t` by the plant's velocity times the difference.
+#[test]
+fn a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag() {
+    const V: f64 = 0.02; // rad per link second, every leg: the plant is moving
+    let first_on = |t3: f64, link3: f64| -> [f64; LEGS] {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+        let plant = |tau: f64| -> [f64; LEGS] { std::array::from_fn(|i| q0[i] + V * tau) };
+        // two samples while OFF give the estimator the velocity, then the board turns on
+        for (k, state) in [BoardState::Off, BoardState::Off].into_iter().enumerate() {
+            let tau = (k as f64 + 1.0) * DT;
+            eng.step(TickInput {
+                t: tau,
+                link_t: tau,
+                link_up: true,
+                status: Some(make_status(k as u16, state, tau, plant(tau))),
+                emergency_stop: false,
+            });
+        }
+        let tau3 = 3.0 * DT;
+        let out = eng.step(TickInput {
+            t: t3,
+            link_t: link3,
+            link_up: true,
+            status: Some(make_status(2, BoardState::On, tau3, plant(tau3))),
+            emergency_stop: false,
+        });
+        out.send_q.unwrap()
+    };
+    let base = first_on(3.0 * DT, 3.0 * DT);
+    // the tag moves (a 1 s offset of protocol time alone): the pose does not
+    let moved_tag = first_on(3.0 * DT + 1.0, 3.0 * DT);
+    for i in 0..LEGS {
+        assert!(
+            (moved_tag[i] - base[i]).abs() < 1e-12,
+            "leg {i}: the pose followed the tag"
+        );
+    }
+    // the plant's clock moves by 10 ms: the pose moves by the plant's velocity over it. The clock model keeps the uplink latency as a
+    // leaky minimum (`ClockModel::sample`: it rises by `rise` per second of link time between samples), so the shift is applied less
+    // that rise over the 10 ms plus one tick; the bound is the plant's velocity times that (a thousandth of the 2e-4 rad shift).
+    let tol = V * 200e-6 * (0.01 + DT);
+    let later = first_on(3.0 * DT, 3.0 * DT + 0.01);
+    for i in 0..LEGS {
+        let d = later[i] - base[i];
+        assert!(
+            (d - V * 0.01).abs() < tol,
+            "leg {i}: moved {d:e} rad for 10 ms of link time, the plant moves {:e} (tol {tol:e})",
+            V * 0.01
+        );
+    }
+}
