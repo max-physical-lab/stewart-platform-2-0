@@ -7,6 +7,7 @@ Each test pins current behaviour. A later change flips exactly the test named fo
 - test_loop_stats_window_is_the_summary_and_mark_changes_nothing: B1 (remove the shim, label the stats honestly).
 """
 
+import hashlib
 from typing import Any, cast
 
 import pytest
@@ -34,13 +35,18 @@ def test_real_runner_choice_per_route(monkeypatch, tmp_path):
     # route a: SP2_RTCORE=0 -> the Python runner by choice
     monkeypatch.setenv("SP2_RTCORE", "0")
     assert rtenv.runner("real") == ("python", None)
-    # SP2_RTCORE=1 names a daemon that is not there
+    # SP2_RTCORE=1 names a daemon that is not there: it has no key (the file name is never evidence of one, #1383)
     monkeypatch.setenv("SP2_RTCORE", "1")
-    assert rtenv.runner("real") == ("rtcore-missing", "none")
+    assert rtenv.runner("real") == ("rtcore-missing", None)
     # the daemon is there: rtcore on a real hub, with the choice or without it
     present = tmp_path / "sp2-daemon-abc"
     present.write_bytes(b"")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(present))
+    # no stamp vouches for these bytes: no key, whatever the file is called
+    assert rtenv.runner("real") == ("rtcore", None)
+    # the stamp deploy/build-rtcore.sh writes beside a binary: its key and the sha256 of its bytes
+    stamp = present.with_name(present.name + ".stamp")
+    stamp.write_text(f"abc {hashlib.sha256(b'').hexdigest()}\n")
     assert rtenv.runner("real") == ("rtcore", "abc")
     monkeypatch.delenv("SP2_RTCORE")
     assert rtenv.runner("real") == ("rtcore", "abc")
