@@ -13,7 +13,8 @@ use crate::wire::GEAR_RATIO;
 
 /// One motor turn in crank rad (`host/link/calmodel.py` TURN).
 pub const TURN_RAD: f64 = 2.0 * PI / GEAR_RATIO;
-/// The crank's fastest, rad/s: the F5 speed field's 3000 RPM through the gearbox (`host/link/turnjump.py` V_MAX).
+/// The crank's fastest, rad/s: the F5 speed field's top, `F5_RPM_MAX` (3000 RPM, `hw/servo.py`), through the gearbox.
+/// `host/link/turnjump.py` derives its `V_MAX` from that same constant; this value mirrors it by hand.
 pub const V_MAX_RAD_S: f64 = 3000.0 * 2.0 * PI / 60.0 / GEAR_RATIO;
 /// G474 stamp seconds a leg stays unsettled after its first read, a gap or a stamp going back (`SETTLE`).
 pub const SETTLE_S: f64 = 1.0;

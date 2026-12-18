@@ -289,3 +289,48 @@ fn a_relabel_on_the_first_on_frame_after_a_trip_is_a_new_trip_before_the_host_cl
     assert!(out.power_stop);
     assert_eq!(out.send_q, None);
 }
+
+/// A STATUS frame the board reports On, every leg read at `q` at stamp `t` on the G474's clock.
+fn on_frame(seq: u16, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+    StatusSnapshot {
+        seq,
+        board_state: BoardState::On,
+        drives: [DriveState::On; LEGS],
+        clearable: false,
+        now_s: t,
+        off_s: 0.0,
+        t_s: [t; LEGS],
+        q_rad: q,
+        qok: QOK_ALL,
+        tgt: seq,
+        ack: 0,
+        cfg: 1,
+        fw: 1,
+        back_mask: None,
+    }
+}
+
+#[test]
+fn two_frames_drained_in_one_tick_are_judged_in_arrival_order() {
+    let mut r = Rig::new();
+    r.bring_on();
+    let mut turned = r.plant;
+    turned[2] += TURN_RAD;
+    // After the last judged read (at `r.t`): frame A reads a whole turn on leg 2 20 ms on, and frame B 1.25 ms after A
+    // reads the same. Frame B alone spans 21.25 ms from the last judged read, a span in which the crank can make a whole
+    // turn at its top speed, so only A's own judgement trips.
+    let a = on_frame(r.seq.wrapping_add(1), r.t + 0.020, turned);
+    let b = on_frame(r.seq.wrapping_add(2), r.t + 0.020 + DT, turned);
+    r.eng.judge_arrival(&a);
+    r.eng.judge_arrival(&b);
+    let out = r.eng.step(TickInput {
+        t: b.now_s,
+        link_up: true,
+        status: Some(b),
+        emergency_stop: false,
+    });
+    assert_eq!(tripped_legs(&out.tripped), Some(0b100));
+    assert_eq!(out.trips, 1);
+    assert!(out.power_stop);
+    assert_eq!(out.send_q, None);
+}

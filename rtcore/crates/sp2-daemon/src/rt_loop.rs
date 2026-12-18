@@ -99,7 +99,8 @@ fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
     }
 }
 
-/// Steps 1–3 of one tick: fold in the freshest serial status, stage uploaded trajectories and apply the IPC commands.
+/// Steps 1–3 of one tick: fold in the serial status (every STATUS frame judged, the freshest kept), stage uploaded
+/// trajectories and apply the IPC commands.
 /// A link loss or a host stall on this tick refuses the drive commands and trajectory loads drained with it.
 fn intake(
     engine: &mut ControlEngine,
@@ -108,13 +109,15 @@ fn intake(
     latest_status: &mut Option<StatusSnapshot>,
     now: f64,
 ) {
-    // 1. Drain latest serial status (always keep freshest snapshot).
+    // 1. Drain serial status. Each STATUS frame is judged by the turn judge as it is drained (`judge_arrival`), so a
+    // tick that drains several loses none of them; the freshest one is this tick's status.
     let mut interrupted = false;
     while let Ok(s) = ch.serial_rx.pop() {
         interrupted |= *link_up && !s.link_up;
         *link_up = s.link_up;
-        if s.status.is_some() {
-            *latest_status = s.status;
+        if let Some(st) = s.status.filter(|_| *link_up) {
+            engine.judge_arrival(&st);
+            *latest_status = Some(st);
         }
         if !*link_up {
             *latest_status = None;
@@ -302,6 +305,8 @@ mod tests {
 
     use rtrb::RingBuffer;
     use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+    use sp2_core::safety::GuardTrip;
+    use sp2_core::safety::turnjump::TURN_RAD;
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
     use super::*;
@@ -565,5 +570,65 @@ mod tests {
             ]
         ));
         assert!(matches!(bench.engine.mode, ControlMode::Trajectory { .. }));
+    }
+
+    #[test]
+    fn a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips() {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q0, &mut t);
+        // Steady On frames, past the one-second settle of the first read.
+        let mut seq: u16 = 4;
+        while t < 1.2 {
+            t += DT;
+            bench.tick(t, Some(status(seq, BoardState::On, t, q0)));
+            seq += 1;
+        }
+        // Two frames drained by one tick: the first reads leg 2 a whole turn on, 20 ms after the last judged frame; the
+        // second, 1.25 ms later, reads the same. Judging the second alone spans 21.25 ms from the last judged read, which
+        // the crank can cover at its top speed, so only the first frame's judgement trips.
+        let mut turned = q0;
+        turned[2] += TURN_RAD;
+        let (a, b) = (t + 0.020, t + 0.020 + DT);
+        let frames = [
+            status(seq, BoardState::On, a, turned),
+            status(seq + 1, BoardState::On, b, turned),
+        ];
+        for st in frames {
+            assert!(
+                bench
+                    .serial
+                    .push(SerialToRt {
+                        link_up: true,
+                        status: Some(st),
+                    })
+                    .is_ok()
+            );
+        }
+        intake(
+            &mut bench.engine,
+            &mut bench.ch,
+            &mut bench.link_up,
+            &mut bench.latest,
+            b,
+        );
+        let out = bench.engine.step(TickInput {
+            t: b,
+            link_up: bench.link_up,
+            status: bench.latest,
+            emergency_stop: false,
+        });
+        assert!(
+            matches!(
+                out.tripped,
+                Some(GuardTrip::TurnRelabel { legs: 0b100, .. })
+            ),
+            "{:?}",
+            out.tripped
+        );
+        assert_eq!(out.trips, 1);
+        assert!(out.power_stop);
     }
 }
