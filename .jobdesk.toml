@@ -88,10 +88,12 @@ gb = 1
 
 [task.deploy-prepare]   # jobdesk deploy-prepare <sha>: the slow half of a deploy (worktree, uv sync, assets), felix's own state
 cmd = "sh deploy/deploy-felix.sh --prepare-only"
+sha = true   # the script is the commit's, not the submitting checkout's (jobdesk#120)
 needs = ["felix"]
 
 [task.deploy-build]     # jobdesk deploy-build <sha>: a commit's assets on a Mac with room, a copy one repair from fresh repaired (#915), else the full rebuild (builds are a Mac's: Linux meshes differ; oscar or felix, jobdesk picks, felix only when it is not paused or energized), the set into the product cache and felix's; then deploy-prepare <sha> takes it (#836)
 cmd = "sh deploy/build-assets.sh --staged --ship"
+sha = true   # (as deploy-prepare)
 cpu = 2   # two workers
 gb = 1.5  # pulling and repairing only (0.15-1.35 GB measured, 12-14); a full build is the task below
 needs = ["darwin"]
@@ -104,6 +106,7 @@ needs = ["darwin"]
 
 [task.deploy]           # jobdesk deploy <service> <sha>: the switch only
 cmd = "sh deploy/deploy-felix.sh"
+sha = true   # (as deploy-prepare)
 needs = ["felix"]
 
 # jobdesk real [--why "..."] -- sh script.sh: a REAL run is a job like any other. One at a time has the bench (the resource), on felix (the hub and
