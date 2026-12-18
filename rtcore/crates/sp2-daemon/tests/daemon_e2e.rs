@@ -1594,11 +1594,14 @@ fn a_stop_owed_across_an_outage_beats_the_link_loss_deadline_with_the_raw_log_on
 }
 
 /// The fake board of the raw-log tests: answers POWER, streams STATUS, and keeps the bytes it wrote and the bytes it read.
+/// `status_frames`: it streams that many STATUS frames and then only answers (a finite stream a test can wait out and compare
+/// whole); `None`: it streams until stopped.
 fn spawn_recording_board(
     master_fd: RawFd,
     q: [f64; LEGS],
     want_crc: u32,
     stop: Arc<AtomicBool>,
+    status_frames: Option<usize>,
 ) -> thread::JoinHandle<(Vec<u8>, Vec<u8>)> {
     thread::spawn(move || {
         let origin = Instant::now();
@@ -1608,12 +1611,17 @@ fn spawn_recording_board(
         let mut buf = [0u8; 2048];
         let mut written = Vec::new();
         let mut received = Vec::new();
+        let mut frames = 0usize;
         while !stop.load(Ordering::Relaxed) {
             let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
             if n > 0 {
                 received.extend_from_slice(&buf[..n as usize]);
                 for msg in dec.feed(&buf[..n as usize]) {
-                    if let WireMsg::Power(p) = msg {
+                    // A finite board is silent once its stream is over: the daemon's Stop at shutdown is not answered, so what the
+                    // board wrote is exactly the stream a test compares with the log.
+                    if let WireMsg::Power(p) = msg
+                        && status_frames.is_none_or(|n| frames < n)
+                    {
                         ack = p.seq;
                         let rep = encode(&WireMsg::Reply(Reply {
                             seq: p.seq,
@@ -1625,6 +1633,11 @@ fn spawn_recording_board(
                     }
                 }
             }
+            if status_frames.is_some_and(|n| frames >= n) {
+                thread::sleep(Duration::from_millis(2));
+                continue;
+            }
+            frames += 1;
             seq = seq.wrapping_add(1);
             let stamp = origin.elapsed().as_secs_f64();
             let st = encode(&WireMsg::Status(StatusMsg {
@@ -1724,11 +1737,20 @@ type RawRun = (
 
 /// A daemon over a fresh pty with a recording board, its raw log under `dir`.
 fn start_raw_logged_daemon(dir: &std::path::Path) -> RawRun {
-    start_raw_logged_daemon_rotating(dir, SEGMENT_BYTES)
+    start_raw_logged_daemon_with(dir, SEGMENT_BYTES, None)
 }
 
 /// As [`start_raw_logged_daemon`], with the raw log's segments rotating at `raw_segment_bytes`.
 fn start_raw_logged_daemon_rotating(dir: &std::path::Path, raw_segment_bytes: u64) -> RawRun {
+    start_raw_logged_daemon_with(dir, raw_segment_bytes, None)
+}
+
+/// As [`start_raw_logged_daemon_rotating`], with a board that streams `status_frames` STATUS frames and then goes quiet.
+fn start_raw_logged_daemon_with(
+    dir: &std::path::Path,
+    raw_segment_bytes: u64,
+    status_frames: Option<usize>,
+) -> RawRun {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let (master_fd, slave_path) = open_pty();
@@ -1745,7 +1767,13 @@ fn start_raw_logged_daemon_rotating(dir: &std::path::Path, raw_segment_bytes: u6
     };
     let want_crc = serial_cfg.expected_crc();
     let board_stop = Arc::new(AtomicBool::new(false));
-    let board = spawn_recording_board(master_fd, q0, want_crc, Arc::clone(&board_stop));
+    let board = spawn_recording_board(
+        master_fd,
+        q0,
+        want_crc,
+        Arc::clone(&board_stop),
+        status_frames,
+    );
     let daemon_shutdown = Arc::new(AtomicBool::new(false));
     let d_sh = Arc::clone(&daemon_shutdown);
     let sock_path = dir.join("daemon.sock");
@@ -1787,7 +1815,10 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
     let _turn = daemon_turn();
     let dir = raw_test_dir("raw");
     let sock_path = dir.join("daemon.sock");
-    let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
+    // The board writes 100 STATUS frames (about 0.25 s at 2 ms apiece) and goes quiet: what the daemon reads is then a whole,
+    // known stream, and the log must hold all of it, not a prefix.
+    let (board, board_stop, daemon, daemon_shutdown) =
+        start_raw_logged_daemon_with(&dir, SEGMENT_BYTES, Some(100));
     let mut stream = connect_when_listening(&sock_path);
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
@@ -1796,7 +1827,7 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
         await_link_up(&mut stream, Duration::from_secs(5)),
         "the link never came up"
     );
-    thread::sleep(Duration::from_millis(300));
+    thread::sleep(Duration::from_secs(1)); // the stream is over by now, and the daemon has read the last of it
     drop(stream);
     daemon_shutdown.store(true, Ordering::Release);
     daemon.join().unwrap().unwrap();
@@ -1826,10 +1857,17 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
         "the raw segment holds {} records, not both directions",
         records.len()
     );
-    // Up: what the daemon read is a prefix of what the board wrote. Down: the daemon records a write before it is made, so
-    // every byte the board received is in the log, and the log may hold more.
+    // Up: the board's whole stream is in the log, byte for byte (a prefix would pass a tap that stopped recording). Down: the daemon
+    // records a write before it is made, so every byte the board received is in the log, and the log may hold more.
+    assert_eq!(
+        up.len(),
+        written.len(),
+        "the up records hold {} bytes of the {} the board wrote",
+        up.len(),
+        written.len()
+    );
     assert!(
-        written.starts_with(&up),
+        up == written,
         "the up records are not the bytes the board wrote"
     );
     assert!(
