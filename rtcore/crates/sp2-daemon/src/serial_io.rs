@@ -368,7 +368,9 @@ fn drain_offline(ch: &mut SerialChannels, cfg: &mut SerialConfig, why: &str) {
 }
 
 /// The daemon's `adoptable` set replaced and the reply sent (#1348). The one owner of that verb: a connected flush and an offline
-/// drain both end here.
+/// drain both end here. A set that arrives during the reconnect backoff or the handshake takes effect after the handshake has judged the
+/// board under the old one; the reply is ok all the same, and the connected reconcile (`serial_handshake.rs`) re-sends CONFIG once the
+/// board's CRC is neither the expected one nor adoptable, so the board is brought to the new set a step later.
 fn set_adoptable(ch: &mut SerialChannels, cfg: &mut SerialConfig, ipc_id: u64, crcs: Vec<u32>) {
     let text = format!("adoptable: {} config CRC(s)", crcs.len());
     cfg.adoptable = crcs;
