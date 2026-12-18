@@ -22,10 +22,20 @@ use sp2_core::wire::PowerAction;
 use crate::health_ring::DropOldestRing;
 use crate::os_rt::elapsed_s;
 use crate::protocol::*;
+use crate::rawlog::{AnchorLog, RawAnchor};
 use crate::rt_loop::StagedTrajectory;
 use crate::serial_io::IpcToSerial;
 
 const TAPE_BATCH_MAX: usize = 32;
+/// Most anchors sent to a client in one pass, so a long replay never holds the loop that reads its commands.
+const ANCHOR_BATCH_MAX: usize = 64;
+
+/// How far a client has been told the raw log's segments: the next segment it has not heard.
+#[derive(Default)]
+struct AnchorCursor {
+    next: u64,
+    buf: Vec<RawAnchor>,
+}
 
 pub struct IpcChannels {
     pub cmd_tx: Producer<RtCommand>,
@@ -38,6 +48,8 @@ pub struct IpcChannels {
     pub health_rx: Arc<DropOldestRing<HealthEvent>>,
     pub rt_event_rx: Consumer<RtEvent>,
     pub watch_event_rx: Consumer<IpcEvent>,
+    /// The anchors of the raw log's segments: every client is told each one, from the first on (#1444).
+    pub raw_anchors: Arc<AnchorLog>,
 }
 
 fn bind_secure_unix(sock_path: &Path) -> io::Result<UnixListener> {
@@ -134,6 +146,8 @@ fn serve_client(
     }
     let mut reader = FrameReader::new();
     let mut tape_buf = Vec::with_capacity(TAPE_BATCH_MAX * TAPE_SAMPLE_BYTES);
+    // A new client starts at the first segment: it hears every anchor, those from before it connected too (#1444).
+    let mut anchors = AnchorCursor::default();
 
     while !shutdown.load(Ordering::Relaxed) {
         while ch.traj_recycle_rx.pop().is_ok() {}
@@ -159,7 +173,7 @@ fn serve_client(
             }
         }
 
-        if !flush_to_client(&mut stream, ch, &mut tape_buf) {
+        if !flush_to_client(&mut stream, ch, &mut tape_buf, &mut anchors) {
             return;
         }
     }
@@ -410,7 +424,39 @@ fn forward_serial(
     true
 }
 
-fn flush_to_client(stream: &mut UnixStream, ch: &mut IpcChannels, tape_buf: &mut Vec<u8>) -> bool {
+/// Tells the client the anchors of the segments it has not heard, at most [`ANCHOR_BATCH_MAX`] a pass.
+fn send_anchors(stream: &mut UnixStream, ch: &IpcChannels, cursor: &mut AnchorCursor) -> bool {
+    ch.raw_anchors.since(cursor.next, &mut cursor.buf);
+    for a in cursor.buf.iter().take(ANCHOR_BATCH_MAX) {
+        if !send_event(stream, &anchor_event(a)) {
+            return false;
+        }
+        cursor.next = a.segment + 1;
+    }
+    true
+}
+
+/// The event of an anchor. A link time or scale the clock could not read is null (non-finite numbers serialize as null).
+fn anchor_event(a: &RawAnchor) -> IpcEvent {
+    let finite = |x: f64| x.is_finite().then_some(x);
+    IpcEvent::RawSegment {
+        segment: a.segment,
+        t: finite(a.t),
+        wall: a.wall,
+        mono: a.mono,
+        scale: finite(a.scale),
+    }
+}
+
+fn flush_to_client(
+    stream: &mut UnixStream,
+    ch: &mut IpcChannels,
+    tape_buf: &mut Vec<u8>,
+    anchors: &mut AnchorCursor,
+) -> bool {
+    if !send_anchors(stream, ch, anchors) {
+        return false;
+    }
     while let Ok(ev) = ch.ser_event_rx.pop() {
         if !send_event(stream, &ev) {
             return false;
@@ -502,5 +548,27 @@ fn send_event(stream: &mut UnixStream, ev: &IpcEvent) -> bool {
     match serde_json::to_vec(ev) {
         Ok(bytes) => write_frame_bounded(stream, KIND_JSON_EVENT, &bytes).is_ok(),
         Err(_) => false,
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_anchor_whose_link_clock_was_unreadable_is_sent_with_null_time_and_scale() {
+        let a = RawAnchor {
+            segment: 3,
+            t: f64::NAN,
+            wall: 1.7e9,
+            mono: 12.5,
+            scale: f64::NAN,
+        };
+        let ev: serde_json::Value = serde_json::to_value(anchor_event(&a)).unwrap();
+        assert_eq!(ev["event"], "raw_segment");
+        assert_eq!(ev["segment"], 3);
+        assert!(ev["t"].is_null() && ev["scale"].is_null(), "{ev}");
+        assert_eq!(ev["wall"].as_f64(), Some(1.7e9));
     }
 }

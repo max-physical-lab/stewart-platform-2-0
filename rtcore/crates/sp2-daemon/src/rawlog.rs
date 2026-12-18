@@ -13,11 +13,12 @@
 // Diagnostics go through `warn`, which cannot panic (#1356); a bare `eprintln!` here would panic the writer when stderr is gone.
 #![deny(clippy::print_stderr)]
 
+use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -104,6 +105,43 @@ pub struct RawAnchor {
     pub wall: f64,
     pub mono: f64,
     pub scale: f64,
+}
+
+/// Most anchors [`AnchorLog`] keeps for clients that connect later (#1444). The oldest go first, and each is counted.
+pub const ANCHOR_CAP: usize = 4096;
+
+/// The anchors of the segments opened so far, for the clients that connect after a segment opened (#1444). A client takes
+/// every anchor from the first one on and then the ones that follow, so a late client still learns where each segment sits
+/// on the link clock. Only the pushes and the reads lock; the serial thread does neither.
+#[derive(Debug, Default)]
+pub struct AnchorLog {
+    list: Mutex<VecDeque<RawAnchor>>,
+    dropped: AtomicU64,
+}
+
+impl AnchorLog {
+    /// Adds the anchor of a segment that opened. At [`ANCHOR_CAP`] the oldest is dropped and counted.
+    pub fn push(&self, anchor: RawAnchor) {
+        let mut list = self.list.lock().unwrap_or_else(PoisonError::into_inner);
+        if list.len() >= ANCHOR_CAP {
+            list.pop_front();
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+        }
+        list.push_back(anchor);
+    }
+
+    /// Fills `out` with the anchors of segments `from` and later, oldest first (clears it first).
+    pub fn since(&self, from: u64, out: &mut Vec<RawAnchor>) {
+        out.clear();
+        let list = self.list.lock().unwrap_or_else(PoisonError::into_inner);
+        out.extend(list.iter().rev().take_while(|a| a.segment >= from).copied());
+        out.reverse();
+    }
+
+    /// Anchors dropped to stay within [`ANCHOR_CAP`].
+    pub fn dropped(&self) -> u64 {
+        self.dropped.load(Ordering::Relaxed)
+    }
 }
 
 /// The serial thread's end of the log. Pushing never waits: a record that does not fit the ring is dropped and counted.
@@ -1102,5 +1140,51 @@ mod tests {
         let sealed = gunzip(&fs::read(segment_path(&base, 0, "gz")).unwrap()).unwrap();
         assert_eq!(sealed, golden);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn anchor(segment: u64) -> RawAnchor {
+        RawAnchor {
+            segment,
+            t: segment as f64,
+            wall: 1.7e9 + segment as f64,
+            mono: segment as f64,
+            scale: 1.0,
+        }
+    }
+
+    #[test]
+    fn the_anchor_log_gives_a_reader_the_segments_from_where_it_stands() {
+        let log = AnchorLog::default();
+        let mut out = Vec::new();
+        log.since(0, &mut out);
+        assert!(out.is_empty());
+        for n in 0..5 {
+            log.push(anchor(n));
+        }
+        log.since(0, &mut out);
+        assert_eq!(
+            out.iter().map(|a| a.segment).collect::<Vec<_>>(),
+            [0, 1, 2, 3, 4]
+        );
+        log.since(3, &mut out);
+        assert_eq!(out.iter().map(|a| a.segment).collect::<Vec<_>>(), [3, 4]);
+        log.since(5, &mut out);
+        assert!(out.is_empty(), "a reader that has heard them all gets none");
+        assert_eq!(log.dropped(), 0);
+    }
+
+    #[test]
+    fn the_anchor_log_drops_the_oldest_at_its_cap_and_counts_each() {
+        let log = AnchorLog::default();
+        let extra = 7u64;
+        for n in 0..ANCHOR_CAP as u64 + extra {
+            log.push(anchor(n));
+        }
+        assert_eq!(log.dropped(), extra);
+        let mut out = Vec::new();
+        log.since(0, &mut out);
+        assert_eq!(out.len(), ANCHOR_CAP);
+        assert_eq!(out[0].segment, extra, "the oldest went first");
+        assert_eq!(out[ANCHOR_CAP - 1].segment, ANCHOR_CAP as u64 + extra - 1);
     }
 }

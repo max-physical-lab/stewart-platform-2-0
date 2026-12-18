@@ -19,8 +19,8 @@ pub mod stop_owed;
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -31,7 +31,7 @@ use sp2_core::kin::{CrankIK, LashIK};
 use crate::health_ring::{DropOldestRing, HEALTH_SLOTS};
 use crate::ipc::{IpcChannels, run_ipc_thread};
 use crate::link_clock::{LinkClock, LinkTime, monotonic_s};
-use crate::rawlog::{QUEUE_BYTES, RawAnchor, RawLog, RawLogConfig, SEGMENT_BYTES};
+use crate::rawlog::{AnchorLog, QUEUE_BYTES, RawAnchor, RawLog, RawLogConfig};
 use crate::rt_loop::{RtChannels, run_rt_thread};
 use crate::serial_io::{RawWire, SerialChannels, SerialConfig, run_serial_thread};
 
@@ -70,7 +70,7 @@ fn start_raw_log(
     segment_bytes: u64,
     origin: Instant,
     clock: Option<&Path>,
-    anchors: &Arc<Mutex<Vec<RawAnchor>>>,
+    anchors: &Arc<AnchorLog>,
 ) -> io::Result<(RawWire, RawLog)> {
     let mut tap_link = open_link_time(origin, clock)?;
     let mut anchor_link = open_link_time(origin, clock)?;
@@ -87,10 +87,7 @@ fn start_raw_log(
             mono: monotonic_s(),
             scale,
         };
-        anchors
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push(anchor);
+        anchors.push(anchor);
     });
     let cfg = RawLogConfig {
         base: base.to_path_buf(),
@@ -111,7 +108,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let power_stop_pending = Arc::new(AtomicBool::new(false));
     let link = open_link_time(origin, opts.clock.as_deref())?;
     let rt_link = open_link_time(origin, opts.clock.as_deref())?;
-    let raw_anchors: Arc<Mutex<Vec<RawAnchor>>> = Arc::new(Mutex::new(Vec::new()));
+    let raw_anchors = Arc::new(AnchorLog::default());
     let raw = opts
         .raw_base
         .as_deref()
@@ -225,6 +222,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
             health_rx: health,
             rt_event_rx: ev_rt_rx,
             watch_event_rx: watch_rx,
+            raw_anchors,
         },
     );
 
