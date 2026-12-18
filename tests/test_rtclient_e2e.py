@@ -565,7 +565,7 @@ def test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_i
     cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = _FakeG474Pty(q0, cfg_crc, health=True)
     try:
-        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
+        machine = RtMachine(board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
             assert _wait_until(lambda: machine.current_health() is not None, 3.0), (
                 "no fresh HEALTH came through the daemon"
@@ -608,7 +608,9 @@ def test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_w
     try:
         _, link0, wall0, scale = clk.recs.read(0)
         assert clk.recs.write(0, (link0 - LAG_S, wall0, scale)), "the clock file's segment is locked"
-        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3, clock=clk).open()
+        machine = RtMachine(
+            board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3, clock=clk
+        ).open()
         try:
             assert _wait_until(lambda: machine.current_health() is not None, 3.0), (
                 "a fresh HEALTH reads stale on the host (#1435)"
@@ -644,7 +646,7 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
     board = _FakeG474Pty(q0, cfg_crc, health=True)
     board.silent_on_release = health_stops_with_release
     try:
-        machine = RtMachine(board.slave_path, IDENTITY, bin_path, rate_hz=400.0, link_timeout=0.3).open()
+        machine = RtMachine(board.slave_path, IDENTITY, _named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
             assert _wait_until(lambda: machine.current_health() is not None, 3.0), (
                 "no fresh HEALTH came through the daemon"

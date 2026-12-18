@@ -424,7 +424,7 @@ def test_a_health_frame_with_no_usable_receipt_or_before_any_telemetry_is_logged
         m.handle_event(_frame(1, rx_s=rx))
     assert [e["kind"] for e in log.events("linkwatch_error")] == ["linkwatch_error"] * 3
     assert m.health() == [] and m.current_health() is None
-    unmapped = RtMachine("/dev/null", IDENTITY, Path("sp2-daemon"), clock=clk, log=log)
+    unmapped = rt_machine(IDENTITY, clock=clk, log=log)
     unmapped.handle_event(_frame(1, rx_s=clk.t - DAEMON_OFFSET))
     # kept untimed (Boss ruling, #1346)
     assert [t for t, _ in unmapped.health()] == [None] and unmapped.current_health() is None
