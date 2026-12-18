@@ -325,12 +325,15 @@ class EventLog:
         keep: int = 5000,
         raw: bool = False,
         raw_segment: int = SEGMENT,
+        raw_by_daemon: bool = False,  # the rtcore daemon writes the raw log (`--raw-base`): this process writes none (#1319)
     ):
         if clock is None:
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file: IO[str] | None = None  # the event file (its one writer is `_write_loop`); None: none, or it failed
         self.raw, self.errors, self.failed = None, 0, False
+        # the base the daemon writes this session's raw log under (rtcore `--raw-base`); None: no daemon raw log
+        self.raw_base: str | None = None
         self.q: queue.Queue[str | None] = queue.Queue(
             EVENT_QUEUE
         )  # (the lines the writer thread has yet to write; empty with no file)
@@ -343,7 +346,9 @@ class EventLog:
             self.file = open(path, "a", buffering=1)
             self.thread = threading.Thread(target=self._write_loop, name="event-log", daemon=True)
             self.thread.start()
-            if raw:
+            if raw and raw_by_daemon:
+                self.raw_base = f"{path}.raw"
+            elif raw:
                 try:
                     self.raw = RawLog(f"{path}.raw", self.clock, raw_segment, opened=self._anchor)
                 except OSError:

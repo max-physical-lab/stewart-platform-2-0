@@ -215,6 +215,7 @@ class RtMachine:
                 self._rate_hz,
                 self._link_timeout,
                 clock_path=None if self.clock.path is None else Path(self.clock.path),
+                raw_base=self.log.raw_base,
             )
             self._client = RtClient(self._proc.sock_path, self.handle_telemetry, self._handle_tape, self.handle_event)
             self._client.rpc("ping", timeout_s=2.0)
@@ -563,16 +564,19 @@ class RtMachine:
         with self._health_lock:
             self._health_rx.append((stamp, msg))
 
+    def _on_link_state(self, up: bool, reason: str) -> None:
+        """The daemon's link to the board came up or went down (`link_state`)."""
+        self._link_lost, self._motor_supply = (None, self._motor_supply) if up else (reason or "link down", None)
+        if not up:
+            self.board_fault = None
+        else:
+            self._health.connected()  # the first HEALTH of a connection is a boot report (linkwatch.LinkWatch.connected)
+        self.log.add("rt_link_state", up=up, reason=reason)
+
     def handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
         if kind == "link_state":
-            up = bool(ev.get("up", False))
-            self._link_lost, self._motor_supply = (None, self._motor_supply) if up else (reason or "link down", None)
-            if not up:
-                self.board_fault = None
-            else:
-                self._health.connected()  # the first HEALTH of a connection is a boot report (linkwatch.LinkWatch.connected)
-            self.log.add("rt_link_state", up=up, reason=reason)
+            self._on_link_state(bool(ev.get("up", False)), reason)
         elif kind == "health":
             self._on_health(ev)
         elif kind in ("thread_stall", "thread_hold"):
@@ -587,8 +591,55 @@ class RtMachine:
             msg = reason or ("guard trip" if kind == "trip" else "fatal")
             setattr(self, "last_trip" if kind == "trip" else "_link_lost", msg)
             self.log.add(f"rt_{kind}", reason=msg)
+        elif isinstance(kind, str) and kind.startswith("raw_"):
+            self._on_raw_event(kind, ev)
         else:
             self._on_unlisted_event(kind, ev)
+
+    def _on_raw_event(self, kind: str, ev: dict[str, Any]) -> None:
+        """The daemon's raw link log (rtcore rawlog.rs): a segment's anchor, silence and its end, records dropped, a log that stopped. Every
+        `raw_` event is logged; one this host does not know is logged as unlisted, never dropped (rule 13)."""
+        if kind == "raw_segment":
+            self._on_raw_segment(ev)
+        elif kind in ("raw_silent", "raw_resumed"):
+            self._on_raw_quiet(kind, ev)
+        elif kind == "raw_dropped":
+            self.log.add("raw_dropped", dropped=self._measured(ev.get("dropped"), int))
+        elif kind == "raw_failed":
+            self.log.add(
+                "raw_failed",
+                errors=self._measured(ev.get("errors"), int),
+                dropped=self._measured(ev.get("dropped"), int),
+                reason=str(ev.get("reason") or "no reason given"),
+            )
+        else:
+            self._on_unlisted_event(kind, ev)
+
+    def _on_raw_segment(self, ev: dict[str, Any]) -> None:
+        """The daemon opened raw segment `segment` (rtcore rawlog.rs). Its anchor is the `clock` line `wall_time` maps that segment's link
+        times by (host/base/eventlog.py, #1067). An anchor with a null field (the link clock unreadable) is logged as an error, not guessed:
+        a link time without its wall clock maps to nothing (rule 13)."""
+        fields = ("t", "wall", "mono", "scale")
+        if any(ev.get(k) is None for k in fields):
+            missing = [k for k in fields if ev.get(k) is None]
+            self.log.add("raw_segment_untimed", segment=ev.get("segment"), missing=missing)
+            return
+        self.log.add(
+            "clock",
+            t=float(ev["t"]),
+            wall=float(ev["wall"]),
+            mono=float(ev["mono"]),
+            scale=float(ev["scale"]),
+            segment=int(ev["segment"]),
+        )
+
+    def _on_raw_quiet(self, kind: str, ev: dict[str, Any]) -> None:
+        """The daemon's raw log went silent with the link up (`raw_silent`: no bytes for a minute, rtcore rawlog.rs QuietWatch) or took
+        bytes again (`raw_resumed`). Logged: a raw log that stops growing is a recording that is not being kept (#1319)."""
+        if kind == "raw_silent":
+            self.log.add("raw_silent", for_s=self._measured(ev.get("for_s"), float))
+        else:
+            self.log.add("raw_resumed")
 
     @staticmethod
     def _measured[T](value: object, kind: Callable[[Any], T]) -> T | None:
