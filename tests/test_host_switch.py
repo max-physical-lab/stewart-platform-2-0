@@ -330,3 +330,60 @@ def test_the_targets_hold_still_from_the_hosts_own_enable_when_it_never_hears_en
     assert not any(x["state"] == "enabling" for x in behind)  # (the host never hears enabling: off, then on)
     read, leg, ms = _replay_enable(Host(rig_json), behind, k, asked_after=k - 1)
     assert read <= A_LIM, f"the board reads {read:.0f} deg/s² on leg {leg} at {ms:.1f} ms after the Enable"
+
+
+def _enable_reads(host: Host):
+    """Status at t whose leg 0 reads `deg` from home, in `state` (read stamped at t: the host's clock fit is the identity here)."""
+    q0 = host.ik.solve(np.zeros(6), np.zeros(6))
+
+    def st(t: float, deg: float, state: str) -> Status:
+        q = q0.copy()
+        q[0] += np.radians(deg)
+        return Status(t=np.full(6, t), q=q, state=state)
+
+    return q0, st
+
+
+def test_the_hosts_own_enable_request_ends_when_the_machine_is_heard_on(rig_json):
+    """#1500: the request stands only until the machine's word takes over. Heard on, then a fault before its deadline: the host's truth
+    is the fault's read (fault-holds-power is the measured pose, #1124), not the constant held while the drives energized."""
+    host = Host(rig_json)
+    q0, st = _enable_reads(host)
+    host.tick(10.0, st(10.0, 0.0, "off"))
+    host.enable_until = 10.0 + ON_SETTLE_S
+    for t in (10.01, 10.02, 10.03):
+        host.tick(t, st(t, 0.0, "off"))
+    assert host.energizing
+    host.tick(10.04, st(10.04, 0.0, "on"))
+    assert not host.energizing and host.enable_until is None
+    for t in (10.05, 10.06, 10.07, 10.08):
+        host.tick(t, st(t, 0.0, "on"))
+    sent = host.tick(10.09, st(10.09, 0.3, "fault"))  # (well before the deadline; the leg moved 0.3 deg)
+    assert not host.energizing and not host.admitting
+    assert np.degrees(host.q[0] - q0[0]) == pytest.approx(0.3, abs=1e-9)
+    assert np.degrees(sent[0] - q0[0]) == pytest.approx(0.3, abs=1e-9)
+
+
+def test_the_hosts_own_enable_request_lapses_at_its_deadline_and_a_new_one_holds_the_fresh_read(rig_json):
+    """#1500: an Enable the machine never takes (still off past ON_SETTLE_S) is no request: the host's truth follows the reads again.
+    A later request holds the read at its own first tick, not the first request's constant."""
+    host = Host(rig_json)
+    q0, st = _enable_reads(host)
+    host.tick(10.0, st(10.0, 0.0, "off"))
+    host.enable_until = 10.0 + ON_SETTLE_S
+    t, deg = 10.0, 0.0
+    while t < 10.0 + ON_SETTLE_S + 0.2:  # the plate moved by hand while off: 0.2 deg/s
+        t, deg = t + 0.05, deg + 0.01
+        host.tick(t, st(t, deg, "off"))
+        assert host.energizing == (t <= 10.0 + ON_SETTLE_S)
+        held = 0.01 if host.energizing else deg  # (held: the read at the request's first tick)
+        assert np.degrees(host.q[0] - q0[0]) == pytest.approx(held, abs=1e-6), f"t={t:.2f}"
+    host.enable_until = t + ON_SETTLE_S
+    first = deg
+    for _ in range(3):
+        t, deg = t + 0.05, deg + 0.01
+        host.tick(t, st(t, deg, "off"))
+        assert host.energizing
+        assert np.degrees(host.q[0] - q0[0]) == pytest.approx(
+            first + 0.01, abs=1e-6
+        )  # the read at the request's first tick
