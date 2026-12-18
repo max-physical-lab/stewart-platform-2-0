@@ -241,7 +241,7 @@ pub fn run_serial_thread(
             s.observe(false, elapsed_s(origin), &mut ch.event_tx);
         }
         // The power-stop latch is not cleared here: it becomes the owed stop when the link comes up (#1425).
-        drain_offline(&mut ch, "link offline");
+        drain_offline(&mut ch, &mut cfg, "link offline");
         let _ = ch.rt_tx.push(SerialToRt {
             link_up: false,
             status: None,
@@ -262,7 +262,7 @@ pub fn run_serial_thread(
         match handshake(&port, &cfg, &mut dec, &mut seq, origin, &shutdown) {
             Ok((first_snap, initial_mpwr)) => {
                 backoff_ms = RECONNECT_MIN_MS;
-                drain_offline(&mut ch, "stale command queued before reconnect");
+                drain_offline(&mut ch, &mut cfg, "stale command queued before reconnect");
                 // A stop requested while the link was down is owed on this connection. It is converted before `connected`
                 // decides whether the board has taken it; left latched, the first flush would raise it again after that (#1425).
                 if power_stop_pending.swap(false, Ordering::AcqRel) {
@@ -310,7 +310,7 @@ pub fn run_serial_thread(
                     let _ = port.write_resync_frame(&bytes, 20);
                     thread::sleep(Duration::from_millis(10));
                 }
-                drain_offline(&mut ch, &why);
+                drain_offline(&mut ch, &mut cfg, &why);
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: false,
                     status: None,
@@ -321,7 +321,7 @@ pub fn run_serial_thread(
                 });
             }
             Err(why) => {
-                drain_offline(&mut ch, &why);
+                drain_offline(&mut ch, &mut cfg, &why);
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: false,
                     reason: format!("handshake: {why}"),
@@ -348,15 +348,35 @@ fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
     }
 }
 
-fn drain_offline(ch: &mut SerialChannels, why: &str) {
+/// Answers what the IPC ring holds while no frame can be written: a command that needs the board is refused with `why`; the
+/// daemon-local `Adoptable` is taken, because it writes nothing to the board (`set_adoptable`). Refusing it left a host that
+/// cleared the set during an outage with an error and the daemon holding the old set, so the reconnect's handshake still held
+/// back the CONFIG that would configure the board (#1466).
+fn drain_offline(ch: &mut SerialChannels, cfg: &mut SerialConfig, why: &str) {
     while ch.rt_rx.pop().is_ok() {}
     while let Ok(rpc) = ch.ipc_rx.pop() {
+        if let IpcToSerial::Adoptable { ipc_id, crcs } = rpc {
+            set_adoptable(ch, cfg, ipc_id, crcs);
+            continue;
+        }
         let _ = ch.event_tx.push(IpcEvent::Reply {
             id: ipc_id_of(&rpc),
             ok: false,
             text: format!("refused: {why}"),
         });
     }
+}
+
+/// The daemon's `adoptable` set replaced and the reply sent (#1348). The one owner of that verb: a connected flush and an offline
+/// drain both end here.
+fn set_adoptable(ch: &mut SerialChannels, cfg: &mut SerialConfig, ipc_id: u64, crcs: Vec<u32>) {
+    let text = format!("adoptable: {} config CRC(s)", crcs.len());
+    cfg.adoptable = crcs;
+    let _ = ch.event_tx.push(IpcEvent::Reply {
+        id: ipc_id,
+        ok: true,
+        text,
+    });
 }
 
 fn sleep_interruptible(shutdown: &AtomicBool, total_ms: u64) {
@@ -565,7 +585,7 @@ fn flush_outbound(
             .map_err(|e| format!("write stop: {e}"))?;
         stop_written(st, stop);
         // Reject any queued IPC RPCs (e.g. stale Power(enable)) so they cannot override stop.
-        drain_offline(ch, "superseded by emergency stop");
+        drain_offline(ch, cfg, "superseded by emergency stop");
         return Ok(());
     } else if let Some((tag_s, q)) = latest_target {
         if status_is_stale(status_clock, link.now()) {
@@ -597,13 +617,7 @@ fn flush_outbound(
             }
         }
         if let IpcToSerial::Adoptable { ipc_id, crcs } = rpc {
-            let text = format!("adoptable: {} config CRC(s)", crcs.len());
-            cfg.adoptable = crcs;
-            let _ = ch.event_tx.push(IpcEvent::Reply {
-                id: ipc_id,
-                ok: true,
-                text,
-            });
+            set_adoptable(ch, cfg, ipc_id, crcs);
             continue;
         }
         if let IpcToSerial::Adopt { ipc_id, cfg: patch } = rpc {
@@ -818,5 +832,89 @@ mod freshness_tests {
             "once there was room the report was sent"
         );
         assert_eq!(refused.load(Ordering::Relaxed), before);
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::panic)]
+mod offline_tests {
+    use super::*;
+
+    use rtrb::RingBuffer;
+
+    use crate::reader_history;
+
+    const PENDING: u32 = 0xfeed_0001;
+
+    fn config() -> SerialConfig {
+        SerialConfig {
+            device: String::new(),
+            expected_fw: None,
+            addr: [1, 2, 3, 4, 5, 6],
+            sign: [1, -1, 1, -1, 1, -1],
+            turns: [0; LEGS],
+            current: [3000; LEGS],
+            q_ref: None,
+            adoptable: vec![PENDING],
+            link_timeout_s: 0.3,
+        }
+    }
+
+    /// The serial thread's channel ends and the far ends a test drives: (channels, ipc producer, event consumer).
+    fn channels() -> (SerialChannels, Producer<IpcToSerial>, Consumer<IpcEvent>) {
+        let (_rt_tx, rt_rx) = RingBuffer::new(8);
+        let (ipc_tx, ipc_rx) = RingBuffer::new(8);
+        let (to_rt_tx, _to_rt_rx) = RingBuffer::new(8);
+        let (event_tx, event_rx) = RingBuffer::new(8);
+        let (beat, _stream) = reader_history::channel();
+        let ch = SerialChannels {
+            rt_rx,
+            ipc_rx,
+            rt_tx: to_rt_tx,
+            event_tx: EventTx::new(event_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
+            health_tx: Arc::new(DropOldestRing::new(4)),
+            beat,
+            raw: None,
+        };
+        (ch, ipc_tx, event_rx)
+    }
+
+    fn reply(ev: &mut Consumer<IpcEvent>) -> (u64, bool, String) {
+        match ev.pop() {
+            Ok(IpcEvent::Reply { id, ok, text }) => (id, ok, text),
+            other => panic!("no reply: {other:?}"),
+        }
+    }
+
+    /// #1466: while the link is down the daemon still takes its own `adoptable` set (it writes nothing to the board), so a host that
+    /// clears it in an outage is answered ok and the reconnect's handshake, which writes a CONFIG over a board CRC that is not adoptable
+    /// (serial_handshake.rs), sees the cleared set. A command that needs the board is refused with the reason.
+    #[test]
+    fn an_adoptable_set_in_an_outage_is_taken_and_a_board_command_is_refused() {
+        let (mut ch, mut ipc, mut ev) = channels();
+        let mut cfg = config();
+        ipc.push(IpcToSerial::Adoptable {
+            ipc_id: 7,
+            crcs: Vec::new(),
+        })
+        .unwrap();
+        ipc.push(IpcToSerial::Fan {
+            ipc_id: 8,
+            level: 1,
+        })
+        .unwrap();
+        drain_offline(&mut ch, &mut cfg, "link offline");
+        assert_eq!(
+            reply(&mut ev),
+            (7, true, "adoptable: 0 config CRC(s)".to_string())
+        );
+        assert_eq!(
+            reply(&mut ev),
+            (8, false, "refused: link offline".to_string())
+        );
+        assert!(
+            cfg.adoptable.is_empty(),
+            "the outage left the old adoptable set in force"
+        );
     }
 }
