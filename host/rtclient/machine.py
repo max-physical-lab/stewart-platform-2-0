@@ -431,8 +431,9 @@ class RtMachine:
         )
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
-        del t
-        self._require_client().send_crank_target([float(x) for x in q], _DEFAULT_TTL_S)
+        """The Machine protocol's verb (host/machine/machine.py), which this machine does not play: the daemon runs a Hold, a Trajectory or a PoseStream
+        (`RtRunner._forward_mode`), never crank angles sent per tick. A call is a bug of the caller, so it fails (max-physical-lab/stewart-platform-2-0#1490)."""
+        raise NotImplementedError("the daemon plays no crank stream: send a pose target, a trajectory or a hold")
 
     def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
         try:

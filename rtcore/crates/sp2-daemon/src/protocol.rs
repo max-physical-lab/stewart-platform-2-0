@@ -4,7 +4,6 @@
 //! Frame format: `[u32 len_le][u8 kind][payload (len - 1 bytes)]`.
 //! - `0x01`: JSON control command (`IpcCommand`)
 //! - `0x02`: Binary fast-path `SetPoseTarget` (`6 * f64 pose + f64 ttl_s`, 56 B)
-//! - `0x03`: Binary fast-path `SetCrankTarget` (`6 * f64 q + f64 ttl_s`, 56 B)
 //! - `0x81`: Binary `TelemetrySnapshot` (fixed little-endian struct)
 //! - `0x82`: Binary `TapeBatch` (packed array of `TapeSample`)
 //! - `0x83`: JSON event / RPC reply (`IpcEvent`)
@@ -23,7 +22,6 @@ pub const PROTOCOL: &str = "sp2.rt/2";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
-pub const KIND_BIN_CRANK: u8 = 0x03;
 pub const KIND_BIN_TELEMETRY: u8 = 0x81;
 pub const KIND_BIN_TAPE: u8 = 0x82;
 pub const KIND_JSON_EVENT: u8 = 0x83;
@@ -126,7 +124,6 @@ impl TelemetrySnapshot {
             0 => ModeKind::Hold,
             1 => ModeKind::Trajectory,
             2 => ModeKind::PoseStream,
-            3 => ModeKind::CrankStream,
             _ => return None,
         };
         let qok = buf[at + 3];

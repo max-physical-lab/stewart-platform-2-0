@@ -300,24 +300,6 @@ fn handle_client_frame(
                 },
             ),
         },
-        KIND_BIN_CRANK => match decode_fast_target(payload) {
-            Some((q, ttl_s)) => {
-                let expires_at = link.now() + ttl_s.clamp(0.005, 5.0);
-                let _ = ch.cmd_tx.push(RtCommand {
-                    ipc_id: None,
-                    cmd: EngineCmd::SetCrankTarget { q, expires_at },
-                });
-                true
-            }
-            None => send_event(
-                out,
-                &IpcEvent::Reply {
-                    id: 0,
-                    ok: false,
-                    text: "invalid binary crank target".to_string(),
-                },
-            ),
-        },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
             Ok(cmd) => dispatch_json_cmd(out, cmd, link, shutdown, estop, ch),
             Err(e) => send_event(
@@ -898,24 +880,27 @@ mod tests {
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
         let (shutdown, estop) = (AtomicBool::new(false), AtomicU8::new(0));
         let ttl = 1.0;
-        for kind in [KIND_BIN_POSE, KIND_BIN_CRANK] {
-            let payload = target_payload(0.0, ttl);
-            let before = link.now();
-            assert!(handle_client_frame(
-                &mut out, kind, &payload, &mut link, &shutdown, &estop, &mut ch,
-            ));
-            let after = link.now();
-            // A command that is not a target reads as NaN, which fails the range check below.
-            let expires_at = match cmd_rx.pop().unwrap().cmd {
-                EngineCmd::SetPoseTarget { expires_at, .. }
-                | EngineCmd::SetCrankTarget { expires_at, .. } => expires_at,
-                _ => f64::NAN,
-            };
-            assert!(
-                (before + ttl..=after + ttl).contains(&expires_at),
-                "kind {kind:#x}: the expiry {expires_at} is not the link clock {before}..{after} plus the TTL {ttl}"
-            );
-        }
+        let payload = target_payload(0.0, ttl);
+        let before = link.now();
+        assert!(handle_client_frame(
+            &mut out,
+            KIND_BIN_POSE,
+            &payload,
+            &mut link,
+            &shutdown,
+            &estop,
+            &mut ch,
+        ));
+        let after = link.now();
+        // A command that is not a target reads as NaN, which fails the range check below.
+        let expires_at = match cmd_rx.pop().unwrap().cmd {
+            EngineCmd::SetPoseTarget { expires_at, .. } => expires_at,
+            _ => f64::NAN,
+        };
+        assert!(
+            (before + ttl..=after + ttl).contains(&expires_at),
+            "the expiry {expires_at} is not the link clock {before}..{after} plus the TTL {ttl}"
+        );
         fs::remove_file(&path).unwrap();
     }
 

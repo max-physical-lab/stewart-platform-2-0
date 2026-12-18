@@ -10,7 +10,7 @@ from typing import Any, NamedTuple
 
 PROTOCOL = "sp2.rt/2"  # (#1327: telemetry and tape carry each drive's read time and the board's STATUS clock)
 MAX_IPC_FRAME = 8 * 1024 * 1024
-KIND_JSON_CMD, KIND_BIN_POSE, KIND_BIN_CRANK = 0x01, 0x02, 0x03
+KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
 _TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9d"), struct.Struct("<d6f6fHBB7d")
@@ -18,7 +18,7 @@ TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
 DRIVE_STATES = ("on", "off", "tripped", "clearing")
-MODE_KINDS = ("Hold", "Trajectory", "PoseStream", "CrankStream")
+MODE_KINDS = ("Hold", "Trajectory", "PoseStream")
 FLAG_LINK_UP = 1
 FLAG_UNREACHABLE = 2
 FLAG_LOST_POSE = 4

@@ -43,7 +43,6 @@ pub struct ControlEngine {
     fed_seq: Option<u16>,
     prev_board: Option<BoardState>,
     was_on: bool,
-    crank_has_pose: bool,
     lost_pose: bool,
     unreachable: bool,
     halting: bool,
@@ -98,7 +97,6 @@ impl ControlEngine {
             fed_seq: None,
             prev_board: None,
             was_on: false,
-            crank_has_pose: true,
             lost_pose: false,
             unreachable: false,
             halting: false,
@@ -116,20 +114,6 @@ impl ControlEngine {
         }
     }
 
-    fn hold_current_mode(&self) -> ControlMode {
-        if matches!(
-            self.mode,
-            ControlMode::CrankStream { .. } | ControlMode::HoldCrank { .. }
-        ) && !self.crank_has_pose
-        {
-            ControlMode::HoldCrank { q: self.q }
-        } else {
-            ControlMode::Hold {
-                pose: self.setpoint,
-            }
-        }
-    }
-
     /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall.
     pub fn invalidate_motion(&mut self) {
         self.apply_cmd(EngineCmd::Stop);
@@ -144,7 +128,9 @@ impl ControlEngine {
         match cmd {
             EngineCmd::Stop => {
                 self.trim.frozen = true;
-                self.mode = self.hold_current_mode();
+                self.mode = ControlMode::Hold {
+                    pose: self.setpoint,
+                };
                 self.stream_expired = false;
                 true
             }
@@ -156,7 +142,9 @@ impl ControlEngine {
                 {
                     self.mode = ControlMode::PoseBrake;
                 } else {
-                    self.mode = self.hold_current_mode();
+                    self.mode = ControlMode::Hold {
+                        pose: self.setpoint,
+                    };
                 }
                 self.stream_expired = false;
                 true
@@ -197,21 +185,6 @@ impl ControlEngine {
                 }
                 self.mode = ControlMode::PoseStream {
                     target: pose,
-                    expires_at,
-                };
-                true
-            }
-            EngineCmd::SetCrankTarget { q, expires_at } => {
-                if !self.state.allows_motion_command()
-                    || !expires_at.is_finite()
-                    || !q.iter().all(|v| v.is_finite())
-                {
-                    return false;
-                }
-                self.trim.frozen = false;
-                self.stream_expired = false;
-                self.mode = ControlMode::CrankStream {
-                    q_target: q,
                     expires_at,
                 };
                 true
@@ -270,7 +243,9 @@ impl ControlEngine {
 
         if input.emergency_stop {
             self.trim.frozen = true;
-            self.mode = self.hold_current_mode();
+            self.mode = ControlMode::Hold {
+                pose: self.setpoint,
+            };
             self.halting = true;
             self.was_on = false;
             self.prev_board = board;
@@ -442,7 +417,9 @@ impl ControlEngine {
         self.last_sent = None;
         self.accel.reset();
         self.switch.reset();
-        self.mode = self.hold_current_mode();
+        self.mode = ControlMode::Hold {
+            pose: self.setpoint,
+        };
     }
 
     fn output(
@@ -521,11 +498,6 @@ impl ControlEngine {
     fn step_mode(&mut self, t: f64, link_t: f64) -> [f64; LEGS] {
         match self.mode {
             ControlMode::Hold { pose } => self.command_pose(pose),
-            ControlMode::HoldCrank { q } => {
-                self.q = q;
-                self.unreachable = false;
-                q
-            }
             ControlMode::Trajectory { start_t, .. } => {
                 let (pose, done) = self.traj.eval(t - start_t);
                 if done {
@@ -545,34 +517,6 @@ impl ControlEngine {
                         self.pose_filter.reset(self.setpoint);
                     }
                     q
-                }
-            }
-            ControlMode::CrankStream {
-                q_target,
-                expires_at,
-            } => {
-                if !expires_at.is_finite() || link_t > expires_at {
-                    self.stream_expired = true;
-                    let next = self.hold_current_mode();
-                    self.mode = next;
-                    match next {
-                        ControlMode::HoldCrank { q } => {
-                            self.q = q;
-                            self.unreachable = false;
-                            q
-                        }
-                        _ => self.command_pose(self.setpoint),
-                    }
-                } else {
-                    self.q = q_target;
-                    self.unreachable = false;
-                    if let Some(pose) = self.solve_fk(t, &q_target) {
-                        self.setpoint = pose;
-                        self.crank_has_pose = true;
-                    } else {
-                        self.crank_has_pose = false;
-                    }
-                    q_target
                 }
             }
         }

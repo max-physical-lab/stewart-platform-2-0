@@ -7,7 +7,7 @@ use std::f64::consts::TAU;
 
 use sp2_core::LEGS;
 use sp2_core::engine::*;
-use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom, ZERO_POSE};
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
 const DT: f64 = 1.0 / 800.0;
@@ -250,10 +250,7 @@ fn the_jump_limit_does_not_grow_with_a_gap_in_link_time() {
     let (mut eng, q_hold, mut seq, t0) = on_at_rest();
     let mut q_target = q_hold;
     q_target[0] += 5.0_f64.to_radians();
-    assert!(eng.apply_cmd(EngineCmd::SetCrankTarget {
-        q: q_target,
-        expires_at: t0 + 100.0,
-    }));
+    hold_at_q(&mut eng, q_target);
     let mut q = q_hold;
     let out = go(&mut eng, t0 + DT, t0 + 0.1, &mut seq, &mut q);
     // `ticks` is the span in the trip text: one tick of protocol time, not the 80 ticks the link clock ran.
@@ -321,4 +318,14 @@ fn a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag() {
             V * 0.01
         );
     }
+}
+
+/// Command the pose whose cranks are `q` as a Hold (the engine's own FK, then `command_pose` on the next tick): the way these tests put a
+/// chosen crank step in front of the guards now that no mode streams cranks (max-physical-lab/stewart-platform-2-0#1490).
+fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
+    let pose = eng
+        .ik
+        .forward(&q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
+        .unwrap();
+    eng.mode = ControlMode::Hold { pose };
 }

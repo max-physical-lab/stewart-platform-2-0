@@ -12,7 +12,6 @@ pub enum ModeKind {
     Hold = 0,
     Trajectory = 1,
     PoseStream = 2,
-    CrankStream = 3,
 }
 
 /// Active motion mode inside the real-time core.
@@ -20,9 +19,6 @@ pub enum ModeKind {
 pub enum ControlMode {
     Hold {
         pose: [f64; LEGS],
-    },
-    HoldCrank {
-        q: [f64; LEGS],
     },
     PoseBrake,
     Trajectory {
@@ -35,19 +31,14 @@ pub enum ControlMode {
         target: [f64; LEGS],
         expires_at: f64,
     },
-    CrankStream {
-        q_target: [f64; LEGS],
-        expires_at: f64,
-    },
 }
 
 impl ControlMode {
     pub fn kind(self) -> ModeKind {
         match self {
-            Self::Hold { .. } | Self::HoldCrank { .. } | Self::PoseBrake => ModeKind::Hold,
+            Self::Hold { .. } | Self::PoseBrake => ModeKind::Hold,
             Self::Trajectory { .. } => ModeKind::Trajectory,
             Self::PoseStream { .. } => ModeKind::PoseStream,
-            Self::CrankStream { .. } => ModeKind::CrankStream,
         }
     }
 }
@@ -230,8 +221,6 @@ pub enum EngineCmd {
     StartTrajectory { start_t: f64 },
     /// Update pose-stream target (from Python 120 Hz Balance or Stream).
     SetPoseTarget { pose: [f64; LEGS], expires_at: f64 },
-    /// Update crank-stream target (optional crank-level passthrough).
-    SetCrankTarget { q: [f64; LEGS], expires_at: f64 },
     /// Set calibrated zero-error trim target (rad per crank); `None` clears trim.
     SetCalZero(Option<[f64; LEGS]>),
     /// Clear trip latch (allowed only when board is not `On`).

@@ -9,7 +9,7 @@ use std::f64::consts::{PI, TAU};
 
 use sp2_core::LEGS;
 use sp2_core::engine::*;
-use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom, ZERO_POSE};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
@@ -267,11 +267,21 @@ fn a_short_stall_keeps_the_trajectory() {
     assert!(max_leg(&diff(&gap.q_cmd, &r.pose)) > 0.01);
 }
 
-/// Command a crank target `deg` degrees from `q_hold` on leg 0, held until `expires_at`.
-fn step_leg0(eng: &mut ControlEngine, q_hold: [f64; LEGS], deg: f64, expires_at: f64) -> bool {
+/// Command the pose whose cranks are `q` as a Hold (the engine's own FK, then `command_pose` on the next tick): the way these tests put a
+/// chosen crank step in front of the guards now that no mode streams cranks (max-physical-lab/stewart-platform-2-0#1490).
+fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
+    let pose = eng
+        .ik
+        .forward(&q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
+        .unwrap();
+    eng.mode = ControlMode::Hold { pose };
+}
+
+/// Hold the pose `deg` degrees from `q_hold` on leg 0.
+fn step_leg0(eng: &mut ControlEngine, q_hold: [f64; LEGS], deg: f64) {
     let mut q = q_hold;
     q[0] += deg.to_radians();
-    eng.apply_cmd(EngineCmd::SetCrankTarget { q, expires_at })
+    hold_at_q(eng, q);
 }
 
 /// A tick 100 ms late (80 nominal ticks) carrying a 5 degree step. The nominal limit is one tick, 2 degrees: the gap
@@ -284,7 +294,7 @@ fn a_late_tick_does_not_admit_a_jump_the_nominal_limit_refuses() {
     let mut t = 0.0;
     let q_hold = bring_on(&mut eng, q0, &mut t);
     let t_late = t + 0.1;
-    assert!(step_leg0(&mut eng, q_hold, 5.0, t_late + 1.0));
+    step_leg0(&mut eng, q_hold, 5.0);
     let out = tick(
         &mut eng,
         t_late,
@@ -314,7 +324,7 @@ fn a_late_tick_sends_a_jump_within_the_nominal_limit() {
     let mut t = 0.0;
     let q_hold = bring_on(&mut eng, q0, &mut t);
     let t_late = t + 0.1;
-    assert!(step_leg0(&mut eng, q_hold, 1.5, t_late + 1.0));
+    step_leg0(&mut eng, q_hold, 1.5);
     let out = tick(
         &mut eng,
         t_late,
@@ -423,10 +433,7 @@ fn a_stall_during_a_trip_halt_reseats_on_release() {
     // A 5 degree step on leg 0 trips the 2 degree per tick guard: the engine halts with the motor supply still on.
     let mut q = r.pose;
     q[0] += 5.0_f64.to_radians();
-    assert!(r.eng.apply_cmd(EngineCmd::SetCrankTarget {
-        q,
-        expires_at: r.t + 10.0,
-    }));
+    hold_at_q(&mut r.eng, q);
     let t_trip = r.t + DT;
     let trip = fresh_tick(&mut r, t_trip);
     assert!(trip.tripped.is_some() && trip.power_stop);

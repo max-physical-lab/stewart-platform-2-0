@@ -1,6 +1,6 @@
 //! Parity of the engine's two times (#1309): with `link_t == t`, which is what REAL (no clock file) always has, a tick's outputs are
 //! what the engine gave before `TickInput` carried a link time. The fingerprint below was taken on origin/main 8353330cc, where
-//! `TickInput` had no `link_t`; the scenario runs a pose stream into its TTL expiry, a trajectory, a crank stream into its expiry and
+//! `TickInput` had no `link_t`; the scenario runs a pose stream into its TTL expiry, a trajectory and
 //! a host stall, on tick times that are not a regular grid.
 #![allow(clippy::unwrap_used)]
 
@@ -191,17 +191,6 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
         t = next(t, k);
         go(&mut eng, &mut p, t, &mut seq, &mut q);
     }
-    // A crank stream into its TTL expiry.
-    let q_target = q;
-    assert!(eng.apply_cmd(EngineCmd::SetCrankTarget {
-        q: q_target,
-        expires_at: t + 0.03,
-    }));
-    for _ in 0..80 {
-        k += 1;
-        t = next(t, k);
-        go(&mut eng, &mut p, t, &mut seq, &mut q);
-    }
     // A host stall: the clock jumps a second, then the loop goes on.
     t += 1.0;
     for _ in 0..40 {
@@ -216,8 +205,8 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
     );
 }
 
-// Re-taken for max-physical-lab/stewart-platform-2-0#1488: the stored plan is now the cubic spline through its samples (`TrajectoryStore::eval`), so
-// the scenario's trajectory ticks give other angles. On origin/main 425c2c262, with the linear interpolation, this scenario hashes to
-// 0x440b_64c6_8482_3c3d (job 33448): the whole difference is the trajectory's interpolation; the pose stream, the crank stream and the stall
-// are as before.
-const FINGERPRINT: u64 = 0x7f40_a802_07d2_d404;
+// Re-taken twice. #1488: the stored plan became the cubic spline through its samples (`TrajectoryStore::eval`); on origin/main 425c2c262 (linear
+// interpolation, job 33448) this scenario hashed to 0x440b_64c6_8482_3c3d. #1490: the crank-stream stretch is gone from the scenario (the mode
+// is gone). The same scenario, without that stretch, hashes to this value on the engine that still had CrankStream (b320ada29): what the
+// engine does for the pose stream, the trajectory and the stall is as before.
+const FINGERPRINT: u64 = 0x897f_91b4_e61d_b0e3;

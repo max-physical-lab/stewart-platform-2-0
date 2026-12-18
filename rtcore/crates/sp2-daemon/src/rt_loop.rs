@@ -115,7 +115,6 @@ fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
         EngineCmd::Hold => "hold",
         EngineCmd::StartTrajectory { .. } => "started",
         EngineCmd::SetPoseTarget { .. } => "pose",
-        EngineCmd::SetCrankTarget { .. } => "crank",
         EngineCmd::SetCalZero(_) => "cal set",
         EngineCmd::ClearTrip => "cleared",
     }
@@ -187,9 +186,7 @@ fn intake(
         };
         let drive = matches!(
             cmd,
-            EngineCmd::StartTrajectory { .. }
-                | EngineCmd::SetPoseTarget { .. }
-                | EngineCmd::SetCrankTarget { .. }
+            EngineCmd::StartTrajectory { .. } | EngineCmd::SetPoseTarget { .. }
         );
         let ok = (!drive || driving_allowed) && engine.apply_cmd(cmd);
         if let Some(id) = req.ipc_id {

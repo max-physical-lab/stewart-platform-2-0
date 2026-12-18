@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sp2_core::LEGS;
 use sp2_core::engine::*;
-use sp2_core::kin::{CrankIK, LashIK, LegGeom, ZERO_POSE};
+use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK, LegGeom, ZERO_POSE};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
@@ -200,10 +200,7 @@ fn halting_clear_trip_and_link_drop_invariants() {
     // Trigger AccelGuard trip.
     let mut bad_q = q_sim;
     bad_q[0] += 0.5f64.to_radians();
-    assert!(eng.apply_cmd(EngineCmd::SetCrankTarget {
-        q: bad_q,
-        expires_at: t + 0.1,
-    }));
+    hold_at_q(&mut eng, bad_q);
     t += dt;
     let tripped = eng.step(TickInput {
         t,
@@ -312,52 +309,6 @@ fn qok_fault_resyncs_and_drops_stale_stream_on_recovery() {
 }
 
 #[test]
-fn crank_stream_timeout_and_stop_never_jump_or_trip() {
-    let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let ik = symmetric_ik();
-    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 64);
-    let dt = 1.0 / 800.0;
-    let mut t = 0.0;
-    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
-
-    // Smoothly ramp all cranks by +0.02 rad over 40 ticks via CrankStream.
-    for k in 1..=40u16 {
-        t += dt;
-        let alpha = (1.0 - (k as f64 / 40.0 * std::f64::consts::PI).cos()) * 0.5;
-        let q_tgt: [f64; LEGS] = core::array::from_fn(|i| q0[i] + 0.01 * alpha);
-        assert!(eng.apply_cmd(EngineCmd::SetCrankTarget {
-            q: q_tgt,
-            expires_at: t + 0.005,
-        }));
-        let out = eng.step(TickInput {
-            t,
-            link_t: t,
-            link_up: true,
-            status: Some(make_status(k, BoardState::On, t, q_sim, QOK_ALL)),
-            emergency_stop: false,
-        });
-        assert!(out.tripped.is_none());
-        q_sim = out.send_q.unwrap();
-    }
-
-    // Let CrankStream expire: must transition cleanly to Hold without tripping guards.
-    for k in 0..12u16 {
-        t += dt;
-        let out = eng.step(TickInput {
-            t,
-            link_t: t,
-            link_up: true,
-            status: Some(make_status(100 + k, BoardState::On, t, q_sim, QOK_ALL)),
-            emergency_stop: false,
-        });
-        assert!(out.tripped.is_none(), "tripped on CrankStream expiry");
-        q_sim = out.send_q.unwrap();
-    }
-    assert_eq!(eng.mode.kind(), ModeKind::Hold);
-}
-
-#[test]
 fn non_finite_commands_and_ticks_are_rejected_without_panic() {
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let ik = symmetric_ik();
@@ -375,10 +326,6 @@ fn non_finite_commands_and_ticks_are_rejected_without_panic() {
     assert!(!eng.apply_cmd(EngineCmd::SetPoseTarget {
         pose: ZERO_POSE,
         expires_at: f64::INFINITY,
-    }));
-    assert!(!eng.apply_cmd(EngineCmd::SetCrankTarget {
-        q: q0,
-        expires_at: f64::NAN,
     }));
     assert!(!eng.apply_cmd(EngineCmd::StartTrajectory { start_t: f64::NAN }));
     assert!(!eng.apply_cmd(EngineCmd::SetCalZero(Some([f64::NAN; LEGS]))));
@@ -489,4 +436,14 @@ fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
         q_sim = out.send_q.unwrap();
     }
     assert_eq!(eng.mode.kind(), ModeKind::Hold);
+}
+
+/// Command the pose whose cranks are `q` as a Hold (the engine's own FK, then `command_pose` on the next tick): the way these tests put a
+/// chosen crank step in front of the guards now that no mode streams cranks (max-physical-lab/stewart-platform-2-0#1490).
+fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
+    let pose = eng
+        .ik
+        .forward(&q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
+        .unwrap();
+    eng.mode = ControlMode::Hold { pose };
 }
