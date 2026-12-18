@@ -78,7 +78,9 @@ class _OpenOnly:
 @pytest.fixture
 def real_write_timeout(monkeypatch) -> float:
     """The write timeout host/machsel gives a real spec, read off the transport it builds. The runner is not its subject: no daemon here."""
-    monkeypatch.setenv("SP2_RTCORE", "0")  # the Python runner by choice: on a node with a built daemon the unset choice would take the daemon
+    monkeypatch.setenv(
+        "SP2_RTCORE", "0"
+    )  # the Python runner by choice: on a node with a built daemon the unset choice would take the daemon
     monkeypatch.setattr(machsel, "SerialTransport", _RecordingSerial)
     monkeypatch.setattr(machsel, "RealMachine", _OpenOnly)
     machine, emulator = machsel.open_machine(machsel.parse("real:/dev/stub"), IDENTITY, Clock())
