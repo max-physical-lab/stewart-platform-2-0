@@ -90,14 +90,17 @@
     {
       "key": "log:host_died",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "self.log.add(\"host_died\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/served/rtrun.py",
+        "text": "self.log.add(\"host_died\""
+      },
+      "test": "tests/test_rtrun_host_died.py::test_a_failed_link_reader_logs_host_died_and_stops_the_drives",
+      "proved_on": "new",
       "safety": true
     },
     {

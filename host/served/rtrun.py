@@ -16,7 +16,7 @@ from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
-from host.rtclient.conn import RtError, RtRpcRefused
+from host.rtclient.conn import RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
@@ -211,19 +211,17 @@ class RtRunner:
     def _loop(self) -> None:
         while not self._stop.is_set():
             self.beat_at = time.perf_counter()
+            # Every end of this loop but a stop is the host's death: it raises into `_died` (the thread guard), which logs `host_died` and tells
+            # the drives to stop, as the Python runner did (realrun.py: its link reader's death raised into the same path). `failed` set means
+            # that (reallive.py reads it as "the host died, its drives were told stop").
             if (err := self.machine.reader_failed) is not None:
-                self.failed = err
-                break
+                raise RuntimeError(err)
             self.mirror_host()
             if (sensor := self.sensor) is not None:
                 with self.lock:
                     poll_sensor(self, sensor)
-            try:
-                self._sync_cal_if_changed()
-                self._forward_mode()
-            except RtError as e:
-                self.failed = str(e)
-                break
+            self._sync_cal_if_changed()
+            self._forward_mode()
             self._stop.wait(1.0 / SYNC_HZ)
 
     def _sync_cal_if_changed(self) -> None:
