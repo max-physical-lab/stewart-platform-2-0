@@ -1,7 +1,12 @@
 //! Library entry point for `sp2-daemon` so both `main.rs` and end-to-end
 //! integration tests run the exact same three-thread real-time daemon.
 
+// A bare `eprint!`/`eprintln!` panics when stderr is gone (EPIPE once the hub that read it died), and the thread it kills may be the one
+// ending the daemon: every diagnostic goes through `diag::warn` (#1356, #1393, #1523).
+#![deny(clippy::print_stderr)]
+
 pub mod client_out;
+pub mod diag;
 pub mod event_tx;
 pub mod health_ring;
 pub mod ipc;
@@ -30,6 +35,7 @@ use rtrb::RingBuffer;
 use sp2_core::engine::{ControlEngine, MAX_TRAJ_SAMPLES};
 use sp2_core::kin::{CrankIK, LashIK};
 
+use crate::diag::warn;
 use crate::event_tx::EventTx;
 use crate::health_ring::{DropOldestRing, HEALTH_SLOTS};
 use crate::ipc::{IpcChannels, run_ipc_thread};
@@ -258,10 +264,10 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     if let Some(log) = raw_log
         && !log.join(RAW_LOG_JOIN)
     {
-        eprintln!(
+        warn(&format!(
             "sp2-daemon: the raw log did not finish within {} s; its last segment is sealed by the next start's sweep",
             RAW_LOG_JOIN.as_secs()
-        );
+        ));
     }
     let _ = watch_handle.join();
     ipc_res

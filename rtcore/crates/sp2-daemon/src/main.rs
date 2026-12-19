@@ -1,5 +1,9 @@
 //! CLI entry point for `sp2-daemon`.
 
+// A bare `eprint!`/`eprintln!` panics when stderr is gone (EPIPE once the hub that read it died), and the thread it kills may be the one
+// ending the daemon: every diagnostic goes through `sp2_daemon::diag::warn` (#1356, #1393, #1523).
+#![deny(clippy::print_stderr)]
+
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -7,6 +11,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use sp2_core::wire::CURRENT_DEFAULT;
+use sp2_daemon::diag::warn;
 use sp2_daemon::rig::{DaemonConfigFile, load_rig};
 use sp2_daemon::serial_io::{LINK_TIMEOUT_S, SerialConfig};
 use sp2_daemon::{DaemonOptions, run_daemon};
@@ -20,6 +25,8 @@ extern "C" fn handle_signal(_sig: libc::c_int) {
 /// Whether the process that started this daemon is gone (#1393): the daemon was reparented, so `getppid()` no longer names the owner it
 /// started under. macOS has no PDEATHSIG, so the sig-watch thread asks every 20 ms. A daemon started by pid 1 (launchd, init) keeps pid 1
 /// as its parent, so it never trips: being parented by pid 1 is not itself the sign (a mutant that read it so is red on the test below).
+/// Known gap: an owner that dies before the daemon's first `getppid()` leaves `owner` reading the reaper (pid 1, or a subreaper), so
+/// that daemon never trips either; it still ends on SIGTERM, and the window is the few µs between exec and that call.
 fn owner_gone(owner: libc::pid_t, now: libc::pid_t) -> bool {
     now != owner
 }
@@ -102,7 +109,7 @@ fn run(args: &[String]) -> ExitCode {
                     i += 2;
                 }
                 Err(e) => {
-                    eprintln!("sp2-daemon: {e}");
+                    warn(&format!("sp2-daemon: {e}"));
                     return ExitCode::from(2);
                 }
             },
@@ -112,20 +119,22 @@ fn run(args: &[String]) -> ExitCode {
                     i += 2;
                 }
                 Err(e) => {
-                    eprintln!("sp2-daemon: {e}");
+                    warn(&format!("sp2-daemon: {e}"));
                     return ExitCode::from(2);
                 }
             },
             _ => {
-                eprintln!("sp2-daemon: unknown or incomplete argument {key:?}");
+                warn(&format!(
+                    "sp2-daemon: unknown or incomplete argument {key:?}"
+                ));
                 return ExitCode::from(2);
             }
         }
     }
 
     let (Some(sock_path), Some(device), Some(rig_file)) = (sock, serial, rig_path) else {
-        eprintln!(
-            "usage: sp2-daemon --sock PATH --serial DEV --rig RIG.JSON [--config CFG.JSON] [--rate 800] [--clock SHARED_CLOCK_FILE] [--raw-base LOG.raw]"
+        warn(
+            "usage: sp2-daemon --sock PATH --serial DEV --rig RIG.JSON [--config CFG.JSON] [--rate 800] [--clock SHARED_CLOCK_FILE] [--raw-base LOG.raw]",
         );
         return ExitCode::from(2);
     };
@@ -133,7 +142,7 @@ fn run(args: &[String]) -> ExitCode {
     let ik = match load_rig(&rig_file) {
         Ok(ik) => ik,
         Err(e) => {
-            eprintln!("sp2-daemon: {e}");
+            warn(&format!("sp2-daemon: {e}"));
             return ExitCode::from(1);
         }
     };
@@ -142,7 +151,7 @@ fn run(args: &[String]) -> ExitCode {
         Some(p) => match DaemonConfigFile::load(&p) {
             Ok(c) => Some(c),
             Err(e) => {
-                eprintln!("sp2-daemon: {e}");
+                warn(&format!("sp2-daemon: {e}"));
                 return ExitCode::from(1);
             }
         },
@@ -162,11 +171,13 @@ fn run(args: &[String]) -> ExitCode {
                 // daemon outliving its owner held the serial port (flock + TIOCEXCL) from the owner's successor, and a test's stdout (#1393).
                 // SAFETY: as above.
                 let now = unsafe { libc::getppid() };
-                if owner_gone(owner, now) && !SHUTDOWN_SIGNAL.swap(true, Ordering::AcqRel) {
-                    eprintln!("sp2-daemon: its owner (pid {owner}) is gone (parent now pid {now}): shutting down as on SIGTERM");
-                }
+                let lost = owner_gone(owner, now) && !SHUTDOWN_SIGNAL.swap(true, Ordering::AcqRel);
                 if SHUTDOWN_SIGNAL.load(Ordering::Acquire) {
+                    // the shutdown first, the line after: a stderr that blocks (full, its reader alive) must not hold it back
                     sh_watch.store(true, Ordering::Release);
+                    if lost {
+                        warn(&format!("sp2-daemon: its owner (pid {owner}) is gone (parent now pid {now}): shutting down as on SIGTERM"));
+                    }
                     break;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(20));
@@ -224,7 +235,7 @@ fn run(args: &[String]) -> ExitCode {
     match res {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("sp2-daemon fatal: {e}");
+            warn(&format!("sp2-daemon fatal: {e}"));
             ExitCode::from(75)
         }
     }

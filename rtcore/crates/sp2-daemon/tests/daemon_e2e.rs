@@ -156,10 +156,6 @@ fn symmetric_rig_json() -> String {
     serde_json::json!({ "platform": { "center": center }, "legs": legs }).to_string()
 }
 
-/// A G474 stand-in for the binary's pty: streams STATUS in `state` (its drives on iff On), answers POWER, and counts the TARGETs it
-/// reads (`targets`). Its clock is its own wall, or the link time of `clock` when the daemon is given one (an emulator's board). While
-/// `quiet` is Some, it sends HEALTH every 10th STATUS with that host-quiet flag (1: the board holds after a host silence, so the daemon
-/// writes no TARGET until it is 0).
 /// What the status board saw of the daemon's end, in order (#1393).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Saw {
@@ -169,6 +165,10 @@ enum Saw {
     Released,
 }
 
+/// A G474 stand-in for the binary's pty: streams STATUS in `state` (its drives on iff On), answers POWER, and counts the TARGETs it
+/// reads (`targets`). Its clock is its own wall, or the link time of `clock` when the daemon is given one (an emulator's board). While
+/// `quiet` is Some, it sends HEALTH every 10th STATUS with that host-quiet flag (1: the board holds after a host silence, so the daemon
+/// writes no TARGET until it is 0).
 #[allow(clippy::too_many_arguments)]
 fn spawn_status_board(
     master_fd: RawFd,
@@ -441,6 +441,8 @@ struct BoardDaemon {
     child: std::process::Child,
     /// the shell's process group, which the daemon is in; None: `child` is the daemon
     shell_group: Option<libc::pid_t>,
+    /// the read end of the daemon's stderr while the test keeps it (`How::StderrKept`, `How::UnderAShell`)
+    err: Option<std::process::ChildStderr>,
     stream: UnixStream,
     targets: Arc<AtomicUsize>,
     board_stop: Arc<AtomicBool>,
@@ -452,15 +454,26 @@ struct BoardDaemon {
     dir: std::path::PathBuf,
 }
 
+/// How a test's daemon is started.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum How {
+    /// the test's child, its stderr to /dev/null
+    Alone,
+    /// the test's child, its stderr a pipe the test keeps
+    StderrKept,
+    /// a shell's background child, the shell the test's child; the daemon's stderr the shell's, a pipe the test keeps
+    UnderAShell,
+}
+
 impl BoardDaemon {
     fn start(name: &str, state: BoardState, link: Option<(f64, f64)>) -> Self {
-        Self::start_owned(name, state, link, false)
+        Self::start_owned(name, state, link, How::Alone)
     }
 
     /// The daemon started by a shell the test can kill, as a host that dies leaves it (#1393): the shell runs it in the background in
     /// a process group of its own, says its pid and waits.
     fn start_under_a_shell(name: &str, state: BoardState) -> (Self, libc::pid_t) {
-        let mut d = Self::start_owned(name, state, None, true);
+        let mut d = Self::start_owned(name, state, None, How::UnderAShell);
         let mut out = d.child.stdout.take().unwrap();
         let mut line = Vec::new();
         let mut byte = [0u8; 1];
@@ -471,12 +484,21 @@ impl BoardDaemon {
         (d, daemon)
     }
 
-    fn start_owned(
-        name: &str,
-        state: BoardState,
-        link: Option<(f64, f64)>,
-        under_a_shell: bool,
-    ) -> Self {
+    /// The daemon with its stderr a pipe the test reads, so the test can take it away (`lose_stderr`) as a dead hub does (#1393, #1523).
+    fn start_with_stderr(name: &str, state: BoardState) -> Self {
+        Self::start_owned(name, state, None, How::StderrKept)
+    }
+
+    /// The hub's death as the daemon sees it on stderr: the pipe's read end gone, so its next line is EPIPE (Rust ignores SIGPIPE).
+    fn lose_stderr(&mut self) {
+        drop(
+            self.err
+                .take()
+                .expect("a daemon started with its stderr kept"),
+        );
+    }
+
+    fn start_owned(name: &str, state: BoardState, link: Option<(f64, f64)>, how: How) -> Self {
         let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
         let want_crc = SerialConfig {
             device: String::new(),
@@ -531,17 +553,23 @@ impl BoardDaemon {
                 clock.path.to_str().unwrap().to_string(),
             ]);
         }
-        // stdout and stderr to /dev/null: a daemon holding the run's output held a job's pipe open for hours (#1393)
-        let child = if under_a_shell {
+        // stdout to /dev/null, and stderr too unless the test keeps it: a daemon holding the run's output held a job's pipe open for hours
+        // (#1393). A kept stderr is a pipe the test reads (the hub's, host/rtclient/conn.py); the daemon writes too little to fill it.
+        let err = if how == How::Alone {
+            Stdio::null()
+        } else {
+            Stdio::piped()
+        };
+        let mut child = if how == How::UnderAShell {
             Command::new("sh")
                 .arg("-c")
-                .arg(r#""$0" "$@" >/dev/null 2>&1 & echo $!; exec sleep 600"#)
+                .arg(r#""$0" "$@" >/dev/null & echo $!; exec sleep 600"#)
                 .arg(env!("CARGO_BIN_EXE_sp2-daemon"))
                 .args(&args)
                 .process_group(0)
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
-                .stderr(Stdio::null())
+                .stderr(err)
                 .spawn()
                 .expect("spawn sh for sp2-daemon")
         } else {
@@ -549,12 +577,13 @@ impl BoardDaemon {
                 .args(&args)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
-                .stderr(Stdio::null())
+                .stderr(err)
                 .spawn()
                 .expect("spawn sp2-daemon")
         };
+        let err = child.stderr.take();
         let pid = libc::pid_t::try_from(child.id()).unwrap();
-        let shell_group = under_a_shell.then_some(pid);
+        let shell_group = (how == How::UnderAShell).then_some(pid);
         CHILDREN
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -583,6 +612,7 @@ impl BoardDaemon {
         Self {
             child,
             shell_group,
+            err,
             stream,
             targets,
             board_stop,
@@ -648,18 +678,16 @@ fn paused_daemon(name: &str, state: BoardState) -> (usize, Vec<IpcEvent>) {
     (before, events)
 }
 
-/// The daemon's link reader is paused as a whole process (SIGSTOP for 300 ms).
-/// The pause must reach the host as one `thread_stall` of the real link, not
-/// vanish because the next drain stamps the port as fresh (#1272). The board is
-/// off: no TARGET is written, and no TARGET silence is reported.
 /// #1393: a daemon whose owner dies ends as on SIGTERM: the brake-and-hold stop written, then the port let go, so the owner's successor
 /// (the hub launchd restarts after host_died, exit 75) can take the port (flock + TIOCEXCL), and a test's output is not held open. The
-/// owner here is a shell, killed and left unreaped, as a host that dies leaves its daemon.
+/// owner here is a shell, killed and left unreaped, as a host that dies leaves its daemon; its stderr, the hub's pipe, goes first, so the
+/// daemon says why it ends into a dead pipe (a bare `eprintln!` there panicked the sig-watch thread and the port was kept).
 #[test]
 fn a_daemon_whose_owner_dies_writes_its_stop_then_lets_the_port_go() {
     let _turn = daemon_turn();
     let (mut d, daemon) = BoardDaemon::start_under_a_shell("owner", BoardState::Off);
     d.saw.lock().unwrap().clear();
+    d.lose_stderr();
     d.child.kill().unwrap(); // the owner dies (reaped only by Drop: the daemon is reparented at once)
     let deadline = Instant::now() + Duration::from_secs(5);
     while !d.saw.lock().unwrap().contains(&Saw::Released) {
@@ -679,6 +707,36 @@ fn a_daemon_whose_owner_dies_writes_its_stop_then_lets_the_port_go() {
     d.finish();
 }
 
+/// #1523: a hub that dies takes the daemon's stderr with it, and its client connection: the daemon's line about the client leaving goes
+/// into a dead pipe, and the daemon serves the next hub. A bare `eprintln!` there panicked the IPC thread, which is the daemon's main
+/// thread, so the daemon exited.
+#[test]
+fn a_daemon_whose_stderr_is_gone_serves_the_next_client() {
+    let _turn = daemon_turn();
+    let mut d = BoardDaemon::start_with_stderr("stderr", BoardState::Off);
+    d.lose_stderr();
+    d.stream.shutdown(std::net::Shutdown::Both).unwrap();
+    let mut next = None;
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while next.is_none() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(50));
+        next = UnixStream::connect(d.dir.join("sock")).ok();
+    }
+    let mut next =
+        next.expect("the daemon no longer takes a client after its stderr and its client went");
+    next.set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    assert!(
+        await_link_up(&mut next, Duration::from_secs(5)),
+        "the next client saw no link after the daemon's stderr went"
+    );
+    d.finish();
+}
+
+/// The daemon's link reader is paused as a whole process (SIGSTOP for 300 ms).
+/// The pause must reach the host as one `thread_stall` of the real link, not
+/// vanish because the next drain stamps the port as fresh (#1272). The board is
+/// off: no TARGET is written, and no TARGET silence is reported.
 #[test]
 fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
     let (targets, events) = paused_daemon("off", BoardState::Off);

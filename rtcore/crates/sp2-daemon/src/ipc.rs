@@ -21,6 +21,7 @@ use sp2_core::engine::EngineCmd;
 use sp2_core::wire::PowerAction;
 
 use crate::client_out::{ClientOut, OUT_QUEUE_BYTES};
+use crate::diag::warn;
 use crate::health_ring::DropOldestRing;
 use crate::link_clock::LinkTime;
 use crate::protocol::*;
@@ -76,9 +77,9 @@ impl Held {
         if self.0.len() == HELD_MAX
             && let Some(old) = self.0.pop_front()
         {
-            eprintln!(
+            warn(&format!(
                 "sp2-daemon ipc: {HELD_MAX} stop outcomes held for the next client; dropped the oldest: {old:?}"
-            );
+            ));
         }
         self.0.push_back(ev);
     }
@@ -153,13 +154,13 @@ pub fn run_ipc_thread(
         match listener.accept() {
             Ok((stream, _)) => {
                 let why = serve_client(stream, &mut link, &shutdown, &estop, &mut ch, &mut held);
-                eprintln!("sp2-daemon ipc: client disconnected: {why}");
+                warn(&format!("sp2-daemon ipc: client disconnected: {why}"));
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(5));
             }
             Err(e) => {
-                eprintln!("sp2-daemon ipc accept error: {e}");
+                warn(&format!("sp2-daemon ipc accept error: {e}"));
                 thread::sleep(Duration::from_millis(20));
             }
         }

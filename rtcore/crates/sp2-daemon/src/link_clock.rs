@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use sp2_core::linkclock::{Progress, Segment, link_time};
 
+use crate::diag::warn;
 use crate::os_rt::elapsed_s;
 
 /// Float64s in the shared file (`host/base/clock.py` `_N`): the segment [0:4], the progress [4:8], the capacity [8:12].
@@ -255,9 +256,9 @@ impl LinkTime {
             }
             Err(e) => {
                 if !self.failing {
-                    eprintln!(
+                    warn(&format!(
                         "sp2-daemon: link clock unreadable; statuses are stale until it is: {e}"
-                    );
+                    ));
                     self.failing = true;
                 }
                 f64::NAN

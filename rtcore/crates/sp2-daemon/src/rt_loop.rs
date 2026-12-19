@@ -17,6 +17,7 @@ use sp2_core::engine::{
 };
 use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
+use crate::diag::warn;
 use crate::link_clock::LinkTime;
 use crate::os_rt::promote_rt_tick;
 use crate::protocol::{
@@ -242,7 +243,9 @@ pub fn run_rt_thread(
     mut ch: RtChannels,
 ) {
     if let Err(msg) = promote_rt_tick(engine.rate_hz) {
-        eprintln!("sp2-daemon rt-tick: {msg} (continuing at default scheduler class)");
+        warn(&format!(
+            "sp2-daemon rt-tick: {msg} (continuing at default scheduler class)"
+        ));
     }
 
     let period_s = 1.0 / engine.rate_hz;

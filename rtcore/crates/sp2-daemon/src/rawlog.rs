@@ -10,9 +10,6 @@
 //! it, keeps the mtime, renames it into place and removes the `.part`. A failed write stops the log: every later record is
 //! counted as dropped, as in `host/base/eventlog.py`.
 
-// Diagnostics go through `warn`, which cannot panic (#1356); a bare `eprintln!` here would panic the writer when stderr is gone.
-#![deny(clippy::print_stderr)]
-
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
@@ -26,6 +23,8 @@ use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
 use rtrb::{Consumer, Producer, RingBuffer};
+
+use crate::diag::warn;
 
 /// Bytes of a record header: `<dBI` (link time as f64, direction as u8, payload length as u32), little-endian.
 pub const HEADER_LEN: usize = 13;
@@ -66,16 +65,6 @@ pub fn encode(t: f64, direction: u8, payload: &[u8]) -> Vec<u8> {
     let mut rec = Vec::with_capacity(HEADER_LEN + payload.len());
     encode_into(&mut rec, t, direction, payload);
     rec
-}
-
-/// A diagnostic to stderr. A failed stderr write is not the log's failure, so its result is dropped: a panic here would take
-/// the writer or sealer thread down with the records it holds (#1356).
-fn warn(msg: &str) {
-    warn_to(&mut io::stderr().lock(), msg);
-}
-
-fn warn_to(out: &mut impl Write, msg: &str) {
-    let _ = writeln!(out, "{msg}");
 }
 
 /// Counters the log keeps; any thread may read them.
@@ -1173,20 +1162,6 @@ mod tests {
             allocs, 0,
             "a push allocated {allocs} times on the producer thread"
         );
-    }
-
-    #[test]
-    fn warn_survives_a_failed_write() {
-        struct Closed;
-        impl Write for Closed {
-            fn write(&mut self, _: &[u8]) -> io::Result<usize> {
-                Err(io::Error::other("stderr is closed"))
-            }
-            fn flush(&mut self) -> io::Result<()> {
-                Ok(())
-            }
-        }
-        warn_to(&mut Closed, "a diagnostic that cannot be written");
     }
 
     #[test]
