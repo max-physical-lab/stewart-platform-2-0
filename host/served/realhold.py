@@ -5,6 +5,8 @@ over the served machine (`live`), so RealLive stays under the 500-line rule."""
 
 from __future__ import annotations
 
+from typing import Protocol, runtime_checkable
+
 from host.calrun import calcurrent
 from host.session.brake import stop_mode
 from host.session.host import Hold
@@ -134,6 +136,28 @@ def _new_trip(run) -> str | None:
     return run.tripped or "a runtime guard stopped the drives"
 
 
+@runtime_checkable
+class _ReportsAbandons(Protocol):
+    """A machine whose real-time core says when it abandoned the motion in hand (the rtcore machine, #1525); the frozen Python runner's does not."""
+
+    def take_abandon(self) -> tuple[str, str] | None: ...
+
+
+def daemon_dropped(machine, mode) -> str | None:
+    """A trajectory the daemon abandoned while a run is the mode (#1525), once: its why; None: none. A Go is marked dropped, so its verdict says
+    `dropped` with the daemon's reason (realmove.ended) instead of running out its time and reading `short`. A run is a trajectory in the daemon
+    (rtrun.py), so only a Trajectory abandon ends one: a stream's (the next target re-arms it) is only the machine's log row, and is never read
+    as a later run's. Under the runner's lock."""
+    if not isinstance(machine, _ReportsAbandons) or (got := machine.take_abandon()) is None:
+        return None
+    reason, kind = got
+    if kind != "Trajectory" or not isinstance(mode, (ScriptRun, realmove.Go)):
+        return None
+    if isinstance(mode, realmove.Go):
+        mode.dropped = reason
+    return f"the daemon dropped the motion: {reason}"
+
+
 def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None, mode=None) -> str | None:
     """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1),
     the G474's host-silence hold while a run is on (`by`: who started it; SC3 #1199), or the machine no longer `on` (a fault, the supply, a
@@ -158,9 +182,10 @@ def watch(live) -> None:
         with s.runner.lock:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
             trip = _new_trip(s.runner)
+            dropped = daemon_dropped(s.machine, m)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
         if (
-            why := broken(s, trip, cut, by, live.started_hold, m)
+            why := broken(s, trip, cut, by, live.started_hold, m) or dropped
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why
             live._finishing = None
             live.hold(why)

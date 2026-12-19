@@ -220,6 +220,11 @@ fn fresh_tick(r: &mut Ramp, t: f64) -> TickOutput {
 fn stall_on_a_live_link_reseats_to_the_last_sample() {
     let mut r = ramp();
     let gap = stall_tick(&mut r, 1.0);
+    // The trajectory it ended is reported, with the stall as the cause (#1525).
+    assert_eq!(
+        (gap.abandons, gap.abandoned),
+        (1, Some((Abandon::HostStall, ModeKind::Trajectory)))
+    );
     // The gap tick commands the last measured sample, not the trajectory endpoint.
     assert!(max_leg(&diff(&gap.q_cmd, &r.pose)) < 1e-9);
     assert!(max_leg(&diff(&gap.q_cmd, &r.q_end)) > 0.01);
@@ -635,7 +640,7 @@ fn a_non_finite_clock_during_a_trip_keeps_the_first_cause() {
 fn link_nan_mid_ramp(n: usize) {
     let mut r = ramp();
     let mut t = r.t;
-    for _ in 0..n {
+    for i in 0..n {
         t += DT;
         let out = r.eng.step(TickInput {
             t,
@@ -652,6 +657,12 @@ fn link_nan_mid_ramp(n: usize) {
             out.tripped.is_none(),
             "an unreadable link clock tripped: {:?}",
             out.tripped
+        );
+        // Reported once, for the trajectory it ended (#1525): the next NaN ticks find the engine in Hold, nothing more to abandon.
+        assert_eq!(out.abandons, 1, "abandons after NaN tick {i}");
+        assert_eq!(
+            out.abandoned,
+            Some((Abandon::LinkClockUnreadable, ModeKind::Trajectory))
         );
     }
     assert!(!matches!(r.eng.mode, ControlMode::Trajectory { .. }));

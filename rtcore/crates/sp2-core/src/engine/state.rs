@@ -58,6 +58,30 @@ pub const FW_USB_QUIET_S: f64 = 0.25;
 /// Fixed ring-buffer length for setpoint history (512 ticks = 0.64 s at 800 Hz).
 pub const HISTORY_LEN: usize = 512;
 
+/// Why the engine abandoned the motion in hand (`ControlEngine::invalidate_motion`, #1525). The daemon tells the host, so the host's move
+/// ends `dropped` with this reason instead of running out its time and reading `short`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Abandon {
+    /// The link went down, or the G474 held after a host silence (SC3, #1199), while the motion was in hand.
+    LinkInterrupted,
+    /// A host stall: `FW_USB_QUIET_S` or more of link time since the last tick (`ControlEngine::observe_clock`).
+    HostStall,
+    /// The link clock could not be read on a tick (the emulator's clock file, #1371).
+    LinkClockUnreadable,
+}
+
+impl core::fmt::Display for Abandon {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::LinkInterrupted => "the link went down or the G474 held after a host silence",
+            Self::HostStall => {
+                "a host stall: the loop's link time jumped by the G474's silence limit or more"
+            }
+            Self::LinkClockUnreadable => "the link clock could not be read",
+        })
+    }
+}
+
 /// Single authoritative machine state (replaces scattered flags across Host/Runner/Live).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -316,4 +340,6 @@ pub struct TickOutput {
     pub crank_budget_out: u64,
     /// Motions abandoned since the engine was made (`ControlEngine::abandons`, #1325): `invalidate_motion` stopping a mode that was not a hold.
     pub abandons: u64,
+    /// The last one: why, and the mode it ended (the daemon tells the host, #1525).
+    pub abandoned: Option<(Abandon, ModeKind)>,
 }

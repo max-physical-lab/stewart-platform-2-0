@@ -209,6 +209,9 @@ class RtMachine:
         # zero under rtcore: the daemon's judge trips on a whole-turn read under drive (sp2-core engine: a driven relabel is a trip), and
         # RtRunner's doubt seam ends the proof (#1282); `jumps` counts those too, as the Python runner's count does
         self.driven_jumps: tuple[int, ...] = (0,) * 6
+        # the last motion in hand the daemon abandoned and the watchdog has not taken yet (`motion_abandoned` events, #1525: take_abandon)
+        self._abandoned: tuple[str, str] | None = None
+        self._abandon_lock = threading.Lock()
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
         # host_silence(); logged with the same lines and cadence as the Python link (host/link/linkwatch.py)
@@ -827,14 +830,18 @@ class RtMachine:
 
     def handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
-        if kind == "link_state":
+        # the events whose whole handling is one method of the event (the rest read a field or two here)
+        whole = {
+            "health": self._on_health,
+            "stop_outcome": self._on_stop_outcome,
+            "motion_abandoned": self._on_abandoned,
+        }
+        if (on := whole.get(str(kind))) is not None:
+            on(ev)
+        elif kind == "link_state":
             self._on_link_state(bool(ev.get("up", False)), reason)
-        elif kind == "health":
-            self._on_health(ev)
         elif kind in ("thread_stall", "thread_hold", "process_stall"):
             self._on_watch(kind, ev)
-        elif kind == "stop_outcome":
-            self._on_stop_outcome(ev)
         elif kind == "motor_supply":
             self._motor_supply = "on" if ev.get("on") else "off"
         elif kind == "board_fault":
@@ -849,6 +856,22 @@ class RtMachine:
             self._on_raw_event(kind, ev)
         else:
             self._on_unlisted_event(kind, ev)
+
+    def _on_abandoned(self, ev: dict[str, Any]) -> None:
+        """The daemon's engine abandoned the motion in hand (sp2-core `invalidate_motion`: a link loss or the G474's hold, a host stall, an
+        unreadable link clock, #1525): logged, and kept for the watchdog, which ends a move it dropped as `dropped` with this reason
+        (host/served/realhold.py `daemon_dropped`), not run out and read `short`."""
+        reason, mode = str(ev.get("reason") or "no reason given"), str(ev.get("mode") or "unknown")
+        with self._abandon_lock:
+            self._abandoned = (reason, mode)
+        self.log.add("rt_motion_abandoned", reason=reason, mode=mode)
+
+    def take_abandon(self) -> tuple[str, str] | None:
+        """The last abandon the daemon reported that has not been taken, once: (reason, the mode kind it ended: Trajectory or PoseStream);
+        None: none since the last take."""
+        with self._abandon_lock:
+            why, self._abandoned = self._abandoned, None
+        return why
 
     def _on_raw_event(self, kind: str, ev: dict[str, Any]) -> None:
         """The daemon's raw link log (rtcore rawlog.rs): a segment's anchor, silence and its end, records dropped, a log that stopped. Every

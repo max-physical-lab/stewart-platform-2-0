@@ -13,7 +13,8 @@ use crate::wire::{BoardState, QOK_ALL};
 
 use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
 use super::state::{
-    EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory, StatusSnapshot, solve_fk_seeded,
+    Abandon, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory, StatusSnapshot,
+    solve_fk_seeded,
 };
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
@@ -54,6 +55,8 @@ pub struct ControlEngine {
     halting: bool,
     tripped: Option<GuardTrip>,
     trips: u64,
+    /// The last motion `invalidate_motion` abandoned: why, and its mode (#1525); `abandons` counts them.
+    abandoned: Option<(Abandon, ModeKind)>,
     resynced: u64,
     last_sent: Option<([f64; LEGS], f64)>,
     accel: AccelGuard,
@@ -117,6 +120,7 @@ impl ControlEngine {
             halting: false,
             tripped: None,
             trips: 0,
+            abandoned: None,
             resynced: 0,
             last_sent: None,
             accel: AccelGuard::new(),
@@ -134,10 +138,13 @@ impl ControlEngine {
         }
     }
 
-    /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall.
-    pub fn invalidate_motion(&mut self) {
-        if self.mode.kind() != ModeKind::Hold {
+    /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall. A trajectory or a stream in
+    /// hand is counted as abandoned, with `cause` (`abandons`, `abandoned`: the daemon tells the host, #1525); a hold is not.
+    pub fn invalidate_motion(&mut self, cause: Abandon) {
+        let kind = self.mode.kind();
+        if kind != ModeKind::Hold {
             self.abandons += 1;
+            self.abandoned = Some((cause, kind));
         }
         self.apply_cmd(EngineCmd::Stop);
         self.traj.discard();
@@ -297,7 +304,7 @@ impl ControlEngine {
                 self.trip_on(GuardTrip::NonFiniteClock);
             }
         } else if !link_t.is_finite() {
-            self.invalidate_motion();
+            self.invalidate_motion(Abandon::LinkClockUnreadable);
         }
         if !t.is_finite() || !link_t.is_finite() {
             self.was_on = false;
@@ -489,6 +496,7 @@ impl ControlEngine {
             tripped: self.tripped,
             resynced: self.resynced,
             trips: self.trips,
+            abandoned: self.abandoned,
             spacing_violations: self.pose_filter.spacing_violations(),
             relabels: self.relabels,
             crank_shortfalls: self.pose_filter.crank_shortfalls(),
@@ -514,7 +522,7 @@ impl ControlEngine {
         self.last_t = t;
         self.last_stalled = stalled;
         if stalled {
-            self.invalidate_motion();
+            self.invalidate_motion(Abandon::HostStall);
             self.sample_reseat = true;
         }
         stalled

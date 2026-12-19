@@ -12,7 +12,7 @@ use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 use sp2_core::LEGS;
-use sp2_core::engine::{EngineCmd, MachineState, ModeKind};
+use sp2_core::engine::{Abandon, EngineCmd, MachineState, ModeKind};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
@@ -328,6 +328,11 @@ pub enum RtEvent {
         busy: bool,
     },
     Trip(GuardTrip),
+    /// The engine abandoned the motion in hand (`ControlEngine::invalidate_motion`, #1525).
+    Abandoned {
+        cause: Abandon,
+        mode: ModeKind,
+    },
 }
 
 impl RtEvent {
@@ -356,6 +361,10 @@ impl RtEvent {
             },
             Self::Trip(trip) => IpcEvent::Trip {
                 reason: trip.to_string(),
+            },
+            Self::Abandoned { cause, mode } => IpcEvent::MotionAbandoned {
+                reason: cause.to_string(),
+                mode: format!("{mode:?}"),
             },
         }
     }
@@ -606,6 +615,12 @@ pub enum IpcEvent {
     },
     Trip {
         reason: String,
+    },
+    /// The engine abandoned the motion in hand (`mode`: Trajectory or PoseStream, as the telemetry's mode kinds) for `reason` (#1525): the host
+    /// ends its move `dropped` with it.
+    MotionAbandoned {
+        reason: String,
+        mode: String,
     },
     /// A silence of the link reader (`link_watch`, #1272): `ms` from the reader's last pass before it to the pass that ends it (or to its
     /// exit), or, when `open`, to the watch's look while it still goes on at OPEN_S. `blind_ms`: how long the watch had not looked before

@@ -13,7 +13,8 @@ use rtrb::{Consumer, Producer};
 use crate::event_tx::EventTx;
 use sp2_core::LEGS;
 use sp2_core::engine::{
-    ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput, TickOutput,
+    Abandon, ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
+    TickOutput,
 };
 use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
@@ -161,7 +162,7 @@ fn intake(
         }
     }
     if interrupted {
-        engine.invalidate_motion();
+        engine.invalidate_motion(Abandon::LinkInterrupted);
     }
     // A host stall abandons motion before anything drained on this tick is applied (see `observe_clock`).
     let stalled = engine.observe_clock(link_now);
@@ -264,6 +265,7 @@ pub fn run_rt_thread(
     let mut ticks: u64 = 0;
     let mut prev_state = MachineState::Disconnected;
     let mut prev_trips: u64 = 0;
+    let mut prev_abandons: u64 = 0;
     let mut jitter = JitterStats::new();
 
     while !shutdown.load(Ordering::Relaxed) {
@@ -315,6 +317,14 @@ pub fn run_rt_thread(
             prev_trips = out.trips;
             if let Some(trip) = out.tripped {
                 let _ = ch.event_tx.push(RtEvent::Trip(trip));
+            }
+        }
+        // A motion in hand the engine abandoned (a link loss or the G474's hold, a host stall, an unreadable link clock): the host's move ends
+        // `dropped` with the reason, not run out and read `short` (#1525).
+        if out.abandons > prev_abandons {
+            prev_abandons = out.abandons;
+            if let Some((cause, mode)) = out.abandoned {
+                let _ = ch.event_tx.push(RtEvent::Abandoned { cause, mode });
             }
         }
 
