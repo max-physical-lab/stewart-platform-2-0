@@ -1225,7 +1225,7 @@
         "file": "host/link/linkwatch.py",
         "text": "self.log.add(\"health\""
       },
-      "test": "tests/test_rtclient_health.py::test_counters_are_logged_on_change_at_most_once_a_second_and_on_the_baseline",
+      "test": "tests/test_rtclient_e2e.py::test_the_g474_health_frames_reach_the_host_through_the_daemon",
       "proved_on": "new",
       "safety": false
     },
@@ -1241,7 +1241,7 @@
         "file": "host/link/linkwatch.py",
         "text": "\"g474_boot\","
       },
-      "test": "tests/test_rtclient_health.py::test_the_first_health_of_a_connection_is_a_boot_report_and_its_counters_are_logged",
+      "test": "tests/test_rtclient_e2e.py::test_the_g474_health_frames_reach_the_host_through_the_daemon",
       "proved_on": "new",
       "safety": false
     },
@@ -1276,18 +1276,16 @@
     {
       "key": "log:linkwatch_error",
       "kind": "log",
-      "status": "mapped",
+      "status": "open",
       "old": {
         "file": "host/link/linkwatch.py",
         "text": "log.add(\"linkwatch_error\""
       },
-      "new": {
-        "file": "host/link/linkwatch.py",
-        "text": "log.add(\"linkwatch_error\""
-      },
-      "test": "tests/test_rtclient_health.py::test_a_frame_the_host_cannot_read_is_logged_not_dropped",
-      "proved_on": "new",
-      "safety": true
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true,
+      "issue": 1561
     }
   ]
 }
