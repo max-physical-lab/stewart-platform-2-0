@@ -609,9 +609,17 @@ class RtMachine:
         with self._turns_write():
             # the row the Python link writes as the ORIGIN goes out (host/machine/realmachine.py origin): the turns, the CRC the board is to
             # hold after it, and who asked (`origin`: host/cal/calstore.py origin_of), so the event log says who moved a zero (#1526). No
-            # wire seq: the daemon numbers the frame.
+            # wire seq: the daemon numbers the frame. Only with a client: an ORIGIN that cannot go out has no row (Python's _require_live first).
+            self._require_client()
             self.log.add("origin", turns=dict(turns), cfg=new.config().crc, **(origin or {}))
-            self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
+            try:
+                text = self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
+            except ValueError as e:
+                # the G474's refusal: the zero did not move, and the log says so after the row above, as the Python link's reply row
+                self.log.add("reply", action="origin", ok=False, text=str(e))
+                raise
+            # (a lost reply, LinkError, has no reply row: whether it applied is not known, as on Python)
+            self.log.add("reply", action="origin", ok=True, text=text)
             self.calib = new
 
     def set_calib(self, new: Calib) -> None:

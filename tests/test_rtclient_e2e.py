@@ -126,6 +126,7 @@ class FakeG474Pty:
         self.origins: list[
             tuple[int, ...]
         ] = []  # the ORIGINs read: each leg's whole turn (wire.NO_TURN: kept), answered ok
+        self.refuse_origin: str | None = None  # a text: every ORIGIN is refused with it
         self.refuse_motion = (
             False  # True: every MOTION is refused (a board whose hold changed under the host's request)
         )
@@ -185,7 +186,7 @@ class FakeG474Pty:
             self._power(msg)
         elif isinstance(msg, wire.OriginCmd):
             self.origins.append(tuple(msg.turns))
-            self.answer(msg.seq, True, "ok")
+            self.answer(msg.seq, self.refuse_origin is None, self.refuse_origin or "ok")
         elif isinstance(msg, wire.ConfigCmd):
             self.cfg_crc = wire.config_crc(msg.addr, msg.sign, msg.turns, msg.current)
             self.cfg_q_ref = msg.q_ref
