@@ -1182,17 +1182,16 @@ mod tests {
             })
         };
         let port = PortFd::open(&path, None).expect("open the pty");
-        let (tx, _rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
-        let mut tx = EventTx::new(tx, Default::default());
+        let (mut ch, _ipc, _events) = crate::serial_io::offline_tests::channels();
         let got = handshake(
             &port,
-            &cfg,
+            &mut ch,
+            &mut cfg,
             &mut Decoder::new(),
             &mut 0,
             &mut ProbeSeqs::drawing(|| PROBE),
             Instant::now(),
             &AtomicBool::new(false),
-            &mut tx,
         );
         done.store(true, Ordering::Relaxed);
         fake.join().expect("the fake board");
