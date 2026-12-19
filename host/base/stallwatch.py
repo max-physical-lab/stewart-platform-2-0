@@ -35,7 +35,7 @@ from host.base.stallctx import Usage
 
 
 PERIOD = 0.005  # s between wakes
-STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_QUIET silence budget less the worst loop gap (host/base/linkbudget.py REAL_WRITE_TIMEOUT 0.08)
+STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_QUIET silence budget less the worst loop gap (the daemon's LINK_STALL_S, 40 ms: rtcore serial_io.rs; under its LINK_TIMEOUT_S 50 ms, so a stall is reported before it costs the link; the G474 holds at USB_QUIET 250 ms)
 THREAD_STALL_S = 0.1  # s without a beat before a watched thread's stacks are taken: the link reader's pump waits at most a quarter of LINK_TIMEOUT (12.5 ms)
 # and the G474 holds (host_quiet) after 250 ms of host silence
 OPEN_S = 1.0  # s a thread's silence lasts before it is reported while still open

@@ -12,9 +12,8 @@ import numpy as np
 from tests import built
 from host.base import currents
 from host.base.rate import FIRMWARE_HZ
-from host.base import linkbudget as linkio
 from host.base import linkvocab as wiremsg
-from host.base.fwcfg import CFG, CORE, const
+from host.base.fwcfg import CORE, const
 from host.safety import accel
 from hw import can, drive
 from source.provenance import strip_c
@@ -44,12 +43,6 @@ def test_the_working_current_bounds_are_the_firmwares():
     assert const("CURRENT_MA_MIN") == currents.CURRENT_MIN
     assert const("CURRENT_MA_MAX") == currents.CURRENT_MAX
     assert const("CURRENT_MA_DEFAULT") == currents.CURRENT_DEFAULT
-
-
-def test_the_host_silence_budget_is_the_firmwares_usb_fault():
-    """linkio.FW_SILENCE_S is read from fw_cfg.h's FW_USB_QUIET; the expected value comes from a separate read of the header's text, not the parser."""
-    m = re.search(r"^#define FW_USB_QUIET\s+([0-9.]+)\b", CFG.read_text(), re.M)
-    assert m is not None and linkio.FW_SILENCE_S == float(m.group(1))
 
 
 def test_the_firmware_refusals_quote_the_header_numbers():

@@ -90,7 +90,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  *                     cause), with the F5 stream and the drive heartbeat going on. It has no end of its own and the stream coming back does not end it (SC3, #1199:
  *                     its TARGETs are refused, the old motion never resumes): the host's MOTION naming it does (fw_admit.c fw_motion: the frames across the gap are
  *                     forgotten and the slew limiter walks the machine to the new motion's pose, the event counted); the host's Release or Stop are the others.
- * (FW_USB_QUIET is the old fault threshold, 250 ms: the host's own stall budgets, host/base/linkbudget.py FW_SILENCE_S, stay judged against it.) */
+ * (FW_USB_QUIET is the old fault threshold, 250 ms: the host's own stall budgets, host/base/fwcfg.py const("USB_QUIET"), stay judged against it.) */
 #define FW_USB_QUIET 0.25
 
 #define FW_REST 0.02

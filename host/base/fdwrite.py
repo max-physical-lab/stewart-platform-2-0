@@ -10,7 +10,7 @@ import time
 from host.base.linkvocab import LinkClosed
 
 WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, and anything not the real port): the tick is 1.25 ms, a CDC write
-# is ~0.1 ms there. The real port's budget is REAL_WRITE_TIMEOUT (host/base/linkbudget.py). Real-port writes (32 link records, 3,625 writes over 2 ms): p50 2.8,
+# is ~0.1 ms there. The real port is the daemon's (rtcore serial_io.rs: its silence bound is LINK_TIMEOUT_S, 50 ms). Real-port writes (32 link records, 3,625 writes over 2 ms): p50 2.8,
 # p90 6.2, p99 16.6 ms; 516 over 5 ms and 1 over 80 ms (max 170 ms): a 5 ms budget would refuse latency, not a dead link. The 5 ms itself has no
 # derivation: pty write times are unmeasured.
 

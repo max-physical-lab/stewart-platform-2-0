@@ -1,25 +1,43 @@
 """The order of the host's and the G474's timeouts (#1123, #1110 SC3): the host must give up, report or retry before the board holds.
-Every number is read from its owner (the header through host/base/fwcfg.py, the host's from the module that uses it), so changing one
-side alone fails here. The real link only: the emulator's link timeout is longer than FW_USB_QUIET on purpose (host/session/machsel.py)."""
+
+The real link is the daemon's (rtcore sp2-daemon, #1303: the Python link is retired), so the host's numbers are the daemon's constants, read from
+its source as written; the board's is firmware/g474/core/fw_cfg.h, read through host/base/fwcfg.py. Changing one side alone fails here.
+The emulator's link timeout is longer than FW_USB_QUIET on purpose (host/session/machsel.py), so only the real link is judged."""
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
+from host.base.fwcfg import const
 from host.base.rate import FIRMWARE_HZ
 from host.base.stallwatch import STALL_S
-from host.base.fwcfg import const
-from host.base.linkbudget import FW_SILENCE_S, REAL_WRITE_TIMEOUT, WORST_LOOP_GAP_S
 
-LINK_TIMEOUT = 0.05  # s: the host's link silence bound (#1303: the daemon's own bound is in rtcore)
+RTCORE_SRC = Path(__file__).resolve().parents[1] / "rtcore" / "crates" / "sp2-daemon" / "src"
+
+
+def _daemon_const(file: str, name: str) -> float:
+    """A daemon timeout as the source spells it: `[pub[(crate)]] const NAME: f64 = <number>;`."""
+    m = re.search(
+        rf"^\s*(?:pub(?:\(crate\))?\s+)?const {name}: f64 = ([0-9.]+);", (RTCORE_SRC / file).read_text(), re.M
+    )
+    assert m is not None, f"{name} is not a plain f64 const in {file}"
+    return float(m.group(1))
+
+
+LINK_TIMEOUT = _daemon_const(
+    "serial_io.rs", "LINK_TIMEOUT_S"
+)  # s: the daemon's silence bound on the board's link (serial_io.rs)
+LINK_STALL = _daemon_const(
+    "serial_io.rs", "LINK_STALL_S"
+)  # s: the daemon's stall cut, one source for both cuts (serial_io.rs)
+USB_QUIET = const("USB_QUIET")  # s: the G474 holds (host_quiet) after this much host silence (fw_cfg.h FW_USB_QUIET)
 
 
 def test_a_status_period_is_no_lost_link_and_a_lost_link_comes_before_the_boards_hold():
-    assert 1 / FIRMWARE_HZ < LINK_TIMEOUT < const("USB_QUIET")
+    assert 1 / FIRMWARE_HZ < LINK_TIMEOUT < USB_QUIET
 
 
 def test_a_stall_is_reported_before_it_costs_the_link():
-    assert STALL_S < LINK_TIMEOUT
-
-
-def test_a_write_at_its_budget_after_the_worst_loop_gap_does_not_leave_the_board_quiet():
-    assert FW_SILENCE_S == const("USB_QUIET")
-    assert REAL_WRITE_TIMEOUT + WORST_LOOP_GAP_S < const("USB_QUIET")
+    """The host's stall watch (stallwatch.STALL_S) is the daemon's stall cut: 40 ms, a stall reported before the 50 ms link bound."""
+    assert STALL_S == LINK_STALL < LINK_TIMEOUT
