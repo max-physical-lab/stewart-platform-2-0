@@ -12,7 +12,8 @@ import pytest
 
 from host.calrun import restwindow
 from host.link.calmodel import TURN
-from host.base.linkvocab import LinkError
+from host.base.linkvocab import LinkError, Status
+from tests.livestub import resting_machine
 from host.safety import continuity as c
 from host.safety.turnres import RETRY_S, Pick
 from host.served import realturn
@@ -516,8 +517,8 @@ def test_no_seed_when_a_verified_leg_has_no_valid_read(monkeypatch):
     reads[2] = np.nan  # the verified leg has no valid read
     s, _ = _session(
         keeper=keeper,
-        machine=SimpleNamespace(
-            health=lambda: [], current_health=lambda: None, status=lambda: SimpleNamespace(q=reads)
+        machine=resting_machine(
+            health=lambda: [], current_health=lambda: None, status=lambda: Status(np.zeros(6), reads)
         ),
     )
     t = Turns()

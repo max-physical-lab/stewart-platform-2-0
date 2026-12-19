@@ -580,7 +580,7 @@ fn pump_connected(
         pending_motion: None,
         enable_seq: None,
     };
-    sample_status_clock(status_clock, link.now(), first_stamp);
+    begin_status_clock(status_clock, link.now(), first_stamp);
 
     while !shutdown.load(Ordering::Relaxed) {
         if let Some(s) = silence.as_mut() {
@@ -731,6 +731,14 @@ fn sample_status_clock(clock: &mut ClockModel, received: f64, stamp: f64) {
         *clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
     }
     clock.sample(received, stamp, None);
+}
+
+/// Starts a connection's status clock: re-anchored, as a fresh daemon starts it. The uplink minimum (`up`) only lowers as faster frames
+/// arrive, so a baseline set on delayed first frames is corrected downward, and a later, more delayed frame still reads stale. A link clock
+/// stepped between connections (a reopen, #1485) would otherwise leave `up` at the old offset: every status stale until the leak caught up.
+fn begin_status_clock(clock: &mut ClockModel, link_now: f64, first_stamp: f64) {
+    *clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+    sample_status_clock(clock, link_now, first_stamp);
 }
 
 fn status_is_stale(clock: &ClockModel, now: f64) -> bool {
@@ -1055,6 +1063,34 @@ mod freshness_tests {
         assert!(status_is_stale(&clock, f64::NAN));
         sample_status_clock(&mut clock, 13.0, 10.03);
         assert!(status_is_stale(&clock, 13.0));
+    }
+
+    /// A reconnect re-anchors the status clock: a link step of +0.2 s between connections leaves the new connection's statuses fresh, and a
+    /// frame 0.15 s more delayed than the prompt ones is still stale (the re-anchor must not make a delayed frame look fresh).
+    #[test]
+    fn a_reconnect_re_anchors_the_status_clock_and_a_delayed_frame_stays_stale() {
+        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        // Connection 1: link time = board time - 10.0, prompt frames.
+        begin_status_clock(&mut clock, 0.0, 10.0);
+        for k in 1..20 {
+            let stamp = 10.0 + k as f64 * 0.01;
+            sample_status_clock(&mut clock, stamp - 10.0, stamp);
+        }
+        // Connection 2: the link clock stepped +0.2 s (link time = board time - 9.8).
+        let stamp0 = 10.5;
+        begin_status_clock(&mut clock, stamp0 - 9.8, stamp0);
+        for k in 1..6 {
+            let stamp = stamp0 + k as f64 * 0.01;
+            sample_status_clock(&mut clock, stamp - 9.8, stamp);
+            assert!(
+                !status_is_stale(&clock, stamp - 9.8),
+                "frame {k} after the reconnect is stale"
+            );
+        }
+        // One frame 0.15 s later than its stamp says: stale.
+        let stamp = stamp0 + 0.1;
+        sample_status_clock(&mut clock, stamp - 9.8 + 0.15, stamp);
+        assert!(status_is_stale(&clock, stamp - 9.8 + 0.15));
     }
 
     /// #1537: a STATUS judged at an unreadable link time is stale, and the reason names the clock; an old one is named as old.
