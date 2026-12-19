@@ -1329,7 +1329,8 @@ def test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said() -> None
 def test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said() -> None:
     """#1538 (parity log:lost): the daemon's down report that ends a connection (`lost`, the loss it counts) is the Python link's `lost` row,
     the reason and the state of the board's last STATUS while up (`was`); an up, or an open or a handshake that failed while the link was
-    already down, is `rt_link_state`, never a second loss."""
+    already down, is `rt_link_state`, never a second loss; after a loss and until the link is up, those failures are the reconnect's
+    attempts, `reconnect_failed` (#1544, parity log:reconnect_failed)."""
     from host.rtclient.protocol import decode_telemetry
 
     m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
@@ -1341,14 +1342,18 @@ def test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_boa
     m.handle_telemetry(up)  # the board said "on"
     m.handle_event({"event": "link_state", "up": False, "reason": "STATUS silence > 50 ms", "lost": True})
     m.handle_event({"event": "link_state", "up": False, "reason": "open /dev/x: gone", "lost": False})
+    m.handle_event({"event": "link_state", "up": True, "reason": "connected", "lost": False})
+    m.handle_event({"event": "link_state", "up": False, "reason": "handshake: no STATUS", "lost": False})
     rows = [
         (e["kind"], e.get("why", e.get("reason")), e.get("was"), e.get("up"))
         for e in m.log.events()
-        if "link" in e["kind"] or e["kind"] == "lost"
+        if "link" in e["kind"] or e["kind"] in ("lost", "reconnect_failed")
     ]
     assert rows == [
         ("rt_link_state", "handshake: no STATUS", None, False),
         ("rt_link_state", "connected", None, True),
         ("lost", "STATUS silence > 50 ms", "on", None),
-        ("rt_link_state", "open /dev/x: gone", None, False),
+        ("reconnect_failed", "open /dev/x: gone", None, None),  # (#1544: an attempt of the reconnect after the loss)
+        ("rt_link_state", "connected", None, True),
+        ("rt_link_state", "handshake: no STATUS", None, False),  # (up again since: no loss to reconnect from)
     ], rows

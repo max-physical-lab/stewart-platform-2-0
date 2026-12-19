@@ -224,6 +224,8 @@ class RtMachine:
         self._abandon_lock = threading.Lock()
         # the board state the G474's last STATUS said while the link was up (telemetry `board_state`): a lost link's fault names it (`to_status`)
         self._last_said: str | None = None
+        # a loss was logged and no connection has come up since: the daemon's failed attempts are the reconnect's (`reconnect_failed`, #1544)
+        self._reconnecting = False
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
         # host_silence(); logged with the same lines and cadence as the Python link (host/link/linkwatch.py)
@@ -853,8 +855,9 @@ class RtMachine:
         """The daemon's link to the board came up or went down (`link_state`). `lost`: the down report that ends a connection, the loss the
         daemon counts (protocol.rs `LinkState`; a shutdown is none). It is logged as the Python link logs it (host/link/linksup.py `lose`):
         `lost` with the daemon's reason and the state the board last said (`was`), before the stop the daemon wrote for it (serial_io.rs
-        pushes the report first, #1538). Every other report (up, an open or a handshake that failed while the link was down) is
-        `rt_link_state`."""
+        pushes the report first, #1538). After a loss and until the link is up again, each other down report is a failed attempt of the
+        daemon's reconnect (its open or handshake on the retry loop): `reconnect_failed`, as the Python link logs each (linksup.py `run`,
+        #1544). Every other report (up; an open or a handshake that failed before any connection) is `rt_link_state`."""
         self._link_lost, self._motor_supply = (None, self._motor_supply) if up else (reason or "link down", None)
         if not up:
             self.board_fault = None
@@ -862,8 +865,11 @@ class RtMachine:
             self._health.connected()  # the first HEALTH of a connection is a boot report (linkwatch.LinkWatch.connected)
         if lost:
             self.log.add("lost", why=reason or "link down", was=self._last_said)
+        elif not up and self._reconnecting:
+            self.log.add("reconnect_failed", why=reason or "link down")
         else:
             self.log.add("rt_link_state", up=up, reason=reason)
+        self._reconnecting = (self._reconnecting or lost) and not up
 
     def handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))

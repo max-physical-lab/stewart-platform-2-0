@@ -568,14 +568,17 @@
     {
       "key": "log:reconnect_failed",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "log.add(\"reconnect_failed\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"reconnect_failed\""
+      },
+      "test": "tests/test_rtclient_e2e.py::test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said",
+      "proved_on": "new",
       "safety": false
     },
     {
