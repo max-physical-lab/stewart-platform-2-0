@@ -8,7 +8,8 @@ use std::fs;
 use std::io::{Read, Write};
 use std::os::fd::RawFd;
 use std::os::unix::net::UnixStream;
-use std::process::Command;
+use std::os::unix::process::CommandExt;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::thread;
@@ -159,6 +160,15 @@ fn symmetric_rig_json() -> String {
 /// reads (`targets`). Its clock is its own wall, or the link time of `clock` when the daemon is given one (an emulator's board). While
 /// `quiet` is Some, it sends HEALTH every 10th STATUS with that host-quiet flag (1: the board holds after a host silence, so the daemon
 /// writes no TARGET until it is 0).
+/// What the status board saw of the daemon's end, in order (#1393).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Saw {
+    /// a POWER stop (the brake-and-hold the daemon writes on a loss or a shutdown)
+    Stop,
+    /// the port let go: the pty's slave closed by its last holder, the daemon
+    Released,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn spawn_status_board(
     master_fd: RawFd,
@@ -169,6 +179,7 @@ fn spawn_status_board(
     targets: Arc<AtomicUsize>,
     clock: Option<ClockFile>,
     quiet: Arc<Mutex<Option<u8>>>,
+    saw: Arc<Mutex<Vec<Saw>>>,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let origin = Instant::now();
@@ -176,9 +187,19 @@ fn spawn_status_board(
         let mut seq: u16 = 0;
         let mut ack: u16 = 0;
         let mut buf = [0u8; 2048];
+        let mut linked = false; // (a read before the daemon opened the slave is no release)
         while !stop.load(Ordering::Relaxed) {
             let n = unsafe { libc::read(master_fd, buf.as_mut_ptr().cast(), buf.len()) };
+            let hung_up = n == 0
+                || (n < 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::EIO));
+            if linked && hung_up {
+                let mut saw = saw.lock().unwrap();
+                if saw.last() != Some(&Saw::Released) {
+                    saw.push(Saw::Released);
+                }
+            }
             if n > 0 {
+                linked = true;
                 for msg in dec.feed(&buf[..n as usize]) {
                     if let Some(a) = probe_answer(&msg) {
                         unsafe {
@@ -189,6 +210,9 @@ fn spawn_status_board(
                         targets.fetch_add(1, Ordering::Relaxed);
                     }
                     if let WireMsg::Power(p) = msg {
+                        if p.action == PowerAction::Stop {
+                            saw.lock().unwrap().push(Saw::Stop);
+                        }
                         ack = p.seq;
                         let rep = encode(&WireMsg::Reply(Reply {
                             seq: p.seq,
@@ -413,11 +437,15 @@ impl ClockFile {
 /// connect is owed a stop, and no TARGET is written while a stop is owed) and 300 ms of events read after. With `link`, the daemon and
 /// the board run on a link clock file starting at that link time and scale (an emulator's).
 struct BoardDaemon {
+    /// the daemon, or the shell that started it (`start_under_a_shell`)
     child: std::process::Child,
+    /// the shell's process group, which the daemon is in; None: `child` is the daemon
+    shell_group: Option<libc::pid_t>,
     stream: UnixStream,
     targets: Arc<AtomicUsize>,
     board_stop: Arc<AtomicBool>,
-    board: thread::JoinHandle<()>,
+    board: Option<thread::JoinHandle<()>>,
+    saw: Arc<Mutex<Vec<Saw>>>,
     clock: Option<ClockFile>,
     /// The board's host-quiet flag in its HEALTH frames (None: no HEALTH).
     quiet: Arc<Mutex<Option<u8>>>,
@@ -426,6 +454,29 @@ struct BoardDaemon {
 
 impl BoardDaemon {
     fn start(name: &str, state: BoardState, link: Option<(f64, f64)>) -> Self {
+        Self::start_owned(name, state, link, false)
+    }
+
+    /// The daemon started by a shell the test can kill, as a host that dies leaves it (#1393): the shell runs it in the background in
+    /// a process group of its own, says its pid and waits.
+    fn start_under_a_shell(name: &str, state: BoardState) -> (Self, libc::pid_t) {
+        let mut d = Self::start_owned(name, state, None, true);
+        let mut out = d.child.stdout.take().unwrap();
+        let mut line = Vec::new();
+        let mut byte = [0u8; 1];
+        while out.read(&mut byte).unwrap() == 1 && byte[0] != b'\n' {
+            line.push(byte[0]);
+        }
+        let daemon = String::from_utf8(line).unwrap().trim().parse().unwrap();
+        (d, daemon)
+    }
+
+    fn start_owned(
+        name: &str,
+        state: BoardState,
+        link: Option<(f64, f64)>,
+        under_a_shell: bool,
+    ) -> Self {
         let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
         let want_crc = SerialConfig {
             device: String::new(),
@@ -452,6 +503,7 @@ impl BoardDaemon {
         let board_state = Arc::new(Mutex::new(BoardState::Off));
         let targets = Arc::new(AtomicUsize::new(0));
         let quiet = Arc::new(Mutex::new(None));
+        let saw = Arc::new(Mutex::new(Vec::new()));
         let board = spawn_status_board(
             master_fd,
             q0,
@@ -461,6 +513,7 @@ impl BoardDaemon {
             Arc::clone(&targets),
             clock.clone(),
             Arc::clone(&quiet),
+            Arc::clone(&saw),
         );
         let mut args = vec![
             "--sock".to_string(),
@@ -478,11 +531,30 @@ impl BoardDaemon {
                 clock.path.to_str().unwrap().to_string(),
             ]);
         }
-        let child = Command::new(env!("CARGO_BIN_EXE_sp2-daemon"))
-            .args(&args)
-            .spawn()
-            .expect("spawn sp2-daemon");
+        // stdout and stderr to /dev/null: a daemon holding the run's output held a job's pipe open for hours (#1393)
+        let child = if under_a_shell {
+            Command::new("sh")
+                .arg("-c")
+                .arg(r#""$0" "$@" >/dev/null 2>&1 & echo $!; exec sleep 600"#)
+                .arg(env!("CARGO_BIN_EXE_sp2-daemon"))
+                .args(&args)
+                .process_group(0)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("spawn sh for sp2-daemon")
+        } else {
+            Command::new(env!("CARGO_BIN_EXE_sp2-daemon"))
+                .args(&args)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .expect("spawn sp2-daemon")
+        };
         let pid = libc::pid_t::try_from(child.id()).unwrap();
+        let shell_group = under_a_shell.then_some(pid);
         CHILDREN
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -510,10 +582,12 @@ impl BoardDaemon {
         let _ = events_for(&mut stream, Duration::from_millis(300));
         Self {
             child,
+            shell_group,
             stream,
             targets,
             board_stop,
-            board,
+            board: Some(board),
+            saw,
             clock,
             quiet,
             dir,
@@ -533,16 +607,31 @@ impl BoardDaemon {
         unsafe { libc::kill(pid, libc::SIGCONT) };
     }
 
-    fn finish(mut self) {
-        self.child.kill().unwrap();
-        self.child.wait().unwrap();
+    fn finish(self) {
+        drop(self);
+    }
+}
+
+/// Whatever the test did or where it panicked, its daemon ends with it (#1393: `Child` does not kill on drop, and a failed assertion
+/// before `finish` left the daemon running with the test's output). The shell's group goes first, while the shell is still unreaped, so
+/// its pid, the group's id, cannot have been reused.
+impl Drop for BoardDaemon {
+    fn drop(&mut self) {
+        if let Some(group) = self.shell_group {
+            // SAFETY: the group of a shell this test spawned and has not reaped.
+            unsafe { libc::killpg(group, libc::SIGKILL) };
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
         let pid = libc::pid_t::try_from(self.child.id()).unwrap();
         CHILDREN
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .retain(|&p| p != pid);
         self.board_stop.store(true, Ordering::Release);
-        self.board.join().unwrap();
+        if let Some(board) = self.board.take() {
+            let _ = board.join();
+        }
         let _ = fs::remove_dir_all(&self.dir);
     }
 }
@@ -563,6 +652,33 @@ fn paused_daemon(name: &str, state: BoardState) -> (usize, Vec<IpcEvent>) {
 /// The pause must reach the host as one `thread_stall` of the real link, not
 /// vanish because the next drain stamps the port as fresh (#1272). The board is
 /// off: no TARGET is written, and no TARGET silence is reported.
+/// #1393: a daemon whose owner dies ends as on SIGTERM: the brake-and-hold stop written, then the port let go, so the owner's successor
+/// (the hub launchd restarts after host_died, exit 75) can take the port (flock + TIOCEXCL), and a test's output is not held open. The
+/// owner here is a shell, killed and left unreaped, as a host that dies leaves its daemon.
+#[test]
+fn a_daemon_whose_owner_dies_writes_its_stop_then_lets_the_port_go() {
+    let _turn = daemon_turn();
+    let (mut d, daemon) = BoardDaemon::start_under_a_shell("owner", BoardState::Off);
+    d.saw.lock().unwrap().clear();
+    d.child.kill().unwrap(); // the owner dies (reaped only by Drop: the daemon is reparented at once)
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !d.saw.lock().unwrap().contains(&Saw::Released) {
+        assert!(
+            Instant::now() < deadline,
+            "the daemon (pid {daemon}) still holds the port 5 s after its owner died; the board saw {:?}",
+            d.saw.lock().unwrap()
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    let saw = d.saw.lock().unwrap().clone();
+    assert_eq!(
+        saw.first(),
+        Some(&Saw::Stop),
+        "the port was let go without the brake-and-hold stop written first: {saw:?}"
+    );
+    d.finish();
+}
+
 #[test]
 fn a_paused_daemon_reports_the_link_stall_once_it_runs_again() {
     let (targets, events) = paused_daemon("off", BoardState::Off);

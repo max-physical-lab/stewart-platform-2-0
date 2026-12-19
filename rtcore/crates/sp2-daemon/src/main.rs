@@ -17,6 +17,13 @@ extern "C" fn handle_signal(_sig: libc::c_int) {
     SHUTDOWN_SIGNAL.store(true, Ordering::Release);
 }
 
+/// Whether the process that started this daemon is gone (#1393): the daemon was reparented, so `getppid()` no longer names the owner it
+/// started under. macOS has no PDEATHSIG, so the sig-watch thread asks every 20 ms. A daemon started by pid 1 (launchd, init) keeps pid 1
+/// as its parent, so it never trips: being parented by pid 1 is not itself the sign (a mutant that read it so is red on the test below).
+fn owner_gone(owner: libc::pid_t, now: libc::pid_t) -> bool {
+    now != owner
+}
+
 fn install_signals() {
     // SAFETY: `sigaction` with a handler writing only a lock-free AtomicBool.
     unsafe {
@@ -143,12 +150,21 @@ fn run(args: &[String]) -> ExitCode {
     };
 
     install_signals();
+    // SAFETY: getppid takes nothing and cannot fail.
+    let owner = unsafe { libc::getppid() };
     let shutdown = Arc::new(AtomicBool::new(false));
     let sh_watch = Arc::clone(&shutdown);
     let sig_poller = std::thread::Builder::new()
         .name("sig-watch".to_string())
         .spawn(move || {
             while !sh_watch.load(Ordering::Relaxed) {
+                // The owner's death is a SIGTERM: the same flag, so the same shutdown (the brake-and-hold stop, then the port let go). A
+                // daemon outliving its owner held the serial port (flock + TIOCEXCL) from the owner's successor, and a test's stdout (#1393).
+                // SAFETY: as above.
+                let now = unsafe { libc::getppid() };
+                if owner_gone(owner, now) && !SHUTDOWN_SIGNAL.swap(true, Ordering::AcqRel) {
+                    eprintln!("sp2-daemon: its owner (pid {owner}) is gone (parent now pid {now}): shutting down as on SIGTERM");
+                }
                 if SHUTDOWN_SIGNAL.load(Ordering::Acquire) {
                     sh_watch.store(true, Ordering::Release);
                     break;
@@ -222,6 +238,19 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_daemon_whose_parent_changed_has_lost_its_owner() {
+        assert!(owner_gone(4242, 1));
+        assert!(owner_gone(4242, 777)); // (reparented to a subreaper, not pid 1)
+        assert!(!owner_gone(4242, 4242));
+    }
+
+    #[test]
+    fn a_daemon_started_by_pid_1_never_loses_its_owner() {
+        // a launchd- or init-owned daemon: its parent stays pid 1, and nothing it sees may read as the owner's death
+        assert!(!owner_gone(1, 1));
+    }
 
     #[test]
     fn version_flag_succeeds() {
