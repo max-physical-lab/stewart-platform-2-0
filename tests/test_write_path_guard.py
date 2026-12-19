@@ -103,7 +103,7 @@ EXEMPT = {
     ): "the tilt watch doubts the zeros (host/calrun/tiltwatch.py): Enable is refused at once, then mark_unsafe; no zero angle or current is written and no leg moves, so a Stop has nothing to void",
     (
         "host/calrun/zerostate.py",
-        "trust_by_board",
+        "trust_by_vision",
     ): "the board calibration's trust, on the vision thread after the calibrate job (visioncal._run): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
     (
         "host/calrun/boardcal.py",
@@ -239,11 +239,11 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
             ("host/cranklevel/rigfold.py", "_persist", "eng.persist_zero(eng"),
         ),
     ),
-    ("host/calrun/zerostate.py", "trust_by_board"): (
+    ("host/calrun/zerostate.py", "trust_by_vision"): (
         "the vision calibration's trust near home, on the vision thread after the calibrate job (visioncal._proof): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
         (
-            ("host/camera/visioncal.py", "_proof", "zerostate.trust_by_board(self)"),
-            ("host/calrun/zerostate.py", "trust_by_board", "store.update("),
+            ("host/camera/visioncal.py", "_proof", "zerostate.trust_by_vision(self)"),
+            ("host/calrun/zerostate.py", "trust_by_vision", "store.update("),
         ),
     ),
     ("host/calrun/zerocheck.py", "run"): (

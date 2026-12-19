@@ -1,8 +1,8 @@
-"""The machine's zeros: one state for the whole machine, read by the Enable gate and by status (the calibration rewrite, phases 1–2).
+"""The machine's zeros: one state for the whole machine, read by the motion gate and by status (the calibration rewrite, phases 1–2).
 
 `trusted(source, rev)`: a camera still verified the zeros the board vision calibration wrote, at the store rev of that verification.
 `doubted(reason, legs)`: the zeros may be wrong, or were never verified. The state is the machine's, not a leg's, because the one remedy
-recalibrates every leg: place the board and run the board calibration. Doubted refuses Enable and names that remedy. A zero with no writer
+recalibrates every leg. Doubted refuses MOTION and names that remedy; Enable is never refused for the zeros (#1559). A zero with no writer
 is not a zero: a trusted state always names its source and rev. A store block with no state is doubted, never trusted: there is no legacy
 reader: the one-shot migration of the old marker is retired (#1038, every store a hub opens names a state)."""
 
@@ -19,8 +19,8 @@ DOUBTED = "doubted"
 VISION = "vision"  # the camera still that verifies the board calibration's zeros (the only writer of a trusted state)
 SOURCES = (VISION,)
 
-NO_ZEROS = "no zeros written yet: the board calibration has not run"
-STATE_MISSING = "the zeros block has no state: the store predates the zeros state (calibrate from the board)"
+NO_ZEROS = "no zeros written yet: no vision calibration has run"
+STATE_MISSING = "the zeros block has no state: the store predates the zeros state (run a vision calibration)"
 MIGRATED_UNVERIFIED = "migrated: the zeros were not verified by a camera still after their last zero write"
 # The kinds of doubt, and the one table of what each names as its remedy: the words the refusal and readiness show, and the host.client command
 # that resolves it. A real doubt is lifted by a camera still or the board's vision calibration; an injected one (a live test's, calrun.zeros.inject)
@@ -29,16 +29,16 @@ DOUBT = "doubt"
 INJECTED = "injected"
 REMEDIES: dict[str, tuple[str, str]] = {
     DOUBT: (
-        "place the board and run the board vision calibration (calrun.vision.apply)",
-        "uv run python -m host.client cal vision-apply",
+        "a camera still of the board or the plate's stickers: at rest it proves the whole turns, near home it verifies the zeros",
+        "uv run python -m host.client cal vision-check",
     ),
     INJECTED: (
         "run `cal zeros-clear` (calrun.zeros.clear): this doubt is injected, and only that clears it",
         "uv run python -m host.client cal zeros-clear",
     ),
 }
-# The text Enable and status show for a doubted zero (the agentbench grader imports it): {reason} is the doubt's reason, {remedy} its kind's remedy.
-REFUSAL = "enable refused: zeros doubted ({reason}): {remedy}"
+# The text motion and status show for a doubted zero (the agentbench grader imports it): {reason} is the doubt's reason, {remedy} its kind's remedy.
+REFUSAL = "motion refused: zeros doubted ({reason}): {remedy}"  # (Enable is never refused for the zeros, #1559)
 
 # Turns proven (phase 2, #1030, #1191): a camera still at rest saw every leg less than a half turn off, so no whole turn is in doubt; the encoder's
 # fraction is not proven. While that holds the zeros stay doubted, and only these two actions pass: Enable, and a slow `move home` (its speed cap is
@@ -78,7 +78,7 @@ class Zeros:
         if self.state == TRUSTED:
             if self.source not in SOURCES or self.rev is None:
                 raise ValueError(
-                    "trusted zeros name their source and rev: only a camera still verifying the board calibration trusts zeros"
+                    "trusted zeros name their source and rev: only a camera still verifying the zeros trusts them"
                 )
             if self.reason or self.legs or self.pose_deg is not None:
                 raise ValueError("trusted zeros carry no doubt reason")
@@ -91,7 +91,7 @@ class Zeros:
             raise ValueError(f"unknown zeros state {self.state!r}")
 
     def refusal(self) -> str | None:
-        """What Enable says: None when trusted; doubted refuses, with its reason and the one remedy."""
+        """What motion says: None when trusted; doubted refuses, with its reason and the one remedy."""
         if self.state == TRUSTED:
             return None
         return REFUSAL.format(reason=self.reason, remedy=REMEDIES[self.kind][0])

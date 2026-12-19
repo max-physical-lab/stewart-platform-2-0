@@ -15,7 +15,6 @@ import logging
 from host import jsonlog
 from host.link import wire
 from host.machine import motorsupply
-from host.cal import zerogate
 from host.base.rigdata import CRANK
 from host.session.backends import rig_kind_of
 from host.session.basicmodes import at_rest
@@ -197,10 +196,6 @@ def power(live, msg: dict) -> dict | None:
             live.crank.note = rigverbs.run(live.crank, "recover", msg, epoch)
         return
     leg = msg.get("leg")
-    if (
-        action == "enable" and (why := zerogate.gate(live)) is not None
-    ):  # a re-zero's zeros are checked by a still first (host/calrun/zerocheck.py)
-        raise ValueError(f"enable: {why}")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if rig == CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)

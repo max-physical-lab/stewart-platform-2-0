@@ -40,7 +40,6 @@ def test_an_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch):
     live.stops = stops_for(live)
     crank.check_stop = live.stops.check
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")
-    monkeypatch.setattr(powerverb.zerogate, "gate", lambda live_: None)
     monkeypatch.setattr(
         rigverbs.powerview, "crank", lambda eng, now: None
     )  # the rule set is judged on the View: its own tests
@@ -111,7 +110,6 @@ def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g47
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
 
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
-    monkeypatch.setattr(powerverb.zerogate, "gate", lambda live_: None)
     live = power_live(None)
     live.session = session
     live.vision = None

@@ -11,7 +11,7 @@ from host.session import machsel
 
 
 def test_the_refusal_text_is_one_constant_and_the_doubted_state_formats_through_it():
-    assert zeros.REFUSAL == "enable refused: zeros doubted ({reason}): {remedy}"
+    assert zeros.REFUSAL == "motion refused: zeros doubted ({reason}): {remedy}"
     assert zeros.Zeros(zeros.DOUBTED, reason="x").refusal() == zeros.REFUSAL.format(
         reason="x", remedy=zeros.REMEDIES[zeros.DOUBT][0]
     )

@@ -155,7 +155,7 @@ def set_legs(legs, new: Calib, raw):
             return
         doc["zeros"] = zeros.Zeros(
             zeros.DOUBTED,
-            reason=f"re-zeroed legs {sorted(legs)}: the board calibration must verify them",
+            reason=f"re-zeroed legs {sorted(legs)}: a camera still must verify them",
             legs=tuple(zerocheck.owed(doc.get("zeros"), legs)),
             rev=int(doc.get("rev", 0)) + 1,
             pose_deg=None if raw is None else tuple(round(math.degrees(float(x)), 4) for x in raw),

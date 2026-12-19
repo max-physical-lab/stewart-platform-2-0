@@ -26,7 +26,7 @@ from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import FanState, MpwrState, Status, aux_lost
 from host.machine import espaux, espota
-from host.machine.machine import DiagRefused, check_enable, enable_refusal, enable_zeros_refusal
+from host.machine.machine import DiagRefused, check_enable, enable_refusal
 from host.machine.silence import HostSilence, current as silence_current, of as silence_of
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
@@ -580,13 +580,10 @@ class RtMachine:
             self.end_turns_proven()  # any power command but Enable ends the state (host/rules/zeros.py)
         if action == "enable":
             check_enable(self)
-            # turns_proven is read without turns_lock, on purpose: a stale read is benign. Enable moves nothing,
-            # and every motion after it is gated under the state (host/rules/zeros.py). An owed ORIGIN (owed=None here) is sp2-daemon's
-            # refusal: it refuses Enable unless the board reports the expected config (serial_handshake.rs enable_refusal, #1348)
-            if why := (
-                enable_zeros_refusal(self.zeros_unverified, self.zeros_injected, self.turns_proven)
-                or enable_refusal(self.qok, None)
-            ):
+            # Enable is not gated by the zeros: an enabled machine holds where its cranks are, read off the encoders (#1559). The zeros gate
+            # motion (host/cal/zerogate.py drive_gate). An owed ORIGIN (owed=None here) is sp2-daemon's refusal: it refuses Enable unless the
+            # board reports the expected config (serial_handshake.rs enable_refusal, #1348)
+            if why := enable_refusal(self.qok, None):
                 raise ValueError(why)
         if action == "stop" and leg is None:
             self._call_rpc("stop")

@@ -1,7 +1,9 @@
-"""The zeros gate: a zero-dependent act (enable, a move that drives, a script) is refused while the machine's zeros are doubted: by a real doubt
-(`zeros_unverified`) or an injected one (`zeros_injected`; host/machine/machine.py zeros_refusal). Only a camera still trusts a zero (host/calrun/
-zerocheck.py, or the board vision calibration), and only a real doubt: an injected one is lifted by calrun.zeros.clear alone. The check is asked
-for from the vision thread; with no camera still it falls back to the plate IMU, which can refuse a zero but never trust one (camd down, the dark)."""
+"""The zeros gate, for MOTION only (#1559): a move, a stream, a script or a park is refused while the machine's zeros are doubted, by a real doubt
+(`zeros_unverified`) or an injected one (`zeros_injected`; host/machine/machine.py zeros_refusal). Enable is never gated by the zeros: an enabled
+machine holds where its cranks are, read off the encoders. Every driving verb reaches this through `drive_gate` (the one admission point for motion).
+A camera still at rest that puts every leg under SAFE_DEG lifts a whole-turn doubt to the turns-proven state (host/rules/zeros.py); a still near home
+verifies the zeros. Only a real doubt is lifted by a still: an injected one by calrun.zeros.clear alone. The check is asked for from the vision
+thread; with no camera still the plate IMU can refuse a zero but never trust one (camd down, the dark)."""
 
 from __future__ import annotations
 
@@ -30,8 +32,8 @@ STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a mo
 
 
 def gate(live) -> str | None:
-    """Why a zero-dependent act (enable, a move that drives, a script) is refused now, or None. Asks for the check when camd is up; the
-    refusal names what is missing when it is not."""
+    """Why a motion is refused for the zeros now, or None (called by drive_gate only: Enable is not gated by the zeros). Asks for the check when
+    camd is up; the refusal names the fix (a still of the board or the stickers) when camd is not."""
     m = live.session.machine
     why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
     if why is None:
@@ -159,7 +161,7 @@ def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s:
     if installing:
         zeros = None if proven(m) else zeros_refusal(m.zeros_unverified, m.zeros_injected)
         return stalled(live) or zeros or live.consistency.refusal(live, installing=True)
-    return stalled(live) or gate(live) or live.consistency.refusal(live)
+    return stalled(live) or gate(live) or live.consistency.refusal(live)  # (the zeros gate motion, never Enable)
 
 
 def stalled(live) -> str | None:

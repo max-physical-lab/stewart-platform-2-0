@@ -73,12 +73,23 @@ class DiagRefused(ValueError):
         self.code = code
 
 
+# Holds that refuse MOTION and never Enable (#1559): a whole-turn doubt by continuity or a guard trip (lastpose `turn_doubt`). Enable commands no
+# motion and holds where the encoders read; the motion gate (host/cal/zerogate.py drive_gate) refuses every move while the hold stands. Other
+# holds (a calibration write in doubt) still refuse Enable.
+MOTION_ONLY_HOLDS = ("turn_doubt",)
+
+
+def enable_held_by_motion_only(held: str) -> bool:
+    """A hold that refuses motion but never Enable (MOTION_ONLY_HOLDS, #1559)."""
+    return held.split(":", 1)[0] in MOTION_ONLY_HOLDS
+
+
 def check_enable(m: EnableGate) -> None:
     """The one Enable gate, run by each machine's power("enable") before its POWER frame (RealMachine.power, CMachine.power): the whole-turn
     check first (it may set the hold), then the hold. Refused: EnableHeld (a ValueError) `enable: <why>` (the verdict code is its prefix, powerrules.held_code)."""
     if m.enable_check is not None:
         m.enable_check()
-    if m.hold_enable:
+    if m.hold_enable and not enable_held_by_motion_only(m.hold_enable):
         raise EnableHeld(f"enable: {m.hold_enable}")
 
 
@@ -100,14 +111,6 @@ def zeros_refusal(unverified: str | None, injected: str | None) -> str | None:
     """The zeros' refusal now, from the machine's two flags: a real doubt (`zeros_unverified`) first, else an injected one (`zeros_injected`, set by
     calrun.zeros.inject); None when neither. The one rule Enable, the zero gate, readiness and frames all read through."""
     return unverified or injected
-
-
-def enable_zeros_refusal(unverified: str | None, injected: str | None, proven: bool) -> str | None:
-    """Enable's zeros refusal. Under the turns-proven state (host/rules/zeros.py PROVEN_ACTIONS) Enable passes: the whole turns are proven at rest,
-    and a motion waits on the install gate (host/cal/zerogate.py). An injected doubt is never passed: its only lift is calrun.zeros.clear."""
-    if proven and injected is None:
-        return None
-    return zeros_refusal(unverified, injected)
 
 
 class MachineView(Protocol):

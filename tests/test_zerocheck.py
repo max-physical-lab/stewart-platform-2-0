@@ -95,7 +95,7 @@ def test_accuracy_threshold_is_the_pose_zero_residual_plus_three_noise_sd_and_cl
     assert zerocheck.MODEL_RESIDUAL_DEG + 3 * 0.16 <= t < zerocheck.MODEL_RESIDUAL_DEG + 3 * 0.16 + 0.1
     assert 3.46 > t  # the 12-04 at-home error the same-pose check let through
     doubted = zeros.Zeros(zeros.DOUBTED, reason="test reason").to_doc()
-    assert zerocheck.flags(doubted) == f"enable refused: zeros doubted (test reason): {zeros.REMEDIES[zeros.DOUBT][0]}"
+    assert zerocheck.flags(doubted) == f"motion refused: zeros doubted (test reason): {zeros.REMEDIES[zeros.DOUBT][0]}"
     assert zerocheck.flags(zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=7).to_doc()) is None
 
 
@@ -443,5 +443,29 @@ def test_a_write_that_leaves_the_reads_keeps_their_verdict(tmp_path, monkeypatch
         assert before["state"] == zeros.TRUSTED
         rezero.rezero(s, s.machine.status().q + s.calib.zero_error, [0, 4])
         assert CalStore(path).read()["zeros"] == before
+    finally:
+        s.close()
+
+
+def test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_sticker_stills_with_no_board(tmp_path, monkeypatch):
+    """#1559 (a): a whole-turn doubt (a slip) at the unpowered rest pose, which is never near home. A still there with every leg under SAFE_DEG
+    proves the whole turns (the turns-proven state), so Enable is reachable with no board. One leg at SAFE_DEG or more keeps the doubt."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    _carrier(s)
+    try:
+        zerocheck.owe(s, "legs slipped: a whole turn is in doubt")
+        assert _zeros(path).state == zeros.DOUBTED
+        assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is not None
+        ok_legs = [-7.2, 0.5, 1.0, -2.0, 3.0, -6.0]  # the worst leg -7.2 deg: every leg under SAFE_DEG
+        out = _run(monkeypatch, s, _still(s, ok_legs, OFF_HOME))
+        assert out["ok"] is False and out["accurate"] is False and "not near home" in out["msg"]
+        assert s.machine.turns_proven is True
+        assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is None  # Enable reachable with no board
+        s.machine.turns_proven = False
+        whole = [-7.2, 0.5, 1.0, -2.0, zerocheck.SAFE_DEG, -6.0]  # one leg at SAFE_DEG: a whole turn is in doubt
+        out = _run(monkeypatch, s, _still(s, whole, OFF_HOME))
+        assert out["ok"] is False and out["legs"] == [4]
+        assert s.machine.turns_proven is False
+        assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is not None
     finally:
         s.close()

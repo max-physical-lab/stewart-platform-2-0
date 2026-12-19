@@ -268,7 +268,7 @@ def test_a_calibrate_proves_the_zeros_only_when_it_passed_near_home(store, tmp_p
     seen = []
     monkeypatch.setattr(visionzero, "calibrate", lambda vc, issuer=None, epoch=None: out)
     monkeypatch.setattr(
-        visioncal.zerostate, "trust_by_board", lambda vc: seen.append("board") or {"ok": True, "msg": "trusted"}
+        visioncal.zerostate, "trust_by_vision", lambda vc: seen.append("board") or {"ok": True, "msg": "trusted"}
     )
     monkeypatch.setattr(zerocheck, "run", lambda vc: seen.append("check") or {"ok": True, "msg": "verified"})
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=_CountingJudge())

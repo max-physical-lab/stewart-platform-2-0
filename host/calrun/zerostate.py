@@ -17,7 +17,7 @@ ACTOR = "host:zeros"
 REASON = "zeros verified by the vision calibration near home"  # (the board or the stickers: host/camera/visionzero.py, #1208)
 
 
-def trust_by_board(vc) -> dict:
+def trust_by_vision(vc) -> dict:
     """The board calibration's zeros trusted, on the vision thread, after its calibrate job wrote them. A refusal, or a change by another writer
     since, is said and nothing is written. Never raises."""
     s = vc.live.session

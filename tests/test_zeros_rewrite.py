@@ -30,12 +30,13 @@ def test_trusted_zeros_name_their_source_and_rev():
         zeros.Zeros(zeros.TRUSTED, source="imu", rev=2011)  # only the board calibration writes zeros
 
 
-def test_doubted_zeros_refuse_enable_and_name_the_board_remedy():
+def test_doubted_zeros_refuse_motion_and_name_the_still_remedy_never_enable():
     z = zeros.Zeros(zeros.DOUBTED, reason="a whole-turn jump on leg 2 (turn_jump)", legs=(2,))
     msg = z.refusal()
     assert msg is not None
+    assert msg.startswith("motion refused")  # Enable is never refused for the zeros (#1559)
     assert "whole-turn jump" in msg  # the reason is named as given
-    assert "board" in msg and "calibration" in msg  # the one remedy, the same for every leg
+    assert "board" in msg and "stickers" in msg and "still" in msg  # the one remedy, the same for every leg
     with pytest.raises(ValueError, match="reason"):
         zeros.Zeros(zeros.DOUBTED, reason="")
 

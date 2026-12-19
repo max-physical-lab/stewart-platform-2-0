@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.cal import zerogate
 from host.calrun import imucross, zerostate
 from host.rules import zeroswatch
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
@@ -16,8 +17,13 @@ from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 @pytest.mark.parametrize(
     "stale, got, state",
     [
-        ("rev 9 changed zero", 0.2, imucross.REFUSE),  # a stale IMU calibration refuses even a clean tilt
-        ("rev 9 changed zero", "no ESP", imucross.REFUSE),
+        (
+            "rev 9 changed zero",
+            0.2,
+            imucross.UNAVAILABLE,
+        ),  # a stale IMU level is not judged: the camera alone judges (#1559)
+        ("rev 9 changed zero", "no ESP", imucross.UNAVAILABLE),
+        ("rev 9 changed zero", 3.7, imucross.UNAVAILABLE),  # a stale level's residual says nothing either way
         (None, "no ESP", imucross.UNAVAILABLE),  # no window: the camera alone, and the log says why
         (None, 0.0, imucross.OK),
         (None, zeroswatch.THRESHOLD_DEG - 1e-6, imucross.OK),
@@ -30,8 +36,10 @@ from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 def test_the_verdict_table(stale, got, state):
     v = imucross.verdict(stale, got)
     assert v.state == state
-    if state == imucross.UNAVAILABLE:
+    if state == imucross.UNAVAILABLE and stale is None:
         assert "unavailable (no ESP)" in v.msg
+    if stale is not None:
+        assert "not judged" in v.msg and stale in v.msg
 
 
 def test_the_threshold_is_the_tilt_watch_threshold():
@@ -59,7 +67,7 @@ def test_a_refused_cross_check_writes_no_trusted_zeros(monkeypatch):
     monkeypatch.setattr(imucross, "check", lambda s: imucross.verdict(None, 4.0))
     monkeypatch.setattr(zerostate.calreads, "store", lambda s: _Store(log))
     monkeypatch.setattr(zerostate, "adopt_rev", lambda s, doc: log.append(("adopt", doc)))
-    out = zerostate.trust_by_board(_vc())
+    out = zerostate.trust_by_vision(_vc())
     assert out["ok"] is False and out["msg"].startswith("zeros not trusted: imu cross-check")
     assert log == []  # nothing written, nothing adopted
 
@@ -70,7 +78,7 @@ def test_an_agreeing_or_absent_imu_lets_the_camera_trust(monkeypatch, got):
     monkeypatch.setattr(imucross, "check", lambda s: imucross.verdict(None, got))
     monkeypatch.setattr(zerostate.calreads, "store", lambda s: _Store(log))
     monkeypatch.setattr(zerostate, "adopt_rev", lambda s, doc: log.append(("adopt", doc["rev"])))
-    out = zerostate.trust_by_board(_vc())
+    out = zerostate.trust_by_vision(_vc())
     assert out["ok"] is True and out["rev"] == 3
     assert log == [("update", zerostate.REASON), ("adopt", 3)]
     assert ("unavailable" in out["msg"]) is isinstance(got, str)
@@ -88,3 +96,27 @@ def test_a_residual_at_home_is_what_the_check_reads_from_the_window(monkeypatch)
     monkeypatch.setattr(imucross.slipsolve, "tilt_rms", lambda ik, c, obs: 2.2)
     v = imucross.check(s)
     assert v.state == imucross.REFUSE and "2.20°" in v.msg
+
+
+def test_1559_a_near_home_calibrate_that_re_zeroed_a_leg_is_proven_by_its_own_verify_with_no_board(monkeypatch):
+    """#1559 (b): the Calibrate re-zeroed leg 4 (the zero rev moved past the IMU level's rev), then its own verify passed near home. The stale
+    level used to refuse that proof, and no re-check at the re-zero's pose could follow (motion). Now the proof stands on the camera alone, the
+    sticker or the board alike (the target is not an input), and Enable is reachable again."""
+    log: list = []
+    monkeypatch.setattr(imucross.imucal, "stale_why", lambda h: "rev 2067 changed zero")
+    monkeypatch.setattr(imucross, "store", lambda s: SimpleNamespace(history=lambda: []))
+    monkeypatch.setattr(imucross.restwindow, "gravity_window", lambda s, st: "no ESP")
+    monkeypatch.setattr(zerostate.calreads, "store", lambda s: _Store(log))
+    monkeypatch.setattr(zerostate, "adopt_rev", lambda s, doc: log.append(("adopt", doc["rev"])))
+    vc = _vc()
+
+    def clear_if(m, before):  # the slip guard's clear: the state the proof wrote no longer refuses
+        m.zeros_unverified = None
+        return True
+
+    vc.slip = SimpleNamespace(clear_if=clear_if)
+    vc.live.session.machine.zeros_unverified = "re-zeroed legs [4]: the board calibration must verify them"
+    out = zerostate.trust_by_vision(vc)
+    assert out["ok"] is True, out
+    assert log == [("update", zerostate.REASON), ("adopt", 3)]
+    assert zerogate.gate(SimpleNamespace(session=vc.live.session, vision=None)) is None

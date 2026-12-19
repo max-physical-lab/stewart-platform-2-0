@@ -23,8 +23,6 @@ from host.calrun import zerocheck
 from host.link import wire
 from host.link.calmodel import TURN_DEG, Calib
 from host.base.linkvocab import LinkError, Status
-from host.machine.machine import enable_zeros_refusal
-from host.rtclient import machine as rtmachine
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.rules import zeros
@@ -131,13 +129,6 @@ def test_the_cap_is_the_ball_over_the_detection_time_and_a_move_home_over_it_is_
 # ---- Enable, the power commands and the install ----
 
 
-def test_enable_is_admitted_by_the_state_and_refused_without_it_or_under_an_injected_doubt():
-    """Mutant: enable_zeros_refusal ignores the state (host/machine/machine.py)."""
-    assert enable_zeros_refusal(DOUBT, None, True) is None
-    assert enable_zeros_refusal(DOUBT, None, False) is not None
-    assert enable_zeros_refusal(DOUBT, "injected", True) is not None
-
-
 def test_the_rt_machine_ends_the_state_on_power_commands_but_not_on_enable_or_a_query(monkeypatch):
     """Mutants: no expiry in RtMachine.power or motor_power; an expiry on Enable too (the gate would read the state gone: told == [True] pins the
     order); one on a query. No daemon is connected: each command that ends the state ends at the link (LinkError), after its own expiry."""
@@ -154,13 +145,10 @@ def test_the_rt_machine_ends_the_state_on_power_commands_but_not_on_enable_or_a_
     with pytest.raises(LinkError):
         m.motor_power(wire.MPWR_QUERY)
     assert m.turns_proven is True
-    told: list[bool] = []
-    monkeypatch.setattr(rtmachine, "enable_zeros_refusal", lambda unverified, injected, proven: told.append(proven))
     m.zeros_unverified = DOUBT
-    # the Enable gate passes; the daemon's refusal of an Enable with no STATUS follows it
+    # Enable is not gated by the zeros (#1559): the daemon's refusal of an Enable with no STATUS is the only one that can follow
     with contextlib.suppress(ValueError):
         m.power("enable")
-    assert told == [True]
 
 
 def test_the_python_machine_never_takes_the_state():
@@ -346,6 +334,9 @@ class _StillDuringRpc(DoubtRecorder):
     seen: list[bool]
     begun: int
 
+    def _require_client(self) -> Any:  # no daemon here: the write goes to _call_rpc
+        return None
+
     def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
         self.seen.append(self.turns_proven)
         self.begun = self.turns_epoch
@@ -366,20 +357,28 @@ def test_a_still_that_finishes_during_origin_does_not_survive_the_turns_it_write
     """Mutants: no write bracket in RtMachine.origin (a proof is set in flight); no end after it, so the turns are
     written with a proof standing. The state ends before the RPC, and no proof is set in flight."""
     m = _still_during_rpc()
+    m.zeros_unverified = "re-zeroed legs [4]: a camera still must verify them"
     m.turns_proven = True
     m.origin({0: 1})
     assert m.seen == [False] and m.calib_states == [False] and m.turns_proven is False
+    assert (
+        zerogate.gate(live_stub(session=session_stub(machine=m))) is not None
+    )  # the void still does not lift the doubt
 
 
 def test_a_still_begun_during_origin_is_void_and_one_begun_after_it_proves():
     """Mutants: no end counted when the write returns (a still begun in flight proves after it); the write never
     released (no later still proves)."""
     m = _still_during_rpc()
+    m.zeros_unverified = "re-zeroed legs [4]: a camera still must verify them"
+    live = live_stub(session=session_stub(machine=m))
     m.origin({0: 1})
     m.prove_turns(True, m.begun)
     assert m.turns_proven is False
+    assert zerogate.gate(live) is not None  # the void still does not lift the doubt: motion stays refused
     m.prove_turns(True, m.turns_epoch)
     assert m.turns_proven is True
+    assert zerogate.gate(live) is None  # a still begun after the write proves the turns: motion admitted
 
 
 @pytest.mark.parametrize("reply_lost", [False, True], ids=["acknowledged", "reply-lost"])

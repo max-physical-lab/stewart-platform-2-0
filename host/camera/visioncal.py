@@ -329,7 +329,7 @@ class VisionCal:
         did not pass leaves them as they were."""
         if not out.get("ok"):
             return {"ok": False, "msg": f"calibrate did not pass, the zeros stay as they were: {out.get('msg', '')}"}
-        return zerostate.trust_by_board(self) if out.get("near") else zerocheck.run(self)
+        return zerostate.trust_by_vision(self) if out.get("near") else zerocheck.run(self)
 
     def _checked(self, out: dict) -> None:
         """The zero check's outcome kept (`check`) and said: the zeros' flags tell only whether it passed (#432)."""

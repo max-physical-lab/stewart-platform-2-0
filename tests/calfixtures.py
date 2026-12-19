@@ -89,5 +89,5 @@ def board_calibrated(s) -> None:
     (host/calrun/zerostate.py). Unlike `verify_zeros` it needs no doubted record: a re-zero that changes nothing writes none."""
     from host.calrun import zerostate
 
-    out = zerostate.trust_by_board(check_vc(s))
+    out = zerostate.trust_by_vision(check_vc(s))
     assert out["ok"], out
