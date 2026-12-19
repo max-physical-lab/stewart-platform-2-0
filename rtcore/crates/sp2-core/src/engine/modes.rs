@@ -297,7 +297,8 @@ impl PoseFilter {
 
     /// The number of (tick, axis) pairs where the allowance was below what the axis's planned stop owes: zero whenever the targets and the
     /// spacings stay as declared (a stop planned on one tick is payable on every later one), and the only thing that makes it grow is a
-    /// target that jumped or a budget that fell. A stop planned on the whole allowance and paid less goes past its target (#1495).
+    /// target that jumped or a budget that fell; a stop that no deceleration up to `STREAM_A_MAX` makes (`stop`, #1514) counts too, though
+    /// the budget pays what `need` asks of it. A stop planned on the whole allowance and paid less goes past its target (#1495).
     pub fn shortfalls(&self) -> u64 {
         self.shortfalls
     }
@@ -452,23 +453,35 @@ impl PoseFilter {
     /// `(B(v) - B(v')) - (e - e') = (v - v') (h - dt_min) / 2 >= 0`: a stop planned on one tick is feasible on every later tick, for every
     /// sequence of spacings no shorter than `dt_min`. Its smaller root in `a` is returned.
     fn need(&self, i: usize, target: f64, dt_min: f64) -> f64 {
+        self.stop(i, target, dt_min).0
+    }
+
+    /// `need`, and whether that stop is feasible at all: `false` where no deceleration up to `STREAM_A_MAX` ends the axis at its target (it is at
+    /// or past the target at a speed one step cannot shed, or the target is nearer than `B(v, STREAM_A_MAX)`). `need` is capped, so on its own it
+    /// hides such a stop: whenever the budget pays the cap, `lim == need` and the axis still goes past (#1514). `shortfalls` counts it.
+    fn stop(&self, i: usize, target: f64, dt_min: f64) -> (f64, bool) {
         let v = self.v[i].abs();
         if v <= ACTIVE_EPS || !target.is_finite() {
-            return 0.0;
+            return (0.0, true);
         }
         // Never more than one step's stop: at `v / dt_min` the speed is shed in any step no shorter than `dt_min`, moving nothing, so
         // a speed that is dust (an axis at its target, left a tick behind by another's stop) is owed dust, not the whole of `STREAM_A_MAX`.
-        let a = STREAM_A_MAX[i].min(v / dt_min);
+        let one_step = v / dt_min;
+        let a = STREAM_A_MAX[i].min(one_step);
         let e = (target - self.x[i]) * self.v[i].signum();
+        // (a stop at `a` that is the one step's stop is feasible whatever `e` is; one capped at `STREAM_A_MAX` is, only if `B(v, a) <= e`)
+        let capped = STREAM_A_MAX[i] < one_step;
         if e <= 0.0 {
-            return a;
+            return (a, !capped);
         }
         let e0 = e + 0.5 * v * dt_min;
         let disc = e0 * e0 - 0.25 * dt_min * dt_min * v * v;
         if disc < 0.0 {
-            return a;
+            return (a, !capped);
         }
-        (v * v / (e0 + disc.sqrt())).min(a)
+        let root = v * v / (e0 + disc.sqrt());
+        // (a stop planned on the whole of `STREAM_A_MAX` is at equality by design, `root == a` to rounding: `BUDGET_EQUALITY`, as in `allowed`)
+        (root.min(a), !capped || root <= a * (1.0 + BUDGET_EQUALITY))
     }
 
     /// Per-axis acceleration allowances (mm/s^2, deg/s^2) such that, with each axis allowed at least its `need`, the `active` axes together stay
@@ -486,8 +499,11 @@ impl PoseFilter {
             .min(a_cap(dt, self.dt_prev));
         let lim = self.allowed(tgt, active, budget, dt_min);
         for i in 0..LEGS {
-            if active[i] && lim[i] < self.need(i, tgt[i], dt_min) {
-                self.shortfalls += 1;
+            if active[i] {
+                let (need, feasible) = self.stop(i, tgt[i], dt_min);
+                if lim[i] < need || !feasible {
+                    self.shortfalls += 1;
+                }
             }
         }
         lim

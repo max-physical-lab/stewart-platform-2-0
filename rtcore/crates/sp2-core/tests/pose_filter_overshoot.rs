@@ -299,3 +299,32 @@ fn the_filter_counts_each_step_outside_its_declared_window() {
         "a steady stream declares no window"
     );
 }
+
+/// A target that jumps nearer than the fastest stop reaches, or behind the axis, is a stop nothing can carry out: `shortfalls` counts it
+/// although `need` (capped at `STREAM_A_MAX`) is paid whole by the budget, and counts nothing for the approach before it (#1514).
+#[test]
+fn a_target_jumped_nearer_than_the_fastest_stop_counts_as_a_shortfall() {
+    for (axis, far) in [(0_usize, 400.0_f64), (3, 60.0)] {
+        let mut tgt = [0.0; LEGS];
+        tgt[axis] = far;
+        let mut f = PoseFilter::new();
+        // up to speed, well short of the target: no shortfall on the way
+        while f.x[axis] < 0.4 * far {
+            f.step(&tgt, DT);
+        }
+        assert!(f.v[axis] > 1.0, "axis {axis} is moving");
+        assert_eq!(f.shortfalls(), 0, "axis {axis}: an approach is payable");
+        let mut near = tgt;
+        near[axis] = f.x[axis] + 1e-3 * f.v[axis].signum(); // 1 um ahead: B(v, STREAM_A_MAX) is far more
+        f.step(&near, DT);
+        assert!(f.shortfalls() >= 1, "axis {axis}: a stop nothing can make");
+        let mut behind = tgt;
+        behind[axis] = f.x[axis] - 1.0; // already past it, still moving
+        let before = f.shortfalls();
+        f.step(&behind, DT);
+        assert!(
+            f.shortfalls() > before,
+            "axis {axis}: past the target, moving"
+        );
+    }
+}
