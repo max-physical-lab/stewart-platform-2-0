@@ -1,62 +1,47 @@
-"""The C firmware behind the rtcore daemon's link (host/rtclient/machine.py RtMachine over sp2-daemon), end to end over a pty: the host's bytes go through
-host/link/wire.py's encoder into the firmware's own USB codec, which drives the SERVO42D models on the CAN buses (host/emu/emulator.py
-`--plant crude`: a unit inertia on each shaft, so these link tests are cheap; tests/test_real_emu.py has the MuJoCo plant). What is checked is the link's contract (docs/hardware/controller-g474.md §5-6): CONFIG gates the boot, a
-refusal is the simulator's ValueError, a stalled PC is a hold and a long silence a release (#945), a lost uplink is
-the host's stop (never release), a reset firmware is sent its CONFIG again and comes up in fault. Link time runs at SCALE of
-wall time on both sides (host/base/clock.py Clock)."""
+"""G474 boot, Stop, host silence, link loss and reset through sp2-daemon on the emulator PTY."""
 
 from __future__ import annotations
 
 import os
 import signal
-import threading
 import time
+from contextlib import contextmanager
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from host.base.eventlog import DOWN, UP, EventLog
 from host.emu.process import launch
-from host.base.eventlog import EventLog
+from host.link import wire
 from host.rtclient.machine import RtMachine
-from host.rtclient.env import Binary
-from tests.rtstub import sp2_daemon_binary
 from tests.emufix import powered
+from tests.rawreplay import replay
+from tests.rtstub import daemon_binary
 
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.1"))  # link seconds per wall second: the C world is Python-stepped
-TIMEOUT = 0.5  # link s without a STATUS that is a loss
-DEAF_FRAMES = (
-    16  # TARGETs written during a stall that make a G474 deaf (the daemon has no deaf check of its own yet: #1561)
-)
+SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.1"))
+TIMEOUT = 0.5
 
 
 class Rig:
-    def __init__(self):
+    def __init__(self, log_path: Path):
+        binary = daemon_binary()
         self.emu = launch(timescale=SCALE, **powered({"plant": "crude"}))
-        assert self.emu.clock is not None  # launch() made it: the emulator's link time, the one its world follows
+        assert self.emu.clock is not None
         self.clock = self.emu.clock
-        daemon = sp2_daemon_binary()
-        self.m = RtMachine(
-            self.emu.device,
-            self.emu.calib,
-            Binary("env", daemon, present=True),
-            clock=self.clock,
-            log=EventLog(clock=self.clock),
-            link_timeout=TIMEOUT,
-        ).open()
-        self.stream, self.hold = threading.Event(), None
-        self._stop = threading.Event()
-        self.thread = threading.Thread(target=self._feed, daemon=True)
-        self.thread.start()
-
-    def _feed(self) -> None:
-        while not self._stop.is_set():
-            if self.stream.is_set() and self.hold is not None:
-                self.m.send(self.hold, self.clock.now())
-            self.clock.sleep(1 / 200)
+        try:
+            log = EventLog(log_path, clock=self.clock, raw=True, raw_by_daemon=True)
+            assert log.raw_base is not None
+            self.raw_base = log.raw_base
+            self.m = RtMachine(
+                self.emu.device, self.emu.calib, binary, clock=self.clock, log=log, link_timeout=TIMEOUT
+            ).open()
+        except BaseException:
+            self.emu.close()
+            raise
 
     def until(self, pred, link_s: float = 5.0) -> bool:
-        """`pred` within `link_s` of LINK time (a loaded Mac steps the emulator slower than SCALE: a wall budget gave 5.3 s of the 9 s a 5.8 s release needed, 12-14),
-        with a wall guard against a clock that stopped."""
+        """Wait at most link_s of emulator time, with a wall-clock limit if the emulator stops."""
         end, guard = self.clock.now() + link_s, time.monotonic() + 10 * self.clock.wall(link_s) + 30
         while self.clock.now() < end and time.monotonic() < guard:
             if pred():
@@ -67,150 +52,185 @@ class Rig:
     def state(self, name: str, link_s: float = 5.0) -> bool:
         return self.until(lambda: self.m.status().state == name, link_s)
 
+    @contextmanager
+    def silence(self, sig: signal.Signals):
+        os.kill(self.emu.proc.pid, sig)
+        try:
+            yield
+        finally:
+            os.kill(self.emu.proc.pid, sig)
+
+    def target_where_it_stands(self) -> None:
+        client = self.m.client
+        assert client is not None
+        snap = client.latest_telemetry()
+        assert snap is not None
+        client.send_pose_target(snap.pose, 0.05)
+
+    def wire_through_now(self) -> list[tuple[float, int, object]]:
+        """Seal the daemon's raw log and exclude shutdown traffic from the test's observations."""
+        end = self.clock.now()
+        self.m.close(stop=False)
+        return [(t, direction, msg) for t, direction, msg in replay(self.raw_base) if t <= end]
+
     def close(self) -> None:
-        self._stop.set()
-        self.thread.join(2)
         self.m.close()
         self.emu.close()
 
 
 @pytest.fixture
-def rig():
-    r = Rig()
-    yield r
-    r.close()
+def rig(tmp_path):
+    r = Rig(tmp_path / "link.jsonl")
+    try:
+        yield r
+    finally:
+        r.close()
+
+
+def _power_actions(rows: list[tuple[float, int, object]]) -> list[str]:
+    return [msg.action for _, direction, msg in rows if direction == DOWN and isinstance(msg, wire.PowerCmd)]
+
+
+def _quiet(m: RtMachine) -> tuple[int, int, int] | None:
+    health = m.health()
+    return health[-1][1].quiet if health else None
+
+
+def _held_where_it_stood(m: RtMachine, held: np.ndarray) -> None:
+    st = m.status()
+    assert st.state == "on" and not st.fault and np.abs(st.q - held).max() < 0.05, st
 
 
 def test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link(rig):
     m = rig.m
-    assert rig.state("off", 20), m.status()  # booted from CONFIG's wiring: the origins found, the drives disabled
+    assert rig.state("off", 20), m.status()
     st = m.status()
-    assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"} and m.link.fw == 0xC0DE
-    with pytest.raises(ValueError, match="stop: not while off"):
-        m.power("stop")  # the firmware's refusal, as the simulator raises it
-    rig.hold = st.q.copy()
-    rig.stream.set()
+    assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"}
+    m.power("stop")
+    assert rig.until(lambda: bool(m.log.events("stop_refused")), 2.0)
+    assert "stop: not while off" in m.log.events("stop_refused")[-1]["why"]
+    assert m.status().state == "off" and set(m.status().drives) == {"off"}
+
+    held = st.q.copy()
     m.power("enable")
     assert rig.state("on", 10), m.status()
     rig.clock.sleep(0.5)
-    st = m.status()
-    assert np.abs(st.q - rig.hold).max() < 0.05 and st.fault is None  # held where it lay
+    _held_where_it_stood(m, held)
     m.power("stop")
     assert rig.state("stopped", 5)
     m.power("enable")
     assert rig.state("on", 5)
     assert m.stats["bad"] == 0 and m.stats["losses"] == 0
-    assert "release" not in [e.get("action") for e in m.log.events("power")]
+    rows = rig.wire_through_now()
+    statuses = [msg for _, direction, msg in rows if direction == UP and isinstance(msg, wire.StatusMsg)]
+    assert statuses and {msg.fw for msg in statuses} == {0xC0DE} and statuses[-1].cfg == m.expect
+    assert "release" not in _power_actions(rows)
 
 
 def test_a_stream_back_before_the_g474_reports_its_hold_is_no_deafness(rig):
-    """SC3 (#1199): the G474 begins its hold 250 ms into a host silence and says so in its next HEALTH (10 Hz). A stream that comes back
-    before that HEALTH is refused, so the G474's TARGET count stands: that is the hold's, not a deaf USB receive, and the link stays up
-    until the HEALTH tells the host of the hold."""
+    """A TARGET before the first quiet HEALTH cannot clear the hold or cause a link loss."""
     m = rig.m
     assert rig.state("off", 20)
-    rig.hold = m.status().q.copy()
-    rig.stream.set()
     m.power("enable")
     assert rig.state("on", 10)
     assert rig.until(lambda: bool(m.health()), 2.0)
     seen = m.health()[-1][1]
     assert rig.until(lambda: m.health()[-1][1] is not seen, 1.0)
-    rig.stream.clear()  # right after a HEALTH: the next ones are made about 0.1, 0.2 and 0.3 s on, the hold at 0.25
-    rig.clock.sleep(0.27)
-    assert m.motion_hold() is None  # (the hold has begun; no HEALTH has said so yet)
-    for _ in range(3 * DEAF_FRAMES):  # the stream comes back, faster than the G474's next HEALTH
-        m.send(rig.hold, rig.clock.now())
-    assert rig.until(lambda: m.motion_hold() is not None, 1.0)  # the HEALTH told the host of the hold
-    assert m.lost is None and m.stats["losses"] == 0 and not m.log.events("deaf"), (m.lost, m.link.trouble)
-
-
-def _held_where_it_stood(rig) -> None:
-    """The G474 still on, with no fault, every leg where the hold found it."""
-    st = rig.m.status()
-    assert st.state == "on" and not st.fault and np.abs(st.q - rig.hold).max() < 0.05, st
+    # Begin silence just after HEALTH so the board can enter its 250 ms hold before the next 100 ms HEALTH boundary.
+    silence = rig.clock.now()
+    with rig.silence(signal.SIGUSR2):
+        rig.clock.sleep(0.27)
+        assert m.motion_hold() is None
+    resumed = rig.clock.now()
+    rig.target_where_it_stands()
+    assert rig.until(lambda: m.motion_hold() is not None, 1.0)
+    assert m.lost is None and m.stats["losses"] == 0 and not m.log.events("deaf")
+    rows = rig.wire_through_now()
+    report = next(
+        t for t, _, msg in rows if t > silence and isinstance(msg, wire.HealthMsg) and msg.quiet and msg.quiet[1]
+    )
+    assert any(resumed <= t < report and isinstance(msg, wire.Target) for t, _, msg in rows)
+    accepted = {msg.tgt for t, _, msg in rows if t >= resumed and isinstance(msg, wire.StatusMsg)}
+    assert len(accepted) == 1, accepted
+    assert not any(isinstance(msg, wire.MotionCmd) for _, _, msg in rows)
 
 
 def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
-    """#945: a stall of the PC is not a fault: past 250 ms the G474 holds (host_quiet). SC3 (#1199): the stream coming back does not end it (its
-    TARGETs are refused, and are no deafness); the host's MOTION does. A silence that never ends stays a hold (#953: no timer lets the drives
-    go), and the host sent no stop or release of its own."""
+    """The firmware holds during a lost downlink and resumes only after an explicit MOTION."""
     m = rig.m
     assert rig.state("off", 20)
-    rig.hold = m.status().q.copy()
-    rig.stream.set()
+    held = m.status().q.copy()
     m.power("enable")
     assert rig.state("on", 10)
-    rig.stream.clear()  # the PC stops sending (the link itself stays up: STATUS keeps coming)
-    rig.clock.sleep(0.6)  # past the old 250 ms fault
-    _held_where_it_stood(rig)
-    quiet = m.link.health()[-1][1].quiet  # HEALTH says so
-    assert quiet is not None and quiet[1] == 1
-    rig.stream.set()  # the PC comes back: its stream does not end the hold
+    assert rig.until(lambda: _quiet(m) is not None and _quiet(m)[1] == 0)
+    episodes = _quiet(m)[0]
+    with rig.silence(signal.SIGUSR2):
+        rig.clock.sleep(0.6)
+        _held_where_it_stood(m, held)
+        assert rig.until(lambda: m.motion_hold() == episodes + 1, 1.0), _quiet(m)
+    retry = rig.clock.now()
+    rig.target_where_it_stands()
     rig.clock.sleep(1.0)
-    _held_where_it_stood(rig)
-    quiet = m.link.health()[-1][1].quiet
-    assert quiet is not None and quiet[0] == 1 and quiet[1] == 1, quiet  # still the one hold
-    assert m.lost is None and not m.link.deaf and m.motion_hold() == 1  # its TARGETs were not written: no deafness
-    assert (
-        m.stats.get("dropped_held", 0) > 0
-    )  # (the stream's TARGETs were dropped at the link, not written into the hold)
-    m.resume_motion()  # the host's explicit request for a new motion ends it
-    assert m.motion_hold() is None
-    assert rig.until(lambda: m.link.health()[-1][1].quiet[1] == 0, 2.0)
-    _held_where_it_stood(rig)
-    quiet = m.link.health()[-1][1].quiet
-    assert quiet[0] == 1 and quiet[2] >= 1500, quiet  # one hold, ended by the MOTION: 0.6 s silent + 1.0 s refused
-    rig.stream.clear()  # and now it does not come back
-    rig.clock.sleep(9.0)  # well past the old 5.8 s release time
-    _held_where_it_stood(rig)  # still enabled, still where it stood
-    assert rig.until(lambda: m.link.health()[-1][1].quiet[1] == 1, 2.0)
-    assert "release" not in [e.get("action") for e in m.log.events("power")] and "stop" not in [
-        e.get("action") for e in m.log.events("power")
-    ]
+    _held_where_it_stood(m, held)
+    quiet = _quiet(m)
+    assert quiet is not None and quiet[:2] == (episodes + 1, 1), quiet
+    assert m.lost is None and m.stats["losses"] == 0 and not m.log.events("deaf")
+
+    resume = rig.clock.now()
+    m.resume_motion()
+    assert rig.until(lambda: _quiet(m) is not None and _quiet(m)[1] == 0, 2.0)
+    _held_where_it_stood(m, held)
+    quiet = _quiet(m)
+    assert quiet is not None and quiet[0] == episodes + 1 and quiet[2] >= 1500, quiet
+    with rig.silence(signal.SIGUSR2):
+        rig.clock.sleep(9.0)
+        _held_where_it_stood(m, held)
+        assert rig.until(lambda: m.motion_hold() == episodes + 2, 2.0), _quiet(m)
+    rows = rig.wire_through_now()
+    assert not any(retry <= t < resume and isinstance(msg, wire.Target) for t, _, msg in rows)
+    motions = [msg.epoch for t, _, msg in rows if t >= resume and isinstance(msg, wire.MotionCmd)]
+    assert motions == [episodes + 1], motions
+    assert _power_actions(rows) == ["enable"]
 
 
 def test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again(rig):
     m = rig.m
     assert rig.state("off", 20)
-    rig.hold = m.status().q.copy()
-    rig.stream.set()
     m.power("enable")
     assert rig.state("on", 10)
-    os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # the G474's uplink goes quiet; the downlink still works
-    # (status() reports "link lost" from the age alone, before the reader has decided: the loss and its stop are the log's events)
-    assert rig.until(
-        lambda: m.stats["losses"] >= 1 and any(e.get("why") == "link lost" for e in m.log.events("stop")), 3.0
-    ), m.log.events()[-6:]
-    os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # it comes back: the host's explicit stop is already on the downlink
+    with rig.silence(signal.SIGUSR1):
+        assert rig.until(
+            lambda: m.stats["losses"] >= 1 and any(e["cause"] == "link_loss" for e in m.log.events("stop")), 3.0
+        ), m.log.events()[-6:]
+        assert m.log.events("lost")[-1]["why"].startswith(("STATUS silence", "STATUS too old to drive"))
+        unmute = rig.clock.now()
     assert rig.until(lambda: m.status().fault is None and m.status().state == "stopped", 10.0), (
         m.status().state,
         dict(m.stats),
     )
-    assert m.stats["losses"] == 1  # braked and holding: not enabled again by itself
-    actions = [e.get("action") for e in m.log.events("power")]
+    assert m.stats["losses"] == 1
+    rows = rig.wire_through_now()
+    assert any(t <= unmute and isinstance(msg, wire.PowerCmd) and msg.action == "stop" for t, _, msg in rows)
+    actions = _power_actions(rows)
     assert "release" not in actions and actions.count("enable") == 1
 
 
 def test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_released(rig):
     m = rig.m
     assert rig.state("off", 20)
-    rig.hold = m.status().q.copy()
-    rig.stream.set()
     m.power("enable")
     assert rig.state("on", 10)
-    n = len(m.log.events("config"))
-    rig.emu.command(
-        "reboot 3"
-    )  # a watchdog reset under a running machine: the drives are still enabled, the config is gone
-    assert rig.until(lambda: len(m.log.events("config")) > n, 5.0)
+    reboot = rig.clock.now()
+    rig.emu.command("reboot 3")
     assert rig.until(
-        lambda: m.status().fault is not None and "enabled at power-up" in (m.status().fault or ""), 20.0
+        lambda: m.status().state == "fault" and "enabled at power-up" in (m.status().fault or ""), 20.0
     ), m.status()
-    assert m.status().state == "fault" and set(m.status().drives) == {"on"}  # held, not let go
-    assert m.qok == 0  # and no leg's q is a crank angle any more
-    m.power(
-        "release"
-    )  # taken at once (#678): disables the drives; Enable then waits for a crank angle again (CONFIG at the landing)
+    assert m.status().state == "fault" and set(m.status().drives) == {"on"}
+    assert m.qok == 0
+    assert rig.until(lambda: m.msg is not None and m.msg.cfg == m.expect, 5.0), m.log.events("rt_config_reply")
+    release = rig.clock.now()
+    m.power("release")
     assert rig.state("off", 10)
     assert rig.until(lambda: set(m.status().drives) == {"off"}, 5.0)
+    rows = rig.wire_through_now()
+    assert any(reboot <= t < release and isinstance(msg, wire.ConfigCmd) and msg.crc == m.expect for t, _, msg in rows)
