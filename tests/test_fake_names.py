@@ -20,13 +20,12 @@ ROOT = Path(__file__).resolve().parent.parent
 MACHINES = [  # what a served session drives: the protocols and the classes behind them
     ("host/machine/machine.py", "MachineView"),
     ("host/machine/machine.py", "ServedMachine"),
-    ("host/machine/realmachine.py", "RealMachine"),
     ("host/emu/cmachine.py", "CMachine"),
     ("host/machine/absent.py", "AbsentMachine"),
 ]
 ROLES = {  # the name a fake is bound or passed as -> the product classes it may stand for
     "session": [("host/served/realsession.py", "Session")],
-    "runner": [("host/served/realrun.py", "RealRunner")],
+    "runner": [("host/served/rtrun.py", "RtRunner")],
     "host": [("host/session/host.py", "Host")],
     "eng": [("host/cranklevel/rigengine.py", "Engine")],
     "machine": MACHINES,

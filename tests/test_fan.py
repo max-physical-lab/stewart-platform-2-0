@@ -1,16 +1,14 @@
-"""The cooling fan (host/machine/fan.py): the page's level as the wire's per mille, the board's answer read as the page reads it (a firmware without the fan and a silent
-one refused in words), and the emulated G474 (the same C core as the board: the window and the start-up kick are its) answering through the whole path with the verb's rows."""
+"""The cooling fan (host/machine/fan.py): the page's level as the wire's per mille, the board's answer read as the page reads it, the verb's
+rows, and the emulated G474 (the same C core as the board: the window and the start-up kick are its) answering through the rtcore daemon.
+The Python-wire ask (host/link/ask.py, deleted) and its refusals are not re-covered here: the daemon answers the fan verb itself (#1561)."""
 
 import os
 import time
-from typing import cast
 
 import pytest
 
 from host.contract import verbs
 from host.link import wire
-from host.link.linkcore import LinkCore
-from host.base.linkvocab import LinkError
 from host.machine import fan
 from tests.emufix import cold_fixture
 
@@ -31,48 +29,6 @@ def test_the_boards_state_is_read_as_the_page_reads_it():
     got = fan.state(wire.FanState(500, 145, 160, True, 7))
     assert got == {"level": 0.5, "pm": 145, "duty": 0.145, "applied": 0.16, "kick": True}
     assert fan.state(wire.FanState(0, 0, 0, False))["level"] == 0.0
-
-
-class _Link:
-    """The slice of LinkCore `fan.ask` uses: a G474 that never answers, with HEALTH frames that do or do not carry the fan."""
-
-    def __init__(self, health_fan):
-        z = (0,) * 6
-        self.seq, self.written, self._health = (
-            0,
-            [],
-            [(0.0, wire.HealthMsg(1, 0, 0, 0, 0, 0, (0, 0), (0, 0), z, z, z, z, z, fan=health_fan))],
-        )
-
-    def _next(self):
-        self.seq += 1
-        return self.seq
-
-    def _mark_waiting(self, seq):
-        pass
-
-    def _unmark_waiting(self, seq):
-        pass
-
-    def write(self, msg):
-        self.written.append(msg)
-
-    def _await_answer(self, seq):
-        raise LinkError(f"no reply to command {seq}")
-
-    def health(self):
-        return self._health
-
-
-def test_a_firmware_without_the_fan_and_a_silent_one_are_refused_in_words():
-    old = _Link(None)  # (a HEALTH of the layout before the fan's tail: the capability is absent)
-    with pytest.raises(ValueError, match="no fan command"):
-        fan.ask(cast(LinkCore, old), 500)
-    assert old.written == [wire.FanCmd(1, 500)]
-    with pytest.raises(ValueError, match="did not answer"):
-        fan.ask(
-            cast(LinkCore, _Link(wire.FanState(0, 0, 0, False))), wire.FAN_QUERY
-        )  # (it has the fan, and is not answering)
 
 
 def test_the_verb_rows_are_a_set_and_a_free_read_with_no_power_need():

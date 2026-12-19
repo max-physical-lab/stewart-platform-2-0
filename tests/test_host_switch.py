@@ -15,7 +15,7 @@ import pytest
 from host.base.rate import HOST_HZ
 from host.base.linkvocab import Status
 from host.rules.level import RAMP_ACC
-from host.served.realrun import RealRunner
+from host.served.rtrun import RtRunner
 from host.served.realsession import ON_SETTLE_S
 from host.session.host import Host
 from host.session.switch import SWITCH_MAX, SourceSwitch
@@ -59,7 +59,7 @@ def _run(host: Host, script, n: int, moved: dict[int, np.ndarray] | None = None)
     moved, not driven). Returns the machine (its sent angles and states); a runner death propagates."""
     m = Machine()
     m.read = host.ik.solve(np.zeros(6), np.zeros(6))  # the drives read pose 0 before the first tick
-    r = RealRunner(cast(Any, host), cast(Any, m), cast(Any, ManualClock()))
+    r = RtRunner(cast(Any, host), cast(Any, m), cast(Any, ManualClock()))
     orig = host.solve_fk
     pose = np.zeros(6)  # the last pose FK found (Host starts from pose 0): what a lost pose reports
 
@@ -318,7 +318,7 @@ def test_the_targets_hold_still_while_the_drives_energize(rig_json):
 
 def test_the_targets_hold_still_from_the_hosts_own_enable_when_it_never_hears_enabling(rig_json):
     """#1500, the path the machine's word misses: the host's newest STATUS still says off while the board is enabling and on (its reader
-    behind under load: RealMachine.status is the newest frame parsed), and the next one it reads says on. The same measured ticks, each
+    behind under load: RtMachine.status is the newest frame parsed), and the next one it reads says on. The same measured ticks, each
     one through the enabling window holding the last frame that said off: the jump from it to the first read on, sent as it is, reads
     42000 deg/s² on the board already admitting. Held from the host's own Enable request (the tick after its write, Session.send_power:
     here after the last tick before the board said enabling, the latest the write can have been) and carried into on by the switch, the

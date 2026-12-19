@@ -1,19 +1,13 @@
 """host/link/linkwatch.py and linklog: what the link keeps so that a fault can be explained afterwards. The unit rules against a hand-fed
 LinkWatch (health lines on change and on the baseline, the boot event, the snapshot's tail and trend, its rate limit), and the whole path against the scripted G474 (a host that goes silent: fault, snapshot, the bytes)."""
 
-import time
 from dataclasses import replace
 
-import pytest
 
 from host.link import wire
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
-from host.link.linklog import replay
 from host.link.linkwatch import BASELINE, SNAP_GAP, TAIL_S, TREND_S, LinkWatch, row
-from tests.fake_g474 import FakeG474
-from tests.linkkit import machine
-from tests.waiting import holds_within
 
 
 class Clk(Clock):
@@ -153,40 +147,3 @@ def test_the_downlink_drops_by_cause_are_in_the_row_and_a_drop_is_logged_once_a_
     n = len(log.events("health"))
     feed(clk, w, rows, 1.5, health(2, down=(0, 1, 0, 0)))  # a bad CRC on the downlink: a change, past MIN_GAP
     assert len(log.events("health")) == n + 1 and log.events("health")[-1]["down"] == [0, 1, 0, 0]
-
-
-# ---- the whole path against the scripted G474 ----
-PATIENT = 0.05  # link s per wall s: the host waits for the G474's answers, not for a speed (#378)
-
-
-@pytest.fixture
-def g():
-    f = FakeG474(state="off", usb_fault=0.3)
-    yield f
-    f.close()
-
-
-def test_a_host_gone_silent_ends_in_a_snapshot_with_the_health_before_it_and_the_bytes_in_the_raw_log(g, tmp_path):
-    log = EventLog(tmp_path / "link.jsonl", raw=True)
-    m = machine(
-        g, log=log, scale=PATIENT
-    ).open()  # (the G474's 300 ms is its own wall clock; the host's deadlines wait for it, whatever the load)
-    try:
-        for k in range(30):  # the G474's HEALTH, 10 Hz, a bus whose TEC climbs
-            g._put(health(k + 1, tec=(0, k * 3), reset=3, up_ms=1000 + k * 100))
-            time.sleep(0.01)
-        m.power("enable")
-        # (no TARGET came: the G474 faults in its own 300 ms. Its "on" is not waited for: that window is shorter than a loaded computer's pause
-        # between two polls (#378); the snapshot's `was == "on"` below says it was on)
-        assert holds_within(lambda: g.state == "fault", 5.0)
-        assert holds_within(lambda: log.events("fault_snapshot"), 5.0)
-        ev = log.events("fault_snapshot")[0]
-        assert ev["cause"] == "fault" and "host silent" in ev["fault"] and ev["was"] == "on"
-        assert (
-            ev["health_tail"] and ev["health_tail"][-1]["tec"][1] == 87 and ev["health_tail"][-1]["reset"] == "watchdog"
-        )
-        assert any(isinstance(msg, wire.HealthMsg) for _, _, msg in replay(tmp_path / "link.jsonl.raw"))
-        assert log.events("g474_boot")[0]["reset"] == "watchdog" and log.events("health")
-    finally:
-        m.close()
-        log.close()

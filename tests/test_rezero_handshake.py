@@ -8,7 +8,7 @@ from host.link.calmodel import Calib
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
 from host.base.eventlog import EventLog
-from host.machine.realmachine import RealMachine
+from host.rtclient.machine import RtMachine
 from tests.fake_g474 import FakeG474
 
 BASE = Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
@@ -26,7 +26,7 @@ def stopped_on_new():
 
 def _machine(g, adoptable=frozenset()):
     clock = Clock()
-    m = RealMachine(g.connect, BASE, clock, EventLog(clock=clock), link_timeout=0.5)
+    m = RtMachine(g.connect, BASE, clock, EventLog(clock=clock), link_timeout=0.5)
     m.adoptable = adoptable
     return m
 

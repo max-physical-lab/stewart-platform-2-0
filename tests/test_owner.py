@@ -12,8 +12,6 @@ import serial  # noqa: F401 (pyserial is required: a missing one fails this modu
 
 from core import owner
 from hwc.ops import owner as impl
-from host.base.linkvocab import LinkClosed
-from host.link.linkio import PortUnavailable, SerialTransport
 
 
 @pytest.fixture(autouse=True)
@@ -37,55 +35,11 @@ def _note(pid, label="host.server real:/dev/x", device="/dev/x"):
     )
 
 
-def test_busy_error_names_owner(other):
-    _master, slave = os.openpty()
-    dev = os.ttyname(slave)
-    first = SerialTransport(dev)  # the winner holds the port (exclusive)
-    try:
-        _note(other, label="host.server emu-test", device=dev)
-        with pytest.raises(LinkClosed) as e:
-            SerialTransport(dev)
-        assert f"host.server emu-test pid {other}" in str(e.value) and "already open in another process" in str(e.value)
-    finally:
-        first.close()
-
-
-def test_busy_error_never_names_this_process_as_the_holder(monkeypatch):
-    """The hub claims the port (its own note) just before it opens it: a locked port is then another process's, never "held by host.server pid <me>"
-    (12-07: the 1.0 Node server held it and the frame named the hub itself)."""
-    _master, slave = os.openpty()
-    dev = os.ttyname(slave)
-    first = SerialTransport(dev)
-    try:
-        _note(os.getpid())  # (this process's own claim)
-        monkeypatch.setattr(impl, "lsof_seen", {})
-        monkeypatch.setattr(impl, "lsof_run", lambda device: [(4242, "node")])
-        with pytest.raises(PortUnavailable) as e:
-            SerialTransport(dev)
-        assert (
-            "node pid 4242" in str(e.value)
-            and f"pid {os.getpid()}" not in str(e.value)
-            and e.value.busy
-            and not e.value.gone
-        )
-        monkeypatch.setattr(impl, "lsof_seen", {})
-        monkeypatch.setattr(impl, "lsof_run", lambda device: [])
-        assert "another process (not found)" in owner.holder(dev) and f"pid {os.getpid()}" not in owner.holder(dev)
-    finally:
-        first.close()
-
-
 def test_lsof_names_are_parsed_without_this_process(monkeypatch):
     out = f"p{os.getpid()}\ncself\np77\ncnode\nf5\n"
     monkeypatch.setattr(impl, "lsof_seen", {})
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=out))
     assert impl.lsof("/dev/x") == [(77, "node")]
-
-
-def test_a_gone_device_node_is_not_busy():
-    with pytest.raises(PortUnavailable) as e:
-        SerialTransport("/dev/cu.sp2-no-such-device")
-    assert e.value.gone and not e.value.busy
 
 
 def test_stale_pidfile_ignored():

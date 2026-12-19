@@ -52,7 +52,6 @@ def test_a_relink_on_real_without_the_daemon_is_refused_and_builds_no_machine(tm
     daemon = tmp_path / "sp2-daemon-abc"
     daemon.write_bytes(b"")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(daemon))
-    monkeypatch.delenv("SP2_RTCORE", raising=False)
     daemon.rename(tmp_path / "sp2-daemon-abc.moved")  # the hub started on the daemon; it is gone when the relink tries
     why = rtenv.real_refusal()
     assert why is not None

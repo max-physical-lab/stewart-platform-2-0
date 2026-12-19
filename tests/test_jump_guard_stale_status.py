@@ -1,4 +1,4 @@
-"""host/served/realrun.py RealRunner.tick: the jump guard's reference (the last angles sent) is let go only when the G474 itself says its
+"""host/served/realrun.py RtRunner.tick: the jump guard's reference (the last angles sent) is let go only when the G474 itself says its
 drives are not following. A host-side stale status (host/machine/realmachine.py status: no STATUS for LINK_TIMEOUT, the host's own stall)
 reads `fault` for a tick while the G474 still plays; judging the next tick against the drives' read (ENABLE_GAP) killed the host mid-chirp
 (12-05 c1205g: a 187 ms GC stall, then 4.0° from the read lagging a 2.7 Hz chirp)."""
@@ -14,7 +14,7 @@ import pytest
 
 from host.base.clock import Clock
 from host.base.linkvocab import Status
-from host.served.realrun import RealRunner
+from host.served.rtrun import RtRunner
 from tests.machinestub import MachineStub
 
 
@@ -50,7 +50,7 @@ class _Host:
 
 def stale_status_runner():
     m, h = _Machine(), _Host()
-    return RealRunner(cast(Any, h), cast(Any, m), Clock(), rate=800.0), m, h
+    return RtRunner(cast(Any, h), cast(Any, m), Clock(), rate=800.0), m, h
 
 
 def test_a_stale_status_keeps_the_reference():

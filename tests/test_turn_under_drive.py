@@ -1,6 +1,7 @@
 """#929: a leg's read that jumps a whole turn while its drive is on. The drive turns the shaft until the read matches the command again, so no
 later look at the angles sees it: the jump itself holds Enable (host/safety/lastpose.py driven_relabel), across a hub restart too, until a seed.
-The link decides which jumps were under drive (host/link/linkcore.py); the emulated run is tests/test_crankrig_turn_emu.py."""
+The link's own tracking of which jumps were under drive (LinkCore.track_turns, host/link/turnjump.py: deleted with the Python runner) has no
+daemon counterpart test yet; its cases are in #1561. The emulated run is tests/test_crankrig_turn_emu.py."""
 
 from types import SimpleNamespace
 from typing import Any, cast
@@ -9,42 +10,12 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import TURN
-from host.link.linkcore import LinkCore
-from host.link.turnjump import TurnJumps
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
 
 
 def _status(q0, t, state) -> Any:
     return SimpleNamespace(qok=wire.QOK_ALL, status=SimpleNamespace(q=[q0] + [0.0] * 5, t=[t] * 6, state=state))
-
-
-@pytest.mark.parametrize(
-    ("before", "now", "driven"),
-    [("on", "on", 1), ("on", "stopped", 1), ("enabling", "on", 1), ("off", "off", 0), ("stopped", "stopped", 0)],
-)
-def test_a_relabel_counts_as_under_drive_only_with_the_drives_on(before, now, driven):
-    """Off or stopped, a whole-turn step is an ORIGIN or a CONFIG doing its job; on, nothing re-labels a leg."""
-    core = SimpleNamespace(
-        turns=TurnJumps(wire.N), jumps=0, driven_jumps=(0,) * wire.N, log=SimpleNamespace(add=lambda *a, **k: None)
-    )
-    LinkCore.track_turns(cast(Any, core), _status(0.0, 1.0, before), before)
-    LinkCore.track_turns(cast(Any, core), _status(TURN, 1.001, now), before)
-    assert core.jumps == 1
-    assert core.driven_jumps == (driven,) + (0,) * 5
-
-
-@pytest.mark.parametrize("gap", [0.025, 0.030, 0.5])
-@pytest.mark.parametrize(("state", "driven"), [("on", 1), ("off", 0)])
-def test_with_the_drives_on_a_half_turn_step_across_a_gap_is_never_motion(gap, state, driven):
-    """#934: two STATUS a gap apart, a whole turn between them, no repeated stamp before them to unsettle the leg. Off drives keep the bound
-    (#334: a crank moved by hand may make the step); driven ones have nothing that moves them half a turn between two reads."""
-    core = SimpleNamespace(
-        turns=TurnJumps(wire.N), jumps=0, driven_jumps=(0,) * wire.N, log=SimpleNamespace(add=lambda *a, **k: None)
-    )
-    for t in (1.0, 2.5, 2.5 + gap):  # (the first read's unsettled second is over at 2.5)
-        LinkCore.track_turns(cast(Any, core), _status(TURN if t > 2.5 else 0.0, t, state), state)
-    assert core.jumps == driven and core.driven_jumps == (driven,) + (0,) * 5
 
 
 def _machine():

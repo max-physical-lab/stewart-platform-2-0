@@ -28,7 +28,7 @@ def test_the_length_limit_is_what_the_memory_holds():
     import tracemalloc
     from types import SimpleNamespace
 
-    from host.served.realrun import HOST_HZ
+    from host.base.rate import HOST_HZ
     from host.served.realrecord import EVENTS_MAX
     from host.tapes.runlog import Recorder, SentLog
 

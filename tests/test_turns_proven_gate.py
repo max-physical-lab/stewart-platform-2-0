@@ -35,7 +35,7 @@ from tests.doubtrecorder import DoubtRecorder
 from tests.livestub import host_stub, live_stub, session_stub
 from tests.machinestub import MachineStub
 from tests.manualclock import ManualClock
-from tests.pymachinestub import PyMachineStub
+from tests.machinestub import MachineStub as PyMachineStub
 from tests.rtstub import rt_machine
 
 TRIP = "leg 3 read jumped a turn under drive"
@@ -224,7 +224,7 @@ def test_observed_power_loss_and_a_lost_link_end_the_state_with_no_command(tmp_p
 
 
 class _Counted(PyMachineStub):
-    """A RealMachine with no link and no turns-proven state: its STATUS state is set by the test."""
+    """A RtMachine with no link and no turns-proven state: its STATUS state is set by the test."""
 
     state = "on"
 

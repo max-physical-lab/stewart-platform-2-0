@@ -25,7 +25,6 @@ from tests.waiting import wait_until
 def _tripped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[Session, RtRunner, list[str]]]:
     """A session on a real sp2-daemon and the emulated G474, driving, then tripped by the daemon's own jump guard; `calls` is what reached the
     runner's doubt seam."""
-    monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()

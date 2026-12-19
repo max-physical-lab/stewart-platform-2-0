@@ -148,9 +148,8 @@ def patient_emulator(monkeypatch):
     and more) holds the link clock, as the cap does for a short one, and the test resumes where it stopped (#411). A test that kills the emulator
     and waits for the loss, or one of a stop past the bound (tests/test_emu_stall.py), does not use it."""
     from host.base import clock
-    from host.link import linksup
 
-    for mod in (clock, linksup):
+    for mod in (clock,):
         monkeypatch.setattr(mod, "EMU_HANG", PATIENT_HANG_S)
         monkeypatch.setattr(mod, "HOLD_MAX", PATIENT_HANG_S)
 

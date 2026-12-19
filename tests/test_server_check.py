@@ -8,7 +8,6 @@ import sys
 import pytest
 
 from host.link import calgeom
-from host.link import linkio
 from host.session import machsel
 from host.tools import preflight
 from tests import built
@@ -34,7 +33,9 @@ def state(monkeypatch, tmp_path):
     def no_port(*a, **k):
         raise AssertionError("the check opened a serial port")
 
-    monkeypatch.setattr(linkio.SerialTransport, "__init__", no_port)
+    from host.rtclient.machine import RtMachine
+
+    monkeypatch.setattr(RtMachine, "open", no_port)
     monkeypatch.setattr(
         provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"]
     )

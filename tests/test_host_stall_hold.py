@@ -1,6 +1,6 @@
 """#945: a stall of the hub is a hold, not a fault. The hub (Python, on a shared laptop) stands still for 400 ms (link time) in the middle of a Move: the G474 holds
 at the measured pose (host_quiet in its HEALTH) and nothing faults. SC3 (#1199): the hub coming back does not resume the old Move; it is abandoned, the run ends
-and says why, and only a new motion (its MOTION) ends the hold. The stall is `RealMachine.send` doing nothing (what a tick that did not run, or a `send` that
+and says why, and only a new motion (its MOTION) ends the hold. The stall is `RtMachine.send` doing nothing (what a tick that did not run, or a `send` that
 refused a stale STATUS, both are to the board: no TARGET)."""
 
 import asyncio
@@ -9,7 +9,7 @@ import threading
 
 import numpy as np
 
-from host.machine.realmachine import RealMachine
+from host.rtclient.machine import RtMachine
 from host.served import realframe, realscripts
 from tests.realws import SCALE, emu_server, enable_on, next_msg, run, until
 
@@ -18,8 +18,8 @@ RELEASE_LINK_S = 5.8  # the old timed release (#945), which no longer exists
 
 
 def test_a_400_ms_stall_in_the_middle_of_a_move_is_a_hold_that_abandons_the_move_until_a_new_motion(monkeypatch):
-    quiet, send = threading.Event(), RealMachine.send
-    monkeypatch.setattr(RealMachine, "send", lambda self, q, t=None: None if quiet.is_set() else send(self, q, t))
+    quiet, send = threading.Event(), RtMachine.send
+    monkeypatch.setattr(RtMachine, "send", lambda self, q, t=None: None if quiet.is_set() else send(self, q, t))
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
@@ -81,8 +81,8 @@ def test_a_400_ms_stall_in_the_middle_of_a_move_is_a_hold_that_abandons_the_move
 def test_a_host_silent_for_ever_stays_enabled_and_says_so_until_the_host_is_back(monkeypatch):
     """#945, #953: no timer lets the drives go: well past the old 5.8 s release time the machine is still `on`, holding where it stands, and what an agent reads
     (the frame's power.quiet and power.why) says what it is doing and what ends it. SC3 (#1199): the host coming back does not clear them; a new motion does."""
-    quiet, send = threading.Event(), RealMachine.send
-    monkeypatch.setattr(RealMachine, "send", lambda self, q, t=None: None if quiet.is_set() else send(self, q, t))
+    quiet, send = threading.Event(), RtMachine.send
+    monkeypatch.setattr(RtMachine, "send", lambda self, q, t=None: None if quiet.is_set() else send(self, q, t))
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):

@@ -23,14 +23,14 @@ from host.cranklevel.rigengine import Engine
 from host.link.calmodel import IDENTITY
 from host.machine.absent import AbsentMachine
 from host.machine.machine import MachineView
-from host.machine.realmachine import RealMachine
-from host.served.loopstats import LoopStats
-from host.served.realrun import RealRunner
+from host.rtclient.machine import RtMachine
+from host.served.rtrun import RtRunner
 from host.session.scriptrun import ScriptRun
 from host.tapes import tape
 from tests.manualclock import ManualClock
 from tests.livestub import session_stub
 from host.base.linkvocab import Status
+from host.served.loopstats import LoopStats
 from tests.machinestub import MachineStub
 
 
@@ -85,7 +85,7 @@ def session(machine: Machine, rev: int | None = 3):
     calib = SimpleNamespace(zero_error=np.zeros(6), turns=(0,) * 6, current_ma=(1000,) * 6, rev=rev)
     runner = SimpleNamespace(
         stop=lambda: None, lock=_NoLock(), attach=lambda host: None, period=LoopStats(800.0), rate=500.0, failed=None
-    )  # (RealRunner.failed)
+    )  # (RtRunner.failed)
     return session_stub(machine=machine, calib=calib, clock=ManualClock(), log=Log(), runner=runner)
 
 
@@ -277,7 +277,7 @@ def test_a_failed_tick_of_the_crank_rig_ends_the_one_tick_and_brakes():
     m.status = boom  # every tick now raises
     from host.base.clock import Clock as LinkClock
 
-    runner = RealRunner(eng, m, LinkClock(), rate=500.0)  # pyright: ignore[reportArgumentType]: the crank rig's engine is the runner's host (the one tick's protocol)
+    runner = RtRunner(eng, m, LinkClock(), rate=500.0)  # pyright: ignore[reportArgumentType]: the crank rig's engine is the runner's host (the one tick's protocol)
     runner.start()
     assert runner.thread is not None
     runner.thread.join(2.0)
@@ -340,10 +340,10 @@ def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
 
 def test_the_stub_has_what_the_rig_reads():
     """The stub carries every MachineView member and the served link facts the crank rig reads on its machine (`msg`, `holds`,
-    `reader_failed`) and its runner (`failed`), and the real served machines (RealMachine, AbsentMachine) carry the same names. A stub that
+    `reader_failed`) and its runner (`failed`), and the real served machines (RtMachine, AbsentMachine) carry the same names. A stub that
     falls behind the machines fails here, not as an AttributeError inside a tick."""
     names = [n for n in vars(MachineView) if not n.startswith("_")] + ["msg", "holds", "reader_failed"]
-    real = RealMachine(cast(Any, lambda: None), IDENTITY)  # (no pipe is opened: nothing here connects)
+    real = RtMachine(cast(Any, lambda: None), IDENTITY)  # (no pipe is opened: nothing here connects)
     for obj in (Machine(), AbsentMachine("no device"), real):
         assert [n for n in names if not hasattr(obj, n)] == [], type(obj).__name__
     assert hasattr(session(Machine()).runner, "failed")

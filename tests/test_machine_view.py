@@ -9,7 +9,7 @@ from host.emu.cmachine import CMachine
 from host.machine.absent import AbsentMachine
 from host.machine.machine import MachineView, ServedMachine
 from tests.fake_g474 import FakeG474
-from tests.linkkit import machine as real_machine
+from tests.rtstub import rt_machine as real_machine
 
 
 def _machines() -> list[MachineView]:
@@ -29,7 +29,7 @@ def _served() -> list[ServedMachine]:
 
 
 def test_each_served_machine_provides_what_the_hub_reads():
-    """RealMachine and AbsentMachine carry what the hub's tick and the crank-level rig read besides the view (ServedMachine)."""
+    """RtMachine and AbsentMachine carry what the hub's tick and the crank-level rig read besides the view (ServedMachine)."""
     members = get_protocol_members(ServedMachine)
     assert {"msg", "holds", "reader_failed"} <= members
     for m in _served():

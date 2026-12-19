@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.link.linkcore import LinkCore
+from host.machine.machine import AuxLink
 from host.base.linkvocab import aux_lost
 from host.machine import espaux
 from host.rtclient.machine import RtMachine
@@ -32,7 +32,7 @@ class _Clock:
 
 
 class _Link:
-    """What espaux reads of a LinkCore: the lines, their condition, the clock."""
+    """What espaux reads of a AuxLink: the lines, their condition, the clock."""
 
     def __init__(self, lines, now: float):
         self.cond = threading.Condition()
@@ -40,8 +40,8 @@ class _Link:
         self.clock = _Clock(now)
 
 
-def _link(lines, now: float = 100.0) -> LinkCore:
-    return cast(LinkCore, _Link(lines, now))
+def _link(lines, now: float = 100.0) -> AuxLink:
+    return cast(AuxLink, _Link(lines, now))
 
 
 def test_an_answer_is_the_lines_from_our_write_until_a_quiet_spell():

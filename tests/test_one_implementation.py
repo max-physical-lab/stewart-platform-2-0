@@ -336,7 +336,6 @@ def test_constant_has_one_definition(name: str, owner: str | None) -> None:
 # import there; its one owner is the module that defines it, and a user imports it from there.
 GONE_REEXPORTS: dict[str, frozenset[str]] = {
     "host/calrun/boardcal.py": frozenset({"MIN_IDS", "STILL_DEG", "STILL_PX", "STILL_S"}),
-    "host/machine/realmachine.py": frozenset({"CONNECT_TIMEOUT", "RECONNECT", "RUNNING"}),
     "evals/scenarios.py": frozenset({"DROP", "DROP_V"}),
     "twin/proxies.py": frozenset({"pieces_fatness"}),
 }
@@ -369,7 +368,7 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
         set(),
         "calib-writer",
     ),
-    ("serial port: one opener (host/link/linkio.py)", _having("serial"), {"host/link/linkio.py"}, "serial-opener"),
+    ("serial port: one opener (core/owner.py)", _having("serial"), {"core/owner.py"}, "serial-opener"),
     ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk", "min_jerk_u"), {"core/profile.py"}, "min-jerk"),
     ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, "smoothstep"),
     (
@@ -498,7 +497,6 @@ ENGINE_STARTS = {
 }  # the crank-level rig's engine: its verbs, and its board record
 STOPS = {
     "host/served/realhold.py",
-    "host/served/realrun.py",
     "host/served/rtrun.py",  # _abandon (#1199, #1416): a refused MOTION or trajectory installs Hold(measured, "idle") only, as realrun._board_hold
     "host/served/realsensor.py",  # poll_sensor (A2): a camera fault installs stop_mode only
     "host/served/realsession.py",

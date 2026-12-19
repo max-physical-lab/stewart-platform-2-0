@@ -12,7 +12,7 @@ from typing import Any, cast
 import pytest
 
 from host.link import wire
-from host.link.linkcore import LinkCore
+from host.machine.machine import AuxLink
 from host.machine import espota, espaux
 from host.rtclient.machine import RtMachine
 from host.served import realcmd
@@ -144,7 +144,7 @@ class _Link:
         self.lost, self.up = None, True
         self.on_aux = None  # (espaux.send asks the link for its stream listener: none here)
 
-    def stats_snapshot(self) -> dict:  # (LinkCore.stats_snapshot: a copy of the counters, as espaux reads them)
+    def stats_snapshot(self) -> dict:  # (AuxLink.stats_snapshot: a copy of the counters, as espaux reads them)
         return dict(self.stats)
 
 
@@ -154,7 +154,7 @@ def esp(monkeypatch):
         link = _Link()
         e = _Esp(link, **kw)
         monkeypatch.setattr(espaux, "put", e.put)
-        return cast(LinkCore, link), e
+        return cast(AuxLink, link), e
 
     return make
 
@@ -242,7 +242,7 @@ def test_rtmachine_carries_the_update_through_the_daemon_and_logs_it():
     m: RtMachine = AuxRtMachine(lambda text: e.put(m.link, text), clock=cast(Any, _Clock()), log=cast(Any, log))
     e = _Esp(m.link)
     img = _image()
-    got = espota.flash(cast(LinkCore, m.link), img)
+    got = espota.flash(cast(AuxLink, m.link), img)
     assert e.flashed == img and got["resent"] == 0
     assert {c for c, _ in m.sent} == {"aux"} and len(m.sent) == e.puts
     assert [r for r in log.rows if r[0] == "esp_flash"] == [

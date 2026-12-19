@@ -7,7 +7,7 @@ from typing import Any, cast
 import numpy as np
 
 from host.base.linkvocab import Status
-from host.served.realrun import RealRunner
+from host.served.rtrun import RtRunner
 from tests.manualclock import ManualClock
 from tests.machinestub import MachineStub
 
@@ -42,7 +42,7 @@ class Host:
 
 
 def runner(machine, *outs):
-    return RealRunner(cast(Any, Host(*outs)), machine, cast(Any, ManualClock()))
+    return RtRunner(cast(Any, Host(*outs)), machine, cast(Any, ManualClock()))
 
 
 def test_a_first_tick_with_the_drives_on_that_jumps_from_what_they_read_is_told_to_nothing():

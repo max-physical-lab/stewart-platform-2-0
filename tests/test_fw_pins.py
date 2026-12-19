@@ -12,7 +12,7 @@ import numpy as np
 from tests import built
 from host.base import currents
 from host.base.rate import FIRMWARE_HZ
-from host.link import linkio
+from host.base import linkbudget as linkio
 from host.base import linkvocab as wiremsg
 from host.base.fwcfg import CFG, CORE, const
 from host.safety import accel

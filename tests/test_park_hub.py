@@ -3,19 +3,22 @@ hub stopped in the middle of a park leaves the drives holding."""
 
 import asyncio
 import json
+import os
+import select
 
 import numpy as np
 import pytest
 
 from host.base.rigdata import PARK_POSE
-from host.link.linkio import SerialTransport
 from host.base.eventlog import EventLog
-from host.machine.realmachine import RealMachine
+from host.rtclient.env import Binary
+from host.rtclient.machine import RtMachine
 from host.served import realpark
 from host.session import holding
 from host.session.host import Hold
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
+from tests.rtstub import sp2_daemon_binary
 
 
 async def _on(c, hub):
@@ -74,15 +77,21 @@ def test_a_hub_stopped_mid_park_leaves_the_drives_holding(monkeypatch):
     emu, clock, asked, sent = kept["emulator"], kept["clock"], kept["asked"], kept["sent"]
     try:
         assert kept["z_left"] < PARK_POSE[2] - 20, kept["z_left"]  # stopped on the way, not at the park's end
-        line = SerialTransport(
-            emu.device
+        fd = os.open(
+            emu.device, os.O_RDWR | os.O_NOCTTY
         )  # no host: the line is only emptied, or the emulated board waits on it and its time stands
         end = clock.now() + 10.0
         while clock.now() < end:
-            line.read(0.05)
-        line.close()
-        m = RealMachine(
-            lambda: SerialTransport(emu.device), emu.calib, clock, EventLog(clock=clock), link_timeout=0.5
+            if select.select([fd], [], [], 0.05)[0]:
+                os.read(fd, 4096)
+        os.close(fd)
+        m = RtMachine(
+            emu.device,
+            emu.calib,
+            Binary("env", sp2_daemon_binary(), present=True),
+            clock=clock,
+            log=EventLog(clock=clock),
+            link_timeout=0.5,
         ).open()
         try:
             first = m.status()

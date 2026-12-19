@@ -14,8 +14,8 @@ import numpy as np
 import pytest
 
 from host.base.eventlog import DOWN, UP, read_raw, segments
+from tests.rawreplay import replay
 from host.link import wire
-from host.link.linklog import replay
 from tests.allowance import allowed
 
 FIXTURES = Path(__file__).parent / "fixtures" / "rawlog"

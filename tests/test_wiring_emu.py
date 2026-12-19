@@ -1,7 +1,7 @@
 """The wiring check over the emulator's pty and the real link's code (host/served/realsession.py Session on `emu`): the same lines the sim gives
 (tests/test_wiring.py), with the faults the emulator takes by its stdin (host/emu/emulator.py: `fault`, `ec`) and its `--addr` wiring.
 
-Every test runs on both runners, the Python one and sp2-daemon (SP2_RTCORE): the daemon's silent drive, error counters and silent bus once
+Every test runs on the rtcore daemon (the only runner, #1303): the daemon's silent drive, error counters and silent bus once
 read as healthy wiring and only a daemon run showed it (#1327)."""
 
 import math
@@ -22,14 +22,11 @@ def _check(s):
     return W.check(s.machine, s.calib, s.clock.sleep)
 
 
-@pytest.fixture(scope="module", params=["python", "daemon"])
-def runner(request):
-    """The runner the emulator's session opens on: SP2_RTCORE names it (host/rtclient/env.py enabled)."""
-    with pytest.MonkeyPatch.context() as mp:
-        if request.param == "daemon":
-            sp2_daemon_binary()  # (built here when it is not HEAD's, #1455)
-        mp.setenv("SP2_RTCORE", "1" if request.param == "daemon" else "0")
-        yield request.param
+@pytest.fixture(scope="module")
+def runner():
+    """The runner the emulator's session opens on: the rtcore daemon, the only runner (#1303). Built here when it is not HEAD's (#1455)."""
+    sp2_daemon_binary()
+    yield "daemon"
 
 
 def _open(runner, emu):

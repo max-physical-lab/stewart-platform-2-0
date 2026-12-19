@@ -205,14 +205,14 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
     from host.base.clock import Clock
     from host.base.linkvocab import LinkError
     from host.base.eventlog import EventLog
-    from host.machine.realmachine import RealMachine
+    from host.rtclient.machine import RtMachine
 
     emu = launch(timescale=SCALE, **powered({"booted": True, "seed": 5}))
     try:
         clock = Clock(SCALE)
         turned = dataclasses.replace(emu.calib, turns=(emu.calib.turns[0] + 1, *emu.calib.turns[1:]))
         with pytest.raises(LinkError, match="not changed under power"):
-            RealMachine(
+            RtMachine(
                 lambda: SerialTransport(emu.device),
                 turned,
                 clock,
@@ -220,7 +220,7 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
                 link_timeout=machsel.EMU_LINK_TIMEOUT,
             ).open()
         log = EventLog(clock=clock)
-        m = RealMachine(
+        m = RtMachine(
             lambda: SerialTransport(emu.device), emu.calib, clock, log, link_timeout=machsel.EMU_LINK_TIMEOUT
         ).open()
         try:

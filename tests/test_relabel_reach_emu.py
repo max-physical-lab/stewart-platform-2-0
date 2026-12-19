@@ -20,15 +20,12 @@ from tests.rtstub import sp2_daemon_binary
 from tests.waiting import wait_until
 
 
-@pytest.mark.parametrize("rtcore", ["0", "1"], ids=["python", "daemon"])
 def test_one_relabelled_status_under_drive_reaches_the_detector_and_stops_the_drives(
-    rtcore: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SP2_RTCORE", rtcore)
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    if rtcore == "1":
-        sp2_daemon_binary()
+    sp2_daemon_binary()
     s = Session.open(
         machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False, continuity=True
     )
@@ -51,9 +48,6 @@ def test_one_relabelled_status_under_drive_reaches_the_detector_and_stops_the_dr
         # the board stopped, not faulted (its restart check would have faulted it: the leg loses its angle). The daemon's status names its
         # engine's trip (sp2-core safety/accel.rs); the Python runner's guard stops the board and its status says the board's, no fault.
         fault = s.status().fault
-        if rtcore == "1":
-            assert fault is not None and "whole turn under drive (leg 0 " in fault, fault
-        else:
-            assert fault is None, fault
+        assert fault is not None and "whole turn under drive (leg 0 " in fault, fault
     finally:
         s.close()

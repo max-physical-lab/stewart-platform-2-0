@@ -25,7 +25,6 @@ from tests.waiting import wait_until
 
 @contextmanager
 def _driving(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Session]:
-    monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()

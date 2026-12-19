@@ -22,8 +22,8 @@ from host.base.refused import Refused
 from host.cal import imucal
 from host.calrun import imuturn, imuwindow, restwindow, slipguard as SG, slipsolve, tiltwatch
 from host.link import wire
-from host.link.linkcore import LinkCore
 from host.machine import espaux
+from host.machine.machine import AuxLink
 from host.served import recimu
 from host.session.basicmodes import Hold
 from host.sense import imumount as IM
@@ -46,7 +46,7 @@ class _Meter:
 
 
 class Esp:
-    """A LinkCore's AUX side with the real Heard on it, and the ESP behind it: its plate IMU stream flows at `rate` Hz while link time passes (the clock's
+    """The link's AUX side (the AuxLink the daemon's machine exposes) with the real Heard on it, and the ESP behind it: its plate IMU stream flows at `rate` Hz while link time passes (the clock's
     `wall`, which `espaux.listen` waits on), `esp` answers a command as the ESP does and `sent` keeps what was sent."""
 
     def __init__(self, counts, *, stream: bool = True, rate: int = 200, cfg: str | None = CFG):
@@ -96,7 +96,7 @@ class Esp:
         self._pass(s)
 
     def esp(self, text: str, wait: float = 0.5) -> dict:
-        """RealMachine.esp: `text` to the ESP, its lines for up to `wait`."""
+        """the machine's esp(): `text` to the ESP, its lines for up to `wait`."""
         self.sent.append(text)
         t0, w = self.t, text.split()
         if w[:2] == ["imu", "cfg"]:
@@ -105,7 +105,7 @@ class Esp:
             self.stream, self._next = int(w[1]) > 0, self.t
             self.rate = int(w[1]) or self.rate
             self.say(f"ok imu rate={w[1]}")
-        return {"lines": espaux.listen(cast(LinkCore, self), t0, wait), "lost": 0}
+        return {"lines": espaux.listen(cast(AuxLink, self), t0, wait), "lost": 0}
 
 
 @pytest.fixture
@@ -350,7 +350,7 @@ def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(m
 
 
 def _sends_to(monkeypatch, esp, refuse: str | None = None) -> None:
-    """recimu's sends (espaux.send) go to `esp` as RealMachine.esp's do; `refuse`: a line the G474 has no room for."""
+    """recimu's sends (espaux.send) go to `esp` as the machine's esp() do; `refuse`: a line the G474 has no room for."""
 
     def send(link, text, wait):
         if text == refuse:

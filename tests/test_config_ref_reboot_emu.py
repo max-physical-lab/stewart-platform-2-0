@@ -23,8 +23,7 @@ SEED_TRUTH_LEG3 = math.radians(1.4)
 
 
 @contextmanager
-def _opened(rtcore: str, tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_RTCORE", rtcore)
+def _opened(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     s = Session.opened(machsel.parse("emu"), Opening(scale=0.25, powered=True))
@@ -34,9 +33,9 @@ def _opened(rtcore: str, tmp_path, monkeypatch):
         s.close()
 
 
-@pytest.fixture(params=["0", "1"], ids=["python", "daemon"])
-def sim_hub(request, tmp_path, monkeypatch):
-    with _opened(request.param, tmp_path, monkeypatch) as s:
+@pytest.fixture
+def sim_hub(tmp_path, monkeypatch):
+    with _opened(tmp_path, monkeypatch) as s:
         yield s
 
 

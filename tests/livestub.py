@@ -73,15 +73,9 @@ def snapshot_of(stub: Any) -> Any:
 
 
 def runner_stub(**fields: Any) -> Any:
-    """The served session's runner (host/served/realrun.py RealRunner), built by its own constructor, at rest: not failed or tripped, no
-    camera, 800 Hz, and a mark and since a test reads without a tick. A test passes what it drives beside them."""
-    from host.served.realrun import RealRunner  # lazy: the served session's import is heavy
-
-    runner = RealRunner(cast(Any, None), cast(Any, None), cast(Any, SimpleNamespace(now=lambda: 0.0)), 800.0)
-    base = {"mark": lambda: (0, 0, 0, {}), "since": lambda m: {"overruns": 0, "ticks": 1}, "attach": lambda host: None}
-    for name, value in {**base, **fields}.items():
-        setattr(runner, name, value)
-    return runner
+    """The served session's runner, at rest (#1303: the rtcore daemon's RtRunner, the only runner): not failed or tripped, no camera, 800 Hz,
+    and a mark and since a test reads without a tick. A test passes what it drives beside them."""
+    return rt_runner_stub(**fields)
 
 
 def rt_runner_stub(**fields: Any) -> Any:

@@ -5,7 +5,7 @@ import asyncio
 import json
 import threading
 
-from host.machine.realmachine import RealMachine
+from host.rtclient.machine import RtMachine
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
 QUIET_S = 0.4  # wall s of no TARGET: 0.1 s of the emulated link's (a quarter of wall time), inside the G474's budget
@@ -13,8 +13,8 @@ QUIET_S = 0.4  # wall s of no TARGET: 0.1 s of the emulated link's (a quarter of
 
 def test_a_silence_towards_the_board_is_logged_with_the_machines_picture(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    quiet, send = threading.Event(), RealMachine.send
-    monkeypatch.setattr(RealMachine, "send", lambda self, q, t=None: None if quiet.is_set() else send(self, q, t))
+    quiet, send = threading.Event(), RtMachine.send
+    monkeypatch.setattr(RtMachine, "send", lambda self, q, t=None: None if quiet.is_set() else send(self, q, t))
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):

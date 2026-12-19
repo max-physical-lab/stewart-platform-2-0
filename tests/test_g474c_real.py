@@ -1,4 +1,4 @@
-"""The C firmware behind the host's real-link code (host/machine/realmachine.py), end to end over a pty: the host's bytes go through
+"""The C firmware behind the rtcore daemon's link (host/rtclient/machine.py RtMachine over sp2-daemon), end to end over a pty: the host's bytes go through
 host/link/wire.py's encoder into the firmware's own USB codec, which drives the SERVO42D models on the CAN buses (host/emu/emulator.py
 `--plant crude`: a unit inertia on each shaft, so these link tests are cheap; tests/test_real_emu.py has the MuJoCo plant). What is checked is the link's contract (docs/hardware/controller-g474.md §5-6): CONFIG gates the boot, a
 refusal is the simulator's ValueError, a stalled PC is a hold and a long silence a release (#945), a lost uplink is
@@ -16,14 +16,17 @@ import numpy as np
 import pytest
 
 from host.emu.process import launch
-from host.link.linkcore import DEAF_FRAMES
-from host.link.linkio import SerialTransport
 from host.base.eventlog import EventLog
-from host.machine.realmachine import RealMachine
+from host.rtclient.machine import RtMachine
+from host.rtclient.env import Binary
+from tests.rtstub import sp2_daemon_binary
 from tests.emufix import powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.1"))  # link seconds per wall second: the C world is Python-stepped
 TIMEOUT = 0.5  # link s without a STATUS that is a loss
+DEAF_FRAMES = (
+    16  # TARGETs written during a stall that make a G474 deaf (the daemon has no deaf check of its own yet: #1561)
+)
 
 
 class Rig:
@@ -31,11 +34,13 @@ class Rig:
         self.emu = launch(timescale=SCALE, **powered({"plant": "crude"}))
         assert self.emu.clock is not None  # launch() made it: the emulator's link time, the one its world follows
         self.clock = self.emu.clock
-        self.m = RealMachine(
-            lambda: SerialTransport(self.emu.device),
+        daemon = sp2_daemon_binary()
+        self.m = RtMachine(
+            self.emu.device,
             self.emu.calib,
-            self.clock,
-            EventLog(clock=self.clock),
+            Binary("env", daemon, present=True),
+            clock=self.clock,
+            log=EventLog(clock=self.clock),
             link_timeout=TIMEOUT,
         ).open()
         self.stream, self.hold = threading.Event(), None

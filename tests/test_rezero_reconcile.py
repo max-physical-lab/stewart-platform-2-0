@@ -16,7 +16,7 @@ from host.calrun import reconcile, rezero
 from host.link import wire
 from host.base.linkvocab import Status
 from host.cal.calstore import CalStore
-from host.machine.realmachine import RealMachine
+from host.rtclient.machine import RtMachine
 from host.rtclient.env import Binary
 from tests.calfixtures import seed_cal
 from tests.doubtrecorder import DoubtRecorder
@@ -48,7 +48,7 @@ class Fake:
             None,
             [],
         )
-        self.clock = Clock()  # (RealMachine.clock: every real link has one)
+        self.clock = Clock()  # (RtMachine.clock: every real link has one)
 
     def status(self):
         return SimpleNamespace(q=self._q, state="off")
@@ -76,7 +76,7 @@ def _journal(tmp_path, op_id="abc"):
 
 
 def test_hold_enable_refuses_enable():
-    m = RealMachine(lambda: pytest.fail("no link is opened"), BASE)  # (the refusal is before any I/O)
+    m = RtMachine(lambda: pytest.fail("no link is opened"), BASE)  # (the refusal is before any I/O)
     m.hold_enable = "cal_pending: rezero abc outcome unknown (test)"
     with pytest.raises(ValueError, match=r"^enable: cal_pending"):
         m.power("enable")

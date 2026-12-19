@@ -116,6 +116,7 @@ def _arrive(m: RtMachine, clk: Clk, seq: int, **kw) -> None:
 
 def test_the_first_health_of_a_connection_is_a_boot_report_and_its_counters_are_logged():
     clk, log, m = _machine()
+    assert isinstance(m, RtMachine)  # (the rtcore daemon's machine: the row is the Rust link's)
     clk.t = 1.0
     _arrive(m, clk, 1, reset=3, up_ms=500)
     assert [e["kind"] for e in log.events()] == ["g474_boot", "health"]
@@ -126,6 +127,7 @@ def test_the_first_health_of_a_connection_is_a_boot_report_and_its_counters_are_
 
 def test_counters_are_logged_on_change_at_most_once_a_second_and_on_the_baseline():
     clk, log, m = _machine()
+    assert isinstance(m, RtMachine)  # (the rtcore daemon's machine: the row is the Rust link's)
     clk.t = 1.0
     _arrive(m, clk, 1)  # boot report + first line
     clk.t = 1.5
@@ -151,6 +153,7 @@ def test_a_new_connection_starts_with_a_boot_report_again():
 
 def test_a_frame_the_host_cannot_read_is_logged_not_dropped():
     clk, log, m = _machine()
+    assert isinstance(m, RtMachine)  # (the rtcore daemon's machine: the row is the Rust link's)
     clk.t = 1.0
     _arrive(m, clk, 1, surprise=5)
     assert [e["kind"] for e in log.events("linkwatch_error")] == ["linkwatch_error"]

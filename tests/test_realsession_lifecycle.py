@@ -224,7 +224,7 @@ def test_an_emulator_whose_machine_cannot_be_built_is_closed(monkeypatch):
     def unbuildable(*a, **k):
         raise TypeError("bad link arguments")
 
-    # both runners' machines (host/session/machsel.py _open_link: RtMachine under SP2_RTCORE, else RealMachine), so the check holds on either (#1284)
+    # the daemon machine (host/session/machsel.py _open_link: RtMachine, the only runner since #1303)
     monkeypatch.setattr(machsel, "RealMachine", unbuildable)
     monkeypatch.setattr(machsel, "RtMachine", unbuildable)
     with pytest.raises(TypeError, match="bad link"):

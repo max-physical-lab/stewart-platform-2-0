@@ -9,7 +9,6 @@ import pytest
 from host.base import fwcfg
 
 from host.link import wire
-from host.link.targetgap import FLUSH_LATE_S, TargetFault
 from host.served import realscripts
 from host.session.brake import Brake
 from tests.realws import emu_server, enable_on, next_msg, run, until
@@ -19,50 +18,6 @@ FW_AGE_S = fwcfg.const(
     "PLAY_AGE"
 )  # a TARGET that arrives this much later than the host made it: the G474 drops it (#1116)
 SLACK = 16  # TARGETs: what is in flight at either reading, and the frame or two at the age bound (20 ms of the stream)
-
-
-def test_outside_its_window_every_frame_passes_as_it_is():
-    f = TargetFault()
-    assert f.frames("a", 0.0, True) == ["a"]
-    f.arm("drop", now=10.0, after=1.0, secs=0.5)
-    assert f.frames("b", 10.9, True) == ["b"]
-    assert f.frames("c", 11.0, True) == [] and f.frames("d", 11.49, True) == []
-    assert f.frames("e", 11.5, True) == ["e"] and f.mode is None
-
-
-def test_delayed_frames_are_written_together_in_their_order():
-    f = TargetFault()
-    f.arm("delay", now=0.0, after=0.0, secs=0.5)
-    assert f.frames("a", 0.1, True) == [] and f.frames("b", 0.2, True) == []
-    assert f.frames("c", 0.5, True) == ["a", "b", "c"]
-
-
-def test_repeat_follows_each_frame_with_the_windows_first_again():
-    f = TargetFault()
-    f.arm("repeat", now=0.0, after=0.0, secs=0.5)
-    assert [f.frames(x, t, True) for x, t in (("a", 0.0), ("b", 0.1), ("c", 0.2), ("d", 0.6))] == [
-        ["a"],
-        ["b", "a"],
-        ["c", "a"],
-        ["d"],
-    ]
-
-
-@pytest.mark.parametrize("ended_by", ["a stop", "a stream that did not come back"])
-def test_frames_held_from_before_the_machine_stopped_are_never_written(ended_by):
-    f = TargetFault()
-    f.arm("delay", now=0.0, after=0.0, secs=0.5)
-    assert f.frames("old", 0.1, True) == []
-    if ended_by == "a stop":
-        assert f.frames("held still", 0.2, False) == ["held still"]
-        assert f.frames("enabled again", 0.3, True) == ["enabled again"]
-    else:
-        assert f.frames("much later", 0.5 + FLUSH_LATE_S, True) == ["much later"]
-
-
-def test_a_mode_that_does_not_exist_is_refused():
-    with pytest.raises(ValueError, match="drop, delay, repeat"):
-        TargetFault().arm("reorder", now=0.0, after=0.0, secs=0.5)
 
 
 def braked(host) -> bool:

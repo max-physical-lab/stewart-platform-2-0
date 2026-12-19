@@ -10,7 +10,7 @@ import pytest
 from host.link.calmodel import Calib
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
-from host.machine.realmachine import RealMachine
+from host.rtclient.machine import RtMachine
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
 from tests.fake_g474 import FakeG474
@@ -32,7 +32,7 @@ def g474():
 
 def _machine(g):
     clock = Clock()
-    return RealMachine(g.connect, NEW, clock, EventLog(clock=clock), link_timeout=0.5)
+    return RtMachine(g.connect, NEW, clock, EventLog(clock=clock), link_timeout=0.5)
 
 
 def _until(pred, what):

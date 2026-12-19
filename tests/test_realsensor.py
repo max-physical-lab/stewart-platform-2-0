@@ -10,7 +10,7 @@ import pytest
 
 from host.session.host import Hold
 from host.base.clock import Clock as LinkClock
-from host.served.realrun import RealRunner
+from host.served.rtrun import RtRunner
 from host.served.realsensor import STALE_S, RealSensor, open_sensor
 from host.base.linkvocab import Status
 from tests.manualclock import ManualClock
@@ -133,7 +133,7 @@ class FrameMode:
 
 def runner(host, sensor):
     machine: Any = StubMachine()  # (the calls the tick makes; not a served machine)
-    return RealRunner(host, machine, LinkClock(), sensor=sensor)
+    return RtRunner(host, machine, LinkClock(), sensor=sensor)
 
 
 def test_frames_reach_the_host_before_its_tick():
@@ -186,7 +186,7 @@ def test_a_host_bug_in_a_frame_is_still_the_host_death():
 )
 def test_an_overrun_is_put_down_to_what_held_the_tick_before_it(waited, worked, cause):
     """#606: a period of 1.25 (the unit is the period's)."""
-    assert RealRunner.late_cause(waited, worked, 1.25) == cause
+    assert RtRunner.late_cause(waited, worked, 1.25) == cause
 
 
 def test_the_runs_loop_numbers_carry_the_causes():

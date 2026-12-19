@@ -21,7 +21,6 @@ from tests.rtstub import sp2_daemon_binary
 def test_a_crank_rig_on_the_daemon_runner_is_refused_by_name_and_the_runner_lives_on(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("SP2_RTCORE", "1")
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()

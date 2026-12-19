@@ -1,6 +1,6 @@
 """A session the hub drops is freed (#398): a failed open (the ready wait refused: a REAL G474 with motor power off) and a closed session
 leave nothing alive after a collection, with the server's heap policy on (host/base/heap.py: frozen once, at the hub's build). Before,
-RealRunner.start froze each session's cycles, and every failed open of a REAL hub kept ~50 MB (felix ran out of memory, 12-06).
+RtRunner.start froze each session's cycles, and every failed open of a REAL hub kept ~50 MB (felix ran out of memory, 12-06).
 The emulator stands in for the G474 (one emulator process per open)."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import pytest
 
 from host.base import heap
 from host.rules.opening import Opening
-from host.served import realrun, realsession, realtwin
+from host.served import realsession, realtwin, rtrun
 from host.session import machsel
 from host.session.ready import NotReady
 
@@ -32,7 +32,7 @@ def _spied(monkeypatch) -> tuple[dict, list]:
     """(the weak references of what an open builds, the balls a twin was built for)."""
     refs: dict = {}
     built: list = []
-    twin_of, start = realtwin.twin_of, realrun.RealRunner.start
+    twin_of, start = realtwin.twin_of, rtrun.RtRunner.start
 
     def spy_twin(ball):
         plant, safety = twin_of(ball)
@@ -45,7 +45,7 @@ def _spied(monkeypatch) -> tuple[dict, list]:
         start(self)
 
     monkeypatch.setattr(realtwin, "twin_of", spy_twin)
-    monkeypatch.setattr(realrun.RealRunner, "start", spy_start)
+    monkeypatch.setattr(rtrun.RtRunner, "start", spy_start)
     return refs, built
 
 

@@ -31,11 +31,10 @@ def _recorder(built: list[str]):
 
 @pytest.fixture(autouse=True)
 def daemon(tmp_path, monkeypatch):
-    """The REAL runner check passes (a daemon file, no SP2_RTCORE choice), so the raw-log check is the only gate under test."""
+    """The REAL runner check passes (the daemon file, the only runner), so the raw-log check is the only gate under test."""
     path = tmp_path / "sp2-daemon-abc"
     path.write_bytes(b"")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(path))
-    monkeypatch.delenv("SP2_RTCORE", raising=False)
 
 
 def _open(log: EventLog | None):

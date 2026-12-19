@@ -4,14 +4,11 @@ depends on the wall clock."""
 import fcntl
 import os
 import random
-from types import SimpleNamespace
-from typing import Any
 
 import pytest
 
 from host.base.fwcfg import const
 from host.base.clock import AHEAD, EMU_HANG, HELD_POLL, HOLD_MAX, PAUSED_POLL, Clock
-from host.link.linksup import Supervisor
 
 
 class Mono:
@@ -220,33 +217,6 @@ class _Log:
 
     def add(self, kind, **kw):
         self.events.append(kind)
-
-
-def test_only_a_hold_as_long_as_a_lost_link_reaches_the_event_log():
-    m = Mono()
-    c = Clock(mono=m)
-    link: Any = SimpleNamespace(
-        clock=c, log=_Log(), link_timeout=0.4
-    )  # the watch's hold logging alone: the clock, the event log, the timeout
-    s = Supervisor(link)
-    c.publish(0.0)
-    for k in range(1, 4):  # the cap at its ordinary work: held 0.1 s, caught up (#732: each was two events)
-        m.t = k * 0.2
-        s.note_hold()
-        m.t += 0.1
-        s.note_hold()
-        c.publish(c.linear())
-        s.note_hold()
-    assert link.log.events == []
-    m.t = 1.0
-    s.note_hold()  # held: the world is AHEAD behind
-    m.t = 1.5
-    s.note_hold()  # still held, now past link_timeout: said once
-    s.note_hold()
-    assert link.log.events == ["hold_start"]
-    m.t = EMU_HANG + 2.0  # silent past EMU_HANG: the cap is released
-    s.note_hold()
-    assert link.log.events == ["hold_start", "hold_end"]
 
 
 def _wall_by_parts(c: Clock, dt: float) -> float:
