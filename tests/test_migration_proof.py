@@ -3,7 +3,10 @@
 The runs themselves are jobdesk work (`jobdesk parity-proof`); these cases read the selection and the Rust path rule without running a test.
 """
 
+import contextlib
 import os
+import signal
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -124,6 +127,29 @@ def test_a_proof_run_past_its_limit_ends_with_its_whole_process_group(
         time.sleep(0.05)
     else:
         pytest.fail(f"the child the run left behind (pid {left}) outlived the limit")
+
+
+def test_a_proof_run_whose_output_a_process_outside_its_group_holds_still_ends(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#1394 review: a child in a session of its own survives the group kill and holds the output pipe. The drain after the kill is
+    bounded too, and what was read before it is kept."""
+    from tools import migration_proof
+
+    monkeypatch.setattr(migration_proof, "LIMIT_S", 1.0)
+    monkeypatch.setattr(migration_proof, "DRAIN_S", 1.0)
+    escape = "import subprocess; p = subprocess.Popen(['sleep', '60'], start_new_session=True); print('left', p.pid, flush=True)"
+    t0 = time.monotonic()
+    rc, output = migration_proof.bounded(
+        [sys.executable, "-c", escape + "; import time; time.sleep(60)"], tmp_path, dict(os.environ)
+    )
+    took = time.monotonic() - t0
+    left = int(output.split("left ")[1].split()[0])
+    with contextlib.suppress(ProcessLookupError):  # (outside the group on purpose: this test ends it, if it still runs)
+        os.kill(left, signal.SIGKILL)
+    assert rc == -1
+    assert "still held its output" in output
+    assert took < 10, f"the run took {took:.1f} s: the drain after the kill waited on the escaped child"
 
 
 def test_a_proof_run_within_its_limit_reports_its_exit_code_and_output(tmp_path: Path) -> None:

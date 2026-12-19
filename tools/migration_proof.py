@@ -32,6 +32,13 @@ TAIL = 40  # the last lines of a failing run, printed
 # One proof run's limit (#1394): a run that stops making progress must end, or it holds the land queue (job 28887 sat 2 h 20 min at 0 % CPU).
 # Whole parity-proof tasks take at most 170 s (259 runs); 1500 s leaves a cold cargo build room.
 LIMIT_S = 1500.0
+# After the group is killed, how long the output may take to drain: a process that left the group (its own session) would hold the pipe
+# open, and the gate must not wait on it.
+DRAIN_S = 10.0
+
+
+def _text(data: str | bytes | None) -> str:
+    return data.decode(errors="replace") if isinstance(data, bytes) else data or ""
 
 
 def bounded(cmd: list[str], cwd: Path, env: dict[str, str]) -> tuple[int, str]:
@@ -44,8 +51,17 @@ def bounded(cmd: list[str], cwd: Path, env: dict[str, str]) -> tuple[int, str]:
             out, err = proc.communicate(timeout=LIMIT_S)
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
-            out, err = proc.communicate()
-            return -1, f"stopped after {LIMIT_S:g} s, its whole process group killed (#1394):\n{out}{err}"
+            why = f"stopped after {LIMIT_S:g} s, its whole process group killed (#1394)"
+            try:
+                out, err = proc.communicate(timeout=DRAIN_S)
+            except (
+                subprocess.TimeoutExpired
+            ) as left:  # (the pipes close as the `with` ends; what was read is in the exception)
+                why += (
+                    f"; a process outside the group still held its output {DRAIN_S:g} s later, so the output ends here"
+                )
+                out, err = _text(left.output), _text(left.stderr)
+            return -1, f"{why}:\n{out}{err}"
         return proc.returncode, out + err
 
 
