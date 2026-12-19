@@ -81,14 +81,14 @@
  },
  "host/served/realsession.py::Session.open": {
   "cc": 19,
-  "stmts": 59
+  "stmts": 58
  },
  "host/session/modegate.py::missing": {
   "cc": 27,
   "stmts": 0
  },
  "host/shadow/engine.py::Shadow.feed": {
-  "cc": 24,
+  "cc": 21,
   "stmts": 0
  },
  "host/world/dstream.py::stream": {
@@ -268,8 +268,8 @@
   "stmts": 0
  },
  "tests/test_g474c_scenarios.py::run": {
-  "cc": 26,
-  "stmts": 51
+  "cc": 24,
+  "stmts": 0
  },
  "tests/test_g474c_wire.py::test_each_golden_frame_is_what_c_encodes_or_decodes": {
   "cc": 19,
@@ -286,10 +286,6 @@
  "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": {
   "cc": 25,
   "stmts": 61
- },
- "tests/test_real_emu.py::test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught": {
-  "cc": 17,
-  "stmts": 0
  },
  "tests/test_repo_rules.py::test_no_new_mixin_classes": {
   "cc": 18,
