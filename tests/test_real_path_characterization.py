@@ -27,18 +27,10 @@ from tests.manualclock import ManualClock
 from tests.rtstub import rt_machine
 
 
-def test_real_runner_choice_per_route(monkeypatch, tmp_path):
-    monkeypatch.delenv("SP2_RTCORE", raising=False)
+def test_real_runner_is_the_daemon_and_is_missing_without_one(monkeypatch, tmp_path):
+    """The rtcore daemon is the only runner (#1303): no daemon file means rtcore-missing; a daemon file is rtcore, keyed by its stamp."""
     monkeypatch.setenv("SP2_DAEMON_BIN", str(tmp_path / "sp2-daemon-none"))
-    # route b: unset and no daemon file on a real hub -> the Python runner (a WARNING only)
-    assert rtenv.runner("real") == ("python", None)
-    # route a: SP2_RTCORE=0 -> the Python runner by choice
-    monkeypatch.setenv("SP2_RTCORE", "0")
-    assert rtenv.runner("real") == ("python", None)
-    # SP2_RTCORE=1 names a daemon that is not there: it has no key (the file name is never evidence of one, #1383)
-    monkeypatch.setenv("SP2_RTCORE", "1")
     assert rtenv.runner("real") == ("rtcore-missing", None)
-    # the daemon is there: rtcore on a real hub, with the choice or without it
     present = tmp_path / "sp2-daemon-abc"
     present.write_bytes(b"")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(present))
@@ -48,10 +40,6 @@ def test_real_runner_choice_per_route(monkeypatch, tmp_path):
     stamp = present.with_name(present.name + ".stamp")
     stamp.write_text(f"abc {hashlib.sha256(b'').hexdigest()}\n")
     assert rtenv.runner("real") == ("rtcore", "abc")
-    monkeypatch.delenv("SP2_RTCORE")
-    assert rtenv.runner("real") == ("rtcore", "abc")
-    # a simulated hub runs Python unless the choice names rtcore
-    assert rtenv.runner("sim") == ("python", None)
 
 
 class _FakeProc:

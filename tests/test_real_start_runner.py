@@ -28,35 +28,20 @@ def _opened(*_args, **_kwargs):
 
 def _names_the_fix(msg: str) -> None:
     assert "deploy/build-rtcore.sh" in msg
-    assert "SP2_RTCORE=1 SP2_DAEMON_BIN=" in msg
+    assert "SP2_DAEMON_BIN=" in msg
 
 
 @pytest.fixture
 def daemon(tmp_path, monkeypatch):
-    """A daemon file at the path the runner looks for, with no SP2_RTCORE choice."""
+    """A daemon file at the path the runner looks for."""
     path = tmp_path / "sp2-daemon-abc"
     path.write_bytes(b"")
     monkeypatch.setenv("SP2_DAEMON_BIN", str(path))
-    monkeypatch.delenv("SP2_RTCORE", raising=False)
     return path
 
 
-@pytest.mark.parametrize(
-    "choice, daemon_present",
-    [("0", True), (None, False), ("1", False)],
-    ids=["python-by-choice", "unset-without-daemon", "named-daemon-missing"],
-)
-def test_a_real_start_on_any_runner_but_rtcore_is_refused_before_anything_opens(
-    tmp_path, monkeypatch, choice, daemon_present
-):
-    path = tmp_path / "sp2-daemon-abc"
-    if daemon_present:
-        path.write_bytes(b"")
-    monkeypatch.setenv("SP2_DAEMON_BIN", str(path))
-    if choice is None:
-        monkeypatch.delenv("SP2_RTCORE", raising=False)
-    else:
-        monkeypatch.setenv("SP2_RTCORE", choice)
+def test_a_real_start_without_the_daemon_is_refused_before_anything_opens(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(tmp_path / "sp2-daemon-abc"))
     monkeypatch.setattr(realbuild, "settle", _opened)
     monkeypatch.setattr(realbuild, "Twin", _opened)
     with pytest.raises(machsel.MachineRefused) as refused:
@@ -75,9 +60,9 @@ def test_a_real_start_on_the_daemon_goes_on_to_its_first_step(daemon, monkeypatc
         realbuild.build(REAL, cast(Any, None), None, None)
 
 
-def test_real_refusal_is_none_on_the_daemon_else_names_runner_daemon_and_fix(daemon, monkeypatch):
-    assert rtenv.real_refusal() is None  # the daemon is there and the choice is unset
-    monkeypatch.setenv("SP2_RTCORE", "0")
+def test_real_refusal_is_none_on_the_daemon_else_names_runner_daemon_and_fix(daemon, monkeypatch, tmp_path):
+    assert rtenv.real_refusal() is None  # the daemon is there
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(tmp_path / "sp2-daemon-none"))
     why = rtenv.real_refusal()
     assert why is not None
     # the runner env.py resolved and the daemon it looked for: the refusal must name both
@@ -90,7 +75,6 @@ def test_real_refusal_is_none_on_the_daemon_else_names_runner_daemon_and_fix(dae
 def test_an_emu_start_is_not_checked_whatever_the_runner(tmp_path, monkeypatch):
     """The check is the REAL start's: an emu build goes on to its first step whatever the runner."""
     monkeypatch.setenv("SP2_DAEMON_BIN", str(tmp_path / "sp2-daemon-none"))
-    monkeypatch.setenv("SP2_RTCORE", "0")
     monkeypatch.setattr(realbuild, "settle", _reached)
     with pytest.raises(_Reached):
         realbuild.build(machsel.parse("emu"), cast(Any, None), None, None)
