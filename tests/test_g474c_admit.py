@@ -183,3 +183,29 @@ def test_a_host_silent_for_ever_keeps_the_drives_enabled_at_the_pose_they_stand_
     assert abs(ad.get(2, 0) - held) < 2e-3  # not drifting
     q = ad.health[-1].quiet
     assert q is not None and q[0] == 1 and q[1] == 1  # one episode, still live
+
+
+# ---- SC10 (#1118, #1109): a stop is never queued behind a backlog of TARGETs ----
+def test_a_stop_behind_a_second_of_backlogged_targets_is_taken_in_the_same_receive_and_the_targets_after_it_move_nothing():
+    """#1109: the host fell 13 s behind, and what it wrote reached the G474 in bursts. A stop at the end of a burst of 800 TARGETs (1 s of
+    frames, the oldest past FW_PLAY_AGE: #1116 drops those) is answered and applied in that same receive, before the next tick, not after
+    the frames ahead of it have played; the TARGETs behind it in the burst move nothing. The bench half (a stop's reply under a host backlog
+    on the board itself) was not measured: the G474 handles the USB bytes in order (fw_app.c fw_app_rx), which this pins on the C core."""
+    w, ad, want = on_machine()
+    stream(w, ad, lambda s: want, 0.05)
+    held = np.array([ad.get(2, i) for i in range(6)])
+    t = w.p.t
+    ahead = b"".join(wire.encode(wire.Target(t - 1.0 + k * 1.25e-3, want)) for k in range(800))
+    ad.n_seq = (ad.n_seq + 1) & 0xFFFF  # (the adapter's command seq: its replies are checked against it)
+    stop = wire.PowerCmd(ad.n_seq, "stop")
+    away = want + np.where(np.arange(6) == 0, 0.05, 0.0)  # a step the board would walk to if it still took TARGETs
+    behind = b"".join(wire.encode(wire.Target(t + k * 1.25e-3, away)) for k in range(1, 81))
+    ad.rx(t, ahead + wire.encode(stop) + behind)
+    replies = [m for m in ad.messages() if isinstance(m, wire.Reply)]  # (before any tick: what this receive answered)
+    assert [(r.seq, r.ok) for r in replies] == [(stop.seq, True)], replies
+    assert ad.state == "stopped", ad.status(t)["fault"]
+    go(w, 0.1)
+    assert heard(ad).ack == stop.seq and heard(ad).status.state == "stopped"
+    assert (
+        np.abs(np.array([ad.get(2, i) for i in range(6)]) - held).max() < 2e-3
+    )  # braked where it stood: leg 0 did not walk to `away`
