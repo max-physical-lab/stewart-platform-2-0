@@ -468,3 +468,26 @@ def test_the_guard_does_not_depend_on_the_writers_environment(tmp_path):
         assert "trim_pending" not in CalStore(other).read()
     finally:
         CalStore(path).release_serial(token)
+
+
+def test_fwpin_refuses_live_hub_then_writes_after_release(tmp_path):
+    path = tmp_path / "cal.json"
+    seed_cal(calmodel.validate(GOOD), path)
+    store = CalStore(path)
+    before = path.read_bytes()
+
+    def history():
+        return {p.relative_to(store.history_dir): p.read_bytes() for p in store.history_dir.rglob("*") if p.is_file()}
+
+    original_history = history()
+    _hub_holds_the_port(path)
+    command = [sys.executable, "-m", "host.cal.fwpin", "0x1234", "firmware.bin"]
+    result = subprocess.run(command, cwd=paths.ROOT, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 1 and "NOT pinned" in result.stderr
+    assert path.read_bytes() == before
+    assert history() == original_history
+    store.held_path().unlink()
+    result = subprocess.run(command, cwd=paths.ROOT, capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stderr
+    assert store.read()["meta"]["fw"] == "0x00001234"
+    assert store.read()["rev"] == 2

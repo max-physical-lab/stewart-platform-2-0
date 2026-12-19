@@ -46,6 +46,8 @@ GUARD_CALLS = {"commit"}
 # guarded entry points: a call that hands them `epoch=` passes the admission on (each entry point is itself scanned)
 
 EXEMPT = {
+    ("host/cal/fwpin.py", "pin"): "offline firmware pin CLI",
+    ("host/cal/fwpin.py", "main"): "offline firmware pin CLI",
     (
         "host/calrun/trimsettle.py",
         "save",
@@ -182,6 +184,8 @@ EXEMPT = {
 # The machine-checked reason per exemption (tests/guard_proof.py): the kind, and the proof is the AST fact of that kind. An exemption without
 # a kind here is PENDING: its reason is still a string, and PENDING may only shrink (a new exemption must come with a proof).
 PROVEN = {
+    ("host/cal/fwpin.py", "pin"): "offline",
+    ("host/cal/fwpin.py", "main"): "offline",
     (
         "host/calrun/zerocheck.py",
         "mark_unsafe",
@@ -499,3 +503,31 @@ def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function()
     found = writers_by_unit()
     assert found[("host/calrun/calwrites.py", "crank_write")] is True
     assert found[("host/calrun/calwrites.py", "restore")] is True
+
+
+def _command_literals(tree):
+    """Exclude documentation and literal diagnostics, keeping calls nested inside exceptions."""
+    literals, messages = set(), set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            literals.add(node)
+        elif isinstance(node, ast.Expr):
+            messages.add(node.value)
+        elif isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
+            messages.update(node.exc.args)
+    return (node.value for node in literals - messages)
+
+
+def test_fwpin_has_no_host_entrypoints():
+    """The hub must not run the pin writer through an import, a fit job or a subprocess."""
+    for rel in SCANNED:
+        if rel == "host/cal/fwpin.py":
+            continue
+        tree = ast.parse((ROOT / rel).read_text())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                assert all(alias.name != "host.cal.fwpin" for alias in node.names), rel
+            if isinstance(node, ast.ImportFrom):
+                assert not ((node.module or "").endswith("fwpin") or any(a.name == "fwpin" for a in node.names)), rel
+        for text in _command_literals(tree):
+            assert "fwpin" not in text and "fw-flash.sh" not in text, (rel, text)

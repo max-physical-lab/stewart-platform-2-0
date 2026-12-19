@@ -102,7 +102,7 @@ def _aliases(rel: str, def_rel: str) -> set[str]:
         if isinstance(n, ast.ImportFrom):
             out |= {a.asname or a.name for a in n.names if a.name == base}
         elif isinstance(n, ast.Import):
-            out |= {a.asname or a.name.split(".")[-1] for a in n.names if a.name.split(".")[-1] == base}
+            out |= {a.asname or a.name for a in n.names if a.name.split(".")[-1] == base}
     return out
 
 
