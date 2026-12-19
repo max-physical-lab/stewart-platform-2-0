@@ -1,4 +1,4 @@
-"""`sp2.rt/4` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/5` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
@@ -8,12 +8,12 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
-PROTOCOL = "sp2.rt/4"  # (#1327: telemetry and tape carry each drive's read time and the board's STATUS clock; #1495: then the pose filter's spacing violations; #1507: then each leg's relabel count)
+PROTOCOL = "sp2.rt/5"  # (#1327: telemetry and tape carry each drive's read time and the board's STATUS clock; #1495: then the pose filter's spacing violations; #1507: then each leg's relabel count; #1325: then the link's counters and the engine's counts)
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I"), struct.Struct("<d6f6fHBB7d")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd4Q"), struct.Struct("<d6f6fHBB7d")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -24,6 +24,10 @@ FLAG_UNREACHABLE = 2
 FLAG_LOST_POSE = 4
 FLAG_TRIPPED = 32
 FLAG_CLEARABLE = 64
+# the telemetry's link counters in their order (then max_gap, f64), named as the Python link's `stats` (host/link/linkcore.py, #1325)
+LINK_COUNTS = ("sent", "dropped", "status", "missed", "bad", "losses", "reconnects", "enables_acked")
+# the engine's counts after them, in their order: the pose filter's crank checks (#1515) and the motions `invalidate_motion` abandoned (#1325)
+ENGINE_COUNTS = ("crank_shortfalls", "crank_unverified", "crank_budget_out", "abandons")
 
 
 class Telemetry(NamedTuple):
@@ -58,6 +62,12 @@ class Telemetry(NamedTuple):
     relabels: tuple[int, ...]
     back: tuple[int, ...] | None = None
     spacing_violations: int = 0  # the pose filter's steps at a spacing outside its declared window: nonzero = a stream broke its bound (#1495)
+    # the link's counters, as the daemon's serial thread counts them (rtcore link_stats.rs, #1325): the Python link's names and meanings
+    # (host/link/linkcore.py stats), so the frame's host.link reads the same on both runners
+    link: dict[str, float] | None = None
+    # the engine's counts (#1325): the pose filter's steps its crank check could not prove (shortfalls, unverified), its ticks whose work budget
+    # ran out (#1515), and the motions a stall or a link interruption abandoned
+    engine: dict[str, int] | None = None
 
     @property
     def link_up(self) -> bool:
@@ -138,6 +148,9 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     t_read, now, off, link = tuple(map(float, v[34:40])), float(v[40]), float(v[41]), float(v[42])
     sv = int(v[43])
     relabels = tuple(int(x) for x in v[44:50])
+    link_counts: dict[str, float] = {k: int(x) for k, x in zip(LINK_COUNTS, v[50:58], strict=True)}
+    link_counts["max_gap"] = float(v[58])
+    engine: dict[str, int] = dict(zip(ENGINE_COUNTS, (int(x) for x in v[59:63]), strict=True))
     return Telemetry(
         t0,
         st,
@@ -164,6 +177,8 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         relabels,
         back,
         sv,
+        link_counts,
+        engine,
     )
 
 

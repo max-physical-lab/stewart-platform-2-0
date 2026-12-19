@@ -11,7 +11,7 @@ use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump
 use crate::tag_grid::filter_spacing_window;
 use crate::wire::{BoardState, QOK_ALL};
 
-use super::modes::{ControlMode, EngineCmd, PoseFilter, TrajectoryStore};
+use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
 use super::state::{
     EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory, StatusSnapshot, solve_fk_seeded,
 };
@@ -69,6 +69,9 @@ pub struct ControlEngine {
     /// continuity keeper stops following a leg's reads once its count moves (host/safety/lastpose.py), as it does on the Python
     /// runner's count (host/link/linkcore.py `jumps`). Only the driven ones trip; the others are counted here and nowhere else.
     relabels: [u32; LEGS],
+    /// Motions `invalidate_motion` abandoned (a stall, a link interruption or an unplaceable tick while not holding), since the engine was
+    /// made (#1325): the host sees a trajectory or stream cut short without reading the mode around it.
+    abandons: u64,
 }
 
 impl ControlEngine {
@@ -127,11 +130,15 @@ impl ControlEngine {
             judged_seq: None,
             pending_relabel: None,
             relabels: [0; LEGS],
+            abandons: 0,
         }
     }
 
     /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall.
     pub fn invalidate_motion(&mut self) {
+        if self.mode.kind() != ModeKind::Hold {
+            self.abandons += 1;
+        }
         self.apply_cmd(EngineCmd::Stop);
         self.traj.discard();
         self.was_on = false;
@@ -484,6 +491,10 @@ impl ControlEngine {
             trips: self.trips,
             spacing_violations: self.pose_filter.spacing_violations(),
             relabels: self.relabels,
+            crank_shortfalls: self.pose_filter.crank_shortfalls(),
+            crank_unverified: self.pose_filter.crank_unverified(),
+            crank_budget_out: self.pose_filter.crank_budget_out(),
+            abandons: self.abandons,
         }
     }
 

@@ -1,11 +1,12 @@
 //! The telemetry payload both codecs are held to (#1331): tests/fixtures/ipc_telemetry.json is the frame this daemon writes for the
 //! snapshot it names, and host/rtclient/protocol.py decodes the same bytes (tests/test_rtclient_telemetry_golden.py). The board's clock (each
-//! drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), the last field: a layout change on either side
-//! fails one of the two.
+//! drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), then the link's counters and the pose filter's
+//! crank-check counts (#1325), the last fields: a layout change on either side fails one of the two.
 
 #![allow(clippy::expect_used)]
 
 use sp2_core::engine::{MachineState, ModeKind};
+use sp2_daemon::link_stats::LinkCounts;
 use sp2_daemon::protocol::{PROTOCOL, TELEMETRY_BYTES, TelemetrySnapshot};
 
 const GOLDEN: &str = include_str!("../../../../tests/fixtures/ipc_telemetry.json");
@@ -57,6 +58,25 @@ fn snapshot(f: &serde_json::Value) -> TelemetrySnapshot {
         link_s: f["link_s"].as_f64().expect("link_s"),
         spacing_violations: n("spacing_violations"),
         relabels: core::array::from_fn(|i| f["relabels"][i].as_u64().expect("a count") as u32),
+        link: {
+            let l = &f["link"];
+            let c = |k: &str| l[k].as_u64().expect("a count");
+            LinkCounts {
+                sent: c("sent"),
+                dropped: c("dropped"),
+                status: c("status"),
+                missed: c("missed"),
+                bad: c("bad"),
+                losses: c("losses"),
+                reconnects: c("reconnects"),
+                enables_acked: c("enables_acked"),
+                max_gap_s: l["max_gap_s"].as_f64().expect("max_gap_s"),
+            }
+        },
+        crank_shortfalls: n("crank_shortfalls"),
+        crank_unverified: n("crank_unverified"),
+        crank_budget_out: n("crank_budget_out"),
+        abandons: n("abandons"),
     }
 }
 
@@ -65,9 +85,10 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
     let (bytes, fields) = golden();
     assert_eq!(bytes.len(), TELEMETRY_BYTES);
     assert_eq!(
-        TELEMETRY_BYTES, 312,
+        TELEMETRY_BYTES, 416,
         "204 bytes, the board's config CRC (u32), each drive's read time, the board's now and off and the tick's link time (9 f64, #1327), \
-         the pose filter's spacing violations (u64, #1495) and each leg's relabel count (6 u32, #1507)"
+         the pose filter's spacing violations (u64, #1495), each leg's relabel count (6 u32, #1507), the link's counters (8 u64 and \
+         max_gap f64), the crank-check counts (3 u64) and the abandoned motions (u64, #1325)"
     );
     let snap = snapshot(&fields);
     assert_eq!(snap.to_bytes().as_slice(), bytes.as_slice());
@@ -85,6 +106,30 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
         ([1.25, 1.375, 1.5, 1.25, 1.375, 1.5], 1.625, -0.125, 1.75, 3)
     );
     assert_eq!(back.relabels, [1, 0, 2, 0, 0, 3]);
+    let l = back.link;
+    assert_eq!(
+        (
+            l.sent,
+            l.dropped,
+            l.status,
+            l.missed,
+            l.bad,
+            l.losses,
+            l.reconnects,
+            l.enables_acked,
+            l.max_gap_s
+        ),
+        (1001, 7, 998, 2, 1, 1, 1, 2, 0.0625)
+    );
+    assert_eq!(
+        (
+            back.crank_shortfalls,
+            back.crank_unverified,
+            back.crank_budget_out,
+            back.abandons
+        ),
+        (4, 5, 6, 3)
+    );
 }
 
 /// The golden names the protocol the daemon speaks: a layout change that forgets `PROTOCOL` (the ping reply the host refuses another by,

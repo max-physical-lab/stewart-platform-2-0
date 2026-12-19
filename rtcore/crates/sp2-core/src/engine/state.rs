@@ -308,4 +308,12 @@ pub struct TickOutput {
     pub spacing_violations: u64,
     /// Each leg's whole-turn relabels since the engine was made, in every board state (`ControlEngine::relabels`, #1507).
     pub relabels: [u32; LEGS],
+    /// The pose filter's crank-check counts (#1515), so the host sees a step the check could not prove (#1325): steps taken although the
+    /// gentlest stop failed the check too (`PoseFilter::crank_shortfalls`), steps on a plan not verified at their own spacing
+    /// (`crank_unverified`, #1518), and ticks whose verification ran out of its work budget (`crank_budget_out`).
+    pub crank_shortfalls: u64,
+    pub crank_unverified: u64,
+    pub crank_budget_out: u64,
+    /// Motions abandoned since the engine was made (`ControlEngine::abandons`, #1325): `invalidate_motion` stopping a mode that was not a hold.
+    pub abandons: u64,
 }

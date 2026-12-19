@@ -1,7 +1,7 @@
 """The telemetry payload both codecs are held to (#1331): host/rtclient/protocol.py decodes tests/fixtures/ipc_telemetry.json into the
 fields it names, the same bytes rtcore's TelemetrySnapshot writes for them (rtcore/crates/sp2-daemon/tests/telemetry_golden.rs). The board's
-clock (each drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), the last field: a layout change on
-either side fails one of the two."""
+clock (each drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), then the link's counters and the
+engine's counts (#1325), the last fields: a layout change on either side fails one of the two."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 312
+    assert len(payload) == TELEMETRY_BYTES == 416
     t = decode_telemetry(payload)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
@@ -46,15 +46,27 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
         f["link_s"],
     )
     assert t.relabels == tuple(f["relabels"]) == (1, 0, 2, 0, 0, 3)
+    link = {k: v for k, v in f["link"].items() if k != "max_gap_s"} | {"max_gap": f["link"]["max_gap_s"]}
+    assert t.link is not None and t.link == link and t.link["sent"] == 1001 and t.link["max_gap"] == 0.0625
+    assert (
+        t.engine
+        == {k: f[k] for k in ("crank_shortfalls", "crank_unverified", "crank_budget_out", "abandons")}
+        == {
+            "crank_shortfalls": 4,
+            "crank_unverified": 5,
+            "crank_budget_out": 6,
+            "abandons": 3,
+        }
+    )
 
 
 def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_new():
-    """A daemon that speaks sp2.rt/3 (288 bytes, no relabel counts) is already refused by its ping reply when the host opens
+    """A daemon that speaks sp2.rt/4 (312 bytes, no link or engine counts) is already refused by its ping reply when the host opens
     (tests/test_rtclient_health.py); the length check is the second line: the old frame is no prefix of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
-    with pytest.raises(ValueError, match=r"length 288 != 312 \(sp2\.rt/4\)"):
-        decode_telemetry(payload[:-24])
-    with pytest.raises(ValueError, match=r"length 320 != 312"):
+    with pytest.raises(ValueError, match=r"length 312 != 416 \(sp2\.rt/5\)"):
+        decode_telemetry(payload[:-104])
+    with pytest.raises(ValueError, match=r"length 424 != 416"):
         decode_telemetry(payload + bytes(8))
 
 

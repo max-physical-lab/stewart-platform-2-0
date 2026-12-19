@@ -253,6 +253,35 @@ fn stall_with_a_link_drop_does_not_reverse() {
     assert!(max_leg(&diff(&back.q_cmd, &r.pose)) < 1e-6);
 }
 
+/// A stall that cuts a trajectory short counts one abandoned motion (`TickOutput::abandons`, #1325); a stall in a hold abandons nothing and
+/// counts nothing: the second stall below finds the engine holding the re-seated sample, and an idle stall finds it holding home.
+#[test]
+fn a_stall_counts_the_motion_it_abandons_and_none_in_a_hold() {
+    let mut r = ramp();
+    assert!(matches!(r.eng.mode, ControlMode::Trajectory { .. }));
+    let gap = stall_tick(&mut r, 1.0);
+    assert_eq!(gap.abandons, 1);
+    assert!(matches!(r.eng.mode, ControlMode::Hold { .. }));
+    let later = r.t + 2.0;
+    let again = fresh_tick(&mut r, later);
+    assert!(r.eng.observe_clock(later), "the second tick is a stall too");
+    assert_eq!(again.abandons, 1);
+
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut idle = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
+    let mut t = 0.0;
+    let pose = bring_on(&mut idle, q0, &mut t);
+    let out = tick(
+        &mut idle,
+        t + 0.3,
+        Some(make_status(7, BoardState::On, t + 0.3, pose)),
+        true,
+    );
+    assert!(idle.observe_clock(t + 0.3), "the idle tick is a stall");
+    assert_eq!(out.abandons, 0);
+}
+
 /// 0.10 s, not 0.24 s: a 240 ms gap moves the trajectory's first frame about 2.4 degrees, past the one-tick limit
 /// (`a_gap_just_under_the_stall_threshold_is_judged_by_the_jump_limit`).
 #[test]

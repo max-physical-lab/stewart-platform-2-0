@@ -24,6 +24,8 @@ pub fn tag_time(t: f64) -> f64 {
 pub struct Decoder {
     buf: Vec<u8>,
     pub frames: u64,
+    /// The frames of `frames` that were STATUS (the link's `status` count, whoever reads them: sp2-daemon link_stats.rs, #1325).
+    pub statuses: u64,
     pub bad: u64,
     pub last_error: String,
 }
@@ -33,6 +35,7 @@ impl Decoder {
         Self {
             buf: Vec::with_capacity(2 * MAX_FRAME + 16),
             frames: 0,
+            statuses: 0,
             bad: 0,
             last_error: String::new(),
         }
@@ -45,6 +48,7 @@ impl Decoder {
             if pos > 0 {
                 match decode(&self.buf[..pos]) {
                     Ok(m) => {
+                        self.statuses += u64::from(matches!(m, WireMsg::Status(_)));
                         out.push(m);
                         self.frames += 1;
                     }

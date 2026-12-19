@@ -22,6 +22,7 @@ use sp2_core::wire::*;
 
 use crate::health_ring::DropOldestRing;
 use crate::link_clock::LinkTime;
+use crate::link_stats::{LinkStats, acked, missed_between};
 use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::rawlog::{
@@ -171,6 +172,8 @@ pub struct SerialChannels {
     pub target: TargetBeat,
     /// The raw link log this thread writes every byte of the link to; None: no raw log.
     pub raw: Option<RawWire>,
+    /// The link's counters, read by the RT thread into each telemetry frame (#1325).
+    pub stats: Arc<LinkStats>,
 }
 
 /// The raw log as the serial thread takes it over: the tap its ports record through, and the log's counters.
@@ -237,6 +240,7 @@ pub fn run_serial_thread(
     let mut seq: u16 = 0;
     let mut probes = ProbeSeqs::default();
     let mut backoff_ms = RECONNECT_MIN_MS;
+    let mut connected_before = false;
     // Preserve the uplink baseline when reopening the pipe. A late burst is not
     // a new offset, however large; only a backwards board clock starts it over.
     let mut status_clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
@@ -278,7 +282,7 @@ pub fn run_serial_thread(
             }
         };
         let mut dec = Decoder::new();
-        match handshake(
+        let shaken = handshake(
             &port,
             &cfg,
             &mut dec,
@@ -287,9 +291,17 @@ pub fn run_serial_thread(
             origin,
             &shutdown,
             &mut ch.event_tx,
-        ) {
+        );
+        // What the handshake decoded is counted whatever its end (#1325); the connected loop counts on from here.
+        ch.stats.statuses(dec.statuses);
+        ch.stats.bad(dec.bad);
+        match shaken {
             Ok((first_snap, initial_mpwr)) => {
                 backoff_ms = RECONNECT_MIN_MS;
+                if connected_before {
+                    ch.stats.reconnected();
+                }
+                connected_before = true;
                 drain_offline(&mut ch, &mut cfg, "stale command queued before reconnect");
                 // A stop requested while the link was down is owed on this connection. It is converted before `connected`
                 // decides whether the board has taken it; left latched, the first flush would raise it again after that (#1425).
@@ -327,6 +339,9 @@ pub fn run_serial_thread(
                     &mut stop,
                     first_snap.cfg,
                 );
+                if why != "shutdown" {
+                    ch.stats.lost();
+                }
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
                 ch.beat.exit(elapsed_s(origin));
                 ch.target.ended(link.tick_s());
@@ -406,7 +421,11 @@ fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
 /// cleared the set during an outage with an error and the daemon holding the old set, so the reconnect's handshake still held
 /// back the CONFIG that would configure the board (#1466); a refused `q_ref` would leave that handshake's CONFIG an old reference (#1513).
 fn drain_offline(ch: &mut SerialChannels, cfg: &mut SerialConfig, why: &str) {
-    while ch.rt_rx.pop().is_ok() {}
+    let mut targets = 0;
+    while let Ok(item) = ch.rt_rx.pop() {
+        targets += u64::from(matches!(item, RtToSerial::Target { .. }));
+    }
+    ch.stats.dropped(targets);
     while let Ok(rpc) = ch.ipc_rx.pop() {
         let Some(rpc) = take_local(ch, cfg, rpc) else {
             continue;
@@ -506,6 +525,10 @@ fn pump_connected(
     first_cfg: u32,
 ) -> String {
     let mut buf = [0u8; 4096];
+    // The connected loop's STATUS counts (#1325): the last seq and its arrival on link time, and what of the decoder's counts is counted
+    // (the handshake's, by the caller).
+    let (mut status_seq, mut status_at) = (None, link.now());
+    let mut counted = (dec.statuses, dec.bad);
     let mut st = ConnState {
         pending: HashMap::new(),
         pending_origins: HashMap::new(),
@@ -517,6 +540,7 @@ fn pump_connected(
         power_seqs: HashSet::new(),
         held: None,
         pending_motion: None,
+        enable_seq: None,
     };
     sample_status_clock(status_clock, link.now(), first_stamp);
 
@@ -552,13 +576,25 @@ fn pump_connected(
                     // The receipt of this read: a HEALTH frame in it carries this time on the wall clock, the clock telemetry t_s is stamped with
                     // (protocol.rs `rx_s`, #1420). link.now() is plant time when a clock file is given, and the host's wall offset would count it twice (#1346).
                     let rx_s = link.wall_s();
-                    for msg in dec.feed(&buf[..n]) {
+                    for msg in feed_counted(dec, &buf[..n], &ch.stats, &mut counted) {
                         let msg = match msg {
                             WireMsg::Status(s) => {
                                 let rx_wall = elapsed_s(origin);
                                 st.last_rx = rx_wall;
                                 // Plant time, not the wall: the host's link clock holds it while the emulator is behind.
                                 let rx_now = link.now();
+                                // Its gap and the seqs skipped before it, a stale one too, on link time as the Python link counts them (#1325).
+                                ch.stats.status_gap(
+                                    rx_now - status_at,
+                                    missed_between(status_seq, s.seq),
+                                );
+                                (status_seq, status_at) = (Some(s.seq), rx_now);
+                                if let Some(e) = st.enable_seq
+                                    && acked(s.ack, e)
+                                {
+                                    st.enable_seq = None;
+                                    ch.stats.enable_acked();
+                                }
                                 sample_status_clock(status_clock, rx_now, s.status.now);
                                 let stale = !s.status.now.is_finite()
                                     || status_is_stale(status_clock, rx_now);
@@ -655,6 +691,22 @@ fn published_status(mut s: StatusMsg, stale: bool) -> StatusMsg {
     s
 }
 
+/// Decodes one read and counts its STATUS frames and rejects at once, before any of them is handled (#1325): a frame that ends the link
+/// mid-read (a stale STATUS while driving) returns from the read's loop, and the connection's decoder goes with it, so a count taken after
+/// the loop missed that read. `counted`: the decoder's (statuses, bad) already counted.
+fn feed_counted(
+    dec: &mut Decoder,
+    bytes: &[u8],
+    stats: &LinkStats,
+    counted: &mut (u64, u64),
+) -> Vec<WireMsg> {
+    let msgs = dec.feed(bytes);
+    stats.statuses(dec.statuses - counted.0);
+    stats.bad(dec.bad - counted.1);
+    *counted = (dec.statuses, dec.bad);
+    msgs
+}
+
 #[allow(clippy::too_many_arguments)]
 fn flush_outbound(
     port: &PortFd,
@@ -671,17 +723,24 @@ fn flush_outbound(
 ) -> Result<(), String> {
     let mut latest_target: Option<(f64, [f64; LEGS])> = None;
     let mut requested = StopCause::from_code(power_stop_pending.swap(0, Ordering::AcqRel));
+    let mut targets: u64 = 0;
     while let Ok(item) = ch.rt_rx.pop() {
         match item {
             // The latch and the ring carry the same stop: the latch's cause, raised first, names it.
             RtToSerial::PowerStop(cause) => requested = requested.or(Some(cause)),
-            RtToSerial::Target { tag_s, q } => latest_target = Some((tag_s, q)),
+            RtToSerial::Target { tag_s, q } => {
+                targets += 1;
+                latest_target = Some((tag_s, q));
+            }
         }
     }
+    // Only a pass's newest TARGET can be written: the ones it replaced are dropped (#1325). The newest is counted below, sent or dropped.
+    ch.stats.dropped(targets.saturating_sub(1));
     if let Some(cause) = requested {
         stop.raise(cause);
     }
     if let Some(cause) = stop.due() {
+        ch.stats.dropped(u64::from(latest_target.is_some())); // (the stop goes out in its place)
         // Its outcome goes to the host (#1303): not written now, or the board's reply to it, or no reply (`ReplyTo::Stop`).
         let failed = |ch: &mut SerialChannels, why: String| {
             let _ = ch
@@ -710,13 +769,22 @@ fn flush_outbound(
         // (While the board holds after a host silence it refuses every TARGET until a MOTION, SC3 #1199: none is written.)
         let link_now = link.now();
         if status_is_stale(status_clock, link_now) {
+            ch.stats.dropped(1);
             return Err("STATUS too old to drive".to_string());
         }
-        let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| e.0)?;
-        port.write_all_bounded(&bytes, 80)
-            .map_err(|e| format!("write TARGET: {e}"))?;
+        let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| {
+            ch.stats.dropped(1);
+            e.0
+        })?;
+        port.write_all_bounded(&bytes, 80).map_err(|e| {
+            ch.stats.dropped(1);
+            format!("write TARGET: {e}")
+        })?;
+        ch.stats.sent();
         // (on link time, finite here: a NaN link time reads stale above. The board counts the host's silence on its own clock: #1499)
         ch.target.written(link_now);
+    } else if latest_target.is_some() {
+        ch.stats.dropped(1); // (held after a host silence)
     }
     while let Ok(rpc) = ch.ipc_rx.pop() {
         if let IpcToSerial::Power {
@@ -855,6 +923,12 @@ fn flush_outbound(
                 {
                     st.power_seqs.insert(s);
                 }
+                // An Enable's processing shows in a later STATUS's ack (`enables_acked`, #984, #1325).
+                if let WireMsg::Power(p) = &msg
+                    && p.action == PowerAction::Enable
+                {
+                    st.enable_seq = Some(s);
+                }
                 st.pending.insert(
                     s,
                     (ReplyTo::Client(ipc_id), elapsed_s(origin) + REPLY_TIMEOUT_S),
@@ -980,6 +1054,7 @@ mod offline_tests {
 
     use rtrb::RingBuffer;
 
+    use crate::link_stats::LinkCounts;
     use crate::reader_history;
 
     const PENDING: u32 = 0xfeed_0001;
@@ -1015,6 +1090,7 @@ mod offline_tests {
             beat,
             target: TargetBeat::new(target),
             raw: None,
+            stats: Arc::new(LinkStats::default()),
         };
         (ch, ipc_tx, event_rx)
     }
@@ -1056,6 +1132,77 @@ mod offline_tests {
             cfg.adoptable.is_empty(),
             "the outage left the old adoptable set in force"
         );
+    }
+
+    /// #1325: a TARGET the RT loop queued while no frame can be written is the host's TARGET not written, so it counts as dropped (the Python
+    /// link's `dropped`); a stop on the same ring is no TARGET and counts nothing.
+    #[test]
+    fn targets_drained_in_an_outage_count_as_dropped() {
+        let (mut ch, _ipc, _ev) = channels();
+        let (mut rt_tx, rt_rx) = RingBuffer::new(8);
+        ch.rt_rx = rt_rx;
+        for k in 0..3 {
+            rt_tx
+                .push(RtToSerial::Target {
+                    tag_s: f64::from(k),
+                    q: [0.0; LEGS],
+                })
+                .unwrap();
+        }
+        rt_tx
+            .push(RtToSerial::PowerStop(StopCause::LinkLoss))
+            .unwrap();
+        drain_offline(&mut ch, &mut config(), "link offline");
+        assert_eq!(
+            ch.stats.counts(),
+            LinkCounts {
+                dropped: 3,
+                ..LinkCounts::default()
+            }
+        );
+    }
+
+    /// #1325 review (rust-cut): a read's STATUS frames and rejects are counted when it is decoded, before any is handled, so a frame that
+    /// ends the link mid-read cannot take its read's counts with it; a later read adds only its own.
+    #[test]
+    fn a_read_is_counted_when_it_is_decoded() {
+        let status = |seq| {
+            encode(&WireMsg::Status(StatusMsg {
+                seq,
+                status: Status {
+                    t: [0.0; LEGS],
+                    q: [0.0; LEGS],
+                    state: BoardState::On,
+                    drives: [DriveState::On; LEGS],
+                    fault: None,
+                    clearable: false,
+                    now: 1.0,
+                    off: 0.0,
+                    back_mask: None,
+                },
+                fw: 1,
+                cfg: PENDING,
+                tgt: 0,
+                ack: 0,
+                qok: QOK_ALL,
+            }))
+            .unwrap()
+        };
+        let mut read = [status(1), status(2)].concat();
+        read.extend_from_slice(&[0x07, 0x01, 0x02, 0x03, 0x00]); // a frame that is no frame: its CRC fails
+        let (stats, mut dec) = (LinkStats::default(), Decoder::new());
+        let mut counted = (dec.statuses, dec.bad);
+        let msgs = feed_counted(&mut dec, &read, &stats, &mut counted);
+        assert_eq!(msgs.len(), 2);
+        let c = stats.counts();
+        assert_eq!(
+            (c.status, c.bad),
+            (2, 1),
+            "counted before the caller handles any frame"
+        );
+        feed_counted(&mut dec, &status(3), &stats, &mut counted);
+        let c = stats.counts();
+        assert_eq!((c.status, c.bad), (3, 1));
     }
 
     /// #1513: the host's reference is the daemon's own state too, taken while the link is down, so the reconnect's handshake CONFIG names

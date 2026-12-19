@@ -147,6 +147,14 @@ class FakeG474Pty:
                 return False
         return True
 
+    def skip_seqs(self, n: int) -> None:
+        """The board's next `n` STATUS seqs never go out: the host sees a seq gap of `n`."""
+        self._seq = (self._seq + n) & 0xFFFF
+
+    def send_raw(self, data: bytes) -> bool:
+        """Write `data` as it is (a corrupt frame, say): True when all of it was written."""
+        return self._write_all(data)
+
     def hold(self) -> None:
         """The G474 begins a host-silence hold (fw_run.c host_silence): it refuses every TARGET until a MOTION names this hold."""
         self.quiet = (self.quiet[0] + 1, 1, self.quiet[2])
@@ -249,11 +257,18 @@ class FakeG474Pty:
                 pass
 
 
+def _telemetry(*head: object) -> bytes:
+    """A telemetry payload of `head`, sp2.rt/4's fields (through each leg's relabel count), with sp2.rt/5's link and engine counts zero
+    (#1325): the tests below are about the fields they pack; the layout itself is held by tests/test_rtclient_telemetry_golden.py."""
+    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd4Q", *head, *(0,) * 8, 0.0, *(0,) * 4)
+
+
 def test_protocol_constants_match_rust_layout() -> None:
     assert (
-        TELEMETRY_BYTES == 312
+        TELEMETRY_BYTES == 416
     )  # + the board's config CRC, u32 (#1331); + each drive's read time, the board's now and off, the tick's link time (#1327);
-    # + the pose filter's spacing violations, u64 (#1495); + each leg's relabel count, 6 u32 (#1507)
+    # + the pose filter's spacing violations, u64 (#1495); + each leg's relabel count, 6 u32 (#1507); + the link's counters, 8 u64 and
+    # max_gap f64, and the engine's counts, 4 u64 (#1325)
     assert TAPE_SAMPLE_BYTES == 116  # + each drive's read time and the tick's link time (#1327)
     pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
     assert len(pkt) == 4 + 1 + 56
@@ -600,13 +615,11 @@ def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
 
 def test_decode_telemetry_preserves_dark_boot_back_mask() -> None:
     """Issue #1216: TelemetrySnapshot packs G474 FW_ST_PINGS + back mask in the alignment byte."""
-    import struct
 
     from host.rtclient import protocol as proto
 
     def pack_with_back(bb: int) -> Telemetry:
-        raw = struct.pack(
-            "<d5BHB18dd3f3QI9dQ6I",
+        raw = _telemetry(
             1.0,
             2,
             5,
@@ -677,11 +690,7 @@ def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> 
     runner.on_tape(batch)
     assert rec.ticks() == 0 and m.stats["untimed_ticks"] == 4
     m.handle_telemetry(
-        decode_telemetry(
-            struct.pack(
-                "<d5BHB18dd3f3QI9dQ6I", 1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6
-            )
-        )
+        decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
     )
     runner.on_tape(batch)
     assert rec.ticks() == 4 and m.stats["untimed_ticks"] == 4
@@ -700,8 +709,7 @@ def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from() ->
     def tick(n: int, roll: float, link_s: float) -> None:
         pose = (0.0, 0.0, 0.0, roll, 0.0, 0.0)
         snap = decode_telemetry(
-            struct.pack(
-                "<d5BHB18dd3f3QI9dQ6I",
+            _telemetry(
                 *(1.0, 5, 3, 0, 0x3F, 1, 0x0555, 0),
                 *pose,
                 *(0.0,) * 12,
@@ -745,11 +753,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
 
     # (a telemetry first: its link time sets the offset the tape's ticks are timed by, #1327; a tick with none is not kept)
     m.handle_telemetry(
-        decode_telemetry(
-            struct.pack(
-                "<d5BHB18dd3f3QI9dQ6I", 1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6
-            )
-        )
+        decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
     )
 
     batch = [
@@ -780,8 +784,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     from host.rtclient import protocol as proto
 
     snap = proto.decode_telemetry(
-        struct.pack(
-            "<d5BHB18dd3f3QI9dQ6I",
+        _telemetry(
             1.0,
             2,
             3,
@@ -811,8 +814,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     # #1222: RtRunner populates host.ticks so Host.belief(t) returns actual pose instead of ZERO
     pose = (1.0, -2.0, 32.5, 1.5, -0.5, 0.0)
     snap2 = proto.decode_telemetry(
-        struct.pack(
-            "<d5BHB18dd3f3QI9dQ6I",
+        _telemetry(
             2.0,
             5,
             3,

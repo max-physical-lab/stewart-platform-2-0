@@ -16,11 +16,14 @@ use sp2_core::engine::{EngineCmd, MachineState, ModeKind};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
+use crate::link_stats::LinkCounts;
+
 /// The protocol's version. 2 (#1327): the telemetry and the tape carry each drive's encoder read time and the board's STATUS clock (G474 s), so the
 /// host's Status means the same on both runners; a v1 daemon's frames are other sizes. 3 (#1495): the
 /// telemetry ends with the pose filter's spacing violations. 4 (#1507): the telemetry ends with each leg's
-/// whole-turn relabel count (`relabels`), after `spacing_violations`.
-pub const PROTOCOL: &str = "sp2.rt/4";
+/// whole-turn relabel count (`relabels`), after `spacing_violations`. 5 (#1325): the telemetry ends with the link's counters (`link`, the Python
+/// link's `stats`), the pose filter's crank-check counts and the engine's abandoned motions (`abandons`), after `relabels`.
+pub const PROTOCOL: &str = "sp2.rt/5";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -70,10 +73,18 @@ pub struct TelemetrySnapshot {
     /// In the same frame as `q_read`, so the host never sees a relabelled read before its count: the continuity keeper reads the count
     /// after its sample of the reads and stops following at any change (host/safety/lastpose.py), and no lost event can hide one.
     pub relabels: [u32; LEGS],
+    /// The link's counters, as the serial thread counts them (`link_stats.rs`, #1325): the frame's `host.link` on this runner.
+    pub link: LinkCounts,
+    /// The pose filter's crank-check counts (`TickOutput::crank_shortfalls`, `crank_unverified`, `crank_budget_out`; #1515, #1325).
+    pub crank_shortfalls: u64,
+    pub crank_unverified: u64,
+    pub crank_budget_out: u64,
+    /// Motions the engine abandoned since it was made (`TickOutput::abandons`, #1325).
+    pub abandons: u64,
 }
 
 pub const TELEMETRY_BYTES: usize =
-    8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4 + 6 * 8 + 8 + 8 + 8 + 8 + 6 * 4;
+    8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4 + 6 * 8 + 8 + 8 + 8 + 8 + 6 * 4 + 8 * 8 + 8 + 3 * 8 + 8;
 
 impl TelemetrySnapshot {
     pub fn to_bytes(&self) -> [u8; TELEMETRY_BYTES] {
@@ -112,6 +123,28 @@ impl TelemetrySnapshot {
         write_u64(&mut buf, &mut at, self.spacing_violations);
         for v in self.relabels {
             write_u32(&mut buf, &mut at, v);
+        }
+        let l = &self.link;
+        for v in [
+            l.sent,
+            l.dropped,
+            l.status,
+            l.missed,
+            l.bad,
+            l.losses,
+            l.reconnects,
+            l.enables_acked,
+        ] {
+            write_u64(&mut buf, &mut at, v);
+        }
+        write_f64(&mut buf, &mut at, l.max_gap_s);
+        for v in [
+            self.crank_shortfalls,
+            self.crank_unverified,
+            self.crank_budget_out,
+            self.abandons,
+        ] {
+            write_u64(&mut buf, &mut at, v);
         }
         buf
     }
@@ -162,6 +195,33 @@ impl TelemetrySnapshot {
         let link_s = read_f64(buf, &mut at);
         let spacing_violations = read_u64(buf, &mut at);
         let relabels = core::array::from_fn(|_| read_u32(buf, &mut at));
+        let [
+            sent,
+            dropped,
+            status,
+            missed,
+            bad,
+            losses,
+            reconnects,
+            enables_acked,
+        ]: [u64; 8] = core::array::from_fn(|_| read_u64(buf, &mut at));
+        let link = LinkCounts {
+            sent,
+            dropped,
+            status,
+            missed,
+            bad,
+            losses,
+            reconnects,
+            enables_acked,
+            max_gap_s: read_f64(buf, &mut at),
+        };
+        let [
+            crank_shortfalls,
+            crank_unverified,
+            crank_budget_out,
+            abandons,
+        ]: [u64; 4] = core::array::from_fn(|_| read_u64(buf, &mut at));
         Some(Self {
             t_s,
             state,
@@ -188,6 +248,11 @@ impl TelemetrySnapshot {
             link_s,
             spacing_violations,
             relabels,
+            link,
+            crank_shortfalls,
+            crank_unverified,
+            crank_budget_out,
+            abandons,
         })
     }
 }

@@ -30,7 +30,7 @@ from host.machine.silence import HostSilence, current as silence_current, of as 
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
-from .protocol import PROTOCOL, TapeSample, Telemetry
+from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry
 
 _DEFAULT_TTL_S = 0.05
 SPACING_LOG_EVERY_S = 1.0  # host s: the rise of the daemon's spacing_violations is said in a row at most this often
@@ -281,7 +281,10 @@ class RtMachine:
 
     def close(self, stop: bool = True) -> None:
         up = self.lost is None
+        # the link's counters as it closes, read while the daemon's telemetry is still there (the Python link's close row, #1325)
+        closing = self.stats if self._snap() is not None else None
         client, self._client, proc, self._proc = self._client, None, self._proc, None
+        opened = client is not None or proc is not None
         if client is not None:
             if stop and client.connected:
                 self._close_stop(client, up)
@@ -292,6 +295,8 @@ class RtMachine:
         if proc is not None:
             proc.close()
         self._link_lost, self._motor_supply, self.board_fault = "closed", None, None
+        if opened:  # as the Python link's close writes them (host/machine/realmachine.py); no telemetry heard: the zeros of no counts
+            self.log.add("closed", **(closing or self.stats))
         self.log.close()
 
     def _close_stop(self, client: RtClient, up: bool) -> None:
@@ -389,11 +394,17 @@ class RtMachine:
         """The daemon's counters, as the frame's host.link. `link_time_unknown`: the last telemetry carried no link time (the daemon's clock
         file unreadable), so θ holds its last offset (or is NaN before the first one): said while it lasts, cleared when a link time returns.
         `untimed_ticks`: the tape ticks not kept for want of a host time (`timed`). (#1327, rule 13: a held or dropped value is shown, never
-        silent.)"""
-        unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed}
+        silent.) The link's counters (`sent`, `status`, `missed`, `bad`, `losses`, `reconnects`, `max_gap`, `enables_acked`, `dropped`) are the
+        daemon's serial thread's, named and meant as the Python link's (host/link/linkcore.py), and the logs' health is this log's, so
+        `host.link` reads the same on both runners (#1325); the engine's counts are the daemon's pose filter's crank checks (#1515) and the motions
+        its engine abandoned (`abandons`)."""
+        unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed, **self.log.health()}
         if (s := self._snap()) is None:
-            return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0, "spacing_violations": 0, **unknown}
+            zeros = {**dict.fromkeys(LINK_COUNTS, 0), "max_gap": 0.0, **dict.fromkeys(ENGINE_COUNTS, 0)}
+            return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0, "spacing_violations": 0, **zeros, **unknown}
         return {
+            **(s.link or {}),
+            **(s.engine or {}),
             **unknown,
             "rtcore": True,
             "ticks": s.ticks,

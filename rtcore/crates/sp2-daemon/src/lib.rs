@@ -14,6 +14,7 @@ pub mod event_tx;
 pub mod health_ring;
 pub mod ipc;
 pub mod link_clock;
+pub mod link_stats;
 pub mod link_watch;
 pub mod os_rt;
 pub mod process_usage;
@@ -146,6 +147,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let (telem_tx, telem_rx) = RingBuffer::new(64);
     let (tape_tx, tape_rx) = RingBuffer::new(2048);
     let tape_dropped = Arc::new(AtomicU64::new(0));
+    let link_stats = Arc::new(link_stats::LinkStats::default());
+    let link_stats_rt = Arc::clone(&link_stats);
     let tape_dropped_rt = Arc::clone(&tape_dropped);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
     // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault. A full ring drops its OLDEST frame
@@ -200,6 +203,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     beat,
                     target: reader_history::TargetBeat::new(target),
                     raw: raw_wire,
+                    stats: link_stats,
                 },
                 link,
             );
@@ -226,6 +230,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     telem_tx,
                     tape_tx,
                     tape_dropped: tape_dropped_rt,
+                    link_stats: link_stats_rt,
                     event_tx: EventTx::new(ev_rt_tx, events_refused_rt),
                 },
             );

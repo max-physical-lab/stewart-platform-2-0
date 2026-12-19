@@ -19,6 +19,7 @@ use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
 use crate::diag::warn;
 use crate::link_clock::LinkTime;
+use crate::link_stats::LinkStats;
 use crate::os_rt::promote_rt_tick;
 use crate::protocol::{
     RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code, pack_drives,
@@ -66,6 +67,8 @@ pub struct RtChannels {
     /// Tape samples the ring had no room for, since the daemon started: counted here, with or without a client; each client is told the
     /// count since it connected (ipc.rs `TapeDrops`).
     pub tape_dropped: Arc<AtomicU64>,
+    /// The link's counters the serial thread keeps: each telemetry frame carries them (#1325).
+    pub link_stats: Arc<LinkStats>,
     pub event_tx: EventTx<RtEvent>,
 }
 
@@ -372,6 +375,11 @@ pub fn run_rt_thread(
                 link_s: link_now,
                 spacing_violations: out.spacing_violations,
                 relabels: out.relabels,
+                link: ch.link_stats.counts(),
+                crank_shortfalls: out.crank_shortfalls,
+                crank_unverified: out.crank_unverified,
+                crank_budget_out: out.crank_budget_out,
+                abandons: out.abandons,
             });
         }
     }
@@ -580,6 +588,7 @@ mod tests {
                     telem_tx,
                     tape_tx,
                     tape_dropped: Arc::new(AtomicU64::new(0)),
+                    link_stats: Arc::new(LinkStats::default()),
                     event_tx: EventTx::new(event_tx, Arc::new(AtomicU64::new(0))),
                 },
                 serial,

@@ -470,6 +470,8 @@ pub(crate) struct ConnState {
     pub held: Option<u32>,
     /// The seq of the MOTION written to end it: its accepted REPLY ends the hold here at once, before the client hears it.
     pub pending_motion: Option<u16>,
+    /// The seq of the last Enable written whose processing no STATUS's ack has shown yet (`enables_acked`, #1325).
+    pub enable_seq: Option<u16>,
 }
 
 /// The owed stop was written on this connection. A host power command written before it is ordered before the stop on the wire, so its
@@ -660,6 +662,7 @@ mod tests {
             power_seqs: HashSet::new(),
             held: None,
             pending_motion: None,
+            enable_seq: None,
         };
         let mut stop = StopOwed::default();
         st.power_seqs.insert(5); // an Enable written before the operator's Stop
