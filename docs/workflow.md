@@ -88,7 +88,6 @@
 | `calcli` | 校準檔：`status`／`history`／`diff`／`bench` 唯讀；`restore`（需 `--expect-rev`）、`restamp`、`trim-discard`、`adopt` 寫入 | 否（寫入經 `CalStore`；hub 持有該校準檔時拒絕，見下段） | 是 | `restore` → `calrun.restore`（hub 內、馬達關閉時）；其餘無 |
 | `boardcal` | 相機資料離線擬合：`lens`（內參）、`turns`（只報告）、`selfcal`（零位、相機、板子） | 否（讀 camd 錄製檔） | `lens`、`selfcal` | `calrun.fit`（job：lens／selfcal）；錄製用 `calrun.lens.record`、`calrun.record`；停止 job 或 lens 錄製 `calrun.job.stop` |
 | `boardhome` | 單張靜止影格 → 各曲柄真角度（離線讀取） | 否 | 否（只讀 store） | 無（其函式供 `boardcal` 使用；`calrun.zero.apply` 的來源：platform rig 收 manual／landing／imu／slip（`host/calrun/calwrites.py` `platform_zero`；slip 見 `docs/slip-pipeline.md`），skip 只走曲柄台） |
-| `boardrun` | 板子校正靜止姿態與段落規劃（`plan`，純計算） | 否 | 否 | 驅動姿態：`calrun.board.record`（hub） |
 | `skipwatch` | 跳齒監看基線（`baseline`，離線擬合） | 否 | 是（`board.model`，`expect_rev`） | `calrun.fit`（job：baseline）；即時監看 `calrun.skip.watch` |
 | `legmap_pose` | 平台腿映射的探測姿態與指派（純函式；`__main__` 只搜尋） | 否 | 否 | 無（`ident` 的 legmap 步驟與 `calrun.record` 的 legmap 段呼叫它） |
 

@@ -273,7 +273,6 @@ test('a string built from pieces is read as one: the golden scan folds a constan
 test('a dynamic type key is allowed only in the one message builder (TYPE_ALLOW), and a literal type never is', () => {
   assert.deepEqual(hitsOf('send({ type: row.type });', 'verbmsg.js'), []);
   assert.equal(hitsOf('send({ type: row.type });', 'proto/cmd.js').length, 1, 'cmd.js builds no message: no allowance');
-  assert.equal(hitsOf('send({ type: row.type });', 'bench/legs.js').length, 1);
   assert.equal(hitsOf("send({ type: 'x' });", 'verbmsg.js').length, 1);
   assert.equal(hitsOf('send({ type });', 'verbmsg.js').length, 1, 'the shorthand is a key the allowance does not cover');
 });

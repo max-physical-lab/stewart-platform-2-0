@@ -1,6 +1,6 @@
 // The page's one gate (web/control/gate/gate.js) against the host's verb policy, row by row. The expectation is written from the
 // host's own order (admit_common: the link, the lease; emuadmit: the pause; the handler: the machine's state) and from the published
-// row fields only (tests/verb_rows.json: the crank-level rig's rows; tests/verb_rows_platform.json: the platform rig's): never from
+// row fields only (tests/verb_rows.json): never from
 // gate.js. A drift test fails if gate.js reads a row field the host does not publish.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,7 +9,6 @@ import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 useVerbRows();
 
 const { createGate, isStop, LEASED, WHY } = await import('../web/control/gate/gate.js');
-const PLATFORM_ROWS = JSON.parse(readFileSync(new URL('./verb_rows_platform.json', import.meta.url), 'utf8'));
 // the host's power vocabulary, read from its own contract (host/contract/verbs.py POWER_STATES): the page's accepted values follow it
 const HOST_POWER = [...readFileSync(new URL('../host/contract/verbs.py', import.meta.url), 'utf8').match(/POWER_STATES = \(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 const lookup = (rows) => (type, action) => rows.find((r) => r.type === type && (r.action ?? null) === (action ?? null)) ?? null;
@@ -36,8 +35,9 @@ function hostSays(row, s) {
   return null;
 }
 
-for (const [name, rows] of [['crank-level rig', VERB_ROWS], ['platform rig', PLATFORM_ROWS]]) {
-  test(`${name}: every host row, every state: the gate gives the host's own refusal, in the host's order`, () => {
+{
+  const rows = VERB_ROWS;
+  test('every host row and state gives the host’s refusal in the host’s order', () => {
     let checked = 0;
     for (const row of rows) for (const s of STATES) {
       assert.equal(gateIn(rows, s).why({ type: row.type, action: row.action }), hostSays(row, s), `${row.type}.${row.action ?? ''} ${JSON.stringify(s)}`);
@@ -48,7 +48,7 @@ for (const [name, rows] of [['crank-level rig', VERB_ROWS], ['platform rig', PLA
 }
 
 test('a stop is never locked (DV8: E-stop never disabled): not by the link, a state, a lease or a pause; every stop row is pausedOk', () => {
-  for (const rows of [VERB_ROWS, PLATFORM_ROWS]) {
+  for (const rows of [VERB_ROWS]) {
     const stops = rows.filter((r) => isStop(r));
     assert.deepEqual(stops.map((r) => `${r.type}.${r.action ?? ''}`).sort(), ['calrun.job.stop', 'power.stop', 'stopScript.']);
     for (const row of stops) {
@@ -58,12 +58,10 @@ test('a stop is never locked (DV8: E-stop never disabled): not by the link, a st
   }
 });
 
-test('the crank rig\'s run takes a stopped machine (start_run enables it); its stream and the platform\'s stream and script need on (the real ticks: test_gate_rows)', () => {
+test('the platform stream and script require power on', () => {
   const stopped = { up: true, paused: false, lead: null, state: 'stopped' };
-  assert.equal(gateIn(VERB_ROWS, stopped).why('stream'), 'Power is stopped', 'the crank rig: a stopped tick drops the pose; the stream refuses it');
-  assert.equal(gateIn(VERB_ROWS, stopped).why('script'), null, 'the crank rig: a stopped machine runs (start_run enables it)');
-  assert.equal(gateIn(PLATFORM_ROWS, stopped).why('stream'), 'Power is stopped', 'the platform: on only');
-  assert.equal(gateIn(PLATFORM_ROWS, stopped).why('script'), 'Power is stopped');
+  assert.equal(gateIn(VERB_ROWS, stopped).why('stream'), 'Power is stopped', 'the platform: on only');
+  assert.equal(gateIn(VERB_ROWS, stopped).why('script'), 'Power is stopped');
 });
 
 test('an unknown state need is locked, never open (fail closed), and the oracle says the same', () => {
@@ -82,9 +80,8 @@ test('the calibration writes are locked by the machine state their handler check
   assert.equal(gateIn(VERB_ROWS, on).why('calrun.restore'), `Power is on: Release first`);
   assert.equal(gateIn(VERB_ROWS, on).why('calrun.zero.apply'), `Power is on: Stop first`);
   assert.equal(gateIn(VERB_ROWS, { ...on, state: 'stopped' }).why('calrun.zero.apply'), null);
-  assert.equal(gateIn(VERB_ROWS, off).why('calrun.trim'), WHY.off, 'the crank rig: the trim moves the rig, which must be on');
-  assert.equal(gateIn(PLATFORM_ROWS, off).why('calrun.trim'), null, 'the platform rig: a trim is any state');
-  assert.equal(gateIn(PLATFORM_ROWS, { ...off, paused: true }).why('calrun.trim'), WHY.paused, 'and waits for the pause');
+  assert.equal(gateIn(VERB_ROWS, off).why('calrun.trim'), null, 'the platform rig: a trim is any state');
+  assert.equal(gateIn(VERB_ROWS, { ...off, paused: true }).why('calrun.trim'), WHY.paused, 'and waits for the pause');
 });
 
 test('Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on', () => {
@@ -157,7 +154,7 @@ test('drift: gate.js reads only the row fields the host publishes (hello.verbs)'
     ...src.matchAll(/\b(?:row|r|need|rowFor\([^)]*\))\??\.([A-Za-z]+)/g),
     ...src.matchAll(/\{\s*\.\.\.row\s*,\s*([A-Za-z]+)\s*:/g),
   ].map((m) => m[1]));
-  const published = new Set([...VERB_ROWS, ...PLATFORM_ROWS].flatMap((r) => Object.keys(r)));
+  const published = new Set([...VERB_ROWS, ...VERB_ROWS].flatMap((r) => Object.keys(r)));
   for (const f of read) assert.ok(published.has(f), `gate.js reads a row's ${f}, which hello.verbs does not publish`);
   assert.ok(read.has('power') && read.has('pausedOk') && read.has('lease') && read.has('stop'));
 });
@@ -170,7 +167,8 @@ test('a stop is the row\'s stop field alone: a row with stop true and no stopNow
 });
 
 test('every row of both rigs declares a power need the host publishes; a row with none locks, never opens (#236)', () => {
-  for (const [name, rows] of [['crank-level rig', VERB_ROWS], ['platform rig', PLATFORM_ROWS]]) {
+  {
+  const rows = VERB_ROWS;
     for (const row of rows) {
       if (row.stop === true) continue; // a stop is never locked, whatever its need
       assert.ok(HOST_POWER.includes(row.power), `${name}: ${row.type}.${row.action ?? ''} power ${JSON.stringify(row.power)} is not a host need`);

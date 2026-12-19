@@ -51,13 +51,12 @@ test('Script: Run waits for the pause and the power; Stop is never locked (DV8)'
   assert.deepEqual(sent, [], 'a locked Run sends nothing');
 });
 
-test('Calibrate writes: a crank-level trim waits for the power on and the lease; a platform trim waits for the lease only', () => {
+test('Calibrate writes: trim waits for the lease in any power state', () => {
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 1, gate });
   const trim = card.root.querySelectorAll('button').find((b) => b.textContent === '+');
   apply({ state: 'off' });
-  assert.equal(locked(trim), true, 'the crank rig trim moves the rig: it needs the power on (calrun.trim, power on)');
-  assert.equal(reason(trim), WHY.off);
+  assert.equal(locked(trim), false);
   apply({ state: 'on', lead: '#2 agent' });
   assert.equal(locked(trim), true);
   assert.equal(reason(trim), LEASED('#2 agent'));
@@ -168,10 +167,10 @@ test('bindLock with a key function: the verb is asked at each change (the toggle
 test('a control with no row on this rig is hidden, not locked; a rig that has the row shows it again', async () => {
   const { setVerbs } = await import('../web/control/verbmsg.js');
   const { VERB_ROWS } = await import('./control_rows.mjs');
-  const crank = JSON.parse(readFileSync(new URL('./verb_rows_crank.json', import.meta.url), 'utf8'));
+  const withoutMode = VERB_ROWS.filter((r) => r.type !== 'mode');
   const b = document.createElement('button');
   b.hidden = false;
-  setVerbs(crank);
+  setVerbs(withoutMode);
   const g = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
   bindLock(b, g, 'mode');
   assert.equal(b.hidden, true);

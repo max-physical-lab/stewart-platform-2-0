@@ -1,7 +1,7 @@
 // Every calibration verb (the host's calrun rows, tests/verb_rows.json) either has a page sender in web/control or says why it has none
 // (its summary: "No page control sends it", the CLI it is run from). A sender is derived from the source: a cmd.run(send, 'calrun', 'ACTION'
 // call, or the bind key 'calrun.ACTION' (the gate's lock key) or the widget's id. A row with neither and no reason is a silent verb: the
-// operator can neither press it nor learn why not (issue #193: step.run, board.record, record). Scoped to calrun: the other
+// operator can neither press it nor learn why not (issue #193: step.run, record). Scoped to calrun: the other
 // families are sent through the page's own keys, which this check does not read.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -27,5 +27,5 @@ test('every calibration verb has a page sender or a summary that says none is se
 
 test('the derivation finds the senders it should (a sanity check on the source reading)', () => {
   for (const a of ['lens.record', 'fit', 'vision.apply', 'trim', 'zero.apply']) assert.equal(sends(a), true, `${a} has a page sender`);
-  for (const a of ['record', 'step.run', 'board.record']) assert.equal(sends(a), false, `${a} has none`);
+  for (const a of ['record', 'step.run']) assert.equal(sends(a), false, `${a} has none`);
 });

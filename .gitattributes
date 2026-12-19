@@ -2,11 +2,8 @@
 # resolved by hand: the driver (set by `npm run prepare`: git config merge.regen.driver true) keeps the side already there and `sh tools/regen.sh` writes the right text
 # after the merge or rebase (jobdesk land runs it).
 tests/verb_rows.json merge=regen linguist-generated=true
-tests/verb_rows_platform.json merge=regen linguist-generated=true
-tests/verb_rows_crank.json merge=regen linguist-generated=true
 tests/fixtures/verbs.json merge=regen linguist-generated=true
 tests/power_can_reboot.json merge=regen linguist-generated=true
-tests/host_timeouts.json merge=regen linguist-generated=true
 tests/power_states.json merge=regen linguist-generated=true
 tests/fixtures/refusals.json merge=regen linguist-generated=true
 firmware/g474/test/vectors.h merge=regen linguist-generated=true

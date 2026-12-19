@@ -57,7 +57,7 @@ function onHello(m) {
   const ok = rowOf('routines', 'compile') && (m.generators ?? []).length > 0;
   if (ok)
     intro.clear(); else
-    intro.set('this hub has no routines (an older build, or the crank-level rig): there is nothing to plan here', 'warn');
+    intro.set('this hub has no routines (an older build): there is nothing to plan here', 'warn');
   main.hidden = !ok;
   if (!ok)
     return;

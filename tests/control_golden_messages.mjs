@@ -10,7 +10,6 @@
 // no row carries one; control_tags.mjs guards the tag literals' form, not their values.
 // Not wire sends of the link, so no rows: the HTTP requests (target.js place, heat POST, hubswitch, inspect, boot) are fetches, not the
 // socket. Not run: web/control/main.js `ranges`, its paused branch (`if (pause.paused()) wanted.mark()`) needs the 3D app until Phase 1 moves it.
-// web/control/bench/legs.js has no test-only builder (trimMsg, currentMsg are deleted: the legs commands are cmd.run's rows).
 
 import { DISTURB_ROWS } from './control_golden_disturb.mjs';
 const LEASE = { type: 'claim', who: 'playground' };
@@ -64,12 +63,6 @@ export const GOLDEN = [
     pin: "sim('pause', { on })" },
 
 
-  // ---- crank-level legs bench (web/control/panels/legs.js, web/control/bench/legs.js) ----
-  { id: 'legs.arrive', control: 'legs: arrive', trigger: 'to 40 deg, peak 7 deg/s', messages: [{ type: 'script', name: 'arrive', peak: 7, to: 40 }], viaVerbMsg: true, site: ["bench/legs.js > export function startMsg(", "bench/legs.js > return ['script', null, fields];"], driven: 'page' },
-  { id: 'legs.roundtrip', control: 'legs: roundtrip', trigger: 'to 40 deg, peak 7 deg/s', messages: [{ type: 'script', name: 'roundtrip', peak: 7, to: 40 }], viaVerbMsg: true, site: ["bench/legs.js > export function startMsg(", "bench/legs.js > return ['script', null, fields];"], driven: 'page' },
-  { id: 'legs.move-all', control: 'legs: move all', trigger: 'to 40 deg, peak 7 of 20 deg/s', messages: [{ type: 'move', target: 40, legs: 'all', speed: 0.35 }], viaVerbMsg: true, site: "bench/legs.js > export function moveMsg(", driven: 'page' },
-  { id: 'legs.pause', control: 'legs: pause', trigger: 'one press', messages: [{ type: 'script', action: 'pause' }], viaVerbMsg: true, site: "bench/legs.js > export const pauseMsg", driven: 'page' },
-  { id: 'legs.resume', control: 'legs: resume', trigger: 'one press', messages: [{ type: 'script', action: 'resume' }], viaVerbMsg: true, site: "bench/legs.js > export const pauseMsg", driven: 'page' },
 
   // ---- calibrate (calibrate/*.js: every write and read is sendVerb) ----
   { id: 'cal.fit', control: 'Fit', trigger: 'Fit with the first step and empty recordings', messages: [{ type: 'calrun', action: 'fit', step: 'lens', recs: '' }], viaVerbMsg: true, site: "calibrate/job.js > cmd.run(send, 'calrun', 'fit'", driven: 'page' },
@@ -101,13 +94,6 @@ export const GOLDEN = [
   { id: 'pitcher.throw', control: 'Throw', trigger: 'press (the aim as set)', messages: [ { type: 'sim', action: 'throw', aim: [ 0, 0 ], height: 1000, azimuth: 0, distance: 0 } ], viaVerbMsg: true, site: ["catch/pitcher.js > sim('throw', command(shot))","catch/throwspec.js > export function command(s)"], driven: 'page' },
   { id: 'pitcher.preview', control: 'by select (speed)', trigger: 'configure asks the aim (the hello preview), then the by select is set to speed: each preview after its debounce', messages: [ { type: 'sim', action: 'preview', aim: [ 0, 0 ], height: 1000, azimuth: 0, distance: 0 }, { type: 'sim', action: 'preview', aim: [ 0, 0 ], height: 1000, azimuth: 0, distance: 0, speed: 8000, arc: 'low' } ], viaVerbMsg: true, site: ["catch/pitcher.js > sim('preview', command(shot))","catch/throwspec.js > export function command(s)"], driven: 'page' },
   { id: 'pitcher.roll-verified', control: '🎲 Roll (verified envelope)', trigger: 'a verified drop rolled by the host', messages: [ { type: 'sim', action: 'drop', roll: 'verified' } ], viaVerbMsg: true, site: "catch/pitcher.js > sim('drop', { roll: 'verified' })", driven: 'page' },
-  { id: 'legs.arrive-gate', control: "legs: arrive with a gate (bench builder)", trigger: "arrive to 40 deg, peak 7, stopped past a gate of 5 deg", messages: [{"type":"script","name":"arrive","peak":7,"to":40,"gate":5}], viaVerbMsg: true, site: "bench/legs.js > export function startMsg(", driven: 'page' },
-  { id: 'legs.roundtrip-gate', control: "legs: roundtrip with a gate (bench builder)", trigger: "roundtrip to 40 deg with a gate of 5 deg", messages: [{"type":"script","name":"roundtrip","peak":7,"to":40,"gate":5}], viaVerbMsg: true, site: "bench/legs.js > export function startMsg(", driven: 'page' },
-  { id: 'legs.gate-zero', control: "legs: a gate of 0 is no gate (bench builder)", trigger: "roundtrip with a gate of 0: no gate key on the wire", messages: [{"type":"script","name":"roundtrip","peak":7,"to":40}], viaVerbMsg: true, site: "bench/legs.js > export function startMsg(", driven: 'page' },
-  { id: 'legs.traj', control: "legs: a sampled traj (bench builder)", trigger: "traj: three rows, dt 0.1 s, peak 7 deg/s: traj and dt both on the wire", messages: [{"type":"script","name":"traj","peak":7,"traj":[[0,0,0,0,0,0],[1,1,1,1,1,1],[2,2,2,2,2,2]],"dt":0.1}], viaVerbMsg: true, site: "bench/legs.js > export function startMsg(", driven: 'page' },
-  { id: 'legs.traj-gate', control: "legs: a sampled traj with a gate (bench builder)", trigger: "traj with a gate of 3: the gate key beside traj and dt", messages: [{"type":"script","name":"traj","peak":7,"traj":[[0,0,0,0,0,0],[1,1,1,1,1,1],[2,2,2,2,2,2]],"dt":0.1,"gate":3}], viaVerbMsg: true, site: "bench/legs.js > export function startMsg(", driven: 'page' },
-  { id: 'legs.move-one', control: "legs: move one leg (bench builder)", trigger: "move leg 2 to 40 deg at 0.35: legs as a list", messages: [{"type":"move","target":40,"legs":[2],"speed":0.35}], viaVerbMsg: true, site: "bench/legs.js > export function moveMsg(", driven: 'page' },
-  { id: 'legs.move-list', control: "legs: move a list of legs (bench builder)", trigger: "move legs 1 and 3 to 40 deg at 0.35", messages: [{"type":"move","target":40,"legs":[1,3],"speed":0.35}], viaVerbMsg: true, site: "bench/legs.js > export function moveMsg(", driven: 'page' },
   { id: 'lease.renew-cadence', control: "lease renewal (default 1 s)", trigger: "a frame each 999, 1000, 1999, 2000 ms: a claim at 0, 1000, 2000 (the boundary, both sides)", messages: [{"type":"claim","who":"playground"},{"type":"claim","who":"playground"},{"type":"claim","who":"playground"}], viaVerbMsg: true, site: "lease.js > cmd.run(send, 'claim', null, { who: WHO }, refused)", driven: 'page' },
   { id: 'lease.renew-set', control: "lease renewal (leaseRenewS 2)", trigger: "hello leaseRenewS 2: a claim at 0, 2000, 4000 only", messages: [{"type":"claim","who":"playground"},{"type":"claim","who":"playground"},{"type":"claim","who":"playground"}], viaVerbMsg: true, site: "lease.js > cmd.run(send, 'claim', null, { who: WHO }, refused)", driven: 'page' },
   { id: 'script.loop-boundary', control: "script loop at T + LOOP_REST exactly", trigger: "a run ends at elapsed 10.5 (T 10 + LOOP_REST 0.5): the re-run goes", messages: [{"type":"script","name":"routine","routine":"sway"},{"type":"script","name":"routine","routine":"sway"}], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine }", driven: 'page' },

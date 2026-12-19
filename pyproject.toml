@@ -153,8 +153,6 @@ strict = [
     "host/contract/__init__.py",
     "host/contract/calrows.py",
     "host/contract/routinerows.py",
-    "host/cranklevel/__init__.py",
-    "host/cranklevel/stoptail.py",
     "host/emu/__init__.py",
     "host/jsonlog.py",
     "host/link/__init__.py",
@@ -385,16 +383,13 @@ source_modules = [
     "host.calrun.rezero",
     "host.served.realrecord",
     "host.served.runfiles",
-    "host.cranklevel.rigengine",
-    "host.cranklevel.rigverbs",
     "host.calrun.calwrites",
     "host.calrun.calreads",
     "host.calrun.calhandlers",
+    "host.calrun.camdctl",
     "host.machine.realdiag",
     "host.machine.absent",
     "host.served.relink",
-    "host.calrun.boardrec",
-    "host.calrun.boardrun",
     "host.served.realmove",
     "host.served.realscripts",
     "host.session.streamverb",
@@ -424,11 +419,11 @@ allow_indirect_imports = false
 # floor that may import each other (import-linter does not check that pair); "a | b" would make them independent (no imports either way).
 # The floors, from the top: the command table and the real machine's served session (served) > the shadow beside the machine (shadow)
 # > calibration writers and the camera's calibration (calrun : camera, which import each other) > the routine planner (routines: it samples the session's scripts into saved routines)
-# > the session's modes and scripts (session) > the crank-level rig's engine (cranklevel) > the calibration store and rules (cal : contract : rules : safety : tapes)
+# > the session's modes and scripts (session) > the calibration store and rules (cal : contract : rules : safety : tapes)
 # > the emulated and real machine's wiring and the world (emu : machine : sense : world) > link > base.
 # The command-line tools, clients, analysis and server sit above served (analysis : client : server : tools).
 [[tool.importlinter.contracts]]
-name = "host is layered: served > shadow > calrun : camera > routines > session > cranklevel > cal > emu > link > base : clock"
+name = "host is layered: served > shadow > calrun : camera > routines > session > cal > emu > link > base : clock"
 type = "layers"
 containers = ["host"]
 layers = [
@@ -438,7 +433,6 @@ layers = [
     "calrun : camera",
     "routines",
     "session",
-    "cranklevel",
     "cal : contract : rules : safety : tapes",
     "emu : machine : rtclient : sense : world",
     "link",

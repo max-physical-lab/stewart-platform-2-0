@@ -19,9 +19,7 @@ const { cmd } = await import('../web/control/proto/cmd.js');
 const { stopCues } = await import('../web/control/stopcue.js');
 const { makeRefusals, consoleRefusal } = await import('../web/control/refusals.js');
 const { policy } = await import('../web/control/policy.js');
-const { legsPanel } = await import('../web/control/panels/legs.js');
 const { route } = await import('../web/control/window/defineWindow.js');
-const { startCmd, moveCmd, pauseCmd } = await import('../web/control/bench/legs.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root, show() {}, body: root }; } };
 const HELLO = { powerWords: { already_on: 'the drives are on' }, verbs: [{ type: 'power', action: 'reboot' }] };
@@ -54,7 +52,6 @@ function rig({ sendOk = true, up = true, state = 'off' } = {}) {
   power.hello(HELLO); power.frame({ ...P, state }, CAN);
   const script = scriptCard(send, gate, reasonSlot().lane(2, { visible: () => true }));
   script.routines([{ name: 'sway', duration_us: 5e6 }]); // the saved routines: Run has one to run
-  const legs = legsPanel(desk, send, gate);
   const now = document.createElement('section');
   const consoleRoot = document.createElement('section');
   const consoleSay = document.createElement('p'), consoleAlert = document.createElement('p');
@@ -64,19 +61,18 @@ function rig({ sendOk = true, up = true, state = 'off' } = {}) {
     windows: new Map([
       ['power', { refused: (t) => power.failed(t) }],
       ['target', { refused: (t) => script.failed(t) }],
-      ['legs', { refused: (t) => legs.refused(t) }],
       ['console', { refused: consoleRefusal({ say: (t) => { consoleSay.textContent = t; }, alert: (t) => { consoleAlert.textContent = t; }, pauseFailed: () => {} }) }],
     ]),
     fallback: (t) => { nowAlert.textContent = t; },
     mode: () => 'idle',
   });
-  const roots = [power.root, script.root, legs.card.root, now, consoleRoot];
+  const roots = [power.root, script.root, now, consoleRoot];
   // the host's refusal of the last message sent: as the link delivers it (its type, action, widget, ask)
   const hostRefuses = (message, extra = {}) => {
     const m = sent[sent.length - 1];
     refusals.refused({ re: m.type, ...(m.action != null ? { action: m.action } : {}), widget: rowOf(m.type, m.action ?? null)?.widget, message, ask: m.ask, ...extra });
   };
-  return { clk, sent, send, power, script, legs, roots, refusals, hostRefuses, done: () => restore() };
+  return { clk, sent, send, power, script, roots, refusals, hostRefuses, done: () => restore() };
 }
 
 // the stop kinds: the card that presses it, its button, its in-flight key, and its announced name
@@ -160,23 +156,4 @@ test('the count: an empty alert and a polite line are not announcements', () => 
   assert.deepEqual(assertiveIn(root), []);
   alert.textContent = 'x';
   assert.deepEqual(assertiveIn(root), ['x']);
-});
-
-// the legs card's keys route by the registry: its pause and resume are its own (exact keys); a run and a move-all share their types with Pose
-// control (script) and Move (move), which show their refusals (a shared type is not the legs card's to answer: documented, tested)
-test('the legs card: every command it sends routes to a window on the desk; pause and resume route to the legs card itself', () => {
-  const lim = { thetaDeg: [-60, 60], peakMaxDegS: 10 };
-  const sent = [pauseCmd(false), pauseCmd(true), startCmd({ mode: 'arrive', to: 40, peak: 7 }), moveCmd('all', 40, 0.5, lim)].map(([t, a]) => [t, a]);
-  const routes = Object.fromEntries(sent.map(([t, a]) => [t + '.' + a, route(t, a, null)]));
-  assert.deepEqual(routes, { 'script.pause': 'legs', 'script.resume': 'legs', 'script.null': 'target', 'move.null': 'target' });
-});
-
-test('a host refusal of pause on the legs card is said once, on the legs card (not on Now)', () => {
-  const r = rig({ state: 'on' });
-  try {
-    byLabelIn(r.legs.card.root, 'pause').dispatchEvent(new Event('click'));
-    r.hostRefuses('nothing to pause');
-    mustSayOnce('legs pause refused', r.roots, 'nothing to pause');
-    assert.deepEqual(assertiveIn(r.legs.card.root), ['nothing to pause'], 'the legs card says it (its own line)');
-  } finally { r.done(); }
 });

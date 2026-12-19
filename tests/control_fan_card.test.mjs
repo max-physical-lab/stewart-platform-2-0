@@ -13,7 +13,7 @@ const { setVerbs, rowOf } = await import('../web/control/verbmsg.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 const { inflight } = await import('../web/control/proto/inflight.js');
 
-const ROWS = JSON.parse(readFileSync(new URL('./verb_rows_platform.json', import.meta.url), 'utf8'));
+const ROWS = JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'));
 const board = (pm, applied = pm / 1000, kick = false, level = null) => ({ pm, duty: pm / 1000, applied, kick, level });
 const answer = (action, data) => ({ type: 'fan', action, ok: true, data });
 

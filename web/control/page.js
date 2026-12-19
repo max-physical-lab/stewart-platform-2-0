@@ -67,7 +67,6 @@ import { has, targetHint } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
-import { legsPanel } from './panels/legs.js';
 import { fanPanel } from './panels/fan.js';
 import { recorderPanel } from './panels/recorder.js';
 import { makePlayback } from './playback/index.js';
@@ -102,7 +101,7 @@ export function build(app, link, first) {
   const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => store.setPaused(pause.paused()) }); // the session's: every page shows it
   const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
-  const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate), recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
+  const power = powerCard(desk, link.send, { gate }), recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
   const fan = fanPanel(desk, link.send, gate); // the cooling fan (panels/fan.js): in the Components menu, off the first desk
   // build()'s own, late-bound: pose and inspect are built below, and the wiring above reads them only inside its callbacks
   let pose = null, inspect = null;
@@ -220,7 +219,7 @@ export function build(app, link, first) {
     }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) },
     fan: { status: fan.status, gate: () => {}, refused: (t) => fan.refused(t) },
-    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t), event: (m) => calib.stopped(m) }, recorder: { status: now.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => (id === 'legs' ? legs.refused(t) : now.alert(t)) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
+    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t), event: (m) => calib.stopped(m) }, recorder: { status: now.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['collision', 'drives', 'tracking', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => now.alert(t) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on Now too
   // a host event the registry routes by its type (job_stopped: the Calibrate card's): the owner's event; no owner: the Now panel
@@ -278,13 +277,12 @@ export function build(app, link, first) {
     }, frame: (f) => {
       lease.frame(f);
       pill.frame(f);
-      legs.frame(f.legs);
       store.setLease(lease.view().lead);
     } },
     power: { hello: (m) => power.hello(m), frame: (f) => power.frame(f.host.power, f.power_can) }, // host/safety/powerrules.py
     inflight: { frame: (f) => inflight.frame(f) }, // the commands the frame shows are confirmed before the windows read them
     pitcher: { hello: (m) => catcher.card.win.show(!!has(m, 'sim', 'drop')) }, // the Pitcher only where the hub has a simulated world
-    tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level' }) }, // Components
+    tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb }) }, // Components
     forget: { hello: () => {
       built.forget();
       refusals.forget();
@@ -296,7 +294,6 @@ export function build(app, link, first) {
       pose.home(m.home, m.space);
       timeline.home(m.home);
       timeline.limits(m.crank ?? null, m.restDeg ?? 0);
-      legs.hello(m);
     } },
     'sim-windows': { hello: (m) => {
       catcher.hello(m);

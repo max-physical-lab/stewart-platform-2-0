@@ -12,7 +12,7 @@ const { setVerbs, rowOf } = await import('../web/control/verbmsg.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 
 const rows = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
-const PLATFORM = rows('./verb_rows_platform.json'), CRANK = rows('./verb_rows_crank.json');
+const PLATFORM = rows('./verb_rows.json');
 const gateOf = () => createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
 
 function build(table) {
@@ -50,14 +50,6 @@ test('Record sends rec.start (with the typed name), End recording sends rec.end;
   assert.equal(t.button('Record').hidden, false);
 });
 
-test('on the crank rig (no rec rows) Record and End stay hidden through every frame', () => {
-  const t = build(CRANK);
-  for (const host of [{ recording: null }, { recording: { name: 'x', kind: 'session', t: 1 } }, {}]) {
-    t.panel.update(host);
-    assert.equal(t.button('Record').hidden, true);
-    assert.equal(t.button('End recording').hidden, true);
-  }
-});
 
 test('Delete takes two presses; a redraw of the catalogue leaves no gate subscription behind; the playback is let go of a run that is gone', () => {
   const t = build(PLATFORM);

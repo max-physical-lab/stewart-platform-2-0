@@ -21,7 +21,6 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // the link's watchdog and the cards' timers: no real clock
 
 const { makeLink } = await import('../web/control/link.js');
-const { startMsg, moveMsg } = await import('../web/control/bench/legs.js');
 const { askRanges, paused } = await import('../web/control/sync.js');
 const { command } = await import('../web/control/catch/throwspec.js');
 const { setVerbs } = await import('../web/control/verbmsg.js');
@@ -31,7 +30,6 @@ const { powerCard } = await import('../web/control/power.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { movePanel } = await import('../web/control/move.js');
 const { pauseControl } = await import('../web/control/pause.js');
-const { legsPanel } = await import('../web/control/panels/legs.js');
 const { jobCard } = await import('../web/control/calibrate/job.js');
 const { legsCard } = await import('../web/control/calibrate/legs.js');
 const { historyCard } = await import('../web/control/calibrate/history.js');
@@ -91,15 +89,6 @@ function powerDriver(state, codes, act, host = {}) {
   return wire();
 }
 
-// ---- crank-level legs bench (web/control/panels/legs.js) ----
-function legsDriver(act) {
-  const { link, wire } = line();
-  const d = desk();
-  const p = legsPanel(d, link.send);
-  p.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
-  act(d.last);
-  return wire();
-}
 
 // ---- calibrate (calibrate/*.js): every read and write is a cmd.run ----
 const calibrateDriver = (make, act) => { const { link, wire } = line(); act(make(link.send)); return wire(); };
@@ -152,10 +141,6 @@ function pitcher(world, act) {
 }
 const WORLD = { balls: ['ball', 'pingpong'], kind: 'ball', launch: null, hand: { flick: 500, pushS: 0.4 }, drop: null };
 
-// ---- bench builders (web/control/bench/legs.js) on the link's wire: the variants the card cannot reach (a gate, a traj, one leg or a list) ----
-const TRAJ = [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2]];
-const LIMITS = { thetaDeg: [-60, 60], peakMaxDegS: 20 };
-const bench = (msg) => { const { link, wire } = line(); link.send(msg); return wire(); };
 
 // ---- lease renewals (lease.js): a frame at each time (ms) while this page drives; the claims sent, in order ----
 function renewals(hello, times) {
@@ -182,13 +167,6 @@ function loopAt(elapsed) {
 }
 
 export const drivers = {
-  'legs.arrive-gate': () => bench(startMsg({ mode: 'arrive', to: 40, peak: 7, gate: 5 })),
-  'legs.roundtrip-gate': () => bench(startMsg({ mode: 'roundtrip', to: 40, peak: 7, gate: 5 })),
-  'legs.gate-zero': () => bench(startMsg({ mode: 'roundtrip', to: 40, peak: 7, gate: 0 })),
-  'legs.traj': () => bench(startMsg({ mode: 'traj', traj: TRAJ, dt: 0.1, peak: 7 })),
-  'legs.traj-gate': () => bench(startMsg({ mode: 'traj', traj: TRAJ, dt: 0.1, peak: 7, gate: 3 })),
-  'legs.move-one': () => bench(moveMsg(2, 40, 0.35, LIMITS)),
-  'legs.move-list': () => bench(moveMsg([1, 3], 40, 0.35, LIMITS)),
   'lease.renew-cadence': () => renewals({}, [0, 999, 1000, 1999, 2000]),
   'lease.renew-set': () => renewals({ leaseRenewS: 2 }, [0, 1999, 2000, 3999, 4000]),
   'script.loop-boundary': () => loopAt(10.5),
@@ -317,11 +295,6 @@ export const drivers = {
   },
 
 
-  'legs.arrive': () => legsDriver((r) => click(r, 'arrive')),
-  'legs.roundtrip': () => legsDriver((r) => click(r, 'roundtrip')),
-  'legs.move-all': () => legsDriver((r) => click(r, 'move all')),
-  'legs.pause': () => legsDriver((r) => click(r, 'pause')),
-  'legs.resume': () => legsDriver((r) => click(r, 'resume')),
 
   'cal.fit': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update(null); return j.root; }, (r) => click(r, 'Fit')),
   'calrun.job-stop': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update({ jid: 'lens-1', state: 'running', stage: 'recording', fraction: 0.4, log: [] }); return j.root; }, (r) => click(r, 'Stop job')),

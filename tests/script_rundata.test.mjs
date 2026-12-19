@@ -46,7 +46,7 @@ test('a run\'s pose series is at most 600 points, keeps the last sample and the 
 });
 
 function build() {
-  setVerbs(JSON.parse(readFileSync(new URL('./verb_rows_platform.json', import.meta.url), 'utf8')));
+  setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8')));
   cmd.setRefusalSink(() => {});
   const sent = [], said = [];
   const gate = createGate(() => ({ up: true, paused: false, off: false, state: undefined, lead: null, readiness: null, row: rowOf }));

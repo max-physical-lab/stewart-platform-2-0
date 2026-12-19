@@ -23,7 +23,6 @@ const SOURCE = {
     library: { group: 'Control', rank: 2, default: true }, layout: { column: 'left', size: 'm', shrink: 1, narrow: { shrink: 1 } } },
   disturb: { owns: ['sim.disturb', 'sim.stream', 'disturb.'],
     library: { group: 'Control', rank: 3, default: true }, layout: { column: 'left', size: 'm', min: 'm', squeeze: 160, narrow: { min: 'm' } } }, // Disturb: the dock's three actions
-  legs: { owns: ['script.pause', 'script.resume'], library: { group: 'Control', rank: 4, default: true }, layout: { column: 'left', size: 'm' } }, // pause and resume are its own (exact keys); Run and move-all share their types with Pose control and Move (web/control/panels/legs.js)
   fan: { owns: ['fan', 'fan.', 'light', 'light.'], library: { group: 'Control', rank: 5 }, layout: { column: 'left', size: 'm' } }, // the G474's two PWM outputs: the fan (PC7) and the lamp (PE3) (web/control/panels/fan.js)
   drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
   tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2 } },

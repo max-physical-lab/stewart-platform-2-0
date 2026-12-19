@@ -125,7 +125,7 @@ const verbOfBound = (first) => {
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
   'calibrate/history.js': 3, 'calibrate/job.js': 3, 'calibrate/legs.js': 4, 'calibrate/vision.js': 4, 'calibrate/wiring.js': 1,
-  'console/rate.js': 1, 'panels/fan.js': 3, 'panels/legs.js': 5, 'panels/recorder.js': 4, 'power/landing.js': 1, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
+  'console/rate.js': 1, 'panels/fan.js': 3, 'panels/recorder.js': 4, 'power/landing.js': 1, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
@@ -136,10 +136,6 @@ const UNVERIFIED = {
   'calibrate/legs.js::calrun.trim': 'the legs card\'s trim buttons (down, up): its builder sends calrun.trim',
   'calibrate/vision.js::cal.vision.live': 'the Live switch\'s button b: each Live | Off button sends cal.vision.live (vision.js)',
   'console/rate.js::sim.timescale': 'the rate slider: its builder sends sim.timescale',
-  'panels/legs.js::script': 'arrive, roundtrip: the legs panel\'s startCmd sends script (bound where built)',
-  'panels/legs.js::move': 'move all: the legs panel\'s moveCmd sends move (bound where built)',
-  'panels/legs.js::script.pause': 'pause: the legs panel\'s pauseCmd sends script.pause (bound where built)',
-  'panels/legs.js::script.resume': 'resume: the legs panel\'s pauseCmd sends script.resume (bound where built)',
   'scriptcard.js::script': 'Run: runBtn is built by the card; its run() sends script (bound at the button)',
 };
 // the cmd.run sites the gate does not bind, pinned by file, enclosing function and verb (the key) with the reason
@@ -154,7 +150,6 @@ const EXEMPT = {
   'lease.js::renew::claim': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
   'page.js::sim::?': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
   'panels/fan.js::ask::?': 'the Fan card\'s one sender (ask): the switch and the level slider (fan.set) and Read (fan.get) are bindLock\'d where built (panels/fan.js)',
-  'panels/legs.js::attempt::?': 'legsPanel\'s one sender (attempt): arrive, roundtrip, move all, pause and resume are bound where built (panels/legs.js bindLock)',
   'power.js::act::?': 'the power card\'s one sender (act): Enable, Clear, Release and Reboot are locked in paint() from the gate (gate.why in paint)',
   'scriptcard.js::stop::stopScript': 'Stop\'s callback: stopBtn is bindLock\'d with its verb (stopScript, a stop: never locked, DV8)',
   'sync.js::askRanges::ranges': 'the sliders\' reachable-interval query, not a control (the sliders are locked by the pose)',
