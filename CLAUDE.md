@@ -41,6 +41,7 @@
 11. **重寫即遷移，必須帶量測**：每個遷移是一檔 `docs/parity/<名稱>.json`（schema `parity/2`），列出舊檔（`old_paths`，單調遞增：加入後凍結，檔案刪除即完成）、取代它的新檔（`new_paths`）、選擇新舊路徑的開關（`switch`），以及舊實作的每項量測、紀錄種類與測試，各自對映到新實作的測試（`items`）。閘 `tools/migration_gate.py`（lint）：遷移開放期間，舊檔不准新增非空白行（例外 trailer `Old-path: <why>`，列印稽核）；項目只能在 trailer `Parity-drop: <why>` 下移除，舊檔離開 `old_paths` 須 trailer `Old-path-drop: <why>`。`done` 時舊檔與開關必須已消失、每項已對映、對映測試在新實作上通過（`tools/migration_proof.py`，`jobdesk parity-proof`，land 的閘之一）。**即時路徑**：新的即時行為只進 rtcore；Python 執行器凍結、待刪（#1284），由 `rtcore.json` 的 `old_paths` 強制凍結。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。格式：[`docs/parity/README.md`](docs/parity/README.md)。
 12. **問題只在 GitHub Issues**：發現 bug、測試失敗、技術債、風險、或文件與程式不符，當下在該 repo 開 issue（`gh issue create`），不要只寫在回報、docs、memory 或 TODO 註解。標題寫一句話根因；內文寫出錯的 repo 路徑（產品檔在前、測試檔在後）、證據、建議修法；標 `severity:high`／`severity:mid`／`severity:low`。修好的 commit 訊息寫 `Fixes #N`。
 13. **沒有靜默退路**：任何退路（fallback）只能是 (a) 明確設定：具名、使用時寫進紀錄、status 看得到；或 (b) 直接失敗，並印出修復指令。
+14. **註解只寫程式說不出的「為什麼」**：行間註解預設不寫，只留給反直覺的演算法、硬體或韌體限制、量測數字、刻意的 workaround；不寫「做了什麼」。不寫變更歷史（新增、修改、修復、「現在」、「之前」）：那屬於 commit message 與 issue。檔頭與 docstring 只寫職責與公開契約（輸入、輸出、不變量、實際會拋的錯），不寫作者、日期、修辭；不宣稱程式沒做到的保證。先用命名、型別、拆小函式表達意圖。閘：process（審查時退回）。
 
 ## 3. 多個 session 共用一個資料夾時
 
