@@ -266,6 +266,7 @@ pub fn run_rt_thread(
     let mut prev_state = MachineState::Disconnected;
     let mut prev_trips: u64 = 0;
     let mut prev_abandons: u64 = 0;
+    let mut prev_tube_streaks: u64 = 0;
     let mut jitter = JitterStats::new();
 
     while !shutdown.load(Ordering::Relaxed) {
@@ -325,6 +326,14 @@ pub fn run_rt_thread(
             prev_abandons = out.abandons;
             if let Some(abandoned) = out.abandoned {
                 let _ = ch.event_tx.push(RtEvent::Abandoned(abandoned));
+            }
+        }
+
+        // The pose filter left the error ball of the stream the host certified (`Tube::observe`): told once per excursion, at its first tick (#1539).
+        if out.tube_streaks > prev_tube_streaks {
+            prev_tube_streaks = out.tube_streaks;
+            if let Some(exit) = out.tube_exit {
+                let _ = ch.event_tx.push(RtEvent::TubeExit(exit));
             }
         }
 
@@ -391,6 +400,7 @@ pub fn run_rt_thread(
                 crank_budget_out: out.crank_budget_out,
                 abandons: out.abandons,
                 resynced: out.resynced,
+                tube_exits: out.tube_exits,
             });
         }
     }

@@ -272,6 +272,8 @@ pub struct PoseFilter {
     pub(super) crank_work_max: u64,
     /// The steps `step_with` and `brake_with` took on that plan's next step, for no other step passed the check.
     pub(super) crank_tail: u64,
+    /// The tracker's bandwidth (rad/s): `STREAM_OMEGA` for the stream the daemon runs (its wire carries no other); a test's way to run another.
+    omega: f64,
 }
 
 /// One step of `PoseFilter` as `propose` plans it: the target of each axis after this step (`tgt`), the span `dt` it is taken over (clamped to
@@ -312,7 +314,16 @@ impl PoseFilter {
             crank_unverified: 0,
             crank_work_max: 0,
             crank_tail: 0,
+            omega: STREAM_OMEGA,
         }
+    }
+
+    /// The same filter at bandwidth `omega` rad/s (finite, positive: else unchanged).
+    pub fn with_omega(mut self, omega: f64) -> Self {
+        if omega.is_finite() && omega > 0.0 {
+            self.omega = omega;
+        }
+        self
     }
 
     /// A filter whose stops are planned for a stream whose every spacing lies in `[least, greatest]` seconds (`greatest` at most
@@ -432,8 +443,8 @@ impl PoseFilter {
             let h = dt / parts;
             let (mut v_pd, mut left) = (v, e);
             for _ in 0..parts as usize {
-                let a_pd = (STREAM_OMEGA * STREAM_OMEGA * left - 2.0 * STREAM_OMEGA * v_pd)
-                    .clamp(-a_max, a_max);
+                let a_pd =
+                    (self.omega * self.omega * left - 2.0 * self.omega * v_pd).clamp(-a_max, a_max);
                 v_pd += a_pd * h;
                 left -= v_pd * h;
             }
@@ -482,6 +493,38 @@ impl PoseFilter {
         })
     }
 
+    /// The allowances of a brake, each axis's cut to the share that stops the axes together (#1542). Each axis on its own, a brake sheds every
+    /// axis at the deceleration its own stop owes or its allowance gives, the axes stop at different times, and the pose leaves the line it was
+    /// moving along (13.6 mm from the certified segment on the stale-stream rays, past the 1.5 mm error ball, with every target certified). Axis
+    /// `i`'s share is `|v_i| ratio`, `ratio` the least of `lim / |v|` over the moving axes: the slowest to stop sheds at its limit, the rest in the
+    /// proportion of their speeds, so the speeds stay in proportion and the pose stops on the line it moves along. Never below what the axis owes
+    /// (`need`: the stop at the target) and never above what the budget allowed, as in `coordinated`.
+    fn coordinated_brake(
+        &self,
+        tgt: &[f64; LEGS],
+        active: &[bool; LEGS],
+        lim: &[f64; LEGS],
+        dt_min: f64,
+    ) -> [f64; LEGS] {
+        let mut ratio = f64::INFINITY;
+        for i in 0..LEGS {
+            if active[i] {
+                ratio = ratio.min(lim[i] / self.v[i].abs());
+            }
+        }
+        // (an axis with no allowance at all, where the budget is owed whole: the others keep theirs, as without the cut)
+        if !(ratio.is_finite() && ratio > 0.0) {
+            return *lim;
+        }
+        std::array::from_fn(|i| {
+            if !active[i] {
+                return lim[i];
+            }
+            let need = self.need(i, tgt[i], dt_min).min(lim[i]);
+            (self.v[i].abs() * ratio).max(need).min(lim[i])
+        })
+    }
+
     /// Takes the step `p` with the accelerations `acc` (velocity first, then position).
     pub(super) fn advance(&mut self, p: &Proposal, acc: &[f64; LEGS]) -> [f64; LEGS] {
         for i in 0..LEGS {
@@ -520,6 +563,7 @@ impl PoseFilter {
                 lim[i] = need + sigma * (lim[i] - need);
             }
         }
+        let lim = self.coordinated_brake(&tgt, &active, &lim, dt_min);
         let mut moving = false;
         for i in 0..LEGS {
             let shed = (lim[i] * dt).min(self.v[i].abs());
@@ -589,6 +633,44 @@ impl PoseFilter {
     /// holds the gain where the pose is and the curvature too, is what `crank_check` verifies.
     fn crank_accel_est(&self, acc: &[f64; LEGS]) -> f64 {
         (0..LEGS).map(|j| GAINS_FIXED[j] * acc[j].abs()).sum()
+    }
+
+    /// How long, at most, a speed across the segment to `tgt` goes on moving the pose off it (s): the time the filter takes to cover the distance to
+    /// `tgt` under the allowances it is held to (`allowed`, as `propose` takes them), or `1 / omega`, the tracker's own time to shed a speed
+    /// where the allowances do not bind (a critically damped tracker moves a speed `v` at most `v / (e omega)` off its line). While they bind, the
+    /// tracker's demand `omega^2 e` is cut to the allowance of each axis together (`coordinated`), and no part of it goes to the speed across:
+    /// it persists to the target (#1539, measured: ray 100, 60 ticks). `tube.rs` prices a turn by it. `dist` and `dir` are the distance to `tgt`
+    /// and the unit direction of the segment in the scaled space of the ball metric (`scale`), `v_along` the speed along it.
+    pub(super) fn traverse_time(
+        &self,
+        tgt: &[f64; LEGS],
+        dt: f64,
+        scale: &[f64; LEGS],
+        dist: f64,
+        dir: &[f64; LEGS],
+        v_along: f64,
+    ) -> f64 {
+        let dt = dt.min(FILTER_DT_MAX_S);
+        let dt_min = self.dt_min(dt);
+        let mut active = [false; LEGS];
+        for i in 0..LEGS {
+            active[i] = self.v[i].abs() > ACTIVE_EPS || (tgt[i] - self.x[i]).abs() > ACTIVE_EPS;
+        }
+        let lim = self.allowed(tgt, &active, self.budget(dt, self.dt_prev), dt_min);
+        // the acceleration along `dir` the allowances give: axis `i` takes `a |dir_i| / scale_i`
+        let mut a = f64::INFINITY;
+        for i in 0..LEGS {
+            if active[i] && dir[i].abs() > 1e-12 {
+                a = a.min(lim[i] * scale[i] / dir[i].abs());
+            }
+        }
+        let own = 1.0 / self.omega;
+        if !a.is_finite() || a <= 0.0 {
+            return f64::INFINITY;
+        }
+        let v0 = v_along.max(0.0);
+        let t = (-v0 + (v0 * v0 + 2.0 * a * dist).sqrt()) / a;
+        t.max(own)
     }
 
     /// The crank-acceleration budget of a step of spacing `dt` after one of `dt_prev` (deg/s^2).

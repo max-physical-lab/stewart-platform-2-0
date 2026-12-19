@@ -68,3 +68,13 @@ def test_a_stop_outcome_is_logged_as_stop_stop_refused_or_stop_failed_with_its_c
         ("stop_failed", "link_loss", "not written as the link went down (read: EIO): EIO"),
     ]
     assert log.events("rt_event_unknown") == []
+
+
+def test_a_tube_exit_is_logged_with_its_pose_and_distance():
+    """#1539: the daemon's pose filter stood outside the error ball of the certified stream targets: one row per excursion, never dropped."""
+    log, m = _machine()
+    pose = [1.0, 2.0, 3.0, 0.5, -0.5, 0.25]
+    m.handle_event({"event": "tube_exit", "pose": pose, "dist_mm": 2.75})
+    [e] = log.events("rt_tube_exit")
+    assert (e["pose"], e["dist_mm"]) == (pose, 2.75)
+    assert log.events("rt_event_unknown") == []

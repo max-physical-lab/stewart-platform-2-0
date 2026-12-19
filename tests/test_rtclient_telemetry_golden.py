@@ -25,7 +25,7 @@ GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 424
+    assert len(payload) == TELEMETRY_BYTES == 432
     t = decode_telemetry(payload)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
@@ -50,27 +50,31 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     assert t.link is not None and t.link == link and t.link["sent"] == 1001 and t.link["max_gap"] == 0.0625
     assert (
         t.engine
-        == {k: f[k] for k in ("crank_shortfalls", "crank_unverified", "crank_budget_out", "abandons", "resynced")}
+        == {
+            k: f[k]
+            for k in ("crank_shortfalls", "crank_unverified", "crank_budget_out", "abandons", "resynced", "tube_exits")
+        }
         == {
             "crank_shortfalls": 4,
             "crank_unverified": 5,
             "crank_budget_out": 6,
             "abandons": 3,
             "resynced": 2,
+            "tube_exits": 7,
         }
     )
 
 
 def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_new():
-    """A daemon that speaks sp2.rt/5 (416 bytes, no re-aimed holds) or sp2.rt/4 (312 bytes, no link or engine counts) is already refused
+    """A daemon that speaks sp2.rt/6 (424 bytes, no ticks outside the tube) or sp2.rt/5 (416 bytes, no re-aimed holds) or sp2.rt/4 (312 bytes, no link or engine counts) is already refused
     by its ping reply when the host opens (tests/test_rtclient_health.py); the length check is the second line: an old frame is no prefix
     of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
-    with pytest.raises(ValueError, match=r"length 416 != 424 \(sp2\.rt/6\)"):
+    with pytest.raises(ValueError, match=r"length 424 != 432 \(sp2\.rt/7\)"):
         decode_telemetry(payload[:-8])
-    with pytest.raises(ValueError, match=r"length 312 != 424"):
-        decode_telemetry(payload[:-112])
-    with pytest.raises(ValueError, match=r"length 432 != 424"):
+    with pytest.raises(ValueError, match=r"length 312 != 432"):
+        decode_telemetry(payload[:-120])
+    with pytest.raises(ValueError, match=r"length 440 != 432"):
         decode_telemetry(payload + bytes(8))
 
 

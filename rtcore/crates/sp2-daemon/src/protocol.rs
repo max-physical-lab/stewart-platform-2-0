@@ -12,7 +12,7 @@ use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 use sp2_core::LEGS;
-use sp2_core::engine::{Abandoned, EngineCmd, MachineState, ModeKind};
+use sp2_core::engine::{Abandoned, EngineCmd, MachineState, ModeKind, TubeExit};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
@@ -23,8 +23,9 @@ use crate::link_stats::LinkCounts;
 /// telemetry ends with the pose filter's spacing violations. 4 (#1507): the telemetry ends with each leg's
 /// whole-turn relabel count (`relabels`), after `spacing_violations`. 5 (#1325): the telemetry ends with the link's counters (`link`, the Python
 /// link's `stats`), the pose filter's crank-check counts and the engine's abandoned motions (`abandons`), after `relabels`. 6 (#1540): the
-/// telemetry ends with the engine's re-aimed holds (`resynced`), after `abandons`.
-pub const PROTOCOL: &str = "sp2.rt/6";
+/// telemetry ends with the engine's re-aimed holds (`resynced`), after `abandons`. 7 (#1539): the telemetry ends with the ticks the pose
+/// filter stood outside the tube of certified stream targets (`tube_exits`), after `resynced`, and the daemon tells each excursion (`tube_exit`).
+pub const PROTOCOL: &str = "sp2.rt/7";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -85,6 +86,9 @@ pub struct TelemetrySnapshot {
     /// Holds the engine re-aimed where it found the machine again, on and with a pose, after a loss, a fault or an Enable
     /// (`TickOutput::resynced`, sp2-core tick.rs `follow_truth`): the frame's `resynced` on this runner (#1540).
     pub resynced: u64,
+    /// Ticks the pose filter stood farther than the certificate's error ball from the chain of certified stream targets (`TickOutput::tube_exits`,
+    /// sp2-core tube.rs, #1539): zero while the stream is followed inside what the host certified.
+    pub tube_exits: u64,
 }
 
 pub const TELEMETRY_BYTES: usize = 8
@@ -104,6 +108,7 @@ pub const TELEMETRY_BYTES: usize = 8
     + 8 * 8
     + 8
     + 3 * 8
+    + 8
     + 8
     + 8;
 
@@ -165,6 +170,7 @@ impl TelemetrySnapshot {
             self.crank_budget_out,
             self.abandons,
             self.resynced,
+            self.tube_exits,
         ] {
             write_u64(&mut buf, &mut at, v);
         }
@@ -244,7 +250,8 @@ impl TelemetrySnapshot {
             crank_budget_out,
             abandons,
             resynced,
-        ]: [u64; 5] = core::array::from_fn(|_| read_u64(buf, &mut at));
+            tube_exits,
+        ]: [u64; 6] = core::array::from_fn(|_| read_u64(buf, &mut at));
         Some(Self {
             t_s,
             state,
@@ -277,6 +284,7 @@ impl TelemetrySnapshot {
             crank_budget_out,
             abandons,
             resynced,
+            tube_exits,
         })
     }
 }
@@ -354,6 +362,8 @@ pub enum RtEvent {
     Trip(GuardTrip),
     /// The engine abandoned the motion in hand (`ControlEngine::invalidate_motion`, #1525).
     Abandoned(Abandoned),
+    /// The pose filter left the tube of certified stream targets (`Tube::observe`, #1539): the first tick of an excursion.
+    TubeExit(TubeExit),
 }
 
 /// A mode's word on the wire (`motion_abandoned`'s `mode`), as the host matches it: fixed here, not the enum's Debug name.
@@ -391,6 +401,10 @@ impl RtEvent {
             },
             Self::Trip(trip) => IpcEvent::Trip {
                 reason: trip.to_string(),
+            },
+            Self::TubeExit(e) => IpcEvent::TubeExit {
+                pose: e.pose,
+                dist_mm: e.dist,
             },
             Self::Abandoned(a) => IpcEvent::MotionAbandoned {
                 reason: a.cause.to_string(),
@@ -660,6 +674,12 @@ pub enum IpcEvent {
         /// The id the host loaded the dropped trajectory under (`load_trajectory`); null for a stream. The host ends only that
         /// trajectory's move (host/served/realhold.py `daemon_dropped`).
         traj_id: Option<u64>,
+    },
+    /// The pose filter left the tube of certified stream targets (`tube_exit`, #1539): the first tick of an excursion, the pose it stood at and
+    /// its distance (mm, the certificate's ball metric) from the chain; the telemetry's `tube_exits` counts every tick outside.
+    TubeExit {
+        pose: [f64; LEGS],
+        dist_mm: f64,
     },
     /// A silence of the link reader (`link_watch`, #1272): `ms` from the reader's last pass before it to the pass that ends it (or to its
     /// exit), or, when `open`, to the watch's look while it still goes on at OPEN_S. `blind_ms`: how long the watch had not looked before
@@ -954,6 +974,17 @@ mod tests {
             (Some("PoseStream"), true)
         );
         assert_eq!(mode_word(ModeKind::Hold), "Hold");
+    }
+
+    /// The host matches `tube_exit` (host/rtclient/machine.py `_on_tube_exit`): the word and the fields are the wire (#1539).
+    #[test]
+    fn a_tube_exit_goes_out_with_its_pose_and_distance() {
+        let pose = [1.0, 2.0, 3.0, 0.5, -0.5, 0.25];
+        let v = serde_json::to_value(RtEvent::TubeExit(TubeExit { pose, dist: 2.75 }).into_ipc())
+            .expect("serializes");
+        assert_eq!(v["event"], "tube_exit");
+        assert_eq!(v["dist_mm"], 2.75);
+        assert_eq!(v["pose"], serde_json::json!(pose));
     }
 
     #[test]

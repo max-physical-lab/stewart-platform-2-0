@@ -1,6 +1,7 @@
 //! Single explicit machine state machine, encoder reading tracker, and
 //! fixed-capacity setpoint history (zero heap allocation on the hot path).
 
+use super::tube::TubeExit;
 use crate::LEGS;
 use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, ZERO_POSE};
 use crate::safety::GuardTrip;
@@ -352,4 +353,9 @@ pub struct TickOutput {
     pub abandons: u64,
     /// The last one: why, the mode it ended and its trajectory's id (the daemon tells the host, #1525).
     pub abandoned: Option<Abandoned>,
+    /// The ticks the pose filter stood outside the tube of certified targets (`Tube::observe`, #1539): the stream the host certified leaves its
+    /// error ball. `tube_streaks` counts the excursions (runs of such ticks) and `tube_exit` is where the last began, which the daemon tells the host.
+    pub tube_exits: u64,
+    pub tube_streaks: u64,
+    pub tube_exit: Option<TubeExit>,
 }

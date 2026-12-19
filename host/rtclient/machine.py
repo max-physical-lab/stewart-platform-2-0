@@ -900,6 +900,7 @@ class RtMachine:
             "health": self._on_health,
             "stop_outcome": self._on_stop_outcome,
             "motion_abandoned": self._on_abandoned,
+            "tube_exit": self._on_tube_exit,
         }
         if (on := whole.get(str(kind))) is not None:
             on(ev)
@@ -935,6 +936,16 @@ class RtMachine:
         with self._abandon_lock:
             self._abandoned = got
         self.log.add("motion_abandoned", why=got.why, mode=got.mode, traj_id=got.traj_id)
+
+    def _on_tube_exit(self, ev: dict[str, Any]) -> None:
+        """The daemon's pose filter left the tube of certified stream targets (sp2-core `Tube::observe`, #1539): the stream the host certified
+        was not followed within the certificate's error ball (space/error.py `ERR`). One row per excursion, with the pose it stood at and its
+        distance (mm, the ball metric) from the chain; the frame's `tube_exits` counts every tick outside."""
+        self.log.add(
+            "rt_tube_exit",
+            pose=[float(v) for v in ev.get("pose") or []],
+            dist_mm=float(ev.get("dist_mm", float("nan"))),
+        )
 
     def take_abandon(self) -> Abandon | None:
         """The last abandon the daemon reported that has not been taken, once; None: none since the last take."""

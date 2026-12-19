@@ -78,6 +78,7 @@ fn snapshot(f: &serde_json::Value) -> TelemetrySnapshot {
         crank_budget_out: n("crank_budget_out"),
         abandons: n("abandons"),
         resynced: n("resynced"),
+        tube_exits: n("tube_exits"),
     }
 }
 
@@ -86,7 +87,7 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
     let (bytes, fields) = golden();
     assert_eq!(bytes.len(), TELEMETRY_BYTES);
     assert_eq!(
-        TELEMETRY_BYTES, 424,
+        TELEMETRY_BYTES, 432,
         "204 bytes, the board's config CRC (u32), each drive's read time, the board's now and off and the tick's link time (9 f64, #1327), \
          the pose filter's spacing violations (u64, #1495), each leg's relabel count (6 u32, #1507), the link's counters (8 u64 and \
          max_gap f64), the crank-check counts (3 u64), the abandoned motions (u64, #1325) and the re-aimed holds (u64, #1540)"
@@ -128,9 +129,10 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
             back.crank_unverified,
             back.crank_budget_out,
             back.abandons,
-            back.resynced
+            back.resynced,
+            back.tube_exits
         ),
-        (4, 5, 6, 3, 2)
+        (4, 5, 6, 3, 2, 7)
     );
 }
 

@@ -18,6 +18,7 @@ use super::state::{
 };
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
+use super::tube::{Tube, TubeExit};
 
 pub struct ControlEngine {
     pub ik: CrankIK,
@@ -62,6 +63,10 @@ pub struct ControlEngine {
     accel: AccelGuard,
     switch: SourceSwitch,
     pose_filter: PoseFilter,
+    /// The chain of certified stream targets the pose filter moves along, and what is counted on it (`tube.rs`, #1539).
+    tube: Tube,
+    /// Where the last excursion of the filter from that chain began.
+    tube_exit: Option<TubeExit>,
     stream_expired: bool,
     /// The turn judge (`safety::turnjump`) and the sequence number of the last STATUS frame it judged.
     turns: TurnJudge,
@@ -129,6 +134,8 @@ impl ControlEngine {
                 let (least, greatest) = filter_spacing_window(rate_hz);
                 PoseFilter::with_spacing_window(least, greatest)
             },
+            tube: Tube::new(),
+            tube_exit: None,
             stream_expired: false,
             turns: TurnJudge::new(),
             judged_seq: None,
@@ -220,6 +227,7 @@ impl ControlEngine {
                     ControlMode::PoseStream { .. } | ControlMode::PoseBrake
                 ) {
                     self.pose_filter.reset(self.setpoint);
+                    self.tube.reset(&self.setpoint);
                 }
                 self.mode = ControlMode::PoseStream {
                     target: pose,
@@ -505,6 +513,9 @@ impl ControlEngine {
             resynced: self.resynced,
             trips: self.trips,
             abandoned: self.abandoned,
+            tube_exits: self.tube.exits(),
+            tube_streaks: self.tube.streaks(),
+            tube_exit: self.tube_exit,
             spacing_violations: self.pose_filter.spacing_violations(),
             relabels: self.relabels,
             crank_shortfalls: self.pose_filter.crank_shortfalls(),
@@ -594,13 +605,15 @@ impl ControlEngine {
                     self.stream_expired = true;
                     self.brake_pose_stream()
                 } else {
-                    let pose = self
-                        .pose_filter
-                        .step_with(&target, self.filter_dt(), &self.ik);
+                    // the filter is aimed along the chain of certified targets, not at the latest of them (`Tube::aim`)
+                    let aim = self.tube.aim(&self.pose_filter, self.filter_dt(), &target);
+                    let pose = self.pose_filter.step_with(&aim, self.filter_dt(), &self.ik);
                     let q = self.command_pose(pose);
                     if self.unreachable {
                         self.pose_filter.reset(self.setpoint);
+                        self.tube.reset(&self.setpoint);
                     }
+                    self.observe_tube(&pose);
                     q
                 }
             }
@@ -612,13 +625,22 @@ impl ControlEngine {
         let q = self.command_pose(pose);
         if self.unreachable {
             self.pose_filter.reset(self.setpoint);
+            self.tube.reset(&self.setpoint);
         }
+        self.observe_tube(&pose);
         if self.unreachable || stopped {
             self.mode = ControlMode::Hold {
                 pose: self.setpoint,
             };
         }
         q
+    }
+
+    /// Counts the pose the filter took against the tube of certified targets (`Tube::observe`), and keeps where an excursion began.
+    fn observe_tube(&mut self, pose: &[f64; LEGS]) {
+        if let Some(exit) = self.tube.observe(pose) {
+            self.tube_exit = Some(exit);
+        }
     }
 
     fn command_pose(&mut self, pose: [f64; LEGS]) -> [f64; LEGS] {
