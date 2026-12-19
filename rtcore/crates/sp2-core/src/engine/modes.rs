@@ -407,6 +407,7 @@ impl PoseFilter {
         }
         let dt_min = self.dt_min(dt);
         let lim = self.allowances(&tgt, &active, dt, dt_min);
+        let lim = self.coordinated(&tgt, &active, &lim, dt_min);
         let mut acc = [0.0; LEGS];
         for i in 0..LEGS {
             if !target[i].is_finite() {
@@ -444,6 +445,41 @@ impl PoseFilter {
             acc[i] = ((v_target - v) / dt).clamp(-a_max, a_max);
         }
         Some(Proposal { tgt, dt, acc })
+    }
+
+    /// The allowances of a step, each axis's cut to the share that keeps the axes arriving together (phase synchronization, #1521). Each axis on its
+    /// own, a step to a far pose takes the axes to their targets at different times, and the path in pose space is not the straight segment: the
+    /// stream left the certified space on 56 of 312 certified rays with every target certified. An axis whose allowance is the limit to its
+    /// own time to go, `lim / |e|`, takes the least of those over the axes, `ratio`, so axis `i` is held to `|e_i| ratio`: remaining distances, speeds
+    /// and accelerations stay in the proportion of the distances (the clamped axes of a critically damped tracker are linear in `e`), and the pose
+    /// moves along the segment to its target. Never below the deceleration the axis owes (`need`) and never above what the budget allowed, so a
+    /// stop planned stays paid and the fixed-gain estimate of the crank acceleration stays within its budget; the board's own reading, which a cut
+    /// of a different size on each axis can raise where terms that cancelled no longer do, is what `crank_check` verifies on every step.
+    fn coordinated(
+        &self,
+        tgt: &[f64; LEGS],
+        active: &[bool; LEGS],
+        lim: &[f64; LEGS],
+        dt_min: f64,
+    ) -> [f64; LEGS] {
+        let mut ratio = f64::INFINITY;
+        for i in 0..LEGS {
+            let e = (tgt[i] - self.x[i]).abs();
+            if active[i] && e > ACTIVE_EPS {
+                ratio = ratio.min(lim[i] / e);
+            }
+        }
+        if !ratio.is_finite() {
+            return *lim;
+        }
+        std::array::from_fn(|i| {
+            if !active[i] {
+                return lim[i];
+            }
+            let e = (tgt[i] - self.x[i]).abs();
+            let need = self.need(i, tgt[i], dt_min).min(lim[i]);
+            (e * ratio).max(need).min(lim[i])
+        })
     }
 
     /// Takes the step `p` with the accelerations `acc` (velocity first, then position).

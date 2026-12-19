@@ -51,7 +51,9 @@ fn read(q: &[f64], s: &[f64], from: usize) -> Reading {
 }
 
 const US: f64 = 1e-6;
-const TARGET: [f64; LEGS] = [400.0, 400.0, 400.0, 100.0, 100.0, 100.0];
+/// Every axis at its limit at once: the distances in the proportion of the axes' accelerations (`STREAM_A_MAX`, 4500 mm/s^2 against 900 deg/s^2),
+/// since the filter takes the axes to their targets together (#1521): with angles farther than that they hold the linear axes below their limits.
+const TARGET: [f64; LEGS] = [400.0, 400.0, 400.0, 80.0, 80.0, 80.0];
 const WARM: usize = 8;
 
 /// A spacing sequence: `WARM` tags at its first spacing (the board's reference and the filter's `dt_prev`), then the sequence.
