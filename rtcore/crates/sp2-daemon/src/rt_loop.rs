@@ -390,6 +390,7 @@ pub fn run_rt_thread(
                 crank_unverified: out.crank_unverified,
                 crank_budget_out: out.crank_budget_out,
                 abandons: out.abandons,
+                resynced: out.resynced,
             });
         }
     }

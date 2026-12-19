@@ -267,17 +267,18 @@ class FakeG474Pty:
 
 
 def _telemetry(*head: object) -> bytes:
-    """A telemetry payload of `head`, sp2.rt/4's fields (through each leg's relabel count), with sp2.rt/5's link and engine counts zero
-    (#1325): the tests below are about the fields they pack; the layout itself is held by tests/test_rtclient_telemetry_golden.py."""
-    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd4Q", *head, *(0,) * 8, 0.0, *(0,) * 4)
+    """A telemetry payload of `head`, sp2.rt/4's fields (through each leg's relabel count), with sp2.rt/5's link and engine counts and
+    sp2.rt/6's re-aimed holds zero (#1325, #1540): the tests below are about the fields they pack; the layout itself is held by
+    tests/test_rtclient_telemetry_golden.py."""
+    return struct.pack("<d5BHB18dd3f3QI9dQ6I8Qd5Q", *head, *(0,) * 8, 0.0, *(0,) * 5)
 
 
 def test_protocol_constants_match_rust_layout() -> None:
     assert (
-        TELEMETRY_BYTES == 416
+        TELEMETRY_BYTES == 424
     )  # + the board's config CRC, u32 (#1331); + each drive's read time, the board's now and off, the tick's link time (#1327);
     # + the pose filter's spacing violations, u64 (#1495); + each leg's relabel count, 6 u32 (#1507); + the link's counters, 8 u64 and
-    # max_gap f64, and the engine's counts, 4 u64 (#1325)
+    # max_gap f64, and the engine's counts, 4 u64 (#1325); + the engine's re-aimed holds, u64 (#1540)
     assert TAPE_SAMPLE_BYTES == 116  # + each drive's read time and the tick's link time (#1327)
     pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
     assert len(pkt) == 4 + 1 + 56
@@ -334,6 +335,37 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
             assert min_err < 5e-3, f"tape never reached z=+2 mm peak (min_err={min_err:.5f} rad)"
             assert machine.stats["ticks"] >= 20 and machine.stats["trips"] == 0 and runner.jitter()["n"] >= 20
             machine.power("release")
+        finally:
+            runner.stop()
+            machine.close()
+    finally:
+        board.close()
+
+
+def test_an_enable_re_aims_the_hold_where_the_machine_is_and_the_host_counts_it_as_resynced() -> None:
+    """#1540, through the real sp2-daemon: an Enable turns the machine on where it lies, and the engine re-aims its hold there (sp2-core
+    tick.rs `follow_truth`, `resynced`); the telemetry carries the count (sp2.rt/6) and RtRunner mirrors it into the host, so the frame's
+    `resynced` says it as the Python runner's host does (host/session/host.py `_truth`). Off, nothing was re-aimed."""
+    bin_path = sp2_daemon_binary()
+    rig = rig_of()
+    q0 = CrankIK(rig).solve(np.zeros(6))
+    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
+        runner.start()
+        try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: runner.host.t > 0.0, 3.0), "the runner mirrored no telemetry"
+            assert runner.host.resynced == 0, runner.host.resynced
+            with runner.lock:
+                machine.power("enable")
+            assert wait_until(lambda: machine.status().state == "on", 2.0)
+            assert wait_until(lambda: runner.host.resynced >= 1, 2.0), (
+                runner.host.resynced,
+                machine.stats.get("resynced"),
+            )
+            assert runner.failed is None
         finally:
             runner.stop()
             machine.close()

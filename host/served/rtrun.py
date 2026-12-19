@@ -214,6 +214,10 @@ class RtRunner:
         with self.lock:
             self.host.t, self.host.power, self.host.unreachable = now, snap.board_state or "fault", snap.unreachable
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
+            if (
+                snap.engine is not None
+            ):  # the holds the engine re-aimed where it found the machine (sp2-core `follow_truth`), the frame's count (#1540)
+                self.host.resynced = snap.engine["resynced"]
             self.host.setpoint = np.asarray(snap.pose, dtype=float)
             if not math.isfinite(ts):
                 # no host time for this tick, while the daemon may still move the setpoint: a history left standing would be read as now

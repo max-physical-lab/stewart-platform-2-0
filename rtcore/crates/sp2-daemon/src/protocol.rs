@@ -22,8 +22,9 @@ use crate::link_stats::LinkCounts;
 /// host's Status means the same on both runners; a v1 daemon's frames are other sizes. 3 (#1495): the
 /// telemetry ends with the pose filter's spacing violations. 4 (#1507): the telemetry ends with each leg's
 /// whole-turn relabel count (`relabels`), after `spacing_violations`. 5 (#1325): the telemetry ends with the link's counters (`link`, the Python
-/// link's `stats`), the pose filter's crank-check counts and the engine's abandoned motions (`abandons`), after `relabels`.
-pub const PROTOCOL: &str = "sp2.rt/5";
+/// link's `stats`), the pose filter's crank-check counts and the engine's abandoned motions (`abandons`), after `relabels`. 6 (#1540): the
+/// telemetry ends with the engine's re-aimed holds (`resynced`), after `abandons`.
+pub const PROTOCOL: &str = "sp2.rt/6";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -81,10 +82,30 @@ pub struct TelemetrySnapshot {
     pub crank_budget_out: u64,
     /// Motions the engine abandoned since it was made (`TickOutput::abandons`, #1325).
     pub abandons: u64,
+    /// Holds the engine re-aimed where it found the machine again, on and with a pose, after a loss, a fault or an Enable
+    /// (`TickOutput::resynced`, sp2-core tick.rs `follow_truth`): the frame's `resynced` on this runner (#1540).
+    pub resynced: u64,
 }
 
-pub const TELEMETRY_BYTES: usize =
-    8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4 + 6 * 8 + 8 + 8 + 8 + 8 + 6 * 4 + 8 * 8 + 8 + 3 * 8 + 8;
+pub const TELEMETRY_BYTES: usize = 8
+    + 5
+    + 3
+    + 6 * 8 * 3
+    + 8
+    + 12
+    + 24
+    + 4
+    + 6 * 8
+    + 8
+    + 8
+    + 8
+    + 8
+    + 6 * 4
+    + 8 * 8
+    + 8
+    + 3 * 8
+    + 8
+    + 8;
 
 impl TelemetrySnapshot {
     pub fn to_bytes(&self) -> [u8; TELEMETRY_BYTES] {
@@ -143,6 +164,7 @@ impl TelemetrySnapshot {
             self.crank_unverified,
             self.crank_budget_out,
             self.abandons,
+            self.resynced,
         ] {
             write_u64(&mut buf, &mut at, v);
         }
@@ -221,7 +243,8 @@ impl TelemetrySnapshot {
             crank_unverified,
             crank_budget_out,
             abandons,
-        ]: [u64; 4] = core::array::from_fn(|_| read_u64(buf, &mut at));
+            resynced,
+        ]: [u64; 5] = core::array::from_fn(|_| read_u64(buf, &mut at));
         Some(Self {
             t_s,
             state,
@@ -253,6 +276,7 @@ impl TelemetrySnapshot {
             crank_unverified,
             crank_budget_out,
             abandons,
+            resynced,
         })
     }
 }
