@@ -19,7 +19,6 @@ MOVES_NOTHING = {
     "script.pause": "holds the run where it stands",
     "target": "names the point of a running trial: with none there is nothing to drive",
     "script.resume": "a case of its own below: it needs a paused run",
-    "link.inject": "faults the TARGET stream of what already drives (drop, delay, repeat); it commands no pose",
 }
 MARK = "SC9-unsafe"
 
@@ -69,6 +68,37 @@ async def answer(ws, cmd: dict) -> str:
         return (await next_msg(ws, "refused", re=cmd["type"], timeout=60))["message"]
     except AssertionError as e:
         return f"ACCEPTED ({e})"
+
+
+def test_link_inject_names_the_missing_daemon_injector_in_every_power_state():
+    async def go():
+        async with emu_server(booted=True) as (ws_client, hub, live):
+            ws, _ = await claimed_ws(ws_client, hub)
+
+            async def refused_in(state):
+                assert live.session.status().state == state
+                for mode in ("drop", "delay", "repeat"):
+                    said = await answer(ws, {"type": "link", "action": "inject", "mode": mode, "secs": 0.1})
+                    assert "no TARGET fault injector on the rtcore daemon" in said and "#1561" in said, (
+                        state,
+                        mode,
+                        said,
+                    )
+                    assert live.session.status().state == state
+
+            await until(lambda: live.session.status().state == "stopped", 30)
+            await refused_in("stopped")
+            await ws.send_str(json.dumps({"type": "power", "action": "release"}))
+            await until(lambda: live.session.status().state == "off", 30)
+            await refused_in("off")
+            await enable_on(ws, live, 30)
+            await refused_in("on")
+            await home_on(ws, live)
+            await inject_fault(ws, live)
+            await refused_in("fault")
+            await ws.close()
+
+    run(go(), 600)
 
 
 @pytest.mark.parametrize("make_unsafe", [doubt, hold_enable], ids=["zeros doubted", "enable held"])
