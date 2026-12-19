@@ -325,7 +325,7 @@ pub fn run_serial_thread(
                 if let Some(on) = initial_mpwr {
                     let _ = ch.event_tx.push(IpcEvent::MotorSupply { on });
                 }
-                let why = pump_connected(
+                let ended = pump_connected(
                     &port,
                     &mut cfg,
                     &mut dec,
@@ -341,10 +341,7 @@ pub fn run_serial_thread(
                     &mut stop,
                     first_snap.cfg,
                 );
-                let lost = why != "shutdown";
-                if lost {
-                    ch.stats.lost();
-                }
+                let (why, lost) = ended.count(&ch.stats);
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
                 ch.beat.exit(elapsed_s(origin));
                 ch.target.ended(link.tick_s());
@@ -515,6 +512,27 @@ fn sleep_interruptible(shutdown: &AtomicBool, total_ms: u64) {
     }
 }
 
+/// How a connected link ended (`pump_connected`): the daemon shut it down, or the link was lost, and why. The loss is counted on this type,
+/// not on the wording of its reason (#1535).
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Ended {
+    Shutdown,
+    Lost(String),
+}
+
+impl Ended {
+    /// Counts a loss in `stats` (a shutdown is none) and gives the reason the host is told (`link_state`'s `reason`) and whether it was a loss.
+    fn count(self, stats: &LinkStats) -> (String, bool) {
+        match self {
+            Self::Shutdown => ("shutdown".to_string(), false),
+            Self::Lost(why) => {
+                stats.lost();
+                (why, true)
+            }
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn pump_connected(
     port: &PortFd,
@@ -531,7 +549,7 @@ fn pump_connected(
     first_stamp: f64,
     stop: &mut StopOwed,
     first_cfg: u32,
-) -> String {
+) -> Ended {
     let mut buf = [0u8; 4096];
     // The connected loop's STATUS counts (#1325): the last seq and its arrival on link time, and what of the decoder's counts is counted
     // (the handshake's, by the caller).
@@ -573,7 +591,7 @@ fn pump_connected(
             stop,
         ) {
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
-            return why;
+            return Ended::Lost(why);
         }
         ch.beat.enter(Phase::Poll);
         let polled = port.poll_read(1);
@@ -617,7 +635,7 @@ fn pump_connected(
                                 {
                                     let why = "STATUS too old to drive".to_string();
                                     fail_pending(&mut st.pending, &mut ch.event_tx, &why);
-                                    return why;
+                                    return Ended::Lost(why);
                                 }
                                 if !stale {
                                     if s.status.state != BoardState::On {
@@ -650,14 +668,14 @@ fn pump_connected(
                 Err(e) => {
                     let why = format!("read: {e}");
                     fail_pending(&mut st.pending, &mut ch.event_tx, &why);
-                    return why;
+                    return Ended::Lost(why);
                 }
             },
             Ok(false) => {}
             Err(e) => {
                 let why = format!("poll: {e}");
                 fail_pending(&mut st.pending, &mut ch.event_tx, &why);
-                return why;
+                return Ended::Lost(why);
             }
         }
         let now = elapsed_s(origin);
@@ -666,10 +684,10 @@ fn pump_connected(
         if link.status_s() - st.last_rx > cfg.link_timeout_s {
             let why = format!("STATUS silence > {:.0} ms", cfg.link_timeout_s * 1e3);
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
-            return why;
+            return Ended::Lost(why);
         }
     }
-    "shutdown".to_string()
+    Ended::Shutdown
 }
 
 /// The link reader's silence cut, in seconds: a silence this long is held
@@ -1250,5 +1268,19 @@ mod offline_tests {
             Some(good),
             "the refused references replaced the good one"
         );
+    }
+
+    /// #1535: a shutdown is no loss, whatever its reason says; a lost link counts one and keeps its reason.
+    #[test]
+    fn a_shutdown_counts_no_loss_and_a_lost_link_counts_one() {
+        let stats = LinkStats::default();
+        assert_eq!(
+            Ended::Shutdown.count(&stats),
+            ("shutdown".to_string(), false)
+        );
+        assert_eq!(stats.counts().losses, 0);
+        let why = "STATUS silence > 500 ms".to_string();
+        assert_eq!(Ended::Lost(why.clone()).count(&stats), (why, true));
+        assert_eq!(stats.counts().losses, 1);
     }
 }
