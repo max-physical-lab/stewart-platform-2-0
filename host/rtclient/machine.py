@@ -595,14 +595,18 @@ class RtMachine:
             self._call_rpc("stop")
         else:
             p = {"action": action} if leg is None else {"action": action, "leg": int(leg)}
+            up_before = (
+                self.lost is None
+            )  # (judged before the command: the daemon's loss report may come with its reply timeout)
             try:
                 self._call_rpc("power", p)
                 if action == "reboot":
                     self.silent_reboots = 0  # (answered: the count is of consecutive silent reboots)
             except ValueError as e:
                 # the daemon's reply timeout (serial_handshake.rs expire_pending) while STATUS flows: the G474 did not hear the command. Unanswered
-                # is what the caller branches on (host/served/realreprobe.py _reboot waits on a silent drive), so it is raised here too (#1303)
-                if str(e) != "reply timeout" or self.lost is not None:
+                # is what the caller branches on (host/served/realreprobe.py _reboot waits on a silent drive). An unanswered Enable ends the link
+                # in the daemon (serial_io.rs unanswered_enable), as main's lose(force_stop=enable) does (#1303)
+                if str(e) != "reply timeout" or not up_before:
                     raise
                 self._unanswered(action)
         self.link.stopped = stopnote.written(self.link.stopped, action, self.clock.now())
