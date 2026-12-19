@@ -6,7 +6,7 @@ import numpy as np
 
 from host.session import machsel
 from host.served.realsession import Session
-from tests.emufix import powered
+from tests.emufix import powered, sent_with_status
 
 CAL = np.radians([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6])
 SMALL = np.radians([-4.0, -3.0, 2.0, 3.5, -2.0, 3.0])
@@ -15,20 +15,12 @@ SMALL = np.radians([-4.0, -3.0, 2.0, 3.5, -2.0, 3.0])
 def test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read():
     s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
     try:
-        sent = []
-        send = s.machine.send
-
-        def rec(q, t=None):
-            st = s.machine.status()
-            sent.append((np.array(q), st.q.copy(), st.state))
-            return send(q, t)
-
-        s.machine.send = rec
-        with s.runner.lock:
-            s.host.cal = CAL
-        s.clock.sleep(6.0)  # off: the trim ramps to the calibration
-        s.drive_power("enable")
-        s.clock.sleep(3.0)
+        with sent_with_status(s) as sent:
+            with s.runner.lock:
+                s.host.cal = CAL
+            s.clock.sleep(6.0)  # off: the trim ramps to the calibration
+            s.drive_power("enable")
+            s.clock.sleep(3.0)
         on = [(q, r) for q, r, state in sent if state == "on"]
         assert len(on) > 100 and s.runner.failed is None
         assert max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read
@@ -46,20 +38,13 @@ def test_enable_before_the_trim_ramp_has_finished_moves_no_crank():
     at once (a frame, not a move), so what is sent at the first 'on' tick is what is sent at the last."""
     s = Session.open(machsel.parse("emu"), scale=0.25, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
     try:
-        sent = []
-        send = s.machine.send
-
-        def rec(q, t=None):
-            sent.append((np.array(q), s.machine.status().state))
-            return send(q, t)
-
-        s.machine.send = rec
-        with s.runner.lock:
-            s.host.cal = SMALL  # (a larger one is dropped by the judge at Enable: the creep needs a trim that still looks like the setpoint)
-        s.clock.sleep(0.4)  # (the ramp, 2.9°/s, needs 1.4 s for the largest leg)
-        s.drive_power("enable")
-        s.clock.sleep(4.0)
-        on = [q for q, state in sent if state == "on"]
+        with sent_with_status(s) as sent:
+            with s.runner.lock:
+                s.host.cal = SMALL  # (a larger one is dropped by the judge at Enable: the creep needs a trim that still looks like the setpoint)
+            s.clock.sleep(0.4)  # (the ramp, 2.9°/s, needs 1.4 s for the largest leg)
+            s.drive_power("enable")
+            s.clock.sleep(4.0)
+        on = [q for q, _, state in sent if state == "on"]
         assert len(on) > 100 and s.runner.failed is None
         assert max(np.abs(q - on[0]).max() for q in on) < np.radians(0.3)  # no crank crept
     finally:

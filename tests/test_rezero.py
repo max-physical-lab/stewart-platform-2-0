@@ -14,7 +14,7 @@ from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.calrun.rezero import TURN
 from tests.calfixtures import check_vc, seed_cal, trusted_row
-from tests.emufix import crude_session, wait_booted
+from tests.emufix import crude_session, sent_with_status, wait_booted
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 
@@ -88,25 +88,17 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
         s.clock.sleep(0.3)
         assert np.allclose((s.machine.status().q + s.calib.zero_error)[[0, 1, 4]], before[[0, 1, 4]], atol=1e-3)
         now = s.machine.status().q
-        sent, send = [], s.machine.send
-
-        def rec(q, t=None):
-            st = s.machine.status()
-            sent.append((np.array(q), st.q.copy(), st.state))
-            return send(q, t)
-
-        s.machine.send = rec
         assert s.machine.zeros_unverified is not None  # a re-zero's zeros wait for a still (host/calrun/zerocheck.py)
         _verify_zeros(s, monkeypatch)
-        s.drive_power("enable")  # holds where it is: in the new frame, no leg is sent anywhere
-        s.clock.sleep(2.0)
+        with sent_with_status(s) as sent:
+            s.drive_power("enable")  # holds where it is: in the new frame, no leg is sent anywhere
+            s.clock.sleep(2.0)
         assert s.machine.status().state == "on" and s.runner.failed is None
         on = [(q, r) for q, r, state in sent if state == "on"]
         assert len(on) > 100 and max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read
         assert max(np.abs(on[i][0] - on[i - 1][0]).max() for i in range(1, len(on))) < np.radians(
             0.05
         )  # no tick moves a crank
-        s.machine.send = send
         truth = before + np.array([0, 0, 1, 0, 0, 0]) * TURN
         out = rezero.rezero(s, truth, [2])  # on: stopped first, then relabelled
         assert s.machine.status().state == "stopped" and abs(out["read"][0] - truth[2]) < 1e-3

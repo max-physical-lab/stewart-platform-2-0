@@ -2,7 +2,9 @@
 
 One owner for the `Session.open` arguments, so a test module keeps only the fixture scope it needs (`SCALE` is the emulator's time scale)."""
 
+import contextlib
 import os
+from collections.abc import Iterator
 
 import numpy as np
 import pytest
@@ -58,6 +60,34 @@ def wait_booted(session: Session, timeout: float = 15.0) -> None:
 def booted_session(scale: float = SCALE) -> Session:
     """An emulator already booted and powered (seed 3): the caller closes it."""
     return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"booted": True, "seed": 3}))
+
+
+class _SentWithStatus(list):
+    """The runner's sent log (`set_recording`'s sink: `append((t, q))` per tick), each row kept with the machine's status as it is
+    appended: (q sent, the reads, the board state)."""
+
+    def __init__(self, machine) -> None:
+        super().__init__()
+        self.machine = machine
+
+    def append(self, row) -> None:
+        st = self.machine.status()
+        super().append((np.array(row[1], float), st.q.copy(), st.state))
+
+
+@contextlib.contextmanager
+def sent_with_status(s: Session) -> Iterator[list]:
+    """The crank angles the session's runner sends while the block runs, each as (q, reads, state), through the runners' own recording
+    seam (`set_recording`, the one host/served/realrecord.py uses): the Python runner logs each tick it sends, RtRunner each tick of the
+    daemon's tape, so a test records either runner alike and never wraps `machine.send`, which the daemon's machine does not play (#1284,
+    #1490). The state and reads are the machine's latest as the row is logged: on RtRunner the tape's rows arrive in batches, so that
+    status can lag the tick it is kept with by up to a batch."""
+    rows = _SentWithStatus(s.machine)
+    s.runner.set_recording(rows)
+    try:
+        yield rows
+    finally:
+        s.runner.set_recording(None)
 
 
 def jump_one_status(turns) -> None:
