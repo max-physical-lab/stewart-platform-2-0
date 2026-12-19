@@ -150,13 +150,11 @@ class IdlePark:
     def _in_use(self, host) -> bool:
         """A motion, a trial, a recording or a certification is under way."""
         live = self.live
-        board = live.board is not None and live.board._thread is not None and live.board._thread.is_alive()
         return (
             not isinstance(host.mode, Hold)
             or live.trials.trial is not None
             or live.recs.recording is not None
             or live.planning is not None
-            or board
         )
 
     def watch(self) -> None:

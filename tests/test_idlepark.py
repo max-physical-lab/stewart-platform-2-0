@@ -10,7 +10,6 @@ from types import SimpleNamespace as NS
 import pytest
 from hwc.serve.lease import LEASE, Lease
 
-from host.base.rigdata import PLATFORM
 from host.served import idlepark, realmove, realpark
 from host.session import holding, leasing
 from host.session.host import Hold
@@ -41,8 +40,6 @@ class Fake:
         )
         self.live = NS(
             spec=NS(kind=kind),
-            rig_kind=PLATFORM,
-            board=None,
             planning=None,
             trials=NS(trial=None),
             recs=NS(recording=None),
