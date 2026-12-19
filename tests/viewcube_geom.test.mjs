@@ -2,7 +2,17 @@
 // name their steps, and a cell's name says its faces. tests/viewcube.test.mjs pins the views; this pins the seam's own shapes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FACES, KEY_STEP, cellName, cubeMatrix, faceMatrix } from '../web/control/viewcube-geom.js';
+import { EL_MAX, FACES, KEY_STEP, cellDir, cellName, cubeMatrix, faceMatrix, nextView, viewOf } from '../web/control/viewcube-geom.js';
+
+test('a pole click and the last keyboard step reach the same camera limit', () => {
+  assert.equal(EL_MAX, 89.9);
+  for (const [face, step] of [['top', 1], ['bottom', -1]]) {
+    const center = cellDir(FACES.find(([name]) => name === face), 1, 1);
+    const expected = [90, step * EL_MAX];
+    assert.deepEqual(viewOf(center, 80), expected);
+    assert.deepEqual(nextView(80, 45 * step, 0, step), expected);
+  }
+});
 
 test('the CSS matrices are homogeneous: the last column is (0, 0, 0, 1), so a point keeps its w', () => {
   const m = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
