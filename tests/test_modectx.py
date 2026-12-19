@@ -11,6 +11,7 @@ from host.session import modectx
 from host.session.modes import Balance
 from space.scene import home_pose
 from tests.livestub import live_stub, runner_stub, session_stub
+from tests.manualclock import ManualClock
 
 
 def _plant(**attrs: object) -> Any:  # a test double: duck-typed (the tilt cap's plant)
@@ -52,7 +53,10 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
     sess = session_stub(
-        ready=lambda: (plant, None), ball="golf", host=SimpleNamespace(ik="ik"), runner=runner_stub(next=7.5)
+        ready=lambda: (plant, None),
+        ball="golf",
+        host=SimpleNamespace(ik="ik"),
+        runner=runner_stub(clock=ManualClock(7.5)),
     )
     live = live_stub(session=sess, spec=SimpleNamespace(kind="real"))
     monkeypatch.setattr(ball_mod, "pivot", lambda p: np.zeros(3))
