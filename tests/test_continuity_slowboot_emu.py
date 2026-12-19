@@ -7,6 +7,7 @@ import pytest
 
 from host.calrun import rezero
 from host.emu.board import Board
+from host.machine.machine import check_enable
 from host.served.realsession import Session
 from host.session import machsel
 from tests.emufix import powered, wait_booted
@@ -48,5 +49,5 @@ def test_a_whole_turn_flip_after_a_slow_boots_first_read_is_held_not_followed(em
         4.0
     )  # (past the boot's wait and the keeper's next passes: the old code followed the flip within ~2.5 link s)
     assert s.machine.jumps >= 1, "the flip was not counted as a relabel"
-    with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
-        s.drive_power("enable")
+    check_enable(s.machine)  # #1559: the turn doubt is motion-only; the gate sets the hold and does not refuse Enable
+    assert "continuity leg 3 k=-1" in (s.machine.hold_enable or "")

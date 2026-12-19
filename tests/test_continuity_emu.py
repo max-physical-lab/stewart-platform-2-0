@@ -11,6 +11,7 @@ import os
 import numpy as np
 import pytest
 
+from host.machine.machine import check_enable
 from host.safety import continuity as c
 from host.session import hostframe, machsel
 from host.calrun import rezero
@@ -59,8 +60,8 @@ def test_no_last_q_fails_closed_then_seeds(emu):
         s.keeper.held is not None and "no last_q — confirm landing" in s.keeper.held
     )  # no file: held at open, never seeded by itself
     assert not os.path.exists(_path(s))
-    with pytest.raises(ValueError, match="no last_q"):
-        s.drive_power("enable")
+    check_enable(s.machine)  # #1559: the no-reference hold is motion-only; the gate sets it and does not refuse Enable
+    assert "no last_q" in (s.machine.hold_enable or "")
     with (
         s.runner.lock
     ):  # (#389) the frame says it before Enable is pressed: its code, and its words for the page (host.power.held)
@@ -82,8 +83,8 @@ def test_no_last_q_fails_closed_then_seeds(emu):
         None,
         None,
     )  # (the file was changed out of band: judged afresh, at the next Enable)
-    with pytest.raises(ValueError, match="no last_q"):
-        s.drive_power("enable")
+    check_enable(s.machine)  # #1559: the no-reference hold is motion-only; the gate sets it and does not refuse Enable
+    assert "no last_q" in (s.machine.hold_enable or "")
     rezero.rezero(s, before, [0])
     verify_zeros(s)
     s.clock.sleep(0.3)
@@ -144,8 +145,8 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
     assert s.wait("off", 30.0)
     s.clock.sleep(0.3)
     assert abs(_read(s)[3] - (SEED_TRUTH_LEG3 - TURN)) < math.radians(0.05)  # the flipped reading: a whole turn low
-    with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
-        s.drive_power("enable")
+    check_enable(s.machine)  # #1559: the turn doubt is motion-only; the gate sets the hold and does not refuse Enable
+    assert "continuity leg 3 k=-1" in (s.machine.hold_enable or "")
     assert s.keeper.held is not None
     assert s.keeper.doubted == (
         3,
@@ -192,9 +193,10 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
         s
     )  # (a file the keeper did not write is what a new session finds; a running one follows its own reads, #944)
     s.clock.sleep(0.3)
-    with pytest.raises(ValueError, match="continuity leg 0 ambiguous") as err:
-        s.drive_power("enable")
-    assert "k=" not in str(err.value)
+    # #1559: ambiguous is a turn doubt, motion-only: the gate sets the hold and does not refuse Enable
+    check_enable(s.machine)
+    assert "continuity leg 0 ambiguous" in (s.machine.hold_enable or "")
+    assert "k=" not in (s.machine.hold_enable or "")
     rezero.rezero(s, before, range(6))  # the exit: a rezero commit seeds the reference again
     verify_zeros(s)
     s.clock.sleep(0.3)

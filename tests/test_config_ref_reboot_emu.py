@@ -10,7 +10,8 @@ from contextlib import contextmanager
 import pytest
 
 from host.calrun import rezero
-from host.link.calmodel import TURN  # one whole turn of a drive's count, in crank rad (the single definition)
+from host.link.calmodel import TURN
+from host.machine.machine import check_enable  # one whole turn of a drive's count, in crank rad (the single definition)
 from host.rtclient.machine import RtMachine
 from host.rules.opening import Opening
 from host.served.realsession import Session
@@ -92,8 +93,8 @@ def _a_drives_off_relabel_is_never_taken(s: Session) -> None:
     first = s.machine.status().q.copy()
     told = [e for e in s.log.events("turn_jump") if 3 in e.get("legs", ())]
     assert told, "the relabel was not logged (turn_jump), as the Python runner logs it"
-    with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
-        s.drive_power("enable")
+    check_enable(s.machine)  # #1559: a turn doubt is motion-only, so the gate does not refuse Enable; it sets the hold
+    assert "continuity leg 3 k=-1" in (s.machine.hold_enable or "")
     s.emulator.command("reboot 2")  # no new fault: the CONFIG's reference alone picks the turn
     assert s.wait("off", 30.0)
     s.clock.sleep(0.3)
@@ -102,14 +103,14 @@ def _a_drives_off_relabel_is_never_taken(s: Session) -> None:
     assert all(abs(k) < 0.25 for k in off), (
         f"the second reboot moved legs by {off} turns: the reference followed the relabel"
     )
-    with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
-        s.drive_power("enable")
+    check_enable(s.machine)  # #1559: a turn doubt is motion-only, so the gate does not refuse Enable; it sets the hold
+    assert "continuity leg 3 k=-1" in (s.machine.hold_enable or "")
     restart_keeper(
         s
     )  # a hub restart as the keeper sees it: a new one judges the file (boot_truth False, as on the bench)
     s.clock.sleep(0.3)
-    with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
-        s.drive_power("enable")
+    check_enable(s.machine)  # #1559: a turn doubt is motion-only, so the gate does not refuse Enable; it sets the hold
+    assert "continuity leg 3 k=-1" in (s.machine.hold_enable or "")
     assert s.machine.status().state != "on"
 
 
