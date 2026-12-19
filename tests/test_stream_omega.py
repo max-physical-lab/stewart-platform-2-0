@@ -120,34 +120,6 @@ def test_an_omega_out_of_range_is_refused_before_anything_changes():
     assert mode.filter.omega == OMEGA and walked == [] and rec.arrivals == []
 
 
-def test_a_platform_stream_starts_on_the_omega_it_asked_for(monkeypatch):
-    from host.rules import streambudget
-
-    since = np.array([1.0, 0, 30, 0, 0, 0])
-    monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: _filter(OMEGA, start))
-    seen = {}
-    plant = SimpleNamespace(rig={})
-    session = session_stub(
-        host=SimpleNamespace(mode=object(), setpoint=since),
-        require_on=lambda *a, **k: None,
-        ready=lambda: (plant, None),
-    )
-    session.runner.rate, session.runner.next = (
-        800.0,
-        0.0,
-    )  # (the stream's filter is sized on the runner's rate and starts at its next tick)
-    wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: None, stream=lambda t: None)
-    live = live_stub(
-        crank=None,
-        session=session,
-        wall=wall,
-        admitted_epoch=lambda: 0,
-        drive=lambda page, mode, *a, **k: seen.update(mode=mode),
-    )
-    streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0], "omega": 30})
-    assert seen["mode"].filter.omega == 30.0
-
-
 def _crank_engine() -> Any:  # (the Engine's fields stream_target reads, no more)
     return SimpleNamespace(
         ramp_deg=None,

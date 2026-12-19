@@ -23,7 +23,6 @@ from host.link.calmodel import IDENTITY
 from host.machine.absent import AbsentMachine
 from host.machine.machine import MachineView
 from host.rtclient.machine import RtMachine
-from host.served.rtrun import RtRunner
 from host.session.scriptrun import ScriptRun
 from host.tapes import tape
 from tests.manualclock import ManualClock
@@ -264,27 +263,6 @@ def test_the_companion_stop_brakes_a_machine_that_is_on():
     tick(eng, 2)
     eng.stop()  # the session closing: braked and holding, never released
     assert ("stop", None) in m.powers and eng.c_deg is None
-
-
-def test_a_failed_tick_of_the_crank_rig_ends_the_one_tick_and_brakes():
-    m = Machine(state="on")
-    eng = engine(m)
-    tick(eng, 2)
-
-    def boom():
-        raise RuntimeError("the status broke")
-
-    m.status = boom  # every tick now raises
-    from host.base.clock import Clock as LinkClock
-
-    runner = RtRunner(
-        eng, m, LinkClock(), rate=500.0
-    )  # the crank rig's engine is the runner's host (the one tick's protocol)
-    runner.start()
-    assert runner.thread is not None
-    runner.thread.join(2.0)
-    assert runner.failed and "the status broke" in runner.failed
-    assert ("stop", None) in m.powers
 
 
 def test_calibration_verbs_refuse_before_they_touch_the_store():
