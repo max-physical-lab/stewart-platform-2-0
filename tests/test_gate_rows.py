@@ -10,7 +10,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
+from tests.livestub import LeaseStub, live_stub, session_stub, snapshot_of, stops_for
 from typing import Any, cast
 
 import pytest
@@ -93,7 +93,7 @@ def _probe_vision_check(monkeypatch, tmp_path=None):
 
 
 def _probe_zero(monkeypatch, tmp_path=None):
-    _stop_at_write(monkeypatch, calwrites.rezero, "rezero")  # _zero: the state check, then the rezero (the platform)
+    _stop_at_write(monkeypatch, calwrites.rezero, "rezero")
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state))
@@ -103,7 +103,7 @@ def _probe_zero(monkeypatch, tmp_path=None):
 
 
 def _probe_platform_trim(monkeypatch, tmp_path=None):
-    _stop_at_write(monkeypatch, caltrim, "post_job")  # the platform rig's trim: no machine state at all
+    _stop_at_write(monkeypatch, caltrim, "post_job")
 
     def fn(state):
         s = session_stub(
@@ -147,27 +147,21 @@ def _probe_idle(monkeypatch, tmp_path=None):
     return fn
 
 
-# (type, action, rig or None): the probe; None: the same probe on every rig. A rig-keyed probe names the rig it reads (platform, crank-level)
 PROBES = {
-    ("calrun", "restore", None): _probe_restore,
-    ("calrun", "current", None): _probe_current,
-    ("calrun", "zero.apply", None): _probe_zero,
-    ("calrun", "vision.check", None): _probe_vision_check,
-    (
-        "calrun",
-        "vision.apply",
-        None,
-    ): _probe_zero,  # visionzero's Calibrate: calwrites.zero_from_truth, the platform (the row says off-or-stopped)
-    ("calrun", "trim", "platform"): _probe_platform_trim,
-    ("stream", None, "platform"): _probe_require_on,
-    ("move", None, None): _probe_require_on,
-    ("script", None, "platform"): _probe_require_on,
-    ("script", "pause", None): _probe_require_on,
-    ("script", "resume", None): _probe_require_on,
+    ("calrun", "restore"): _probe_restore,
+    ("calrun", "current"): _probe_current,
+    ("calrun", "zero.apply"): _probe_zero,
+    ("calrun", "vision.check"): _probe_vision_check,
+    ("calrun", "vision.apply"): _probe_zero,
+    ("calrun", "trim"): _probe_platform_trim,
+    ("stream", None): _probe_require_on,
+    ("move", None): _probe_require_on,
+    ("script", None): _probe_require_on,
+    ("script", "pause"): _probe_require_on,
+    ("script", "resume"): _probe_require_on,
 }
 # the rows whose state is a condition of one step, not of the row: the row names the states it needs in its summary (the test pins them)
 STEP_LEVEL = {("calrun", "record"): "h5 takes on or off only (host/calrun/calrecord.h5)"}
-# the rows whose live state is a set the row fields cannot name (off, on, stopped: a fault refuses): the summary says so
 # the mode row is the strictest of its values: a run mode needs on, idle takes any state (realcmd.mode), and the row cannot say per value.
 # The page locks Idle while the machine is not on (as before); the host would take it. A known over-lock, reported for the user to veto.
 MODE_VALUES = {"stream": _probe_run_mode, "move": _probe_run_mode, "script": _probe_run_mode, "idle": _probe_idle}
@@ -177,15 +171,13 @@ def _unprobed(v) -> bool:
     return v.type == "power" or (v.type, v.action) in {("calrun", "vision.follow")}
 
 
-def _row(type_: str, action: str | None, rig: str | None = None) -> verbs.Verb:
-    """The row (type, action): the first one, which a rig-keyed probe reads through power_for(rig)."""
+def _row(type_: str, action: str | None) -> verbs.Verb:
     return next(v for v in verbs.rows() if v.key == (type_, action))
 
 
 @pytest.mark.parametrize("key", sorted(PROBES, key=str))
 def test_a_probed_row_names_the_states_the_host_accepts(monkeypatch, tmp_path, key):
-    type_, action, rig = key
-    row = _row(type_, action, rig)
+    row = _row(*key)
     states = STATES
     accepted = {s for s in states if _accepted(PROBES[key](monkeypatch, tmp_path), s)}
     assert row.power == _classify(accepted), (key, sorted(accepted))
@@ -195,11 +187,11 @@ def test_the_mode_row_is_the_strictest_of_its_values(monkeypatch):
     for name, probe in MODE_VALUES.items():
         accepted = {s for s in STATES if _accepted(probe(monkeypatch, None), s)}
         assert accepted == (set(STATES) if name == "idle" else {"on"}), name
-    assert _row("mode", None, None).power == "on"
+    assert _row("mode", None).power == "on"
 
 
 def test_the_platform_trim_takes_any_state(monkeypatch):
-    assert _row("calrun", "trim", None).power == "any"
+    assert _row("calrun", "trim").power == "any"
     assert _classify({s for s in STATES if _accepted(_probe_platform_trim(monkeypatch), s)}) == "any"
 
 
@@ -213,7 +205,7 @@ def test_the_unprobed_rows_are_the_state_machine_or_stop_an_on_machine_themselve
 
 def test_every_row_with_a_machine_state_need_is_probed_or_named_as_unprobed():
     # (the mode row: test_the_mode_row_is_the_strictest_of_its_values; the target row: its handler refuses unless a Balance runs, which is `on`, host/served/realtarget.py; the park row: realpark.start is realmove.start with park=True, so it is the move row's probe)
-    named = {(t, a) for (t, a, _r) in PROBES} | {("mode", None), ("target", None), ("park", None)}
+    named = set(PROBES) | {("mode", None), ("target", None), ("park", None)}
     for v in verbs.rows():
         if v.power != "any":
             assert (v.type, v.action) in named, f"{v.name}: power {v.power} not probed"
@@ -254,7 +246,7 @@ def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
         session=SimpleNamespace(machine=None),
         spec=SimpleNamespace(kind=verbs.EMU),
         policy=verbs.policy_for(verbs.EMU),
-        lease=None,
+        lease=LeaseStub(holder=9),
         _out=said.append,
     )
     live.snapshot = snapshot_of(

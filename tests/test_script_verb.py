@@ -1,5 +1,4 @@
-"""host/session/scriptverb.py: the script verbs' one handler each, with the backend chosen by the machine and rig (sim, real platform, crank-level).
-Stubs only: each backend is replaced by a recorder, so this is the dispatch, not the run."""
+"""Saved routines and the platform pause and Stop handlers."""
 
 from types import SimpleNamespace
 

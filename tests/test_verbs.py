@@ -131,7 +131,7 @@ DELIBERATE = {
             "camd",
         },
         {"sim"},
-    ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder; camd (#1212)
+    ),  # Removed and renamed command families.
 }
 
 
@@ -237,7 +237,7 @@ def test_allowed_names_where_a_verb_is():
     assert pause is not None and verbs.allowed(pause, "real").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]  # allowed() is None for an allowed verb; the assertion wants the refusal text, so None fails here
     assert verbs.allowed(pause, "emu") is None
     stream = verbs.find({"type": "stream", "target": [0] * 6})
-    assert verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu") is None  # every kind, both rigs
+    assert verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu") is None
     assert verbs.find({"type": "power", "action": "jump"}) is None and verbs.allowed(None, "real") is None
     assert verbs.find({"type": "move", "action": "x"}) is verbs.find(
         {"type": "move"}

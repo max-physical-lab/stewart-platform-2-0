@@ -1,7 +1,7 @@
 """#929: a leg's read that jumps a whole turn while its drive is on. The drive turns the shaft until the read matches the command again, so no
 later look at the angles sees it: the jump itself holds Enable (host/safety/lastpose.py driven_relabel), across a hub restart too, until a seed.
 The link's own tracking of which jumps were under drive has no
-daemon counterpart test yet; its cases are in #1561. The emulated run is tests/test_crankrig_turn_emu.py."""
+daemon counterpart test yet; its cases are in #1561."""
 
 from types import SimpleNamespace
 from typing import Any, cast

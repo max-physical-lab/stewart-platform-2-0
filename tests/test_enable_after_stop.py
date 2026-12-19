@@ -1,5 +1,4 @@
-"""Round 20 #229 (crank rig): an Enable admitted before a Stop never reaches the G474 once that Stop came, even when the Stop's state was
-applied before the Enable got the engine's lock (the old path passed no epoch to begin_enable)."""
+"""An energizing command admitted before Stop cannot write to the G474 after it."""
 
 from types import SimpleNamespace
 import threading

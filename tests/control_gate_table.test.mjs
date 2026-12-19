@@ -149,12 +149,12 @@ test('the gate reads its facts fresh at each ask; subscribers hear changed(); an
 test('drift: gate.js reads only the row fields the host publishes (hello.verbs)', () => {
   const src = readFileSync(new URL('../web/control/gate/gate.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
   // every name a row is read by in gate.js: row / r / need (any spelling of the row, optional chaining included), a rowFor(...) call, and a
-  // spread of a row with a key ({ ...row, power: ... }); the published fields are the union of every row's keys, both rigs
+  // spread of a row with a key ({ ...row, power: ... }); the published fields are the union of every row's keys, the platform
   const read = new Set([
     ...src.matchAll(/\b(?:row|r|need|rowFor\([^)]*\))\??\.([A-Za-z]+)/g),
     ...src.matchAll(/\{\s*\.\.\.row\s*,\s*([A-Za-z]+)\s*:/g),
   ].map((m) => m[1]));
-  const published = new Set([...VERB_ROWS, ...VERB_ROWS].flatMap((r) => Object.keys(r)));
+  const published = new Set(VERB_ROWS.flatMap((r) => Object.keys(r)));
   for (const f of read) assert.ok(published.has(f), `gate.js reads a row's ${f}, which hello.verbs does not publish`);
   assert.ok(read.has('power') && read.has('pausedOk') && read.has('lease') && read.has('stop'));
 });
@@ -166,13 +166,10 @@ test('a stop is the row\'s stop field alone: a row with stop true and no stopNow
   assert.equal(hostSays(row, down), null, 'the expectation reads row.stop too');
 });
 
-test('every row of both rigs declares a power need the host publishes; a row with none locks, never opens (#236)', () => {
-  {
-  const rows = VERB_ROWS;
-    for (const row of rows) {
-      if (row.stop === true) continue; // a stop is never locked, whatever its need
-      assert.ok(HOST_POWER.includes(row.power), `${name}: ${row.type}.${row.action ?? ''} power ${JSON.stringify(row.power)} is not a host need`);
-    }
+test('every row declares a power need the host publishes; a row with none locks, never opens (#236)', () => {
+  for (const row of VERB_ROWS) {
+    if (row.stop === true) continue;
+    assert.ok(HOST_POWER.includes(row.power), `${row.type}.${row.action ?? ''} power ${JSON.stringify(row.power)} is not a host need`);
   }
   const undeclared = { type: 'x', action: null, lease: 'free', pausedOk: true, stop: false };
   const gate = createGate(() => ({ up: true, paused: false, lead: null, state: 'on', off: false, readiness: null, row: () => undeclared }));

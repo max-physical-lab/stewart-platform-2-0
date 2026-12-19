@@ -249,7 +249,7 @@ def test_watch_prints_digests_that_name_the_home_the_hub_told(fake, capsys, monk
 
 
 def test_run_with_a_bare_name_runs_that_saved_routine(fake):
-    """The round-3 agent typed `run sweep-default` (the help shows `run [NAME]`) and was refused; the crank-level rig's NAME stays its own script."""
+    """A positional name becomes the saved routine in the wire message."""
     c = Fake("u")
     sent = cli.routine_named(cli.Ctx(cast(Client, c), {"type": "script", "name": "sweep-default"}, 5.0))
     assert sent == {"type": "script", "name": "routine", "routine": "sweep-default"}

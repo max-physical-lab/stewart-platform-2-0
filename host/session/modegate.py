@@ -103,6 +103,7 @@ class Readiness(TypedDict):
 
     rev: int
     kind: str | None
+    rig: str
     modes: dict[str, StageView]
     zero: ZeroFact | None
 

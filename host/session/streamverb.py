@@ -24,6 +24,8 @@ def stream(live, page, msg: dict) -> None:
     target = as_pose(msg.get("target"))
     omega = None if msg.get("omega") is None else streamband.check(msg["omega"])
     wall, s = live.wall, live.session
+    if wall is None:
+        raise ValueError("stream: the motion space is unavailable")
     # each target as it arrived (link s; `ask`, the page's command count: its gaps are the coalesced ones; #390, not the event log: 60 a
     # second). Kept before the walk's refusals; an omega out of range is refused before it, as no target
     if (rec := live.recs.session_rec) is not None:

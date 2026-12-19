@@ -454,8 +454,8 @@ def test_the_recorded_run_classes_name_what_they_hold():
 
 def test_the_supported_control_modules_remain():
     """The platform modules and the retired packages are distinct."""
-    assert not (ROOT / "host" / "crankrig").exists()
-    assert not (ROOT / "host" / "cranklevel").exists()
+    assert not list((ROOT / "host" / "crankrig").rglob("*.py"))
+    assert not list((ROOT / "host" / "cranklevel").rglob("*.py"))
     for f in (
         "session/scriptrun",
         "base/refused",

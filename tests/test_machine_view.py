@@ -26,7 +26,7 @@ def _served() -> list[ServedMachine]:
 
 
 def test_each_served_machine_provides_what_the_hub_reads():
-    """RtMachine and AbsentMachine carry what the hub's tick and the crank-level rig read besides the view (ServedMachine)."""
+    """ServedMachine lists the members needed by the hub."""
     members = get_protocol_members(ServedMachine)
     assert {"msg", "holds", "reader_failed"} <= members
     for m in _served():

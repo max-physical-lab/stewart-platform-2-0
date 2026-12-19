@@ -1,9 +1,4 @@
-"""host/served/realbuild.py `companions`: the hub's own companions (the vision calibration, the collision wall, the wait for the motor power, the unplug
-watch) are the same whether its first session has a device behind it or not. 12-07, felix REAL: a platform hub that started absent never had them
-(`absent` added none, `adopt` only the crank rig's), so after the device came back `cal.vision` said "this machine has no vision calibration" and the
-zeros could not be verified. The parts live for the hub's lifetime on the platform rig (a session adopted later runs with them, a demote and an adopt
-again leave them as they are); the crank rig's engine holds its session, so it is made again for each adopted one (realbuild.adopt_rig). Real
-companions; the session is a stand-in, nothing is started."""
+"""Hub companions are available while absent and across session adoption."""
 
 from __future__ import annotations
 

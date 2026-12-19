@@ -1,5 +1,4 @@
-"""calrun.zero.apply on the platform rig is checked against the Stop count the command was admitted under, as the crank rig's is
-(host/calrun/calwrites.write): a zero admitted before a Stop writes nothing; one admitted after it writes."""
+"""A Stop voids a previously admitted zero write."""
 
 import pytest
 

@@ -77,6 +77,28 @@ def test_increments_add_up_in_memory_and_in_the_file_whatever_came_between(cal_f
     assert doc["current_ma"] == [900] * 6 and s.calib.rev == doc["rev"]
 
 
+def test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file(cal_file):
+    """caltrim.trim's check runs under the runner's lock before the zero changes: a voided increment moves nothing."""
+    s = session(calib.load(cal_file))
+    before_mem = None if s.host.cal is None else np.array(s.host.cal, float)
+    before_file = json.loads(cal_file.read_text())["zero"]
+    live = live_of(s)
+    epoch = live.stops.admitted_epoch(None)  # the increment's command, admitted before the Stop
+    live.stops.admit("stop", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # a Stop came since
+    live.stops.give_token()
+
+    try:
+        caltrim.trim(live, 2, 0.5, epoch=epoch)
+    except ValueError:
+        pass
+    caltrim.flush()
+    now_mem = None if s.host.cal is None else np.array(s.host.cal, float)
+    assert (before_mem is None and now_mem is None) or (
+        before_mem is not None and now_mem is not None and np.array_equal(now_mem, before_mem)
+    ), "a voided increment changed the running zero"
+    assert json.loads(cal_file.read_text())["zero"] == before_file, "a voided increment reached the file"
+
+
 def test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pending(cal_file):
     s = session(calib.load(cal_file))
     live = live_of(s)
