@@ -38,6 +38,7 @@ void ut_canbits(void);
 void ut_dcmp(void);
 void ut_continuity(void);
 void ut_turnpick(void);
+void ut_enable_turn(void);
 void ut_held(void);
 void ut_playout(void);
 void ut_diag(void);

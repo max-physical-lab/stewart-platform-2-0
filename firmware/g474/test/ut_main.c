@@ -21,6 +21,7 @@ int main(void) {
     ut_dcmp();
     ut_continuity();
     ut_turnpick();
+    ut_enable_turn();
     ut_held();
     ut_playout();
     ut_diag();
