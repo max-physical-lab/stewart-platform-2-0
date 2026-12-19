@@ -5,7 +5,7 @@
 use std::f64::consts::TAU;
 use std::ffi::CStr;
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::os::fd::RawFd;
 use std::os::unix::net::UnixStream;
 use std::process::Command;
@@ -28,10 +28,55 @@ use sp2_daemon::{DaemonOptions, run_daemon};
 /// `run_daemon` returned it before the socket was bound, so every connect in the window was refused). Run alone, they pass (job 27662).
 static DAEMON_TURN: Mutex<()> = Mutex::new(());
 
-fn daemon_turn() -> MutexGuard<'static, ()> {
-    DAEMON_TURN
+/// How long one test may hold its turn before the binary gives up on it (#1394). The slowest test takes 13.5 s alone (job 34288, the rest
+/// under 5 s); a whole run once sat 2 h 20 min at 0 % CPU (job 28887) because nothing bounded it. 120 s leaves the loaded-Mac waits of
+/// `max-physical-lab/stewart-platform-2-0#1369` room and still ends a wedge in minutes.
+const TURN_BUDGET: Duration = Duration::from_secs(120);
+
+/// The sp2-daemon child processes a test spawned (`BoardDaemon`), so the watchdog can end them before it aborts: `abort` runs no `Drop`.
+static CHILDREN: Mutex<Vec<libc::pid_t>> = Mutex::new(Vec::new());
+
+/// A test's turn: the lock, and the watchdog that ends the binary when the test overstays `TURN_BUDGET`. Dropping it ends both.
+struct Turn {
+    _lock: MutexGuard<'static, ()>,
+    _done: mpsc::Sender<()>,
+}
+
+/// Take the turn and arm the watchdog. Past `TURN_BUDGET` it names the test (libtest names each test's thread after it), kills the
+/// daemon children still registered, and aborts, so a wedged run fails loudly instead of holding the machine.
+fn daemon_turn() -> Turn {
+    let lock = DAEMON_TURN
         .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let test = thread::current()
+        .name()
+        .unwrap_or("<a test on an unnamed thread>")
+        .to_string();
+    let (done, ended) = mpsc::channel::<()>();
+    thread::spawn(move || {
+        if ended.recv_timeout(TURN_BUDGET) == Err(mpsc::RecvTimeoutError::Timeout) {
+            let children = CHILDREN
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            // Straight to fd 2: libtest captures `eprintln!` from this thread too (it inherits the test's capture) and prints a test's
+            // capture only when the test ends, which `abort` prevents (job 34305: the message never appeared).
+            let _ = writeln!(
+                std::io::stderr(),
+                "daemon_e2e: {test} still running after {} s: killing its sp2-daemon children {children:?} and aborting (#1394)",
+                TURN_BUDGET.as_secs()
+            );
+            for &pid in children.iter() {
+                // SAFETY: a child this binary spawned and has not reaped (`finish` reaps and unregisters it), so the pid is still ours,
+                // as a live process or a zombie: never reused by another process.
+                unsafe { libc::kill(pid, libc::SIGKILL) };
+            }
+            std::process::abort();
+        }
+    });
+    Turn {
+        _lock: lock,
+        _done: done,
+    }
 }
 
 fn symmetric_ik() -> CrankIK {
@@ -437,6 +482,11 @@ impl BoardDaemon {
             .args(&args)
             .spawn()
             .expect("spawn sp2-daemon");
+        let pid = libc::pid_t::try_from(child.id()).unwrap();
+        CHILDREN
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push(pid);
 
         let mut stream = None;
         for _ in 0..100 {
@@ -486,6 +536,11 @@ impl BoardDaemon {
     fn finish(mut self) {
         self.child.kill().unwrap();
         self.child.wait().unwrap();
+        let pid = libc::pid_t::try_from(self.child.id()).unwrap();
+        CHILDREN
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .retain(|&p| p != pid);
         self.board_stop.store(true, Ordering::Release);
         self.board.join().unwrap();
         let _ = fs::remove_dir_all(&self.dir);
@@ -2688,7 +2743,6 @@ fn a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed() {
 /// the fix too.
 #[test]
 fn a_client_whose_replies_cannot_be_queued_is_disconnected_and_the_next_client_is_served() {
-    use std::io::Write;
     let _turn = daemon_turn();
     let dir = raw_test_dir("reply-overflow");
     let sock_path = dir.join("daemon.sock");

@@ -47,8 +47,8 @@ needs = ["darwin"]
 cmd = "make -s -C firmware/g474 test"
 
 # cargo is on the Macs only: a rented Linux node has none and the task fails rc 127 there (#1338, as parity-proof in #1299).
-[task.rust-test]        # the Rust hard-real-time core's unit tests (rtcore/)
-cmd = "cargo test --locked --manifest-path rtcore/Cargo.toml"
+[task.rust-test]        # the Rust hard-real-time core's unit tests (rtcore/), bounded: a run that stops making progress ends (#1394)
+cmd = "sh tools/rust-test.sh"
 needs = ["darwin"]
 
 [task.rust-lint]        # the Rust hard-real-time core's fmt + clippy gate (rtcore/): tools/rust_gate.sh, the one script lint runs too
@@ -76,7 +76,7 @@ here = true
 [[rule]]
 # These read no built product: tools/run.sh copies none to another Mac for them (SP2_ASSETS=0; a lint waited 15 min on assets it never read, 12-13).
 # Anchored: a command chaining one of them with a step that does read the products still gets the copy.
-match = '^(sh tools/lint\.sh|sh tools/rust_gate\.sh|npm run lint|make -s -C firmware/g474 test|cargo (test|fmt|clippy) [^&|;$`<\n]+(\s*&&\s*cargo (test|fmt|clippy) [^&|;$`<\n]+)*)$'
+match = '^(sh tools/lint\.sh|sh tools/rust_gate\.sh|sh tools/rust-test\.sh( [^&|;$`<\n]+)?|npm run lint|make -s -C firmware/g474 test|cargo (test|fmt|clippy) [^&|;$`<\n]+(\s*&&\s*cargo (test|fmt|clippy) [^&|;$`<\n]+)*)$'
 needs = []
 assets = false
 
