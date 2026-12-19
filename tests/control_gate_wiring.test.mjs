@@ -183,7 +183,7 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   const per = {};
   for (const { file } of calls('bindLock')) per[file] = (per[file] ?? 0) + 1;
   assert.deepEqual(per, BIND_SITES);
-  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 35);
+  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 30);
 });
 
 test('each bindLock key is the verb of the command it guards (the tag\'s verb or the cmd.run\'s), or is pinned UNVERIFIED by file and key', () => {

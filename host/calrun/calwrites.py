@@ -52,13 +52,13 @@ def _precheck(stops, epoch: int | None, *, trim: bool = False) -> None:
 UNDO_TRIES, UNDO_WAIT = 40, 0.25  # an undo waits for the store's lock as a write does (~10 s in all)
 
 
-def _undo[T](m, what: str, write: Callable[[], T]) -> T:
+def _undo[T](m, what: str, rollback: Callable[[], T]) -> T:
     """The undo of a voided write (#209): a store write of its own, retried while the store's lock is busy. When it cannot be written,
     the file keeps the voided value: the machine is held (Enable refused until the calibration is reloaded) and the answer says so. It never
     answers 'retry': the voided value is on disk, and a retry of the command would stack on it."""
     for k in range(UNDO_TRIES):
         try:
-            return write()
+            return rollback()
         except Conflict as e:
             if e.kind == "locked" and k < UNDO_TRIES - 1:
                 time.sleep(UNDO_WAIT)
