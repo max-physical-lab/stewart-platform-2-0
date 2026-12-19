@@ -38,7 +38,7 @@ def _machine(g):
 
 
 def _as_gate(m: RtMachine) -> GateMachine:
-    # RtMachine.boot_ref may name a None leg (tuple[float | None, ...]); GateMachine.boot_ref is typed tuple[float, ...] (host/safety/lastpose.py).
+    # RtMachine.boot_ref may name a None leg (tuple[float | None, ...]); GateMachine.boot_ref is typed tuple[float, ...] (host/safety/lastpose.py). Issue #1563.
     # The product keeper takes the real RtMachine as is, so the test passes it through the protocol, not a double.
     return cast(GateMachine, m)
 
