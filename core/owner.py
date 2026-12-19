@@ -1,8 +1,8 @@
 """Who holds a single-owner device: `<state>/run/<name>.owner`, a JSON note {pid, label, device, since, started, token, git}. The mechanism is
 hw-console's (`hwc.ops.owner`: Note, Owned, Unreadable, alive, lsof); this module binds it to this repo's run directory and checkout.
 
-Two devices have one: the G474's serial port (`SERIAL`; the lock itself is the port's, pyserial `exclusive=True` in
-host/link/linkio.py SerialTransport, the note only names the holder so the loser says who won) and the board camera (vision/camowner.py,
+Two devices have one: the G474's serial port (`SERIAL`; the lock itself is the port's, the daemon's exclusive open (`rtcore/crates/sp2-daemon/src/serial_port.rs`,
+flock + TIOCEXCL), the note only names the holder so the loser says who won) and the board camera (vision/camowner.py,
 written by camd). A second opener refuses before it opens the device. A note whose process is dead (or unreadable) is no owner: a
 crash leaves nothing held. A pid reused by another process is dead too: the note records the holder's start time (`started`), and a
 process that does not start when the note says is not its holder (`alive`). `token` names one claim: a release removes the note only when
