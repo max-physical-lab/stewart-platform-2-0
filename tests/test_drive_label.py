@@ -3,8 +3,10 @@ drive's label: a Stop's hold in the gap after the drive returns keeps its own la
 
 from types import SimpleNamespace
 
+from host.rules.planning import Plan
 from host.served import realmove
 from host.served.realmove import Go
+from tests.built import home, rig
 from tests.livestub import real_live, session_stub, stops_for
 from tests.livestub import LeaseStub
 
@@ -18,15 +20,14 @@ def test_the_modes_that_run_carry_their_own_label():
 
 def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive(monkeypatch):
     """realmove hands drive a Go (its label is move); it writes none of its own after the drive returns (a Stop's hold could be overwritten then)."""
-    # the plant's home pose: realmove compares the target to it
-    p = SimpleNamespace(signature="sig", rig=None, rate=1.0, home=(0.0,) * 6)
-    host = SimpleNamespace(trim_frozen=False, mode=SimpleNamespace(label="idle"), setpoint=[0.0])
+    p = SimpleNamespace(signature="sig", rig=rig(), rate=1.0, home=home())
+    host = SimpleNamespace(trim_frozen=False, mode=SimpleNamespace(label="idle"), setpoint=p.home.copy())
     s = session_stub(
         host=host, machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), zeros_unverified=None)
     )
     s.require_on = lambda *a, **k: None
     s.ready = lambda: [p]
-    s.plan_start = lambda: [0.0]
+    s.plan_start = lambda: host.setpoint.copy()
     s.runner.rate = 1.0
     live = real_live(s, lambda m: None, lease=LeaseStub(holder=1))
     live.vision = None
@@ -40,8 +41,8 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
     )
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace())
     monkeypatch.setattr(
-        realmove, "ask", lambda *a, **k: SimpleNamespace(T=1.0, Tmin=1.0, binding=None, rate=lambda t: 0.0)
-    )  # (a plan: the crank rate along it, for the move-home cap)
+        realmove, "ask", lambda worker, name, start, target, *a, **k: Plan(start, target, 1.0, 1.0, None)
+    )
     monkeypatch.setattr(realmove.certify, "Watch", lambda info: SimpleNamespace(cancel=lambda: None, worker=None))
 
     actions: list = []
@@ -51,7 +52,7 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
         actions.append(action)
 
     monkeypatch.setattr(live, "drive", drive)
-    realmove.start(live, 1, {"type": "move", "target": [0, 0, 0, 0, 0, 0], "speed": 0.5})
+    realmove.start(live, 1, {"type": "move", "target": p.home.tolist(), "speed": 0.5})
     assert seen == ["move"], f"realmove did not hand drive a move: {seen}"
     assert actions == ["move_home"], f"a target at home is the allow-list's move home: {actions}"
     assert host.mode.label == "idle", f"realmove wrote a label after the drive returned: {host.mode.label!r}"

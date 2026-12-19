@@ -11,12 +11,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.rules.planning import Plan
 from host.served import realmove
 from host.base.linkvocab import Status
 from host.sense.campose import MAX_AGE, CameraPose, plate_pose
 from host.session.host import Host
 from kin.crank import ZERO, CrankIK
-from tests.built import _built, rig
+from tests.built import _built, home, rig
 from tests.livestub import live_stub, resting_machine, runner_stub, session_stub
 
 STUCK = np.array(
@@ -138,9 +139,9 @@ def test_the_lost_report_is_structured_the_camera_pose_its_crank_angles_and_age(
 
 
 def _session(host):
-    """A Session with what a move's start reads: the host, a machine with its drives on and nothing in doubt, the runner's lock and rate, the twin."""
+    """A move-ready session with the given host, enabled drives, and the built rig."""
     machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
-    ready = lambda: (SimpleNamespace(signature="sig", home=ZERO.copy(), rig=None), None)
+    ready = lambda: (SimpleNamespace(signature="sig", home=home(), rig=rig()), None)
     return session_stub(machine=machine, host=host, runner=runner_stub(rate=800.0), ready=ready)
 
 
@@ -155,18 +156,14 @@ class _FakeWorker:
 
 
 def _live(s, monkeypatch):
-    """A served live for realmove.start, the real Watch and the real `watch.worker =` assignment: only the worker (a process) and `_ask`
-    (its call) are stubbed, and camd is down (vision None, as zerogate.kick reads it). `_ask` records the start it was given and the Watch's worker at that moment (set before the call; the Watch is
-    created before the worker exists, so `worker` is None until `certify.planner` returns)."""
+    """Record the plan start, Watch worker, drive arguments, and replies without starting the planner or driving the machine."""
     asked = {}
     fake = _FakeWorker()
 
     def ask(walks, name, start, target, rate, rig, speed, watch=None):
         asked["start"] = np.asarray(start, float).copy()
         asked["walks"], asked["watch_worker"] = walks, (None if watch is None else watch.worker)
-        return SimpleNamespace(
-            T=1.0, Tmin=0.5, binding="speed", rate=lambda _t: 0.0
-        )  # (the install reads the plan's rate)
+        return Plan(asked["start"], target, 1.0, 0.5, None)
 
     monkeypatch.setattr(realmove.certify, "planner", lambda sig: fake)
     monkeypatch.setattr(realmove, "ask", ask)
@@ -247,7 +244,7 @@ def test_a_found_go_certifies_and_drives_from_its_setpoint_through_the_real_star
     h = _host_lost(STUCK, lost=False)
     h.setpoint = A.copy()
     live, asked, _ = _live(_session(h), monkeypatch)
-    realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5})
+    realmove.start(live, "page", {"type": "move", "target": home().tolist(), "speed": 0.5})
     assert np.array_equal(asked["start"], A)
     ((mode, since),) = asked["driven"]
     assert mode.plan.T == 1.0 and np.array_equal(since, A)
