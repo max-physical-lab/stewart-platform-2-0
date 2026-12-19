@@ -304,7 +304,7 @@
     "pausedOk": false,
     "stopNow": false,
     "stop": false,
-    "power": "on",
+    "power": "any",
     "args": {
       "target": "pose|deg6|num",
       "omega?": "num"
@@ -357,7 +357,7 @@
     "pausedOk": false,
     "stopNow": false,
     "stop": false,
-    "power": "on-or-stopped",
+    "power": "any",
     "args": {
       "name?": "str",
       "traj?": "traj",

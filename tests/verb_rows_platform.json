@@ -934,7 +934,7 @@
     "pausedOk": false,
     "stopNow": false,
     "stop": false,
-    "power": "on",
+    "power": "any",
     "args": {
       "mode": "enum",
       "secs": "num",
