@@ -63,9 +63,11 @@ pub struct IpcChannels {
 /// The stop outcomes no client was connected to hear (`IpcEvent::StopOutcome`, #1303): the next client is told them first. A stop decided
 /// as a client leaves (`StopCause::ClientEof`) and the handshake's stop before the first client connects end while no client is there.
 /// Bounded: past `HELD_MAX` the oldest goes, and the daemon's log says so. Also the board's latest state (`IpcEvent::BoardState`, #1546), the
-/// newest alone: the first STATUS of a connection is read before the host's client connects, and the host's log starts with the state it found.
+/// newest alone, in a place of its own that `HELD_MAX` does not count: a state is a record, a stop outcome is what the host judges a stop by,
+/// so the state never takes a stop outcome's place. The first STATUS of a connection is read before the host's client connects, and the
+/// host's log starts with the state it found.
 #[derive(Default)]
-struct Held(VecDeque<IpcEvent>);
+struct Held(VecDeque<IpcEvent>, Option<IpcEvent>);
 
 const HELD_MAX: usize = 64;
 
@@ -75,7 +77,8 @@ impl Held {
         match ev {
             IpcEvent::StopOutcome { .. } => {}
             IpcEvent::BoardState { .. } => {
-                self.0.retain(|e| !matches!(e, IpcEvent::BoardState { .. }));
+                self.1 = Some(ev);
+                return;
             }
             _ => return,
         }
@@ -89,13 +92,19 @@ impl Held {
         self.0.push_back(ev);
     }
 
-    /// Tells the client every held outcome, oldest first; one its queue refuses stays held, with those after it.
+    /// Tells the client every held outcome, oldest first, then the held state; one its queue refuses stays held, with those after it.
     fn tell(&mut self, out: &mut ClientOut) -> bool {
         while let Some(ev) = self.0.pop_front() {
             if !send_event(out, &ev) {
                 self.0.push_front(ev);
                 return false;
             }
+        }
+        if let Some(ev) = self.1.take()
+            && !send_event(out, &ev)
+        {
+            self.1 = Some(ev);
+            return false;
         }
         true
     }
@@ -904,6 +913,41 @@ mod tests {
             ));
         }
         assert_eq!(told, vec![("board_state".to_string(), "on".to_string())]);
+    }
+
+    /// #1546 (fw-safety review): a board state held beside a full queue of stop outcomes takes none of their places: all HELD_MAX are told, the
+    /// oldest among them first, then the state.
+    #[test]
+    fn a_held_board_state_never_takes_the_place_of_a_stop_outcome() {
+        let mut held = Held::default();
+        for n in 0..HELD_MAX {
+            held.keep(IpcEvent::StopOutcome {
+                cause: "client_eof".to_string(),
+                ok: true,
+                refused: false,
+                text: n.to_string(),
+            });
+        }
+        held.keep(IpcEvent::BoardState {
+            state: "on".to_string(),
+            drives: vec!["on".to_string(); 6],
+            fault: None,
+        });
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        assert!(held.tell(&mut out));
+        let mut wire = Vec::new();
+        out.pump(&mut wire).unwrap();
+        let mut bytes = wire.as_slice();
+        let mut reader = FrameReader::new();
+        let mut told = Vec::new();
+        while let Ok(Some((_, payload))) = reader.try_read(&mut bytes) {
+            let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+            let text = ev["text"].as_str().or(ev["state"].as_str()).unwrap();
+            told.push(format!("{}:{text}", ev["event"].as_str().unwrap()));
+        }
+        let mut want: Vec<String> = (0..HELD_MAX).map(|n| format!("stop_outcome:{n}")).collect();
+        want.push("board_state:on".to_string());
+        assert_eq!(told, want);
     }
 
     #[test]
