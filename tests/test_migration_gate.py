@@ -747,3 +747,49 @@ def test_a_terminal_guard_may_not_be_weakened_without_its_trailers(repo: Path) -
     assert len(problems) == 2
     assert any("old_paths removed" in p and "host/old.py" in p and "Old-path-drop" in p for p in problems)
     assert any("guard removed" in p and "'switch'" in p and "Parity-drop" in p for p in problems)
+
+
+# -- #1560 ruling: a surviving module's old text may stay under a terminal state, on the item's proof ----------------------------------------
+# A retired migration whose one item sits in host/kept.py: a module the daemon path imports and this migration lists as a new path.
+
+
+def _retired_surviving(repo: Path, *, kept_new_path: bool, status: str = "mapped", issue: int | None = None) -> dict:
+    (repo / "host/kept.py").write_text("KEPT = 1\nOLD_A = 1\nNEW_A = 1\n")
+    (repo / "host/old.py").unlink()
+    (repo / "host/sel.py").unlink()
+    (repo / "tests/test_rust_side.py").write_text("def test_a():\n    RtMachine()\n")  # a Python proof that names the Rust path
+    item: dict[str, Any] = {
+        "key": "measurement:a",
+        "kind": "measurement",
+        "status": status,
+        "proved_on": "new" if status == "mapped" else "old",
+        "old": {"file": "host/kept.py", "text": "OLD_A = 1"},
+        "new": {"file": "host/kept.py", "text": "NEW_A = 1"} if status == "mapped" else None,
+        "test": "tests/test_rust_side.py::test_a" if status == "mapped" else None,
+    }
+    if issue is not None:
+        item["issue"] = issue
+    new_paths = ["host/new.py", "host/kept.py"] if kept_new_path else ["host/new.py"]
+    spec = _spec(state="retired", new_paths=new_paths, switch={"file": "host/sel.py", "text": "USE_NEW = True"}, items=[item])
+    _put(repo, spec)
+    return spec
+
+
+def test_a_mapped_item_whose_surviving_old_file_is_a_new_path_passes_with_its_rust_proof(repo: Path) -> None:
+    _retired_surviving(repo, kept_new_path=True)
+    assert [p for p in structure(repo) if "host/kept.py" in p] == []
+
+
+def test_the_same_item_whose_old_file_is_not_a_new_path_still_fails_the_old_text_check(repo: Path) -> None:
+    _retired_surviving(repo, kept_new_path=False)
+    assert any("host/kept.py still contains 'OLD_A = 1'" in p for p in structure(repo))
+
+
+def test_a_surviving_item_neither_mapped_nor_citing_an_issue_fails(repo: Path) -> None:
+    _retired_surviving(repo, kept_new_path=True, status="open")
+    assert any("still open at retired needs an issue" in p for p in structure(repo))
+
+
+def test_a_surviving_open_item_that_cites_its_issue_passes(repo: Path) -> None:
+    _retired_surviving(repo, kept_new_path=True, status="open", issue=1561)
+    assert [p for p in structure(repo) if "measurement:a" in p] == []

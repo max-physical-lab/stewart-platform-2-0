@@ -34,7 +34,11 @@
     "host/emu/ptyio.py",
     "host/machine/espaux.py",
     "host/machine/espota.py",
-    "host/machine/motorsupply.py"
+    "host/machine/motorsupply.py",
+    "host/link/faulttext.py",
+    "host/link/linkwatch.py",
+    "host/safety/lastpose.py",
+    "host/served/realsensor.py"
   ],
   "items": [
     {
@@ -1066,20 +1070,6 @@
       "old": {
         "file": "tests/test_idle_tick.py",
         "text": "def test_the_tick_rests_while_off_and_an_enable_wakes_it_at_once"
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
-    },
-    {
-      "key": "test:realrun_gc",
-      "kind": "test",
-      "status": "open",
-      "old": {
-        "file": "tests/test_realrun_gc.py",
-        "text": "def test_no_full_collection_runs_by_itself_while_the_drives_follow"
       },
       "new": null,
       "test": null,

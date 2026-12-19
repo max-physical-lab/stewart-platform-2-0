@@ -307,7 +307,9 @@ def _status_problems(cwd: Path, item: dict[str, Any], key: str) -> list[str]:
     return []
 
 
-def _item_problems(cwd: Path, item: dict[str, Any], state: str, gone: set[str]) -> list[str]:
+def _item_problems(
+    cwd: Path, item: dict[str, Any], state: str, gone: set[str], new_paths: frozenset[str] = frozenset()
+) -> list[str]:
     key = item["key"]
     mapped = item["status"] == "mapped"
     out = _status_problems(cwd, item, key)
@@ -317,6 +319,10 @@ def _item_problems(cwd: Path, item: dict[str, Any], state: str, gone: set[str]) 
         out.append(f"{key}: still open at retired needs an issue: N (its fix-forward issue)")
     if state not in TERMINAL and item["old"]["file"] in gone:
         return out  # a listed old path absent while open is done: its old text went with it
+    if state in TERMINAL and item["old"]["file"] in new_paths and (cwd / item["old"]["file"]).is_file():
+        # #1560 ruling: a module that survives the cut and that the daemon path imports is not runner code, so its old text may stay.
+        # The proof moves to the item: a mapped test names the Rust path (mapped_problem), an open one cites its issue (above).
+        return out
     return out + _tagged(key, _side(cwd, item["old"], state not in TERMINAL))
 
 
@@ -525,7 +531,7 @@ def _state_problems(
     gone = {path for path in spec["old_paths"] if not (cwd / path).is_file()}
     out = _path_problems(cwd, spec, state) + _tagged("switch", _side(cwd, spec["switch"], not terminal))
     for item in spec["items"]:
-        out += _item_problems(cwd, item, state, gone)
+        out += _item_problems(cwd, item, state, gone, frozenset(spec["new_paths"]))
     if not terminal:
         out += _coverage(cwd, spec)
         if users is not None:
