@@ -25,6 +25,9 @@ from host.link.reads import READ_FRESH
 from host.session.scriptrun import ScriptRun
 
 
+SETTLE_S = 2.0  # s after the move's time for the encoders to say it is there (chosen; a park's wait for the park pose is the same, realpark.settle)
+
+
 class Go:
     """Host mode: `plan` (host/rules/plan.py Plan or Path) from its first tick (t0), then the watchdog holds where it ends.
 
@@ -69,6 +72,23 @@ def ended(s, go: Go) -> dict:
     else:
         outcome = "done" if tracking.arrived(*tracking.residual(h.measured(), go.plan(go.plan.T))) else "short"
     return {"outcome": outcome, "t": round(s.runner.clock.now(), 6)}
+
+
+def settle(live, session, go: Go, why: str | None = None) -> None:
+    """One pass on a move's Go that has run its length (the watchdog's, host/served/realhold.py): hold once the plate is measured within the
+    tolerance of the move's end, else look again at the next pass until SETTLE_S after the move's time, then hold and let `ended` say how it
+    stopped. The plan ends at rest at its end, but the plate follows it late: the machine's own tracking (the daemon's pose filter and the
+    link) was 0.05-0.15 s behind the plan's end on the emulated machine (local hub, 30 moves of 37.5 mm: reach 0.13-0.22 s from the command
+    against T 0.08-0.22 s), more than the watchdog's pass (50 ms), so a verdict taken at the pass that saw the plan's time up read `short`
+    on a plate that was on its way and arrived 0.1 s later (#1536: ~1 move in 8 on the SIM hub, final 0.004 mm). Under no lock: it takes the
+    runner's own for the reads."""
+    with session.runner.lock:
+        if session.host.mode is not go:  # a Stop (or another mode) came since the watchdog's reading
+            return
+        pose, t = session.host.measured(), session.host.t
+    if not tracking.arrived(*tracking.residual(pose, go.plan(go.plan.T))) and t - go.t0 - go.plan.T <= SETTLE_S:
+        return
+    live.hold(why, label=None)
 
 
 def pin_unfinished(idle, moved: dict | None) -> None:

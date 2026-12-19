@@ -10,7 +10,9 @@ import numpy as np
 from host.base.rigdata import PARK_POSE, PARK_TOL, WAY_SPEED
 from . import realmove
 
-SETTLE = 2.0  # s after the move's time for the encoders to say it is there (chosen)
+SETTLE = (
+    realmove.SETTLE_S
+)  # s after the move's time for the encoders to say it is there (realmove.py: the one wait, a park's and a move's)
 
 
 def start(live, page, msg: dict) -> None:

@@ -6,6 +6,8 @@ import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
+import numpy as np
+
 from host.served import realmove
 from host.served.reallive import RealLive
 from tests.livestub import LeaseStub, live_stub, runner_stub, session_stub
@@ -24,9 +26,23 @@ class _Passed:
         return False
 
 
+class _Plan:
+    """A move of T 0.5 s whose end is the origin, where the plate is measured: a finished move is held where the plate has arrived (#1536)."""
+
+    T = 0.5
+
+    def __call__(self, t: float) -> np.ndarray:
+        return np.zeros(6)
+
+
 def _session(over: bool):
-    plan = SimpleNamespace(T=0.5)
-    host = SimpleNamespace(power="on", mode=realmove.Go(cast(Any, plan), t0=0.0), t=1.0 if over else 0.1, lost=None)
+    host = SimpleNamespace(
+        power="on",
+        mode=realmove.Go(cast(Any, _Plan()), t0=0.0),
+        t=1.0 if over else 0.1,
+        lost=None,
+        measured=lambda: np.zeros(6),
+    )
     return session_stub(host=host, runner=runner_stub(lock=_Passed()))
 
 
