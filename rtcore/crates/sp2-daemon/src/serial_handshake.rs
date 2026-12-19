@@ -952,30 +952,8 @@ mod tests {
         const EARLIER_PROBE: u16 = 0x1234;
         let cfg = serial([0; LEGS]);
         let crc = cfg.expected_crc();
-        let (mut master, mut slave) = (0, 0);
-        // SAFETY: openpty fills two fds; the name and termios pointers may be null.
-        let rc = unsafe {
-            libc::openpty(
-                &mut master,
-                &mut slave,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        };
-        assert_eq!(rc, 0, "openpty");
-        // Raw from the start, as a board's port is: a cooked pty echoes what the board writes back to it, mangled (ECHOCTL).
-        // SAFETY: tcgetattr/cfmakeraw/tcsetattr on the open slave fd with a zeroed termios they fill.
-        unsafe {
-            let mut tio: libc::termios = std::mem::zeroed();
-            assert_eq!(libc::tcgetattr(slave, &mut tio), 0, "tcgetattr");
-            libc::cfmakeraw(&mut tio);
-            assert_eq!(libc::tcsetattr(slave, libc::TCSANOW, &tio), 0, "tcsetattr");
-        }
-        // SAFETY: ttyname on the open slave fd returns a NUL-terminated static buffer.
-        let path = unsafe { std::ffi::CStr::from_ptr(libc::ttyname(slave)) }
-            .to_string_lossy()
-            .into_owned();
+        let pty = crate::serial_port::TestPty::open();
+        let (master, slave, path) = (pty.master, pty.slave, pty.path.clone());
         let put = move |msg: &WireMsg| {
             let b = encode(msg).expect("encode");
             // SAFETY: write to the open master fd from a valid buffer.
@@ -1086,11 +1064,7 @@ mod tests {
         done.store(true, Ordering::Relaxed);
         fake.join().expect("the fake board");
         drop(port);
-        // SAFETY: close the two fds openpty returned.
-        unsafe {
-            libc::close(master);
-            libc::close(slave);
-        }
+        pty.close();
         let (snap, _) = got.expect("the handshake");
         assert_eq!(
             stops.load(Ordering::Relaxed),

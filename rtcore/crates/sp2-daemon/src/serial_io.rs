@@ -1189,6 +1189,148 @@ mod offline_tests {
         );
     }
 
+    /// One `flush_outbound` pass over the TARGETs `qs` the RT loop queued, on a pty a board would answer on (`TestPty`): `fresh` is whether
+    /// the board's last STATUS is young enough to drive on, `stop` a stop due on this connection, `held` a host-silence hold, `dead` a board
+    /// end closed before the pass (its writes fail). What the pass gave back, and the link's counts after it.
+    fn flush_pass(
+        qs: &[[f64; LEGS]],
+        fresh: bool,
+        stop: bool,
+        held: bool,
+        dead: bool,
+    ) -> (Result<(), String>, LinkCounts) {
+        let mut pty = crate::serial_port::TestPty::open();
+        let port = PortFd::open(&pty.path, None).unwrap();
+        if dead {
+            pty.close_master();
+        }
+        let (mut ch, _ipc, _ev) = channels();
+        let (mut rt_tx, rt_rx) = RingBuffer::new(8);
+        ch.rt_rx = rt_rx;
+        for (k, q) in qs.iter().enumerate() {
+            rt_tx
+                .push(RtToSerial::Target {
+                    tag_s: k as f64,
+                    q: *q,
+                })
+                .unwrap();
+        }
+        let origin = Instant::now();
+        let mut link = LinkTime::new(origin, None);
+        let mut clock = ClockModel::new(0.0, 0.0);
+        // the last STATUS's place on link time: now, or far older than `MOTION_READ_MAX_AGE_S` (`status_is_stale`)
+        (clock.now, clock.up) = (if fresh { link.now() } else { -10.0 }, 0.0);
+        let mut owed = StopOwed::default();
+        if stop {
+            owed.raise(StopCause::Operator);
+        }
+        let mut st = ConnState {
+            pending: HashMap::new(),
+            pending_origins: HashMap::new(),
+            last_rx: link.status_s(),
+            last_cfg_sent: f64::NEG_INFINITY,
+            board_cfg: Some(PENDING),
+            driving: true,
+            last_fault: None,
+            power_seqs: HashSet::new(),
+            held: held.then_some(3),
+            pending_motion: None,
+            enable_seq: None,
+        };
+        let got = flush_outbound(
+            &port,
+            &mut config(),
+            &mut 0,
+            origin,
+            &AtomicBool::new(false),
+            &AtomicU8::new(0),
+            &mut ch,
+            &mut st,
+            &clock,
+            &mut link,
+            &mut owed,
+        );
+        drop(port);
+        pty.close();
+        (got, ch.stats.counts())
+    }
+
+    /// #1533: every TARGET a pass takes off the RT ring is sent or counted dropped (the Python link's `dropped`), at each of the six places
+    /// `flush_outbound` does not write one: the ones the pass's newest replaced, one a due stop went out in place of, a refusal on a stale
+    /// STATUS, an encode failure, a write failure, and one held after a host silence.
+    #[test]
+    fn each_target_a_pass_does_not_write_counts_as_dropped() {
+        let q = [0.0; LEGS];
+        let mut bad = q;
+        bad[2] = f64::NAN; // (a TARGET's q must be finite to encode)
+        // (what it is called, the TARGETs queued, [fresh, stop, held, dead], what the pass gives back, (sent, dropped))
+        type Case = (
+            &'static str,
+            Vec<[f64; LEGS]>,
+            [bool; 4],
+            Result<(), &'static str>,
+            (u64, u64),
+        );
+        let cases: [Case; 6] = [
+            (
+                "replaced",
+                vec![q; 3],
+                [true, false, false, false],
+                Ok(()),
+                (1, 2),
+            ),
+            (
+                "stop in its place",
+                vec![q; 2],
+                [true, true, false, false],
+                Ok(()),
+                (0, 2),
+            ),
+            (
+                "stale STATUS",
+                vec![q],
+                [false, false, false, false],
+                Err("STATUS too old to drive"),
+                (0, 1),
+            ),
+            (
+                "encode failure",
+                vec![bad],
+                [true, false, false, false],
+                Err("expected finite"),
+                (0, 1),
+            ),
+            (
+                "write failure",
+                vec![q],
+                [true, false, false, true],
+                Err("write TARGET"),
+                (0, 1),
+            ),
+            (
+                "held after a host silence",
+                vec![q],
+                [true, false, true, false],
+                Ok(()),
+                (0, 1),
+            ),
+        ];
+        for (name, qs, [fresh, stop, held, dead], want, (sent, dropped)) in cases {
+            let (got, c) = flush_pass(&qs, fresh, stop, held, dead);
+            match (&got, want) {
+                (Ok(()), Ok(())) => {}
+                (Err(e), Err(start)) if e.contains(start) => {}
+                _ => panic!("{name}: the pass gave {got:?}, not {want:?}"),
+            }
+            assert_eq!((c.sent, c.dropped), (sent, dropped), "{name}");
+            assert_eq!(
+                c.sent + c.dropped,
+                qs.len() as u64,
+                "{name}: a TARGET neither sent nor dropped"
+            );
+        }
+    }
+
     /// #1325 review (rust-cut): a read's STATUS frames and rejects are counted when it is decoded, before any is handled, so a frame that
     /// ends the link mid-read cannot take its read's counts with it; a later read adds only its own.
     #[test]

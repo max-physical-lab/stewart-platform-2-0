@@ -229,6 +229,67 @@ impl Drop for PortFd {
     }
 }
 
+/// Test support: a pty pair a test plays a board on. `master` is the board's end, `slave` the port's end, kept open so the tty holds what the
+/// board writes before the port is opened, and `path` the name `PortFd::open` takes. Raw from the start, as a board's port is: a cooked pty
+/// echoes what the board writes back to it, mangled (ECHOCTL).
+#[cfg(test)]
+pub(crate) struct TestPty {
+    pub master: RawFd,
+    pub slave: RawFd,
+    pub path: String,
+}
+
+#[cfg(test)]
+impl TestPty {
+    #[allow(clippy::expect_used)]
+    pub(crate) fn open() -> Self {
+        let (mut master, mut slave) = (0, 0);
+        // SAFETY: openpty fills two fds; the name and termios pointers may be null.
+        let rc = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(rc, 0, "openpty");
+        // SAFETY: tcgetattr/cfmakeraw/tcsetattr on the open slave fd with a zeroed termios they fill.
+        unsafe {
+            let mut tio: libc::termios = std::mem::zeroed();
+            assert_eq!(libc::tcgetattr(slave, &mut tio), 0, "tcgetattr");
+            libc::cfmakeraw(&mut tio);
+            assert_eq!(libc::tcsetattr(slave, libc::TCSANOW, &tio), 0, "tcsetattr");
+        }
+        // SAFETY: ttyname on the open slave fd returns a NUL-terminated static buffer.
+        let path = unsafe { std::ffi::CStr::from_ptr(libc::ttyname(slave)) }
+            .to_string_lossy()
+            .into_owned();
+        Self {
+            master,
+            slave,
+            path,
+        }
+    }
+
+    /// The board goes away: its end is closed (once), and the port's writes fail.
+    pub(crate) fn close_master(&mut self) {
+        if self.master >= 0 {
+            // SAFETY: close the master fd openpty returned, once.
+            unsafe { libc::close(self.master) };
+            self.master = -1;
+        }
+    }
+
+    /// Closes the fds openpty returned that are still open.
+    pub(crate) fn close(mut self) {
+        self.close_master();
+        // SAFETY: close the slave fd openpty returned, once.
+        unsafe { libc::close(self.slave) };
+    }
+}
+
 /// Test support: what the tty behind `fd` holds in its input queue, waiting (up to 2 s) until it holds `want`. A Linux pty hands a master's
 /// write to the line discipline from a worker, so bytes written just before an open may not be held yet: a test that means "the port holds
 /// these at the open" waits for it here (#1487; without the wait the #1484 handshake test failed 3 of 40 runs on Linux, job 33442).
@@ -262,29 +323,8 @@ mod tests {
     /// (#1484: it is the board's past). The pty's slave stays open, so the bytes are held on macOS as on Linux.
     #[test]
     fn the_bytes_held_at_the_open_go_to_the_raw_log_and_never_to_the_reader() {
-        let (mut master, mut slave) = (0, 0);
-        // SAFETY: openpty fills two fds; the name and termios pointers may be null.
-        let rc = unsafe {
-            libc::openpty(
-                &mut master,
-                &mut slave,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        };
-        assert_eq!(rc, 0, "openpty");
-        // SAFETY: tcgetattr/cfmakeraw/tcsetattr on the open slave fd with a zeroed termios they fill (raw: a cooked pty would echo).
-        unsafe {
-            let mut tio: libc::termios = std::mem::zeroed();
-            assert_eq!(libc::tcgetattr(slave, &mut tio), 0, "tcgetattr");
-            libc::cfmakeraw(&mut tio);
-            assert_eq!(libc::tcsetattr(slave, libc::TCSANOW, &tio), 0, "tcsetattr");
-        }
-        // SAFETY: ttyname on the open slave fd returns a NUL-terminated static buffer.
-        let path = unsafe { std::ffi::CStr::from_ptr(libc::ttyname(slave)) }
-            .to_string_lossy()
-            .into_owned();
+        let pty = TestPty::open();
+        let (master, slave, path) = (pty.master, pty.slave, pty.path.clone());
         let past: Vec<u8> = (0..600u32).map(|i| (i % 251) as u8).collect(); // (under any pty's input queue: the write must not block)
         // SAFETY: write to the open master fd from a valid buffer.
         let n = unsafe { libc::write(master, past.as_ptr().cast(), past.len()) };
@@ -299,11 +339,7 @@ mod tests {
         let mut rest = [0u8; 64];
         let after = port.read_nonblock(&mut rest).expect("read after the open");
         drop(port);
-        // SAFETY: close the two fds openpty returned.
-        unsafe {
-            libc::close(master);
-            libc::close(slave);
-        }
+        pty.close();
         assert_eq!(
             after, 0,
             "the reader got {after} bytes from before the open"
