@@ -145,7 +145,10 @@ def test_a_stream_back_before_the_g474_reports_its_hold_is_no_deafness(rig):
     rig.target_where_it_stands()
     assert rig.until(lambda: m.motion_hold() is not None, 1.0)
     assert m.lost is None and m.stats["losses"] == 0 and not m.log.events("deaf")
-    rows = rig.wire_through_now()
+    _check_early_target(rig.wire_through_now(), silence, resumed)
+
+
+def _check_early_target(rows: list[tuple[float, int, object]], silence: float, resumed: float) -> None:
     report = next(
         t for t, _, msg in rows if t > silence and isinstance(msg, wire.HealthMsg) and msg.quiet and msg.quiet[1]
     )
@@ -186,7 +189,10 @@ def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
         rig.clock.sleep(9.0)
         _held_where_it_stood(m, held)
         assert rig.until(lambda: m.motion_hold() == episodes + 2, 2.0), _quiet(m)
-    rows = rig.wire_through_now()
+    _check_explicit_resume(rig.wire_through_now(), retry, resume, episodes)
+
+
+def _check_explicit_resume(rows: list[tuple[float, int, object]], retry: float, resume: float, episodes: int) -> None:
     assert not any(retry <= t < resume and isinstance(msg, wire.Target) for t, _, msg in rows)
     motions = [msg.epoch for t, _, msg in rows if t >= resume and isinstance(msg, wire.MotionCmd)]
     assert motions == [episodes + 1], motions
@@ -222,9 +228,9 @@ def test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_relea
     assert rig.state("on", 10)
     reboot = rig.clock.now()
     rig.emu.command("reboot 3")
-    assert rig.until(
-        lambda: m.status().state == "fault" and "enabled at power-up" in (m.status().fault or ""), 20.0
-    ), m.status()
+    assert rig.until(lambda: m.status().state == "fault" and "enabled at power-up" in (m.status().fault or ""), 20.0), (
+        m.status()
+    )
     assert m.status().state == "fault" and set(m.status().drives) == {"on"}
     assert m.qok == 0
     assert rig.until(lambda: m.msg is not None and m.msg.cfg == m.expect, 5.0), m.log.events("rt_config_reply")
