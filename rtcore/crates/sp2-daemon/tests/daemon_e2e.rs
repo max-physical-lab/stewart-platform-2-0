@@ -1919,7 +1919,13 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
         |e| matches!(e, IpcEvent::LinkState { up: true, .. }),
         Duration::from_secs(6),
     );
-    assert!(up.is_some(), "the link never came back");
+    // #1565: the reconnect's link-up report (a live event: the client is connected) names the board's fw and the expected one, both 0xDEADBEEF
+    // here. The call site in serial_io.rs must carry them, not only the formatter.
+    assert!(
+        matches!(&up, Some(IpcEvent::LinkState { reason, .. })
+            if reason.as_str() == "connected: board fw 0xdeadbeef, expected 0xdeadbeef"),
+        "the link-up report must name the board's fw and the expected one: {up:?}"
+    );
     let deadline = Instant::now() + Duration::from_secs(2);
     while board.stops.load(Ordering::Relaxed) == before && Instant::now() < deadline {
         let _ = await_event(&mut stream, |_| false, Duration::from_millis(20));

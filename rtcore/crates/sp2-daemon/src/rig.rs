@@ -171,6 +171,9 @@ mod tests {
         let json = r#"{"addr": [1, 2, 3, 4, 5, 6], "sign": [1, 1, 1, 1, 1, 1], "turns": [-3, 2, -1, 3, -1, 2], "current": [3000, 3000, 3000, 3000, 3000, 3000], "q_ref": null, "expected_fw": 2765372184, "link_timeout_s": 0.3}"#;
         let cfg: DaemonConfigFile = serde_json::from_str(json).unwrap();
         assert_eq!(cfg.expected_fw, Some(0xA4D4_3B18));
-        assert_eq!(cfg.into_serial("dev".to_string(), 1.0).expected_fw, Some(0xA4D4_3B18));
+        assert_eq!(
+            cfg.into_serial("dev".to_string(), 1.0).expected_fw,
+            Some(0xA4D4_3B18)
+        );
     }
 }

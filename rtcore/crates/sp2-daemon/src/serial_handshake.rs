@@ -1162,7 +1162,7 @@ mod tests {
         fake.join().expect("the fake board");
         drop(port);
         pty.close();
-        let why = got.err().expect("the handshake must refuse another firmware");
+        let why = got.expect_err("the handshake must refuse another firmware");
         assert_eq!(why, "firmware 0x9902286b != expected 0xa4d43b18");
     }
 
