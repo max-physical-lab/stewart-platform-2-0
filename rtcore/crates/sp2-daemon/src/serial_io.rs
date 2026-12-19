@@ -563,6 +563,7 @@ fn pump_connected(
         board_cfg: Some(first_cfg),
         driving: false,
         last_fault: None,
+        last_state: None,
         power_seqs: HashSet::new(),
         held: None,
         pending_motion: None,
@@ -1189,6 +1190,96 @@ mod offline_tests {
         );
     }
 
+    /// #1546, the Python link's `state` row (host/link/faulttext.py `log`): a STATUS that reports another state than the last read on the connection
+    /// is a `board_state` event with that STATUS's state, drives and fault text, and one that reports the same state is none. A state a few ms long
+    /// (`enabling`) is told: the events are not sampled at the telemetry's 50 Hz.
+    #[test]
+    fn a_status_that_changes_the_boards_state_is_told_once_with_its_drives_and_fault() {
+        let (mut ch, _ipc, mut ev) = channels();
+        let mut st = ConnState {
+            pending: HashMap::new(),
+            pending_origins: HashMap::new(),
+            last_rx: 0.0,
+            last_cfg_sent: f64::NEG_INFINITY,
+            board_cfg: Some(PENDING),
+            driving: false,
+            last_fault: None,
+            last_state: None,
+            power_seqs: HashSet::new(),
+            held: None,
+            pending_motion: None,
+            enable_seq: None,
+        };
+        let mut owed = StopOwed::default();
+        let mut cfg = config();
+        let steps = [
+            (BoardState::Off, DriveState::Off, None),
+            (BoardState::Off, DriveState::Off, None), // the same state: no event
+            (BoardState::Enabling, DriveState::Clearing, None),
+            (BoardState::On, DriveState::On, None),
+            (BoardState::On, DriveState::On, None),
+            (
+                BoardState::Fault,
+                DriveState::Tripped,
+                Some("leg 3: crank error"),
+            ),
+        ];
+        for (state, drive, fault) in steps {
+            let m = StatusMsg {
+                seq: 1,
+                status: Status {
+                    t: [0.0; LEGS],
+                    q: [0.0; LEGS],
+                    state,
+                    drives: [drive; LEGS],
+                    fault: fault.map(str::to_string),
+                    clearable: false,
+                    now: 0.0,
+                    off: 0.0,
+                    back_mask: None,
+                },
+                fw: 0,
+                cfg: 0,
+                tgt: 0,
+                ack: 0,
+                qok: 0x3F,
+            };
+            handle_wire_msg(
+                WireMsg::Status(m),
+                &mut cfg,
+                &mut ch,
+                &mut st,
+                0.0,
+                &mut owed,
+            );
+        }
+        let mut told = Vec::new();
+        while let Ok(e) = ev.pop() {
+            if let IpcEvent::BoardState {
+                state,
+                drives,
+                fault,
+            } = e
+            {
+                told.push((state, drives, fault));
+            }
+        }
+        let six = |w: &str| vec![w.to_string(); LEGS];
+        assert_eq!(
+            told,
+            vec![
+                ("off".to_string(), six("off"), None),
+                ("enabling".to_string(), six("clearing"), None),
+                ("on".to_string(), six("on"), None),
+                (
+                    "fault".to_string(),
+                    six("tripped"),
+                    Some("leg 3: crank error".to_string())
+                ),
+            ]
+        );
+    }
+
     /// One `flush_outbound` pass over the TARGETs `qs` the RT loop queued, on a pty a board would answer on (`TestPty`): `fresh` is whether
     /// the board's last STATUS is young enough to drive on, `stop` a stop due on this connection, `held` a host-silence hold, `dead` a board
     /// end closed before the pass (its writes fail). What the pass gave back, and the link's counts after it.
@@ -1232,6 +1323,7 @@ mod offline_tests {
             board_cfg: Some(PENDING),
             driving: true,
             last_fault: None,
+            last_state: None,
             power_seqs: HashSet::new(),
             held: held.then_some(3),
             pending_motion: None,

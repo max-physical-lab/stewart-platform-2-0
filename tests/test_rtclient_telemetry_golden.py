@@ -6,6 +6,7 @@ engine's counts (#1325), the last fields: a layout change on either side fails o
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -70,7 +71,7 @@ def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_
     by its ping reply when the host opens (tests/test_rtclient_health.py); the length check is the second line: an old frame is no prefix
     of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
-    with pytest.raises(ValueError, match=r"length 424 != 432 \(sp2\.rt/7\)"):
+    with pytest.raises(ValueError, match=rf"length 424 != 432 \({re.escape(PROTOCOL)}\)"):
         decode_telemetry(payload[:-8])
     with pytest.raises(ValueError, match=r"length 312 != 432"):
         decode_telemetry(payload[:-120])

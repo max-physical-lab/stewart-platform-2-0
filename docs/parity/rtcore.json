@@ -1190,14 +1190,17 @@
     {
       "key": "log:state",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/faulttext.py",
         "text": "log.add(\"state\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"state\""
+      },
+      "test": "tests/test_rtclient_e2e.py::test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_state_row",
+      "proved_on": "new",
       "safety": false
     },
     {

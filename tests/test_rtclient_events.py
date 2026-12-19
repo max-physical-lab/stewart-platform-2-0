@@ -78,3 +78,23 @@ def test_a_tube_exit_is_logged_with_its_pose_and_distance():
     [e] = log.events("rt_tube_exit")
     assert (e["pose"], e["dist_mm"]) == (pose, 2.75)
     assert log.events("rt_event_unknown") == []
+
+
+def test_a_board_state_is_logged_as_the_python_links_state_row_once_per_change():
+    """#1546: the daemon tells the board's state on each change it reads, and the first STATUS of every connection. The host writes the Python
+    link's row (host/link/faulttext.py `log`) when the state differs from the last it told: a reconnect into the state the board was in is none."""
+    log, m = _machine()
+    told = [
+        ("off", ["off"] * 6, None),
+        ("on", ["on"] * 6, None),
+        ("on", ["on"] * 6, None),  # the first STATUS of a new connection, the same state: no row
+        ("fault", ["on", "tripped", "on", "on", "on", "on"], "leg 2: stall"),
+    ]
+    for state, drives, fault in told:
+        m.handle_event({"event": "board_state", "state": state, "drives": drives, "fault": fault})
+    assert [(e["state"], e["was"], e["drives"], e["fault"]) for e in log.events("state")] == [
+        ("off", None, ["off"] * 6, None),
+        ("on", "off", ["on"] * 6, None),
+        ("fault", "on", ["on", "tripped", "on", "on", "on", "on"], "leg 2: stall"),
+    ]
+    assert log.events("rt_event_unknown") == []

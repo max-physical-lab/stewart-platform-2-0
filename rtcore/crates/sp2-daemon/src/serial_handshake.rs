@@ -465,6 +465,8 @@ pub(crate) struct ConnState {
     pub board_cfg: Option<u32>,
     pub driving: bool,
     pub last_fault: Option<String>,
+    /// The state of the last STATUS read on this connection: a change is a `board_state` event (#1546).
+    pub last_state: Option<BoardState>,
     /// Seqs of the non-Stop power commands written on this connection. A reply that accepts one supersedes an owed stop (#1425).
     pub power_seqs: HashSet<u16>,
     /// The host-silence hold the board reports (HEALTH quiet: its count while quiet now), None when it is not held (SC3, #1199).
@@ -501,6 +503,19 @@ pub(crate) fn handle_wire_msg(
     match msg {
         WireMsg::Status(s) => {
             st.board_cfg = Some(s.cfg);
+            if st.last_state != Some(s.status.state) {
+                st.last_state = Some(s.status.state);
+                let _ = ch.event_tx.push(IpcEvent::BoardState {
+                    state: s.status.state.as_str().to_string(),
+                    drives: s
+                        .status
+                        .drives
+                        .iter()
+                        .map(|d| d.as_str().to_string())
+                        .collect(),
+                    fault: s.status.fault.clone(),
+                });
+            }
             if s.status.fault != st.last_fault {
                 st.last_fault = s.status.fault.clone();
                 let _ = ch.event_tx.push(IpcEvent::BoardFault {
@@ -660,6 +675,7 @@ mod tests {
             board_cfg: None,
             driving: false,
             last_fault: None,
+            last_state: None,
             power_seqs: HashSet::new(),
             held: None,
             pending_motion: None,

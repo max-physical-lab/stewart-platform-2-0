@@ -62,17 +62,22 @@ pub struct IpcChannels {
 
 /// The stop outcomes no client was connected to hear (`IpcEvent::StopOutcome`, #1303): the next client is told them first. A stop decided
 /// as a client leaves (`StopCause::ClientEof`) and the handshake's stop before the first client connects end while no client is there.
-/// Bounded: past `HELD_MAX` the oldest goes, and the daemon's log says so.
+/// Bounded: past `HELD_MAX` the oldest goes, and the daemon's log says so. Also the board's latest state (`IpcEvent::BoardState`, #1546), the
+/// newest alone: the first STATUS of a connection is read before the host's client connects, and the host's log starts with the state it found.
 #[derive(Default)]
 struct Held(VecDeque<IpcEvent>);
 
 const HELD_MAX: usize = 64;
 
 impl Held {
-    /// Keeps `ev` if it is a stop outcome; any other event is not this host's to keep.
+    /// Keeps `ev` if it is a stop outcome or the board's state (the newest replaces the one held); any other event is not this host's to keep.
     fn keep(&mut self, ev: IpcEvent) {
-        if !matches!(ev, IpcEvent::StopOutcome { .. }) {
-            return;
+        match ev {
+            IpcEvent::StopOutcome { .. } => {}
+            IpcEvent::BoardState { .. } => {
+                self.0.retain(|e| !matches!(e, IpcEvent::BoardState { .. }));
+            }
+            _ => return,
         }
         if self.0.len() == HELD_MAX
             && let Some(old) = self.0.pop_front()
@@ -871,6 +876,34 @@ mod tests {
         }
         let want: Vec<String> = (2..HELD_MAX + 2).map(|n| n.to_string()).collect();
         assert_eq!(texts, want);
+    }
+
+    /// #1546: the board's state no client heard is told to the next one, the newest alone, after the stop outcomes held before it.
+    #[test]
+    fn the_newest_board_state_no_client_heard_is_told_to_the_next_one() {
+        let state = |s: &str| IpcEvent::BoardState {
+            state: s.to_string(),
+            drives: vec!["off".to_string(); 6],
+            fault: None,
+        };
+        let mut held = Held::default();
+        held.keep(state("off"));
+        held.keep(state("on"));
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        assert!(held.tell(&mut out));
+        let mut wire = Vec::new();
+        out.pump(&mut wire).unwrap();
+        let mut bytes = wire.as_slice();
+        let mut reader = FrameReader::new();
+        let mut told = Vec::new();
+        while let Ok(Some((_, payload))) = reader.try_read(&mut bytes) {
+            let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+            told.push((
+                ev["event"].as_str().unwrap().to_string(),
+                ev["state"].as_str().unwrap().to_string(),
+            ));
+        }
+        assert_eq!(told, vec![("board_state".to_string(), "on".to_string())]);
     }
 
     #[test]

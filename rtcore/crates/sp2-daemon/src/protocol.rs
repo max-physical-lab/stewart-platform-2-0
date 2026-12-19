@@ -24,8 +24,9 @@ use crate::link_stats::LinkCounts;
 /// whole-turn relabel count (`relabels`), after `spacing_violations`. 5 (#1325): the telemetry ends with the link's counters (`link`, the Python
 /// link's `stats`), the pose filter's crank-check counts and the engine's abandoned motions (`abandons`), after `relabels`. 6 (#1540): the
 /// telemetry ends with the engine's re-aimed holds (`resynced`), after `abandons`. 7 (#1539): the telemetry ends with the ticks the pose
-/// filter stood outside the tube of certified stream targets (`tube_exits`), after `resynced`, and the daemon tells each excursion (`tube_exit`).
-pub const PROTOCOL: &str = "sp2.rt/7";
+/// filter stood outside the tube of certified stream targets (`tube_exits`), after `resynced`, and the daemon tells each excursion (`tube_exit`). 8 (#1546): the daemon tells each change of the board's state
+/// as its STATUS reports it (`board_state`: the state, the drives and the fault text), which the host logs as the Python link does (`state`).
+pub const PROTOCOL: &str = "sp2.rt/8";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -663,6 +664,14 @@ pub enum IpcEvent {
     BoardFault {
         fault: Option<String>,
     },
+    /// The board's state changed on a STATUS read in steady state (`board_state`, #1546): the state it reports now, the drives and the fault text of that
+    /// same STATUS (host/link/faulttext.py `log`). The first STATUS of a connection reports its state too: the host, which keeps the state it
+    /// last saw across connections, decides whether that is a change. Told on the change, not sampled: a state that lasts a few ms (`enabling`) is told.
+    BoardState {
+        state: String,
+        drives: Vec<String>,
+        fault: Option<String>,
+    },
     Trip {
         reason: String,
     },
@@ -985,6 +994,21 @@ mod tests {
         assert_eq!(v["event"], "tube_exit");
         assert_eq!(v["dist_mm"], 2.75);
         assert_eq!(v["pose"], serde_json::json!(pose));
+    }
+
+    /// The host matches `board_state` (host/rtclient/machine.py `_on_board_state`): the word and the fields are the wire (#1546).
+    #[test]
+    fn a_board_state_goes_out_with_its_drives_and_fault() {
+        let v = serde_json::to_value(IpcEvent::BoardState {
+            state: "fault".into(),
+            drives: vec!["on".into(), "tripped".into()],
+            fault: Some("leg 2: stall".into()),
+        })
+        .expect("serializes");
+        assert_eq!(v["event"], "board_state");
+        assert_eq!(v["state"], "fault");
+        assert_eq!(v["drives"], serde_json::json!(["on", "tripped"]));
+        assert_eq!(v["fault"], "leg 2: stall");
     }
 
     #[test]

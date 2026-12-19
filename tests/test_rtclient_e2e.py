@@ -1282,6 +1282,34 @@ def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes
         board.close()
 
 
+def test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_state_row() -> None:
+    """#1546, through the real sp2-daemon: the G474's STATUS names a new state (off, then on at Enable, stopped at Stop): one `state` row each,
+    with the drives and the state before (host/link/faulttext.py `log`), written as the daemon tells it, not as the 50 Hz telemetry samples it. A
+    STATUS that repeats the state writes none: the rows are three in all, over a board that sent several hundred."""
+    bin_path = sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL and machine.lost is None, 3.0), machine.lost
+            machine.power("enable")
+            assert wait_until(lambda: machine.status().state == "on", 3.0), "the G474 did not enable"
+            machine.power("stop")
+            assert wait_until(lambda: machine.status().state == "stopped", 3.0), "the G474 did not stop"
+            time.sleep(0.3)  # the board keeps sending STATUS in `stopped`: none of those is a change
+            rows = [(e["state"], e["was"], tuple(e["drives"]), e["fault"]) for e in machine.log.events("state")]
+            assert rows == [
+                ("off", None, ("off",) * 6, None),
+                ("on", "off", ("on",) * 6, None),
+                ("stopped", "on", ("off",) * 6, None),
+            ], rows
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
 @pytest.mark.parametrize(
     "health_stops_with_release",
     [True, False],

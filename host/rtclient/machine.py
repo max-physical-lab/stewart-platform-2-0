@@ -241,6 +241,9 @@ class RtMachine:
         self._abandon_lock = threading.Lock()
         # the board state the G474's last STATUS said while the link was up (telemetry `board_state`): a lost link's fault names it (`to_status`)
         self._last_said: str | None = None
+        # the board state the last `board_state` event told, kept across connections (the Python link's `last_state`, linkcore.py): the daemon
+        # tells the first STATUS of each connection, so a reconnect into the same state is no change (#1546)
+        self._board_state_seen: str | None = None
         # a loss was logged and no connection has come up since: the daemon's failed attempts are the reconnect's (`reconnect_failed`, #1544)
         self._reconnecting = False
         self.link: Any = _AuxLink(self)
@@ -901,6 +904,7 @@ class RtMachine:
             "stop_outcome": self._on_stop_outcome,
             "motion_abandoned": self._on_abandoned,
             "tube_exit": self._on_tube_exit,
+            "board_state": self._on_board_state,
         }
         if (on := whole.get(str(kind))) is not None:
             on(ev)
@@ -936,6 +940,16 @@ class RtMachine:
         with self._abandon_lock:
             self._abandoned = got
         self.log.add("motion_abandoned", why=got.why, mode=got.mode, traj_id=got.traj_id)
+
+    def _on_board_state(self, ev: dict[str, Any]) -> None:
+        """The G474's STATUS reported a state other than the last the daemon read on this connection (sp2-daemon `BoardState`, #1546): the
+        Python link's row (host/link/faulttext.py `log`: `state`, `was`, `drives`, `fault`), written when the state differs from the last this host
+        told, so a reconnect into the state the board was in tells nothing."""
+        state = str(ev["state"])
+        if state != self._board_state_seen:
+            drives, fault = [str(d) for d in ev.get("drives") or []], ev.get("fault")
+            self.log.add("state", state=state, was=self._board_state_seen, drives=drives, fault=fault)
+            self._board_state_seen = state
 
     def _on_tube_exit(self, ev: dict[str, Any]) -> None:
         """The daemon's pose filter left the tube of certified stream targets (sp2-core `Tube::observe`, #1539): the stream the host certified
