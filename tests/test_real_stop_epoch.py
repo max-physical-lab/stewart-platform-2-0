@@ -174,7 +174,7 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
 
 
 def balance_fakes(monkeypatch, live):
-    live.runner.machine = resting_machine(
+    live.session.runner.machine = resting_machine(
         tape_dropped=0
     )  # (the runner's mark reads the machine's tape count: RtMachine.tape_dropped)
     p = Plan(Request("balance", 1.0, 0.25, None, "home"), "s", 0.25)
