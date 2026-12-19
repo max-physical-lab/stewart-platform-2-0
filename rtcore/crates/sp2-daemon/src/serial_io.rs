@@ -336,6 +336,7 @@ pub fn run_serial_thread(
                 if let Some(on) = initial_mpwr {
                     let _ = ch.event_tx.push(IpcEvent::MotorSupply { on });
                 }
+                let mut held: HeldEnable = None;
                 let ended = pump_connected(
                     &port,
                     &mut cfg,
@@ -351,7 +352,11 @@ pub fn run_serial_thread(
                     first_snap.now_s,
                     &mut stop,
                     first_snap.cfg,
+                    &mut held,
                 );
+                if let Some((rpc, _)) = held.take() {
+                    refuse_rpc(&mut ch, &rpc, UNANCHORED_ENABLE);
+                }
                 let (why, lost) = ended.count(&ch.stats);
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
                 ch.beat.exit(elapsed_s(origin));
@@ -413,6 +418,19 @@ pub fn run_serial_thread(
             }
         }
     }
+}
+
+/// An Enable waiting for its connection's status-clock anchor, and the `elapsed_s` second it is refused at.
+pub(crate) type HeldEnable = Option<(IpcToSerial, f64)>;
+
+const UNANCHORED_ENABLE: &str = "no STATUS of this connection on a readable link clock yet; the link clock (the emulator's clock file) must be readable first";
+
+fn refuse_rpc(ch: &mut SerialChannels, rpc: &IpcToSerial, why: &str) {
+    let _ = ch.event_tx.push(IpcEvent::Reply {
+        id: ipc_id_of(rpc),
+        ok: false,
+        text: format!("refused: {why}"),
+    });
 }
 
 fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
@@ -560,6 +578,7 @@ fn pump_connected(
     first_stamp: f64,
     stop: &mut StopOwed,
     first_cfg: u32,
+    held: &mut HeldEnable,
 ) -> Ended {
     let mut buf = [0u8; 4096];
     // The connected loop's STATUS counts (#1325): the last seq and its arrival on link time, and what of the decoder's counts is counted
@@ -580,7 +599,7 @@ fn pump_connected(
         pending_motion: None,
         enable_seq: None,
     };
-    begin_status_clock(status_clock, link.now(), first_stamp);
+    let mut anchored = begin_status_clock(status_clock, link.now(), first_stamp);
 
     while !shutdown.load(Ordering::Relaxed) {
         if let Some(s) = silence.as_mut() {
@@ -599,6 +618,8 @@ fn pump_connected(
             ch,
             &mut st,
             status_clock,
+            anchored,
+            held,
             link,
             stop,
         ) {
@@ -633,7 +654,7 @@ fn pump_connected(
                                     st.enable_seq = None;
                                     ch.stats.enable_acked();
                                 }
-                                sample_status_clock(status_clock, rx_now, s.status.now);
+                                anchor_or_sample(status_clock, &mut anchored, rx_now, s.status.now);
                                 let stale_why = if s.status.now.is_finite() {
                                     stale_why(status_clock, rx_now, "drive")
                                 } else {
@@ -736,9 +757,22 @@ fn sample_status_clock(clock: &mut ClockModel, received: f64, stamp: f64) {
 /// Starts a connection's status clock: re-anchored, as a fresh daemon starts it. The uplink minimum (`up`) only lowers as faster frames
 /// arrive, so a baseline set on delayed first frames is corrected downward, and a later, more delayed frame still reads stale. A link clock
 /// stepped between connections (a reopen, #1485) would otherwise leave `up` at the old offset: every status stale until the leak caught up.
-fn begin_status_clock(clock: &mut ClockModel, link_now: f64, first_stamp: f64) {
+/// Returns false when `link_now` is NaN (the emulator's clock file unreadable): the model is left empty until a readable frame anchors it,
+/// and Enable and TARGET wait for that anchor.
+fn begin_status_clock(clock: &mut ClockModel, link_now: f64, first_stamp: f64) -> bool {
     *clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
     sample_status_clock(clock, link_now, first_stamp);
+    link_now.is_finite() && first_stamp.is_finite()
+}
+
+/// Anchors at the frame's own receipt when the connection has no anchor yet, so a board rebooted or a link clock stepped during an
+/// outage is re-anchored (#1485); otherwise samples.
+fn anchor_or_sample(clock: &mut ClockModel, anchored: &mut bool, rx_now: f64, stamp: f64) {
+    if *anchored {
+        sample_status_clock(clock, rx_now, stamp);
+    } else {
+        *anchored = begin_status_clock(clock, rx_now, stamp);
+    }
 }
 
 fn status_is_stale(clock: &ClockModel, now: f64) -> bool {
@@ -797,6 +831,8 @@ fn flush_outbound(
     ch: &mut SerialChannels,
     st: &mut ConnState,
     status_clock: &ClockModel,
+    anchored: bool,
+    held: &mut HeldEnable,
     link: &mut LinkTime,
     stop: &mut StopOwed,
 ) -> Result<(), String> {
@@ -843,8 +879,12 @@ fn flush_outbound(
         stop_written(st, stop);
         // Reject any queued IPC RPCs (e.g. stale Power(enable)) so they cannot override stop.
         drain_offline(ch, cfg, "superseded by emergency stop");
+        // An accepted Enable written after the stop would supersede it (serial_handshake.rs).
+        if let Some((rpc, _)) = held.take() {
+            refuse_rpc(ch, &rpc, "superseded by emergency stop");
+        }
         return Ok(());
-    } else if let Some((tag_s, q)) = latest_target.filter(|_| st.held.is_none()) {
+    } else if let Some((tag_s, q)) = latest_target.filter(|_| st.held.is_none() && anchored) {
         // (While the board holds after a host silence it refuses every TARGET until a MOTION, SC3 #1199: none is written.)
         let link_now = link.now();
         if let Some(why) = stale_why(status_clock, link_now, "drive") {
@@ -863,9 +903,47 @@ fn flush_outbound(
         // (on link time, finite here: a NaN link time reads stale above. The board counts the host's silence on its own clock: #1499)
         ch.target.written(link_now);
     } else if latest_target.is_some() {
-        ch.stats.dropped(1); // (held after a host silence)
+        ch.stats.dropped(1);
     }
-    while let Ok(rpc) = ch.ipc_rx.pop() {
+    // An unanchored Enable waits in `held`: judged on the previous connection's model, a board rebooted during the outage could be enabled
+    // on a pre-reboot STATUS; judged on an empty model, it is refused although the board is talking. Only the Enable waits, so Stop and
+    // Release are never held up.
+    let mut next = match held.take() {
+        Some((rpc, _)) if anchored => Some(rpc),
+        Some((rpc, deadline)) if elapsed_s(origin) >= deadline => {
+            refuse_rpc(ch, &rpc, UNANCHORED_ENABLE);
+            None
+        }
+        kept => {
+            *held = kept;
+            None
+        }
+    };
+    while let Some(rpc) = next.take().or_else(|| ch.ipc_rx.pop().ok()) {
+        if !anchored
+            && matches!(
+                rpc,
+                IpcToSerial::Power {
+                    action: PowerAction::Enable,
+                    ..
+                }
+            )
+        {
+            if held.is_none() {
+                *held = Some((rpc, elapsed_s(origin) + REPLY_TIMEOUT_S));
+            } else {
+                refuse_rpc(
+                    ch,
+                    &rpc,
+                    "another Enable is waiting for the status clock's anchor",
+                );
+            }
+            continue;
+        }
+        // A later command is the client's last word: the earlier Enable must not take effect after it.
+        if let Some((earlier, _)) = held.take() {
+            refuse_rpc(ch, &earlier, "superseded by a later command");
+        }
         if let IpcToSerial::Power {
             ipc_id,
             action: PowerAction::Enable,
@@ -1091,6 +1169,44 @@ mod freshness_tests {
         let stamp = stamp0 + 0.1;
         sample_status_clock(&mut clock, stamp - 9.8 + 0.15, stamp);
         assert!(status_is_stale(&clock, stamp - 9.8 + 0.15));
+    }
+
+    /// A connect on an unreadable link clock is unanchored and judges nothing fresh on the previous connection's model.
+    #[test]
+    fn a_reconnect_on_an_unreadable_link_clock_is_unanchored_and_judges_nothing_fresh() {
+        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        assert!(begin_status_clock(&mut clock, 0.0, 10.0));
+        for k in 1..20 {
+            let stamp = 10.0 + k as f64 * 0.01;
+            sample_status_clock(&mut clock, stamp - 10.0, stamp);
+        }
+        assert!(!begin_status_clock(&mut clock, f64::NAN, 10.21));
+        assert!(stale_why(&clock, 0.22, "enable").is_some());
+    }
+
+    /// After an unanchored connect, the first readable frame anchors: a board rebooted during the outage, with stamps past the old ones
+    /// (so `sample_status_clock`'s reset does not fire) and another link offset, reads fresh from there, and a frame 0.15 s late reads stale.
+    #[test]
+    fn the_first_readable_frame_after_an_unanchored_connect_anchors_the_status_clock() {
+        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        let mut anchored = begin_status_clock(&mut clock, 0.0, 10.0);
+        for k in 1..20 {
+            let stamp = 10.0 + k as f64 * 0.01;
+            anchor_or_sample(&mut clock, &mut anchored, stamp - 10.0, stamp);
+        }
+        anchored = begin_status_clock(&mut clock, f64::NAN, 12.0);
+        assert!(!anchored);
+        // The rebooted board: stamp 12.0 at link time 62.0, link = board + 50 (it was board - 10 before the outage).
+        anchor_or_sample(&mut clock, &mut anchored, 62.0, 12.0);
+        assert!(anchored);
+        for k in 1..6 {
+            let stamp = 12.0 + k as f64 * 0.01;
+            anchor_or_sample(&mut clock, &mut anchored, stamp + 50.0, stamp);
+            assert_eq!(stale_why(&clock, stamp + 50.0, "enable"), None, "frame {k}");
+        }
+        let stamp = 12.1;
+        anchor_or_sample(&mut clock, &mut anchored, stamp + 50.0 + 0.15, stamp);
+        assert!(stale_why(&clock, stamp + 50.0 + 0.15, "enable").is_some());
     }
 
     /// #1537: a STATUS judged at an unreadable link time is stale, and the reason names the clock; an old one is named as old.
@@ -1483,12 +1599,166 @@ pub(crate) mod offline_tests {
             &mut ch,
             &mut st,
             &clock,
+            true,
+            &mut None,
             &mut link,
             &mut owed,
         );
         drop(port);
         pty.close();
         (got, ch.stats.counts())
+    }
+
+    /// What one pass did with an Enable, a power command behind it, and a TARGET queued (`enable_pass`).
+    #[derive(Debug, PartialEq)]
+    struct EnablePass {
+        held: bool,       // the Enable waits in `held`
+        ring_left: usize, // RPCs left in the IPC ring
+        replies: Vec<(u64, bool)>,
+        enable_written: bool,
+        targets_sent: u64,
+    }
+
+    /// One pass on a fresh model, the board holding the expected config (no other refusal applies); `held_since` puts the Enable in
+    /// `held` already, with that many seconds to its deadline (negative: past it); `behind`, a command (id 8) queued after it;
+    /// `stop`, an operator stop due on the pass.
+    fn enable_pass(
+        anchored: bool,
+        held_since: Option<f64>,
+        behind: Option<IpcToSerial>,
+        stop: bool,
+    ) -> EnablePass {
+        let pty = crate::serial_port::TestPty::open();
+        let port = PortFd::open(&pty.path, None).unwrap();
+        let (mut ch, mut ipc, mut ev) = channels();
+        let (mut rt_tx, rt_rx) = RingBuffer::new(8);
+        ch.rt_rx = rt_rx;
+        rt_tx
+            .push(RtToSerial::Target {
+                tag_s: 0.0,
+                q: [0.0; LEGS],
+            })
+            .unwrap();
+        let enable = IpcToSerial::Power {
+            ipc_id: 7,
+            action: PowerAction::Enable,
+            leg: None,
+        };
+        let origin = Instant::now();
+        let mut held: HeldEnable = None;
+        match held_since {
+            Some(left) => held = Some((enable, elapsed_s(origin) + left)),
+            None => ipc.push(enable).unwrap(),
+        }
+        if let Some(rpc) = behind {
+            ipc.push(rpc).unwrap();
+        }
+        let mut owed = StopOwed::default();
+        if stop {
+            owed.raise(StopCause::Operator);
+        }
+        let mut link = LinkTime::new(origin, None);
+        let mut clock = ClockModel::new(0.0, 0.0);
+        (clock.now, clock.up) = (link.now(), 0.0);
+        let mut cfg = config();
+        let mut st = ConnState {
+            pending: HashMap::new(),
+            pending_origins: HashMap::new(),
+            last_rx: link.status_s(),
+            last_cfg_sent: f64::NEG_INFINITY,
+            board_cfg: Some(cfg.expected_crc()),
+            driving: false,
+            last_fault: None,
+            last_state: None,
+            power_seqs: HashSet::new(),
+            held: None,
+            pending_motion: None,
+            enable_seq: None,
+        };
+        let got = flush_outbound(
+            &port,
+            &mut cfg,
+            &mut 0,
+            origin,
+            &AtomicBool::new(false),
+            &AtomicU8::new(0),
+            &mut ch,
+            &mut st,
+            &clock,
+            anchored,
+            &mut held,
+            &mut link,
+            &mut owed,
+        );
+        assert!(got.is_ok(), "{got:?}");
+        let mut replies = Vec::new();
+        while let Ok(e) = ev.pop() {
+            if let IpcEvent::Reply { id, ok, .. } = e {
+                replies.push((id, ok));
+            }
+        }
+        let out = EnablePass {
+            held: held.is_some(),
+            ring_left: ch.ipc_rx.slots(),
+            replies,
+            enable_written: st
+                .pending
+                .values()
+                .any(|(to, _)| matches!(to, ReplyTo::Client(7))),
+            targets_sent: ch.stats.counts().sent,
+        };
+        drop(port);
+        pty.close();
+        out
+    }
+
+    /// Unanchored: the Enable waits and no TARGET is written. Anchored: the held Enable is judged and written. Past its deadline, after any
+    /// later command, or across an operator stop: it is refused and never written; the later command is not held up.
+    #[test]
+    fn an_unanchored_connection_holds_the_enable_alone_and_writes_no_target() {
+        let unanchored = enable_pass(false, None, None, false);
+        assert!(
+            unanchored.held && !unanchored.enable_written,
+            "{unanchored:?}"
+        );
+        assert_eq!(unanchored.targets_sent, 0);
+        assert!(unanchored.replies.is_empty(), "{unanchored:?}");
+
+        let anchored = enable_pass(true, Some(0.4), None, false);
+        assert!(!anchored.held && anchored.enable_written, "{anchored:?}");
+        assert_eq!(anchored.targets_sent, 1);
+
+        let late = enable_pass(false, Some(-0.01), None, false);
+        assert!(!late.held && !late.enable_written, "{late:?}");
+        assert_eq!(late.replies, vec![(7, false)]);
+
+        let power = |action| IpcToSerial::Power {
+            ipc_id: 8,
+            action,
+            leg: None,
+        };
+        let origin = IpcToSerial::Origin {
+            ipc_id: 8,
+            turns: [0; LEGS],
+        };
+        for later in [
+            power(PowerAction::Release),
+            power(PowerAction::Stop),
+            origin,
+        ] {
+            let what = format!("{later:?}");
+            let behind = enable_pass(false, None, Some(later), false);
+            assert_eq!(behind.ring_left, 0, "{what} waited behind the Enable");
+            assert!(!behind.held && !behind.enable_written, "{what}: {behind:?}");
+            assert!(behind.replies.contains(&(7, false)), "{what}: {behind:?}");
+            if what.starts_with("Power") {
+                assert!(!behind.replies.contains(&(8, false)), "{what}: {behind:?}");
+            }
+        }
+
+        let stopped = enable_pass(false, Some(0.4), None, true);
+        assert!(!stopped.held && !stopped.enable_written, "{stopped:?}");
+        assert!(stopped.replies.contains(&(7, false)), "{stopped:?}");
     }
 
     /// #1533: every TARGET a pass takes off the RT ring is sent or counted dropped (the Python link's `dropped`), at each of the six places
