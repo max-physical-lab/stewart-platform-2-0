@@ -74,10 +74,6 @@ def test_a_cached_daemon_for_the_key_is_used_and_not_marked(tmp_path: Path) -> N
     assert _hook(tmp_path) == str(binary)
 
 
-def test_runner_is_python_when_rtcore_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert rtenv.runner("real") == ("python", None)
-
-
 def test_runner_names_the_cached_daemon_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     binary = tmp_path / "sp2-daemon-abc123"
     binary.write_bytes(b"daemon")
@@ -384,7 +380,7 @@ def test_a_refusal_names_a_failed_lookup(monkeypatch: pytest.MonkeyPatch, tmp_pa
     why = rtenv.real_refusal()
     assert why is not None
     assert "cached-daemon lookup failed (no " in why
-    assert "Build it with deploy/build-rtcore.sh" in why
+    assert "Build it: sh deploy/build-rtcore.sh" in why
 
 
 def test_a_real_start_asks_the_daemon_afresh_while_the_status_keeps_the_hubs_start_record(

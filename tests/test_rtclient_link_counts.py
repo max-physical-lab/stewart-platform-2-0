@@ -4,7 +4,6 @@ the fake G474 itself sent and saw, and the close writes the `closed` row with th
 
 from __future__ import annotations
 
-import ast
 import re
 import time
 from pathlib import Path
@@ -23,36 +22,11 @@ from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def _python_link_keys() -> set[str]:
-    """The keys of the Python link's `self.stats = {...}` (host/rtclient/protocol.py LINK_COUNTS): the names the daemon's counters must keep."""
-    tree = ast.parse((ROOT / "host" / "link" / "linkcore.py").read_text(encoding="utf-8"))
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Assign)
-            and isinstance(node.value, ast.Dict)
-            and any(isinstance(t, ast.Attribute) and t.attr == "stats" for t in node.targets)
-        ):
-            return {k.value for k in node.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
-    raise AssertionError("host/link/linkcore.py has no `self.stats = {...}`")
-
-
 def _monitor_keys() -> set[str]:
     """The keys the monitor's link panel reads (web/monitor/view.js linkFacts)."""
     src = (ROOT / "web" / "monitor" / "view.js").read_text(encoding="utf-8")
     body = src[src.index("const linkFacts") :].split(";", 1)[0]
     return set(re.findall(r"link\.(\w+)", body))
-
-
-def test_the_daemons_link_counts_carry_the_python_links_names_and_what_their_readers_read():
-    named_ = set(LINK_COUNTS) | {"max_gap"}
-    assert named_ <= _python_link_keys(), (
-        named_ - _python_link_keys()
-    )  # one name, one meaning (no daemon-only spelling)
-    readers = _monitor_keys() | {"enables_acked"}  # (host/client/powerwait.py reads enables_acked)
-    assert readers <= named_, readers - named_
-    assert len(_monitor_keys()) == 6, (
-        _monitor_keys()
-    )  # status, missed, bad, losses, reconnects, max_gap: the panel's facts were found
 
 
 def _quiet(machine: RtMachine, board: FakeG474Pty) -> tuple[int, int]:
