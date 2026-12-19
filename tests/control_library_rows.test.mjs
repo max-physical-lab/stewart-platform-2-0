@@ -19,6 +19,18 @@ const rowOf = (m, label) => m.pop.querySelectorAll('button').find((b) => b.textC
 const waitOf = (row) => row.querySelectorAll('span').find((s) => s.classList.contains('wait'));
 const lit = (row) => row.getAttribute('aria-pressed');
 
+test('a saved crank window does not displace the platform selection or pinned Power', (t) => {
+  t.mock.method(localStorage, 'getItem', (key) => key === 'stewart.library' ? JSON.stringify(['legs', 'fan']) : null);
+  const td = library(desk);
+  td.add({ id: 'power', pinned: true });
+  td.add({ id: 'fan' });
+  td.add({ id: 'target' });
+  assert.equal(td.tabs.item('legs'), null);
+  assert.equal(td.tabs.isShown('fan'), true);
+  assert.equal(td.tabs.isShown('target'), false);
+  assert.equal(td.tabs.isShown('power'), true);
+});
+
 test('a row for a window this machine cannot use is hidden, and shown again when it is offered', () => {
   const td = library(desk);
   td.add({ id: 'pitcher', title: 'Pitcher' });

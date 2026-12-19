@@ -51,7 +51,7 @@ function deskWith(ids, narrow = false) {
 const LEFT = ['power', 'target', 'collision', 'pitcher', 'disturb'];
 
 test('the desk floor is the layout\'s min: a window with a min is never fitted below it, one without steps down to its first size', () => {
-  const { wins, done } = deskWith([...LEFT, 'legs']);
+  const { wins, done } = deskWith([...LEFT, 'fan']);
   try {
     // six windows of the registry\'s size (m) in a column of an 800 px view: the fit steps the shrink list down, then the columns from the bottom up
     assert.equal(wins.pitcher.size(), 's', 'pitcher (no min, shrink rank 1) steps down to its first size');
@@ -59,7 +59,7 @@ test('the desk floor is the layout\'s min: a window with a min is never fitted b
     assert.equal(wins.power.size(), 'm', 'power (min m) keeps its min');
     assert.equal(wins.disturb.size(), 'm', 'disturb (min m) keeps its min');
     // the column is still too tall with the shrink list spent: the last listed unsaved window is minimised to its title (arrange.js fit), the others clear
-    assert.equal(wins.legs.size(), 'c', 'legs (no min) is minimised once the shrink list is spent and the column is still too tall');
+    assert.equal(wins.fan.size(), 'c', 'fan (no min) is minimised once the shrink list is spent and the column is still too tall');
   } finally { done(); }
 });
 
@@ -96,7 +96,7 @@ test('the narrow view: the instruments are tiles collapsed in the strip (below t
 
 test('the narrow view has its own floor: target (narrow min s) fits down to s where the desk keeps it at m', () => {
   // six windows: the column is still over the view once the shrink list has done what it can, so the fit reaches the columns' windows
-  const SIX = [...LEFT, 'legs'];
+  const SIX = [...LEFT, 'fan'];
   const desk = deskWith(SIX);
   const desktop = desk.wins.target.size();
   desk.done();
