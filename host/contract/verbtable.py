@@ -10,7 +10,7 @@ from dataclasses import replace
 from host.base.rigdata import MOVE_SPEED
 from host.contract.calrows import CAL_ROWS
 from host.contract.routinerows import ROWS as ROUTINE_ROWS
-from host.contract.verbs import BOTH, CRANK, EMU, ClientOpt, Verb, args
+from host.contract.verbs import EMU, ClientOpt, Verb, args
 from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
 from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and its disturbances: the verb rows name them
 
@@ -25,7 +25,7 @@ BALANCE_TRIAL_S = 20.0  # s: the trial a Balance press asks for (the page fills 
 
 
 def _power(action: str, **kw) -> Verb:
-    return Verb("power", action, rigs=BOTH, drives=True, widget=f"power.{action}", cli=f"power {action}", **kw)
+    return Verb("power", action, drives=True, widget=f"power.{action}", cli=f"power {action}", **kw)
 
 
 def _sim(action: str, **kw) -> Verb:
@@ -46,7 +46,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "claim",
         None,
-        rigs=BOTH,
         paused_ok=True,
         args=args("who?:str"),
         widget="lease.chip",
@@ -56,7 +55,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "claim",
         "take",
-        rigs=BOTH,
         lease="free",
         args=args("who?:str"),
         gui_only=("*",),
@@ -68,7 +66,6 @@ _ROWS: tuple[Verb, ...] = (
         Verb(
             "hold",
             action,
-            rigs=BOTH,
             lease="free",
             paused_ok=True,
             args=args(spec),
@@ -92,7 +89,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "readiness",
         "get",
-        rigs=BOTH,
         lease="free",
         observe=True,
         paused_ok=True,
@@ -103,7 +99,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "sense",
         None,
-        rigs=BOTH,
         lease="free",
         observe=True,
         paused_ok=True,
@@ -132,23 +127,13 @@ _ROWS: tuple[Verb, ...] = (
     Verb(  # an agent's way to rehearse the recovery (#953): no widget, the Power card does not draw it
         "power",
         "inject",
-        rigs=BOTH,
         drives=True,
         cli="power inject",
         summary="a fault with nothing wrong (`injected`), taken only while the drives are on and the platform is at rest: the drives stay enabled at the measured pose, nothing is released, and `power enable` resumes. To rehearse the way out of a fault",
     ),
     Verb(
         "power",
-        "recover",
-        rigs=frozenset({CRANK}),
-        drives=True,
-        cli="power recover",
-        summary="the way out of a fault that needs no one at the machine (host/safety/recover.py)",
-    ),
-    Verb(
-        "power",
         "reboot",
-        rigs=BOTH,
         drives=True,
         args=args("leg:leg@"),
         widget="power.reboot",
@@ -158,7 +143,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(  # the 24 V to the drives through the G474's PE4 (host/machine/motorsupply.py): off always; on only idle with every drive off and past the off-dwell
         "power",
         "motor",
-        rigs=BOTH,
         drives=True,
         widget="power.motor",  # the Power card's one switch (web/control/power.js): reads Motor on or Motor off by host.power.motor
         args=args("state:enum(host.machine.motorsupply:STATES)@"),
@@ -212,7 +196,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "ladder",
         "status",
-        rigs=BOTH,
         lease="free",
         paused_ok=True,
         cli="ladder",
@@ -223,27 +206,22 @@ _ROWS: tuple[Verb, ...] = (
         None,
         drives=True,
         power="on",
-        crank_power="any",  # the crank-level stream is refused by the daemon (#1490): no state claim is made for that rig
         coalesced=True,
-        rigs=BOTH,
-        args=args(f"target:pose|deg6|num omega?:num[{OMEGA_MIN:g},{OMEGA_MAX:g}]={OMEGA:g}"),
+        args=args(f"target:pose omega?:num[{OMEGA_MIN:g},{OMEGA_MAX:g}]={OMEGA:g}"),
         widget="target.sliders",
         cli="stream --target x,y,z,roll,pitch,yaw [--omega W]",
-        summary="the sliders' target, streamed (the platform's pose; the crank-level rig's theta, one or six); omega: the stream filter's bandwidth "
-        "(rad/s) from this target on, left out: the filter keeps its own (host/rules/streamband.py: its range is the filter's integration). "
-        "Crank rig: a stopped machine refuses it (its pose is dropped by the stopped tick; rigengine.stream_target); refused while a move or a run is under way (press-then-refuse, known gap)",
+        summary="Stream the target pose. Omega sets the filter bandwidth (rad/s) from this target on. Omit it to keep the current bandwidth.",
     ),
     Verb(
         "move",
         None,
         drives=True,
         power="on",
-        rigs=BOTH,
-        args=args("target:pose|deg6|num legs?:legs speed?:num[0,1] dry?:bool"),
+        args=args("target:pose speed?:num[0,1] dry?:bool"),
         widget="move.go",
         client_opts=(ClientOpt("no-wait", "flag", "return with the plan, not when the plate has arrived"),),
-        cli="move --target x,y,z,roll,pitch,yaw|home [--legs L] [--speed S] [--dry|--no-dry] [--no-wait]",
-        summary="Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); speed: the share (0, 1] of the rig's own budget the plan uses, "
+        cli="move --target x,y,z,roll,pitch,yaw|home [--speed S] [--dry|--no-dry] [--no-wait]",
+        summary="Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose); speed: the share (0, 1] of the rig's own budget the plan uses, "
         f"default {MOVE_SPEED['platform']:g} on the platform; dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. Its roll and pitch are the base's, not gravity's: `status.level` is the pair that is level to gravity (`stream` too; only `balance` adds it itself). "
         "The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it ({kind: speed|torque|accel, leg: 0-5, tau: 0-1, how far along the motion the limit bites}). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
     ),
@@ -262,13 +240,9 @@ _ROWS: tuple[Verb, ...] = (
         None,
         drives=True,
         power="on",
-        crank_power="any",  # the crank-level script is refused by the daemon (#1490): no state claim is made for that rig
-        rigs=BOTH,
-        args=args(
-            "name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str record?:slug routine?:slug"
-        ),
+        args=args("name?:str@ record?:slug routine?:slug"),
         widget="script.run",
-        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME] [--cmd-sha1 H] [--replay-of H]",
+        cli="run [NAME] [--record ID] [--routine NAME]",
         summary=(
             "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, "
             "use `routines compile`, then `routines save NAME --compiled ID`. The routine must be compiled for this machine. "
@@ -279,7 +253,6 @@ _ROWS: tuple[Verb, ...] = (
             f"Tracking numbers are valid only if no more than {BALANCE_OVERRUN_PCT:g} % of host ticks are late or skipped "
             f"(emulator {EMU_LATE_PCT:g} %). The run's checks and `ok` are judged independently. "
             "If the computer was overloaded, repeat the run under another name for usable tracking numbers. "
-            "On the crank-level rig, run arrive, roundtrip, or a sampled traj. A stopped machine is enabled first. "
             "A new run is refused while one is under way."
         ),
     ),
@@ -288,18 +261,16 @@ _ROWS: tuple[Verb, ...] = (
         "pause",
         drives=True,
         power="on",
-        rigs=BOTH,
         cli="script pause",
-        summary="pause the run (holds where it stands; the one script clock on both rigs)",
+        summary="pause the run (holds where it stands)",
     ),
     Verb(
         "script",
         "resume",
         drives=True,
         power="on",
-        rigs=BOTH,
         cli="script resume",
-        summary="resume the run (the one script clock on both rigs)",
+        summary="resume the run",
     ),
     Verb(
         "rec",
@@ -322,7 +293,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "camd",
         "record",
-        rigs=BOTH,
         drives=True,
         args=args("name:slug@ mode:enum(vision.camd_modes:RECORD_MODES) seconds?:num[1,600]"),
         cli="camd record NAME --mode plate|lens|video [--seconds S]",
@@ -331,7 +301,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "camd",
         "stop",
-        rigs=BOTH,
         drives=True,
         args=args("mode?:enum(vision.camd_modes:RECORD_MODES)"),
         cli="camd stop [--mode plate|lens|video]",
@@ -340,7 +309,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "camd",
         "profile",
-        rigs=BOTH,
         drives=True,
         args=args("name:enum(vision.camd_modes:PROFILE_NAMES)@"),
         cli="camd profile board|ball",
@@ -350,7 +318,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "stopScript",
         None,
-        rigs=BOTH,
         lease="free",
         paused_ok=True,
         stop_now=True,
@@ -381,11 +348,9 @@ _ROWS: tuple[Verb, ...] = (
     _sim("kind", args=args("kind:str@"), widget="pitcher.kind", cli="sim kind NAME"),
     _sim("disturb", widget="disturb.add"),
     _sim("stream", widget="disturb.stream"),
-    # ---- the crank-level rig: the legs' verbs, and the calibration verbs that act on the running machine ----
     Verb(
         "fw",
         "log",
-        rigs=BOTH,
         args=args("wait?:num"),
         cli="fw log [--wait S]",
         summary="the G474's console (LOG!: its last lines and counters), read with the drives off",
@@ -393,7 +358,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "fw",
         "settle",
-        rigs=BOTH,
         args=args("wait?:num[0,60]"),
         cli="fw settle [--wait S]",
         summary="before a planned G474 reset (a flash): release the drives that hold, wait for the reads to come to rest, write that pose as the reference; answers whether it settled and the crank degrees before and after, never refuses",
@@ -402,7 +366,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "esp",
         "send",
-        rigs=BOTH,
         args=args("text:str@ wait?:num[0,5]"),
         cli="esp send TEXT [--wait S]",
         summary="one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5)",
@@ -410,7 +373,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "esp",
         "flash",
-        rigs=BOTH,
         args=args("image:blob@"),
         cli="esp flash FILE",
         summary="a firmware image (.bin) to the ESP32-C3 through the G474, booted and confirmed (host/machine/espota.py; ~15 s); else it keeps the image it had",
@@ -418,7 +380,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "esp",
         "lines",
-        rigs=BOTH,
         lease="free",
         observe=True,
         args=args("n?:int[1,1024]"),
@@ -429,7 +390,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "fan",
         "set",
-        rigs=BOTH,
         args=args("level:num[0,1]@"),
         widget="fan.set",
         cli="fan set LEVEL",
@@ -438,7 +398,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "fan",
         "get",
-        rigs=BOTH,
         lease="free",
         widget="fan.get",
         cli="fan get",
@@ -448,7 +407,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "light",
         "set",
-        rigs=BOTH,
         args=args("level:num[0,1]@"),
         widget="light.set",
         cli="light set LEVEL",
@@ -457,7 +415,6 @@ _ROWS: tuple[Verb, ...] = (
     Verb(
         "light",
         "get",
-        rigs=BOTH,
         lease="free",
         widget="light.get",
         cli="light get",
@@ -486,7 +443,6 @@ BENCH_ONLY = frozenset(
         "power.release",
         "power.motor",
         "power.reboot",
-        "power.recover",
         "power.inject",
         "link.inject",
         "fw.log",

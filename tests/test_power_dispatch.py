@@ -1,6 +1,4 @@
-"""The power verb's backends on the real machine: the platform (host/served/realsession.py Session.drive_power) and the crank-level rig (host/cranklevel/rigverbs.py
-power) both take the one rule set (host/safety/powerrules.py) before any action, so a refusal never reaches the machine, and an accepted action
-reaches its backend. Stubs only: no link, no emulator."""
+"""Power admission and dispatch on the platform."""
 
 from __future__ import annotations
 
@@ -11,17 +9,14 @@ from typing import Any
 import numpy as np
 import pytest
 
-from host.cranklevel import rigverbs
 from host.served.realsession import ON_SETTLE_S, Session
 from host.base.refused import Refused
 from host.session.host import Hold
-from host.cranklevel.rigengine import Engine
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
 from host.base.fwcfg import QOK_ALL
-from tests.livestub import session_stub
 from tests.machinestub import MachineStub
 
 
@@ -110,57 +105,3 @@ def test_platform_reboot_needs_a_leg_and_is_refused_on_a_running_machine():
     with pytest.raises(Refused) as e:
         s.drive_power("reboot", leg=2)
     assert e.value.code == "state_not_allowed" and m.calls == []
-
-
-def engine(machine_text="real:dev", state="off") -> tuple[Any, Machine]:
-    calls = []
-    m = Machine(state=state)
-
-    def stop_state(why):  # (the Stop's state, taken under the lock; its I/O is a no-op here)
-        calls.append(("stop", why))
-        return lambda: None
-
-    session = session_stub(
-        machine=m, calib=SimpleNamespace(zero_error=np.zeros(6)), clock=SimpleNamespace(now=lambda: 0.0)
-    )
-    eng: Any = Engine(
-        session, "", machine_text
-    )  # the crank rig's own engine; the two calls below are what a test observes
-    eng.calls = calls
-    eng.begin_enable = lambda epoch=None: calls.append("begin_enable")
-    eng.stop_state = stop_state
-    return eng, m
-
-
-def test_crank_enable_is_refused_by_the_rule_set_and_never_begun():
-    eng, m = engine(state="on")
-    with pytest.raises(Refused) as e:
-        rigverbs.crank_power(eng, "enable")
-    assert e.value.code == "state_not_allowed" and eng.calls == []
-
-
-def test_crank_enable_begins_on_an_off_machine():
-    eng, _ = engine(state="off")
-    rigverbs.crank_power(eng, "enable")
-    assert eng.calls == ["begin_enable"]
-
-
-def test_crank_stop_is_never_refused_and_ends_the_engine_stop():
-    eng, _ = engine(state="fault")
-    rigverbs.crank_power(eng, "stop")
-    assert eng.calls == [("stop", "operator (page)")]
-
-
-def test_crank_reboot_needs_a_leg_by_the_rule_set_and_reaches_the_machine_when_it_has_one():
-    eng, m = engine(state="off")
-    with pytest.raises(Refused) as e:
-        rigverbs.crank_power(eng, "reboot", None)
-    assert e.value.code == "needs_leg" and m.calls == []
-    rigverbs.crank_power(eng, "reboot", 3)
-    assert m.calls == [("reboot", 3)]
-
-
-def test_crank_release_with_the_drives_off_is_nothing_to_do():
-    eng, m = engine(state="off")
-    rigverbs.crank_power(eng, "release")
-    assert eng.calls == []

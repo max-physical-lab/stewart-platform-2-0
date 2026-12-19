@@ -1,5 +1,4 @@
-"""The host tick's timing statistics (one timing model, folded in from the former looptime module): the period between ticks as a histogram with its p99, over the
-runner's life and over a window. `RealRunner` feeds it each tick (`period.observe`); the crank rig's run takes its own window (`period.mark`, `period.window`)."""
+"""Tick timing statistics over the runner’s lifetime and a marked window."""
 
 from __future__ import annotations
 

@@ -35,7 +35,7 @@ def test_a_paused_script_is_not_resumed_when_the_machine_cannot_be_driven(case):
     run.progress.want = False
     live = live_stub(session=_session(state, lost, run), spec=SimpleNamespace(kind="emu"))
     with pytest.raises(ValueError, match=said):
-        scriptverb.script(live, 1, {"type": "script", "action": "resume"})
+        scriptverb.pause(live, "resume")
     assert run.progress.want is False, "the run was resumed"
 
 

@@ -16,17 +16,15 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.calrun import calcurrent, caltrim, calwrites, rezero
+from host.calrun import caltrim, calwrites, rezero
 from host.calrun.slipguard import SlipGuard
 from host.cal.calstore import CalStore
 from host.camera import visionzero
-from host.cal import calib
 from host.served.realsession import Session
 from host.session import machsel
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from space.scene import home_pose
-from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: the fixture the crank test uses)
-from tests.test_calwrites import Machine, engine
+from tests.calfixtures import write_cal_file
 from tests.emufix import powered
 from tests.livestub import live_stub
 
@@ -245,35 +243,6 @@ def test_platform_writer_holds_the_runner_lock_for_o1_only(emu, name):
         f"{name} holds R for {longest * 1000:.0f} ms (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
     )
     assert p99 < HOLD_MAX_S, f"{name}: the tick waited {p99 * 1000:.0f} ms at p99 for R"
-
-
-@pytest.mark.usefixtures("cal_file")
-def test_crank_writers_hold_the_engine_lock_for_o1_only(tmp_path, monkeypatch):
-    """The crank rig's writers (trim, current) on the engine stub: the engine's lock is the runner's R (rigengine). The store write is slowed
-    to a disk stall (0.3 s, as the file lock's p99 under load: host/cal/calstore.py)."""
-    from host.cal import calib as calibio
-
-    real = calibio.store_write
-
-    def slow(*a, **k):
-        time.sleep(0.3)
-        return real(*a, **k)
-
-    monkeypatch.setattr(calibio, "store_write", slow)
-    c = calib.load(Path(os.environ["SP2_CALIBRATION"]))
-    holds = {}
-    for name, run in (
-        ("crank_trim", lambda e: calwrites.trim(e, 0, 2.0)),
-        ("crank_current", lambda e: calcurrent.write(e.s, e.m, e.lock, [1000.0] * 6)),
-    ):
-        m = Machine(state="off" if name == "crank_current" else "on")
-        e = engine(tmp_path, m, c)
-        rec = Measured(e.lock)
-        e.lock = e.s.runner.lock = rec
-        run(e)
-        holds[name] = max(rec.holds or [0.0])
-    print("\ncrank R holds (ms):", {k: round(v * 1000, 1) for k, v in holds.items()})
-    assert all(v < HOLD_MAX_S for v in holds.values()), holds
 
 
 class _StalledKeeper:

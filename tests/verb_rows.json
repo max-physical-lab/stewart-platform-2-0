@@ -224,21 +224,6 @@
   },
   {
     "type": "power",
-    "action": "recover",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "power recover",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "the way out of a fault that needs no one at the machine (host/safety/recover.py)"
-  },
-  {
-    "type": "power",
     "action": "reboot",
     "lease": "lease",
     "urgent": false,
@@ -279,6 +264,63 @@
     }
   },
   {
+    "type": "mode",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": "bar.modes",
+    "cli": "mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,\u2026] [--disturb S] [--steps S]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "on",
+    "args": {
+      "mode": "enum",
+      "secs?": "num",
+      "scale?": "num",
+      "record?": "slug",
+      "base?": "str",
+      "at?": "xy",
+      "ctl?": "str"
+    },
+    "summary": "switch the mode: only `balance` and `idle` need this verb.\n`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n\nbalance is a ball trial. Example, the ball put down at -35,0 and brought to 20,10:\n  sim place xy=-35,0\n  mode balance --secs 14 --at 20,10 --record NAME\n- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n- --secs under 10 runs but never passes. --record NAME is used up even by a failed trial.\n- when its time is up the plate goes level, then holds there (mode idle); the stream target is dropped.\n- --ctl e=1.5,rest=5 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n- check `overrun` (late host ticks, <= 0.75 %) fails a trial on a loaded computer.\nidle is taken at any power state.",
+    "choices": {
+      "mode": [
+        "idle",
+        "stream",
+        "move",
+        "script",
+        "balance"
+      ]
+    },
+    "valueDefaults": {
+      "mode": {
+        "balance": {
+          "secs": 20.0
+        }
+      }
+    }
+  },
+  {
+    "type": "target",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "target X Y",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "on",
+    "args": {
+      "x": "num",
+      "y": "num"
+    },
+    "summary": "where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point is beyond the reach (plate radius \u2212 S2's estimate margin \u2212 the approach overshoot: host/served/realtarget.py)"
+  },
+  {
     "type": "ladder",
     "action": "status",
     "lease": "free",
@@ -304,12 +346,12 @@
     "pausedOk": false,
     "stopNow": false,
     "stop": false,
-    "power": "any",
+    "power": "on",
     "args": {
-      "target": "pose|deg6|num",
+      "target": "pose",
       "omega?": "num"
     },
-    "summary": "the sliders' target, streamed (the platform's pose; the crank-level rig's theta, one or six); omega: the stream filter's bandwidth (rad/s) from this target on, left out: the filter keeps its own (host/rules/streamband.py: its range is the filter's integration). Crank rig: a stopped machine refuses it (its pose is dropped by the stopped tick; rigengine.stream_target); refused while a move or a run is under way (press-then-refuse, known gap)",
+    "summary": "Stream the target pose. Omega sets the filter bandwidth (rad/s) from this target on. Omit it to keep the current bandwidth.",
     "bounds": {
       "omega": [
         1.0,
@@ -326,23 +368,51 @@
     "lease": "lease",
     "urgent": false,
     "widget": "move.go",
-    "cli": "move --target x,y,z,roll,pitch,yaw|home [--legs L] [--speed S] [--dry|--no-dry] [--no-wait]",
+    "cli": "move --target x,y,z,roll,pitch,yaw|home [--speed S] [--dry|--no-dry] [--no-wait]",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
     "stop": false,
     "power": "on",
     "args": {
-      "target": "pose|deg6|num",
-      "legs?": "legs",
+      "target": "pose",
       "speed?": "num",
       "dry?": "bool"
     },
-    "summary": "Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); speed: the share (0, 1] of the rig's own budget the plan uses, default 0.6 on the platform; dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. Its roll and pitch are the base's, not gravity's: `status.level` is the pair that is level to gravity (`stream` too; only `balance` adds it itself). The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it ({kind: speed|torque|accel, leg: 0-5, tau: 0-1, how far along the motion the limit bites}). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
+    "summary": "Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose); speed: the share (0, 1] of the rig's own budget the plan uses, default 0.6 on the platform; dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. Its roll and pitch are the base's, not gravity's: `status.level` is the pair that is level to gravity (`stream` too; only `balance` adds it itself). The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it ({kind: speed|torque|accel, leg: 0-5, tau: 0-1, how far along the motion the limit bites}). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
     "bounds": {
       "speed": [
         0.0,
         1.0
+      ]
+    }
+  },
+  {
+    "type": "park",
+    "action": null,
+    "lease": "lease",
+    "urgent": false,
+    "widget": "power.park",
+    "cli": "park [--speed S] [--dry|--no-dry] [--after S]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "on",
+    "args": {
+      "speed?": "num",
+      "dry?": "bool",
+      "after?": "num"
+    },
+    "summary": "Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable` and go on (a trial and a script go home first). Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park`: `in_s`; `waits_for`: the bench is held, counted from when that ends (a page that leads shows as `lease`, not here); `why_not`: it will not, and why, and `--after` does not change it). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only",
+    "bounds": {
+      "speed": [
+        0.0,
+        1.0
+      ],
+      "after": [
+        0.0,
+        86400.0
       ]
     }
   },
@@ -352,25 +422,18 @@
     "lease": "lease",
     "urgent": false,
     "widget": "script.run",
-    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME] [--cmd-sha1 H] [--replay-of H]",
+    "cli": "run [NAME] [--record ID] [--routine NAME]",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
     "stop": false,
-    "power": "any",
+    "power": "on",
     "args": {
       "name?": "str",
-      "traj?": "traj",
-      "dt?": "num",
-      "to?": "num",
-      "peak?": "num",
-      "gate?": "num",
-      "cmd_sha1?": "str",
-      "replay_of?": "str",
       "record?": "slug",
       "routine?": "slug"
     },
-    "summary": "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, use `routines compile`, then `routines save NAME --compiled ID`. The routine must be compiled for this machine. The host does no planning at launch. A routine starts from home and ends at its last pose. If the plate is away from home, the page asks for Move home. The CLI first runs `move --target home` and reports its outcome, T and pose in `result.moved_home_first`. A refusal, a short move or a Stop cancels the run. Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. Tracking numbers are valid only if no more than 0.75 % of host ticks are late or skipped (emulator 0.2 %). The run's checks and `ok` are judged independently. If the computer was overloaded, repeat the run under another name for usable tracking numbers. On the crank-level rig, run arrive, roundtrip, or a sampled traj. A stopped machine is enabled first. A new run is refused while one is under way."
+    "summary": "Run a saved routine at its compiled speed and amplitude (`run NAME`). To change the amplitude, use `routines compile`, then `routines save NAME --compiled ID`. The routine must be compiled for this machine. The host does no planning at launch. A routine starts from home and ends at its last pose. If the plate is away from home, the page asks for Move home. The CLI first runs `move --target home` and reports its outcome, T and pose in `result.moved_home_first`. A refusal, a short move or a Stop cancels the run. Every run is recorded under `--record ID` or a stamped name. Give that recording name to `runs get`. Tracking numbers are valid only if no more than 0.75 % of host ticks are late or skipped (emulator 0.2 %). The run's checks and `ok` are judged independently. If the computer was overloaded, repeat the run under another name for usable tracking numbers. A new run is refused while one is under way."
   },
   {
     "type": "script",
@@ -385,7 +448,7 @@
     "stop": false,
     "power": "on",
     "args": {},
-    "summary": "pause the run (holds where it stands; the one script clock on both rigs)"
+    "summary": "pause the run (holds where it stands)"
   },
   {
     "type": "script",
@@ -400,7 +463,40 @@
     "stop": false,
     "power": "on",
     "args": {},
-    "summary": "resume the run (the one script clock on both rigs)"
+    "summary": "resume the run"
+  },
+  {
+    "type": "rec",
+    "action": "start",
+    "lease": "free",
+    "urgent": false,
+    "widget": "rec.start",
+    "cli": "rec start [--name N] [--label L]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "name?": "slug",
+      "label?": "str"
+    },
+    "summary": "record the session from now, whatever the machine does (every tick, the camera's frames, the event log, each Stream target as it arrived) as a tape and a replay document, until rec end (at most 2 min)"
+  },
+  {
+    "type": "rec",
+    "action": "end",
+    "lease": "free",
+    "urgent": false,
+    "widget": "rec.end",
+    "cli": "rec end",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {},
+    "summary": "end the session recording: its tape and its replay document are written (the pages are told: recorded)"
   },
   {
     "type": "camd",
@@ -482,6 +578,97 @@
     }
   },
   {
+    "type": "routines",
+    "action": "compile",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines compile GEN --params JSON|FILE|k=v [--req N] [--full] [--tol MM] [--save NAME]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "stop": false,
+    "data": true,
+    "power": "any",
+    "args": {
+      "gen": "str",
+      "params": "json",
+      "req?": "int"
+    },
+    "summary": "compile a generator (GEN: brown, excite, sweep, wave, waypoints) into a routine: walked once about home and stamped for this machine, with its own id. --params: JSON, a FILE, or k=v; `{}`: the defaults. Not run; saved only with `--save NAME` (`saved`, or `not_saved` with why). The CLI adds `predicted`: tracking error whole and per segment, from the simulated machine (`--tol MM`: `predicted.holds`; over 20 s predicted only with it, over 60 s only with a `--timeout` covering the computing)."
+  },
+  {
+    "type": "routines",
+    "action": "get",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines get NAME",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "stop": false,
+    "data": true,
+    "power": "any",
+    "args": {
+      "name": "slug"
+    },
+    "summary": "a saved routine's document (id, size, spacing, peak, recipe, a small preview, the conditions it was compiled under: `compiled` and `conditions`, a line), answered to this page: {type: routines, action: got, data: {routine}}"
+  },
+  {
+    "type": "routines",
+    "action": "list",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines list",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "stop": false,
+    "data": true,
+    "power": "any",
+    "args": {},
+    "summary": "every saved routine of this hub's catalogue (the document of each, with the `conditions` it was compiled under in a line, and `state` unrun|ran, `runs` a count, `last`), answered to this page: {type: routines, action: listed, data: {routines}}"
+  },
+  {
+    "type": "routines",
+    "action": "save",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines save NAME --compiled ID",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "stop": false,
+    "data": true,
+    "power": "any",
+    "args": {
+      "name": "slug",
+      "compiled": "str"
+    },
+    "summary": "save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken by another routine is refused; the same compiled routine already saved (under this name or another) is not stored twice, and the command line answers it with the name it is under: `result.name` is the one `run --routine` takes"
+  },
+  {
+    "type": "routines",
+    "action": "delete",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines delete NAME",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "stop": false,
+    "data": true,
+    "power": "any",
+    "args": {
+      "name": "slug"
+    },
+    "summary": "move a saved routine's two files to the routines folder's .trash (never an unlink); the runs it made keep their record of it"
+  },
+  {
     "type": "runs",
     "action": "list",
     "lease": "free",
@@ -529,6 +716,24 @@
     "power": "any",
     "args": {},
     "summary": "end the running script, another page's too"
+  },
+  {
+    "type": "ranges",
+    "action": null,
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": null,
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "pose": "pose",
+      "box?": "vec"
+    },
+    "summary": ""
   },
   {
     "type": "fw",
@@ -709,6 +914,42 @@
     "power": "any",
     "args": {},
     "summary": "the lamp's level as the G474 reports it"
+  },
+  {
+    "type": "link",
+    "action": "inject",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "link inject drop|delay|repeat --secs S [--after S]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "mode": "enum",
+      "secs": "num",
+      "after?": "num"
+    },
+    "summary": "for secs, from `after` s on, the hub's TARGET frames are dropped, delayed (then written together) or each followed by an old one again; Stop and Release are not touched",
+    "bounds": {
+      "secs": [
+        0.05,
+        1.0
+      ],
+      "after": [
+        0.0,
+        10.0
+      ]
+    },
+    "choices": {
+      "mode": [
+        "drop",
+        "delay",
+        "repeat"
+      ]
+    }
   },
   {
     "type": "cal",
@@ -1065,24 +1306,6 @@
   },
   {
     "type": "calrun",
-    "action": "board.record",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "cal board-record NAME [--scale K]",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "name": "slug",
-      "scale?": "num"
-    },
-    "summary": "the board calibration's still poses, driven by the hub (crank-level rig). The live state must be off, on or stopped (boardrec.LIVE_STATES: a fault refuses). No page control sends it (the CLI: cal board-record)"
-  },
-  {
-    "type": "calrun",
     "action": "record",
     "lease": "lease",
     "urgent": false,
@@ -1111,12 +1334,12 @@
     "pausedOk": false,
     "stopNow": false,
     "stop": false,
-    "power": "on",
+    "power": "any",
     "args": {
       "leg": "leg",
       "deg": "num"
     },
-    "summary": "move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/calrun/caltrim.py; the crank rig: while it is on, and not while a run or a move is under way: calwrites.trim refuses those at the press, after the page sent it (known gap: press-then-refuse))",
+    "summary": "move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any power state (host/calrun/caltrim.py)",
     "bounds": {
       "leg": [
         0.0,
@@ -1145,7 +1368,7 @@
       "trial?": "bool",
       "end?": "bool"
     },
-    "summary": "the drives' working current (off only; host/calrun/calcurrent.py, both rigs)",
+    "summary": "the drives' working current (off only; host/calrun/calcurrent.py)",
     "bounds": {
       "ma": [
         100.0,
@@ -1205,270 +1428,6 @@
         "latency",
         "level",
         "imu"
-      ]
-    }
-  },
-  {
-    "type": "mode",
-    "action": null,
-    "lease": "lease",
-    "urgent": false,
-    "widget": "bar.modes",
-    "cli": "mode NAME [--secs S] [--scale S] [--record NAME] [--base K] [--at X,Y] [--ctl K=V,\u2026] [--disturb S] [--steps S]",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "on",
-    "args": {
-      "mode": "enum",
-      "secs?": "num",
-      "scale?": "num",
-      "record?": "slug",
-      "base?": "str",
-      "at?": "xy",
-      "ctl?": "str"
-    },
-    "summary": "switch the mode: only `balance` and `idle` need this verb.\n`move`, `stream` and `script` start from their own verbs. `mode` keeps naming the last one: `status.busy` says whether anything moves.\n\nbalance is a ball trial. Example, the ball put down at -35,0 and brought to 20,10:\n  sim place xy=-35,0\n  mode balance --secs 14 --at 20,10 --record NAME\n- the ball must be on the plate first (on the real machine by hand; `sim place xy=X,Y` is where it STARTS). It rests only on a level plate.\n- --at X,Y is the GOAL the ball is brought to from the first tick (not where it is now), within the target's reach; default 0,0.\n- --secs under 10 runs but never passes. --record NAME is used up even by a failed trial.\n- when its time is up the plate goes level, then holds there (mode idle); the stream target is dropped.\n- --ctl e=1.5,rest=5 sets this trial's balance law (control/balancer.py ControlSpec); its evidence is not kept.\n- check `overrun` (late host ticks, <= 0.75 %) fails a trial on a loaded computer.\nidle is taken at any power state.",
-    "choices": {
-      "mode": [
-        "idle",
-        "stream",
-        "move",
-        "script",
-        "balance"
-      ]
-    },
-    "valueDefaults": {
-      "mode": {
-        "balance": {
-          "secs": 20.0
-        }
-      }
-    }
-  },
-  {
-    "type": "target",
-    "action": null,
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "target X Y",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "on",
-    "args": {
-      "x": "num",
-      "y": "num"
-    },
-    "summary": "where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point is beyond the reach (plate radius \u2212 S2's estimate margin \u2212 the approach overshoot: host/served/realtarget.py)"
-  },
-  {
-    "type": "park",
-    "action": null,
-    "lease": "lease",
-    "urgent": false,
-    "widget": "power.park",
-    "cli": "park [--speed S] [--dry|--no-dry] [--after S]",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "on",
-    "args": {
-      "speed?": "num",
-      "dry?": "bool",
-      "after?": "num"
-    },
-    "summary": "Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (`power release` answers `not while off`); to use it again `power enable` and go on (a trial and a script go home first). Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park`: `in_s`; `waits_for`: the bench is held, counted from when that ends (a page that leads shows as `lease`, not here); `why_not`: it will not, and why, and `--after` does not change it). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only",
-    "bounds": {
-      "speed": [
-        0.0,
-        1.0
-      ],
-      "after": [
-        0.0,
-        86400.0
-      ]
-    }
-  },
-  {
-    "type": "rec",
-    "action": "start",
-    "lease": "free",
-    "urgent": false,
-    "widget": "rec.start",
-    "cli": "rec start [--name N] [--label L]",
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "name?": "slug",
-      "label?": "str"
-    },
-    "summary": "record the session from now, whatever the machine does (every tick, the camera's frames, the event log, each Stream target as it arrived) as a tape and a replay document, until rec end (at most 2 min)"
-  },
-  {
-    "type": "rec",
-    "action": "end",
-    "lease": "free",
-    "urgent": false,
-    "widget": "rec.end",
-    "cli": "rec end",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "end the session recording: its tape and its replay document are written (the pages are told: recorded)"
-  },
-  {
-    "type": "routines",
-    "action": "compile",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "routines compile GEN --params JSON|FILE|k=v [--req N] [--full] [--tol MM] [--save NAME]",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": false,
-    "stop": false,
-    "data": true,
-    "power": "any",
-    "args": {
-      "gen": "str",
-      "params": "json",
-      "req?": "int"
-    },
-    "summary": "compile a generator (GEN: brown, excite, sweep, wave, waypoints) into a routine: walked once about home and stamped for this machine, with its own id. --params: JSON, a FILE, or k=v; `{}`: the defaults. Not run; saved only with `--save NAME` (`saved`, or `not_saved` with why). The CLI adds `predicted`: tracking error whole and per segment, from the simulated machine (`--tol MM`: `predicted.holds`; over 20 s predicted only with it, over 60 s only with a `--timeout` covering the computing)."
-  },
-  {
-    "type": "routines",
-    "action": "get",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "routines get NAME",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": false,
-    "stop": false,
-    "data": true,
-    "power": "any",
-    "args": {
-      "name": "slug"
-    },
-    "summary": "a saved routine's document (id, size, spacing, peak, recipe, a small preview, the conditions it was compiled under: `compiled` and `conditions`, a line), answered to this page: {type: routines, action: got, data: {routine}}"
-  },
-  {
-    "type": "routines",
-    "action": "list",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "routines list",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": false,
-    "stop": false,
-    "data": true,
-    "power": "any",
-    "args": {},
-    "summary": "every saved routine of this hub's catalogue (the document of each, with the `conditions` it was compiled under in a line, and `state` unrun|ran, `runs` a count, `last`), answered to this page: {type: routines, action: listed, data: {routines}}"
-  },
-  {
-    "type": "routines",
-    "action": "save",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "routines save NAME --compiled ID",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": false,
-    "stop": false,
-    "data": true,
-    "power": "any",
-    "args": {
-      "name": "slug",
-      "compiled": "str"
-    },
-    "summary": "save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken by another routine is refused; the same compiled routine already saved (under this name or another) is not stored twice, and the command line answers it with the name it is under: `result.name` is the one `run --routine` takes"
-  },
-  {
-    "type": "routines",
-    "action": "delete",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "routines delete NAME",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": false,
-    "stop": false,
-    "data": true,
-    "power": "any",
-    "args": {
-      "name": "slug"
-    },
-    "summary": "move a saved routine's two files to the routines folder's .trash (never an unlink); the runs it made keep their record of it"
-  },
-  {
-    "type": "ranges",
-    "action": null,
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": null,
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "pose": "pose",
-      "box?": "vec"
-    },
-    "summary": ""
-  },
-  {
-    "type": "link",
-    "action": "inject",
-    "lease": "lease",
-    "urgent": false,
-    "widget": null,
-    "cli": "link inject drop|delay|repeat --secs S [--after S]",
-    "drives": true,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "mode": "enum",
-      "secs": "num",
-      "after?": "num"
-    },
-    "summary": "for secs, from `after` s on, the hub's TARGET frames are dropped, delayed (then written together) or each followed by an old one again; Stop and Release are not touched",
-    "bounds": {
-      "secs": [
-        0.05,
-        1.0
-      ],
-      "after": [
-        0.0,
-        10.0
-      ]
-    },
-    "choices": {
-      "mode": [
-        "drop",
-        "delay",
-        "repeat"
       ]
     }
   },

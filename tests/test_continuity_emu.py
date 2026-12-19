@@ -206,7 +206,6 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
 def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     """calrun.zero.apply source landing (the Power card's Confirm landing): the reads are the truth, nothing changes but the reference."""
     from dataclasses import replace
-    from types import SimpleNamespace
 
     from host.calrun import calwrites
 
@@ -215,10 +214,11 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     assert s.keeper.held is not None and "no last_q" in s.keeper.held
     before = _read(s)
     s.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/cal/calib.py load)
-    eng = SimpleNamespace(
-        s=s, m=s.machine, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock
-    )  # (zero_apply reads these of the rig's engine; its lock is the runner's)
-    calwrites.zero_apply(eng, list(range(6)), None, None, source="landing")  # pyright: ignore[reportArgumentType] — a stand-in engine
+    from tests.livestub import live_stub, stops_for
+
+    live = live_stub(session=s)
+    live.stops = stops_for(live)
+    calwrites.platform_zero(live, {"source": "landing", "legs": "all"})
     board_calibrated(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None

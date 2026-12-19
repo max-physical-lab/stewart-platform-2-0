@@ -136,7 +136,7 @@ def camd(monkeypatch):
             raise OSError("connection refused")
         return {"ok": True, "msg": "recording"}
 
-    monkeypatch.setattr(caljobs.boardrec, "camd_post", post)
+    monkeypatch.setattr(caljobs.camdctl, "camd_post", post)
     monkeypatch.setattr(caljobs, "LENS", caljobs.LensRecord())
     return SimpleNamespace(calls=calls, state=state)
 

@@ -26,7 +26,7 @@ KEYS = {
 @dataclass
 class Still:
     t: tuple[float, float]
-    q: np.ndarray  # (6,) rad: the host's crank angle (host/cranklevel/rigmap.to_crank of the row's theta)
+    q: np.ndarray  # (6,) rad: the host's crank angle (host/rules/rigmap.to_crank of the row's theta)
     ids: np.ndarray
     px: np.ndarray  # (k, 2) raw OpenCV pixels, the median over the still
     frames: int

@@ -200,7 +200,6 @@ RULE_DATA = (  # what only the rules read: an edit to these keeps the cached fac
     "INLINE_WRAP_KERNELS",
     "MOTION_INSTALLS",
     "DRIVERS",
-    "ENGINE_STARTS",
     "STOPS",
     "SIMULATED",
 )
@@ -267,21 +266,21 @@ OWNERS: dict[str, str | None] = {
     "ASSUMED_D": None,  # unused, deleted
     "REPLAY_DT": "host/tapes/tape.py",
     "SOLVER_DT": "host/world/launch.py",
-    "BOARD_DT": "host/calrun/boardrun.py",
+    "BOARD_DT": None,
     "ZERO": "kin/crank.py",
     "HOME": "host/cal/calibrate.py",
     "HOME_TIMEOUT_S": "host/session/simulate.py",
     "AT_ZERO": "host/session/scenarios.py",
-    "PEAK": "host/calrun/boardrun.py",
+    "PEAK": None,
     "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
-    "HOLD_ERR": "host/base/rigdata.py",
-    "RAMP_ERR": "host/base/rigdata.py",
-    "TH_MIN": "host/base/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
-    "TH_MAX": "host/base/rigdata.py",
-    "MOVE_PEAK_MAX": "host/base/rigdata.py",
-    "RUN_PEAK": "host/base/rigdata.py",
-    "TRIM_PEAK": "host/base/rigdata.py",
-    "TRAJ_TH_MAX": "host/base/rigdata.py",
+    "HOLD_ERR": None,
+    "RAMP_ERR": None,
+    "TH_MIN": None,
+    "TH_MAX": None,
+    "MOVE_PEAK_MAX": None,
+    "RUN_PEAK": None,
+    "TRIM_PEAK": None,
+    "TRAJ_TH_MAX": None,
     "EASE": "host/base/rigdata.py",
     "READ_HZ": None,
     "MIN_PEAK": "host/tapes/tapestat.py",
@@ -292,10 +291,10 @@ OWNERS: dict[str, str | None] = {
     "G_MM": "core/units.py",
     "COUNT_DEG": "host/tapes/tapestat.py",
     "FINE_STEP": "host/tapes/tapestat.py",
-    "ENABLE_TIMEOUT": "host/base/rigdata.py",
-    "TRAJ_START_TOL": "host/base/rigdata.py",
-    "TRAJ_DT": "host/base/rigdata.py",
-    "TRAJ_MIN_N": "host/base/rigdata.py",
+    "ENABLE_TIMEOUT": None,
+    "TRAJ_START_TOL": None,
+    "TRAJ_DT": None,
+    "TRAJ_MIN_N": None,
     "FIRST_SCALE": "host/safety/ladder.py",
     "MM": "core/units.py",
     "FW_TICK": "host/machine/machine.py",
@@ -313,7 +312,7 @@ OWNERS: dict[str, str | None] = {
     "FW_G474": "core/paths.py",
     "REPLY_LATE": "hw/drive.py",
     "PLATFORM": "host/base/rigdata.py",
-    "CRANK": "host/base/rigdata.py",
+    "CRANK": None,
     "ACTIONS": "host/base/linkvocab.py",
 }
 # names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
@@ -390,9 +389,9 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
     ),
     ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rules/rigmap.py"}, "rig-map"),
     (
-        "engine: one controller (Host); allowed: the crank-level Engine, for benches without a top plate",
+        "engine: one controller (Host)",
         _defs("Host", "Engine"),
-        {"host/session/host.py", "host/cranklevel/rigengine.py"},
+        {"host/session/host.py"},
         "one-engine",
     ),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, "tape-format"),
@@ -453,24 +452,17 @@ def test_the_recorded_run_classes_name_what_they_hold():
     assert _defs("Recording") == set()
 
 
-def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
-    """host/crankrig is gone; its parts are the one stack's modules."""
+def test_the_supported_control_modules_remain():
+    """The platform modules and the retired packages are distinct."""
     assert not (ROOT / "host" / "crankrig").exists()
+    assert not (ROOT / "host" / "cranklevel").exists()
     for f in (
-        "cranklevel/rigengine",
-        "rules/admit",
         "session/scriptrun",
-        "safety/recover",
-        "cranklevel/rigverbs",
         "base/refused",
         "rules/rigmap",
         "base/rigdata",
     ):
         assert (ROOT / "host" / f"{f}.py").exists(), f
-
-
-def test_the_ladder_is_one_module():
-    assert _defs("begin", "step") and all(p.startswith("host/safety/recover.py") for p in _defs("qok"))
 
 
 def test_one_power_handler():
@@ -491,10 +483,6 @@ DRIVERS = {
     "host/served/realmove.py",
     "host/served/realscripts.py",
 }  # the callers of Live.drive: the three kinds
-ENGINE_STARTS = {
-    "host/cranklevel/rigverbs.py",
-    "host/calrun/boardrec.py",
-}  # the crank-level rig's engine: its verbs, and its board record
 STOPS = {
     "host/served/realhold.py",
     "host/served/rtrun.py",  # _abandon (#1199, #1416): a refused MOTION or trajectory installs Hold(measured, "idle") only, as realrun._board_hold
@@ -525,14 +513,14 @@ def _calls(attr: str) -> set[str]:
 
 
 CAMD_CONTROL_OWNERS = {
-    "host/calrun/boardrec.py",  # camd_post/camd_control: the one path that posts camd control (#1212)
+    "host/calrun/camdctl.py",  # camd_post/camd_control: the one path that posts camd control (#1212)
     "vision/camd_http.py",  # camd's own HTTP face (the routes being posted to)
 }
 
 
-def test_camd_control_is_posted_only_by_boardrec():
+def test_camd_control_is_posted_only_by_camdctl():
     """#1212: no production module posts camd's control routes (record/stop/profile) itself --
-    control goes through the hub (host/served/realcmd.py camd_verb over boardrec.camd_control);
+    control goes through the hub (host/served/realcmd.py camd_verb over camdctl.camd_control);
     camd reads (GET /status, /detections, /snap) stay direct and are not this rule."""
     bad = []
     for pkg in PKGS:
@@ -552,4 +540,4 @@ def test_pose_control_enters_only_by_stream_balance_move_and_script():
     for rel in STOPS:
         assert set(found[rel]) <= {"Hold", "stop_mode"}, f"{rel}: a stop installs a motion"
     assert _calls("drive") == DRIVERS, sorted(_calls("drive"))
-    assert _calls("start_run") == ENGINE_STARTS, sorted(_calls("start_run"))
+    assert _calls("start_run") == set(), sorted(_calls("start_run"))

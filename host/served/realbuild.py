@@ -10,8 +10,6 @@ from typing import Any
 from hwc.serve.gate import Gate
 
 from host.session import machsel
-from host.session.scriptrun import ScriptRun  # the crank rig's run (the engine takes its constructor)
-from host.contract import verbs
 from host import jsonlog
 from host.base import heap, progress
 from core import paths
@@ -58,14 +56,11 @@ class _Judge:
         return True
 
 
-def attach(live, rig_kind: str, runs_dir: str) -> list:
-    """The served rig's own parts. The crank-level rig: its Engine (host/cranklevel/rigengine.py), which takes over the session's one tick (the runner
-    ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig: its wall
-    (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py), and
-    their one judge child (host/camera/visionwork.py) is shared through its FIFO. Returns the companions it added."""
-    live.rig_kind = rig_kind
+def attach(live, runs_dir: str) -> list:
+    """The served rig's own parts: its wall (host/served/realwall.py: the simulation's stream walks and slider ranges), the IMU tilt watch, the
+    vision calibration (host/camera/visioncal.py), and their one judge child (host/camera/visionwork.py), shared through its FIFO. Returns the
+    companions it added."""
     first = len(live.companions)
-    # the vision calibration: both rigs, its stream from the start (the slip guard, #374), Live off
     from ..camera.visioncal import VisionCal  # lazy: defers aiohttp/numba
 
     rig = rig_of()
@@ -76,43 +71,16 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
         live.vision = VisionCal(live, rig, worker=judge, emulated=live.spec.kind == "emu")
         users: list[Any] = [live.vision]
         live.companions.append(live.vision)
-        if rig_kind != verbs.CRANK:
-            from .realwall import RealWall  # lazy: defers numba
+        from .realwall import RealWall  # lazy: defers numba
 
-            live.wall = RealWall(live)
-            live.companions.append(live.wall)
-            from host.calrun.tiltwatch import (
-                TiltWatch,
-            )  # lazy: defers scipy; the hub's one IMU detector (host/rules/zeroswatch.py, #992, #1033)
+        live.wall = RealWall(live)
+        live.companions.append(live.wall)
+        from host.calrun.tiltwatch import (
+            TiltWatch,
+        )  # lazy: defers scipy; the hub's one IMU detector (host/rules/zeroswatch.py, #992, #1033)
 
-            live.tilt = TiltWatch(live)
-            live.companions.append(live.tilt)
-        else:
-            from host.cranklevel.rigengine import (
-                Engine,
-            )  # (the platform's processes do not need the crank rig)  # lazy: defers numba
-            from host.calrun import (
-                calwrites,
-                trimsettle,
-            )  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
-
-            live.crank = Engine(
-                live.session,
-                runs_dir,
-                machine=str(live.spec),
-                persist_zero=calwrites.fold_zero_apply,
-                settle=trimsettle.settle_trim,
-                make_run=ScriptRun.for_start,
-            )
-            live.crank.on_install = (
-                live.stops.thaw_if_no_stop
-            )  # the crank drives' install choke (Engine.installed): the Stop's freeze thaws through it
-            live.crank.stop_epoch = lambda: live.stops.admitted_epoch(
-                None
-            )  # the Stop admission the crank Enable checks (round 19 #219)
-            live.crank.check_stop = live.stops.check
-            live.crank.stop_pending = live.stops.pending
-            live.companions.append(live.crank)
+        live.tilt = TiltWatch(live)
+        live.companions.append(live.tilt)
         live.companions.append(_Judge(judge, users))  # last: stopped after both users
     except BaseException:
         judge.close()
@@ -120,34 +88,16 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
     return live.companions[first:]
 
 
-def adopt_rig(live) -> None:
-    """A session was adopted on the crank-level rig: its Engine is made for it (it holds the session), with the parts that share its judge. The parts a
-    session before it had are stopped and dropped first, so a demote and an adopt again leave one set, started (a companion added after the hub started
-    is never started by `RealLive.start`). The platform rig has nothing per session: its parts live from the hub's start (`companions`)."""
-    old, live.rig_parts = live.rig_parts, []
-    live.end.stop_each(old)
-    live.companions = [c for c in live.companions if c not in old]
-    live.rig_parts = attach(live, live.rig_kind, str(paths.runs_dir()))
-    if live.thread.is_alive():
-        for c in live.rig_parts:
-            c.start()
-
-
 def companions(live, spec: machsel.MachineSpec) -> None:
-    """The hub's own companions, the same whether its first session has a device behind it or not (a session the relink adopts later runs with them):
-    the wait for the motor power, the served rig's parts (`attach`; the crank-level rig's engine is made when a session is adopted: RealLive.adopt),
-    the unplug watch of a device by serial."""
-    kind = machsel.rig_kind()
+    """The hub's own companions, the same whether its first session has a device behind it or not: the wait for the motor power, the served
+    rig's parts (`attach`), the unplug watch of a device by serial."""
     live.companions.append(
         Powerup(live)
     )  # a G474 whose drives give no read stays connected and asks them again (host/served/realpowerup.py)
     live.companions.append(
         RateGovernor(live)
     )  # an emulated hub runs its time slower when nobody uses it or it cannot keep up (host/served/emurate.py)
-    if live.absent and kind == verbs.CRANK:
-        live.rig_kind = kind  # (its engine is made for a session: adopt_rig)
-    else:
-        live.rig_parts = attach(live, kind, str(paths.runs_dir()))
+    attach(live, str(paths.runs_dir()))
     if (
         spec.serial is not None
     ):  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)

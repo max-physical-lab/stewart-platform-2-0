@@ -1,27 +1,20 @@
-"""#242: an energizing verb's Stop window is closed inside its critical section. The reads (the View, the readiness) come before the final Stop
-check; between that check and the G474 write there is no I/O; a Stop admitted during the write is answered inline, under the lock. Barrier
-tests: the Stop is inserted exactly after the check and exactly after the write, by a hook on the double (no sleeps). Each G474 write records the
-function that issued it: the inline stop is `energize_locked` / `begin_enable`, never the command loop's re-stop (`_commands`)."""
+"""The platform Enable checks Stop admission before and after its write."""
 
 from collections.abc import Callable
 import inspect
 import threading
 import time
-from typing import Any, cast
 from types import MethodType, SimpleNamespace
 
 import numpy as np
 import pytest
 
-from host.cranklevel import rigverbs
-from host.cranklevel.rigengine import Engine
-from host.base.refused import Refused
 from host.safety import powerrules, powerview
 from host.served import realcmd
 from host.served.realsession import Session
 from host.session import powerverb
 from host.cal import zerogate
-from tests.livestub import live_stub, real_live, session_stub, stops_for
+from tests.livestub import real_live, session_stub, stops_for
 from tests.livestub import LeaseStub
 from host.base.linkvocab import Status
 from tests.machinestub import MachineStub
@@ -60,7 +53,6 @@ def _platform(monkeypatch, events, after_check=None, after_view=None):
     session.runner.lock = lock
     for name in ("drive_power", "power_rules", "send_power"):
         setattr(session, name, MethodType(getattr(Session, name), session))
-    monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
     monkeypatch.setattr(zerogate, "gate", lambda live_: None)
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
@@ -215,94 +207,3 @@ def test_the_command_path_stop_inside_the_enable_window_is_answered_inline(monke
     enable_at = g.index(("enable", "send_power"))
     assert g[enable_at + 1] == ("stop", "energize_locked"), f"no inline stop right after the enable's write: {g}"
     assert machine.state == "stopped", g
-
-
-def _crank(monkeypatch, events, after_check=None, after_write=None):
-    """The crank rig's real begin_enable on a minimal engine: the View read (powerview.crank) is the read before the check."""
-    machine = Machine(events)
-    real_check = {}
-
-    def check_stop(epoch):
-        events.append(("check",))
-        real_check["fn"](epoch)
-        if after_check is not None:
-            after_check()
-
-    live = live_stub(
-        stops=None, vision=None, session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None))
-    )
-    eng = SimpleNamespace(
-        machine="emu:crank",
-        m=machine,
-        clock=SimpleNamespace(now=lambda: 0.0),
-        stop_pending=lambda: False,
-        enabling=None,
-        task=None,
-        held_deg=None,
-        log=lambda *a, **k: None,
-        ramp_deg=None,
-        c_deg=None,
-        tails=None,
-        release_pending=False,
-    )
-    eng.stopped_since = MethodType(Engine.stopped_since, eng)
-    eng.begin_enable = MethodType(Engine.begin_enable, eng)
-    eng.check_stop = check_stop
-    stops = stops_for(live)
-    real_check["fn"] = stops.check
-    eng.check_stop = check_stop
-    live.stops = stops
-    eng.epoch = stops.epoch
-    monkeypatch.setattr(rigverbs.powerview, "crank", lambda e, _now: events.append(("view",)))
-    monkeypatch.setattr(powerrules, "check", lambda *a, **_k: None)
-    if after_write is not None:
-        machine.hook = after_write
-    return eng, live, machine
-
-
-def test_crank_a_stop_after_the_check_is_stopped_inline(monkeypatch):
-    events: list = []
-    fired = []
-    holder: dict = {}
-
-    def after_check():
-        if not fired:
-            fired.append(1)
-            holder["live"].stops.admit("stop", "stop", True, STOP, frozenset())
-            holder["live"].stops.give_token()
-            holder["eng"].m.power("stop")
-
-    eng, live, machine = _crank(monkeypatch, events, after_check=after_check)
-    holder.update(live=live, eng=eng)
-    epoch = live.stops.epoch
-    with pytest.raises(Refused, match="stopped again"):
-        rigverbs.crank_power(cast(Any, eng), "enable", None, epoch)
-    g = _g474(events)
-    assert [a for a, _ in g] == ["stop", "enable", "stop"], g
-    assert g[1] == ("enable", "begin_enable") and g[2] == ("stop", "begin_enable"), g
-    assert machine.state == "stopped"
-    assert not any(e[0] == "view" for e in _after(events, ("check",))), (
-        "an I/O read between the final check and the write (#242)"
-    )
-
-
-def test_crank_a_stop_after_the_write_is_stopped_inline(monkeypatch):
-    events: list = []
-    holder: dict = {}
-    fired = []
-
-    def after_write(action):
-        if action == "enable" and not fired:
-            fired.append(1)
-            holder["live"].stops.admit("stop", "stop", True, STOP, frozenset())
-            holder["live"].stops.give_token()
-            holder["eng"].m.power("stop")
-
-    eng, live, machine = _crank(monkeypatch, events, after_write=after_write)
-    holder.update(live=live, eng=eng)
-    with pytest.raises(Refused, match="stopped again"):
-        rigverbs.crank_power(cast(Any, eng), "enable", None, live.stops.epoch)
-    g = _g474(events)
-    assert g[0] == ("enable", "begin_enable") and ("stop", "begin_enable") in g[1:], g
-    assert all(a == "stop" for a, _ in g[1:]), f"energized after the stop: {g}"
-    assert machine.state == "stopped"

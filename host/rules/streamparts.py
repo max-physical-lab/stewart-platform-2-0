@@ -1,6 +1,4 @@
-"""The stream filter's pure parts (one stream filter for both rigs; the real path imports it, so no simulator here): the budget's
-answer at one pose (Local), the gravity limit (GravityLimit), and the crank rig's budget (CrankBudget: host/safety/accel.A_PLAN is the room).
-The platform's StreamBudget (dynamics, mujoco) stays in host/rules/streambudget.py and imports these."""
+"""Stream filter budgets, local limits and gravity limits."""
 
 from __future__ import annotations
 
@@ -12,7 +10,7 @@ import numpy as np
 
 class Budget(Protocol):
     """What the one stream filter asks of a budget: its speed ceiling W (rad/s) and chatter C (rad/s²), and its answer at a pose (Local, or None
-    at the edge of reach). StreamBudget (the platform's dynamics) and CrankBudget (the crank rig's) both are one."""
+    at the edge of reach). StreamBudget (the platform's dynamics) and CrankBudget (constant limits) both are one."""
 
     W: float
     C: float
@@ -53,10 +51,7 @@ class Local:
 
 
 class CrankBudget:
-    """The stream filter's budget on the crank-level rig (one stream filter for both rigs). The crank rates are the joint rates (J = I);
-    each leg's acceleration is its own (A = I, no catch-up: V = I, y = 1); each leg's room is the one safety layer's plan room (host/safety/accel.A_PLAN,
-    deg/s² → rad/s²); W is the rig's speed ceiling (`w_deg`, deg/s → rad/s). No gravity: the crank rig has no pose to hold against, and no chatter
-    budget of its own (C = 0): the ceiling is the rig's, not the platform's drives'."""
+    """Identity joint mapping with constant speed and acceleration limits and no gravity load."""
 
     def __init__(self, w_deg: float, a_deg: float):
         self.W, self.C, self.a_crank = float(np.radians(w_deg)), 0.0, float(np.radians(a_deg))

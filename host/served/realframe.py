@@ -9,6 +9,7 @@ counters), `host.tick` (the host's own tick lateness: host/served/rtrun.py jitte
 
 from __future__ import annotations
 
+from host.base.rigdata import PLATFORM
 import time
 
 import numpy as np
@@ -75,7 +76,7 @@ def hello(live) -> dict:
             **emutime.state(s.clock),
             build=BUILD,
             kind=machine_spec.kind,
-            rig=live.rig_kind,
+            rig=PLATFORM,
             spec=str(machine_spec),
             device=machine_spec.device,
             ratio=live.ratio,
@@ -136,9 +137,9 @@ def frame(live) -> dict:
         blk = hostframe.block(
             h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted, motor=motor, silence=quiet
         )
-        can = hostframe.can(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
+        can = hostframe.can(h, s.machine, spec.kind, run.failed)  # (under the tick's lock)
         blk["power"]["next"] = hostframe.next_steps(
-            h, s.machine, spec.kind, live.rig_kind, run.failed, recal=hostframe.recal_legs(s.calib, keeper)
+            h, s.machine, spec.kind, run.failed, recal=hostframe.recal_legs(s.calib, keeper)
         )
         t, mode, failed = run.clock.now(), mode_of(s), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
@@ -201,7 +202,6 @@ def frame(live) -> dict:
             "park": live.idle.view(s),
             "moved": live.idle.moved,
         },
-        **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
         **_cal_block(live),
         consistency=live.consistency.view(live.session.machine),

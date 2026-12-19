@@ -44,13 +44,9 @@ def ma6(text: str) -> list:
     return v * 6 if len(v) == 1 else v  # one value: the six legs' (a type rule, not a CLI special case)
 
 
-def rig_target(text: str) -> float | list[float] | str:
-    """A rig-typed target ("pose|deg6|num"): one number (the theta of every leg in --legs), or six comma-separated numbers (a pose on the
-    platform, six thetas on the crank-level rig: the rig says which), or `home` (the hub's own home pose, which the client fills in)."""
-    if text == "home":
-        return text
-    v = _list(text, finite, (1, 6), "one number, or six comma-separated numbers")
-    return v[0] if len(v) == 1 else v
+def pose_target(text: str) -> list[float] | str:
+    """The hub supplies the pose for the named home target."""
+    return text if text == "home" else floats(6)(text)
 
 
 TYPES: dict[str, Any] = {
@@ -64,7 +60,6 @@ TYPES: dict[str, Any] = {
     "ma6": ma6,
     "xy": floats(2),
     "legs": legs_arg,
-    "pose|deg6|num": rig_target,
 }
 
 

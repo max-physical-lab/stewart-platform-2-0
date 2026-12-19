@@ -16,7 +16,7 @@ def test_verbs_fit_one_screen_and_what_they_say_of_a_command_is_its_row():
         usage = said.split("  (")[0]
         assert usage.split()[0] == (row.cli or "").split()[0], (said, row.cli)
         assert set(re.findall(r"--[a-z-]+", usage)) <= set(re.findall(r"--[a-z-]+", row.cli or "")), (said, row.cli)
-    hub = verbs.hello_verbs("real", verbs.PLATFORM)
+    hub = verbs.hello_verbs("real")
     listing = json.dumps(grouped_usage(hub), indent=1)
     assert len(listing) < 1800, len(listing)
     for r in hub:  # (every command is named: in full, by its words, or its head's --help)

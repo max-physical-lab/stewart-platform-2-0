@@ -10,7 +10,6 @@ from typing import Any, cast
 import pytest
 
 from host.base import stopthread
-from host.contract import verbs
 from host.cal import calib
 from host.camera import visionwork, visionzero
 from host.served import realbuild, reallive
@@ -74,7 +73,6 @@ def _patch(monkeypatch, tmp_path):
     monkeypatch.setattr(realbuild, "rig_of", lambda: {})
     monkeypatch.setattr(calib, "default_path", lambda: tmp_path / "calibration.json")
     monkeypatch.setattr("host.served.realwall.RealWall", _Stub)
-    monkeypatch.setattr("host.cranklevel.rigengine.Engine", _Stub)
     return made
 
 
@@ -84,16 +82,15 @@ def _live() -> Any:
     )
 
 
-def _attached(monkeypatch, tmp_path, rig_kind) -> tuple[Any, _Child]:
+def _attached(monkeypatch, tmp_path) -> tuple[Any, _Child]:
     made = _patch(monkeypatch, tmp_path)
     live = _live()
-    realbuild.attach(live, rig_kind, str(tmp_path))
+    realbuild.attach(live, str(tmp_path))
     return live, made[0]
 
 
-@pytest.mark.parametrize("rig_kind", [verbs.PLATFORM, verbs.CRANK])
-def test_shutdown_closes_the_shared_judge_last_and_once(monkeypatch, tmp_path, rig_kind):
-    live, judge = _attached(monkeypatch, tmp_path, rig_kind)
+def test_shutdown_closes_the_shared_judge_last_and_once(monkeypatch, tmp_path):
+    live, judge = _attached(monkeypatch, tmp_path)
     users = [live.vision]
     for u in users:
         u.start()  # (their threads run: the shutdown must end them before the judge closes)
@@ -116,7 +113,7 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
         return {"ok": True, "msg": "held"}
 
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
-    live, judge = _attached(monkeypatch, tmp_path, verbs.PLATFORM)
+    live, judge = _attached(monkeypatch, tmp_path)
     released = []
     monkeypatch.setattr(live, "release_claim", lambda token: released.append(token))
     live.port.serial_token = "tok"
@@ -141,7 +138,7 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
 
 
 def test_a_companion_that_raises_does_not_skip_the_others(monkeypatch, tmp_path):
-    live, judge = _attached(monkeypatch, tmp_path, verbs.PLATFORM)
+    live, judge = _attached(monkeypatch, tmp_path)
 
     class _Boom(_Stub):
         def stop(self):
@@ -156,11 +153,11 @@ def test_a_companion_that_raises_does_not_skip_the_others(monkeypatch, tmp_path)
 def test_a_failed_attach_closes_the_judge_it_made(monkeypatch, tmp_path):
     made = _patch(monkeypatch, tmp_path)
 
-    class _NoEngine:
+    class _NoWall:
         def __init__(self, *args, **_kwargs):
-            raise RuntimeError("no engine")
+            raise RuntimeError("no wall")
 
-    monkeypatch.setattr("host.cranklevel.rigengine.Engine", _NoEngine)
-    with pytest.raises(RuntimeError, match="no engine"):
-        realbuild.attach(_live(), verbs.CRANK, str(tmp_path))
+    monkeypatch.setattr("host.served.realwall.RealWall", _NoWall)
+    with pytest.raises(RuntimeError, match="no wall"):
+        realbuild.attach(_live(), str(tmp_path))
     assert len(made) == 1 and made[0].closed == 1

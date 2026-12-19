@@ -68,11 +68,11 @@ class Consistency:
     def refusal(self, live: Any, installing: bool = False) -> str | None:
         """SC6 (#1120), asked by the driving gate (host/cal/zerogate.py): from rest, a motion starts only on a fresh verdict; a stale one is asked for
         again now. While something already drives no host look bounds it (the board does), and where no watch can look nothing could ever refresh it
-        (a re-measure of the IMU itself drives). The crank rig has no plate for the watches to judge.
+        (a re-measure of the IMU itself drives).
 
         `installing` (#1185): from admission to install a way is certified for up to CERTIFY_S, longer than FRESH_S, so it is asked again. That is under
         the runner's lock, so from memory alone: the admission's excuse stands, and no file is read and no look asked for."""
-        if live.crank is not None or not at_rest(live.session):
+        if not at_rest(live.session):
             return None
         v = self.view(live.session.machine)
         if not installing:

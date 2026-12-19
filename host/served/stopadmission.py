@@ -163,9 +163,7 @@ class StopAdmission:
             raise ValueError("not run: a Stop came while it was certified")
 
     def trim_check(self, epoch: int | None) -> None:
-        """The Stop check of every trim, on both rigs (host/calrun/caltrim.py, host/calrun/calwrites.py): `check`, and a trim a Stop froze is
-        refused (ValueError) until a new drive's install thaws it (round 9 decision 4). Callers hold `lock` (the admission lock), where the
-        freeze is written; one check, so the platform and the crank rig cannot disagree about it (round 11 #136)."""
+        """Reject a trim whose admission was voided or whose freeze is set."""
         self.check(epoch)
         if self._trim.frozen():
             raise ValueError("calrun.trim: a Stop froze the trim: a new drive must start before a trim moves a leg")
@@ -179,7 +177,7 @@ class StopAdmission:
 
     def commit(self, epoch: int | None, writer_lock, write: Callable[[], Any], *, trim: bool = False) -> Any:
         """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current/trim,
-        caltrim, rezero's round, Follow). It takes `writer_lock` itself (the runner's R, which is the engine's lock on the crank rig), then
+        caltrim, rezero's round, Follow). It takes `writer_lock` itself, then
         the admission lock S briefly for the Stop check (`trim`: the trim's check, freeze included), then RELEASES S and runs `write()` to
         its end while still holding R (S is not held during the write). The writer passes its lock; it never holds the check and the write apart.
 
@@ -211,7 +209,7 @@ class StopAdmission:
     def thaw_if_no_stop(self, epoch: int) -> None:
         """A drive's install (drive, start_trial) thaws the trim only if no Stop was admitted since `epoch` (the Stop count the start checked)
         and none is pending: the freeze is written under `lock` alone, so this check and the Stop's freeze are ordered by it. The caller holds
-        the runner's lock, or the crank rig's engine lock (order: runner or engine, then `lock`). The Stop's admission never takes either lock; a Stop's run does (realscripts.stop, powerverb, scriptverb.stop_script)."""
+        the runner lock before `lock`. Stop admission does not take the runner lock."""
         with self.lock:
             if self.tokens == 0 and self.epoch == epoch:
                 self._trim.thaw()

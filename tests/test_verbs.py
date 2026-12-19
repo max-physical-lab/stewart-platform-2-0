@@ -234,27 +234,22 @@ def test_every_verb_has_a_handler_on_its_kind():
 
 def test_allowed_names_where_a_verb_is():
     pause = verbs.find({"type": "sim", "action": "pause", "on": True})
-    assert pause is not None and verbs.allowed(pause, "real", "platform").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]  # allowed() is None for an allowed verb; the assertion wants the refusal text, so None fails here
-    assert verbs.allowed(pause, "emu", "platform") is None
+    assert pause is not None and verbs.allowed(pause, "real").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]  # allowed() is None for an allowed verb; the assertion wants the refusal text, so None fails here
+    assert verbs.allowed(pause, "emu") is None
     stream = verbs.find({"type": "stream", "target": [0] * 6})
-    assert (
-        verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu", "crank-level") is None
-    )  # every kind, both rigs
+    assert verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu") is None  # every kind, both rigs
     assert verbs.find({"type": "power", "action": "jump"}) is None and verbs.allowed(None, "real") is None
     assert verbs.find({"type": "move", "action": "x"}) is verbs.find(
         {"type": "move"}
     )  # (no action in a type without one)
 
 
-def test_hello_verbs_filtered_by_kind_and_rig():
+def test_hello_verbs_filtered_by_kind():
     emu = {(v["type"], v["action"]) for v in verbs.hello_verbs("emu")}
     real = {(v["type"], v["action"]) for v in verbs.hello_verbs("real")}
     assert ("stream", None) in emu and ("stream", None) in real  # stream is every kind's
     assert ("sim", "pause") in emu and ("sim", "pause") not in real  # the simulated world: the emulator's alone
-    crank = verbs.hello_verbs("real", "crank-level")
-    assert [v for v in crank if v["type"] == "move"] and not [
-        v for v in crank if v["type"] == "mode"
-    ]  # move is on both rigs
+    assert ("move", None) in real and ("mode", None) in real
     rel = next(v for v in verbs.hello_verbs("real") if v["action"] == "release")
     assert (
         not rel.get("args") and "guiOnly" not in rel
@@ -295,7 +290,7 @@ def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host
 
     row = verbs.find({"type": "mode", "mode": "balance"})
     assert row is not None
-    pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}[("mode", None)]
+    pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real")}[("mode", None)]
     assert pub["valueDefaults"] == {"mode": {"balance": {"secs": 20.0}}}
     assert "secs" not in pub.get(
         "bounds", {}

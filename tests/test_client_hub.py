@@ -76,7 +76,7 @@ def test_a_value_starting_with_a_minus_reaches_its_option():
 
 
 def test_the_rig_is_read_where_hello_carries_it():
-    assert verbs.rig_of_hello({"machineInfo": {"rig": "crank-level"}}) == "crank-level"
+    assert verbs.rig_of_hello({"machineInfo": {"rig": "platform"}}) == "platform"
     assert verbs.rig_of_hello({"rig": "platform"}) == "platform" and verbs.rig_of_hello({}) == "platform"
 
 
@@ -248,16 +248,10 @@ def test_watch_prints_digests_that_name_the_home_the_hub_told(fake, capsys, monk
     assert line["home"] == home
 
 
-def test_run_with_a_bare_name_runs_that_saved_routine_on_the_platform_only(fake):
+def test_run_with_a_bare_name_runs_that_saved_routine(fake):
     """The round-3 agent typed `run sweep-default` (the help shows `run [NAME]`) and was refused; the crank-level rig's NAME stays its own script."""
     c = Fake("u")
     sent = cli.routine_named(cli.Ctx(cast(Client, c), {"type": "script", "name": "sweep-default"}, 5.0))
     assert sent == {"type": "script", "name": "routine", "routine": "sweep-default"}
     for msg in ({"type": "script", "routine": "wobble"}, {"type": "script", "name": "routine"}, {"type": "script"}):
         assert cli.routine_named(cli.Ctx(cast(Client, c), msg, 5.0)) == msg
-    Fake.rig = "crank-level"
-    try:
-        msg = {"type": "script", "name": "arrive"}
-        assert cli.routine_named(cli.Ctx(cast(Client, c), msg, 5.0)) == msg
-    finally:
-        Fake.rig = "platform"

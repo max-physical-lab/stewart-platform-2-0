@@ -72,13 +72,13 @@ def test_refused_every_time_or_any_other_error_is_raised():
 
 def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
     """Through the hub (#1212): imurec.camd asks the hub (`camd record`), the hub posts camd
-    (host/calrun/boardrec.py camd_control; camd's HTTP face reads only the query), and camd's own
+    (host/calrun/camdctl.py camd_control; camd's HTTP face reads only the query), and camd's own
     refusal comes back (#380). A hub refusal is {ok: False, msg}, never raised into the campaign."""
     import threading
     from http.server import ThreadingHTTPServer
 
     from host.base.refused import Refused
-    from host.calrun import boardrec
+    from host.calrun import camdctl
     from host.camera import camproxy
     from vision import camd_http
     from vision.camd import BadRequest
@@ -96,11 +96,11 @@ def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
             return {"ok": True, "stopped": True}
 
     class HubClient:
-        """The hub's camd verb handler, as the hub runs it (boardrec.camd_control)."""
+        """The hub's camd verb handler, as the hub runs it (camdctl.camd_control)."""
 
         def ask(self, msg):
             kw = {k: v for k, v in msg.items() if k not in ("type", "action")}
-            return boardrec.camd_control(msg["action"], **kw)
+            return camdctl.camd_control(msg["action"], **kw)
 
     fake = Fake()
     server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(cast(Any, fake), threading.Semaphore(2)))

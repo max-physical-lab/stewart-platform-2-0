@@ -57,7 +57,7 @@ _LOG = logging.getLogger(__name__)
 
 
 def describe(spec, rig: str | None = None) -> dict:
-    """The machine as the pill and /api/deploy name it: kind, device (real only), rig (`platform` until the crank-level rig is in place)."""
+    """The machine as the pill and /api/deploy name it: kind, device (real only), rig."""
     return {"kind": spec.kind, "device": spec.device, "rig": rig or PLATFORM}
 
 

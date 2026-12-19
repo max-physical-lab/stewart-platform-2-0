@@ -1,4 +1,4 @@
-"""`calrun.current`: the one writer of the drives' working current (calibration `current_ma`, mA, six legs), on both rigs.
+"""`calrun.current`: the one writer of the drives' working current (calibration `current_ma`, mA, six legs).
 
 The G474 takes it in a CONFIG, and a CONFIG only while it is off (firmware rule: the wiring is never re-mapped under power), so only then; the
 Enable after boots the drives with it (0x83, RAM only: a drive's flash is never written). Staged (#230): the checks under the lock of the
@@ -28,7 +28,7 @@ class Trial:
 
 
 def apply(live, msg: dict, origin: dict | None = None, epoch: int | None = None, page: int | None = None) -> str:
-    """The verb's handler on a rig: the crank-level rig's engine, or the platform's session. `msg.ma`: one value for all six legs, or six."""
+    """The verb's handler (the platform session). `msg.ma`: one value for all six legs, or six."""
     if msg.get("end"):
         if not end_trial(live):
             raise Refused("the machine is not off: release first")
@@ -36,17 +36,9 @@ def apply(live, msg: dict, origin: dict | None = None, epoch: int | None = None,
     ma = msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6
     ma = [float(x) for x in ma]
     if msg.get("trial"):
-        if live.crank is not None:
-            raise Refused("current: a trial is the platform rig's")
         return _trial(live, ma, epoch, page)
-    if live.crank is not None:
-        eng = live.crank
-        out, vals = write(eng.s, eng.m, eng.lock, ma, origin, live.stops, epoch)
-        eng.task = f"current {vals}"
-        eng.log("current", vals)
-    else:
-        s = live.session
-        out = write(s, s.machine, s.runner.lock, ma, origin, live.stops, epoch)[0]
+    s = live.session
+    out = write(s, s.machine, s.runner.lock, ma, origin, live.stops, epoch)[0]
     live.current_trial = None  # (the file has a new current: nothing to bring back)
     return out
 

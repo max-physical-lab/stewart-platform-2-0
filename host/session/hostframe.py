@@ -3,8 +3,7 @@
 
 - `block(h, st, held)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
   and rates, `unreachable`, `lost`, `folded` (host/session/host.py);
-- `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, f5Hz, clearWait, home, space, crank, balance,
-  moveLimits from `move_limits()`);
+- `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, f5Hz, clearWait, home, space, crank, balance);
 - `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant;
 - `HelloView`/`hello_of` and `envelope`: the one hello and the one frame envelope both sessions build (host/served/realframe.py, space/report.py)."""
 
@@ -23,7 +22,6 @@ from hwc import wire
 from plant import joints
 from hw.drop import judge_table
 
-from host.base.rigdata import PLATFORM
 from host.base.fwcfg import const
 from host.cal import calib
 from host.machine.absent import AbsentMachine
@@ -33,7 +31,7 @@ from host.safety import boardstate, powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.base.aim import Aim
-from host.base.rigdata import MOVE_PEAK_MAX, REST_DEG, TH_MAX, TH_MIN, TORQUE_SHARE
+from host.base.rigdata import REST_DEG, TORQUE_SHARE
 
 CLEAR_WAIT, F5_TICK = (
     const("CLEAR_WAIT"),
@@ -157,14 +155,8 @@ def no_mode(**running) -> dict:
     )
 
 
-def move_limits() -> dict:
-    """hello.moveLimits: the crank rig's move budget (deg/s) and theta range (deg); the legs bench checks its inputs against them."""
-    return {"peakMaxDegS": MOVE_PEAK_MAX, "thetaDeg": [TH_MIN, TH_MAX]}
-
-
-def machine_hello(ratio, home, safety, balance: dict, rig: str) -> dict:
-    """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target.
-    moveLimits only on the crank-level rig (the platform has no crank move: the page's `?? null` refuses it there)."""
+def machine_hello(ratio, home, safety, balance: dict) -> dict:
+    """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target."""
     return {
         "rpmMax": RPM_MAX,
         "torqueShare": TORQUE_SHARE,
@@ -177,7 +169,6 @@ def machine_hello(ratio, home, safety, balance: dict, rig: str) -> dict:
         "restDeg": REST_DEG,
         "balance": balance,
         "judge": judge_table(),
-        **({"moveLimits": move_limits()} if rig == verbs.CRANK else {}),
     }
 
 
@@ -208,16 +199,16 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
             "build": build,
             "calibration": calibration_info(kind, calib_path),
         },
-        "verbs": verbs.hello_verbs(kind, rig),
+        "verbs": verbs.hello_verbs(kind),
         "leaseRenewS": LEASE_RENEW_S,
         "powerWords": dict(powerrules.WORDS),
         "boardStates": {"layers": list(boardstate.LAYERS), "states": boardstate.STATES},
     }
 
 
-def can(host, machine, kind: str, rig: str = PLATFORM, failed=None) -> dict:
+def can(host, machine, kind: str, failed=None) -> dict:
     """frame.power_can now (the caller holds the tick's lock on the real machine: Host.reads under it)."""
-    return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind, rig)))
+    return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind)))
 
 
 def recal_legs(calib, keeper) -> tuple[int, ...] | None:
@@ -228,14 +219,14 @@ def recal_legs(calib, keeper) -> tuple[int, ...] | None:
     return () if keeper is None else tuple(keeper.doubted)
 
 
-def next_steps(host, machine, kind: str, rig: str = PLATFORM, failed=None, lock=None, recal=None) -> list[str]:
+def next_steps(host, machine, kind: str, failed=None, lock=None, recal=None) -> list[str]:
     """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powerrules.py next_steps), for an agent: the one
     builder of the frame's and of Session.report's (`lock`: the caller does not hold the tick's, the view takes it for its reads). No device:
     none, every verb is refused until the hub has opened it, which it does by itself (host/served/relink.py)."""
     if isinstance(machine, AbsentMachine):
         return []
     return powerrules.next_steps(
-        powerview.view(host, machine, failed=failed, lock=lock, recal=recal), powerrules.Ctx(kind, rig)
+        powerview.view(host, machine, failed=failed, lock=lock, recal=recal), powerrules.Ctx(kind)
     )
 
 
@@ -285,7 +276,7 @@ def hello_of(v: HelloView) -> dict:
         k=v.k,
         build=v.build,
         **identity(v.kind, v.rig, v.spec, v.build, v.device),
-        **machine_hello(v.ratio, v.home, v.safety, v.balance, v.rig),
+        **machine_hello(v.ratio, v.home, v.safety, v.balance),
         **v.extra,
     )
 

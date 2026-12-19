@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.calrun import boardrec
+from host.calrun import camdctl
 from host.camera import camproxy
 from host.contract import verbs
 from host.served import realball, realcmd, realsensor
@@ -173,14 +173,13 @@ def test_a_record_takes_the_camera_at_once_and_readers_are_told_until_it_ends(tm
         live = live_stub(session=session, policy=verbs.policy_for("real"))
         ran: list[str] = []
         monkeypatch.setattr(realcmd.leasing, "leads", lambda *a: True)
-        monkeypatch.setitem(realcmd.REAL_HANDLERS, "calrun.board.record", lambda *_: ran.append(d.health()["profile"]))
+        monkeypatch.setitem(realcmd.REAL_HANDLERS, "calrun.record", lambda *_: ran.append(d.health()["profile"]))
         monkeypatch.setattr(realcmd.realreads, "ran", lambda *a: None)
         t0 = time.monotonic()
-        realcmd.run(live, 1, {"type": "calrun", "action": "board.record", "name": "a"})
+        realcmd.run(live, 1, {"type": "calrun", "action": "record", "name": "a"})
         assert (
             ran == ["board"] and remote.phase == "idle" and time.monotonic() - t0 < realball.SWITCH_S
         )  # (the linger is gone)
-        assert not [w for w in boardrec.missing(boardrec.CRANK, "off", None, 0.0, d.health(), False) if "camera" in w]
         d.record("cal", "plate", 20.0)
         assert "camera in use by the recording 'cal'" in realball.ball(session)["why"] and remote.phase == "idle"
         d.stop()
@@ -204,16 +203,15 @@ def test_camd_lost_while_only_readers_look_leaves_the_camera_usable():
 
 def test_camd_control_goes_through_the_hub_and_refuses_under_a_recording_or_reader(monkeypatch):
     """#1212: `camd record|stop|profile` is the hub's (host/served/realcmd.py camd_verb, over
-    boardrec.camd_control): refused while a hub recording holds the camera, and a profile switch
+    camdctl.camd_control): refused while a hub recording holds the camera, and a profile switch
     refused while camd records or a reader is subscribed (never landed under a live view)."""
-    from host.calrun import boardrec
 
     live = live_stub(recs=SimpleNamespace(recording=SimpleNamespace(name="r1"), session_rec=None))
     with pytest.raises(ValueError, match="recording r1 holds the camera"):
         realcmd.camd_verb(live, None, {"action": "record", "name": "x", "mode": "plate"})
     live.recs.recording = None
     monkeypatch.setattr(
-        boardrec,
+        camdctl,
         "camd_control",
         lambda action, **kw: {"ok": True, "echo": (action, kw)},
     )

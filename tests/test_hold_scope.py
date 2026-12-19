@@ -31,7 +31,6 @@ REFUSED = {
     "calrun.fit",
     "calrun.lens.record",
     "calrun.restore",
-    "calrun.board.record",
     "calrun.record",
     "calrun.trim",
     "calrun.current",

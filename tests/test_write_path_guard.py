@@ -49,18 +49,6 @@ EXEMPT = {
     ("host/cal/fwpin.py", "pin"): "offline firmware pin CLI",
     ("host/cal/fwpin.py", "main"): "offline firmware pin CLI",
     (
-        "host/calrun/trimsettle.py",
-        "save",
-    ): "the Stop's settle write (Settle.save, #254): never refused; the power Stop and the script Stop call it after they released the crank lock",
-    (
-        "host/calrun/calwrites.py",
-        "save_zero",
-    ): "the store write of a zero: its callers are trim, zero_from_truth/zero_apply and Settle.save, each under a Stop check, under eng.lock, or (the Stop's settle) after the Stop released the lock",
-    (
-        "host/calrun/calwrites.py",
-        "fold_zero_apply",
-    ): "the crank rig's whole-turn fold: no command admits it; it runs on the tick under eng.lock, and its Enable is checked against the Stop count taken at the fold's start (rigfold.fold_zero, round 19 #219), so a Stop during the fold refuses the Enable",
-    (
         "host/calrun/caltrim.py",
         "save_snapshot",
     ): "persists the zero in two steps (round 19 #217): the store write runs OUTSIDE the runner lock (through update_with_retry), then a compare-and-publish under it re-publishes if the running zero changed; a Stop's hold waits for the lock, and the write is the zero the machine held at its snapshot, so no Stop check is needed",
@@ -130,7 +118,7 @@ EXEMPT = {
     (
         "host/cal/calib.py",
         "store_write",
-    ): "the store write helper: its host/ callers are calwrites' trim write and calcurrent's two, each in a guarded writer",
+    ): "the store write helper: its host/ callers are calcurrent's two, each in a guarded writer",
     ("host/cal/calfile.py", "_write"): "the bringup file's store write (a bring-up tool, not the served machine)",
     (
         "host/tools/calcli.py",
@@ -138,10 +126,6 @@ EXEMPT = {
     ): "the operator CLI, run by hand against a file: no served machine runs in this process, so no Stop admission exists",
     ("host/tools/calcli.py", "cmd_restamp"): "the operator CLI (restamp the geometry): the same as cmd_restore",
     ("host/tools/calcli.py", "cmd_trim_discard"): "the operator CLI (discard trim_pending): the same as cmd_restore",
-    (
-        "host/calrun/calwrites.py",
-        "_roll_back_zero",
-    ): "the undo of a trim whose publish was refused (a Stop came during its file write, or the engine's zero moved under the stage): it restores the zero the file held before the command; the refused publish is what the Stop check decided, so no Stop has anything left to void",
     (
         "host/calrun/calcurrent.py",
         "_roll_back_current",
@@ -167,10 +151,6 @@ EXEMPT = {
         "_revert_published",
     ): "the undo of a committed re-zero that a Stop voided before its publish: the G474's relabel goes back to the whole turns it read before (nothing moves) and the file's legs return to the base",
     (
-        "host/cranklevel/rigfold.py",
-        "_persist",
-    ): "the whole-turn fold's relabel on its worker (#255): no command admits it; the fold's Stop is the tick's, and the Enable after it is taken under the lock with the Stop count the fold started under (begin_enable(epoch)), so a Stop during the relabel refuses that Enable",
-    (
         "host/rtclient/machine.py",
         "set_calib",
     ): "the RPC backend is called only by guarded restore and proven current publication",
@@ -191,20 +171,10 @@ PROVEN = {
         "mark_unsafe",
     ): "publish",  # its callers (SlipGuard.consume, owe) set the session's refusal under a lock, then write the marker
     ("host/calrun/zerocheck.py", "owe"): "delegates",  # its one write is mark_unsafe (above)
-    ("host/calrun/calwrites.py", "fold_zero_apply"): "delegates",
     ("host/calrun/caltrim.py", "update_with_retry"): "publish",
-    (
-        "host/calrun/calwrites.py",
-        "save_zero",
-    ): "publish",  # every caller writes the store outside R and publishes under it (trim, its rollback, Settle.save: #230, #254)
-    (
-        "host/calrun/trimsettle.py",
-        "save",
-    ): "delegates",  # the Stop's settle (#254): its only store write is save_zero (proven), which runs outside R; the publish under R is O(1)
     ("host/calrun/caltrim.py", "save_snapshot"): "delegates",
     ("host/calrun/caltrim.py", "_drain"): "delegates",
     ("host/calrun/rezero.py", "_undo_failed"): "guarded",
-    ("host/calrun/calwrites.py", "_roll_back_zero"): "guarded",
     ("host/calrun/calcurrent.py", "_roll_back_current"): "guarded",
     ("host/calrun/rezero.py", "_revert_published"): "guarded",
     ("host/calrun/calcurrent.py", "_publish"): "guarded",
@@ -229,13 +199,6 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
         (
             ("host/rules/applied.py", "trim", "def trim("),
             ("host/rules/applied.py", "trim", "host.cal = self.zero.copy()"),
-        ),
-    ),
-    ("host/cranklevel/rigfold.py", "_persist"): (
-        "the fold's worker (fold_zero starts it on the tick, #255): it calls the injected persist_zero (a writer by name) and then begin_enable under the lock with the fold's start epoch",
-        (
-            ("host/cranklevel/rigfold.py", "_persist", "def _persist("),
-            ("host/cranklevel/rigfold.py", "_persist", "eng.persist_zero(eng"),
         ),
     ),
     ("host/calrun/zerostate.py", "trust_by_vision"): (
@@ -291,9 +254,8 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
         ),
     ),
     ("host/cal/calib.py", "store_write"): (
-        "the store helper: its host/ callers are calwrites' three store writes",
+        "the store helper: its host/ callers are the guarded working-current writer",
         (
-            ("host/calrun/calwrites.py", "save_zero", "calibio.store_write("),
             ("host/calrun/calcurrent.py", "write", "calibio.store_write("),
             ("host/calrun/calcurrent.py", "_roll_back_current", "calibio.store_write("),
         ),
@@ -488,9 +450,7 @@ def test_every_writer_goes_through_the_admission_helper_or_says_why_not():
 def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function():
     """Each calrun verb that writes machine state (zero.apply, trim, restore, current, vision.apply) has a handler in calhandlers, and
     the handler's module-level writer is guarded (the calwrites or caltrim function it calls)."""
-    rows = []
-    for f in ("tests/verb_rows.json", "tests/verb_rows_crank.json", "tests/verb_rows_platform.json"):
-        rows += json.loads((ROOT / f).read_text())
+    rows = json.loads((ROOT / "tests/verb_rows.json").read_text())
     writers = {
         r["action"]
         for r in rows
@@ -501,7 +461,7 @@ def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function()
     for action in writers:
         assert f'"calrun.{action}"' in src, f"the verb table names calrun.{action}, and no handler is registered for it"
     found = writers_by_unit()
-    assert found[("host/calrun/calwrites.py", "crank_write")] is True
+    assert found[("host/calrun/calwrites.py", "write")] is True
     assert found[("host/calrun/calwrites.py", "restore")] is True
 
 

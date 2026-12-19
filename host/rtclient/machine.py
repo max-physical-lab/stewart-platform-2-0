@@ -539,11 +539,6 @@ class RtMachine:
         said = f" (the G474 last said {self._last_said})" if self._last_said is not None else ""
         return f"link lost: {self._link_lost or 'link down'}{said}"
 
-    def send(self, q: np.ndarray, t: float | None = None) -> None:
-        """The Machine protocol's verb (host/machine/machine.py), which this machine does not play: the daemon runs a Hold, a Trajectory or a PoseStream
-        (`RtRunner._forward_mode`), never crank angles sent per tick. A call is a bug of the caller, so it fails (max-physical-lab/stewart-platform-2-0#1490)."""
-        raise NotImplementedError("the daemon plays no crank stream: send a pose target, a trajectory or a hold")
-
     def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
         try:
             return self._require_client().rpc(cmd, params, timeout_s=2.0)

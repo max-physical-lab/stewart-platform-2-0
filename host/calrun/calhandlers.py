@@ -38,7 +38,7 @@ def read(live, page, msg: dict) -> None:
         ):  # (what the drives are booted with: a trial is not in the file)
             from host.camera import visioncal  # lazy: the camera's module (the board's sighting, read-only)
 
-            s = live.crank.s if live.crank is not None else live.session
+            s = live.session
             out = {
                 **out,
                 "current_live_ma": list(s.calib.current_ma),
@@ -82,11 +82,11 @@ def issuer(live, page) -> tuple[str | None, str]:
 
 
 def write(action: str):
-    """calrun.trim / zero.apply: the writes of host/calrun/calwrites.crank_write, one handler per action."""
+    """calrun.trim / zero.apply: the platform's writes (host/calrun/calwrites.write), one handler per action."""
 
     def handler(live, page, msg: dict) -> None:
         who, client = issuer(live, page)
-        out = calwrites.crank_write(live, action, msg, who=who, client=client)
+        out = calwrites.write(live, action, msg, who=who, client=client)
         zerogate.kick(live)  # a zero the page set is checked by a still once camd is up (host/calrun/zerocheck.py)
         calreads.answer(live, page, msg, out)
 
@@ -94,7 +94,7 @@ def write(action: str):
 
 
 def drive_current(live, page, msg: dict) -> None:
-    """calrun.current: the drives' working current, both rigs (host/calrun/calcurrent.py)."""
+    """calrun.current: the drives' working current (host/calrun/calcurrent.py)."""
     who, client = issuer(live, page)
     org = origin_of("current", verb="calrun.current", who=who, client=client)
     calreads.answer(
@@ -134,10 +134,6 @@ def vision_follow(live, page, msg: dict) -> None:
     vc = live.vision
     if vc is None:
         raise ValueError("calrun.vision.follow: this machine has no vision calibration (no camera)")
-    if (
-        msg["on"] and live.crank is not None
-    ):  # (Follow trims the platform rig's zero: on the crank-level rig it is not built, and refused, not run)
-        raise ValueError("calrun.vision.follow: Follow is the platform rig's (the crank-level rig has no vision trim)")
     epoch = (
         live.admitted_epoch()
     )  # (a Stop admitted after this command voids its turning Follow on: StopAdmission.commit)
@@ -200,14 +196,6 @@ def step_run(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, caljobs.step_run(str(msg["step"]), str(msg["name"])))
 
 
-def board_record(live, page, msg: dict) -> None:
-    from host.calrun import (
-        boardrec,
-    )  # the board record: its own module, loaded when one is asked for  # lazy: defers aiohttp/numba
-
-    calreads.answer(live, page, msg, boardrec.start(live, msg))
-
-
 def record(hub):
     """calrun.record: the bring-up's recordings (host/calrun/calrecord.py), with the served machine's entries the registry passes in (`hub`)."""
 
@@ -233,9 +221,7 @@ def tilt_watch(live, page, msg: dict) -> None:
 
 def zeros_inject(live, page, msg: dict) -> None:
     """calrun.zeros.inject {legs?, reason?}: the zeros doubted by injection (host/calrun/zerostate.py); the answer is what Enable says now."""
-    from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list)  # lazy: defers numba
-
-    legs = tuple(legs_of(msg["legs"])) if msg.get("legs") is not None else ()
+    legs = tuple(calwrites.legs_of(msg["legs"])) if msg.get("legs") is not None else ()
     calreads.answer(live, page, msg, zerostate.inject(live.session, msg.get("reason") or "", legs))
 
 
@@ -261,7 +247,6 @@ REAL = {
     "calrun.fit": fit,
     "calrun.job.stop": job_stop,
     "calrun.step.run": step_run,
-    "calrun.board.record": board_record,
     "calrun.tilt.watch": tilt_watch,
     "cal.vision": read,
     "cal.vision.live": read,

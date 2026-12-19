@@ -501,7 +501,7 @@ def test_a_script_resume_under_the_state_is_refused_and_ends_it():
     """A script's resume drives without an install (host/session/scriptverb.py _pause). Mutant: the resume without the gate."""
     m = _doubted()
     with pytest.raises(ValueError, match="^script resume: "):
-        scriptverb.script(_live_over(m), None, {"action": "resume"})
+        scriptverb.pause(_live_over(m), "resume")
     assert m.turns_proven is False
 
 

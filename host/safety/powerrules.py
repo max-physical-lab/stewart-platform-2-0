@@ -1,4 +1,4 @@
-"""One rule set for power on every kind (sim, emu, real) and rig (platform, crank-level): pure functions of one instant.
+"""One rule set for power on every kind (sim, emu, real): pure functions of one instant.
 
 `verdict(action, view, ctx)` answers whether the host lets `action` go to the machine, with a stable code and the message the
 old guards said (tests match their substrings); `check` raises `Refused` (a ValueError: every `except ValueError` stays);
@@ -16,7 +16,6 @@ from host.base.fwcfg import const
 from host.base.linkvocab import ACTIONS, N
 from host.base.fwcfg import QOK_ALL
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from host.base.rigdata import PLATFORM
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
@@ -67,7 +66,6 @@ class View:
 @dataclass(frozen=True)
 class Ctx:
     kind: str  # "emu" | "real"
-    rig: str = PLATFORM
     leg: int | None = None
 
 
@@ -120,7 +118,7 @@ def _bad_legs(qok: int) -> list[int]:
     return [i for i in range(N) if not qok >> i & 1]
 
 
-def _enable_no(v: View, platform: bool) -> Verdict | None:
+def _enable_no(v: View) -> Verdict | None:
     """The refusals of Enable that the reads decide, in order (None: none of them)."""
     if (
         v.held
@@ -141,7 +139,7 @@ def _enable_no(v: View, platform: bool) -> Verdict | None:
             "no_motor_power",
             "enable: no drive gives an encoder read (is the motor power on?): the host asks them again by itself",
         )
-    if platform and v.pose_lost:
+    if v.pose_lost:
         return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
     if v.qok != QOK_ALL:
         return _no(
@@ -178,7 +176,6 @@ def _moving(action: str, v: View) -> bool:
 
 
 def verdict(action: str, v: View, c: Ctx) -> Verdict:
-    platform = c.rig == PLATFORM
     if action not in ACTIONS:
         return _no("unknown_action", f"power {action!r}: one of {', '.join(ACTIONS)}")
     if action == "stop":
@@ -196,7 +193,7 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         # the firmware's own refusal (fw_power.c at_rest), drawn before it is pressed: the page
         # showed Release after a Stop while the platform still settled, and the firmware refused it (11-30)
         return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
-    if action == "enable" and (no := _enable_no(v, platform)) is not None:
+    if action == "enable" and (no := _enable_no(v)) is not None:
         return no
     if action == "clear" and not v.clearable:
         return _no("not_clearable", "clear: no drive is tripped: Release, then Enable")
@@ -235,7 +232,7 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     if (
         not can["enable"]["ok"]
         and v.state == "fault"
-        and verdict("enable", replace(at_rest, state="off", drives=("off",) * len(v.drives)), Ctx(c.kind, c.rig)).ok
+        and verdict("enable", replace(at_rest, state="off", drives=("off",) * len(v.drives)), Ctx(c.kind)).ok
     ):
         steps.append("power enable (once off)")
     return [_when(x, v, c) for x in steps]
@@ -261,7 +258,7 @@ def _turns_doubted(v: View, c: Ctx) -> bool:
     """Every leg reads, at rest off or stopped, and what stands in the way is a whole turn not to be trusted."""
     if v.state not in ("off", "stopped") or v.qok != QOK_ALL or v.unread:
         return False
-    return held_code(v.held) == "turn_doubt" if v.held else c.rig == PLATFORM and v.pose_lost is not None
+    return held_code(v.held) == "turn_doubt" if v.held else v.pose_lost is not None
 
 
 def _when(step: str, v: View, c: Ctx) -> str:
@@ -292,9 +289,9 @@ def can_all(v: View, c: Ctx) -> dict[str, dict[str, object]]:
     """Every action's verdict now, for the pages (frame.power_can; host/session/hostframe.py encodes it as codes)."""
     out: dict[str, dict[str, object]] = {}
     for a in ("enable", "release", "clear"):
-        r = verdict(a, v, Ctx(c.kind, c.rig))
+        r = verdict(a, v, Ctx(c.kind))
         out[a] = {"ok": r.ok, "code": r.code, "message": r.message}
-    r = verdict("reboot", v, Ctx(c.kind, c.rig, leg=0))
+    r = verdict("reboot", v, Ctx(c.kind, leg=0))
     legs = reboot_legs(v) if r.ok or r.code == "needs_leg" else []
     if r.ok and not legs:
         r = _no("nothing_to_reboot", "reboot: no leg is disabled with an unknown crank angle")

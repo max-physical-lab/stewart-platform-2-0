@@ -24,7 +24,6 @@ import time
 from pathlib import Path
 
 from core import durable
-from host.base.rigdata import PLATFORM
 from host.session import leasing
 from host.session.host import Hold
 from . import realmove, realpark, realsession
@@ -149,7 +148,7 @@ class IdlePark:
         return {"in_s": round(max(0.0, self._wait() - (time.monotonic() - self.since))), "after_s": self._wait()}
 
     def _in_use(self, host) -> bool:
-        """A motion, a trial, a recording or a certification is under way (a calibration board record holds still while it works)."""
+        """A motion, a trial, a recording or a certification is under way."""
         live = self.live
         board = live.board is not None and live.board._thread is not None and live.board._thread.is_alive()
         return (
@@ -162,8 +161,6 @@ class IdlePark:
 
     def watch(self) -> None:
         """One pass of the watchdog (host/served/realhold.py): count the wait, and park when it is over."""
-        if self.live.rig_kind != PLATFORM:  # (PARK_POSE is the platform's)
-            return
         try:
             self._pass()
         finally:

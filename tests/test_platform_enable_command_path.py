@@ -57,7 +57,6 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
     session.runner.lock = lock
     for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
         setattr(session, name, MethodType(getattr(Session, name), session))
-    monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
     monkeypatch.setattr(
         powerview,
         "view",

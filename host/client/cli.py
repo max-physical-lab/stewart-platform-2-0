@@ -29,7 +29,7 @@ from core import paths
 from host.contract import verbs
 from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
-from .argtypes import TYPES, JsonOrPairs, bounded, json_file, blob_file, params
+from .argtypes import TYPES, JsonOrPairs, bounded, pose_target, blob_file, params
 from .api import Client, Refused
 from .asks import (
     WAIT_STATES,
@@ -59,7 +59,7 @@ from .trials import DISTURB_MIN, claim_for, run_script, run_trial, timed_trial
 
 
 ARG_HELP = {  # what a value is (its unit), by the verb row's type
-    "pose|deg6|num": "pose x,y,z,roll,pitch,yaw (mm, deg; the platform) or `home`; the crank-level rig's theta: one number or six (deg)",
+    "pose": "pose x,y,z,roll,pitch,yaw (mm, deg)",
     "legs": "`all`, or leg numbers comma-separated (the first is 0)",
     "num": "a number",
     "xy": "x,y (mm, plate frame, from the plate centre): the point balance rests the ball at, within the reach",
@@ -89,8 +89,8 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
         sp.add_argument(
             f"--{a.name}", dest=a.name, metavar="JSON|FILE|k=v", nargs="+", required=not a.optional, action=JsonOrPairs
         )
-    elif a.type == "traj":
-        sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=json_file)
+    elif a.type == "pose" and a.name == "target":
+        sp.add_argument("--target", type=pose_target, required=True, help=ARG_HELP["pose"] + " or home")
     else:
         kw: dict[str, Any] = (
             {"choices": a.choices()} if a.type == "enum" else {"type": bounded(TYPES[a.type], a), "help": _arg_help(a)}
@@ -349,8 +349,6 @@ def _arrived(out: dict, what: str) -> dict:
 
 
 def _move(x: Ctx) -> object:
-    if verbs.rig_of_hello(x.c.hello()) == verbs.CRANK:  # (no plan comes back: the engine's note does)
-        return {"note": x.c.move_legs(x.msg)}
     dry = x.msg.get("dry") is True  # (no --speed: the server's own default, host/served/realmove.py)
     t_cmd = x.c.frame()["t"]  # (host time of the command: the score's start)
     plan = x.c.move(x.msg["target"], x.msg.get("speed"), dry, x.timeout)
@@ -362,8 +360,6 @@ def _move(x: Ctx) -> object:
 def _stream(x: Ctx) -> object:
     t_cmd = x.c.frame()["t"]
     x.c.command(x.msg)
-    if verbs.rig_of_hello(x.c.hello()) != verbs.PLATFORM:  # (the crank-level rig answers in its note, as its move does)
-        return {"note": str(x.c.frame(fresh=True).get("legs", {}).get("note", ""))}
     return _arrived(x.c.follow_stream(x.msg["target"], x.timeout, t_cmd), "the stream")
 
 
@@ -408,14 +404,9 @@ def _sim(x: Ctx) -> object:
 
 
 def routine_named(x: Ctx) -> dict:
-    """`run NAME` on the platform runs the saved routine NAME (the wire says it as name "routine" and routine NAME: host/served/realscripts.py ROUTINE); the
-    crank-level rig's NAME is its own script (arrive, roundtrip, traj), sent as it is."""
+    """Translate `run NAME` to the saved routine's wire message."""
     name = x.msg.get("name")
-    if (
-        name in (None, "routine")
-        or x.msg.get("routine") is not None
-        or verbs.rig_of_hello(x.c.hello()) != verbs.PLATFORM
-    ):
+    if name in (None, "routine") or x.msg.get("routine") is not None:
         return x.msg
     return {**x.msg, "name": "routine", "routine": name}
 
@@ -462,7 +453,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> object:
     elif ns.cmd == "frame":
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
-        rows = c.hello().get("verbs") or verbs.hello_verbs(kind_of(c.hello())[0], verbs.rig_of_hello(c.hello()))
+        rows = c.hello().get("verbs") or verbs.hello_verbs(kind_of(c.hello())[0])
         print(
             json.dumps(rows if ns.full else {"state": _state(c), **grouped_usage(rows)}, indent=1)
         )  # (the state: no `status` needed first)
@@ -548,7 +539,7 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
         ns, msg
     )  # (a refusal that needs no hub comes before anything is taken from it: before the claim)
     kind = kind_of(c.hello())[0]
-    if why := verbs.allowed(row, kind, verbs.rig_of_hello(c.hello())):
+    if why := verbs.allowed(row, kind):
         raise Fail("refused", why)
     if row.lease == "lease":
         if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)

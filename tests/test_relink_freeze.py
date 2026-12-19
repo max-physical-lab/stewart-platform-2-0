@@ -60,24 +60,6 @@ def test_a_stop_freeze_survives_a_demote_and_an_adopt(monkeypatch):
         live.stops.trim_check(None)
 
 
-def test_a_crank_rig_freeze_survives_a_demote_and_an_adopt(monkeypatch):
-    """Round 12 #145, the crank rig: the same swap (its adopt also attaches the crank engine, which is not what this checks)."""
-    import host.served.relink as relink_mod2
-    import host.served.realbuild as realbuild
-    from host.contract import verbs
-
-    monkeypatch.setattr(relink_mod2, "Relink", _NoRelink)
-    monkeypatch.setattr(realbuild, "attach", lambda *a, **k: None)
-    live = make_live()
-    live.rig_kind = verbs.CRANK
-    _stop_freezes(live)
-    live.demote("the cable is pulled")
-    live.adopt(Session.absent("re-plugged"), REAL)
-    assert live.session.host.trim_frozen, "the crank rig's swap lost the freeze"
-    with pytest.raises(ValueError, match="froze the trim"):
-        live.stops.trim_check(None)
-
-
 def test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze():
     """The binding is the mechanism: a session's host reads the machine's cell (StopAdmission.bind), not a copy of it."""
     live = make_live()

@@ -127,7 +127,7 @@ class MachineView(Protocol):
     """The machine as the host and its consumers see it: the three calls, and the facts read on it (read-only).
 
     RtMachine (host/rtclient/machine.py) answers over the daemon's link to the G474, AbsentMachine (host/machine/absent.py) while no device is
-    plugged in, CMachine (host/emu/cmachine.py) is the simulated G474. host/safety/powerview.py, recover.py and host/tapes/runlog.py
+    plugged in, CMachine (host/emu/cmachine.py) is the simulated G474. host/safety/powerview.py and host/tapes/runlog.py
     type their machine as this. Only `power` is a command the consumers give. The Enable gate (`check_enable`, run by both machines' power;
     its whole-turn check is the keeper of host/safety/lastpose.py, whose GateMachine is what RealMachine and CMachine both answer).
     """
@@ -202,7 +202,7 @@ class AuxLink(Protocol):
 
 class ServedMachine(MachineView, Protocol):
     """A machine a hub serves over a link: RealMachine (the G474, or the emulator behind its pipe) and AbsentMachine (no device). The
-    hub's tick (host/served/rtrun.py RealRunner) and the crank-level rig (host/cranklevel) read these besides the view; the simulated
+    hub's tick (host/served/rtrun.py RealRunner) reads these besides the view; the simulated
     machines (CMachine, ShadowMachine) are never served, so they need not have them."""
 
     @property

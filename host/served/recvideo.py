@@ -28,7 +28,7 @@ class Video:
         self._over.set()
 
     def _post(self, action: str, **kw) -> bool:
-        from host.calrun.boardrec import camd_control  # lazy: the camd client, only when a run is filmed
+        from host.calrun.camdctl import camd_control  # lazy: the camd client, only when a run is filmed
 
         try:
             ans = camd_control(action, **kw)

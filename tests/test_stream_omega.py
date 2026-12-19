@@ -1,19 +1,12 @@
-"""The stream filter's bandwidth as a client sets it (#390): host/rules/streamband.py's range is the filter's integration (checked here on
-the kernel's own update, not restated), StreamFilter.at never steps past H_MAX/ωn, and a stream's `omega` reaches the running filter on the
-platform (host/session/streamverb.py) and on the crank-level rig (host/cranklevel/rigverbs.py, rigengine.stream_target), is refused out of
-range before anything changes, is recorded with each arrival and is in the frame's `stream`."""
+"""The stream bandwidth is bounded and is honored by the platform filter."""
 
 from types import SimpleNamespace
 from host.served.livestate import RecordingState
-from typing import Any
 
 import numpy as np
 import pytest
 
 from host.base.rate import HOST_HZ
-from host.base.refused import Refused
-from host.cranklevel import rigverbs
-from host.cranklevel.rigengine import Engine
 from host.rules import streamband
 from host.rules.setpoint import OMEGA, StreamFilter
 from host.rules.streamparts import CrankBudget
@@ -118,29 +111,6 @@ def test_an_omega_out_of_range_is_refused_before_anything_changes():
     with pytest.raises(ValueError, match="omega"):
         streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0], "omega": 1000})
     assert mode.filter.omega == OMEGA and walked == [] and rec.arrivals == []
-
-
-def _crank_engine() -> Any:  # (the Engine's fields stream_target reads, no more)
-    return SimpleNamespace(
-        ramp_deg=None,
-        run_live=lambda: False,
-        c_deg=np.zeros(6),
-        zero_deg=np.zeros(6),
-        stream_rad=None,
-        installed=lambda epoch: None,
-    )
-
-
-def test_the_crank_rigs_stream_takes_omega_and_refuses_one_out_of_range():
-    eng = _crank_engine()
-    eng.stream_target = lambda th, epoch, omega=None: Engine.stream_target(eng, th, epoch, omega)
-    rigverbs.stream(eng, {"target": 10.0, "omega": 200}, 0)
-    assert eng.stream_rad.omega == 200.0
-    rigverbs.stream(eng, {"target": 12.0}, 0)  # left out: kept
-    assert eng.stream_rad.omega == 200.0
-    with pytest.raises(Refused, match="omega"):
-        rigverbs.stream(eng, {"target": 12.0, "omega": 0}, 0)
-    assert eng.stream_rad.omega == 200.0
 
 
 @pytest.mark.parametrize(("omega", "late"), [(50.0, 0.015), (50.0, 0.030), (224.0, 0.003), (400.0, 0.015)])

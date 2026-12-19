@@ -12,10 +12,6 @@ import pytest
 
 from host.tapes import tape, tapestat
 from host.analysis import gap
-from host.session.scriptrun import EASE, ScriptRun
-from host.base.refused import Refused
-from host.base.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK
-from host.rules.admit import err_limit, parse_start, size_run
 from host.rules.rigmap import to_crank, to_target
 
 REAL = str(
@@ -111,28 +107,6 @@ def test_command_is_the_executed_path_and_its_hash_is_its_identity():
     assert tape.command_hash(half, 2 * tape.REPLAY_DT) != h and len(half) > 1000
 
 
-def test_a_traj_run_hashes_the_trajectory_it_was_given(tmp_path):
-    traj = np.stack([16 + np.linspace(0, 5, 11)] * 6, 1)
-    st = parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600}, TH0)
-    run = ScriptRun.for_start(st, 0.05)
-    run.begin(1.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
-    run.end("aborted", "test", 1.1)
-    assert run.settle(10)  # the writer thread writes the file: wait for it before reading
-    rec = tape.read(str(run.file))
-    assert (
-        rec.header["cmd_sha1"] == tape.command_hash(traj) == tapestat.recording_hash(rec)
-        and rec.header["machine"] == "emu"
-    )
-    lab = "ab" * 20  # a replay labels its traj with the hash of the run it replays
-    run2 = ScriptRun.for_start(
-        parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600, "cmd_sha1": lab}, TH0), 0.05
-    )
-    run2.begin(1.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
-    run2.end("done", "", 1.1)
-    assert run2.settle(10)
-    assert tape.read(str(run2.file)).header["cmd_sha1"] == lab and run2.file != run.file  # (same second: its own file)
-
-
 def test_run_files_are_never_overwritten(tmp_path):
     a, b = tape.RunWriter.create(str(tmp_path), "S"), tape.RunWriter.create(str(tmp_path), "S")
     a.close()
@@ -143,86 +117,6 @@ def test_run_files_are_never_overwritten(tmp_path):
 # ---- the start checks ----
 
 
-def traj(n=50, d=4.0, dt=0.005, th0=16.0):
-    return {
-        "mode": "traj",
-        "traj": (th0 + d * np.linspace(0, 1, n)[:, None] * np.ones(6)).tolist(),
-        "dt": dt,
-        "peak": 600,
-    }
-
-
-@pytest.mark.parametrize(
-    "change, why",
-    [
-        ({"dt": 0.0005}, "dt 0.002"),
-        ({"dt": 0.5}, "dt 0.002"),
-        ({"traj": [[16.0] * 6] * 2}, "N >= 3"),
-        ({"traj": [[16.0] * 5] * 5}, "N x 6"),
-        ({"traj": [[16.0] * 6] * 4 + [[101.0] * 6]}, "outside 0..100"),
-        ({"traj": [[float("nan")] * 6] * 5}, "N x 6"),
-        ({"traj": [[20.0] * 6] * 5}, "starts 4.00 deg from where the legs are"),  # (arrive at its start first)
-        ({"peak": 5}, "traj peak speed"),
-        ({"mode": "spin"}, "arrive, roundtrip or traj"),
-        ({"peak": -1}, "traj peak speed"),
-        ({"cmd_sha1": "xyz"}, "40 hex"),
-    ],
-)
-def test_traj_validation_refuses(change, why):
-    with pytest.raises(Refused, match=why):
-        parse_start({**traj(), **change}, TH0)
-
-
-def test_traj_validation_accepts_a_good_one_and_the_speed_cap_is_the_smaller_bound():
-    st = parse_start(traj(), TH0)  # 4 deg over 49 samples of 5 ms: 16 deg/s
-    assert (
-        st.mode == "traj"
-        and st.traj is not None
-        and st.dt == 0.005
-        and np.allclose(st.to, 20.0)
-        and size_run(st, TH0) == pytest.approx(0.245)
-    )
-    with pytest.raises(Refused, match="traj peak speed"):
-        parse_start({**traj(), "peak": 15.0}, TH0)  # 16 deg/s > the asked peak (15)
-    fast = traj(5, 20.0, 0.002)  # 20 deg over 4 samples of 2 ms: 2500 deg/s: over RUN_PEAK however high the asked peak
-    with pytest.raises(Refused, match=f"> {RUN_PEAK:g}"):
-        parse_start({**fast, "peak": 1e6}, TH0)
-
-
-def test_cosine_runs_are_sized_and_refused():
-    st = parse_start({"mode": "arrive", "to": 46.0, "peak": 60}, TH0)
-    assert size_run(st, TH0) == pytest.approx(30 * np.pi / 60 / 2)
-    assert size_run(parse_start({"mode": "roundtrip", "to": 46.0, "peak": 60}, TH0), TH0) == pytest.approx(
-        30 * np.pi / 60
-    )
-    with pytest.raises(Refused, match="already there"):
-        size_run(parse_start({"mode": "arrive", "to": 16.02, "peak": 60}, TH0), TH0)
-    with pytest.raises(Refused, match=f"> {RUN_PEAK:g}"):
-        size_run(parse_start({"mode": "arrive", "to": 46.0, "peak": 601}, TH0), TH0)
-    for bad in (
-        {"to": "x", "peak": 5},
-        {"to": [1, 2], "peak": 5},
-        {"peak": 5},
-        {"to": 5, "peak": 0},
-        {"to": 5, "peak": 5, "gate": 0},
-        {"to": float("inf"), "peak": 5},
-    ):
-        with pytest.raises(Refused, match="numbers"):
-            parse_start({"mode": "arrive", **bad}, TH0)
-
-
-def test_error_gates():
-    assert (
-        err_limit((), 0, None, None) == HOLD_ERR
-        and err_limit([2], 2, None, None) == RAMP_ERR
-        and err_limit([2], 3, "done", None) == HOLD_ERR
-    )
-    assert err_limit((), 0, "arming", None) == HOLD_ERR  # (a run not yet commanded holds)
-    for phase in ("running", "pausing", "paused"):
-        assert err_limit((), 0, phase, None) is None  # a run's error is recorded, never a gate...
-        assert err_limit((), 0, phase, 2.5) == 2.5  # ...unless it asked for one
-
-
 def test_theta_and_crank_are_inverse():
     for i in range(6):
         for th in (0.0, 16.0, 47.3, 95.0):
@@ -230,37 +124,6 @@ def test_theta_and_crank_are_inverse():
 
 
 # ---- one run's progress ----
-
-
-def test_run_eases_in_pauses_and_resumes(tmp_path):
-    st = parse_start({"mode": "arrive", "to": 46.0, "peak": 20}, TH0)  # 4.7 s long
-    run = ScriptRun.for_start(st, size_run(st, TH0))
-    run.begin(0.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
-    th, task = run.step(0.0)
-    assert np.allclose(th, TH0) and run.phase == "running" and task.startswith("run 0.0/")
-    t = 0.0
-    assert run.rate == 1.0  # a run starts at full rate (the path is at rest at its ends by its shape: no ease in)
-    while t < 1.0:
-        t += 0.005
-        run.step(t)
-    assert run.rate == pytest.approx(1.0) and run.prog == pytest.approx(1.0, abs=0.01)  # 1 s of path in 1 s of wall
-    run.want = False
-    for _ in range(int(EASE / 0.005) + 5):
-        t += 0.005
-        th, task = run.step(t)
-    assert run.phase == "paused" and "paused" in task
-    p = run.prog
-    run.step(t + 1.0)
-    assert run.prog == p  # holding
-    run.want = True
-    run.step(t + 1.01)
-    assert run.phase == "running"
-    while run.prog < run.dur:
-        t += 0.05
-        th, task = run.step(t + 1.0)
-    assert np.allclose(th, 46.0) and task == "run done"
-    run.end("done", "", t)
-    assert not run.end("aborted", "late", t) and run.phase == "done"  # (an ended run is not ended twice)
 
 
 # ---- the gap table ----

@@ -4,14 +4,13 @@ import itertools
 
 import pytest
 
-from host.base.rigdata import CRANK, PLATFORM
 from host.safety import powerrules as R
 from host.emu import lib as c
 from host.safety.powerrules import Ctx, View
 from host.base.linkvocab import ACTIONS, STATES
 from host.base.fwcfg import QOK_ALL
 
-KINDS, RIGS = ("emu", "real"), (PLATFORM, CRANK)
+KINDS = ("emu", "real")
 GOOD = View("on", ("on",) * 6, False, QOK_ALL)
 
 
@@ -21,15 +20,15 @@ def v(**kw) -> View:
     return View(**base)
 
 
-def code(action, view, kind="real", rig=R.PLATFORM, **kw) -> str:
-    return R.verdict(action, view, Ctx(kind, rig, **kw)).code
+def code(action, view, kind="real", **kw) -> str:
+    return R.verdict(action, view, Ctx(kind, **kw)).code
 
 
 def test_stop_is_never_refused_here():
-    for kind, rig, st in itertools.product(KINDS, RIGS, (*STATES, "unknown")):
+    for kind, st in itertools.product(KINDS, (*STATES, "unknown")):
         bad = v(state=st, pose_lost="y", qok=0, host_dead="z")
-        assert R.verdict("stop", bad, Ctx(kind, rig)).ok
-        assert R.can_all(bad, Ctx(kind, rig))["stop"]["ok"]
+        assert R.verdict("stop", bad, Ctx(kind)).ok
+        assert R.can_all(bad, Ctx(kind))["stop"]["ok"]
 
 
 def test_each_rule_has_its_code():
@@ -89,17 +88,10 @@ def test_with_the_link_down_the_switch_last_heard_says_nothing_and_a_release_is_
 def test_release_is_not_guarded_on_the_pose():
     """2.0's 16:1 gearbox holds a released plate by its friction (user, 12-01): a release is taken whatever the pose, known or not, tilted
     or not, on either rig; only the state (and the firmware's at-rest rule, `moving`) refuses it."""
-    for kind, rig in itertools.product(KINDS, RIGS):
+    for kind in KINDS:
         for bad in (v(pose_lost="folded"), v(qok=0x1F), v(state="fault", qok=0)):
-            assert code("release", bad, kind, rig) == "ok", (kind, rig, bad)
-        assert code("release", v(crank_speed=1.0), kind, rig) == "moving"
-
-
-def test_legs_rig_skips_pose_only():
-    for kind in ("emu", "real"):
-        assert code("enable", v(state="off", pose_lost="no pose"), kind, CRANK) == "ok"
-        assert code("enable", v(state="off", qok=0x3E), kind, CRANK) == "qok_bad"
-        assert code("enable", v(state="off", host_dead="x"), kind, CRANK) == "host_dead"
+            assert code("release", bad, kind) == "ok", (kind, bad)
+        assert code("release", v(crank_speed=1.0), kind) == "moving"
 
 
 def test_messages_keep_the_substrings_the_old_tests_match():
@@ -174,7 +166,7 @@ def test_power_can_matches_check():
             rng.choice([None, "pose lost"]),
             crank_speed=rng.choice([None, 0.0, 1.0]),
         )
-        c = R.Ctx(rng.choice(["emu", "real"]), rng.choice(["platform", "crank-level"]))
+        c = R.Ctx(rng.choice(["emu", "real"]))
         enc = hostframe.power_can(R.can_all(v, c))
         for a in ("enable", "release", "clear"):
             r = R.verdict(a, v, c)
@@ -238,24 +230,24 @@ def test_next_steps_name_the_way_back_in_order():
         ),
     }
     for name, (view, steps) in cases.items():
-        assert R.next_steps(view, Ctx("real", R.PLATFORM)) == steps, name
+        assert R.next_steps(view, Ctx("real")) == steps, name
 
 
 def test_a_platform_still_settling_keeps_its_way_back():
     """#714: the brake's settle after a Stop refused Enable and Release as `moving`, and `next` read [] in the middle of it."""
     for state in ("stopped", "off"):
-        assert R.next_steps(v(state=state, crank_speed=2 * R.REST), Ctx("emu", R.PLATFORM)) == [
-            "power enable (once at rest)"
-        ], state
+        assert R.next_steps(v(state=state, crank_speed=2 * R.REST), Ctx("emu")) == ["power enable (once at rest)"], (
+            state
+        )
     stuck = v(
         state="stopped", qok=0b111101, crank_speed=2 * R.REST
     )  # (Enable refused at rest too: the release is the way, once it is let go)
-    assert R.next_steps(stuck, Ctx("emu", R.PLATFORM)) == ["power release (once at rest)"]
+    assert R.next_steps(stuck, Ctx("emu")) == ["power release (once at rest)"]
 
 
 def test_whole_turns_that_cannot_be_trusted_name_the_board_re_zero():
     """#729: off with no platform pose, or held in `turn_doubt`, `next` was []: no power verb mends a turn read wrong."""
-    ctx, all_legs = Ctx("real", R.PLATFORM), ["cal vision-apply"]
+    ctx, all_legs = Ctx("real"), ["cal vision-apply"]
     for state in ("off", "stopped"):
         assert R.next_steps(v(state=state, pose_lost="no pose", recal=()), ctx) == all_legs, state
         assert R.next_steps(v(state=state, held="turn_doubt: continuity leg 3 k=-1", recal=(3,)), ctx) == [
@@ -280,12 +272,15 @@ def test_next_steps_agree_with_the_verdicts():
         STATES, (QOK_ALL, 0b111101), (("on",) * 6, ("off",) * 6, ("tripped",) + ("on",) * 5)
     ):
         view = v(state=state, qok=qok, drives=drives, clearable="tripped" in drives)
-        for step in R.next_steps(view, Ctx("real", R.PLATFORM)):
+        for step in R.next_steps(view, Ctx("real")):
             verb = step.split()[1]
             if "once off" not in step:
-                assert R.verdict(
-                    verb, view, Ctx("real", R.PLATFORM, leg=int(step.split()[2]) if verb == "reboot" else None)
-                ).ok, (state, qok, drives, step)
+                assert R.verdict(verb, view, Ctx("real", leg=int(step.split()[2]) if verb == "reboot" else None)).ok, (
+                    state,
+                    qok,
+                    drives,
+                    step,
+                )
 
 
 def test_a_switched_off_motor_supply_is_the_one_thing_named():
@@ -293,11 +288,11 @@ def test_a_switched_off_motor_supply_is_the_one_thing_named():
     unread = tuple(range(6))
     for state in ("fault", "off"):
         off = v(state=state, drives=("off",) * 6, unread=unread, qok=0, motor="off")
-        assert R.next_steps(off, Ctx("real", R.PLATFORM)) == ["power motor on"], state
-    assert R.next_steps(v(state="off", drives=("off",) * 6, motor="on"), Ctx("real", R.PLATFORM)) == ["power enable"]
+        assert R.next_steps(off, Ctx("real")) == ["power motor on"], state
+    assert R.next_steps(v(state="off", drives=("off",) * 6, motor="on"), Ctx("real")) == ["power enable"]
     # a G474 that rebooted: the switch reads off, the drives are still fed and held, and the switch is refused until they are released
     held = v(state="fault", drives=("on",) * 6, unread=unread, qok=0, motor="off")
-    assert R.next_steps(held, Ctx("real", R.PLATFORM)) == ["power release"]
+    assert R.next_steps(held, Ctx("real")) == ["power release"]
 
 
 def test_a_wait_keeps_the_switch_in_next():

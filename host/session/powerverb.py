@@ -1,7 +1,5 @@
-"""The power verb's one handler: enable, release, stop, clear, reboot, and recover (the crank-level rig's
-ladder). The backend is the rig (host/session/backends.py rig_kind_of): the crank-level rig (host/cranklevel/rigverbs.py power, under the engine's lock) or the
-platform (host/served/realsession.py Session.power: the rules of host/safety/powerrules.py before the machine). Every verb but Enable ends what drove the machine, whether or not the G474 took it (the host
-holds where it is): the platform's hold after the action, never a mode still running toward a target.
+"""The power verb's one handler on the platform: enable, release, stop, clear, reboot and motor. Every verb but Enable ends what drove the
+machine, whether or not the G474 took it (the host holds where it is): the platform's hold after the action, never a mode still running toward a target.
 """
 
 from __future__ import annotations
@@ -9,56 +7,16 @@ from __future__ import annotations
 import threading
 import time
 
-from host.cranklevel import rigverbs
 import logging
 
 from host import jsonlog
 from host.link import wire
 from host.machine import motorsupply
-from host.base.rigdata import CRANK
-from host.session.backends import rig_kind_of
 from host.session.basicmodes import at_rest
 
 
-# A crank power Stop returns after: the G474 has answered its stop (request_stop: up to the link's REPLY_TIMEOUT, 0.5 s, before any lock wait),
-# then at most STOP_WAIT_S for the engine's lock, then (when it gets the lock) the settle's store write and the stop. A busy lock hands the
-# state to a thread (`_stop_state`), so the verb returns after the G474's answer and the wait, never after the zero that holds the lock.
+# A platform Stop waits at most this long for the runner's lock (the machine is told first; see `_platform_stop`).
 STOP_WAIT_S = 0.2
-
-
-def _settle_then_stop(eng, leg):
-    """The Stop's settle and the stop's state, both under the engine's lock, the stop never skipped: the settle never raises, and the power stop's
-    state runs in the finally (round 7 P5). Returns (the settle to save, the stop's I/O): both run by `_after_release`, after the caller releases
-    the lock (#254, #267)."""
-    try:
-        pend = eng.settle_trim()
-    finally:
-        tail = rigverbs.crank_power(eng, "stop", leg)
-    return pend, tail
-
-
-def _after_release(eng, pend, tail) -> None:
-    """The Stop's I/O, with the engine's lock released (#254, #267): the G474 stop and the event-log lines (the tail), then the trim's zero is
-    written (the settle). A Stop's own I/O: never refused, and it never holds R."""
-    if tail is not None:
-        tail()
-    if pend:
-        pend.save()
-
-
-def _stop_state(live, leg) -> None:
-    """A crank power Stop's engine state, applied when the lock frees (the zero that held it ends): settle, then the stop, then the refusal of a
-    zero that was not saved, said to every page (this thread answers no call: the verb returned already). The pending token this thread holds
-    (`take_stop_token`) is given back once the state is applied (round 9 BLOCK 3, BLOCK 2)."""
-    try:
-        with live.crank.lock:
-            pend, tail = _settle_then_stop(live.crank, leg)
-        _after_release(live.crank, pend, tail)
-        live.crank.settle_refusal()
-    except ValueError as e:
-        live._out({"type": "error", "message": str(e)})
-    finally:
-        live.stops.give_token()
 
 
 def _platform_stop(live, leg) -> None:
@@ -184,62 +142,9 @@ def power(live, msg: dict) -> dict | None:
     action = msg.get("action")
     if action == "motor":
         return motor(live, msg)
-    rig = rig_kind_of(live)
-    if action == "recover":
-        if rig != CRANK:
-            raise ValueError("power recover: this machine is not a crank-level rig")
-        epoch = (
-            live.admitted_epoch()
-        )  # (a Stop admitted after this command voids the recovery, even when it waited on the lock: check_stop)
-        with live.crank.lock:
-            live.stops.check(epoch)
-            live.crank.note = rigverbs.run(live.crank, "recover", msg, epoch)
-        return
     leg = msg.get("leg")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
-    if rig == CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
-        if (
-            action == "stop"
-        ):  # (the Stop is pending from its admission: RealLive.command's token, given back when its state is applied)
-            live.crank.request_stop(
-                "operator (page)"
-            )  # the G474 is told before any wait on the engine's lock (request_stop)
-            if not live.crank.lock.acquire(
-                timeout=STOP_WAIT_S
-            ):  # a zero holds the lock: its end applies the engine's state (the thread below)
-                live.stops.take_token()  # the thread's own: pending until the state is applied (it gives it back)
-                try:
-                    threading.Thread(
-                        target=live.end.guarded(lambda: _stop_state(live, leg), "crank-stop-state"),
-                        daemon=True,
-                        name="crank-stop-state",
-                    ).start()
-                except BaseException:  # a thread that did not start applies nothing: its token goes back and the verb is refused with the error
-                    live.stops.give_token()
-                    raise
-                return
-            try:
-                pend, tail = _settle_then_stop(
-                    live.crank, leg
-                )  # the trim's zero settles to what the machine applied, in the Stop's own lock section
-            finally:
-                live.crank.lock.release()
-            _after_release(
-                live.crank, pend, tail
-            )  # the G474 stop and the log, then the trim's file write: outside R (#254, #267)
-            live.crank.settle_refusal()  # a zero that was not saved: said after the machine is stopped
-            return
-        epoch = (
-            live.admitted_epoch()
-        )  # (the Stop count this command was admitted under: an Enable behind a later Stop is refused, #229)
-        with live.crank.lock:
-            tail = rigverbs.crank_power(live.crank, action, leg, epoch)
-        if (
-            tail is not None
-        ):  # a release's I/O, outside R, in order after any Stop's; its refusal raises to the page (#274)
-            live.crank.run_after_lock(tail)
-        return
     if action == "stop":
         _platform_stop(live, leg)
         return

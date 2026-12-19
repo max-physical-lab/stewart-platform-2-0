@@ -28,7 +28,6 @@ ROLES = {  # the name a fake is bound or passed as -> the product classes it may
     "session": [("host/served/realsession.py", "Session")],
     "runner": [("host/served/rtrun.py", "RtRunner")],
     "host": [("host/session/host.py", "Host")],
-    "eng": [("host/cranklevel/rigengine.py", "Engine")],
     "machine": MACHINES,
     "calib": [("host/link/calmodel.py", "Calib")],
 }
@@ -64,7 +63,6 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_continuity.py": 1,
     "test_crank_install_choke.py": 1,
     "test_crank_trim_freeze.py": 1,
-    "test_crankrig_engine.py": 1,
     "test_current_trial.py": 1,
     "test_drive_gate.py": 2,
     "test_drive_label.py": 3,

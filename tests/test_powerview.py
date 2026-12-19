@@ -11,8 +11,7 @@ def test_one_unread_leg_does_not_hide_the_others_speed():
     speed = powerview.fastest_crank(qd)
     assert speed == 2.0
     assert (
-        R.verdict("release", R.View("on", ("on",) * 6, False, 0x3F, crank_speed=speed), R.Ctx("real", R.PLATFORM)).code
-        == "moving"
+        R.verdict("release", R.View("on", ("on",) * 6, False, 0x3F, crank_speed=speed), R.Ctx("real")).code == "moving"
     )
 
 
@@ -43,33 +42,9 @@ def test_a_lost_link_offers_nothing():
         status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: "off", lost="link lost: silent 250 ms"
     )
     v = powerview.view(cast(Any, SimpleNamespace(enc=None, lost=None)), cast(Any, machine), recal=())
-    ctx = R.Ctx("real", R.PLATFORM)
+    ctx = R.Ctx("real")
     assert R.next_steps(v, ctx) == []
     for action in ("enable", "clear"):
         r = R.verdict(action, v, ctx)
         assert r.code == "link_down" and "link is down (link lost: silent 250 ms)" in r.message, action
     assert R.verdict("stop", v, ctx).ok and R.verdict("release", v, ctx).ok  # (a release is the machine's to refuse)
-
-
-def test_the_crank_rigs_view_carries_a_lost_link_too():
-    """3090c4329: the crank-level rig's power checks read `crank()`, which must carry `link` as `view()` does: with the link down enable and
-    clear answer link_down there, and `next` offers nothing."""
-    from types import SimpleNamespace
-    from typing import Any, cast
-
-    from host.base.rigdata import CRANK
-
-    st = SimpleNamespace(state="fault", drives=("on",) * 6, clearable=False)
-    machine = SimpleNamespace(
-        status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: "off", lost="link lost: silent 250 ms"
-    )
-    eng = SimpleNamespace(
-        m=machine
-    )  # (the crank rig's engine, not a served Session: `crank` reads its machine and its runner's failure)
-    eng.runner = SimpleNamespace(failed=None)
-    v = powerview.crank(cast(Any, eng), 0.0)
-    ctx = R.Ctx("real", CRANK)
-    assert R.next_steps(v, ctx) == []
-    for action in ("enable", "clear"):
-        r = R.verdict(action, v, ctx)
-        assert r.code == "link_down" and "link is down (link lost: silent 250 ms)" in r.message, action

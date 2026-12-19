@@ -39,7 +39,7 @@ def test_a_lens_record_is_refused_while_a_calibration_job_runs(fresh, monkeypatc
     job = fresh.Job("cal-7", ["sleep", "5"], tmp_path / "cal-7.log")
     job.state = "running"
     fresh.JOBS.current = job
-    monkeypatch.setattr(fresh.boardrec, "camd_post", lambda path: (_ for _ in ()).throw(AssertionError("camd asked")))
+    monkeypatch.setattr(fresh.camdctl, "camd_post", lambda path: (_ for _ in ()).throw(AssertionError("camd asked")))
     with pytest.raises(ValueError, match="cal-7 is under way"):
         fresh.lens_record({"name": "lens-b", "seconds": 5})
 

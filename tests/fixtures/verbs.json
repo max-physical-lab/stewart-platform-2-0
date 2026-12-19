@@ -104,11 +104,6 @@
   "args": {}
  },
  {
-  "verb": "power.recover",
-  "widget": null,
-  "args": {}
- },
- {
   "verb": "power.reboot",
   "widget": "power.reboot",
   "args": {
@@ -187,7 +182,7 @@
   "widget": "target.sliders",
   "args": {
    "target": {
-    "type": "pose|deg6|num"
+    "type": "pose"
    },
    "omega": {
     "type": "num",
@@ -201,10 +196,7 @@
   "widget": "move.go",
   "args": {
    "target": {
-    "type": "pose|deg6|num"
-   },
-   "legs": {
-    "type": "legs"
+    "type": "pose"
    },
    "speed": {
     "type": "num",
@@ -240,27 +232,6 @@
   "widget": "script.run",
   "args": {
    "name": {
-    "type": "str"
-   },
-   "traj": {
-    "type": "traj"
-   },
-   "dt": {
-    "type": "num"
-   },
-   "to": {
-    "type": "num"
-   },
-   "peak": {
-    "type": "num"
-   },
-   "gate": {
-    "type": "num"
-   },
-   "cmd_sha1": {
-    "type": "str"
-   },
-   "replay_of": {
     "type": "str"
    },
    "record": {
@@ -832,18 +803,6 @@
    },
    "expect_rev": {
     "type": "int"
-   }
-  }
- },
- {
-  "verb": "calrun.board.record",
-  "widget": null,
-  "args": {
-   "name": {
-    "type": "slug"
-   },
-   "scale": {
-    "type": "num"
    }
   }
  },

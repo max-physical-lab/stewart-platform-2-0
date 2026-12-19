@@ -1,67 +1,27 @@
-"""The calibration writes (`calrun.trim`, `calrun.zero.apply`, `calrun.restore`; `calrun.current` is calcurrent's): every one goes
-through host/cal/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
-Split from the former calverbs module (33c92382): the reads are host/calrun/calreads.py, the other calrun actions host/calrun/calhandlers.py, the dispatch the verb
-registry (host/served/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/cranklevel/rigengine.py) and act on it; `crank_write` is the
-crank-level rig's door (its lock, its own checks); on the platform rig zero.apply alone goes through,
-to the same rezero (`platform_zero`: the exit from a continuity hold, host/safety/lastpose.py).
-
-A file that is not there is never created by a verb on an emulator (its default path is the real machine's file): `_no_file`.
-The bounds of a verb's numbers (|deg| <= 2) are the verb table's (host/contract/verbs.py `check`), not repeated here."""
+"""Platform calibration writes. The store checks each revision under its lock and Stop admission guards publication."""
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from functools import partial
-from types import SimpleNamespace
 
 import numpy as np
 
-from host.cal import calhist
 from host.calrun import rezero, zerocheck
 from host.cal import calib as calibio
-from host.link import calmodel
 from host.calrun.calreads import store
-from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
-from core.profile import min_jerk
+from host.cal.calstore import Conflict, origin_of
 from host.base.refused import Refused
-from host.base.rigdata import TRIM_PEAK
 from host.rules import zeros
-from host.rules.rigmap import to_crank
-from host.cranklevel.rigengine import Engine
 
-MINJERK_PEAK = min_jerk(0.5)[
-    1
-]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
-# calrun.zero.apply's sources: manual; landing (the reads confirmed)
-# The one table: each source and the machines that take it. (`fold` is the crank rig's own, written by `fold` below, never asked for.)
-SOURCE_ON = {"manual": ("platform", "crank"), "landing": ("platform", "crank")}
-ZERO_SOURCES = tuple(SOURCE_ON)
+ZERO_SOURCES = ("manual", "landing")
 
 
-def source_ok(msg: dict, machine: str) -> None:
-    """ValueError unless the message's source is one `machine` takes (the table above)."""
+def source_ok(msg: dict) -> None:
+    """Reject unknown calibration sources before writing the zero."""
     src = msg.get("source")
-    takes = [s for s, on in SOURCE_ON.items() if machine in on]
-    if src not in takes:
-        raise ValueError(f"zero.apply: source {src!r} on the {machine} rig: {', '.join(takes[:-1])} or {takes[-1]}")
-
-
-def save_zero(
-    base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None
-) -> calmodel.Calib:
-    """The trimmed zero (crank rad, all six legs), as calib.trim_put saves it."""
-    doc = calibio.store_write(
-        base,
-        "host:trim",
-        reason,
-        calibio.trim_put(zero, calhist.now()),
-        ("zero",),
-        lock_timeout=LOCK_WAIT_S,
-        geom=geom,
-        origin=origin,
-    )
-    return calibio.adopt(base, doc, zero)
+    if src not in ZERO_SOURCES:
+        raise ValueError(f"zero.apply: source {src!r} on the platform rig: {' or '.join(ZERO_SOURCES)}")
 
 
 def _conflict(e: Conflict) -> Refused:
@@ -89,140 +49,6 @@ def _precheck(stops, epoch: int | None, *, trim: bool = False) -> None:
         raise Refused(str(e)) from e
 
 
-_STAGE_TRIES = (
-    3  # a zero that moved under the stage (a fold's settle, a Stop's) is staged again, this many times at most
-)
-
-
-class _Restage(Exception):
-    """The engine's zero moved between the stage and the publish: the trim is staged again."""
-
-
-def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, stops=None, epoch: int | None = None) -> str:
-    """Leg `leg`'s theta moves by deg now: its raw command shifts by dq and its zero by -dq, so the theta it is called stays and the leg
-    really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it.
-    Staged (#230): the checks and the new zero are made under eng.lock (O(1)); the store write runs outside it (it may wait for the file's
-    lock); the memory update is published under eng.lock after the Stop check (`stops.commit`, trim=True). A Stop that came during the write,
-    or a zero that moved under the stage, rolls the file's zero back (a new rev the session adopts) and refuses or restages (bounded).
-    Lock order: engine, then admission."""
-    s = eng.s
-    org = origin or origin_of("trim", verb="calrun.trim")
-    for _ in range(_STAGE_TRIES):
-        with eng.lock:
-            st = _stage_trim(eng, leg, deg)
-        _precheck(
-            stops, epoch, trim=True
-        )  # (#264: a Stop admitted since the command voids it before the file is written)
-        try:
-            new = save_zero(st.base, tuple(float(x) for x in np.radians(st.z)), st.reason, s.geom, org)
-        except Conflict as e:
-            raise _conflict(e) from e
-        try:
-            if stops is None:
-                with eng.lock:
-                    _publish_trim(eng, st, new)
-            else:
-                stops.commit(epoch, eng.lock, partial(_publish_trim, eng, st, new), trim=True)
-        except _Restage:
-            _roll_back_zero(eng, new, st.prev_zero, org)
-            continue
-        except ValueError as e:  # a Stop since the command (or a trim a Stop froze): nothing stays written
-            _roll_back_zero(eng, new, st.prev_zero, org)
-            raise Refused(str(e)) from e
-        return f"id{leg + 1} {deg:+g}°"
-    raise Refused("calibration busy: the zero moved while the trim was made: retry")
-
-
-def _stage_trim(eng: Engine, leg: int, deg: float):
-    """The trim's checks and its new zero, under eng.lock (O(1))."""
-    s = eng.s
-    if eng.m.status().state != "on" or eng.c_deg is None:
-        raise Refused(f"the machine is {eng.m.status().state}: Enable first (the leg moves when you press)")
-    if s.calib.rev is None:
-        raise _no_file()
-    if eng.run_live():
-        raise Refused("a run is under way")
-    if eng.ramp_deg and not eng.ramp_deg.get("trim"):
-        raise Refused("a move is under way")
-    if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
-        raise Refused("trim: a leg (0-5) and a step in degrees (not 0)")
-    dq = (
-        to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]
-    )  # the raw change of +deg in theta: even -deg, odd +deg
-    z = eng.zero_deg.copy()
-    z[leg] -= dq
-    held = eng.ramp_deg.get("theta_deg") if eng.ramp_deg and eng.ramp_deg.get("trim") else None
-    theta0 = (
-        held if held is not None else eng.zero_deg + eng.c_deg
-    )  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
-    return SimpleNamespace(
-        base=s.calib,
-        z=z,
-        dq=dq,
-        leg=leg,
-        deg=deg,
-        c_deg=eng.c_deg.copy(),
-        theta0=theta0,
-        prev_zero=tuple(float(z) for z in s.calib.zero),
-        zero_seen=eng.zero_deg.copy(),
-        reason=f"trim id{leg + 1} {deg:+g}",
-    )
-
-
-def _publish_trim(eng: Engine, st, new: calmodel.Calib) -> None:
-    """The trim's memory update (under eng.lock, after the Stop check): the file's new calibration is the engine's, and the ramp starts. Raises
-    _Restage when the engine's zero moved since the stage (the file write made from the old one is then rolled back and made again)."""
-    if not np.array_equal(eng.zero_deg, st.zero_seen):
-        raise _Restage()
-    if eng.c_deg is None:  # (the machine stopped while the file was written: the restage says so)
-        raise _Restage()
-    s = eng.s
-    leg = st.leg
-    dq = st.dq
-    c_deg = (
-        eng.c_deg.copy()
-    )  # the command now, not the one staged before the store write: a stream may have moved it (#1147)
-    # the running zero changes: the turns-proven state ends first (host/rules/zeros.py)
-    zeros.end_turns_proven(s.machine)
-    s.calib = new
-    s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
-    eng.zero_deg = st.z
-    target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else c_deg.copy()
-    target[leg] += dq
-    eng.ramp_deg = {
-        "c0_deg": c_deg.copy(),
-        "dq_deg": target - c_deg,
-        "T": max(0.3, MINJERK_PEAK * float(np.abs(target - c_deg).max()) / TRIM_PEAK),
-        "t0": None,
-        "legs": [j for j in range(6) if abs(target[j] - c_deg[j]) > 1e-9],
-        "th_deg": None,
-        "trim": True,
-        "theta_deg": st.theta0,
-    }
-    eng.task = f"trim id{leg + 1} {st.deg:+g}"
-    eng.log("trim leg", leg, st.deg, "raw", round(dq, 3), "zero now", round(float(st.z[leg]), 3))
-
-
-def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin: dict) -> None:
-    """The file's zero goes back to `prev_zero_rad` (crank rad: the floats the file held before the trim, so the rollback writes the same bytes;
-    #212, not a round trip through degrees) after a trim was voided: a store write of its own (the rev moved twice), and the session adopts the
-    rolled-back calibration, so the next write does not conflict with the one it made."""
-    s = eng.s
-    rolled = _undo(
-        eng.m,
-        "trim",
-        lambda: save_zero(
-            written,
-            tuple(float(x) for x in prev_zero_rad),
-            "trim rolled back: a Stop or a re-stage came during its write",
-            s.geom,
-            origin,
-        ),
-    )
-    with eng.lock:
-        s.calib = rolled
-
-
 UNDO_TRIES, UNDO_WAIT = 40, 0.25  # an undo waits for the store's lock as a write does (~10 s in all)
 
 
@@ -244,70 +70,27 @@ def _undo[T](m, what: str, write: Callable[[], T]) -> T:
     raise AssertionError("unreachable")
 
 
-def zero_apply(
-    eng: Engine,
-    legs: list[int],
-    truth_deg: list[float] | None,
-    expect_rev: int | None,
-    keep_fraction: bool = False,
-    source: str = "manual",
-    origin: dict | None = None,
-    stops=None,
-    epoch: int | None = None,
-) -> str:
-    """calrun.zero.apply{source:"manual"}: make `legs` read `truth_deg` (theta, deg; the page's operator measured them). Refused unless the
-    machine is off or stopped and the file's rev is `expect_rev`. The only route to host/calrun/rezero.py's rezero.
-    source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
-    as they read (nothing moves; the whole turns go into the G474's counter, as every rezero does), and the reference is seeded (the first
-    one, or one lost; host/safety/lastpose.py seed).
-    Staged (#230): the re-zero runs outside the engine's lock (the tick's); its publish takes the lock, and so does the engine's zero (the
-    reference the tick reads) and the trim ramp's drop, in that same section (`_crank_zero_published`)."""
-    _precheck(
-        stops, epoch
-    )  # (before the re-zero's journal, outside R: a zero a Stop voided writes nothing; precheck takes S itself)
-    out = zero_from_truth(
-        eng.s,
-        legs,
-        None if truth_deg is None else to_crank("crank", truth_deg),
-        expect_rev,
-        keep_fraction,
-        source,
-        0.05,
-        origin or origin_of(source, verb="calrun.zero.apply"),
-        stops=stops,
-        epoch=epoch,
-        publish_hook=lambda: _crank_zero_published(eng),
-    )
-    with eng.lock:  # (the publish already set it, under the same section; this is the same value, kept for a re-zero that has no hook)
-        _crank_zero_published(eng)
-    eng.log(f"zero.apply source={source}: legs {legs}")
-    return f"zeroed {legs}: turns {out['turns']}"
-
-
-def _crank_zero_published(eng: Engine) -> None:
-    """The crank engine's part of a re-zero, under the lock with its publish: the reference the tick reads, and a trim ramp under way dropped (the
-    zero just written is the truth; the ramp's remainder must not resume on it: the tick's do_stop drops a ramp too, but a tick may not run)."""
-    eng.zero_deg = np.degrees(eng.s.calib.zero_error)
-    if eng.ramp_deg and eng.ramp_deg.get("trim"):
-        eng.ramp_deg = None
-
-
-def fold_zero_apply(eng: Engine, legs: list[int], theta_deg: list[float]) -> str:
-    """The crank rig's whole-turn fold (host/cranklevel/rigfold.py, through the engine's persist_zero): the zero of `legs` made from the rig's
-    own theta, through zero_apply, so the fold is the same re-zero as a page's."""
-    return zero_apply(eng, legs, theta_deg, eng.s.calib.rev, source="fold")
+def legs_of(v) -> list[int]:
+    """'all', one leg, a list, or a comma string of legs (0-5)."""
+    if v == "all" or v == ["all"]:
+        return list(range(6))
+    if isinstance(v, int):
+        out = [v]
+    elif isinstance(v, str):
+        out = [int(x) for x in v.replace(" ", "").split(",") if x != ""]
+    else:
+        out = [int(x) for x in v]
+    if not out or any(not 0 <= i < 6 for i in out):
+        raise Refused(f"legs {v!r}: 0-5 (or all)")
+    return out
 
 
 def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None = None) -> str:
-    """calrun.zero.apply on the platform rig (the same checks and the same rezero as the crank-level rig's zero_apply): its truth is the
+    """calrun.zero.apply on the platform rig: its truth is the
     model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there.
     `epoch`: the Stop count the command was admitted under; a Stop since voids it (checked by the re-zero before its first write, and again
     under the runner's lock at its publish: StopAdmission.commit). The runner's lock is not held across the re-zero (#230)."""
-    source_ok(msg, "platform")
-    from host.cranklevel.rigverbs import (
-        legs_of,
-    )  # (the legs' vocabulary: 'all', one, a list, a comma string)  # lazy: defers numba
-
+    source_ok(msg)
     legs = legs_of(msg["legs"])
     _precheck(live.stops, epoch)  # (before anything is written: a zero a Stop voided writes nothing)
     out = zero_from_truth(
@@ -351,7 +134,7 @@ def zero_from_truth(
     epoch: int | None = None,
     publish_hook=None,
 ) -> dict:
-    """Both rigs' zero.apply on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model).
+    """Apply zero on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model).
     The checks and the re-zero run outside the runner's lock; the re-zero publishes under it, through the Stop check `epoch` (rezero)."""
     st = s.machine.status()
     if st.state not in ("off", "stopped"):
@@ -447,48 +230,14 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     return {"rev": doc.get("rev")}
 
 
-def crank_write(live, action: str, msg: dict, who: str | None = None, client: str | None = None) -> str:
-    """calrun.trim / zero.apply: the trim and zero writers of each rig; the crank-level rig: on its engine. `manual` is the page's measured truth, `landing` the reads the
-    operator confirmed. Each
-    write takes the engine's lock only for its own O(1) parts (#230); the store writes and the re-zero run outside it."""
-    from host.cranklevel.rigverbs import (
-        legs_of,
-    )  # the rig's own vocabulary, loaded for the crank-level writes only  # lazy: defers numba
-
-    org = origin_of(
-        str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client
-    )  # (the page's ask, for every write it makes)
-    if live.crank is None and action == "zero.apply":
-        return platform_zero(
-            live, msg, org, epoch=live.admitted_epoch()
-        )  # (a Stop admitted after this zero.apply voids it)
-    if live.crank is None and action == "trim":
-        from host.calrun import (
-            caltrim,
-        )  # the platform rig's trim: an increment taken in any state (user 11-30)  # lazy: keeps host.server startup unchanged
-
-        epoch = (
-            live.admitted_epoch()
-        )  # (a Stop admitted after this command voids the increment: checked under the runner's lock)
-        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, epoch=epoch)
-    if live.crank is None:
-        raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
-    eng = live.crank
+def write(live, action: str, msg: dict, who: str | None = None, client: str | None = None) -> str:
+    """calrun.zero.apply (the platform's re-zero: platform_zero) and calrun.trim (the platform's increment: host/calrun/caltrim.py)."""
+    org = origin_of(str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client)
     epoch = (
         live.admitted_epoch()
     )  # (a Stop admitted after this command voids it: checked before anything is written, and at each publish)
-    if action == "trim":
-        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, stops=live.stops, epoch=epoch)
-    source_ok(msg, "crank")
-    rev = msg.get("expect_rev")
-    return zero_apply(
-        eng,
-        legs_of(msg["legs"]),
-        msg.get("truth_deg"),
-        None if rev is None else int(rev),
-        msg.get("keep_fraction") is True,
-        source=msg["source"],
-        origin=org,
-        stops=live.stops,
-        epoch=epoch,
-    )
+    if action == "zero.apply":
+        return platform_zero(live, msg, org, epoch=epoch)
+    from host.calrun import caltrim  # lazy: keeps host.server startup unchanged
+
+    return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, epoch=epoch)

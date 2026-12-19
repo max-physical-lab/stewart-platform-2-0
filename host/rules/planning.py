@@ -1,14 +1,4 @@
-"""The one move planner: plan_move, a minimum-jerk move timed by the rig's budget. Pure: the real path imports it (the crank-level
-rig's move, host/cranklevel/rigengine.py), so nothing here loads the simulator; the platform's rig (host/rules/dynamics.py Dynamics: the fitted drives) is the
-one rig that does, and plan.py keeps the platform's budget and delivery terms.
-
-A rig is a PlanRig (place, crank_q, model, budget): plan_move times the straight line from start to end in its pose space so that every
-leg's crank rate stays within the budget's speed W and its acceleration within the room (the torque and power shares of the drive; on the
-crank rig, the CrankBudget ceilings) and within the crank's own acceleration cap (`a_crank`: the transmission's cap, host/safety/accel.py;
-a plan past it would only be refused by the certification or stopped by the runtime guard, so the planner times the move to it: binding
-`accel`). The cap holds the continuous peak of each leg's q̈ (the τ samples' largest, refined between its neighbours: _peak_qdd1), so the
-tick's second difference, a triangle-weighted mean of q̈ over two ticks, never reads past it (host/safety/accel.py). The move's duration is the shortest T that holds, scaled by the speed share: T = Tmin / speed.
-"""
+"""Time a minimum-jerk pose move against crank speed, acceleration, torque and power limits. The duration is Tmin / speed."""
 
 from __future__ import annotations
 
@@ -28,7 +18,7 @@ TAU_TOL = (
 
 @dataclass(frozen=True)
 class Budget:
-    """The motor-side budget of one drive (identical for every leg): the platform's drives, or the crank rig's crank (host/rules/rigmap.py)."""
+    """The motor-side budget of one drive (identical for every leg)."""
 
     per_torque: float  # motor rad/s² per crank N·m
     chatter: float  # motor rad/s² per crank rad/s
@@ -44,9 +34,7 @@ class ReachBoundary(ValueError):
 
 
 class PlanRig(Protocol):
-    """What the one planner needs of a rig: the pose's crank angles and torque model, and the rig's budget. The platform's rig is
-    host/rules/dynamics.py Dynamics (the fitted drives); the crank-level rig's is host/rules/rigmap.py CrankRig (the identity map, one inertia, the
-    CrankBudget ceilings)."""
+    """A pose's crank angles, torque model and drive budget."""
 
     def place(self, pose) -> object: ...
 
@@ -103,8 +91,8 @@ NULL_MOVE = 1e-9  # pose units: a move shorter than this in every axis is none, 
 
 
 def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan:
-    """Minimum-jerk move start -> end (poses; mm, deg on the platform, rad on the crank rig) at `speed` of the fastest the rig's budget
-    allows (the one planner of both rigs). Raises if the straight path leaves the workspace."""
+    """Minimum-jerk move start -> end (poses; mm, deg) at `speed` of the fastest the rig's budget
+    allows. Raises if the straight path leaves the workspace."""
     if not 0 < speed <= 1:
         raise ValueError(f"speed {speed}: need 0 < speed <= 1")
     a, b = np.asarray(start, float), np.asarray(end, float)

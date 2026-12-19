@@ -17,7 +17,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-from host.calrun import boardrec
+from host.calrun import camdctl
 from host.cal.calstore import CalStore
 from core import paths
 from core.proc import kill_group
@@ -61,9 +61,9 @@ LENS = LensRecord()
 
 
 def camd(action: str, **kw) -> dict:
-    """camd's answer (boardrec.camd_control, #1212), or a refusal naming camd (not a raw connection error)."""
+    """camd's answer (camdctl.camd_control, #1212), or a refusal naming camd (not a raw connection error)."""
     try:
-        return boardrec.camd_control(action, **kw)
+        return camdctl.camd_control(action, **kw)
     except OSError as e:
         raise ValueError(f"camd is not answering: {e}") from None
 

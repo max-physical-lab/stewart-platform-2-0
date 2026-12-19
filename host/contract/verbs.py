@@ -1,6 +1,6 @@
 """One verb table: the catalog is host/contract/verbtable.py (its rows, VERBS); this module derives from them what used to be
 written out several times — hwc's Policy per kind (host/session/policy.py POLICY / REAL_POLICY), the session's message types (KINDS), what is
-taken while the simulation is paused (TAKEN), hello.verbs, and whether a verb exists on this kind and rig (`allowed`).
+taken while the simulation is paused (TAKEN), hello.verbs, and whether a verb exists on this kind (`allowed`).
 
 It also owns the one refusal (`refusal`: hwc's, with the verb row's `widget` and a stable `code`) and the one bounds check on a
 message's numbers (`check`: the bounds the row's args declare, published in hello.verbs as `bounds`, so a page never hard-codes them).
@@ -21,16 +21,14 @@ from hwc.serve.inbox import refusal as _hwc_refusal
 from hwc.serve.policy import Policy
 
 from host.base.refused import is_int, is_number
-from host.base.rigdata import CRANK, PLATFORM
+from host.base.rigdata import PLATFORM
 
 EMU, REAL = "emu", "real"
 ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host/served/)
-BOTH = frozenset({PLATFORM, CRANK})
 
 
 def rig_of_hello(hello: dict) -> str:
-    """The rig a hub's hello names: hello.machineInfo.rig (host/session/hostframe.py), else a bare hello's own, else the platform (the client's
-    reading; the served side's is host/session/backends.py rig_kind_of(live))."""
+    """The rig a hub's hello names (hello.machineInfo.rig, host/session/hostframe.py), else the platform."""
     return (hello.get("machineInfo") or {}).get("rig") or hello.get("rig") or PLATFORM
 
 
@@ -54,7 +52,6 @@ ARG_TYPES = (
     "enum",
     "params",
     "json",
-    "traj",
     "vec",
     "blob",
 )  # blob: a file, sent base64; json: one JSON value (the CLI reads it from a file)
@@ -106,7 +103,7 @@ def args(spec: str) -> tuple[Arg, ...]:
         typ, eq, dflt = typ.partition("=")
         typ, br, rng = typ.partition("[")
         typ, _, src = typ.partition("(")
-        assert all(t in ARG_TYPES for t in typ.split("|")), tok  # a rig-typed argument: "pose|deg6|num" (the rig picks)
+        assert typ in ARG_TYPES, tok
         lo, hi = (float(x) for x in rng.rstrip("]").split(",")) if br else (None, None)
         out.append(
             Arg(
@@ -128,7 +125,6 @@ class Verb:
     type: str
     action: str | None = None
     kinds: frozenset = ANY_KIND
-    rigs: frozenset = frozenset({PLATFORM})
     lease: str = "lease"  # "free": every page's; "lease": the holder's (or nobody's: the first command takes it)
     urgent: bool = False  # around the queue (hwc Inbox)
     stop_now: bool = False  # a Stop: on its own thread at once, even while the command thread waits on a certification (host/served/reallive.py)
@@ -137,9 +133,6 @@ class Verb:
     coalesced: bool = False  # only a page's latest waits (type-level)
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
     power: str = "any"  # the machine state the host needs: any | on | off | off-or-stopped | on-or-stopped (the handler's check; the page's gate reads it)
-    crank_power: str | None = (
-        None  # the crank-level rig's, where it differs from `power` (calrun.trim: a platform trim is any state)
-    )
     pausing: bool = False  # free with on:true only (hwc Policy.pausing)
     observe: bool = False  # only reads: answered off the command thread, so a command holding it delays no reader (host/served/realreads.py)
     route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
@@ -158,8 +151,7 @@ class Verb:
 
     def __post_init__(self) -> None:
         assert self.scope in SCOPES, f"{self.name}: scope {self.scope!r}"
-        for p in (self.power, self.crank_power):
-            assert p is None or p in POWER_STATES, f"{self.type}.{self.action}: power {p!r}"
+        assert self.power in POWER_STATES, f"{self.type}.{self.action}: power {self.power!r}"
         assert not self.stop or (self.lease == "free" and self.paused_ok), (
             f"{self.type}.{self.action}: a stop is free and taken paused"
         )
@@ -169,10 +161,6 @@ class Verb:
         assert not self.data or (
             self.lease == "free" and self.power == "any" and self.paused_ok and not (self.drives or self.needs_device)
         ), f"{self.name}: a data row is free, any state, paused-ok"
-
-    def power_for(self, rig: str) -> str:
-        """The machine state this row needs on `rig` (the crank-level rig's override, else `power`)."""
-        return self.crank_power if rig == CRANK and self.crank_power is not None else self.power
 
     @property
     def key(self) -> tuple[str, str | None]:
@@ -236,14 +224,12 @@ def admits(scope: str, v: Verb | None) -> bool:
     return v is None or SCOPES.index(scope) <= SCOPES.index(v.scope)
 
 
-def allowed(v: Verb | None, kind: str, rig: str = PLATFORM) -> str | None:
-    """None, or why the verb is not on this machine: "not_on_kind: …" / "not_on_rig: …" naming where it is."""
+def allowed(v: Verb | None, kind: str) -> str | None:
+    """None, or why the verb is not on this machine: "not_on_kind: …" naming where it is."""
     if v is None:
         return None
     if kind not in v.kinds:
         return f"not_on_kind: {v.name} is not on the {kind} machine (it is on {', '.join(sorted(v.kinds))})"
-    if rig not in v.rigs:
-        return f"not_on_rig: {v.name} is not on the {rig} rig (it is on {', '.join(sorted(v.rigs))})"
     return None
 
 
@@ -333,8 +319,8 @@ def _data_flag(v: Verb) -> dict:
     return {"data": True} if v.data else {}
 
 
-def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
-    """hello.verbs: the rows on this kind and rig, as the pages and host.client read them. `bounds` and `defaults` (additive) are the
+def hello_verbs(kind: str) -> list[dict]:
+    """hello.verbs: the rows on this kind, as the pages and host.client read them. `bounds` and `defaults` (additive) are the
     numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy.
     `choices` (additive) is an enum argument's values, by name (its one list, host/*.py), so a page offers exactly what the host takes."""
     return [
@@ -350,7 +336,7 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
             "stopNow": v.stop_now,
             "stop": v.stop,
             **_data_flag(v),
-            "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
+            "power": v.power,  # the page's gate (web/control/gate/gate.js): the host's state refusals
             "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args},
             "summary": v.summary,
             **(
@@ -373,7 +359,6 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
             **({"guiOnly": list(v.gui_only)} if v.gui_only else {}),
         }
         for v in on(kind)
-        if rig in v.rigs
     ]
 
 

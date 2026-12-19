@@ -19,7 +19,6 @@ from __future__ import annotations
 import contextlib
 import time
 
-from host.base.rigdata import PLATFORM
 from host.session import leasing
 
 from . import realrecord, recimu, runfiles
@@ -175,7 +174,6 @@ def _powered(live) -> bool:
     """The drives of a machine that records itself are on (#1004)."""
     return (
         not live.absent
-        and live.rig_kind == PLATFORM
         and str(live.spec).split(":")[0] in AUTO_MACHINES
         and live.session.machine.status().state == "on"
     )

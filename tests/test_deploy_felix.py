@@ -176,13 +176,13 @@ def test_the_check_sees_the_environment_the_service_gets(tmp_path):
     a stray echo in the file is not part of a value; the state dir is the one the service would use."""
     (tmp_path / "state/env").mkdir(parents=True)
     (tmp_path / "state/env/sim.env").write_text(
-        'export SP2_RIG=crank-level\nexport SP2_MACHINE="real:/dev/x"\nexport SP2_CAMERA=usb:1\necho noise\n'
+        'export SP2_RIG=platform\nexport SP2_MACHINE="real:/dev/x"\nexport SP2_CAMERA=usb:1\necho noise\n'
     )
     felix_deploy(tmp_path, env_file=None)
     assert "--check --machine real:/dev/x --camera usb:1" in (tmp_path / "calls").read_text()
     assert (
         tmp_path / "check-env"
-    ).read_text().strip() == f"rig=crank-level machine=real:/dev/x camera=usb:1 state={tmp_path / 'state' / 'sim'}"
+    ).read_text().strip() == f"rig=platform machine=real:/dev/x camera=usb:1 state={tmp_path / 'state' / 'sim'}"
 
 
 def test_a_service_without_its_environment_file_is_refused_before_the_switch(tmp_path):

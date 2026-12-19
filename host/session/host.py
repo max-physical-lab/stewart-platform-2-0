@@ -141,7 +141,6 @@ class Host:
         self._fk = ZERO.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
-        self.rebased = 0  # times the command was let go (a stop, a release); only the crank rig's Engine counts them (host/cranklevel/rigengine.py)
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
         self.path = "mode"  # the last tick's command source: "mode" (the mode's pose) or "truth: …" (held at the reads, and why) (#384)

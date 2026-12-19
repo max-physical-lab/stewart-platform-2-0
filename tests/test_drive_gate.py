@@ -157,14 +157,6 @@ def test_a_camera_that_has_been_judging_is_not_blind_and_an_off_tilt_watch_is():
     assert consistency.blind(live) == "the IMU tilt watch is off"
 
 
-def test_the_crank_rig_has_no_plate_to_check(monkeypatch):
-    """The watches judge the platform's pose: a crank run is not held for a verdict no watch can give (#1120)."""
-    monkeypatch.setattr(consistency, "blind", lambda live: None)
-    live, _, asked = _resting()
-    live.crank = SimpleNamespace()
-    assert live.consistency.refusal(live) is None and not asked
-
-
 def test_a_verdict_that_went_stale_while_the_start_was_certified_refuses_the_install(monkeypatch):
     """#1185: admission to install can take CERTIFY_S (120 s) against FRESH_S (~30 s): a camera or IMU that went quiet meanwhile is not driven on."""
     monkeypatch.setattr(consistency, "blind", lambda live: None)

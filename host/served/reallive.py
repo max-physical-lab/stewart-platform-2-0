@@ -32,7 +32,6 @@ import numpy as np
 
 from hwc.serve.inbox import Inbox
 
-from host.base.rigdata import PLATFORM
 from host.cal import zerogate
 from host.session import leasing, machsel
 from host.contract import verbs
@@ -42,7 +41,7 @@ from host.machine.absent import AbsentMachine
 from host.base.linkvocab import LinkError
 from .inboxage import Waiting
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
-from .realbuild import RealGate, adopt_rig, build  # noqa: F401 (build: the server's entry, reallive.build)
+from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from host.rules.opening import Opening
 from .realsession import Session
 from .realtwin import Twin
@@ -109,17 +108,13 @@ class RealLive:
             self.opening.stage_max
         )  # --stage-max (SP2_STAGE_MAX): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
-        self.board = None  # the board record running or last run (host/calrun/boardrec.py; calhandlers.board_record)
         self.current_trial = None  # a drive current published and not written (host/calrun/calcurrent.py Trial)
-        self.rig_kind = PLATFORM  # the served rig (host/served/realbuild.attach sets it); crank: self.crank is its Engine (host/cranklevel/rigengine.py)
-        self.crank = None
         self.tilt: TiltWatch | None = (
             None  # the IMU tilt watch (host/calrun/tiltwatch.py, host/rules/zeroswatch.py): the platform rig's (host/served/realbuild.py attach)
         )
         self.wall: RealWall | None = (
-            None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
+            None  # the collision wall the Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach)
         )
-        self.rig_parts: list = []  # the companions realbuild.attach made (the crank rig's: replaced at each adopt, realbuild.adopt_rig)
         self.consistency = (
             Consistency()
         )  # the watches' one verdict and its age (host/calrun/consistency.py, #1120): the frame's `consistency`
@@ -298,7 +293,7 @@ class RealLive:
 
     def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:
         """The device an absent hub waited for is here (host/served/relink.py): its session takes over, with the port claim `token` it was opened
-        under (a crank-level rig's loop is made for it: realbuild.adopt_rig; the platform rig's companions have run since the hub's start). The
+        under (the platform rig's companions have run since the hub's start). The
         absent session is closed. Called by the relink under `swap`, after its halt check."""
         if (
             self.port.serial_token is not None
@@ -308,8 +303,6 @@ class RealLive:
         self._active, self.port.serial_token = (session, spec), token
         self.stops.bind(session)  # (the freeze outlives the session: round 12 #145)
         old.close(stop=False)
-        if self.rig_kind == verbs.CRANK:
-            adopt_rig(self)  # (the crank rig's engine runs on the session's one tick)
         if not isinstance(
             session.machine, AbsentMachine
         ):  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)

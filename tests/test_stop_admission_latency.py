@@ -9,10 +9,8 @@ import time
 from types import SimpleNamespace
 from typing import Any, cast
 
-import pytest
 
-from host.session import powerverb
-from tests.livestub import live_stub, power_live, runner_stub, session_stub
+from tests.livestub import live_stub
 from host.served.realmodes import Plan, Request
 from tests.machinestub import MachineStub
 
@@ -24,66 +22,6 @@ class _Machine(MachineStub):
 
     def power(self, action: str, leg: int | None = None):
         self.sent.append((action, time.monotonic()))
-
-
-@pytest.mark.timing  # a latency claim (oscar's clock)
-def test_a_page_stop_is_admitted_and_sent_while_the_engine_lock_is_held(monkeypatch):
-    from host.cranklevel.rigengine import Engine
-    from host.served import realcmd
-
-    lock = threading.RLock()
-    sent: list[tuple[str, float]] = []
-    applied: list[str] = []
-    crank: Any = object.__new__(Engine)  # the real Engine's stop methods, on the attributes they read
-    crank.m, crank.lock, crank.log, crank.settle, crank.s = _Machine(sent), lock, lambda *a, **k: None, None, None
-    crank.c_deg, crank.ramp_deg = None, None
-    live = power_live(
-        crank, body={"run_command": lambda self, page, msg, epoch=None: powerverb.power(self, msg)}
-    )  # the StopQueue's run: the real power path
-    live.session = session_stub(runner=runner_stub(lock=lock), host=SimpleNamespace(trim_frozen=False, cal=None))
-    live.vision = None  # (no Follow in this test: the Stop's close is a no-op)
-    monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
-    monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")
-    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg, epoch=None: applied.append(action))
-
-    release = threading.Event()
-
-    def zero_apply():  # a zero or rezero: the engine's lock held through seconds of I/O
-        with lock:
-            release.wait(5.0)
-
-    holder = threading.Thread(target=zero_apply, daemon=True)
-    holder.start()
-    time.sleep(0.05)  # the zero holds the lock now
-    done = threading.Event()
-    t0 = time.monotonic()
-
-    def page_stop():
-        live.command({"type": "power", "action": "stop"}, page=1)
-        done.set()
-
-    threading.Thread(target=page_stop, daemon=True).start()
-    deadline = time.monotonic() + 0.2
-    while live.stops.epoch != 1 and time.monotonic() < deadline:
-        time.sleep(0.005)
-    admitted_in = time.monotonic() - t0
-    assert live.stops.epoch == 1, (
-        f"the Stop was not admitted within 0.2 s with the engine lock held (admitted_in={admitted_in:.3f})"
-    )
-    assert live.session.host.trim_frozen is True, "the Stop's freeze was not written while the engine's lock was held"
-    assert live.stops.pending() is True, "the Stop's token was not taken at admission"
-    assert done.wait(0.2), "command() did not return promptly while the engine lock was held"
-    deadline = time.monotonic() + 0.2
-    while not sent and time.monotonic() < deadline:
-        time.sleep(0.005)
-    assert sent and sent[0][0] == "stop", "the G474 stop request was not sent while the engine lock was held"
-    assert sent[0][1] - t0 < 0.2, f"the G474 stop went out {sent[0][1] - t0:.3f} s after the page's Stop"
-    release.set()
-    holder.join(2.0)
-    deadline = time.monotonic() + 2.0
-    while not applied and time.monotonic() < deadline:
-        time.sleep(0.01)
-    assert applied == ["stop"], "the engine's stop was not applied once the zero released the lock"
 
 
 def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile(monkeypatch):

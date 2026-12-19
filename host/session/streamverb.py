@@ -1,37 +1,19 @@
-"""The `stream` verb's one handler: a pose or theta target, followed as it comes.
+"""The `stream` verb's one handler: a pose target, followed as it comes.
 
-The backend is the rig (host/session/backends.py `rig_kind_of`): the crank-level rig (host/cranklevel/rigverbs.py stream: the one stream filter on the rig's
-budget) or the platform (host/session/streammode.py: the simulation's stream filter, host/rules/streambudget.py stream_filter; a pose with no budget, the edge of reach
-or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired). `omega` (optional,
-rad/s, host/rules/streamband.py) sets the filter's bandwidth from this target on, on either rig; left out, the filter keeps its own.
+The stream filter is the simulation's (host/session/streammode.py, host/rules/streambudget.py stream_filter): a pose with no budget, the edge of reach
+or a gravity limit, is refused before anything moves. The key is `target`. `omega` (optional, rad/s, host/rules/streamband.py) sets the filter's
+bandwidth from this target on; left out, the filter keeps its own.
 """
 
 from __future__ import annotations
 
 from host.cal import zerogate
-from host.cranklevel import rigverbs
-from host.contract import verbs
-from host.session.backends import rig_kind_of
 from host.base.poseio import as_pose
 from host.rules import streamband
 from host.session.streammode import Stream
 
 
 def stream(live, page, msg: dict) -> None:
-    if rig_kind_of(live) == verbs.CRANK:
-        epoch = (
-            live.admitted_epoch()
-        )  # (a Stop admitted after this command voids the stream, even when it waited on the lock: check_stop)
-        with live.crank.lock:
-            live.stops.check(epoch)
-            if (why := zerogate.drive_gate(live)) is not None:  # (the platform's gate: SC9, #1110)
-                raise ValueError(f"stream: {why}")
-            live.crank.note = rigverbs.stream(live.crank, msg, epoch)
-    else:
-        _platform(live, page, msg)
-
-
-def _platform(live, page, msg: dict) -> None:
     """The served platform's stream: refused (ValueError) before anything changes unless the machine is on with its pose known and the
     stream budget holds where it rests. Every target is walked on the simulation's wall (host/served/realwall.py: the same Safety) and the host
     follows only what the walk certified, through the simulation's filter (its budget at the setpoint's own pose, as the simulation's: a
@@ -46,8 +28,6 @@ def _platform(live, page, msg: dict) -> None:
     # second). Kept before the walk's refusals; an omega out of range is refused before it, as no target
     if (rec := live.recs.session_rec) is not None:
         rec.arrived(round(s.clock.now(), 6), msg.get("ask"), target.tolist(), omega)
-    if wall is None:
-        raise ValueError("stream: this rig has no motion space to walk (the crank-level rig)")
     epoch = (
         live.admitted_epoch()
     )  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)

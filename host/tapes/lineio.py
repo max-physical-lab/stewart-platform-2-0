@@ -1,5 +1,5 @@
 """The one line iterator of a tape, whatever file holds it: MCAP (.mcap, host/tapes/mcaptape.py: what a recording is written as) or `sp2.tape/1`
-JSON lines (.jsonl, .gz: recordings from before MCAP, and the crank rig's).
+JSON lines (.jsonl, .gz: recordings from before MCAP).
 
 uv run python -m host.tapes.lineio SRC DST.mcap    a tape rewritten as MCAP (SRC is read, never changed; an existing DST is refused)"""
 

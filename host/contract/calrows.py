@@ -4,7 +4,7 @@ and the drives are calrun's (lease, drives: dropped by Stop). Pure data: the Ver
 from __future__ import annotations
 
 from host.base.currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
-from host.contract.verbs import BOTH, CRANK, Verb, args
+from host.contract.verbs import Verb, args
 
 LENS_SECONDS = (
     1,
@@ -17,7 +17,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "status",
-        rigs=BOTH,
         lease="free",
         observe=True,
         paused_ok=True,
@@ -29,7 +28,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "history",
-        rigs=BOTH,
         lease="free",
         observe=True,
         paused_ok=True,
@@ -41,7 +39,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "diff",
-        rigs=BOTH,
         lease="free",
         observe=True,
         paused_ok=True,
@@ -53,7 +50,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "job",
-        rigs=BOTH,
         lease="free",
         observe=True,
         cli="cal job",
@@ -62,7 +58,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "wiring",
-        rigs=BOTH,
         lease="free",
         cli="cal wiring",
         widget="cal-wiring",
@@ -71,7 +66,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "next",
-        rigs=BOTH,
         lease="free",
         observe=True,
         cli="cal next [--all|--no-all]",
@@ -82,7 +76,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "vision",
-        rigs=BOTH,
         lease="free",
         paused_ok=True,
         args=args("since?:num"),
@@ -92,7 +85,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "vision.live",
-        rigs=BOTH,
         lease="free",
         args=args("on:bool"),
         widget="cal-vision-live",
@@ -102,7 +94,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "vision.measure",
-        rigs=BOTH,
         lease="free",
         widget="cal-vision-measure",
         cli="cal vision-measure",
@@ -111,7 +102,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "cal",
         "vision.still",
-        rigs=BOTH,
         lease="free",
         args=args("frames?:int"),
         cli="cal vision-still [--frames N]",
@@ -120,7 +110,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "vision.check",
-        rigs=BOTH,
         drives=True,
         lease="lease",
         power="off-or-stopped",
@@ -131,7 +120,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "vision.apply",
-        rigs=BOTH,
         drives=True,
         lease="lease",
         power="off-or-stopped",
@@ -144,7 +132,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "vision.follow",
-        rigs=BOTH,
         drives=True,
         lease="lease",
         args=args("on:bool"),
@@ -156,7 +143,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "zeros.inject",
-        rigs=BOTH,
         drives=True,
         lease="lease",
         args=args("legs?:legs reason?:str"),
@@ -167,7 +153,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "zeros.clear",
-        rigs=BOTH,
         drives=True,
         lease="lease",
         cli="cal zeros-clear",
@@ -176,7 +161,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "job.stop",
-        rigs=BOTH,
         drives=True,
         lease="free",
         paused_ok=True,
@@ -188,7 +172,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "step.run",
-        rigs=BOTH,
         drives=True,
         args=args("step:enum(host.calrun.caljobs:STEP_RUNS)@ name:slug@"),
         cli="cal step-run STEP NAME",
@@ -197,7 +180,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "fit",
-        rigs=BOTH,
         drives=True,
         args=args("step:enum(host.calrun.caljobs:FIT_STEPS)@ recs:str@"),
         widget="cal-fit-<step>",
@@ -207,7 +189,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "lens.record",
-        rigs=BOTH,
         drives=True,
         args=args(f"name:slug@ seconds?:int[{LENS_SECONDS[0]},{LENS_SECONDS[1]}]={LENS_SECONDS_DEFAULT}"),
         widget="cal-lens-record",
@@ -217,7 +198,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "restore",
-        rigs=BOTH,
         drives=True,
         power="off",
         args=args("rev:int@ expect_rev:int"),
@@ -227,18 +207,7 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
-        "board.record",
-        rigs=frozenset({CRANK}),
-        drives=True,
-        lease="lease",
-        args=args("name:slug@ scale?:num"),
-        cli="cal board-record NAME [--scale K]",
-        summary="the board calibration's still poses, driven by the hub (crank-level rig). The live state must be off, on or stopped (boardrec.LIVE_STATES: a fault refuses). No page control sends it (the CLI: cal board-record)",
-    ),
-    Verb(
-        "calrun",
         "record",
-        rigs=BOTH,
         drives=True,
         lease="lease",
         args=args("step:str@ scale?:num collect?:bool"),
@@ -248,29 +217,25 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "trim",
-        rigs=BOTH,
         drives=True,
-        crank_power="on",
         args=args("leg:leg[0,5]@ deg:num[-2,2]@"),
         widget="cal-trim-<leg>±",
         cli="cal trim LEG DEG",
-        summary="move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/calrun/caltrim.py; the crank rig: while it is on, and not while a run or a move is under way: calwrites.trim refuses those at the press, after the page sent it (known gap: press-then-refuse))",
+        summary="move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any power state (host/calrun/caltrim.py)",
     ),
     Verb(
         "calrun",
         "current",
-        rigs=BOTH,
         drives=True,
         power="off",
         args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@ trial?:bool end?:bool"),
         widget="cal-current",
         cli="cal current MA [--trial|--no-trial] [--end|--no-end]",
-        summary="the drives' working current (off only; host/calrun/calcurrent.py, both rigs)",
+        summary="the drives' working current (off only; host/calrun/calcurrent.py)",
     ),
     Verb(
         "calrun",
         "zero.apply",
-        rigs=BOTH,
         drives=True,
         power="off-or-stopped",
         widget="cal-zero-apply-<source>",
@@ -283,7 +248,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     Verb(
         "calrun",
         "adopt",
-        rigs=BOTH,
         drives=True,  # (type-level: every calrun row)
         args=args("kind:enum(host.calrun.caladopt:KINDS)@ name:slug@"),
         cli="cal adopt KIND NAME",

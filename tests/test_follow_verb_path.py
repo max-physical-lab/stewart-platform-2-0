@@ -1,7 +1,4 @@
-"""calrun.vision.follow through the REAL verb path: the command's row (host/contract/verbs.py find), the registry's handler
-(host/calrun/calhandlers.py REAL via verbs.handler_for), and the real VisionCal.set_follow -> VisionTrim, on the platform rig and the
-crank-level rig, on and off. Only the camera thread (VisionCal.set_live) is stubbed. A signature mismatch between the handler and
-VisionCal (the round-6 finding: set_follow took no issuer) fails here, on either rig."""
+"""The platform Follow and trim commands reach the registered handlers."""
 
 from __future__ import annotations
 
@@ -65,16 +62,6 @@ def test_platform_rig_follow_on_then_off_through_the_verb_path(_stubs):
     )
     _dispatch(vc, {"type": "calrun", "action": "vision.follow", "on": False})
     assert vc.follow.on is False, "Follow did not turn off through the verb path"
-
-
-def test_crank_rig_refuses_follow_on_and_takes_follow_off_through_the_verb_path(_stubs):
-    vc = _live(crank=SimpleNamespace())
-    with pytest.raises(ValueError, match="crank-level"):
-        _dispatch(vc, {"type": "calrun", "action": "vision.follow", "on": True}, crank=SimpleNamespace())
-    assert vc.follow.on is False, "Follow turned on on the crank rig"
-    vc.follow.on = True  # (a follow left on by a platform session: a crank off still turns it off)
-    _dispatch(vc, {"type": "calrun", "action": "vision.follow", "on": False}, crank=SimpleNamespace())
-    assert vc.follow.on is False
 
 
 def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path(monkeypatch):

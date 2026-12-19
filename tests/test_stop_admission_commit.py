@@ -10,11 +10,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.calrun import calwrites
-from host.cal import calib
 from tests.calfixtures import cal_file as _cal_file_fixture
 from tests.livestub import live_stub, stops_for
-from tests.test_calwrites import Machine, engine, verb
 
 cal_file = _cal_file_fixture
 BLOCK_S = 1.5  # a calibration write blocked this long (a disk that stalls)
@@ -31,39 +28,6 @@ def _admit_timed(stops, msg: dict) -> float:
     t = time.monotonic()
     stops.admit(id(msg), "stop", True, msg, frozenset())
     return time.monotonic() - t
-
-
-@pytest.fixture
-def blocked_save(monkeypatch):
-    """calwrites.save_zero (the crank rig's file write) that blocks for BLOCK_S, with a hook run inside the block."""
-    real = calwrites.save_zero
-    state = {"hook": None}
-
-    def blocked(base, zero, reason, geom=None, origin=None):
-        if state["hook"] is not None:
-            state["hook"]()
-        time.sleep(BLOCK_S)
-        return real(base, zero, reason, geom, origin)
-
-    monkeypatch.setattr(calwrites, "save_zero", blocked)
-    return state
-
-
-@pytest.mark.parametrize("kind", sorted(STOPS))
-def test_crank_stop_is_admitted_within_50_ms_while_the_trim_write_is_blocked(tmp_path, cal_file, blocked_save, kind):
-    e = engine(tmp_path, Machine(), calib.load(cal_file))
-    stops = stops_for(SimpleNamespace(vision=None, session=None))
-    lat: list[float] = []
-
-    def admit_during():
-        th = threading.Thread(target=lambda: lat.append(_admit_timed(stops, STOPS[kind])), daemon=True)
-        th.start()
-        th.join(BLOCK_S)
-
-    blocked_save["hook"] = admit_during
-    verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)
-    assert lat, "the Stop was never admitted during the write"
-    assert lat[0] < LATENCY_MAX_S, f"{kind}: admission waited {lat[0] * 1000:.1f} ms behind the calibration write"
 
 
 @pytest.mark.parametrize("kind", sorted(STOPS))

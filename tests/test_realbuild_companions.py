@@ -14,7 +14,6 @@ import numpy as np
 import pytest
 
 from host.camera import visioncal
-from host.contract import verbs
 from host.base.linkvocab import Status
 from host.rules.opening import Opening
 from host.served import realbuild, relink as relink_mod
@@ -87,7 +86,7 @@ def test_a_platform_hub_that_started_absent_has_its_parts_and_serves_cal_vision(
             live.tilt is not None and live.tilt in live.companions
         )  # (a platform hub's watch is attached: not only its class exists)
         assert "SlipWatch" not in names  # (one IMU detector on the hub: the slip sentinel is gone)
-        assert live.rig_kind == "platform" and live.rig_parts and all(c in live.companions for c in live.rig_parts)
+        assert all(c is not None and c in live.companions for c in (live.vision, live.wall, live.tilt))
         assert isinstance(
             visioncal.verb(live, {"action": "vision"}), dict
         )  # served: the refusal was "this machine has no vision calibration"
@@ -185,46 +184,6 @@ def test_an_adopted_session_runs_with_the_hubs_parts_and_a_demote_and_an_adopt_a
             assert sorted(_names(live)) == before and live.vision is vision and live.wall is wall
         assert len([c for c in live.companions if isinstance(c, Powerup)]) == 1
     finally:
-        _close(live)
-
-
-def test_the_crank_rigs_parts_are_made_again_for_each_adopted_session_and_the_old_ones_stopped(monkeypatch):
-    """The crank rig's Engine holds its session: an adoption makes a new set (started once the hub runs) and stops the one before it; a demote and an
-    adopt again leave one set, never two."""
-    monkeypatch.setenv("SP2_RIG", "crank-level")
-    made: list[list] = []
-
-    class Part:
-        def __init__(self) -> None:
-            self.started = self.stopped = 0
-
-        def start(self) -> None:
-            self.started += 1
-
-        def stop(self) -> None:
-            self.stopped += 1
-
-    def attach(live, kind, runs):
-        parts = [Part(), Part()]
-        live.companions.extend(parts)
-        made.append(parts)
-        return parts
-
-    monkeypatch.setattr(realbuild, "attach", attach)
-    live = _absent_hub()
-    try:
-        assert made == [] and live.rig_kind == verbs.CRANK  # (an absent crank hub has no session for its engine)
-        live.thread = SimpleNamespace(is_alive=lambda: True)  # type: ignore[assignment]  # (a hub that is running: the new parts are started)
-        for n in range(3):
-            live.adopt(_fake_session(), REAL, None)
-            assert len(made) == n + 1 and [p.started for p in made[n]] == [1, 1]
-            assert [p for p in live.companions if isinstance(p, Part)] == made[n]  # one set
-            if n:
-                assert [p.stopped for p in made[n - 1]] == [1, 1]
-            live.demote("the cable was pulled (test)")
-    finally:
-        live.thread = SimpleNamespace(is_alive=lambda: False)  # type: ignore[assignment]  # (a stand-in: no thread was started)
-        live.companions = [c for c in live.companions if not isinstance(c, Part)]
         _close(live)
 
 

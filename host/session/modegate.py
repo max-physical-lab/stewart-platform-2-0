@@ -35,7 +35,6 @@ from hw.ball import BENCH
 # code -> what it means (the `why` a missing entry carries unless it says more).
 CODES = {
     "kind": "the machine's kind is unknown (not emu or real)",
-    "rig": "the legs' rig is not the platform's (or its crank lengths do not match the CAD or the calibration's stamp)",
     "delivery": "delivery.json is missing or stale: no motion can be planned",
     "zeros": "the zeros are doubted: Enable is refused until the doubt is lifted (host/rules/zeros.py REMEDIES: the why names the remedy)",
     "power": "the machine is not on",
@@ -99,12 +98,11 @@ class ZeroFact(TypedDict):
 
 
 class Readiness(TypedDict):
-    """The readiness document (hello.readiness): every mode's view, under the machine's kind and rig, and the zero's provenance (None: no host
+    """The readiness document (hello.readiness): every mode's view, under the machine's kind, and the zero's provenance (None: no host
     writer has written it: a seed or a bring-up file)."""
 
     rev: int
     kind: str | None
-    rig: str
     modes: dict[str, StageView]
     zero: ZeroFact | None
 
@@ -157,7 +155,6 @@ class SessionLike(Protocol):
 @dataclass(frozen=True)
 class Snapshot:
     kind: str | None = None  # emu | real; None: unknown, every mode is refused
-    rig: str = PLATFORM
     power: str = "off"
     motor: str | None = (
         None  # the motor supply's switch: on | off; None: no switch to tell (host/machine/motorsupply.py)
@@ -230,8 +227,6 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     every mode that moves, the S0 modes too: their plans are budgeted on it (host/rules/plan.py)."""
     if snap.kind not in ("emu", "real"):
         return [_missing("kind")]
-    if snap.rig != PLATFORM:
-        return [] if mode == "idle" else [_missing("rig", f"rig {snap.rig}: no platform")]
     out: list[Missing] = [_missing("delivery", snap.delivery)] if snap.delivery is not None and mode != "idle" else []
     if mode in RUNS:
         return out
@@ -292,27 +287,24 @@ class SpecLike(Protocol):
 
 
 class LiveLike(Protocol):
-    """The served session the readiness reads (host/served/reallive.py RealLive): its spec, its rig, its stage cap, its session (None: none up)."""
+    """The served session the readiness reads (host/served/reallive.py RealLive): its spec, its stage cap, its session (None: none up)."""
 
     spec: SpecLike
-    rig_kind: str
     stage_max: str | None
     session: SessionLike | None
 
 
 def snapshot(live: LiveLike) -> Snapshot:
-    """What the rules read off `live` (its spec's kind, its rig, its session). Never raises: anything not readable makes its rule refuse.
+    """What the rules read off `live` (its spec's kind, its session). Never raises: anything not readable makes its rule refuse.
     A live with no spec (None) is an unknown kind, refused; a session that is not up is None, and every rule refuses."""
     spec = live.spec  # None: an unknown kind, refused (not raised)
     kind: str | None = None if spec is None else spec.kind
     kind = kind if kind in ("emu", "real") else None
-    rig = str(live.rig_kind or PLATFORM)
     if kind is None:
-        return Snapshot(kind=None, rig=rig)
+        return Snapshot(kind=None)
     stage_max: str | None = live.stage_max
     snap = Snapshot(
         kind=kind,
-        rig=rig,
         ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind),
         stage_max=stage_max,
         delivery=delivery_fault(),
@@ -479,8 +471,8 @@ def report(live: LiveLike, revs: Revisions) -> Readiness:
     `revs`'s: it moves only when the content does."""
     snap = snapshot(live)
     modes = {m: _mode_view(snap, m) for m in MODES}
-    content = {"kind": snap.kind, "rig": snap.rig, "modes": modes, "zero": snap.zero}
-    return {"rev": revs.stamp(content), "kind": snap.kind, "rig": snap.rig, "modes": modes, "zero": snap.zero}
+    content = {"kind": snap.kind, "rig": PLATFORM, "modes": modes, "zero": snap.zero}
+    return {"rev": revs.stamp(content), "kind": snap.kind, "rig": PLATFORM, "modes": modes, "zero": snap.zero}
 
 
 def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, float | None]:

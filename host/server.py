@@ -222,6 +222,7 @@ def make_app(
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
     allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always); on a hub's `port`, the other hubs' pages are as its own (hubs.siblings);
     machine: `emu` (default) or `real:<dev>`: the session is that machine's, opened as `opening` says (host/rules/opening.py)."""
+    rig_kind = machsel.rig_kind()
     machine = machine or machsel.MachineSpec()
     allowed = os.environ.get(ALLOW_ENV, "") if allow is None else allow
     sibs = hubs.siblings(port)
@@ -230,9 +231,7 @@ def make_app(
     )
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
-    ctx = MountCtx(
-        app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs, siblings=tuple(sibs), prewarm=prewarm
-    )
+    ctx = MountCtx(app=app, machine=machine, rig_kind=rig_kind, runs=runs, siblings=tuple(sibs), prewarm=prewarm)
     for name in routetable.mounts(
         machine.kind
     ):  # the table's order; what a kind has no business serving is not in its rows

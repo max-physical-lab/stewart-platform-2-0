@@ -1,6 +1,6 @@
 """host/served/recvideo.py: a filmed run starts camd's video and ends the one it started."""
 
-from host.calrun import boardrec
+from host.calrun import camdctl
 from host.served import recvideo
 
 
@@ -13,7 +13,7 @@ def _run(monkeypatch, refuse: bool) -> list[str]:
             raise OSError("camd is not answering")
         return {"ok": True}
 
-    monkeypatch.setattr(boardrec, "camd_post", post)
+    monkeypatch.setattr(camdctl, "camd_post", post)
     v = recvideo.Video("s2.A", 40.0)
     v.stop()
     v.thread.join(2.0)

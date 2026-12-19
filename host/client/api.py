@@ -457,12 +457,6 @@ class Client:
             raise TimeoutError("park: the drives are not off (the frames' mode and power say where it stopped)")
         return plan
 
-    def move_legs(self, msg: dict) -> str:
-        """move on the crank-level rig (host/cranklevel/rigverbs.py move: one theta or six, deg; legs; speed a share of its budget): its engine
-        answers in the frame's legs.note, not with a plan. -> that note."""
-        self.command(msg)
-        return str(self.frame(fresh=True).get("legs", {}).get("note", ""))
-
     def readiness(self, timeout: float = 5.0) -> dict:
         """Which modes may run now, and why not (readiness.get: the server's document)."""
         self.ready_doc = None
@@ -471,7 +465,7 @@ class Client:
         return self.ready_doc
 
     def script_action(self, action: str) -> None:
-        """script.pause / script.resume: the crank-level run holds, or goes on."""
+        """script.pause / script.resume: the running routine holds, or goes on."""
         self.command({"type": "script", "action": action})
 
     def calrun(self, action: str, **kw) -> None:
@@ -486,8 +480,7 @@ class Client:
         return self._frame is not None and self._frame["host"]["script"] is not None
 
     def script(self, name: str, timeout: float = START, **params) -> None:
-        """Start a script: a saved routine (`script("routine", routine=NAME)`, host/served/realscripts.py; recorded under a stamped name) or the
-        crank-level rig's arrive, roundtrip, traj. It runs until its end, `stop_script()`, a Stop, or this client leaving."""
+        """Start a saved routine, recorded under a stamped name."""
         self.command({"type": "script", "name": name, **params}, self._script_up, timeout, stir=True)
 
     def save_routine(self, prefix: str, gen: str, params: dict, timeout: float = 130.0) -> str:

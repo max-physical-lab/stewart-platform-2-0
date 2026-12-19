@@ -1,9 +1,8 @@
-"""The reboot rows and the host's give-up time, pinned for the page's tests (tests/control_busy_commands.test.mjs, control_inflight.test.mjs).
+"""The reboot rows, pinned for the page's tests (tests/control_busy_commands.test.mjs, control_inflight.test.mjs).
 
 tests/power_can_reboot.json: the wire value of frame.power_can.reboot for the reboot states the page must read (the rows a Reboot press
 waits on). The host's rules produce it (host/safety/powerrules.py can_all, host/session/hostframe.py power_can), so the page is pinned to
 the real encoding and not to a hand-made row.
-tests/host_timeouts.json: the host's reboot give-up in ms (host/safety/recover.py TIMEOUT): the page's reboot wait must outlast it.
 Regenerate after a rule or timeout change: sh tools/regen.sh
 """
 
@@ -11,14 +10,12 @@ import json
 from pathlib import Path
 
 from host.safety import powerrules as R
-from host.safety import recover
 from host.safety.powerrules import Ctx, View
 from host.session.hostframe import power_can
 from host.base.fwcfg import QOK_ALL
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "power_can_reboot.json"
-TIMEOUTS = ROOT / "tests" / "host_timeouts.json"
 ALL_OFF = ("off",) * 6
 
 # each case: the machine's view (the rules' own fields) and the name of what it shows
@@ -44,9 +41,7 @@ CASES = [
 def row(view: dict) -> object:
     """The wire row (frame.power_can.reboot) the host sends for this view."""
     return power_can(
-        R.can_all(
-            View(state=view["state"], drives=tuple(view["drives"]), qok=view["qok"]), Ctx("real", R.PLATFORM, leg=0)
-        )
+        R.can_all(View(state=view["state"], drives=tuple(view["drives"]), qok=view["qok"]), Ctx("real", leg=0))
     )["reboot"]
 
 
@@ -56,18 +51,13 @@ def rows() -> list[dict]:
     ]
 
 
-def timeouts() -> dict:
-    return {"recover_timeout_ms": round(recover.TIMEOUT * 1000)}
-
-
 def test_the_fixture_has_the_three_shapes_a_press_meets():
     shapes = [c["reboot"] for c in rows()]
     assert {"legs": [2]} in shapes and "nothing_to_reboot" in shapes and "state_not_allowed" in shapes
 
 
 def generated() -> dict[str, str]:
-    """The two files (tools/regen.py writes them and judges them stale)."""
+    """The reboot fixture (tools/regen.py writes them and judges them stale)."""
     return {
         str(FIXTURE.relative_to(ROOT)): json.dumps(rows(), indent=2) + "\n",
-        str(TIMEOUTS.relative_to(ROOT)): json.dumps(timeouts(), indent=2) + "\n",
     }

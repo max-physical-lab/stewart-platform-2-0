@@ -122,15 +122,3 @@ def test_the_run_name_is_the_routine_and_a_stamp_and_a_taken_one_gets_a_number(t
     from core import paths
 
     assert paths.RECORD_NAME.fullmatch(routinerun.run_name("x" * 40, 0) + "-99")  # (every name it makes is a record's)
-
-
-def test_the_crank_level_rig_refuses_a_routine_instead_of_playing_something_else():
-    from host.cranklevel import rigverbs
-    from host.cranklevel.rigverbs import Refused
-
-    for args in (
-        {"name": "routine", "routine": "wobble"},
-        {"name": "arrive", "routine": "wobble"},
-    ):  # (never `arrive` under a routine's name)
-        with pytest.raises(Refused, match="platform rig"):
-            rigverbs.script(None, args, 0)  # type: ignore[arg-type]  # (refused before the engine is touched)

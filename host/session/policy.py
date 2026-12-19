@@ -34,9 +34,9 @@ ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing que
 Device = Callable[[object, dict, object], "str | None"]  # (live, msg, its row) -> why it is refused here, or None
 
 
-def admit_common(live, msg, page, kind: str, rig: str, policy: Policy, device: Device | None = None):
+def admit_common(live, msg, page, kind: str, policy: Policy, device: Device | None = None):
     """The checks both machines make before their own, in one order: a JSON object with a string type (and action); a type of KINDS;
-    the verb on this kind and rig, and not a person's alone (`gui_only`); its bounds (verbs.check); `device` (the real machine: an absent
+    the verb on this kind, and not a person's alone (`gui_only`); its bounds (verbs.check); `device` (the real machine: an absent
     G474 refuses the rows that need one); a claim takes the lease (leasing.admit_claim); the page must lead (leasing.leads).
 
     -> None: go on (the machine's own checks next). Else the verdict: False (refused: said to its page) or "claimed"."""
@@ -49,7 +49,7 @@ def admit_common(live, msg, page, kind: str, rig: str, policy: Policy, device: D
         return _no(live, msg, page, kind, f"unknown command {k!r}")
     v = verbs.find(msg)
     if why := (
-        verbs.allowed(v, kind, rig)
+        verbs.allowed(v, kind)
         or leasing.gui_refusal(live, msg, page)
         or (k == "claim" and v is None and f"claim: no action {act!r} (none, or take)")
     ):

@@ -77,7 +77,7 @@ def test_sp2_host_waits_for_address(tmp_path):
 
 def test_sp2_host_execs_with_env(tmp_path):
     up = "echo 'inet 100.118.39.104 netmask 0xffffffff'"
-    env = host_env(tmp_path, "real", "SP2_MACHINE=real:/dev/x\nSP2_RIG=crank-level\n", ifconfig=up, uv=UV_RECORD)
+    env = host_env(tmp_path, "real", "SP2_MACHINE=real:/dev/x\nSP2_RIG=platform\n", ifconfig=up, uv=UV_RECORD)
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 0, r.stderr
     argv = (tmp_path / "uv-argv").read_text().split()
@@ -88,7 +88,7 @@ def test_sp2_host_execs_with_env(tmp_path):
     assert argv[10].startswith(str(tmp_path / "state" / "links" / "link-")) and argv[10].endswith(".jsonl")
     envs = (tmp_path / "uv-env").read_text()
     assert (
-        "SP2_RIG=crank-level" in envs
+        "SP2_RIG=platform" in envs
         and "SP2_SERVICE=real" in envs
         and "SP2_ALLOW=100.79.106.79" in envs
         and f"SP2_STATE_DIR={tmp_path / 'state'}" in envs

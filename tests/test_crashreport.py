@@ -148,7 +148,7 @@ UP = "echo 'inet 100.118.39.104 netmask 0xffffffff'"
 def wrapper_env(world, uv_body: str) -> dict:
     """The wrapper's environment: its state dir and env file, shims for ifconfig and uv (the uv body is the service's exit), the gh fake."""
     (world["state"] / "env").mkdir(exist_ok=True)
-    (world["state"] / "env" / "real.env").write_text("SP2_MACHINE=real:/dev/x\nSP2_RIG=crank-level\n")
+    (world["state"] / "env" / "real.env").write_text("SP2_MACHINE=real:/dev/x\nSP2_RIG=platform\n")
     path = shims(world["tmp"], ifconfig=UP, uv=uv_body)[
         "PATH"
     ]  # (tmp/bin, beside the gh fake; calls go to the same file)

@@ -36,8 +36,6 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
     for kind, rig in (
         ("real", "platform"),
         ("emu", "platform"),
-        ("real", "crank-level"),
-        ("emu", "crank-level"),
         (None, "platform"),
         ("bogus", "platform"),
     ):
@@ -48,16 +46,13 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
         _ready(camera="live", stage_max=None),
         _ready(camera="live", stage_max="S1"),
         _ready(camera="live", stage_max="S2", ladder=Ladder(tmp_path / "l.json", "real")),
-        modegate.Snapshot(kind="real", rig="crank-level", power="on"),
         _ready(delivery="delivery.json is stale"),
     ]
     for snap in snaps:
         for mode in MODES:
             seen |= set(_codes(snap, mode))
     assert seen <= set(modegate.CODES), seen - set(modegate.CODES)
-    assert {"kind", "rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "delivery"} <= seen, (
-        seen
-    )
+    assert {"kind", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "delivery"} <= seen, seen
     assert all(c in modegate.CODES for m in MODES.values() for c in m.needs)
 
 
@@ -84,8 +79,6 @@ def test_p1_rules():
     real = _rep(_live("real"))
     assert ok(real) == set(modegate.RUNS)  # what the real host runs today (Stream since dcc27381)
     assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
-    assert ok(_rep(_live("emu", "crank-level"))) == {"idle"}
-    assert _rep(_live("emu", "crank-level"))["modes"]["move"]["missing"][0]["code"] == "rig"
     assert set(real["modes"]["balance"]) == {"ok", "stage", "scale", "tiltCapDeg", "missing"}
     assert modegate.refusal(real, "idle") is None and "stage_max" in (modegate.refusal(real, "balance") or "")
 

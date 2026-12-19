@@ -19,20 +19,12 @@ from tests.livestub import session_stub
 ROOT = Path(__file__).resolve().parents[1]
 
 
-# the pages' rows, one per (type, action), by which machine's row wins a key that differs by rig (calrun.trim: the crank rig needs on)
-CRANK_FIRST = (("real", "crank-level"), ("real", "platform"), ("emu", "platform"))  # tests/verb_rows.json
-PLATFORM_FIRST = (("real", "platform"), ("emu", "platform"), ("real", "crank-level"))  # tests/verb_rows_platform.json
-CRANK_PAGE = (
-    ("real", "crank-level"),
-)  # the crank rig's own page: its hello rows only (the emulator is always the platform rig): tests/verb_rows_crank.json
-
-
-def page_rows(order=CRANK_FIRST) -> dict:
-    """The page's rows: the real machine's (crank-level and platform rigs) and the emulator's (its platform rig), the first of `order` kept."""
+def page_rows() -> dict:
+    """Hello rows merged by key for a page that can connect to real or emu."""
     out: dict = {}
-    for kind, rig in order:
-        for r in verbs.hello_verbs(kind, rig):
-            out.setdefault((r["type"], r["action"]), r)
+    for kind in ("real", "emu"):
+        for row in verbs.hello_verbs(kind):
+            out.setdefault((row["type"], row["action"]), row)
     return out
 
 
@@ -86,18 +78,18 @@ def test_bounds_are_declared_once_and_checked_by_the_row():
 
 def test_hello_publishes_the_gate_policy_the_page_derives_its_locks_from():
     """The page's gate (web/control/gate/gate.js) reads each row's policy from hello.verbs: drives, pausedOk, stopNow (lease is already published)."""
-    by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
+    by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real")}
     assert by[("stopScript", None)]["stopNow"] is True and by[("stopScript", None)]["pausedOk"] is True
     assert by[("power", "stop")]["drives"] is True and by[("power", "stop")]["lease"] == "free"
     sim = {
-        (r["type"], r["action"]): r for r in verbs.hello_verbs("emu", "platform")
+        (r["type"], r["action"]): r for r in verbs.hello_verbs("emu")
     }  # the simulated world (sim.*) is the emulator's kind
     assert sim[("sim", "disturb")]["pausedOk"] is False and sim[("sim", "timescale")]["pausedOk"] is True
     assert by[("claim", None)]["drives"] is False
 
 
 def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
-    rows = verbs.hello_verbs("real", "crank-level")
+    rows = verbs.hello_verbs("real")
     by = {(r["type"], r["action"]): r for r in rows}
     assert by[("calrun", "trim")]["bounds"] == {"leg": [0.0, 5.0], "deg": [-2.0, 2.0]}
     assert by[("calrun", "current")]["defaults"] == {"ma": 1000.0}
@@ -133,7 +125,7 @@ def test_one_refusal_shape_with_code_widget_and_no_own_prefix():
 def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
     live = Live()
     bad = {"type": "calrun", "action": "trim", "leg": 0, "deg": 9}
-    assert admit_common(live, bad, 1, "real", "crank-level", REAL_POLICY) is False
+    assert admit_common(live, bad, 1, "real", REAL_POLICY) is False
     assert live.out[-1]["re"] == "calrun" and live.out[-1]["message"].startswith("deg -2..2, not 9")
     assert (
         admit_common(
@@ -141,16 +133,13 @@ def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
             {"type": "mode", "mode": "idle"},
             1,
             "real",
-            "platform",
             REAL_POLICY,
             device=realcmd._device,
         )
         is False
     )
     gone = Live()
-    assert (
-        admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", "platform", REAL_POLICY) is False
-    )
+    assert admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", REAL_POLICY) is False
     assert gone.out[-1]["code"] == "not_on_kind"
 
 
@@ -196,9 +185,7 @@ def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
 
 
 def generated() -> dict[str, str]:
-    """The three pinned copies of the page's hello rows (tools/regen.py writes them and judges them stale)."""
+    """The control page's hello fixture (tools/regen.py writes them and judges them stale)."""
     return {
         "tests/verb_rows.json": json.dumps(list(page_rows().values()), indent=2) + "\n",
-        "tests/verb_rows_platform.json": json.dumps(list(page_rows(PLATFORM_FIRST).values()), indent=2) + "\n",
-        "tests/verb_rows_crank.json": json.dumps(list(page_rows(CRANK_PAGE).values()), indent=2) + "\n",
     }

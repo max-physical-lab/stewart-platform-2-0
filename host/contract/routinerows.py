@@ -1,14 +1,14 @@
 """The `routines` rows of the verb table (host/contract/verbtable.py splices them in): compile a generator's parameters, read, list, save and delete a
 routine; and the `runs` rows (list, delete: the recorded runs' catalogue and the trash), which share their kind: data only. The handler is host/served/realroutines.py; the routines are host/routines/ (docs/architecture.md).
 
-The routines are on the platform rig only (a routine is a path of the plate; the crank-level rig has none); the runs' rows are on both rigs. Not in `NEEDS_DEVICE_TYPES`: nothing here drives or calibrates
+Not in `NEEDS_DEVICE_TYPES`: nothing here drives or calibrates
 (a compile walks the certify worker's own motion space, a save writes a file); an absent G474 does not stop planning. None of them touches the machine, so
 none takes the lease or a power state (`lease="free"`, `power="any"`, taken paused): the routines page plans with no one driving, and the catalogue is one
 folder for every hub (SP2_ROUTINES_DIR, deploy/hooks/env.sh; host/routines/store.py keeps two hubs' writes apart). Running a routine is the `script` verb's."""
 
 from __future__ import annotations
 
-from host.contract.verbs import BOTH, ClientOpt, Verb, args
+from host.contract.verbs import ClientOpt, Verb, args
 
 ROWS: tuple[Verb, ...] = (
     Verb(
@@ -82,7 +82,6 @@ ROWS: tuple[Verb, ...] = (
     Verb(
         "runs",
         "list",
-        rigs=BOTH,
         lease="free",
         observe=True,
         paused_ok=True,
@@ -98,7 +97,6 @@ ROWS: tuple[Verb, ...] = (
     Verb(
         "runs",
         "delete",
-        rigs=BOTH,
         lease="free",
         paused_ok=True,
         data=True,

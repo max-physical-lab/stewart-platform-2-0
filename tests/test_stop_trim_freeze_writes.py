@@ -214,7 +214,6 @@ def test_the_script_stop_and_the_platform_power_stop_each_freeze_the_trim(rig_js
     live.session.drive_power = lambda action, leg=None: (
         None
     )  # the platform rig's power action (its G474 answer is not the test's)
-    monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
     powerverb.power(live, {"type": "power", "action": "release"})
     assert h.trim_frozen is False, "a release (not a Stop) froze the trim"
     powerverb.power(live, {"type": "power", "action": "stop"})

@@ -4,6 +4,7 @@ time on this machine; a replay-list remake and a calibration collect run there t
 
 from __future__ import annotations
 
+from host.base.rigdata import PLATFORM
 import atexit
 import logging
 import os
@@ -121,7 +122,7 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
             rec.trim,
             rec.name,
             rec.label,
-            {**rec.meta, "ended": ended, "rig": live.rig_kind},
+            {**rec.meta, "ended": ended, "rig": PLATFORM},
             str(paths.runs_dir()),
             rec.sent,
             str(paths.tapes_dir()),

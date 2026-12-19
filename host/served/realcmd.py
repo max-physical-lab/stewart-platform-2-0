@@ -15,8 +15,7 @@ import base64
 import binascii
 
 from host.base.poseio import as_pose
-from host.cal import zerogate
-from host.calrun import boardrec, calhandlers, calrecord
+from host.calrun import calhandlers, calrecord, camdctl
 from host.camera import camproxy
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, scriptverb, settle, streamverb
@@ -44,7 +43,6 @@ from host.served import (
 )
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
-from host.cranklevel import rigverbs
 from host.session.policy import admit_common
 from host.world.actions import BALL_ACTIONS, DISTURB_ACTIONS
 
@@ -57,7 +55,7 @@ def admit(live, msg, page) -> bool | str:
 
 def _admit(live, msg, page) -> bool | str:
     _, spec = live.snapshot()
-    verdict = admit_common(live, msg, page, spec.kind, live.rig_kind, live.policy, device=_device)
+    verdict = admit_common(live, msg, page, spec.kind, live.policy, device=_device)
     if (
         isinstance(msg, dict) and msg.get("type") == "power" and msg.get("action") == "stop"
     ):  # (a malformed command is admit_common's refusal above) who presses it, for the record of what stopped the machine (#777)
@@ -152,7 +150,7 @@ def esp(live, page, msg: dict) -> None:
 
 
 def power_verb(live, page, msg: dict) -> None:
-    """power.*: host/session/powerverb.py, the one handler (the recover ladder included); `motor` is answered to the asking page with the state the G474 answers."""
+    """power.*: host/session/powerverb.py, the one handler; `motor` is answered to the asking page with the state the G474 answers."""
     got = powerverb.power(live, msg)
     if msg.get("action") == "enable":
         live.idle.taken(live.admitted_epoch())
@@ -195,43 +193,28 @@ def mode_verb(live, page, msg: dict) -> None:
 
 
 def script(live, page, msg: dict) -> None:
-    """A script: the platform's run of a saved routine (host/served/realscripts.py, always recorded: `record` below), or the crank-level rig's
-    (host/session/scriptverb.py, which also takes a pause and a resume on either rig)."""
-    if live.crank is None and msg.get("action") is None:
+    """A saved routine runs (host/served/realscripts.py, always recorded: `record` below); pause and resume hold or go on (scriptverb)."""
+    if msg.get("action") is None:
         record(live, page, msg)
     else:
-        scriptverb.script(live, page, msg)
+        scriptverb.pause(live, msg["action"])
 
 
 def stop_script(live, page, msg: dict) -> None:
-    """`stopScript`: the platform's running script stops where the machine is (host/served/realscripts.py), or the crank-level rig's does."""
-    if live.crank is None:
-        realscripts.stop(live)
-    else:
-        scriptverb.stop_script(live, page, msg)
+    """`stopScript`: the running script stops where the machine is (host/served/realscripts.py)."""
+    realscripts.stop(live)
 
 
 def move(live, page, msg: dict) -> None:
-    """Go: the crank-level rig's move (host/cranklevel/rigverbs.py move) on its lock, or the platform's certified move (host/served/realmove.py)."""
-    if live.crank is not None:
-        epoch = (
-            live.admitted_epoch()
-        )  # (a dry move starts nothing: the check is for the one that drives, under the lock; check_stop)
-        with live.crank.lock:
-            if msg.get("dry") is not True:
-                live.stops.check(epoch)
-                if (why := zerogate.drive_gate(live)) is not None:  # (the platform's gate: SC9, #1110)
-                    raise ValueError(f"move: {why}")
-            live.crank.note = rigverbs.move(live.crank, msg, epoch)
-    else:
-        realmove.start(live, page, msg)
+    """Go: the platform's certified move (host/served/realmove.py)."""
+    realmove.start(live, page, msg)
 
 
 def ranges(live, page, msg: dict) -> None:
     """{type: ranges, pose, box?}: the sliders' intervals at a pose, off the wall it is walked on (host/safety/wallgate.py), answered to this
     page later. `box` is [lo, hi], the sliders' tracks (no walk past them)."""
     if live.wall is None:
-        raise ValueError("ranges: this rig has no motion space (the crank-level rig)")
+        raise ValueError("ranges: the motion space is unavailable")
     box = msg.get("box")
     live.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
 
@@ -278,7 +261,6 @@ CAMERA_VERBS = frozenset(
     {
         ("script", None),
         ("calrun", "record"),
-        ("calrun", "board.record"),
         ("calrun", "lens.record"),
         ("camd", "record"),
         ("camd", "profile"),
@@ -309,7 +291,7 @@ def camd_verb(live, page, msg: dict) -> dict:
     else:
         raise ValueError(f"camd: {action!r}: one of record, stop, profile")
     try:
-        ans = boardrec.camd_control(action, **args)
+        ans = camdctl.camd_control(action, **args)
     except OSError as e:
         raise ValueError(f"camd {action}: camd is not answering ({type(e).__name__}: {e})") from e
     if not ans.get("ok"):

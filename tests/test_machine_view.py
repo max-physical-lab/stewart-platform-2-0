@@ -1,7 +1,4 @@
-"""The machine the host drives (host/machine/machine.py MachineView): the real, absent and simulated machines all provide every member.
-
-The static half is `_machines`' return type: basedpyright (npm run lint) fails when a class lacks a member of the view.
-"""
+"""Machine implementations provide the protocols the hub reads."""
 
 from typing import get_protocol_members
 

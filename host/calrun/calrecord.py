@@ -91,7 +91,7 @@ def refusals(live, step: str, msg: dict) -> list[str]:
     out = []
     spec = RECORDABLE[step]
     if live.session is None:
-        out.append("rig: no platform session (the crank-level rig's calibration is calrun.board.record)")
+        out.append("rig: no platform session")
     if spec.recorder is None:
         out.append(f"not recordable yet: {spec.why}")
     collecting = msg.get("collect") is True

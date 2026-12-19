@@ -37,11 +37,7 @@ def test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and
 
 def test_no_device_names_no_power_verb():
     """#684: while the hub opens the machine again every power verb is refused (no_device), so frame.power.next names none."""
-    for rig in ("platform", "crank-level"):
-        assert (
-            hostframe.next_steps(None, AbsentMachine("sim.reset: a new emulator is starting", "restarting"), "emu", rig)
-            == []
-        )
+    assert hostframe.next_steps(None, AbsentMachine("sim.reset: a new emulator is starting", "restarting"), "emu") == []
 
 
 def test_the_frames_say_no_device_while_absent_and_connected_once_adopted():

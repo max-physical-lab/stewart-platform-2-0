@@ -11,7 +11,7 @@
       "elevation": {
         "lo": -89,
         "hi": 89,
-        "unit": "°",
+        "unit": "\u00b0",
         "log": false,
         "fix": 0
       },
@@ -55,14 +55,14 @@
     "aimFraction": 0.6,
     "envelopes": {
       "drops1": {
-        "label": "drops ≤ 1 m",
+        "label": "drops \u2264 1 m",
         "height": [
           10,
           1000
         ]
       },
       "drops20": {
-        "label": "drops ≤ 20 m",
+        "label": "drops \u2264 20 m",
         "height": [
           10,
           20000
@@ -87,13 +87,6 @@
         "label": "Balance's drops"
       }
     }
-  },
-  "moveLimits": {
-    "peakMaxDegS": 15.0,
-    "thetaDeg": [
-      0.0,
-      95.0
-    ]
   },
   "judge": {
     "settle": 5.0,

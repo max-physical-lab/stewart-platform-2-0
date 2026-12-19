@@ -19,7 +19,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from core import paths
-from host.base.rigdata import CRANK, PLATFORM
+from host.base.rigdata import PLATFORM
 from host.safety import continuity as cont
 from host.safety.ladder import STAGES
 from hw.ball import BALLS, BENCH
@@ -43,15 +43,13 @@ EMU_LINK_TIMEOUT = (
 KINDS = ("real", "emu")
 
 
-RIGS = (PLATFORM, CRANK)  # the served machine's rig: the Stewart platform, or the six crank angles (host/)
-
-
 def rig_kind() -> str:
-    """The served rig (env SP2_RIG; `platform` by default). Read once when the server builds its machine: a change needs a restart."""
+    """Validate SP2_RIG before opening a machine. Only the platform has a runner."""
     r = os.environ.get("SP2_RIG", PLATFORM)
-    if r not in RIGS:
-        raise ValueError(f"SP2_RIG {r!r}: one of {RIGS}")
-    return r
+    if r != PLATFORM:
+        reason = "the daemon cannot drive crank-level (#1570, #1490)" if r == "crank-level" else "unknown rig"
+        raise ValueError(f"SP2_RIG {r!r}: {reason}; unset SP2_RIG or set it to {PLATFORM!r}")
+    return PLATFORM
 
 
 class MachineRefused(RuntimeError):
