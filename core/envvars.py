@@ -123,6 +123,7 @@ REGISTRY: dict[str, str] = {
     "SP2_RUN_MARKER": "a test sandbox's own prefix for the run markers its sweep and runs use, so they never touch another's /tmp/sp2-run-*",
     "SP2_RUN_STARTED": "file tools/felix-run.sh touches once the remote job has started",
     "SP2_SERVICE": "the service a server runs as: sim, real or camd; dev when started by hand",
+    "SP2_SPAWN_WITNESS": "output path for the per-test sp2-daemon spawn counts used by the migration proof",
     "SP2_STAGED": "set by tools/stages.py for a job already under a runner, so only one watcher runs",
     "SP2_STAGES_DIR": "tools/stages.py's stage root (default <checkout>/design/out/stages); tests/test_lane.py points it at its tmp dir (#320)",
     "SP2_STAGE_MAX": "the furthest ladder stage a hub opens, S1 or S2; unset: no stage mode runs (host.server --stage-max)",
