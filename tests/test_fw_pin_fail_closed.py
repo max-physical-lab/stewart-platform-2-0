@@ -24,7 +24,6 @@ class _Built(Exception):
 
 def _open(monkeypatch, meta):
     monkeypatch.setattr(machsel.rtenv, "real_refusal", lambda: None)
-    monkeypatch.setattr(machsel.rtenv, "enabled", lambda _kind: True)
     monkeypatch.setattr(machsel.rtenv, "binary", lambda: None)
 
     def built(*_a, **_k):
