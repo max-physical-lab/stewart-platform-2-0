@@ -1292,7 +1292,10 @@ mod offline_tests {
         assert!(!unanswered_enable(&st, 2.0), "answered: nothing pending");
         st.pending.insert(6, (ReplyTo::Client(2), 1.0));
         st.enable_seq = None;
-        assert!(!unanswered_enable(&st, 2.0), "a reboot or any other frame is not an Enable");
+        assert!(
+            !unanswered_enable(&st, 2.0),
+            "a reboot or any other frame is not an Enable"
+        );
     }
 
     /// #1546, the Python link's `state` row (host/link/faulttext.py `log`): a STATUS that reports another state than the last read on the connection
