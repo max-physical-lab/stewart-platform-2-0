@@ -251,7 +251,7 @@ class FakeG474Pty:
 
 def test_protocol_constants_match_rust_layout() -> None:
     assert (
-        TELEMETRY_BYTES == 280
+        TELEMETRY_BYTES == 288
     )  # + the board's config CRC, u32 (#1331); + each drive's read time, the board's now and off, the tick's link time (#1327)
     assert TAPE_SAMPLE_BYTES == 116  # + each drive's read time and the tick's link time (#1327)
     pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
@@ -605,7 +605,7 @@ def test_decode_telemetry_preserves_dark_boot_back_mask() -> None:
 
     def pack_with_back(bb: int) -> Telemetry:
         raw = struct.pack(
-            "<d5BHB18dd3f3QI9d",
+            "<d5BHB18dd3f3QI9dQ",
             1.0,
             2,
             5,
@@ -624,6 +624,7 @@ def test_decode_telemetry_preserves_dark_boot_back_mask() -> None:
             0,
             0,
             *([math.nan] * 9),
+            0,
         )
         return proto.decode_telemetry(raw)
 
@@ -675,7 +676,7 @@ def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> 
     assert rec.ticks() == 0 and m.stats["untimed_ticks"] == 4
     m.handle_telemetry(
         decode_telemetry(
-            struct.pack("<d5BHB18dd3f3QI9d", 1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0)
+            struct.pack("<d5BHB18dd3f3QI9dQ", 1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0)
         )
     )
     runner.on_tape(batch)
@@ -696,7 +697,7 @@ def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from() ->
         pose = (0.0, 0.0, 0.0, roll, 0.0, 0.0)
         snap = decode_telemetry(
             struct.pack(
-                "<d5BHB18dd3f3QI9d",
+                "<d5BHB18dd3f3QI9dQ",
                 *(1.0, 5, 3, 0, 0x3F, 1, 0x0555, 0),
                 *pose,
                 *(0.0,) * 12,
@@ -704,6 +705,7 @@ def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from() ->
                 *(n, 0, 0, 0),
                 *(math.nan,) * 8,
                 link_s,
+                0,
             )
         )
         m.handle_telemetry(snap)
@@ -739,7 +741,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     # (a telemetry first: its link time sets the offset the tape's ticks are timed by, #1327; a tick with none is not kept)
     m.handle_telemetry(
         decode_telemetry(
-            struct.pack("<d5BHB18dd3f3QI9d", 1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0)
+            struct.pack("<d5BHB18dd3f3QI9dQ", 1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0)
         )
     )
 
@@ -772,7 +774,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
 
     snap = proto.decode_telemetry(
         struct.pack(
-            "<d5BHB18dd3f3QI9d",
+            "<d5BHB18dd3f3QI9dQ",
             1.0,
             2,
             3,
@@ -791,6 +793,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
             0,
             0,
             *([math.nan] * 9),
+            0,
         )
     )
     assert m.to_status(snap).fault is None
@@ -801,7 +804,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     pose = (1.0, -2.0, 32.5, 1.5, -0.5, 0.0)
     snap2 = proto.decode_telemetry(
         struct.pack(
-            "<d5BHB18dd3f3QI9d",
+            "<d5BHB18dd3f3QI9dQ",
             2.0,
             5,
             3,
@@ -824,6 +827,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
             2.0,
             0.0,
             2.0,
+            0,
         )
     )
     runner.start()

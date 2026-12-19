@@ -157,8 +157,10 @@ fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
     assert_eq!(eng.mode.kind(), ModeKind::Hold);
 }
 
-#[test]
-fn unreachable_pose_resets_filter_for_immediate_recovery() {
+/// Rests the stream filter `short` mm short of the edge of the reach (it stops a standoff short of its target, 0.2 um at the linear axes: `PoseFilter::need`),
+/// then steps a far target across the edge. `clean`: the crossing is the unreachable reset and the filter recovers; not clean: the first step
+/// lands in the edge's steep band and the guard trips.
+fn edge_crossing(short: f64, clean: bool) {
     let ik = symmetric_ik();
     let (mut lo, mut hi) = (0.0f64, 300.0f64);
     for _ in 0..40 {
@@ -178,8 +180,8 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
 
-    // Move smoothly from ZERO_POSE to lo - 0.002 mm and settle to rest before crossing boundary.
-    let x_near = lo - 0.002;
+    // Move smoothly from ZERO_POSE to the edge of the reach and settle to rest before crossing boundary.
+    let x_near = lo - short;
     for k in 0..2200u16 {
         t += dt;
         let u = ((k as f64) / 1800.0).min(1.0);
@@ -203,6 +205,22 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
         q_sim = out.send_q.unwrap();
     }
 
+    // On main the filter rested within 3 um of its target and a step from rest (a dt^2 = 7 um at the linear axes' 4500 mm/s^2) left the reach
+    // outright (rest 2.8, 4.8, 6.8 um: clean; 8.8 um and farther: the step lands 1-2 um inside the edge, where a crank's gain is 10^5 deg/s^2
+    // per mm, and the guard trips: 254300 deg/s^2). The filter's standoff (0.2 um) leaves the same rests.
+    let rest_gap = lo - eng.setpoint[0];
+    if clean {
+        assert!(
+            (0.0..0.008).contains(&rest_gap),
+            "the approach rests {rest_gap:.6} mm inside the edge"
+        );
+    } else {
+        assert!(
+            rest_gap > 0.009,
+            "the approach rests {rest_gap:.6} mm inside the edge: not far enough to show the steep band"
+        );
+    }
+
     // Step from rest across the boundary: hits unreachable cleanly and resets filter.
     let mut saw_unreachable = false;
     for k in 0..200u16 {
@@ -218,6 +236,14 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
             status: Some(make_status(2500 + k, BoardState::On, t, q_sim)),
             emergency_stop: false,
         });
+        if !clean {
+            // (the known steep band: max-physical-lab/stewart-platform-2-0#1504; a rest farther than a step from the edge enters it at speed)
+            assert!(
+                out.tripped.is_some(),
+                "a rest {rest_gap:.6} mm from the edge crossed without a trip: the steep band is gone, drop this test"
+            );
+            return;
+        }
         assert!(
             out.tripped.is_none(),
             "boundary step tripped at {k}: {:?}",
@@ -252,9 +278,10 @@ fn unreachable_pose_resets_filter_for_immediate_recovery() {
 
     // Return target cleanly inside workspace: filter must track back immediately (no windup).
     let mut moved_back = false;
-    for k in 0..80u16 {
+    let recovery = 80u16;
+    for k in 0..recovery {
         t += dt;
-        let u = f64::from(k + 1) / 80.0;
+        let u = f64::from(k + 1) / f64::from(recovery);
         let x_back = x_at_boundary - 2.0 * u * u * u;
         assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
             pose: [x_back, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -381,4 +408,16 @@ fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
             target[i]
         );
     }
+}
+
+#[test]
+fn unreachable_pose_resets_filter_for_immediate_recovery() {
+    edge_crossing(0.002, true);
+}
+
+/// The old premise's neighbour, kept: a rest farther from the edge than one step, the next target across it. The first step lands in the
+/// edge's steep band and the guard trips (as it does on main from a rest 8.8 um or more from the edge, #1504).
+#[test]
+fn a_rest_farther_from_the_edge_than_a_step_enters_its_steep_band_and_trips_the_guard() {
+    edge_crossing(0.010, false);
 }

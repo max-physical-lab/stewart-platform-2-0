@@ -15,8 +15,38 @@
 use crate::fw_cfg::{PLAY_DT, Q_HI_EVEN, Q_LO_EVEN};
 use crate::safety::accel::{A_LIM, A_TRIM};
 
-/// The longest span the pose filter steps in one tick (`PoseFilter::step` and `brake`); a longer gap is stepped this much.
-pub const FILTER_DT_MAX_S: f64 = 0.005;
+/// The longest span the pose filter steps in one tick (`PoseFilter::step`, `brake`), the top of the spacing window `filter_spacing_window`
+/// gives it: a longer gap is stepped this much and counted (`PoseFilter::spacing_violations`). The margin a stop keeps from its target scales
+/// with it (`PoseFilter::need`), so it costs peak speed and settling time; the budget hardly does (`a_cap_at` falls to half of `A_G` as the
+/// ratio grows, 2254 deg/s^2 at 25 ms / 0.624 ms).
+///
+/// Derived from the daemon's measured tag spacing (max-physical-lab/stewart-platform-2-0#1495, contract-review's table): the longest the
+/// daemon wrote was 22.9 ms (SIM, 20 spinners, 60 s hold, job 33837; 14.2 ms unloaded, p99.99 4.26 ms); 25 ms is that plus about 10 %. The
+/// REAL daemon's spacing is unmeasured: REAL motion waits until it is, or `spacing_violations` reads 0 over a REAL hold, and the window is then
+/// re-derived if it exceeds this (max-physical-lab/stewart-platform-2-0#1506).
+pub const FILTER_DT_MAX_S: f64 = 0.025;
+
+/// The longest span the filter's PD is integrated in one go: a longer step is taken in equal parts of at most this (`ω × 5 ms` = 0.675 keeps
+/// the explicit PD stable and damped; `ω × 25 ms` = 3.4 would not).
+pub const PD_SUBSTEP_S: f64 = 0.005;
+
+/// The fraction of a period the RT loop lets a tick be late before it re-bases its grid (`sp2-daemon` `rt_loop::tick_times`): the next tag is
+/// then a whole period on from the late one, and no two tags are closer than this fraction of a period. The loop's pacing floor, which
+/// `filter_spacing_window` declares to the pose filter, so the two cannot drift apart.
+pub const LATE_REBASE_FRACTION: f64 = 0.5;
+
+/// What the µs wire does to a tag: it rounds it to a whole microsecond, so a spacing may read up to this much under the one planned.
+const TAG_ROUNDING_S: f64 = 1e-6;
+
+/// The window `[least, greatest]` (s) the spacing of the pose filter's steps lies in for a loop at `rate_hz`, the one declaration the bound of
+/// `PoseFilter::need` is proved for (`engine/modes.rs`): the least is the loop's pacing floor (`LATE_REBASE_FRACTION` of a period, less the
+/// µs rounding, and not under the board's playout spacing `PLAY_DT`), the greatest the longest span the filter steps (`FILTER_DT_MAX_S`).
+/// The ratio of the two is the `rho` a stop is budgeted for (`a_cap_at`). A rate whose period is over the greatest has no window (the filter
+/// then plans at the spacing it is given).
+pub fn filter_spacing_window(rate_hz: f64) -> (f64, f64) {
+    let least = (LATE_REBASE_FRACTION / rate_hz - TAG_ROUNDING_S).max(PLAY_DT);
+    (least, FILTER_DT_MAX_S)
+}
 
 /// The room kept under the guard for what no term above names: a rounding of `FW_ACCEL_LIM` compared against, a spacing that the µs wire
 /// rounds (`tag_us`), the divided difference's own f64.
@@ -47,15 +77,20 @@ pub const F32_WORST_DEG_S2: f64 =
 /// `A_G + 2 A_TRIM 2rho/(1+rho) + F32/rho`: largest at `rho = 1` for `rho >= 1` (4950 deg/s^2) and 4627 as `rho` grows, under the guard's 5000.
 pub const A_G: f64 = A_LIM - 2.0 * A_TRIM - F32_WORST_DEG_S2 - MARGIN_DEG_S2;
 
-/// The most crank acceleration (deg/s^2) a step of `dt` after a step of `dt_prev` may plan, for the board to read at most `A_G`:
-/// `A_G (1 + rho) / (2 rho)`. No previous spacing (`dt_prev` not a positive number) is a steady one.
+/// The most crank acceleration (deg/s^2) a step may plan for the board to read at most `A_G` when its spacing is `rho` times the one before:
+/// `A_G (1 + rho) / (2 rho)`; for `rho >= 1` it falls as `rho` grows (from `A_G` to half of it).
+pub fn a_cap_at(rho: f64) -> f64 {
+    A_G * (1.0 + rho) / (2.0 * rho)
+}
+
+/// `a_cap_at` for a step of `dt` after a step of `dt_prev`. No previous spacing (`dt_prev` not a positive number) is a steady one.
 pub fn a_cap(dt: f64, dt_prev: f64) -> f64 {
     let rho = if dt_prev.is_finite() && dt_prev > 0.0 {
         dt / dt_prev
     } else {
         1.0
     };
-    A_G * (1.0 + rho) / (2.0 * rho)
+    a_cap_at(rho)
 }
 
 #[cfg(test)]
@@ -81,6 +116,20 @@ mod tests {
         let a_g = 5000.0 - 2.0 * 180.0 / std::f64::consts::PI - f32_worst - 50.0;
         assert!((A_G - a_g).abs() < 1e-9, "{A_G} {a_g}");
         const { assert!(A_G > 4390.0 && A_G < 4400.0) };
+    }
+
+    /// The window the engine declares at 800 Hz: half a period less the wire's µs, to the filter's longest span; its ratio is the `rho` the
+    /// stops are budgeted for (about 40: `a_cap_at(40)` = 2254 deg/s^2 of the 3600 the filter plans at a steady spacing).
+    #[test]
+    fn the_window_at_800_hz_is_half_a_period_to_the_longest_span() {
+        let (least, greatest) = filter_spacing_window(800.0);
+        assert_eq!(greatest, FILTER_DT_MAX_S);
+        assert!((least - (0.625e-3 - 1e-6)).abs() < 1e-12, "{least}");
+        assert!((39.9..40.3).contains(&(greatest / least)));
+        // a loop that paces on a quarter of a period more than the window's floor is inside it: the floor is the loop's pacing floor
+        assert!(least < LATE_REBASE_FRACTION / 800.0);
+        // the board's playout spacing is a floor of its own
+        assert!(filter_spacing_window(1e6).0 >= PLAY_DT);
     }
 
     #[test]

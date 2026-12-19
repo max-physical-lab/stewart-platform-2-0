@@ -8,6 +8,7 @@ use crate::clock::ClockModel;
 use crate::kin::{CrankIK, LashIK, ZERO_POSE};
 use crate::safety::turnjump::{Relabel, TurnJudge};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
+use crate::tag_grid::filter_spacing_window;
 use crate::wire::{BoardState, QOK_ALL};
 
 use super::modes::{ControlMode, EngineCmd, PoseFilter, TrajectoryStore};
@@ -34,6 +35,11 @@ pub struct ControlEngine {
     far_t: f64,
     /// Loop-clock time of the last observed tick (NaN before the first); see `observe_clock`.
     last_t: f64,
+    /// The spacing of the last tick's tag from the one before it (NaN before a second tick): what the pose filter steps at, the board reading its
+    /// velocity over the tags' spacing.
+    tag_dt: f64,
+    /// The protocol time (tag) of the last tick that had one (NaN before the first).
+    last_tag_t: f64,
     /// Whether the tick at `last_t` was a stall (what `observe_clock` returned for it).
     last_stalled: bool,
     /// Set by a host stall and held until a status newer than the stall's is fed: follow-truth re-seats to the last
@@ -92,6 +98,8 @@ impl ControlEngine {
             fk_guess: ZERO_POSE,
             far_t: f64::NEG_INFINITY,
             last_t: f64::NAN,
+            tag_dt: f64::NAN,
+            last_tag_t: f64::NAN,
             last_stalled: false,
             sample_reseat: false,
             fed_seq: None,
@@ -106,7 +114,10 @@ impl ControlEngine {
             last_sent: None,
             accel: AccelGuard::new(),
             switch: SourceSwitch::new(rate_hz),
-            pose_filter: PoseFilter::new(),
+            pose_filter: {
+                let (least, greatest) = filter_spacing_window(rate_hz);
+                PoseFilter::with_spacing_window(least, greatest)
+            },
             stream_expired: false,
             turns: TurnJudge::new(),
             judged_seq: None,
@@ -269,6 +280,10 @@ impl ControlEngine {
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
             return self.output(None, relabeled, input.status);
         }
+
+        // The spacing of this tick's tag from the last tick's: protocol time, what the board differences (`last_t` is link time).
+        self.tag_dt = t - self.last_tag_t;
+        self.last_tag_t = t;
 
         if let Some(st) = input.status {
             let off = st.off_s.is_finite().then_some(st.off_s);
@@ -442,6 +457,7 @@ impl ControlEngine {
             tripped: self.tripped,
             resynced: self.resynced,
             trips: self.trips,
+            spacing_violations: self.pose_filter.spacing_violations(),
         }
     }
 
@@ -495,14 +511,24 @@ impl ControlEngine {
         }
     }
 
+    /// The span the pose filter steps this tick: the spacing of the tick's tag from the one before (what the board reads the filter's
+    /// velocity over), or one period before there is a tick to measure it from.
+    fn filter_dt(&self) -> f64 {
+        if self.tag_dt.is_finite() && self.tag_dt > 0.0 {
+            self.tag_dt
+        } else {
+            1.0 / self.rate_hz
+        }
+    }
+
     fn step_mode(&mut self, t: f64, link_t: f64) -> [f64; LEGS] {
         match self.mode {
             ControlMode::Hold { pose } => {
-                self.pose_filter.note_spacing(1.0 / self.rate_hz);
+                self.pose_filter.note_spacing(self.filter_dt());
                 self.command_pose(pose)
             }
             ControlMode::Trajectory { start_t, .. } => {
-                self.pose_filter.note_spacing(1.0 / self.rate_hz);
+                self.pose_filter.note_spacing(self.filter_dt());
                 let (pose, done) = self.traj.eval(t - start_t);
                 if done {
                     self.mode = ControlMode::Hold { pose };
@@ -515,7 +541,7 @@ impl ControlEngine {
                     self.stream_expired = true;
                     self.brake_pose_stream()
                 } else {
-                    let pose = self.pose_filter.step(&target, 1.0 / self.rate_hz);
+                    let pose = self.pose_filter.step(&target, self.filter_dt());
                     let q = self.command_pose(pose);
                     if self.unreachable {
                         self.pose_filter.reset(self.setpoint);
@@ -527,7 +553,7 @@ impl ControlEngine {
     }
 
     fn brake_pose_stream(&mut self) -> [f64; LEGS] {
-        let (pose, stopped) = self.pose_filter.brake(1.0 / self.rate_hz);
+        let (pose, stopped) = self.pose_filter.brake(self.filter_dt());
         let q = self.command_pose(pose);
         if self.unreachable {
             self.pose_filter.reset(self.setpoint);

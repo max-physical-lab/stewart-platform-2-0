@@ -15,6 +15,7 @@ use sp2_core::LEGS;
 use sp2_core::engine::{
     ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput, TickOutput,
 };
+use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
 use crate::link_clock::LinkTime;
 use crate::os_rt::promote_rt_tick;
@@ -366,6 +367,7 @@ pub fn run_rt_thread(
                 board_now_s: board_clock(latest_status.as_ref()).1,
                 board_off_s: board_clock(latest_status.as_ref()).2,
                 link_s: link_now,
+                spacing_violations: out.spacing_violations,
             });
         }
     }
@@ -416,7 +418,7 @@ fn tick_times(link_s: f64, next_t: f64, period_s: f64, resumed: bool) -> TickTim
         now,
         late_s,
         behind,
-        next_t: if late_s >= period_s / 2.0 {
+        next_t: if late_s >= period_s * LATE_REBASE_FRACTION {
             link_s + period_s
         } else {
             next_t + period_s
@@ -1417,6 +1419,15 @@ mod tests {
         assert!(
             (median - PERIOD).abs() < 0.1 * PERIOD,
             "the tags are {median} s apart at the median, not 1 / 800 link s"
+        );
+        // The least spacing of the written tags is the floor the engine declares to its pose filter (`filter_spacing_window`): a loop that
+        // paced tighter would break the bound the filter's stops are proved for (a step under the floor is counted in the telemetry,
+        // `spacing_violations`; the longest spacing is the host's load, which this test cannot bound).
+        let (floor, _) = sp2_core::tag_grid::filter_spacing_window(800.0);
+        assert!(
+            gaps[0] >= floor,
+            "two tags {} s apart, under the {floor} s the filter is declared for",
+            gaps[0]
         );
     }
 

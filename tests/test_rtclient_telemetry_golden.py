@@ -7,11 +7,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from host.rtclient.protocol import (
     BOARD_STATES,
     DRIVE_STATES,
     MACHINE_STATES,
     MODE_KINDS,
+    PROTOCOL,
     TELEMETRY_BYTES,
     decode_telemetry,
 )
@@ -21,7 +24,7 @@ GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 280
+    assert len(payload) == TELEMETRY_BYTES == 288
     t = decode_telemetry(payload)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
@@ -34,9 +37,25 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     assert (t.theta_s, (t.jitter_p50_ms, t.jitter_p99_ms, t.jitter_max_ms)) == (f["theta_s"], tuple(f["jitter"]))
     assert (t.ticks, t.overruns, t.trips) == (f["ticks"], f["overruns"], f["trips"])
     assert t.cfg == f["cfg"] == 0x8A24F36D
+    assert t.spacing_violations == f["spacing_violations"] == 3
     assert (t.t_read, t.board_now_s, t.board_off_s, t.link_s) == (
         tuple(f["t_read"]),
         f["board_now_s"],
         f["board_off_s"],
         f["link_s"],
     )
+
+
+def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_new():
+    """A daemon that speaks sp2.rt/2 (280 bytes, no spacing violations) is already refused by its ping reply when the host opens
+    (tests/test_rtclient_health.py); the length check is the second line: the old frame is no prefix of the new."""
+    payload = bytes.fromhex(GOLDEN["hex"])
+    with pytest.raises(ValueError, match=r"length 280 != 288 \(sp2\.rt/3\)"):
+        decode_telemetry(payload[:-8])
+    with pytest.raises(ValueError, match=r"length 296 != 288"):
+        decode_telemetry(payload + bytes(8))
+
+
+def test_the_golden_names_the_protocol_the_host_speaks():
+    """The Rust side asserts the same name against its `PROTOCOL` (telemetry_golden.rs): a layout change that forgets the version fails one."""
+    assert PROTOCOL in GOLDEN["_"]

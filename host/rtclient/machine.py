@@ -33,6 +33,7 @@ from .env import Binary
 from .protocol import PROTOCOL, TapeSample, Telemetry
 
 _DEFAULT_TTL_S = 0.05
+SPACING_LOG_EVERY_S = 1.0  # host s: the rise of the daemon's spacing_violations is said in a row at most this often
 # open() waits this long (wall s) for the daemon's first telemetry, and refuses when none comes (#1346 B3: no machine that reports nothing)
 OPEN_TELEMETRY_S = 3.0
 # s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, serial_io.rs REPLY_TIMEOUT_S) of
@@ -163,6 +164,10 @@ class RtMachine:
     _link_off: float | None = None
     _link_unknown: bool = False
     _untimed: int = 0
+    _spacing: tuple[int, float] = (
+        0,
+        -math.inf,
+    )  # (spacing_violations at the last row said, its host time: `_say_spacing`)
     _proc: RtDaemonProcess | None = None
     _client: RtClient | None = None
 
@@ -218,6 +223,10 @@ class RtMachine:
             self._health_rx.clear()
         self._t_off = None  # a daemon has its own link origin: the last connection's telemetry offset maps nothing here
         self._link_off, self._link_unknown, self._untimed = None, False, 0
+        self._spacing = (
+            0,
+            -math.inf,
+        )  # (the pose filter's spacing violations at the last row said, and the host time of that row)
         try:
             self._proc = RtDaemonProcess(
                 self.binary.path,
@@ -356,13 +365,14 @@ class RtMachine:
         silent.)"""
         unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed}
         if (s := self._snap()) is None:
-            return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0, **unknown}
+            return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0, "spacing_violations": 0, **unknown}
         return {
             **unknown,
             "rtcore": True,
             "ticks": s.ticks,
             "overruns": s.overruns,
             "trips": s.trips,
+            "spacing_violations": s.spacing_violations,
             "jitter_p50_ms": s.jitter_p50_ms,
             "jitter_p99_ms": s.jitter_p99_ms,
             "jitter_max_ms": s.jitter_max_ms,
@@ -643,10 +653,28 @@ class RtMachine:
         ):  # the daemon's clock file is unreadable: θ keeps its last offset, and the gap is said once
             self._link_unknown = True
             self.log.add("rt_link_time_unknown", ticks=snap.ticks, link_off=self._link_off)
+        self._say_spacing(snap, now)
         if snap.link_up:
             self._link_lost, self.rx = None, now
         if self.telemetry_cb is not None:
             self.telemetry_cb(snap)
+
+    def _say_spacing(self, snap: Telemetry, now: float) -> None:
+        """The daemon's pose filter stepped on tag spacings outside the window its stops are proved for (`spacing_violations`, #1495): a stop
+        planned for the window is no longer carried out for every spacing, so the rise is said, in a row of the log at most once a second
+        (the steps since the last row, the total, the daemon's tick). A counter that went back is a daemon that restarted: taken as the new
+        base, not a rise."""
+        seen, at = self._spacing
+        if snap.spacing_violations < seen:
+            self._spacing = (snap.spacing_violations, at)
+        elif snap.spacing_violations > seen and now - at >= SPACING_LOG_EVERY_S:
+            self.log.add(
+                "rt_spacing_violations",
+                total=snap.spacing_violations,
+                new=snap.spacing_violations - seen,
+                ticks=snap.ticks,
+            )
+            self._spacing = (snap.spacing_violations, now)
 
     def _handle_tape(self, samples: list[TapeSample]) -> None:
         if self.on_tape_cb is not None:

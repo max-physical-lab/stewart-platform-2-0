@@ -8,9 +8,11 @@
 
 use sp2_core::LEGS;
 use sp2_core::engine::PoseFilter;
+use sp2_core::tag_grid::filter_spacing_window;
 
 const DT: f64 = 1.0 / 800.0;
-/// Floating-point dust of the arithmetic; the faults this file looks for are millimetres: +3.49, +8.65 and +5.93 mm, +0.64 deg (#1494).
+/// What is not an overshoot: the arithmetic's own residue of a stop (every sweep here ends within 1e-9 of its target: B* leaves no standoff to
+/// hide a larger one); the faults this file looks for are millimetres: +3.49, +8.65 and +5.93 mm, +0.64 deg (#1494).
 const DUST: f64 = 1e-9;
 
 /// How far past `target` (in its direction of travel, from 0) the pose of an axis is; negative short of it.
@@ -76,7 +78,7 @@ fn offenders(pick: impl Fn((f64, f64)) -> f64) -> Vec<String> {
         .into_iter()
         .filter_map(|(name, target)| {
             let by = pick(worst(target, 800));
-            (by > DUST).then(|| format!("{name}: +{by:.4}"))
+            (by > DUST).then(|| format!("{name}: +{by:.3e}"))
         })
         .collect()
 }
@@ -122,4 +124,178 @@ fn a_stream_that_keeps_moving_its_target_never_passes_the_last_one_when_it_stops
             );
         }
     }
+}
+
+/// Another axis (or several) is given its target while z is already braking toward its own, at every tick of z's approach: z's stop was planned
+/// under a deceleration that the newcomers must not take back (#1495). The first tick is swept from the start to well past z's arrival.
+#[test]
+fn an_axis_that_starts_during_another_axes_stop_does_not_take_its_deceleration() {
+    let joiners: [(&str, [f64; LEGS]); 5] = [
+        ("roll", [0.0, 0.0, 0.0, 5.0, 0.0, 0.0]),
+        ("roll, pitch, yaw", [0.0, 0.0, 0.0, 5.0, 5.0, 5.0]),
+        ("x, y", [20.0, 20.0, 0.0, 0.0, 0.0, 0.0]),
+        ("x, y, roll", [20.0, 20.0, 0.0, 5.0, 0.0, 0.0]),
+        ("x, y, roll, pitch, yaw", [20.0, -20.0, 0.0, 5.0, -5.0, 5.0]),
+    ];
+    let mut bad = Vec::new();
+    for (name, join) in joiners {
+        for at in 1..200usize {
+            let mut f = PoseFilter::new();
+            let mut tgt = [f64::NAN; LEGS];
+            tgt[2] = 20.0;
+            let mut worst = f64::MIN;
+            for k in 0..600 {
+                if k == at {
+                    for i in 0..LEGS {
+                        if join[i] != 0.0 {
+                            tgt[i] = join[i];
+                        }
+                    }
+                }
+                let x = f.step(&tgt, DT);
+                for i in 0..LEGS {
+                    if tgt[i].is_finite() && tgt[i] != 0.0 {
+                        worst = worst.max(past(x[i], tgt[i]));
+                    }
+                }
+            }
+            if worst > DUST {
+                bad.push(format!("{name} at tick {at}: +{worst:.3e}"));
+            }
+            assert_eq!(
+                f.shortfalls(),
+                0,
+                "{name} at tick {at}: an axis was allowed less than its planned stop owed"
+            );
+        }
+    }
+    assert!(
+        bad.is_empty(),
+        "{} joins passed a target; worst few: {:#?}",
+        bad.len(),
+        &bad[..bad.len().min(6)]
+    );
+}
+
+/// The spacings of a stream whose spacing is anywhere in a window of ratio `rho` (declared to the filter): a rise to the top of the window on one
+/// tick, a fall to the bottom (from the top, for good and for one tick). Six axes on their way to their targets, swept over the tick it happens on
+/// (#1495: the board reads a spacing that grew as `tag_grid::a_cap_at`, and a stop planned on a long tick saves less on the short ones after it).
+type Schedule = (String, (f64, f64), Box<dyn Fn(usize, usize) -> f64>);
+
+fn spacing_schedules() -> Vec<Schedule> {
+    // (the window's bottom and top spacing in seconds: ratios 2, 4 and 16, and the window the engine declares at its 800 Hz, ratio about 40)
+    let windows = [
+        (1.25e-3, 2.5e-3),
+        (1.25e-3, 5e-3),
+        (0.3125e-3, 5e-3),
+        filter_spacing_window(800.0),
+    ];
+    let mut out: Vec<Schedule> = Vec::new();
+    for (lo, hi) in windows {
+        out.push((
+            format!("{lo}->{hi} s for one tick"),
+            (lo, hi),
+            Box::new(move |k, at| if k == at { hi } else { lo }),
+        ));
+        out.push((
+            format!("{hi}->{lo} s for one tick"),
+            (lo, hi),
+            Box::new(move |k, at| if k == at { lo } else { hi }),
+        ));
+        out.push((
+            format!("{hi}->{lo} s for good"),
+            (lo, hi),
+            Box::new(move |k, at| if k >= at { lo } else { hi }),
+        ));
+        out.push((
+            format!("{lo}->{hi} s for good"),
+            (lo, hi),
+            Box::new(move |k, at| if k >= at { hi } else { lo }),
+        ));
+    }
+    out
+}
+
+/// A stop planned on any tick can be carried out on every later tick, whatever spacings come within the declared window (#1495): the pose never
+/// passes a target, at whichever tick the spacing changes.
+#[test]
+fn a_spacing_that_changes_within_the_declared_window_during_a_stop_does_not_pass_the_target() {
+    let mut bad = Vec::new();
+    let mut short = Vec::new();
+    for (name, lo_hi, dt_at) in spacing_schedules() {
+        for at in 1..600usize {
+            let mut f = PoseFilter::with_spacing_window(lo_hi.0, lo_hi.1);
+            let tgt = [20.0; LEGS];
+            let mut worst = f64::MIN;
+            for k in 0..3000 {
+                let x = f.step(&tgt, dt_at(k, at));
+                for i in 0..LEGS {
+                    worst = worst.max(past(x[i], tgt[i]));
+                }
+            }
+            if worst > DUST {
+                bad.push(format!("{name} at tick {at}: +{worst:.3e}"));
+            }
+            if f.shortfalls() > 0 {
+                short.push(format!(
+                    "{name} at tick {at}: {} (tick, axis) pairs",
+                    f.shortfalls()
+                ));
+            }
+        }
+    }
+    // The invariant the bound rests on, counted by itself and not through its effect: no axis is allowed less than its planned stop owes. The
+    // overshoot above is the effect (1.3e-4 deg on one schedule, from a cut of 1e-12 that grew over the stop); this is the cause (#1495).
+    assert!(
+        short.is_empty(),
+        "{} schedules allowed an axis less than its planned stop owed; first few: {:#?}",
+        short.len(),
+        &short[..short.len().min(6)]
+    );
+    assert!(
+        bad.is_empty(),
+        "{} changes passed a target; worst few: {:#?}",
+        bad.len(),
+        &bad[..bad.len().min(6)]
+    );
+}
+
+/// The filter counts the steps taken at a spacing outside the window it was declared for, on the spacing as it came (a span over the
+/// longest is stepped at the longest, and still counted), in `step`, `brake` and `note_spacing` alike; a steady filter declares none.
+#[test]
+fn the_filter_counts_each_step_outside_its_declared_window() {
+    let tgt = [5.0; LEGS];
+    let (lo, hi) = (1.25e-3, 5e-3);
+    let mut f = PoseFilter::with_spacing_window(lo, hi);
+    for dt in [lo, hi, 2e-3, 3e-3] {
+        f.step(&tgt, dt);
+    }
+    assert_eq!(f.spacing_violations(), 0, "spacings in the window");
+    f.step(&tgt, lo * 0.5);
+    assert_eq!(f.spacing_violations(), 1, "a step under the window");
+    f.step(&tgt, hi * 1.5);
+    assert_eq!(f.spacing_violations(), 2, "a step over the window");
+    f.brake(hi * 4.0);
+    assert_eq!(f.spacing_violations(), 3, "a brake over the window");
+    f.brake(lo * 0.1);
+    assert_eq!(f.spacing_violations(), 4, "a brake under the window");
+    f.note_spacing(hi * 2.0);
+    assert_eq!(
+        f.spacing_violations(),
+        5,
+        "a tick not stepped, over the window"
+    );
+    f.note_spacing(lo);
+    f.step(&tgt, hi);
+    assert_eq!(f.spacing_violations(), 5, "spacings in the window again");
+
+    let mut steady = PoseFilter::new();
+    for dt in [1e-4, 1.25e-3, 5e-3, 1.0] {
+        steady.step(&tgt, dt);
+    }
+    assert_eq!(
+        steady.spacing_violations(),
+        0,
+        "a steady stream declares no window"
+    );
 }

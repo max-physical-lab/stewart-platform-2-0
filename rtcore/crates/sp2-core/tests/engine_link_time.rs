@@ -8,6 +8,7 @@ use std::f64::consts::TAU;
 use sp2_core::LEGS;
 use sp2_core::engine::*;
 use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom, ZERO_POSE};
+use sp2_core::tag_grid::FILTER_DT_MAX_S;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
 const DT: f64 = 1.0 / 800.0;
@@ -328,4 +329,108 @@ fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
         .forward(&q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
         .unwrap();
     eng.mode = ControlMode::Hold { pose };
+}
+
+/// Runs a pose stream to `z` on tags `spacings` apart (cycled), `ticks` ticks, and returns the engine's spacing violations and the farthest
+/// the setpoint's z went past `z` (the filter must stop at the target, whatever the spacing, as long as it lies in the declared window).
+fn stream_on_spacings(z: f64, spacings: &[f64], ticks: usize) -> (u64, f64, bool) {
+    let (mut eng, mut q, mut seq, t0) = on_at_rest();
+    assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+        pose: [0.0, 0.0, z, 0.0, 0.0, 0.0],
+        expires_at: t0 + 100.0,
+    }));
+    let (mut t, mut worst) = (t0, f64::MIN);
+    let (mut out, mut tripped) = (None, false);
+    for k in 0..ticks {
+        t += spacings[k % spacings.len()];
+        let o = go(&mut eng, t, t, &mut seq, &mut q);
+        worst = worst.max(o.pose[2] - z);
+        tripped |= o.tripped.is_some();
+        out = Some(o);
+    }
+    (out.unwrap().spacing_violations, worst, tripped)
+}
+
+/// The window the pose filter's stops are planned for is the loop's own (`tag_grid::filter_spacing_window`): half a period to
+/// `FILTER_DT_MAX_S`. Tags anywhere in it, in any order, are no violation, and the stream stops at its target.
+#[test]
+fn tags_anywhere_in_the_loops_window_are_no_spacing_violation_and_the_stream_stops_at_its_target() {
+    for (name, spacings) in [
+        ("the grid", vec![DT]),
+        ("half a period and a period", vec![DT / 2.0, DT]),
+        (
+            "a period and the longest span",
+            vec![DT, FILTER_DT_MAX_S, DT],
+        ),
+        (
+            "half a period, then the longest span",
+            vec![DT / 2.0, FILTER_DT_MAX_S],
+        ),
+    ] {
+        let (violations, past, _) = stream_on_spacings(0.5, &spacings, 4000);
+        assert_eq!(violations, 0, "{name}: spacings in the window were counted");
+        assert!(
+            past <= 1e-6,
+            "{name}: the setpoint passed the target by {past:.3e} mm"
+        );
+    }
+}
+
+/// A tag spacing the loop's pacing never makes (a gap over the longest span, a step under half a period) is counted once per step, where the
+/// telemetry shows it: the filter is stepped at the tags' spacing (what the board reads), not at one period.
+///
+/// Two of them in one run: a short step, then a gap, count both. A gap, then a short step, count one: the 40 ms gap is stepped as 25 ms
+/// (`FILTER_DT_MAX_S`) while the tag moved 40 ms, so the board reads the jump the guard exists for (trace of the run: `Accel` on leg 0,
+/// 8015 deg/s^2, at the gap's tick) and the engine halts; after the trip no step is taken, so the short step after it is no step to count.
+#[test]
+fn a_tag_spacing_outside_the_window_is_counted_once_per_step() {
+    let around = |first: f64, second: f64| -> Vec<f64> {
+        std::iter::once(DT)
+            .cycle()
+            .take(30)
+            .chain([first])
+            .chain(std::iter::once(DT).cycle().take(10))
+            .chain([second])
+            .chain(std::iter::once(DT).cycle().take(200))
+            .collect()
+    };
+    let run = |spacings: Vec<f64>| stream_on_spacings(20.0, &spacings, spacings.len());
+    let (gap, short) = (0.040, 0.3 * DT);
+    // (a 40 ms gap is no host stall: under FW_USB_QUIET_S; the stream is still moving at each, a stream at rest takes no step that matters)
+    for (name, spacings, want) in [
+        ("a 40 ms gap alone", around(gap, DT), (1, true)),
+        ("a 0.3 period step alone", around(short, DT), (1, false)),
+        ("a short step, then a gap", around(short, gap), (2, true)),
+        ("a gap, then a short step", around(gap, short), (1, true)),
+    ] {
+        let (violations, _, tripped) = run(spacings);
+        assert_eq!((violations, tripped), want, "{name}");
+    }
+}
+
+/// A pose stream on tags that are not on the grid (1.568 / 0.9 ms pairs, 1.9 / 0.6 / 1.25 ms: the loop's jitter) must not read as a crank
+/// acceleration the stream does not have. The filter is stepped at the tags' own spacing, the one the guard and the board divide by;
+/// stepped at a fixed `1/rate` a uniform crank step over a gap and a half-gap reads as 5000+ deg/s^2 on a swing the cranks need ~15 deg/s^2
+/// for (33825: a Follow roll 0-12 deg at 0.5 Hz tripped main's daemon at 6291; on main this test trips `Accel` at tick 127 and 58 on leg 4,
+/// 5077 and 5220 deg/s^2; max-physical-lab/stewart-platform-2-0#1505).
+#[test]
+fn a_swing_on_jittered_tags_is_no_accel_trip() {
+    for (name, spacings) in [
+        ("the grid", vec![DT]),
+        ("1.568 / 0.9 ms", vec![1.568e-3, 0.9e-3]),
+        ("1.9 / 0.6 / 1.25 ms", vec![1.9e-3, 0.6e-3, 1.25e-3]),
+    ] {
+        let (mut eng, mut q, mut seq, t0) = on_at_rest();
+        let mut t = t0;
+        for k in 0..20000usize {
+            t += spacings[k % spacings.len()];
+            let roll = 6.0 * (1.0 - (TAU * 0.5 * (t - t0)).cos());
+            assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose: [0.0, 0.0, 0.0, roll, 0.0, 0.0],
+                expires_at: t + 1.0,
+            }));
+            let o = go(&mut eng, t, t, &mut seq, &mut q);
+            assert!(o.tripped.is_none(), "{name}: tick {k}: {:?}", o.tripped);
+        }
+    }
 }

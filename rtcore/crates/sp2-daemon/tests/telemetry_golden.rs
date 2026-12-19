@@ -5,7 +5,7 @@
 #![allow(clippy::expect_used)]
 
 use sp2_core::engine::{MachineState, ModeKind};
-use sp2_daemon::protocol::{TELEMETRY_BYTES, TelemetrySnapshot};
+use sp2_daemon::protocol::{PROTOCOL, TELEMETRY_BYTES, TelemetrySnapshot};
 
 const GOLDEN: &str = include_str!("../../../../tests/fixtures/ipc_telemetry.json");
 
@@ -54,6 +54,7 @@ fn snapshot(f: &serde_json::Value) -> TelemetrySnapshot {
         board_now_s: f["board_now_s"].as_f64().expect("board_now_s"),
         board_off_s: f["board_off_s"].as_f64().expect("board_off_s"),
         link_s: f["link_s"].as_f64().expect("link_s"),
+        spacing_violations: n("spacing_violations"),
     }
 }
 
@@ -62,8 +63,8 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
     let (bytes, fields) = golden();
     assert_eq!(bytes.len(), TELEMETRY_BYTES);
     assert_eq!(
-        TELEMETRY_BYTES, 280,
-        "204 bytes, the board's config CRC (u32), each drive's read time, the board's now and off and the tick's link time (9 f64, #1327)"
+        TELEMETRY_BYTES, 288,
+        "204 bytes, the board's config CRC (u32), each drive's read time, the board's now and off and the tick's link time (9 f64, #1327) and the pose filter's spacing violations (u64, #1495)"
     );
     let snap = snapshot(&fields);
     assert_eq!(snap.to_bytes().as_slice(), bytes.as_slice());
@@ -71,7 +72,22 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
     assert_eq!(back, snap);
     assert_eq!(back.cfg, 0x8A24_F36D);
     assert_eq!(
-        (back.t_read, back.board_now_s, back.board_off_s, back.link_s),
-        ([1.25, 1.375, 1.5, 1.25, 1.375, 1.5], 1.625, -0.125, 1.75)
+        (
+            back.t_read,
+            back.board_now_s,
+            back.board_off_s,
+            back.link_s,
+            back.spacing_violations
+        ),
+        ([1.25, 1.375, 1.5, 1.25, 1.375, 1.5], 1.625, -0.125, 1.75, 3)
     );
+}
+
+/// The golden names the protocol the daemon speaks: a layout change that forgets `PROTOCOL` (the ping reply the host refuses another by,
+/// host/rtclient/machine.py open) fails here, and the host's test reads the same sentence.
+#[test]
+fn the_golden_names_the_protocol_the_daemon_speaks() {
+    let doc: serde_json::Value = serde_json::from_str(GOLDEN).expect("the golden parses");
+    let said = doc["_"].as_str().expect("a description");
+    assert!(said.contains(PROTOCOL), "{said:?} does not name {PROTOCOL}");
 }

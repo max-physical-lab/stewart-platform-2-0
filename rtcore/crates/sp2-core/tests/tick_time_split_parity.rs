@@ -208,5 +208,9 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
 // Re-taken twice. #1488: the stored plan became the cubic spline through its samples (`TrajectoryStore::eval`); on origin/main 425c2c262 (linear
 // interpolation, job 33448) this scenario hashed to 0x440b_64c6_8482_3c3d. #1490: the crank-stream stretch is gone from the scenario (the mode
 // is gone). The same scenario, without that stretch, hashes to this value on the engine that still had CrankStream (b320ada29): what the
-// engine does for the pose stream, the trajectory and the stall is as before.
-const FINGERPRINT: u64 = 0x897f_91b4_e61d_b0e3;
+// engine does for the pose stream, the trajectory and the stall is as before. #1495: the pose filter now keeps its stop's margin for the
+// declared window of tag spacings (to 25 ms: `tag_grid::FILTER_DT_MAX_S`) and takes a span over 5 ms in parts, and the stall's tick is stepped
+// over its gap (to 25 ms), so the pose stream and the stall's outputs are the filter's new ones (was 0x897f_91b4_e61d_b0e3; job 33850). Round 2 of
+// #1495: the bound is B* (exact, no longest-spacing term), a stop owed at the budget is paid whole, an axis at its target and still is allowed
+// nothing, and the PD aims at the target again, so the same scenario gives these outputs (was 0x9b69_cda0_5125_e195).
+const FINGERPRINT: u64 = 0x6bb8_11a9_99dc_f036;

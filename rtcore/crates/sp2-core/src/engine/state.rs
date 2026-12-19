@@ -303,4 +303,7 @@ pub struct TickOutput {
     pub tripped: Option<GuardTrip>,
     pub resynced: u64,
     pub trips: u64,
+    /// The pose filter's steps taken at a spacing outside the window its stop is planned for (`tag_grid::filter_spacing_window`): 0 in a
+    /// run whose tags keep the loop's grid; a count here is the stream breaking what the filter's bound is proved for.
+    pub spacing_violations: u64,
 }

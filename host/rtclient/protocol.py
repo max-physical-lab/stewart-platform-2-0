@@ -1,4 +1,4 @@
-"""`sp2.rt/2` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/3` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
@@ -8,12 +8,12 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
-PROTOCOL = "sp2.rt/2"  # (#1327: telemetry and tape carry each drive's read time and the board's STATUS clock)
+PROTOCOL = "sp2.rt/3"  # (#1327: telemetry and tape carry each drive's read time and the board's STATUS clock; #1495: telemetry ends with the pose filter's spacing violations)
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9d"), struct.Struct("<d6f6fHBB7d")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ"), struct.Struct("<d6f6fHBB7d")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -54,6 +54,7 @@ class Telemetry(NamedTuple):
         float  # the tick's link time, the clock theta_s is fit on (NaN: the daemon's clock file was unreadable; #1327)
     )
     back: tuple[int, ...] | None = None
+    spacing_violations: int = 0  # the pose filter's steps at a spacing outside its declared window: nonzero = a stream broke its bound (#1495)
 
     @property
     def link_up(self) -> bool:
@@ -132,6 +133,7 @@ def decode_telemetry(payload: bytes) -> Telemetry:
     tr = int(v[32])
     cfg = int(v[33])
     t_read, now, off, link = tuple(map(float, v[34:40])), float(v[40]), float(v[41]), float(v[42])
+    sv = int(v[43])
     return Telemetry(
         t0,
         st,
@@ -156,6 +158,7 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         off,
         link,
         back,
+        sv,
     )
 
 

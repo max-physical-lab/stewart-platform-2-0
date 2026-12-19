@@ -1,4 +1,4 @@
-//! `sp2.rt/2` IPC framing over local Unix domain sockets (`AF_UNIX`). The version is `PROTOCOL`: the daemon answers a ping with
+//! `sp2.rt/3` IPC framing over local Unix domain sockets (`AF_UNIX`). The version is `PROTOCOL`: the daemon answers a ping with
 //! `pong <PROTOCOL>`, and the host refuses a daemon that speaks another (host/rtclient/machine.py open).
 //!
 //! Frame format: `[u32 len_le][u8 kind][payload (len - 1 bytes)]`.
@@ -18,7 +18,7 @@ use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
 /// The protocol's version. 2 (#1327): the telemetry and the tape carry each drive's encoder read time and the board's STATUS clock (G474 s), so the
 /// host's Status means the same on both runners; a v1 daemon's frames are other sizes.
-pub const PROTOCOL: &str = "sp2.rt/2";
+pub const PROTOCOL: &str = "sp2.rt/3";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -61,9 +61,12 @@ pub struct TelemetrySnapshot {
     /// G474's clock − this clock). The host maps it onto its own clock with the least offset, as it does `t_s` (#1327; NaN: the daemon's
     /// clock file was unreadable, so the link time is unknown).
     pub link_s: f64,
+    /// The pose filter's steps taken at a spacing outside the window its stops are planned for (`sp2_core::tag_grid::filter_spacing_window`):
+    /// 0 in a run whose tags keep the loop's grid. Nonzero means the stream broke the bound the filter's stop is proved for (#1495).
+    pub spacing_violations: u64,
 }
 
-pub const TELEMETRY_BYTES: usize = 8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4 + 6 * 8 + 8 + 8 + 8;
+pub const TELEMETRY_BYTES: usize = 8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4 + 6 * 8 + 8 + 8 + 8 + 8;
 
 impl TelemetrySnapshot {
     pub fn to_bytes(&self) -> [u8; TELEMETRY_BYTES] {
@@ -99,6 +102,7 @@ impl TelemetrySnapshot {
         write_f64(&mut buf, &mut at, self.board_now_s);
         write_f64(&mut buf, &mut at, self.board_off_s);
         write_f64(&mut buf, &mut at, self.link_s);
+        write_u64(&mut buf, &mut at, self.spacing_violations);
         buf
     }
 
@@ -146,6 +150,7 @@ impl TelemetrySnapshot {
         let board_now_s = read_f64(buf, &mut at);
         let board_off_s = read_f64(buf, &mut at);
         let link_s = read_f64(buf, &mut at);
+        let spacing_violations = read_u64(buf, &mut at);
         Some(Self {
             t_s,
             state,
@@ -170,6 +175,7 @@ impl TelemetrySnapshot {
             board_now_s,
             board_off_s,
             link_s,
+            spacing_violations,
         })
     }
 }

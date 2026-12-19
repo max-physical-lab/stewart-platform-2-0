@@ -17,7 +17,13 @@ def _machine():
     return clk, rt_machine(IDENTITY, clock=clk, log=log)
 
 
-def _snap(t_s: float, link_s: float = float("nan"), theta_s: float = 0.0) -> Telemetry:
+def _snap(
+    t_s: float,
+    link_s: float = float("nan"),
+    theta_s: float = 0.0,
+    spacing_violations: int = 0,
+    ticks: int = 0,
+) -> Telemetry:
     return Telemetry(
         t_s=t_s,
         state="on",
@@ -33,7 +39,7 @@ def _snap(t_s: float, link_s: float = float("nan"), theta_s: float = 0.0) -> Tel
         jitter_p50_ms=0.0,
         jitter_p99_ms=0.0,
         jitter_max_ms=0.0,
-        ticks=0,
+        ticks=ticks,
         overruns=0,
         trips=0,
         cfg=0,
@@ -41,6 +47,7 @@ def _snap(t_s: float, link_s: float = float("nan"), theta_s: float = 0.0) -> Tel
         board_now_s=float("nan"),
         board_off_s=float("nan"),
         link_s=link_s,
+        spacing_violations=spacing_violations,
     )
 
 
@@ -82,3 +89,36 @@ def test_the_status_says_the_link_time_is_unknown_from_the_first_telemetry_witho
     assert m.stats["link_time_unknown"] is False  # (no telemetry yet: nothing is held)
     m.handle_telemetry(_snap(clk.now(), theta_s=5.0))
     assert m.stats["link_time_unknown"] is True and math.isnan(m.theta(_snap(0.0, theta_s=5.0)))
+
+
+def test_a_rise_of_the_daemons_spacing_violations_is_said_in_the_log_at_most_once_a_second():
+    """#1495: the pose filter's stops are proved for a window of tag spacings; a step outside it breaks the proof. The counter reaches the host
+    in the telemetry, and a rise of it is a row (the steps since the last row, the total), never only a number in the stats."""
+    now = [100.0]
+    clk = Clock(1.0, mono=lambda: now[0])
+    m = rt_machine(IDENTITY, clock=clk, log=EventLog(clock=clk))
+
+    def tele(n: int, ticks: int = 0) -> None:
+        m.handle_telemetry(_snap(clk.now(), link_s=clk.now(), spacing_violations=n, ticks=ticks))
+
+    tele(0)
+    assert m.log.events("rt_spacing_violations") == []  # none: no row
+    tele(2, ticks=10)
+    (row,) = m.log.events("rt_spacing_violations")
+    assert (row["total"], row["new"], row["ticks"]) == (2, 2, 10)
+    now[0] += 0.5
+    tele(5)  # a rise inside the second: held, said with the next row
+    assert len(m.log.events("rt_spacing_violations")) == 1
+    now[0] += 0.6
+    tele(5)
+    rows = m.log.events("rt_spacing_violations")
+    assert len(rows) == 2 and (rows[1]["total"], rows[1]["new"]) == (5, 3)
+    now[0] += 5.0
+    tele(5)  # no rise: no row
+    assert len(m.log.events("rt_spacing_violations")) == 2
+    tele(1)  # a daemon that restarted: its count is the new base, not a rise
+    now[0] += 2.0
+    tele(1)
+    assert len(m.log.events("rt_spacing_violations")) == 2
+    tele(3)
+    assert m.log.events("rt_spacing_violations")[-1]["new"] == 2
