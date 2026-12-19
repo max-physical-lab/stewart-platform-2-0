@@ -32,10 +32,10 @@ def _open(monkeypatch, meta):
 
     monkeypatch.setattr(machsel, "RtMachine", built)
     calib = calmodel.validate({**GOOD, "meta": meta})
-    spec = machsel.parse("real:sn:TEST0001")
+    spec = machsel.parse("real:/dev/null")
     # the daemon's raw log path (a REAL open needs one); only raw_base is read before the gate's refusal or the stubbed RtMachine
     log = cast(EventLog, type("Log", (), {"raw_base": "/tmp/unused.raw"})())
-    return machsel._open_link(spec, calib, Clock(), log, "/dev/null", None, frozenset())
+    return machsel.open_machine(spec, calib, Clock(), log)
 
 
 @pytest.mark.parametrize("meta", [{}, {"by": "test"}, {"fw": None}])
