@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,24 @@ HERE = Path(__file__).resolve().parent.parent
 
 PASSED = re.compile(r"test result: ok\. (\d+) passed")
 TAIL = 40  # the last lines of a failing run, printed
+# One proof run's limit (#1394): a run that stops making progress must end, or it holds the land queue (job 28887 sat 2 h 20 min at 0 % CPU).
+# Whole parity-proof tasks take at most 170 s (259 runs); 1500 s leaves a cold cargo build room.
+LIMIT_S = 1500.0
+
+
+def bounded(cmd: list[str], cwd: Path, env: dict[str, str]) -> tuple[int, str]:
+    """(exit code, stdout + stderr) of `cmd`, or (-1, why) when it passes LIMIT_S. It runs in a session of its own, and a run over the limit
+    loses the whole process group: a test's sp2-daemon children too, which also hold the output pipe open after the test exits (#1393)."""
+    with subprocess.Popen(
+        cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True
+    ) as proc:
+        try:
+            out, err = proc.communicate(timeout=LIMIT_S)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            out, err = proc.communicate()
+            return -1, f"stopped after {LIMIT_S:g} s, its whole process group killed (#1394):\n{out}{err}"
+        return proc.returncode, out + err
 
 
 def mapped_tests(spec: dict[str, Any]) -> list[str]:
@@ -88,17 +107,13 @@ def _python(nodes: list[str]) -> str | None:
         return None
     with tempfile.TemporaryDirectory(prefix="sp2-proof-") as tmp:
         witness = Path(tmp) / "spawns.json"
-        run = subprocess.run(
+        rc, output = bounded(
             ["uv", "run", "pytest", "-q", "-p", "no:cacheprovider", "-p", "tools.spawn_witness", *nodes],
-            cwd=ROOT,
-            env={**os.environ, "SP2_STAGED": "1", WITNESS: str(witness), "PYTHONPATH": str(HERE)},
-            capture_output=True,
-            text=True,
+            ROOT,
+            {**os.environ, "SP2_STAGED": "1", WITNESS: str(witness), "PYTHONPATH": str(HERE)},
         )
-        if run.returncode != 0:
-            return f"pytest exits {run.returncode} on {len(nodes)} mapped Python test(s):\n" + _tail(
-                run.stdout + run.stderr
-            )
+        if rc != 0:
+            return f"pytest exits {rc} on {len(nodes)} mapped Python test(s):\n" + _tail(output)
         if not witness.is_file():
             return f"tools/spawn_witness.py wrote no record of the {len(nodes)} mapped Python test(s): the proof cannot say they ran the daemon"
         spawns = json.loads(witness.read_text())
@@ -133,18 +148,13 @@ def _rust(spec: str) -> str | None:
             "fix: install rustup (https://rustup.rs) and the toolchain pinned in rust-toolchain.toml"
         )
     exe, env = cargo
-    run = subprocess.run(
-        [exe, "test", "--locked", "--manifest-path", "rtcore/Cargo.toml", "-p", parts[2], name],
-        cwd=ROOT,
-        env=env,
-        capture_output=True,
-        text=True,
+    rc, output = bounded(
+        [exe, "test", "--locked", "--manifest-path", "rtcore/Cargo.toml", "-p", parts[2], name], ROOT, env
     )
-    output = run.stdout + run.stderr
     ran = sum(int(n) for n in PASSED.findall(output))
-    if run.returncode == 0 and ran > 0:
+    if rc == 0 and ran > 0:
         return None
-    return f"{spec}: cargo test exits {run.returncode}, {ran} test(s) passed:\n" + _tail(output)
+    return f"{spec}: cargo test exits {rc}, {ran} test(s) passed:\n" + _tail(output)
 
 
 def run(tests: list[str]) -> list[str]:

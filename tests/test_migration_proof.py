@@ -3,6 +3,8 @@
 The runs themselves are jobdesk work (`jobdesk parity-proof`); these cases read the selection and the Rust path rule without running a test.
 """
 
+import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -95,6 +97,42 @@ def test_a_node_without_cargo_refuses_the_rust_proof(monkeypatch: pytest.MonkeyP
     problems = run(["rtcore/crates/sp2-core/src/lib.rs::check_jump"])
     assert len(problems) == 1
     assert "no cargo on this node" in problems[0]
+
+
+def test_a_proof_run_past_its_limit_ends_with_its_whole_process_group(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#1394: a proof run that stops making progress must end, or it holds the land queue (job 28887: 2 h 20 min at 0 % CPU). The stand-in
+    is #1393's shape: the run itself exits at once, but a child it left behind keeps the output pipe open, so waiting for the output never
+    ends. Past the limit the whole group goes, that child included."""
+    from tools import migration_proof
+
+    monkeypatch.setattr(migration_proof, "LIMIT_S", 1.0)
+    t0 = time.monotonic()
+    rc, output = migration_proof.bounded(["sh", "-c", "sleep 60 & echo left $!"], tmp_path, dict(os.environ))
+    took = time.monotonic() - t0
+    assert rc == -1
+    assert "stopped after 1 s" in output and "#1394" in output
+    assert took < 10, f"the run took {took:.1f} s: the limit did not end it"
+    left = int(output.split("left ")[1].split()[0])
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:  # (the orphan is reaped by launchd/init a moment after the kill)
+        try:
+            os.kill(left, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail(f"the child the run left behind (pid {left}) outlived the limit")
+
+
+def test_a_proof_run_within_its_limit_reports_its_exit_code_and_output(tmp_path: Path) -> None:
+    from tools import migration_proof
+
+    assert migration_proof.bounded(["sh", "-c", "echo out; echo err >&2; exit 3"], tmp_path, dict(os.environ)) == (
+        3,
+        "out\nerr\n",
+    )
 
 
 # -- #1292: a mapped Python test proves the new side only by spawning the real daemon -------------------------------------------------------
