@@ -44,6 +44,7 @@ from control.balancer import Balancer, ControlSpec
 from control.reference import Path as RefPath
 from plant.ballbody import pivot
 from control.estimator import KFSpec
+from host.cal.zerogate import MotionHeld, hold_refusal
 from host.session.simtrial import Trial, lag
 from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
 from plant.plant import Plant
@@ -139,6 +140,13 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
     return start
 
 
+def _motion_held(trial: Trial) -> None:
+    """#1559: the boot's turn doubt holds (Enable is not refused, motion is); the motion gate refuses every move while the hold stands, so a trial
+    that boots held never flies (MotionHeld, the trial's refusal in evals/montecarlo.py and evals/tracking.py)."""
+    if (why := hold_refusal(trial.machine)) is not None:
+        raise MotionHeld(why)
+
+
 def run(
     case: dict,
     ball: str = "golf",
@@ -187,6 +195,7 @@ def run(
     attach = getattr(law, "attach", None)  # (c) a policy from outside may read the host's frames itself: most do not
     if attach is not None:  # a policy that reads the host's frames itself
         attach(trial.mode)
+    _motion_held(trial)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
     t0 = p.t
     start = _stage(trial, p, truth, case, t0)

@@ -124,8 +124,8 @@ def test_the_sweep_scores_a_held_boot_as_refused_not_as_an_exception(monkeypatch
     _off_by_one_turn(monkeypatch)
     case = {"kind": "offset", "angle": 0.0, "level": [0.0, 0.0], "xy": [10.0, 0.0]}
     t = mc.trial((0, case, "golf", CameraSpec()))
-    # #1559: a turn doubt is motion-only, so the boot's Enable is not refused; the trial flies (its moves are refused)
-    assert t["refused"] is None
-    assert t["settle"] is None and not t["lost"]  # neither a success nor a lost ball
+    # #1559: a turn doubt is motion-only, so Enable is not refused; the motion gate refuses the trial's first move (the eval path applies it)
+    assert t["refused"] is not None and "turn_doubt: continuity" in t["refused"]
+    assert t["settle"] is None and not t["lost"]  # never flown: neither a success nor a lost ball
     s = mc.result(1, 0, "", "", [t])["summary"]["offset"]
-    assert (s["n"], s["ok"], s["lost"], s["refused"]) == (1, 0, 0, 0)
+    assert (s["n"], s["ok"], s["lost"], s["refused"]) == (1, 0, 0, 1)

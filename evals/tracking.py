@@ -28,6 +28,7 @@ from control.reference import SHAPES, Infeasible
 from evals.montecarlo import LEVEL
 from evals.perturb import Perturb, parse
 from evals.scenarios import run, track
+from host.cal.zerogate import MotionHeld
 from host.machine.machine import EnableHeld
 from hw.camera import CameraSpec
 
@@ -71,7 +72,8 @@ def trial(args) -> dict:
         out.update(m, refused=None)
     except Infeasible as e:  # (the path, not the trial)
         out["refused"] = f"infeasible: {e}"
-    except EnableHeld as e:  # (the boot's Enable, held: the trial's outcome, as evals/montecarlo.py)
+    # (the boot's Enable, or the motion gate, held: the trial's outcome, as evals/montecarlo.py)
+    except (EnableHeld, MotionHeld) as e:
         out["refused"] = str(e)
     return out
 

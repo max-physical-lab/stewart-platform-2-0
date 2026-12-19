@@ -32,6 +32,7 @@ from space.cores import count, workers
 
 from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
+from host.cal.zerogate import MotionHeld
 from host.machine.machine import EnableHeld
 from evals.perturb import Perturb, parse
 from evals.scenarios import drop_case, run
@@ -116,7 +117,7 @@ def trial(args) -> dict:
             )[0],
             "refused": None,
         }
-    except EnableHeld as e:  # (the boot's Enable, held: the trial's outcome)
+    except (EnableHeld, MotionHeld) as e:  # (the boot's Enable, or the motion gate, held: the trial's outcome)
         m = {**REFUSED, "refused": str(e)}
     return {"i": i, "case": case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px, **m}
 

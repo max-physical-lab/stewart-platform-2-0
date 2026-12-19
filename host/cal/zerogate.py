@@ -143,6 +143,18 @@ def planned_rate_deg_s(plan, rig: dict) -> float | None:
     return peak
 
 
+class MotionHeld(ValueError):
+    """A move refused by an Enable hold that stands (`hold_refusal`). The eval trials catch it as their refusal (evals/scenarios.py run)."""
+
+
+def hold_refusal(m) -> str | None:
+    """Why a move is refused by the Enable hold that stands on machine `m` (a turn doubt is motion-only, #1559: it refuses motion, never Enable), or
+    None. The one rule drive_gate and the simulated trials apply before any motion."""
+    if (held := m.hold_enable) is not None:
+        return f"{held}; {HELD_HINTS[held_code(held)]}"
+    return None
+
+
 def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s: float | None = None) -> str | None:
     """Why a verb that moves the plate is refused now, or None: an Enable hold stands (a whole turn or a calibration write in doubt: the power rules
     refuse Enable for it in the same words, and a plate already on must not move either), a stall, `gate`, or a state not freshly checked (host/calrun/consistency.py). Every
@@ -154,8 +166,8 @@ def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s:
     proven_why = proven_install(m, action, rate_deg_s) if installing else proven_allows(m, action)
     if proven_why is not None:
         return proven_why
-    if (held := m.hold_enable) is not None:
-        return f"{held}; {HELD_HINTS[held_code(held)]}"
+    if (why := hold_refusal(m)) is not None:
+        return why
     if (why := _read_refusal(m)) is not None:  # the Python machine's only (the rtcore machine has no such read check)
         return why
     if installing:
