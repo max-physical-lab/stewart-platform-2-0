@@ -498,8 +498,7 @@ def _new_sides(spec: dict[str, Any]) -> set[str]:
 
 def _unused_new_sides(cwd: Path, spec: dict[str, Any], users: dict[str, set[str]], olds: set[str]) -> list[str]:
     """A mapped item's Python new side is used by something that stays: an importer that is neither an old path nor a test. Otherwise the
-    mapping is proved by a test that calls it directly while the running code never reaches it (#1454: espota.py, imported only by
-    realmachine.py, held log:esp_flash mapped). A Rust new side is reached through the daemon, out of this check."""
+    mapping is proved by a test that calls it directly while the running code never reaches it. A Rust new side is reached through the daemon, out of this check."""
     out: list[str] = []
     for item in spec["items"]:
         f = item["new"]["file"] if item["status"] == "mapped" and item.get("new") else None
@@ -511,7 +510,7 @@ def _unused_new_sides(cwd: Path, spec: dict[str, Any], users: dict[str, set[str]
 
 def _retiring(cwd: Path, spec: dict[str, Any], users: dict[str, set[str]], olds: set[str]) -> list[str]:
     """A module this migration's old paths import that nothing but old paths imports (tests aside) retires with them: it is an old path too, or
-    what it writes and does leaves the migration's view (#1439 review: host/link/faulttext.py wrote `state` and `fault_text` for linkcore.py)."""
+    what it writes and does leaves the migration's view."""
     mine = {p for p in spec["old_paths"] if (cwd / p).is_file()}
     new_side = _new_sides(spec)  # an item's new side, mapped or planned: not retiring (new_paths alone exempts nothing)
     out: list[str] = []
