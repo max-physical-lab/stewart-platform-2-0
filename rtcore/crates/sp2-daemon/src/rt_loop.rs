@@ -122,7 +122,6 @@ fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
         EngineCmd::StartTrajectory { .. } => "started",
         EngineCmd::SetPoseTarget { .. } => "pose",
         EngineCmd::SetCalZero(_) => "cal set",
-        EngineCmd::ClearTrip => "cleared",
     }
 }
 

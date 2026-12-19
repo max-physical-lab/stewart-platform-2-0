@@ -147,7 +147,7 @@
         "file": "rtcore/crates/sp2-core/src/engine/tick.rs",
         "text": "self.halting = true"
       },
-      "test": "rtcore/crates/sp2-core/tests/engine_zero_alloc.rs::halting_clear_trip_and_link_drop_invariants",
+      "test": "rtcore/crates/sp2-core/tests/engine_zero_alloc.rs::halting_holds_the_trip_until_the_next_driven_tick_and_link_drop_invariants",
       "proved_on": "new",
       "safety": true
     },

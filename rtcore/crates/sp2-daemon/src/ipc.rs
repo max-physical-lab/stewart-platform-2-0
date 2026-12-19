@@ -480,7 +480,6 @@ fn dispatch_json_cmd(
             ch,
         ),
         IpcCommand::SetCalZero { id, cal } => push_rt_cmd(out, id, EngineCmd::SetCalZero(cal), ch),
-        IpcCommand::ClearTrip { id } => push_rt_cmd(out, id, EngineCmd::ClearTrip, ch),
         IpcCommand::Shutdown { id } => {
             out.end("it asked the daemon to shut down".to_string());
             let _ = send_event(

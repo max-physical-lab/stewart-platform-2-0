@@ -286,7 +286,8 @@ fn an_estop_tick_alone_trips_nothing_and_a_relabel_after_it_trips_once() {
 }
 
 #[test]
-fn a_half_turn_on_the_first_on_frame_after_off_trips_and_the_drives_run_once_the_host_clears_it() {
+fn a_half_turn_on_the_first_on_frame_after_off_trips_and_the_drives_run_once_the_board_is_off_and_on_again()
+ {
     let mut r = Rig::new();
     r.bring_on();
     r.frame(BoardState::Off);
@@ -296,11 +297,10 @@ fn a_half_turn_on_the_first_on_frame_after_off_trips_and_the_drives_run_once_the
     assert_eq!(out.trips, 1);
     assert!(out.power_stop);
     assert_eq!(out.send_q, None);
-    // The board goes Off and the host clears the trip: the next On frame drives, with no new trip.
+    // The board goes Off and is enabled again: the first on-tick clears the trip and drives, with no new trip.
     for _ in 0..10 {
         r.frame(BoardState::Off);
     }
-    assert!(r.eng.apply_cmd(EngineCmd::ClearTrip));
     let on = r.frame(BoardState::On);
     assert!(on.send_q.is_some(), "the drives run again");
     assert_eq!(on.tripped, None);

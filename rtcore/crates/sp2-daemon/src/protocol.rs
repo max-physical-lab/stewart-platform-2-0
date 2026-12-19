@@ -25,8 +25,8 @@ use crate::link_stats::LinkCounts;
 /// link's `stats`), the pose filter's crank-check counts and the engine's abandoned motions (`abandons`), after `relabels`. 6 (#1540): the
 /// telemetry ends with the engine's re-aimed holds (`resynced`), after `abandons`. 7 (#1539): the telemetry ends with the ticks the pose
 /// filter stood outside the tube of certified stream targets (`tube_exits`), after `resynced`, and the daemon tells each excursion (`tube_exit`). 8 (#1546): the daemon tells each change of the board's state
-/// as its STATUS reports it (`board_state`: the state, the drives and the fault text), which the host logs as the Python link does (`state`).
-pub const PROTOCOL: &str = "sp2.rt/8";
+/// as its STATUS reports it (`board_state`: the state, the drives and the fault text), which the host logs as the Python link does (`state`). 9 (#1543): the command `clear_trip` is gone, as the engine's `ClearTrip` is: a trip is cleared by the first on-tick after an Enable, the one path the host used.
+pub const PROTOCOL: &str = "sp2.rt/9";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -508,9 +508,6 @@ pub enum IpcCommand {
         id: u64,
         cal: Option<[f64; LEGS]>,
     },
-    ClearTrip {
-        id: u64,
-    },
     Shutdown {
         id: u64,
     },
@@ -983,6 +980,13 @@ mod tests {
             (Some("PoseStream"), true)
         );
         assert_eq!(mode_word(ModeKind::Hold), "Hold");
+    }
+
+    /// #1543: a trip is cleared by the first on-tick after an Enable and by no command: `clear_trip` is no command of sp2.rt/9, so a client
+    /// that still sends it is told the command is invalid, not obeyed.
+    #[test]
+    fn the_clear_trip_command_is_gone() {
+        assert!(serde_json::from_str::<IpcCommand>(r#"{"cmd":"clear_trip","id":1}"#).is_err());
     }
 
     /// The host matches `tube_exit` (host/rtclient/machine.py `_on_tube_exit`): the word and the fields are the wire (#1539).
