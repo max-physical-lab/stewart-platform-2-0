@@ -269,8 +269,9 @@ class RtRunner:
             client.rpc("start_trajectory", timeout_s=1.0)
             with self.lock:
                 mode.t0 = self.clock.now()
-        except RtRpcRefused:
+        except RtRpcRefused as e:
             self._traj = None
+            self._abandon(mode, "trajectory_refused", e)
 
     def _resume(self, mode: Any) -> bool:
         """SC3 (#1199): a new motion is the explicit request that ends a host-silence hold, asked once per motion. Refused (the board
@@ -279,13 +280,21 @@ class RtRunner:
         try:
             self.machine.resume_motion()
         except RtRpcRefused as e:
-            with self.lock:
-                if self.host.mode is mode:
-                    self.host.mode = Hold(self.host.measured(), "idle")
-                if self.log is not None:
-                    self.log.add("motion_refused", why=str(e))
+            self._abandon(mode, "motion_refused", e)
             return False
         return True
+
+    def _abandon(self, mode: Any, kind: str, e: RtRpcRefused) -> None:
+        """A motion the daemon refused (its MOTION, `motion_refused`, or its trajectory, `trajectory_refused`, #1416) is said once with the
+        daemon's words and abandoned: the host holds where it stands, labelled idle, so no pass of the loop sends it again (a mode left in place
+        was rebuilt and refused on every pass, at SYNC_HZ). The watchdog (realhold.broken) ends the run when the refusal is the G474's hold or
+        the machine left on; otherwise (a host stall or link blip, a lost pose, a full queue) the move is over in an idle Hold and the log row
+        says why."""
+        with self.lock:
+            if self.host.mode is mode:
+                self.host.mode = Hold(self.host.measured(), "idle")
+            if self.log is not None:
+                self.log.add(kind, why=str(e))
 
     def _step_hold(self, mode: Hold) -> tuple[bool, list[float] | None]:
         tail = mode.label != "idle" and self.host.power == "on" and self._traj is None

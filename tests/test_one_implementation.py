@@ -499,7 +499,7 @@ ENGINE_STARTS = {
 STOPS = {
     "host/served/realhold.py",
     "host/served/realrun.py",
-    "host/served/rtrun.py",  # _resume (#1199): a refused MOTION installs Hold(measured, "idle") only, as realrun._board_hold
+    "host/served/rtrun.py",  # _abandon (#1199, #1416): a refused MOTION or trajectory installs Hold(measured, "idle") only, as realrun._board_hold
     "host/served/realsensor.py",  # poll_sensor (A2): a camera fault installs stop_mode only
     "host/served/realsession.py",
     "host/served/realwall.py",
