@@ -92,18 +92,33 @@ flash_and_restart() {
         echo "an earlier flash was cut (image $(cat "$pend")): this one ends with the hub started"
     fi
     if launchctl print "$label" >/dev/null 2>&1; then
-        echo "${bin:-}" >"$pend"
+        # Preserve an earlier interrupted write until the new write is safe to start.
+        [ "$stale" = 1 ] || echo "${bin:-}" >"$pend"
         if launchctl bootout "$label"; then
             booted_out=1
-        elif [ $stale = 0 ]; then
-            rm -f "$pend"
+        else
+            echo "hub stop failed; firmware not written; check hub and rerun sh tools/fw-flash.sh with the image" >&2
+            return 1
         fi
-        i=0
-        while pgrep -f "host.server 8731" >/dev/null 2>&1 && [ $i -lt 30 ]; do
+    fi
+    i=0
+    while :; do
+        pgrep -f "host.server 8731" >/dev/null 2>&1
+        found=$?
+        case "$found" in
+        1) break ;;
+        0)
+            if [ "$i" -ge 30 ]; then
+                echo "hub still running; firmware not written; stop it and rerun sh tools/fw-flash.sh with the image" >&2
+                return 1
+            fi
             i=$((i + 1))
             sleep 0.5
-        done
-    elif [ $stale = 1 ] && [ -n "$bin" ]; then
+            ;;
+        *) echo "cannot check whether hub stopped; firmware not written; check hub and rerun sh tools/fw-flash.sh with the image" >&2; return 1 ;;
+        esac
+    done
+    if [ "$stale" = 1 ] && [ -n "$bin" ]; then
         echo "$bin" >"$pend"
     fi
 

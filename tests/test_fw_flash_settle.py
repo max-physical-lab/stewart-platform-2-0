@@ -35,6 +35,8 @@ def _run(
     power: str = "off",
     bootstrap_rc: int = 0,
     fault: str = "null",
+    bootout_rc: int = 0,
+    pgrep_rc: int = 1,
     fw_id: str | None = "0x9902286B",  # the image's `<image>.fw_id` (extra.py's file); None: no such file
     name: str = "fw.bin",  # the image's file name (two images may share a directory: each has its own sidecar)
     content: bytes = b"\0",  # the image's bytes; the sidecar's sha256 is of these
@@ -54,9 +56,10 @@ def _run(
     _stub(
         bindir,
         "launchctl",
-        f'echo "launchctl $*" >> {log}\n[ "$1" != bootstrap ] || exit {bootstrap_rc}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n',
+        f'echo "launchctl $*" >> {log}\n[ "$1" != bootout ] || exit {bootout_rc}\n[ "$1" != bootstrap ] || exit {bootstrap_rc}\n[ "$1" != print ] || {"exit 0" if loaded else "exit 1"}\n',
     )
-    _stub(bindir, "pgrep", "exit 1\n")
+    _stub(bindir, "pgrep", f"exit {pgrep_rc}\n")
+    _stub(bindir, "sleep", '[ "$1" = 0.5 ] && exit 0\nexec /bin/sleep "$@"\n')
     flasher = tmp_path / "flasher.sh"
     flasher.write_text(f'echo "flash $(basename $1)" >> {log}\nexit {flasher_rc}\n')
     img = tmp_path / "img" / name
@@ -87,6 +90,27 @@ def _run(
         check=False,
     )
     return p, log.read_text().splitlines() if log.exists() else []
+
+
+def test_stop_failures_refuse_flash_and_preserve_pending(tmp_path):
+    for loaded, bootout, grep in ((True, 5, 1), (True, 0, 0), (False, 0, 0), (True, 0, 2), (False, 0, 2)):
+        case = tmp_path / f"{loaded}-{bootout}-{grep}"
+        pending = case / "state" / "fw-flash" / "pending"
+        pending.parent.mkdir(parents=True)
+        pending.write_text("old-image\n")
+        p, calls = _run(case, "exit 1", loaded=loaded, bootout_rc=bootout, pgrep_rc=grep)
+        assert p.returncode != 0 and not any(c.startswith("flash ") or "fwpin" in c for c in calls), (p.stdout, calls)
+        assert pending.read_text() == "old-image\n"
+
+
+def test_failed_stop_keeps_recovery_note_and_retry_starts_hub(tmp_path):
+    p, calls = _run(tmp_path, "exit 1", bootout_rc=5)
+    pending = tmp_path / "state" / "fw-flash" / "pending"
+    assert p.returncode != 0 and pending.read_text().strip().endswith("fw.bin")
+    assert not any(c.startswith("flash ") or "fwpin" in c for c in calls)
+    p, calls = _run(tmp_path, "exit 1", loaded=False)
+    assert p.returncode == 0 and not pending.exists()
+    assert _kinds(calls)[-2:] == ["flash", "bootstrap"]
 
 
 def test_drives_on_go_home_before_the_settle(tmp_path):
