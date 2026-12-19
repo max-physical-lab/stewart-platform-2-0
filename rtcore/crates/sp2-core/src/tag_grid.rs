@@ -9,8 +9,9 @@
 //! `A_G` is that budget, the single owner of the number: `firmware/g474/test/ut_accel_spacing.c` derives it the same way on the firmware side
 //! and asserts the board does not fault at it with every term at its worst (`budget_a_g`); `a_g_is_the_firmwares_derivation` below pins the two
 //! to one value. The filter must be the LAST stage on the crank angles with the ramps after it: a filter in pose space adds the inverse
-//! kinematics' own curvature (`Jdot qdot`) as a fourth term, which is why `PoseFilter` plans against `A_G` through its worst-case Jacobian gains
-//! (`engine/modes.rs`, `QDD_BUDGET`).
+//! kinematics' own curvature (`Jdot qdot`) as a fourth term. `PoseFilter` shares `A_G` among the pose axes by fixed Jacobian gains
+//! (`engine/modes.rs`, `QDD_BUDGET`), which are an estimate, not a bound (#1515); `engine/crank_check.rs` takes the board's own reading of the
+//! cranks before each step.
 
 use crate::fw_cfg::{PLAY_DT, Q_HI_EVEN, Q_LO_EVEN};
 use crate::safety::accel::{A_LIM, A_TRIM};

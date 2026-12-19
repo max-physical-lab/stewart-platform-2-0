@@ -205,3 +205,17 @@
 - ON 視窗上界＝一次序列寫入的延遲（寫入後 inline stop 的寫入），不是佇列或執行緒跳轉。Stop 本身不取 R（G474 stop 先送），所以只有這一段可能在 stop 之後仍 ON。
 - 量測：ON 視窗的實測數字（G474 序列寫入延遲）尚未量到；測試 double 無延遲，不能當作上界的數字。需在 felix 模擬器（real 路徑）上量寫入往返時間後回填此處。
 - 測試：`tests/test_enable_barrier.py`（Stop 在檢查後、寫入後、命令路徑、crank 直接路徑；寫入端記錄呼叫者，inline stop 的呼叫者必須是 energize_locked／begin_enable，不是 _commands 的 re-Stop）。
+
+## Pose 濾波器的曲柄加速度（rtcore，#1515）
+<a id="crank-check-fixed-gains"></a>
+- **固定增益是估計，不是上界**：`PoseFilter` 用固定增益（0.50 deg/mm、2.60 deg/deg）把曲柄加速度預算分給六個姿態軸；在認證空間內真實增益最高是它的 5.35 倍，曲率項 `J̇ẋ` 從來不在預算裡。板子讀的是它收到的曲柄角的二階差（`safety::accel::guard_reading`），所以 `engine/crank_check.rs` 在每一步之前讀同一個數，過了才走；沒過就收回加速度，退到 kept plan 的下一步。證據：312 條認證射線，main 11 條跳閘，新版 0 條（峰值 4393 ≤ A_G）。
+<a id="crank-check-plan-moves"></a>
+- **目標每 tick 都在動，上一 tick 的計畫不能靠重算延續**：V4 每 tick 針對新目標重建 ladder（σ 離散層），兩個 tick 的層不是同一組步，上一 tick 驗過的計畫在下一 tick 沒有對應的步；陡帶邊緣（離 IK 邊界 0.26 mm 起）失去所有計畫，讀數升到 5357 deg/s²，曲柄 2 在 tick 1839 跳閘。修法是保留已驗證的計畫（`plan_tgt`、`plan_dt`），尾步就是它的下一步：濾波器的煞車步是「狀態、上一步曲柄、間距」的函數，穩定間距下計畫剩下的步就是上一 tick 驗過的那些（歸納），所以尾步 O(1)，不重驗。
+<a id="crank-check-own-spacing"></a>
+- **計畫步長取本 tick 自己的 dt**：同一組 312 條射線（800 Hz，執行時視窗），計畫用視窗最短間距 5 條跳閘、3607 步無計畫；兩個間距都驗 4 條、3184 步；只用本 tick 的 dt：0 條、0 步。讀數對 h 不單調、也沒有可用的全域上界（q'' + 高階項的 O(h²)），所以只能在它實際用的間距上驗。範圍因此是**穩定間距已證**；每 tick 隨機間距（0.9–1.7 ms 跳 6003 deg/s²）與週期停頓（5.0 ms 跳 5915）不在內，是 #1518。
+<a id="crank-check-work-budget"></a>
+- **驗證的工作量有界；預算只影響速度，不影響安全**：一個 tick 的驗證是 IK 呼叫數（每步最多 5 層、停止最多 `PLAN_STEPS`=512 步）。預算用完：候選不採用（不是未驗證就採），退到 kept plan 的下一步（尾步永遠負擔得起），所以 `WORK_IK` 是效能選擇，不是安全限值。目標＝312 條射線上速度與到位都沒有可量到損失的最小預算：1729／864／432／216 IK 的最慢射線速度比 0.915／0.915／0.904／0.842、到位差 max 59／59／60／104 tick、預算用盡 70／1116／3316／5203 tick；取 864。天花板（絕不超過）＝(1/800 s − daemon 其他工作最長 32.3 µs)／最壞每 IK 成本，兩者在 oscar 量、乘 felix 對 oscar 的單核比 1.25（Geekbench 6 單核 M4 Air 3763 對 M3 Air 3065＝1.23），再減一個 tick 超出預算的 `OVERSHOOT_IK`=6。**一個沒驗證的步不留計畫**：間距變了且預算用完時取的步，下一 tick 重新驗證並再計一次 `crank_unverified`（否則下一 tick 會把它當歸納成立的計畫，靜默打破不變式）。**量 CPU 成本不要在有 spinner 的機器上；量 tick 間距要用 daemon 的排程**：20 個 spinner 下，以 daemon 的方式提升 `rt-tick`（`os_rt::promote_rt_tick`）時，真實 tick 間距新版與 main 相同（p99 1252–1253 µs、p99.9 1254–1256 µs、最大 1264–1272 µs，超過 2 倍週期與超過 25 ms 皆 0）；沒提升時新版較差（超過 2 倍週期 1030／1587 對 main 240／146），因為工作 p50 14 µs 對 0.4 µs、被搶佔的機率與 tick 長度成正比。提升後每 tick 工作 p99.9 約 0.35 ms、最大 0.41 ms（oscar），要留在 `promote_rt_tick` 宣告的計算額度（半個週期＝625 µs）之內。閒置機 p99.9 0.5 ms、最大 0.7–1.1 ms。
+<a id="crank-check-path-leaves-space"></a>
+- **路徑與認證**：312 條認證射線中有 56 條的濾波器路徑（每 10 tick 取樣）在第 25–67 個樣本離開認證空間（30 clearance、26 joint），main 同樣 56 條；原因是各軸各自限加速度、不走直線（目標本身認證；同一線段比例的直線姿態 55/56 通過），不是曲柄檢查造成，已開 #1521。
+<a id="crank-check-dead-band"></a>
+- **濾波器在認證邊緣前有一條停住的帶（死區）**：引擎的濾波器用執行時間距視窗，停止計畫在「視窗最大比值」的上限下讀（`plan_cap`），所以朝越過 IK 邊緣的目標時，它在離邊緣約 1 mm 處停住、不再前進，不跳閘、不穿越（main 在離邊緣 10 µm 以上的靜止點一步就落入陡帶、跳閘 254300 deg/s²，#1504）。實測（對稱 rig、800 Hz、視窗）：離邊緣 3 mm 起步會前進到 0.994 mm 後停住；1 mm 以內幾乎不動。這個帶小於認證空間的誤差球 E = 1.5 mm（`space/error.py` `ERR`），所以認證姿態不會落在它到不了的地方（312 條射線全到位）。釘住它的是 `tests/pose_filter_cranks.rs::the_filter_stops_short_of_the_edge_by_less_than_the_certified_margin`（上界 E）與 `tests/pose_filter_edges.rs` 的 `a_rest_farther_from_the_edge…`；若某處超過 E，平台就停在可達姿態前，是活性問題。**不要**把 `PoseFilter::new()`（無視窗）量到的「從 10 µm 就能前進、34 tick 後離開可達域」當成引擎的行為：兩者的 `plan_cap` 不同。

@@ -554,7 +554,9 @@ impl ControlEngine {
                     self.stream_expired = true;
                     self.brake_pose_stream()
                 } else {
-                    let pose = self.pose_filter.step(&target, self.filter_dt());
+                    let pose = self
+                        .pose_filter
+                        .step_with(&target, self.filter_dt(), &self.ik);
                     let q = self.command_pose(pose);
                     if self.unreachable {
                         self.pose_filter.reset(self.setpoint);
@@ -566,7 +568,7 @@ impl ControlEngine {
     }
 
     fn brake_pose_stream(&mut self) -> [f64; LEGS] {
-        let (pose, stopped) = self.pose_filter.brake(self.filter_dt());
+        let (pose, stopped) = self.pose_filter.brake_with(self.filter_dt(), &self.ik);
         let q = self.command_pose(pose);
         if self.unreachable {
             self.pose_filter.reset(self.setpoint);

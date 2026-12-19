@@ -1,5 +1,6 @@
 //! Real-time control engine: explicit finite state machine, modes, and 800 Hz tick.
 
+pub mod crank_check;
 pub mod modes;
 pub mod state;
 pub mod tick;
