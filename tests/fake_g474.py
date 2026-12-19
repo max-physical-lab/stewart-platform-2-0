@@ -63,6 +63,7 @@ class FakeG474:
         self.sticky_cfg = False  # CONFIG is answered ok but the G474 keeps reporting the CRC it had
         self.refuse_config: str | None = None  # a reason: CONFIG is refused (ok=0) whatever the state
         self.mute, self.deaf = mute, False
+        self.power_deaf = False  # a POWER is not heard (no REPLY, not recorded); STATUS and the rest keep flowing, so the link stays up
         self.targets, self.powers, self.configs = [], [], []
         self.origins: list = []  # ORIGIN frames received (wire.OriginCmd); each applied when the G474 is off with every angle (the firmware's rule)
         self.last_config: wire.ConfigCmd | None = (
@@ -179,6 +180,8 @@ class FakeG474:
         return why
 
     def _power(self, m: wire.PowerCmd) -> None:
+        if self.power_deaf:
+            return
         self.powers.append(m.action)
         self.ack = m.seq
         why = self._refusal(m.action, m.leg)
