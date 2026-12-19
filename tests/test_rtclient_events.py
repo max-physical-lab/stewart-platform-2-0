@@ -1,6 +1,9 @@
 """host/rtclient/machine.py: the daemon's steady-CONFIG outcomes (`config_reply`) and any event this host does not know are logged,
 never dropped (#1278, rule 13)."""
 
+from types import SimpleNamespace
+from typing import Any, cast
+
 from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
 from host.base.eventlog import EventLog
@@ -98,3 +101,61 @@ def test_a_board_state_is_logged_as_the_python_links_state_row_once_per_change()
         ("fault", "on", ["on", "tripped", "on", "on", "on", "on"], "leg 2: stall"),
     ]
     assert log.events("rt_event_unknown") == []
+
+
+def test_a_stale_telemetry_frame_that_still_says_up_keeps_the_losss_reason():
+    """Telemetry and the link_state report travel apart: a frame sampled before the loss can land after it (#1568)."""
+    _, m = _machine()
+    m._client = cast(Any, SimpleNamespace(connected=True, latest_telemetry=_up_frame))  # its latest frame still says up
+    m.handle_event({"event": "link_state", "up": False, "lost": True, "reason": "STATUS silence > 300 ms"})
+    m.handle_telemetry(_up_frame())
+    assert m.lost == "STATUS silence > 300 ms"
+
+
+def test_a_link_state_up_clears_the_loss():
+    _, m = _machine()
+    m._client = cast(Any, SimpleNamespace(connected=True, latest_telemetry=_up_frame))
+    m.handle_event({"event": "link_state", "up": False, "lost": True, "reason": "STATUS silence > 300 ms"})
+    m.handle_event({"event": "link_state", "up": True, "reason": "connected"})
+    assert m.lost is None
+
+
+def test_dropped_events_hand_the_link_back_to_the_snapshot():
+    """The dropped event may be the link_state up that ended the loss (#1568): with the reason kept, a healthy link would read lost until
+    the next reconnect."""
+    _, m = _machine()
+    m._client = cast(Any, SimpleNamespace(connected=True, latest_telemetry=_up_frame))
+    m.handle_event({"event": "link_state", "up": False, "lost": True, "reason": "STATUS silence > 300 ms"})
+    m.handle_event({"event": "events_dropped", "dropped": 1})
+    assert m.lost is None
+
+
+def _up_frame():
+    from host.rtclient.protocol import FLAG_LINK_UP, Telemetry
+
+    nan = float("nan")
+    return Telemetry(
+        t_s=nan,
+        state="on",
+        board_state="off",
+        mode_kind="pose",
+        qok=0,
+        flags=FLAG_LINK_UP,
+        drives=(),
+        pose=(),
+        q_cmd=(),
+        q_read=(),
+        theta_s=0.0,
+        jitter_p50_ms=0.0,
+        jitter_p99_ms=0.0,
+        jitter_max_ms=0.0,
+        ticks=0,
+        overruns=0,
+        trips=0,
+        cfg=0,
+        t_read=(),
+        board_now_s=nan,
+        board_off_s=nan,
+        link_s=nan,
+        relabels=(0,) * 6,
+    )

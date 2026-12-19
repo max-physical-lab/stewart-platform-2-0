@@ -408,7 +408,8 @@ class RtMachine:
     def lost(self) -> str | None:
         if (s := self._snap()) is None:
             return self.reader_failed or self._link_lost or "IPC disconnected"
-        return None if s.link_up else (self._link_lost or "link down")
+        # a recorded loss outranks the snapshot: telemetry can trail the link_state report either way
+        return self._link_lost or (None if s.link_up else "link down")
 
     @property
     def qok(self) -> int:
@@ -827,7 +828,8 @@ class RtMachine:
             self.log.add("rt_link_time_unknown", ticks=snap.ticks, link_off=self._link_off)
         self._say_spacing(snap, now)
         if snap.link_up:
-            self._link_lost, self.rx = None, now
+            # the loss reason belongs to link_state alone: a frame sampled before the loss can land after its report
+            self.rx = now
             self._last_said = snap.board_state or self._last_said
         self._log_relabels(snap)
         if self.telemetry_cb is not None:
@@ -1108,6 +1110,9 @@ class RtMachine:
             self.log.add(f"rt_{kind}", dropped=dropped)
             if kind == "tape_dropped" and isinstance(dropped, int):
                 self.tape_dropped = dropped  # (RtRunner counts these as ticks a recording lacks, #1528)
+            if kind == "events_dropped" and self._snap() is not None:
+                # the lost event may be the link_state that cleared the loss: the snapshot judges the link again
+                self._link_lost = None
         else:
             self.log.add("rt_event_unknown", event=str(kind))
 
