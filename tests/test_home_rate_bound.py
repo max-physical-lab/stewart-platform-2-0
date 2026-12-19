@@ -11,7 +11,7 @@ from host.cal import zerogate
 from host.cal.calibrate import HOME
 from host.rules.dynamics import model_for
 from host.rules.plan import Path, plan_path
-from host.rules.planning import Plan
+from host.rules.planning import Plan, plan_move
 from host.served.realtwin import twin_of
 from host.session.homeplan import home_plan
 
@@ -110,3 +110,48 @@ def test_the_rate_bounds_the_crank_peak_in_the_steep_band_at_the_reach_edge(twin
     for plan in edge_moves(ik, 8):
         got, peak = zerogate.planned_rate_deg_s(plan, rig), measured_peak_deg_s(ik, plan)
         assert got is not None and peak <= got <= 1.02 * peak, (got, peak, plan.end.tolist())
+
+
+@pytest.mark.parametrize(
+    "T, end_offset",
+    [
+        (float("nan"), 4.0),  # no time: an unknown rate
+        (float("inf"), 4.0),
+        (-1.0, 4.0),
+        (0.0, 4.0),  # 0 s to go 4 mm: a jump (Plan.__call__ returns the end at once)
+    ],
+    ids=["nan", "inf", "negative", "zero_time_jump"],
+)
+def test_a_move_with_no_finite_time_to_run_on_has_no_rate(twin, T, end_offset):
+    """Malformed plan times fail closed (#1442 R1): an unknown rate is None, which the cap refuses, never 0.0, which every cap passes."""
+    _, rig, _ = twin
+    home = np.asarray(HOME, float)
+    assert zerogate.planned_rate_deg_s(Plan(home, home + [0, 0, end_offset, 0, 0, 0], T, 0.0, None), rig) is None
+
+
+def test_the_planners_null_move_is_no_motion(twin):
+    """The planner plans a move shorter than NULL_MOVE at T = 0 (planning.py plan_move): no motion, rate 0, alone or in a Path."""
+    _, rig, _ = twin
+    home = np.asarray(HOME, float)
+    null = Plan(home, home + [0, 0, 1e-10, 0, 0, 0], 0.0, 0.0, None)
+    assert zerogate.planned_rate_deg_s(null, rig) == 0.0
+    move = plan_move(model_for(rig), RATE, home, home + [0, 0, 4, 0, 0, 0])
+    alone = zerogate.planned_rate_deg_s(move, rig)
+    assert alone is not None and alone > 0
+    assert zerogate.planned_rate_deg_s(Path([null, move]), rig) == alone
+
+
+@pytest.mark.parametrize(
+    "T, why",
+    [
+        (1e-300, "the slope overflows to inf"),
+        (1e-310, "the step is subnormal: 0/0 slopes, a NaN bound that max() would drop for the earlier 0.0"),
+        (1e-321, "the step underflows to 0"),
+    ],
+    ids=["inf_bound", "nan_bound", "zero_step"],
+)
+def test_a_time_too_short_for_a_finite_bound_has_no_rate(twin, T, why):
+    """A positive T whose bound is not a finite number (#1442 R1): None, never the 0.0 a dropped NaN leaves, nor a ZeroDivisionError."""
+    _, rig, _ = twin
+    home = np.asarray(HOME, float)
+    assert zerogate.planned_rate_deg_s(Plan(home, home + [0, 0, 4, 0, 0, 0], T, 0.0, None), rig) is None, why

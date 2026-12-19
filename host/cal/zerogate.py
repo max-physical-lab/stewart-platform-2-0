@@ -5,6 +5,7 @@ for from the vision thread; with no camera still it falls back to the plate IMU,
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Protocol, runtime_checkable
 
@@ -20,6 +21,7 @@ from host.rules.zeros import (
     proven_permits,
     proven_refusal,
 )
+from host.rules.planning import NULL_MOVE
 from host.safety.accel import crank_path
 from host.safety.powerrules import HELD_HINTS, held_code
 
@@ -98,7 +100,7 @@ def planned_rate_deg_s(plan, rig: dict) -> float | None:
     """An upper bound on the crank speed any leg is asked for along the plan, deg/s. A plan's poses are mm and deg on the platform, so the crank
     speed is the IK's along the path, not the pose's (#1442): each move's crank path through the rig's IK (host/safety/accel.py crank_path, as the
     admission's), on RATE_SAMPLES steps of h = T / RATE_SAMPLES. None when a pose leaves the cranks' reach: an unknown rate, which the cap refuses
-    (host/rules/zeros.py home_refusal).
+    (host/rules/zeros.py home_refusal); so is a move with no finite time to run on, a 0 s move that goes somewhere (a jump), or a bound that is not finite.
 
     Why it bounds the speed between samples too (#1361), for a leg's angle q(t) on a step [t_k, t_k + h]: by the mean value theorem q' equals the
     step's slope (q_k+1 - q_k) / h at some point of the step, so at any t in it |q'(t)| <= |slope| + h * max |q''| over the step. A second
@@ -113,16 +115,29 @@ def planned_rate_deg_s(plan, rig: dict) -> float | None:
     moves = plan.plans if isinstance(plan, Path) else [plan]  # (a Path is moves one after another, at rest at each)
     ik, peak = CrankIK(rig), 0.0
     for move in moves:
-        if not (T := float(move.T)) > 0:
-            continue
-        h = T / RATE_SAMPLES
+        T = float(move.T)
+        if not (math.isfinite(T) and T >= 0):  # (NaN, inf, negative: no time the move can be run on)
+            return None
+        # the planner's null move (planning.py NULL_MOVE) is no motion; any other 0 s move is a jump, at no finite rate
+        if T == 0:
+            if np.abs(np.asarray(move.end, float) - np.asarray(move.start, float)).max() < NULL_MOVE:
+                continue
+            return None
+        if not (h := T / RATE_SAMPLES) > 0:  # (a time so short its step underflows to 0: no finite rate)
+            return None
         try:
             deg = crank_path(ik, [move(k * h) for k in range(RATE_SAMPLES + 1)], 1 / h)
         except ValueError:
             return None
-        slope = np.diff(deg, axis=0) / h
-        q2 = np.abs(np.diff(slope, axis=0)).max(axis=0) / h  # per leg: the largest second difference, deg/s^2
-        peak = max(peak, float((np.abs(slope).max(axis=0) + h * q2).max()))
+        # (a step too short overflows or reads 0/0: the bound is judged below)
+        with np.errstate(over="ignore", invalid="ignore"):
+            slope = np.diff(deg, axis=0) / h
+            q2 = np.abs(np.diff(slope, axis=0)).max(axis=0) / h  # per leg: the largest second difference, deg/s^2
+            bound = float((np.abs(slope).max(axis=0) + h * q2).max())
+        # (max() keeps the old peak past a NaN: an unknown rate must not read as a known one)
+        if not math.isfinite(bound):
+            return None
+        peak = max(peak, bound)
     return peak
 
 

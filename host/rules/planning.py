@@ -99,6 +99,9 @@ class Plan:
         return min_jerk(t / self.T)[1] / self.T * (self.end - self.start)
 
 
+NULL_MOVE = 1e-9  # pose units: a move shorter than this in every axis is none, planned at T = 0 (plan_move)
+
+
 def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan:
     """Minimum-jerk move start -> end (poses; mm, deg on the platform, rad on the crank rig) at `speed` of the fastest the rig's budget
     allows (the one planner of both rigs). Raises if the straight path leaves the workspace."""
@@ -106,7 +109,7 @@ def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan
         raise ValueError(f"speed {speed}: need 0 < speed <= 1")
     a, b = np.asarray(start, float), np.asarray(end, float)
     d = b - a
-    if np.abs(d).max() < 1e-9:
+    if np.abs(d).max() < NULL_MOVE:
         return Plan(a, b, 0.0, 0.0, None)
     B = rig.budget(rate)
     rig.place(a)
