@@ -1,7 +1,7 @@
 """SC3 (#1199), the watchdog's side (host/served/realhold.py `broken`): the G474's host-silence hold abandons the run that was under way when it
 began, and a run whose MOTION was refused; a run asked for during the hold is the explicit request that ends it, so the watchdog leaves it to
 the runner's MOTION (rtcore/crates/sp2-daemon/src/rt_loop.rs, host/served/rtrun.py). 11-18: the watchdog abandoned that new Move before its first tick sent the MOTION,
-so the hold never ended (the Python injector's test, deleted with linkcore.py; the daemon's re-cover is #1561, jobs 32802 and 32773). The daemon's RtMachine.motion_hold path: tests/test_rtclient_e2e.py."""
+so the hold never ended (the Python injector's test, deleted with the Python runner; the daemon's re-cover is #1561, jobs 32802 and 32773). The daemon's RtMachine.motion_hold path: tests/test_rtclient_e2e.py."""
 
 from __future__ import annotations
 
