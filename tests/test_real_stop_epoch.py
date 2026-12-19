@@ -174,9 +174,9 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
 
 
 def balance_fakes(monkeypatch, live):
-    live.runner.machine = SimpleNamespace(
+    live.runner.machine = resting_machine(
         tape_dropped=0
-    )  # (the daemon machine's tape count, which the runner's mark reads: RtMachine.tape_dropped)
+    )  # (the runner's mark reads the machine's tape count: RtMachine.tape_dropped)
     p = Plan(Request("balance", 1.0, 0.25, None, "home"), "s", 0.25)
     monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live_: Snapshot(kind="emu", sig="sig"))
     monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
