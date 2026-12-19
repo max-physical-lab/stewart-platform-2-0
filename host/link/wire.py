@@ -3,7 +3,7 @@
 host/link/usb.py's simulated link carries Python objects (a crank-angle row and its host tag down, a
 host/base/linkvocab.py Status up) with its latency, losses and jitter; this module is those same two payloads
 as bytes, for a real byte stream (a CDC serial port, or the pty of host/emu/emulator.py). The host side
-(host/machine/realmachine.py), the emulated G474 (host/emu/emulator.py, which runs the C firmware) and the C firmware (`firmware/g474/`, on main since
+(host/rtclient/machine.py), the emulated G474 (host/emu/emulator.py, which runs the C firmware) and the C firmware (`firmware/g474/`, on main since
 e709d925) are the users; the format is only here. tests/fixtures/wire_frames.json
 holds one golden frame (hex, and the fields it encodes) per message type: a C implementation tests against the same
 vectors (tests/test_wire_golden_frames.py is the Python side).

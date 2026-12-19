@@ -1,5 +1,4 @@
-"""Who stopped the machine (#777): the one record of the stop that did it, kept where every POWER is written (host/link/linkcore.py
-`write`), so a page's Stop, the host's own and a lost link's all pass it. A caller that knows who is behind a stop says so around its write
+"""Who stopped the machine (#777): the one record of the stop that did it, kept where every POWER is written (host/rtclient/machine.py `power`), so a page's Stop, the host's own and a lost link's all pass it. A caller that knows who is behind a stop says so around its write
 (`author`: host/served/stopadmission.py run_stop); any other stop is the host's own."""
 
 from __future__ import annotations

@@ -55,7 +55,7 @@ OMEGA = (
 # s: the longest gap a tick integrates. A stalled tick is integrated in substeps (at) up to this: the filter's time stays the tick's, so the
 # commanded crank's velocity is the one the runtime guard reads (host/safety/accel.py AccelGuard). Held to 10 ms, a tick 15 ms late while
 # streaming read as a velocity jump the guard stopped the host on: 5,064-5,826 deg/s² at ωn 50 (#393). Past 250 ms of silence the G474
-# holds by itself (host/machine/realmachine.py): the stream is over there anyway.
+# holds by itself (firmware/g474/core/fw_cfg.h FW_USB_QUIET): the stream is over there anyway.
 MAX_DT = 0.25
 # s of host time between budget evaluations while moving (a dynamics model,
 # ~1 ms): the crank rates overrun W by the change of J in between, measured

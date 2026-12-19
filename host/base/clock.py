@@ -80,8 +80,7 @@ class Clock:
       publishes).
 
     `now()` = min(segment, world + AHEAD) while the world is AHEAD behind: the emulated machine holds link time, so a starved emulator slows the
-    emulated system instead of expiring its budgets. The cap is released when the world has been silent for EMU_HANG or behind for HOLD_MAX
-    (the link is then judged lost by host/link/linksup.py). Monotone per process. Without a progress record, `now()` is the segment itself
+    emulated system instead of expiring its budgets. The cap is released when the world has been silent for EMU_HANG or behind for HOLD_MAX. Monotone per process. Without a progress record, `now()` is the segment itself
     (the real machine, I2)."""
 
     def __init__(self, scale: float = 1.0, path: str | None = None, mono: Callable[[], float] = time.monotonic):

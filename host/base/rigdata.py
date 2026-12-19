@@ -25,7 +25,7 @@ from core.paths import hardware_json
 # Ramped (speed >= 0.5 deg/s): per-run max median 1.08, p99 2.32, max 4.73 deg (a mid-speed turn: acceleration-related model error).
 # The derived bound T_ramp = 2 x q99 = 4.6 deg; 1 of 196 ramp runs exceeds 4.0. The values stay 4.0; the derived ones are not applied.
 HOLD_ERR, RAMP_ERR = 4.0, 4.0
-# deg: the crank range a move may ask for. Open: not yet compared with the crank angles the full space reaches (-2.5..+1.5 rad, host/link/linkcore.py Q_MAX).
+# deg: the crank range a move may ask for. Open: not yet compared with the crank angles the full space reaches (-2.5..+1.5 rad).
 TH_MIN, TH_MAX = 0.0, 95.0
 MOVE_PEAK_MAX = 15.0  # deg/s: chosen, no derivation
 # A `move`'s speed is one share (0,1] of the rig's budget. The platform's default is the Move page's slider (60 %, web/control/move.js).

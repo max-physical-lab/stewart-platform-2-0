@@ -12,8 +12,7 @@ the retention skip `*.part`, so no disk ever gets a half segment), a closed one 
 the same bytes before the `.part` goes. A writer that died leaves its `.part`; the next one opened in the folder seals it.
 What leaves the disk is decided by the ops backup and retention (deploy/ops.json), only after the offload disk holds a copy
 with the same hash. `segments`/`read_raw(path)` read both disks: retention moves a log's segments one at a time.
-`read_raw(path)` yields (t, dir, bytes) in order; host/link/linklog.py `replay(path)` decodes them with the wire codec (one decoder a
-direction) into (t, dir, message).
+`read_raw(path)` yields (t, dir, bytes) in order.
 Link time is not wall time: the event log of a raw log carries a `clock` line at each segment's opening (link `t`, UTC `wall`, `mono`,
 link seconds per second `scale`); `wall_time` maps with them (#1067; a log from before has only its name's stamp, to the second).
 """

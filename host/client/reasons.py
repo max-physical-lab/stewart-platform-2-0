@@ -7,7 +7,7 @@ from host.base.refused import Refused
 
 
 def behind(h: dict, since: list) -> str | None:
-    """The host block's own word on a tick that ran late *during the motion* (`tick`: host/served/realrun.py jitter, counted since the hub started, so
+    """The host block's own word on a tick that ran late *during the motion* (`tick`: host/served/rtrun.py jitter, counted since the hub started, so
     the count at the motion's start (`since`: the (t, overruns, skipped) row of the last frame before it, or none) is taken off); None: none did."""
     t = h.get("tick") or {}
     if not since or "overruns" not in t:

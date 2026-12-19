@@ -168,11 +168,11 @@ def daemon_dropped(machine, runner, mode) -> str | None:
 
 
 def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None, mode=None) -> str | None:
-    """Why a motion is over before its end: a guard trip (host/served/realrun.py _trip: drives stopped, the host in Hold, #417 review r1),
+    """Why a motion is over before its end: a guard trip (host/served/rtrun.py on_telemetry: drives stopped, the host in Hold, #417 review r1),
     the G474's host-silence hold while a run is on (`by`: who started it; SC3 #1199), or the machine no longer `on` (a fault, the supply, a
     reboot: #870). None: none. The hold abandons a run installed before it began (`since`: the hold the G474 said was live at the install,
     RealLive.started_hold) or whose MOTION was refused (the runner put the host in Hold); a run asked for during the hold is that explicit
-    request, so it is the runner's to end the hold with its MOTION (realrun.py _board_hold, rtrun.py), not the watchdog's to abandon."""
+    request, so it is the runner's to end the hold with its MOTION (rtrun.py `_resume`), not the watchdog's to abandon."""
     if trip is not None:
         return f"guard trip: {trip}"
     if by is not None and (held := s.machine.motion_hold()) is not None and (held != since or isinstance(mode, Hold)):

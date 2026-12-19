@@ -269,7 +269,7 @@ class ScriptRun:
 
     def end(self, phase: str, why: str, now: float, loop: dict | None = None) -> bool:
         """Close the run (done | aborted); False if it was not live or already over. `loop`: the daemon loop's window over the run
-        (host/served/realrun.py: the tick's period statistics), written into the end line with the file's drop count."""
+        (host/served/rtrun.py: the tick's period statistics), written into the end line with the file's drop count."""
         if self.phase in ("done", "aborted"):
             return False
         self.phase, self.why = phase, why

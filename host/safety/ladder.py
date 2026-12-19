@@ -69,7 +69,7 @@ def _c(name: str, value: float | str | bool | None, limit: str, ok: object) -> C
     return Check(name, value, limit, bool(ok))
 
 
-# The share of host ticks that started a whole period or more late (host/served/realrun.py `overruns`). It is a regression detector, not a control bound: the loop
+# The share of host ticks that started a whole period or more late (host/served/rtrun.py `overruns`). It is a regression detector, not a control bound: the loop
 # tolerates far more (a late tick delays one command by its lateness, <= 15 ms in every REAL run against the firmware's 250 ms hold; the camera it acts on is itself
 # 10.6 +- 1.8 ms late), and the cost is not the lever (the balance law's frame() p50 0.07-0.10 ms, p99 0.3-0.45 ms, pose() p99 0.12-0.17 ms of the 1.25 ms period,
 # #606; the late ticks are the OS's wake and the lock the camera thread holds). So the ceiling is the healthy floor and its spread: four REAL runs on felix,

@@ -68,11 +68,11 @@ class GateMachine(Protocol):
     @property
     def clock(self) -> Clock: ...
     @property
-    def jumps(self) -> int: ...  # the link's relabel count (host/link/linkcore.py)
+    def jumps(self) -> int: ...  # the link's relabel count (host/rtclient/machine.py)
     @property
     def driven_jumps(
         self,
-    ) -> tuple[int, ...]: ...  # per leg, the relabels seen with the drives on (host/link/linkcore.py)
+    ) -> tuple[int, ...]: ...  # per leg, the relabels seen with the drives on (host/rtclient/machine.py)
     @property
     def rx(self) -> float: ...  # the host time of the newest STATUS
     @property
@@ -158,7 +158,7 @@ class Keeper:
         self._trail: tuple[float, ...] | None = (
             None  # the last sample that did not jump a turn; None until a pass has judged the file
         )
-        self._jumps = 0  # the link's relabel count at that sample (host/link/linkcore.py `jumps`)
+        self._jumps = 0  # the link's relabel count at that sample (host/rtclient/machine.py `jumps`)
         self._driven = machine.driven_jumps  # the relabels under drive already held for (or seeded past)
         self._mark: tuple[
             int, ...
@@ -170,7 +170,7 @@ class Keeper:
         self.thread: threading.Thread | None = None
         machine.enable_check = (
             self.check
-        )  # (host/machine/realmachine.py power: called before the hold check, at each Enable)
+        )  # (host/rtclient/machine.py power: called before the hold check, at each Enable)
         machine.boot_ref = self.boot_ref  # the CONFIG's reference while the file holds the frame (#517)
         # told now and after each write of a new pose (a pass, a seed): a machine that keeps the CONFIG's reference elsewhere (RefHolder)
         self._ref_holder: RefHolder | None = machine if isinstance(machine, RefHolder) else None

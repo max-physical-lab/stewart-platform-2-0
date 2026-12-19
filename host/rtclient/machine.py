@@ -56,7 +56,7 @@ def open_telemetry_s(rate_hz: float, clock: Clock) -> float:
 # s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, serial_io.rs REPLY_TIMEOUT_S) of
 # the write, which follows the Stop within a tick and a serial pass (#1303)
 CLOSE_STOP_S = 1.0
-# the HEALTH frames health() keeps: the G474 sends 10 Hz, so about 7 minutes (the Python link kept as many: host/link/linkcore.py HEALTH_KEEP)
+# the HEALTH frames health() keeps: the G474 sends 10 Hz, so about 7 minutes
 HEALTH_KEEP = 4096
 
 
@@ -249,7 +249,7 @@ class RtMachine:
         self._abandon_lock = threading.Lock()
         # the board state the G474's last STATUS said while the link was up (telemetry `board_state`): a lost link's fault names it (`to_status`)
         self._last_said: str | None = None
-        # the board state the last `board_state` event told, kept across connections (the Python link's `last_state`, linkcore.py): the daemon
+        # the board state the last `board_state` event told, kept across connections: the daemon
         # tells the first STATUS of each connection, so a reconnect into the same state is no change (#1546)
         self._board_state_seen: str | None = None
         # a loss was logged and no connection has come up since: the daemon's failed attempts are the reconnect's (`reconnect_failed`, #1544)
@@ -345,7 +345,7 @@ class RtMachine:
         if proc is not None:
             proc.close()
         self._link_lost, self._motor_supply, self.board_fault = "closed", None, None
-        if opened:  # as the Python link's close writes them (host/machine/realmachine.py); no telemetry heard: the zeros of no counts
+        if opened:  # no telemetry heard: the zeros of no counts
             self.log.add("closed", **(closing or self.stats))
         self.log.close()
 
@@ -416,8 +416,7 @@ class RtMachine:
 
     @property
     def jumps(self) -> int:
-        """Whole-turn relabels the daemon judged on this machine's reads, any board state (host/link/linkcore.py `jumps` on the Python runner,
-        #1507). Read from the latest frame, the one `status()` reads its angles from or a later one; with none, the most read before."""
+        """Whole-turn relabels the daemon judged on this machine's reads, any board state (#1507). Read from the latest frame, the one `status()` reads its angles from or a later one; with none, the most read before."""
         if (snap := self._snap()) is None:
             return self._jumps_last
         n = sum(snap.relabels)
@@ -445,7 +444,7 @@ class RtMachine:
         file unreadable), so θ holds its last offset (or is NaN before the first one): said while it lasts, cleared when a link time returns.
         `untimed_ticks`: the tape ticks not kept for want of a host time (`timed`). (#1327, rule 13: a held or dropped value is shown, never
         silent.) The link's counters (`sent`, `status`, `missed`, `bad`, `losses`, `reconnects`, `max_gap`, `enables_acked`, `dropped`) are the
-        daemon's serial thread's, named and meant as the Python link's (host/link/linkcore.py), and the logs' health is this log's, so
+        daemon's serial thread's, and the logs' health is this log's, so
         `host.link` reads the same on both runners (#1325); the engine's counts are the daemon's pose filter's crank checks (#1515) and the motions
         its engine abandoned (`abandons`)."""
         unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed, **self.log.health()}
@@ -535,8 +534,7 @@ class RtMachine:
         )
 
     def _lost_fault(self) -> str:
-        """A lost link's fault, in the Python runner's words (host/machine/realmachine.py status: `link lost: <why> (the G474 last said
-        <state>)`, #1532): the daemon's reason, and the state the board last said while the link was up, when it said one."""
+        """A lost link's fault (#1532): the daemon's reason, and the state the board last said while the link was up, when it said one."""
         said = f" (the G474 last said {self._last_said})" if self._last_said is not None else ""
         return f"link lost: {self._link_lost or 'link down'}{said}"
 
@@ -611,8 +609,7 @@ class RtMachine:
         self.refresh_ref()
 
     def _ref(self, calib: Calib) -> tuple[float | None, ...]:
-        """The reference a CONFIG under `calib` carries (#517): the keeper's last pose in its frame, else home. The Python link's rule
-        (host/link/linkcore.py `_send_config`), which asks it at each CONFIG."""
+        """The reference a CONFIG under `calib` carries (#517): the keeper's last pose in its frame, else home."""
         return tuple((self.boot_ref(calib) if self.boot_ref else None) or calib.home_crank())
 
     def refresh_ref(self) -> None:
@@ -641,7 +638,7 @@ class RtMachine:
         new = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
         # a lost reply can follow an applied ORIGIN, and the host's turns are written with it (host/rules/zeros.py)
         with self._turns_write():
-            # the row the Python link writes as the ORIGIN goes out (host/machine/realmachine.py origin): the turns, the CRC the board is to
+            # the row the ORIGIN writes: the turns, the CRC the board is to
             # hold after it, and who asked (`origin`: host/cal/calstore.py origin_of), so the event log says who moved a zero (#1526). No
             # wire seq: the daemon numbers the frame. Only with a client: an ORIGIN that cannot go out has no row (Python's _require_live first).
             self._require_client()
@@ -828,8 +825,7 @@ class RtMachine:
             self._spacing = (snap.spacing_violations, now)
 
     def _log_relabels(self, snap: Telemetry) -> None:
-        """A leg whose relabel count moved since the last frame is logged `turn_jump`, the Python runner's line (host/link/linkcore.py
-        track_turns): its read now, and the read the last frame carried (`was`: up to one telemetry period before the relabel, where the
+        """A leg whose relabel count moved since the last frame is logged `turn_jump`: its read now, and the read the last frame carried (`was`: up to one telemetry period before the relabel, where the
         Python line has the STATUS before it)."""
         seen, self._relabels_seen = self._relabels_seen, (tuple(snap.relabels), tuple(snap.q_read))
         if seen is None:
@@ -883,11 +879,10 @@ class RtMachine:
 
     def _on_link_state(self, up: bool, reason: str, lost: bool = False) -> None:
         """The daemon's link to the board came up or went down (`link_state`). `lost`: the down report that ends a connection, the loss the
-        daemon counts (protocol.rs `LinkState`; a shutdown is none). It is logged as the Python link logs it (host/link/linksup.py `lose`):
+        daemon counts (protocol.rs `LinkState`; a shutdown is none). It is logged as
         `lost` with the daemon's reason and the state the board last said (`was`), before the stop the daemon wrote for it (serial_io.rs
         pushes the report first, #1538). After a loss and until the link is up again, each other down report is a failed attempt of the
-        daemon's reconnect (its open or handshake on the retry loop): `reconnect_failed`, as the Python link logs each (linksup.py `run`,
-        #1544). Every other report (up; an open or a handshake that failed before any connection) is `rt_link_state`."""
+        daemon's reconnect (its open or handshake on the retry loop): `reconnect_failed` (#1544). Every other report (up; an open or a handshake that failed before any connection) is `rt_link_state`."""
         self._link_lost, self._motor_supply = (None, self._motor_supply) if up else (reason or "link down", None)
         if not up:
             self.board_fault = None
@@ -934,7 +929,7 @@ class RtMachine:
 
     def _on_abandoned(self, ev: dict[str, Any]) -> None:
         """The daemon's engine abandoned the motion in hand (sp2-core `invalidate_motion`: a link loss or the G474's hold, a host stall, an
-        unreadable link clock, #1525): logged with the Python runner's row (realrun.py `motion_abandoned`), and kept for the watchdog, which
+        unreadable link clock, #1525): logged, and kept for the watchdog, which
         ends the move of that trajectory `dropped` with this reason (host/served/realhold.py `daemon_dropped`), not run out and read `short`."""
         traj_id = ev.get("traj_id")
         got = Abandon(

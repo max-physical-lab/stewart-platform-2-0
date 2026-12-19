@@ -94,7 +94,7 @@ def same_zeros(a, b) -> bool:
 def after_restore(before: dict, doc: dict) -> None:
     """The store's `adjust` of a restore: restored zeros or whole turns that differ from the file they replace were never read against the machine
     as it is (a later re-zero of a few legs would owe only those), so the zeros are doubted until a still reads them (#628). The whole turns count
-    because the host sends a restore's to the running board as an ORIGIN (host/link/linksup.py `_relabel`): the legs read 22.5 deg a turn off.
+    because the host sends a restore's to the running board as an ORIGIN (host/rtclient/machine.py `origin`): the legs read 22.5 deg a turn off.
     Both the same: the zeros block the restored file holds stands."""
     if same_zeros(doc.get("zero"), before.get("zero")) and doc.get("turns") == before.get("turns"):
         return

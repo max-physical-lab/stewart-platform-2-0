@@ -97,7 +97,7 @@ def _legs_meta(host) -> dict:
 
 
 class ServedRecording:
-    """The tap on the served machine's host while a script, a trial or a session recording runs (attach and detach under the tick's lock: host/served/realrun.py)."""
+    """The tap on the served machine's host while a script, a trial or a session recording runs (attach and detach under the tick's lock: host/served/rtrun.py)."""
 
     def __init__(self, name: str, label: str, meta: dict, video_s: float | None = None):
         if not paths.RECORD_NAME.match(name) or name in RESERVED:
@@ -114,7 +114,7 @@ class ServedRecording:
         self._tap, self._host = Recorder(), None
         self.sent = (
             SentLog()
-        )  # (link s, crank angles sent) per tick, while the run is on (host/served/realrun.py sent_log)
+        )  # (link s, crank angles sent) per tick, while the run is on (host/served/rtrun.py sent_log)
         self.events: list[
             dict
         ] = []  # the session's event-log lines while tapped (attach(log=)): what the machine was asked and said, in link s
@@ -208,7 +208,7 @@ class ServedRecording:
                 self._tap.frame_seen(t_ready, px, t_exp, pose)
 
     def attach(self, host, machine, runner=None, log=None, camera=None, *, ball: str | None = None) -> None:
-        """Tap `host`; with `runner` (host/served/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
+        """Tap `host`; with `runner` (host/served/rtrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
         firmware id and config crc as the G474 last reported them (what the run is a run of). With `log` (the session's EventLog) its lines are
         kept too (a session recording: the modes, moves and power changes between the ticks). With `camera` (the hub's vision stream, `camera_of`) a REAL
         machine's camd detections are kept as the run's camera frames (`meta.camera`); a simulated machine has none (its frames are the virtual camera's,

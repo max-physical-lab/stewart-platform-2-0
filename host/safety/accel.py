@@ -140,7 +140,7 @@ def guard_readings(t: ArrayLike, q_rad: ArrayLike) -> tuple[NDArray[np.float64],
     """A recorded commanded crank path (t s, q rad per tick, (n, 6)) read as AccelGuard reads it, tick by tick from the first: (|velocity|
     per step (n−1, 6) deg/s, the guard's reading per tick from the third (n−2, 6) deg/s², `guard_reading` on uneven ticks). The evals'
     measure of a mode's command (evals/scenarios.py metrics). On the simulated clock's ticks: a real run's jittered ticks read its
-    steps over other Δt, and its guard starts over at a rebase or drive-off (host/served/realrun.py reset), which a recording does not."""
+    steps over other Δt, and its guard starts over at a rebase or drive-off (host/served/rtrun.py), which a recording does not."""
     t, q = np.asarray(t, float), np.degrees(np.asarray(q_rad, float))
     if len(t) < 3:
         raise ValueError(f"guard_readings: {len(t)} ticks, the guard's first reading needs 3")

@@ -161,8 +161,7 @@ def power_verb(live, page, msg: dict) -> None:
 
 
 def link_inject(live, page, msg: dict) -> None:
-    """link.inject (#1118): a fault on the TARGET stream. Its injector lived in the Python link (host/link/targetgap.py, retired with the Python
-    runner, #1303); the rtcore daemon has none yet, so the verb refuses with the reason and names the re-cover issue #1561."""
+    """link.inject (#1118): a fault on the TARGET stream. The rtcore daemon has none yet, so the verb refuses with the reason and names the re-cover issue #1561."""
     raise ValueError(
         "link inject: no TARGET fault injector on the rtcore daemon (the Python injector was retired with the Python runner, #1303); "
         "re-cover in the daemon is tracked in #1561"

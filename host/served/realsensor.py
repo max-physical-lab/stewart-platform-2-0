@@ -9,7 +9,7 @@ frame's t and ready are on the host's clock either way when the host takes them 
 `state` is "live" (a frame in the last STALE_S link s), "stale" (none for longer: the camera has stopped), or "dead" (its
 read raised: `fault` says why, and it is kept: the first fault is the one reported). A camd camera is held only while a ball run needs it
 (`hold`, #550: its subscription keeps camd at the 120 fps ball profile): "idle" before that, "opening" until its first frame. Balance and the other camera modes
-are the caller's to refuse or hold on a fault (host/served/realrun.py, host/served/realsession.py).
+are the caller's to refuse or hold on a fault (host/served/rtrun.py, host/served/realsession.py).
 """
 
 from __future__ import annotations

@@ -199,7 +199,7 @@ class CMachine:
 
     @property
     def jumps(self) -> int:
-        """The relabel count (host/link/linkcore.py): none here, the simulated G474's q is the plant's crank, continuous, and it relabels nothing."""
+        """The relabel count (host/rtclient/machine.py `jumps`): none here, the simulated G474's q is the plant's crank, continuous, and it relabels nothing."""
         return 0
 
     @property
@@ -348,7 +348,7 @@ class CMachine:
         return silence.of([last] if last is not None else [])
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
-        """CONFIG with a whole-turn reference per leg (host/machine/realmachine.py config_ref, the same frame): the firmware's own fw_config_ref. A
+        """CONFIG with a whole-turn reference per leg (host/rtclient/machine.py config_ref, the same frame): the firmware's own fw_config_ref. A
         refusal is its reply's words (ValueError)."""
         self._up()
         if not q_ref or any(not 0 <= i < self.plant.n for i in q_ref):

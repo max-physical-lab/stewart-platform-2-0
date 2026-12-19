@@ -48,7 +48,7 @@ class CrankEngine(Protocol):
 
 
 class RunnerFailed(Protocol):
-    """The served runner's failure (host/served/realrun.py RealRunner.failed: why its host died, None while it runs)."""
+    """The served runner's failure (host/served/rtrun.py RtRunner.failed: why its host died, None while it runs)."""
 
     failed: str | None
 

@@ -2,7 +2,7 @@
 
     emu              the simulated machine (default): the real-link code against host/emu/emulator.py's G474 on a pty (a child process: the
                      C firmware over the MuJoCo plant)
-    real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/machine/realmachine.py
+    real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/rtclient/machine.py
 
 `real` is refused unless the machine's calibration is present and valid (host/link/calmodel.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,

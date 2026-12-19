@@ -1,4 +1,4 @@
-"""The real link's time budgets, one derivation each (moved from host/link/linkio.py with the Python link, #1303).
+"""The real link's time budgets, one derivation each.
 
 `REAL_WRITE_TIMEOUT` and `FW_SILENCE_S` are the USB budget: the G474 holds safe after FW_SILENCE_S of host silence (fw_cfg.h). The emulator's
 pty bounds (`EMU_WRITE_TIMEOUT`, `EMU_LOCK_WAIT`) follow the emulator's own silence bound (host/base/clock.py EMU_HANG).

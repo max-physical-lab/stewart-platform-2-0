@@ -118,7 +118,7 @@ class Trial:
         self.mode = Balance(self.policy, hb.k, hb.radius_mm, read_cam, self.kf, self.lag, base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = sim.runner
-        self.cranks: list = []  # (t, sent crank rad) per host tick: what a real run's AccelGuard reads (host/served/realrun.py)
+        self.cranks: list = []  # (t, sent crank rad) per host tick: what a real run's AccelGuard reads (host/served/rtrun.py)
         self.runner.on_tick.append(self._crank)
 
     def _crank(self, _p) -> None:

@@ -110,7 +110,7 @@ class Readiness(TypedDict):
 
 
 class SensorLike(Protocol):
-    """The camera the readiness reads (host/served/realrun.py): its fault (truthy when dead) and its state word."""
+    """The camera the readiness reads (host/served/rtrun.py): its fault (truthy when dead) and its state word."""
 
     fault: object
     state: str
@@ -132,7 +132,7 @@ class HostLike(Protocol):
 
 
 class ZerosHolderLike(Protocol):
-    """The machine's zeros refusal: the flags Enable reads (host/machine/realmachine.py power), None when the zeros are trusted."""
+    """The machine's zeros refusal: the flags Enable reads (host/rtclient/machine.py power), None when the zeros are trusted."""
 
     zeros_unverified: str | None
     zeros_injected: str | None

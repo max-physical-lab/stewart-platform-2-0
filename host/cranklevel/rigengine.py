@@ -3,7 +3,7 @@ per leg. The platform's IK is not run here: a leg's command is its angle (theta:
 
 A verb
 (host/cranklevel/rigverbs.py, host/calrun/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
-`legs` block). `tick()` is the one tick's host (host/served/realrun.py RealRunner, 800 Hz), under the runner's lock.
+`legs` block). `tick()` is the one tick's host (host/served/rtrun.py RtRunner, 800 Hz), under the runner's lock.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,
 an exception. A run's file (host/tapes/tape.py) gets every tick; its stat (host/tapes/tapestat.py) is computed after it ends."""
@@ -76,10 +76,10 @@ class Engine:
         self.tails = TailRunner(
             lambda e: self.log("stop I/O failed:", repr(e))
         )  # the tick's Stop I/O, run after R (#269)
-        self.runner = session.runner  # the one tick and its timing (host/served/realrun.py: period)
+        self.runner = session.runner  # the one tick and its timing (host/served/rtrun.py: period)
         self.lock = (
             session.runner.lock
-        )  # the verbs and the page take the runner's lock between its ticks (host/served/realrun.py: the one tick)
+        )  # the verbs and the page take the runner's lock between its ticks (host/served/rtrun.py: the one tick)
         self.mode = (
             None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick
         )
@@ -367,7 +367,7 @@ class Engine:
 
     # ---- the loop ----
     def tick(self, t: float, st) -> np.ndarray:
-        """One tick at link time `t` from the machine's status `st`: the crank angles (rad) to send. The runner of the one tick (host/served/realrun.py)
+        """One tick at link time `t` from the machine's status `st`: the crank angles (rad) to send. The runner of the one tick (host/served/rtrun.py)
         sends what this returns. A folded zero sends what the legs read (no move), and no status."""
         r = np.degrees(st.q)
         if st.state == "on":

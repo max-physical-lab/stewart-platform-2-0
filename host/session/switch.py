@@ -3,10 +3,10 @@
 The host commands either the mode's pose, or the cranks it holds while lost (the last command), or the drives' reads (power off, the
 first tick on, the found pose). While the drives are on, the last command and the reads differ by the drives' tracking residual, 0.06-0.08°
 measured at a still Hold (#384): a switch between sources is therefore a step of that residual in one tick. The acceleration guard reads
-that step as 6,000-40,000 deg/s² and stops the host (host/served/realrun.py). The switch is made continuous instead: the difference to the
+that step as 6,000-40,000 deg/s² and stops the host (host/served/rtrun.py). The switch is made continuous instead: the difference to the
 last command is an offset, which the trim's ramp (host/rules/level.py `ramp`, at RAMP_ACC: the trim's share of the cap) takes out. A
 difference above SWITCH_MAX is not a tracking residual; it is passed through as it is, and the guards decide. Every switch while driven,
-taken out or passed on, is kept (`switches`, `last`) for the runner's log (host/served/realrun.py `source_switch`): nothing is absorbed unseen.
+taken out or passed on, is kept (`switches`, `last`) for the runner's log: nothing is absorbed unseen.
 """
 
 from __future__ import annotations

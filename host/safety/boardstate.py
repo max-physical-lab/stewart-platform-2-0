@@ -24,7 +24,7 @@ playground read both; neither derives a state of its own.
                 turn_doubt      a leg may be a whole turn off (host/safety/lastpose.py): Enable is held
                 cal_pending     a calibration write's outcome is unknown: Enable is held
     ready       off             drives off, every check passed: Enable may be pressed
-                tripped         a runtime guard stopped the drives (host/served/realrun.py _trip): braked and holding, the hub serves on
+                tripped         a runtime guard stopped the drives (host/served/rtrun.py on_telemetry): braked and holding, the hub serves on
                 stopped         braked and holding (F7)
                 on              enabled, holding where it stands, no mode drives it
                 running         enabled, a mode drives it (stream, move, script, balance)
@@ -215,7 +215,7 @@ class Facts:
     held: str | None = None  # the machine's Enable hold (`turn_doubt: …` or `cal_pending: …`)
     mode: str = "idle"  # the host's mode
     tripped: str | None = (
-        None  # the runner's last guard trip, until the drives are on again (host/served/realrun.py _trip)
+        None  # the runner's last guard trip, until the drives are on again (host/served/rtrun.py on_telemetry)
     )
     motor: str | None = (
         None  # the G474's motor supply switch as its last HEALTH said: 'on' / 'off' (None: no switch to tell, e.g. an older firmware)

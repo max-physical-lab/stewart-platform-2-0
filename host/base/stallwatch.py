@@ -12,7 +12,7 @@ collection: the dumps show a different thread each time, which a collection run 
 `ivcsw` over it (host/base/stallctx.py Usage).
 
 A `thread_stall` is a watched beat gone quiet while the watch itself runs: a thread's turn, or the last TARGET written with the drives on
-(host/link/linkcore.py beats: what the G474 holds on and, long enough, lets go on, whichever thread is to blame, #945). Its `ms` runs to the latest beat the watch has seen:
+(the link's beats: what the G474 holds on and, long enough, lets go on, whichever thread is to blame, #945). Its `ms` runs to the latest beat the watch has seen:
 `blind_ms` is how long the watch had not looked before that, so the silence itself was at least `ms - blind_ms`. A silence still open after OPEN_S
 is reported as `open` (a beat may never come again), and again when it ends. `snapshot(why)`, where given, is asked for the
 machine's picture while such a silence lasts, and after a process stall of SNAPSHOT_S.
@@ -35,7 +35,7 @@ from host.base.stallctx import Usage
 
 
 PERIOD = 0.005  # s between wakes
-STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_QUIET silence budget less the worst loop gap (host/link/linkio.py REAL_WRITE_TIMEOUT 0.08)
+STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_QUIET silence budget less the worst loop gap (host/base/linkbudget.py REAL_WRITE_TIMEOUT 0.08)
 THREAD_STALL_S = 0.1  # s without a beat before a watched thread's stacks are taken: the link reader's pump waits at most a quarter of LINK_TIMEOUT (12.5 ms)
 # and the G474 holds (host_quiet) after 250 ms of host silence
 OPEN_S = 1.0  # s a thread's silence lasts before it is reported while still open

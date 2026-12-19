@@ -126,7 +126,7 @@ def power_info(live) -> dict | None:
 
 
 def loop_info(live) -> dict | None:
-    """How the control loop keeps its deadline: the largest gap between two TARGETs while on, over the last seconds (host/link/targetgap.py),
+    """How the control loop keeps its deadline: the largest gap between two TARGETs while on, over the last seconds,
     and the tick's counters since the session began (ticks, overruns, skipped: what a trial's `overrun` check is the share of). A reader that
     keeps two answers has the share between them: jobdesk's bench log, every 5 s of a REAL window. None where there is no link (the simulated
     machine, or before it is built)."""

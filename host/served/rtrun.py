@@ -251,7 +251,7 @@ class RtRunner:
         while not self._stop.is_set():
             self.beat_at = time.perf_counter()
             # Every end of this loop but a stop is the host's death: it raises into `_died` (the thread guard), which logs `host_died` and tells
-            # the drives to stop, as the Python runner did (realrun.py: its link reader's death raised into the same path). `failed` set means
+            # the drives to stop. `failed` set means
             # that (reallive.py reads it as "the host died, its drives were told stop").
             if (err := self.machine.reader_failed) is not None:
                 raise RuntimeError(err)
@@ -300,7 +300,7 @@ class RtRunner:
 
     def _resume(self, mode: Any) -> bool:
         """SC3 (#1199): a new motion is the explicit request that ends a host-silence hold, asked once per motion. Refused (the board
-        names another hold, or none), the hold stands and the motion is abandoned, as on the Python runner (realrun.py `_board_hold`):
+        names another hold, or none), the hold stands and the motion is abandoned:
         the host holds where it stands, labelled idle, so the watchdog (realhold.broken) ends its run and no tick asks again."""
         try:
             self.machine.resume_motion()

@@ -1,7 +1,7 @@
 """Health metric #8 (#1110 SC7): how the REAL hub kept its link to the board over a span of time. The link reader's silences (`thread_stall` of
 `real-link`, host/base/stallwatch.py) of STALL_MS or more per hour of hub time and the longest; beside them the silences of the last TARGET
 written with the drives on (`target`: what the G474 itself holds on), and the tick lateness the sessions closed with (`ticks`: p50, p99 and max
-over each one's last 8,192 ticks, host/served/realrun.py jitter). The tick lateness never told a bad session from a good one (38 sessions to
+over each one's last 8,192 ticks, host/served/rtrun.py jitter). The tick lateness never told a bad session from a good one (38 sessions to
 12-14: p99 0.1-0.8 ms, max <= 29 ms, while the reader went silent up to 8.85 s), so it is listed, not counted.
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.linkstall [--hours 24] [--json]
@@ -10,7 +10,7 @@ Read from the REAL event logs (`links/link-….jsonl` of the state dir and its o
 opened), one silence once: the watch reports a silence still open at 1 s (`open`) and again when it ends, and only the end is counted (the open
 report still counts for the longest). Wall time is each event's link time through the log's own `clock` lines (host/base/eventlog.py wall_time);
 a log from before those lines (2167b803e) is put on the wall by its name, the UTC second its link time 0 began (deploy/hooks/launch.sh).
-A session is measured only when its log says a stall watch ran in it: a `stall_watch` line (the watch's own start: host/served/realrun.py, or the daemon's, host/rtclient/machine.py open) or
+A session is measured only when its log says a stall watch ran in it: a `stall_watch` line (the watch's own start: host/served/rtrun.py, or the daemon's, host/rtclient/machine.py open) or
 any silence event. One without is NOT MEASURED, never 0 (#1272: the Rust-era logs had no silence events and no watch line).
 `tools/dailyreport.py` calls `daily` and prints `line`; nothing else computes this."""
 
@@ -31,7 +31,7 @@ from typing import Any
 from core import paths, storage
 
 STALL_MS = 250.0  # the G474 holds after this much host silence: FW_USB_QUIET (firmware/g474/core/fw_cfg.h)
-READER = "real-link"  # the stall watch's name for the link reader's turn (host/link/linkcore.py beats)
+READER = "real-link"  # the stall watch's name for the link reader's turn
 TARGET = "target"  # and for the last TARGET written with the drives on
 NAME = re.compile(r"link-(\d{8}-\d{6})\.jsonl$")
 KINDS = re.compile(r'"kind": *"(clock|session|stall_watch|thread_stall|process_stall|ticks|rt_events_dropped)"')

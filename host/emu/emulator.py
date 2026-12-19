@@ -64,7 +64,7 @@ CHUNK = (
     1 / HOST_HZ
 )  # plant s the world advances between two looks at the pty: one host tick. The hub's link time follows the world while the world lags (host/base/clock.py
 # AHEAD), so a coarser step moved it several host periods at once, and the tick loop restarts its schedule from now at a whole period late
-# (host/served/realrun.py loop: the ticks in between are not run). Measured 12-07, one oscar under 6 busy loops, 20 s of an enabled machine at scale 1:
+# (host/served/rtrun.py `_loop`: the ticks in between are not run). Measured 12-07, one oscar under 6 busy loops, 20 s of an enabled machine at scale 1:
 # 4 ms: 453 and 460 host ticks per link s of 800 (overruns 3432, 2910); one period: 710 and 726 (1080, 897); the world's pace within 5 %.
 
 
@@ -82,7 +82,7 @@ def relabelled(out: bytes, turns: dict[int, int]) -> bytes:
     """`out`, the G474's bytes on their way to the pty, with its first STATUS's read of each leg in `turns` moved that many whole motor turns
     (TURN), and `turns` emptied; with no STATUS in `out`, both as they were. A relabel of the G474's read with no step in the drive's count
     (#929's mislabel), which the firmware's own restart check (fw_turn.c fw_restart_seen) never sees: the host's relabel detector
-    (host/link/turnjump.py, rtcore sp2-core safety/turnjump.rs) is its only judge, on either runner (#1516). A frame that does not parse (a
+    (rtcore/crates/sp2-core/src/safety/turnjump.rs) is its only judge, on either runner (#1516). A frame that does not parse (a
     partial one at the end) is passed on as it came."""
     if not turns:
         return out
@@ -532,7 +532,7 @@ def main(argv=None) -> None:
     print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
     sys.setswitchinterval(
         5e-4
-    )  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/realrun.py does the same)
+    )  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/rtrun.py does the same)
     try:
         emu.serve(tp, stop)
     finally:

@@ -1,4 +1,4 @@
-"""A bounded write to a file descriptor: the one writer both the real port's transport (host/link/linkio.py) and the emulator's pty
+"""A bounded write to a file descriptor: the one writer both the real port's transport and the emulator's pty
 (host/emu/ptyio.py) use, so a pipe that stops taking bytes is a `LinkClosed` within a budget, never a write that hangs the tick."""
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import time
 from host.base.linkvocab import LinkClosed
 
 WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, and anything not the real port): the tick is 1.25 ms, a CDC write
-# is ~0.1 ms there. The real port's budget is REAL_WRITE_TIMEOUT (host/link/linkio.py). Real-port writes (32 link records, 3,625 writes over 2 ms): p50 2.8,
+# is ~0.1 ms there. The real port's budget is REAL_WRITE_TIMEOUT (host/base/linkbudget.py). Real-port writes (32 link records, 3,625 writes over 2 ms): p50 2.8,
 # p90 6.2, p99 16.6 ms; 516 over 5 ms and 1 over 80 ms (max 170 ms): a 5 ms budget would refuse latency, not a dead link. The 5 ms itself has no
 # derivation: pty write times are unmeasured.
 
