@@ -84,6 +84,8 @@ def rt_runner_stub(**fields: Any) -> Any:
     from host.served.rtrun import RtRunner  # lazy: the served session's import is heavy
 
     runner = RtRunner(None, cast(Any, None), cast(Any, SimpleNamespace(now=lambda: 0.0)), 400.0)
+    # A runner always has its machine: its tape count reads `machine.tape_dropped` (RtRunner._counters, #1528), so a mark without one fails.
+    runner.machine = resting_machine(tape_dropped=0)
     for name, value in fields.items():
         setattr(runner, name, value)
     return runner
