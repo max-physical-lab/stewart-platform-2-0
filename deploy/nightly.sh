@@ -123,7 +123,7 @@ lane() {
 		room_for "$n"
 		# shellcheck disable=SC2086
 		out=$("$send" $batch) || { echo "nightly: not sent: $batch" >&2; rc=1; continue; }
-		ids=$(printf '%s\n' "$out" | grep -E '^[0-9]+$')
+		ids=$(printf '%s\n' "$out" | grep -E '^[0-9]+( [0-9]+)*$')
 		[ -n "$ids" ] || { echo "nightly: no job id printed for: $batch" >&2; rc=1; continue; }
 		for id in $ids; do push "$id"; done
 	done

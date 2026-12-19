@@ -128,6 +128,35 @@ def test_submit_keeps_at_most_the_window_outstanding_and_reports_a_failed_job(tm
     ]
 
 
+def test_submit_waits_for_every_id_in_a_split_reply_before_timing(tmp_path):
+    repo = checkout_with_tests(tmp_path)
+    shim = tmp_path / "bin"
+    shim.mkdir()
+    jobdesk = shim / "jobdesk"
+    calls = tmp_path / "calls"
+    jobdesk.write_text(
+        "#!/bin/sh\n"
+        f'echo "$1 $2" >> "{calls}"\n'
+        'case "$1" in\n'
+        '  test) echo "41 42 43" ;;\n'
+        '  timing) case "$5" in tests/test_a.py) echo 44 ;; tests/test_c.py) echo 45 ;; esac ;;\n'
+        "esac\n"
+    )
+    jobdesk.chmod(0o755)
+    done = run_nightly(tmp_path, repo, "--submit", path=f"{shim}{os.pathsep}{os.environ['PATH']}")
+    assert done.returncode == 0, done.stderr
+    assert calls.read_text().splitlines() == [
+        "test --no-wait",
+        "wait 41",
+        "wait 42",
+        "wait 43",
+        "timing --no-wait",
+        "timing --no-wait",
+        "wait 44",
+        "wait 45",
+    ]
+
+
 def test_a_window_that_is_not_a_positive_integer_is_refused(tmp_path):
     repo = checkout_with_tests(tmp_path)
     done = run_nightly(tmp_path, repo, "--dry-run", window="0")
