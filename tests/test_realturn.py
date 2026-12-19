@@ -501,3 +501,25 @@ def test_the_imu_judges_a_pose_once_and_asks_again_for_a_new_pose_or_a_window_it
         realturn.settle(s, t, _st(q=(0, moved, 0, 0, 0, 0)))
         assert len(left) == answers_left, math.degrees(moved)
     assert 1 in t.unconfirmed
+
+
+def test_no_seed_when_a_verified_leg_has_no_valid_read(monkeypatch):
+    """A verified leg whose read is NaN (its qok bit clear: no valid position, #1303) is not a reading: the keeper is never seeded
+    with NaN, and seed_recovered is False (its own docstring: every leg reads)."""
+    last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last, doubt=()))
+    seeded: list = []
+    keeper = SimpleNamespace(
+        path="/x", frame=lambda: None, seed=lambda calib, rev, angles=None, proved=(): seeded.append(angles)
+    )
+    reads = last.copy()
+    reads[2] = np.nan  # the verified leg has no valid read
+    s, _ = _session(
+        keeper=keeper,
+        machine=SimpleNamespace(
+            health=lambda: [], current_health=lambda: None, status=lambda: SimpleNamespace(q=reads)
+        ),
+    )
+    t = Turns()
+    t.verified = {2}
+    assert realturn.seed_recovered(s, t) is False and seeded == []

@@ -462,6 +462,9 @@ def seed_recovered(s, turns: Turns) -> bool:
             False  # (a leg that jumped under drive needs its own proof: its read agrees with the file either way, #929)
         )
     reads = np.asarray(s.machine.status().q, float)
+    # a leg with no valid read (qok clear, #1303) is no pose: nothing seeds (every leg must read)
+    if not np.all(np.isfinite(reads)):
+        return False
     verdicts = c.classify(last.q, reads.tolist(), TURN)
     if any(v.kind != "ok" for i, v in enumerate(verdicts) if i not in turns.verified):
         return False
