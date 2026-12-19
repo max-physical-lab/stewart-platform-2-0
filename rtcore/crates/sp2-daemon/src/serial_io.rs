@@ -532,7 +532,7 @@ fn pump_connected(
     let mut st = ConnState {
         pending: HashMap::new(),
         pending_origins: HashMap::new(),
-        last_rx: elapsed_s(origin),
+        last_rx: link.status_s(),
         last_cfg_sent: f64::NEG_INFINITY,
         board_cfg: Some(first_cfg),
         driving: false,
@@ -580,7 +580,7 @@ fn pump_connected(
                         let msg = match msg {
                             WireMsg::Status(s) => {
                                 let rx_wall = elapsed_s(origin);
-                                st.last_rx = rx_wall;
+                                st.last_rx = link.status_s();
                                 // Plant time, not the wall: the host's link clock holds it while the emulator is behind.
                                 let rx_now = link.now();
                                 // Its gap and the seqs skipped before it, a stale one too, on link time as the Python link counts them (#1325).
@@ -654,7 +654,8 @@ fn pump_connected(
         }
         let now = elapsed_s(origin);
         expire_pending(&mut st.pending, now, &mut ch.event_tx);
-        if now - st.last_rx > cfg.link_timeout_s {
+        // On the board's time, not the wall (#1531): an emulator stopped for less than EMU_HANG is latency, as on Python.
+        if link.status_s() - st.last_rx > cfg.link_timeout_s {
             let why = format!("STATUS silence > {:.0} ms", cfg.link_timeout_s * 1e3);
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return why;
@@ -847,7 +848,7 @@ fn flush_outbound(
                     Err(e) => (false, e),
                 }
             };
-            st.last_rx = elapsed_s(origin);
+            st.last_rx = link.status_s(); // (the console read took the port: its time is no silence)
             let _ = ch.event_tx.push(IpcEvent::Reply {
                 id: ipc_id,
                 ok,

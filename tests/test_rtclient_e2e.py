@@ -1158,6 +1158,34 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
         os.unlink(clock_path)
 
 
+def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget() -> None:
+    """#1531, through the real sp2-daemon on REAL's clock (no clock file: the daemon judges on the wall): a talking board keeps the link
+    up, and one that goes silent loses it for its STATUS silence past link_timeout. Judging the silence on link time (the
+    emulator's held clock) leaves this path as it was: with no file, link time is the wall (link_clock.rs `status_s`)."""
+    bin_path = sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert machine.clock.path is None, "not REAL's clock: the daemon was given a clock file"
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL and machine.lost is None, 3.0), machine.lost
+            time.sleep(1.0)  # a talking board: its STATUS keeps the link up, three budgets and more
+            downs = [(e.get("reason"), e["t"]) for e in machine.log.events("rt_link_state") if not e.get("up")]
+            assert machine.lost is None and downs == [], f"the link went down with the board talking: {downs}"
+            board.muted = True
+            assert wait_until(lambda: machine.lost is not None, 3.0), (
+                "the daemon's link did not go down with the board silent"
+            )
+            # the loss is the silence's, past the budget (its timing tick by tick: link_clock.rs
+            # `with_no_clock_file_a_silence_is_the_wall_time_since_the_status_as_before`)
+            assert machine.lost == "STATUS silence > 300 ms", machine.lost
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
 @pytest.mark.parametrize(
     "health_stops_with_release",
     [True, False],

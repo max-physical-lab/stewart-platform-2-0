@@ -458,6 +458,7 @@ pub(crate) fn enable_refusal(cfg: &SerialConfig, board_cfg: Option<u32>) -> Opti
 pub(crate) struct ConnState {
     pub pending: HashMap<u16, (ReplyTo, f64)>,
     pub pending_origins: HashMap<u16, [i16; LEGS]>,
+    /// When the last STATUS was read, on the time its silence is judged on (`LinkTime::status_s`, #1531).
     pub last_rx: f64,
     pub last_cfg_sent: f64,
     /// The config CRC of the board's latest STATUS (the handshake's, then each one read): what `adopt_reported` checks a patch against.

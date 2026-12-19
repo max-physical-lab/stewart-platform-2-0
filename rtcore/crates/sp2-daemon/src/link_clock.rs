@@ -224,6 +224,15 @@ impl LinkTime {
         (carried, t)
     }
 
+    /// The time a STATUS silence is judged on (#1531): the board's own time, as the Python link judges it (host/link/linksup.py
+    /// `link.clock.now()`). With no clock file (REAL) it is the wall, the same seconds as before (`elapsed_s(origin)`). On the emulator it is
+    /// link time, which the emulator's world holds while that world is stopped, so a short stop is latency, not a silence; a world stopped
+    /// for `EMU_HANG` (or behind for `HOLD_MAX`) releases the hold (sp2-core `cap_of`), link time runs on and the silence trips. Where the
+    /// file cannot be read it is the time carried on at the last scale: finite, so a silence is still judged (a NaN would never trip).
+    pub fn status_s(&mut self) -> f64 {
+        self.tick_s()
+    }
+
     /// Link seconds per wall second, as last seen; 1 on the wall clock and before the file was read.
     pub fn scale_hint(&self) -> f64 {
         match self.clock.as_ref().and_then(|c| c.last_scale()) {
@@ -543,6 +552,106 @@ mod tests {
         assert!(
             after < c,
             "the file does not read behind: {after} against {c}"
+        );
+        Ok(())
+    }
+
+    /// The serial thread's silence budget (`LINK_TIMEOUT_S`, serial_io.rs): what the tests below judge a silence against.
+    const BUDGET: f64 = 0.05;
+
+    /// #1531 (1): with no clock file (REAL) a silence is judged on the wall, as before: at each pass the time since a STATUS is the
+    /// wall seconds since it (`elapsed_s(origin)`, the clock it was judged on), read between the same two wall readings.
+    #[test]
+    fn with_no_clock_file_a_silence_is_the_wall_time_since_the_status_as_before() {
+        let origin = Instant::now();
+        let mut link = LinkTime::new(origin, None);
+        let w0 = elapsed_s(origin);
+        let heard = link.status_s();
+        let w1 = elapsed_s(origin);
+        let mut verdicts = Vec::new();
+        for _ in 0..8 {
+            thread::sleep(Duration::from_millis(10));
+            let a = elapsed_s(origin);
+            let silence = link.status_s() - heard;
+            let b = elapsed_s(origin);
+            assert!(
+                a - w1 <= silence && silence <= b - w0,
+                "silence {silence} is not the wall since the status: {} ..= {}",
+                a - w1,
+                b - w0
+            );
+            verdicts.push(silence > BUDGET);
+        }
+        assert!(
+            !verdicts[0] && verdicts[7],
+            "10 ms is no silence, 80 ms is: {verdicts:?}"
+        );
+    }
+
+    /// A clock file whose line is at 10 link s now (scale 1) and whose emulator world, at 2 link s, last advanced (and caught up)
+    /// `frozen` wall s ago: the world is stopped and the line ran on.
+    fn world_stopped_for(name: &str, frozen: f64) -> io::Result<std::path::PathBuf> {
+        let m = monotonic_s();
+        write_file(
+            name,
+            &file_bytes([1.0, 10.0, m, 1.0], [1.0, 2.0, m - frozen, m - frozen]),
+        )
+    }
+
+    /// #1531 (2), (3): on the emulator a stopped world holds link time, so the stop is no silence however long the wall runs on; once
+    /// it has been stopped past `EMU_HANG` the hold is released (sp2-core `cap_of`), link time runs on and the silence trips at once.
+    #[test]
+    fn a_stopped_emulator_is_no_silence_until_emu_hang_then_it_trips() -> io::Result<()> {
+        use sp2_core::linkclock::{AHEAD, EMU_HANG};
+        let path = world_stopped_for("stop-held", 0.0)?;
+        let mut link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path)?));
+        let heard = link.status_s();
+        thread::sleep(Duration::from_millis(100));
+        let short = link.status_s() - heard;
+        std::fs::write(
+            &path,
+            std::fs::read(world_stopped_for("stop-near", EMU_HANG - 0.5)?)?,
+        )?;
+        let near = link.status_s() - heard;
+        std::fs::write(
+            &path,
+            std::fs::read(world_stopped_for("stop-hung", EMU_HANG + 0.01)?)?,
+        )?;
+        let hung = link.status_s() - heard;
+        for name in ["stop-held", "stop-near", "stop-hung"] {
+            std::fs::remove_file(temp_path(name))?;
+        }
+        assert_eq!(heard, 2.0 + AHEAD, "the status was heard on the held time");
+        assert!(
+            short == 0.0 && near == 0.0,
+            "a stop under EMU_HANG was a silence: {short} {near}"
+        );
+        assert!(
+            hung > BUDGET && hung.is_finite(),
+            "a stop past EMU_HANG was no silence: {hung}"
+        );
+        Ok(())
+    }
+
+    /// #1531 (4): where the clock file cannot be read the silence is judged on the time carried on at the last scale: finite, and a
+    /// silence still trips (judged on the NaN `now` it never would).
+    #[test]
+    fn an_unreadable_clock_file_still_trips_a_silence() -> io::Result<()> {
+        let path = running_at("silence-unreadable", 1.0)?;
+        let mut link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path)?));
+        let heard = link.status_s();
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)?
+            .set_len(0)?;
+        thread::sleep(Duration::from_millis(80));
+        let silence = link.status_s() - heard;
+        let raw = link.now();
+        std::fs::remove_file(&path)?;
+        assert!(raw.is_nan(), "the cut file was read: {raw}");
+        assert!(
+            silence.is_finite() && silence > BUDGET,
+            "an 80 ms silence with the file unreadable: {silence}"
         );
         Ok(())
     }
