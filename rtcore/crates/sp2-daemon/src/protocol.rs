@@ -608,9 +608,14 @@ pub enum IpcEvent {
         seq: u16,
         text: String,
     },
+    /// The link to the board came up, or is down (`reason`). `lost`: this down report ends a connection that was up, the loss the daemon
+    /// counts (`LinkStats::lost`; not a shutdown), which the host logs as the Python link does (`lost`, #1538). A one-shot event: one
+    /// pushed before a client connected is not heard, so the host cannot tell the edge from the reports alone.
     LinkState {
         up: bool,
         reason: String,
+        #[serde(default)]
+        lost: bool,
     },
     MotorSupply {
         on: bool,

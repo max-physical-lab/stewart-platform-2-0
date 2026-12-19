@@ -1194,10 +1194,26 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
         os.unlink(clock_path)
 
 
+def _assert_lost_then_its_stop(machine: RtMachine, why: str, was: str) -> None:
+    """The loss logged as the Python link logs it (host/link/linksup.py `lose`, parity log:lost, #1538): one `lost` row, with the reason and
+    the state the board last said, then the stop the daemon wrote for it; the down edge has that one row, no `rt_link_state` beside it."""
+    assert wait_until(lambda: any(e.get("cause") == "link_loss" for e in machine.log.events("stop")), 3.0), (
+        machine.log.events()[-8:]
+    )
+    rows = [e for e in machine.log.events() if e["kind"] in ("lost", "stop", "stop_failed", "rt_link_state")]
+    at = [i for i, e in enumerate(rows) if e["kind"] == "lost"]
+    assert len(at) == 1, rows
+    lost, after = rows[at[0]], rows[at[0] + 1 :]
+    assert lost["why"] == why and lost["was"] == was, lost
+    assert after and after[0]["kind"] == "stop" and after[0]["cause"] == "link_loss", rows
+    assert not [e for e in rows if e["kind"] == "rt_link_state" and not e.get("up")], rows
+
+
 def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget() -> None:
     """#1531, through the real sp2-daemon on REAL's clock (no clock file: the daemon judges on the wall): a talking board keeps the link
     up, and one that goes silent loses it for its STATUS silence past link_timeout. Judging the silence on link time (the
-    emulator's held clock) leaves this path as it was: with no file, link time is the wall (link_clock.rs `status_s`)."""
+    emulator's held clock) leaves this path as it was: with no file, link time is the wall (link_clock.rs `status_s`). The loss is
+    logged `lost` (why, was), then its stop (#1538)."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
     board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
@@ -1208,6 +1224,7 @@ def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes
             assert wait_until(lambda: machine.qok == wire.QOK_ALL and machine.lost is None, 3.0), machine.lost
             time.sleep(1.0)  # a talking board: its STATUS keeps the link up, three budgets and more
             downs = [(e.get("reason"), e["t"]) for e in machine.log.events("rt_link_state") if not e.get("up")]
+            downs += [(e.get("why"), e["t"]) for e in machine.log.events("lost")]  # (the down edge is `lost`, #1538)
             assert machine.lost is None and downs == [], f"the link went down with the board talking: {downs}"
             board.muted = True
             assert wait_until(lambda: machine.lost is not None, 3.0), (
@@ -1216,6 +1233,7 @@ def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes
             # the loss is the silence's, past the budget (its timing tick by tick: link_clock.rs
             # `with_no_clock_file_a_silence_is_the_wall_time_since_the_status_as_before`)
             assert machine.lost == "STATUS silence > 300 ms", machine.lost
+            _assert_lost_then_its_stop(machine, "STATUS silence > 300 ms", "off")
         finally:
             machine.close()
     finally:
@@ -1306,3 +1324,31 @@ def test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said() -> None
     m.handle_event({"event": "link_state", "up": False, "reason": "STATUS silence > 50 ms"})
     down = m.to_status(snap(255, False))
     assert down.fault == "link lost: STATUS silence > 50 ms (the G474 last said on)", down.fault
+
+
+def test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said() -> None:
+    """#1538 (parity log:lost): the daemon's down report that ends a connection (`lost`, the loss it counts) is the Python link's `lost` row,
+    the reason and the state of the board's last STATUS while up (`was`); an up, or an open or a handshake that failed while the link was
+    already down, is `rt_link_state`, never a second loss."""
+    from host.rtclient.protocol import decode_telemetry
+
+    m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
+    up = decode_telemetry(
+        _telemetry(1.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *(0.0,) * 22, *(1, 0, 0, 0), *(math.nan,) * 8, 1.0, 0, *(0,) * 6)
+    )
+    m.handle_event({"event": "link_state", "up": False, "reason": "handshake: no STATUS", "lost": False})
+    m.handle_event({"event": "link_state", "up": True, "reason": "connected", "lost": False})
+    m.handle_telemetry(up)  # the board said "on"
+    m.handle_event({"event": "link_state", "up": False, "reason": "STATUS silence > 50 ms", "lost": True})
+    m.handle_event({"event": "link_state", "up": False, "reason": "open /dev/x: gone", "lost": False})
+    rows = [
+        (e["kind"], e.get("why", e.get("reason")), e.get("was"), e.get("up"))
+        for e in m.log.events()
+        if "link" in e["kind"] or e["kind"] == "lost"
+    ]
+    assert rows == [
+        ("rt_link_state", "handshake: no STATUS", None, False),
+        ("rt_link_state", "connected", None, True),
+        ("lost", "STATUS silence > 50 ms", "on", None),
+        ("rt_link_state", "open /dev/x: gone", None, False),
+    ], rows

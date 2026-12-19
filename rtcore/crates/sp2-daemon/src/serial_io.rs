@@ -275,6 +275,7 @@ pub fn run_serial_thread(
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: false,
                     reason: format!("open {}: {e}", cfg.device),
+                    lost: false,
                 });
                 sleep_interruptible(&shutdown, backoff_ms);
                 backoff_ms = (backoff_ms * 2).min(RECONNECT_MAX_MS);
@@ -319,6 +320,7 @@ pub fn run_serial_thread(
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: true,
                     reason: "connected".to_string(),
+                    lost: false,
                 });
                 if let Some(on) = initial_mpwr {
                     let _ = ch.event_tx.push(IpcEvent::MotorSupply { on });
@@ -339,7 +341,8 @@ pub fn run_serial_thread(
                     &mut stop,
                     first_snap.cfg,
                 );
-                if why != "shutdown" {
+                let lost = why != "shutdown";
+                if lost {
                     ch.stats.lost();
                 }
                 // The loop is out: its history ends here, before the stop below, so a silence it was in counts to the return (#1272).
@@ -360,7 +363,7 @@ pub fn run_serial_thread(
                     port.write_resync_frame(&bytes, 20)
                         .map_err(|e| e.to_string())
                 });
-                let _ = ch.event_tx.push(match written {
+                let outcome = match written {
                     Ok(()) => {
                         thread::sleep(Duration::from_millis(10));
                         stop_owed::outcome(
@@ -374,23 +377,28 @@ pub fn run_serial_thread(
                         StopEnd::Failed,
                         format!("not written as the link went down ({why}): {e}"),
                     ),
-                });
+                };
                 drain_offline(&mut ch, &mut cfg, &why);
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: false,
                     status: None,
                     held: false,
                 });
+                // The loss is said before its stop's outcome, as the Python link logs them (host/link/linksup.py `lose`: `lost`, then `stop`;
+                // #1538): the stop is written first all the same, only the events are in the order of what happened to the link.
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: false,
                     reason: why,
+                    lost,
                 });
+                let _ = ch.event_tx.push(outcome);
             }
             Err(why) => {
                 drain_offline(&mut ch, &mut cfg, &why);
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: false,
                     reason: format!("handshake: {why}"),
+                    lost: false,
                 });
                 sleep_interruptible(&shutdown, backoff_ms);
                 backoff_ms = (backoff_ms * 2).min(RECONNECT_MAX_MS);

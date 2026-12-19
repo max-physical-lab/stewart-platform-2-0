@@ -849,14 +849,21 @@ class RtMachine:
         with self._health_lock:
             self._health_rx.append((stamp, msg))
 
-    def _on_link_state(self, up: bool, reason: str) -> None:
-        """The daemon's link to the board came up or went down (`link_state`)."""
+    def _on_link_state(self, up: bool, reason: str, lost: bool = False) -> None:
+        """The daemon's link to the board came up or went down (`link_state`). `lost`: the down report that ends a connection, the loss the
+        daemon counts (protocol.rs `LinkState`; a shutdown is none). It is logged as the Python link logs it (host/link/linksup.py `lose`):
+        `lost` with the daemon's reason and the state the board last said (`was`), before the stop the daemon wrote for it (serial_io.rs
+        pushes the report first, #1538). Every other report (up, an open or a handshake that failed while the link was down) is
+        `rt_link_state`."""
         self._link_lost, self._motor_supply = (None, self._motor_supply) if up else (reason or "link down", None)
         if not up:
             self.board_fault = None
         else:
             self._health.connected()  # the first HEALTH of a connection is a boot report (linkwatch.LinkWatch.connected)
-        self.log.add("rt_link_state", up=up, reason=reason)
+        if lost:
+            self.log.add("lost", why=reason or "link down", was=self._last_said)
+        else:
+            self.log.add("rt_link_state", up=up, reason=reason)
 
     def handle_event(self, ev: dict[str, Any]) -> None:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
@@ -869,7 +876,7 @@ class RtMachine:
         if (on := whole.get(str(kind))) is not None:
             on(ev)
         elif kind == "link_state":
-            self._on_link_state(bool(ev.get("up", False)), reason)
+            self._on_link_state(bool(ev.get("up", False)), reason, bool(ev.get("lost", False)))
         elif kind in ("thread_stall", "thread_hold", "process_stall"):
             self._on_watch(kind, ev)
         elif kind == "motor_supply":

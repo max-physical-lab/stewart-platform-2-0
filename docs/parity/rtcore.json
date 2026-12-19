@@ -633,14 +633,17 @@
     {
       "key": "log:lost",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "log.add(\"lost\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"lost\""
+      },
+      "test": "tests/test_rtclient_e2e.py::test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget",
+      "proved_on": "new",
       "safety": true
     },
     {

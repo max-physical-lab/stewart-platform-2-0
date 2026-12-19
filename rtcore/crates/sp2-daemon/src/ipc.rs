@@ -851,6 +851,7 @@ mod tests {
         held.keep(IpcEvent::LinkState {
             up: true,
             reason: "connected".to_string(),
+            lost: false,
         });
         for n in 0..HELD_MAX + 2 {
             held.keep(stop(n));
