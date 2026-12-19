@@ -75,3 +75,16 @@ def test_sim_enable_refused_by_a_set_hold(sim_hub):
     s.machine.hold_enable = "cal_pending: test hold"
     with pytest.raises(ValueError, match="enable: cal_pending: test hold"):
         s.drive_power("enable")
+
+
+def test_enable_refuses_an_unreadable_leg(sim_hub):
+    s = sim_hub
+    s.clock.sleep(5.0)
+    s.emulator.command("fault 3 mute")
+    end = s.clock.now() + 5.0
+    while s.machine.qok & (1 << 3) and s.clock.now() < end:
+        s.clock.sleep(0.05)
+    assert not s.machine.qok & (1 << 3)
+    with pytest.raises(ValueError, match="no valid position"):
+        s.machine.power("enable")
+    assert s.machine.status().state != "on"
