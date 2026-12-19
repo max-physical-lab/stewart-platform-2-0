@@ -177,8 +177,8 @@ def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s:
 
 
 def stalled(live) -> str | None:
-    """Why the host is in no state to drive the real machine: it stalled past the G474's silence limit in the last STALL_HOLD_S (the stall watch's
-    record, host/base/stallwatch.py). An emulated machine's stall is the test computer's load: nothing moves."""
+    """Why motion is refused after a stall at or above the G474's silence limit within STALL_HOLD_S, as reported by daemon telemetry.
+    Returns None for an emulated machine or when there is no qualifying recent stall."""
     return None if (got := _stall(live)) is None else _stall_why(*got)
 
 

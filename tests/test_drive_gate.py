@@ -22,12 +22,21 @@ def _live(kind: str):
     return live_stub(session=session, spec=SimpleNamespace(kind=kind), vision=None)
 
 
-def _stall_live(monkeypatch, kind: str, ago: float, ms: float):
+def _stall_feed(monkeypatch, kind: str):
     live = _live(kind)
     clock = ManualClock()
     monkeypatch.setattr(rtrun, "time", SimpleNamespace(monotonic=clock.now))
     snap = decode_telemetry(bytes(TELEMETRY_BYTES))
-    live.session.runner.on_telemetry(replace(snap, jitter_max_ms=ms))
+
+    def report(ms: float) -> None:
+        live.session.runner.on_telemetry(replace(snap, jitter_max_ms=ms))
+
+    return live, clock, report
+
+
+def _stall_live(monkeypatch, kind: str, ago: float, ms: float):
+    live, clock, report = _stall_feed(monkeypatch, kind)
+    report(ms)
     clock.t += ago
     return live
 
@@ -40,6 +49,44 @@ def test_a_300_ms_stall_refuses_a_driving_verb_and_says_when_it_is_over(monkeypa
 @pytest.mark.parametrize("ago, ms", [(10.0, 240.0), (61.0, 8850.0)])
 def test_a_short_or_old_stall_refuses_nothing(monkeypatch, ago, ms):
     assert zerogate.drive_gate(_stall_live(monkeypatch, "real", ago, ms)) is None
+
+
+def test_a_later_short_stall_does_not_shorten_or_renew_the_hold(monkeypatch):
+    live, clock, report = _stall_feed(monkeypatch, "real")
+    report(300.0)
+    first = zerogate.hold_off(live)
+    assert first is not None and first["s"] == 60.0
+
+    clock.t += 1.0
+    report(50.0)
+    assert live.session.runner.period.summary()["max_ms"] == 50.0
+    hold = zerogate.hold_off(live)
+    assert hold is not None and hold["s"] == 59.0, (first, hold)
+    why = zerogate.drive_gate(live)
+    assert why is not None and "300 ms (sp2-daemon)" in why and "until 59 s from now" in why
+    assert zerogate.drive_gate(live, installing=True) is not None
+
+    clock.t += 59.0
+    assert zerogate.hold_off(live) is None and zerogate.drive_gate(live) is None
+
+
+def test_a_smaller_stall_at_the_limit_renews_the_hold(monkeypatch):
+    live, clock, report = _stall_feed(monkeypatch, "real")
+    report(249.999)
+    assert zerogate.hold_off(live) is None and zerogate.drive_gate(live) is None
+
+    report(300.0)
+    clock.t += 10.0
+    report(250.0)
+    hold = zerogate.hold_off(live)
+    assert hold is not None and hold["s"] == 60.0 and "250 ms (sp2-daemon)" in hold["why"]
+
+    clock.t += 59.5
+    hold = zerogate.hold_off(live)
+    assert hold is not None and hold["s"] == 0.5 and zerogate.drive_gate(live) is not None
+
+    clock.t += 0.5
+    assert zerogate.hold_off(live) is None and zerogate.drive_gate(live) is None
 
 
 def test_an_emulated_machines_stall_is_the_test_computers_load(monkeypatch):

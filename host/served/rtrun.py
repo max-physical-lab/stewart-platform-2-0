@@ -14,6 +14,7 @@ import numpy as np
 from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
 from host.base.clock import Clock
+from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
@@ -24,6 +25,7 @@ from host.session.host import HISTORY, Host, Reading
 from .realsensor import poll_sensor
 
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
+_USB_QUIET_MS = const("USB_QUIET") * 1e3
 
 
 class _RtLoopStats:
@@ -36,7 +38,7 @@ class _RtLoopStats:
 
     def update(self, snap: Telemetry) -> None:
         self.p50_ms, self.p99_ms, self.max_ms = snap.jitter_p50_ms, snap.jitter_p99_ms, snap.jitter_max_ms
-        if snap.jitter_max_ms >= 20.0:
+        if snap.jitter_max_ms >= _USB_QUIET_MS:
             self._stall = (time.monotonic(), snap.jitter_max_ms)
 
     def mark(self) -> None:
@@ -48,12 +50,14 @@ class _RtLoopStats:
     window = summary
 
     def over(self, quiet_s: float, hold_s: float) -> tuple[float, float, str] | None:
-        if self._stall is None:
+        stall = self._stall
+        if stall is None:
             return None
-        ago = time.monotonic() - self._stall[0]
-        if ago >= hold_s or self._stall[1] < quiet_s * 1e3:
+        at, ms = stall
+        ago = time.monotonic() - at
+        if ago >= hold_s or ms < quiet_s * 1e3:
             return None
-        return (self._stall[1], ago, "sp2-daemon")
+        return (ms, ago, "sp2-daemon")
 
 
 class RtRunner:
