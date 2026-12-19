@@ -224,3 +224,30 @@ fn wire_health_all_ten_additive_tail_lengths_roundtrip() {
     h.tgt = Some([21, 22, 23]);
     check(&h); // 10: +TARGET counters
 }
+
+#[test]
+fn fan_level_refusal_names_the_level_like_the_python_wire() {
+    // host/link/wirefan.py encode_cmd / decode_cmd word these; the daemon's text
+    // reaches the operator (tests/test_fan.py pins "fan level 1001" on both runners).
+    let e = encode(&WireMsg::Fan(FanCmd {
+        seq: 1,
+        level: 1001,
+    }))
+    .unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "fan level 1001: 0-1000, or 65535 to only ask"
+    );
+    let mut p = 1u16.to_le_bytes().to_vec();
+    p.extend_from_slice(&1001u16.to_le_bytes());
+    let raw = frame(T_FAN, &p).unwrap();
+    let e = decode(&raw[..raw.len() - 1]).unwrap_err();
+    assert_eq!(e.to_string(), "fan level 1001");
+    assert!(
+        encode(&WireMsg::Fan(FanCmd {
+            seq: 1,
+            level: FAN_QUERY
+        }))
+        .is_ok()
+    );
+}

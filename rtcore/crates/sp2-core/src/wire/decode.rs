@@ -335,7 +335,7 @@ fn decode_fan_cmd(p: &[u8]) -> Result<FanCmd, WireError> {
     let seq = read_u16(p, &mut at)?;
     let level = read_u16(p, &mut at)?;
     if level > FAN_LEVEL_MAX && level != FAN_QUERY {
-        return Err(WireError::new("fan level out of range"));
+        return Err(WireError::new(format!("fan level {level}")));
     }
     Ok(FanCmd { seq, level })
 }

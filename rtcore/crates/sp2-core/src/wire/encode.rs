@@ -159,7 +159,10 @@ fn encode_aux(kind: u8, seq: u16, text: &str) -> Result<Vec<u8>, WireError> {
 
 fn encode_fan_cmd(msg: &FanCmd) -> Result<Vec<u8>, WireError> {
     if msg.level > FAN_LEVEL_MAX && msg.level != FAN_QUERY {
-        return Err(WireError::new("fan level out of range"));
+        return Err(WireError::new(format!(
+            "fan level {}: 0-{FAN_LEVEL_MAX}, or {FAN_QUERY} to only ask",
+            msg.level
+        )));
     }
     let mut p = [0u8; 4];
     p[0..2].copy_from_slice(&msg.seq.to_le_bytes());
