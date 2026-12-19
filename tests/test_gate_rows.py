@@ -272,12 +272,8 @@ def test_hello_publishes_the_state_need_per_rig():
     by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "crank-level")}
     assert by[("calrun", "trim")]["power"] == "on" and by[("calrun", "zero.apply")]["power"] == "off-or-stopped"
     assert by[("calrun", "current")]["power"] == "off" and by[("power", "enable")]["power"] == "any"
-    assert by[("script", None)]["power"] == "on-or-stopped", (
-        "the crank rig's run takes a stopped machine (start_run, by its real state check)"
-    )
-    assert by[("stream", None)]["power"] == "on", (
-        "the crank rig's stream refuses a stopped machine (its pose is dropped by the stopped tick)"
-    )
+    # the crank rig's script and stream make no state claim: the daemon refuses that rig in every state (#1490), so the contract says any
+    assert by[("script", None)]["power"] == "any" and by[("stream", None)]["power"] == "any"
     plat0 = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
     assert plat0[("script", None)]["power"] == "on" and plat0[("stream", None)]["power"] == "on"
     assert ("calrun", "current") in {(r["type"], r["action"]) for r in verbs.hello_verbs("real", "platform")}, (
