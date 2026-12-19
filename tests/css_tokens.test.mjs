@@ -28,7 +28,7 @@ const names = (text, re) => new Set([...text.matchAll(re)].map((m) => m[1]));
 test('every var(--x) of the look sheets is defined: in tokens.css, in a look sheet, or by a script', () => {
   const defined = new Set(names(read(TOKENS), DECL));
   for (const f of LOOK) for (const n of names(read(f), DECL)) defined.add(n);
-  for (const f of files('control', '.js').concat(files('shared', '.js'), files('replay', '.js'))) {
+  for (const f of files('control', '.js').concat(files('shared', '.js'), files('replay', '.js'), files('operator', '.js'))) {
     for (const m of read(f).matchAll(/setProperty\(\s*['"`](--[\w-]+)/g)) defined.add(m[1]);
     for (const m of read(f).matchAll(/setVar\([\s\S]*?['"`](--[\w-]+)['"`]/g)) defined.add(m[1]); // a custom property set through style.js (setVar)
     for (const n of names(read(f), DECL)) defined.add(n);
