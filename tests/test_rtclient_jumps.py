@@ -7,13 +7,13 @@ callback (`handle_telemetry`) has run."""
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
 from host.base.linkvocab import LinkError
+from host.link.calmodel import TURN  # one whole turn of a drive's count, in crank rad (the single definition)
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import FLAG_LINK_UP, Telemetry
 from host.safety import continuity as c
@@ -21,7 +21,6 @@ from host.safety.lastpose import Keeper
 from tests.test_rtclient_adopt import BASE
 from tests.test_rtclient_e2e import named
 
-TURN = 2 * math.pi / 16
 Q0 = (0.1, -0.1, 0.05, 0.21, -0.05, 0.15)
 
 

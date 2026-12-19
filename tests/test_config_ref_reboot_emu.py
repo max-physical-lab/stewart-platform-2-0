@@ -10,6 +10,7 @@ from contextlib import contextmanager
 import pytest
 
 from host.calrun import rezero
+from host.link.calmodel import TURN  # one whole turn of a drive's count, in crank rad (the single definition)
 from host.rtclient.machine import RtMachine
 from host.rules.opening import Opening
 from host.served.realsession import Session
@@ -18,7 +19,6 @@ from tests.calfixtures import verify_zeros
 from tests.emufix import restart_keeper
 
 SEED_TRUTH_LEG3 = math.radians(1.4)
-TURN = 2 * math.pi / 16  # one whole turn of a drive's count, in crank rad (gear 16)
 
 
 @contextmanager
