@@ -96,15 +96,29 @@ def test_the_documents_and_their_exit_codes(capsys):
         assert e.value.code == rc and doc["error"] == {"code": code, "message": "why"}
 
 
-def test_a_usage_error_is_a_document_not_a_traceback(capsys):
+def _no_hub_connection(*args, **kwargs):
+    raise AssertionError("invalid input must not connect to the hub")
+
+
+def test_a_usage_error_is_a_document_not_a_traceback(capsys, tmp_path, monkeypatch):
+    missing = tmp_path / "missing.bin"
+
+    monkeypatch.setattr(cli, "Client", _no_hub_connection)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["esp", "flash", str(missing)])
+    doc = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert e.value.code == envelope.USAGE and doc["error"]["code"] == "usage"
+    assert str(missing) in doc["error"]["message"]
+    assert not missing.exists()
+
+
+def test_retired_trajectory_option_is_reported_as_a_usage_error(capsys, monkeypatch):
+    monkeypatch.setattr(cli, "Client", _no_hub_connection)
     with pytest.raises(SystemExit) as e:
         cli.main(["run", "--traj", "/nonexistent/traj.json"])
     doc = json.loads(capsys.readouterr().out.splitlines()[-1])
-    assert (
-        e.value.code == envelope.USAGE
-        and doc["error"]["code"] == "usage"
-        and "/nonexistent/traj.json" in doc["error"]["message"]
-    )
+    assert e.value.code == envelope.USAGE and doc["error"]["code"] == "usage"
+    assert "--traj" in doc["error"]["message"]
 
 
 class _Moved:
