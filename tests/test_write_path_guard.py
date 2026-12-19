@@ -173,10 +173,6 @@ EXEMPT = {
         "set_calib",
     ): "the RPC backend is called only by guarded restore and proven current publication",
     (
-        "host/machine/realmachine.py",
-        "set_calib",
-    ): "the G474's calibration expectation: calcurrent._publish and calwrites.restore call it, each under its own check; it sends nothing itself (#214: a def named as a primitive is a writer)",
-    (
         "host/rules/applied.py",
         "trim",
     ): "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it (#214: a def named as a primitive is a writer)",
@@ -208,7 +204,6 @@ PROVEN = {
     ("host/calrun/calcurrent.py", "_roll_back_current"): "guarded",
     ("host/calrun/rezero.py", "_revert_published"): "guarded",
     ("host/calrun/calcurrent.py", "_publish"): "guarded",
-    ("host/machine/realmachine.py", "set_calib"): "method_callers",
     ("host/rtclient/machine.py", "set_calib"): "method_callers",
     ("host/calrun/calcurrent.py", "end_trial"): "delegates",
     ("host/calrun/calcurrent.py", "expire"): "delegates",

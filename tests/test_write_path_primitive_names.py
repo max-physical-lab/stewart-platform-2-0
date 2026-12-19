@@ -37,7 +37,7 @@ def test_each_backend_requires_both_admitted_calibration_callers():
 
     restore = {("host/calrun/calwrites.py", "restore")}
     publish = {("host/calrun/calcurrent.py", "_publish")}
-    for backend in ("host/machine/realmachine.py", "host/rtclient/machine.py"):
+    for backend in ("host/rtclient/machine.py",):
         key = (backend, "set_calib")
         kind = guard.PROVEN[key]
         assert guard_proof.proven(kind, *key, restore, publish)
