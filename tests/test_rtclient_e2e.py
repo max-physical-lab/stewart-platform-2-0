@@ -1209,6 +1209,15 @@ def _assert_lost_then_its_stop(machine: RtMachine, why: str, was: str) -> None:
     assert not [e for e in rows if e["kind"] == "rt_link_state" and not e.get("up")], rows
 
 
+def _assert_the_reconnect_fails_on_the_silent_board(machine: RtMachine) -> None:
+    """After the loss the daemon's reconnect keeps trying; with the board still silent its handshake finds no STATUS
+    (serial_handshake.rs CONNECT_TIMEOUT_S, 3 s), and each such attempt is logged `reconnect_failed`, as the Python link logs it
+    (host/link/linksup.py `run`, parity log:reconnect_failed, #1544), not `rt_link_state`."""
+    assert wait_until(lambda: bool(machine.log.events("reconnect_failed")), 8.0), machine.log.events()[-8:]
+    first = machine.log.events("reconnect_failed")[0]
+    assert first["why"].startswith("handshake: "), first
+
+
 def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes_the_budget() -> None:
     """#1531, through the real sp2-daemon on REAL's clock (no clock file: the daemon judges on the wall): a talking board keeps the link
     up, and one that goes silent loses it for its STATUS silence past link_timeout. Judging the silence on link time (the
@@ -1234,6 +1243,7 @@ def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes
             # `with_no_clock_file_a_silence_is_the_wall_time_since_the_status_as_before`)
             assert machine.lost == "STATUS silence > 300 ms", machine.lost
             _assert_lost_then_its_stop(machine, "STATUS silence > 300 ms", "off")
+            _assert_the_reconnect_fails_on_the_silent_board(machine)
         finally:
             machine.close()
     finally:
