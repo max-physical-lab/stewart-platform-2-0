@@ -67,9 +67,20 @@ settle_plate() {
 # the hub's stop, the write, the hub's start (the worker: nothing in here may depend on whoever started it)
 flash_and_restart() {
     trap '' HUP INT TERM PIPE
-    if [ -n "$bin" ] && ! fw_id_of "$bin" >/dev/null; then
-        echo "no valid FW_ID for $bin: restore its matching $bin.fw_id and retry, or run sh tools/fw-flash.sh <firmware.bin> with a known image" >&2
-        return 2
+    image=
+    if [ -n "$bin" ]; then
+        # The build can replace both source files while the hub is stopping.
+        stage_dir=$(mktemp -d "${TMPDIR:-/tmp}/sp2-fw.XXXXXX") || {
+            echo "cannot stage the firmware image; check TMPDIR and retry" >&2
+            return 1
+        }
+        trap 'rm -rf -- "$stage_dir"' EXIT
+        image=$stage_dir/${bin##*/}
+        if [ ! -f "$bin" ] || [ ! -f "$bin.fw_id" ] ||
+            ! cp -- "$bin" "$image" || ! cp -- "$bin.fw_id" "$image.fw_id" || ! fw_id_of "$image" >/dev/null; then
+            echo "no valid FW_ID for $bin: restore its matching $bin.fw_id and retry, or run sh tools/fw-flash.sh <firmware.bin> with a known image" >&2
+            return 2
+        fi
     fi
     mkdir -p "$state"
     booted_out=0
@@ -96,10 +107,10 @@ flash_and_restart() {
         echo "$bin" >"$pend"
     fi
 
-    if [ -n "$bin" ]; then
-        sh "${SP2_FLASHER:-firmware/g474/flash.sh}" "$bin"
+    if [ -n "$image" ]; then
+        sh "${SP2_FLASHER:-firmware/g474/flash.sh}" "$image"
         rc=$?
-        [ $rc -ne 0 ] || pin_fw "$bin" || rc=1 # the pin is part of the flash: before the hub starts, so the hub never meets the new board with the old pin
+        [ $rc -ne 0 ] || pin_fw "$image" || rc=1 # the pin is part of the flash: before the hub starts, so the hub never meets the new board with the old pin
     else
         echo "the interrupted flash's image is gone: not written again; flash a known image: sh tools/fw-flash.sh <firmware.bin> (the board may hold half an image)" >&2
         rc=1

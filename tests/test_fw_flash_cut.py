@@ -67,6 +67,14 @@ def _calls(log: Path) -> list[str]:
     return log.read_text().splitlines() if log.exists() else []
 
 
+def _staged_pin(calls: list[str], original: Path, fw_id: str = FW_ID) -> tuple[str, Path]:
+    prefix = f"uv run --frozen --no-sync python -m host.cal.fwpin {fw_id} "
+    (pin,) = [call for call in calls if call.startswith(prefix)]
+    staged = Path(pin.removeprefix(prefix))
+    assert staged != original and staged.name == original.name
+    return pin, staged
+
+
 def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_start_to_finish(tmp_path):
     env, log, pend = _rig(tmp_path, 'echo "flash start" >> LOG\nsleep 2\necho "flash done" >> LOG\n')
     img = _firmware_image(tmp_path / "fw.bin")
@@ -86,9 +94,11 @@ def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_s
     assert "flash done" in calls and calls.index("flash done") < next(
         i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
     )
-    pin = f"uv run --frozen --no-sync python -m host.cal.fwpin {FW_ID} {img}"
-    assert calls.index("flash done") < calls.index(pin) < next(
-        i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
+    pin, _ = _staged_pin(calls, img)
+    assert (
+        calls.index("flash done")
+        < calls.index(pin)
+        < next(i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap"))
     )
     assert _until(lambda: not pend.exists()), "the pending note stays only while the hub is stopped for a flash"
 
@@ -110,15 +120,17 @@ def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
         check=False,
     )
     calls = _calls(log)
-    assert f"flash {img}" in calls and any(c.startswith("launchctl bootstrap") for c in calls), (
+    pin, staged = _staged_pin(calls, img)
+    assert f"flash {staged}" in calls and any(c.startswith("launchctl bootstrap") for c in calls), (
         p.stdout,
         p.stderr,
         calls,
     )
     assert "finishing the cut flash" in p.stdout and p.returncode == 0 and not pend.exists()
-    pin = f"uv run --frozen --no-sync python -m host.cal.fwpin {FW_ID} {img}"
-    assert calls.index(f"flash {img}") < calls.index(pin) < next(
-        i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
+    assert (
+        calls.index(f"flash {staged}")
+        < calls.index(pin)
+        < next(i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap"))
     )
 
 
@@ -156,10 +168,59 @@ def test_a_cut_flash_refuses_an_unverified_image_and_keeps_the_retry(tmp_path, i
     recovered = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
     assert recovered.returncode == 0 and not pend.exists(), (recovered.stdout, recovered.stderr)
     calls = _calls(log)
-    pin = f"uv run --frozen --no-sync python -m host.cal.fwpin {FW_ID} {img}"
-    assert calls.index(f"flash {img}") < calls.index(pin) < next(
-        i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
+    pin, staged = _staged_pin(calls, img)
+    assert (
+        calls.index(f"flash {staged}")
+        < calls.index(pin)
+        < next(i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap"))
     )
+
+
+def test_recovery_writes_and_pins_the_validated_bytes_even_if_the_build_is_replaced(tmp_path):
+    written, pinned, restart = (tmp_path / name for name in ("written.bin", "pinned.bin", "restart"))
+    env, log, pend = _rig(tmp_path, f'echo "flash $*" >> LOG\ncat "$1" > "{written}"\n', loaded=False)
+    img = _firmware_image(tmp_path / "img.bin")
+    original = img.read_bytes()
+    replacement = b"replacement build"
+    replacement_id = "0x12345678"
+    digest = hashlib.sha256(replacement).hexdigest()
+    pend.parent.mkdir(parents=True)
+    pend.write_text(f"{img}\n")
+    _stub(
+        tmp_path / "bin",
+        "launchctl",
+        f'echo "launchctl $*" >> "{log}"\n'
+        'case "$1" in\n'
+        f'print) printf %s "{replacement.decode()}" > "{img}"; '
+        f'printf "%s\\n" "{replacement_id} {digest}" > "{img}.fw_id"; exit 1 ;;\n'
+        f'bootstrap) [ -f "{restart}" ] ;;\n'
+        "esac\n",
+    )
+    _stub(
+        tmp_path / "bin",
+        "uv",
+        f'echo "uv $*" >> "{log}"\n'
+        'for image in "$@"; do :; done\n'
+        f'case "$*" in\n*host.cal.fwpin*) cat "$image" > "{pinned}" ;;\n'
+        '*) echo \'{"motor": "on", "fault": null}\' ;;\nesac\n',
+    )
+    cmd = ["sh", str(ROOT / "tools/fw-flash.sh")]
+    interrupted = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert interrupted.returncode == 1 and "did not start again" in interrupted.stdout
+    assert pend.read_text() == f"{img}\n" and img.read_bytes() == replacement
+    assert written.read_bytes() == pinned.read_bytes() == original
+    calls = _calls(log)
+    _, staged = _staged_pin(calls, img)
+    assert f"flash {staged}" in calls and not staged.parent.exists()
+
+    restart.touch()
+    log.unlink()
+    recovered = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert recovered.returncode == 0 and not pend.exists(), (recovered.stdout, recovered.stderr)
+    assert written.read_bytes() == pinned.read_bytes() == replacement
+    calls = _calls(log)
+    _, staged = _staged_pin(calls, img, replacement_id)
+    assert f"flash {staged}" in calls and not staged.parent.exists()
 
 
 def test_a_cut_flash_whose_image_is_gone_starts_the_hub_and_says_what_it_cannot_do(tmp_path):
