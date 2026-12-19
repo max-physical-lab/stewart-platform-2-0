@@ -6,13 +6,15 @@ machine is a recorder: nothing is launched."""
 
 from __future__ import annotations
 
-from typing import Any, NoReturn, cast
+from typing import NoReturn
 
 import pytest
 
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
+from host.link import calmodel
 from host.session import machsel
+from tests.calfixtures import GOOD
 
 REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem-test", None)
 
@@ -38,7 +40,8 @@ def daemon(tmp_path, monkeypatch):
 
 
 def _open(log: EventLog | None):
-    return machsel.open_machine(REAL, cast(Any, None), Clock(), log)
+    calib = calmodel.validate({**GOOD, "meta": {**GOOD["meta"], "fw": "0xA4D43B18"}})
+    return machsel.open_machine(REAL, calib, Clock(), log)
 
 
 def test_a_real_open_without_a_raw_log_base_is_refused_naming_the_fix_and_builds_no_machine(monkeypatch):
