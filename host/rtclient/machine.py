@@ -21,7 +21,7 @@ from host.link import stopnote, wire
 from host.link.calmodel import Calib
 from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
-from host.base.linkvocab import AUX_KEEP, LinkError
+from host.base.linkvocab import AUX_KEEP, LinkError, Unanswered
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import FanState, MpwrState, Status, aux_lost
@@ -595,8 +595,30 @@ class RtMachine:
             self._call_rpc("stop")
         else:
             p = {"action": action} if leg is None else {"action": action, "leg": int(leg)}
-            self._call_rpc("power", p)
+            try:
+                self._call_rpc("power", p)
+                if action == "reboot":
+                    self.silent_reboots = 0  # (answered: the count is of consecutive silent reboots)
+            except ValueError as e:
+                # the daemon's reply timeout (serial_handshake.rs expire_pending) while STATUS flows: the G474 did not hear the command. Unanswered
+                # is what the caller branches on (host/served/realreprobe.py _reboot waits on a silent drive), so it is raised here too (#1303)
+                if str(e) != "reply timeout" or self.lost is not None:
+                    raise
+                self._unanswered(action)
         self.link.stopped = stopnote.written(self.link.stopped, action, self.clock.now())
+
+    def _unanswered(self, action: str) -> None:
+        """A power command with no reply while STATUS flows: a reboot is counted (`silent_reboots`: a drive with no power does not answer it,
+        and the host asks again each period); any other command is logged as `no_reply`. Raises Unanswered (a LinkError) in both cases."""
+        if action == "reboot":
+            self.silent_reboots += 1
+            if (
+                self.silent_reboots & (self.silent_reboots - 1) == 0
+            ):  # (said at the 1st, 2nd, 4th ...: the event ring keeps its history)
+                self.log.add("no_reply", action=action, times=self.silent_reboots)
+        else:
+            self.log.add("no_reply", action=action)
+        raise Unanswered(f"power {action}: no reply while the link is up (the G474 did not hear it)")
 
     @property
     def calib(self) -> Calib:
