@@ -2,6 +2,7 @@
 # A planned G474 reset, the one way (#938): settle the plate, stop the real hub, flash, start the hub, wait for it to be up.
 #   sh tools/fw-flash.sh <firmware.bin>     (the caller's env: UV_PROJECT_ENVIRONMENT / SP2_STATE_DIR of the deploy, as for any host.client)
 #   sh tools/fw-flash.sh                    (no image: finish a flash that was cut: its recorded image is written again and the hub started)
+# The image needs its `<image>.fw_id` beside it (extra.py writes it after the build; its sha256 must be the image's): a successful flash pins meta.fw to that id, before the hub starts (#1564); none or stale = refused, exit 2, nothing moved.
 # Exit: the flasher's status; 1 too when the hub did not come back (launchd did not start it, or never motor on with no fault) | 2 usage.
 # Every reset cuts the drives' supply, so a plate still holding or still sagging then sags unseen and its whole turns cannot be told apart (the
 # hub's `fw settle`, host/session/settle.py: release, wait for rest, write the pose), after a move home when the drives are on (gravity's torque on the
@@ -29,6 +30,22 @@ state=${SP2_STATE_DIR:-$HOME/sp2-state}/fw-flash
 pend=$state/pending # the image of a flash that began and has not ended: the hub is stopped for it
 log=$state/last.log
 C() { uv run --frozen --no-sync python -m host.client --hub "$hub" "$@" --full 2>&1 | tail -1; } # (--full: the short reply is free to change, #997)
+
+# the image's FW_ID: extra.py writes `<image>.fw_id` ("<id> <sha256>") once the image is built. It counts only when its sha256 is this image's
+# (a sidecar of another build, or none, is not this image's id): the id is printed, else the caller refuses before anything moves
+fw_id_of() {
+    [ -f "$1.fw_id" ] && [ -f "$1" ] || return 1
+    read -r id want <"$1.fw_id" || return 1
+    case "$id" in 0x????????) ;; *) return 1 ;; esac
+    got=$(shasum -a 256 "$1" | cut -d' ' -f1) || return 1
+    [ "$got" = "$want" ] || return 1
+    echo "$id"
+}
+# meta.fw := the image's FW_ID, after a successful flash and before the hub starts (#1564). A failure leaves meta.fw as it was: the hub then refuses the board (fail-closed)
+pin_fw() {
+    id=$(fw_id_of "$1") || { echo "meta.fw NOT pinned: no valid $1.fw_id" >&2; return 1; }
+    uv run --frozen --no-sync python -m host.cal.fwpin "$id" "$1" || { echo "meta.fw NOT pinned: the hub will refuse this board" >&2; return 1; }
+}
 
 settle_plate() {
     st=$(C status)
@@ -76,6 +93,7 @@ flash_and_restart() {
     if [ -n "$bin" ]; then
         sh "${SP2_FLASHER:-firmware/g474/flash.sh}" "$bin"
         rc=$?
+        [ $rc -ne 0 ] || pin_fw "$bin" || rc=1 # the pin is part of the flash: before the hub starts, so the hub never meets the new board with the old pin
     else
         echo "the interrupted flash's image is gone: not written again; flash a known image: sh tools/fw-flash.sh <firmware.bin> (the board may hold half an image)" >&2
         rc=1
@@ -122,6 +140,10 @@ if [ -z "$bin" ]; then # no image: a cut flash's, as recorded
     [ -f "$bin" ] || bin=
     echo "finishing the cut flash: image ${bin:-gone}"
 else
+    fw_id_of "$bin" >/dev/null || {
+        echo "no valid FW_ID for $bin (no $bin.fw_id, or its sha256 is not this image's: build with firmware/g474 extra.py): refused before anything moved, meta.fw unchanged" >&2
+        exit 2
+    }
     settle_plate
 fi
 

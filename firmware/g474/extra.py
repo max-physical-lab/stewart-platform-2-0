@@ -2,6 +2,7 @@
 newlib-nano's printf has no %f unless asked), and FW_ID = fwid.fw_id: the sources without comments plus the build flags
 (the build the board reports)."""
 
+import hashlib
 import sys
 from pathlib import Path
 
@@ -15,6 +16,17 @@ from fwid import fw_id  # the one implementation of the id (firmware/g474/fwid.p
 flags = list(env.get("CPPDEFINES", [])) + list(env.get("BUILD_FLAGS", []))  # noqa: F821 env is injected by PlatformIO (see line 8)
 crc = fw_id(here, flags)
 print("FW_ID 0x%08X (%d build flags)" % (crc, len(flags)))
+
+
+# the image's own sidecar, written only once the .bin exists (a failed build leaves no sidecar beside an old image): `<image>.fw_id` =
+# "<id> <sha256 of the image>". tools/fw-flash.sh pins meta.fw to the id only when the sha is the image's (one id per image, not per directory)
+def _write_fw_id(target, source, env):
+    image = Path(target[0].get_abspath())
+    digest = hashlib.sha256(image.read_bytes()).hexdigest()
+    Path(str(image) + ".fw_id").write_text("0x%08X %s\n" % (crc, digest))
+
+
+env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", _write_fw_id)  # noqa: F821 env is injected by PlatformIO (see line 8)
 
 projenv.Append(CPPDEFINES=[("FW_ID", "0x%08XU" % crc)])  # noqa: F821 — main.c reads it: until now the board always reported fw 0
 env.Append(  # noqa: F821 env is injected by PlatformIO (see line 8)

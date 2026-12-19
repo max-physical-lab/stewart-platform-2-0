@@ -1,13 +1,17 @@
 """The planned G474 reset settles the plate first (home, released, at rest) and never depends on it (#938): tools/fw-flash.sh against stand-ins for uv (the hub's answer),
 launchctl, pgrep and the flasher; and host/session/settle.py against a fake session."""
 
+import hashlib
+import json
 import os
+import shutil
 import stat
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
 from host.base.linkvocab import LinkError
+from host.cal.calstore import CalStore
 from host.session import settle
 from tests.livestub import live_stub
 
@@ -20,6 +24,9 @@ def _stub(d: Path, name: str, body: str) -> None:
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
 
 
+FW_SEED = "0xA4D43B18"  # the calibration's meta.fw before a flash (the old pin)
+
+
 def _run(
     tmp_path: Path,
     settle_answer: str,
@@ -28,14 +35,19 @@ def _run(
     power: str = "off",
     bootstrap_rc: int = 0,
     fault: str = "null",
+    fw_id: str | None = "0x9902286B",  # the image's `<image>.fw_id` (extra.py's file); None: no such file
+    name: str = "fw.bin",  # the image's file name (two images may share a directory: each has its own sidecar)
+    content: bytes = b"\0",  # the image's bytes; the sidecar's sha256 is of these
+    sha: str | None = None,  # a sidecar's sha256 other than the image's (a stale sidecar): None = the image's own
 ):
     bindir, log = tmp_path / "bin", tmp_path / "calls.log"
-    bindir.mkdir()
-    # uv: `fw settle` answers what the test says (a non-zero exit with no words: no hub), `status` says the machine is up
+    bindir.mkdir(exist_ok=True)
+    real_uv = shutil.which("uv")
+    # uv: `fw settle` answers what the test says (a non-zero exit with no words: no hub), `status` says the machine is up; the pin is the real module
     _stub(
         bindir,
         "uv",
-        f'echo "uv $*" >> {log}\ncase "$*" in *"fw settle"*) {settle_answer} ;; *"move --target home"*) echo \'{{"ok": true}}\' ;; '
+        f'echo "uv $*" >> {log}\ncase "$*" in *fwpin*) exec {real_uv} "$@" ;; *"fw settle"*) {settle_answer} ;; *"move --target home"*) echo \'{{"ok": true}}\' ;; '
         f'*status*--full*) echo \'{{"motor": "on", "fault": {fault}, "power": "{power}"}}\' ;; '
         f'*status*) echo \'{{"state": {{"power": "{power}", "mode": "idle"}}}}\' ;; esac\n',  # (the client's answer is the brief one: motor and fault only with --full, #996)
     )
@@ -46,7 +58,16 @@ def _run(
     )
     _stub(bindir, "pgrep", "exit 1\n")
     flasher = tmp_path / "flasher.sh"
-    flasher.write_text(f'echo "flash $*" >> {log}\nexit {flasher_rc}\n')
+    flasher.write_text(f'echo "flash $(basename $1)" >> {log}\nexit {flasher_rc}\n')
+    img = tmp_path / "img" / name
+    img.parent.mkdir(exist_ok=True)
+    img.write_bytes(content)
+    if fw_id is not None:
+        digest = sha or hashlib.sha256(content).hexdigest()
+        (img.parent / (name + ".fw_id")).write_text(f"{fw_id} {digest}\n")
+    cal = tmp_path / "state" / "calibration.json"
+    if not cal.exists():  # (a second image in the same state keeps the calibration the first one pinned)
+        CalStore(cal).update("bringup:test", "seed", lambda d: d.update({"meta": {"fw": FW_SEED}}), create=True)
     env = {
         **os.environ,
         "PATH": f"{bindir}:{os.environ['PATH']}",
@@ -54,9 +75,10 @@ def _run(
         "SP2_FLASH_POLL": "0",
         "HOME": str(tmp_path),
         "SP2_STATE_DIR": str(tmp_path / "state"),
+        "SP2_CALIBRATION": str(cal),
     }
     p = subprocess.run(
-        ["sh", str(ROOT / "tools/fw-flash.sh"), "fw.bin"],
+        ["sh", str(ROOT / "tools/fw-flash.sh"), str(img)],
         capture_output=True,
         text=True,
         env=env,
@@ -70,14 +92,16 @@ def _run(
 def test_drives_on_go_home_before_the_settle(tmp_path):
     (tmp_path / "on").mkdir()
     p, calls = _run(tmp_path / "on", "echo '{\"settled\": true}'", power="on")
-    asked = [c for c in calls if c.startswith("uv") and ("move" in c or "settle" in c)]
+    asked = [c for c in calls if c.startswith("uv") and ("move" in c or "settle" in c) and "fwpin" not in c]
     assert "moved home" in p.stdout and [("move" in a) for a in asked] == [True, False]
 
 
 def test_drives_off_are_not_moved(tmp_path):
     (tmp_path / "off").mkdir()
     p, calls = _run(tmp_path / "off", "echo '{\"settled\": true}'", power="off")
-    assert "moved home" not in p.stdout and not any("move" in c for c in calls if c.startswith("uv"))
+    assert "moved home" not in p.stdout and not any(
+        "move" in c and "fwpin" not in c for c in calls if c.startswith("uv")
+    )
 
 
 def _kinds(calls: list[str]) -> list[str]:
@@ -128,6 +152,47 @@ def test_a_hub_that_comes_back_unhealthy_fails_the_run(tmp_path):
 def test_no_launchd_hub_leaves_launchd_alone(tmp_path):
     p, calls = _run(tmp_path, "exit 1", loaded=False)
     assert _kinds(calls) == ["flash"] and p.returncode == 0
+
+
+def _meta_fw(tmp_path: Path) -> str:
+    return json.loads((tmp_path / "state" / "calibration.json").read_text())["meta"]["fw"]
+
+
+def test_a_successful_flash_pins_meta_fw_to_the_images_id_before_the_hub_starts(tmp_path):
+    p, calls = _run(tmp_path, "exit 1")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert _meta_fw(tmp_path) == "0x9902286B"
+    cal = CalStore(tmp_path / "state" / "calibration.json")
+    assert cal.history()[-1].actor == "bringup:fw-pin"
+    pin = [i for i, c in enumerate(calls) if "fwpin" in c]
+    assert len(pin) == 1 and _kinds(calls) == ["bootout", "flash", "bootstrap"]
+    assert calls.index("flash fw.bin") < pin[0]
+    assert pin[0] < next(i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap"))
+
+
+def test_a_failed_flash_leaves_meta_fw_unchanged(tmp_path):
+    p, calls = _run(tmp_path, "exit 1", flasher_rc=3)
+    assert p.returncode == 3 and _meta_fw(tmp_path) == FW_SEED
+    assert not any("fwpin" in c for c in calls)
+
+
+def test_an_image_with_no_findable_id_is_refused_before_anything_moves(tmp_path):
+    p, calls = _run(tmp_path, "exit 1", fw_id=None)
+    assert p.returncode == 2 and "no valid FW_ID" in p.stderr, (p.stdout, p.stderr)
+    assert calls == [] and _meta_fw(tmp_path) == FW_SEED
+
+
+def test_a_stale_sidecar_whose_sha_is_not_the_images_is_refused_before_anything_moves(tmp_path):
+    p, calls = _run(tmp_path, "exit 1", sha=hashlib.sha256(b"an older build").hexdigest())
+    assert p.returncode == 2 and "no valid FW_ID" in p.stderr, (p.stdout, p.stderr)
+    assert calls == [] and _meta_fw(tmp_path) == FW_SEED
+
+
+def test_two_images_in_one_directory_each_pin_their_own_id(tmp_path):
+    p1, _ = _run(tmp_path, "exit 1", name="a.bin", content=b"build A", fw_id="0x9902286B")
+    assert p1.returncode == 0 and _meta_fw(tmp_path) == "0x9902286B", p1.stdout + p1.stderr
+    p2, _ = _run(tmp_path, "exit 1", name="b.bin", content=b"build B", fw_id="0x12345678")
+    assert p2.returncode == 0 and _meta_fw(tmp_path) == "0x12345678", p2.stdout + p2.stderr
 
 
 class _Keeper:

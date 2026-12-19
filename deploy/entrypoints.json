@@ -38,6 +38,7 @@
     "bench/results/2026-12-04-lash/trace_leg.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "host/tapes/lineio.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/tools/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "host/cal/fwpin.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/session/holding.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/session/delivery.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "host/session/balllag.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
