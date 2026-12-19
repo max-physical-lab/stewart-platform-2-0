@@ -81,9 +81,9 @@ def _check_span(s: dict, ours: int, theirs: int, targets_seen: int) -> None:
     assert QUIET_S <= s["max_gap"] < 0.25, s  # (the quiet points; STATUS otherwise every 2 ms)
     assert (s["losses"], s["reconnects"]) == (0, 0), s
     assert set(LINK_COUNTS) | {"max_gap", *ENGINE_COUNTS, "log_errors", "raw_dropped"} <= set(s), s
-    assert [s[k] for k in ENGINE_COUNTS] == [0] * len(ENGINE_COUNTS), (
-        s
-    )  # (a held pose: no filter step, no motion abandoned)
+    held = [k for k in ENGINE_COUNTS if k != "resynced"]
+    assert [s[k] for k in held] == [0] * len(held), s  # (a held pose: no filter step, no motion abandoned)
+    assert s["resynced"] == 1, s  # (the one Enable: the engine re-aims its hold where the machine is, once, #1540)
 
 
 def _connected_span(machine: RtMachine, board: FakeG474Pty) -> dict:
