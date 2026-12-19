@@ -991,14 +991,17 @@
     {
       "key": "log:origin",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "\"origin\", seq=seq"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"origin\""
+      },
+      "test": "tests/test_rtclient_origin_row.py::test_the_daemons_origin_is_logged_with_its_turns_crc_and_who_asked",
+      "proved_on": "new",
       "safety": false
     },
     {

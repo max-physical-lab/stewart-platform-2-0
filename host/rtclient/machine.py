@@ -604,10 +604,15 @@ class RtMachine:
     def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
         if not turns or any(not 0 <= i < wire.N or type(k) is not int or abs(k) > 500 for i, k in turns.items()):
             raise ValueError(f"origin: invalid turns {turns!r}")
+        new = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
         # a lost reply can follow an applied ORIGIN, and the host's turns are written with it (host/rules/zeros.py)
         with self._turns_write():
+            # the row the Python link writes as the ORIGIN goes out (host/machine/realmachine.py origin): the turns, the CRC the board is to
+            # hold after it, and who asked (`origin`: host/cal/calstore.py origin_of), so the event log says who moved a zero (#1526). No
+            # wire seq: the daemon numbers the frame.
+            self.log.add("origin", turns=dict(turns), cfg=new.config().crc, **(origin or {}))
             self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
-            self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
+            self.calib = new
 
     def set_calib(self, new: Calib) -> None:
         """Publish only after the daemon acknowledges the change. A lost reply can follow an applied ORIGIN."""
