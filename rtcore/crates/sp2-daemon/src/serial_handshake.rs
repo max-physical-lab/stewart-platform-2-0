@@ -11,7 +11,7 @@ use sp2_core::wire::*;
 
 use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
-use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, to_snapshot};
+use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, drain_offline, to_snapshot};
 use crate::serial_port::PortFd;
 use crate::stop_owed::{self, StopCause, StopEnd, StopOwed};
 
@@ -24,19 +24,19 @@ const MPWR_QUERY: u8 = 0xFF;
 #[allow(clippy::too_many_arguments)]
 pub fn handshake(
     port: &PortFd,
-    cfg: &SerialConfig,
+    ch: &mut SerialChannels,
+    cfg: &mut SerialConfig,
     dec: &mut Decoder,
     seq: &mut u16,
     probes: &mut ProbeSeqs,
     origin: Instant,
     shutdown: &AtomicBool,
-    events: &mut EventTx<IpcEvent>,
 ) -> Result<(StatusSnapshot, Option<bool>), String> {
     // The first STATUS before anything is sent: nothing goes to a board whose state is not known (main's linksup.py `_connect`).
     // The probe after it: its reply would otherwise queue behind the STATUS frames the board streams before the host reads (the fake
     // G474's pty backlog, a probe reply 0.5 s late: REPLY_TIMEOUT_S).
-    let first = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown)?;
-    let probe = connect_probe(port, dec, probes, origin, shutdown)?;
+    let first = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown, ch, cfg)?;
+    let probe = connect_probe(port, dec, probes, origin, shutdown, ch, cfg)?;
     if let Some(want_fw) = cfg.expected_fw
         && first.fw != want_fw
     {
@@ -76,14 +76,20 @@ pub fn handshake(
             let bytes = encode(&cmd).map_err(|e| e.0)?;
             port.write_all_bounded(&bytes, 100)
                 .map_err(|e| format!("write CONFIG: {e}"))?;
-            let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)?;
+            let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown, ch, cfg)?;
             if !rep.ok {
                 return Err(format!("CONFIG refused: {}", rep.text));
             }
-            latest =
-                wait_for_status_matching(port, dec, origin, CONNECT_TIMEOUT_S, shutdown, |s| {
-                    s.cfg == want_crc
-                })?;
+            latest = wait_for_status_matching(
+                port,
+                dec,
+                origin,
+                CONNECT_TIMEOUT_S,
+                shutdown,
+                ch,
+                cfg,
+                |s| s.cfg == want_crc,
+            )?;
         }
     }
 
@@ -107,12 +113,17 @@ pub fn handshake(
             action: PowerAction::Stop,
             leg: None,
         }))
-        .map_err(|e| failed(events, e.0))?;
+        .map_err(|e| failed(&mut ch.event_tx, e.0))?;
         port.write_resync_frame(&bytes, 100)
-            .map_err(|e| failed(events, format!("write startup stop: {e}")))?;
-        let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown)
-            .map_err(|e| failed(events, format!("startup stop written, no reply: {e}")))?;
-        let _ = events.push(stop_owed::answered(
+            .map_err(|e| failed(&mut ch.event_tx, format!("write startup stop: {e}")))?;
+        let rep = wait_for_reply(port, dec, *seq, origin, REPLY_TIMEOUT_S, shutdown, ch, cfg)
+            .map_err(|e| {
+                failed(
+                    &mut ch.event_tx,
+                    format!("startup stop written, no reply: {e}"),
+                )
+            })?;
+        let _ = ch.event_tx.push(stop_owed::answered(
             StopCause::Connect,
             rep.ok,
             &format!("found {found:?} at connect; {}", rep.text),
@@ -120,9 +131,16 @@ pub fn handshake(
         if !rep.ok && !was_booting {
             return Err(format!("startup stop refused: {}", rep.text));
         }
-        latest = wait_for_status_matching(port, dec, origin, CONNECT_TIMEOUT_S, shutdown, |s| {
-            s.board_state != BoardState::On
-        })?;
+        latest = wait_for_status_matching(
+            port,
+            dec,
+            origin,
+            CONNECT_TIMEOUT_S,
+            shutdown,
+            ch,
+            cfg,
+            |s| s.board_state != BoardState::On,
+        )?;
     }
     Ok((latest, mpwr_on))
 }
@@ -218,6 +236,8 @@ fn connect_probe(
     probes: &mut ProbeSeqs,
     origin: Instant,
     shutdown: &AtomicBool,
+    ch: &mut SerialChannels,
+    cfg: &mut SerialConfig,
 ) -> Result<MpwrState, String> {
     let seq = probes.draw_unused();
     let bytes = encode(&WireMsg::Mpwr(MpwrCmd {
@@ -227,7 +247,7 @@ fn connect_probe(
     .map_err(|e| e.0)?;
     port.write_all_bounded(&bytes, 100)
         .map_err(|e| format!("write connect probe: {e}"))?;
-    wait_for_mpwr(port, dec, seq, origin, REPLY_TIMEOUT_S, shutdown)
+    wait_for_mpwr(port, dec, seq, origin, REPLY_TIMEOUT_S, shutdown, ch, cfg)
         .map_err(|e| format!("connect probe unanswered: {e}"))
 }
 
@@ -284,8 +304,10 @@ fn wait_for_status(
     origin: Instant,
     timeout_s: f64,
     shutdown: &AtomicBool,
+    ch: &mut SerialChannels,
+    cfg: &mut SerialConfig,
 ) -> Result<StatusSnapshot, String> {
-    wait_for_status_matching(port, dec, origin, timeout_s, shutdown, |_| true)
+    wait_for_status_matching(port, dec, origin, timeout_s, shutdown, ch, cfg, |_| true)
 }
 
 fn wait_for_status_matching(
@@ -294,11 +316,15 @@ fn wait_for_status_matching(
     origin: Instant,
     timeout_s: f64,
     shutdown: &AtomicBool,
+    ch: &mut SerialChannels,
+    cfg: &mut SerialConfig,
     pred: impl Fn(&StatusSnapshot) -> bool,
 ) -> Result<StatusSnapshot, String> {
     let deadline = elapsed_s(origin) + timeout_s;
     let mut buf = [0u8; 2048];
     while !shutdown.load(Ordering::Relaxed) && elapsed_s(origin) < deadline {
+        // The IPC is served while the board is awaited: a client's request gets its answer within a poll slice (#1466).
+        drain_offline(ch, cfg, "link offline");
         if port.poll_read(10).map_err(|e| e.to_string())? {
             let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
             for msg in dec.feed(&buf[..n]) {
@@ -321,10 +347,14 @@ fn wait_for_reply(
     origin: Instant,
     timeout_s: f64,
     shutdown: &AtomicBool,
+    ch: &mut SerialChannels,
+    cfg: &mut SerialConfig,
 ) -> Result<Reply, String> {
     let deadline = elapsed_s(origin) + timeout_s;
     let mut buf = [0u8; 2048];
     while !shutdown.load(Ordering::Relaxed) && elapsed_s(origin) < deadline {
+        // The IPC is served while the board is awaited: a client's request gets its answer within a poll slice (#1466).
+        drain_offline(ch, cfg, "link offline");
         if port.poll_read(10).map_err(|e| e.to_string())? {
             let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
             for msg in dec.feed(&buf[..n]) {
@@ -346,10 +376,14 @@ fn wait_for_mpwr(
     origin: Instant,
     timeout_s: f64,
     shutdown: &AtomicBool,
+    ch: &mut SerialChannels,
+    cfg: &mut SerialConfig,
 ) -> Result<MpwrState, String> {
     let deadline = elapsed_s(origin) + timeout_s;
     let mut buf = [0u8; 2048];
     while !shutdown.load(Ordering::Relaxed) && elapsed_s(origin) < deadline {
+        // The IPC is served while the board is awaited: a client's request gets its answer within a poll slice (#1466).
+        drain_offline(ch, cfg, "link offline");
         if port.poll_read(10).map_err(|e| e.to_string())? {
             let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
             for msg in dec.feed(&buf[..n]) {
@@ -969,7 +1003,7 @@ mod tests {
         use std::time::Duration;
         const PROBE: u16 = 0x5a5a;
         const EARLIER_PROBE: u16 = 0x1234;
-        let cfg = serial([0; LEGS]);
+        let mut cfg = serial([0; LEGS]);
         let crc = cfg.expected_crc();
         let pty = crate::serial_port::TestPty::open();
         let (master, slave, path) = (pty.master, pty.slave, pty.path.clone());
@@ -1066,18 +1100,17 @@ mod tests {
                 }
             })
         };
-        let (tx, _rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
-        let mut tx = EventTx::new(tx, Default::default());
+        let (mut ch, _ipc, _events) = crate::serial_io::offline_tests::channels();
         let mut probes = ProbeSeqs::drawing(|| PROBE);
         let got = handshake(
             &port,
-            &cfg,
+            &mut ch,
+            &mut cfg,
             &mut Decoder::new(),
             &mut 0,
             &mut probes,
             Instant::now(),
             &AtomicBool::new(false),
-            &mut tx,
         );
         done.store(true, Ordering::Relaxed);
         fake.join().expect("the fake board");
@@ -1174,7 +1207,7 @@ mod tests {
         use std::sync::Arc;
         use std::sync::atomic::AtomicBool as Flag;
         use std::time::Duration;
-        let cfg = serial([0; LEGS]);
+        let mut cfg = serial([0; LEGS]);
         let crc = cfg.expected_crc();
         let pty = crate::serial_port::TestPty::open();
         let (master, path) = (pty.master, pty.path.clone());
@@ -1226,18 +1259,17 @@ mod tests {
                 }
             })
         };
-        let (tx, _rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
-        let mut tx = EventTx::new(tx, Default::default());
+        let (mut ch, _ipc, _events) = crate::serial_io::offline_tests::channels();
         let mut probes = ProbeSeqs::drawing(|| 0x5a5a);
         let got = handshake(
             &port,
-            &cfg,
+            &mut ch,
+            &mut cfg,
             &mut Decoder::new(),
             &mut 0,
             &mut probes,
             Instant::now(),
             &AtomicBool::new(false),
-            &mut tx,
         );
         done.store(true, Ordering::Relaxed);
         fake.join().expect("the board");

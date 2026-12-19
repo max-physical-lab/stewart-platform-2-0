@@ -293,13 +293,13 @@ pub fn run_serial_thread(
         let mut dec = Decoder::new();
         let shaken = handshake(
             &port,
-            &cfg,
+            &mut ch,
+            &mut cfg,
             &mut dec,
             &mut seq,
             &mut probes,
             origin,
             &shutdown,
-            &mut ch.event_tx,
         );
         // What the handshake decoded is counted whatever its end (#1325); the connected loop counts on from here.
         ch.stats.statuses(dec.statuses);
@@ -436,7 +436,7 @@ fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
 /// daemon-local verb is taken, because it writes nothing to the board (`take_local`). Refusing `adoptable` left a host that
 /// cleared the set during an outage with an error and the daemon holding the old set, so the reconnect's handshake still held
 /// back the CONFIG that would configure the board (#1466); a refused `q_ref` would leave that handshake's CONFIG an old reference (#1513).
-fn drain_offline(ch: &mut SerialChannels, cfg: &mut SerialConfig, why: &str) {
+pub(crate) fn drain_offline(ch: &mut SerialChannels, cfg: &mut SerialConfig, why: &str) {
     let mut targets = 0;
     while let Ok(item) = ch.rt_rx.pop() {
         targets += u64::from(matches!(item, RtToSerial::Target { .. }));
@@ -1141,7 +1141,7 @@ mod freshness_tests {
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic)]
-mod offline_tests {
+pub(crate) mod offline_tests {
     use super::*;
 
     /// #1565: the link-up report names the board's accepted firmware and the expected one, so a pin incident shows in the host's log.
@@ -1179,7 +1179,7 @@ mod offline_tests {
     }
 
     /// The serial thread's channel ends and the far ends a test drives: (channels, ipc producer, event consumer).
-    fn channels() -> (SerialChannels, Producer<IpcToSerial>, Consumer<IpcEvent>) {
+    pub(crate) fn channels() -> (SerialChannels, Producer<IpcToSerial>, Consumer<IpcEvent>) {
         let (_rt_tx, rt_rx) = RingBuffer::new(8);
         let (ipc_tx, ipc_rx) = RingBuffer::new(8);
         let (to_rt_tx, _to_rt_rx) = RingBuffer::new(8);
@@ -1624,5 +1624,57 @@ mod offline_tests {
         let why = "STATUS silence > 500 ms".to_string();
         assert_eq!(Ended::Lost(why.clone()).count(&stats), (why, true));
         assert_eq!(stats.counts().losses, 1);
+    }
+
+    /// #1466, observe-always-open: while a handshake waits on a silent board, the daemon answers its clients. A request it takes locally
+    /// (`adoptable` writes nothing to the board) is answered within 200 ms, not after the handshake's 3 s budget.
+    #[test]
+    fn an_ipc_request_is_answered_during_a_handshake_on_a_silent_board() {
+        let pty = crate::serial_port::TestPty::open();
+        let path = pty.path.clone();
+        // The port and the channels hold the raw tap (an Rc): the handshake's thread opens and builds them, and sends back only the
+        // event consumer.
+        let (events_out, events_in) = std::sync::mpsc::channel();
+        let handshake_thread = std::thread::spawn(move || {
+            let port = crate::serial_port::PortFd::open(&path, None).expect("open the pty");
+            let (mut ch, mut ipc_tx, ev_rx) = channels();
+            let mut cfg = config();
+            ipc_tx
+                .push(IpcToSerial::Adoptable {
+                    ipc_id: 77,
+                    crcs: Vec::new(),
+                })
+                .expect("queue the request");
+            events_out.send(ev_rx).expect("send the event consumer");
+            crate::serial_handshake::handshake(
+                &port,
+                &mut ch,
+                &mut cfg,
+                &mut Decoder::new(),
+                &mut 0,
+                &mut crate::serial_handshake::ProbeSeqs::default(),
+                Instant::now(),
+                &AtomicBool::new(false),
+            )
+            .is_err()
+        });
+        let mut ev_rx = events_in.recv().expect("the event consumer");
+        let asked = Instant::now();
+        let mut answered = false;
+        while asked.elapsed() < std::time::Duration::from_millis(200) {
+            if let Ok(IpcEvent::Reply { id: 77, .. }) = ev_rx.pop() {
+                answered = true;
+                break;
+            }
+        }
+        assert!(
+            answered,
+            "the request was not answered within 200 ms of a handshake waiting on a silent board"
+        );
+        assert!(
+            handshake_thread.join().expect("the handshake thread"),
+            "a silent board fails the handshake"
+        );
+        drop(pty);
     }
 }
