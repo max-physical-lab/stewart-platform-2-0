@@ -156,3 +156,7 @@
   3. **雙機排程與階段工具的未來抽離藍圖**：通用的本機／雙機排程與階段紀錄工具（`tools/lane*.sh`、`tools/felix-*.sh`、`tools/stages.py`、`tools/estimate*.py`、`tools/jobrec.py`、`tools/jobreg.py`）維持凍結；若日後有其他硬體專案需要共用，比照 [`hw-console`](https://github.com/max-physical-lab/hw-console)（ADR-0011）抽成獨立套件，透過 git pin 引入，不再與 Stewart 機器人本體耦合演進。
 - **理由**：防線已完備，再加規則的邊際效益低於維護與誤報成本；解除物理行數壓縮可恢復正常可讀性而不降低圈複雜度與語句數防線。
 - **後果**：`tools/` 排程／階段腳本在 Phase 2 僅做 bugfix；既有 ratchet（`tests/test_private_reach_ratchet.py`、`tests/test_getattr_ratchet.py`、`tools/complexity_baseline.json`、`firmware/g474/whitelizard.txt`，由 `tools/allowance_gate.py` 把關）持續只降不升。
+
+## ADR-0018 Stewart 主機的即時執行器統一使用 Rust
+
+見[退役範圍、維護分工與驗證指令](decisions/python-runner.md)。
