@@ -10,7 +10,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from host.rtclient.conn import RtRpcRefused
+from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.rtrun import RtRunner
 from host.session.host import Hold
 from tests.livestub import host_stub
@@ -76,4 +76,69 @@ def test_a_refused_trajectory_is_logged_once_with_its_reason_and_the_motion_is_a
     assert machine.client.loads == 1, f"the refused trajectory was sent {machine.client.loads} times"
     refused = [f for k, f in log.rows if k == "trajectory_refused"]
     assert refused == [{"why": WHY}], log.rows
+    assert isinstance(host.mode, Hold) and host.mode.label == "idle", host.mode
+
+
+TIMEOUT = "IPC RPC 'load_trajectory' (id=7) timed out after 5.00 s"
+RESUME_TIMEOUT = "IPC RPC 'resume_motion' (id=3) timed out after 1.00 s"
+
+
+class _UnansweredClient(_Client):
+    """A daemon that does not answer the trajectory load in time."""
+
+    def load_trajectory(self, traj_id: int, dt: float, poses: Any, timeout_s: float = 5.0) -> str:
+        self.loads += 1
+        raise RtError(TIMEOUT)
+
+
+class _UnansweredResumeMachine(MachineStub):
+    """A daemon that does not answer the resume in time: no trajectory is ever sent."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.client = _Client()
+        self.resumes = 0
+
+    def resume_motion(self) -> None:
+        self.resumes += 1
+        raise RtError(RESUME_TIMEOUT)
+
+
+def _run_until(runner: RtRunner, done: Any) -> None:
+    runner.start()
+    try:
+        deadline = time.monotonic() + 5.0
+        while not done() and time.monotonic() < deadline:
+            time.sleep(0.005)
+        ticks = runner.ticks
+        deadline = time.monotonic() + 5.0
+        while runner.ticks < ticks + 40 and time.monotonic() < deadline:
+            time.sleep(0.005)
+    finally:
+        runner.stop()
+
+
+def test_an_unanswered_trajectory_load_is_logged_once_and_the_loop_keeps_running():
+    machine, log = _Machine(), _Log()
+    machine.client = _UnansweredClient()
+    move = SimpleNamespace(plan=_Plan(), t0=None)
+    host = host_stub(power="on", mode=move)
+    runner = RtRunner(host, cast(Any, machine), ManualClock(), rate=400.0, log=log)
+    _run_until(runner, lambda: machine.client.loads > 0)
+    assert machine.client.loads == 1, f"the unanswered trajectory was sent {machine.client.loads} times"
+    unanswered = [f for k, f in log.rows if k == "trajectory_unanswered"]
+    assert unanswered == [{"why": TIMEOUT}], log.rows
+    assert isinstance(host.mode, Hold) and host.mode.label == "idle", host.mode
+
+
+def test_an_unanswered_resume_abandons_the_motion_without_sending_it_and_the_loop_keeps_running():
+    machine, log = _UnansweredResumeMachine(), _Log()
+    move = SimpleNamespace(plan=_Plan(), t0=None)
+    host = host_stub(power="on", mode=move)
+    runner = RtRunner(host, cast(Any, machine), ManualClock(), rate=400.0, log=log)
+    _run_until(runner, lambda: machine.resumes > 0)
+    assert machine.resumes == 1, f"the unanswered resume was sent {machine.resumes} times"
+    assert machine.client.loads == 0, "a motion whose resume went unanswered was still sent"
+    unanswered = [f for k, f in log.rows if k == "motion_unanswered"]
+    assert unanswered == [{"why": RESUME_TIMEOUT}], log.rows
     assert isinstance(host.mode, Hold) and host.mode.label == "idle", host.mode

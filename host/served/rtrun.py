@@ -15,7 +15,7 @@ from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
-from host.rtclient.conn import RtRpcRefused
+from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
@@ -297,24 +297,30 @@ class RtRunner:
         except RtRpcRefused as e:
             self._traj = None
             self._abandon(mode, "trajectory_refused", e)
+        except RtError as e:
+            self._traj = None
+            self._abandon(mode, "trajectory_unanswered", e)
 
     def _resume(self, mode: Any) -> bool:
         """SC3 (#1199): a new motion is the explicit request that ends a host-silence hold, asked once per motion. Refused (the board
-        names another hold, or none), the hold stands and the motion is abandoned:
+        names another hold, or none) or unanswered (the daemon did not reply in time), the hold stands and the motion is abandoned:
         the host holds where it stands, labelled idle, so the watchdog (realhold.broken) ends its run and no tick asks again."""
         try:
             self.machine.resume_motion()
         except RtRpcRefused as e:
             self._abandon(mode, "motion_refused", e)
             return False
+        except RtError as e:
+            self._abandon(mode, "motion_unanswered", e)
+            return False
         return True
 
-    def _abandon(self, mode: Any, kind: str, e: RtRpcRefused) -> None:
-        """A motion the daemon refused (its MOTION, `motion_refused`, or its trajectory, `trajectory_refused`, #1416) is said once with the
-        daemon's words and abandoned: the host holds where it stands, labelled idle, so no pass of the loop sends it again (a mode left in place
-        was rebuilt and refused on every pass, at SYNC_HZ). The watchdog (realhold.broken) ends the run when the refusal is the G474's hold or
-        the machine left on; otherwise (a host stall or link blip, a lost pose, a full queue) the move is over in an idle Hold and the log row
-        says why."""
+    def _abandon(self, mode: Any, kind: str, e: RtError) -> None:
+        """A motion the daemon refused (`motion_refused` or `trajectory_refused`, #1416) or did not answer in time (`motion_unanswered` or
+        `trajectory_unanswered`) is said once with the reason and abandoned: the host holds where it stands, labelled idle, so no pass of the
+        loop sends it again (a mode left in place was rebuilt and refused on every pass, at SYNC_HZ). The watchdog (realhold.broken) ends the
+        run when the refusal is the G474's hold or the machine left on; otherwise (a host stall or link blip, a lost pose, a full queue) the
+        move is over in an idle Hold and the log row says why."""
         with self.lock:
             if self.host.mode is mode:
                 self.host.mode = Hold(self.host.measured(), "idle")
