@@ -17,7 +17,7 @@ use rtrb::{Consumer, Producer};
 use crate::event_tx::EventTx;
 use sp2_core::LEGS;
 use sp2_core::clock::ClockModel;
-use sp2_core::engine::StatusSnapshot;
+use sp2_core::engine::{Abandon, StatusSnapshot};
 use sp2_core::wire::*;
 
 use crate::health_ring::DropOldestRing;
@@ -623,18 +623,21 @@ fn pump_connected(
                                     ch.stats.enable_acked();
                                 }
                                 sample_status_clock(status_clock, rx_now, s.status.now);
-                                let stale = !s.status.now.is_finite()
-                                    || status_is_stale(status_clock, rx_now);
+                                let stale_why = if s.status.now.is_finite() {
+                                    stale_why(status_clock, rx_now, "drive")
+                                } else {
+                                    Some("STATUS too old to drive".to_string())
+                                };
+                                let stale = stale_why.is_some();
                                 // A driving machine on a stale status cannot be held: the caller
                                 // stops and drops all queued work before reconnecting.
-                                if stale
+                                if let Some(why) = stale_why
                                     && (st.driving
                                         || matches!(
                                             s.status.state,
                                             BoardState::On | BoardState::Enabling
                                         ))
                                 {
-                                    let why = "STATUS too old to drive".to_string();
                                     fail_pending(&mut st.pending, &mut ch.event_tx, &why);
                                     return Ended::Lost(why);
                                 }
@@ -707,6 +710,20 @@ fn sample_status_clock(clock: &mut ClockModel, received: f64, stamp: f64) {
 fn status_is_stale(clock: &ClockModel, now: f64) -> bool {
     let age = now - (clock.now + clock.up);
     !age.is_finite() || age >= MOTION_READ_MAX_AGE_S
+}
+
+/// Why the last STATUS cannot be acted on (`act`: drive, enable) at link time `now`, None when it is fresh enough. A link time that could not
+/// be read (NaN: the emulator's clock file, #1309) is stale as any old STATUS is, and the stop stays (#1485), but the reason names the clock:
+/// the board was talking and its STATUS was fresh, only the clock it is judged on was unreadable (#1537). The wording is the engine's own for
+/// the same failure (sp2-core `Abandon::LinkClockUnreadable`).
+fn stale_why(clock: &ClockModel, now: f64, act: &str) -> Option<String> {
+    if !now.is_finite() {
+        return Some(format!(
+            "{}: no STATUS can be judged fresh enough to {act}",
+            Abandon::LinkClockUnreadable
+        ));
+    }
+    status_is_stale(clock, now).then(|| format!("STATUS too old to {act}"))
 }
 
 /// A stale status goes to the host with no valid leg (qok 0) instead of being dropped: an Enable on those legs is refused
@@ -796,9 +813,9 @@ fn flush_outbound(
     } else if let Some((tag_s, q)) = latest_target.filter(|_| st.held.is_none()) {
         // (While the board holds after a host silence it refuses every TARGET until a MOTION, SC3 #1199: none is written.)
         let link_now = link.now();
-        if status_is_stale(status_clock, link_now) {
+        if let Some(why) = stale_why(status_clock, link_now, "drive") {
             ch.stats.dropped(1);
-            return Err("STATUS too old to drive".to_string());
+            return Err(why);
         }
         let bytes = encode(&WireMsg::Target(Target { tag_s, q })).map_err(|e| {
             ch.stats.dropped(1);
@@ -821,10 +838,14 @@ fn flush_outbound(
             ..
         } = &rpc
         {
-            let why = if status_is_stale(status_clock, link.now()) {
-                Some("STATUS too old to enable; wait for fresh board reads".to_string())
-            } else {
-                enable_refusal(cfg, st.board_cfg)
+            let now = link.now();
+            let why = match stale_why(status_clock, now, "enable") {
+                // (the advice names what to fix: an old STATUS waits for the board; an unreadable clock is the emulator's clock file)
+                Some(why) if now.is_finite() => Some(format!("{why}; wait for fresh board reads")),
+                Some(why) => Some(format!(
+                    "{why}; the link clock (the emulator's clock file) must be readable first"
+                )),
+                None => enable_refusal(cfg, st.board_cfg),
             };
             if let Some(text) = why {
                 let _ = ch.event_tx.push(IpcEvent::Reply {
@@ -1008,6 +1029,23 @@ mod freshness_tests {
         assert!(status_is_stale(&clock, f64::NAN));
         sample_status_clock(&mut clock, 13.0, 10.03);
         assert!(status_is_stale(&clock, 13.0));
+    }
+
+    /// #1537: a STATUS judged at an unreadable link time is stale, and the reason names the clock; an old one is named as old.
+    #[test]
+    fn a_stale_reason_names_an_unreadable_clock_and_an_old_status_apart() {
+        let mut clock = ClockModel::new(STATUS_CLOCK_RISE, f64::INFINITY);
+        sample_status_clock(&mut clock, 0.0, 10.0);
+        assert_eq!(stale_why(&clock, 0.01, "drive"), None);
+        assert_eq!(
+            stale_why(&clock, 0.13, "drive").as_deref(),
+            Some("STATUS too old to drive")
+        );
+        let why = stale_why(&clock, f64::NAN, "enable").unwrap_or_default();
+        assert!(
+            why.starts_with("the link clock could not be read") && why.ends_with("to enable"),
+            "{why}"
+        );
     }
 
     fn status_msg(qok: u8) -> StatusMsg {

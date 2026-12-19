@@ -193,7 +193,7 @@
       },
       "new": {
         "file": "rtcore/crates/sp2-daemon/src/serial_io.rs",
-        "text": "STATUS too old to drive"
+        "text": "fn stale_why("
       },
       "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::daemon_stops_sending_targets_while_the_board_status_stream_is_behind",
       "proved_on": "new",

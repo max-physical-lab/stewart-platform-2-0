@@ -1163,6 +1163,16 @@ class _DaemonRuns:
         return bool(self.whys)
 
 
+def _assert_the_clock_is_named(machine: RtMachine) -> None:
+    """#1537: the link-down an unreadable link clock caused, and its stop, name the clock, not the board's STATUS, which was fresh."""
+    assert wait_until(lambda: bool(machine.log.events("lost")), 1.0), "the link-down was never logged"
+    lost = machine.log.events("lost")[-1]["why"]
+    stops = [r["why"] for r in machine.log.events("stop") if r["cause"] == "link_loss"]
+    clock = "the link clock could not be read"
+    assert lost.startswith(clock) and "STATUS too old" not in lost, lost
+    assert stops and clock in stops[-1], stops
+
+
 def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason() -> None:
     """#1525, through the real sp2-daemon: a trajectory is loaded under an id, as RtRunner loads a Go's, then the link clock goes unreadable (its
     segment NaN for a few ticks), so the daemon's engine abandons it (sp2-core `invalidate_motion`). The daemon says so (`motion_abandoned`,
@@ -1199,6 +1209,7 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
             # the unreadable clock also made every STATUS read stale: the daemon took the link as down
             # and stopped the drives (a link_loss stop), so the next trajectory needs a fresh Enable
             assert wait_until(lambda: machine.status().state == "stopped", 1.0), machine.status().state
+            _assert_the_clock_is_named(machine)
             assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), (
                 "no valid STATUS again after the clock came back"
             )
