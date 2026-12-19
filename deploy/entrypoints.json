@@ -8,7 +8,7 @@
     "mech/": {"role": "study", "hardware": false, "owner_check": "n/a"}
   },
   "modules": {
-    "host/link/linkio.py": {"role": "library", "hardware": true, "owner_check": "serial"},
+    "core/owner.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/session/machsel.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/server.py": {"role": "service", "hardware": true, "owner_check": "serial"},
     "vision/camd_http.py": {"role": "library", "hardware": true, "owner_check": "camera"},
