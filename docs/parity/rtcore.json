@@ -988,22 +988,6 @@
       "safety": false
     },
     {
-      "key": "test:stall_watch_silence",
-      "kind": "test",
-      "status": "mapped",
-      "old": {
-        "file": "tests/test_stallwatch.py",
-        "text": "def test_a_silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture"
-      },
-      "new": {
-        "file": "rtcore/crates/sp2-daemon/src/link_watch.rs",
-        "text": "The link reader's silences, watched from outside the reader (#1272)."
-      },
-      "test": "rtcore/crates/sp2-daemon/src/link_watch.rs::silence_with_no_beat_after_it_is_still_reported_with_the_counters_and_asks_for_the_picture",
-      "proved_on": "new",
-      "safety": false
-    },
-    {
       "key": "test:realrun_tick_time_is_tag",
       "kind": "test",
       "status": "mapped",
