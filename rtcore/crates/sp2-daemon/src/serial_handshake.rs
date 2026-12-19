@@ -1090,6 +1090,82 @@ mod tests {
         assert_eq!(snap.board_state, BoardState::Stopped);
     }
 
+    /// #1565: a board whose first STATUS carries another firmware than the expected one is refused at connect, before any CONFIG is written.
+    /// The incident's pair: the board reported 0x9902286B, the calibration's meta.fw was 0xA4D43B18.
+    #[test]
+    fn a_connect_to_another_firmware_is_refused_before_any_config() {
+        use std::sync::Arc;
+        const PROBE: u16 = 0x5a5a;
+        let mut cfg = serial([0; LEGS]);
+        cfg.expected_fw = Some(0xA4D4_3B18);
+        let pty = crate::serial_port::TestPty::open();
+        let (master, path) = (pty.master, pty.path.clone());
+        let mut first = board(BoardState::Off, DriveState::Off, 0x98F1_7F56);
+        first.fw = 0x9902_286B;
+        // The fake board answers each connect probe (the query's own seq) and then streams the STATUS, as the G474 does.
+        let done = Arc::new(AtomicBool::new(false));
+        let fake = {
+            let done = Arc::clone(&done);
+            std::thread::spawn(move || {
+                let mut dec = Decoder::new();
+                let mut buf = [0u8; 512];
+                let mut answered = false;
+                while !done.load(Ordering::Relaxed) {
+                    // SAFETY: read from the open master fd into a valid buffer (poll first: O_NONBLOCK is not set).
+                    let mut pfd = libc::pollfd {
+                        fd: master,
+                        events: libc::POLLIN,
+                        revents: 0,
+                    };
+                    let n = if unsafe { libc::poll(&mut pfd, 1, 2) } > 0 {
+                        unsafe { libc::read(master, buf.as_mut_ptr().cast(), buf.len()) }
+                    } else {
+                        0
+                    };
+                    for msg in dec.feed(&buf[..n.max(0) as usize]) {
+                        if let WireMsg::Mpwr(q) = msg {
+                            answered = true;
+                            let b = encode(&WireMsg::MpwrState(MpwrState {
+                                seq: q.seq,
+                                on: false,
+                                ms: 0,
+                                dwell_ms: 0,
+                            }))
+                            .expect("encode");
+                            // SAFETY: write to the open master fd from a valid buffer.
+                            unsafe { libc::write(master, b.as_ptr().cast(), b.len()) };
+                        }
+                    }
+                    // The STATUS streams after the answer: the probe's wait drops what it does not match, the handshake's first STATUS waits.
+                    if answered {
+                        let b = encode(&WireMsg::Status(first.clone())).expect("encode");
+                        // SAFETY: write to the open master fd from a valid buffer.
+                        unsafe { libc::write(master, b.as_ptr().cast(), b.len()) };
+                    }
+                }
+            })
+        };
+        let port = PortFd::open(&path, None).expect("open the pty");
+        let (tx, _rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
+        let mut tx = EventTx::new(tx, Default::default());
+        let got = handshake(
+            &port,
+            &cfg,
+            &mut Decoder::new(),
+            &mut 0,
+            &mut ProbeSeqs::drawing(|| PROBE),
+            Instant::now(),
+            &AtomicBool::new(false),
+            &mut tx,
+        );
+        done.store(true, Ordering::Relaxed);
+        fake.join().expect("the fake board");
+        drop(port);
+        pty.close();
+        let why = got.err().expect("the handshake must refuse another firmware");
+        assert_eq!(why, "firmware 0x9902286b != expected 0xa4d43b18");
+    }
+
     /// The probe seqs never repeat within a process, whatever the draw gives (#1484: a stale answer to an earlier probe cannot match).
     #[test]
     fn a_probe_seq_is_never_one_this_process_used() {

@@ -1,7 +1,11 @@
 """REAL open refuses a calibration without meta.fw (#1565): the daemon skips the firmware check when it has no expected fw."""
 
+from typing import cast
+
 import pytest
 
+from host.base.clock import Clock
+from host.base.eventlog import EventLog
 from host.link import calmodel
 from host.session import machsel
 
@@ -29,8 +33,9 @@ def _open(monkeypatch, meta):
     monkeypatch.setattr(machsel, "RtMachine", built)
     calib = calmodel.validate({**GOOD, "meta": meta})
     spec = machsel.parse("real:sn:TEST0001")
-    log = type("Log", (), {"raw_base": "/tmp/unused.raw"})()  # the daemon's raw log path (the real open needs one)
-    return machsel._open_link(spec, calib, None, log, "/dev/null", None, frozenset())
+    # the daemon's raw log path (a REAL open needs one); only raw_base is read before the gate's refusal or the stubbed RtMachine
+    log = cast(EventLog, type("Log", (), {"raw_base": "/tmp/unused.raw"})())
+    return machsel._open_link(spec, calib, Clock(), log, "/dev/null", None, frozenset())
 
 
 @pytest.mark.parametrize("meta", [{}, {"by": "test"}, {"fw": None}])
