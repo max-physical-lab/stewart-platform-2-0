@@ -330,17 +330,32 @@ STOPPED = (
 )  # the states a page's Stop is confirmed by (web/control/gate/powerstate.js STOPPED)
 
 
-async def stop_answered(ws, machine, timeout: float = 30.0) -> None:
+FRAMES_AFTER = 2  # STOPPED frames that must follow the machine's answer: a `refused` the hub says after the call is out before them
+
+
+def stop_answers(machine) -> int:
+    """The Stops the machine has answered so far: on the daemon its `stop` and `stop_refused` rows (RtMachine._on_stop_outcome; a
+    `stop_failed` is no answer). Taken before a page sends its Stop, as the baseline `stop_answered` waits past."""
+    return sum(len(machine.log.events(k)) for k in ("stop", "stop_refused")) if isinstance(machine, RtMachine) else 0
+
+
+async def stop_answered(ws, machine, since: int, timeout: float = 30.0) -> None:
     """A page's Stop with the drives off, answered as its runner answers it (#1510). A stop is never refused: with the drives off its goal
     is met, and the G474's "stop: not while off" is the board's word, not the host's. The daemon answers the call and logs those words as a
     stop_refused row (parity log:stop_refused); the page confirms the Stop from a frame that shows the machine stopped
     (web/control/proto/confirm.js 'power.stop'), and a `refused` for it fails here. The Python runner still raises the board's words and the
-    hub says `refused` (that raise is dropped at B1, max-physical-lab/stewart-platform-2-0#1303)."""
+    hub says `refused` (that raise is dropped at B1, max-physical-lab/stewart-platform-2-0#1303).
+
+    On the daemon the proof is the machine's answer to THIS Stop, not the state: a cold machine is off before the Stop, so a frame alone
+    confirms nothing. `since` is `stop_answers` before the send; only STOPPED frames read after a new answer row count, FRAMES_AFTER of
+    them, and a `refused` naming stop at any point before that fails (a call that raises is refused right after it returns: the frames that
+    follow come after it)."""
     if not isinstance(machine, RtMachine):
         await next_msg(ws, "refused", timeout, has="stop")
         return
 
     async def read():
+        after = 0
         while True:
             f = await ws.receive()
             if f.type != aiohttp.WSMsgType.TEXT:
@@ -348,13 +363,19 @@ async def stop_answered(ws, machine, timeout: float = 30.0) -> None:
             m = json.loads(f.data)
             if m.get("type") == "refused" and "stop" in m.get("message", ""):
                 raise AssertionError(f"a stop was refused: {m.get('message')}")
-            if m.get("type") == "frame" and ((m.get("host") or {}).get("power") or {}).get("state") in STOPPED:
-                return
+            stopped = m.get("type") == "frame" and ((m.get("host") or {}).get("power") or {}).get("state") in STOPPED
+            if stopped and stop_answers(machine) > since:
+                after += 1
+                if after >= FRAMES_AFTER:
+                    return
 
     try:
         await patient(read(), loaded(timeout))
     except TimeoutError:
-        raise AssertionError(f"no frame confirmed the Stop within {loaded(timeout):g} s") from None
+        raise AssertionError(
+            f"no answer to the Stop and {FRAMES_AFTER} stopped frames after it within {loaded(timeout):g} s "
+            f"(answers {stop_answers(machine)}, before the send {since})"
+        ) from None
 
 
 def enable_at_rest(s, timeout: float = 30.0) -> None:

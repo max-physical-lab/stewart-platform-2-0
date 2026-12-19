@@ -34,7 +34,6 @@ def _pose(s):
         return s.host.measured().copy()
 
 
-@pytest.mark.usefixtures("patient_emulator")
 def _stop_with_the_drives_off(s) -> None:
     """A Stop with the drives off (#1510): nothing to brake, so its goal is met, and a stop is never refused (verbtable `stop`). The G474
     answers "stop: not while off" (fw_power.c). The daemon answers the call and logs those words as a stop_refused row (parity
@@ -55,6 +54,7 @@ def _stop_with_the_drives_off(s) -> None:
     assert st.state == "off" and set(st.drives) == {"off"}, st
 
 
+@pytest.mark.usefixtures("patient_emulator")
 def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold):
     s = cold
     assert s.wait("off", 60), s.status()  # booting: the G474 finds its origins from its calibration, the drives read
