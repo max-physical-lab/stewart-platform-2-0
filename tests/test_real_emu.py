@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from host.base.rate import HOST_HZ
+from host.rtclient.machine import RtMachine
 from host.session import machsel
 from tests.emufix import SCALE, booted_session, cold_fixture, powered
 from tests.realws import enable_at_rest
@@ -34,6 +35,26 @@ def _pose(s):
 
 
 @pytest.mark.usefixtures("patient_emulator")
+def _stop_with_the_drives_off(s) -> None:
+    """A Stop with the drives off (#1510): nothing to brake, so its goal is met, and a stop is never refused (verbtable `stop`). The G474
+    answers "stop: not while off" (fw_power.c). The daemon answers the call and logs those words as a stop_refused row (parity
+    log:stop_refused: the safety part, kept); the Python runner raises them (that raise is dropped at B1, #1303). The drives stay off."""
+    if isinstance(s.machine, RtMachine):
+        log = s.machine.log
+        rows = len(log.events("stop_refused"))
+        s.drive_power("stop")  # answered: no raise
+        end = s.clock.now() + 5.0
+        while len(log.events("stop_refused")) == rows and s.clock.now() < end:
+            s.clock.sleep(0.01)
+        got = log.events("stop_refused")[rows:]
+        assert got and "stop: not while off" in got[0]["why"], got
+    else:
+        with pytest.raises(ValueError, match="stop: not while off"):
+            s.drive_power("stop")  # the G474's refusal, over the wire, as the simulator raises it
+    st = s.status()
+    assert st.state == "off" and set(st.drives) == {"off"}, st
+
+
 def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold):
     s = cold
     assert s.wait("off", 60), s.status()  # booting: the G474 finds its origins from its calibration, the drives read
@@ -50,8 +71,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     )
     lay = _pose(s)
     assert np.abs(lay[:2]).max() < 0.5 and np.abs(lay[3:5]).max() < 0.3, lay
-    with pytest.raises(ValueError, match="stop: not while off"):
-        s.drive_power("stop")  # the G474's refusal, over the wire, as the simulator raises it
+    _stop_with_the_drives_off(s)
     before = _pose(s)
     enable_at_rest(s)
     assert s.wait("on", 30), s.status()

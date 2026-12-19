@@ -14,7 +14,7 @@ import pytest
 from host.served import reallive, realframe
 from host.session.host import Follow, Hold
 
-from tests.realws import SlowEnable, emu_server, frame_where, next_msg, run, until
+from tests.realws import SlowEnable, emu_server, frame_where, next_msg, run, stop_answered, until
 
 
 def ticking(live) -> bool:
@@ -38,13 +38,13 @@ def test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply():
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))
             await until(lambda: enable.entered)  # the command thread is inside it now
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
-            r = await next_msg(
-                a, "refused", has="stop"
-            )  # (the cold machine is off: the G474 refuses a stop; the answer is the proof it ran)
+            # the machine's answer to the stop is the proof it ran (the cold machine is off: nothing to brake, #1510)
+            await until(lambda: "stop" in enable.answered)
             # order, not speed: the stop was answered while the enable is still inside its wait. Queued behind it, the stop would
             # be answered only after the enable had exited.
-            assert not enable.exited.is_set() and r["re"] == "power"
+            assert not enable.exited.is_set()
             assert enable.calls[:2] == ["enable", "stop"]
+            await stop_answered(a, live.session.machine)  # and the page has its answer
             enable.release.set()  # the enable goes on now, not after its 5 s
             await a.close()
 
@@ -61,7 +61,7 @@ def test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work():
             assert r["re"] == "power" and r["to"] == me
             assert all(t.is_alive() for t in live.threads) and not live.fatal
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))  # Stop still goes
-            await next_msg(a, "refused", has="stop")
+            await stop_answered(a, live.session.machine)
             live.drive(me, Follow(lambda t: live.session.host.setpoint))
             await a.close()  # and the leader leaving still ends in a Hold
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None)
@@ -138,14 +138,16 @@ def test_frames_that_keep_failing_end_the_session_at_once(monkeypatch):
     run(go())
 
 
-def test_a_refused_power_stop_still_leaves_the_host_holding():
+def test_a_stop_with_the_drives_off_still_leaves_the_host_holding():
     async def go():
         async with emu_server() as (c, hub, live):
             a, me = await _claimed(c, hub)
             live.drive(me, Follow(lambda t: live.session.host.setpoint))
             assert not isinstance(live.session.host.mode, Hold)
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
-            await next_msg(a, "refused", has="stop")  # the cold machine's G474 refuses it: the host holds all the same
+            await stop_answered(
+                a, live.session.machine
+            )  # the cold machine: nothing to brake (#1510); the host holds all the same
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None)
             await a.close()
 
@@ -187,9 +189,10 @@ def test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer():
             for w in others:  # both wait for the run after the in-flight one: one send for the two
                 await w.send_str(json.dumps({"type": "power", "action": "stop"}))
             for w in (a, *others):
-                await next_msg(
-                    w, "refused", has="stop"
-                )  # the cold machine's refusal, said to each (a page is never left waiting)
+                await stop_answered(w, live.session.machine)  # each has its answer (a page is never left waiting)
+            await until(
+                lambda: stop.answered == ["stop", "stop"]
+            )  # both sends answered: the one in flight and the one for the two
             assert stop.calls == ["stop", "stop"]
             for w in (a, *others):
                 await w.close()

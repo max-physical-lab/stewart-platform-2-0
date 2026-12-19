@@ -17,6 +17,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from host.session import machsel
 from host.served import reallive, realbuild
 from host.rules.opening import Opening
+from host.rtclient.machine import RtMachine
 from host.served.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
@@ -297,11 +298,13 @@ async def _served(app, dark: bool = False):
 
 class SlowEnable:
     """machine.power with `slow` (Enable) waiting `secs` first, before it is written (a reply that does not come: REPLY_TIMEOUT is 0.5 s),
-    or raising `boom`. `calls` is every action in the order it was called. The wait ends early when `release` is set (a test that
-    has its order checked lets it go); `exited` is set when the wait is over. `calls` and the events are what order checks read."""
+    or raising `boom`. `calls` is every action in the order it was called; `answered` every action whose call has come back (returned or
+    raised: the machine's answer, on either runner). The wait ends early when `release` is set (a test that has its order checked lets
+    it go); `exited` is set when the wait is over. `calls`, `answered` and the events are what order checks read."""
 
     def __init__(self, machine, secs=0.0, boom: Exception | None = None, slow: str = "enable"):
         self.m, self.secs, self.boom, self.slow, self.calls, self.entered = machine, secs, boom, slow, [], False
+        self.answered: list[str] = []
         self.release, self.exited = threading.Event(), threading.Event()
         self.real = machine.power
         machine.power = self
@@ -314,7 +317,44 @@ class SlowEnable:
                 raise self.boom
             self.release.wait(self.secs)
             self.exited.set()
-        return self.real(action, *args)
+        try:
+            return self.real(action, *args)
+        finally:
+            self.answered.append(action)
+
+
+STOPPED = (
+    "off",
+    "stopped",
+    "fault",
+)  # the states a page's Stop is confirmed by (web/control/gate/powerstate.js STOPPED)
+
+
+async def stop_answered(ws, machine, timeout: float = 30.0) -> None:
+    """A page's Stop with the drives off, answered as its runner answers it (#1510). A stop is never refused: with the drives off its goal
+    is met, and the G474's "stop: not while off" is the board's word, not the host's. The daemon answers the call and logs those words as a
+    stop_refused row (parity log:stop_refused); the page confirms the Stop from a frame that shows the machine stopped
+    (web/control/proto/confirm.js 'power.stop'), and a `refused` for it fails here. The Python runner still raises the board's words and the
+    hub says `refused` (that raise is dropped at B1, max-physical-lab/stewart-platform-2-0#1303)."""
+    if not isinstance(machine, RtMachine):
+        await next_msg(ws, "refused", timeout, has="stop")
+        return
+
+    async def read():
+        while True:
+            f = await ws.receive()
+            if f.type != aiohttp.WSMsgType.TEXT:
+                raise AssertionError(f"the socket closed (code {f.data}) before the Stop was confirmed")
+            m = json.loads(f.data)
+            if m.get("type") == "refused" and "stop" in m.get("message", ""):
+                raise AssertionError(f"a stop was refused: {m.get('message')}")
+            if m.get("type") == "frame" and ((m.get("host") or {}).get("power") or {}).get("state") in STOPPED:
+                return
+
+    try:
+        await patient(read(), loaded(timeout))
+    except TimeoutError:
+        raise AssertionError(f"no frame confirmed the Stop within {loaded(timeout):g} s") from None
 
 
 def enable_at_rest(s, timeout: float = 30.0) -> None:

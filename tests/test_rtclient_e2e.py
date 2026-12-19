@@ -484,6 +484,35 @@ def test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once(kind: str) 
         board.close()
 
 
+def test_a_stop_with_the_drives_off_is_answered_and_the_boards_refusal_is_logged() -> None:
+    """#1510, the contract: a Stop is never refused for being redundant (CLAUDE.md §5; the G474's own rule, fw_power.c: a Stop it refuses is
+    one with nothing to brake: off, stopped, or booting with no drive adopted). Through the real daemon, a Stop with the drives off is
+    answered: the daemon writes it, the board refuses it for its state, and that refusal is the log's `stop_refused` row with the board's
+    words, not an error to the caller. The drives stay off. (The Python runner raised the refusal: tests/test_real_emu.py, #1303 drop map.)"""
+    bin_path = sp2_daemon_binary()
+    q0 = CrankIK(rig_of()).solve(np.zeros(6))
+    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board.stop_reply = "refuse"  # as fw_power.c answers a Stop with nothing to brake: "stop: not while off"
+    try:
+        machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
+        try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before the Stop"
+            assert machine.status().state == "off"
+            stops = board.stops_seen
+            machine.power("stop")  # answered: no ValueError
+            assert wait_until(lambda: board.stops_seen > stops, 1.0), "the daemon never wrote the Stop to the board"
+            assert wait_until(lambda: bool(machine.log.events("stop_refused")), 1.0), (
+                "the board's refusal was not logged"
+            )
+            assert "stop: not while off" in machine.log.events("stop_refused")[-1]["why"]
+            assert machine.status().state == "off" and set(machine.status().drives) == {"off"}
+            assert board.error is None
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
 class _Traj:
     """A certified motion as RtRunner forwards it: a plan with a length, loaded as a trajectory (rtrun.py _start_traj)."""
 
