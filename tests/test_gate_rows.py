@@ -10,7 +10,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from tests.livestub import live_stub, resting_machine, session_stub, snapshot_of, stops_for
+from tests.livestub import live_stub, session_stub, snapshot_of, stops_for
 from typing import Any, cast
 
 import numpy as np
@@ -18,7 +18,6 @@ import pytest
 
 from host.calrun import calcurrent, calhandlers, calwrites, caltrim
 from host.cal import calib as calmod
-from host.cranklevel import rigengine
 from host.contract import verbs
 from host.base.linkvocab import Status
 from host.served import realcmd, realsession
@@ -183,73 +182,6 @@ class _Machine(MachineStub):
         return Status(np.zeros(6), self.q, self.state, fault=self.fault)
 
 
-def _real_engine(monkeypatch, tmp_path, make_run=None):
-    """A real rigengine.Engine (its constructor, its tick): the machine is the fake above; everything the engine does is its own code.
-    The git commit of the code (provenance: each run's header) is not read here: a fixed value."""
-    monkeypatch.setattr(rigengine.provenance, "commit", lambda: {"commit": "test"})
-    m = _Machine()
-    session = session_stub(
-        machine=m,
-        clock=SimpleNamespace(now=lambda: 0.0),
-        calib=SimpleNamespace(zero_error=np.zeros(6)),
-    )
-    return m, rigengine.Engine(cast(Any, session), runs_dir=str(tmp_path), machine="emu", make_run=make_run)
-
-
-def _tick_to(m, eng, state: str) -> None:
-    """The real ticks that reach `state`: an on tick (the engine holds where the legs are: c_deg set), then the state's own tick (a
-    machine that is not on runs _tick_off: c_deg None, the pending hold dropped). Only the status is set; the engine does the rest."""
-    m.state = "on"
-    eng.tick(0.0, m.status())
-    m.state = state
-    eng.tick(0.02, m.status())
-
-
-def _probe_crank_stream(monkeypatch, tmp_path):
-    # the crank rig's stream (rigengine.stream_target, what the page's Stream sends): refused unless the engine holds a pose, which only
-    # an on tick leaves (a stopped or off tick runs _tick_off, which clears it)
-    def fn(state):
-        monkeypatch.setattr(
-            rigengine, "to_crank", lambda *_a, **_k: (_ for _ in ()).throw(Reached())
-        )  # past the pose check: accepted
-        m, eng = _real_engine(monkeypatch, tmp_path)
-        _tick_to(m, eng, state)
-        eng.stream_target(np.zeros(6), 0)
-
-    return fn
-
-
-def _probe_crank_run(monkeypatch, tmp_path):
-    # the crank rig's run (rigengine.start_run): its own state check (on or stopped; a stopped one is enabled by the run), then the run is
-    # made: the make_run sentinel. Args are the page's arrive, where the legs are: a valid run for the sentinel to be reached by
-    def made(*_a):
-        raise Reached()
-
-    def fn(state):
-        m, eng = _real_engine(monkeypatch, tmp_path, make_run=made)
-        _tick_to(m, eng, state)
-        eng.start_run({"mode": "arrive", "to": [0.0] * 6, "peak": 5.0}, 0)
-
-    return fn
-
-
-def _probe_link_inject(monkeypatch, tmp_path=None):
-    # link.inject (realcmd.link_inject): refused unless the G474's own last STATUS says on; past the check it arms the fault: the sentinel
-    def fn(state):
-        def arm(*_a):
-            raise Reached()
-
-        link = SimpleNamespace(
-            msg=SimpleNamespace(status=Status(np.zeros(6), np.zeros(6), state=state)),
-            inject=SimpleNamespace(arm=arm),
-            clock=SimpleNamespace(now=lambda: 0.0),
-        )
-        live = live_stub(session=session_stub(machine=resting_machine(link=link)))
-        realcmd.link_inject(live, 0, {"mode": "drop", "secs": 1.0})
-
-    return fn
-
-
 # (type, action, rig or None): the probe; None: the same probe on every rig. A rig-keyed probe names the rig it reads (platform, crank-level)
 PROBES = {
     ("calrun", "restore", None): _probe_restore,
@@ -264,19 +196,10 @@ PROBES = {
     ("calrun", "trim", "crank-level"): _probe_crank_trim,
     ("calrun", "trim", "platform"): _probe_platform_trim,
     ("stream", None, "platform"): _probe_require_on,
-    ("stream", None, "crank-level"): _probe_crank_stream,
     ("move", None, None): _probe_require_on,
     ("script", None, "platform"): _probe_require_on,
-    ("script", None, "crank-level"): _probe_crank_run,
     ("script", "pause", None): _probe_require_on,
     ("script", "resume", None): _probe_require_on,
-    ("link", "inject", None): _probe_link_inject,
-}
-# the states a probe models: the crank engine's fault tick is not probed (what it leaves in c_deg is the tick's own), so the two crank
-# probes name on / off / stopped and the fault is a gap in the test, not a claim
-PROBED_STATES = {
-    ("stream", None, "crank-level"): ("on", "off", "stopped"),
-    ("script", None, "crank-level"): ("on", "off", "stopped"),
 }
 # the rows whose state is a condition of one step, not of the row: the row names the states it needs in its summary (the test pins them)
 STEP_LEVEL = {("calrun", "record"): "h5 takes on or off only (host/calrun/calrecord.h5)"}
@@ -300,7 +223,7 @@ def _row(type_: str, action: str | None, rig: str | None = None) -> verbs.Verb:
 def test_a_probed_row_names_the_states_the_host_accepts(monkeypatch, tmp_path, key):
     type_, action, rig = key
     row = _row(type_, action, rig)
-    states = PROBED_STATES.get(key, STATES)
+    states = STATES
     accepted = {s for s in states if _accepted(PROBES[key](monkeypatch, tmp_path), s)}
     for r in (rig,) if rig else ("platform", "crank-level"):
         assert row.power_for(r) == _classify(accepted), (key, r, sorted(accepted))
@@ -372,7 +295,7 @@ def test_a_bad_state_need_is_refused_at_import():
 def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
     # the order gate.js mirrors (link, lease, pause, state): realcmd.admit runs admit_common (verb, bounds, device, lease) and only then
     # emuadmit (the pause). A command another page's lease refuses is said so and never reaches the pause
-    from host.served import emuadmit, realcmd
+    from host.served import emuadmit
     from host.session import leasing
 
     said, paused_asked = [], []

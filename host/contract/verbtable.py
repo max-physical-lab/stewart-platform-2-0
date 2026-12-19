@@ -223,6 +223,7 @@ _ROWS: tuple[Verb, ...] = (
         None,
         drives=True,
         power="on",
+        crank_power="any",  # the crank-level stream is refused by the daemon (#1490): no state claim is made for that rig
         coalesced=True,
         rigs=BOTH,
         args=args(f"target:pose|deg6|num omega?:num[{OMEGA_MIN:g},{OMEGA_MAX:g}]={OMEGA:g}"),
@@ -261,7 +262,7 @@ _ROWS: tuple[Verb, ...] = (
         None,
         drives=True,
         power="on",
-        crank_power="on-or-stopped",
+        crank_power="any",  # the crank-level script is refused by the daemon (#1490): no state claim is made for that rig
         rigs=BOTH,
         args=args(
             "name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str record?:slug routine?:slug"
@@ -468,7 +469,7 @@ _ROWS: tuple[Verb, ...] = (
         "link",
         "inject",
         drives=True,
-        power="on",
+        power="any",  # no state claim: the daemon refuses every inject (#1561), whatever the machine's state
         needs_device=True,
         args=args("mode:enum(host.contract.verbtable:FAULTS)@ secs:num[0.05,1] after?:num[0,10]"),
         cli="link inject drop|delay|repeat --secs S [--after S]",
