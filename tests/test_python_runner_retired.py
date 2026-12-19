@@ -63,6 +63,8 @@ def test_no_module_imports_a_retired_module() -> None:
                 names = [a.name for a in node.names]
             elif isinstance(node, ast.ImportFrom) and node.module:
                 names = [node.module] + [f"{node.module}.{a.name}" for a in node.names]
+            if not isinstance(node, ast.stmt):
+                continue  # (ast.walk yields expressions too; only statements carry a line number here)
             for name in names:
                 if name in RETIRED_MODULES:
                     bad.append(f"{path.relative_to(ROOT)}:{node.lineno} imports {name}")

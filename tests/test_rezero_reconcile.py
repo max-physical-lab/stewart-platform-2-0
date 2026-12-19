@@ -76,7 +76,9 @@ def _journal(tmp_path, op_id="abc"):
 
 
 def test_hold_enable_refuses_enable():
-    m = RtMachine(lambda: pytest.fail("no link is opened"), BASE)  # (the refusal is before any I/O)
+    m = RtMachine(
+        "/dev/null", BASE, Binary("env", Path("sp2-daemon"), present=False)
+    )  # (the refusal is before any I/O)
     m.hold_enable = "cal_pending: rezero abc outcome unknown (test)"
     with pytest.raises(ValueError, match=r"^enable: cal_pending"):
         m.power("enable")

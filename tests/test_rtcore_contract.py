@@ -656,7 +656,7 @@ def test_a_session_launch_in_a_test_run_takes_a_current_daemon_as_resolved(
     cargo = tmp_path / "fake-bin" / "cargo"
     cargo.write_text("#!/bin/sh\necho cargo ran >&2; exit 1\n")  # a build now would fail the test
     assert machsel.rtenv.binary() == rtenv.binary()
-    assert machsel.rtenv.enabled is rtenv.enabled and machsel.rtenv.real_refusal is rtenv.real_refusal
+    assert machsel.rtenv.real_refusal is rtenv.real_refusal
     named = tmp_path / "placeholder-daemon"
     named.write_bytes(b"not a daemon")  # no stamp: stale
     monkeypatch.setenv("SP2_DAEMON_BIN", str(named))

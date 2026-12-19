@@ -26,6 +26,7 @@ from host.served.realsession import Session
 from host.session.ready import NotReady
 from tests.fake_g474 import FakeG474
 from tests.livestub import live_stub, session_stub
+from tests.rtstub import daemon_binary
 from tests.waiting import holds_within
 
 NAN = float("nan")
@@ -246,7 +247,7 @@ def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_ena
     """A leg whose drive has no power does not answer a reboot; the link is fine (STATUS flows), and the host asks again each period. Any other
     power command nobody answers still drops the link (the G474 does not hear us)."""
     clock = Clock()
-    m = RtMachine(fake.connect, IDENTITY, clock, EventLog(clock=clock), link_timeout=3.0).open()
+    m = RtMachine(fake.connect, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
     try:
         fake.deaf = True
         for n in range(1, 4):
@@ -269,7 +270,7 @@ def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_ena
 
 def test_a_reboot_that_is_answered_clears_the_count(fake):
     clock = Clock()
-    m = RtMachine(fake.connect, IDENTITY, clock, EventLog(clock=clock), link_timeout=3.0).open()
+    m = RtMachine(fake.connect, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
     try:
         fake.qok = wire.QOK_ALL & ~1  # leg 0's crank angle is unknown: the only leg the firmware reboots
         fake.deaf = True

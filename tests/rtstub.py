@@ -61,6 +61,16 @@ def rt_machine(
     return RtMachine("/dev/null", calib, Binary("env", binary, present=binary.is_file()), clock=clock, log=log)
 
 
+def placeholder_binary() -> Binary:
+    """The record of a daemon that is not there: for a machine whose open() is never reached (the refusal comes first)."""
+    return Binary("env", Path("sp2-daemon"), present=False)
+
+
+def daemon_binary() -> Binary:
+    """The record of the current daemon an rtcore test drives (sp2_daemon_binary builds it if it must)."""
+    return Binary("env", sp2_daemon_binary(), present=True)
+
+
 class AuxRtMachine(RtMachine):
     """The rtcore machine with sp2-daemon stood in for at its RPC, for the AUX path (the ESP32-C3 behind the G474): each `aux` RPC's text
     goes to `answer`, which may feed the ESP's lines back (`link.feed`) or raise ValueError, the daemon's refusal as RtMachine's RPC

@@ -41,13 +41,13 @@ def sim_hub(tmp_path, monkeypatch):
 
 @pytest.fixture
 def python_hub(tmp_path, monkeypatch):
-    with _opened("0", tmp_path, monkeypatch) as s:
+    with _opened(tmp_path, monkeypatch) as s:
         yield s
 
 
 @pytest.fixture
 def daemon_hub(tmp_path, monkeypatch):
-    with _opened("1", tmp_path, monkeypatch) as s:
+    with _opened(tmp_path, monkeypatch) as s:
         assert isinstance(s.machine, RtMachine)
         yield s
 

@@ -4,6 +4,7 @@ never sends one, so a calibration written off home (a re-zero) boots right at ho
 CONFIG it was sent."""
 
 import time
+from typing import cast
 
 import pytest
 
@@ -12,8 +13,9 @@ from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.rtclient.machine import RtMachine
 from host.safety import continuity as c
-from host.safety.lastpose import Keeper
+from host.safety.lastpose import GateMachine, Keeper
 from tests.fake_g474 import FakeG474
+from tests.rtstub import daemon_binary
 
 BASE = Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 ZERO = (0.01, -0.02, 0.03, 0.0, -0.05, 0.1)  # rad: the encoders' zero errors (home is -zero, not 0)
@@ -32,7 +34,13 @@ def g474():
 
 def _machine(g):
     clock = Clock()
-    return RtMachine(g.connect, NEW, clock, EventLog(clock=clock), link_timeout=0.5)
+    return RtMachine(g.connect, NEW, daemon_binary(), clock, EventLog(clock=clock), link_timeout=0.5)
+
+
+def _as_gate(m: RtMachine) -> GateMachine:
+    # RtMachine.boot_ref may name a None leg (tuple[float | None, ...]); GateMachine.boot_ref is typed tuple[float, ...] (host/safety/lastpose.py).
+    # The product keeper takes the real RtMachine as is, so the test passes it through the protocol, not a double.
+    return cast(GateMachine, m)
 
 
 def _until(pred, what):
@@ -64,7 +72,7 @@ def test_a_config_names_the_keepers_last_pose_while_its_file_holds_the_frame(g47
     last = (0.3, -0.2, 0.1, 0.4, -0.5, 0.25)  # the G474's angles at the last rest, whole turns included
     c.write_last_pose(path, last, _frame(NEW), 1, time.time())
     m = _machine(g474)
-    Keeper(m, path)  # (sets the machine's boot_ref, as the real session does)
+    Keeper(_as_gate(m), path)  # (sets the machine's boot_ref, as the real session does)
     m.open()
     try:
         _until(lambda: g474.configs, "the G474 was sent no CONFIG")
@@ -77,7 +85,7 @@ def test_a_last_pose_of_another_frame_is_not_a_reference(g474, tmp_path):
     path = str(tmp_path / "last_pose.json")
     c.write_last_pose(path, (0.3,) * 6, _frame(BASE), 1, time.time())  # the file was written under BASE's turns
     m = _machine(g474)
-    Keeper(m, path)
+    Keeper(_as_gate(m), path)
     m.open()
     try:
         _until(lambda: g474.configs, "the G474 was sent no CONFIG")

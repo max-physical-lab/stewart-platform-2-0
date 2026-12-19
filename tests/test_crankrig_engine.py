@@ -32,6 +32,7 @@ from tests.livestub import session_stub
 from host.base.linkvocab import Status
 from host.served.loopstats import LoopStats
 from tests.machinestub import MachineStub
+from tests.rtstub import placeholder_binary
 
 
 class Log:
@@ -277,7 +278,9 @@ def test_a_failed_tick_of_the_crank_rig_ends_the_one_tick_and_brakes():
     m.status = boom  # every tick now raises
     from host.base.clock import Clock as LinkClock
 
-    runner = RtRunner(eng, m, LinkClock(), rate=500.0)  # pyright: ignore[reportArgumentType]: the crank rig's engine is the runner's host (the one tick's protocol)
+    runner = RtRunner(
+        eng, m, LinkClock(), rate=500.0
+    )  # the crank rig's engine is the runner's host (the one tick's protocol)
     runner.start()
     assert runner.thread is not None
     runner.thread.join(2.0)
@@ -343,7 +346,7 @@ def test_the_stub_has_what_the_rig_reads():
     `reader_failed`) and its runner (`failed`), and the real served machines (RtMachine, AbsentMachine) carry the same names. A stub that
     falls behind the machines fails here, not as an AttributeError inside a tick."""
     names = [n for n in vars(MachineView) if not n.startswith("_")] + ["msg", "holds", "reader_failed"]
-    real = RtMachine(cast(Any, lambda: None), IDENTITY)  # (no pipe is opened: nothing here connects)
+    real = RtMachine("/dev/null", IDENTITY, placeholder_binary())  # (no pipe is opened: nothing here connects)
     for obj in (Machine(), AbsentMachine("no device"), real):
         assert [n for n in names if not hasattr(obj, n)] == [], type(obj).__name__
     assert hasattr(session(Machine()).runner, "failed")

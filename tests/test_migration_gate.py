@@ -753,7 +753,9 @@ def test_a_terminal_guard_may_not_be_weakened_without_its_trailers(repo: Path) -
 # A retired migration whose one item sits in a fixture module the daemon path imports and this migration lists as a new path.
 
 
-def _retired_surviving(repo: Path, *, kept_new_path: bool, status: str = "mapped", issue: int | None = None) -> dict:
+def _retired_surviving(
+    repo: Path, *, kept_new_path: bool, status: str = "mapped", issue: int | None = None
+) -> dict[str, Any]:
     (repo / "host/kept.py").write_text("KEPT = 1\nOLD_A = 1\nNEW_A = 1\n")
     (repo / "host/old.py").unlink()
     (repo / "host/sel.py").unlink()

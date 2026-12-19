@@ -8,12 +8,12 @@ from typing import get_protocol_members
 from host.emu.cmachine import CMachine
 from host.machine.absent import AbsentMachine
 from host.machine.machine import MachineView, ServedMachine
-from tests.fake_g474 import FakeG474
+from host.link.calmodel import IDENTITY
 from tests.rtstub import rt_machine as real_machine
 
 
 def _machines() -> list[MachineView]:
-    return [real_machine(FakeG474(state="off")), AbsentMachine("unplugged"), CMachine(None, booted=False)]
+    return [real_machine(IDENTITY), AbsentMachine("unplugged"), CMachine(None, booted=False)]
 
 
 def test_each_machine_provides_every_member_of_the_view():
@@ -25,7 +25,7 @@ def test_each_machine_provides_every_member_of_the_view():
 
 
 def _served() -> list[ServedMachine]:
-    return [real_machine(FakeG474(state="off")), AbsentMachine("unplugged")]
+    return [real_machine(IDENTITY), AbsentMachine("unplugged")]
 
 
 def test_each_served_machine_provides_what_the_hub_reads():

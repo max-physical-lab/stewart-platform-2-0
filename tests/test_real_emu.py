@@ -17,6 +17,7 @@ from host.rtclient.machine import RtMachine
 from host.session import machsel
 from tests.emufix import SCALE, booted_session, cold_fixture, powered
 from tests.realws import enable_at_rest
+from tests.rtstub import daemon_binary
 
 
 cold = cold_fixture("cold")
@@ -213,16 +214,15 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
         turned = dataclasses.replace(emu.calib, turns=(emu.calib.turns[0] + 1, *emu.calib.turns[1:]))
         with pytest.raises(LinkError, match="not changed under power"):
             RtMachine(
-                lambda: SerialTransport(emu.device),
+                emu.device,
                 turned,
+                daemon_binary(),
                 clock,
                 EventLog(clock=clock),
                 link_timeout=machsel.EMU_LINK_TIMEOUT,
             ).open()
         log = EventLog(clock=clock)
-        m = RtMachine(
-            lambda: SerialTransport(emu.device), emu.calib, clock, log, link_timeout=machsel.EMU_LINK_TIMEOUT
-        ).open()
+        m = RtMachine(emu.device, emu.calib, daemon_binary(), clock, log, link_timeout=machsel.EMU_LINK_TIMEOUT).open()
         try:
             end = clock.now() + 20
             while m.status().state != "stopped" and clock.now() < end:
