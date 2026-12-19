@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from core.rig import rig_of
 from host.contract import verbs
 from host.served import reallive, realmodes, realmove, realscripts
 from host.rules import streambudget
@@ -32,9 +33,17 @@ GO = {"type": "move", "target": [0.0] * 6, "speed": 0.5}
 HOME = np.asarray(stream_home(), float)
 
 
+class _StillPlan(SimpleNamespace):
+    """A plan that stands at home: its pose at any time is HOME (a plan is called for its pose at t: host/rules/planning.py Plan)."""
+
+    def __call__(self, t: float) -> np.ndarray:
+        return HOME.copy()
+
+
 def _plan_stub():
-    """A move's plan as the install reads it: its span, and the crank rate it asks (none: the stub moves nothing)."""
-    return SimpleNamespace(T=1.0, Tmin=1.0, binding="x", rate=lambda t: 0.0)
+    """A move's plan as the start and the install read it: its span, the crank rate it asks (none: the stub moves nothing), and its pose at
+    each time, which the start prices through the platform's IK (zerogate.planned_rate_deg_s, #1442, #1549)."""
+    return _StillPlan(T=1.0, Tmin=1.0, binding="x", rate=lambda t: 0.0, start=HOME.copy(), end=HOME.copy())
 
 
 def _session():
@@ -53,7 +62,9 @@ def _session():
         frame=lambda f: None,
     )  # (a Host's; tick and frame: what a recording's tap wraps)
     runner = runner_stub(rate=100.0)
-    plant = SimpleNamespace(home=HOME, signature="sig", rig={}, ball=None)
+    # the platform's rig, as a hub's plant carries it: a move's start prices its plan through the platform's IK
+    # (host/served/realmove.py zerogate.planned_rate_deg_s, #1442), before the Stop epoch these tests are about (#1549)
+    plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None)
     log = SimpleNamespace(add=lambda *a, **k: None)
     return session_stub(
         host=host,
