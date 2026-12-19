@@ -110,7 +110,7 @@ class RtRunner:
     def next(self) -> float:
         return self.clock.now()
 
-    def attach(self, host: Host) -> None:
+    def attach(self, host: object) -> None:
         """Attach a platform Host for the runner to mirror and drive."""
         if not isinstance(host, Host):
             raise NotImplementedError(f"the daemon requires a platform Host, got {type(host).__name__}")

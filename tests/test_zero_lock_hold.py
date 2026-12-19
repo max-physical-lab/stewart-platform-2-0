@@ -108,7 +108,7 @@ class Measured:
 
 
 def make_live(s) -> SimpleNamespace:
-    live = live_stub(session=s, vision=None, crank=None)
+    live = live_stub(session=s, vision=None)
     live.stops = StopAdmission(TrimFreeze(live), run=lambda m: None, answer=lambda *a: None, start=lambda f: None)
     return live
 

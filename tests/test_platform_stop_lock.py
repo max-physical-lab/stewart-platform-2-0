@@ -27,8 +27,6 @@ def _platform(lock: threading.Lock, log: list):
 
     session = session_stub(drive_power=drive_power, runner=runner_stub(lock=lock), machine=None)
     live = live_stub(
-        rig_kind="platform",
-        crank=None,
         session=session,
         spec=SimpleNamespace(kind="real"),
         hold_locked=hold_locked,

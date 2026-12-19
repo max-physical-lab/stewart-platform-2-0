@@ -58,7 +58,6 @@ def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_t
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: StreamFilter(Holds(), start))
     wall = SimpleNamespace(mode=None, anchor=lambda *a: pytest.fail("nothing must be anchored"))
     live = live_stub(
-        crank=None,
         session=session_at(np.zeros(6)),
         wall=wall,
         admitted_epoch=lambda: 0,
@@ -73,7 +72,6 @@ def test_the_machine_must_be_on_before_a_stream_is_installed():
         raise ValueError("not on: enable it first")
 
     live = live_stub(
-        crank=None,
         session=session_at(np.zeros(6), require_on=not_on),
         wall=SimpleNamespace(mode=None),
         admitted_epoch=lambda: 0,
@@ -93,7 +91,6 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
         stream=lambda t: seen.update(walked=np.asarray(t).tolist()),
     )
     live = live_stub(
-        crank=None,
         session=session_at(since),
         wall=wall,
         admitted_epoch=lambda: 0,
@@ -111,7 +108,6 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
     live = live_stub(
-        crank=None,
         session=session,
         wall=wall,
         admitted_epoch=lambda: 0,
@@ -135,9 +131,7 @@ def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
     )
     wall = SimpleNamespace(mode=mode, stream=lambda t: None)
     rec = ServedRecording("r390", "session", {})
-    live = live_stub(
-        recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0
-    )
+    live = live_stub(recs=RecordingState(session_rec=rec), session=session, wall=wall, admitted_epoch=lambda: 0)
     live.stops = stops_for(live)
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0], "ask": 7})
     live.recs.session_rec = None

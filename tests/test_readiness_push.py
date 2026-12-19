@@ -66,7 +66,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
         modegate,
         "snapshot",
         lambda readiness_live: modegate.Snapshot(
-            kind="real", rig="platform", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"
+            kind="real", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"
         ),
     )
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})

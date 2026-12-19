@@ -69,7 +69,6 @@ def test_a_vision_job_stopped_during_its_stills_writes_no_zero(monkeypatch):
     )  # (every leg read: the job's stills need it)
     live = live_stub(
         session=session_stub(host=SimpleNamespace(trim_frozen=False), calib=calib, machine=machine),
-        crank=None,
         vision=None,
     )
     live.stops = stops_for(live)

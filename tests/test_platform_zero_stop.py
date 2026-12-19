@@ -9,7 +9,7 @@ from tests.lockorder import Recorder
 
 def _platform(admitted: int):
     """A platform live (no crank engine) whose zero.apply was admitted under Stop count `admitted`."""
-    live = live_stub(crank=None, session=session_stub(machine=None, host=None), admitted_epoch=lambda: admitted)
+    live = live_stub(session=session_stub(machine=None, host=None), admitted_epoch=lambda: admitted)
     live.stops = stops_for(live)
     return live
 

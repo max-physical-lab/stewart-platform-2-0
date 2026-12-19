@@ -14,10 +14,10 @@ from host.calrun import calhandlers
 from host.contract import verbs
 
 
-def _live(crank: Any) -> Any:
+def _live() -> Any:
     live: Any = object.__new__(visioncal.VisionCal)
     session = session_stub(host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None))
-    live.live = live_stub(crank=crank, session=session, admitted_epoch=lambda: 0)
+    live.live = live_stub(session=session, admitted_epoch=lambda: 0)
     live.issuer = (None, None)
     live.on = False
     live.stream = None
@@ -36,7 +36,7 @@ def _stubs(monkeypatch):
     monkeypatch.setattr(visioncal, "verb", lambda live, msg: {})
 
 
-def _dispatch(vision: Any, msg: dict, *, crank: Any = None) -> None:
+def _dispatch(vision: Any, msg: dict) -> None:
     """The verb path, as the served machine runs a page's command: the row, then realcmd.run (the lease's look, the registry's handler), which
     reaches the vision calibration through live.vision. The issuer is the real one (calhandlers.issuer), not a stub (round 7 review, item i)."""
     row = verbs.find(msg)
@@ -47,14 +47,14 @@ def _dispatch(vision: Any, msg: dict, *, crank: Any = None) -> None:
     live: Any = double_live(
         lambda msg: None
     )  # the served machine's own admission methods (admitted_epoch, check_stop, admission_guard)
-    live.vision, live.crank, live.session = vision, crank, vision.live.session
+    live.vision, live.session = vision, vision.live.session
     live.stops.epoch, live.stops.lock = 0, threading.Lock()
     live.lease, live.policy = None, verbs.policy_for("real")
     realcmd.run(live, 1, msg)
 
 
 def test_platform_rig_follow_on_then_off_through_the_verb_path(_stubs):
-    vc = _live(crank=None)
+    vc = _live()
     _dispatch(vc, {"type": "calrun", "action": "vision.follow", "on": True})
     assert vc.follow.on is True and vc.on is True, "Follow did not turn on through the verb path"
     assert vc.follow.issuer == (None, "page #1"), (
@@ -65,7 +65,7 @@ def test_platform_rig_follow_on_then_off_through_the_verb_path(_stubs):
 
 
 def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path(monkeypatch):
-    """Gap K: the platform calrun.trim through the real row and handler (write("trim") -> crank_write -> caltrim.trim with its check): a
+    """Gap K: the platform calrun.trim through the real row and handler (write("trim") -> caltrim.trim with its check): a
     trim whose Stop came after it was admitted changes no zero (the check runs under the runner's lock, before the zero moves)."""
     import threading as _t
 
@@ -76,7 +76,7 @@ def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path
     monkeypatch.setattr(zerogate, "kick", lambda live: None)
     cmd = _t.local()
     live: Any = double_live(lambda msg: None, cmd=cmd)
-    live.vision, live.crank = None, None
+    live.vision = None
     live.session = session_stub(
         host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None), geom=None
     )

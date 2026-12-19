@@ -74,7 +74,7 @@ def test_balance_is_refused_while_the_camera_is_down(cam):
     _unplug(cam)
     if cam.status().state != "on":
         on_again(cam)  # (braked at connect: on, so the refusal is the camera's, not power's)
-    live = live_stub(spec=machsel.parse("emu"), session=cam, rig_kind="platform", stage_max=None)
+    live = live_stub(spec=machsel.parse("emu"), session=cam, stage_max=None)
     with pytest.raises(ValueError, match="camera"):
         realmodes.start(live, None, {"type": "mode", "mode": "balance", "secs": 1.0})
     assert (

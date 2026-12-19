@@ -22,7 +22,7 @@ def _rig(state: str = "off"):
     sent: list = []
     machine = SimpleNamespace(status=lambda: st, set_calib=sent.append)
     session = session_stub(calib=calib, machine=machine)
-    live = live_stub(session=session, crank=None, current_trial=None, lease=LeaseStub(holder=1), stops=None)
+    live = live_stub(session=session, current_trial=None, lease=LeaseStub(holder=1), stops=None)
     return live, st, sent
 
 

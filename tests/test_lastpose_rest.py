@@ -87,7 +87,7 @@ def motor_off(b: Bench) -> float:
 
     machine = SimpleNamespace(motor_power=motor_power)
     session = session_stub(machine=machine, mode="idle", keeper=b.keeper)
-    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=LeaseStub(holder="t"))
+    live = live_stub(session=session, hold=lambda: None, lease=LeaseStub(holder="t"))
     live.stops = stops_for(live)
     powerverb.power(live, {"type": "power", "action": "motor", "state": "off"})
     return at_cut[0]

@@ -28,7 +28,6 @@ def live_in(state: str, out: list, cal=None):
         spec=SimpleNamespace(kind="real"),
         session=session_stub(machine=machine, calib=cal),
         _out=out.append,
-        crank=None,
         vision=None,
     )
     live.stops = stops_for(live)  # the Stop admission the restore's commit reads (a real one, as RealLive builds it)

@@ -1,5 +1,4 @@
-"""The R-hold tests' shared measuring: a recorder on the runner's lock with a tick taking it every millisecond (`measure`), its report, and the crank engine stub.
-Used by tests/test_r_hold_all_writers.py and tests/test_r_hold_stop_writers.py."""
+"""Measure runner-lock holds on the platform calibration writers."""
 
 from __future__ import annotations
 

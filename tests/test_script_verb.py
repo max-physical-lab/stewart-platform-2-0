@@ -12,7 +12,7 @@ from tests.livestub import live_stub, session_stub
 
 def platform_live(mode=None):
     session = session_stub(host=SimpleNamespace(mode=mode))
-    return live_stub(rig_kind="platform", crank=None, session=session)  # (session_rec: a session recording that is on)
+    return live_stub(session=session)  # (session_rec: a session recording that is on)
 
 
 def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(monkeypatch):

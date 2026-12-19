@@ -1,6 +1,4 @@
-"""Round 10 BLOCK: a Stop's admission never waits for the engine's lock (the runner's lock, which a zero or rezero holds for seconds). The page
-path (RealLive.command) admits the Stop, and the G474 stop request goes out, while the engine's lock is held: pinned through the real
-command(), StopQueue and powerverb.power, not a direct call (tests/test_power_stop_bypass.py calls powerverb.power alone)."""
+"""Stop admission orders requests and prevents stale work from thawing the platform trim."""
 
 from __future__ import annotations
 

@@ -19,6 +19,8 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING, Protocol
 
+import numpy as np
+
 from host.machine.machine import MachineView
 from host.session.host import Host
 
@@ -34,6 +36,8 @@ class Stepped(MachineView, Protocol):
 
     @property
     def t(self) -> float: ...
+
+    def send(self, q: np.ndarray, t: float | None = None) -> None: ...
 
     def pre_step(self) -> None: ...
 

@@ -24,12 +24,12 @@ def test_one_integer_is_every_legs_and_six_are_each_legs_and_other_counts_are_re
         argtypes.ma6("1,2,3")
 
 
-def test_a_target_is_home_or_one_number_or_six():
-    assert argtypes.rig_target("home") == "home"
-    assert argtypes.rig_target("7") == 7.0
-    assert argtypes.rig_target("1,2,3,4,5,6") == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-    with pytest.raises(argparse.ArgumentTypeError, match="one number, or six"):
-        argtypes.rig_target("1,2")
+def test_a_target_is_home_or_a_six_value_pose():
+    assert argtypes.pose_target("home") == "home"
+    assert argtypes.pose_target("1,2,3,4,5,6") == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    for text in ("7", "1,2"):
+        with pytest.raises(argparse.ArgumentTypeError, match="6 comma-separated"):
+            argtypes.pose_target(text)
 
 
 def test_a_bound_is_inclusive_at_both_ends_and_checks_every_value_of_a_list():
@@ -77,7 +77,7 @@ def test_key_value_pairs_read_true_false_and_comma_lists():
 def test_a_number_the_wire_cannot_carry_is_a_usage_error(text):
     """nan/inf are not JSON: the hub refuses the whole line (`refused`, re null) and the client could not tie it to its command (a trial waited
     out its timeout, an idle mode said ok having done nothing)."""
-    for parse in (argtypes.floats(2), argtypes.TYPES["num"], argtypes.rig_target):
+    for parse in (argtypes.floats(2), argtypes.TYPES["num"], argtypes.pose_target):
         with pytest.raises((argparse.ArgumentTypeError, ValueError)):
             parse(text)
     assert argtypes.params([f"x={text}"]) == {
@@ -169,7 +169,7 @@ def test_a_listing_says_usage_and_the_scores_fields_come_with_full(capsys):
     """An agent reads `--help` to write the next command: the prose and the reply's glossary are behind --full."""
     top, long = _help(capsys, "--help"), _help(capsys, "--help", "--full")
     assert "--target x,y,z,roll,pitch,yaw|home" in top and "a certified move" not in top and "a certified move" in long
-    assert "[--routine NAME]" in top and "the sliders' target" not in top and len(top) < len(long) / 2
+    assert "[--routine NAME]" in top and "Stream the target pose" not in top and len(top) < len(long) / 2
     move = _help(capsys, "move", "--help")
     assert "a certified move" in move and "follow_deg" not in move and "`--help --full`" in move
     assert "follow_deg" in _help(capsys, "move", "--help", "--full")

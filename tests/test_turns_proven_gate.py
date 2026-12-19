@@ -477,7 +477,7 @@ def _live_over(m: RtMachine):
     """A live over the rtcore machine `m`: an emulated kind (no stall), no camera, no crank (so a platform).
     Its session has a real Host, in Hold as a fresh one starts, so the host's look (SC6, host/calrun/consistency.py)
     is the real one, asked at rest."""
-    return live_stub(session=session_stub(machine=m, host=host_stub()), spec=SimpleNamespace(kind="emu"), crank=None)
+    return live_stub(session=session_stub(machine=m, host=host_stub()), spec=SimpleNamespace(kind="emu"))
 
 
 def test_a_driving_call_that_installs_nothing_is_held_to_the_allow_list_too():

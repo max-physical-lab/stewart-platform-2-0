@@ -29,7 +29,7 @@ def _state(tmp_path, monkeypatch):
 
 
 def _live(session: Any = None, stage_max: str = "S1") -> Any:
-    return live_stub(spec=SimpleNamespace(kind="real"), rig_kind="platform", stage_max=stage_max, session=session)
+    return live_stub(spec=SimpleNamespace(kind="real"), stage_max=stage_max, session=session)
 
 
 def _codes(doc: Any, mode: str = "balance") -> list[str]:

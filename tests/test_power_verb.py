@@ -1,5 +1,4 @@
-"""host/session/powerverb.py: the power verb's one handler, backend by machine and rig (host/session/backends.py). Stubs only: each backend is a recorder, so this
-is the dispatch, the holds, and the refusals before any machine action."""
+"""Platform power command dispatch and state replies."""
 
 from types import SimpleNamespace
 
@@ -23,7 +22,7 @@ def platform_live(calls):
         send_power=write,
         machine=SimpleNamespace(zeros_unverified=None, zeros_injected=None),
     )
-    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: calls.append(("hold",)))
+    live = live_stub(session=session, hold=lambda: calls.append(("hold",)))
     live.stops = stops_for(live)
     return live
 
@@ -54,9 +53,7 @@ def motor_live(*, drives, supply, **fields):
     session = session_stub(
         machine=machine, host=SimpleNamespace(mode=Hold()), status=lambda: SimpleNamespace(drives=drives)
     )
-    live = live_stub(
-        rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=LeaseStub(holder="t"), **fields
-    )
+    live = live_stub(session=session, hold=lambda: None, lease=LeaseStub(holder="t"), **fields)
     live.stops = stops_for(live)
     return live, sent
 

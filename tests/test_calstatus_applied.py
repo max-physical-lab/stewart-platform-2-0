@@ -51,7 +51,7 @@ def open_session(path) -> Session:
 def cal_status(session) -> dict:
     """The data of a `cal.status` answered by the live session, through the handler the page's verb reaches."""
     sent: list[dict] = []
-    live = live_stub(crank=None, session=session, _out=sent.append)
+    live = live_stub(session=session, _out=sent.append)
     calhandlers.read(live, "cal", {"type": "cal", "action": "status", "id": 1})
     return sent[0]["data"]
 

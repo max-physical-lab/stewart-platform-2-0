@@ -80,9 +80,7 @@ def _platform(mode, rec=None):
     )
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
-    live = live_stub(
-        recs=RecordingState(session_rec=rec), crank=None, session=session, wall=wall, admitted_epoch=lambda: 0
-    )
+    live = live_stub(recs=RecordingState(session_rec=rec), session=session, wall=wall, admitted_epoch=lambda: 0)
     live.stops = stops_for(live)
     return live, walked
 

@@ -171,7 +171,7 @@ def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():
     live = live_stub(_out=out.append, lease=None)
     for msg in ([1, 2], {"type": ["power"]}, {"type": "power", "action": {"stop": 1}}, {"action": "stop"}, "stop"):
         assert not admit_common(
-            live, msg, 7, "emu", "platform", POLICY
+            live, msg, 7, "emu", POLICY
         )  # a list type once raised TypeError on the loop, dropping the page
         t = msg.get("type") if isinstance(msg, dict) else None
         assert (

@@ -27,7 +27,6 @@ import threading
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Protocol
 
-import numpy as np
 
 from hw.drive import DRIVE_TICK
 
@@ -124,15 +123,13 @@ def zeros_refusal(unverified: str | None, injected: str | None) -> str | None:
 
 
 class MachineView(Protocol):
-    """The machine as the host and its consumers see it: the three calls, and the facts read on it (read-only).
+    """Status, power, and diagnostic facts shared by the served and simulated machines.
 
     RtMachine (host/rtclient/machine.py) answers over the daemon's link to the G474, AbsentMachine (host/machine/absent.py) while no device is
     plugged in, CMachine (host/emu/cmachine.py) is the simulated G474. host/safety/powerview.py and host/tapes/runlog.py
-    type their machine as this. Only `power` is a command the consumers give. The Enable gate (`check_enable`, run by both machines' power;
+    read this view. The Enable gate (`check_enable`, run by both machines' power;
     its whole-turn check is the keeper of host/safety/lastpose.py, whose GateMachine is what RealMachine and CMachine both answer).
     """
-
-    def send(self, q: np.ndarray, t: float | None = None) -> None: ...
 
     def status(self) -> Status: ...
 
@@ -201,8 +198,8 @@ class AuxLink(Protocol):
 
 
 class ServedMachine(MachineView, Protocol):
-    """A machine a hub serves over a link: RealMachine (the G474, or the emulator behind its pipe) and AbsentMachine (no device). The
-    hub's tick (host/served/rtrun.py RealRunner) reads these besides the view; the simulated
+    """A machine a hub serves over a link: RtMachine (the G474, or the emulator behind its pipe) and AbsentMachine (no device). The
+    hub's tick (host/served/rtrun.py RtRunner) reads these besides the view; the simulated
     machines (CMachine, ShadowMachine) are never served, so they need not have them."""
 
     @property

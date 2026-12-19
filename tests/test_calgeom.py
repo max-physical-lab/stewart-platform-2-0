@@ -2,6 +2,8 @@
 the rev's own, and `calcli restamp --by NAME` stamps the rig's."""
 
 import json
+
+import numpy as np
 from dataclasses import replace
 
 from host.tools import calcli
@@ -10,8 +12,7 @@ from host.link import calgeom
 from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.calrun import caltrim
-from tests.livestub import session_stub
-from types import SimpleNamespace
+from tests.livestub import host_stub, session_stub
 from core.rig import rig_of
 from tests.calfixtures import seed_cal
 
@@ -42,7 +43,7 @@ def test_a_trim_stamps_the_geometry(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     saved(path)
-    session = session_stub(calib=calib.load(path), geom=GEOM_A, host=SimpleNamespace(cal=[0.01, 0, 0, 0, 0, 0]))
+    session = session_stub(calib=calib.load(path), geom=GEOM_A, host=host_stub(cal=np.array([0.01, 0, 0, 0, 0, 0])))
     caltrim.save_snapshot(session, "trim id1 +0.1", {"source": "test"})
     doc = CalStore(path).read()
     assert doc["geom"] == GEOM_A and doc["zero"][0] == 0.01

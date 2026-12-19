@@ -26,20 +26,15 @@ def _rep(live):
     return modegate.report(live, modegate.Revisions())
 
 
-def _live(kind=None, rig="platform") -> Any:  # a duck-typed live: the readiness reads only these attributes
-    return live_stub(spec=SimpleNamespace(kind=kind) if kind else None, rig_kind=rig, stage_max=None, session=None)
+def _live(kind=None) -> Any:  # a duck-typed live: the readiness reads only these attributes
+    return live_stub(spec=SimpleNamespace(kind=kind) if kind else None, stage_max=None, session=None)
 
 
 def test_every_code_a_document_carries_is_in_the_table(tmp_path):
-    """Each code a readiness document can carry is a key of CODES: the sweep takes every kind and rig, and the states whose rules refuse."""
+    """Each code a readiness document can carry is a key of CODES: the sweep takes each kind, and the states whose rules refuse."""
     seen = set()
-    for kind, rig in (
-        ("real", "platform"),
-        ("emu", "platform"),
-        (None, "platform"),
-        ("bogus", "platform"),
-    ):
-        for m in _rep(_live(kind, rig))["modes"].values():
+    for kind in ("real", "emu", None, "bogus"):
+        for m in _rep(_live(kind))["modes"].values():
             seen |= {x["code"] for x in m["missing"]}
     snaps = [
         _ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
@@ -150,7 +145,7 @@ def test_the_view_gives_stage_and_scale_only_when_ok(tmp_path):
 
 
 def test_the_snapshot_of_a_session_that_is_not_up_refuses_everything():
-    live: Any = live_stub(spec=SimpleNamespace(kind="real"), rig_kind="platform", session=None, stage_max=None)
+    live: Any = live_stub(spec=SimpleNamespace(kind="real"), session=None, stage_max=None)
     snap = modegate.snapshot(live)
     assert snap.kind == "real" and snap.power == "off"
     assert all(x["code"] for m in _rep(live)["modes"].values() for x in m["missing"])
