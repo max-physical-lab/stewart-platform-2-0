@@ -134,7 +134,7 @@ try {
   // 7. at 800x600 the top bar and the desk do not cover each other (#181, #182): Components, the switcher, the console and every shown
   // window (a collapsed one is its title alone) are clear of one another, 2 px of slack. The default desk has Pitcher and Disturb on it
   await page.setViewportSize({ width: 800, height: 600 });
-  await page.waitForTimeout(1500); // the desk relayouts after a resize (desk.js later(): a task, then the frame)
+  await page.waitForTimeout(1500); // the desk relayouts after a resize (web/control/win/desk.js later(): a task, then the frame)
   const rects = await page.evaluate(() => {
     const out = [];
     const add = (name, el) => {

@@ -60,16 +60,6 @@ export const ALLOW = {
     { kind: "lock-bypass", text: "region.inert = closed",
       why: "shut(): a fold region's whole body is inert (no focus, no clicks, while it closes), not a kit control; the fold is a section of the page, so the kit's lock (one control, its reason) does not fit it; its caller is web/replay/eyecam.js" },
   ],
-  "web/control/viewcube.js": [
-    { kind: "role", text: "tabindex: 0",
-      why: "the cube's keyboard focus stop: the root takes the arrow keys (turn by 45°) and Home (the starting view), its keydown below; the root's role is group (not a control role) for the cube's named focus region, and its arrows are the documented keyboard path (the cells are pointer targets; the kit has no 3D picker)" },
-    { kind: "attr key", text: "title: cellName(f, i, j)",
-      why: "pointer/keyboard cube widget: its 3x3 cells are pointer targets (click turns to the cell's view, drag orbits) and the kit has no 3D picker; the root's arrow keys and Home are its keyboard path" },
-  ],
-  "web/control/viewcube-input.js": [
-    { kind: "clickable", text: "root.addEventListener('keydown', (e) => {\n    if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey)\n      return;\n    if (e.key === 'Home')\n      orbit.home();\n    else if (KEY_STEP[e.key]) {\n      // a step from where the turn under way ends (quick presses add up); a held key\n      // steps once each turn has ended, not on every repeat\n      if (!(e.repeat && orbit.turning())) {\n        const n = orbit.aim();\n        orbit.look(...nextView(n.az, n.el, ...KEY_STEP[e.key]));\n      }\n    } else\n      return;\n    e.preventDefault(); // the arrows would scroll\n  })",
-      why: "the cube's keyboard path: the root's keydown takes the arrow keys (turn by 45°) and Home; the cells are pointer targets (click turns, drag orbits), so no hand-made node is clickable by key" },
-  ],
   "web/control/win/addopts.js": [
     { kind: "attr key", text: "title: 'drag to move · hold Shift to snap'",
       why: "pointer drag moves the window and Shift snaps it while dragging; no keyboard alternative: moving a window is a desktop pointer feature (resizing too), and the kit has no drag handle" },

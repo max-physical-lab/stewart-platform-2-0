@@ -1,4 +1,4 @@
-// The control page's startup bar (control.html runs it first, ahead of the
+// The control page's startup bar (web/control.html runs it first, ahead of the
 // page's own code, so it draws while that code downloads): startup.js's
 // stages in #loading — the total bar, the stage under way with its bytes or
 // steps, each stage's time, a failure in red, a stall in amber. Page code:
@@ -52,7 +52,7 @@ function render() {
   root.setAttribute('aria-valuenow', String(Math.round(100 * v.total)));
   root.dataset.state = v.error ? 'failed' : v.stalled ? 'stalled' : 'loading';
   const c = v.current;
-  // the failure words go to the loader's own line: control.html marks it role="status" (polite), so a failure is said politely, never assertive
+  // the failure words go to the loader's own line: web/control.html marks it role="status" (polite), so a failure is said politely, never assertive
   line.textContent = v.error ? `${v.error.label} failed: ${v.error.message}`
     : v.stalled ? `${c.label}: no progress for ${Math.round(v.stalled / 1000)} s · ${c.detail}`
       : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : '';

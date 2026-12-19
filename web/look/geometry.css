@@ -26,5 +26,3 @@
 .ramp { background: var(--ramp, transparent); }
 .heat-legend.off { visibility: hidden; }
 .heat-legend .ticks span { left: var(--tick-x, auto); }
-.viewcube .cube { transform: var(--cube-t, none); }
-.viewcube .face { transform: var(--face-t, none); }

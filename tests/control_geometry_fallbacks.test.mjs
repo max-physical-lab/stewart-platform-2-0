@@ -3,7 +3,7 @@
 // leaves the page exactly as it was. This test pins the file, row by row, to the table below: a changed fallback, a new or removed row, a
 // reordered rule goes red. The rows with fallback null are a kit token read (var(--amber) and the like: the token is always defined by
 // the kit's tokens.css, so there is nothing to fall back to), pinned as null so a fallback added there is a visible change too.
-// The table is the file as it stood at Phase 7 (commit 987a1d08): 41 var() reads over 37 rules, each row [selector, property, fallback].
+// Each row pins a selector, property and fallback in the platform stylesheet. The shared view cube pins its transforms in hw-console.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -43,8 +43,6 @@ export const PINNED = [
   [".eyeview", "--aspect", "auto"],
   [".ramp", "--ramp", "transparent"],
   [".heat-legend .ticks span", "--tick-x", "auto"],
-  [".viewcube .cube", "--cube-t", "none"],
-  [".viewcube .face", "--face-t", "none"],
 ];
 
 // every var(--name, …) in the rules, in order, with the selector of its rule (balanced parentheses: a nested var is one row, its fallback whole)

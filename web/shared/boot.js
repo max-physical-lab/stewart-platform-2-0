@@ -1,7 +1,7 @@
 // This machine's bootstrap for the pages: hwc's boot (model + catalog + rig JSON, viewer, parts, the robot's
 // kinematics: hwc/web/shared/boot.js) plus what is this machine's: its handle on the drawn robot (rig.js: setPose asks the
 // host's IK), collision inspection and simulated runs (both asked of the host: inspect.js, simview.js). Adds
-// no input handlers: agent.html (the agent's read-only page) and control.html
+// no input handlers: agent.html (the agent's read-only page) and web/control.html
 // (the user's interactive page) each wire their own operation on top, and
 // each tab owns its scene. `progress` hears its stages as they happen (the
 // control page's startup bar, web/control/startup.js): download (the files'

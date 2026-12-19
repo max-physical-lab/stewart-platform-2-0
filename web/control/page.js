@@ -1,6 +1,6 @@
 // build() composes the page's windows once (main.js start). Its lets are the
 // late-bound handles Phase 5 justified (pick, bar, lib, refit, ...): a window's wiring reads two or more of them, so a per-window function would share them.
-// The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
+// The control page (web/control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it
 // commands over /ws (link.js) and draws what it reports. Its own tab, its own
 // scene: what the user does here never touches the agent's page (agent.html).
@@ -405,7 +405,7 @@ export function build(app, link, first) {
     } } });
   document.body.append(playback.bar.root);
   store.subscribe((s) => s.playback, (n) => recorder.playing(n)); // the Recorder's row says which run plays
-  let deep = new URLSearchParams(globalThis.location?.search ?? '').get('play'); // control.html?play=NAME: opens playing it (the data view's Play)
+  let deep = new URLSearchParams(globalThis.location?.search ?? '').get('play'); // web/control.html?play=NAME: opens playing it (the data view's Play)
 
   return {
     hello: (m) => {

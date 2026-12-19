@@ -133,7 +133,6 @@ const ALLOW_TEXT = {
   'power/reboot.js': [
     { fn: 'paint', lhs: 'b.textContent', rhs: "`Reboot L${i}`", why: 'a reboot button\'s label: a control label; its busy is busyAnnounce' },
   ],
-  'viewcube.js': [{ fn: 'viewCube', lhs: 'text.textContent', rhs: "a", why: 'a view cube face\'s label: a fixed label' }],
   'win/desk.js': [{ fn: 'setSize', lhs: 'w.grow@aria-label', rhs: "big ? 'smaller' : 'larger'", why: "the grow button's accessible name (smaller / larger): a control label of its window, not a message" }, { fn: 'setSize', lhs: 'w.grow.textContent', rhs: "big ? '⤡' : '⤢'", why: 'a window\'s grow glyph (⤡ / ⤢): a fixed symbol of its button' }],
 };
 

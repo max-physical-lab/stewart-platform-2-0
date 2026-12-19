@@ -294,7 +294,7 @@ host 回應
 - **碰撞**（Stream、Move）：檢查目標姿態（`POST /api/report`）；放開滑桿後自動檢查，姿態一動就丟掉還在路上的答案。
   - **熱圖**（`POST /api/heat`，`space/heat.py`；頁面 `heat.js` 只上色與畫）：相撞與近距零件依帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃），只取 4 mm 內的面，細分到 1.25 mm（`space/nbrefine.py`，全部零件共用 8 萬面預算）；距離在 `space/nbnear.py`（球樹最近點、角度加權偽法向量）。兩曲面交線畫白線。
   - 清單每一項可點：相機轉到接觸點（報告的 `at`）。
-- **視角**：OrbitControls；右下角視角方塊（`viewcube.js`，純 DOM／CSS 3D）點面、邊、角轉到 26 個視角之一；Tab 後方向鍵可走；Home 回起始視角。
+- **視角**：OrbitControls；右下角視角方塊（由 `hwc/web/operator/viewcube.js` 實作，控制與回放共用）點面、邊、角轉到 26 個視角之一；Tab 後方向鍵可走；Home 回起始視角。
 - **點零件**（`pick.js`）：拖曳不算點擊；卡片列出 catalog 名稱、id、體積；Isolate 經 Show 只留該零件。
 - **主題**：頂部列 Dark 切換，跟隨系統為預設。全頁英文，字體 JetBrains Mono，CDN 釘版本。
 
@@ -307,7 +307,7 @@ host 回應
 |---|---|---|---|---|
 | `control_cmd_ast.test.mjs` | 頁面模組手寫主機訊息（物件的 `type` 鍵、`.type` 賦值、pair、JSON 字串，含動態鍵） | `TYPE_ALLOW`（同檔，只有 `verbmsg.js` 一項）；`DYNAMIC_ALLOW`（同檔，依檔＋精確原始碼，理由 ≥ 40 字；過期項失敗） | 檔頭「Out of scope BY DESIGN」：data: URL 的 import、字串拼接的成員名、`Object.fromEntries(keys.map…)`、變數裡的計時器字串 | 在 `DYNAMIC_ALLOW` 該檔下加一筆 `'原始碼': '理由'`；訊息仍走 `cmd.run` |
 | `control_inline_style_ast.test.mjs` | 寫 element 的 `style`（賦值、`setProperty`／`removeProperty`、`setAttribute('style')`、別名、builder 的 `style` 屬性、`attributeStyleMap`、`delete`） | `ALLOW`（同檔 line 23，2 項，皆在 `style.js`）；不查過期項 | `OUT_OF_SCOPE`（同檔 line 165，4 項）：經參數傳遞的 style 物件 | 原則上不加；動態值改 `setVar` 的 custom property，狀態改 class／hidden |
-| `control_kit_ast.test.mjs`（掃描 `control_kit_scan.mjs`） | 手寫 hwc ui kit 已取代的控件形式（標題寫入、屬性鍵、on-class、可點擊 div、role、繞過鎖） | `control_kit_allow.mjs` 的 `ALLOW`（31 項，依檔＋kind＋精確文字；行改了是新命中，行不見了是過期項，皆失敗） | 檔頭「Known limits」：動態 tag、spread 屬性、解構寫入、變數裡的 role／style | 在該檔陣列加 `{ kind, text, why }`，`why` 寫成這個節點是什麼（非 kit 控件的理由） |
+| `control_kit_ast.test.mjs`（掃描 `control_kit_scan.mjs`） | 手寫 hwc ui kit 已取代的控件形式（標題寫入、屬性鍵、on-class、可點擊 div、role、繞過鎖） | `control_kit_allow.mjs` 的 `ALLOW`（28 項，依檔＋kind＋精確文字；行改了是新命中，行不見了是過期項，皆失敗） | 檔頭「Known limits」：動態 tag、spread 屬性、解構寫入、變數裡的 role／style | 在該檔陣列加 `{ kind, text, why }`，`why` 寫成這個節點是什麼（非 kit 控件的理由） |
 | `control_lets_ast.test.mjs` | 模組頂層的 `let`（`ALLOW_MODULE` 為空 Map，0 項） | `ALLOW_BUILD`（同檔 line 17，12 個名稱，各附理由，只給 `page.js` 的 `build()`）；不查過期項 | 無 | 不加模組層 `let`；共享狀態進 store（`web/control/state/pageState.js`）或具名 controller 物件 |
 | `control_timing_ast.test.mjs` | 字面延遲（`setTimeout(fn, 500)`）；計時常數不在 `policy.js`；`window.setTimeout` 當值用 | `ALLOW`（同檔 line 31，5 項，依檔＋名稱＋理由，理由寫明「不是時間」，如 `GAP` 是寬度比例）；不查過期項 | 檔頭「Limits」：經三層 helper 傳遞的延遲不追蹤 | 時間一律加進 `policy.js` 並附理由；非時間的大寫常數才進 `ALLOW` |
 | `control_notice_ast.test.mjs`（walker `control_notice_walk.mjs`） | `notice/` 以外的 role／aria-live、kit 的 note／progressRow、文字寫入、計時器與延遲回呼寫訊息 | `ALLOW_TIMERS`（18 項，分在 14 個檔，依檔＋函式＋用途，同檔 `const ALLOW_TIMERS`）；`ALLOW_TEXT`（51 項，分在 26 個檔，依函式＋目標表達式，同檔 `const ALLOW_TEXT`，換目標即失敗）；`ALLOW_DEFERRED`（1 項，同檔 `const ALLOW_DEFERRED`）；過期或未登記都失敗 | `OUT_OF_SCOPE`（`control_notice_walk.mjs` line 240，6 項）：刻意的規避（`Reflect.set`、`classList`、`dataset` 等） | 訊息改走 `notice/` 五形式；確有非訊息的文字寫入，在 `ALLOW_TEXT` 登記函式與目標並寫用途 |
