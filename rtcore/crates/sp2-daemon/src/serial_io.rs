@@ -694,7 +694,15 @@ fn pump_connected(
             }
         }
         let now = elapsed_s(origin);
+        // An Enable the board did not answer while STATUS flows: the host declares the link lost (main's `lose(force_stop=enable)`, #1303),
+        // as a STATUS silence does. The loss is judged before the expiry reports the reply timeout.
+        let enable_unanswered = unanswered_enable(&st, now);
         expire_pending(&mut st.pending, now, &mut ch.event_tx);
+        if enable_unanswered {
+            let why = "no reply to power enable".to_string();
+            fail_pending(&mut st.pending, &mut ch.event_tx, &why);
+            return Ended::Lost(why);
+        }
         // On the board's time, not the wall (#1531): an emulator stopped for less than EMU_HANG is latency, as on Python.
         if link.status_s() - st.last_rx > cfg.link_timeout_s {
             let why = format!("STATUS silence > {:.0} ms", cfg.link_timeout_s * 1e3);
@@ -703,6 +711,13 @@ fn pump_connected(
         }
     }
     Ended::Shutdown
+}
+
+/// Whether the Enable the daemon sent has passed its reply deadline with no answer (`expire_pending` would report a reply timeout for it).
+fn unanswered_enable(st: &ConnState, now: f64) -> bool {
+    st.enable_seq
+        .and_then(|seq| st.pending.get(&seq))
+        .is_some_and(|(_, deadline)| now >= *deadline)
 }
 
 /// The link reader's silence cut, in seconds: a silence this long is held
@@ -1250,6 +1265,34 @@ mod offline_tests {
                 ..LinkCounts::default()
             }
         );
+    }
+
+    /// #1303: an Enable with no reply by its deadline ends the link, as a STATUS silence does (main's `lose(force_stop=enable)`); a reboot or
+    /// any other frame, and an Enable answered or not yet due, does not.
+    #[test]
+    fn an_unanswered_enable_past_its_deadline_is_a_lost_link_and_nothing_else_is() {
+        let mut st = ConnState {
+            pending: HashMap::new(),
+            pending_origins: HashMap::new(),
+            last_rx: 0.0,
+            last_cfg_sent: f64::NEG_INFINITY,
+            board_cfg: Some(PENDING),
+            driving: false,
+            last_fault: None,
+            last_state: None,
+            power_seqs: HashSet::new(),
+            held: None,
+            pending_motion: None,
+            enable_seq: Some(5),
+        };
+        st.pending.insert(5, (ReplyTo::Client(1), 1.0));
+        assert!(!unanswered_enable(&st, 0.5), "not yet due");
+        assert!(unanswered_enable(&st, 1.0), "due and unanswered");
+        st.pending.remove(&5);
+        assert!(!unanswered_enable(&st, 2.0), "answered: nothing pending");
+        st.pending.insert(6, (ReplyTo::Client(2), 1.0));
+        st.enable_seq = None;
+        assert!(!unanswered_enable(&st, 2.0), "a reboot or any other frame is not an Enable");
     }
 
     /// #1546, the Python link's `state` row (host/link/faulttext.py `log`): a STATUS that reports another state than the last read on the connection
