@@ -277,6 +277,13 @@ def _open_link(
 ):
     if spec.kind == "real":
         require_rtcore()  # every REAL open, start and relink alike, passes here: no REAL spec reaches RealMachine on another runner (#1429)
+        # fail closed (#1565): the daemon checks the G474's firmware only against an expected fw it is given, and skips the check when it gets none.
+        # A REAL calibration without meta.fw would therefore connect to any firmware; refuse it here, before any link is built, for every REAL open.
+        if calib.expected_fw is None:
+            raise MachineRefused(
+                "refusing to open the real machine: the calibration has no meta.fw, so the G474's firmware would not be checked. "
+                "Pin it to the flashed image (uv run python -m host.cal.fwpin <FW_ID> <image>) or re-make the calibration"
+            )
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
     if rtenv.enabled(spec.kind):
