@@ -4,13 +4,16 @@ of a leg is refused at Enable with the verdict REAL gives, and so is a set hold_
 
 import math
 
+import numpy as np
 import pytest
 
 from host.calrun import rezero
 from host.rules.opening import Opening
+from host.served import realcmd
 from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import verify_zeros
+from tests.livestub import real_live
 
 SEED_TRUTH_LEG3 = math.radians(1.4)
 
@@ -34,7 +37,9 @@ def test_sim_hub_keeper_lives_in_its_own_state_dir(sim_hub, tmp_path):
     assert sim_hub.keeper.path.startswith(str(tmp_path / "state")), sim_hub.keeper.path
 
 
-def test_sim_enable_after_a_one_turn_relabel_is_refused_as_real_refuses(sim_hub):
+def test_sim_enable_after_a_one_turn_relabel_enables_but_refuses_motion_as_real_does(sim_hub):
+    """#1559: a turn doubt is a motion-only hold. Enable succeeds (the machine holds where its cranks read); a move is refused with the
+    turn doubt and its remedy, and the platform does not move."""
     s = sim_hub
     s.clock.sleep(5.0)
     assert s.keeper.held is None  # the boot reads are the reference (boot_truth): nothing holds the SIM's first Enable
@@ -49,9 +54,19 @@ def test_sim_enable_after_a_one_turn_relabel_is_refused_as_real_refuses(sim_hub)
     s.emulator.command("reboot 2")
     assert s.wait("off", 30.0)
     s.clock.sleep(0.3)
-    with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
-        s.drive_power("enable")
-    assert s.machine.status().state != "on"
+    s.drive_power(
+        "enable"
+    )  # #1559: Enable is not refused by a turn doubt (the keeper sets the hold in the Enable check)
+    assert s.wait("on", 30.0)
+    s.clock.sleep(0.3)
+    assert s.keeper.held is not None and "continuity leg 3 k=-1" in s.keeper.held  # the motion-only hold stands
+    on_q = s.machine.status().q.copy()
+    target = s.ready()[0].home.copy()
+    target[2] += 5.0  # a move off home: refused before any planning
+    with pytest.raises(ValueError, match=r"move: turn_doubt: continuity leg 3 k=-1.*fix the whole turns first"):
+        realcmd.move(real_live(s, emit=lambda msg: None), 1, {"type": "move", "target": target.tolist()})
+    s.clock.sleep(0.3)
+    assert np.allclose(s.machine.status().q, on_q, atol=1e-3), "the refused move drove the legs"
 
 
 def test_sim_enable_refused_by_a_set_hold(sim_hub):
