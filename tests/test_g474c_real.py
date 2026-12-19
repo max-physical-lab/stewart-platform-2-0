@@ -165,8 +165,10 @@ def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
     held = m.status().q.copy()
     m.power("enable")
     assert rig.state("on", 10)
-    assert rig.until(lambda: _quiet(m) is not None and _quiet(m)[1] == 0)
-    episodes = _quiet(m)[0]
+    assert rig.until(lambda: (q := _quiet(m)) is not None and q[1] == 0)
+    initial = _quiet(m)
+    assert initial is not None and initial[1] == 0
+    episodes = initial[0]
     with rig.silence(signal.SIGUSR2):
         rig.clock.sleep(0.6)
         _held_where_it_stood(m, held)
@@ -181,7 +183,7 @@ def test_a_silent_pc_is_a_hold_however_long_and_never_a_release(rig):
 
     resume = rig.clock.now()
     m.resume_motion()
-    assert rig.until(lambda: _quiet(m) is not None and _quiet(m)[1] == 0, 2.0)
+    assert rig.until(lambda: (q := _quiet(m)) is not None and q[1] == 0, 2.0)
     _held_where_it_stood(m, held)
     quiet = _quiet(m)
     assert quiet is not None and quiet[0] == episodes + 1 and quiet[2] >= 1500, quiet
