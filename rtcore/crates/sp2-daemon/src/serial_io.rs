@@ -635,6 +635,7 @@ fn pump_connected(
                     // The receipt of this read: a HEALTH frame in it carries this time on the wall clock, the clock telemetry t_s is stamped with
                     // (protocol.rs `rx_s`, #1420). link.now() is plant time when a clock file is given, and the host's wall offset would count it twice (#1346).
                     let rx_s = link.wall_s();
+                    let rx_link_s = link.now();
                     for msg in feed_counted(dec, &buf[..n], &ch.stats, &mut counted) {
                         let msg = match msg {
                             WireMsg::Status(s) => {
@@ -697,7 +698,7 @@ fn pump_connected(
                             }
                             other => other,
                         };
-                        handle_wire_msg(msg, cfg, ch, &mut st, rx_s, stop);
+                        handle_wire_msg(msg, cfg, ch, &mut st, rx_s, rx_link_s, stop);
                     }
                 }
                 Ok(_) => {}
@@ -1509,6 +1510,7 @@ pub(crate) mod offline_tests {
                 &mut cfg,
                 &mut ch,
                 &mut st,
+                0.0,
                 0.0,
                 &mut owed,
             );

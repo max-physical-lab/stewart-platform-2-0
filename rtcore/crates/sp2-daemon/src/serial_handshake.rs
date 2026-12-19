@@ -538,6 +538,7 @@ pub(crate) fn handle_wire_msg(
     ch: &mut SerialChannels,
     st: &mut ConnState,
     rx_s: f64,
+    rx_link_s: f64,
     stop: &mut StopOwed,
 ) {
     match msg {
@@ -578,7 +579,7 @@ pub(crate) fn handle_wire_msg(
             // HEALTH has its own ring (lib.rs): 10 Hz frames must not displace BoardFault or outcomes. A full ring drops its oldest frame and
             // counts it (health_ring.rs), so the newest frame is always kept; each frame carries its receipt (`rx_s`), so a backlog reads old
             // at the host (#1420).
-            ch.health_tx.push(HealthEvent::of(&h, rx_s));
+            ch.health_tx.push(HealthEvent::of(&h, rx_s, rx_link_s));
         }
         WireMsg::Reply(r) => {
             power_reply(st, stop, r.seq, r.ok);

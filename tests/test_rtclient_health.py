@@ -8,6 +8,7 @@ import json
 import math
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -43,7 +44,7 @@ class Clk(Clock):
         return self.t
 
 
-def _frame(seq: int, **kw) -> dict:
+def health_frame(seq: int, **kw: Any) -> dict[str, Any]:
     """A `health` event as sp2-daemon sends it: the HealthMsg fields the log keeps, lists as JSON arrays (asks climb with seq, up_ms too)."""
     frame = {
         "event": "health",
@@ -110,8 +111,8 @@ def _telemetry(m: RtMachine, clk: Clk) -> None:
 
 
 def _arrive(m: RtMachine, clk: Clk, seq: int, **kw) -> None:
-    """A HEALTH frame the daemon received now: its `rx_s` is the daemon's link time at the host clock's now."""
-    m.handle_event(_frame(seq, rx_s=clk.t - DAEMON_OFFSET, **kw))
+    """A HEALTH frame the daemon received now: its receipts are the daemon's wall and link time at the host clock's now."""
+    m.handle_event(health_frame(seq, rx_s=clk.t - DAEMON_OFFSET, rx_link_s=clk.t - DAEMON_OFFSET, **kw))
 
 
 def test_the_first_health_of_a_connection_is_a_boot_report_and_its_counters_are_logged():
@@ -303,15 +304,15 @@ class _SilentClient:
 
 def test_the_daemon_health_event_has_exactly_the_healthmsg_fields():
     """The contract between sp2-daemon and the host: the event's keys are the HealthMsg fields, the tag, and the receipt the daemon read the
-    frame at (`rx_s`, #1420), no more and no fewer."""
-    assert set(_golden()) - {"event", "rx_s"} == {f.name for f in dataclasses.fields(wire.HealthMsg)}
-    assert _golden()["rx_s"] >= 0
+    frame at (`rx_s` on the wall clock, `rx_link_s` on link time), no more and no fewer."""
+    assert set(_golden()) - {"event", "rx_s", "rx_link_s"} == {f.name for f in dataclasses.fields(wire.HealthMsg)}
+    assert _golden()["rx_s"] >= 0 and _golden()["rx_link_s"] >= 0
 
 
 def test_a_health_event_with_every_tail_reads_as_the_host_fields():
     clk, _, m = _machine()
     clk.t = 1.0
-    m.handle_event(_golden() | {"rx_s": clk.t - DAEMON_OFFSET})
+    m.handle_event(_golden() | {"rx_s": clk.t - DAEMON_OFFSET, "rx_link_s": clk.t - DAEMON_OFFSET})
     ((t, msg),) = m.health()
     assert t == 1.0 and msg.seq == 7 and msg.reset == 3 and msg.up_ms == 500
     assert msg.fan == FanState(level=500, pm=480, duty=470, kick=False)
@@ -415,11 +416,12 @@ def test_the_frame_block_takes_its_silence_from_the_caller_with_no_default():
 
 
 def test_a_health_is_stamped_at_its_receipt_on_the_host_clock_so_a_backlog_reads_stale():
-    """#1420: a frame's host time is its receipt (the daemon's link time, read at the serial read) mapped onto the host clock with the telemetry
+    """#1420: a frame's host time is its receipt (the daemon's link time, read at the serial read) mapped onto the host clock with the link
     offset, not the time the host read it. A frame the ring or the socket held for 0.25 s is current at the read and stale 0.1 s later."""
     clk, _, m = _machine()
     clk.t = 10.0
-    m.handle_event(_frame(1, rx_s=clk.t - DAEMON_OFFSET - 0.25))  # received at host time 9.75, read at 10.0
+    late = clk.t - DAEMON_OFFSET - 0.25  # received at host time 9.75, read at 10.0
+    m.handle_event(health_frame(1, rx_s=late, rx_link_s=late))
     assert m.health()[-1][0] == pytest.approx(9.75)
     assert m.current_health() is not None  # 0.25 s old: within the 0.3 s bound
     clk.t = 10.1
@@ -433,11 +435,11 @@ def test_a_health_frame_with_no_usable_receipt_or_before_any_telemetry_is_logged
     clk, log, m = _machine()
     clk.t = 1.0
     for rx in (None, "1.0", True):
-        m.handle_event(_frame(1, rx_s=rx))
+        m.handle_event(health_frame(1, rx_s=rx, rx_link_s=clk.t - DAEMON_OFFSET))
     assert [e["kind"] for e in log.events("linkwatch_error")] == ["linkwatch_error"] * 3
     assert m.health() == [] and m.current_health() is None
     unmapped = rt_machine(IDENTITY, clock=clk, log=log)
-    unmapped.handle_event(_frame(1, rx_s=clk.t - DAEMON_OFFSET))
+    unmapped.handle_event(health_frame(1, rx_s=clk.t - DAEMON_OFFSET, rx_link_s=clk.t - DAEMON_OFFSET))
     # kept untimed (Boss ruling, #1346)
     assert [t for t, _ in unmapped.health()] == [None] and unmapped.current_health() is None
     assert len(log.events("linkwatch_error")) == 3  # the three unusable receipts only; the untimed frame is no error

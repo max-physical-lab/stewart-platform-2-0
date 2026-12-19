@@ -5,12 +5,15 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
+
 from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
 from host.base.eventlog import EventLog
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from tests.rtstub import rt_machine
+from tests.test_rtclient_health import health_frame
 
 
 class _Linked(RtMachine):
@@ -141,12 +144,12 @@ def test_dropped_events_hand_the_link_back_to_the_snapshot():
     assert m.lost is None
 
 
-def _up_frame():
+def _up_frame(link_s: float = float("nan"), t_s: float = float("nan")):
     from host.rtclient.protocol import FLAG_LINK_UP, Telemetry
 
     nan = float("nan")
     return Telemetry(
-        t_s=nan,
+        t_s=t_s,
         state="on",
         board_state="off",
         mode_kind="pose",
@@ -167,6 +170,40 @@ def _up_frame():
         t_read=(),
         board_now_s=nan,
         board_off_s=nan,
-        link_s=nan,
+        link_s=link_s,
         relabels=(0,) * 6,
     )
+
+
+class _FixedClock(Clock):
+    def __init__(self, t: float):
+        super().__init__(1.0)
+        self.t = t
+
+    def now(self) -> float:
+        return self.t
+
+
+def test_a_health_is_stamped_from_its_link_receipt_so_a_scaled_host_clock_does_not_read_it_in_the_future():
+    """SIM: the host clock is link time at a quarter of the wall. The telemetry at host 10.0 was stamped wall 100.0, link 7.0; a HEALTH read
+    0.4 wall s later (0.1 link s, host 10.1) maps to 10.4 by the wall offset, in the future, and to 10.1 by the link offset."""
+    clk = _FixedClock(10.0)
+    log = EventLog(clock=clk)
+    m = rt_machine(IDENTITY, clock=clk, log=log)
+    m.handle_telemetry(_up_frame(link_s=7.0, t_s=100.0))
+    clk.t = 10.1
+    m.handle_event(health_frame(1, rx_s=100.4, rx_link_s=7.1))
+    ((stamp, _),) = m.health()
+    assert stamp == pytest.approx(10.1, abs=1e-9)
+    assert m.current_health() is not None
+
+
+def test_a_health_whose_link_receipt_is_missing_is_kept_untimed():
+    clk = _FixedClock(10.0)
+    log = EventLog(clock=clk)
+    m = rt_machine(IDENTITY, clock=clk, log=log)
+    m.handle_telemetry(_up_frame(link_s=clk.now() - 3.0))
+    m.handle_event(health_frame(1, rx_s=1000.0, rx_link_s=None))
+    ((stamp, _),) = m.health()
+    assert stamp is None
+    assert m.host_silence() is None

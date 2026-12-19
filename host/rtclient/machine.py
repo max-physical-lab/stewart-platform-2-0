@@ -257,7 +257,7 @@ class RtMachine:
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
         # host_silence(); logged with the same lines and cadence as the Python link (host/link/linkwatch.py)
-        # (host s, HealthMsg); the host s is None while untimed: no telemetry offset yet
+        # (host s, HealthMsg); the host s is None while untimed: no link offset yet
         self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)
         self._health_lock = threading.Lock()
         self._health = LinkWatch(self.log, self.health, {})
@@ -488,8 +488,8 @@ class RtMachine:
 
     @property
     def t_off(self) -> float:
-        """Host time − the daemon's wall stamp, least seen: what maps a HEALTH frame's receipt (`rx_s`, the daemon's wall clock) onto the
-        host's. Nothing on the link clock reads it (θ and the tick stamps take the link offset)."""
+        """Host time − the daemon's wall stamp, least seen. Nothing on the host's clock maps through it: θ, the tick stamps and the HEALTH
+        receipts all take the link offset."""
         return 0.0 if self._t_off is None else self._t_off
 
     def theta(self, snap: Telemetry) -> float:
@@ -876,20 +876,29 @@ class RtMachine:
         as JSON arrays and are read as tuples, the fan and motor tails as their states. A frame the host cannot read is logged, never dropped
         silently. The frame is kept for health(), current_health() and host_silence().
 
-        Its host time is the daemon's receipt (`rx_s`: the serial read that carried the frame, on the daemon's wall clock, the clock its telemetry is stamped with) mapped onto the host
-        clock with the telemetry offset (`_t_off`, the mapping the status times use). A frame the ring or the socket held reads as old as it
-        waited, never as the current state (#1420). A frame with no receipt is logged and refused; one read before any telemetry has set the
-        offset is kept untimed (None): its named legs hold at any age, and it measures no silence (#1346)."""
+        Its host time is the daemon's receipt on link time (`rx_link_s`: the serial read that carried the frame, on the clock the telemetry's
+        `link_s` is stamped with) mapped onto the host clock with the link offset (`_link_off`, the mapping the clock theta takes), so it lands
+        on the host clock on SIM as on REAL. A frame the ring or the socket held reads as old as it waited, never as the current state (#1420).
+        A frame with no receipt (`rx_s`) is logged and refused. A frame whose link receipt is missing or not finite, or that arrives before any
+        telemetry has set the offset, is kept untimed (None): its named legs hold at any age, and it measures no silence (#1346)."""
         rx = ev.get("rx_s")
         if not isinstance(rx, (int, float)) or isinstance(rx, bool) or not math.isfinite(rx):
             self.log.add("linkwatch_error", where="rt_health", error=f"no usable rx_s in a health frame: {rx!r}")
             return
+        rx_link = ev.get("rx_link_s")
         # no telemetry since open: no offset maps this receipt, so its host time is unknown (None). The frame is kept untimed (#1346 Boss ruling):
         # its named legs hold at any age (the ambiguity is latched board state), its delta is None (only a timed, fresh HEALTH gives one), and it
         # measures no silence (silence.current)
-        stamp = None if self._t_off is None else rx + self._t_off  # the host time the daemon received the frame
+        stamp = (
+            rx_link + self._link_off
+            if self._link_off is not None
+            and isinstance(rx_link, (int, float))
+            and not isinstance(rx_link, bool)
+            and math.isfinite(rx_link)
+            else None
+        )
         fields: dict[str, Any] = {
-            k: tuple(v) if isinstance(v, list) else v for k, v in ev.items() if k not in ("event", "rx_s")
+            k: tuple(v) if isinstance(v, list) else v for k, v in ev.items() if k not in ("event", "rx_s", "rx_link_s")
         }
         try:
             if isinstance(fields.get("fan"), dict):

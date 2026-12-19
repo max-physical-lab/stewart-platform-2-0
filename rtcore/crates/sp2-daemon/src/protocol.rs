@@ -546,10 +546,12 @@ pub struct HealthEvent {
     pub quiet: Option<(u32, u8, u16)>,
     pub tgt: Option<[u32; 3]>,
     /// The receipt on the daemon's wall clock (wall s: the clock telemetry `t_s` is stamped with, rt_loop.rs), read by serial-io with the serial
-    /// bytes that carried the frame. The host maps it onto its own clock with the telemetry offset (host/rtclient/machine.py `_on_health`), so a
-    /// frame the ring or the socket held reads as old as it waited, never as the current state (#1420). A receipt that is not finite goes out as
-    /// null, which the host refuses.
+    /// bytes that carried the frame. The host's liveness and silence read the link-time receipt (`rx_link_s`); this one is kept for the
+    /// wall-clock record. A receipt that is not finite goes out as null, which the host refuses.
     pub rx_s: f64,
+    /// The receipt on link time (the clock telemetry `link_s` is stamped with). The host maps it with the link offset (`_link_off`), which
+    /// is the mapping that lands on the host clock on SIM as on REAL. NaN when the emulator's clock file is unreadable; that goes out as null.
+    pub rx_link_s: f64,
 }
 
 /// The fan's tail of a HEALTH frame (FanState: `seq` is 0 there).
@@ -574,7 +576,7 @@ pub struct MpwrEvent {
 impl HealthEvent {
     /// The event for one decoded HEALTH frame, received at `rx_s` (wall s). The ambiguity goes from tenths of a degree (the wire) to radians
     /// (the host's decode).
-    pub fn of(h: &HealthMsg, rx_s: f64) -> Self {
+    pub fn of(h: &HealthMsg, rx_s: f64, rx_link_s: f64) -> Self {
         Self {
             seq: h.seq,
             f5_deferred: h.f5_deferred,
@@ -614,6 +616,7 @@ impl HealthEvent {
             quiet: h.quiet,
             tgt: h.tgt,
             rx_s,
+            rx_link_s,
         }
     }
 }
@@ -1082,12 +1085,17 @@ mod tests {
 
     #[test]
     fn a_health_event_has_the_host_fields_and_the_ambiguity_in_radians() {
-        let v = serde_json::to_value(IpcEvent::Health(Box::new(HealthEvent::of(&frame(), 2.5))))
-            .expect("serializes");
+        let v = serde_json::to_value(IpcEvent::Health(Box::new(HealthEvent::of(
+            &frame(),
+            2.5,
+            1.5,
+        ))))
+        .expect("serializes");
         let golden: serde_json::Value = serde_json::from_str(GOLDEN).expect("the golden parses");
         assert_eq!(keys(&v), keys(&golden));
         assert_eq!(v["event"], "health");
         assert_eq!(v["rx_s"], 2.5);
+        assert_eq!(v["rx_link_s"], 1.5);
         assert_eq!(v["quiet"], serde_json::json!([3, 1, 250]));
         assert_eq!(v["fan"]["kick"], false);
         assert_eq!(v["mpwr"]["dwell_ms"], 0);
@@ -1098,13 +1106,18 @@ mod tests {
 
     #[test]
     fn a_health_frame_keeps_its_receipt_on_the_wall_clock() {
-        let v = serde_json::to_value(HealthEvent::of(&frame(), 2.0)).expect("serializes");
+        let v = serde_json::to_value(HealthEvent::of(&frame(), 2.0, 1.0)).expect("serializes");
         assert_eq!(v["rx_s"], 2.0);
-        let unreadable =
-            serde_json::to_value(HealthEvent::of(&frame(), f64::NAN)).expect("serializes");
+        assert_eq!(v["rx_link_s"], 1.0);
+        let unreadable = serde_json::to_value(HealthEvent::of(&frame(), f64::NAN, f64::NAN))
+            .expect("serializes");
         assert!(
             unreadable["rx_s"].is_null(),
             "a receipt that is not finite goes out as null, which the host refuses"
+        );
+        assert!(
+            unreadable["rx_link_s"].is_null(),
+            "a link receipt that is not finite goes out as null, which the host reads as untimed"
         );
     }
 
@@ -1115,7 +1128,11 @@ mod tests {
     fn a_stalled_consumer_gets_each_frame_with_its_own_receipt() {
         let ring = crate::health_ring::DropOldestRing::new(crate::health_ring::HEALTH_SLOTS);
         for i in 0..70 {
-            ring.push(HealthEvent::of(&frame(), f64::from(i) * 0.1));
+            ring.push(HealthEvent::of(
+                &frame(),
+                f64::from(i) * 0.1,
+                f64::from(i) * 0.1,
+            ));
         }
         let receipts: Vec<f64> = std::iter::from_fn(|| ring.pop())
             .map(|ev| ev.rx_s)
