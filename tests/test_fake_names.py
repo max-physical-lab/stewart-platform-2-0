@@ -22,6 +22,7 @@ MACHINES = [  # what a served session drives: the protocols and the classes behi
     ("host/machine/machine.py", "ServedMachine"),
     ("host/emu/cmachine.py", "CMachine"),
     ("host/machine/absent.py", "AbsentMachine"),
+    ("host/rtclient/machine.py", "RtMachine"),
 ]
 ROLES = {  # the name a fake is bound or passed as -> the product classes it may stand for
     "session": [("host/served/realsession.py", "Session")],
@@ -69,7 +70,6 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_drive_gate.py": 2,
     "test_drive_label.py": 3,
     "test_drive_needs_machine_on.py": 1,
-    "test_emu_stall_deaf.py": 1,
     "test_emurate.py": 2,
     "test_emureset.py": 1,
     "test_emutime.py": 1,
@@ -109,8 +109,6 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_realpowerup.py": 3,
     "test_realrecord_attach.py": 1,
     "test_realrecord_short.py": 1,
-    "test_realrun_causes.py": 1,
-    "test_realrun_cmdstep.py": 1,
     "test_realturn.py": 7,
     "test_realwall.py": 1,
     "test_record_aux.py": 1,
