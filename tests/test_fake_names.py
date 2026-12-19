@@ -44,7 +44,6 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "certify_support.py": 1,
     "readiness_fixtures.py": 2,
     "realturn_box.py": 1,
-    "test_accel_check.py": 1,
     "test_balance_stamp.py": 1,
     "test_balance_target.py": 2,
     "test_ball_lag.py": 4,

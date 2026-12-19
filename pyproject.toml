@@ -249,6 +249,8 @@ strict = [
     "tests/test_pyright_scope.py",
     "tests/test_rate_sot.py",
     "tests/test_powerview.py",
+    "tests/test_machine_view.py",
+    "tests/test_python_runner_retired.py",
     "tests/test_rawlog_golden.py",
     "tests/test_real_no_sim_imports.py",
     "tests/test_selection_lane_declaration.py",
