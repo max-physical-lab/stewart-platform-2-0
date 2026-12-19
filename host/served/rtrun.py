@@ -19,7 +19,7 @@ from host.rtclient.conn import RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
-from host.session.host import HISTORY, Reading
+from host.session.host import HISTORY, Host, Reading
 
 from .realrun import RealRunner
 from .realsensor import poll_sensor
@@ -75,7 +75,7 @@ class RtRunner:
     def __init__(
         self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None
     ) -> None:
-        self.host = host
+        self.host: Any = host  # (the platform's Host: a test runs the runner on a stub; attach takes a Host only)
         self.machine = machine
         self.clock = clock
         self.rate = float(rate)
@@ -108,6 +108,15 @@ class RtRunner:
         return self.clock.now()
 
     def attach(self, host: Any) -> None:
+        """The platform's Host to mirror and drive from now on. Only a Host: the daemon plays no crank stream (RtMachine.send,
+        max-physical-lab/stewart-platform-2-0#1490), so a crank-level rig's Engine is refused here, by name, in the caller's thread. Attached,
+        it was mirrored as a Host (`_mirror_host`), the loop died on its first frame and told the drives to stop
+        (max-physical-lab/stewart-platform-2-0#1427)."""
+        if not isinstance(host, Host):
+            raise NotImplementedError(
+                f"the daemon's runner drives the platform's Host only, not a {type(host).__name__}: it plays no crank stream, "
+                "so a crank-level rig runs on the Python runner (SP2_RTCORE=0)"
+            )
         was = self.thread is not None and self.thread.is_alive()
         if was:
             self.stop()
