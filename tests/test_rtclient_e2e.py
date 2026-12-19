@@ -1279,7 +1279,8 @@ def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes
             downs += [(e.get("why"), e["t"]) for e in machine.log.events("lost")]  # (the down edge is `lost`, #1538)
             assert machine.lost is None and downs == [], f"the link went down with the board talking: {downs}"
             board.muted = True
-            assert wait_until(lambda: machine.lost is not None, 3.0), (
+            # the reason travels in the link_state report, which can land after the telemetry that already says the link is down
+            assert wait_until(lambda: bool(machine.log.events("lost")), 3.0), (
                 "the daemon's link did not go down with the board silent"
             )
             # the loss is the silence's, past the budget (its timing tick by tick: link_clock.rs
