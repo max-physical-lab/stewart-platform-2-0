@@ -3,6 +3,9 @@
 // A bare `eprint!`/`eprintln!` panics when stderr is gone (EPIPE once the hub that read it died), and the thread it kills may be the one
 // ending the daemon: every diagnostic goes through `sp2_daemon::diag::warn` (#1356, #1393, #1523).
 #![deny(clippy::print_stderr)]
+// The same for stdout (#1524): the hub's stdout is the daemon's (host/rtclient/conn.py), so a `print!`/`println!` at run time panics
+// the same way once that pipe has no reader.
+#![deny(clippy::print_stdout)]
 
 use std::env;
 use std::path::PathBuf;
@@ -53,15 +56,22 @@ fn parse_pos_finite(name: &str, raw: &str) -> Result<f64, String> {
     Ok(v)
 }
 
+/// `--version`'s line: the one print to stdout, allowed because it is a process of its own, asked by a person or a build before any hub reads
+/// the daemon (#1524).
+#[allow(clippy::print_stdout)]
+fn print_version() {
+    println!(
+        "sp2-daemon {} (ipc v{}, {} legs @ {:.0} Hz)",
+        env!("CARGO_PKG_VERSION"),
+        sp2_core::IPC_PROTOCOL_VERSION,
+        sp2_core::LEGS,
+        sp2_core::HOST_HZ,
+    );
+}
+
 fn run(args: &[String]) -> ExitCode {
     if args.iter().any(|a| a == "--version" || a == "-V") {
-        println!(
-            "sp2-daemon {} (ipc v{}, {} legs @ {:.0} Hz)",
-            env!("CARGO_PKG_VERSION"),
-            sp2_core::IPC_PROTOCOL_VERSION,
-            sp2_core::LEGS,
-            sp2_core::HOST_HZ,
-        );
+        print_version();
         return ExitCode::SUCCESS;
     }
 
