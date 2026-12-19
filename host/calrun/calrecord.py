@@ -78,6 +78,7 @@ class Hub(NamedTuple):
     script: Callable[[Any, Any, dict], Any]
     tape_path: Callable[[str], Path]
     collect: Callable[[str, str, bool], Future]
+    capture_homing: Callable | None = None
 
 
 def _hub(hub: Hub | None) -> Hub:
@@ -303,10 +304,17 @@ def _plain(recorder: Callable[[Any, Any, dict], dict]):
     return lambda live, page, msg, hub: recorder(live, page, msg)
 
 
+def _homing(live, page, msg: dict, hub: Hub | None) -> dict:
+    capture = _hub(hub).capture_homing
+    if capture is None:
+        raise ValueError("homing: the served capture is not wired")
+    return homing(live, page, msg, capture)
+
+
 RECORDERS: dict[str, Callable[[Any, Any, dict, Hub | None], dict | Future]] = {
     "can": _plain(can),
     "h5": _plain(h5),
-    "homing": _plain(homing),
+    "homing": _homing,
     "servo": servo,
     "camera": camera,
     "latency": latency,
