@@ -104,6 +104,11 @@ pub enum IpcToSerial {
         ipc_id: u64,
         crcs: Vec<u32>,
     },
+    /// The reference every CONFIG carries replaced (#1513): the host's, never the board's reads.
+    QRef {
+        ipc_id: u64,
+        q_ref: [Option<f32>; LEGS],
+    },
     Diag {
         ipc_id: u64,
         wait_s: f64,
@@ -387,6 +392,7 @@ fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
         | IpcToSerial::Config { ipc_id, .. }
         | IpcToSerial::Adopt { ipc_id, .. }
         | IpcToSerial::Adoptable { ipc_id, .. }
+        | IpcToSerial::QRef { ipc_id, .. }
         | IpcToSerial::Diag { ipc_id, .. }
         | IpcToSerial::Fan { ipc_id, .. }
         | IpcToSerial::Light { ipc_id, .. }
@@ -395,17 +401,16 @@ fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
     }
 }
 
-/// Answers what the IPC ring holds while no frame can be written: a command that needs the board is refused with `why`; the
-/// daemon-local `Adoptable` is taken, because it writes nothing to the board (`set_adoptable`). Refusing it left a host that
+/// Answers what the IPC ring holds while no frame can be written: a command that needs the board is refused with `why`; a
+/// daemon-local verb is taken, because it writes nothing to the board (`take_local`). Refusing `adoptable` left a host that
 /// cleared the set during an outage with an error and the daemon holding the old set, so the reconnect's handshake still held
-/// back the CONFIG that would configure the board (#1466).
+/// back the CONFIG that would configure the board (#1466); a refused `q_ref` would leave that handshake's CONFIG an old reference (#1513).
 fn drain_offline(ch: &mut SerialChannels, cfg: &mut SerialConfig, why: &str) {
     while ch.rt_rx.pop().is_ok() {}
     while let Ok(rpc) = ch.ipc_rx.pop() {
-        if let IpcToSerial::Adoptable { ipc_id, crcs } = rpc {
-            set_adoptable(ch, cfg, ipc_id, crcs);
+        let Some(rpc) = take_local(ch, cfg, rpc) else {
             continue;
-        }
+        };
         let _ = ch.event_tx.push(IpcEvent::Reply {
             id: ipc_id_of(&rpc),
             ok: false,
@@ -418,6 +423,54 @@ fn drain_offline(ch: &mut SerialChannels, cfg: &mut SerialConfig, why: &str) {
 /// drain both end here. A set that arrives during the reconnect backoff or the handshake takes effect after the handshake has judged the
 /// board under the old one; the reply is ok all the same, and the connected reconcile (`serial_handshake.rs`) re-sends CONFIG once the
 /// board's CRC is neither the expected one nor adoptable, so the board is brought to the new set a step later.
+/// The daemon-local verbs, taken connected or not (a connected flush and an offline drain both end here): they change only what the
+/// daemon holds. -> the command back when it is not one of them.
+fn take_local(
+    ch: &mut SerialChannels,
+    cfg: &mut SerialConfig,
+    rpc: IpcToSerial,
+) -> Option<IpcToSerial> {
+    match rpc {
+        IpcToSerial::Adoptable { ipc_id, crcs } => set_adoptable(ch, cfg, ipc_id, crcs),
+        IpcToSerial::QRef { ipc_id, q_ref } => set_q_ref(ch, cfg, ipc_id, q_ref),
+        other => return Some(other),
+    }
+    None
+}
+
+/// The reference every CONFIG the daemon writes carries replaced and the reply sent (#1513): the handshake's CONFIG and a resend after
+/// a G474 reboot name it, so the board picks each leg's whole turn nearest where the host last saw it (firmware fw_turn.c). The host's
+/// keeper owns it; nothing here derives it from the board's reads, which after a relabel are a whole turn off. One the CONFIG cannot
+/// carry (a non-finite angle, or beyond QREF_MAX) is refused and the old one kept: a stored one would fail every CONFIG's encode.
+fn set_q_ref(
+    ch: &mut SerialChannels,
+    cfg: &mut SerialConfig,
+    ipc_id: u64,
+    q_ref: [Option<f32>; LEGS],
+) {
+    let bad = q_ref
+        .iter()
+        .flatten()
+        .any(|v| !v.is_finite() || f64::from(*v).abs() > QREF_MAX);
+    let (ok, text) = if bad {
+        (
+            false,
+            format!("q_ref: each entry null or finite within +-{QREF_MAX:.3} rad"),
+        )
+    } else {
+        cfg.q_ref = Some(q_ref);
+        (
+            true,
+            format!("q_ref: {} leg(s)", q_ref.iter().flatten().count()),
+        )
+    };
+    let _ = ch.event_tx.push(IpcEvent::Reply {
+        id: ipc_id,
+        ok,
+        text,
+    });
+}
+
 fn set_adoptable(ch: &mut SerialChannels, cfg: &mut SerialConfig, ipc_id: u64, crcs: Vec<u32>) {
     let text = format!("adoptable: {} config CRC(s)", crcs.len());
     cfg.adoptable = crcs;
@@ -686,10 +739,9 @@ fn flush_outbound(
                 continue;
             }
         }
-        if let IpcToSerial::Adoptable { ipc_id, crcs } = rpc {
-            set_adoptable(ch, cfg, ipc_id, crcs);
+        let Some(rpc) = take_local(ch, cfg, rpc) else {
             continue;
-        }
+        };
         if let IpcToSerial::Adopt { ipc_id, cfg: patch } = rpc {
             let (ok, text) = match adopt_reported(cfg, st.board_cfg, patch) {
                 Ok(crc) => (
@@ -788,7 +840,8 @@ fn flush_outbound(
             IpcToSerial::Aux { ipc_id, text } => (ipc_id, WireMsg::Aux(AuxCmd { seq: s, text })),
             IpcToSerial::Diag { .. }
             | IpcToSerial::Adopt { .. }
-            | IpcToSerial::Adoptable { .. } => {
+            | IpcToSerial::Adoptable { .. }
+            | IpcToSerial::QRef { .. } => {
                 unreachable!()
             }
         };
@@ -1002,6 +1055,44 @@ mod offline_tests {
         assert!(
             cfg.adoptable.is_empty(),
             "the outage left the old adoptable set in force"
+        );
+    }
+
+    /// #1513: the host's reference is the daemon's own state too, taken while the link is down, so the reconnect's handshake CONFIG names
+    /// it; one the CONFIG cannot carry is refused and the last good one kept.
+    #[test]
+    fn a_q_ref_in_an_outage_is_taken_and_one_the_config_cannot_carry_is_refused() {
+        let (mut ch, mut ipc, mut ev) = channels();
+        let mut cfg = config();
+        let good = [Some(0.25), None, Some(-0.5), None, None, Some(0.0)];
+        ipc.push(IpcToSerial::QRef {
+            ipc_id: 3,
+            q_ref: good,
+        })
+        .unwrap();
+        ipc.push(IpcToSerial::QRef {
+            ipc_id: 4,
+            q_ref: [Some(f32::NAN); LEGS],
+        })
+        .unwrap();
+        ipc.push(IpcToSerial::QRef {
+            ipc_id: 5,
+            q_ref: [None, Some((QREF_MAX * 1.01) as f32), None, None, None, None],
+        })
+        .unwrap();
+        drain_offline(&mut ch, &mut cfg, "link offline");
+        assert_eq!(reply(&mut ev), (3, true, "q_ref: 3 leg(s)".to_string()));
+        for id in [4, 5] {
+            let (got, ok, text) = reply(&mut ev);
+            assert!(
+                got == id && !ok && text.starts_with("q_ref: each entry null or finite"),
+                "{got} {ok} {text}"
+            );
+        }
+        assert_eq!(
+            cfg.q_ref,
+            Some(good),
+            "the refused references replaced the good one"
         );
     }
 }

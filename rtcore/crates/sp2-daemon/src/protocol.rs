@@ -336,6 +336,13 @@ pub enum IpcCommand {
         id: u64,
         crcs: Vec<u32>,
     },
+    /// The reference every CONFIG the daemon writes carries (the handshake's, a resend after a G474 reboot): where the host last saw each
+    /// crank at rest, as its keeper names it (host/safety/lastpose.py `boot_ref`, else home). The host owns it and sends it whenever it
+    /// moves; the daemon stores it and derives nothing from the board's reads (#1513).
+    QRef {
+        id: u64,
+        q_ref: [Option<f32>; LEGS],
+    },
     Diag {
         id: u64,
         wait_s: f64,

@@ -142,6 +142,8 @@ class RtMachine:
         self._adoptable = frozenset(crcs)
 
     boot_ref: Callable[[Calib], tuple[float | None, ...] | None] | None = None
+    # the reference sp2-daemon holds for every CONFIG it writes (the handshake's, a resend after a G474 reboot), as last sent; None: unknown
+    _ref_sent: tuple[float | None, ...] | None = None
     enable_check: Callable[[], None] | None = None
     hold_enable: str | None = None
     zeros_unverified: str | None = None
@@ -186,6 +188,9 @@ class RtMachine:
         self.binary = binary
         self._rate_hz = float(rate_hz)
         self._link_timeout = link_timeout
+        self._ref_lock = (
+            threading.Lock()
+        )  # one reference computed and sent at a time: an older one never lands after a newer one
         self._rig_path, self.calib, self.clock = rig_path or (paths.ASSETS / "rig.json"), calib, clock or Clock()
         self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
         self.lock_wait = 0.0
@@ -216,7 +221,7 @@ class RtMachine:
     def open(self) -> RtMachine:
         if self._client is not None:
             raise LinkError("RtMachine already open")
-        ref = (self.boot_ref(self.calib) if self.boot_ref else None) or self.calib.home_crank()
+        ref = self._ref_sent = self._ref(self.calib)
         cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
         # a connection's HEALTH is its own: the last connection's is not this machine's state (host_silence)
         with self._health_lock:
@@ -511,6 +516,41 @@ class RtMachine:
             self._call_rpc("power", p)
         self.link.stopped = stopnote.written(self.link.stopped, action, self.clock.now())
 
+    @property
+    def calib(self) -> Calib:
+        """This machine's calibration. A new one moves the CONFIG's reference too (its frame, its home): `refresh_ref`."""
+        return self._calib
+
+    @calib.setter
+    def calib(self, new: Calib) -> None:
+        self._calib = new
+        self.refresh_ref()
+
+    def _ref(self, calib: Calib) -> tuple[float | None, ...]:
+        """The reference a CONFIG under `calib` carries (#517): the keeper's last pose in its frame, else home. The Python link's rule
+        (host/link/linkcore.py `_send_config`), which asks it at each CONFIG."""
+        return tuple((self.boot_ref(calib) if self.boot_ref else None) or calib.home_crank())
+
+    def refresh_ref(self) -> None:
+        """sp2-daemon writes CONFIG on its own (the handshake, a resend to a board that lost its config: a G474 reboot), so it holds the
+        reference those carry, and the host sends it again whenever it moves: a new calibration, and each pose the keeper writes
+        (host/safety/lastpose.py `RefHolder`). The daemon derives nothing from the board's reads: after a relabel they are a whole turn off and
+        the keeper's reference is not (#1513). Unopened: the spawn config carries it. A refused or lost send is logged (`q_ref_failed`)
+        and sent again at the next move; the daemon then keeps the last one it took."""
+        if self._client is None:
+            return
+        with self._ref_lock:
+            ref = self._ref(self.calib)
+            if ref == self._ref_sent:
+                return
+            try:
+                self._call_rpc("q_ref", {"q_ref": _cfg_patch(self.calib, ref)["q_ref"]})
+            except (ValueError, LinkError) as e:
+                self._ref_sent = None
+                self.log.add("q_ref_failed", why=str(e))
+                return
+            self._ref_sent = ref
+
     def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
         if not turns or any(not 0 <= i < wire.N or type(k) is not int or abs(k) > 500 for i, k in turns.items()):
             raise ValueError(f"origin: invalid turns {turns!r}")
@@ -524,14 +564,18 @@ class RtMachine:
         # the bracket covers the daemon's turns and zero, and the host's publish (host/rules/zeros.py)
         with self._turns_write():
             try:
-                ref = (self.boot_ref(new) if self.boot_ref else None) or new.home_crank()
+                ref = self._ref(new)
                 if tuple(new.turns) != tuple(self.calib.turns) and self.qok == 0x3F:
                     self._call_rpc("origin", {"turns": [int(k) for k in new.turns]})
                 self._call_rpc("config", {"cfg": _cfg_patch(new, ref)})
             except (ValueError, LinkError) as e:
                 # Never assume an RPC failure means nothing changed on the board. Do not retry a partial relabel.
+                self._ref_sent = None
                 self.hold_enable = f"cal_pending: daemon calibration not confirmed ({e})"
                 raise ValueError(self.hold_enable) from e
+            # not `ref`: a keeper send computed under the old calibration may land after this CONFIG; the setter's send, behind it on
+            # `_ref_lock`, is then the last word (#1513 review)
+            self._ref_sent = None
             self.calib = new
 
     def adopt(self, calib: Calib) -> bool:
@@ -544,19 +588,27 @@ class RtMachine:
         says nothing about the board's config."""
         # the bracket covers the daemon's turns and the host's publish, as set_calib's (host/rules/zeros.py)
         with self._turns_write():
-            ref = (self.boot_ref(calib) if self.boot_ref else None) or calib.home_crank()
+            ref = self._ref(calib)
             try:
                 self._call_rpc("adopt", {"cfg": _cfg_patch(calib, ref)})
             except ValueError as e:
                 self.log.add("adopt_refused", want=f"{calib.config().crc:#010x}", reason=str(e))
                 return False
+            # not `ref`: a keeper send computed under the old calibration may land after this CONFIG; the setter's send, behind it on
+            # `_ref_lock`, is then the last word (#1513 review)
+            self._ref_sent = None
             self.calib = calib
         return True
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
         if not q_ref or any(not 0 <= i < wire.N for i in q_ref):
             raise ValueError(f"config q_ref: invalid {q_ref!r}")
-        self._call_rpc("config", {"cfg": _cfg_patch(self.calib, tuple(q_ref.get(i) for i in range(wire.N)))})
+        try:
+            self._call_rpc("config", {"cfg": _cfg_patch(self.calib, tuple(q_ref.get(i) for i in range(wire.N)))})
+        finally:
+            # that CONFIG names these legs once; the daemon's later ones name the keeper's reference again, as the Python link's do
+            self._ref_sent = None
+            self.refresh_ref()
 
     def diag(self, wait: float = 1.0) -> dict[str, Any]:
         if not 0 < wait <= 5:

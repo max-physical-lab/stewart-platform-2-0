@@ -1121,24 +1121,31 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
 }
 
 /// What a steady-CONFIG test sets while its board runs (#1278). `reset` makes the board lose its config: it reports cfg 0 and never
-/// adopts a CONFIG. `lag` makes its status stream stale. `configs` records each CONFIG that reaches the board after `reset`.
+/// adopts a CONFIG. `lag` makes its status stream stale. `configs` records each CONFIG that reaches the board after `reset`, with the
+/// reference it names (#1513).
 #[derive(Default)]
 struct BoardKnobs {
     stop: AtomicBool,
     reset: AtomicBool,
     lag: AtomicBool,
-    configs: Mutex<Vec<(u16, Instant)>>,
+    configs: Mutex<Vec<SentConfig>>,
 }
+
+/// A CONFIG the board read: (seq, when, its q_ref).
+type SentConfig = (u16, Instant, Option<[Option<f32>; LEGS]>);
 
 impl BoardKnobs {
     /// Counts a CONFIG only once the board is reset. The handshake's CONFIG is sent before `reset` is set, so it is not counted.
-    fn record_config(&self, seq: u16) {
+    fn record_config(&self, seq: u16, q_ref: Option<[Option<f32>; LEGS]>) {
         if self.reset.load(Ordering::Relaxed) {
-            self.configs.lock().unwrap().push((seq, Instant::now()));
+            self.configs
+                .lock()
+                .unwrap()
+                .push((seq, Instant::now(), q_ref));
         }
     }
 
-    fn sent(&self) -> Vec<(u16, Instant)> {
+    fn sent(&self) -> Vec<SentConfig> {
         self.configs.lock().unwrap().clone()
     }
 }
@@ -1176,7 +1183,7 @@ fn spawn_board_that_loses_its_config(
                             }
                         }
                         WireMsg::Config(c) => {
-                            knobs.record_config(c.seq);
+                            knobs.record_config(c.seq, c.q_ref);
                             Reply {
                                 seq: c.seq,
                                 ok: true,
@@ -1234,91 +1241,136 @@ fn spawn_board_that_loses_its_config(
     })
 }
 
+/// A daemon on a board that loses its config on `reset` (`spawn_board_that_loses_its_config`), and its client, linked.
+struct SteadyRig {
+    stream: UnixStream,
+    knobs: Arc<BoardKnobs>,
+    daemon_shutdown: Arc<AtomicBool>,
+    daemon_handle: thread::JoinHandle<()>,
+    board_handle: thread::JoinHandle<()>,
+    sock_path: std::path::PathBuf,
+}
+
+impl SteadyRig {
+    /// The board reads `q`; the daemon's spawn config names `q_ref`.
+    fn start(name: &str, q: [f64; LEGS], q_ref: Option<[Option<f32>; LEGS]>) -> Self {
+        let ik = symmetric_ik();
+        let (master_fd, slave_path) = open_pty();
+        let sock_path =
+            std::env::temp_dir().join(format!("sp2-e2e-{name}-{}.sock", std::process::id()));
+        let _ = fs::remove_file(&sock_path);
+        let serial_cfg = SerialConfig {
+            device: slave_path,
+            expected_fw: Some(0xDEAD_BEEF),
+            addr: [1, 2, 3, 4, 5, 6],
+            sign: [1, 1, 1, 1, 1, 1],
+            turns: [0; LEGS],
+            current: [CURRENT_DEFAULT; LEGS],
+            q_ref,
+            adoptable: Vec::new(),
+            link_timeout_s: 0.2,
+        };
+        let want_crc = serial_cfg.expected_crc();
+        let knobs = Arc::new(BoardKnobs::default());
+        let board_handle =
+            spawn_board_that_loses_its_config(master_fd, q, want_crc, Arc::clone(&knobs));
+        let daemon_shutdown = Arc::new(AtomicBool::new(false));
+        let d_sh = Arc::clone(&daemon_shutdown);
+        let d_sock = sock_path.clone();
+        let raw_base = raw_base_in(name);
+        let (result_tx, result_rx) = std::sync::mpsc::channel();
+        let daemon_handle = thread::spawn(move || {
+            let res = run_daemon(
+                DaemonOptions {
+                    sock_path: d_sock,
+                    serial: serial_cfg,
+                    ik,
+                    lash: None,
+                    rate_hz: 400.0,
+                    rise: 200e-6,
+                    rebase: 1.0,
+                    clock: None,
+                    raw_base,
+                    raw_segment_bytes: SEGMENT_BYTES,
+                },
+                d_sh,
+            );
+            let _ = result_tx.send(res);
+        });
+        let mut client = None;
+        for _ in 0..250 {
+            if let Ok(s) = UnixStream::connect(&sock_path) {
+                client = Some(s);
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        let daemon_result = result_rx.try_recv();
+        assert!(
+            client.is_some(),
+            "connect to sp2-daemon unix socket; daemon result: {daemon_result:?}"
+        );
+        let mut stream = client.unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        assert!(
+            await_link_up(&mut stream, Duration::from_secs(3)),
+            "the link did not come up"
+        );
+        Self {
+            stream,
+            knobs,
+            daemon_shutdown,
+            daemon_handle,
+            board_handle,
+            sock_path,
+        }
+    }
+
+    /// The daemon's answer to `cmd`, whose id is `id`: (ok, text).
+    fn rpc(&mut self, id: u64, cmd: &IpcCommand) -> (bool, String) {
+        let json = serde_json::to_vec(cmd).unwrap();
+        write_ipc_frame(&mut self.stream, KIND_JSON_CMD, &json).unwrap();
+        let got = await_event(
+            &mut self.stream,
+            |e| matches!(e, IpcEvent::Reply { id: got, .. } if *got == id),
+            Duration::from_secs(2),
+        );
+        let Some(IpcEvent::Reply { ok, text, .. }) = got else {
+            unreachable!("no reply to {id}: {got:?}");
+        };
+        (ok, text)
+    }
+
+    fn finish(self) {
+        drop(self.stream);
+        self.daemon_shutdown.store(true, Ordering::Release);
+        self.knobs.stop.store(true, Ordering::Release);
+        self.daemon_handle.join().unwrap();
+        self.board_handle.join().unwrap();
+        let _ = fs::remove_file(&self.sock_path);
+    }
+}
+
 /// The steady CONFIG (#1278). A board that has lost its config is sent one about every CONFIG_RESEND_S (0.2 s), and each one is
 /// acked (config_reply ok). With `stale`, the status stream lags too: its statuses carry qok 0, and the resend must still go out.
 fn the_steady_config_is_resent_about_every_0_2_s(stale: bool) {
     let _turn = daemon_turn();
-    let ik = symmetric_ik();
-    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let (master_fd, slave_path) = open_pty();
-    let sock_path = std::env::temp_dir().join(format!(
-        "sp2-e2e-steady-{stale}-{}.sock",
-        std::process::id()
-    ));
-    let _ = fs::remove_file(&sock_path);
-
-    let serial_cfg = SerialConfig {
-        device: slave_path,
-        expected_fw: Some(0xDEAD_BEEF),
-        addr: [1, 2, 3, 4, 5, 6],
-        sign: [1, 1, 1, 1, 1, 1],
-        turns: [0; LEGS],
-        current: [CURRENT_DEFAULT; LEGS],
-        q_ref: None,
-        adoptable: Vec::new(),
-        link_timeout_s: 0.2,
-    };
-    let want_crc = serial_cfg.expected_crc();
-
-    let knobs = Arc::new(BoardKnobs::default());
-    let board_handle =
-        spawn_board_that_loses_its_config(master_fd, q0, want_crc, Arc::clone(&knobs));
-
-    let daemon_shutdown = Arc::new(AtomicBool::new(false));
-    let d_sh = Arc::clone(&daemon_shutdown);
-    let d_sock = sock_path.clone();
-    let (result_tx, result_rx) = std::sync::mpsc::channel();
-    let daemon_handle = thread::spawn(move || {
-        let res = run_daemon(
-            DaemonOptions {
-                sock_path: d_sock,
-                serial: serial_cfg,
-                ik,
-                lash: None,
-                rate_hz: 400.0,
-                rise: 200e-6,
-                rebase: 1.0,
-                clock: None,
-                raw_base: raw_base_in(if stale { "steady-stale" } else { "steady" }),
-                raw_segment_bytes: SEGMENT_BYTES,
-            },
-            d_sh,
-        );
-        let _ = result_tx.send(res);
-    });
-
-    let mut client = None;
-    for _ in 0..250 {
-        if let Ok(s) = UnixStream::connect(&sock_path) {
-            client = Some(s);
-            break;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    let daemon_result = result_rx.try_recv();
-    assert!(
-        client.is_some(),
-        "connect to sp2-daemon unix socket; daemon result: {daemon_result:?}"
-    );
-    let mut stream = client.unwrap();
-    stream
-        .set_read_timeout(Some(Duration::from_secs(2)))
-        .unwrap();
-    assert!(
-        await_link_up(&mut stream, Duration::from_secs(3)),
-        "the link did not come up"
-    );
+    let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
+    let name = if stale { "steady-stale" } else { "steady" };
+    let mut rig = SteadyRig::start(name, q0, None);
 
     // From here every status says cfg 0, so the steady supervision has to resend the CONFIG on its own.
-    knobs.reset.store(true, Ordering::Relaxed);
+    rig.knobs.reset.store(true, Ordering::Relaxed);
     if stale {
-        knobs.lag.store(true, Ordering::Relaxed);
+        rig.knobs.lag.store(true, Ordering::Relaxed);
     }
     let deadline = Instant::now() + Duration::from_millis(2500);
     let mut acks: Vec<(u16, bool)> = Vec::new();
     let mut saw_stale = false;
     while Instant::now() < deadline {
-        if let Ok((kind, payload)) = read_ipc_frame(&mut stream) {
+        if let Ok((kind, payload)) = read_ipc_frame(&mut rig.stream) {
             match kind {
                 KIND_JSON_EVENT => {
                     if let IpcEvent::ConfigReply { seq, ok, .. } =
@@ -1337,7 +1389,7 @@ fn the_steady_config_is_resent_about_every_0_2_s(stale: bool) {
         }
     }
 
-    let sent = knobs.sent();
+    let sent = rig.knobs.sent();
     let slowest_gap = sent
         .windows(2)
         .map(|w| (w[1].1 - w[0].1).as_secs_f64())
@@ -1362,13 +1414,7 @@ fn the_steady_config_is_resent_about_every_0_2_s(stale: bool) {
             "the status stream never went stale (no qok 0 telemetry)"
         );
     }
-
-    drop(stream);
-    daemon_shutdown.store(true, Ordering::Release);
-    knobs.stop.store(true, Ordering::Release);
-    daemon_handle.join().unwrap();
-    board_handle.join().unwrap();
-    let _ = fs::remove_file(&sock_path);
+    rig.finish();
 }
 
 #[test]
@@ -1379,6 +1425,58 @@ fn a_steady_config_is_resent_about_every_0_2_s_and_each_is_acked() {
 #[test]
 fn a_steady_config_is_still_resent_while_the_status_stream_is_stale() {
     the_steady_config_is_resent_about_every_0_2_s(true);
+}
+
+/// #1513: a CONFIG the daemon resends to a board that lost its config (a G474 reboot) names the reference the host last sent (`q_ref`),
+/// not the one the daemon was spawned with and not the board's own reads. After a rezero the spawn's reference is a whole turn off; after
+/// a relabel the reads are, and the board picks each leg's whole turn nearest the reference (firmware fw_turn.c). A reference the CONFIG
+/// cannot carry is refused and the last good one kept.
+#[test]
+fn a_resent_config_names_the_reference_the_host_last_sent_never_the_reads() {
+    let _turn = daemon_turn();
+    let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
+    let spawn = [Some(0.05_f32); LEGS];
+    let host: [Option<f32>; LEGS] = [
+        Some(0.3),
+        Some(-0.3),
+        None,
+        Some(0.2),
+        Some(-0.2),
+        Some(0.1),
+    ];
+    for (r, h) in q0.iter().zip(host.iter().flatten()) {
+        assert!(
+            (f64::from(*h) - r).abs() > 0.05,
+            "a read {r} too near the host's {h} to tell them apart"
+        );
+    }
+    let mut rig = SteadyRig::start("qref", q0, Some(spawn));
+    let set = |id, q_ref| IpcCommand::QRef { id, q_ref };
+    assert_eq!(
+        rig.rpc(41, &set(41, host)),
+        (true, "q_ref: 5 leg(s)".to_string())
+    );
+    let (ok, text) = rig.rpc(42, &set(42, [Some(100.0); LEGS]));
+    assert!(
+        !ok && text.starts_with("q_ref: each entry null or finite"),
+        "{ok} {text}"
+    );
+
+    rig.knobs.reset.store(true, Ordering::Relaxed);
+    let _ = events_for(&mut rig.stream, Duration::from_millis(700));
+    let sent = rig.knobs.sent();
+    assert!(
+        !sent.is_empty(),
+        "the board that lost its config was sent no CONFIG"
+    );
+    for (seq, _, q_ref) in &sent {
+        assert_eq!(
+            *q_ref,
+            Some(host),
+            "CONFIG {seq} named {q_ref:?}, not the host's reference"
+        );
+    }
+    rig.finish();
 }
 
 /// A G474 stand-in. It answers every POWER, and streams STATUS with its `state` and its drives on, unless `silent` (a dropped

@@ -410,6 +410,9 @@ fn dispatch_json_cmd(
         IpcCommand::Adoptable { id, crcs } => {
             forward_serial(out, id, IpcToSerial::Adoptable { ipc_id: id, crcs }, ch)
         }
+        IpcCommand::QRef { id, q_ref } => {
+            forward_serial(out, id, IpcToSerial::QRef { ipc_id: id, q_ref }, ch)
+        }
         IpcCommand::ResumeMotion { id } => {
             forward_serial(out, id, IpcToSerial::ResumeMotion { ipc_id: id }, ch)
         }

@@ -26,7 +26,7 @@ import os
 import threading
 import time
 from collections.abc import Callable, Sequence
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
@@ -83,6 +83,15 @@ class GateMachine(Protocol):
     def calib(self) -> Calib: ...
 
     def status(self) -> Status: ...
+
+
+@runtime_checkable
+class RefHolder(Protocol):
+    """A machine that keeps the CONFIG's reference elsewhere than its own CONFIG: the rtcore machine, whose sp2-daemon writes CONFIG on
+    its own (host/rtclient/machine.py `refresh_ref`, #1513). The Python link asks `boot_ref` at each CONFIG and is not one."""
+
+    def refresh_ref(self) -> None:
+        """`boot_ref`'s answer may have moved: send it again if it did."""
 
 
 def _legs(q: NDArray[np.float64]) -> list[float]:
@@ -163,6 +172,9 @@ class Keeper:
             self.check
         )  # (host/machine/realmachine.py power: called before the hold check, at each Enable)
         machine.boot_ref = self.boot_ref  # the CONFIG's reference while the file holds the frame (#517)
+        # told now and after each write of a new pose (a pass, a seed): a machine that keeps the CONFIG's reference elsewhere (RefHolder)
+        self._ref_holder: RefHolder | None = machine if isinstance(machine, RefHolder) else None
+        self._ref_moved()
 
     def frame(self, calib: Calib | None = None) -> c.Frame:
         cal = self.machine.calib if calib is None else calib
@@ -428,6 +440,7 @@ class Keeper:
             self._owed = False
         if why:
             self._note("write", seq=seq, why=why)
+        self._ref_moved()
 
     def _unproved(self, proved: Sequence[int]) -> tuple[int, ...]:
         """The legs in doubt (held, latched, or marked in the file, whatever its frame) that a commit proving `proved` leaves in doubt."""
@@ -473,6 +486,12 @@ class Keeper:
                 if left:
                     self._hold(_left_why(left), left)
                 self._note("seed", seq=self.seq, rev=rev)
+            self._ref_moved()
+
+    def _ref_moved(self) -> None:
+        """`boot_ref` is this keeper's now, or the file holds a new pose: its answer may have moved."""
+        if self._ref_holder is not None:
+            self._ref_holder.refresh_ref()
 
     # ---- the housekeeping thread ----
     def start(self) -> None:
