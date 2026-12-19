@@ -1060,10 +1060,9 @@ mod tests {
                             _ => {}
                         }
                     }
-                    if heard {
-                        seq = seq.wrapping_add(1);
-                        put(&status(seq, state));
-                    }
+                    // A G474 streams STATUS whether or not it is asked (the host waits for the first one before it sends anything).
+                    seq = seq.wrapping_add(1);
+                    put(&status(seq, state));
                 }
             })
         };
