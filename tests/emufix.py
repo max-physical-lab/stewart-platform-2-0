@@ -9,7 +9,6 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 
-from host.link.calmodel import TURN
 from host.safety.accel import guard_readings
 from host.safety.lastpose import Keeper
 from host.served.realsession import Session
@@ -105,18 +104,6 @@ def sent_with_status(s: Session) -> Iterator[list]:
         yield rows
     finally:
         s.runner.set_recording(None)
-
-
-def jump_one_status(turns) -> None:
-    """The next STATUS the link's detector sees has leg 0 a whole turn on; the ones after agree with the reference again."""
-    judge, step = turns.judge, [TURN]
-
-    def jumped(qok, q, t, driven, *rest):
-        q = np.array(q, float)
-        q[0] += step.pop() if step else 0.0
-        return judge(qok, q, t, driven, *rest)
-
-    turns.judge = jumped
 
 
 def restart_keeper(s) -> None:

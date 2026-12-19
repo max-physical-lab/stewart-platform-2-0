@@ -15,7 +15,7 @@ from host.cranklevel.rigengine import Engine
 from host.safety import continuity as c
 from host.served.realsession import Session
 from tests.calfixtures import verify_zeros
-from tests.emufix import jump_one_status, powered
+from tests.emufix import powered
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
@@ -81,15 +81,17 @@ def test_a_ramp_across_a_turn_boundary_reads_back_its_command(booted):
 
 def test_a_whole_turn_jump_under_drive_stops_the_drives_and_holds_enable_until_a_rezero(booted):
     """#929: a leg's read jumps a whole turn while it is driven, then agrees with the reference again (the drive turns the shaft to hold its
-    command), so nothing that looks at the angles later sees it: the jump itself holds Enable. The jump is fed to the link's detector: a turn
-    put into the emulated drive's count is taken by the firmware's restart check instead when its reads are under 11.7 ms apart (fw_turn.c
-    fw_restart_seen: the leg loses its angle), and which check sees it first is the machine's load."""
+    command), so nothing that looks at the angles later sees it: the jump itself holds Enable. The jump is the emulator's `fault 0 relabel 1`,
+    one STATUS changed on its way to the host (#1516): a turn put into the emulated drive's count is taken by the firmware's restart check
+    instead when its reads are under 11.7 ms apart (fw_turn.c fw_restart_seen: the leg loses its angle), and which check sees it first is the
+    machine's load."""
     s = booted
     eng = _enabled(s)
     assert run_until(eng, s, lambda: eng.c_deg is not None)
     assert s.wait("on", 10.0), (s.status().state, s.status().fault)
     before = s.machine.status().q.copy()
-    jump_one_status(s.machine.link.turns)
+    assert s.emulator is not None
+    s.emulator.command("fault 0 relabel 1")
     s.clock.sleep(1.0)
     assert s.keeper.held is not None and "continuity leg 0" in s.keeper.held, (s.keeper.held, s.status().state)
     assert s.keeper.doubted == (0,)

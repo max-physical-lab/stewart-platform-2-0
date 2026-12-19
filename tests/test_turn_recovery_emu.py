@@ -10,7 +10,7 @@ from host.calrun.rezero import TURN
 from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import verify_zeros
-from tests.emufix import jump_one_status, powered, restart_keeper
+from tests.emufix import powered, restart_keeper
 
 
 @pytest.fixture
@@ -53,7 +53,8 @@ def test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and
     s.clock.sleep(0.3)
     s.drive_power("enable")
     assert s.wait("on", 10.0), (s.status().state, s.status().fault)
-    jump_one_status(s.machine.link.turns)
+    assert s.emulator is not None
+    s.emulator.command("fault 0 relabel 1")  # one STATUS with leg 0 a turn on (#1516)
     assert s.wait(("stopped", "fault"), 10.0), (s.status().state, s.status().fault)
     s.drive_power("release", patience=10.0)
     assert s.wait("off", 10.0), (s.status().state, s.status().fault)

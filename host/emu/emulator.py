@@ -39,6 +39,7 @@ import termios
 import threading
 import time
 import tty
+from dataclasses import replace
 
 
 from host import jsonlog
@@ -50,6 +51,7 @@ from host.emu.record import KEEP
 from host.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
 from host.link import wire
+from host.link.calmodel import TURN
 from host.base.linkvocab import LinkClosed
 from host.base.clock import HOLD_MAX, Clock
 from host.emu.ptyio import FdTransport
@@ -76,6 +78,31 @@ UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ri
 PTY_HELD = 512
 
 
+def relabelled(out: bytes, turns: dict[int, int]) -> bytes:
+    """`out`, the G474's bytes on their way to the pty, with its first STATUS's read of each leg in `turns` moved that many whole motor turns
+    (TURN), and `turns` emptied; with no STATUS in `out`, both as they were. A relabel of the G474's read with no step in the drive's count
+    (#929's mislabel), which the firmware's own restart check (fw_turn.c fw_restart_seen) never sees: the host's relabel detector
+    (host/link/turnjump.py, rtcore sp2-core safety/turnjump.rs) is its only judge, on either runner (#1516). A frame that does not parse (a
+    partial one at the end) is passed on as it came."""
+    if not turns:
+        return out
+    frames = out.split(b"\0")
+    for i, raw in enumerate(frames):
+        try:
+            msg = wire.decode(raw) if raw else None
+        except wire.WireError:
+            continue
+        if isinstance(msg, wire.StatusMsg):
+            q = msg.status.q.copy()
+            for leg, k in turns.items():
+                q[leg] += k * TURN
+            # (its 0x00 left off: the join puts it back)
+            frames[i] = wire.encode(replace(msg, status=replace(msg.status, q=q)))[:-1]
+            turns.clear()
+            return b"\0".join(frames)
+    return out
+
+
 class Emulator:
     def __init__(self, board: B.Board, clock: Clock, cam=None, world=None, room=lambda: UP_HELD):
         self.board, self.clock, self.cam = board, clock, cam  # cam: a host/emu/camwire.py CamWire, or None
@@ -93,6 +120,8 @@ class Emulator:
             clock.linear(),
         )  # plant s and link s at serving's start (the mapping both ways: _plant_now, stamp)
         self.mute = self.deaf = False
+        # `fault <leg> relabel <k>`: the whole turns the next STATUS queued for the pty adds to each leg's read (relabelled)
+        self.relabel: dict[int, int] = {}
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
         self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
         self._rx_lock, self._rx_buf, self._rx_last = threading.Lock(), bytearray(), -math.inf  # the receive (`_drain`)
@@ -135,12 +164,16 @@ class Emulator:
         }
 
     def command(self, line: str) -> None:
-        """`fault <leg> <kind> [off]` or `reboot <cause>`, applied by the serving thread."""
+        """`fault <leg> <kind> [off]`, `fault <leg> turn <k>`, `fault <leg> relabel <k>` or `reboot <cause>`, applied by the serving thread."""
         self.cmds.put(line)
 
     def _apply(self, line: str) -> None:
         a = line.split()
-        if a[0] == "fault" and a[2] == "turn":
+        if a[0] == "fault" and a[2] == "relabel":
+            if not 0 <= (leg := int(a[1])) < wire.N:
+                raise ValueError(f"fault relabel: leg {leg} is not in 0-{wire.N - 1}")
+            self.relabel[leg] = self.relabel.get(leg, 0) + int(a[3])
+        elif a[0] == "fault" and a[2] == "turn":
             self.board.world.fault(int(a[1]), "turn", k=int(a[3]))
         elif a[0] == "fault":
             self.board.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
@@ -169,7 +202,7 @@ class Emulator:
             print("EMU_DISTURB " + json.dumps(reply), flush=True)
         else:
             raise ValueError(
-                f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | ec <bus> <tec> <rec> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>"
+                f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | fault <leg> relabel <k> | ec <bus> <tec> <rec> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>"
             )
 
     def _plant_now(self) -> float:
@@ -243,7 +276,9 @@ class Emulator:
                         fit
                     )  # (nobody reads: a real G474 does not wait for the PC either)
                     out = fit
-                self.pending += out
+                self.pending += relabelled(
+                    out, self.relabel
+                )  # (after the ring's cut: the relabelled STATUS is one the pty gets, not one dropped)
             if (
                 self.pending and (room := self.room()) > 0
             ):  # (a pty takes ~1 KB at a time: LOG!'s 2.8 KB was cut at 1022 bytes when the rest was dropped)
