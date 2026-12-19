@@ -281,3 +281,12 @@ def test_a_reboot_that_is_answered_clears_the_count(fake):
         assert m.silent_reboots == 0 and fake.reboots == [0]
     finally:
         m.close()
+
+
+def test_open_returns_when_the_link_is_up_and_refuses_a_board_that_does_not_answer_its_probe(fake):
+    """main's open runs the handshake, so a board that does not answer the connect probe is a failed open with the handshake's reason; the
+    daemon's first telemetry comes before its probe, and an open that returned on that link lost it after (#1303)."""
+    fake.deaf = True
+    clock = Clock()
+    with pytest.raises(LinkError, match="connect probe unanswered"):
+        RtMachine(fake.device, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
