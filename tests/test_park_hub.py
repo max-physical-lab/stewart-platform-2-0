@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 import select
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -67,6 +68,8 @@ def test_a_hub_stopped_mid_park_leaves_the_drives_holding(monkeypatch):
 
             def stopping(*a, **k):
                 kept.update(sent=s.status(), z_left=float(s.host.measured()[2]))  # (as the hub tells the drives stop)
+                # the session's close unlinks its clock file (realsession.py close): the board's time lives in it, so keep its bytes for the reopen
+                kept["clock_bytes"] = Path(s.clock.path).read_bytes()
                 stop(*a, **k)
 
             monkeypatch.setattr(s.machine, "close", stopping)
@@ -75,6 +78,9 @@ def test_a_hub_stopped_mid_park_leaves_the_drives_holding(monkeypatch):
 
     run(go(), 240)  # (leaving the server shuts the hub down)
     emu, clock, asked, sent = kept["emulator"], kept["clock"], kept["asked"], kept["sent"]
+    Path(clock.path).write_bytes(
+        kept["clock_bytes"]
+    )  # (the file the hub's close removed, as the board's clock: the reopen reads it, #1303)
     try:
         assert kept["z_left"] < PARK_POSE[2] - 20, kept["z_left"]  # stopped on the way, not at the park's end
         fd = os.open(
