@@ -1,6 +1,7 @@
 """A flash survives its caller (#954): tools/fw-flash.sh and firmware/g474/flash.sh against stand-ins for uv, launchctl, pgrep, dfu-util and the flasher. A caller whose process group is killed, a closed
 pipe and a SIGTERM leave the write to finish and the hub to start; a worker that was itself cut leaves the image's name, and the next run (no argument) writes it again and starts the hub."""
 
+import hashlib
 import os
 import signal
 import stat
@@ -11,6 +12,14 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+FW_ID = "0x9902286B"
+
+
+def _firmware_image(path: Path) -> Path:
+    content = b"test firmware"
+    path.write_bytes(content)
+    path.with_suffix(".bin.fw_id").write_text(f"{FW_ID} {hashlib.sha256(content).hexdigest()}\n")
+    return path
 
 
 def _stub(d: Path, name: str, body: str) -> None:
@@ -60,8 +69,9 @@ def _calls(log: Path) -> list[str]:
 
 def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_start_to_finish(tmp_path):
     env, log, pend = _rig(tmp_path, 'echo "flash start" >> LOG\nsleep 2\necho "flash done" >> LOG\n')
+    img = _firmware_image(tmp_path / "fw.bin")
     caller = subprocess.Popen(
-        ["sh", str(ROOT / "tools/fw-flash.sh"), "fw.bin"],
+        ["sh", str(ROOT / "tools/fw-flash.sh"), str(img)],
         env=env,
         cwd=ROOT,
         stdout=subprocess.PIPE,
@@ -76,6 +86,10 @@ def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_s
     assert "flash done" in calls and calls.index("flash done") < next(
         i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
     )
+    pin = f"uv run --frozen --no-sync python -m host.cal.fwpin {FW_ID} {img}"
+    assert calls.index("flash done") < calls.index(pin) < next(
+        i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
+    )
     assert _until(lambda: not pend.exists()), "the pending note stays only while the hub is stopped for a flash"
 
 
@@ -83,8 +97,7 @@ def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
     env, log, pend = _rig(
         tmp_path, 'echo "flash $*" >> LOG\n', loaded=False
     )  # (the hub is not in launchd: the worker that stopped it was killed)
-    img = tmp_path / "img.bin"
-    img.write_text("x")
+    img = _firmware_image(tmp_path / "img.bin")
     pend.parent.mkdir(parents=True)
     pend.write_text(f"{img}\n")
     p = subprocess.run(
@@ -103,6 +116,10 @@ def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
         calls,
     )
     assert "finishing the cut flash" in p.stdout and p.returncode == 0 and not pend.exists()
+    pin = f"uv run --frozen --no-sync python -m host.cal.fwpin {FW_ID} {img}"
+    assert calls.index(f"flash {img}") < calls.index(pin) < next(
+        i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
+    )
 
 
 def test_a_cut_flash_whose_image_is_gone_starts_the_hub_and_says_what_it_cannot_do(tmp_path):
