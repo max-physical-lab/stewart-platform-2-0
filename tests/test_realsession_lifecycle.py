@@ -225,7 +225,6 @@ def test_an_emulator_whose_machine_cannot_be_built_is_closed(monkeypatch):
         raise TypeError("bad link arguments")
 
     # the daemon machine (host/session/machsel.py _open_link: RtMachine, the only runner since #1303)
-    monkeypatch.setattr(machsel, "RealMachine", unbuildable)
     monkeypatch.setattr(machsel, "RtMachine", unbuildable)
     with pytest.raises(TypeError, match="bad link"):
         machsel.open_machine(machsel.MachineSpec("emu"), IDENTITY, Clock())

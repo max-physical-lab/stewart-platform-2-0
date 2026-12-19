@@ -1,8 +1,8 @@
 """A REAL relink on a runner other than rtcore is refused, and no machine is built (#1429).
 
 The relink walks Session.opened into machsel._open_link. The daemon was there when the hub started and is gone when the relink tries, so
-real_refusal is set: the try must refuse with that text and build neither the Python machine (RealMachine) nor the daemon's (RtMachine).
-The daemon is a file moved away; the machines are recorders and the twin a stub; the calibration and the port claim are real (tests/relink_box.py)."""
+real_refusal is set: the try must refuse with that text before constructing RtMachine.
+The twin is stubbed, and the calibration and port claim are exercised (tests/relink_box.py)."""
 
 from __future__ import annotations
 
@@ -57,7 +57,6 @@ def test_a_relink_on_real_without_the_daemon_is_refused_and_builds_no_machine(tm
     assert why is not None
 
     built: list[str] = []
-    monkeypatch.setattr(machsel, "RealMachine", _recorder("RealMachine", built))
     monkeypatch.setattr(machsel, "RtMachine", _recorder("RtMachine", built))
 
     absent = Session.absent("no USB device with serial 'D6B0C1' is plugged in")
