@@ -39,7 +39,7 @@ def state(monkeypatch, tmp_path):
         provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"]
     )
     monkeypatch.setattr(
-        assetsfresh, "stale", lambda xml=None: None
+        assetsfresh, "stale", lambda xml=None, delivery=None: None
     )  # the push gate's checks are the build's: these tests judge the rest
     return tmp_path
 
