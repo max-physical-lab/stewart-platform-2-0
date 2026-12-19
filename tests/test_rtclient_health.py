@@ -176,7 +176,10 @@ def test_a_daemon_thread_stall_is_logged_as_the_link_reader_silence_linkstall_co
     assert "thermal" in stall  # None off macOS; the level as it arrived otherwise
 
 
-def test_a_daemon_silence_is_logged_with_its_counters_the_phase_it_was_held_in_and_no_core_wait_it_did_not_measure():
+@pytest.mark.parametrize("thread_name", ["real-link", "target"])
+def test_a_daemon_silence_is_logged_with_its_counters_the_phase_it_was_held_in_and_no_core_wait_it_did_not_measure(
+    thread_name: str,
+):
     """The silence carries what the picture and linkstall read: `ms` exact, the blind time of the report, the counters over it, and the
     phase the watch held it in (`stacks`). `core_wait_ms` is None where the kernel does not give it: a number the host cannot measure is
     not written as 0. #1272."""
@@ -185,7 +188,7 @@ def test_a_daemon_silence_is_logged_with_its_counters_the_phase_it_was_held_in_a
     m.handle_event(
         {
             "event": "thread_stall",
-            "thread": "real-link",
+            "thread": thread_name,
             "ms": 300.0,
             "open": False,
             "blind_ms": 5.0,
@@ -199,7 +202,7 @@ def test_a_daemon_silence_is_logged_with_its_counters_the_phase_it_was_held_in_a
     assert stall["open"] is False and stall["blind_ms"] == 5.0
     assert (stall["majflt"], stall["csw"]) == (1, 15)
     assert stall["core_wait_ms"] is None
-    assert stall["stacks"] == {"real-link": ["poll"]}
+    assert stall["stacks"] == {thread_name: ["poll"]}
 
 
 def test_an_open_silence_is_logged_open_and_a_measured_core_wait_passes_through():
@@ -225,10 +228,12 @@ def test_an_open_silence_is_logged_open_and_a_measured_core_wait_passes_through(
     assert stall["stacks"] == {"real-link": ["flush"]}
 
 
+@pytest.mark.parametrize("thread_name", ["real-link", "target"])
 def test_a_daemon_hold_asks_for_the_machines_picture_and_the_picture_is_logged_as_stall_context(
     monkeypatch: pytest.MonkeyPatch,
+    thread_name: str,
 ) -> None:
-    """`thread_hold` (a silence of the link reader reached the hold cut) asks the machine's snapshot once, and is logged with the phase the
+    """`thread_hold` (a silence reached the watch's hold cut) asks the machine's snapshot once, and is logged with the phase the
     reader was in; the picture comes back through the snapshot's report as a `stall_context` line, as realrun logs its own. A
     `thread_stall` asks for no picture. #1272."""
     asked: list[str] = []
@@ -248,18 +253,18 @@ def test_a_daemon_hold_asks_for_the_machines_picture_and_the_picture_is_logged_a
 
     monkeypatch.setattr(stallctx, "Snapshot", Picture)
     clk, log, m = _machine()
-    m.handle_event({"event": "thread_hold", "thread": "real-link", "phase": "poll"})
-    assert asked == ["real-link"]
+    m.handle_event({"event": "thread_hold", "thread": thread_name, "phase": "poll"})
+    assert asked == [thread_name]
     assert log.events("thread_hold")[0]["phase"] == "poll"
     assert log.events("thread_hold")[0]["picture"] is True
     (ctx,) = log.events("stall_context")
-    assert ctx["context"] == "real-link" and ctx["vm"] == ["v"]
-    m.handle_event({"event": "thread_hold", "thread": "real-link", "phase": "read"})
-    assert asked == ["real-link", "real-link"]
+    assert ctx["context"] == thread_name and ctx["vm"] == ["v"]
+    m.handle_event({"event": "thread_hold", "thread": thread_name, "phase": "read"})
+    assert asked == [thread_name, thread_name]
     assert log.events("thread_hold")[1]["picture"] is False, "a skipped picture is logged, not silent (rule 13)"
     assert len(log.events("stall_context")) == 1
-    m.handle_event({"event": "thread_stall", "thread": "real-link", "ms": 300.0, "phase": "poll"})
-    assert asked == ["real-link", "real-link"]
+    m.handle_event({"event": "thread_stall", "thread": thread_name, "ms": 300.0, "phase": "poll"})
+    assert asked == [thread_name, thread_name]
 
 
 def _golden() -> dict:
