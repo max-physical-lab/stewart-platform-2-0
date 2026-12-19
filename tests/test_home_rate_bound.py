@@ -1,0 +1,112 @@
+"""host/cal/zerogate.py planned_rate_deg_s: the move-home cap's rate is the crank speed along the plan, through the platform's IK, and an upper bound
+on it (#1442: the pose speed in mm/s and deg/s was read as crank rad/s; #1361: a peak between samples escaped). Each case plans the way home as
+production does (host/session/homeplan.py home_plan), and moves into the steep band at the reach edge, and measures the crank peak on a grid 10 times
+finer through the same IK."""
+
+import numpy as np
+import pytest
+
+from core.rig import rig_of
+from host.cal import zerogate
+from host.cal.calibrate import HOME
+from host.rules.dynamics import model_for
+from host.rules.plan import Path, plan_path
+from host.rules.planning import Plan
+from host.served.realtwin import twin_of
+from host.session.homeplan import home_plan
+
+RATE = 800.0
+FINE = 10 * zerogate.RATE_SAMPLES
+EDGE_SCALE = np.array([60, 60, 40, 20, 20, 20.0])  # mm, deg: a random direction's scale for `edge_moves`
+MOVES = ([0, 0, 4, 0, 0, 0], [0, 0, 30, 0, 0, 0], [15, -10, 10, 0, 0, 0], [0, 0, 10, 8, 0, 0], [0, 0, 10, 0, -6, 5])
+
+
+@pytest.fixture(scope="module")
+def twin():
+    from kin.crank import CrankIK
+
+    _, safety = twin_of("golf")
+    rig = rig_of()
+    yield safety, rig, CrankIK(rig)
+    safety.close()
+
+
+def measured_peak_deg_s(ik, plan) -> float:
+    """The largest crank speed of any leg along the plan, deg/s: central differences on FINE steps of each move's time."""
+    peak = 0.0
+    for move in getattr(plan, "plans", [plan]):
+        dt = float(move.T) / FINE
+        prev, q = None, []
+        for k in range(FINE + 1):
+            qk, ok = ik.reach(np.asarray(move(k * dt), float), prev=prev)
+            assert ok.all()
+            q.append(qk)
+            prev = qk
+        v = np.degrees(np.array(q[2:]) - np.array(q[:-2])) / (2 * dt)
+        peak = max(peak, float(np.abs(v).max()))
+    return peak
+
+
+@pytest.mark.parametrize("d", MOVES)
+def test_the_rate_bounds_the_crank_peak_of_a_platform_way_home_and_is_tight(twin, d):
+    safety, rig, ik = twin
+    home = np.asarray(HOME, float)
+    plan = home_plan(safety, rig, RATE, home + d, home, 1.0)
+    got, peak = zerogate.planned_rate_deg_s(plan, rig), measured_peak_deg_s(ik, plan)
+    assert got is not None
+    assert got >= peak, (got, peak)  # an upper bound: the cap is never checked against less than the cranks do
+    assert got <= 1.02 * peak, (
+        got,
+        peak,
+    )  # the crank speed, not the pose speed read as rad/s (#1442: 180/pi and the IK's gain)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_a_path_of_moves_is_bounded_on_its_fastest_move(twin, reverse):
+    """Both orders: the fastest move first, then last, so a bound that reads one move only is caught either way."""
+    _, rig, ik = twin
+    home = np.asarray(HOME, float)
+    points = [home + [0, 0, 20, 0, 0, 0], home + [10, 0, 5, 0, 4, 0], home]
+    plan = plan_path(model_for(rig), RATE, points[::-1] if reverse else points, 1.0)
+    assert isinstance(plan, Path) and len(plan.plans) == 2
+    got, peak = zerogate.planned_rate_deg_s(plan, rig), measured_peak_deg_s(ik, plan)
+    assert got is not None and peak <= got <= 1.02 * peak, (got, peak)
+
+
+def test_a_plan_out_of_the_cranks_reach_has_no_rate_and_the_cap_refuses_it(twin):
+    _, rig, _ = twin
+    home = np.asarray(HOME, float)
+    plan = Plan(home, home + [0, 0, 500, 0, 0, 0], 1.0, 1.0, None)
+    assert zerogate.planned_rate_deg_s(plan, rig) is None
+    assert "unknown" in (zerogate.home_refusal(None, 100.0) or "")
+
+
+def edge_moves(ik, n: int, seed: int = 1442) -> list:
+    """`n` moves from home to 97 to 99.9 % of the way to the cranks' reach edge along random directions (mm and deg scaled by EDGE_SCALE): the steep
+    band, where the IK's gain grows and the bound's assumption (q'' varies little within two steps) is weakest. A direction whose path the planner
+    refuses (it leaves the workspace) is skipped."""
+    rng, home, out = np.random.default_rng(seed), np.asarray(HOME, float), []
+    dyn = model_for(rig_of())
+    while len(out) < n:
+        d = rng.normal(size=6)
+        u = d / np.linalg.norm(d) * EDGE_SCALE
+        if ik.reach(home + 4.0 * u)[1].all():
+            continue
+        lo, hi = 0.0, 4.0
+        for _ in range(50):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if ik.reach(home + mid * u)[1].all() else (lo, mid)
+        try:
+            out.append(plan_path(dyn, RATE, [home, home + rng.uniform(0.97, 0.999) * lo * u], 1.0))
+        except ValueError:
+            continue
+    return out
+
+
+def test_the_rate_bounds_the_crank_peak_in_the_steep_band_at_the_reach_edge(twin):
+    """Measured (34559: 100 such edge moves and 60 certified ways home, other draws of the same kind, ground truth 10x denser): bound/peak min
+    1.00154, p1 1.00154, none below 1; with the margin taken away every one is below 1 (0.999999): the margin is what makes it a bound."""
+    _, rig, ik = twin
+    for plan in edge_moves(ik, 8):
+        got, peak = zerogate.planned_rate_deg_s(plan, rig), measured_peak_deg_s(ik, plan)
+        assert got is not None and peak <= got <= 1.02 * peak, (got, peak, plan.end.tolist())

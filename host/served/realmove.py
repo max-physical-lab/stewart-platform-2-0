@@ -118,7 +118,7 @@ def start(live, page, msg: dict, park: bool = False) -> None:
                 since,
                 epoch,
                 action="move_home" if going_home else "move",
-                rate_deg_s=zerogate.planned_rate_deg_s(plan),
+                rate_deg_s=zerogate.planned_rate_deg_s(plan, p.rig),
             )
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)

@@ -20,6 +20,7 @@ from host.rules.zeros import (
     proven_permits,
     proven_refusal,
 )
+from host.safety.accel import crank_path
 from host.safety.powerrules import HELD_HINTS, held_code
 
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
@@ -90,10 +91,39 @@ def proven_install(m, action: str, rate_deg_s: float | None) -> str | None:
     return None
 
 
-def planned_rate_deg_s(plan) -> float:
-    """The largest crank speed any leg is asked for along the plan, deg/s (plan.rate: crank rad/s, host/rules/plan.py)."""
-    ts = np.linspace(0.0, float(plan.T), 200)
-    return float(np.degrees(np.max(np.abs(np.array([plan.rate(t) for t in ts])))))
+RATE_SAMPLES = 2000  # per move of a plan: the crank path's time grid for `planned_rate_deg_s`
+
+
+def planned_rate_deg_s(plan, rig: dict) -> float | None:
+    """An upper bound on the crank speed any leg is asked for along the plan, deg/s. A plan's poses are mm and deg on the platform, so the crank
+    speed is the IK's along the path, not the pose's (#1442): each move's crank path through the rig's IK (host/safety/accel.py crank_path, as the
+    admission's), on RATE_SAMPLES steps of h = T / RATE_SAMPLES. None when a pose leaves the cranks' reach: an unknown rate, which the cap refuses
+    (host/rules/zeros.py home_refusal).
+
+    Why it bounds the speed between samples too (#1361), for a leg's angle q(t) on a step [t_k, t_k + h]: by the mean value theorem q' equals the
+    step's slope (q_k+1 - q_k) / h at some point of the step, so at any t in it |q'(t)| <= |slope| + h * max |q''| over the step. A second
+    difference (q_k+1 - 2 q_k + q_k-1) / h^2 is q'' at some point of its two steps, so the bound takes the largest of them over the whole move,
+    per leg, as max |q''|. The assumption: |q''| along the move is no larger than its largest sampled value, i.e. q'' varies little within 2h
+    (bounded third derivative). It holds because q is the IK of a min-jerk pose path (a polynomial in t), smooth wherever every leg closes, and a
+    plan's path stays where they close (plan_move refuses a path that leaves the workspace). It is weakest in the steep band at the reach edge,
+    where the IK's gain grows: checked there against a ground truth 10 times denser (tests/test_home_rate_bound.py)."""
+    from kin.crank import CrankIK  # lazy: defers numba
+    from host.rules.plan import Path  # lazy: defers mujoco (host/rules/plan.py imports the dynamics model)
+
+    moves = plan.plans if isinstance(plan, Path) else [plan]  # (a Path is moves one after another, at rest at each)
+    ik, peak = CrankIK(rig), 0.0
+    for move in moves:
+        if not (T := float(move.T)) > 0:
+            continue
+        h = T / RATE_SAMPLES
+        try:
+            deg = crank_path(ik, [move(k * h) for k in range(RATE_SAMPLES + 1)], 1 / h)
+        except ValueError:
+            return None
+        slope = np.diff(deg, axis=0) / h
+        q2 = np.abs(np.diff(slope, axis=0)).max(axis=0) / h  # per leg: the largest second difference, deg/s^2
+        peak = max(peak, float((np.abs(slope).max(axis=0) + h * q2).max()))
+    return peak
 
 
 def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s: float | None = None) -> str | None:
