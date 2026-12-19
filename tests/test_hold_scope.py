@@ -13,7 +13,6 @@ REFUSED = {
     "power.release",
     "power.motor",
     "power.reboot",
-    "power.recover",
     "power.inject",
     "link.inject",
     "fw.log",
