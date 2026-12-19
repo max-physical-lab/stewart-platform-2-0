@@ -354,7 +354,7 @@ class Host:
 
     @property
     def trim_frozen(self) -> bool:
-        """A Stop froze the trim where it is: kept until a new drive's install (reallive.drive, start_trial, the crank installs) thaws it."""
+        """A Stop froze the trim where it is: kept until a new drive's install (reallive.drive or realmodes.install_trial) thaws it."""
         return self.freeze.value
 
     @trim_frozen.setter

@@ -47,10 +47,6 @@
   "cc": 20,
   "stmts": 0
  },
- "host/rules/admit.py::parse_start": {
-  "cc": 29,
-  "stmts": 0
- },
  "host/rules/applied.py::Applied._from": {
   "cc": 21,
   "stmts": 0

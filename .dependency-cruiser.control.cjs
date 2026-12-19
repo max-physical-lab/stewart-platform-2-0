@@ -8,7 +8,7 @@ const path = require('path');
 // Every folder under web/control is one of two kinds, listed here once. A WINDOW folder is one window's code: it imports no other window.
 // A SUPPORT folder is code the windows share: it imports no window. A folder in neither list (or a listed one that is gone) makes this
 // config refuse to load, so `npm run lint` fails until a new folder is classified.
-const WINDOWS = ['bench', 'calibrate', 'catch', 'console', 'disturb', 'panels', 'power', 'script', 'win']; // `script` is the routines page's folder (web/script.html, a second entry point): it imports no other window, none imports it
+const WINDOWS = ['calibrate', 'catch', 'console', 'disturb', 'panels', 'power', 'script', 'win']; // `script` is the routines page's folder (web/script.html, a second entry point): it imports no other window, none imports it
 const SUPPORT = {
   chart: 'drawings: the timeline and the leg bars (chart/legbars.js), shared by Tracking and Compare',
   gate: 'the page\'s one gate and its power vocabulary (gate.js, powerstate.js, bind.js)',
@@ -21,12 +21,7 @@ const SUPPORT = {
 const SUPPORT_DIRS = Object.keys(SUPPORT);
 
 // A window's import of another window, allowed by a reason. One entry: the file, the window folder it may import (a folder, not a file).
-const WINDOW_EXCEPTIONS = [
-  {
-    from: 'web/control/panels/legs.js', to: 'bench',
-    why: 'the Legs panel is the bench\'s command path (legRows, moveCmd, startCmd, pauseCmd, runText live in bench/legs.js); the one shared piece is not yet in a support folder',
-  },
-];
+const WINDOW_EXCEPTIONS = [];
 
 const dirs = fs.readdirSync(path.join(__dirname, 'web/control'), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 const unclassified = dirs.filter((d) => !WINDOWS.includes(d) && !SUPPORT_DIRS.includes(d));
