@@ -1230,6 +1230,22 @@
       "safety": true
     },
     {
+      "key": "behaviour:fw_log_console_text",
+      "kind": "measurement",
+      "status": "mapped",
+      "old": {
+        "file": "host/machine/realdiag.py",
+        "text": "def text_of(raw: bytes) -> str:"
+      },
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_handshake.rs",
+        "text": "pub fn read_diag_log("
+      },
+      "test": "tests/test_realdiag_emu.py::test_fw_log_through_the_daemon_is_the_cores_text_and_parses",
+      "proved_on": "new",
+      "safety": false
+    },
+    {
       "key": "log:motion",
       "kind": "log",
       "status": "open",
