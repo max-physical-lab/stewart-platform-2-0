@@ -1,6 +1,7 @@
 """The telemetry payload both codecs are held to (#1331): host/rtclient/protocol.py decodes tests/fixtures/ipc_telemetry.json into the
 fields it names, the same bytes rtcore's TelemetrySnapshot writes for them (rtcore/crates/sp2-daemon/tests/telemetry_golden.rs). The board's
-clock (each drive's read time, its now and off, #1327) is last: a layout change on either side fails one of the two."""
+clock (each drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), the last field: a layout change on
+either side fails one of the two."""
 
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 288
+    assert len(payload) == TELEMETRY_BYTES == 312
     t = decode_telemetry(payload)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
@@ -44,15 +45,16 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
         f["board_off_s"],
         f["link_s"],
     )
+    assert t.relabels == tuple(f["relabels"]) == (1, 0, 2, 0, 0, 3)
 
 
 def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_new():
-    """A daemon that speaks sp2.rt/2 (280 bytes, no spacing violations) is already refused by its ping reply when the host opens
+    """A daemon that speaks sp2.rt/3 (288 bytes, no relabel counts) is already refused by its ping reply when the host opens
     (tests/test_rtclient_health.py); the length check is the second line: the old frame is no prefix of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
-    with pytest.raises(ValueError, match=r"length 280 != 288 \(sp2\.rt/3\)"):
-        decode_telemetry(payload[:-8])
-    with pytest.raises(ValueError, match=r"length 296 != 288"):
+    with pytest.raises(ValueError, match=r"length 288 != 312 \(sp2\.rt/4\)"):
+        decode_telemetry(payload[:-24])
+    with pytest.raises(ValueError, match=r"length 320 != 312"):
         decode_telemetry(payload + bytes(8))
 
 

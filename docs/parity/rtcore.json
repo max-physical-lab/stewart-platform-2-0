@@ -933,14 +933,17 @@
     {
       "key": "log:turn_jump",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linkcore.py",
         "text": "\"turn_jump\","
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "\"turn_jump\","
+      },
+      "test": "tests/test_config_ref_reboot_emu.py::test_a_drives_off_relabel_is_never_taken_as_the_reference_across_reboots_and_a_hub_restart_daemon",
+      "proved_on": "new",
       "safety": true
     },
     {

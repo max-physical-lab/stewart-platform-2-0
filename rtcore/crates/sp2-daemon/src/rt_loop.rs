@@ -368,6 +368,7 @@ pub fn run_rt_thread(
                 board_off_s: board_clock(latest_status.as_ref()).2,
                 link_s: link_now,
                 spacing_violations: out.spacing_violations,
+                relabels: out.relabels,
             });
         }
     }

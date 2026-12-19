@@ -75,7 +75,12 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
     run(go())
 
 
-def test_a_host_that_died_is_not_rebuilt_by_the_next_page():
+@pytest.mark.parametrize("rtcore", ["0", "1"], ids=["python", "daemon"])
+def test_a_host_that_died_is_not_rebuilt_by_the_next_page(rtcore, monkeypatch):
+    """Recovery from a dead host is the process's restart (exit 75, launchd: tests/test_real_fatal_exit.py), which builds a new machine
+    and a new keeper; nothing in the process reopens the old machine (#1507: a reopened daemon would count relabels from 0)."""
+    monkeypatch.setenv("SP2_RTCORE", rtcore)
+
     async def go():
         app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
         async with TestClient(TestServer(app)) as c:

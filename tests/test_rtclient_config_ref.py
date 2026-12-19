@@ -66,8 +66,13 @@ def test_the_config_after_a_reboot_names_the_pose_the_keeper_last_wrote(tmp_path
             assert wait_until(lambda: m.qok == 0x3F, 3.0)
             keeper.seed(m.calib, 1)
             assert _resent_ref(board) == pytest.approx(tuple(Q0), abs=1e-6), "the seed's pose did not reach the daemon"
-            board.move(Q1)  # the plate rested elsewhere; the keeper follows it (no relabel)
-            assert wait_until(lambda: m.qok == 0x3F and np.allclose(m.status().q, Q1), 3.0)
+            for k in range(
+                1, 7
+            ):  # the plate moves to rest elsewhere, in steps the crank can make (each under half a turn): no relabel
+                q = Q0 + (Q1 - Q0) * k / 6
+                board.move(q)
+                assert wait_until(lambda q=q: m.qok == 0x3F and np.allclose(m.status().q, q), 3.0)
+            assert m.jumps == 0
             keeper.housekeep(flush=True)
             assert _resent_ref(board) == pytest.approx(tuple(Q1), abs=1e-6), (
                 "the pose the keeper wrote did not reach the daemon: the CONFIG names where the hub started"

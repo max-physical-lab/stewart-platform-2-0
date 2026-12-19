@@ -1,4 +1,4 @@
-//! `sp2.rt/3` IPC framing over local Unix domain sockets (`AF_UNIX`). The version is `PROTOCOL`: the daemon answers a ping with
+//! `sp2.rt/4` IPC framing over local Unix domain sockets (`AF_UNIX`). The version is `PROTOCOL`: the daemon answers a ping with
 //! `pong <PROTOCOL>`, and the host refuses a daemon that speaks another (host/rtclient/machine.py open).
 //!
 //! Frame format: `[u32 len_le][u8 kind][payload (len - 1 bytes)]`.
@@ -17,8 +17,10 @@ use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
 /// The protocol's version. 2 (#1327): the telemetry and the tape carry each drive's encoder read time and the board's STATUS clock (G474 s), so the
-/// host's Status means the same on both runners; a v1 daemon's frames are other sizes.
-pub const PROTOCOL: &str = "sp2.rt/3";
+/// host's Status means the same on both runners; a v1 daemon's frames are other sizes. 3 (#1495): the
+/// telemetry ends with the pose filter's spacing violations. 4 (#1507): the telemetry ends with each leg's
+/// whole-turn relabel count (`relabels`), after `spacing_violations`.
+pub const PROTOCOL: &str = "sp2.rt/4";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -64,9 +66,14 @@ pub struct TelemetrySnapshot {
     /// The pose filter's steps taken at a spacing outside the window its stops are planned for (`sp2_core::tag_grid::filter_spacing_window`):
     /// 0 in a run whose tags keep the loop's grid. Nonzero means the stream broke the bound the filter's stop is proved for (#1495).
     pub spacing_violations: u64,
+    /// Each leg's whole-turn relabels the turn judge found since the daemon started, in every board state (`TickOutput::relabels`, #1507).
+    /// In the same frame as `q_read`, so the host never sees a relabelled read before its count: the continuity keeper reads the count
+    /// after its sample of the reads and stops following at any change (host/safety/lastpose.py), and no lost event can hide one.
+    pub relabels: [u32; LEGS],
 }
 
-pub const TELEMETRY_BYTES: usize = 8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4 + 6 * 8 + 8 + 8 + 8 + 8;
+pub const TELEMETRY_BYTES: usize =
+    8 + 5 + 3 + 6 * 8 * 3 + 8 + 12 + 24 + 4 + 6 * 8 + 8 + 8 + 8 + 8 + 6 * 4;
 
 impl TelemetrySnapshot {
     pub fn to_bytes(&self) -> [u8; TELEMETRY_BYTES] {
@@ -103,6 +110,9 @@ impl TelemetrySnapshot {
         write_f64(&mut buf, &mut at, self.board_off_s);
         write_f64(&mut buf, &mut at, self.link_s);
         write_u64(&mut buf, &mut at, self.spacing_violations);
+        for v in self.relabels {
+            write_u32(&mut buf, &mut at, v);
+        }
         buf
     }
 
@@ -151,6 +161,7 @@ impl TelemetrySnapshot {
         let board_off_s = read_f64(buf, &mut at);
         let link_s = read_f64(buf, &mut at);
         let spacing_violations = read_u64(buf, &mut at);
+        let relabels = core::array::from_fn(|_| read_u32(buf, &mut at));
         Some(Self {
             t_s,
             state,
@@ -176,6 +187,7 @@ impl TelemetrySnapshot {
             board_off_s,
             link_s,
             spacing_violations,
+            relabels,
         })
     }
 }

@@ -14,8 +14,11 @@ from tests.emufix import powered, wait_booted
 TRUTH3 = math.radians(1.4)
 
 
-@pytest.fixture
-def emu(tmp_path, monkeypatch):
+@pytest.fixture(
+    params=["0", "1"], ids=["python", "daemon"]
+)  # both runners: an emu session runs Python unless SP2_RTCORE says so (#1507)
+def emu(request, tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_RTCORE", request.param)
     reboot = (
         Board.reboot
     )  # a reset of a `powered` board boots the switched core (the bench's: its power-up wait), the supply as it stood

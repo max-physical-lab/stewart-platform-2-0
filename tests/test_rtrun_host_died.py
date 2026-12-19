@@ -12,6 +12,7 @@ import threading
 import psutil
 import pytest
 
+from host.base.linkvocab import LinkError
 from host.rtclient.conn import RtError
 from host.rtclient.machine import RtMachine
 from host.served.realsession import Session
@@ -185,3 +186,17 @@ def test_a_guard_trip_is_the_trip_s_fault_state_not_a_host_death(
             "the sync loop still beating 1 s after the trip",
             clock=s.clock,
         )
+
+
+def test_a_machine_whose_daemon_died_is_never_opened_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#1507: a new daemon counts relabels from 0, so a count the keeper holds could come back and a relabel be followed. After the
+    daemon's death the hub ends the session (tests/test_real_server.py `test_a_host_that_died_is_not_rebuilt_by_the_next_page`) and the
+    process restarts with a new machine; the dead one refuses a second open."""
+    with _driving(tmp_path, monkeypatch) as s:
+        m = s.machine
+        assert isinstance(m, RtMachine)
+        [daemon] = [c for c in psutil.Process().children(recursive=True) if _runs(c, m.binary.path)]
+        daemon.kill()
+        wait_until(lambda: s.runner.failed is not None, 10.0, "the host's death", clock=s.clock)
+    with pytest.raises(LinkError, match="opens once"):
+        m.open()

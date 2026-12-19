@@ -198,9 +198,16 @@ class RtMachine:
         # guards the turns-proven state's count and flag: an end and a proof's set are serialized (host/rules/zeros.py prove_turns_unless_ended)
         self.turns_lock = threading.Lock()
         self.rx = 0.0
-        self.jumps = 0
-        # always zero under rtcore: no Python judge runs here (host/link/turnjump.py). The daemon's judge trips on a whole-turn
-        # read under drive instead (sp2-core engine: a driven relabel is a trip), and RtRunner's doubt seam ends the proof (#1282)
+        # `jumps` (#1507): the daemon's count of whole-turn relabels, in every board state, read from the same telemetry frame as the reads
+        # (Telemetry.relabels), so the keeper (host/safety/lastpose.py), which samples the reads and then the count, never follows a
+        # relabelled read its count has not reached. `_jumps_last`: the most it has read (under `_jumps_lock`: never back), for a call with no
+        # frame. A daemon counts from 0, so this machine opens one daemon only (`_opened`): a relink builds a new machine and a new keeper, which
+        # judges the reference file (host/served/relink.py -> Session.opened). `_relabels_seen`: the last frame's per-leg counts, for the
+        # turn_jump line
+        self._jumps_last, self._jumps_lock, self._opened = 0, threading.Lock(), False
+        self._relabels_seen: tuple[tuple[int, ...], tuple[float, ...]] | None = None
+        # zero under rtcore: the daemon's judge trips on a whole-turn read under drive (sp2-core engine: a driven relabel is a trip), and
+        # RtRunner's doubt seam ends the proof (#1282); `jumps` counts those too, as the Python runner's count does
         self.driven_jumps: tuple[int, ...] = (0,) * 6
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
@@ -221,6 +228,10 @@ class RtMachine:
     def open(self) -> RtMachine:
         if self._client is not None:
             raise LinkError("RtMachine already open")
+        # a second daemon would count relabels from 0: a count the keeper holds could come back (#1507)
+        if self._opened:
+            raise LinkError("RtMachine opens once: a relink builds a new machine and a new keeper")
+        self._opened = True
         ref = self._ref_sent = self._ref(self.calib)
         cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
         # a connection's HEALTH is its own: the last connection's is not this machine's state (host_silence)
@@ -347,6 +358,17 @@ class RtMachine:
     @property
     def qok(self) -> int:
         return snap.qok if (snap := self._snap()) is not None else 0
+
+    @property
+    def jumps(self) -> int:
+        """Whole-turn relabels the daemon judged on this machine's reads, any board state (host/link/linkcore.py `jumps` on the Python runner,
+        #1507). Read from the latest frame, the one `status()` reads its angles from or a later one; with none, the most read before."""
+        if (snap := self._snap()) is None:
+            return self._jumps_last
+        n = sum(snap.relabels)
+        with self._jumps_lock:
+            self._jumps_last = max(self._jumps_last, n)
+        return n
 
     @property
     def expect(self) -> int:
@@ -708,6 +730,7 @@ class RtMachine:
         self._say_spacing(snap, now)
         if snap.link_up:
             self._link_lost, self.rx = None, now
+        self._log_relabels(snap)
         if self.telemetry_cb is not None:
             self.telemetry_cb(snap)
 
@@ -727,6 +750,22 @@ class RtMachine:
                 ticks=snap.ticks,
             )
             self._spacing = (snap.spacing_violations, now)
+
+    def _log_relabels(self, snap: Telemetry) -> None:
+        """A leg whose relabel count moved since the last frame is logged `turn_jump`, the Python runner's line (host/link/linkcore.py
+        track_turns): its read now, and the read the last frame carried (`was`: up to one telemetry period before the relabel, where the
+        Python line has the STATUS before it)."""
+        seen, self._relabels_seen = self._relabels_seen, (tuple(snap.relabels), tuple(snap.q_read))
+        if seen is None:
+            return
+        legs = [i for i, (a, b) in enumerate(zip(seen[0], snap.relabels, strict=True)) if b != a]
+        if legs:
+            self.log.add(
+                "turn_jump",
+                legs=legs,
+                was=[round(float(seen[1][i]), 4) for i in legs],
+                q=[round(float(snap.q_read[i]), 4) for i in legs],
+            )
 
     def _handle_tape(self, samples: list[TapeSample]) -> None:
         if self.on_tape_cb is not None:

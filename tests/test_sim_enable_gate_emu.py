@@ -15,8 +15,11 @@ from tests.calfixtures import verify_zeros
 SEED_TRUTH_LEG3 = math.radians(1.4)
 
 
-@pytest.fixture
-def sim_hub(tmp_path, monkeypatch):
+@pytest.fixture(
+    params=["0", "1"], ids=["python", "daemon"]
+)  # both runners: an emu session runs Python unless SP2_RTCORE says so (#1507)
+def sim_hub(request, tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_RTCORE", request.param)
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     s = Session.opened(machsel.parse("emu"), Opening(scale=0.25, powered=True))

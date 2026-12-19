@@ -181,6 +181,40 @@ fn the_same_step_with_the_drives_off_trips_nothing() {
 }
 
 #[test]
+fn every_relabel_is_counted_per_leg_with_the_drives_off_and_on_and_the_count_stays() {
+    // #1507: the host's continuity keeper stops following a leg once its count moves. With the drives off nothing trips, so the count is
+    // the host's only word of the relabel; it is carried on every output after, the operator's stop included.
+    let mut r = Rig::new();
+    for _ in 0..=SETTLE_TICKS {
+        r.frame(BoardState::Off);
+    }
+    assert_eq!(r.frame(BoardState::Off).relabels, [0; LEGS]);
+    r.plant[2] += TURN_RAD;
+    let off = r.frame(BoardState::Off);
+    assert_eq!((off.relabels, off.trips), ([0, 0, 1, 0, 0, 0], 0));
+    assert_eq!(
+        r.frame_with(BoardState::Off, true).relabels,
+        [0, 0, 1, 0, 0, 0]
+    );
+    let mut r = Rig::new();
+    r.bring_on();
+    r.plant[0] += TURN_RAD;
+    let on = r.frame(BoardState::On);
+    assert_eq!((on.relabels, on.trips), ([1, 0, 0, 0, 0, 0], 1));
+    assert_eq!(r.frame(BoardState::On).relabels, [1, 0, 0, 0, 0, 0]);
+}
+
+#[test]
+fn a_step_the_crank_could_make_across_lost_status_is_not_counted() {
+    let mut r = Rig::new();
+    r.bring_on();
+    r.seq = r.seq.wrapping_add(10);
+    r.stamp_skew += 0.2;
+    r.plant[2] += TURN_RAD;
+    assert_eq!(r.frame(BoardState::On).relabels, [0; LEGS]);
+}
+
+#[test]
 fn a_step_across_lost_status_under_drive_is_motion_when_the_crank_could_make_it() {
     // #1109: the frames between two received reads were lost, and the stamps span 0.2 s: the crank could make a whole
     // turn over that, so the step is motion, not a relabel (the judge's rule; the loop clock stays steady).

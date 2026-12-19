@@ -48,6 +48,7 @@ def _snap(
         board_off_s=float("nan"),
         link_s=link_s,
         spacing_violations=spacing_violations,
+        relabels=(0,) * 6,
     )
 
 

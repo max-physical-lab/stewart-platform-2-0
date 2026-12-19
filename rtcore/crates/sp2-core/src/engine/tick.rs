@@ -65,6 +65,10 @@ pub struct ControlEngine {
     judged_seq: Option<u16>,
     /// The first driven relabel `judge_arrival` judged since the last tick: the tick's `step` trips on it.
     pending_relabel: Option<Relabel>,
+    /// Each leg's whole-turn relabels the turn judge found, in every board state, since the engine was made (#1507): the host's
+    /// continuity keeper stops following a leg's reads once its count moves (host/safety/lastpose.py), as it does on the Python
+    /// runner's count (host/link/linkcore.py `jumps`). Only the driven ones trip; the others are counted here and nowhere else.
+    relabels: [u32; LEGS],
 }
 
 impl ControlEngine {
@@ -122,6 +126,7 @@ impl ControlEngine {
             turns: TurnJudge::new(),
             judged_seq: None,
             pending_relabel: None,
+            relabels: [0; LEGS],
         }
     }
 
@@ -415,13 +420,20 @@ impl ControlEngine {
             return None;
         }
         self.judged_seq = Some(st.seq);
-        self.turns.frame(
+        let relabel = self.turns.frame(
             st.seq,
             st.board_state == BoardState::On,
             st.qok,
             &st.q_rad,
             &st.t_s,
-        )
+        );
+        // Every relabel is counted, driven or not: with the drives off nothing trips, and the count is the host's only word of it (#1507).
+        if let Some(r) = relabel {
+            for (i, n) in self.relabels.iter_mut().enumerate() {
+                *n = n.wrapping_add(u32::from(r.legs >> i & 1));
+            }
+        }
+        relabel
     }
 
     /// A guard trip: the drives stop (`halting`), the trip is latched for telemetry, and the motion in hand is dropped.
@@ -458,6 +470,7 @@ impl ControlEngine {
             resynced: self.resynced,
             trips: self.trips,
             spacing_violations: self.pose_filter.spacing_violations(),
+            relabels: self.relabels,
         }
     }
 

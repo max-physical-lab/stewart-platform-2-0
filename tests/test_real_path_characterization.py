@@ -134,6 +134,7 @@ def _telemetry(p50: float, p99: float, max_ms: float) -> Telemetry:
         board_now_s=float("nan"),
         board_off_s=float("nan"),
         link_s=float("nan"),
+        relabels=(0,) * 6,
     )
 
 
