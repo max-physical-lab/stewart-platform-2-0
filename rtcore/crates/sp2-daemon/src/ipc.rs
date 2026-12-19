@@ -77,7 +77,11 @@ impl Held {
         match ev {
             IpcEvent::StopOutcome { .. } => {}
             IpcEvent::BoardState { .. } => {
-                self.1 = Some(ev);
+                if let Some(old) = self.1.replace(ev) {
+                    warn(&format!(
+                        "sp2-daemon ipc: a board state held for the next client was replaced by a newer one; dropped: {old:?}"
+                    ));
+                }
                 return;
             }
             _ => return,
@@ -928,11 +932,13 @@ mod tests {
                 text: n.to_string(),
             });
         }
-        held.keep(IpcEvent::BoardState {
-            state: "on".to_string(),
-            drives: vec!["on".to_string(); 6],
-            fault: None,
-        });
+        for state in ["off", "enabling", "on"] {
+            held.keep(IpcEvent::BoardState {
+                state: state.to_string(),
+                drives: vec!["on".to_string(); 6],
+                fault: None,
+            });
+        }
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
         assert!(held.tell(&mut out));
         let mut wire = Vec::new();
