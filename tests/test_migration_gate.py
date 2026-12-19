@@ -757,7 +757,9 @@ def _retired_surviving(repo: Path, *, kept_new_path: bool, status: str = "mapped
     (repo / "host/kept.py").write_text("KEPT = 1\nOLD_A = 1\nNEW_A = 1\n")
     (repo / "host/old.py").unlink()
     (repo / "host/sel.py").unlink()
-    (repo / "tests/test_rust_side.py").write_text("def test_a():\n    RtMachine()\n")  # a Python proof that names the Rust path
+    (repo / "tests/test_rust_side.py").write_text(
+        "def test_a():\n    RtMachine()\n"
+    )  # a Python proof that names the Rust path
     item: dict[str, Any] = {
         "key": "measurement:a",
         "kind": "measurement",
@@ -770,7 +772,9 @@ def _retired_surviving(repo: Path, *, kept_new_path: bool, status: str = "mapped
     if issue is not None:
         item["issue"] = issue
     new_paths = ["host/new.py", "host/kept.py"] if kept_new_path else ["host/new.py"]
-    spec = _spec(state="retired", new_paths=new_paths, switch={"file": "host/sel.py", "text": "USE_NEW = True"}, items=[item])
+    spec = _spec(
+        state="retired", new_paths=new_paths, switch={"file": "host/sel.py", "text": "USE_NEW = True"}, items=[item]
+    )
     _put(repo, spec)
     return spec
 
