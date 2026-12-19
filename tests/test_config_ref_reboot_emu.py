@@ -40,12 +40,6 @@ def sim_hub(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def python_hub(tmp_path, monkeypatch):
-    with _opened(tmp_path, monkeypatch) as s:
-        yield s
-
-
-@pytest.fixture
 def daemon_hub(tmp_path, monkeypatch):
     with _opened(tmp_path, monkeypatch) as s:
         assert isinstance(s.machine, RtMachine)
@@ -111,10 +105,6 @@ def _a_drives_off_relabel_is_never_taken(s: Session) -> None:
     check_enable(s.machine)  # #1559: a turn doubt is motion-only, so the gate does not refuse Enable; it sets the hold
     assert "continuity leg 3 k=-1" in (s.machine.hold_enable or "")
     assert s.machine.status().state != "on"
-
-
-def test_a_drives_off_relabel_is_never_taken_as_the_reference_across_reboots_and_a_hub_restart_python(python_hub):
-    _a_drives_off_relabel_is_never_taken(python_hub)
 
 
 def test_a_drives_off_relabel_is_never_taken_as_the_reference_across_reboots_and_a_hub_restart_daemon(daemon_hub):

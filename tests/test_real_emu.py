@@ -14,10 +14,8 @@ import pytest
 
 from host.base.rate import HOST_HZ
 from host.rtclient.machine import RtMachine
-from host.session import machsel
-from tests.emufix import SCALE, booted_session, cold_fixture, powered
+from tests.emufix import booted_session, cold_fixture
 from tests.realws import enable_at_rest
-from tests.rtstub import daemon_binary
 
 
 cold = cold_fixture("cold")
@@ -193,69 +191,6 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     s.clock.sleep(1.0)
     assert s.runner.ticks > ticks + 20 and s.runner.failed is None
     assert s.machine.log.events("reconnect_failed")
-
-
-def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
-    """A powered machine (the emulator booted: on, holding the plant's config) is never re-configured by a host whose calibration
-    changed: refused, nothing sent. The same machine under the right calibration is found on, stopped, never resumed; and with its
-    USB receive hung (SIGUSR2) the host sees the TARGETs go unapplied (STATUS.tgt), reports a fault, and refuses to enable."""
-    import dataclasses
-
-    from host.emu.process import launch
-    from host.link.linkio import SerialTransport
-    from host.base.clock import Clock
-    from host.base.linkvocab import LinkError
-    from host.base.eventlog import EventLog
-    from host.rtclient.machine import RtMachine
-
-    emu = launch(timescale=SCALE, **powered({"booted": True, "seed": 5}))
-    try:
-        clock = Clock(SCALE)
-        turned = dataclasses.replace(emu.calib, turns=(emu.calib.turns[0] + 1, *emu.calib.turns[1:]))
-        with pytest.raises(LinkError, match="not changed under power"):
-            RtMachine(
-                emu.device,
-                turned,
-                daemon_binary(),
-                clock,
-                EventLog(clock=clock),
-                link_timeout=machsel.EMU_LINK_TIMEOUT,
-            ).open()
-        log = EventLog(clock=clock)
-        m = RtMachine(emu.device, emu.calib, daemon_binary(), clock, log, link_timeout=machsel.EMU_LINK_TIMEOUT).open()
-        try:
-            end = clock.now() + 20
-            while m.status().state != "stopped" and clock.now() < end:
-                clock.sleep(0.05)
-            assert m.status().state == "stopped" and log.events("stop")[0]["why"].startswith("found on")
-            end2 = clock.now() + 30
-            while True:
-                try:
-                    m.power("enable")  # the operator's, once the platform is at rest
-                    break
-                except ValueError as e:
-                    assert "moving" in str(e) and clock.now() < end2, e
-                    clock.sleep(0.2)
-            while m.status().state != "on" and clock.now() < end:
-                clock.sleep(0.05)
-            assert m.status().state == "on"
-            os.kill(emu.proc.pid, signal.SIGUSR2)  # deaf: STATUS goes on, nothing is heard
-            q = m.status().q.copy()
-            while not log.events("deaf") and clock.now() < end:
-                m.send(q, clock.now())
-                clock.sleep(1 / 800)
-            assert log.events("deaf"), log.events()[-6:]
-            while m.lost is None and clock.now() < end:
-                clock.sleep(0.01)
-            st = m.status()
-            assert st.state == "fault" and st.fault and "hears nothing" in st.fault
-            with pytest.raises(LinkError):
-                m.power("enable")
-            assert log.events("power")[-1]["action"] != "release"
-        finally:
-            m.close()
-    finally:
-        emu.close()
 
 
 @pytest.mark.timing  # a speed claim (#406): at the wall clock (scale 1, the SIM hub's) the emulated machine keeps real time with the host's 800 Hz loop

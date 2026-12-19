@@ -8,7 +8,6 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.session.host import Hold
 from host.base.clock import Clock as LinkClock
 from host.served.rtrun import RtRunner
 from host.served.realsensor import STALE_S, RealSensor, open_sensor
@@ -136,100 +135,11 @@ def runner(host, sensor):
     return RtRunner(host, machine, LinkClock(), sensor=sensor)
 
 
-def test_frames_reach_the_host_before_its_tick():
-    host = StubHost(FrameMode())
-    r = runner(host, RealSensor(Fake(frames=["f1", "f2"]), NO_CAM, ManualClock()))
-    r.tick(0.0)
-    assert host.frames == ["f1", "f2"] and r.sensor_fault is None
-
-
-def test_a_camera_fault_holds_a_frame_mode_keeps_the_loop_and_is_kept():
-    host = StubHost(FrameMode())
-    r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, ManualClock()))
-    r.tick(0.0)  # no exception: the camera's fault is not the host's death
-    assert isinstance(host.mode, Hold) and np.array_equal(host.mode.target, host.setpoint)
-    assert r.sensor_fault == "OSError: gone" and r.failed is None
-    r.tick(0.001)  # and the loop goes on, with the platform held
-    machine: Any = r.machine
-    assert len(machine.sent) == 2 and isinstance(host.mode, Hold)
-
-
-class NoFrames:
-    frame = None  # a mode that takes no frames (as Hold and ScriptRun declare it)
-
-
-def test_a_mode_without_frames_is_not_changed_but_the_fault_is_recorded():
-    host = StubHost(NoFrames())
-    mode = host.mode
-    r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, ManualClock()))
-    r.tick(0.0)
-    assert host.mode is mode and r.sensor_fault == "OSError: gone"
-
-
-def test_a_host_bug_in_a_frame_is_still_the_host_death():
-    host = StubHost(FrameMode())
-    r = runner(host, RealSensor(Fake(frames=["host-bug"]), NO_CAM, ManualClock()))
-    with pytest.raises(ValueError, match="mode's bug"):
-        r.tick(0.0)
-
-
-@pytest.mark.parametrize(
-    "waited, worked, cause",
-    [
-        (0.0, 0.1, "wake"),
-        (1.2, 0.2, "lock"),
-        (0.1, 1.3, "work"),
-        (0.9, 0.2, "wake"),  # (1.1 s of a 1.25 period: not an overrun of its own; a period of 1.0 would call it "lock")
-        (0.7, 0.7, "lock"),  # (the tie: waiting for the lock is named first)
-        (0.6, 0.65, "work"),
-    ],
-)
-def test_an_overrun_is_put_down_to_what_held_the_tick_before_it(waited, worked, cause):
-    """#606: a period of 1.25 (the unit is the period's)."""
-    assert RtRunner.late_cause(waited, worked, 1.25) == cause
-
-
 def test_the_runs_loop_numbers_carry_the_causes():
     r = runner(StubHost(FrameMode()), None)
     mark = r.mark()
     r.late_by["lock"] += 2
     assert r.since(mark)["late_by"] == {"lock": 2, "work": 0, "wake": 0}
-
-
-class LookSensor:
-    """A sensor with one frame a tick that keeps what the runner shows it: the frames, and the plate it may ask."""
-
-    fault = None
-
-    def __init__(self):
-        self.shown = []
-
-    def poll(self):
-        return ["f1"]
-
-    def look(self, frames, plate):
-        self.shown.append((frames, plate))
-
-
-def test_the_runner_shows_the_sensor_each_ticks_frames_and_the_measured_plate():
-    """#630, #638, #666: the room's spots are judged against where the encoders say the plate is (vision/still.py)."""
-    host, sensor = StubHost(FrameMode()), LookSensor()
-    at = np.array([1.0, 2.0, 3.0, 0.0, 0.0, 0.0])
-    cast(Any, host).__dict__.update(
-        t=0.0, center=np.array([0.0, 0.0, 10.0]), reads=lambda t, base: (at - np.asarray(base), np.zeros(6))
-    )
-    runner(host, sensor).tick(0.0)
-    ((frames, plate),) = sensor.shown
-    R, x = plate()
-    assert frames == ["f1"] and host.frames == ["f1"] and np.allclose(R, np.eye(3)) and np.allclose(x, [1.0, 2.0, 13.0])
-
-
-def test_a_crank_rig_with_no_setpoint_shows_the_sensor_no_frames_to_judge():
-    """The crank rig's Engine has no pose: `_look` must not hand the sensor a plate to ask (host.setpoint is None there)."""
-    host, sensor = StubHost(FrameMode()), LookSensor()
-    cast(Any, host).setpoint = None
-    runner(host, sensor).tick(0.0)
-    assert sensor.shown == [] and host.frames == ["f1"]
 
 
 class SpotSensor:

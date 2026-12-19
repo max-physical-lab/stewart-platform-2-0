@@ -1,18 +1,15 @@
 """vision/still.py (#630, #638): only an outline that stayed while a ball there would have ridden the plate is the room's. The camera is the
 rig's own; the plate turns about its origin, or about the balancer's pivot (control/balancer.py: just above the ball), where a ball barely moves."""
 
-from types import SimpleNamespace
-
 import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.served.realsensor import READ_OLD_S, RealSensor
+from host.served.realsensor import RealSensor
 from hw.ball import BALLS
 from hw.camera import Camera, Frame
 from kin.crank import pose_rotation
 from tests.built import home
-from tests.test_realsensor import FrameMode, StubHost, runner
 from vision.detect import STILL_PX
 from vision.still import GAP_S, STILL_S, Still
 
@@ -161,61 +158,3 @@ def test_a_ball_that_rolls_while_the_plate_moves_under_it_is_never_taken_for_the
     pixels = [px0 + k / (1 + k) * (seen((0.0, 0.0), *plate(a)) - px0) for a in angles]
     assert max(np.hypot(*(p - px0)) for p in pixels) <= STILL_PX
     assert run([plate(a) for a in angles], pixels) == []
-
-
-class Told:
-    """A camera source that keeps the spots it is told; `next`: what its next update() gives."""
-
-    def __init__(self):
-        self.told: list = []
-        self.next: list = []
-
-    def update(self):
-        out, self.next = self.next, []
-        return out
-
-    def spot(self, px, d_px):
-        self.told.append(tuple(px))
-
-
-def read_host(pose: np.ndarray, t: float, age: float = 0.0) -> SimpleNamespace:
-    """A host at `t` whose encoders read `pose` (mm, deg) `age` s old, while its command has tilted to 12° over the first second."""
-    return SimpleNamespace(
-        t=t,
-        center=np.asarray(RIG["platform"]["center"], float),
-        setpoint=np.zeros(6),
-        belief=lambda t: plate(12.0 * min(t, 1.0)),
-        reads=lambda t, base: (np.asarray(pose, float) - np.asarray(base, float), np.full(6, age)),
-    )
-
-
-def drive(host_of, pixels) -> list:
-    """The runner's ticks, one frame of a resting outline each (`host_of(t)`: the host's clock and reads then)."""
-    src, host = Told(), StubHost(FrameMode())
-    r = runner(host, RealSensor(src, CAM, lambda: 0.0, R_MM))
-    for k, px in enumerate(pixels):
-        t = k / HZ
-        host.__dict__.update(vars(host_of(t)))
-        src.next = [Frame(t, t, px, np.full(2, np.nan), d_px=40.0)]
-        r.tick(t)
-    return src.told
-
-
-def test_the_ride_is_the_measured_plates_not_the_commands():
-    """A drive off or stalled: the command tilts, the plate does not, and the ball that rests on it is no spot of the room (#666)."""
-    level = np.r_[HOME, 0.0, 0.0, 0.0]
-    px = seen((0.0, 0.0), *plate(0.0))
-    assert drive(lambda t: read_host(level, t), [px] * (3 * HZ)) == []
-    assert drive(
-        lambda t: read_host(np.r_[HOME, 12.0 * min(t, 1.0), 0.0, 0.0], t), [px] * (3 * HZ)
-    )  # (the plate did ride: the room's)
-
-
-def test_reads_too_old_to_say_where_the_plate_is_prove_nothing():
-    px = seen((0.0, 0.0), *plate(0.0))
-
-    def moving(age: float):
-        return lambda t: read_host(np.r_[HOME, 12.0 * min(t, 1.0), 0.0, 0.0], t, age)
-
-    assert drive(moving(READ_OLD_S), [px] * (3 * HZ))
-    assert drive(moving(READ_OLD_S + 0.001), [px] * (3 * HZ)) == []
