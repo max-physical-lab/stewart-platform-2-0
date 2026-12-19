@@ -12,7 +12,7 @@ from host.served.realsession import Session
 from host.session import machsel
 from host.session.brake import Brake, stop_mode
 from host.session.host import Follow, Hold
-from tests.emufix import powered
+from tests.emufix import commanded_accel, powered, sent_with_status
 from tests.waiting import wait_until
 
 
@@ -101,12 +101,13 @@ def test_the_old_stop_dropped_the_speed_in_one_tick_the_guard_trips_and_the_hub_
 def test_a_stop_brakes_within_the_cap_and_the_host_lives(emu):
     s = emu
     _drive(s)
-    got = _readings(s)
-    with s.runner.lock:
-        m = stop_mode(s.host)
-        s.host.mode = m
-    assert isinstance(m, Brake) and m.T > 0
-    s.clock.sleep(0.5)
+    with sent_with_status(s) as rows:  # (the angles sent, on either runner: the daemon's tape on rtcore, #1284)
+        with s.runner.lock:
+            m = stop_mode(s.host)
+            s.host.mode = m
+        assert isinstance(m, Brake) and m.T > 0
+        s.clock.sleep(0.5)
+    got = commanded_accel(rows)
     assert s.runner.failed is None, s.runner.failed
     assert got and max(got) < A_LIM, max(got)
     with s.runner.lock:

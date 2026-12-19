@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from host.link.calmodel import TURN
+from host.safety.accel import guard_readings
 from host.safety.lastpose import Keeper
 from host.served.realsession import Session
 from host.session import machsel
@@ -69,10 +70,26 @@ class _SentWithStatus(list):
     def __init__(self, machine) -> None:
         super().__init__()
         self.machine = machine
+        self.times: list[float] = []  # each row's tick time (link s), as the runner logs it
 
     def append(self, row) -> None:
         st = self.machine.status()
+        self.times.append(float(row[0]))
         super().append((np.array(row[1], float), st.q.copy(), st.state))
+
+
+def commanded_accel(rows) -> list[float]:
+    """The runtime guard's reading of each tick of a `sent_with_status` log (deg/s², the largest leg's), by host/safety/accel.py
+    `guard_readings`; a tick whose time does not advance is left out, as AccelGuard.push leaves it."""
+    keep, last = [], -np.inf
+    for i, t in enumerate(rows.times):
+        if t > last:
+            keep.append(i)
+            last = t
+    if len(keep) < 3:
+        return []
+    _, a = guard_readings([rows.times[i] for i in keep], [rows[i][0] for i in keep])
+    return [float(x) for x in a.max(axis=1)]
 
 
 @contextlib.contextmanager
