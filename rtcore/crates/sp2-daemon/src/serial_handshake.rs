@@ -32,8 +32,11 @@ pub fn handshake(
     shutdown: &AtomicBool,
     events: &mut EventTx<IpcEvent>,
 ) -> Result<(StatusSnapshot, Option<bool>), String> {
-    let probe = connect_probe(port, dec, probes, origin, shutdown)?;
+    // The first STATUS before anything is sent: nothing goes to a board whose state is not known (main's linksup.py `_connect`).
+    // The probe after it: its reply would otherwise queue behind the STATUS frames the board streams before the host reads (the fake
+    // G474's pty backlog, a probe reply 0.5 s late: REPLY_TIMEOUT_S).
     let first = wait_for_status(port, dec, origin, CONNECT_TIMEOUT_S, shutdown)?;
+    let probe = connect_probe(port, dec, probes, origin, shutdown)?;
     if let Some(want_fw) = cfg.expected_fw
         && first.fw != want_fw
     {
@@ -1102,14 +1105,13 @@ mod tests {
         let (master, path) = (pty.master, pty.path.clone());
         let mut first = board(BoardState::Off, DriveState::Off, 0x98F1_7F56);
         first.fw = 0x9902_286B;
-        // The fake board answers each connect probe (the query's own seq) and then streams the STATUS, as the G474 does.
+        // The fake board streams the STATUS from the start and answers each connect probe (the query's own seq), as the G474 does.
         let done = Arc::new(AtomicBool::new(false));
         let fake = {
             let done = Arc::clone(&done);
             std::thread::spawn(move || {
                 let mut dec = Decoder::new();
                 let mut buf = [0u8; 512];
-                let mut answered = false;
                 while !done.load(Ordering::Relaxed) {
                     // SAFETY: read from the open master fd into a valid buffer (poll first: O_NONBLOCK is not set).
                     let mut pfd = libc::pollfd {
@@ -1124,7 +1126,6 @@ mod tests {
                     };
                     for msg in dec.feed(&buf[..n.max(0) as usize]) {
                         if let WireMsg::Mpwr(q) = msg {
-                            answered = true;
                             let b = encode(&WireMsg::MpwrState(MpwrState {
                                 seq: q.seq,
                                 on: false,
@@ -1136,8 +1137,8 @@ mod tests {
                             unsafe { libc::write(master, b.as_ptr().cast(), b.len()) };
                         }
                     }
-                    // The STATUS streams after the answer: the probe's wait drops what it does not match, the handshake's first STATUS waits.
-                    if answered {
+                    // The board streams STATUS from the start, as the G474 does: the handshake waits for the first STATUS before its probe.
+                    {
                         let b = encode(&WireMsg::Status(first.clone())).expect("encode");
                         // SAFETY: write to the open master fd from a valid buffer.
                         unsafe { libc::write(master, b.as_ptr().cast(), b.len()) };
@@ -1164,6 +1165,94 @@ mod tests {
         pty.close();
         let why = got.expect_err("the handshake must refuse another firmware");
         assert_eq!(why, "firmware 0x9902286b != expected 0xa4d43b18");
+    }
+
+    /// The host sends nothing to a board before its first STATUS (main's linksup.py `_connect`: "nothing is sent to a machine whose state
+    /// is not known"). This board streams from the start, as a G474 does, and answers only what it is asked; the host's bytes are
+    /// counted on the master at 30 ms, before the board's first STATUS is a moment old.
+    #[test]
+    fn the_handshake_sends_nothing_before_the_first_status() {
+        use std::sync::Arc;
+        use std::sync::atomic::AtomicBool as Flag;
+        use std::time::Duration;
+        let cfg = serial([0; LEGS]);
+        let crc = cfg.expected_crc();
+        let pty = crate::serial_port::TestPty::open();
+        let (master, path) = (pty.master, pty.path.clone());
+        let port = PortFd::open(&path, None).expect("open the pty");
+        let done = Arc::new(Flag::new(false));
+        let early = Arc::new(Flag::new(false));
+        let fake = {
+            let (done, early) = (Arc::clone(&done), Arc::clone(&early));
+            std::thread::spawn(move || {
+                let write = |msg: &WireMsg| {
+                    let b = encode(msg).expect("encode");
+                    // SAFETY: write to the open master fd from a valid buffer.
+                    let n = unsafe { libc::write(master, b.as_ptr().cast(), b.len()) };
+                    assert_eq!(n, b.len() as isize, "write to the pty");
+                };
+                std::thread::sleep(Duration::from_millis(30));
+                let mut pending: libc::c_int = 0;
+                // SAFETY: FIONREAD on the master counts the bytes the host wrote that nobody has read yet.
+                unsafe { libc::ioctl(master, libc::FIONREAD, &mut pending) };
+                early.store(pending > 0, Ordering::Relaxed);
+                let mut dec = Decoder::new();
+                let mut buf = [0u8; 512];
+                let mut seq = 1u16;
+                while !done.load(Ordering::Relaxed) {
+                    let mut s = board(BoardState::Off, DriveState::On, crc);
+                    s.seq = seq;
+                    s.status.drives = [DriveState::Off; LEGS];
+                    write(&WireMsg::Status(s));
+                    seq = seq.wrapping_add(1);
+                    let mut pfd = libc::pollfd {
+                        fd: master,
+                        events: libc::POLLIN,
+                        revents: 0,
+                    };
+                    // SAFETY: poll the master fd for input, then read it into a valid buffer.
+                    if unsafe { libc::poll(&mut pfd, 1, 10) } > 0 {
+                        let n = unsafe { libc::read(master, buf.as_mut_ptr().cast(), buf.len()) };
+                        for msg in dec.feed(&buf[..n.max(0) as usize]) {
+                            if let WireMsg::Mpwr(m) = msg {
+                                write(&WireMsg::MpwrState(MpwrState {
+                                    seq: m.seq,
+                                    on: false,
+                                    ms: 0,
+                                    dwell_ms: 0,
+                                }));
+                            }
+                        }
+                    }
+                }
+            })
+        };
+        let (tx, _rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
+        let mut tx = EventTx::new(tx, Default::default());
+        let mut probes = ProbeSeqs::drawing(|| 0x5a5a);
+        let got = handshake(
+            &port,
+            &cfg,
+            &mut Decoder::new(),
+            &mut 0,
+            &mut probes,
+            Instant::now(),
+            &AtomicBool::new(false),
+            &mut tx,
+        );
+        done.store(true, Ordering::Relaxed);
+        fake.join().expect("the board");
+        drop(port);
+        pty.close();
+        assert!(
+            got.is_ok(),
+            "the handshake with a streaming board: {:?}",
+            got.as_ref().err()
+        );
+        assert!(
+            !early.load(Ordering::Relaxed),
+            "the host wrote before the board's first STATUS"
+        );
     }
 
     /// The probe seqs never repeat within a process, whatever the draw gives (#1484: a stale answer to an earlier probe cannot match).
