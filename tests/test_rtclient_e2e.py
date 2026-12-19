@@ -1207,3 +1207,38 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
             machine.close()
     finally:
         board.close()
+
+
+def test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said() -> None:
+    """#1532: the daemon's lost link reads as the Python runner's (host/machine/realmachine.py status): `link lost: <why> (the G474 last said
+    <state>)`, the daemon's reason and the state of the board's last STATUS while the link was up; before any, the reason alone."""
+    from host.rtclient.protocol import decode_telemetry
+
+    m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
+
+    def snap(board: int, up: bool):
+        return decode_telemetry(
+            _telemetry(
+                1.0,
+                5,
+                board,
+                0,
+                0x3F,
+                int(up),
+                0x0555,
+                0,
+                *(0.0,) * 22,
+                *(1, 0, 0, 0),
+                *(math.nan,) * 8,
+                1.0,
+                0,
+                *(0,) * 6,
+            )
+        )
+
+    m.handle_event({"event": "link_state", "up": False, "reason": ""})
+    assert m.to_status(snap(255, False)).fault == "link lost: link down"
+    m.handle_telemetry(snap(3, True))  # the board said "on"
+    m.handle_event({"event": "link_state", "up": False, "reason": "STATUS silence > 50 ms"})
+    down = m.to_status(snap(255, False))
+    assert down.fault == "link lost: STATUS silence > 50 ms (the G474 last said on)", down.fault

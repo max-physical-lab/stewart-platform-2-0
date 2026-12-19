@@ -220,6 +220,8 @@ class RtMachine:
         # the last motion in hand the daemon abandoned and the watchdog has not taken yet (`motion_abandoned` events, #1525: take_abandon)
         self._abandoned: Abandon | None = None
         self._abandon_lock = threading.Lock()
+        # the board state the G474's last STATUS said while the link was up (telemetry `board_state`): a lost link's fault names it (`to_status`)
+        self._last_said: str | None = None
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
         # host_silence(); logged with the same lines and cadence as the Python link (host/link/linkwatch.py)
@@ -482,9 +484,7 @@ class RtMachine:
         valid = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool)
         t_a, q_a = np.where(valid, snap.t_read, np.nan), np.where(valid, snap.q_read, np.nan)
         st = snap.board_state or ("fault" if not snap.link_up else "off")
-        fault = (
-            self.last_trip if snap.tripped else (self.board_fault if snap.link_up else (self._link_lost or "link down"))
-        )
+        fault = self.last_trip if snap.tripped else (self.board_fault if snap.link_up else self._lost_fault())
         return Status(
             t_a,
             q_a,
@@ -496,6 +496,12 @@ class RtMachine:
             snap.board_off_s,
             snap.back,
         )
+
+    def _lost_fault(self) -> str:
+        """A lost link's fault, in the Python runner's words (host/machine/realmachine.py status: `link lost: <why> (the G474 last said
+        <state>)`, #1532): the daemon's reason, and the state the board last said while the link was up, when it said one."""
+        said = f" (the G474 last said {self._last_said})" if self._last_said is not None else ""
+        return f"link lost: {self._link_lost or 'link down'}{said}"
 
     def send(self, q: np.ndarray, t: float | None = None) -> None:
         """The Machine protocol's verb (host/machine/machine.py), which this machine does not play: the daemon runs a Hold, a Trajectory or a PoseStream
@@ -752,6 +758,7 @@ class RtMachine:
         self._say_spacing(snap, now)
         if snap.link_up:
             self._link_lost, self.rx = None, now
+            self._last_said = snap.board_state or self._last_said
         self._log_relabels(snap)
         if self.telemetry_cb is not None:
             self.telemetry_cb(snap)
