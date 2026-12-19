@@ -310,6 +310,7 @@ fn wait_for_status(
     wait_for_status_matching(port, dec, origin, timeout_s, shutdown, ch, cfg, |_| true)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn wait_for_status_matching(
     port: &PortFd,
     dec: &mut Decoder,
@@ -340,6 +341,7 @@ fn wait_for_status_matching(
     Err("no matching STATUS received before handshake timeout".to_string())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn wait_for_reply(
     port: &PortFd,
     dec: &mut Decoder,
@@ -369,6 +371,7 @@ fn wait_for_reply(
     Err(format!("no REPLY for seq {want_seq} within {timeout_s} s"))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn wait_for_mpwr(
     port: &PortFd,
     dec: &mut Decoder,

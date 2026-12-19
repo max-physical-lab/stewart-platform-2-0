@@ -1629,6 +1629,7 @@ pub(crate) mod offline_tests {
     /// #1466, observe-always-open: while a handshake waits on a silent board, the daemon answers its clients. A request it takes locally
     /// (`adoptable` writes nothing to the board) is answered within 200 ms, not after the handshake's 3 s budget.
     #[test]
+    #[allow(clippy::expect_used)]
     fn an_ipc_request_is_answered_during_a_handshake_on_a_silent_board() {
         let pty = crate::serial_port::TestPty::open();
         let path = pty.path.clone();
