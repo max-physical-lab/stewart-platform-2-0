@@ -35,7 +35,6 @@ from tests.doubtrecorder import DoubtRecorder
 from tests.livestub import host_stub, live_stub, session_stub
 from tests.machinestub import MachineStub
 from tests.manualclock import ManualClock
-from tests.machinestub import MachineStub as PyMachineStub
 from tests.rtstub import rt_machine
 
 TRIP = "leg 3 read jumped a turn under drive"
@@ -207,6 +206,7 @@ def test_observed_power_loss_and_a_lost_link_end_the_state_with_no_command(tmp_p
     the lost property is held clear until the last step.)"""
     monkeypatch.setattr(RtMachine, "lost", property(lambda self: None))
     m = _doubted()
+    assert isinstance(m, zeros.TurnsProvenHolder)
     monkeypatch.setattr(m, "status", _drive("on"))
     k = _keeper(tmp_path, m)
     k.housekeep()  # the reads: on
@@ -223,21 +223,26 @@ def test_observed_power_loss_and_a_lost_link_end_the_state_with_no_command(tmp_p
     assert m.turns_proven is False
 
 
-class _Counted(PyMachineStub):
-    """A RtMachine with no link and no turns-proven state: its STATUS state is set by the test."""
+class _Counted:
+    """A machine without turns-proven capability, with a mutable STATUS."""
 
     state = "on"
+    qok = wire.QOK_ALL
+    rx = 0.0
+    jumps = 0
+    lost = None
+    hold_enable = None
 
     def status(self) -> Status:
         return Status(np.zeros(6), np.zeros(6), state=self.state)
 
 
 def test_the_power_watch_never_ends_a_state_a_machine_does_not_carry(tmp_path: Path, monkeypatch):
-    """The keeper watches power only on a machine that carries the turns-proven state: on the Python machine or the emulator a supply drop ends
-    nothing, so end_turns_proven is never called. Mutant: the watch runs for every machine (`_carries_state` true)."""
+    """The keeper must not end turns proof after a supply drop on a machine without that capability."""
     ended: list[object] = []
     monkeypatch.setattr(lastpose, "end_turns_proven", lambda m: ended.append(m))
     m = _Counted()
+    assert not isinstance(m, zeros.TurnsProvenHolder)
     k = _keeper(tmp_path, cast(Any, m))
     k.housekeep()  # on
     m.state = "off"  # the supply dropped, with no command
