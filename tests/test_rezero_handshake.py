@@ -6,11 +6,11 @@ import pytest
 
 from host.link.calmodel import Calib
 from host.base.clock import Clock
-from host.base.linkvocab import LinkError
 from host.base.eventlog import EventLog
 from host.rtclient.machine import RtMachine
 from tests.fake_g474 import FakeG474
 from tests.rtstub import daemon_binary
+from tests.waiting import first_value, wait_until
 
 BASE = Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 NEW = Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0,) * 6)
@@ -27,7 +27,7 @@ def stopped_on_new():
 
 def _machine(g, adoptable=frozenset()):
     clock = Clock()
-    m = RtMachine(g.connect, BASE, daemon_binary(), clock, EventLog(clock=clock), link_timeout=0.5)
+    m = RtMachine(g.device, BASE, daemon_binary(), clock, EventLog(clock=clock), link_timeout=0.5)
     m.adoptable = adoptable
     return m
 
@@ -35,14 +35,21 @@ def _machine(g, adoptable=frozenset()):
 def test_a_journaled_new_config_is_accepted_at_the_handshake_and_not_overwritten(stopped_on_new):
     m = _machine(stopped_on_new, frozenset({NEW.config().crc})).open()
     try:
-        assert stopped_on_new.configs == []  # no CONFIG over it: reconcile decides from what it holds
-        assert m.link.msg is not None and m.link.msg.cfg == NEW.config().crc and m.holds(NEW.config().crc)
+        board = first_value(lambda: m.msg, 3.0, "the accepted stopped status")
+        assert board.cfg == NEW.config().crc
+        assert stopped_on_new.configs == []
+        assert m.expect == BASE.config().crc and not m.holds(NEW.config().crc)
         assert m.adopt(NEW) and m.expect == NEW.config().crc
+        assert m.holds(NEW.config().crc) and stopped_on_new.configs == []
     finally:
         m.close()
 
 
 def test_without_the_journal_a_stopped_g474_with_another_config_is_refused(stopped_on_new):
-    with pytest.raises(LinkError, match="config is not changed under power"):
-        _machine(stopped_on_new).open()
-    assert stopped_on_new.configs == []
+    m = _machine(stopped_on_new).open()
+    try:
+        refusal = f"refused CONFIG while Stopped with foreign cfg {NEW.config().crc:#010x}"
+        wait_until(lambda: refusal in (m.lost or ""), 3.0, refusal)
+        assert m.msg is None and stopped_on_new.configs == []
+    finally:
+        m.close(stop=False)
