@@ -302,6 +302,7 @@ strict = [
     "tests/test_rawlog_golden.py",
     "tests/test_f5_limits.py",
     "tests/test_rtclient_telemetry_golden.py",
+    "tests/test_rtrun_tape_ticks.py",
 ]
 pythonVersion = "3.13"
 venvPath = "."

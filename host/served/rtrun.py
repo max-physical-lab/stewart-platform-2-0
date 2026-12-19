@@ -87,15 +87,21 @@ class RtRunner:
         self.lock, self._rec_lock, self.period = threading.RLock(), threading.Lock(), _RtLoopStats(self.rate)
         self.stalls, self.late, self.idle = self.period, np.zeros(KEEP), False
         self.ticks = self.overruns = self.skipped = self.trips = self.trips_held = 0
+        # the daemon's ticks as its tape brought them (each sample, timed or not): what mark/since count (#1528)
+        self.tape_ticks = 0
         self.late_by: dict[str, int] = {"lock": 0, "work": 0, "wake": 0}
         self._stop = threading.Event()
         self._applied_ticks = -1
         self._settle_ok = 0
         self._traj_id = 0
 
-    def set_recording(self, sent_log: Any, tape_rec: Any = None) -> None:
+    def set_recording(self, sent_log: Any, tape_rec: Any = None) -> tuple[int, int, int, dict[str, int]]:
+        """Switch the tap, and the counters (`mark`) at the switch: taken under the lock on_tape counts and records under, so a recording's
+        count and its tape cover the same batches (#1528). Not runner.lock: on_tape runs on the IPC reader thread, which also delivers the
+        replies a runner.lock holder may wait on (job 34783: on_tape under runner.lock timed out a `power` RPC in 2 of 3 runs)."""
         with self._rec_lock:
             self.sent_log, self._tape_rec = sent_log, tape_rec
+            return self._counters()
 
     @property
     def next(self) -> float:
@@ -177,6 +183,7 @@ class RtRunner:
         )  # (each tick at its host time on the link clock; one with none is counted, not kept: #1327)
         sp = np.zeros(6) if self.host.setpoint is None else self.host.setpoint
         with self._rec_lock:
+            self.tape_ticks += len(samples)  # (each tick the tape brought, kept or not: what mark counts, #1528)
             if (sink := self.sent_log) is not None:
                 for t, s in timed:
                     sink.append((t, np.asarray(s.q_cmd, dtype=float)))
@@ -342,10 +349,19 @@ class RtRunner:
             client.send_pose_target(pose_vec, POSE_TTL_S)
 
     def mark(self) -> tuple[int, int, int, dict[str, int]]:
-        return self.ticks, self.overruns, self.skipped, dict(self.late_by)
+        """The counters a run's `since` takes its share from. Its ticks are the tape's (#1528), not the telemetry snapshot's: the
+        snapshot comes on a stream of its own, so a span marked on it was up to 11 ticks off the tape it recorded (job 34778). The
+        tape's ticks count each sample received and each the daemon dropped (`tape_dropped`), so a tick lost to the tape still
+        shows as a tick its recording lacks."""
+        with self._rec_lock:
+            return self._counters()
+
+    def _counters(self) -> tuple[int, int, int, dict[str, int]]:
+        return self.tape_ticks + self.machine.tape_dropped, self.overruns, self.skipped, dict(self.late_by)
 
     def since(self, m: tuple[int, int, int, dict[str, int]]) -> dict[str, Any]:
-        dt, ov, sk = self.ticks - m[0], self.overruns - m[1], self.skipped - m[2]
+        now = self.mark()
+        dt, ov, sk = now[0] - m[0], now[1] - m[1], now[2] - m[2]
         lb, (mm, mx) = (
             {k: self.late_by[k] - m[3][k] for k in self.late_by},
             (self.period.p50_ms, self.period.max_ms) if dt else (None, None),

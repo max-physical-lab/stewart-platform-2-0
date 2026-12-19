@@ -78,7 +78,7 @@ def runner_stub(**fields: Any) -> Any:
     from host.served.realrun import RealRunner  # lazy: the served session's import is heavy
 
     runner = RealRunner(cast(Any, None), cast(Any, None), cast(Any, SimpleNamespace(now=lambda: 0.0)), 800.0)
-    base = {"mark": lambda: 0, "since": lambda m: {"overruns": 0, "ticks": 1}, "attach": lambda host: None}
+    base = {"mark": lambda: (0, 0, 0, {}), "since": lambda m: {"overruns": 0, "ticks": 1}, "attach": lambda host: None}
     for name, value in {**base, **fields}.items():
         setattr(runner, name, value)
     return runner

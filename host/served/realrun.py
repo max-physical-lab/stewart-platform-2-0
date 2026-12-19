@@ -426,8 +426,9 @@ class RealRunner:
             mode=type(self.host.mode).__name__,
         )
 
-    def set_recording(self, sent_log, _tape_rec=None) -> None:
+    def set_recording(self, sent_log, _tape_rec=None) -> tuple[int, int, int, dict]:
         self.sent_log = sent_log
+        return self.mark()  # (under the tick's lock, as the tap's switch: no tick between, #1528)
 
     def _trip(self, e: GuardTrip) -> None:
         self.tripped, self.trips, self._halt, self._sent = str(e), self.trips + 1, True, None

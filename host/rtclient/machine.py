@@ -174,6 +174,8 @@ class RtMachine:
     _link_off: float | None = None
     _link_unknown: bool = False
     _untimed: int = 0
+    # the tape samples the daemon dropped since this client connected (its `tape_dropped` event's running total)
+    tape_dropped: int = 0
     _spacing: tuple[int, float] = (
         0,
         -math.inf,
@@ -1016,7 +1018,10 @@ class RtMachine:
                 "rt_config_reply", seq=int(ev.get("seq", 0)), ok=bool(ev.get("ok", False)), text=str(ev.get("text", ""))
             )
         elif kind in ("telemetry_dropped", "tape_dropped", "events_dropped"):
-            self.log.add(f"rt_{kind}", dropped=self._measured(ev.get("dropped"), int))
+            dropped = self._measured(ev.get("dropped"), int)
+            self.log.add(f"rt_{kind}", dropped=dropped)
+            if kind == "tape_dropped" and isinstance(dropped, int):
+                self.tape_dropped = dropped  # (RtRunner counts these as ticks a recording lacks, #1528)
         else:
             self.log.add("rt_event_unknown", event=str(kind))
 

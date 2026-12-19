@@ -254,8 +254,8 @@ class ServedRecording:
                 self._stream, self._at, camera.tap = camera, runner.clock.at_monotonic, self.cam_tap
                 self._start_video()
             if runner is not None:
-                self._runner, self._mark = runner, runner.mark()
-                runner.set_recording(self.sent, self._tap)
+                # the counters at the tap's switch, not a mark taken apart from it: the daemon's tape comes on a thread of its own (#1528)
+                self._runner, self._mark = runner, runner.set_recording(self.sent, self._tap)
                 self.meta["rate"] = float(runner.rate)
             self._start_imu(machine)
         except BaseException:  # all or nothing: a failed attach leaves no tap, observer or sent log behind (the caller refuses the recording)
@@ -291,10 +291,12 @@ class ServedRecording:
             self._heard.tap = None
         self._untap_camera()
         self.trim = None if host.trim is None else host.trim.copy()
-        if self._runner is not None:
-            self._runner.set_recording(None, None)
-            # the loop over this run: lateness (ms), overruns, skipped, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health)
-            self.meta["loop"] = {**self._runner.since(self._mark), "load1": round(os.getloadavg()[0], 2)}
+        if (runner := self._runner) is not None and (mark := self._mark) is not None:  # (set together at attach)
+            end = runner.set_recording(None, None)
+            # the loop over this run: lateness (ms), overruns, skipped, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health);
+            # its ticks are the ones between the tap's two switches, the span its tape covers (#1528)
+            loop = {**runner.since(mark), "ticks": end[0] - mark[0]}
+            self.meta["loop"] = {**loop, "load1": round(os.getloadavg()[0], 2)}
         self._stop_imu()  # (off the tick's lock: the stop's send waits on a thread of its own, recimu.py)
 
     def _start_video(self) -> None:
