@@ -757,6 +757,42 @@ def test_the_e2e_daemon_is_not_rebuilt_when_the_stamp_names_head(
     assert sp2_daemon_binary() == rtenv.binary().path
 
 
+def test_a_session_launch_in_a_test_run_builds_a_missing_daemon(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#1332: a session's launch resolves the daemon through machsel's `rtenv`, and resolution alone never builds, so on a node whose cache
+    lacks HEAD's key every session-path test failed `binary not found`. In a test run machsel's `rtenv` is tests/rtstub.py BuildingEnv
+    (tests/conftest.py): a missing daemon is built there and the launch gets the current one."""
+    from host.session import machsel
+
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    before = rtenv.binary()
+    assert not before.present, "the fixture must start with no daemon built"
+    found = machsel.rtenv.binary()
+    after = rtenv.binary()
+    assert (found.path, found.present, found.stale) == (after.path, True, None) and found.key == _hash(repo)
+
+
+def test_a_session_launch_in_a_test_run_takes_a_current_daemon_as_resolved(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A current daemon is returned as resolved, not built again, and so is one SP2_DAEMON_BIN names (the caller's choice: a test that stands
+    in RtMachine names a placeholder); every other name of machsel's `rtenv` is the module's own."""
+    from host.session import machsel
+
+    repo = _fixture_repo(monkeypatch, tmp_path)
+    _build(repo, tmp_path)
+    cargo = tmp_path / "fake-bin" / "cargo"
+    cargo.write_text("#!/bin/sh\necho cargo ran >&2; exit 1\n")  # a build now would fail the test
+    assert machsel.rtenv.binary() == rtenv.binary()
+    assert machsel.rtenv.enabled is rtenv.enabled and machsel.rtenv.real_refusal is rtenv.real_refusal
+    named = tmp_path / "placeholder-daemon"
+    named.write_bytes(b"not a daemon")  # no stamp: stale
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(named))
+    found = machsel.rtenv.binary()
+    assert (found.source, found.path) == ("env", named) and found.stale is not None
+
+
 def test_the_e2e_daemon_of_a_dirty_rtcore_tree_is_refused_not_guessed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

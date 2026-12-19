@@ -233,6 +233,18 @@ def _no_child_left_running():
 
 
 @pytest.fixture(autouse=True, scope="session")
+def _a_launched_daemon_is_built():
+    """A session that launches sp2-daemon gets a current one, built if missing or stale (tests/rtstub.py BuildingEnv, #1332)."""
+    from host.session import machsel
+    from tests import rtstub
+
+    mp = pytest.MonkeyPatch()
+    mp.setattr(machsel, "rtenv", rtstub.BuildingEnv())
+    yield
+    mp.undo()
+
+
+@pytest.fixture(autouse=True, scope="session")
 def _no_emulator_left_running():
     """An emulator process launch() started (host/emu/process.py) is closed by its test; one never closed idles on a core and eats
     CPU after the run (12-01: 2 h). Ended here: only the children this session launched, found in process.py's own registry."""

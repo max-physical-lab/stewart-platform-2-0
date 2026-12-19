@@ -1,6 +1,7 @@
 """What an rtcore test needs of the daemon. rt_machine: RtMachine's own constructor on a placeholder device the test never opens (open() is
 what starts sp2-daemon, so a test that drives the daemon opens its own machine, tests/test_rtclient_e2e.py; #1284). sp2_daemon_binary: the
-daemon a test that does drive it runs (#1455)."""
+daemon a test that does drive it runs (#1455). BuildingEnv: host/rtclient/env.py as a session's launch sees it in a test run, so a session that
+launches the daemon gets a current one too (#1332)."""
 
 import shutil
 import subprocess
@@ -78,3 +79,24 @@ class AuxRtMachine(RtMachine):
             raise ValueError(f"{cmd}: not stood in for here (tests/rtstub.py AuxRtMachine)")
         self.answer(str(params["text"]))
         return ""
+
+
+class BuildingEnv:
+    """host/rtclient/env.py as host/session/machsel.py sees it in a test run (tests/conftest.py installs it): every name is the module's, read
+    when asked (a test's monkeypatch of the module holds), except `binary`. A session that launches the daemon asks machsel's `binary` (only
+    after `enabled` chose rtcore), and resolution alone never builds: a job copy has no rtcore/target and a node's cache may lack HEAD's key,
+    so every session-path test failed `sp2-daemon binary not found` unless another test of the process had built it (#1332). Here a
+    resolved daemon (the cache's or the checkout's) that is missing or stale is built by sp2_daemon_binary, with its refusals (no cargo, a
+    stale rig); a current one is returned as resolved, and so is one SP2_DAEMON_BIN names: the caller chose it (a test that stands in
+    RtMachine names a placeholder file, tests/test_real_raw_log_required.py). A run on the Python runner never asks, so it never builds."""
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(rtenv, name)
+
+    @staticmethod
+    def binary() -> Binary:
+        found = rtenv.binary()
+        if found.source == "env" or (found.present and found.stale is None):
+            return found
+        sp2_daemon_binary()
+        return rtenv.binary()
