@@ -32,9 +32,9 @@ def g474():
     g.close()
 
 
-def _machine(g):
+def _machine(g: FakeG474) -> RtMachine:
     clock = Clock()
-    return RtMachine(g.connect, NEW, daemon_binary(), clock, EventLog(clock=clock), link_timeout=0.5)
+    return RtMachine(g.device, NEW, daemon_binary(), clock, EventLog(clock=clock), link_timeout=0.5)
 
 
 def _as_gate(m: RtMachine) -> GateMachine:
