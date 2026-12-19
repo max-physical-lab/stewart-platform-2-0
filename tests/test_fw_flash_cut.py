@@ -122,6 +122,46 @@ def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
     )
 
 
+@pytest.mark.parametrize("invalid", ["missing-sidecar", "stale-digest", "malformed-id", "missing-digest", "hash-error"])
+def test_a_cut_flash_refuses_an_unverified_image_and_keeps_the_retry(tmp_path, invalid):
+    env, log, pend = _rig(tmp_path, 'echo "flash $*" >> LOG\n', loaded=False)
+    img = _firmware_image(tmp_path / "img.bin")
+    sidecar = Path(f"{img}.fw_id")
+    digest = hashlib.sha256(img.read_bytes()).hexdigest()
+    if invalid == "missing-sidecar":
+        sidecar.unlink()
+    elif invalid == "stale-digest":
+        img.write_bytes(b"replacement firmware")
+    elif invalid == "malformed-id":
+        sidecar.write_text(f"0xGGGGGGGG {digest}\n")
+    elif invalid == "missing-digest":
+        sidecar.write_text(f"{FW_ID}\n")
+    elif invalid == "hash-error":
+        _stub(tmp_path / "bin", "shasum", f'printf "%s\\n" "{digest}  -"\nexit 1\n')
+    pend.parent.mkdir(parents=True)
+    pend.write_text(f"{img}\n")
+    cmd = ["sh", str(ROOT / "tools/fw-flash.sh")]
+
+    refused = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert _calls(log) == [], (refused.stdout, refused.stderr, _calls(log))
+    assert refused.returncode == 2 and "no valid FW_ID" in refused.stdout + refused.stderr
+    assert pend.read_text() == f"{img}\n"
+
+    (tmp_path / "bin" / "shasum").unlink(missing_ok=True)
+    if invalid == "stale-digest":
+        img = _firmware_image(tmp_path / "known-good.bin")
+        cmd.append(str(img))
+    else:
+        _firmware_image(img)
+    recovered = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
+    assert recovered.returncode == 0 and not pend.exists(), (recovered.stdout, recovered.stderr)
+    calls = _calls(log)
+    pin = f"uv run --frozen --no-sync python -m host.cal.fwpin {FW_ID} {img}"
+    assert calls.index(f"flash {img}") < calls.index(pin) < next(
+        i for i, c in enumerate(calls) if c.startswith("launchctl bootstrap")
+    )
+
+
 def test_a_cut_flash_whose_image_is_gone_starts_the_hub_and_says_what_it_cannot_do(tmp_path):
     env, log, pend = _rig(tmp_path, 'echo "flash $*" >> LOG\n', loaded=False)
     pend.parent.mkdir(parents=True)

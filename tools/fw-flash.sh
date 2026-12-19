@@ -37,8 +37,10 @@ fw_id_of() {
     [ -f "$1.fw_id" ] && [ -f "$1" ] || return 1
     read -r id want <"$1.fw_id" || return 1
     case "$id" in 0x????????) ;; *) return 1 ;; esac
-    got=$(shasum -a 256 "$1" | cut -d' ' -f1) || return 1
-    [ "$got" = "$want" ] || return 1
+    case "${id#0x}" in *[!0123456789abcdefABCDEF]*) return 1 ;; esac
+    [ -n "$want" ] || return 1
+    got=$(shasum -a 256 <"$1") || return 1
+    [ "${got%% *}" = "$want" ] || return 1
     echo "$id"
 }
 # meta.fw := the image's FW_ID, after a successful flash and before the hub starts (#1564). A failure leaves meta.fw as it was: the hub then refuses the board (fail-closed)
@@ -65,6 +67,10 @@ settle_plate() {
 # the hub's stop, the write, the hub's start (the worker: nothing in here may depend on whoever started it)
 flash_and_restart() {
     trap '' HUP INT TERM PIPE
+    if [ -n "$bin" ] && ! fw_id_of "$bin" >/dev/null; then
+        echo "no valid FW_ID for $bin: restore its matching $bin.fw_id and retry, or run sh tools/fw-flash.sh <firmware.bin> with a known image" >&2
+        return 2
+    fi
     mkdir -p "$state"
     booted_out=0
     stale=0
