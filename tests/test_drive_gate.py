@@ -2,6 +2,7 @@
 
 import threading
 import time
+from copy import replace
 from types import SimpleNamespace
 
 import pytest
@@ -9,30 +10,40 @@ import pytest
 from host.base.stallwatch import StallWatch
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
+from host.rtclient.protocol import TELEMETRY_BYTES, decode_telemetry
+from host.served import rtrun
 from host.session.host import Hold
 from tests.livestub import live_stub, session_stub
+from tests.manualclock import ManualClock
 
 
-def _live(kind: str, *stalls: tuple[float, float, str]):
+def _live(kind: str):
     session = session_stub(host=SimpleNamespace(mode=Hold(label="idle")))
-    live = live_stub(session=session, spec=SimpleNamespace(kind=kind), vision=None)
-    for ago, ms, who in stalls:
-        session.runner.stalls.recent.append((time.perf_counter() - ago, ms, who))
+    return live_stub(session=session, spec=SimpleNamespace(kind=kind), vision=None)
+
+
+def _stall_live(monkeypatch, kind: str, ago: float, ms: float):
+    live = _live(kind)
+    clock = ManualClock()
+    monkeypatch.setattr(rtrun, "time", SimpleNamespace(monotonic=clock.now))
+    snap = decode_telemetry(bytes(TELEMETRY_BYTES))
+    live.session.runner.on_telemetry(replace(snap, jitter_max_ms=ms))
+    clock.t += ago
     return live
 
 
-def test_a_300_ms_stall_refuses_a_driving_verb_and_says_when_it_is_over():
-    why = zerogate.drive_gate(_live("real", (10.0, 300.0, "real-link")))
-    assert why is not None and "300 ms (real-link)" in why and "10 s ago" in why and "until 50 s from now" in why
+def test_a_300_ms_stall_refuses_a_driving_verb_and_says_when_it_is_over(monkeypatch):
+    why = zerogate.drive_gate(_stall_live(monkeypatch, "real", 10.0, 300.0))
+    assert why is not None and "300 ms (sp2-daemon)" in why and "10 s ago" in why and "until 50 s from now" in why
 
 
-@pytest.mark.parametrize("stall", [(10.0, 240.0, "real-link"), (61.0, 8850.0, "process")])
-def test_a_short_or_old_stall_refuses_nothing(stall):
-    assert zerogate.drive_gate(_live("real", stall)) is None
+@pytest.mark.parametrize("ago, ms", [(10.0, 240.0), (61.0, 8850.0)])
+def test_a_short_or_old_stall_refuses_nothing(monkeypatch, ago, ms):
+    assert zerogate.drive_gate(_stall_live(monkeypatch, "real", ago, ms)) is None
 
 
-def test_an_emulated_machines_stall_is_the_test_computers_load():
-    assert zerogate.drive_gate(_live("emu", (1.0, 900.0, "process"))) is None
+def test_an_emulated_machines_stall_is_the_test_computers_load(monkeypatch):
+    assert zerogate.drive_gate(_stall_live(monkeypatch, "emu", 1.0, 900.0)) is None
 
 
 def test_the_stall_watch_keeps_a_silent_link_reader_and_not_the_tick_thread():
@@ -130,12 +141,16 @@ def test_an_install_keeps_the_admissions_excuse_where_no_watch_can_look(monkeypa
     assert zerogate.drive_gate(live, installing=True) is None
 
 
-def test_the_stall_window_is_served_as_how_long_it_still_runs_and_why():
+def test_the_stall_window_is_served_as_how_long_it_still_runs_and_why(monkeypatch):
     """jobdesk#104: /api/deploy says it (`hold_off`), so the bench's queue does not start a holder only to have its first motion refused."""
-    live = _live("real", (12.0, 469.0, "real-link"))
+    wall = time.time()
+    monkeypatch.setattr(
+        zerogate, "time", SimpleNamespace(time=lambda: wall, localtime=time.localtime, strftime=time.strftime)
+    )
+    live = _stall_live(monkeypatch, "real", 12.0, 469.0)
     off = zerogate.hold_off(live)
     assert off is not None and off["s"] == pytest.approx(48.0, abs=0.5) and off["why"] == zerogate.stalled(live)
-    assert "469 ms (real-link)" in off["why"]
-    assert zerogate.hold_off(_live("real", (61.0, 8850.0, "process"))) is None  # (the window is over)
-    assert zerogate.hold_off(_live("real", (5.0, 240.0, "real-link"))) is None  # (under the board's silence limit)
-    assert zerogate.hold_off(_live("emu", (1.0, 900.0, "process"))) is None
+    assert "469 ms (sp2-daemon)" in off["why"]
+    assert zerogate.hold_off(_stall_live(monkeypatch, "real", 61.0, 8850.0)) is None  # (the window is over)
+    assert zerogate.hold_off(_stall_live(monkeypatch, "real", 5.0, 240.0)) is None  # (under the board's silence limit)
+    assert zerogate.hold_off(_stall_live(monkeypatch, "emu", 1.0, 900.0)) is None
