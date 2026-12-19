@@ -249,7 +249,7 @@ def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_ena
     clock = Clock()
     m = RtMachine(fake.device, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
     try:
-        fake.power_deaf = True
+        fake.deaf = True
         for n in range(1, 4):
             with pytest.raises(Unanswered):
                 m.power("reboot", 2)
@@ -273,10 +273,10 @@ def test_a_reboot_that_is_answered_clears_the_count(fake):
     m = RtMachine(fake.device, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
     try:
         fake.qok = wire.QOK_ALL & ~1  # leg 0's crank angle is unknown: the only leg the firmware reboots
-        fake.power_deaf = True
+        fake.deaf = True
         with pytest.raises(Unanswered):
             m.power("reboot", 0)
-        fake.power_deaf = False
+        fake.deaf = False
         m.power("reboot", 0)
         assert m.silent_reboots == 0 and fake.reboots == [0]
     finally:
