@@ -350,7 +350,7 @@ def test_a_new_open_forgets_the_health_of_the_connection_before(monkeypatch: pyt
     Its telemetry offset goes too: a new daemon has its own link origin (#1420)."""
     monkeypatch.setattr(machine_mod, "RtDaemonProcess", _NoDaemon)
     monkeypatch.setattr(machine_mod, "RtClient", _SilentClient)
-    monkeypatch.setattr(machine_mod, "OPEN_TELEMETRY_S", 0.0)  # no telemetry: the open refuses at once
+    monkeypatch.setattr(machine_mod, "open_telemetry_s", lambda *_: 0.0)  # no telemetry: the open refuses at once
     clk, _, m = _machine()
     clk.t = 1.0
     _arrive(m, clk, 1, quiet=[3, 1, 250])

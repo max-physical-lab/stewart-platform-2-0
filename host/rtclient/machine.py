@@ -19,7 +19,8 @@ from host.base import stallctx
 from host.base.rate import HOST_HZ
 from host.link import stopnote, wire
 from host.link.calmodel import Calib
-from host.base.clock import Clock
+from host.base.clock import HOLD_MAX, Clock
+from host.base.fwcfg import const
 from host.base.linkvocab import AUX_KEEP, LinkError
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
@@ -34,8 +35,24 @@ from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetr
 
 _DEFAULT_TTL_S = 0.05
 SPACING_LOG_EVERY_S = 1.0  # host s: the rise of the daemon's spacing_violations is said in a row at most this often
-# open() waits this long (wall s) for the daemon's first telemetry, and refuses when none comes (#1346 B3: no machine that reports nothing)
-OPEN_TELEMETRY_S = 3.0
+# the daemon's telemetry leaves every TELEM_STRIDE ticks of its loop (rtcore sp2-daemon rt_loop.rs TELEM_STRIDE; tests/test_rtclient_open_deadline.py
+# holds the two equal). The loop paces on link time and waits for nothing else: not the serial link, telemetry flows with the link down.
+TELEM_STRIDE = 16
+
+
+def open_telemetry_s(rate_hz: float, clock: Clock) -> float:
+    """Wall s open() waits for the daemon's first telemetry before it refuses (#1346 B3: no machine that reports nothing), derived per machine
+    kind (#1530). The first frame leaves after TELEM_STRIDE ticks of link time (20 ms at 800 Hz). On the real machine link time is the wall,
+    and a daemon that cannot run those ticks within the G474's host-silence budget (FW_USB_QUIET, 250 ms: past it the board holds against
+    its host) is not fit to drive, so the open refuses and the relink tries again. On the emulator link time is its clock file's, which is
+    held while the emulator's world lags, up to HOLD_MAX (host/base/clock.py: a lag shorter than that is latency, not a loss), and runs at
+    the clock's scale. Until 12-19 a flat 3 s, not derived; it refused one emulator open on a loaded oscar (job 34518)."""
+    stride = TELEM_STRIDE / rate_hz
+    if clock.path is None:
+        return stride + const("USB_QUIET")
+    return stride / clock.k + HOLD_MAX
+
+
 # s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, serial_io.rs REPLY_TIMEOUT_S) of
 # the write, which follows the Stop within a tick and a serial pass (#1303)
 CLOSE_STOP_S = 1.0
@@ -284,13 +301,18 @@ class RtMachine:
             # thread); a stale socket file answers nothing (no listener). Its silences reach this log through the daemon's event ring, so a
             # session that lost events (`rt_events_dropped`) reads its counts as a lower bound (linkstall `at_least`).
             self.log.add("stall_watch", who="rust")
-            self._link_lost, deadline = None, time.monotonic() + OPEN_TELEMETRY_S
+            budget = open_telemetry_s(self._rate_hz, self.clock)
+            self._link_lost, t0 = None, time.monotonic()
             while self._snap() is None:
                 if (why := self.reader_failed) is not None:
                     raise LinkError(why)
-                if time.monotonic() >= deadline:
-                    raise LinkError(f"sp2-daemon sent no telemetry within {OPEN_TELEMETRY_S:g} s of open")
+                if time.monotonic() - t0 >= budget:
+                    raise LinkError(f"sp2-daemon sent no telemetry within {budget:.3g} s of open")
                 time.sleep(0.005)
+            # how long the first frame took against its budget: the data a later re-derivation reads (#1530)
+            self.log.add(
+                "rt_open", first_telemetry_ms=round((time.monotonic() - t0) * 1e3, 1), budget_s=round(budget, 3)
+            )
         except BaseException as e:
             self.close(stop=False)
             raise LinkError(f"rtcore open failed: {e}") from e
