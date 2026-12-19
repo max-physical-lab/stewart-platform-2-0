@@ -813,8 +813,11 @@
               ]
             },
             "quiet": {
-              "description": "the host is silent now: the G474 holds every drive at the pose it stands in, nothing faulted and nothing released, until the host is back (host_quiet; host/machine/silence.py).",
-              "type": "boolean"
+              "description": "the host is silent now: the G474 holds every drive at the pose it stands in, nothing faulted and nothing released, until the host is back (host_quiet; host/machine/silence.py). null: not measured, no current HEALTH from the G474 (`why` says so; host/session/hostframe.py silence_fields): never read as not silent.",
+              "type": [
+                "boolean",
+                "null"
+              ]
             },
             "why": {
               "description": "while the host's silence lasts: what the machine is doing (holding at the measured pose, not released) and what ends it (a new motion: the stream coming back does not, SC3 #1199) (host/machine/silence.py); null: no silence is live.",

@@ -20,10 +20,11 @@ from hwc.serve.lease import Lease
 from jsonschema import Draft202012Validator
 
 from host.world import launch
-from host.session import machsel, modectx
+from host.session import hostframe, machsel, modectx
 from host.rules import robotjson
 from host.contract.modereg import MODES
 from host.rules.opening import Opening
+from host.machine.silence import HostSilence
 from host.session.policy import REAL_POLICY
 from host.served import reallive, realscripts
 from tests import built
@@ -158,6 +159,17 @@ def test_a_running_script_frame_matches_the_schema(session):
     assert checked >= 1 and running
     assert live.command({"type": "stopScript"}, 7) is True
     lease.leave(7)
+
+
+def test_every_silence_the_frame_can_carry_matches_the_schema():
+    """host.power's `quiet` and `why` as hostframe.silence_fields writes them, the not-measured case included (no current HEALTH: `quiet` null,
+    c32427b54); a schema that types `quiet` as boolean only failed every daemon frame with no HEALTH yet (#1511)."""
+    power = "#/$defs/frame_host/properties/power/properties"
+    for silence in (None, hostframe.NO_SILENCE, HostSilence(True, 3, 0.25, "held")):
+        fields = hostframe.silence_fields(silence)
+        for key, value in fields.items():
+            v = Draft202012Validator({"$defs": SCHEMA["$defs"], "$ref": f"{power}/{key}"})
+            assert [e.message for e in v.iter_errors(value)] == [], (silence, key, value)
 
 
 def test_the_pages_word_defaults_hold_no_copy_of_the_host():
