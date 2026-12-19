@@ -1,5 +1,5 @@
-"""The link's counters on the daemon path (#1325): sp2-daemon's serial thread counts what the Python link counts (host/link/linkcore.py
-`stats`), under the same names, and the telemetry carries them to RtMachine.stats, the frame's host.link. Each count is checked against what
+"""The link's counters on the daemon path (#1325): sp2-daemon's serial thread counts what the Python link counts (host/rtclient/protocol.py
+`LINK_COUNTS`), under the same names, and the telemetry carries them to RtMachine.stats, the frame's host.link. Each count is checked against what
 the fake G474 itself sent and saw, and the close writes the `closed` row with them, as the Python link's close does (parity log:closed)."""
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _python_link_keys() -> set[str]:
-    """The keys of the Python link's `self.stats = {...}` (host/link/linkcore.py): the names the daemon's counters must keep."""
+    """The keys of the Python link's `self.stats = {...}` (host/rtclient/protocol.py LINK_COUNTS): the names the daemon's counters must keep."""
     tree = ast.parse((ROOT / "host" / "link" / "linkcore.py").read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if (

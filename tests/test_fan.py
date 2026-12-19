@@ -1,6 +1,6 @@
 """The cooling fan (host/machine/fan.py): the page's level as the wire's per mille, the board's answer read as the page reads it, the verb's
 rows, and the emulated G474 (the same C core as the board: the window and the start-up kick are its) answering through the rtcore daemon.
-The Python-wire ask (host/link/ask.py, deleted) and its refusals are not re-covered here: the daemon answers the fan verb itself (#1561)."""
+The Python-wire ask and its refusals are not re-covered here: the daemon answers the fan verb itself (#1561)."""
 
 import os
 import time

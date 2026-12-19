@@ -92,7 +92,7 @@ def test_one_abandon_is_read_once():
 
 
 def test_a_runner_that_names_no_trajectories_ends_nothing():
-    """The frozen Python runner (realrun.py) loads no trajectories in a daemon: no abandon of the daemon's can be its run's."""
+    """The frozen Python runner loads no trajectories in a daemon: no abandon of the daemon's can be its run's."""
     go = _go()
     assert daemon_dropped(_machine("Trajectory"), runner_stub(), go) is None and go.dropped is None
 

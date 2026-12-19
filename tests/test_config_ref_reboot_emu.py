@@ -1,6 +1,6 @@
 """#1513: after a G474 reboot the CONFIG names the keeper's reference (host/safety/lastpose.py `boot_ref`), on both runners. The firmware
 picks each leg's whole turn nearest that reference (firmware/g474/core/fw_turn.c), so a reference that did not follow a rezero brings a
-leg back a whole turn off. The Python link asks `boot_ref` at each CONFIG (host/link/linkcore.py); sp2-daemon holds the reference the host
+leg back a whole turn off. The client asks `boot_ref` at each CONFIG (host/rtclient/machine.py); sp2-daemon holds the reference the host
 last sent it (host/rtclient/machine.py `refresh_ref`, rtcore/crates/sp2-daemon/src/serial_io.rs `set_q_ref`). A relabel with the drives
 off is counted on both (#1507: the daemon's `relabels`, host/rtclient/machine.py `jumps`), so the keeper never takes it as the reference."""
 

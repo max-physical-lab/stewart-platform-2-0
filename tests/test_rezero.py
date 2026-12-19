@@ -54,7 +54,7 @@ def _verify_zeros(s, monkeypatch) -> None:
 
 def _until_frame(s, want, limit_s: float = 10.0) -> None:
     """Bounded wait for the STATUS to show `want` again after an undo. The rollback returns before the G474 holds the
-    restored config; the host resends it meanwhile (host/machine/realmachine.py, "sending it again"). #1320"""
+    restored config; the host resends it meanwhile. #1320"""
     deadline = time.monotonic() + limit_s
     while not np.allclose(s.machine.status().q, want, atol=1e-6) and time.monotonic() < deadline:
         time.sleep(0.05)

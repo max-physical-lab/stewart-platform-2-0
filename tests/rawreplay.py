@@ -1,5 +1,5 @@
 """Decode a raw link log's records with the wire codec, one decoder a direction: (t, dir, message). The surviving reader is
-host/base/eventlog.py read_raw; the decoder is host/link/wire.py Decoder. The deleted host/link/linklog.py replay was this and nothing more."""
+host/base/eventlog.py read_raw; the decoder is host/link/wire.py Decoder."""
 
 from __future__ import annotations
 

@@ -1,5 +1,5 @@
 """#1479: a stop's brake (host/session/brake.py stop_mode) reads the command's velocity from the host's last two ticks. A host already in
-Hold has none: when the runner puts it in Hold at the measured pose (host/served/realrun.py _board_hold), its next tick steps the setpoint
+Hold has none: when the runner puts it in Hold at the measured pose (rtcore/crates/sp2-daemon/src/rt_loop.rs), its next tick steps the setpoint
 from the command to that pose, and a stop then (the watchdog's, host/served/realhold.py) read the step as a velocity and braked along it: a
 3 mm step braked 72 mm on (27.6 deg of crank), and on EMU the setpoint went to z -31.35 mm on a move from z -0.08 to +5.9 (job 32834,
 the runner's hold first). Two ticks close in time at a move's pace (the other candidate) brake no further than the pace allows. The daemon
@@ -69,7 +69,7 @@ def test_ticks_close_in_time_at_a_moves_pace_brake_no_further_than_that_pace() -
 
 
 def test_a_host_put_in_hold_at_a_pose_one_tick_away_is_held_there() -> None:
-    """The first candidate: the runner put the host in Hold at the measured pose STEP mm from the command (realrun.py _board_hold). It is
+    """The first candidate: the runner put the host in Hold at the measured pose STEP mm from the command (rtcore/crates/sp2-daemon/src/rt_loop.rs). It is
     held already: its stop is that hold, not a brake read from the step."""
     held = Hold(np.zeros(6), "idle")
     h = _host(STEP, DT, held)

@@ -1,5 +1,5 @@
 """#984: `power enable` sent from a fault (#953). The frames keep saying that fault until the machine answers, so the client's wait (host/client/powerwait.py)
-is over on `on`, on another fault, or when the hub's count of processed Enables (host.link.enables_acked, host/link/linkcore.py) has risen: with the count a
+is over on `on`, on another fault, or when the hub's count of processed Enables (host/rtclient/machine.py enables_acked) has risen: with the count a
 fault of the same text is a new fault, said as a refusal, and a slow Enable that has not been processed yet is never taken for a refusal, however long it takes."""
 
 from __future__ import annotations

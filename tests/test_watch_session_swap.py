@@ -75,7 +75,7 @@ def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_s
 
 
 def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
-    """#417 review r1: the runner's trip (host/served/realrun.py _trip) puts the host in Hold itself; the watchdog then holds the session the
+    """#417 review r1: the runner's trip (host/served/rtrun.py _trip) puts the host in Hold itself; the watchdog then holds the session the
     one way (RealLive.hold: the trial, the leader and the recording ended, the pages told), once per trip, with the guard's words."""
     from host.served import realhold
     from host.session.host import Hold

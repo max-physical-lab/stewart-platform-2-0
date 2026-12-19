@@ -36,7 +36,7 @@ FLOOR0 = {
 
 
 class Fake:
-    """A machine as reconcile sees it (host/machine/realmachine.py): its newest STATUS (CRC, read), its link clock, and an ORIGIN it applies
+    """A machine as reconcile sees it (host/rtclient/machine.py): its newest STATUS (CRC, read), its link clock, and an ORIGIN it applies
     or refuses."""
 
     def __init__(self, cfg, q, origin_ok=True):

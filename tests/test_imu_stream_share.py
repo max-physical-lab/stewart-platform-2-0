@@ -65,7 +65,7 @@ class Esp:
         return {}
 
     def say(self, text: str) -> None:
-        """A line from the ESP, filed as the link's reader does (host/link/linkrx.py on_aux): into the buffer under the lock, then Heard."""
+        """A line from the ESP, filed as the link's reader does (host/rtclient/machine.py on_aux): into the buffer under the lock, then Heard."""
         self._seq = (self._seq + 1) & 0xFFFF
         m = wire.AuxLine(self._seq, text)
         with self.cond:

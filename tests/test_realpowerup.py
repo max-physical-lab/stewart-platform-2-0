@@ -1,6 +1,5 @@
 """A connected G474 whose drives give no read (the 24 V motor power is off) waits and recovers by itself (12-07): host/served/realreprobe.py `power_step`,
-host/served/realpowerup.py `Powerup`, the refusals while it waits (host/served/realsession.py), and a reboot the G474 does not answer (host/machine/
-realmachine.py: no link loss). Fakes only; the whole stack with the emulated G474 is tests/test_realpowerup_emu.py."""
+host/served/realpowerup.py `Powerup`, the refusals while it waits (host/served/realsession.py), and a reboot the G474 does not answer (host/rtclient/machine.py: no link loss). Fakes only; the whole stack with the emulated G474 is tests/test_realpowerup_emu.py."""
 
 from __future__ import annotations
 

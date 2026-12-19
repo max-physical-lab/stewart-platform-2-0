@@ -1,4 +1,4 @@
-"""host/served/realrun.py's jump guard: with the drives on, angles that jump from what the drives read (first tick) or from the last tick's are
+"""rtcore/crates/sp2-core/src/safety/accel.rs's jump guard: with the drives on, angles that jump from what the drives read (first tick) or from the last tick's are
 told to nothing: the drives are told stop (braked, holding) and the runner is dead. 2026-11-27: Enable sent each crank its whole trim at once."""
 
 from types import SimpleNamespace

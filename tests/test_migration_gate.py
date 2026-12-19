@@ -280,7 +280,7 @@ OLD_HEAD = "import x\n"
         (
             'clock, log_ = self.link.clock, self.link.log\nlog_.add("hold_end")\n',
             {"hold_end"},
-        ),  # an alias by unpacking (linksup.py)
+        ),  # an alias by unpacking
         ('(a, (b, log_)) = (1, (2, self.log))\nlog_.add("deep")\n', {"deep"}),  # nested unpacking
         ('a, log_ = f()\nlog_.add("unseen")\n', set[str]()),  # a value the gate cannot read binds nothing
         ('a = self.log\nb = a\nb.add("held")\n', {"held"}),  # an alias of an alias
@@ -300,7 +300,7 @@ def test_the_gate_reads_each_shape_of_log_write_an_old_file_uses(code: str, kind
 
 
 def test_a_module_only_old_paths_import_retires_with_them(repo: Path) -> None:
-    """#1439 review: host/link/faulttext.py wrote `state` and `fault_text` for linkcore.py alone, outside old_paths, so its kinds had no items and
+    """#1439 review: host/link/faulttext.py wrote `state` and `fault_text` for the Python link alone, outside old_paths, so its kinds had no items and
     the gate was green. A module the old paths import that nothing else imports (a test is not a user) must be an old path itself."""
     (repo / "host/helper.py").write_text("HELP = 1\n")
     (repo / "host/old.py").write_text(OLD_TEXT + "from host import helper\n")
@@ -320,7 +320,7 @@ def test_a_module_only_old_paths_import_retires_with_them(repo: Path) -> None:
 
 
 def test_a_mapped_items_new_side_that_only_old_paths_import_fails(repo: Path) -> None:
-    """max-physical-lab/stewart-platform-2-0#1454: espota.py, imported only by realmachine.py (old), held log:esp_flash mapped through a test that
+    """max-physical-lab/stewart-platform-2-0#1454: espota.py, held log:esp_flash mapped through a test that
     calls it directly. A mapped item's Python new side needs a user that stays: an importer that is neither an old path nor a test."""
     (repo / "host/sel.py").write_text("USE_NEW = True\n")
     (repo / "host/old.py").write_text(OLD_TEXT + "from host import new\n")
@@ -750,7 +750,7 @@ def test_a_terminal_guard_may_not_be_weakened_without_its_trailers(repo: Path) -
 
 
 # -- #1560 ruling: a surviving module's old text may stay under a terminal state, on the item's proof ----------------------------------------
-# A retired migration whose one item sits in host/kept.py: a module the daemon path imports and this migration lists as a new path.
+# A retired migration whose one item sits in a fixture module the daemon path imports and this migration lists as a new path.
 
 
 def _retired_surviving(repo: Path, *, kept_new_path: bool, status: str = "mapped", issue: int | None = None) -> dict:

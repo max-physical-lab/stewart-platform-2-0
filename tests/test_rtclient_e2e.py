@@ -468,7 +468,7 @@ def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion(
 @pytest.mark.parametrize("kind", ["stream", "trajectory"])
 def test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once(kind: str) -> None:
     """SC3 (#1199), the daemon runner (host/served/rtrun.py): a motion asked for during a hold sends one MOTION. Refused (the board names
-    another hold, or none), the motion is abandoned as on the Python runner (realrun.py _board_hold): the host holds where it stands, its
+    another hold, or none), the motion is abandoned as on the Python runner (rtcore/crates/sp2-daemon/src/rt_loop.rs): the host holds where it stands, its
     label idle, so the watchdog ends the run (realhold.broken), and no second MOTION is sent for it."""
     bin_path = sp2_daemon_binary()
     rig = rig_of()
@@ -1238,7 +1238,7 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
 
 
 def _assert_lost_then_its_stop(machine: RtMachine, why: str, was: str) -> None:
-    """The loss logged as the Python link logs it (host/link/linksup.py `lose`, parity log:lost, #1538): one `lost` row, with the reason and
+    """The loss logged as the Python link logs it (host/rtclient/machine.py, parity log:lost, #1538): one `lost` row, with the reason and
     the state the board last said, then the stop the daemon wrote for it; the down edge has that one row, no `rt_link_state` beside it."""
     assert wait_until(lambda: any(e.get("cause") == "link_loss" for e in machine.log.events("stop")), 3.0), (
         machine.log.events()[-8:]
@@ -1255,7 +1255,7 @@ def _assert_lost_then_its_stop(machine: RtMachine, why: str, was: str) -> None:
 def _assert_the_reconnect_fails_on_the_silent_board(machine: RtMachine) -> None:
     """After the loss the daemon's reconnect keeps trying; with the board still silent its handshake finds no STATUS
     (serial_handshake.rs CONNECT_TIMEOUT_S, 3 s), and each such attempt is logged `reconnect_failed`, as the Python link logs it
-    (host/link/linksup.py `run`, parity log:reconnect_failed, #1544), not `rt_link_state`."""
+    (host/rtclient/machine.py, parity log:reconnect_failed, #1544), not `rt_link_state`."""
     assert wait_until(lambda: bool(machine.log.events("reconnect_failed")), 8.0), machine.log.events()[-8:]
     first = machine.log.events("reconnect_failed")[0]
     assert first["why"].startswith("handshake: "), first
@@ -1373,7 +1373,7 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
 
 
 def test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said() -> None:
-    """#1532: the daemon's lost link reads as the Python runner's (host/machine/realmachine.py status): `link lost: <why> (the G474 last said
+    """#1532: the daemon's lost link reads as the Python runner's (host/rtclient/machine.py status): `link lost: <why> (the G474 last said
     <state>)`, the daemon's reason and the state of the board's last STATUS while the link was up; before any, the reason alone."""
     from host.rtclient.protocol import decode_telemetry
 

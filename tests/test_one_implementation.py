@@ -107,7 +107,7 @@ def _code_strings(tree: ast.Module) -> list[str]:
 
 
 def _opens_serial(tree: ast.Module) -> bool:
-    """serial.Serial(...) or serial_for_url(...) (host/link/linkio.py is the one owner)."""
+    """serial.Serial(...) or serial_for_url(...) (rtcore/crates/sp2-daemon/src/serial_port.rs is the one owner)."""
     return any(
         isinstance(n, ast.Call)
         and (

@@ -1,4 +1,4 @@
-"""host/served/realsensor.py RealSensor (the camera on the real machine's tick) and the runner's reaction to a camera fault (host/served/realrun.py
+"""host/served/realsensor.py RealSensor (the camera on the real machine's tick) and the runner's reaction to a camera fault (host/served/rtrun.py
 `_look`): a failing read is the camera's fault, kept and not retried, and a mode that takes frames is put in Hold; a host bug in a frame
 is still the host's death. Pure: a fake sensor on a fake clock, a stub host and machine (no simulator, no assets)."""
 

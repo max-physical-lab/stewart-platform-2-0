@@ -1,5 +1,5 @@
 """The whole-turn check across a switched G474's slow boot (#599): after an MCU reset the core waits FW_UP_READY before it reads (STATUS with no angles for
-about 2 s), and a whole-turn error that shows up on a later read, not the first, must be held like one on the first (host/link/turnjump.py `SETTLE`)."""
+about 2 s), and a whole-turn error that shows up on a later read, not the first, must be held like one on the first (host/safety/continuity.py `SETTLE`)."""
 
 import math
 

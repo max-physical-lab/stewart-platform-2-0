@@ -1,5 +1,5 @@
 """#1516: one STATUS whose read of a leg the G474 relabelled a whole turn, with the drives on, reaches the relabel detector and stops the drives,
-on either runner: the Python link's (host/link/turnjump.py) and sp2-daemon's (rtcore sp2-core safety/turnjump.rs). The relabel is the
+in sp2-daemon's relabel detector (rtcore/crates/sp2-core/src/safety/turnjump.rs). The relabel is the
 emulator's `fault <leg> relabel <k>` (host/emu/emulator.py relabelled, tests/test_emu_relabel.py): the frame is changed on its way to the pty,
 with no step in the drive's count, so the firmware's restart check never sees it and nothing races the detector (the `fault N turn k` race,
 max-physical-lab/stewart-platform-2-0#1492). The keeper's doubt differs by design: the daemon's trip doubts every leg (#1282), the Python link

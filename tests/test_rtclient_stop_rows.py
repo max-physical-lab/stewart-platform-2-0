@@ -1,7 +1,7 @@
 """The stop rows through the real sp2-daemon (#1303): each stop the daemon writes to the board comes back as one `stop_outcome` event
 (rtcore stop_owed.rs), and RtMachine logs it as `stop` (the board took it), `stop_refused` (it answered with a refusal) or
 `stop_failed` (not written, or no reply), with the cause that decided it. These are the rows the Python link logged in
-host/link/linksup.py and host/machine/realmachine.py (docs/parity/rtcore.json)."""
+host/rtclient/machine.py (docs/parity/rtcore.json)."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def _stop_rows(m: RtMachine) -> list[tuple[str, str, str]]:
 
 
 def test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_cause_connect() -> None:
-    """linksup.py logged `stop` (why "found on at connect") for the handshake's stop. The daemon writes it before any client is connected:
+    """The Python link logged `stop` (why "found on at connect") for the handshake's stop. The daemon writes it before any client is connected:
     the first client is told it (ipc.rs `Held`). The port holds STATUS frames the board sent before the daemon opened it, all from when it
     was off: the handshake must judge the board as it is now, on, and stop it (max-physical-lab/stewart-platform-2-0#1484: the port is
     flushed at open and the board is judged by a STATUS after the answer to the daemon's connect probe; the frames that cross the flush
@@ -63,7 +63,7 @@ def test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_caus
 
 
 def test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words() -> None:
-    """linksup.py logged `stop_refused` with the board's words. The G474 refuses a Stop not taken from its state (fw_power.c
+    """The Python link logged `stop_refused` with the board's words. The G474 refuses a Stop not taken from its state (fw_power.c
     `stop_from`): an operator's Stop to a board that is off."""
     board = _board()
     try:
@@ -83,7 +83,7 @@ def test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words() -> 
 
 
 def test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends() -> None:
-    """realmachine.py logged `stop` (why "close") for the close's stop. Once the session ends no client hears an outcome, so close()
+    """The Python client logged `stop` (why "close") for the close's stop. Once the session ends no client hears an outcome, so close()
     waits for it."""
     board = _board()
     try:
@@ -100,7 +100,7 @@ def test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends() -> Non
 
 
 def test_a_stop_the_board_never_answers_is_logged_as_stop_failed() -> None:
-    """realmachine.py logged `stop_failed` for a stop it could not write. A stop written but never answered is not known to have
+    """The Python client logged `stop_failed` for a stop it could not write. A stop written but never answered is not known to have
     reached the board either: the daemon tells it at its reply timeout."""
     board = _board()
     try:
@@ -120,7 +120,7 @@ def test_a_stop_the_board_never_answers_is_logged_as_stop_failed() -> None:
 
 
 def test_the_brake_written_as_the_link_goes_down_is_logged_with_cause_link_loss() -> None:
-    """linksup.py logged `stop` (why "link lost") for the brake it wrote on a loss. The board goes silent: the daemon's link times out,
+    """The Python link logged `stop` (why "link lost") for the brake it wrote on a loss. The board goes silent: the daemon's link times out,
     and it writes the brake as it lets the port go."""
     board = _board()
     try:
@@ -138,7 +138,7 @@ def test_the_brake_written_as_the_link_goes_down_is_logged_with_cause_link_loss(
 
 
 def test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_failed() -> None:
-    """linksup.py logged `stop_failed` with the error when its loss brake could not be written. The board's end of the serial line
+    """The Python link logged `stop_failed` with the error when its loss brake could not be written. The board's end of the serial line
     closes: the daemon's reads and its brake write fail."""
     board = _board()
     try:

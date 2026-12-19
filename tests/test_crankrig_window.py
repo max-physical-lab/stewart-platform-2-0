@@ -1,5 +1,5 @@
 """The engine's status carries the loop's window (since the last run start, the runner's period.mark) next to the cumulative summary: a
-slow period before a run's start is in the life's loop_ms_max and not in the window's (host/served/realrun.py period, host/cranklevel/rigengine.py snap)."""
+slow period before a run's start is in the life's loop_ms_max and not in the window's (host/served/rtrun.py period, host/cranklevel/rigengine.py snap)."""
 
 from __future__ import annotations
 

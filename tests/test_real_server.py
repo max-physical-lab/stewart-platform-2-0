@@ -88,7 +88,7 @@ def test_a_host_that_died_is_not_rebuilt_by_the_next_page(monkeypatch):
             first = hub.live
             assert isinstance(first, reallive.RealLive)
             first.session.runner.failed = (
-                "RuntimeError: a mode's bug"  # what host/served/realrun.py says when the tick dies
+                "RuntimeError: a mode's bug"  # what host/served/rtrun.py says when the tick dies
             )
             e = await next_msg(ws, "error")
             assert e["fatal"] and "Restart the server" in e["message"]

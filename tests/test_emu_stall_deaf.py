@@ -1,5 +1,5 @@
 """The emulator's stamps under load (host/emu/emulator.py `stamp`): a burst of TARGETs read late is applied at the times it was written,
-never later than it was read. The host's deaf check (formerly host/link/linkcore.py check_heard) has no daemon counterpart yet: #1561."""
+never later than it was read. The host's deaf check has no daemon counterpart yet: #1561."""
 
 import math
 from typing import Any

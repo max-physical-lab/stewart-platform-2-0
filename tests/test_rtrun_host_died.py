@@ -1,5 +1,5 @@
 """#1303 (log:host_died): on sp2-daemon, a host sync loop that ends for any reason other than a stop writes `host_died` with why it died and
-tells the drives to stop, as the Python runner did (host/served/realrun.py `_died`; its link reader's death raised into it). `runner.failed`
+tells the drives to stop, as the Python runner did (host/served/rtrun.py `_died`; its link reader's death raised into it). `runner.failed`
 then means what host/served/reallive.py reads it as: the host died and its drives were told stop. A real daemon on the emulated G474."""
 
 from __future__ import annotations

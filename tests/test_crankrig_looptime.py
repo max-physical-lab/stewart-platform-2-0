@@ -1,4 +1,4 @@
-"""host/served/realrun.py's p99: nearest rank over 0.01 ms bins (the upper edge reported), an overflow bin at 100 ms, window vs life."""
+"""host/served/loopstats.py's p99: nearest rank over 0.01 ms bins (the upper edge reported), an overflow bin at 100 ms, window vs life."""
 
 from host.served.loopstats import LoopStats
 

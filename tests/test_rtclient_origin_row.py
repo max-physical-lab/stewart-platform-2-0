@@ -1,5 +1,5 @@
 """The `origin` row on the daemon path (#1526): a re-zero's ORIGIN goes out through sp2-daemon, and RtMachine writes the row the Python link
-writes as it goes out (host/machine/realmachine.py origin): the turns, the CRC the board is to hold after it, and who asked
+writes as it goes out (host/rtclient/machine.py origin): the turns, the CRC the board is to hold after it, and who asked
 (host/cal/calstore.py origin_of), so the event log says who moved a leg's zero (parity log:origin). The G474's answer follows it as the
 Python link's `reply` row (action origin, ok, text): a refused ORIGIN reads as refused, not as a moved zero."""
 

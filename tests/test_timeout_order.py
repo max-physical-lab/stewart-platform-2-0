@@ -9,7 +9,7 @@ from host.base.stallwatch import STALL_S
 from host.base.fwcfg import const
 from host.base.linkbudget import FW_SILENCE_S, REAL_WRITE_TIMEOUT, WORST_LOOP_GAP_S
 
-LINK_TIMEOUT = 0.05  # s: the host's link silence bound (host/link/linkcore.py, retired with the Python link #1303: the daemon's own bound is in rtcore)
+LINK_TIMEOUT = 0.05  # s: the host's link silence bound (#1303: the daemon's own bound is in rtcore)
 
 
 def test_a_status_period_is_no_lost_link_and_a_lost_link_comes_before_the_boards_hold():
