@@ -38,9 +38,6 @@ SPACING_LOG_EVERY_S = 1.0  # host s: the rise of the daemon's spacing_violations
 # the daemon's telemetry leaves every TELEM_STRIDE ticks of its loop (rtcore sp2-daemon rt_loop.rs TELEM_STRIDE; tests/test_rtclient_open_deadline.py
 # holds the two equal). The loop paces on link time and waits for nothing else: not the serial link, telemetry flows with the link down.
 TELEM_STRIDE = 16
-# wall s open() waits for the link to come up after the first telemetry: the daemon's own handshake bounds (serial_handshake.rs: the first
-# STATUS within CONNECT_TIMEOUT_S 3.0, the connect probe's reply within REPLY_TIMEOUT_S 0.5), with a margin
-HANDSHAKE_S = 4.0
 
 
 def open_telemetry_s(rate_hz: float, clock: Clock) -> float:
@@ -327,18 +324,6 @@ class RtMachine:
             self.log.add(
                 "rt_open", first_telemetry_ms=round((time.monotonic() - t0) * 1e3, 1), budget_s=round(budget, 3)
             )
-            # open returns when the link is up, as main's Python open does (its handshake runs inside open): the daemon's handshake (the
-            # first STATUS, the connect probe) runs after its first telemetry frame, so a board that refuses it is a failed open with the
-            # daemon's reason, not a machine whose link dies after open returned (#1303).
-            t1 = time.monotonic()
-            while (snap := self._snap()) is None or not snap.link_up:
-                if (why := self.reader_failed) is not None:
-                    raise LinkError(why)
-                if self._link_lost is not None:
-                    raise LinkError(f"the link to the board did not come up: {self._link_lost}")
-                if time.monotonic() - t1 >= HANDSHAKE_S:
-                    raise LinkError(f"the link to the board did not come up within {HANDSHAKE_S:g} s of open")
-                time.sleep(0.005)
         except BaseException as e:
             self.close(stop=False)
             raise LinkError(f"rtcore open failed: {e}") from e
