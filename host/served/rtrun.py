@@ -64,7 +64,8 @@ class RtRunner:
     sent_log: Any = None
     _tape_rec: Any = None
     beat_at: float | None = None
-    _thread: threading.Thread | None = None
+    # the loop thread (rt-sync): public, the name the Python runner gives it (tests/test_real_safety.py `ticking`, #1527)
+    thread: threading.Thread | None = None
     _held: Any = None
     _traj: Any = None
     _stream: Any = None  # the pose-stream mode the board was last asked to move for (SC3, #1199: one resume_motion per mode, never per tick)
@@ -101,7 +102,7 @@ class RtRunner:
         return self.clock.now()
 
     def attach(self, host: Any) -> None:
-        was = self._thread is not None and self._thread.is_alive()
+        was = self.thread is not None and self.thread.is_alive()
         if was:
             self.stop()
         self.host, self._held, self._traj = host, None, None
@@ -110,19 +111,19 @@ class RtRunner:
             self.start()
 
     def start(self) -> None:
-        if self._thread is not None and self._thread.is_alive():
+        if self.thread is not None and self.thread.is_alive():
             return
         self._stop.clear()
         self.machine.telemetry_cb, self.machine.on_tape_cb = self.on_telemetry, self.on_tape
-        self._thread = threading.Thread(target=guarded(self._loop, self._died), name="rt-sync", daemon=True)
-        self._thread.start()
+        self.thread = threading.Thread(target=guarded(self._loop, self._died), name="rt-sync", daemon=True)
+        self.thread.start()
 
     def stop(self) -> None:
         self._stop.set()
         self.machine.telemetry_cb = self.machine.on_tape_cb = None
-        if (th := self._thread) is not None:
+        if (th := self.thread) is not None:
             th.join(timeout=2.0)
-            self._thread = None
+            self.thread = None
 
     def _died(self, e: BaseException) -> None:
         why = f"{type(e).__name__}: {e}"
