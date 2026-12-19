@@ -14,7 +14,7 @@ import pytest
 from host.served import reallive, realframe
 from host.session.host import Follow, Hold
 
-from tests.realws import SlowEnable, emu_server, frame_where, next_msg, run, stop_answered, stop_answers, until
+from tests.realws import SlowEnable, emu_server, frame_where, next_msg, run, stop_answered, until
 
 
 def ticking(live) -> bool:
@@ -37,7 +37,7 @@ def test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply():
             enable = SlowEnable(live.session.machine, secs=5.0)  # long: the order, not a clock, is what is checked
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))
             await until(lambda: enable.entered)  # the command thread is inside it now
-            since = stop_answers(live.session.machine)
+            since = len(enable.stops())
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             # the machine's answer to the stop is the proof it ran (the cold machine is off: nothing to brake, #1510)
             await until(lambda: "stop" in enable.answered)
@@ -45,7 +45,7 @@ def test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply():
             # be answered only after the enable had exited.
             assert not enable.exited.is_set()
             assert enable.calls[:2] == ["enable", "stop"]
-            await stop_answered(a, live.session.machine, since)  # and the page has its answer
+            await stop_answered(a, enable, since)  # and the page has its answer
             enable.release.set()  # the enable goes on now, not after its 5 s
             await a.close()
 
@@ -56,14 +56,14 @@ def test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work():
     async def go():
         async with emu_server() as (c, hub, live):
             a, me = await _claimed(c, hub)
-            SlowEnable(live.session.machine, boom=KeyError("boom"))
+            power = SlowEnable(live.session.machine, boom=KeyError("boom"))
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))
             r = await next_msg(a, "refused", has="KeyError")
             assert r["re"] == "power" and r["to"] == me
             assert all(t.is_alive() for t in live.threads) and not live.fatal
-            since = stop_answers(live.session.machine)
+            since = len(power.stops())
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))  # Stop still goes
-            await stop_answered(a, live.session.machine, since)
+            await stop_answered(a, power, since)
             live.drive(me, Follow(lambda t: live.session.host.setpoint))
             await a.close()  # and the leader leaving still ends in a Hold
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None)
@@ -146,10 +146,11 @@ def test_a_stop_with_the_drives_off_still_leaves_the_host_holding():
             a, me = await _claimed(c, hub)
             live.drive(me, Follow(lambda t: live.session.host.setpoint))
             assert not isinstance(live.session.host.mode, Hold)
-            since = stop_answers(live.session.machine)
+            power = SlowEnable(live.session.machine)  # a pass-through: it records how the Stop's call ended
+            since = len(power.stops())
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await stop_answered(
-                a, live.session.machine, since
+                a, power, since
             )  # the cold machine: nothing to brake (#1510); the host holds all the same
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None)
             await a.close()
@@ -187,14 +188,14 @@ def test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer():
                 await next_msg(w, "hello")
                 others.append(w)
             stop = SlowEnable(live.session.machine, secs=0.4, slow="stop")
-            since = stop_answers(live.session.machine)
+            since = len(stop.stops())
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: stop.entered)
             for w in others:  # both wait for the run after the in-flight one: one send for the two
                 await w.send_str(json.dumps({"type": "power", "action": "stop"}))
             # each has its answer (a page is never left waiting): the one in flight is answered first, the one for the two after it
             for w, n in ((a, since), *((w, since + 1) for w in others)):
-                await stop_answered(w, live.session.machine, n)
+                await stop_answered(w, stop, n)
             await until(
                 lambda: stop.answered == ["stop", "stop"]
             )  # both sends answered: the one in flight and the one for the two

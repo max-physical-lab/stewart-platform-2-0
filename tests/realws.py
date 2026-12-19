@@ -298,13 +298,14 @@ async def _served(app, dark: bool = False):
 
 class SlowEnable:
     """machine.power with `slow` (Enable) waiting `secs` first, before it is written (a reply that does not come: REPLY_TIMEOUT is 0.5 s),
-    or raising `boom`. `calls` is every action in the order it was called; `answered` every action whose call has come back (returned or
-    raised: the machine's answer, on either runner). The wait ends early when `release` is set (a test that has its order checked lets
-    it go); `exited` is set when the wait is over. `calls`, `answered` and the events are what order checks read."""
+    or raising `boom`; with neither (`secs` 0, no `boom`) a pass-through that only records. `calls` is every action in the order it was
+    called; `ended` every call that has come back, in that order, with how it ended (None: returned; else what it raised: the machine's
+    answer, on either runner); `answered` their actions. The wait ends early when `release` is set (a test that has its order checked lets
+    it go); `exited` is set when the wait is over. `calls`, `ended` and the events are what order checks read."""
 
     def __init__(self, machine, secs=0.0, boom: Exception | None = None, slow: str = "enable"):
         self.m, self.secs, self.boom, self.slow, self.calls, self.entered = machine, secs, boom, slow, [], False
-        self.answered: list[str] = []
+        self.ended: list[tuple[str, BaseException | None]] = []
         self.release, self.exited = threading.Event(), threading.Event()
         self.real = machine.power
         machine.power = self
@@ -318,9 +319,20 @@ class SlowEnable:
             self.release.wait(self.secs)
             self.exited.set()
         try:
-            return self.real(action, *args)
-        finally:
-            self.answered.append(action)
+            got = self.real(action, *args)
+        except BaseException as e:
+            self.ended.append((action, e))
+            raise
+        self.ended.append((action, None))
+        return got
+
+    @property
+    def answered(self) -> list[str]:
+        return [a for a, _ in self.ended]
+
+    def stops(self) -> list[BaseException | None]:
+        """How each Stop call ended, in order (None: returned)."""
+        return [e for a, e in self.ended if a == "stop"]
 
 
 STOPPED = (
@@ -330,32 +342,24 @@ STOPPED = (
 )  # the states a page's Stop is confirmed by (web/control/gate/powerstate.js STOPPED)
 
 
-FRAMES_AFTER = 2  # STOPPED frames that must follow the machine's answer: a `refused` the hub says after the call is out before them
-
-
-def stop_answers(machine) -> int:
-    """The Stops the machine has answered so far: on the daemon its `stop` and `stop_refused` rows (RtMachine._on_stop_outcome; a
-    `stop_failed` is no answer). Taken before a page sends its Stop, as the baseline `stop_answered` waits past."""
-    return sum(len(machine.log.events(k)) for k in ("stop", "stop_refused")) if isinstance(machine, RtMachine) else 0
-
-
-async def stop_answered(ws, machine, since: int, timeout: float = 30.0) -> None:
+async def stop_answered(ws, power: SlowEnable, since: int, timeout: float = 30.0) -> None:
     """A page's Stop with the drives off, answered as its runner answers it (#1510). A stop is never refused: with the drives off its goal
-    is met, and the G474's "stop: not while off" is the board's word, not the host's. The daemon answers the call and logs those words as a
-    stop_refused row (parity log:stop_refused); the page confirms the Stop from a frame that shows the machine stopped
-    (web/control/proto/confirm.js 'power.stop'), and a `refused` for it fails here. The Python runner still raises the board's words and the
-    hub says `refused` (that raise is dropped at B1, max-physical-lab/stewart-platform-2-0#1303).
-
-    On the daemon the proof is the machine's answer to THIS Stop, not the state: a cold machine is off before the Stop, so a frame alone
-    confirms nothing. `since` is `stop_answers` before the send; only STOPPED frames read after a new answer row count, FRAMES_AFTER of
-    them, and a `refused` naming stop at any point before that fails (a call that raises is refused right after it returns: the frames that
-    follow come after it)."""
-    if not isinstance(machine, RtMachine):
+    is met, and the G474's "stop: not while off" is the board's word, not the host's. The proof is how the machine's power call for this
+    Stop ended, as `power` (the test's SlowEnable on the machine) recorded it: `since` is `len(power.stops())` before the send, and the call
+    at that index is this page's. The hub says `refused` to a power command exactly when its call raises (reallive tell_refused), so on the
+    daemon the call must have returned: it answers the call and logs the board's words as a stop_refused row (parity log:stop_refused). The
+    page then confirms the Stop from a frame that shows the machine stopped (web/control/proto/confirm.js 'power.stop'); a `refused` naming
+    stop on the way fails too. The Python runner still raises the board's words and the hub says `refused` (that raise is dropped at B1,
+    max-physical-lab/stewart-platform-2-0#1303)."""
+    await until(lambda: len(power.stops()) > since, loaded(timeout))
+    got = power.stops()[since]
+    if not isinstance(power.m, RtMachine):
+        assert isinstance(got, ValueError) and "stop: not while off" in str(got), repr(got)
         await next_msg(ws, "refused", timeout, has="stop")
         return
+    assert got is None, f"the Stop's call raised: {got!r}"
 
     async def read():
-        after = 0
         while True:
             f = await ws.receive()
             if f.type != aiohttp.WSMsgType.TEXT:
@@ -363,19 +367,13 @@ async def stop_answered(ws, machine, since: int, timeout: float = 30.0) -> None:
             m = json.loads(f.data)
             if m.get("type") == "refused" and "stop" in m.get("message", ""):
                 raise AssertionError(f"a stop was refused: {m.get('message')}")
-            stopped = m.get("type") == "frame" and ((m.get("host") or {}).get("power") or {}).get("state") in STOPPED
-            if stopped and stop_answers(machine) > since:
-                after += 1
-                if after >= FRAMES_AFTER:
-                    return
+            if m.get("type") == "frame" and ((m.get("host") or {}).get("power") or {}).get("state") in STOPPED:
+                return
 
     try:
         await patient(read(), loaded(timeout))
     except TimeoutError:
-        raise AssertionError(
-            f"no answer to the Stop and {FRAMES_AFTER} stopped frames after it within {loaded(timeout):g} s "
-            f"(answers {stop_answers(machine)}, before the send {since})"
-        ) from None
+        raise AssertionError(f"no frame confirmed the Stop within {loaded(timeout):g} s") from None
 
 
 def enable_at_rest(s, timeout: float = 30.0) -> None:
