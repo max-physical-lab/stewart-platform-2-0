@@ -13,18 +13,16 @@ sample, and a ping `send` wrote, answered by a pong, as a ping (the downlink: ab
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import math
 import threading
 
 from host.link import wire
+from host.machine.machine import AuxLink
 from host.base.linkvocab import LinkClosed
 from host.base.linkvocab import LinkBusy, LinkError
 from host.sense.imumount import Range, parse_cfg
-
-if TYPE_CHECKING:
-    from host.link.linkcore import LinkCore
 
 STREAM_LIVE_S = (
     1.0  # s: a sample heard this recently means a stream is running (a recording's or the tilt watch's to leave alone)
@@ -64,7 +62,7 @@ def is_beat(text: str) -> bool:
     return text.startswith(BEAT)
 
 
-def put(link: LinkCore, text: str) -> None:
+def put(link: AuxLink, text: str) -> None:
     """`text` (a valid line body: wire.aux_body_ok) to the ESP, returned once the G474 has queued it (its REPLY). Full: no room now;
     NoEsp: no ESP behind the G474; ValueError: refused otherwise, or a link that did not take it."""
     seq = link._next()
@@ -79,7 +77,7 @@ def put(link: LinkCore, text: str) -> None:
         raise (Full if FULL in rep.text else NoEsp if NO_ESP in rep.text else ValueError)(f"esp: {rep.text}")
 
 
-def send(link: LinkCore, text: str, wait: float) -> dict:
+def send(link: AuxLink, text: str, wait: float) -> dict:
     """`text` to the ESP, then its lines for up to `wait` s: {sent, lines: [{t, seq, text}], lost}. `t` is s after our write (the lines
     are taken from then: the reader may file the ESP's answer before this thread has woken from the REPLY).
     ValueError: a bad line, a refusal (no ESP link, its buffer full: the G474's words), or a link that did not take it."""
@@ -108,12 +106,12 @@ def send(link: LinkCore, text: str, wait: float) -> dict:
     return {"sent": text, "lines": _rows(got, t0), "lost": link.stats_snapshot().get("aux_lost", 0) - lost0}
 
 
-def listen(link: LinkCore, t0: float, wait: float) -> list[dict]:
+def listen(link: AuxLink, t0: float, wait: float) -> list[dict]:
     """The ESP's lines that came at or after link time `t0` (our write), until `wait` s after it or QUIET s after the last line."""
     return _rows(_listen(link, t0, wait), t0)
 
 
-def hear(link: LinkCore, wait: float) -> dict:
+def hear(link: AuxLink, wait: float) -> dict:
     """The ESP's lines for the next `wait` s with nothing sent: {lines: [{t, seq, text}], lost}, as `send` answers. How a stream somebody else keeps
     open (a recording's, #1004) is read: its rate, its ranges and its end stay its owner's (#1065: many readers, one owner)."""
     if not 0 <= wait <= WAIT_MAX:
@@ -128,7 +126,7 @@ def _rows(got: list, t0: float) -> list[dict]:
     return [{"t": round(t - t0, 4), "seq": m.seq, "text": m.text} for t, m in got]
 
 
-def _listen(link: LinkCore, t0: float, wait: float) -> list:
+def _listen(link: AuxLink, t0: float, wait: float) -> list:
     """(link time, AuxLine) of `listen`."""
     end = t0 + wait
     with link.cond:
@@ -146,7 +144,7 @@ def _listen(link: LinkCore, t0: float, wait: float) -> list:
             link.cond.wait(link.clock.wall(min(stop - now, 0.05)))
 
 
-def sample(link: LinkCore, wait: float) -> list[str]:
+def sample(link: AuxLink, wait: float) -> list[str]:
     """One `imu` sample asked of the ESP -> the lines it answered. It is no stream: the sample does not make `streaming` true, or a recording
     that begins just after would take it for a stream already running and start none."""
     heard = link.on_aux if isinstance(link.on_aux, Heard) else None
@@ -215,7 +213,7 @@ def stream_gate(machine) -> threading.Lock | None:
     return heard.gate if isinstance(heard, Heard) else None
 
 
-def recent(link: LinkCore, n: int) -> list[dict]:
+def recent(link: AuxLink, n: int) -> list[dict]:
     """The last `n` lines the ESP sent (any time), oldest first: {age, seq, text}, `age` s before now."""
     now = link.clock.now()
     with link.cond:

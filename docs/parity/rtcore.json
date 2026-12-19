@@ -2,38 +2,27 @@
   "schema": "parity/2",
   "owner": "Agent-Metrics (#1272)",
   "opened": "2026-12-17",
-  "state": "open",
+  "state": "retired",
   "switch": {
     "file": "host/rtclient/env.py",
     "text": "def enabled("
   },
   "old_paths": [
     "host/link/ask.py",
-    "host/link/clockfile.py",
-    "host/link/fwcfg.py",
     "host/link/lagwatch.py",
     "host/link/linkcore.py",
     "host/link/linkio.py",
     "host/link/linklog.py",
     "host/link/linkrx.py",
     "host/link/linksup.py",
-    "host/link/linkwatch.py",
     "host/link/rtt.py",
     "host/link/slowwrite.py",
     "host/link/targetgap.py",
     "host/link/turnjump.py",
-    "host/link/wiremsg.py",
-    "host/machine/espflash.py",
-    "host/machine/fan.py",
-    "host/machine/light.py",
     "host/machine/mpwr.py",
-    "host/machine/realesp.py",
     "host/machine/realmachine.py",
     "host/served/realrun.py",
-    "tests/pymachinestub.py",
-    "host/link/faulttext.py",
-    "host/machine/realdiag.py",
-    "host/served/loopstats.py"
+    "tests/pymachinestub.py"
   ],
   "new_paths": [
     "host/base/clock.py",
@@ -59,7 +48,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "measurement:tick_lateness",
@@ -72,7 +62,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "measurement:overruns",
@@ -85,7 +76,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:host_died",
@@ -216,19 +208,6 @@
       "safety": true
     },
     {
-      "key": "log:health",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkwatch.py",
-        "text": "self.log.add(\"health\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false
-    },
-    {
       "key": "log:stall_watch",
       "kind": "log",
       "status": "mapped",
@@ -287,7 +266,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:source_switch",
@@ -300,7 +280,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:cmd_step",
@@ -313,7 +294,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:guard_trip",
@@ -326,7 +308,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "measurement:late_by_cause",
@@ -339,7 +322,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "measurement:skipped_ticks",
@@ -352,7 +336,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "behaviour:idle_resting_pace",
@@ -365,7 +350,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "behaviour:doubt_hook",
@@ -410,7 +396,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:firmware",
@@ -423,7 +410,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:config_mismatch_powered",
@@ -437,7 +425,7 @@
       "test": null,
       "proved_on": "old",
       "safety": true,
-      "issue": 1478
+      "issue": 1561
     },
     {
       "key": "behaviour:no_config_under_power",
@@ -466,7 +454,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:lag_flush",
@@ -479,7 +468,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:light_unclaimed",
@@ -492,7 +482,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:fan_unclaimed",
@@ -505,7 +496,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:mpwr_unclaimed",
@@ -518,7 +510,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:config_reply",
@@ -531,7 +524,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:stop.linksup",
@@ -592,7 +586,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:relabel_unanswered",
@@ -605,7 +600,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:hold_end",
@@ -618,7 +614,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:hold_start",
@@ -631,7 +628,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:lost",
@@ -660,7 +658,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:connect_refused",
@@ -673,7 +672,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:up",
@@ -686,46 +686,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
-    },
-    {
-      "key": "log:linkwatch_error",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkwatch.py",
-        "text": "log.add(\"linkwatch_error\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true
-    },
-    {
-      "key": "log:fault_snapshot_skipped",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkwatch.py",
-        "text": "log.add(\"fault_snapshot_skipped\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false
-    },
-    {
-      "key": "log:fault_snapshot",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkwatch.py",
-        "text": "log.add(\"fault_snapshot\""
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:slow_write",
@@ -738,7 +700,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:esp_flash",
@@ -755,7 +718,7 @@
       "test": null,
       "proved_on": "old",
       "safety": false,
-      "issue": 1441
+      "issue": 1561
     },
     {
       "key": "log:esp",
@@ -772,7 +735,7 @@
       "test": null,
       "proved_on": "old",
       "safety": false,
-      "issue": 1441
+      "issue": 1561
     },
     {
       "key": "log:open_failed",
@@ -785,7 +748,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:stop.realmachine",
@@ -822,18 +786,16 @@
     {
       "key": "log:closed",
       "kind": "log",
-      "status": "mapped",
+      "status": "open",
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "log.add(\"closed\""
       },
-      "new": {
-        "file": "host/rtclient/machine.py",
-        "text": "self.log.add(\"closed\", **(closing or self.stats))"
-      },
-      "test": "tests/test_rtclient_link_counts.py::test_the_daemon_counts_what_the_board_sent_and_saw_and_the_close_writes_them",
-      "proved_on": "new",
-      "safety": false
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:reply.realmachine",
@@ -846,7 +808,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:power",
@@ -859,7 +822,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:no_reply",
@@ -872,7 +836,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "measurement:target_gap",
@@ -885,7 +850,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "measurement:rtt",
@@ -898,7 +864,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:config.linkcore",
@@ -911,7 +878,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:config.realmachine",
@@ -924,7 +892,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:deaf",
@@ -937,7 +906,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:turn_jump",
@@ -966,7 +936,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:reply_unclaimed",
@@ -979,7 +950,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:slow_writes",
@@ -992,7 +964,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:origin",
@@ -1069,7 +1042,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "test:realrun_causes",
@@ -1082,7 +1056,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "test:idle_tick",
@@ -1095,7 +1070,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "test:realrun_gc",
@@ -1108,7 +1084,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "log:raw.down",
@@ -1159,19 +1136,6 @@
       "safety": false
     },
     {
-      "key": "log:g474_boot",
-      "kind": "log",
-      "status": "open",
-      "old": {
-        "file": "host/link/linkwatch.py",
-        "text": "\"g474_boot\","
-      },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false
-    },
-    {
       "key": "log:stop_failed.linksup",
       "kind": "log",
       "status": "mapped",
@@ -1214,23 +1178,22 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": false
+      "safety": false,
+      "issue": 1561
     },
     {
       "key": "measurement:per_drive_read_time",
       "kind": "measurement",
-      "status": "mapped",
+      "status": "open",
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "q, t = st.q.copy(), st.t.copy()"
       },
-      "new": {
-        "file": "rtcore/crates/sp2-daemon/src/rt_loop.rs",
-        "text": "fn board_clock("
-      },
-      "test": "tests/test_read_time_ab_emu.py::test_both_runners_read_the_same_swing_alike",
-      "proved_on": "new",
-      "safety": true
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:motion",
@@ -1243,7 +1206,8 @@
       "new": null,
       "test": null,
       "proved_on": "old",
-      "safety": true
+      "safety": true,
+      "issue": 1561
     },
     {
       "key": "log:motion_abandoned",
@@ -1272,6 +1236,83 @@
       "new": null,
       "test": null,
       "proved_on": "old",
+      "safety": true,
+      "issue": 1561
+    },
+    {
+      "key": "log:health",
+      "kind": "log",
+      "status": "mapped",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "self.log.add(\"health\""
+      },
+      "new": {
+        "file": "host/link/linkwatch.py",
+        "text": "self.log.add(\"health\""
+      },
+      "test": "tests/test_rtclient_health.py::test_counters_are_logged_on_change_at_most_once_a_second_and_on_the_baseline",
+      "proved_on": "new",
+      "safety": false
+    },
+    {
+      "key": "log:g474_boot",
+      "kind": "log",
+      "status": "mapped",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "\"g474_boot\","
+      },
+      "new": {
+        "file": "host/link/linkwatch.py",
+        "text": "\"g474_boot\","
+      },
+      "test": "tests/test_rtclient_health.py::test_the_first_health_of_a_connection_is_a_boot_report_and_its_counters_are_logged",
+      "proved_on": "new",
+      "safety": false
+    },
+    {
+      "key": "log:fault_snapshot",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "log.add(\"fault_snapshot\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false,
+      "issue": 1561
+    },
+    {
+      "key": "log:fault_snapshot_skipped",
+      "kind": "log",
+      "status": "open",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "log.add(\"fault_snapshot_skipped\""
+      },
+      "new": null,
+      "test": null,
+      "proved_on": "old",
+      "safety": false,
+      "issue": 1561
+    },
+    {
+      "key": "log:linkwatch_error",
+      "kind": "log",
+      "status": "mapped",
+      "old": {
+        "file": "host/link/linkwatch.py",
+        "text": "log.add(\"linkwatch_error\""
+      },
+      "new": {
+        "file": "host/link/linkwatch.py",
+        "text": "log.add(\"linkwatch_error\""
+      },
+      "test": "tests/test_rtclient_health.py::test_a_frame_the_host_cannot_read_is_logged_not_dropped",
+      "proved_on": "new",
       "safety": true
     }
   ]

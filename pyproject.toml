@@ -159,9 +159,6 @@ strict = [
     "host/jsonlog.py",
     "host/link/__init__.py",
     "host/link/faulttext.py",
-    "host/link/targetgap.py",
-    "host/link/lagwatch.py",
-    "host/link/turnjump.py",
     "host/link/wireframe.py",
     "host/rtclient/__init__.py",
     "host/rtclient/env.py",
@@ -216,10 +213,7 @@ strict = [
     "tests/test_scanfacts.py",
     "tests/test_session_stub_ratchet.py",
     "tests/test_skip_rules.py",
-    "tests/test_targetgap.py",
     "tests/test_timeout_order.py",
-    "tests/test_reader_lag.py",
-    "tests/test_turnjump.py",
     "tests/assets_pull_box.py",
     "tests/fake_g474_proc.py",
     "tests/g474c/__init__.py",
@@ -299,7 +293,6 @@ strict = [
     "tests/test_rtclient_conn.py",
     "tests/test_rtclient_events.py",
     "vision/camowner.py",
-    "tests/test_rawlog_golden.py",
     "tests/test_f5_limits.py",
     "tests/test_rtclient_telemetry_golden.py",
     "tests/test_rtrun_tape_ticks.py",
@@ -380,8 +373,6 @@ allow_indirect_imports = false
 name = "the real machine's modules do not import the simulator"
 type = "forbidden"
 source_modules = [
-    "host.served.realrun",
-    "host.machine.realmachine",
     "host.session.host",
     "host.tools.deployinfo",
     "core.paths",

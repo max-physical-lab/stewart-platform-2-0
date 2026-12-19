@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from typing import Callable
 
-from . import wire
+from host.link import wire
 
 BASELINE, MIN_GAP = 60.0, 1.0  # s between `health` lines at least / at most
 TAIL_S, TREND_S = 10.0, 300.0  # s of HEALTH kept at full rate / at 1 Hz in a snapshot

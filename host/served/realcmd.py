@@ -161,21 +161,11 @@ def power_verb(live, page, msg: dict) -> None:
 
 
 def link_inject(live, page, msg: dict) -> None:
-    """link.inject: a fault on the TARGET stream alone for `secs`, starting `after` s from now (host/link/targetgap.py TargetFault, #1118)."""
-    link = live.session.machine.link
-    if link is None or link.msg is None or link.msg.status.state != "on":
-        raise ValueError("link inject: the drives are not on (or served via rtcore): there is no Python TARGET stream")
-    link.inject.arm(str(msg.get("mode")), link.clock.now(), float(msg.get("after", 0.0)), float(msg["secs"]))
-    link.log.add("link_inject", mode=msg.get("mode"), after=msg.get("after", 0.0), secs=msg["secs"])
-    live._out(
-        {
-            "type": "link",
-            "action": "inject",
-            "to": page,
-            "id": msg.get("id"),
-            "ok": True,
-            "data": {"mode": msg.get("mode")},
-        }
+    """link.inject (#1118): a fault on the TARGET stream. Its injector lived in the Python link (host/link/targetgap.py, retired with the Python
+    runner, #1303); the rtcore daemon has none yet, so the verb refuses with the reason and names the re-cover issue #1561."""
+    raise ValueError(
+        "link inject: no TARGET fault injector on the rtcore daemon (the Python injector was retired with the Python runner, #1303); "
+        "re-cover in the daemon is tracked in #1561"
     )
 
 

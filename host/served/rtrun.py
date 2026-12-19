@@ -21,7 +21,6 @@ from host.rtclient.protocol import TapeSample, Telemetry
 from host.session.basicmodes import Hold
 from host.session.host import HISTORY, Host, Reading
 
-from .realrun import RealRunner
 from .realsensor import poll_sensor
 
 KEEP, SYNC_HZ, POSE_TTL_S = 8192, 200.0, 0.05
@@ -115,7 +114,7 @@ class RtRunner:
         if not isinstance(host, Host):
             raise NotImplementedError(
                 f"the daemon's runner drives the platform's Host only, not a {type(host).__name__}: it plays no crank stream, "
-                "so a crank-level rig runs on the Python runner (SP2_RTCORE=0)"
+                "so a crank-level rig cannot run on the daemon (max-physical-lab/stewart-platform-2-0#1490)"
             )
         was = self.thread is not None and self.thread.is_alive()
         if was:
@@ -395,9 +394,6 @@ class RtRunner:
         }
 
 
-def make_runner(host: Any, machine: Any, clock: Clock, rate: float = HOST_HZ, log: Any = None) -> RealRunner | RtRunner:
-    return (
-        RtRunner(host, machine, clock, rate, log)
-        if isinstance(machine, RtMachine)
-        else RealRunner(host, machine, clock, rate, log)
-    )
+def make_runner(host: Any, machine: Any, clock: Clock, rate: float = HOST_HZ, log: Any = None) -> RtRunner:
+    """The tick runner: the rtcore daemon's (#1303: the Python runner is retired, the one runner for every machine)."""
+    return RtRunner(host, machine, clock, rate, log)

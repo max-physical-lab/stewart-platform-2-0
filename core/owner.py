@@ -53,3 +53,11 @@ __all__ = [
     "refuse_if_owned",
     "release",
 ]
+
+
+def open_serial(device: str, baud: int = 115200, *, timeout: float = 0, write_timeout: float | None = None):
+    """The one pyserial opener of a serial port this project drives (bench tools: the LED board, host/link retired #1303): exclusive, so a second
+    process (or a terminal program) on the same port cannot stream against ours. Raises pyserial's errors as they are."""
+    import serial  # pyserial: only a port's user needs it
+
+    return serial.Serial(device, baud, timeout=timeout, write_timeout=write_timeout, exclusive=True)

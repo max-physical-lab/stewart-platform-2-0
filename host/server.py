@@ -269,17 +269,19 @@ def main() -> None:
     port, host, spec, opening = machsel.server_cli(
         [a for a in sys.argv[1:] if a != "--check"]
     )  # felix's deploy binds its Tailscale address
-    # #1285: the runner this hub uses is logged at every start (WARNING for Python, ERROR for a daemon the choice names but is not there), so no
-    # fallback is silent; the status and /api/hubs report the same choice
+    # #1303: the rtcore daemon is the only runner. A hub with no daemon refuses to start and prints the fix (E3); the status reports the same choice
     rtenv.start()  # the one resolution of this hub's daemon: its status and facts read this record (#1383)
     runner, daemon = rtenv.runner(spec.kind)
-    level = logging.ERROR if runner == "rtcore-missing" else logging.WARNING if runner == "python" else logging.INFO
+    level = logging.INFO if runner == "rtcore" else logging.ERROR
     jsonlog.event(
         logging.getLogger(__name__),
         level,
         "runner",
         f"runner {runner} (daemon {daemon or '-'}): {rtenv.runner_reason(spec.kind)}",
     )
+    if runner != "rtcore":
+        print(rtenv.real_refusal() or rtenv.runner_reason(spec.kind), file=sys.stderr)
+        sys.exit(2)
     # before any thread starts: a REAL hub's threads take the interactive class (a GIL holder is not queued behind other work, #1111), a SIM hub's stay below it
     threadqos.install(spec.kind)
     if check:

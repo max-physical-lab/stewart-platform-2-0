@@ -1,29 +1,21 @@
-"""The cooling fan on the G474's PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c; the wire's FAN and FANST: host/link/wire.py): one frame to it and the state it answers.
+"""The cooling fan on the G474's PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c; the wire's FAN and FANST: host/link/wire.py): the page's
+level, the board's answer, on any machine that has a fan (the rtcore daemon's `fan` verb: host/rtclient/machine.py).
 The fan is a MOSFET (LR7843, low side) on a 25 kHz PWM gate; it is no safety device (nothing here looks at power, the lease is the page's own like any other non-motion verb).
 
 The run window (an 11-18 % duty: the fan stops under 11 % and saturates near 18 %, operator 2026-11-14, commit 2937c4f0a) and the start-up kick (a start from off to
 under 16 % runs 16 % for a second first) are the firmware's, written once (fw_cfg.h FW_FAN_*): this verb's level is the page's 0-1 *of that window*, sent as per mille, so a
 slider never sits where the fan does nothing; 0 is off. The answer is the board's (`pm` the duty its level is, `applied` the duty on the pin now, `kick` while the start-up
-runs), never what was asked: the emulated G474 runs the same C core, so it answers the same way."""
+runs), never what was asked. The Python wire's `ask` (host/link/ask.py) retired with the Python runner (#1303)."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from host.link import wire
-from host.link.ask import ask as ask_link
-from host.link.ask import per_mille as per_mille_of
-from host.base.linkvocab import LinkError
-
-if TYPE_CHECKING:
-    from host.link.linkcore import LinkCore
-
-NO_FAN = "the G474's firmware has no fan command (flash firmware/g474: fw flash)"
+from host.machine.machine import per_mille as _per_mille
 
 
 def per_mille(level: float) -> int:
     """The wire's level for a page level 0-1 (per mille of the window: 0 off, 1000 the top)."""
-    return per_mille_of(level, wire.FAN_LEVEL_MAX, "fan")
+    return _per_mille(level, wire.FAN_LEVEL_MAX, "fan")
 
 
 def state(s: wire.FanState) -> dict:
@@ -35,25 +27,6 @@ def state(s: wire.FanState) -> dict:
         "applied": s.duty / 1000,
         "kick": s.kick,
     }
-
-
-def ask(link: LinkCore, level: int) -> wire.FanState:
-    """One FAN (`level` per mille of the window, or wire.FAN_QUERY to only ask) and the FANST the G474 answers. ValueError: the G474 refused it, did not answer (its firmware has no
-    fan: HEALTH's fan tail says so, or it is not answering), or the link did not carry it."""
-
-    def unanswered(e: LinkError) -> str:
-        health = link.health()
-        return NO_FAN if health and health[-1][1].fan is None else f"the G474 did not answer ({e})"
-
-    return ask_link(
-        link,
-        lambda seq: wire.FanCmd(seq, level),
-        wire.FanState,
-        who="fan",
-        cmd="FAN",
-        own="fan:",
-        unanswered=unanswered,
-    )
 
 
 def get(machine) -> dict:

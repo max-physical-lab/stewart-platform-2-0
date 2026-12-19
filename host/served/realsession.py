@@ -25,7 +25,6 @@ from host.link import calgeom, wire
 from host.emu import geomsim
 from host.calrun import reconcile, zerocheck, zerostate
 from host.session import machsel
-from host.rtclient import env as rtenv
 from core import paths
 from ..safety import powerrules, powerview
 from host.rules import zeros
@@ -204,9 +203,9 @@ class Session:
             contextlib.ExitStack() as parts,
         ):  # own: until the open succeeds; parts: until the session has them
             clock = _clock(scale, spec.kind == "emu", parts)
-            # Under rtcore the daemon writes the raw log (`raw_by_daemon`): a Python writer beside it would number the same segments (#1319).
+            # The daemon writes the raw log (`raw_by_daemon`): a Python writer beside it would number the same segments (#1319).
             log = EventLog(
-                log_path, clock, raw=spec.kind != "emu", raw_by_daemon=rtenv.enabled(spec.kind)
+                log_path, clock, raw=spec.kind != "emu", raw_by_daemon=True
             )  # (an emulator's wire bytes are its own model's, ~12 GB/day)
             own.callback(_quietly, log.close)
             own.callback(_quietly, _close_all, unread)

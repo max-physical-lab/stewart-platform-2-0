@@ -16,12 +16,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import time
-from typing import TYPE_CHECKING
 
 from host.machine import espaux
-
-if TYPE_CHECKING:
-    from host.link.linkcore import LinkCore
+from host.machine.machine import AuxLink
 
 LINE_BYTES = 39  # image bytes per data line (otaline.h OTA_LINE_BYTES: 1 + 6 + 52 characters, a 60-character body)
 WINDOW = 2048  # bytes sent ahead of the ESP's last K (its RX buffer holds 8192 B of lines: ~4800 B of image)
@@ -51,7 +48,7 @@ def image_id(image: bytes) -> str:
     return image[DESC_ELF : DESC_ELF + 4].hex()
 
 
-def _answer(link: LinkCore, text: str, want: str, wait: float = 2.0) -> str:
+def _answer(link: AuxLink, text: str, want: str, wait: float = 2.0) -> str:
     """One command and the first answer line that starts with `want`; ValueError with the ESP's words otherwise."""
     got = espaux.send(link, text, wait)["lines"]
     for x in got:
@@ -60,7 +57,7 @@ def _answer(link: LinkCore, text: str, want: str, wait: float = 2.0) -> str:
     raise ValueError(f"esp flash: {text!r}: no {want!r} answer ({[x['text'] for x in got] or 'nothing'})")
 
 
-def _put(link: LinkCore, text: str) -> None:
+def _put(link: AuxLink, text: str) -> None:
     """One line to the ESP; a full G474 buffer is waited out for FULL_MAX, then the update fails (ValueError): the hub's command loop never waits on it forever."""
     deadline = link.clock.now() + FULL_MAX
     while True:
@@ -74,7 +71,7 @@ def _put(link: LinkCore, text: str) -> None:
             time.sleep(link.clock.wall(FULL_WAIT))
 
 
-def _ack(link: LinkCore, t0: float) -> int | None:
+def _ack(link: AuxLink, t0: float) -> int | None:
     """The ESP's latest K (the next offset it wants) since link time t0, newest first; ValueError on an `ota err`."""
     with link.cond:
         for t, m in reversed(link.aux_rx):
@@ -87,7 +84,7 @@ def _ack(link: LinkCore, t0: float) -> int | None:
     return None
 
 
-def _relink(link: LinkCore, e: Exception) -> None:
+def _relink(link: AuxLink, e: Exception) -> None:
     """Wait for a lost link to be up again (RELINK s); ValueError if it is not. Only the data lines do: a resent line is harmless (the
     ESP answers K and takes only the next byte it wants), but `ota end` or `reboot` sent twice is not (a reset on probation rolls back)."""
     deadline = time.monotonic() + RELINK
@@ -98,7 +95,7 @@ def _relink(link: LinkCore, e: Exception) -> None:
     raise ValueError(f"esp flash: the link did not come back within {RELINK:g} s ({e})") from e
 
 
-def stream(link: LinkCore, image: bytes, t0: float) -> int:
+def stream(link: AuxLink, image: bytes, t0: float) -> int:
     """The image's data lines, windowed on the ESP's K; the number of times it went back (a stall, or a link that was lost and came back)."""
     n = len(image)
     off = 0
@@ -137,7 +134,7 @@ def stream(link: LinkCore, image: bytes, t0: float) -> int:
     return resent
 
 
-def flash(link: LinkCore, image: bytes) -> dict:
+def flash(link: AuxLink, image: bytes) -> dict:
     """The update, then the new image's proof of life and its confirmation: {bytes, s, elf, slot, resent}. ValueError on any step (the
     ESP is left running the image it had: an update not ended never boots; one that does not answer rolls back by itself)."""
     elf = image_id(image)

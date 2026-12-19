@@ -43,8 +43,8 @@ from typing import Callable, Protocol, cast
 import numpy as np
 
 from core import owner, paths
+from core.owner import open_serial
 from core.rig import rig_of
-from host.link.linkio import open_serial
 
 H7_S = 0.030
 

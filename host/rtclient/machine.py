@@ -137,6 +137,14 @@ class _AuxLink:
     def stats_snapshot(self) -> dict[str, int]:
         return {"aux_lost": self._lost}
 
+    @property
+    def lost(self) -> str | None:
+        return self._m.lost
+
+    @property
+    def up(self) -> bool:
+        return self._m.lost is None
+
     def target_gap_ms(self) -> float:
         return float(self._m.stats.get("jitter_max_ms", 0.0))
 

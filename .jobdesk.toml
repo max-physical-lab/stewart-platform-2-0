@@ -222,7 +222,7 @@ needs = ["darwin"]
 url = "https://github.com/max-physical-lab/hw-console"
 from = "~/project/max-physical-lab/hw-console"
 
-# 雲端節點在 provisioning 時於 checkout 內建置 rtcore daemon（#1383），使 SP2_RTCORE 未設的 emu 測試找得到 daemon。
+# 雲端節點在 provisioning 時於 checkout 內建置 rtcore daemon（#1383），使 emu 測試找得到 daemon（#1303 起 daemon 是唯一執行器）。
 # build-rtcore.sh 以 rtcore 樹與 toolchain 的 key 快取：重跑在快取命中時不做任何事。
 [node]
 prepare = ["sh deploy/build-rtcore.sh"]

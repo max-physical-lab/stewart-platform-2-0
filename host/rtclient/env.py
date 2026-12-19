@@ -1,4 +1,4 @@
-"""Whether the Rust real-time daemon is used (`SP2_RTCORE`), and which binary it is (#1383)."""
+"""Which Rust real-time daemon the hub runs, and which binary it is (#1383). The daemon is the only runner (#1303)."""
 
 from __future__ import annotations
 
@@ -36,18 +36,6 @@ class Binary:
         None  # HEAD's key at that moment (what a current daemon answers to); None when it could not be read
     )
     sha256: str | None = None  # None when the daemon is missing
-
-
-def enabled(kind: str = "", found: Binary | None = None) -> bool:
-    """Whether this hub's choice is the rtcore daemon. `found`: the daemon to judge by (a REAL start's own resolution), else the hub's record."""
-    raw = os.environ.get("SP2_RTCORE", "").strip().lower()
-    if raw in {"0", "false", "no", "off"}:
-        return False
-    return (
-        True
-        if raw in {"1", "true", "yes", "on"}
-        else (kind == "real" and (found if found is not None else reported()).present)
-    )
 
 
 def _ask(root: str, cache: str, *args: str) -> tuple[str, str]:
@@ -216,25 +204,14 @@ def _daemon_clause(found: Binary | None) -> str:
 
 
 def runner_reason(kind: str = "", found: Binary | None = None) -> str:
-    """Why this hub runs its runner (#1285), and which daemon (#1383). The startup line and the status both say it.
-    `found` is the daemon the hub launched; without it, the daemon is resolved now.
-    SP2_RTCORE names the choice when set (0 is the Python runner by choice).
-    When unset, a real hub takes the daemon it finds; an emulated hub runs Python."""
-    raw = os.environ.get("SP2_RTCORE", "").strip().lower()
-    if raw in {"0", "false", "no", "off"}:
-        return f"SP2_RTCORE={raw}: the Python runner by choice"
-    if raw in {"1", "true", "yes", "on"}:
-        return f"SP2_RTCORE={raw}: the Rust daemon; {_daemon_clause(found)}"
-    if kind == "real":
-        return f"no SP2_RTCORE: a real hub takes the daemon it finds; {_daemon_clause(found)}"
-    return f"no SP2_RTCORE: the {kind or 'simulated'} hub runs the Python runner"
+    """Why this hub runs the daemon, and which one (#1383). The startup line and the status both say it. The rtcore daemon is the only
+    runner (#1303): `found` is the daemon the hub launched; without it, the daemon is resolved now."""
+    return f"the rtcore daemon is the only runner ({kind or 'hub'}); {_daemon_clause(found)}"
 
 
 def runner(kind: str = "", found: Binary | None = None) -> tuple[str, str | None]:
-    """The runner this hub uses, as the hub reports it (#1285): ('rtcore', the daemon's key), ('rtcore-missing', key)
-    when the choice names a daemon that is not there, or ('python', None). The key is None when not known. `found`: as enabled()."""
-    if not enabled(kind, found):
-        return "python", None
+    """The runner this hub uses, as the hub reports it: ('rtcore', the daemon's key), or ('rtcore-missing', key) when no daemon is
+    there (the hub refuses to start and prints the fix, E3). The key is None when not known. `found`: as runner_reason."""
     b = found if found is not None else reported()
     return ("rtcore" if b.present else "rtcore-missing"), b.key
 
@@ -253,7 +230,6 @@ def real_refusal() -> str | None:
     miss = f"; no runnable cached build for key {b.cache_miss}" if b.cache_miss else ""
     return (
         f"REAL refuses the {label} runner (daemon {b.path}{miss}{_lookup_clause(b)}): "
-        "a REAL session runs on the rtcore daemon only. "
-        "Build it with deploy/build-rtcore.sh, then source deploy/hooks/env.sh "
-        "(or set SP2_RTCORE=1 SP2_DAEMON_BIN=<the built sp2-daemon>)."
+        "a REAL session runs on the rtcore daemon, the only runner (#1303). "
+        "Build it: sh deploy/build-rtcore.sh (or set SP2_DAEMON_BIN=<the built sp2-daemon>)."
     )

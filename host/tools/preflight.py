@@ -10,8 +10,6 @@ writable; the endpoint table parses. It never opens a serial port and never buil
 
 from __future__ import annotations
 
-import os
-from collections.abc import Mapping
 
 from hwc.ops import preflight
 
@@ -24,17 +22,17 @@ from host.served.realsensor import check_spec as check_camera
 __all__ = ["check", "daemon_problems"]
 
 
-def daemon_problems(env: Mapping[str, str] | None = None) -> list[str]:
-    """#1285: a service that asks for the Rust daemon (SP2_RTCORE not off) with none cached for its commit's key would run the frozen Python
-    runner. deploy/hooks/env.sh marks that case with SP2_RTCORE_MISSING=<key> (an explicit SP2_RTCORE=0 never sets it); the deploy's check
-    refuses it here, with the command that builds and ships the daemon."""
-    key = (os.environ if env is None else env).get("SP2_RTCORE_MISSING", "")
-    if not key:
-        return []
-    return [
-        f"no rtcore daemon for key {key} in the cache: this deploy would run the frozen Python runner. Build and ship it with "
-        "`jobdesk deploy-build <sha>` (it runs deploy/build-rtcore.sh --ship), or set SP2_RTCORE=0 in <state>/env/<svc>.env to run Python on purpose"
-    ]
+def daemon_problems() -> list[str]:
+    """#1303: the rtcore daemon is the only runner. A deploy whose checkout has no daemon for its key is refused here, with the command that
+    builds and ships it (`jobdesk deploy-build <sha>`, which runs deploy/build-rtcore.sh --ship)."""
+    b = rtenv.binary()
+    return (
+        []
+        if b.present
+        else [
+            f"no rtcore daemon (the only runner): {rtenv.runner_reason(found=b)}. Build and ship it with `jobdesk deploy-build <sha>`"
+        ]
+    )
 
 
 def _machine(spec, camera: str):

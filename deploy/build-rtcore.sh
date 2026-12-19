@@ -2,7 +2,7 @@
 # deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE]: build and cache the release `sp2-daemon` binary
 # keyed by the git tree hash of `rtcore/` and the blob of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads).
 # With `--ship`, copies the cached arm64 binary to felix (`~/.cache/sp2-rtcore/`), so felix
-# does not need a Rust toolchain installed to run `SP2_RTCORE=1`.
+# does not need a Rust toolchain installed to run the daemon (#1303: the only runner).
 # `--hash` prints that key; `--bin` prints where the cached binary for it lives (no build, no dirty check, no existence check).
 # Every binary this script writes is stamped beside it ("<key> <sha256 of the binary>"): the local build (`rtcore/target/release/sp2-daemon.stamp`),
 # the cache write (`sp2-daemon-<key>.stamp`) and the copy `--ship` sends to felix (`sp2-daemon-<key>.stamp` there). `--key-of FILE` prints the key

@@ -28,11 +28,9 @@ from host.cal import calib as calibration
 from host.link import calmodel
 from host.link import calgeom
 from host.link.calmodel import Calib, CalibrationError
-from host.link.linkio import EMU_LOCK_WAIT, EMU_WRITE_TIMEOUT, REAL_WRITE_TIMEOUT, SerialTransport
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.rules.opening import Opening
-from host.machine.realmachine import RealMachine
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
 
@@ -286,35 +284,23 @@ def _open_link(
             )
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
-    if rtenv.enabled(spec.kind):
-        if device is None:
-            raise MachineRefused(f"rtcore requires a concrete serial device for {spec}")
-        if spec.kind == "real" and (log is None or log.raw_base is None):
-            # the daemon writes the raw link log under the event log's path (`--raw-base`, conn.py): no path, no raw log, and nothing would say so
-            raise MachineRefused(
-                f"refusing to start the real machine ({spec}) without its raw link log: the daemon writes it beside the event log "
-                "(<log>.raw.<n>) and this session has no event-log path. Start the hub with --log PATH (deploy/hooks/launch.sh passes one)"
-            )
-        found = rtenv.binary()  # the daemon this machine launches; its status reports this record (#1383)
-        rt_machine = RtMachine(device, calib, found, clock, log, link_timeout=link_timeout)
-        rt_machine.adoptable = adoptable
-        if spec.kind == "real":
-            lp = cont.read_last_pose(
-                str(paths.state_dir() / "last_pose.json"),
-                {"sign": list(calib.sign), "turns": list(calib.turns), "cal_rev": calib.rev},
-            )
-            if lp is not None:
-                rt_machine.boot_ref = lambda _c, q=lp.q: q
-        rt_machine.open()
-        return rt_machine
-    kw = {} if link_timeout is None else {"link_timeout": link_timeout}
-    # a real CDC port takes a write at once (REAL_WRITE_TIMEOUT: a stuck one is link trouble, past the silence budget, linkio.py X43). The emulator's
-    # pty is read by a Python process at a fraction of real time: its write and its lock wait may last as long as the emulator may be silent before
-    # the link is lost (EMU_WRITE_TIMEOUT, EMU_LOCK_WAIT), so a power command is never refused on the emulator for a busy lock.
-    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT
-    machine = RealMachine(lambda: SerialTransport(device, write_timeout=wt), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]  # the spec's port is Optional; a serial spec gets its port from the lookup before open
-    if spec.kind == "emu":
-        machine.lock_wait = EMU_LOCK_WAIT
-    machine.adoptable = adoptable
-    machine.open()
-    return machine
+    if device is None:
+        raise MachineRefused(f"rtcore requires a concrete serial device for {spec}")
+    if spec.kind == "real" and (log is None or log.raw_base is None):
+        # the daemon writes the raw link log under the event log's path (`--raw-base`, conn.py): no path, no raw log, and nothing would say so
+        raise MachineRefused(
+            f"refusing to start the real machine ({spec}) without its raw link log: the daemon writes it beside the event log "
+            "(<log>.raw.<n>) and this session has no event-log path. Start the hub with --log PATH (deploy/hooks/launch.sh passes one)"
+        )
+    found = rtenv.binary()  # the daemon this machine launches; its status reports this record (#1383)
+    rt_machine = RtMachine(device, calib, found, clock, log, link_timeout=link_timeout)
+    rt_machine.adoptable = adoptable
+    if spec.kind == "real":
+        lp = cont.read_last_pose(
+            str(paths.state_dir() / "last_pose.json"),
+            {"sign": list(calib.sign), "turns": list(calib.turns), "cal_rev": calib.rev},
+        )
+        if lp is not None:
+            rt_machine.boot_ref = lambda _c, q=lp.q: q
+    rt_machine.open()
+    return rt_machine

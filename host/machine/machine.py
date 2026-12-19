@@ -23,6 +23,7 @@ fw_cfg.h's (host/base/fwcfg.py const).
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Protocol
 
@@ -30,13 +31,15 @@ import numpy as np
 
 from hw.drive import DRIVE_TICK
 
+from host.base.clock import Clock
+from host.base.eventlog import EventLog
 from host.base.fwcfg import QOK_ALL, const
+from host.link import wire
 from host.link.calmodel import Calib
 from host.base.linkvocab import MpwrState, Status
 from host.machine.silence import HostSilence
 
 if TYPE_CHECKING:
-    from host.link.linkcore import LinkCore
     from host.base.linkvocab import StatusMsg
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
@@ -107,6 +110,13 @@ def enable_refusal(qok: int, owed: tuple | None) -> str | None:
     return None
 
 
+def per_mille(level: float, top: int, who: str) -> int:
+    """The wire's level for a page level 0-1 (`top` is the wire's full scale: per mille of the verb's window); ValueError outside 0-1."""
+    if not 0.0 <= level <= 1.0:
+        raise ValueError(f"{who}: level {level!r}: 0 <= level <= 1")
+    return round(level * top)
+
+
 def zeros_refusal(unverified: str | None, injected: str | None) -> str | None:
     """The zeros' refusal now, from the machine's two flags: a real doubt (`zeros_unverified`) first, else an injected one (`zeros_injected`, set by
     calrun.zeros.inject); None when neither. The one rule Enable, the zero gate, readiness and frames all read through."""
@@ -165,6 +175,31 @@ class MachineView(Protocol):
     ): ...  # the last of health() while it is fresh (host/machine/silence.py current); None: none, or a stale one
 
 
+class AuxLink(Protocol):
+    """The link surface the ESP32-C3 tunnel (host/machine/espaux.py, espota.py) reads: the AUX lines, the link's clock, log, lock and
+    command seq. The rtcore machine's facade (host/rtclient/machine.py _AuxLink) is its one implementation (#1303: the Python LinkCore retired)."""
+
+    clock: Clock
+    log: EventLog
+    cond: threading.Condition
+    aux_rx: Sequence[tuple[float, wire.AuxLine]]
+    on_aux: Callable[[float, wire.AuxLine, int], None] | None
+    lost: str | None
+    up: bool
+
+    def write(self, msg: wire.AuxCmd) -> None: ...
+
+    def _next(self) -> int: ...
+
+    def _mark_waiting(self, seq: int) -> None: ...
+
+    def _unmark_waiting(self, seq: int) -> None: ...
+
+    def _await_reply(self, seq: int) -> wire.Reply: ...
+
+    def stats_snapshot(self) -> dict[str, int]: ...
+
+
 class ServedMachine(MachineView, Protocol):
     """A machine a hub serves over a link: RealMachine (the G474, or the emulator behind its pipe) and AbsentMachine (no device). The
     hub's tick (host/served/realrun.py RealRunner) and the crank-level rig (host/cranklevel) read these besides the view; the simulated
@@ -187,7 +222,7 @@ class ServedMachine(MachineView, Protocol):
     ) -> None: ...  # a new motion's explicit request: the MOTION that ends the hold (no hold: nothing sent; SC3, #1199)
 
     @property
-    def link(self) -> LinkCore | None: ...  # the USB link (its `on_aux` hook, the AUX recording's tap); None: no device
+    def link(self) -> AuxLink | None: ...  # the USB link (its `on_aux` hook, the AUX recording's tap); None: no device
 
 
 DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)
