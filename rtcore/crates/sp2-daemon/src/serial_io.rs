@@ -229,6 +229,14 @@ impl Silence {
     }
 }
 
+/// The reason of the link-up report: the board's firmware as accepted and the expected one (`none`: the daemon was given no expected fw).
+pub fn connected_reason(board_fw: u32, expected_fw: Option<u32>) -> String {
+    match expected_fw {
+        Some(want) => format!("connected: board fw {board_fw:#010x}, expected {want:#010x}"),
+        None => format!("connected: board fw {board_fw:#010x}, expected none"),
+    }
+}
+
 pub fn run_serial_thread(
     mut cfg: SerialConfig,
     origin: Instant,
@@ -312,6 +320,9 @@ pub fn run_serial_thread(
                     stop.raise(cause);
                 }
                 stop.connected(first_snap.board_state, &first_snap.drives);
+                // The connect report names the firmware the board accepted and the one this daemon expected (#1565), so a pin
+                // incident is provable from the host's log.
+                let reason = connected_reason(first_snap.fw, cfg.expected_fw);
                 let _ = ch.rt_tx.push(SerialToRt {
                     link_up: true,
                     status: Some(first_snap),
@@ -319,7 +330,7 @@ pub fn run_serial_thread(
                 });
                 let _ = ch.event_tx.push(IpcEvent::LinkState {
                     up: true,
-                    reason: "connected".to_string(),
+                    reason,
                     lost: false,
                 });
                 if let Some(on) = initial_mpwr {
@@ -1117,6 +1128,19 @@ mod freshness_tests {
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod offline_tests {
     use super::*;
+
+    /// #1565: the link-up report names the board's accepted firmware and the expected one, so a pin incident shows in the host's log.
+    #[test]
+    fn the_connect_report_names_the_board_fw_and_the_expected_one() {
+        assert_eq!(
+            connected_reason(0x9902_286B, Some(0xA4D4_3B18)),
+            "connected: board fw 0x9902286b, expected 0xa4d43b18"
+        );
+        assert_eq!(
+            connected_reason(0x9902_286B, None),
+            "connected: board fw 0x9902286b, expected none"
+        );
+    }
 
     use rtrb::RingBuffer;
 
