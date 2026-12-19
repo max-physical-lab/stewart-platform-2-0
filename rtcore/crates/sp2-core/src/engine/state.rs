@@ -82,6 +82,16 @@ impl core::fmt::Display for Abandon {
     }
 }
 
+/// A motion the engine abandoned (`ControlEngine::invalidate_motion`, #1525): why, the mode it ended, and the id of the trajectory it
+/// dropped (the id the host loaded it under), so the host ends that trajectory's move and no later one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Abandoned {
+    pub cause: Abandon,
+    pub mode: ModeKind,
+    /// `Some` when `mode` is `Trajectory`; a stream has no id.
+    pub traj_id: Option<u64>,
+}
+
 /// Single authoritative machine state (replaces scattered flags across Host/Runner/Live).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -340,6 +350,6 @@ pub struct TickOutput {
     pub crank_budget_out: u64,
     /// Motions abandoned since the engine was made (`ControlEngine::abandons`, #1325): `invalidate_motion` stopping a mode that was not a hold.
     pub abandons: u64,
-    /// The last one: why, and the mode it ended (the daemon tells the host, #1525).
-    pub abandoned: Option<(Abandon, ModeKind)>,
+    /// The last one: why, the mode it ended and its trajectory's id (the daemon tells the host, #1525).
+    pub abandoned: Option<Abandoned>,
 }

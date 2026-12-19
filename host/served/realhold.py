@@ -5,7 +5,7 @@ over the served machine (`live`), so RealLive stays under the 500-line rule."""
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from host.calrun import calcurrent
 from host.session.brake import stop_mode
@@ -13,6 +13,9 @@ from host.session.host import Hold
 from host.session.modes import Balance
 from host.session.scriptrun import ScriptRun
 from . import realmodes, realmove, realpark, realsessionrec, runfiles
+
+if TYPE_CHECKING:
+    from host.rtclient.machine import Abandon
 
 
 def locked(live, why: str | None, stopped: bool, session=None, label: str | None = "idle", spec=None):
@@ -140,22 +143,28 @@ def _new_trip(run) -> str | None:
 class _ReportsAbandons(Protocol):
     """A machine whose real-time core says when it abandoned the motion in hand (the rtcore machine, #1525); the frozen Python runner's does not."""
 
-    def take_abandon(self) -> tuple[str, str] | None: ...
+    def take_abandon(self) -> Abandon | None: ...
 
 
-def daemon_dropped(machine, mode) -> str | None:
-    """A trajectory the daemon abandoned while a run is the mode (#1525), once: its why; None: none. A Go is marked dropped, so its verdict says
-    `dropped` with the daemon's reason (realmove.ended) instead of running out its time and reading `short`. A run is a trajectory in the daemon
-    (rtrun.py), so only a Trajectory abandon ends one: a stream's (the next target re-arms it) is only the machine's log row, and is never read
-    as a later run's. Under the runner's lock."""
+@runtime_checkable
+class _LoadsTrajectories(Protocol):
+    """A runner that names the trajectories it loads (RtRunner, #1525)."""
+
+    def traj_id_of(self, mode: object) -> int | None: ...
+
+
+def daemon_dropped(machine, runner, mode) -> str | None:
+    """The run `mode` ended by the daemon (#1525): its why, once; None: none. A Go is marked dropped, so its verdict says `dropped` with the
+    daemon's reason (realmove.ended) instead of running out its time and reading `short`. Only the abandon of `mode`'s own trajectory ends it:
+    the id it names is the one the runner loaded `mode` under (RtRunner.traj_id_of), so an abandon read late never ends a later run, and a
+    stream's (no id) is only the machine's log row. Each abandon is taken once, read or not. Under the runner's lock."""
     if not isinstance(machine, _ReportsAbandons) or (got := machine.take_abandon()) is None:
         return None
-    reason, kind = got
-    if kind != "Trajectory" or not isinstance(mode, (ScriptRun, realmove.Go)):
+    if not isinstance(runner, _LoadsTrajectories) or got.traj_id is None or runner.traj_id_of(mode) != got.traj_id:
         return None
     if isinstance(mode, realmove.Go):
-        mode.dropped = reason
-    return f"the daemon dropped the motion: {reason}"
+        mode.dropped = got.why
+    return f"the daemon dropped the motion: {got.why}"
 
 
 def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None, mode=None) -> str | None:
@@ -182,7 +191,7 @@ def watch(live) -> None:
         with s.runner.lock:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
             trip = _new_trip(s.runner)
-            dropped = daemon_dropped(s.machine, m)
+            dropped = daemon_dropped(s.machine, s.runner, m)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
         if (
             why := broken(s, trip, cut, by, live.started_hold, m) or dropped

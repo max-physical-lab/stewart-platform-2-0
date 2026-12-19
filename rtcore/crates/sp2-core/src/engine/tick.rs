@@ -13,8 +13,8 @@ use crate::wire::{BoardState, QOK_ALL};
 
 use super::modes::{ControlMode, EngineCmd, ModeKind, PoseFilter, TrajectoryStore};
 use super::state::{
-    Abandon, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory, StatusSnapshot,
-    solve_fk_seeded,
+    Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, SetpointHistory,
+    StatusSnapshot, solve_fk_seeded,
 };
 pub use super::state::{TickInput, TickOutput};
 use super::trim::TrimState;
@@ -55,8 +55,8 @@ pub struct ControlEngine {
     halting: bool,
     tripped: Option<GuardTrip>,
     trips: u64,
-    /// The last motion `invalidate_motion` abandoned: why, and its mode (#1525); `abandons` counts them.
-    abandoned: Option<(Abandon, ModeKind)>,
+    /// The last motion `invalidate_motion` abandoned (#1525); `abandons` counts them.
+    abandoned: Option<Abandoned>,
     resynced: u64,
     last_sent: Option<([f64; LEGS], f64)>,
     accel: AccelGuard,
@@ -141,10 +141,18 @@ impl ControlEngine {
     /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall. A trajectory or a stream in
     /// hand is counted as abandoned, with `cause` (`abandons`, `abandoned`: the daemon tells the host, #1525); a hold is not.
     pub fn invalidate_motion(&mut self, cause: Abandon) {
-        let kind = self.mode.kind();
-        if kind != ModeKind::Hold {
+        let mode = self.mode.kind();
+        if mode != ModeKind::Hold {
+            let traj_id = match self.mode {
+                ControlMode::Trajectory { id, .. } => Some(id),
+                _ => None,
+            };
             self.abandons += 1;
-            self.abandoned = Some((cause, kind));
+            self.abandoned = Some(Abandoned {
+                cause,
+                mode,
+                traj_id,
+            });
         }
         self.apply_cmd(EngineCmd::Stop);
         self.traj.discard();

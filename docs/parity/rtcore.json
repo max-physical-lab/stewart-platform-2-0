@@ -1236,14 +1236,17 @@
     {
       "key": "log:motion_abandoned",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "self.log.add(\"motion_abandoned\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"motion_abandoned\""
+      },
+      "test": "tests/test_rtclient_e2e.py::test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason",
+      "proved_on": "new",
       "safety": true
     },
     {

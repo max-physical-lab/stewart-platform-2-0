@@ -12,7 +12,7 @@ use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 use sp2_core::LEGS;
-use sp2_core::engine::{Abandon, EngineCmd, MachineState, ModeKind};
+use sp2_core::engine::{Abandoned, EngineCmd, MachineState, ModeKind};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
@@ -329,10 +329,16 @@ pub enum RtEvent {
     },
     Trip(GuardTrip),
     /// The engine abandoned the motion in hand (`ControlEngine::invalidate_motion`, #1525).
-    Abandoned {
-        cause: Abandon,
-        mode: ModeKind,
-    },
+    Abandoned(Abandoned),
+}
+
+/// A mode's word on the wire (`motion_abandoned`'s `mode`), as the host matches it: fixed here, not the enum's Debug name.
+fn mode_word(mode: ModeKind) -> &'static str {
+    match mode {
+        ModeKind::Hold => "Hold",
+        ModeKind::Trajectory => "Trajectory",
+        ModeKind::PoseStream => "PoseStream",
+    }
 }
 
 impl RtEvent {
@@ -362,9 +368,10 @@ impl RtEvent {
             Self::Trip(trip) => IpcEvent::Trip {
                 reason: trip.to_string(),
             },
-            Self::Abandoned { cause, mode } => IpcEvent::MotionAbandoned {
-                reason: cause.to_string(),
-                mode: format!("{mode:?}"),
+            Self::Abandoned(a) => IpcEvent::MotionAbandoned {
+                reason: a.cause.to_string(),
+                mode: mode_word(a.mode).to_string(),
+                traj_id: a.traj_id,
             },
         }
     }
@@ -621,6 +628,9 @@ pub enum IpcEvent {
     MotionAbandoned {
         reason: String,
         mode: String,
+        /// The id the host loaded the dropped trajectory under (`load_trajectory`); null for a stream. The host ends only that
+        /// trajectory's move (host/served/realhold.py `daemon_dropped`).
+        traj_id: Option<u64>,
     },
     /// A silence of the link reader (`link_watch`, #1272): `ms` from the reader's last pass before it to the pass that ends it (or to its
     /// exit), or, when `open`, to the watch's look while it still goes on at OPEN_S. `blind_ms`: how long the watch had not looked before
@@ -886,6 +896,36 @@ mod tests {
     use super::*;
     use sp2_core::wire::{FanState, MpwrState};
     use std::collections::BTreeSet;
+
+    /// The host matches these words (host/served/realhold.py `daemon_dropped`): a renamed variant must not change the wire (#1525).
+    #[test]
+    fn an_abandon_goes_out_with_fixed_mode_words_and_its_trajectory_id() {
+        use sp2_core::engine::{Abandon, Abandoned};
+        let event = |mode, traj_id| {
+            serde_json::to_value(
+                RtEvent::Abandoned(Abandoned {
+                    cause: Abandon::LinkClockUnreadable,
+                    mode,
+                    traj_id,
+                })
+                .into_ipc(),
+            )
+            .expect("serializes")
+        };
+        let v = event(ModeKind::Trajectory, Some(7));
+        assert_eq!(v["event"], "motion_abandoned");
+        assert_eq!(v["reason"], "the link clock could not be read");
+        assert_eq!(
+            (v["mode"].as_str(), v["traj_id"].as_u64()),
+            (Some("Trajectory"), Some(7))
+        );
+        let v = event(ModeKind::PoseStream, None);
+        assert_eq!(
+            (v["mode"].as_str(), v["traj_id"].is_null()),
+            (Some("PoseStream"), true)
+        );
+        assert_eq!(mode_word(ModeKind::Hold), "Hold");
+    }
 
     #[test]
     fn a_tape_sample_is_its_size_and_ends_with_each_drives_read_time_and_the_ticks_link_time() {

@@ -47,7 +47,7 @@ from host.session.basicmodes import Follow, Hold
 from host.session.host import Host
 from host.tapes.runlog import SentLog
 from kin.crank import CrankIK
-from tests.livestub import runner_stub, session_stub
+from tests.livestub import rt_runner_stub, runner_stub, session_stub
 from tests.rtstub import sp2_daemon_binary
 
 
@@ -492,7 +492,8 @@ class _Traj:
 
 
 class _Plan:
-    T = 0.5
+    def __init__(self, T: float = 0.5) -> None:
+        self.T = T
 
     def __call__(self, s: float) -> np.ndarray:
         return np.zeros(6)
@@ -1063,10 +1064,43 @@ def test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_w
         os.unlink(clock_path)
 
 
+class _DaemonRuns:
+    """Trajectories loaded into the real daemon by its IPC, each under an id as RtRunner loads a Go's; the runner's answer for a Go
+    (traj_id_of) is the id it was loaded under, while it is the last one loaded; the watchdog's reads (daemon_dropped) are kept."""
+
+    def __init__(self, machine: RtMachine, clk: Clock) -> None:
+        assert machine.client is not None
+        self.machine, self.client, self.clk = machine, machine.client, clk
+        self.loaded: dict[int, int] = {}  # id(Go) -> the trajectory id it was loaded under
+        self.runner = rt_runner_stub(traj_id_of=lambda mode: self.loaded.get(id(mode)))
+        self.whys: list[str] = []
+
+    def run(self, go: realmove.Go, traj_id: int) -> None:
+        self.client.load_trajectory(
+            traj_id, 1.0 / 400.0, [[0.0, 0.0, 2.0 * k / 799.0, 0.0, 0.0, 0.0] for k in range(800)]
+        )  # 2 s
+        self.client.rpc("start_trajectory")
+        self.loaded = {id(go): traj_id}
+
+    def unreadable_clock(self) -> None:
+        """The link clock's segment NaN for about 12 daemon ticks, then restored."""
+        seg = self.clk.recs.read(0)[1:]
+        assert self.clk.recs.write(0, (math.nan, math.nan, math.nan)), "the clock file's segment is locked"
+        time.sleep(0.03)
+        assert self.clk.recs.write(0, seg), "the clock file's segment is locked"
+
+    def watch_pass(self, go: realmove.Go) -> bool:
+        if (why := daemon_dropped(self.machine, self.runner, go)) is not None:
+            self.whys.append(why)
+        return bool(self.whys)
+
+
 def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason() -> None:
-    """#1525, through the real sp2-daemon: the link clock goes unreadable mid-trajectory (its segment NaN for a few ticks), so the daemon's engine
-    abandons the trajectory (sp2-core `invalidate_motion`). The daemon says so (`motion_abandoned`), and the watchdog's read of it
-    (realhold.daemon_dropped) ends the move `dropped` with the daemon's reason (realmove.ended), where it ran out its time and read `short`."""
+    """#1525, through the real sp2-daemon: a trajectory is loaded under an id, as RtRunner loads a Go's, then the link clock goes unreadable (its
+    segment NaN for a few ticks), so the daemon's engine abandons it (sp2-core `invalidate_motion`). The daemon says so (`motion_abandoned`,
+    with that id), the machine logs the Python runner's row for it, and the watchdog's read (realhold.daemon_dropped) ends the Go of that id
+    `dropped` with the daemon's reason (realmove.ended), where it ran out its time and read `short`. Read late, after a new trajectory took its
+    place, the same abandon ends nothing: its id is not the new Go's. (RtRunner's id for a Go, traj_id_of: tests/test_daemon_dropped.py.)"""
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
@@ -1081,32 +1115,39 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
             assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
-            client = machine.client
-            assert client is not None
-            dt = 1.0 / 400.0
-            client.load_trajectory(1, dt, [[0.0, 0.0, 2.0 * k / 799.0, 0.0, 0.0, 0.0] for k in range(800)])  # 2 s
-            client.rpc("start_trajectory")
-            assert wait_until(lambda: board.targets_seen > 20, 1.0)
+            runs = _DaemonRuns(machine, clk)
+            first, later = realmove.Go(_Plan(T=2.0)), realmove.Go(_Plan(T=2.0))
+            runs.run(first, 1)
             assert machine.take_abandon() is None, "an abandon before the link clock failed"
+            runs.unreadable_clock()
+            assert wait_until(lambda: bool(machine.log.events("motion_abandoned")), 1.0), (
+                "the daemon never said it dropped it"
+            )
+            row = machine.log.events("motion_abandoned")[-1]
+            assert (row["why"], row["mode"], row["traj_id"]) == ("the link clock could not be read", "Trajectory", 1), (
+                row
+            )
 
-            seg = clk.recs.read(0)[1:]
-            assert clk.recs.write(0, (math.nan, math.nan, math.nan)), "the clock file's segment is locked"
-            time.sleep(0.03)  # (about 24 daemon ticks with no link time)
-            assert clk.recs.write(0, seg), "the clock file's segment is locked"
-
-            go = realmove.Go(SimpleNamespace(T=2.0), t0=0.0)  # the move in hand, as the watchdog reads it each pass
-            whys: list[str] = []
-
-            def watch_pass() -> bool:
-                if (why := daemon_dropped(machine, go)) is not None:
-                    whys.append(why)
-                return bool(whys)
-
-            assert wait_until(watch_pass, 1.0), "the daemon never said it dropped the trajectory"
-            assert whys == ["the daemon dropped the motion: the link clock could not be read"], whys
-            verdict = realmove.ended(session_stub(runner=runner_stub(clock=clk)), go)
+            # the unreadable clock also made every STATUS read stale: the daemon took the link as down
+            # and stopped the drives (a link_loss stop), so the next trajectory needs a fresh Enable
+            assert wait_until(lambda: machine.status().state == "stopped", 1.0), machine.status().state
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), (
+                "no valid STATUS again after the clock came back"
+            )
+            machine.power("enable")
+            assert wait_until(lambda: machine.status().state == "on", 2.0)
+            runs.run(later, 2)  # read late: a new trajectory took the first's place before the watchdog's pass
+            assert daemon_dropped(machine, runs.runner, later) is None and later.dropped is None, (
+                "a late abandon ended a later Go"
+            )
+            runs.unreadable_clock()  # the same failure under the later Go, read in time
+            assert wait_until(lambda: runs.watch_pass(later), 1.0), (
+                "the daemon's abandon of the Go in hand never ended it"
+            )
+            assert runs.whys == ["the daemon dropped the motion: the link clock could not be read"], runs.whys
+            verdict = realmove.ended(session_stub(runner=runner_stub(clock=clk)), later)
             assert verdict["outcome"] == "dropped" and verdict["why"] == "the link clock could not be read", verdict
-            assert daemon_dropped(machine, go) is None, "one abandon was read twice"
+            assert daemon_dropped(machine, runs.runner, later) is None, "one abandon was read twice"
             assert board.error is None
             machine.power("release")
         finally:

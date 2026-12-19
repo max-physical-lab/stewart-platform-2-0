@@ -84,6 +84,17 @@ def runner_stub(**fields: Any) -> Any:
     return runner
 
 
+def rt_runner_stub(**fields: Any) -> Any:
+    """The daemon's runner (host/served/rtrun.py RtRunner), built by its own constructor, no machine or host, not started. A test passes
+    what it drives (traj_id_of: the id a Go was loaded under, #1525)."""
+    from host.served.rtrun import RtRunner  # lazy: the served session's import is heavy
+
+    runner = RtRunner(None, cast(Any, None), cast(Any, SimpleNamespace(now=lambda: 0.0)), 400.0)
+    for name, value in fields.items():
+        setattr(runner, name, value)
+    return runner
+
+
 def host_stub(**fields: Any) -> Any:
     """A real Host, built by its own constructor (so every attribute the product reads is there), whose tick and frame move nothing: what
     a recording taps. A test passes Host's own fields; a name Host does not have is refused."""

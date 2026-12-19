@@ -10,7 +10,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -124,6 +124,14 @@ class _AuxLink:
         return float(self._m.stats.get("jitter_max_ms", 0.0))
 
 
+class Abandon(NamedTuple):
+    """A motion the daemon abandoned (the `motion_abandoned` event, #1525)."""
+
+    why: str  # the daemon's reason
+    mode: str  # the mode it ended: Trajectory or PoseStream
+    traj_id: int | None  # a trajectory's: the id it was loaded under (RtRunner.traj_id_of); None for a stream
+
+
 class RtMachine:
     has_firmware = True
     _adoptable = frozenset[int]()
@@ -210,7 +218,7 @@ class RtMachine:
         # RtRunner's doubt seam ends the proof (#1282); `jumps` counts those too, as the Python runner's count does
         self.driven_jumps: tuple[int, ...] = (0,) * 6
         # the last motion in hand the daemon abandoned and the watchdog has not taken yet (`motion_abandoned` events, #1525: take_abandon)
-        self._abandoned: tuple[str, str] | None = None
+        self._abandoned: Abandon | None = None
         self._abandon_lock = threading.Lock()
         self.link: Any = _AuxLink(self)
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
@@ -859,16 +867,20 @@ class RtMachine:
 
     def _on_abandoned(self, ev: dict[str, Any]) -> None:
         """The daemon's engine abandoned the motion in hand (sp2-core `invalidate_motion`: a link loss or the G474's hold, a host stall, an
-        unreadable link clock, #1525): logged, and kept for the watchdog, which ends a move it dropped as `dropped` with this reason
-        (host/served/realhold.py `daemon_dropped`), not run out and read `short`."""
-        reason, mode = str(ev.get("reason") or "no reason given"), str(ev.get("mode") or "unknown")
+        unreadable link clock, #1525): logged with the Python runner's row (realrun.py `motion_abandoned`), and kept for the watchdog, which
+        ends the move of that trajectory `dropped` with this reason (host/served/realhold.py `daemon_dropped`), not run out and read `short`."""
+        traj_id = ev.get("traj_id")
+        got = Abandon(
+            str(ev.get("reason") or "no reason given"),
+            str(ev.get("mode") or "unknown"),
+            None if traj_id is None else int(traj_id),
+        )
         with self._abandon_lock:
-            self._abandoned = (reason, mode)
-        self.log.add("rt_motion_abandoned", reason=reason, mode=mode)
+            self._abandoned = got
+        self.log.add("motion_abandoned", why=got.why, mode=got.mode, traj_id=got.traj_id)
 
-    def take_abandon(self) -> tuple[str, str] | None:
-        """The last abandon the daemon reported that has not been taken, once: (reason, the mode kind it ended: Trajectory or PoseStream);
-        None: none since the last take."""
+    def take_abandon(self) -> Abandon | None:
+        """The last abandon the daemon reported that has not been taken, once; None: none since the last take."""
         with self._abandon_lock:
             why, self._abandoned = self._abandoned, None
         return why

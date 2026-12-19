@@ -323,8 +323,8 @@ pub fn run_rt_thread(
         // `dropped` with the reason, not run out and read `short` (#1525).
         if out.abandons > prev_abandons {
             prev_abandons = out.abandons;
-            if let Some((cause, mode)) = out.abandoned {
-                let _ = ch.event_tx.push(RtEvent::Abandoned { cause, mode });
+            if let Some(abandoned) = out.abandoned {
+                let _ = ch.event_tx.push(RtEvent::Abandoned(abandoned));
             }
         }
 

@@ -16,6 +16,8 @@ use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 const DT: f64 = 1.0 / 800.0;
 const RAMP_TICKS: usize = 528;
 const PRE_STALL_TICKS: usize = 240;
+/// The id the ramp's trajectory is loaded under: what an abandon of it names (#1525).
+const RAMP_ID: u64 = 42;
 
 fn symmetric_ik() -> CrankIK {
     let center = [0.0, 0.0, 180.0];
@@ -164,7 +166,10 @@ fn ramp() -> Ramp {
         .unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096);
     let samples = ramp_samples();
-    assert!(eng.traj.load(42, DT, &samples, &spline_curvature(&samples)));
+    assert!(
+        eng.traj
+            .load(RAMP_ID, DT, &samples, &spline_curvature(&samples))
+    );
     let mut t = 0.0;
     let mut pose = bring_on(&mut eng, q0, &mut t);
     assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t + DT }));
@@ -223,7 +228,14 @@ fn stall_on_a_live_link_reseats_to_the_last_sample() {
     // The trajectory it ended is reported, with the stall as the cause (#1525).
     assert_eq!(
         (gap.abandons, gap.abandoned),
-        (1, Some((Abandon::HostStall, ModeKind::Trajectory)))
+        (
+            1,
+            Some(Abandoned {
+                cause: Abandon::HostStall,
+                mode: ModeKind::Trajectory,
+                traj_id: Some(RAMP_ID),
+            })
+        )
     );
     // The gap tick commands the last measured sample, not the trajectory endpoint.
     assert!(max_leg(&diff(&gap.q_cmd, &r.pose)) < 1e-9);
@@ -662,7 +674,11 @@ fn link_nan_mid_ramp(n: usize) {
         assert_eq!(out.abandons, 1, "abandons after NaN tick {i}");
         assert_eq!(
             out.abandoned,
-            Some((Abandon::LinkClockUnreadable, ModeKind::Trajectory))
+            Some(Abandoned {
+                cause: Abandon::LinkClockUnreadable,
+                mode: ModeKind::Trajectory,
+                traj_id: Some(RAMP_ID),
+            })
         );
     }
     assert!(!matches!(r.eng.mode, ControlMode::Trajectory { .. }));

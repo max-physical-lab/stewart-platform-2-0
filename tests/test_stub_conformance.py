@@ -21,6 +21,7 @@ STUBS = {  # builder in tests/livestub.py -> the product file and class it stand
     "power_live": LIVE,
     "session_stub": ("host/served/realsession.py", "Session"),
     "runner_stub": ("host/served/realrun.py", "RealRunner"),
+    "rt_runner_stub": ("host/served/rtrun.py", "RtRunner"),
     "host_stub": ("host/session/host.py", "Host"),
     "resting_machine": ("host/rtclient/machine.py", "RtMachine"),
 }

@@ -258,6 +258,11 @@ class RtRunner:
             client.rpc("set_cal_zero", {"cal": list(cur) if cur is not None else None}, timeout_s=1.0)
             self._last_cal = cur
 
+    def traj_id_of(self, mode: Any) -> int | None:
+        """The id the daemon was given for `mode` (`load_trajectory`), while it is the trajectory this runner forwarded last; else None. What
+        an abandon names (host/served/realhold.py `daemon_dropped`, #1525). Under the lock."""
+        return self._traj_id if mode is not None and mode is self._traj else None
+
     def _start_traj(self, client: Any, mode: Any) -> None:
         self._traj, self._traj_id, dur = mode, self._traj_id + 1, max(0.0, float(mode.plan.T))
         n = max(2, math.ceil(dur / max(1.0 / self.rate, dur / 15000.0)) + 1) if dur > 0 else 1
