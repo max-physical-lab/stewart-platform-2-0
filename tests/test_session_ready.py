@@ -20,18 +20,18 @@ SCALE = float(
 
 
 class Late:
-    """The machine's status, not ready until `delay` link s after it is wrapped; `never` legs stay without a valid read. Everything else passes through to the real machine."""
+    """The machine's status, not ready until `delay` link s after it is gated; `never` legs stay without a valid read. Only the machine's own
+    `status` is replaced: the machine keeps its type, so the session runs the runner it would (host/served/rtrun.py picks RtRunner for an
+    RtMachine; a wrapper object hid it, and the Python RealRunner was started over the daemon's machine, #1284)."""
 
     def __init__(self, machine, clock, delay: float = 0.0, never=()):
-        self.m, self.clock, self.never = machine, clock, tuple(never)
+        self.real, self.clock, self.never = machine.status, clock, tuple(never)
         self.until = clock.now() + delay
         self.early = 0  # statuses answered while not ready
-
-    def __getattr__(self, name):
-        return getattr(self.m, name)
+        machine.status = self.status
 
     def status(self):
-        st = self.m.status()
+        st = self.real()
         q, t = st.q.copy(), st.t.copy()
         if self.clock.now() < self.until:
             q[:], t[:] = np.nan, np.nan
@@ -52,7 +52,7 @@ def gated(monkeypatch):
         def open_machine(spec, calib, clock, log=None, emu=None, link_timeout=None, adoptable=frozenset()):
             m, e = real(spec, calib, clock, log, emu, link_timeout, adoptable)
             box["m"] = Late(m, clock, **kw)
-            return box["m"], e
+            return m, e
 
         monkeypatch.setattr(realsession.machsel, "open_machine", open_machine)
         return box
