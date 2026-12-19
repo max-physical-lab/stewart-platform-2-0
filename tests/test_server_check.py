@@ -10,7 +10,7 @@ import pytest
 from host.link import calgeom
 from host.session import machsel
 from host.tools import preflight
-from tests import built
+from tests import built, rtstub
 from core import paths
 from source import assetsfresh, provenance
 
@@ -29,6 +29,8 @@ FLAT_CALIBRATION = {
 def state(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.delenv("SP2_CALIBRATION", raising=False)
+    # Preflight and its CLI child both check the real daemon; use the current build, never a stand-in.
+    monkeypatch.setenv("SP2_DAEMON_BIN", str(rtstub.sp2_daemon_binary()))
 
     def no_port(*a, **k):
         raise AssertionError("the check opened a serial port")
