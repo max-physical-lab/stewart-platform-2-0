@@ -18,7 +18,7 @@ POLL_WAIT = 0.05  # s: one /detections call waits this long for a new detection;
 
 
 def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict:
-    """One still: the next `frames` detections camd makes from now, each paired with the crank angles at its exposure (arrival − tau) from
+    """One still: examine windows of `frames` detections until one qualifies or the deadline, each paired with the crank angles at its exposure (arrival − tau) from
         the machine's stamped encoder reads (host/link/readhist.py: the status is fed in as it is polled; a frame with no trusted reads around its
         exposure has no q, and a still cannot run through it).
         -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners, paired}:
@@ -28,42 +28,60 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
     reads = machine_feed(lambda: live.session)
     since = camdfeed.head()  # the frames from now on: nothing kept from before
     rows = []
+    window = []
     reads.start()
     try:
         end = time.monotonic() + ACQUIRE_S
-        while len(rows) < frames and time.monotonic() < end:
+        while time.monotonic() < end:
             got = camdfeed.detections(since, POLL_WAIT)
-            for d in got["dets"][: frames - len(rows)]:
+            if got.get("gap"):
+                window.clear()
+            for d in got["dets"]:
                 since = d["seq"]
-                rows.append(
-                    {
-                        "t": d["mono"],
-                        "mono": d["mono"],
-                        "ids": d["ids"],
-                        "px": d["px"],
-                        "sids": d.get("sids") or [],
-                        "spx": d.get("spx") or [],
-                    }
-                )
-                if on_frame is not None:  # (the caller's progress: frame k of `frames`)
+                row = {
+                    "t": d["mono"],
+                    "mono": d["mono"],
+                    "ids": d["ids"],
+                    "px": d["px"],
+                    "sids": d.get("sids") or [],
+                    "spx": d.get("spx") or [],
+                }
+                rows.append(row)
+                window.append(row)
+                window = window[-frames:]
+                if on_frame is not None and len(rows) <= frames:
                     on_frame(len(rows))
-        reads.feed_once()  # the last frame's exposure needs the reads after it
+                if len(window) < frames:
+                    continue
+                reads.feed_once()
+                found = _find(window, reads, tau)
+                if found is not None:
+                    return found
+        reads.feed_once()
+        if len(rows) < frames:
+            return _missed(rows, 0)
+        _pair(rows, reads, tau)
+        paired = sum("q" in row for row in rows)
+        return _missed(rows, paired, reads.why(rows[-1]["mono"] - tau) if rows and not paired else None)
     finally:
         reads.stop()
-    rows = rows[:frames]
-    if len(rows) < frames:  # (the frames did not come in ACQUIRE_S: no still)
-        return _missed(rows, 0)
-    for r in rows:
-        q, _ = reads.at([r["mono"] - tau])
+
+
+def _pair(rows, reads, tau):
+    for row in rows:
+        q, _ = reads.at([row["mono"] - tau])
         if np.isfinite(q).all():
-            r["q"] = q[0].tolist()
-    found = stills(rows) or stills(
-        rows, "stickers"
-    )  # (the board's corners when it is on, else the stickers', #1030: host/cal/geomjudge.py target)
+            row["q"] = q[0].tolist()
+        else:
+            row.pop("q", None)
+
+
+def _find(rows, reads, tau):
+    _pair(rows, reads, tau)
+    found = stills(rows) or stills(rows, "stickers")
     if not found:
-        paired = sum("q" in r for r in rows)
-        return _missed(rows, paired, None if paired else reads.why(rows[-1]["mono"] - tau))
-    s = max(found, key=lambda s: s.frames)
+        return None
+    s = max(found, key=lambda still: still.frames)
     ik, pk = KEYS[s.target]
     return {
         "q": s.q.tolist(),
