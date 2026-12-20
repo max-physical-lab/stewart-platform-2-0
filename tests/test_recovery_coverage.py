@@ -46,20 +46,41 @@ def test_gap_and_queued_old_frame_cannot_restore_old_epoch(monkeypatch, tmp_path
     assert v.recovery_evidence(epoch, 0.3) is not None
 
 
-def test_untrusted_and_expired_gap_revoke_epoch_even_if_new_row_arrives(monkeypatch, tmp_path):
+def test_untrusted_row_never_renews_and_existing_deadline_still_expires(monkeypatch, tmp_path):
     v, now, _ = camera(monkeypatch, tmp_path)
     v.coverage_row(row(99.9))
     epoch = v.recovery_epoch()
     assert v.recovery_evidence(epoch, 0.3) is None
-    v.coverage_row(row(100.0, trusted=False))
+    deadline = v.recovery_deadline(epoch, 0.3)
+    v.coverage_row(row(100.0, trusted=False, why="judge was uncertain"))
+    assert v.recovery_epoch() == epoch and v.recovery_deadline(epoch, 0.3) == deadline
+    now[0] = 100.21
+    why = v.recovery_evidence(epoch, 0.3)
+    assert why is not None and "judge was uncertain" in why
+    assert v.recovery_deadline(epoch, 0.3) is None
+    v.coverage_row(row(100.2))
     assert v.recovery_evidence(epoch, 0.3) is not None
-    now[0] = 100.1
-    v.coverage_row(row(100.05))
+
+
+def test_unusable_frame_then_good_frame_renews_before_deadline(monkeypatch, tmp_path):
+    v, now, _ = camera(monkeypatch, tmp_path)
+    v.coverage_row(row(99.9))
     epoch = v.recovery_epoch()
     assert v.recovery_evidence(epoch, 0.3) is None
-    now[0] = 100.5
-    v.coverage_row(row(100.49))
-    assert v.recovery_evidence(epoch, 0.3) is not None
+    v.coverage_row(row(100.0, ok=False, e_deg=None, why="no encoder pair"))
+    now[0] = 100.1
+    v.coverage_row(row(100.05))
+    assert v.recovery_epoch() == epoch
+    assert v.recovery_deadline(epoch, 0.3) == 100.35
+
+
+def test_out_of_order_untrusted_frame_revokes_immediately(monkeypatch, tmp_path):
+    v, _, _ = camera(monkeypatch, tmp_path)
+    v.coverage_row(row(99.9))
+    epoch = v.recovery_epoch()
+    v.coverage_row(row(99.8, trusted=False))
+    why = v.recovery_evidence(epoch, 0.3)
+    assert why is not None and "out of order" in why
 
 
 def test_unset_deadline_never_authorizes(monkeypatch, tmp_path):

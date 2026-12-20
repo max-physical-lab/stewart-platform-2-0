@@ -58,19 +58,17 @@ STILL_FRAMES = (
 )  # a still's frames (cal.vision.still): camd's 15 Hz takes 48 in 3.2 s, inside acquire's ACQUIRE_S
 
 
-def _coverage_values(row: dict) -> tuple[float, list[float]] | None:
-    """Extract a trusted finite camera row, or reject it."""
+def _coverage_errors(row: dict) -> list[float] | None:
+    """Extract the six finite residuals from a trusted camera row."""
     try:
-        at = float(row["mono"])
         errors = [float(x) for x in row["e_deg"]]
         if (
             row.get("ok") is True
             and row.get("trusted") is True
             and len(errors) == 6
-            and math.isfinite(at)
             and all(math.isfinite(x) for x in errors)
         ):
-            return at, errors
+            return errors
     except (KeyError, TypeError, ValueError):
         pass
     return None
@@ -98,6 +96,8 @@ class VisionCal:
         self._coverage_epoch = 0
         self._coverage_after = time.monotonic()
         self._coverage_at: float | None = None
+        self._coverage_seen: float | None = None
+        self._coverage_reason = "no accepted camera frame"
         self._coverage_max_age: float | None = None
         self.tau: tuple[float, float] = _stored_tau(
             self.store_path
@@ -211,13 +211,15 @@ class VisionCal:
             self._log(row)  # (the trip's row is kept: Live off keeps no other)
         self.coverage_row(row)
 
-    def coverage_gap(self) -> None:
+    def coverage_gap(self, reason: str = "camera stream gap or failure") -> None:
         """Invalidate evidence, including results still queued before this gap."""
-        self._coverage_lost_proof()
         with self._coverage_lock:
             self._coverage_epoch += 1
             self._coverage_after = time.monotonic()
             self._coverage_at = None
+            self._coverage_seen = None
+            self._coverage_reason = reason
+        self._coverage_lost_proof()
 
     def _coverage_lost_proof(self) -> None:
         s = self.live.session
@@ -225,43 +227,54 @@ class VisionCal:
             zeros.end_turns_proven(s.machine)
 
     def coverage_row(self, row: dict) -> None:
-        values = _coverage_values(row)
-        if values is None:
-            self.coverage_gap()
+        try:
+            at = float(row["mono"])
+        except (KeyError, TypeError, ValueError):
+            self.coverage_gap("camera frame has no valid timestamp")
             return
-        at, errors = values
+        with self._coverage_lock:
+            chronological = (
+                math.isfinite(at)
+                and self._coverage_after < at <= time.monotonic()
+                and (self._coverage_seen is None or at > self._coverage_seen)
+            )
+            if chronological:
+                self._coverage_seen = at
+        if not chronological:
+            self.coverage_gap("camera frame timestamp is out of order")
+            return
+        errors = _coverage_errors(row)
+        if errors is None:
+            with self._coverage_lock:
+                if self._coverage_seen == at:
+                    self._coverage_reason = str(row.get("why") or "camera frame is untrusted or invalid")
+            return
         if any(abs(e) >= zerocheck.SAFE_DEG for e in errors):
             # One adverse observation ends the temporary proof immediately; K rows
             # are only needed to latch and persist a slip alarm.
             s = self.live.session
             if s is not None:
                 zeros.end_turns_proven(s.machine)
-            self.coverage_gap()
+            self.coverage_gap("camera residual exceeds the whole-turn limit")
             return
         self._coverage_accept(at)
 
     def _coverage_accept(self, at: float) -> None:
         """Advance the coverage generation from one accepted observation."""
-        lost = False
         with self._coverage_lock:
-            if (
-                self._coverage_at is not None
-                and self._coverage_max_age is not None
-                and time.monotonic() - self._coverage_at > self._coverage_max_age
-            ):
-                lost = True
-                self._coverage_epoch += 1
-                self._coverage_after = time.monotonic()
-                self._coverage_at = None
-            if at > self._coverage_after and (self._coverage_at is None or at > self._coverage_at):
+            now, prior = time.monotonic(), self._coverage_at
+            late = prior is not None and self._coverage_max_age is not None and now - prior > self._coverage_max_age
+            if not late and at > self._coverage_after and (prior is None or at > prior):
                 self._coverage_at = at
-            else:
-                lost = True
-                self._coverage_epoch += 1
-                self._coverage_after = time.monotonic()
-                self._coverage_at = None
-        if lost:
-            self._coverage_lost_proof()
+                self._coverage_reason = ""
+                return
+            self._coverage_epoch += 1
+            self._coverage_after = now
+            self._coverage_at = None
+            self._coverage_reason = (
+                "camera frame arrived after the coverage deadline" if late else "camera frame timestamp is out of order"
+            )
+        self._coverage_lost_proof()
 
     def recovery_epoch(self) -> int:
         with self._coverage_lock:
@@ -276,10 +289,11 @@ class VisionCal:
             if self.stream is None or self.stream.ended() or self._stop.is_set():
                 return "camera stream is not running"
             if epoch != self._coverage_epoch or self._coverage_at is None:
-                return "camera coverage was lost"
+                return f"camera coverage was lost: {self._coverage_reason}"
             age = time.monotonic() - self._coverage_at
             if not 0 <= age <= max_age_s:
-                return "camera evidence is stale"
+                reason = self._coverage_reason or "no newer accepted frame"
+                return f"camera evidence is stale (age {age:.3f} s; {reason})"
             return None
 
     def recovery_deadline(self, epoch: int, max_age_s: float | None) -> float | None:

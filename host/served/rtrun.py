@@ -286,25 +286,20 @@ class RtRunner:
         n = max(2, math.ceil(dur / max(1.0 / self.rate, dur / 15000.0)) + 1) if dur > 0 else 1
         dt = dur / (n - 1) if n > 1 else 1.0 / self.rate
         recovery = zeros.recovering(mode)
-        if recovery and self._recovery_expiry(mode) is None:
-            self._abandon(mode, "recovery_refused", RtError("recovery evidence lost before forwarding"))
-            return
-        if not self._resume(mode):
-            self._traj = None
-            return
         try:
+            if recovery:
+                self._require_recovery_expiry(mode)
+            if not self._resume(mode):
+                self._traj = None
+                return
             poses = [list(map(float, mode.plan(k * dt))) for k in range(n)]
             if recovery:
-                if self._recovery_expiry(mode) is None:
-                    raise RtError("recovery evidence lost before loading")
+                self._require_recovery_expiry(mode)
                 client.load_trajectory(self._traj_id, dt, poses, recovery=True)
-                expiry = self._recovery_expiry(mode)
-                if expiry is None:
-                    raise RtError("recovery evidence lost while loading")
+                expiry = self._require_recovery_expiry(mode)
                 client.rpc("start_recovery", {"traj_id": self._traj_id, "expires_at": expiry}, timeout_s=1.0)
                 self._recovery_expiry_sent = expiry
-                if self._recovery_expiry(mode) is None:
-                    raise RtError("recovery evidence lost during start")
+                self._require_recovery_expiry(mode)
             else:
                 client.load_trajectory(self._traj_id, dt, poses)
                 client.rpc("start_trajectory", timeout_s=1.0)
@@ -317,18 +312,22 @@ class RtRunner:
             self._traj = None
             self._abandon(mode, "trajectory_unanswered", e)
 
-    def _recovery_expiry(self, mode: Any) -> float | None:
+    def _require_recovery_expiry(self, mode: Any) -> float:
         """Check the installed Go and its evidence before issuing or renewing a lease."""
         try:
             with self.lock:
-                if self.host.mode is not mode or mode.recovery_check is None or mode.recovery_check() is not None:
-                    return None
+                if self.host.mode is not mode or mode.recovery_check is None:
+                    raise RtError("the installed camera recovery ended")
+                if why := mode.recovery_check():
+                    raise RtError(why)
                 expiry = mode.recovery_deadline() if mode.recovery_deadline is not None else None
             if expiry is None or not math.isfinite(expiry) or expiry <= time.monotonic():
-                return None
+                raise RtError("the camera's authorization for recovery expired during the check")
             return expiry
-        except Exception:  # noqa: BLE001 no guard failure may authorize a trajectory
-            return None
+        except RtError:
+            raise
+        except Exception as err:
+            raise RtError(f"camera recovery check failed: {type(err).__name__}: {err}") from err
 
     def _resume(self, mode: Any) -> bool:
         """SC3 (#1199): a new motion is the explicit request that ends a host-silence hold, asked once per motion. Refused (the board
@@ -372,10 +371,12 @@ class RtRunner:
         return send_hold, None
 
     def _renew_recovery(self, client: Any, mode: Any) -> None:
-        expiry = self._recovery_expiry(mode)
-        if expiry is None:
-            self._abandon(mode, "recovery_expired", RtError("recovery evidence lost"))
-        elif expiry > self._recovery_expiry_sent:
+        try:
+            expiry = self._require_recovery_expiry(mode)
+        except RtError as err:
+            self._abandon(mode, "recovery_expired", err)
+            return
+        if expiry > self._recovery_expiry_sent:
             try:
                 client.rpc("renew_recovery", {"traj_id": self._traj_id, "expires_at": expiry}, timeout_s=1.0)
                 self._recovery_expiry_sent = expiry

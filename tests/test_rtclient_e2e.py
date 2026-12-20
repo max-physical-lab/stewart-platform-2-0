@@ -218,7 +218,7 @@ class FakeG474Pty:
 
     def _emit_status(self, now: float) -> None:
         self._seq = (self._seq + 1) & 0xFFFF
-        drives = ("on",) * 6 if self.state == "on" else ("off",) * 6
+        drives = ("on",) * 6 if self.state in ("on", "stopped") else ("off",) * 6
         st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self.state, drives, None, False, now, 0.0)
         frame = wire.encode(wire.StatusMsg(self._seq, st, 1, self.cfg_crc, self._tgt, self._ack, wire.QOK_ALL))
         if self._write_all(frame, timeout=0.002):
@@ -385,14 +385,17 @@ def test_recovery_camera_deadline_holds_at_the_fake_boards_measured_pose() -> No
                 return False
 
             assert wait_until(read_abandon, 1.0), "the daemon did not end the recovery after the evidence expired"
-            time.sleep(0.05)  # allow the fake board's STATUS to report the held target
+            assert wait_until(lambda: machine.status().state == "stopped", 1.0), "the board never took the stop"
+            assert board.stops_seen == 1
             held = np.asarray(machine.status().q).copy()
+            targets = board.targets_seen
             assert np.max(np.abs(held - q0)) > 1.0e-6, "the recovery did not move before its authorization expired"
             with pytest.raises(RtRpcRefused):
                 client.rpc("renew_recovery", {"traj_id": 24, "expires_at": time.monotonic() + 0.16})
             time.sleep(0.1)
             np.testing.assert_allclose(machine.status().q, held, atol=1.0e-6)
-            assert machine.status().state == "on" and board.error is None
+            assert machine.status().drives == ("on",) * 6  # STOP holds power
+            assert board.targets_seen == targets and board.error is None
         finally:
             machine.close()
     finally:
@@ -1381,7 +1384,7 @@ def test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_stat
             assert rows == [
                 ("off", None, ("off",) * 6, None),
                 ("on", "off", ("on",) * 6, None),
-                ("stopped", "on", ("off",) * 6, None),
+                ("stopped", "on", ("on",) * 6, None),  # the board stops TARGETs and keeps the drives on
             ], rows
         finally:
             machine.close()

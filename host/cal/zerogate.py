@@ -168,13 +168,13 @@ def arm_home_recovery(live, session, mode, action: str) -> None:
     camera_epoch = vision.recovery_epoch()
 
     def check() -> str | None:
-        if (
-            live.session is not session
-            or trust_of(machine) is not ZeroTrust.WHOLE_TURNS
-            or turns_epoch(machine) != epoch
-        ):
+        if live.session is not session:
             return "the camera's whole-turn proof ended"
-        return vision.recovery_evidence(camera_epoch, RECOVERY_EVIDENCE_MAX_S)
+        if why := vision.recovery_evidence(camera_epoch, RECOVERY_EVIDENCE_MAX_S):
+            return why
+        if trust_of(machine) is not ZeroTrust.WHOLE_TURNS or turns_epoch(machine) != epoch:
+            return "the camera's whole-turn proof ended"
+        return None
 
     def deadline() -> float | None:
         if check() is not None:

@@ -235,7 +235,7 @@ fn intake(
     latest_status: &mut Option<StatusSnapshot>,
     time: StepTimes,
     stop_pending: bool,
-) {
+) -> bool {
     // 1. Drain serial status. Each STATUS frame is judged by the turn judge as it is drained (`judge_arrival`), so a
     // tick that drains several loses none of them; the freshest one is this tick's status.
     let mut interrupted = false;
@@ -258,6 +258,7 @@ fn intake(
     // A host stall abandons motion before anything drained on this tick is applied (see `observe_clock`).
     let stalled = engine.observe_clock(time.link);
     let expired = expire_recovery(engine, flags, time.mono);
+    let mut recovery_stop = expired;
     let mut driving_allowed =
         flags.up && !interrupted && !stalled && !expired && !flags.held && !stop_pending;
     if !driving_allowed {
@@ -305,6 +306,9 @@ fn intake(
                     }
                     EngineCmd::Hold | EngineCmd::Stop => {
                         if flags.recovery.is_some() {
+                            recovery_stop |= flags
+                                .recovery
+                                .is_some_and(|plan| running_trajectory(engine, plan.id));
                             flags.cancel_recovery();
                             driving_allowed = false;
                         }
@@ -334,6 +338,7 @@ fn intake(
             let _ = ch.event_tx.push(RtEvent::CmdReply { id, ok, code });
         }
     }
+    recovery_stop
 }
 
 /// Steps 1–5 of one tick: `intake`, the emergency-stop flag, one control step. With the step's output comes the cause of the stop it
@@ -349,7 +354,7 @@ fn control_step(
     time: StepTimes,
 ) -> (TickOutput, Option<StopCause>) {
     // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
-    intake(
+    let recovery_stop = intake(
         engine,
         ch,
         flags,
@@ -360,6 +365,11 @@ fn control_step(
 
     // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF): its cause, 0 for none.
     let emergency = estop.swap(0, Ordering::AcqRel);
+    let emergency = if emergency == 0 && recovery_stop {
+        StopCause::Recovery as u8
+    } else {
+        emergency
+    };
     if emergency != 0 {
         flags.cancel_recovery();
     }
@@ -1002,6 +1012,12 @@ mod tests {
             Some(status(7, BoardState::On, renewed, q)),
         );
         assert_eq!(out.mode_kind, ModeKind::Hold);
+        assert!(out.power_stop);
+        assert!(
+            out.send_q.is_none(),
+            "expiry must not send a replacement target before STOP"
+        );
+        assert_eq!(bench.stop, Some(StopCause::Recovery));
         let abandoned = out
             .abandoned
             .expect("expiry abandons the exact recovery trajectory");
@@ -1015,6 +1031,56 @@ mod tests {
                 ..
             }
         )));
+        bench.action(
+            50,
+            RtAction::RenewRecovery {
+                traj_id: 41,
+                expires_at: renewed + 0.1,
+            },
+        );
+        let next = bench.tick_at(
+            renewed + DT,
+            renewed + DT,
+            Some(status(8, BoardState::On, renewed + DT, q)),
+        );
+        assert!(!running_trajectory(&bench.engine, 41));
+        assert!(next.send_q.is_none());
+    }
+
+    #[test]
+    fn hold_during_recovery_stops_the_board_without_a_target() {
+        let ik = symmetric_ik();
+        let q = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q, &mut t);
+        bench.load_plan(41, true);
+        bench.action(
+            42,
+            RtAction::StartRecovery {
+                traj_id: 41,
+                expires_at: t + 0.1,
+            },
+        );
+        t += DT;
+        bench.tick(t, Some(status(4, BoardState::On, t, q)));
+        assert!(running_trajectory(&bench.engine, 41));
+        bench.cmd(43, EngineCmd::Hold);
+        t += DT;
+        let out = bench.tick_at(t, t, Some(status(5, BoardState::On, t, q)));
+        assert!(out.power_stop && out.send_q.is_none());
+        assert_eq!(bench.stop, Some(StopCause::Recovery));
+        bench.action(
+            44,
+            RtAction::StartRecovery {
+                traj_id: 41,
+                expires_at: t + 0.1,
+            },
+        );
+        t += DT;
+        let out = bench.tick_at(t, t, Some(status(6, BoardState::On, t, q)));
+        assert!(!running_trajectory(&bench.engine, 41));
+        assert!(out.send_q.is_none());
     }
 
     #[test]
