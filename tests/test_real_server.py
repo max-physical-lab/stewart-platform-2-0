@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
+from host.calrun.consistency import CAMERA
 from host.session import machsel
 from host.served import reallive
 from host.session.host import Follow, Hold
@@ -50,6 +51,7 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
                 a, lambda m: m["driver"] == ha["you"]
             )  # (the pumped page has older frames queued: the first from the claim on says who leads)
 
+            live.consistency.look(CAMERA, True)
             live.drive(ha["you"], Follow(lambda t: live.session.host.setpoint))  # A's mode is running
             assert not isinstance(live.session.host.mode, Hold)
             await a.close()  # A leaves: its mode ends in a Hold, nobody released anything
@@ -59,6 +61,7 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
 
             await b.send_str(json.dumps({"type": "claim"}))  # B takes over, starts a mode, and is itself taken over
             await until(lambda: hub.lease.holder == hb["you"])
+            live.consistency.look(CAMERA, True)
             live.drive(hb["you"], Follow(lambda t: live.session.host.setpoint))
             hub.lease.last -= 6.0  # B has been silent past the lease
             c2 = await c.ws_connect("/ws")
