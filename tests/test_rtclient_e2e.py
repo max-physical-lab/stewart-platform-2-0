@@ -842,7 +842,17 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     )
 
     batch = [
-        TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F, (1.0 + i * 0.0025,) * 6, 1.0 + i * 0.0025, (0.0,) * 6)
+        TapeSample(
+            1.0 + i * 0.0025,
+            (0.0,) * 6,
+            (0.0,) * 6,
+            i + 1,
+            2,
+            0x3F,
+            (1.0 + i * 0.0025,) * 6,
+            1.0 + i * 0.0025,
+            (0.0,) * 6,
+        )
         for i in range(4)
     ]
     runner.on_tape(batch)
