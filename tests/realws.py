@@ -17,7 +17,6 @@ from aiohttp.test_utils import TestClient, TestServer
 from host.session import machsel
 from host.served import reallive, realbuild
 from host.rules.opening import Opening
-from host.rtclient.machine import RtMachine
 from host.served.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
@@ -335,45 +334,12 @@ class SlowEnable:
         return [e for a, e in self.ended if a == "stop"]
 
 
-STOPPED = (
-    "off",
-    "stopped",
-    "fault",
-)  # the states a page's Stop is confirmed by (web/control/gate/powerstate.js STOPPED)
-
-
-async def stop_answered(ws, power: SlowEnable, since: int, timeout: float = 30.0) -> None:
-    """A page's Stop with the drives off, answered as its runner answers it (#1510). A stop is never refused: with the drives off its goal
-    is met, and the G474's "stop: not while off" is the board's word, not the host's. The proof is how the machine's power call for this
-    Stop ended, as `power` (the test's SlowEnable on the machine) recorded it: `since` is `len(power.stops())` before the send, and the call
-    at that index is this page's. The hub says `refused` to a power command exactly when its call raises (reallive tell_refused), so on the
-    daemon the call must have returned: it answers the call and logs the board's words as a stop_refused row (parity log:stop_refused). The
-    page then confirms the Stop from a frame that shows the machine stopped (web/control/proto/confirm.js 'power.stop'); a `refused` naming
-    stop on the way fails too. The Python runner still raises the board's words and the hub says `refused` (that raise is dropped at B1,
-    max-physical-lab/stewart-platform-2-0#1303)."""
+async def cold_stop_answered(ws, power: SlowEnable, since: int, ask: int, timeout: float = 30.0) -> None:
+    """The daemon enqueues Stop and the hub relays the cold board's refusal to the page that asked (#1585)."""
     await until(lambda: len(power.stops()) > since, loaded(timeout))
     got = power.stops()[since]
-    if not isinstance(power.m, RtMachine):
-        assert isinstance(got, ValueError) and "stop: not while off" in str(got), repr(got)
-        await next_msg(ws, "refused", timeout, has="stop")
-        return
     assert got is None, f"the Stop's call raised: {got!r}"
-
-    async def read():
-        while True:
-            f = await ws.receive()
-            if f.type != aiohttp.WSMsgType.TEXT:
-                raise AssertionError(f"the socket closed (code {f.data}) before the Stop was confirmed")
-            m = json.loads(f.data)
-            if m.get("type") == "refused" and "stop" in m.get("message", ""):
-                raise AssertionError(f"a stop was refused: {m.get('message')}")
-            if m.get("type") == "frame" and ((m.get("host") or {}).get("power") or {}).get("state") in STOPPED:
-                return
-
-    try:
-        await patient(read(), loaded(timeout))
-    except TimeoutError:
-        raise AssertionError(f"no frame confirmed the Stop within {loaded(timeout):g} s") from None
+    await next_msg(ws, "refused", timeout, has="stop: not while off", re="power", ask=ask)
 
 
 def enable_at_rest(s, timeout: float = 30.0) -> None:
