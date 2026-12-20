@@ -8,10 +8,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from host.calrun import calcurrent
+from host.rules import zeros
 from host.session.brake import stop_mode
 from host.session.host import Hold
 from host.session.modes import Balance
 from host.session.scriptrun import ScriptRun
+
 from . import realmodes, realmove, realpark, realsessionrec, runfiles
 
 if TYPE_CHECKING:
@@ -164,6 +166,8 @@ def daemon_dropped(machine, runner, mode) -> str | None:
         return None
     if isinstance(mode, realmove.Go):
         mode.dropped = got.why
+        if mode.recovery_epoch is not None:
+            zeros.end_turns_proven(machine)
     return f"the daemon dropped the motion: {got.why}"
 
 
@@ -198,16 +202,34 @@ def go_over(live, s, go: realmove.Go, by, lost: bool, trial_over: bool) -> None:
         realmove.settle(live, s, go, why)
 
 
+def _recovery_hold_locked(live, s, sp, mode):
+    if not isinstance(mode, realmove.Go) or mode.recovery_epoch is None:
+        return None, None
+    try:
+        why = mode.recovery_check() if mode.recovery_check is not None else "recovery guard missing"
+    except Exception as e:  # noqa: BLE001 a failed guard never authorizes motion
+        why = f"recovery guard failed: {type(e).__name__}: {e}"
+    if why is None:
+        return None, None
+    zeros.end_turns_proven(s.machine)
+    mode.dropped = why
+    return live.hold_locked(why, False, session=s, spec=sp), why
+
+
 def watch(live) -> None:
     """One pass of the watchdog, on the session as it is now: a demote or a relink's adoption swaps it (a sim reset, a replug); a host
     read once at the thread's start was the old session's after that (a finished move never held, a lost lease never seen: #351)."""
-    s = live.snapshot()[0]
+    s, sp = live.snapshot()
     try:
         with s.runner.lock:
             by, lost, m, running, over, trial_over, cut = mode_state(live, s.host)
+            recovery_end, recovery_why = _recovery_hold_locked(live, s, sp, m)
             trip = _new_trip(s.runner)
             dropped = daemon_dropped(s.machine, s.runner, m)
             lost, trial_over = _level_first(s.host, lost, running, trial_over)
+        if recovery_end is not None:
+            live.hold_after(recovery_end, recovery_why, session=s)
+            return
         if (
             why := broken(s, trip, cut, by, live.started_hold, m) or dropped
         ) is not None:  # the run, trial and lease end here as any hold ends them, the recording saved and told why

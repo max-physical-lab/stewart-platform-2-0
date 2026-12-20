@@ -2,23 +2,24 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 import math
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import numpy as np
 
-from host.base.rate import HOST_HZ
-from host.base.threadguard import guarded
 from host.base.clock import Clock
 from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
+from host.base.rate import HOST_HZ
+from host.base.threadguard import guarded
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
+from host.rules import zeros
 from host.session.basicmodes import Hold
 from host.session.host import HISTORY, Host, Reading
 
@@ -97,6 +98,7 @@ class RtRunner:
         self._applied_ticks = -1
         self._settle_ok = 0
         self._traj_id = 0
+        self._recovery_expiry_sent = 0.0
 
     def set_recording(self, sent_log: Any, tape_rec: Any = None) -> tuple[int, int, int, dict[str, int]]:
         """Switch the tap, and the counters (`mark`) at the switch: taken under the lock on_tape counts and records under, so a recording's
@@ -257,7 +259,7 @@ class RtRunner:
                 with self.lock:
                     poll_sensor(self, sensor)
             self._sync_cal_if_changed()
-            self._forward_mode()
+            self.forward_mode()
             self._stop.wait(1.0 / SYNC_HZ)
 
     def _sync_cal_if_changed(self) -> None:
@@ -283,12 +285,29 @@ class RtRunner:
         self._traj, self._traj_id, dur = mode, self._traj_id + 1, max(0.0, float(mode.plan.T))
         n = max(2, math.ceil(dur / max(1.0 / self.rate, dur / 15000.0)) + 1) if dur > 0 else 1
         dt = dur / (n - 1) if n > 1 else 1.0 / self.rate
+        recovery = zeros.recovering(mode)
+        if recovery and self._recovery_expiry(mode) is None:
+            self._abandon(mode, "recovery_refused", RtError("recovery evidence lost before forwarding"))
+            return
         if not self._resume(mode):
             self._traj = None
             return
         try:
-            client.load_trajectory(self._traj_id, dt, [list(map(float, mode.plan(k * dt))) for k in range(n)])
-            client.rpc("start_trajectory", timeout_s=1.0)
+            poses = [list(map(float, mode.plan(k * dt))) for k in range(n)]
+            if recovery:
+                if self._recovery_expiry(mode) is None:
+                    raise RtError("recovery evidence lost before loading")
+                client.load_trajectory(self._traj_id, dt, poses, recovery=True)
+                expiry = self._recovery_expiry(mode)
+                if expiry is None:
+                    raise RtError("recovery evidence lost while loading")
+                client.rpc("start_recovery", {"traj_id": self._traj_id, "expires_at": expiry}, timeout_s=1.0)
+                self._recovery_expiry_sent = expiry
+                if self._recovery_expiry(mode) is None:
+                    raise RtError("recovery evidence lost during start")
+            else:
+                client.load_trajectory(self._traj_id, dt, poses)
+                client.rpc("start_trajectory", timeout_s=1.0)
             with self.lock:
                 mode.t0 = self.clock.now()
         except RtRpcRefused as e:
@@ -297,6 +316,19 @@ class RtRunner:
         except RtError as e:
             self._traj = None
             self._abandon(mode, "trajectory_unanswered", e)
+
+    def _recovery_expiry(self, mode: Any) -> float | None:
+        """Check the installed Go and its evidence before issuing or renewing a lease."""
+        try:
+            with self.lock:
+                if self.host.mode is not mode or mode.recovery_check is None or mode.recovery_check() is not None:
+                    return None
+                expiry = mode.recovery_deadline() if mode.recovery_deadline is not None else None
+            if expiry is None or not math.isfinite(expiry) or expiry <= time.monotonic():
+                return None
+            return expiry
+        except Exception:  # noqa: BLE001 no guard failure may authorize a trajectory
+            return None
 
     def _resume(self, mode: Any) -> bool:
         """SC3 (#1199): a new motion is the explicit request that ends a host-silence hold, asked once per motion. Refused (the board
@@ -318,6 +350,8 @@ class RtRunner:
         loop sends it again (a mode left in place was rebuilt and refused on every pass, at SYNC_HZ). The watchdog (realhold.broken) ends the
         run when the refusal is the G474's hold or the machine left on; otherwise (a host stall or link blip, a lost pose, a full queue) the
         move is over in an idle Hold and the log row says why."""
+        if zeros.recovering(mode):
+            zeros.end_turns_proven(self.machine)
         with self.lock:
             if self.host.mode is mode:
                 self.host.mode = Hold(self.host.measured(), "idle")
@@ -337,9 +371,19 @@ class RtRunner:
         send_hold, self._held, self._traj = (self._traj is None or mode.label == "idle"), mode, None
         return send_hold, None
 
-    def _forward_mode(self) -> None:
-        if (client := self.machine.client) is None or not client.connected:
-            return
+    def _renew_recovery(self, client: Any, mode: Any) -> None:
+        expiry = self._recovery_expiry(mode)
+        if expiry is None:
+            self._abandon(mode, "recovery_expired", RtError("recovery evidence lost"))
+        elif expiry > self._recovery_expiry_sent:
+            try:
+                client.rpc("renew_recovery", {"traj_id": self._traj_id, "expires_at": expiry}, timeout_s=1.0)
+                self._recovery_expiry_sent = expiry
+            except RtError as e:
+                self._abandon(mode, "recovery_refresh_failed", e)
+
+    def _decide_forward_mode(self) -> tuple[Any, bool, list[float] | None, Any, Any, bool]:
+        """Select the next action and update forwarding state under the host lock."""
         send_hold, pose_vec, start_mode, new_stream = False, None, None, False
         with self.lock:
             mode = self.host.mode
@@ -354,10 +398,18 @@ class RtRunner:
                 self._held, self._settle_ok, self._traj, stream = None, 0, None, mode
                 pose_vec = [float(x) for x in mode.pose(self.clock.now(), self.host)]
             new_stream, self._stream = stream is not None and stream is not self._stream, stream
+        return mode, send_hold, pose_vec, start_mode, stream, new_stream
+
+    def forward_mode(self) -> None:
+        if (client := self.machine.client) is None or not client.connected:
+            return
+        mode, send_hold, pose_vec, start_mode, stream, new_stream = self._decide_forward_mode()
         if new_stream and not self._resume(stream):  # a new stream mode is a new motion (SC3, #1199)
             return
         if start_mode is not None:
             self._start_traj(client, start_mode)
+        elif zeros.recovering(mode) and mode is self._traj:
+            self._renew_recovery(client, mode)
         elif send_hold:
             client.rpc("hold", timeout_s=1.0)
         elif pose_vec is not None:

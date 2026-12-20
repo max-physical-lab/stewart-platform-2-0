@@ -1,9 +1,8 @@
-"""#577: a waiting session whose plate rests far from home, with no camera pose, confirms its legs by itself from the last pose and the plate IMU
-(realturn.vouch_at_rest), on the emulator's own firmware, plant and IMU. Before that witness the only ways out were a fresh camera pose and a
-landing zero at home, which a plate away from home and undrivable could not give: a hub restart was the exit (REAL 2026-12-12)."""
+"""A waiting machine away from home needs camera evidence even when its IMU agrees."""
 
 import asyncio
 
+import numpy as np
 import pytest
 
 from host.served import realturn
@@ -15,10 +14,12 @@ from tests.test_fault_matrix_emu import client, follow_next, settled, status
 pytestmark = pytest.mark.slow
 
 
-def test_legs_read_again_away_from_home_with_no_camera_are_confirmed_by_the_last_pose_and_the_plate_imu(monkeypatch):
+def test_legs_away_from_home_wait_for_camera_even_when_imu_agrees(monkeypatch):
     monkeypatch.setattr(
         realturn, "gated", lambda s: True
     )  # (as on the bench: a read-again leg waits for a witness; an emulator's does not)
+    camera = {"q": None}
+    monkeypatch.setattr(realturn, "camera_crank", lambda s: camera["q"])
 
     async def go() -> None:
         async with emu_server(scale=1.0) as (c, _hub, live):
@@ -39,10 +40,28 @@ def test_legs_read_again_away_from_home_with_no_camera_are_confirmed_by_the_last
                 range(6)
             )  # what an open's looks record of a G474 that had lost power: every leg silent, then read
             s.waiting = Waiting(list(range(6)), "the G474 lost power", None, True)
+            first_reads = None
+
+            def all_read_again(_status) -> bool:
+                nonlocal first_reads
+                q = s.machine.status().q
+                if len(s.turns.unconfirmed) == 6 and np.isfinite(q).all():
+                    first_reads = q.copy()
+                return first_reads is not None
+
+            await settled(port, s.clock, 30.0, all_read_again)
+            assert first_reads is not None, "all six legs must read without camera confirmation"
+            await asyncio.sleep(1.0)
+            assert s.waiting is not None and not s.turns.verified
+            assert not any(e["kind"] == "turns_vouched" for e in s.log.events())
+            # Stand-in for a fresh, agreeing camera pose; the emulator has no physical camera.
+            camera["q"] = first_reads
             after = await settled(port, s.clock, 30.0, lambda _st: s.waiting is None)
             assert s.waiting is None, (after, s.turns.unconfirmed)
-            assert any(e["kind"] == "turns_vouched" for e in s.log.events())
-            doc = await client(port, "power enable")
-            assert doc["ok"], (doc, await status(port))
+            ready = await settled(port, s.clock, 30.0, lambda st: st["power"] in ("off", "stopped", "on"))
+            assert ready["power"] in ("off", "stopped", "on"), ready
+            if ready["power"] != "on":
+                doc = await client(port, "power enable")
+                assert doc["ok"], (doc, await status(port))
 
     run(go(), timeout=240)

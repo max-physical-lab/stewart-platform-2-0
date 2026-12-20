@@ -8,7 +8,7 @@ it refuses exactly as a real doubt and shows as injected, but writes no store an
 from __future__ import annotations
 
 from host.cal.calstore import Conflict, origin_of
-from host.calrun import calreads, imucross
+from host.calrun import calreads
 from host.calrun.zerocheck import adopt_rev
 from host.machine.machine import zeros_refusal
 from host.rules import zeros
@@ -23,23 +23,21 @@ def trust_by_vision(vc) -> dict:
     s = vc.live.session
     store = calreads.store(s)
     before = s.machine.zeros_unverified
-    xc = imucross.check(
-        s
-    )  # (#1030: the plate IMU at rest must agree with the FK at home, or the camera's zeros stay doubted)
-    if xc.state == imucross.REFUSE:
-        return {"ok": False, "msg": f"zeros not trusted: {xc.msg}"}
+    expected = store.read().get("zeros")
+
+    def verify(doc: dict) -> None:
+        if doc.get("zeros") != expected:
+            raise Conflict("the zeros changed during the Home verification", "zeros")
+        doc["zeros"] = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=int(doc.get("rev", 0)) + 1).to_doc()
+
     try:
-        doc = store.update(ACTOR, REASON, _trust, origin=origin_of("vision", verb="calrun.vision.apply"))
+        doc = store.update(ACTOR, REASON, verify, origin=origin_of("vision", verb="calrun.vision.apply"))
     except Conflict as err:
         return {"ok": False, "msg": f"zeros not trusted: {err}"}
     adopt_rev(s, doc)
     if not vc.slip.clear_if(s.machine, before):  # the slip guard refused the zeros while this ran: its refusal stands
         return {"ok": False, "rev": doc["rev"], "msg": f"refused while this ran: {s.machine.zeros_unverified}"}
-    return {"ok": True, "rev": doc["rev"], "msg": f"{REASON}; {xc.msg}"}
-
-
-def _trust(doc: dict) -> None:
-    doc["zeros"] = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=int(doc.get("rev", 0)) + 1).to_doc()
+    return {"ok": True, "rev": doc["rev"], "msg": REASON}
 
 
 def seed_doubted(s, detail: str | None):

@@ -29,33 +29,34 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-
 from hwc.serve.inbox import Inbox
 
-from host.cal import zerogate
-from host.session import leasing, machsel
-from host.contract import verbs
 from host import jsonlog
-from . import idlepark, readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
-from host.machine.absent import AbsentMachine
 from host.base.linkvocab import LinkError
+from host.cal import zerogate
+from host.calrun.consistency import Consistency
+from host.contract import verbs
+from host.machine.absent import AbsentMachine
+from host.rules import zeros
+from host.rules.opening import Opening
+from host.served.stopadmission import StopAdmission, TrimFreeze
+from host.session import leasing, machsel
+from host.session.host import Hold
+from host.session.scriptrun import ScriptRun
+
+from ..safety import certify
+from . import idlepark, readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
 from .inboxage import Waiting
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
-from host.rules.opening import Opening
+from .realend import SessionEnd
 from .realsession import Session
 from .realtwin import Twin
-from host.session.host import Hold
-from host.calrun.consistency import Consistency
-from host.session.scriptrun import ScriptRun
-from ..safety import certify
-from host.served.stopadmission import StopAdmission, TrimFreeze
-from .realend import SessionEnd
 
 if TYPE_CHECKING:
-    from .realwall import RealWall
     from ..calrun.tiltwatch import TiltWatch
     from ..camera.visioncal import VisionCal
+    from .realwall import RealWall
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
 WATCH_HZ = 20  # the watchdog (`watchdog`) looks this many times a second
@@ -542,17 +543,9 @@ class RealLive:
         with realsessionrec.handover(self, s) as given, s.runner.lock:
             h = s.host
             self.stops.check(epoch)
-            if (
-                why := zerogate.proven_install(s.machine, action, rate_deg_s)
-            ) is not None:  # (every motion, certified or not: host/cal/zerogate.py)
-                raise ValueError(f"not run: {why}")
             seen = self.stops.epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
             if since is not None:
                 s.require_on()
-                if (
-                    why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)
-                ) is not None:
-                    raise ValueError(f"not run: {why}")
                 if page is not None and self.lease.holder != page:
                     raise ValueError("not run: the lease moved on while it was certified")
                 if page is None and not isinstance(
@@ -563,6 +556,9 @@ class RealLive:
                     raise ValueError(f"not run: {has}")
                 if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
                     raise ValueError("not run: the machine moved while it was certified")
+            if (why := zerogate.drive_gate(self, installing=True, action=action, rate_deg_s=rate_deg_s)) is not None:
+                raise ValueError(f"not run: {why}")
+            zerogate.arm_home_recovery(self, s, mode, action)
             realmodes.refuse_second_tap(self, recording)
             if recording is not None:
                 realsessionrec.yield_auto(self, recording, given)
@@ -577,7 +573,8 @@ class RealLive:
             )  # (a run asked for during a hold is its explicit end: realhold.broken)
             # a NEW drive thaws the trim a Stop froze: last, after every fallible step, and only if no Stop came since (docs/pitfalls.md#trim-freeze-rule;
             # the Stop writes its freeze under the admission lock alone, so that lock orders the thaw, not the runner's)
-            self.stops.thaw_if_no_stop(seen)
+            if not zeros.recovering(mode):
+                self.stops.thaw_if_no_stop(seen)
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
         """A real trial the page `page` started: installed under the runner's lock by host/served/realmodes.py install_trial."""

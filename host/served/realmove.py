@@ -12,18 +12,20 @@ worker still building."""
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
 from host.base import tracking
-from host.cal import zerogate
-from ..safety import certify
 from host.base.poseio import as_pose
 from host.base.rigdata import MOVE_SPEED, PLATFORM
-from .realscripts import ask
+from host.cal import zerogate
 from host.link.reads import READ_FRESH
+from host.rules import zeros
 from host.session.scriptrun import ScriptRun
 
+from ..safety import certify
+from .realscripts import ask
 
 SETTLE_S = 2.0  # s after the move's time for the encoders to say it is there (chosen; a park's wait for the park pose is the same, realpark.settle)
 
@@ -41,6 +43,9 @@ class Go:
     def __init__(self, plan, t0: float | None = None, park: bool = False):
         self.plan, self.t0 = plan, t0
         self.park = park  # its end releases the drives (host/served/realpark.py)
+        self.recovery_epoch: int | None = None
+        self.recovery_check: Callable[[], str | None] | None = None
+        self.recovery_deadline: Callable[[], float | None] | None = None
         self.dropped: str | None = (
             None  # why the daemon abandoned it (host/served/realhold.py daemon_dropped, #1525): its verdict is `dropped`
         )
@@ -88,7 +93,7 @@ def settle(live, session, go: Go, why: str | None = None) -> None:
         pose, t = session.host.measured(), session.host.t
     if not tracking.arrived(*tracking.residual(pose, go.plan(go.plan.T))) and t - go.t0 - go.plan.T <= SETTLE_S:
         return
-    live.hold(why, label=None)
+    live.hold(why, label="idle" if go.recovery_epoch is not None else None)
 
 
 def pin_unfinished(idle, moved: dict | None) -> None:
@@ -98,6 +103,23 @@ def pin_unfinished(idle, moved: dict | None) -> None:
             f"the last move ended {moved['outcome']}: it does not park by itself; `park` parks it once nothing holds a move back "
             "(a doubted zero, an Enable hold, a stalled host: it says which), `power enable` takes it again"
         )
+
+
+def _limit_recovery(plan, speed, plan_at_speed, rig):
+    """Fit the recovery plan within the camera's crank-speed bound and verify the new plan."""
+    cap, rate = zeros.home_cap_deg_s(), zerogate.planned_rate_deg_s(plan, rig)
+    if rate is None or cap is None or not math.isfinite(rate) or not math.isfinite(cap) or cap <= 0:
+        raise ValueError("move home refused: recovery crank speed or cap is unavailable")
+    if rate > cap:
+        # Plan duration is inversely proportional to speed. Leave margin for sampling and rounding.
+        speed *= 0.98 * cap / rate
+        if not math.isfinite(speed) or speed <= 0:
+            raise ValueError("move home refused: no finite recovery speed")
+        plan = plan_at_speed(speed)
+        rate = zerogate.planned_rate_deg_s(plan, rig)
+    if why := zeros.home_refusal(rate, cap):
+        raise ValueError(why)
+    return plan, speed, rate
 
 
 def start(live, page, msg: dict, park: bool = False) -> None:
@@ -135,7 +157,17 @@ def start(live, page, msg: dict, park: bool = False) -> None:
     )
     try:
         walks = watch.worker = certify.planner(p.signature)
-        plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
+
+        def plan_at_speed(limited_speed):
+            return ask(walks, "plan_home", since, target, s.runner.rate, p.rig, limited_speed, watch=watch)
+
+        plan = plan_at_speed(float(speed))
+        recovery = going_home and zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
+        rate = None
+        if recovery:
+            plan, speed, rate = _limit_recovery(plan, float(speed), plan_at_speed, p.rig)
+        elif not dry:
+            rate = zerogate.planned_rate_deg_s(plan, p.rig)
         if not dry:
             live.drive(
                 page,
@@ -144,7 +176,7 @@ def start(live, page, msg: dict, park: bool = False) -> None:
                 since,
                 epoch,
                 action="move_home" if going_home else "move",
-                rate_deg_s=zerogate.planned_rate_deg_s(plan, p.rig),
+                rate_deg_s=rate,
             )
             s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the Go, see realscripts.stop)

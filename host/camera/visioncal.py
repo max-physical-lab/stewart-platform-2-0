@@ -18,35 +18,35 @@ the camera never drives a motor: the verbs are free (host/contract/verbtable.py 
 
 from __future__ import annotations
 
-import logging
-import traceback
 import json
+import logging
 import math
 import threading
 import time
+import traceback
 from collections import deque
 from pathlib import Path
 
-from host import jsonlog
 import numpy as np
-
-from core import paths
 from hwc.serve.deployinfo import energized
 
-from host.cal.calstore import CalStore
-from host.camera import visionzero
-from host.calrun import zerocheck, zerostate
-from host.calrun.slipguard import SlipGuard
-from host.cal import calib
-from host.camera.visionacquire import FRAMES, acquire
-from host.link.readhist import machine_feed
-from host.camera.visionstream import VisionStream
+from core import paths
+from host import jsonlog
 from host.base.stopthread import join as join_thread
-from host.camera.visiontrim import VisionTrim
-from host.camera.visionwork import applied_geom, judge_worker
 from host.base.worker import Worker
+from host.cal import calib
+from host.cal.calstore import CalStore
 from host.cal.stills import MIN_IDS
 from host.cal.visionlimits import LIMIT, TRUST_PX
+from host.calrun import zerocheck, zerostate
+from host.calrun.slipguard import SlipGuard
+from host.camera import visionzero
+from host.camera.visionacquire import FRAMES, acquire
+from host.camera.visionstream import VisionStream
+from host.camera.visiontrim import VisionTrim
+from host.camera.visionwork import applied_geom, judge_worker
+from host.link.readhist import machine_feed
+from host.rules import zeros
 from host.rules.applied import TAU_NOMINAL, latency_of
 
 ROWS = 20000  # rows kept for the page: Live streams at camd's detection rate (15 Hz: ~22 min); every row is also in the log
@@ -56,6 +56,24 @@ STILL_FRAMES = (
     FRAMES,
     48,
 )  # a still's frames (cal.vision.still): camd's 15 Hz takes 48 in 3.2 s, inside acquire's ACQUIRE_S
+
+
+def _coverage_values(row: dict) -> tuple[float, list[float]] | None:
+    """Extract a trusted finite camera row, or reject it."""
+    try:
+        at = float(row["mono"])
+        errors = [float(x) for x in row["e_deg"]]
+        if (
+            row.get("ok") is True
+            and row.get("trusted") is True
+            and len(errors) == 6
+            and math.isfinite(at)
+            and all(math.isfinite(x) for x in errors)
+        ):
+            return at, errors
+    except (KeyError, TypeError, ValueError):
+        pass
+    return None
 
 
 class VisionCal:
@@ -76,6 +94,11 @@ class VisionCal:
         self.on = False
         self.slip = SlipGuard(live)  # every recorded row judged for a crank slipped past its encoder (#374)
         self.stream: VisionStream | None = None  # Live's rows (set_live)
+        self._coverage_lock = threading.Lock()
+        self._coverage_epoch = 0
+        self._coverage_after = time.monotonic()
+        self._coverage_at: float | None = None
+        self._coverage_max_age: float | None = None
         self.tau: tuple[float, float] = _stored_tau(
             self.store_path
         )  # the camera's offset (s, 1σ): the store's, else nominal and unknown
@@ -116,6 +139,8 @@ class VisionCal:
         s = self.live.session
         if self.emulated or s is None or self.live.absent:
             return False
+        if zeros.trust_of(s.machine) == zeros.ZeroTrust.WHOLE_TURNS:
+            return True
         if s.waiting is not None or s.host.lost is not None:
             return True
         st = s.status()
@@ -130,6 +155,7 @@ class VisionCal:
         """True when the thread and its stream have ended and the own judge is closed. False: one still runs (said on stderr): it keeps the
         judge it uses open, so nothing under a running thread is closed. The stream is told to stop whatever the calibration thread does (it
         reads no stream): a stream left running past a stuck job would keep ended() False after that job ends, and the judge never closes."""
+        self.coverage_gap()
         self._stop.set()
         self._asked.set()
         joined = join_thread(self._thread, "vision calibration")
@@ -169,6 +195,7 @@ class VisionCal:
                 worker=self._judge(),
                 geom=lambda: applied_geom(self.live),
                 on_pose=self._camera_pose,
+                on_gap=self.coverage_gap,
                 full=self.full_rate,
             )
             self.stream.start()
@@ -182,6 +209,87 @@ class VisionCal:
             self.record(row)
         elif self.guard(row):
             self._log(row)  # (the trip's row is kept: Live off keeps no other)
+        self.coverage_row(row)
+
+    def coverage_gap(self) -> None:
+        """Invalidate evidence, including results still queued before this gap."""
+        self._coverage_lost_proof()
+        with self._coverage_lock:
+            self._coverage_epoch += 1
+            self._coverage_after = time.monotonic()
+            self._coverage_at = None
+
+    def _coverage_lost_proof(self) -> None:
+        s = self.live.session
+        if s is not None and zeros.recovering(s.host.mode):
+            zeros.end_turns_proven(s.machine)
+
+    def coverage_row(self, row: dict) -> None:
+        values = _coverage_values(row)
+        if values is None:
+            self.coverage_gap()
+            return
+        at, errors = values
+        if any(abs(e) >= zerocheck.SAFE_DEG for e in errors):
+            # One adverse observation ends the temporary proof immediately; K rows
+            # are only needed to latch and persist a slip alarm.
+            s = self.live.session
+            if s is not None:
+                zeros.end_turns_proven(s.machine)
+            self.coverage_gap()
+            return
+        self._coverage_accept(at)
+
+    def _coverage_accept(self, at: float) -> None:
+        """Advance the coverage generation from one accepted observation."""
+        lost = False
+        with self._coverage_lock:
+            if (
+                self._coverage_at is not None
+                and self._coverage_max_age is not None
+                and time.monotonic() - self._coverage_at > self._coverage_max_age
+            ):
+                lost = True
+                self._coverage_epoch += 1
+                self._coverage_after = time.monotonic()
+                self._coverage_at = None
+            if at > self._coverage_after and (self._coverage_at is None or at > self._coverage_at):
+                self._coverage_at = at
+            else:
+                lost = True
+                self._coverage_epoch += 1
+                self._coverage_after = time.monotonic()
+                self._coverage_at = None
+        if lost:
+            self._coverage_lost_proof()
+
+    def recovery_epoch(self) -> int:
+        with self._coverage_lock:
+            return self._coverage_epoch
+
+    def recovery_evidence(self, epoch: int, max_age_s: float | None) -> str | None:
+        """A recovery needs continuous judged camera evidence, not just a recent sighting."""
+        with self._coverage_lock:
+            if max_age_s is None or not math.isfinite(max_age_s) or max_age_s <= 0:
+                return "camera coverage deadline is not established"
+            self._coverage_max_age = max_age_s
+            if self.stream is None or self.stream.ended() or self._stop.is_set():
+                return "camera stream is not running"
+            if epoch != self._coverage_epoch or self._coverage_at is None:
+                return "camera coverage was lost"
+            age = time.monotonic() - self._coverage_at
+            if not 0 <= age <= max_age_s:
+                return "camera evidence is stale"
+            return None
+
+    def recovery_deadline(self, epoch: int, max_age_s: float | None) -> float | None:
+        """Expiry is anchored to the producer timestamp, never the time of a refresh."""
+        if max_age_s is None or self.recovery_evidence(epoch, max_age_s) is not None:
+            return None
+        with self._coverage_lock:
+            if epoch != self._coverage_epoch or self._coverage_at is None:
+                return None
+            return self._coverage_at + max_age_s
 
     def guard(self, row: dict) -> bool:
         """The slip guard on a row; True: it tripped (the host held) and Follow is off (it would trim the loose crank back: #374). An emulated

@@ -1,6 +1,5 @@
 """host/calrun/restwindow.py: the plate IMU's still window is refused, never guessed. The stream's gate and the stillness across the window (#541) are the
-window's (a stream that is running is listened to, not refused: tests/test_imu_stream_share.py); the tilt of the calibrated reads against the plate's gravity is the look's (#543: the floor for a one-leg slip rises with the plate's tilt);
-the camera's claim (SlipGuard.imu_tilts, #585) is judged against the same window and holds it for REUSE_S while the stream reads as running."""
+window's (a stream that is running is listened to, not refused: tests/test_imu_stream_share.py); the tilt of the calibrated reads against the plate's gravity is the look's (#543: the floor for a one-leg slip rises with the plate's tilt)."""
 
 from __future__ import annotations
 
@@ -9,13 +8,13 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from kin.crank import CrankIK
 
 from host.cal import imucal
-from host.calrun import restwindow, slipguard as SG, slipsolve
+from host.calrun import restwindow, slipsolve
 from host.machine import espaux
-from host.session.basicmodes import Hold
 from host.sense import imumount as IM
+from host.session.basicmodes import Hold
+from kin.crank import CrankIK
 from tests.built import fresh_rig
 from tests.livestub import live_stub
 
@@ -50,7 +49,6 @@ def plate(monkeypatch, rig, q_reported, g_reads, mode="idle"):
     )
     monkeypatch.setattr(espaux, "streaming", lambda m: False)
     monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
-    monkeypatch.setattr(SG.calreads, "store", lambda s: SimpleNamespace(history=lambda: []))
     return live_stub(session=session), status
 
 
@@ -129,61 +127,10 @@ def test_a_move_and_back_inside_the_window_is_seen_at_the_reads_between(monkeypa
     assert restwindow.still_read(live.session, status, read) == "moved"
 
 
-def test_the_claim_is_judged_against_the_gravity_at_rest_the_reads_fit_and_the_claimed_pose_does_not(monkeypatch, rig):
-    q = np.zeros(6)
-    live, _ = plate(monkeypatch, rig, q, sensor_g(rig, q))
-    tilts = SG.SlipGuard(live).imu_tilts(np.array([0, 0, 15.0, 0, 0, 0]))
-    assert tilts is not None
-    reads, claimed = tilts
-    assert reads < 0.01 and claimed > 3.0
-
-
-def test_a_claim_while_anything_drives_is_unjudged(monkeypatch, rig):
-    q = np.zeros(6)
-    live, _ = plate(monkeypatch, rig, q, sensor_g(rig, q), mode="run")
-    assert (
-        SG.SlipGuard(live).imu_tilts(np.array([0, 0, 15.0, 0, 0, 0])) is None
-    )  # (anything driving owns the plate: the claim stands unjudged)
-
-
-def test_a_second_claim_is_answered_from_the_window_while_its_stream_still_reads_as_running(monkeypatch, rig):
-    """REAL 12-13: a board lifted off the plate claimed by legs [0, 1], was denied, and claimed by legs [0, 1, 4, 5] within the second in which
-    the stream still read as running: no hold, so it tripped. The window stands while the reads do and for REUSE_S."""
-    q = np.zeros(6)
-    live, status = plate(monkeypatch, rig, q, sensor_g(rig, q))
-    now = [100.0]
-    monkeypatch.setattr(SG, "time", SimpleNamespace(monotonic=lambda: now[0]))
-    guard = SG.SlipGuard(live)
-    claim = np.array([0, 0, 15.0, 0, 0, 0])
-    first = guard.imu_tilts(claim)
-    assert first is not None
-    monkeypatch.setattr(espaux, "streaming", lambda m: True)
-    assert guard.imu_tilts(claim) == pytest.approx(first)
-    status.q = q + np.radians(1.0)  # (the reads moved: the window says nothing about this pose)
-    assert guard.imu_tilts(claim) is None
-    status.q = q
-    now[0] += restwindow.REUSE_S + 0.1
-    assert guard.imu_tilts(claim) is None
-
-
-@pytest.mark.parametrize("label", ["idle", "move", "script", "balance"])
-def test_a_powered_hold_left_by_a_run_is_at_rest_for_the_claims_window(monkeypatch, rig, label):
-    """#1084: every run ends holding, its hold labelled by the run; the claim is judged there as at an idle one: a new window, and the last one
-    reused while the stream reads as running."""
-    q = np.zeros(6)
-    live, status = plate(monkeypatch, rig, q, sensor_g(rig, q), mode=label)
-    status.state = "on"
-    monkeypatch.setattr(SG, "time", SimpleNamespace(monotonic=lambda: 100.0))  # (both asks within REUSE_S)
-    guard, claim = SG.SlipGuard(live), np.array([0, 0, 15.0, 0, 0, 0])
-    assert guard.imu_tilts(claim) is not None, "a new window"
-    monkeypatch.setattr(espaux, "streaming", lambda m: True)
-    assert guard.imu_tilts(claim) is not None, "the last window"
-
-
 def test_a_g474_with_no_esp_behind_it_is_no_window_not_an_error(monkeypatch, rig):
     """#1295: a G474 with no ESP on its USART3 (the emulator's crude plant; a firmware without the link) refuses the first line in its own words
-    (espaux.NO_ESP). That is "no ESP", as when there is no link at all, so the zeros' cross-check leaves the camera alone
-    (host/calrun/imucross.py UNAVAILABLE). Any other refusal still raises. The stream's gate is given back either way."""
+    (espaux.NO_ESP). That gives the diagnostic the same "no ESP" as a missing link. Any other refusal still raises.
+    The stream's gate is given back either way."""
     q = np.zeros(6)
     live, status = plate(monkeypatch, rig, q, sensor_g(rig, q))
     gate = threading.Lock()

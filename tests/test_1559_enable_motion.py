@@ -71,9 +71,9 @@ def test_a_whole_turn_doubt_lifted_at_rest_admits_motion_and_an_injected_doubt_s
     m.turns_proven = (
         True  # what a camera still at rest that puts every leg under SAFE_DEG leaves (host/calrun/zerocheck.py)
     )
-    assert zerogate.gate(_live(m)) is None
+    assert zerogate.gate(_live(m), "move_home") is None
     m.zeros_injected = "injected: test"
-    assert zerogate.gate(_live(m)) is not None  # an injected doubt is lifted by calrun.zeros.clear alone
+    assert zerogate.gate(_live(m), "move_home") is not None  # an injected doubt is lifted by calrun.zeros.clear alone
 
 
 def test_the_remedy_names_a_still_and_no_board_placement():
@@ -102,6 +102,7 @@ def test_another_hold_still_refuses_enable(monkeypatch):
     monkeypatch.setattr(rtmachine, "enable_refusal", lambda qok, owed: None)
     sent = m.sent
     import pytest
+
     from host.machine.machine import EnableHeld
 
     with pytest.raises(EnableHeld):

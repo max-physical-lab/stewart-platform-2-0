@@ -10,7 +10,6 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.calrun import restwindow
 from host.link.calmodel import TURN
 from host.base.linkvocab import LinkError, Status
 from tests.livestub import resting_machine
@@ -283,6 +282,22 @@ def test_a_fresh_camera_pose_verifies_a_leg_unconfirmed_with_no_camera():
     assert 1 in t.verified and realturn.said(s, t, st) == []
 
 
+def test_matching_last_pose_and_imu_never_confirm_without_camera(monkeypatch):
+    from host.calrun import restwindow
+
+    monkeypatch.setattr(c, "read_last_pose", lambda *a: SimpleNamespace(q=np.zeros(6), doubt=()))
+    monkeypatch.setattr(restwindow, "rest_tilt", lambda s: pytest.fail("IMU must not authorize a turn"))
+    s, _ = _session(fresh=False, keeper=SimpleNamespace(path="/x", frame=lambda: None))
+    turns = Turns()
+    turns.gone = set(range(6))
+    for _ in range(3):
+        realturn.settle(s, turns, _st())
+        assert set(turns.unconfirmed) == set(range(6)) and not turns.verified
+    s, _ = _session(fresh=True)
+    realturn.settle(s, turns, _st())
+    assert not turns.unconfirmed and turns.verified == set(range(6))
+
+
 def test_a_landing_confirms_an_unconfirmed_leg_and_the_wait_ends():
     """The landing way-out (host/calrun/calwrites.py platform_zero): the reads of the legs are the plate's at home, so they are confirmed."""
     s, _ = _session(fresh=False)
@@ -449,59 +464,6 @@ def test_no_seed_without_a_clean_verified_recovery(make):
     t = Turns()
     make(t)
     assert realturn.seed_recovered(s, t) is False
-
-
-@pytest.mark.parametrize(
-    ("moved", "tilt", "confirmed"),
-    [(0.0, 0.4, True), (0.0, 7.7, False), (TURN / 2, 0.4, False), (0.0, None, False)],
-    ids=["both-vouch", "imu-off", "reads-left-the-last-pose", "no-imu-window"],
-)
-def test_the_last_pose_and_the_imu_together_confirm_a_leg_with_no_camera(monkeypatch, moved, tilt, confirmed):
-    """A plate with no calibration board never gets a camera pose: the reads continuing the keeper's last pose and fitting the plate IMU confirm
-    them with no person; either witness missing leaves them unconfirmed."""
-    keeper = SimpleNamespace(path="/x", frame=lambda: None)
-    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6), doubt=()))
-    monkeypatch.setattr(restwindow, "rest_tilt", lambda s: tilt)
-    s, _ = _session(fresh=False, keeper=keeper)
-    t = Turns()
-    t.gone = set(range(6))
-    realturn.settle(s, t, _st(q=(0, moved, 0, 0, 0, 0)))
-    assert (not t.unconfirmed and t.verified == set(range(6))) is confirmed, (t.unconfirmed, t.verified)
-
-
-def _imu_alone(monkeypatch, tilts):
-    """A waiting session with no camera whose reads continue the last pose: only the plate IMU is left to answer, with `tilts` (deg) in turn.
-    -> (the session, the answers not yet asked for)."""
-    keeper = SimpleNamespace(path="/x", frame=lambda: None)
-    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.zeros(6), doubt=()))
-    left = list(tilts)
-    monkeypatch.setattr(restwindow, "rest_tilt", lambda s: left.pop(0))
-    return _session(fresh=False, keeper=keeper)[0], left
-
-
-@pytest.mark.parametrize("doubt", ["bad", "slipped"])
-def test_a_leg_already_doubted_stops_the_imu_from_vouching_for_the_others(monkeypatch, doubt):
-    s, left = _imu_alone(monkeypatch, [0.4])
-    t = Turns()
-    t.gone = {1}
-    getattr(t, doubt)[5] = "leg 5: not trusted"
-    realturn.settle(s, t, _st())
-    assert 1 in t.unconfirmed and 1 not in t.verified and left == [0.4]
-
-
-def test_the_imu_judges_a_pose_once_and_asks_again_for_a_new_pose_or_a_window_it_never_got(monkeypatch):
-    s, left = _imu_alone(monkeypatch, [None, 7.7, 7.7])
-    t = Turns()
-    t.gone = {1}
-    for moved, answers_left in [
-        (0.0, 2),
-        (0.0, 1),
-        (math.radians(0.05), 1),
-        (math.radians(0.2), 0),
-    ]:  # realturn.SAME_POSE_RAD is 0.1°
-        realturn.settle(s, t, _st(q=(0, moved, 0, 0, 0, 0)))
-        assert len(left) == answers_left, math.degrees(moved)
-    assert 1 in t.unconfirmed
 
 
 def test_no_seed_when_a_verified_leg_has_no_valid_read(monkeypatch):

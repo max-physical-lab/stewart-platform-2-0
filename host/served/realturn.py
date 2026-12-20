@@ -11,8 +11,8 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
                       (the G474's structured angle, not its text; a relabelled leg against the angle it was given). A disagreement is refused and
                       said: a silent G474 can take a wrong whole turn without naming it (k turns of displacement with a residue inside the window
                       reads as a small move), so with a camera a read leg is not trusted on the encoder alone. With no fresh camera angle the leg is
-                      unconfirmed (Turns.unconfirmed): the wait keeps the session and says the leg and what would confirm it: the last pose and the
-                      plate IMU together confirm it with no one (vouch_at_rest), a fresh camera pose verifies or refuses it, or a landing zero at
+                      unconfirmed (Turns.unconfirmed): the wait keeps the session and says the leg and what would confirm it: a fresh camera pose
+                      verifies or refuses it, or a landing zero at
                       home confirms the reads (Turns.confirm, host/calrun/calwrites.py platform_zero). An emulator
                       (no bench plate: its camera is no evidence) keeps the keeper's continuity check, as before this recovery. The leg the G474
                       named ambiguous still waits, said.
@@ -85,9 +85,6 @@ class Turns:
             int, str
         ] = {}  # a leg relabelled off the camera (turnres.Pick.slip): unconfirmed once it reads, until a re-zero
         self.rezeroing = False  # a camera re-zero is under way (host/camera/visionzero.py): a disagreeing leg may be relabelled (turnres.pick)
-        self.rested: np.ndarray | None = (
-            None  # the reads the plate IMU last judged (vouch_at_rest: one gravity window per pose)
-        )
 
     def confirm(self, legs) -> list[int]:
         """A re-zero of what these legs read (a landing zero at home: host/calrun/calwrites.py platform_zero, at its publish; a camera re-zero:
@@ -290,55 +287,6 @@ def settle(s, turns: Turns, st) -> None:
             continue
         turns.unconfirmed.pop(leg, None)
         _judge(turns, leg, float(st.q[leg]), ref)
-    if turns.unconfirmed and not (turns.bad or turns.slipped):
-        vouch_at_rest(s, turns, st)
-
-
-SAME_POSE_RAD = math.radians(0.1)  # crank: reads within this of the ones the IMU judged are the same pose
-
-
-def vouch_at_rest(s, turns: Turns, st) -> None:
-    """Confirms the unconfirmed legs on two witnesses that need no camera and no person (a plate with no board on it never gets a camera pose):
-    the reads continue the keeper's last pose (every crank not already given a turn here, within a quarter turn of it) and the plate IMU's gravity fits them (within
-    slipsolve.CLEAN_DEG; one leg a whole turn off leans the plate ≥ 7.7°). What neither sees: several legs moved by whole turns while unpowered,
-    ending with the tilt and the residues as they were; so with two or more legs the reference marks as jumped under drive (#929) nothing is
-    vouched. Either witness silent: nothing changes, the legs stay unconfirmed."""
-    reads = np.asarray(st.q, float)
-    if (
-        s.keeper is None
-        or not np.isfinite(reads).all()
-        or (turns.rested is not None and np.abs(reads - turns.rested).max() < SAME_POSE_RAD)
-    ):
-        return
-    last = c.read_last_pose(s.keeper.path, s.keeper.frame())
-    if (
-        last is None
-        or len(last.doubt) > 1
-        or any(v.holds for i, v in enumerate(c.classify(last.q, st.q, TURN)) if i not in turns.verified)
-    ):
-        return  # (a leg already given its turn differs from the last pose by design; the IMU's tilt below is over every read, it included)
-    from host.calrun import restwindow, slipsolve  # lazy: defers scipy
-
-    tilt = restwindow.rest_tilt(s)
-    if tilt is None:  # (the IMU's stream is someone else's: the next look asks again)
-        return
-    turns.rested = reads
-    if tilt > slipsolve.CLEAN_DEG:
-        jsonlog.event(
-            _LOG,
-            logging.WARNING,
-            "turns_not_vouched",
-            f"whole-turn recovery: the plate IMU puts the reads {tilt:.2f}° off: not confirmed",
-        )
-        return
-    legs = turns.confirm(list(turns.unconfirmed))
-    s.log.add("turns_vouched", legs=legs, tilt_deg=round(tilt, 3))
-    jsonlog.event(
-        _LOG,
-        logging.INFO,
-        "turns_vouched",
-        f"whole-turn recovery: legs {legs} continue the last pose and fit the plate IMU ({tilt:.2f}°)",
-    )
 
 
 def gated(s) -> bool:
@@ -353,7 +301,7 @@ def _unconfirmed_why(s, leg: int, cam: np.ndarray | None) -> str:
     refuses it; a landing at home confirms it)."""
     return (
         f"leg {leg}: no fresh camera pose to confirm its whole turn (it read again after going silent; {_camera_gap(s, leg, cam)}): "
-        "it is confirmed by itself when the reads continue the last pose and fit the plate IMU; a fresh pose verifies or refuses it; "
+        "a fresh camera pose verifies or refuses it; "
         "with the plate at home, Stop and a landing zero confirm the reads"
     )
 

@@ -68,6 +68,8 @@ def _facts(h: dict) -> dict[str, Any]:
         out["park"] = {**park, "then": PARK_THEN}
     if (z := h.get("zeros") or {}).get("unverified"):
         out["zeros"] = z["reason"]
+        if z.get("stage") and z.get("next"):
+            out["recovery"] = {"stage": z["stage"], "next": z["next"]}
     return out
 
 

@@ -27,13 +27,13 @@ from concurrent.futures import Future
 
 import numpy as np
 
+from host.base.stopthread import join as join_thread
+from host.base.worker import Worker
+from host.cal.stills import MIN_IDS
+from host.cal.visionlimits import TRUST_PX
 from host.camera import camdfeed
 from host.camera import visiondelay as VD
 from host.link.readhist import ReadFeed, ReadHistory
-from host.base.stopthread import join as join_thread
-from host.base.worker import Worker
-from host.cal.visionlimits import TRUST_PX
-from host.cal.stills import MIN_IDS
 
 ROW_SIGMA_DEG = 0.15  # deg: a streamed row's uncertainty limit (the camera's still noise; see the module doc)
 POLL_WAIT = 0.02  # s: a camd call waits this long for the next detection (the crank is read between calls)
@@ -57,6 +57,7 @@ class VisionStream:
         worker: Worker,
         geom: Callable[[], dict | None] = lambda: None,
         on_pose: Callable[[np.ndarray, float], None] | None = None,
+        on_gap: Callable[[], None] = lambda: None,
     ):
         """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
         order. tau_s, tau_sd_s: the camera's offset (none measured: unknown, every row says so); exposure_s: the exposure's bound (s).
@@ -64,6 +65,7 @@ class VisionStream:
         full(): whether camd's full rate is needed now, asked before each call; False: the call is `fetch(since, IDLE_WAIT, False)`."""
         self.reads, self.store_path, self.on_row = reads, store_path, on_row
         self.on_pose = on_pose  # (pose mm/deg, the exposure's monotonic time) of each still whose pixels fit (rms_px ≤ TRUST_PX): the host's camera pose
+        self.on_gap = on_gap
         self.geom = geom  # the identification the session's host drives (host/camera/visionwork.py applied_geom), read at each row
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = (
@@ -135,11 +137,14 @@ class VisionStream:
                 got = self.fetch(since, POLL_WAIT) if self.full() else self.fetch(since, IDLE_WAIT, False)
                 self.error = None
             except Exception as e:  # noqa: BLE001 camd down, the machine's link: said in `error`; the stream carries on when they answer
+                self.on_gap()
                 self.error = f"{type(e).__name__}: {e}"
                 self._stop.wait(RETRY_S)
                 since = self._resync(since)
                 continue
             try:
+                if got.get("gap", 0):
+                    self.on_gap()
                 self.counts["gap"] += int(got.get("gap", 0))
                 for d in got["dets"]:
                     self.counts["detections"] += 1
@@ -147,6 +152,7 @@ class VisionStream:
                     self.submit(d)
                 self.collect()
             except Exception as e:  # noqa: BLE001 a row's failure (a voided increment, a judge's, a log's) is counted and said; the thread lives on (round 7 P7)
+                self.on_gap()
                 self.counts["errors"] += 1
                 self.error = f"{type(e).__name__}: {e}"
                 self._stop.wait(RETRY_S)
@@ -163,6 +169,7 @@ class VisionStream:
             return since
         if head >= since:
             return since
+        self.on_gap()
         self.counts["restarts"] += 1
         return head
 
@@ -187,6 +194,7 @@ class VisionStream:
             "spx": d.get("spx") or [],
         }
         if len(self._pending) >= PENDING:
+            self.on_gap()
             self._pending.popleft()
             self.counts["dropped"] += 1
         if (

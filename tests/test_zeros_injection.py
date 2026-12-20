@@ -100,7 +100,13 @@ def test_frames_show_an_injection_as_injected():
     s = _session()
     zerostate.inject(s)
     block = zerocheck.frame_block(SimpleNamespace(session=s))
-    assert block == {"unverified": True, "reason": INJECTED, "injected": True}
+    assert block == {
+        "stage": "unconfirmed",
+        "next": "cal zeros-clear",
+        "unverified": True,
+        "reason": INJECTED,
+        "injected": True,
+    }
 
 
 def test_the_zero_gate_refuses_an_injection_with_its_clear_remedy_and_no_camera_check_lifts_it():

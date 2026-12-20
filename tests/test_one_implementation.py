@@ -306,7 +306,6 @@ OWNERS: dict[str, str | None] = {
     "TURN_DEG": "host/link/calmodel.py",  # the same turn in degrees (#854: wiring and zerocheck had their own copies)
     "REST": "host/safety/powerrules.py",  # rad/s of crank at rest (the firmware's); one meaning per name (#854)
     "REST_HOLD_S": "host/machine/timing.py",  # s held at rest after the boot (was timing.REST)
-    "SAME_POSE_RAD": "host/served/realturn.py",  # rad: reads this close are the same pose (was realturn.REST)
     "CALIB_VERSION": "host/link/calmodel.py",
     "RECORD_NAME": "core/paths.py",
     "FW_G474": "core/paths.py",

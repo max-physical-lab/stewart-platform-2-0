@@ -1,4 +1,4 @@
-//! `sp2.rt/4` IPC framing over local Unix domain sockets (`AF_UNIX`). The version is `PROTOCOL`: the daemon answers a ping with
+//! IPC framing over local Unix domain sockets (`AF_UNIX`). The version is `PROTOCOL`: the daemon answers a ping with
 //! `pong <PROTOCOL>`, and the host refuses a daemon that speaks another (host/rtclient/machine.py open).
 //!
 //! Frame format: `[u32 len_le][u8 kind][payload (len - 1 bytes)]`.
@@ -26,8 +26,8 @@ use crate::link_stats::LinkCounts;
 /// telemetry ends with the engine's re-aimed holds (`resynced`), after `abandons`. 7 (#1539): the telemetry ends with the ticks the pose
 /// filter stood outside the tube of certified stream targets (`tube_exits`), after `resynced`, and the daemon tells each excursion (`tube_exit`). 8 (#1546): the daemon tells each change of the board's state
 /// as its STATUS reports it (`board_state`: the state, the drives and the fault text), which the host logs as the Python link does (`state`).
-/// 9 (#1614): every tape tick carries the engine's setpoint.
-pub const PROTOCOL: &str = "sp2.rt/9";
+/// 9 (#1614): every tape tick carries the engine's setpoint. 10: recovery plans require a current camera authorization to start and continue.
+pub const PROTOCOL: &str = "sp2.rt/10";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -349,7 +349,14 @@ pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; LEGS], f64)> {
 #[derive(Debug, Clone, Copy)]
 pub struct RtCommand {
     pub ipc_id: Option<u64>,
-    pub cmd: EngineCmd,
+    pub action: RtAction,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum RtAction {
+    Engine(EngineCmd),
+    StartRecovery { traj_id: u64, expires_at: f64 },
+    RenewRecovery { traj_id: u64, expires_at: f64 },
 }
 
 /// Zero-alloc (`Copy`) event from `rt-tick` to `ipc-bridge` (formatted into JSON off-RT).
@@ -506,9 +513,21 @@ pub enum IpcCommand {
         traj_id: u64,
         dt: f64,
         poses: Vec<[f64; LEGS]>,
+        #[serde(default)]
+        recovery: bool,
     },
     StartTrajectory {
         id: u64,
+    },
+    StartRecovery {
+        id: u64,
+        traj_id: u64,
+        expires_at: f64,
+    },
+    RenewRecovery {
+        id: u64,
+        traj_id: u64,
+        expires_at: f64,
     },
     SetCalZero {
         id: u64,

@@ -69,6 +69,7 @@ pub enum Abandon {
     HostStall,
     /// The link clock could not be read on a tick (the emulator's clock file, #1371).
     LinkClockUnreadable,
+    RecoveryEvidenceExpired,
 }
 
 impl core::fmt::Display for Abandon {
@@ -79,6 +80,7 @@ impl core::fmt::Display for Abandon {
                 "a host stall: the loop's link time jumped by the G474's silence limit or more"
             }
             Self::LinkClockUnreadable => "the link clock could not be read",
+            Self::RecoveryEvidenceExpired => "the camera's authorization for recovery expired",
         })
     }
 }

@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
 TRUSTED = "trusted"
@@ -137,16 +138,15 @@ class Zeros:
 # The move-home speed cap under the turns-proven state (host/cal/zerogate.py). With the fraction unproven, a crank that slips inside one detection
 # time is undetectable by the camera; the cap keeps that slip smaller than the space error ball (E = 1.5 mm, space/error.py; docs/architecture.md):
 #   cap = E_DEG / T_detect,  E_DEG = degrees(E_BALL_MM / CRANK_LEN_MM)  (the ball's angle at the crank arm)
-#   T_detect = SLIP_K / CAMD_HZ + CAM_AGE_P99_S  (the slip guard's K rows at camd's rate, plus the frame's age p99)
+#   T_detect = SLIP_K / CAMD_HZ + CAMERA_AGE_BOUND_S
 E_BALL_MM = 1.5  # the space error ball's e (space/error.py ERR; docs/architecture.md)
 CRANK_LEN_MM = 108.6  # the built crank (cad/hardware.json crank_len)
 CAMD_HZ = 15.0  # camd's frame rate (host/calrun/slipguard.py: "camd's 15 Hz")
 SLIP_K = 3  # rows in a row the slip guard needs (host/calrun/slipguard.py K)
-# UNMEASURED: camd's frame age p99, capture to host receipt. Owed by metrics-rt. Until it is measured the cap is closed and a move home is refused.
-# Measuring it is not enough to open the cap: a whole-turn read under drive must end the turns-proven state. On the rtcore runner the daemon trips on
-# it (sp2-core engine/tick.rs, #1282), and RtRunner's doubt seam hands that trip to Keeper.trip_driven, which ends the proof. RtMachine.driven_jumps
-# stays zero there: the daemon's trip is the signal. The cap itself is still unmeasured (above).
-CAM_AGE_P99_S: float | None = None
+# The capture-to-receipt window validated with the board camera and an optical lamp in #1335.
+CAMERA_AGE_BOUND_S = 0.094
+# Expiry is measured from the receipt stamp; the mechanical cap also budgets capture to receipt.
+RECOVERY_EVIDENCE_MAX_S = SLIP_K / CAMD_HZ
 E_DEG = math.degrees(E_BALL_MM / CRANK_LEN_MM)
 # The whole-turn test's fraction bound (SAFE_DEG = TURN/2, host/calrun/zerocheck.py): the largest one-event belt tooth slip in crank degrees (stage 2,
 # the 80-tooth crank pulley: 360/80, docs/mechanics.md §1), the rest-pose model error, and the camera's still-to-still precision p99 at rest (felix
@@ -155,15 +155,14 @@ TOOTH_CRANK_DEG = 360.0 / 80
 CAMERA_PRECISION_DEG = 0.238
 
 
-def detect_s(age_p99_s: float | None) -> float | None:
-    """The time a crank slip can go unseen: the slip guard's K rows at camd's rate plus the frame's age p99; None while that age is unmeasured."""
-    return None if age_p99_s is None else SLIP_K / CAMD_HZ + age_p99_s
+def detect_s(camera_age_s: float | None) -> float | None:
+    """The camera alarm window at the configured rate and capture-to-receipt bound."""
+    return None if camera_age_s is None else SLIP_K / CAMD_HZ + camera_age_s
 
 
-def home_cap_deg_s(age_p99_s: float | None = CAM_AGE_P99_S) -> float | None:
-    """The move-home cap in crank deg/s, or None while camd's frame age is unmeasured: the cap is closed (a move home is refused, not allowed).
-    It is sound only with #1282 closed (a relabel under drive is unseen on the rtcore runner, see CAM_AGE_P99_S) and the age measured."""
-    t = detect_s(age_p99_s)
+def home_cap_deg_s(camera_age_s: float | None = CAMERA_AGE_BOUND_S) -> float | None:
+    """The crank-speed limit for recovery under live camera and daemon authorization."""
+    t = detect_s(camera_age_s)
     return None if t is None else E_DEG / t
 
 
@@ -171,7 +170,7 @@ def home_refusal(rate_deg_s: float | None, cap: float | None) -> str | None:
     """Why a move home at this planned crank rate is refused under the cap, or None. An unknown rate is refused too."""
     if cap is None:
         return (
-            "move home refused: the speed cap is not measured (camd's frame age p99 is owed by metrics-rt): "
+            "move home refused: the speed cap is not measured (camd's frame age bound): "
             "the whole turns are proven, the crank speed is not"
         )
     if rate_deg_s is None or rate_deg_s > cap:
@@ -209,6 +208,40 @@ class TurnsProvenHolder(Protocol):
     def prove_turns(self, proven: bool, epoch: int) -> None:
         """Sets the state unless an end counted since `epoch` (the count a check read before its still). The count and the set happen under one
         lock on the machine, so no end lands between them."""
+
+
+class ZeroTrust(StrEnum):
+    """What the camera has established about the current encoder calibration."""
+
+    UNCONFIRMED = "unconfirmed"
+    WHOLE_TURNS = "whole_turns"
+    HOME_VERIFIED = "home_verified"
+
+
+class ZeroEvidence(Protocol):
+    zeros_unverified: str | None
+    zeros_injected: str | None
+
+
+@runtime_checkable
+class RecoveryMotion(Protocol):
+    recovery_epoch: int | None
+
+
+def recovering(mode: object) -> bool:
+    """Whether this mode is a Home move bound to the camera's whole-turn proof."""
+    return isinstance(mode, RecoveryMotion) and mode.recovery_epoch is not None
+
+
+def trust_of(machine: ZeroEvidence) -> ZeroTrust:
+    """Read the durable doubt and the live camera proof as one trust level."""
+    if machine.zeros_injected is not None:
+        return ZeroTrust.UNCONFIRMED
+    if machine.zeros_unverified is None:
+        return ZeroTrust.HOME_VERIFIED
+    if isinstance(machine, TurnsProvenHolder) and machine.admits_turns_proven and machine.turns_proven:
+        return ZeroTrust.WHOLE_TURNS
+    return ZeroTrust.UNCONFIRMED
 
 
 def end_turns_proven(m: object) -> None:

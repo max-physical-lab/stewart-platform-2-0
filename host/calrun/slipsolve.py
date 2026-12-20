@@ -1,6 +1,6 @@
 """The rest pose and its tilt residual (pure: no hub, no link): the IMU's gravity against the vertical the FK of the encoders' reads gives.
 
-The one number the IMU's checks read (the tilt watch host/calrun/tiltwatch.py, the camera guard's veto host/calrun/slipguard.py, the whole-turn judge
+The one number the IMU's diagnostics read (the tilt watch host/calrun/tiltwatch.py and the whole-turn diagnostic
 host/calrun/restwindow.py): `tilt_rms`, in degrees over the noise's scale (`Obs.weight`). The slip solver that named legs from it is retired (#958): the
 IMU only detects, the board's vision calibration is the one truth."""
 

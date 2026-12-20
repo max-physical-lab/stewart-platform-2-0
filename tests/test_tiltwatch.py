@@ -92,9 +92,11 @@ def watch_of(
     monkeypatch.setattr(tiltwatch, "samples", samples)
     owed: list[str] = []
 
-    def owe(s, why):
+    def owe(s, why, hold=None):
         owed.append(why)
         s.machine.zeros_unverified = why
+        if hold is not None:
+            hold(why)
 
     monkeypatch.setattr(tiltwatch.zerocheck, "owe", owe)
     return tiltwatch.TiltWatch(live, tmp_path), session, owed, held

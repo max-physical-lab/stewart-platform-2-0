@@ -5,8 +5,8 @@ stays the net for it.
 Every POLL_S (POWERED_POLL_S while the motor supply is on, CONFIRM_S while it holds over the threshold) the thread takes one still window of the plate IMU's raw reads (imuwindow.SECS) when the
 plate is idle (restwindow.due): a stream a recording keeps open is listened to (#1065), else it is asked for (imuwindow.STREAM_HZ) and stopped after.
 It judges the window as one look on the 200 Hz grid (zeroswatch.look_residual, the crank held at the window's pose, which is still), and steps the
-watch. CONFIRM_HOLDS looks in a row over THRESHOLD_DEG are a doubt: zerocheck.owe doubts every leg's zeros, so Enable is refused and the file remembers
-it. While the motor is powered the plate holds where it is (fault-holds-power: a doubt never releases the drives). The watch never drives on its own.
+watch. CONFIRM_HOLDS looks in a row over THRESHOLD_DEG are a doubt: zerocheck.owe blocks motion and holds the powered plate while recording the doubt.
+The watch cannot write encoder offsets or establish zero trust. Gravity-based tilt is judged only at rest.
 """
 
 from __future__ import annotations
@@ -205,9 +205,7 @@ class TiltWatch:
                 "q": q.tolist(),
             }
         )
-        if (
-            status == zeroswatch.DOUBT and s.machine.zeros_unverified is None
-        ):  # (already doubted: the zero check owns the clear)
+        if status == zeroswatch.DOUBT and zeros.trust_of(s.machine) is not zeros.ZeroTrust.UNCONFIRMED:
             self._doubt(s, res)
         return status
 
@@ -224,15 +222,11 @@ class TiltWatch:
     def _doubt(self, s: Any, res: float) -> None:
         why = (
             f"tilt watch: the plate IMU's tilt is {res:.2f}° off the encoders' FK in {zeroswatch.CONFIRM_HOLDS} looks in a row over "
-            f"{zeroswatch.THRESHOLD_DEG:g}°; holding Enable until the zero check passes"
+            f"{zeroswatch.THRESHOLD_DEG:g}°; holding until camera calibration"
         )
         self.doubts += 1
         jsonlog.event(logging.getLogger(__name__), logging.WARNING, "tilt_doubt", why)
-        zerocheck.owe(s, why)  # the zeros doubted: Enable refused at once, and the file remembers it
-        if (
-            s.machine.motor_supply() == "on"
-        ):  # fault-holds-power: powered, the plate holds where it is (never a release)
-            self.live.hold(why)
+        zerocheck.owe(s, why, self.live.hold if s.machine.motor_supply() == "on" else None)
 
 
 def verb(live: Any, msg: dict) -> dict:

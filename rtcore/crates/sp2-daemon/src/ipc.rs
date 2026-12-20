@@ -306,7 +306,7 @@ fn handle_client_frame(
                 let expires_at = link.now() + ttl_s.clamp(0.005, 5.0);
                 let _ = ch.cmd_tx.push(RtCommand {
                     ipc_id: None,
-                    cmd: EngineCmd::SetPoseTarget { pose, expires_at },
+                    action: RtAction::Engine(EngineCmd::SetPoseTarget { pose, expires_at }),
                 });
                 true
             }
@@ -346,11 +346,15 @@ fn handle_client_frame(
 }
 
 fn push_rt_cmd(out: &mut ClientOut, id: u64, cmd: EngineCmd, ch: &mut IpcChannels) -> bool {
+    push_rt_action(out, id, RtAction::Engine(cmd), ch)
+}
+
+fn push_rt_action(out: &mut ClientOut, id: u64, action: RtAction, ch: &mut IpcChannels) -> bool {
     if ch
         .cmd_tx
         .push(RtCommand {
             ipc_id: Some(id),
-            cmd,
+            action,
         })
         .is_err()
     {
@@ -394,7 +398,7 @@ fn dispatch_json_cmd(
                 if act == PowerAction::Stop {
                     let _ = ch.cmd_tx.push(RtCommand {
                         ipc_id: None,
-                        cmd: EngineCmd::Stop,
+                        action: RtAction::Engine(EngineCmd::Stop),
                     });
                 }
                 forward_serial(
@@ -455,10 +459,11 @@ fn dispatch_json_cmd(
             traj_id,
             dt,
             poses,
+            recovery,
         } => {
             if ch
                 .traj_tx
-                .push(StagedTrajectory::new(id, traj_id, dt, poses))
+                .push(StagedTrajectory::new(id, traj_id, dt, poses, recovery))
                 .is_err()
             {
                 return send_event(
@@ -477,6 +482,32 @@ fn dispatch_json_cmd(
             id,
             // (the start time is the RT loop's to set: the tick's own time, which is the clock the trajectory is evaluated on)
             EngineCmd::StartTrajectory { start_t: 0.0 },
+            ch,
+        ),
+        IpcCommand::StartRecovery {
+            id,
+            traj_id,
+            expires_at,
+        } => push_rt_action(
+            out,
+            id,
+            RtAction::StartRecovery {
+                traj_id,
+                expires_at,
+            },
+            ch,
+        ),
+        IpcCommand::RenewRecovery {
+            id,
+            traj_id,
+            expires_at,
+        } => push_rt_action(
+            out,
+            id,
+            RtAction::RenewRecovery {
+                traj_id,
+                expires_at,
+            },
             ch,
         ),
         IpcCommand::SetCalZero { id, cal } => push_rt_cmd(out, id, EngineCmd::SetCalZero(cal), ch),
@@ -979,8 +1010,8 @@ mod tests {
         ));
         let after = link.now();
         // A command that is not a target reads as NaN, which fails the range check below.
-        let expires_at = match cmd_rx.pop().unwrap().cmd {
-            EngineCmd::SetPoseTarget { expires_at, .. } => expires_at,
+        let expires_at = match cmd_rx.pop().unwrap().action {
+            RtAction::Engine(EngineCmd::SetPoseTarget { expires_at, .. }) => expires_at,
             _ => f64::NAN,
         };
         assert!(

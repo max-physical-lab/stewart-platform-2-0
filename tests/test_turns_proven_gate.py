@@ -18,11 +18,11 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from host.base.linkvocab import LinkError, Status
 from host.cal import zerogate
 from host.calrun import zerocheck
 from host.link import wire
 from host.link.calmodel import TURN_DEG, Calib
-from host.base.linkvocab import LinkError, Status
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.rules import zeros
@@ -108,7 +108,7 @@ def test_observed_power_loss_is_a_supply_drop_or_a_leg_read_drop_and_a_stop_is_n
 
 def test_the_move_home_cap_is_closed_until_the_frame_age_is_measured():
     """Mutant: a cap taken with no frame age (the age read as zero)."""
-    assert zeros.home_cap_deg_s() is None
+    assert zeros.home_cap_deg_s(None) is None
     refused = zeros.home_refusal(0.5, None)
     assert refused is not None and "not measured" in refused
 
@@ -157,22 +157,25 @@ def test_the_python_machine_never_takes_the_state():
     m = MachineStub()
     m.zeros_unverified = DOUBT
     m.zeros_injected = None
-    assert zerogate.proven(m) is False
-    assert zerogate.proven_install(m, "move", None) is None
+    assert zeros.trust_of(m) is zeros.ZeroTrust.UNCONFIRMED
     rt = _doubted()
     rt.admits_turns_proven = False
-    assert zerogate.proven(rt) is False
+    assert zeros.trust_of(rt) is zeros.ZeroTrust.UNCONFIRMED
     rt.admits_turns_proven = True
-    assert zerogate.proven(rt) is True
+    assert zeros.trust_of(rt) is zeros.ZeroTrust.WHOLE_TURNS
 
 
 def test_a_motion_outside_the_allow_list_ends_the_state_and_a_move_home_is_held_to_the_cap():
     """Mutants: no expiry on a refused motion (proven_install); no cap check on a move home (home_refusal)."""
     m = _doubted()
-    assert zerogate.proven_install(m, "move", None) is not None
+    assert zerogate.gate(live_stub(session=session_stub(machine=m)), installing=True) is not None
     assert m.turns_proven is False  # refused, and the state ends
     m.turns_proven = True
-    assert zerogate.proven_install(m, "move_home", 0.5) is not None  # the cap is closed until the frame age is measured
+    cap = zeros.home_cap_deg_s()
+    assert cap is not None
+    live = live_stub(session=session_stub(machine=m))
+    assert zerogate.gate(live, "move_home", installing=True, rate_deg_s=1.1 * cap) is not None
+    assert zerogate.gate(live, "move_home", installing=True, rate_deg_s=0.5 * cap) is None
     assert m.turns_proven is True  # an allowed motion keeps the state
 
 
@@ -182,6 +185,30 @@ def test_the_install_refuses_a_motion_outside_the_allow_list_under_the_state():
     live = live_stub(session=session_stub(machine=m))
     assert zerogate.drive_gate(live, installing=True, action="move") is not None
     assert m.turns_proven is False
+
+
+def test_home_authorization_follows_the_exact_camera_proof_and_session():
+    m = _doubted()
+    session = session_stub(machine=m)
+    camera_epoch = [4]
+    camera = SimpleNamespace(
+        recovery_epoch=lambda: camera_epoch[0],
+        recovery_evidence=lambda epoch, _age: None if epoch == camera_epoch[0] else "camera gap",
+        recovery_deadline=lambda _epoch, _age: 13.0,
+    )
+    live = live_stub(session=session, vision=camera)
+    go = SimpleNamespace()
+    zerogate.arm_home_recovery(live, session, go, "move_home")
+    assert go.recovery_deadline() == 13.0
+    camera_epoch[0] += 1
+    assert go.recovery_check() == "camera gap" and go.recovery_deadline() is None
+    zerogate.arm_home_recovery(live, session, go, "move_home")
+    zeros.end_turns_proven(m)
+    zeros.prove_turns_unless_ended(m, True, zeros.turns_epoch(m))
+    assert go.recovery_check() == "the camera's whole-turn proof ended" and go.recovery_deadline() is None
+    zerogate.arm_home_recovery(live, session, go, "move_home")
+    live.session = session_stub(machine=m)
+    assert go.recovery_deadline() is None
 
 
 def test_a_refused_motion_ends_the_state_and_the_doubt_refuses_the_next_motion_too():
@@ -383,7 +410,7 @@ def test_a_still_begun_during_origin_is_void_and_one_begun_after_it_proves():
     assert zerogate.gate(live) is not None  # the void still does not lift the doubt: motion stays refused
     m.prove_turns(True, m.turns_epoch)
     assert m.turns_proven is True
-    assert zerogate.gate(live) is None  # a still begun after the write proves the turns: motion admitted
+    assert zerogate.gate(live, "move_home") is None  # a still begun after the write proves the turns
 
 
 @pytest.mark.parametrize("reply_lost", [False, True], ids=["acknowledged", "reply-lost"])
@@ -518,6 +545,7 @@ def test_a_move_home_passes_the_driving_call_and_the_install_holds_it_to_the_cap
     live = _live_over(m)
     assert zerogate.drive_gate(live, action="move_home") is None
     assert m.turns_proven is True
+    monkeypatch.setattr(zerogate, "home_cap_deg_s", lambda: None)
     why = zerogate.drive_gate(live, installing=True, action="move_home", rate_deg_s=0.5)
     assert why is not None and "not measured" in why  # the cap is closed
     assert m.turns_proven is True

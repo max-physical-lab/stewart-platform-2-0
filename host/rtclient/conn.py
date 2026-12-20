@@ -211,10 +211,23 @@ class RtClient:
             raise (RtError if w.transport_err else RtRpcRefused)(w.text)
         return w.text
 
-    def load_trajectory(self, traj_id: int, dt: float, poses: Sequence[Sequence[float]], timeout_s: float = 5.0) -> str:
+    def load_trajectory(
+        self,
+        traj_id: int,
+        dt: float,
+        poses: Sequence[Sequence[float]],
+        timeout_s: float = 5.0,
+        *,
+        recovery: bool = False,
+    ) -> str:
         return self.rpc(
             "load_trajectory",
-            {"traj_id": int(traj_id), "dt": float(dt), "poses": [list(map(float, r)) for r in poses]},
+            {
+                "traj_id": int(traj_id),
+                "dt": float(dt),
+                "poses": [list(map(float, r)) for r in poses],
+                "recovery": recovery,
+            },
             timeout_s=timeout_s,
         )
 

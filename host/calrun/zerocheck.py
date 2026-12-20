@@ -21,14 +21,14 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from host.base.linkvocab import N
 from host.cal import calib as _calib
 from host.cal.calstore import CalStore, Conflict, origin_of
+from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.calrun import calreads
 from host.calrun.trusted import trusted_still
-from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.link.calmodel import TURN_DEG
 from host.link.readhist import running_zero
-from host.base.linkvocab import N
 from host.machine.machine import zeros_refusal
 from host.rules import zeros
 from space.scene import home_pose
@@ -133,7 +133,22 @@ def restore_flags(machine, store_of: Callable[[], _Reader]) -> None:
 def frame_block(live) -> dict:
     m = live.session.machine
     why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
-    return {"unverified": why is not None, "reason": why, "injected": m.zeros_injected is not None}
+    stage = zeros.trust_of(m)
+    if stage is zeros.ZeroTrust.WHOLE_TURNS:
+        next_action = "enable, move --target home, stop, then cal vision-apply"
+    elif m.zeros_injected is not None:
+        next_action = "cal zeros-clear"
+    elif stage is zeros.ZeroTrust.UNCONFIRMED:
+        next_action = "cal vision-apply"
+    else:
+        next_action = None
+    return {
+        "stage": stage,
+        "next": next_action,
+        "unverified": why is not None,
+        "reason": why,
+        "injected": m.zeros_injected is not None,
+    }
 
 
 def run(vc) -> dict:
@@ -273,13 +288,15 @@ def mark_unsafe(store: CalStore, e, why: str) -> dict:
     return store.update(ACTOR, f"zeros unsafe: {why}", fn, origin=origin_of("slipguard"))
 
 
-def owe(s, why: str) -> None:
+def owe(s, why: str, hold: Callable[[str], None] | None = None) -> None:
     """Every leg's zeros doubted until a camera still verifies them (the zero tilt watch doubts them, host/calrun/tiltwatch.py): the machine refuses at
     once, then the file's state, so a restart refuses too."""
     with s.runner.lock:
         # a tilt doubt ends the turns-proven state before it is set (host/rules/zeros.py)
         zeros.end_turns_proven(s.machine)
         s.machine.zeros_unverified = why
+    if hold is not None:
+        hold(why)
     adopt_rev(s, mark_unsafe(calreads.store(s), (), why))
 
 

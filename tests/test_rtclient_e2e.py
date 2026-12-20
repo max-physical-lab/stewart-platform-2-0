@@ -356,6 +356,49 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
         board.close()
 
 
+def test_recovery_camera_deadline_holds_at_the_fake_boards_measured_pose() -> None:
+    """Exercise the Unix-socket protocol and Rust tick with no Python renewals after the first authorization."""
+    ik = CrankIK(rig_of())
+    q0 = ik.solve(np.zeros(6))
+    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    try:
+        machine = RtMachine(
+            board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3
+        ).open()
+        try:
+            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0)
+            machine.power("enable")
+            assert wait_until(lambda: machine.status().state == "on", 2.0)
+            client = machine.client
+            assert client is not None
+            dt = 1.0 / 400.0
+            poses = [[0.0, 0.0, (i * dt) ** 2, 0.0, 0.0, 0.0] for i in range(600)]
+            client.load_trajectory(24, dt, poses, recovery=True)
+            with pytest.raises(RtRpcRefused):
+                client.rpc("start_trajectory")
+            client.rpc("start_recovery", {"traj_id": 24, "expires_at": time.monotonic() + 0.16})
+
+            def read_abandon() -> bool:
+                if dropped := machine.take_abandon():
+                    assert dropped.traj_id == 24 and "camera" in dropped.why
+                    return True
+                return False
+
+            assert wait_until(read_abandon, 1.0), "the daemon did not end the recovery after the evidence expired"
+            time.sleep(0.05)  # allow the fake board's STATUS to report the held target
+            held = np.asarray(machine.status().q).copy()
+            assert np.max(np.abs(held - q0)) > 1.0e-6, "the recovery did not move before its authorization expired"
+            with pytest.raises(RtRpcRefused):
+                client.rpc("renew_recovery", {"traj_id": 24, "expires_at": time.monotonic() + 0.16})
+            time.sleep(0.1)
+            np.testing.assert_allclose(machine.status().q, held, atol=1.0e-6)
+            assert machine.status().state == "on" and board.error is None
+        finally:
+            machine.close()
+    finally:
+        board.close()
+
+
 def test_an_enable_re_aims_the_hold_where_the_machine_is_and_the_host_counts_it_as_resynced() -> None:
     """#1540, through the real sp2-daemon: an Enable turns the machine on where it lies, and the engine re-aims its hold there (sp2-core
     tick.rs `follow_truth`, `resynced`); the telemetry carries the count (sp2.rt/6) and RtRunner mirrors it into the host, so the frame's

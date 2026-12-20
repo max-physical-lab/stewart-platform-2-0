@@ -16,17 +16,17 @@ from typing import cast
 
 import numpy as np
 import pytest
-from kin.crank import CrankIK
 
 from host.base.refused import Refused
 from host.cal import imucal
-from host.calrun import imuturn, imuwindow, restwindow, slipguard as SG, slipsolve, tiltwatch
+from host.calrun import imuturn, imuwindow, restwindow, slipsolve, tiltwatch
 from host.link import wire
 from host.machine import espaux
 from host.machine.machine import AuxLink
+from host.sense import imumount as IM
 from host.served import recimu
 from host.session.basicmodes import Hold
-from host.sense import imumount as IM
+from kin.crank import CrankIK
 from tests.built import fresh_rig
 from tests.livestub import live_stub
 
@@ -148,14 +148,15 @@ def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=F
     stored = SimpleNamespace(read=lambda: {}, history=lambda: [])
     for mod in (tiltwatch, restwindow):
         monkeypatch.setattr(mod, "store", lambda s: stored)
-    monkeypatch.setattr(SG.calreads, "store", lambda s: stored)
     monkeypatch.setattr(imucal, "of", lambda doc: cal)
     monkeypatch.setattr(imucal, "stale", lambda history: False)
     owed: list[str] = []
 
-    def owe(s, why):
+    def owe(s, why, hold=None):
         owed.append(why)
         s.machine.zeros_unverified = why
+        if hold is not None:
+            hold(why)
 
     monkeypatch.setattr(tiltwatch.zerocheck, "owe", owe)
     return live, session, status, owed, held
@@ -306,18 +307,6 @@ def test_the_rest_reader_does_not_stop_a_stream_a_recording_owns(monkeypatch, ri
     assert (
         esp2.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"] and not esp2.stream
     )  # (no stream running: asked for, stopped after)
-
-
-def test_the_cameras_claim_is_judged_against_the_plate_imu_through_the_open_stream(monkeypatch, rig):
-    """#1065: the slip guard's IMU veto (#585) took no window while the stream was open, so a board lifted off the plate tripped the guard."""
-    q = np.zeros(6)
-    esp = Esp(counts_at(rig, q))
-    esp.run_for(0.5)
-    live, *_ = world(monkeypatch, rig, esp, q)
-    tilts = SG.SlipGuard(live).imu_tilts(np.array([0, 0, 15.0, 0, 0, 0]))
-    assert tilts is not None
-    reads, claimed = tilts
-    assert reads < 0.1 and claimed > 3.0 and esp.sent == [] and esp.stream
 
 
 def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(monkeypatch, rig, tmp_path):

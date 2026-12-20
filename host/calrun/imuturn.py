@@ -1,7 +1,7 @@
 """The plate IMU at rest: its mean specific force (gravity, unit, sensor frame) and mean rate, read through the stored calibration (host/cal/imucal.py).
 
-What the IMU's checks take from a still window (the tilt watch host/calrun/tiltwatch.py, the camera guard's veto host/calrun/slipguard.py, the
-whole-turn judge host/calrun/restwindow.py). The IMU only detects (#958): the whole-turn choosing, the probe moves and `calrun.zero.apply{source:"imu"}`
+What the IMU's diagnostics take from a still window (the tilt watch host/calrun/tiltwatch.py and the
+whole-turn diagnostic host/calrun/restwindow.py). The IMU only detects (#958): the whole-turn choosing, the probe moves and `calrun.zero.apply{source:"imu"}`
 that lived here are retired, the board's vision calibration is the one truth (tag `archive/calib-pre-rewrite` holds the old code)."""
 
 from __future__ import annotations

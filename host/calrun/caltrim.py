@@ -1,5 +1,5 @@
-"""calrun.trim on the platform rig: an incremental correction of one leg's zero, taken in whatever the machine is doing (user 11-30: off,
-on, a move, Stream, Balance, Auto; a correction is a repair, so it never waits for the machine and never refuses for its state).
+"""calrun.trim on the platform rig: an incremental correction of one leg's zero with verified calibration. The board may be off, on or moving.
+Camera recovery owns calibration while the zeros are unconfirmed or only the whole turns are known.
 
 The increment goes into the host's calibrated zero error at once (`host.cal`, crank rad, under the tick's lock); the host ramps its trim
 there on its own ticks at host/rules/level.py RAMP (host/session/host.py retrim: in every mode it is taken, except after a Stop: a Stop
@@ -43,6 +43,8 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | No
     dz = -np.radians(deg)
 
     def write() -> None:
+        if zeros.trust_of(s.machine) is not zeros.ZeroTrust.HOME_VERIFIED:
+            raise ValueError("calrun.trim: finish camera calibration at Home before trimming a leg")
         cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
         cal[leg] += dz
         # the running zero moves: the turns-proven state ends first (host/rules/zeros.py)

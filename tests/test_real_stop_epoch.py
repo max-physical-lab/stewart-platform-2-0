@@ -17,16 +17,15 @@ import pytest
 
 from core.rig import rig_of
 from host.contract import verbs
-from host.served import reallive, realmodes, realmove, realscripts
 from host.rules import streambudget
-from host.session import streamverb
-from tests.helpers import routine_cmd
-from tests.livestub import live_stub, CommandEpoch, double_live, runner_stub, resting_machine, session_stub
-from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from host.rules.excite import home as stream_home
+from host.served import reallive, realmodes, realmove, realscripts
 from host.served.realmodes import Plan, Request
-from tests.livestub import LeaseStub
+from host.session import streamverb
 from host.session.modegate import Snapshot
+from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
+from tests.helpers import routine_cmd
+from tests.livestub import CommandEpoch, LeaseStub, double_live, live_stub, resting_machine, runner_stub, session_stub
 
 STOP = {"type": "stopScript"}
 GO = {"type": "move", "target": [0.0] * 6, "speed": 0.5}
@@ -102,7 +101,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
     live.trials.trial, live.trials.meter, live.trials.mark, live.trials.sig = None, None, None, "none"
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
-    monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: None)
+    monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_, *args, **kwargs: None)
     monkeypatch.setattr(
         realscripts,
         "ScriptRun",
@@ -152,7 +151,7 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
         msg = routine_cmd()
     elif which == "move":
         live.planning = None
-        monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: _stop_from_build(live_))
+        monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_, *args, **kwargs: _stop_from_build(live_))
         msg = GO
     elif which == "stream":
         live.session.require_on = lambda *a, **k: _stop_from_build(live)

@@ -7,19 +7,19 @@ from types import MethodType, SimpleNamespace
 
 import numpy as np
 
-from host.calrun import calwrites, rezero, zerocheck
-from host.calrun.rezero import TURN
 from host.cal import zerogate
 from host.cal.calstore import CalStore
 from host.cal.camnoise import SIGMA_STILL_DEG
+from host.calrun import calwrites, rezero, zerocheck
+from host.calrun.rezero import TURN
 from host.link.calmodel import TURN as MODEL_TURN
 from host.rtclient.machine import RtMachine
 from host.rules import zeros
 from space.scene import home_pose
 from tests.calfixtures import check_vc, seed_cal
 from tests.emufix import crude_session, wait_booted
-from tests.zerofix import rezero_once
 from tests.livestub import live_stub
+from tests.zerofix import rezero_once
 
 # The 2026-12-04 REAL readings (camera minus read, deg per leg). Off home, a correct zero read leg 1 at 2.97°: the deadlock (issue #310).
 OFF_HOME_CORRECT = [-0.12, 2.97, 1.7, -0.57, 0.22, 0.72]
@@ -139,9 +139,9 @@ def test_a_correct_zero_off_home_is_safe_but_stays_doubted_and_refused_until_a_s
         assert out["ok"] is False and out["accurate"] is False and "not near home" in out["msg"]
         assert _zeros(path).state == zeros.DOUBTED
         assert s.machine.zeros_unverified is not None  # the zeros stay doubted: the remedy is the board calibration
-        # safe, not verified: the whole turns are proven, so the state stands and the gate admits (host/rules/zeros.py)
+        # A coarse proof authorizes only the recovery Home path.
         assert s.machine.turns_proven is True
-        assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is None
+        assert zerogate.gate(SimpleNamespace(session=s, vision=None), action="move_home") is None
         s.machine.turns_proven = False  # the state ended: the doubt refuses again
         assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is not None
     finally:
@@ -460,12 +460,30 @@ def test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_sticker_stills_wi
         out = _run(monkeypatch, s, _still(s, ok_legs, OFF_HOME))
         assert out["ok"] is False and out["accurate"] is False and "not near home" in out["msg"]
         assert s.machine.turns_proven is True
-        assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is None  # Enable reachable with no board
+        assert zerogate.gate(SimpleNamespace(session=s, vision=None), action="move_home") is None
         s.machine.turns_proven = False
         whole = [-7.2, 0.5, 1.0, -2.0, zerocheck.SAFE_DEG, -6.0]  # one leg at SAFE_DEG: a whole turn is in doubt
         out = _run(monkeypatch, s, _still(s, whole, OFF_HOME))
         assert out["ok"] is False and out["legs"] == [4]
         assert s.machine.turns_proven is False
         assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is not None
+    finally:
+        s.close()
+
+
+def test_home_camera_proof_clears_doubt_without_an_imu_read(tmp_path, monkeypatch):
+    """A successful Home calibration commits camera trust even when no IMU can be queried."""
+    from host.calrun import zerostate
+
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        zerocheck.owe(s, "tilt alarm")
+        before = s.calib.rev
+        assert before is not None
+        assert zeros.trust_of(s.machine) is zeros.ZeroTrust.UNCONFIRMED
+        out = zerostate.trust_by_vision(check_vc(s))
+        assert out["ok"] and out["rev"] == before + 1
+        assert _zeros(path).source == zeros.VISION
+        assert zeros.trust_of(s.machine) is zeros.ZeroTrust.HOME_VERIFIED
     finally:
         s.close()

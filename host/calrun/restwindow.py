@@ -1,5 +1,5 @@
 """The plate IMU's still window: one read at rest, taken only when nothing else owns the plate. Shared by the IMU tilt watch
-(host/calrun/tiltwatch.py), the camera claim's IMU denial (host/calrun/slipguard.py) and the IMU whole-turn judge (host/served/realturn.py).
+(host/calrun/tiltwatch.py) and the IMU whole-turn diagnostic (host/served/realturn.py).
 
 The ESP's stream is shared, not owned by the reader (#1065): one a recording keeps open for the whole powered time is listened to and left as it is
 (host/calrun/imuwindow.py); only with none running and none held does the reader turn one on and off, under the stream's gate (#541). Whether one is

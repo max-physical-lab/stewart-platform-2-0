@@ -19,17 +19,18 @@ use sp2_core::engine::{
 use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
 use crate::diag::warn;
-use crate::link_clock::LinkTime;
+use crate::link_clock::{LinkTime, monotonic_s};
 use crate::link_stats::LinkStats;
 use crate::os_rt::promote_rt_tick;
 use crate::protocol::{
-    RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code, pack_drives,
+    RtAction, RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code, pack_drives,
 };
 use crate::serial_io::{RtToSerial, SerialToRt};
 use crate::stop_owed::StopCause;
 
 const JITTER_RING: usize = 512;
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
+const MAX_RECOVERY_LEASE_S: f64 = 0.20;
 
 /// Staged trajectory sent from `ipc-bridge` to `rt-tick` before `StartTrajectory`.
 /// Returned via `traj_recycle_tx` so `rt-tick` NEVER deallocates the `Vec`.
@@ -39,19 +40,27 @@ pub struct StagedTrajectory {
     traj_id: u64,
     dt: f64,
     poses: Vec<[f64; LEGS]>,
+    recovery: bool,
     /// `spline_curvature(&poses)`, solved where the plan is staged (`new`, the only constructor: the fields are private, so a plan never
     /// carries another plan's curvature), so `rt-tick` only copies.
     curv: Vec<[f64; LEGS]>,
 }
 
 impl StagedTrajectory {
-    pub fn new(ipc_id: u64, traj_id: u64, dt: f64, poses: Vec<[f64; LEGS]>) -> Self {
+    pub fn new(
+        ipc_id: u64,
+        traj_id: u64,
+        dt: f64,
+        poses: Vec<[f64; LEGS]>,
+        recovery: bool,
+    ) -> Self {
         let curv = sp2_core::engine::spline_curvature(&poses);
         Self {
             ipc_id,
             traj_id,
             dt,
             poses,
+            recovery,
             curv,
         }
     }
@@ -131,6 +140,88 @@ fn cmd_reply_code(cmd: EngineCmd, ok: bool) -> &'static str {
 struct LinkFlags {
     up: bool,
     held: bool,
+    recovery: Option<RecoveryPlan>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct RecoveryPlan {
+    id: u64,
+    expires_at: Option<f64>,
+    completed: bool,
+}
+
+impl LinkFlags {
+    fn cancel_recovery(&mut self) {
+        if let Some(plan) = &mut self.recovery {
+            plan.expires_at = Some(0.0); // spent; only a new upload can arm it again
+            plan.completed = false;
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct StepTimes {
+    tag: f64,
+    link: f64,
+    mono: f64,
+}
+
+fn valid_recovery_lease(mono: f64, expires_at: f64) -> bool {
+    let remaining = expires_at - mono;
+    remaining > 0.0 && remaining <= MAX_RECOVERY_LEASE_S
+}
+
+fn running_trajectory(engine: &ControlEngine, id: u64) -> bool {
+    matches!(engine.mode, ControlMode::Trajectory { id: active, .. } if active == id)
+}
+
+fn expire_recovery(engine: &mut ControlEngine, flags: &LinkFlags, mono: f64) -> bool {
+    let Some(plan) = flags.recovery else {
+        return false;
+    };
+    if let Some(deadline) = plan.expires_at
+        && (!mono.is_finite() || mono >= deadline)
+        && running_trajectory(engine, plan.id)
+    {
+        engine.invalidate_motion(Abandon::RecoveryEvidenceExpired);
+        return true;
+    }
+    false
+}
+
+fn recovery_command(
+    engine: &mut ControlEngine,
+    flags: &mut LinkFlags,
+    time: StepTimes,
+    traj_id: u64,
+    expires_at: f64,
+    start: bool,
+) -> bool {
+    let Some(plan) = flags.recovery.as_mut().filter(|plan| plan.id == traj_id) else {
+        return false;
+    };
+    if plan.completed {
+        return !start; // the host still monitors until the platform settles at Home
+    }
+    if !valid_recovery_lease(time.mono, expires_at) {
+        return false;
+    }
+    if start {
+        if plan.expires_at.is_some()
+            || engine.traj.id() != traj_id
+            || !matches!(engine.mode, ControlMode::Hold { .. })
+            || !engine.apply_cmd(EngineCmd::StartTrajectory { start_t: time.tag })
+        {
+            return false;
+        }
+        engine.trim.frozen = true;
+    } else if !running_trajectory(engine, traj_id)
+        || !plan.expires_at.is_some_and(|prior| expires_at > prior)
+    {
+        return false;
+    }
+    plan.expires_at = Some(expires_at);
+    true
 }
 
 /// Steps 1–3 of one tick: fold in the serial status (every STATUS frame judged, the freshest kept), stage uploaded
@@ -142,8 +233,8 @@ fn intake(
     ch: &mut RtChannels,
     flags: &mut LinkFlags,
     latest_status: &mut Option<StatusSnapshot>,
-    now: f64,
-    link_now: f64,
+    time: StepTimes,
+    stop_pending: bool,
 ) {
     // 1. Drain serial status. Each STATUS frame is judged by the turn judge as it is drained (`judge_arrival`), so a
     // tick that drains several loses none of them; the freshest one is this tick's status.
@@ -165,8 +256,13 @@ fn intake(
         engine.invalidate_motion(Abandon::LinkInterrupted);
     }
     // A host stall abandons motion before anything drained on this tick is applied (see `observe_clock`).
-    let stalled = engine.observe_clock(link_now);
-    let driving_allowed = flags.up && !interrupted && !stalled && !flags.held;
+    let stalled = engine.observe_clock(time.link);
+    let expired = expire_recovery(engine, flags, time.mono);
+    let mut driving_allowed =
+        flags.up && !interrupted && !stalled && !expired && !flags.held && !stop_pending;
+    if !driving_allowed {
+        flags.cancel_recovery();
+    }
 
     // 2. Stage uploaded trajectory (refuse mid-trajectory; recycle Vec off-RT).
     while let Ok(st) = ch.traj_rx.pop() {
@@ -174,6 +270,13 @@ fn intake(
         let samples = st.poses.len();
         let ok =
             driving_allowed && !busy && engine.traj.load(st.traj_id, st.dt, &st.poses, &st.curv);
+        if ok {
+            flags.recovery = st.recovery.then_some(RecoveryPlan {
+                id: st.traj_id,
+                expires_at: None,
+                completed: false,
+            });
+        }
         let _ = ch.event_tx.push(RtEvent::TrajReply {
             id: st.ipc_id,
             ok,
@@ -186,21 +289,49 @@ fn intake(
 
     // 3. Apply non-blocking IPC engine commands and report real engine ACK.
     while let Ok(req) = ch.cmd_rx.pop() {
-        let cmd = match req.cmd {
-            EngineCmd::StartTrajectory { .. } => EngineCmd::StartTrajectory { start_t: now },
-            other => other,
+        let (ok, code) = match req.action {
+            RtAction::Engine(cmd) => {
+                let ok = match cmd {
+                    EngineCmd::StartTrajectory { .. } => {
+                        driving_allowed
+                            && flags.recovery.is_none()
+                            && engine.apply_cmd(EngineCmd::StartTrajectory { start_t: time.tag })
+                    }
+                    EngineCmd::SetPoseTarget { .. } => {
+                        let recovering = flags
+                            .recovery
+                            .is_some_and(|plan| running_trajectory(engine, plan.id));
+                        driving_allowed && !recovering && engine.apply_cmd(cmd)
+                    }
+                    EngineCmd::Hold | EngineCmd::Stop => {
+                        if flags.recovery.is_some() {
+                            flags.cancel_recovery();
+                            driving_allowed = false;
+                        }
+                        engine.apply_cmd(cmd)
+                    }
+                    _ => engine.apply_cmd(cmd),
+                };
+                (ok, cmd_reply_code(cmd, ok))
+            }
+            RtAction::StartRecovery {
+                traj_id,
+                expires_at,
+            } => (
+                driving_allowed && recovery_command(engine, flags, time, traj_id, expires_at, true),
+                "start recovery",
+            ),
+            RtAction::RenewRecovery {
+                traj_id,
+                expires_at,
+            } => (
+                driving_allowed
+                    && recovery_command(engine, flags, time, traj_id, expires_at, false),
+                "renew recovery",
+            ),
         };
-        let drive = matches!(
-            cmd,
-            EngineCmd::StartTrajectory { .. } | EngineCmd::SetPoseTarget { .. }
-        );
-        let ok = (!drive || driving_allowed) && engine.apply_cmd(cmd);
         if let Some(id) = req.ipc_id {
-            let _ = ch.event_tx.push(RtEvent::CmdReply {
-                id,
-                ok,
-                code: cmd_reply_code(cmd, ok),
-            });
+            let _ = ch.event_tx.push(RtEvent::CmdReply { id, ok, code });
         }
     }
 }
@@ -215,19 +346,31 @@ fn control_step(
     flags: &mut LinkFlags,
     latest_status: &mut Option<StatusSnapshot>,
     estop: &AtomicU8,
-    now: f64,
-    link_now: f64,
+    time: StepTimes,
 ) -> (TickOutput, Option<StopCause>) {
     // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
-    intake(engine, ch, flags, latest_status, now, link_now);
+    intake(
+        engine,
+        ch,
+        flags,
+        latest_status,
+        time,
+        estop.load(Ordering::Acquire) != 0,
+    );
 
     // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF): its cause, 0 for none.
     let emergency = estop.swap(0, Ordering::AcqRel);
+    if emergency != 0 {
+        flags.cancel_recovery();
+    }
 
     // 5. Run one deterministic zero-alloc control step.
+    let recovering = flags
+        .recovery
+        .is_some_and(|plan| running_trajectory(engine, plan.id));
     let out = engine.step(TickInput {
-        t: now,
-        link_t: link_now,
+        t: time.tag,
+        link_t: time.link,
         link_up: flags.up,
         status: *latest_status,
         emergency_stop: emergency != 0,
@@ -235,6 +378,15 @@ fn control_step(
     let cause = out
         .power_stop
         .then(|| StopCause::from_code(emergency).unwrap_or(StopCause::Trip));
+    if recovering
+        && let Some(plan) = &mut flags.recovery
+        && !running_trajectory(engine, plan.id)
+    {
+        plan.completed = emergency == 0
+            && cause.is_none()
+            && !engine.traj.is_empty() // invalidation discards the staged path
+            && out.state == MachineState::On;
+    }
     (out, cause)
 }
 
@@ -300,8 +452,11 @@ pub fn run_rt_thread(
             &mut link_flags,
             &mut latest_status,
             &estop,
-            now,
-            link_now,
+            StepTimes {
+                tag: now,
+                link: link_now,
+                mono: monotonic_s(),
+            },
         );
         ticks += 1;
 
@@ -481,6 +636,7 @@ mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
     use rtrb::RingBuffer;
+    use sp2_core::engine::ModeKind;
     use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
     use sp2_core::safety::GuardTrip;
     use sp2_core::safety::turnjump::TURN_RAD;
@@ -669,8 +825,11 @@ mod tests {
                 &mut self.flags,
                 &mut self.latest,
                 &self.estop,
-                now,
-                link_now,
+                StepTimes {
+                    tag: now,
+                    link: link_now,
+                    mono: now,
+                },
             );
             self.stop = stop;
             out
@@ -692,22 +851,38 @@ mod tests {
 
         /// Stages a short trajectory under `ipc_id`.
         fn load(&mut self, ipc_id: u64) {
+            self.load_plan(ipc_id, false);
+        }
+
+        fn load_plan(&mut self, ipc_id: u64, recovery: bool) {
             let poses = (0..=64)
-                .map(|k| [0.0, 0.0, 0.1 * (k as f64), 0.0, 0.0, 0.0])
+                .map(|k| {
+                    let step = f64::from(k);
+                    let z = if recovery {
+                        1.0e-6 * step * step
+                    } else {
+                        0.1 * step
+                    };
+                    [0.0, 0.0, z, 0.0, 0.0, 0.0]
+                })
                 .collect();
             assert!(
                 self.trajs
-                    .push(StagedTrajectory::new(ipc_id, ipc_id, DT, poses))
+                    .push(StagedTrajectory::new(ipc_id, ipc_id, DT, poses, recovery))
                     .is_ok()
             );
         }
 
         fn cmd(&mut self, ipc_id: u64, cmd: EngineCmd) {
+            self.action(ipc_id, RtAction::Engine(cmd));
+        }
+
+        fn action(&mut self, ipc_id: u64, action: RtAction) {
             assert!(
                 self.cmds
                     .push(RtCommand {
                         ipc_id: Some(ipc_id),
-                        cmd,
+                        action,
                     })
                     .is_ok()
             );
@@ -717,6 +892,229 @@ mod tests {
             let events = &mut self.events;
             std::iter::from_fn(|| events.pop().ok()).collect()
         }
+    }
+
+    #[test]
+    fn a_recovery_plan_starts_only_with_its_live_authorization_and_expires_without_the_host() {
+        let ik = symmetric_ik();
+        let q = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q, &mut t);
+        bench.load_plan(41, true);
+        bench.cmd(42, EngineCmd::StartTrajectory { start_t: 0.0 });
+        bench.action(
+            43,
+            RtAction::StartRecovery {
+                traj_id: 7,
+                expires_at: t + 0.03,
+            },
+        );
+        bench.action(
+            44,
+            RtAction::StartRecovery {
+                traj_id: 41,
+                expires_at: t,
+            },
+        );
+        t += DT;
+        bench.tick(t, Some(status(4, BoardState::On, t, q)));
+        assert_eq!(bench.engine.mode.kind(), ModeKind::Hold);
+        let replies = bench.replies();
+        assert!(
+            replies.iter().any(|event| matches!(
+                event,
+                RtEvent::TrajReply {
+                    id: 41,
+                    ok: true,
+                    ..
+                }
+            )),
+            "{replies:?}"
+        );
+        for id in [42, 43, 44] {
+            assert!(replies.iter().any(
+                |event| matches!(event, RtEvent::CmdReply { id: got, ok: false, .. } if *got == id)
+            ));
+        }
+
+        let expires_at = t + 8.0 * DT;
+        bench.action(
+            45,
+            RtAction::StartRecovery {
+                traj_id: 41,
+                expires_at,
+            },
+        );
+        t += DT;
+        let out = bench.tick_at(t, t, Some(status(5, BoardState::On, t, q)));
+        let replies = bench.replies();
+        assert!(
+            running_trajectory(&bench.engine, 41),
+            "{replies:?}; state {:?}, trip {:?}, abandonment {:?}; recovery {:?}",
+            out.state,
+            out.tripped,
+            out.abandoned,
+            bench.flags.recovery
+        );
+
+        // A renewal for another ID cannot extend this authorization. A renewal that
+        // entered the queue before expiry but was not applied cannot revive it either.
+        bench.action(
+            46,
+            RtAction::RenewRecovery {
+                traj_id: 99,
+                expires_at: t + 0.1,
+            },
+        );
+        bench.cmd(
+            48,
+            EngineCmd::SetPoseTarget {
+                pose: ZERO_POSE,
+                expires_at: t + 0.1,
+            },
+        );
+        let renewed = expires_at + 4.0 * DT;
+        bench.action(
+            49,
+            RtAction::RenewRecovery {
+                traj_id: 41,
+                expires_at: renewed,
+            },
+        );
+        t += DT;
+        bench.tick(t, Some(status(6, BoardState::On, t, q)));
+        assert!(running_trajectory(&bench.engine, 41));
+        let replies = bench.replies();
+        for (id, ok) in [(46, false), (48, false), (49, true)] {
+            assert!(replies.iter().any(|event| matches!(event, RtEvent::CmdReply { id: got, ok: result, .. } if *got == id && *result == ok)), "{replies:?}");
+        }
+        bench.action(
+            47,
+            RtAction::RenewRecovery {
+                traj_id: 41,
+                expires_at: t + 0.1,
+            },
+        );
+        let out = bench.tick_at(
+            renewed,
+            renewed,
+            Some(status(7, BoardState::On, renewed, q)),
+        );
+        assert_eq!(out.mode_kind, ModeKind::Hold);
+        let abandoned = out
+            .abandoned
+            .expect("expiry abandons the exact recovery trajectory");
+        assert_eq!(abandoned.cause, Abandon::RecoveryEvidenceExpired);
+        assert_eq!(abandoned.traj_id, Some(41));
+        assert!(bench.replies().iter().any(|event| matches!(
+            event,
+            RtEvent::CmdReply {
+                id: 47,
+                ok: false,
+                ..
+            }
+        )));
+    }
+
+    #[test]
+    fn a_recovery_plan_cannot_start_in_the_same_batch_as_a_stop_or_after_it() {
+        for stop in [StopCause::Operator, StopCause::ClientEof] {
+            let ik = symmetric_ik();
+            let q = ik.solve(&ZERO_POSE, None, None).unwrap();
+            let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+            let mut t = 0.0;
+            bench.bring_on(q, &mut t);
+            bench.load_plan(41, true);
+            t += DT;
+            bench.tick(t, Some(status(4, BoardState::On, t, q)));
+            assert!(bench.replies().iter().any(|event| matches!(
+                event,
+                RtEvent::TrajReply {
+                    id: 41,
+                    ok: true,
+                    ..
+                }
+            )));
+            bench.estop.store(stop as u8, Ordering::Release);
+            for seq in [5, 6] {
+                bench.action(
+                    50,
+                    RtAction::StartRecovery {
+                        traj_id: 41,
+                        expires_at: t + 0.1,
+                    },
+                );
+                t += DT;
+                let out = bench.tick_at(t, t, Some(status(seq, BoardState::On, t, q)));
+                assert_eq!(out.mode_kind, ModeKind::Hold);
+                assert!(bench.replies().iter().any(|event| matches!(
+                    event,
+                    RtEvent::CmdReply {
+                        id: 50,
+                        ok: false,
+                        ..
+                    }
+                )));
+            }
+        }
+    }
+
+    #[test]
+    fn a_recovery_plan_that_reaches_its_end_holds_during_the_hosts_settling_check() {
+        let ik = symmetric_ik();
+        let q = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q, &mut t);
+        bench.load_plan(41, true);
+        bench.action(
+            42,
+            RtAction::StartRecovery {
+                traj_id: 41,
+                expires_at: t + 0.12,
+            },
+        );
+        for seq in 4..72 {
+            t += DT;
+            bench.tick(t, Some(status(seq, BoardState::On, t, q)));
+        }
+        assert!(bench.flags.recovery.is_some_and(|plan| plan.completed));
+        assert_eq!(bench.engine.mode.kind(), ModeKind::Hold);
+        bench.action(
+            43,
+            RtAction::RenewRecovery {
+                traj_id: 41,
+                expires_at: t + 0.12,
+            },
+        );
+        bench.action(
+            44,
+            RtAction::StartRecovery {
+                traj_id: 41,
+                expires_at: t + 0.12,
+            },
+        );
+        t += DT;
+        let out = bench.tick_at(t, t, Some(status(72, BoardState::On, t, q)));
+        assert_eq!(out.mode_kind, ModeKind::Hold);
+        let replies = bench.replies();
+        assert!(replies.iter().any(|e| matches!(
+            e,
+            RtEvent::CmdReply {
+                id: 43,
+                ok: true,
+                ..
+            }
+        )));
+        assert!(replies.iter().any(|e| matches!(
+            e,
+            RtEvent::CmdReply {
+                id: 44,
+                ok: false,
+                ..
+            }
+        )));
     }
 
     #[test]
@@ -972,13 +1370,13 @@ mod tests {
             .collect();
         assert!(
             trajs
-                .push(StagedTrajectory::new(1, 1, 0.075, poses))
+                .push(StagedTrajectory::new(1, 1, 0.075, poses, false))
                 .is_ok()
         );
         assert!(
             cmds.push(RtCommand {
                 ipc_id: Some(2),
-                cmd: EngineCmd::StartTrajectory { start_t: 0.0 },
+                action: RtAction::Engine(EngineCmd::StartTrajectory { start_t: 0.0 }),
             })
             .is_ok()
         );
@@ -1144,8 +1542,11 @@ mod tests {
             &mut bench.flags,
             &mut bench.latest,
             &bench.estop,
-            b,
-            b,
+            StepTimes {
+                tag: b,
+                link: b,
+                mono: b,
+            },
         );
         assert!(
             matches!(

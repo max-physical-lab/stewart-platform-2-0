@@ -15,15 +15,18 @@ import numpy as np
 
 from host.base.fwcfg import const
 from host.machine.machine import zeros_refusal
+from host.rules.planning import NULL_MOVE
 from host.rules.zeros import (
-    TurnsProvenHolder,
+    RECOVERY_EVIDENCE_MAX_S,
+    ZeroTrust,
     end_turns_proven,
     home_cap_deg_s,
     home_refusal,
     proven_permits,
     proven_refusal,
+    trust_of,
+    turns_epoch,
 )
-from host.rules.planning import NULL_MOVE
 from host.safety.accel import crank_path
 from host.safety.powerrules import HELD_HINTS, held_code
 
@@ -31,23 +34,26 @@ HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 
 STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a motion again (38 REAL sessions: they come in bursts, under load)
 
 
-def gate(live) -> str | None:
-    """Why a motion is refused for the zeros now, or None (called by drive_gate only: Enable is not gated by the zeros). Asks for the check when
-    camd is up; the refusal names the fix (a still of the board or the stickers) when camd is not."""
+def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: float | None = None) -> str | None:
+    """Decide which motion the current encoder calibration evidence permits."""
     m = live.session.machine
-    why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
-    if why is None:
+    trust = trust_of(m)
+    if trust is ZeroTrust.HOME_VERIFIED:
         return None
-    if proven(m):
-        return None  # (the turns are proven: drive_gate applies the allow-list to every call, and the install the speed cap)
-    if (
-        m.zeros_unverified is None
-    ):  # an injected doubt: its refusal names calrun.zeros.clear, the only lift; no check lifts it
+    if trust is ZeroTrust.WHOLE_TURNS:
+        if not proven_permits(action):
+            end_turns_proven(m)
+            return proven_refusal(action)
+        if installing and action == "move_home":
+            return home_refusal(rate_deg_s, home_cap_deg_s())
+        return None
+    why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
+    if installing or m.zeros_injected is not None:
         return why
     kick(live)
     if live.vision is None:
         return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"
-    return f"{why}; the hub takes a camera still itself (the plate IMU can only confirm a doubt, never lift it; nothing moves). To check alone while off or stopped, run `cal vision-check`"
+    return f"{why}; run `power stop` if still on, then `cal vision-apply` here while nothing moves"
 
 
 @runtime_checkable
@@ -68,33 +74,6 @@ def _read_refusal(m) -> str | None:
     return None
 
 
-def proven(m) -> bool:
-    """The turns-proven state stands: a camera still proved the whole turns at rest, and no injected doubt is on (host/rules/zeros.py). Only
-    a machine that carries the state and admits Enable under it takes it (TurnsProvenHolder: the rtcore machine); the Python machine keeps
-    the old rule."""
-    return m.zeros_injected is None and isinstance(m, TurnsProvenHolder) and m.admits_turns_proven and m.turns_proven
-
-
-def proven_allows(m, action: str) -> str | None:
-    """Under the turns-proven state, the refusal for `action`, or None: the allow-list, asked by every driving call. A running stream's next target
-    and a script's resume pass no install, so the allow-list cannot live only there (review #1030). A motion the state does not allow ends the
-    state, refused or not."""
-    if not proven(m) or proven_permits(action):
-        return None
-    end_turns_proven(m)
-    return proven_refusal(action)
-
-
-def proven_install(m, action: str, rate_deg_s: float | None) -> str | None:
-    """Under the turns-proven state, the install's refusal for `action`, or None (the other install checks decide): the allow-list, then a move
-    home's speed cap. The cap needs the plan's rate, known only at the install (host/rules/zeros.py home_cap_deg_s)."""
-    if (why := proven_allows(m, action)) is not None:
-        return why
-    if action == "move_home" and proven(m):
-        return home_refusal(rate_deg_s, home_cap_deg_s())
-    return None
-
-
 RATE_SAMPLES = 2000  # per move of a plan: the crank path's time grid for `planned_rate_deg_s`
 
 
@@ -111,8 +90,8 @@ def planned_rate_deg_s(plan, rig: dict) -> float | None:
     (bounded third derivative). It holds because q is the IK of a min-jerk pose path (a polynomial in t), smooth wherever every leg closes, and a
     plan's path stays where they close (plan_move refuses a path that leaves the workspace). It is weakest in the steep band at the reach edge,
     where the IK's gain grows: checked there against a ground truth 10 times denser (tests/test_home_rate_bound.py)."""
-    from kin.crank import CrankIK  # lazy: defers numba
     from host.rules.plan import Path  # lazy: defers mujoco (host/rules/plan.py imports the dynamics model)
+    from kin.crank import CrankIK  # lazy: defers numba
 
     moves = plan.plans if isinstance(plan, Path) else [plan]  # (a Path is moves one after another, at rest at each)
     ik, peak = CrankIK(rig), 0.0
@@ -156,24 +135,57 @@ def hold_refusal(m) -> str | None:
 
 
 def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s: float | None = None) -> str | None:
-    """Why a verb that moves the plate is refused now, or None: an Enable hold stands (a whole turn or a calibration write in doubt: the power rules
-    refuse Enable for it in the same words, and a plate already on must not move either), a stall, `gate`, or a state not freshly checked (host/calrun/consistency.py). Every
-    driving verb asks here (SC9, #1110), and the two install points ask again (`installing`, #1163) for what arose while the way was certified or the
-    mode built: under the runner's lock, so from memory alone, nothing read or asked for. `action` is the motion the call is (move_home or
-    move; a driving call that is not a move home says move). Under the turns-proven state every call allows only the allow-list, and a motion
-    outside it ends the state, refused or not; the install adds a move home's speed cap."""
+    """Check calibration trust and machine holds before planning and again before installing motion.
+
+    Recovery Home is authorized by live camera evidence at the runner. Ordinary motion uses the rest consistency check.
+    The install check runs under the runner lock and reads only in-memory state.
+    """
     m = live.session.machine
-    proven_why = proven_install(m, action, rate_deg_s) if installing else proven_allows(m, action)
-    if proven_why is not None:
-        return proven_why
-    if (why := hold_refusal(m)) is not None:
-        return why
-    if (why := _read_refusal(m)) is not None:  # the Python machine's only (the rtcore machine has no such read check)
-        return why
+    refuse = gate(live, action, installing=installing, rate_deg_s=rate_deg_s)
+    if reason := hold_refusal(m) or _read_refusal(m) or stalled(live) or refuse:
+        return reason
+    if trust_of(m) is ZeroTrust.WHOLE_TURNS:
+        return None
     if installing:
-        zeros = None if proven(m) else zeros_refusal(m.zeros_unverified, m.zeros_injected)
-        return stalled(live) or zeros or live.consistency.refusal(live, installing=True)
-    return stalled(live) or gate(live) or live.consistency.refusal(live)  # (the zeros gate motion, never Enable)
+        return live.consistency.refusal(live, installing=True)
+    return live.consistency.refusal(live)
+
+
+def arm_home_recovery(live, session, mode, action: str) -> None:
+    """Bind a recovery move to the exact current calibration and camera observation epochs."""
+    machine = session.machine
+    if action != "move_home":
+        return
+    trust = trust_of(machine)
+    if trust is ZeroTrust.HOME_VERIFIED:
+        return
+    if trust is ZeroTrust.UNCONFIRMED:
+        raise ValueError("move home refused: the camera's whole-turn proof ended")
+    vision = live.vision
+    if vision is None:
+        raise ValueError("move home refused: the camera is unavailable")
+    epoch = turns_epoch(machine)
+    camera_epoch = vision.recovery_epoch()
+
+    def check() -> str | None:
+        if (
+            live.session is not session
+            or trust_of(machine) is not ZeroTrust.WHOLE_TURNS
+            or turns_epoch(machine) != epoch
+        ):
+            return "the camera's whole-turn proof ended"
+        return vision.recovery_evidence(camera_epoch, RECOVERY_EVIDENCE_MAX_S)
+
+    def deadline() -> float | None:
+        if check() is not None:
+            return None
+        return vision.recovery_deadline(camera_epoch, RECOVERY_EVIDENCE_MAX_S)
+
+    if (why := check()) is not None:
+        raise ValueError(f"move home refused: {why}")
+    mode.recovery_epoch = epoch
+    mode.recovery_check = check
+    mode.recovery_deadline = deadline
 
 
 def stalled(live) -> str | None:

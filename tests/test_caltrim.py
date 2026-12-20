@@ -17,7 +17,8 @@ from host.session.host import Follow, Host
 from host.session.runner import Runner
 from space.scene import ASSETS
 from tests.calfixtures import write_cal_file
-from tests.livestub import live_stub, session_stub
+from tests.livestub import live_stub, resting_machine, session_stub
+from tests.rtstub import rt_machine
 
 GOOD = {
     "version": 1,
@@ -47,7 +48,7 @@ class _Log:
 
 def session(cal):
     rig = json.loads((ASSETS / "rig.json").read_text())
-    return session_stub(host=Host(rig, 800.0), calib=cal, machine=None, geom=None, log=_Log())
+    return session_stub(host=Host(rig, 800.0), calib=cal, machine=resting_machine(), geom=None, log=_Log())
 
 
 def live_of(s):
@@ -97,6 +98,19 @@ def test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file(ca
         before_mem is not None and now_mem is not None and np.array_equal(now_mem, before_mem)
     ), "a voided increment changed the running zero"
     assert json.loads(cal_file.read_text())["zero"] == before_file, "a voided increment reached the file"
+
+
+def test_correcting_a_whole_turn_does_not_allow_trim_before_home_verification(cal_file):
+    s = session(calib.load(cal_file))
+    s.machine = rt_machine(s.calib)
+    s.machine.zeros_unverified = "camera correction away from Home"
+    s.machine.turns_proven = True
+    before = s.host.cal
+    before_file = cal_file.read_bytes()
+    with pytest.raises(ValueError, match="finish camera calibration at Home"):
+        caltrim.trim(live_of(s), 2, 0.5)
+    caltrim.flush()
+    assert s.host.cal is before and cal_file.read_bytes() == before_file
 
 
 def test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pending(cal_file):

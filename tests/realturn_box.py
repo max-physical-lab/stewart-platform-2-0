@@ -109,9 +109,7 @@ class Rig:
             emulator=None,
             keeper=self.keeper,
             turns=Turns(),
-            calib_path=str(
-                Path(path).with_name("calibration.json")
-            ),  # (vouch_at_rest reads the plate IMU's calibration: none here)
+            calib_path=str(Path(path).with_name("calibration.json")),  # no plate IMU calibration in this rig
             geom=None,
             start_keeper=lambda *a: self.started.append(a),
         )
