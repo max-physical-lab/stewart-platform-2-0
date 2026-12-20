@@ -189,6 +189,7 @@ def test_calibration_profile_owns_the_camera_until_board_is_restored(out):
         return FakeSrc()
 
     d = camd.Camd(camera, Target())
+    preview = d.tap()
     try:
         assert d.set_profile("calibration")["ok"]
         with pytest.raises(camd.Busy, match="calibration"):
@@ -198,6 +199,7 @@ def test_calibration_profile_owns_the_camera_until_board_is_restored(out):
         assert d.set_profile("board")["ok"]
         assert opened == ["board", "calibration", "board"]
     finally:
+        d.untap(preview)
         d.src.close()
 
 

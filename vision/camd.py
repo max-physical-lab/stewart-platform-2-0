@@ -527,8 +527,8 @@ class Camd:
         return {"ok": True, "msg": f"profile {name}"}
 
     def _check_calibration_profile(self, name: str) -> None:
-        if name == CALIBRATION_PROFILE and (self.profile != "board" or len(self.taps) > 1):
-            raise Busy("camera calibration needs the board profile with no camera subscribers")
+        if name == CALIBRATION_PROFILE and self.profile != "board":
+            raise Busy("camera calibration needs the board profile; finish the ball camera session first")
         if self.profile == CALIBRATION_PROFILE and name != "board":
             raise Busy("camera calibration is using the camera")
 
