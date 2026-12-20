@@ -79,6 +79,19 @@ def test_a_switch_that_was_not_prepared_is_refused_at_once_and_names_the_prepare
     ]  # not even a gate or a check ran
 
 
+def test_the_prepare_refuses_a_commit_with_no_daemon_cached_before_any_slow_step(tmp_path):
+    """#1522: the switch refuses a commit whose rtcore daemon is not cached (rc 5), but only after the prepare has passed. The prepare runs the
+    same daemon check first, so the missing daemon is found and named (`jobdesk deploy-build`) before the sync, the freshness judge or the build."""
+    r, deploys, sha12 = felix_deploy(tmp_path, daemon=False)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "no rtcore daemon" in r.stdout + r.stderr and "jobdesk deploy-build" in r.stdout + r.stderr, (
+        r.stdout + r.stderr
+    )
+    calls = (tmp_path / "calls").read_text()
+    assert "uv sync" not in calls and "assetsfresh" not in calls, calls
+    assert not (deploys / f"sp2-{sha12}").exists()
+
+
 def test_the_prepare_refuses_any_mac_but_felix_too(tmp_path):
     env = {
         **os.environ,

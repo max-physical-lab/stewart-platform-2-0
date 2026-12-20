@@ -1,6 +1,7 @@
 """The deploy scripts' harness: PATH shims, a harvest run, and deploy-felix.sh against a throwaway checkout, bare remote and twin (no
 launchd, nothing started). Shared by tests/test_deploy_scripts.py and tests/test_deploy_felix.py."""
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -9,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
 SWITCH_MARK = "== switch =="
+REAL_UV = shutil.which("uv") or "uv"  # the shims forward the daemon check to the real uv (felix_deploy)
 
 
 def ops_sh() -> str:
@@ -119,6 +121,7 @@ def felix_deploy(
     repair_msg: str = "",
     felix_copy: str = "",
     build_args: tuple[str, ...] | None = None,
+    daemon: bool = True,
 ) -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh in a sandbox, the two halves in turn: `--prepare-only HEAD *prepare_args`, then (when it passes and not `only_prepare`)
     `<svc> HEAD *args`; returns the first one that fails, else the switch. A repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
@@ -128,7 +131,8 @@ def felix_deploy(
     camd (restart_camd, #368): lsof names that pid as camd's listener, and camd's /status answers the new sha once it is gone. Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls.
     `felix_copy`: the file the asset build's `assets-pull.sh --repairable felix` leaves in web/assets; `repairable` is the one a --repair that
     succeeds (repair_rc 0) turns fresh (#915). `build_args`: deploy/build-assets.sh alone with them, inside a jobdesk task, instead of the
-    deploy; its jobdesk is a shim that runs a submitted full build when it is waited for."""
+    deploy; its jobdesk is a shim that runs a submitted full build when it is waited for. `daemon`: whether HEAD's rtcore daemon is in the
+    cache (a stamped stand-in in a fake cache; the prepare's check, host/tools/preflight.py, judges it for real)."""
     git = ("git", "-c", "user.name=t", "-c", "user.email=t@t")
     repo, deploys = tmp / "repo", tmp / "deploy"
     (repo / "web/assets").mkdir(parents=True)
@@ -169,6 +173,7 @@ def felix_deploy(
     )  # an untracked file in the staged checkout: git status is not clean
     uv = (
         f'case "$1" in sync) {stray}; mkdir -p "$UV_PROJECT_ENVIRONMENT/bin"; : > "$UV_PROJECT_ENVIRONMENT/bin/python"; chmod +x "$UV_PROJECT_ENVIRONMENT/bin/python"; exit 0;; esac\n'
+        f'case "$*" in *host.tools.preflight*) exec {REAL_UV} "$@";; esac\n'  # the daemon check runs for real (#1522)
         f'case "$*" in *"hwc path ops"*) echo "{ops_sh()}"; exit 0;; esac\n'  # the environment's hwc names its shell tools: the release gets a copy
         f"case \"$*\" in *assetsfresh*--repair*) [ ! -f web/assets/repairable ] || [ {repair_rc} -ne 0 ] || : > repaired.marker; echo '{repair_msg}' >&2; exit {repair_rc};; esac\n"
         'case "$*" in *assetsfresh*) [ ! -f built.marker ] || exit 0; [ ! -f repaired.marker ] || exit 0;; esac\n'  # a tree the build or a repair ran in judges fresh
@@ -215,6 +220,7 @@ def felix_deploy(
         "HWC_DEPLOY_LOCKED": "1",
         "SP2_POLL_S": "1",
         "SP2_PLAT_MACHINE": "felix",
+        **_daemon_env(tmp, daemon),
         "GIT_AUTHOR_NAME": "t",
         "GIT_AUTHOR_EMAIL": "t@t",
         "GIT_COMMITTER_NAME": "t",
@@ -223,6 +229,23 @@ def felix_deploy(
     for grant in ("SP2_LANE_HELD", "SP2_WORKERS"):  # the test's own job grant is not the deploy's
         env.pop(grant, None)
     return _run_halves(tmp, env, repo, deploys, svc, sha12, prepare, only_prepare, prepare_args, args, build_args)
+
+
+def _daemon_env(tmp: Path, daemon: bool) -> dict:
+    """The rtcore daemon HEAD's check finds: a stamped stand-in in a fake cache for HEAD's key, or none. SP2_DAEMON_BIN names a file that
+    is not there when none is wanted, so no local build of this checkout is taken for it."""
+    if not daemon:
+        return {"SP2_DAEMON_BIN": str(tmp / "no-daemon")}
+    key = subprocess.run(
+        ["sh", str(DEPLOY / "build-rtcore.sh"), "--hash"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    cache = tmp / "rtcache"
+    cache.mkdir()
+    binary = cache / f"sp2-daemon-{key}"
+    binary.write_text("#!/bin/sh\nexit 0\n")
+    binary.chmod(0o755)
+    (cache / f"sp2-daemon-{key}.stamp").write_text(f"{key} {hashlib.sha256(binary.read_bytes()).hexdigest()}\n")
+    return {"SP2_RTCORE_CACHE": str(cache)}
 
 
 def _run_build(tmp, env, repo, build_args):

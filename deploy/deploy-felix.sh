@@ -28,4 +28,10 @@ case " $* " in *" --build-assets "*)
   fi ;;
 esac
 . "$here/../tools/plat.sh" || exit 78
+# The switch's check refuses a commit with no cached rtcore daemon, but only after the prepare has passed. The prepare runs the same check
+# (host/tools/preflight.py daemon_problems) first, so the missing daemon is found before the sync, the judge or the build. Felix only:
+# deploy.sh refuses the prepare on any other Mac first.
+case " $* " in *" --prepare-only "*)
+  [ "$(plat_machine)" != felix ] || (cd "$here/.." && uv run --frozen python -m host.tools.preflight) || exit 1 ;;
+esac
 exec sh "$HWC_OPS_SH/deploy.sh" "$@"
