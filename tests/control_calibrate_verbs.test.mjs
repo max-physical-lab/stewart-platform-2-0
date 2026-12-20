@@ -11,6 +11,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 globalThis.requestAnimationFrame ??= () => 0;
 const { setVerbs, rowOf, verbMsg } = await import('../web/control/verbmsg.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
+const { inflight } = await import('../web/control/proto/inflight.js');
 const ROWS = JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'));
 setVerbs(ROWS);
 const { legsCard } = await import('../web/control/calibrate/legs.js');
@@ -59,7 +60,7 @@ test('the lens record sends the row’s default seconds (120; bounds 1..600 publ
 
 test('the legs card’s status read is the row’s message', () => {
   const sent = [];
-  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  const card = legsCard({ send: (m) => sent.push(m) });
   byWidget(card.root, 'cal-header').dispatchEvent(new Event('click'));
   assert.deepEqual(noAsk(sent[0]), want('cal', 'status'));
 });
@@ -124,16 +125,16 @@ test('the panel’s polls are the rows’ messages, and a poll before the hello 
   } finally { setVerbs(ROWS); }
 });
 
-test('the power card’s landing confirm (two presses) sends the zero apply the row builds', () => {
+test('the Power camera recovery button sends the same calibration request as Vision', () => {
+  inflight.clear();
   const sent = [];
   const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
   const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
-  const land = byText(c.root, 'Confirm landing');
-  assert.ok(land, 'the landing confirm is on the card');
-  land.dispatchEvent(new Event('click'));
-  assert.equal(sent.length, 0, 'the first press only arms it');
-  land.dispatchEvent(new Event('click'));
-  assert.deepEqual(noAsk(sent[0]), want('calrun', 'zero.apply', { source: 'landing', legs: 'all' }));
+  c.frame({ state: 'off', drives: Array(6).fill('off') }, { enable: 'turn_doubt' });
+  const calibrate = byText(c.root, 'Calibrate with camera');
+  assert.ok(calibrate);
+  calibrate.dispatchEvent(new Event('click'));
+  assert.deepEqual(sent.map(noAsk), [want('calrun', 'vision.apply')]);
 });
 
 test('cmd.run: a row not on the machine is reported, not sent', () => {

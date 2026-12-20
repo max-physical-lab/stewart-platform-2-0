@@ -28,7 +28,7 @@ class Reached(Exception):
 
 
 def _machine(state: str):
-    return SimpleNamespace(status=lambda: SimpleNamespace(state=state))
+    return SimpleNamespace(status=lambda: SimpleNamespace(state=state), zeros_unverified=None, zeros_injected=None)
 
 
 def _accepted(fn, state: str) -> bool:
@@ -97,7 +97,7 @@ def _probe_zero(monkeypatch, tmp_path=None):
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state))
-        calwrites.zero_from_truth(s, [0], [0.0] * 6, 1, False, "manual", 0.0)
+        calwrites.zero_from_truth(s, [0], [0.0] * 6, 1, False, 0.0)
 
     return fn
 
@@ -150,10 +150,8 @@ def _probe_idle(monkeypatch, tmp_path=None):
 PROBES = {
     ("calrun", "restore"): _probe_restore,
     ("calrun", "current"): _probe_current,
-    ("calrun", "zero.apply"): _probe_zero,
     ("calrun", "vision.check"): _probe_vision_check,
     ("calrun", "vision.apply"): _probe_zero,
-    ("calrun", "trim"): _probe_platform_trim,
     ("stream", None): _probe_require_on,
     ("move", None): _probe_require_on,
     ("script", None): _probe_require_on,
@@ -191,7 +189,7 @@ def test_the_mode_row_is_the_strictest_of_its_values(monkeypatch):
 
 
 def test_the_platform_trim_takes_any_state(monkeypatch):
-    assert _row("calrun", "trim").power == "any"
+    assert _row("calrun", "vision.follow").power == "any"
     assert _classify({s for s in STATES if _accepted(_probe_platform_trim(monkeypatch), s)}) == "any"
 
 
@@ -222,7 +220,7 @@ def test_the_step_level_and_the_inexpressible_rows_say_their_states_in_the_summa
 
 def test_hello_publishes_the_state_need():
     by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real")}
-    assert by[("calrun", "trim")]["power"] == "any" and by[("calrun", "zero.apply")]["power"] == "off-or-stopped"
+    assert ("calrun", "trim") not in by and ("calrun", "zero.apply") not in by
     assert by[("calrun", "current")]["power"] == "off" and by[("power", "enable")]["power"] == "any"
     assert by[("script", None)]["power"] == "on" and by[("stream", None)]["power"] == "on"
 

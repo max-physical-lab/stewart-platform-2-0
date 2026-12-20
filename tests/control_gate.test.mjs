@@ -59,8 +59,8 @@ test('refusals: one route per type, and per sim action; a pause or a rate never 
   for (const a of ['disturb', 'stream']) assert.equal(route('sim', a), 'disturb');
   assert.equal(route('stopScript'), 'target');
   assert.equal(route('cal', 'status'), 'calibrate');
-  assert.equal(route('calrun', 'zero.apply'), 'calibrate');
-  assert.equal(route('calrun', undefined, 'cal-trim-0±'), 'calibrate');
+  assert.equal(route('calrun', 'vision.apply'), 'calibrate');
+  assert.equal(route('calrun', undefined, 'cal-vision-apply'), 'calibrate');
   assert.equal(route('nowhere'), null);
   // a verb row's widget prefix routes first (the host answers the widget with the refusal); the type's table is the fallback
   assert.equal(route('power', 'reboot', 'power.reboot'), 'power');
@@ -184,33 +184,26 @@ test('Reboot: each leg is locked by the gate and keeps its button while the legs
   assert.equal(byLabel(c.root, 'Reboot L1'), b1, 'the same legs: the same button node');
 });
 
-// the landing confirmation (web/control/power/landing.js): shown while the frame holds Enable for a whole turn in doubt (power_can.enable
-// turn_doubt, #389), with the host's words (host.power.held); its first press arms, a second within ARM_MS sends calrun zero.apply from
-// the landing; the frame that no longer holds hides it. A refusal's text never shows it, and neither does a journal hold (cal_pending)
-test('the landing confirmation follows the frame: shown on turn_doubt with the hold, two presses send it, hidden once the hold lifts', () => {
+test('camera recovery follows the frame: shown on turn doubt and hidden when the hold lifts', () => {
   const sent = [];
-  let now = 0;
   const body = [];
   const d = { add: (o) => { body.push(...(o.body ?? [])); const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
-  const c = powerCard(d, (m) => sent.push(m), { clock: () => now, later: () => 0 });
+  const c = powerCard(d, (m) => sent.push(m), { later: () => 0 });
   c.frame(POWER('off'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' });
-  const row = body.find((n) => n.classList?.contains('landing'));
+  const row = body.find((n) => n.classList?.contains('power-recovery'));
   assert.equal(row.hidden, true, 'hidden until the host asks');
-  c.failed('enable: turn_doubt: no last_q — confirm landing');
+  c.failed('enable: turn_doubt: no last_q — calibrate with camera');
   assert.equal(row.hidden, true, 'a refusal is not the frame: still hidden');
   const HELD = 'turn_doubt: continuity leg 3 k=+1 Δ=22.4°';
   const can = { enable: 'turn_doubt', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
   c.frame({ ...POWER('off'), held: 'cal_pending: rezero 7 outcome unknown' }, { ...can, enable: 'cal_pending' });
-  assert.equal(row.hidden, true, 'a journal hold: no re-zero clears it, so no landing');
+  assert.equal(row.hidden, true, 'a journal hold requires its own recovery');
   c.frame({ ...POWER('off'), held: HELD }, can);
   assert.equal(row.hidden, false, 'shown while a whole turn is in doubt');
   assert.ok(row.textContent.includes('continuity leg 3 k=+1'), 'with the host\'s words: which leg, how far');
   assert.ok(!row.textContent.includes('turn_doubt'), 'without the code prefix');
-  byLabel(row, 'Confirm landing').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, [], 'the first press arms, sends nothing');
-  now = 100;
-  byLabel(row, 'Yes: it stands as drawn').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.map(noAsk), [{ type: 'calrun', action: 'zero.apply', source: 'landing', legs: 'all' }]);
+  byLabel(row, 'Calibrate with camera').dispatchEvent(new Event('click'));
+  assert.deepEqual(sent.map(noAsk), [{ type: 'calrun', action: 'vision.apply' }]);
   assert.equal(row.hidden, false, 'sent: the row waits for the frame');
   c.frame(POWER('off'), { ...can, enable: null });
   assert.equal(row.hidden, true, 'the hold lifted: hidden');

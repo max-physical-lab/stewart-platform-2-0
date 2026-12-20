@@ -4,7 +4,6 @@ The rig is tests/realturn_box.py."""
 from __future__ import annotations
 
 import re
-from types import SimpleNamespace
 
 import numpy as np
 
@@ -82,43 +81,18 @@ def test_a_leg_read_a_whole_turn_off_is_refused_by_the_first_fresh_pose(tmp_path
     assert LEG in rig.s.turns.bad, "the first fresh pose does not refuse the leg read a whole turn off"
 
 
-def test_a_landing_zero_at_home_confirms_the_reads_with_no_camera(tmp_path, monkeypatch):
-    """The landing way-out (host/calrun/calwrites.py platform_zero): Stop is let through while the session waits, then a landing zero confirms
-    the reads (the plate is at home) and the session is ready. The zero write itself is the stand-in's (its checks are the re-zero's own)."""
-
-    from host.calrun import calwrites
-
+def test_stop_without_camera_does_not_confirm_the_reads(tmp_path):
+    """Stopping while the camera is unavailable cannot confirm the whole-turn reference."""
     m = boot_machine(tmp_path)
-    rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED, on=False))
+    cam = PlantCamera(m, SEED, on=False)
+    rig = Rig(m, str(tmp_path / "last_pose.json"), cam)
     _still(m)
     power_back(rig)
     assert not any(look_once(rig) for _ in range(5))
-    m.power("stop")  # the zero's precondition (off or stopped); Session.power_rules never refuses a Stop while waiting
-    seen: dict = {}
-
-    def zero(
-        s,
-        legs,
-        truth_deg,
-        expect_rev,
-        keep_fraction,
-        source,
-        lock_timeout,
-        origin=None,
-        stops=None,
-        epoch=None,
-        publish_hook=None,
-    ):
-        seen["source"], seen["legs"] = source, list(legs)
-        assert publish_hook is not None, "a landing passes its confirm to the re-zero's publish"
-        publish_hook()  # the publish: the re-zero's own hook (rezero.rezero publish_hook), where the confirm happens
-        return {"turns": [0] * 6, "rev": 1}
-
-    monkeypatch.setattr(calwrites, "zero_from_truth", zero)
-    calwrites.platform_zero(
-        SimpleNamespace(stops=None, session=rig.s), {"source": "landing", "legs": "all"}, origin={"page": 0}
-    )
-    assert seen == {"source": "landing", "legs": list(range(6))}
+    m.power("stop")
+    assert not any(look_once(rig) for _ in range(5))
+    assert _unconfirmed_named(rig.s.waiting.why, LEG)
+    cam.on = True
     recover_turn(rig)
     assert np.all(np.isfinite(m.status().q))
 

@@ -1,4 +1,4 @@
-"""The platform Follow and trim commands reach the registered handlers."""
+"""The platform Follow command reaches its handler; trim is not public."""
 
 from __future__ import annotations
 
@@ -64,16 +64,14 @@ def test_platform_rig_follow_on_then_off_through_the_verb_path(_stubs):
     assert vc.follow.on is False, "Follow did not turn off through the verb path"
 
 
-def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path(monkeypatch):
-    """Gap K: the platform calrun.trim through the real row and handler (write("trim") -> caltrim.trim with its check): a
-    trim whose Stop came after it was admitted changes no zero (the check runs under the runner's lock, before the zero moves)."""
+def test_follow_trim_admitted_before_stop_is_refused_and_public_trim_is_absent(monkeypatch):
+    """The retained trim core rejects an earlier epoch, while direct trim has no public route."""
     import threading as _t
 
-    from host.cal import zerogate
+    from host.calrun import caltrim
 
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda *a, **k: None)
     monkeypatch.setattr(calhandlers, "issuer", lambda live, page: (None, "page #1"))
-    monkeypatch.setattr(zerogate, "kick", lambda live: None)
     cmd = _t.local()
     live: Any = double_live(lambda msg: None, cmd=cmd)
     live.vision = None
@@ -82,12 +80,9 @@ def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path
     )
     live.stops.epoch, live.stops.lock = 0, _t.Lock()
     msg = {"type": "calrun", "action": "trim", "leg": 0, "deg": 2.0}
-    handler = verbs.handler_for(calhandlers.REAL, msg)
-    row = verbs.find(msg)
-    assert handler is not None and row is not None and row.name == "calrun.trim"
-    # the command is admitted at stop count 0 (its _run sets the thread's epoch); a Stop lands before the write takes the lock
+    assert verbs.find(msg) is None and verbs.handler_for(calhandlers.REAL, msg) is None
     cmd.epoch = 0
     live.stops.epoch = 1
     with pytest.raises(ValueError, match="Stop"):
-        handler(live, 1, msg)
+        caltrim.trim(live, 0, 2.0, epoch=cmd.epoch)
     assert live.session.host.cal is None, "a trim a Stop voided changed the zero"

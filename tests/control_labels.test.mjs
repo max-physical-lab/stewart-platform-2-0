@@ -15,7 +15,6 @@ const rows = sources.flatMap(({ file, text }) => labelsOf(text, file));
 
 // the allow-lists: a case that is right by design, with its reason; an entry whose case is gone fails the test below
 const VERB_LABELS_OK = {
-  'calrun.trim': 'the legs card\'s trim: − (down) and + (up) are the two directions of one verb, two buttons',
 };
 const LABEL_VERBS_OK = {
   Reload: 'the Legs card\'s status re-read (cal.status) and the History card\'s re-read (cal.history): each under its card\'s title',

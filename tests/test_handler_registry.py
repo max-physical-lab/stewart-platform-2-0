@@ -56,18 +56,11 @@ def test_every_real_row_has_a_handler_and_admission_names_the_rest():
 
 def test_needs_device_is_a_row_column_and_names_the_movers():
     dev = {v.name for v in verbs.rows() if v.needs_device}
-    assert {"power.enable", "mode", "move", "script", "stopScript", "stream", "calrun.trim", "calrun.zero.apply"} <= dev
+    assert {"power.enable", "mode", "move", "script", "stopScript", "stream"} <= dev
     assert not {"claim", "cal.status", "readiness.get", "ladder.status", "fw.log"} & dev
 
 
 def test_bounds_are_declared_once_and_checked_by_the_row():
-    trim = verbs.find({"type": "calrun", "action": "trim"})
-    assert trim is not None
-    assert [(a.name, a.lo, a.hi) for a in trim.args if a.lo is not None] == [("leg", 0.0, 5.0), ("deg", -2.0, 2.0)]
-    verbs.check(trim, {"type": "calrun", "action": "trim", "leg": 5, "deg": -2})
-    for bad in ({"leg": 6, "deg": 1}, {"leg": 0, "deg": 2.5}, {"leg": 0, "deg": True}):
-        with pytest.raises(ValueError, match="calrun.trim"):
-            verbs.check(trim, {"type": "calrun", "action": "trim", **bad})
     cur = verbs.find({"type": "calrun", "action": "current"})
     assert cur is not None
     verbs.check(cur, {"type": "calrun", "action": "current", "ma": [100, 3000, 1000, 1000, 1000, 1000]})
@@ -91,7 +84,6 @@ def test_hello_publishes_the_gate_policy_the_page_derives_its_locks_from():
 def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
     rows = verbs.hello_verbs("real")
     by = {(r["type"], r["action"]): r for r in rows}
-    assert by[("calrun", "trim")]["bounds"] == {"leg": [0.0, 5.0], "deg": [-2.0, 2.0]}
     assert by[("calrun", "current")]["defaults"] == {"ma": 1000.0}
     assert by[("calrun", "current")]["bounds"] == {"ma": [100.0, 3000.0]}
     assert "bounds" not in by[("claim", None)]
@@ -124,9 +116,9 @@ def test_one_refusal_shape_with_code_widget_and_no_own_prefix():
 
 def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
     live = Live()
-    bad = {"type": "calrun", "action": "trim", "leg": 0, "deg": 9}
+    bad = {"type": "calrun", "action": "current", "ma": 3001}
     assert admit_common(live, bad, 1, "real", REAL_POLICY) is False
-    assert live.out[-1]["re"] == "calrun" and live.out[-1]["message"].startswith("deg -2..2, not 9")
+    assert live.out[-1]["re"] == "calrun" and live.out[-1]["message"].startswith("ma 100..3000, not 3001")
     assert (
         admit_common(
             Live(AbsentMachine("no_board")),

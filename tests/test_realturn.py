@@ -298,8 +298,8 @@ def test_matching_last_pose_and_imu_never_confirm_without_camera(monkeypatch):
     assert not turns.unconfirmed and turns.verified == set(range(6))
 
 
-def test_a_landing_confirms_an_unconfirmed_leg_and_the_wait_ends():
-    """The landing way-out (host/calrun/calwrites.py platform_zero): the reads of the legs are the plate's at home, so they are confirmed."""
+def test_camera_rezero_publish_confirms_an_unconfirmed_leg_and_the_wait_ends():
+    """The camera re-zero publish confirms previously unconfirmed legs."""
     s, _ = _session(fresh=False)
     t = Turns()
     t.gone = {1}

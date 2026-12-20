@@ -6,6 +6,8 @@ import os
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
+
 import pytest
 
 from host.calrun import calwrites
@@ -17,7 +19,7 @@ from tests.test_zero_lock_hold import (
     FakeVC,
     make_live,
     platform_trim,
-    platform_zero,
+    core_rezero,
     rezero_direct,
     vision_apply,
     emu,  # noqa: F401 (emu: the fixture)
@@ -30,9 +32,17 @@ def _noop(s, live) -> None:
     pass
 
 
-def _landing_zero(s, live):
+def _camera_zero(s, live):
     return calwrites.zero_from_truth(
-        s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch
+        s,
+        [0],
+        np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
+        s.calib.rev,
+        True,
+        10.0,
+        None,
+        stops=live.stops,
+        epoch=live.stops.epoch,
     )
 
 
@@ -48,7 +58,7 @@ def _check_setup(s, live) -> None:
     s.calib = replace(
         s.calib, rev=CalStore(Path(os.environ["SP2_CALIBRATION"])).rev()
     )  # (the session is the writer that loaded this file: one calibration, session and machine)
-    platform_zero(s, live)
+    core_rezero(s, live)
     assert pending(CalStore(Path(os.environ["SP2_CALIBRATION"])).read()) is not None, "no zero pending its check"
 
 
@@ -57,8 +67,8 @@ def _zero_check(s, live):
 
 
 PLATFORM = {
-    "platform_zero": (_noop, platform_zero),
-    "landing_zero": (_noop, _landing_zero),
+    "core_rezero": (_noop, core_rezero),
+    "camera_zero": (_noop, _camera_zero),
     "vision_apply": (_noop, vision_apply),
     "platform_trim": (_noop, platform_trim),
     "rezero_direct": (_noop, rezero_direct),

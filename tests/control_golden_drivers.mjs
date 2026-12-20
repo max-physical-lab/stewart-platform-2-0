@@ -231,7 +231,7 @@ export const drivers = {
   'power.motor-off-arm': () => powerDriver('on', ON, (r) => click(r, 'Motor off'), { motor: 'on' }),
   'power.motor-off': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Motor off'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { motor: 'on' }),
   'power.reboot': () => powerDriver('fault', { ...ON, reboot: { legs: [2, 4] } }, (r) => click(r, 'Reboot L4')),
-  'power.landing': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => { const b = buttonNamed(r, 'Confirm landing'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }),
+  'power.recover': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => click(r, 'Calibrate with camera')),
 
   'script.run': () => {
     const { link, wire } = line();
@@ -302,11 +302,8 @@ export const drivers = {
     r.querySelectorAll("*").find((n) => n.getAttribute?.('placeholder') === 'lens name').value = 'bench';
     click(r, 'Record lens');
   }),
-  'cal.status': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => click(r, 'Reload')),
-  'cal.current': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => click(r, 'Set')),
-  'cal.zero-all': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => click(r, 'Zero all legs')),
-  'cal.trim-down': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => click(r, 'leg 2 trim −0.1°')),
-  'cal.trim-up': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => click(r, 'leg 2 trim +0.1°')),
+  'cal.status': () => calibrateDriver((send) => { const c = legsCard({ send }); c.update(STATUS); return c.root; }, (r) => click(r, 'Reload')),
+  'cal.current': () => calibrateDriver((send) => { const c = legsCard({ send }); c.update(STATUS); return c.root; }, (r) => click(r, 'Set')),
   'cal.history': () => calibrateDriver((send) => historyCard({ send, rev: () => REV }).root, (r) => click(r, 'Reload')),
   'cal.diff': () => calibrateDriver((send) => { const h = historyCard({ send, rev: () => REV }); h.set([{ rev: 4, keys: [] }, { rev: 5, keys: [] }]); return h.root; }, (r) => click(r, 'rev 5')),
   'cal.restore': () => calibrateDriver((send) => { const h = historyCard({ send, rev: () => REV }); h.set([{ rev: 5, keys: [] }]); return h.root; }, (r) => { click(r, 'Restore'); click(r, 'Confirm'); }),
@@ -315,14 +312,14 @@ export const drivers = {
   'cal.vision-follow': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Follow')),
   'cal.vision-measure': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Measure')),
   'cal.vision-apply': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Calibrate')),
-  'cal.current-blank': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => {
+  'cal.current-blank': () => calibrateDriver((send) => { const c = legsCard({ send }); c.update(STATUS); return c.root; }, (r) => {
     const box = r.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'number' || n.className.includes('num') && n.tagName === 'INPUT');
     box.value = '';
     box.dispatchEvent(new Event('input'));
     click(r, 'Set');
   }),
   'cal.panel-poll': () => { const { link, wire } = line(); const p = calibratePanel(desk(), { send: link.send }); p.hello({ verbs: [] }); p.active(true); return wire(); },
-  'cal.current-change': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => {
+  'cal.current-change': () => calibrateDriver((send) => { const c = legsCard({ send }); c.update(STATUS); return c.root; }, (r) => {
     const box = r.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'number' || n.className.includes('num') && n.tagName === 'INPUT');
     box.value = '';
     box.dispatchEvent(new Event('input')); // blank: the change will be read

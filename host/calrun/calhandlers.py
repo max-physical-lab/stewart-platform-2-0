@@ -1,6 +1,5 @@
 """The calibration verbs' handlers on the real machine (the registry: host/served/realcmd.py REAL_HANDLERS), each one verb row's action: a
-reply to its page through host/cal/calreads.answer. The reads (`cal`, `cal.status`, …) are calreads'; the writes (`calrun.trim`,
-`calrun.zero.apply`, `calrun.restore`) are calwrites' (current: calcurrent). The rest are the jobs, recordings and companions that
+reply to its page through host/cal/calreads.answer. The reads (`cal`, `cal.status`, …) are calreads'; restore is calwrites' and current is calcurrent's. The other handlers start jobs, recordings and companions that
 the calibration verbs start, each its own module (loaded when its verb is asked for)."""
 
 from __future__ import annotations
@@ -12,7 +11,6 @@ from host import jsonlog
 from host.session import leasing
 from host.calrun import calcurrent, calreads, calwrites, zerostate
 from host.cal import calib as _calib
-from host.cal import zerogate
 from host.cal.calstore import origin_of
 from host.calrun import calrecord
 from host.calrun.runfiles import session_of
@@ -79,18 +77,6 @@ def wiring(live) -> dict:
 def issuer(live, page) -> tuple[str | None, str]:
     """Who asked: the lease holder's name for this page, and the page (its client id). Recorded on every write the page's verb makes."""
     return leasing.who(live, page), f"page #{page}"
-
-
-def write(action: str):
-    """calrun.trim / zero.apply: the platform's writes (host/calrun/calwrites.write), one handler per action."""
-
-    def handler(live, page, msg: dict) -> None:
-        who, client = issuer(live, page)
-        out = calwrites.write(live, action, msg, who=who, client=client)
-        zerogate.kick(live)  # a zero the page set is checked by a still once camd is up (host/calrun/zerocheck.py)
-        calreads.answer(live, page, msg, out)
-
-    return handler
 
 
 def drive_current(live, page, msg: dict) -> None:
@@ -233,9 +219,7 @@ def zeros_clear(live, page, msg: dict) -> None:
 # the registry's rows (name -> handler) for the calibration verbs, read by host/served/realcmd.py REAL_HANDLERS
 REAL = {
     "cal": read,
-    "calrun.trim": write("trim"),
     "calrun.current": drive_current,
-    "calrun.zero.apply": write("zero.apply"),
     "calrun.restore": restore,
     "calrun.adopt": adopt,
     "calrun.vision.check": vision_check,

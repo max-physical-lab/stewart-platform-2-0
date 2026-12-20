@@ -822,22 +822,6 @@
   }
  },
  {
-  "verb": "calrun.trim",
-  "widget": "cal-trim-<leg>\u00b1",
-  "args": {
-   "leg": {
-    "type": "leg",
-    "lo": 0.0,
-    "hi": 5.0
-   },
-   "deg": {
-    "type": "num",
-    "lo": -2.0,
-    "hi": 2.0
-   }
-  }
- },
- {
   "verb": "calrun.current",
   "widget": "cal-current",
   "args": {
@@ -850,31 +834,6 @@
     "type": "bool"
    },
    "end": {
-    "type": "bool"
-   }
-  }
- },
- {
-  "verb": "calrun.zero.apply",
-  "widget": "cal-zero-apply-<source>",
-  "args": {
-   "source": {
-    "type": "enum",
-    "choices": [
-     "manual",
-     "landing"
-    ]
-   },
-   "legs": {
-    "type": "legs"
-   },
-   "truth_deg": {
-    "type": "deg6"
-   },
-   "expect_rev": {
-    "type": "int"
-   },
-   "keep_fraction": {
     "type": "bool"
    }
   }

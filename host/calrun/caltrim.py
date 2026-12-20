@@ -1,4 +1,4 @@
-"""calrun.trim on the platform rig: an incremental correction of one leg's zero with verified calibration. The board may be off, on or moving.
+"""Vision Follow on the platform rig: an incremental correction of one leg's zero with verified calibration. The board may be off, on or moving.
 Camera recovery owns calibration while the zeros are unconfirmed or only the whole turns are known.
 
 The increment goes into the host's calibrated zero error at once (`host.cal`, crank rad, under the tick's lock); the host ramps its trim
@@ -44,7 +44,7 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | No
 
     def write() -> None:
         if zeros.trust_of(s.machine) is not zeros.ZeroTrust.HOME_VERIFIED:
-            raise ValueError("calrun.trim: finish camera calibration at Home before trimming a leg")
+            raise ValueError("vision follow: finish camera calibration at Home before trimming a leg")
         cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
         cal[leg] += dz
         # the running zero moves: the turns-proven state ends first (host/rules/zeros.py)
@@ -119,7 +119,7 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
 
 def update_with_retry(path, geom, put, reason: str, origin: dict, rev: int | None) -> dict:
     """The store write, retried while its file lock is busy. Conditional on `rev` (the rev the snapshot was taken at), guarded on the zero: a
-    zero written to the file since (a zero.apply's publish is still pending) raises Conflict(`rev`) to the caller, which snapshots again (#210:
+    zero written to the file since (a camera re-zero publish is still pending) raises Conflict(`rev`) to the caller, which snapshots again (#210:
     a stale snapshot never overwrites a newer zero). Other keys (a current, say) do not conflict: the trim writes only the zero.
     Called WITHOUT the runner's lock."""
     for k in range(RETRIES):

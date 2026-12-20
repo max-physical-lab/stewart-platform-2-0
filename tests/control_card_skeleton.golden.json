@@ -1189,17 +1189,6 @@
                  "kids": [
                   "mA"
                  ]
-                },
-                {
-                 "tag": "th",
-                 "attrs": {
-                  "class": "trim"
-                 },
-                 "disabled": null,
-                 "title": "move the leg by the step, in any state (an increment: presses add up)",
-                 "kids": [
-                  "trim ±0.1°"
-                 ]
                 }
                ]
               }
@@ -1261,56 +1250,6 @@
                  "disabled": null,
                  "title": null,
                  "kids": []
-                },
-                {
-                 "tag": "td",
-                 "attrs": {
-                  "class": "trim"
-                 },
-                 "disabled": null,
-                 "title": null,
-                 "kids": [
-                  {
-                   "tag": "span",
-                   "attrs": {
-                    "class": "cal-trim"
-                   },
-                   "disabled": null,
-                   "title": null,
-                   "kids": [
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-0-",
-                      "aria-label": "leg 0 trim −0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 0: −0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "−"
-                     ]
-                    },
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-0+",
-                      "aria-label": "leg 0 trim +0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 0: +0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "+"
-                     ]
-                    }
-                   ]
-                  }
-                 ]
                 }
                ]
               },
@@ -1364,56 +1303,6 @@
                  "disabled": null,
                  "title": null,
                  "kids": []
-                },
-                {
-                 "tag": "td",
-                 "attrs": {
-                  "class": "trim"
-                 },
-                 "disabled": null,
-                 "title": null,
-                 "kids": [
-                  {
-                   "tag": "span",
-                   "attrs": {
-                    "class": "cal-trim"
-                   },
-                   "disabled": null,
-                   "title": null,
-                   "kids": [
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-1-",
-                      "aria-label": "leg 1 trim −0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 1: −0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "−"
-                     ]
-                    },
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-1+",
-                      "aria-label": "leg 1 trim +0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 1: +0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "+"
-                     ]
-                    }
-                   ]
-                  }
-                 ]
                 }
                ]
               },
@@ -1467,56 +1356,6 @@
                  "disabled": null,
                  "title": null,
                  "kids": []
-                },
-                {
-                 "tag": "td",
-                 "attrs": {
-                  "class": "trim"
-                 },
-                 "disabled": null,
-                 "title": null,
-                 "kids": [
-                  {
-                   "tag": "span",
-                   "attrs": {
-                    "class": "cal-trim"
-                   },
-                   "disabled": null,
-                   "title": null,
-                   "kids": [
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-2-",
-                      "aria-label": "leg 2 trim −0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 2: −0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "−"
-                     ]
-                    },
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-2+",
-                      "aria-label": "leg 2 trim +0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 2: +0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "+"
-                     ]
-                    }
-                   ]
-                  }
-                 ]
                 }
                ]
               },
@@ -1570,56 +1409,6 @@
                  "disabled": null,
                  "title": null,
                  "kids": []
-                },
-                {
-                 "tag": "td",
-                 "attrs": {
-                  "class": "trim"
-                 },
-                 "disabled": null,
-                 "title": null,
-                 "kids": [
-                  {
-                   "tag": "span",
-                   "attrs": {
-                    "class": "cal-trim"
-                   },
-                   "disabled": null,
-                   "title": null,
-                   "kids": [
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-3-",
-                      "aria-label": "leg 3 trim −0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 3: −0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "−"
-                     ]
-                    },
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-3+",
-                      "aria-label": "leg 3 trim +0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 3: +0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "+"
-                     ]
-                    }
-                   ]
-                  }
-                 ]
                 }
                ]
               },
@@ -1673,56 +1462,6 @@
                  "disabled": null,
                  "title": null,
                  "kids": []
-                },
-                {
-                 "tag": "td",
-                 "attrs": {
-                  "class": "trim"
-                 },
-                 "disabled": null,
-                 "title": null,
-                 "kids": [
-                  {
-                   "tag": "span",
-                   "attrs": {
-                    "class": "cal-trim"
-                   },
-                   "disabled": null,
-                   "title": null,
-                   "kids": [
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-4-",
-                      "aria-label": "leg 4 trim −0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 4: −0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "−"
-                     ]
-                    },
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-4+",
-                      "aria-label": "leg 4 trim +0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 4: +0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "+"
-                     ]
-                    }
-                   ]
-                  }
-                 ]
                 }
                ]
               },
@@ -1776,56 +1515,6 @@
                  "disabled": null,
                  "title": null,
                  "kids": []
-                },
-                {
-                 "tag": "td",
-                 "attrs": {
-                  "class": "trim"
-                 },
-                 "disabled": null,
-                 "title": null,
-                 "kids": [
-                  {
-                   "tag": "span",
-                   "attrs": {
-                    "class": "cal-trim"
-                   },
-                   "disabled": null,
-                   "title": null,
-                   "kids": [
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-5-",
-                      "aria-label": "leg 5 trim −0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 5: −0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "−"
-                     ]
-                    },
-                    {
-                     "tag": "button",
-                     "attrs": {
-                      "class": "btn sm",
-                      "data-verb": "calrun.trim",
-                      "data-widget": "cal-trim-5+",
-                      "aria-label": "leg 5 trim +0.1°",
-                      "type": "button"
-                     },
-                     "disabled": false,
-                     "title": "leg 5: +0.1° (any state: the leg moves by it)",
-                     "kids": [
-                      "+"
-                     ]
-                    }
-                   ]
-                  }
-                 ]
                 }
                ]
               }
@@ -1852,20 +1541,6 @@
          "disabled": null,
          "title": null,
          "kids": [
-          {
-           "tag": "button",
-           "attrs": {
-            "class": "btn primary sm",
-            "data-verb": "calrun.zero.apply",
-            "data-widget": "cal-zero-apply-manual",
-            "type": "button"
-           },
-           "disabled": false,
-           "title": "zero every leg where it stands (the file's rev you see)",
-           "kids": [
-            "Zero all legs"
-           ]
-          },
           {
            "tag": "label",
            "attrs": {

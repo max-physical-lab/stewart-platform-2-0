@@ -448,21 +448,22 @@ def test_every_writer_goes_through_the_admission_helper_or_says_why_not():
 
 
 def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function():
-    """Each calrun verb that writes machine state (zero.apply, trim, restore, current, vision.apply) has a handler in calhandlers, and
-    the handler's module-level writer is guarded (the calwrites or caltrim function it calls)."""
+    """Every exposed calibration writer retains its guarded implementation."""
     rows = json.loads((ROOT / "tests/verb_rows.json").read_text())
     writers = {
         r["action"]
         for r in rows
-        if r.get("type") == "calrun" and r.get("action") in {"zero.apply", "trim", "restore", "current", "vision.apply"}
+        if r.get("type") == "calrun"
+        and r.get("action") in {"zero.apply", "trim", "restore", "current", "vision.apply", "vision.follow"}
     }
-    assert writers == {"zero.apply", "trim", "restore", "current", "vision.apply"}, writers
+    assert writers == {"restore", "current", "vision.apply", "vision.follow"}, writers
     src = (ROOT / "host/calrun/calhandlers.py").read_text()
     for action in writers:
-        assert f'"calrun.{action}"' in src, f"the verb table names calrun.{action}, and no handler is registered for it"
+        assert f'"calrun.{action}"' in src
     found = writers_by_unit()
-    assert found[("host/calrun/calwrites.py", "write")] is True
     assert found[("host/calrun/calwrites.py", "restore")] is True
+    assert found[("host/calrun/caltrim.py", "trim")] is True
+    assert found[("host/calrun/calwrites.py", "zero_from_truth")] is True
 
 
 def _command_literals(tree):

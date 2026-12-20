@@ -84,10 +84,6 @@ test('a tag the scanner cannot read is an error, never skipped', () => {
 });
 
 test('the placeholders read as the table means them', () => {
-  assert.ok(pattern('cal-trim-<leg>±', row('calrun.trim')).test('cal-trim-3-'));
-  assert.ok(!pattern('cal-trim-<leg>±', row('calrun.trim')).test('cal-trim-6+'));
-  assert.ok(pattern('cal-zero-apply-<source>', row('calrun.zero.apply')).test('cal-zero-apply-landing'));
-  assert.ok(!pattern('cal-zero-apply-<source>', row('calrun.zero.apply')).test('cal-zero-apply-board'));
   assert.ok(pattern('cal-fit-<step>', row('calrun.fit')).test('cal-fit-lens'));
   assert.ok(!pattern('cal-fit-<step>', row('calrun.fit')).test('cal-fit-bogus'));
   assert.ok(!pattern('cal-current', row('calrun.current')).test('cal-wrong'));

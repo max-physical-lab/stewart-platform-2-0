@@ -9,7 +9,7 @@ import { tagsIn, unreadable, widgetErrors } from './control_tags.mjs';
 
 const DIR = fileURLToPath(new URL('../web/control/calibrate/', import.meta.url));
 // the verbs the workspace owes now (each is a table row; cal.next, calrun STEP.run and calrun.record have rows too, not owed yet)
-const OWED = ['cal.status', 'cal.history', 'cal.diff', 'calrun.current', 'calrun.zero.apply', 'calrun.trim',
+const OWED = ['cal.status', 'cal.history', 'cal.diff', 'calrun.current', 'calrun.vision.apply',
   'calrun.restore', 'calrun.fit', 'calrun.lens.record'];
 const rows = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/verbs.json', import.meta.url)), 'utf8'))
   .filter((r) => /^cal(run)?\./.test(r.verb));

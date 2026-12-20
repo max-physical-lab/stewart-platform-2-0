@@ -12,8 +12,7 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
                       said: a silent G474 can take a wrong whole turn without naming it (k turns of displacement with a residue inside the window
                       reads as a small move), so with a camera a read leg is not trusted on the encoder alone. With no fresh camera angle the leg is
                       unconfirmed (Turns.unconfirmed): the wait keeps the session and says the leg and what would confirm it: a fresh camera pose
-                      verifies or refuses it, or a landing zero at
-                      home confirms the reads (Turns.confirm, host/calrun/calwrites.py platform_zero). An emulator
+                      verifies or refuses it. A camera re-zero can confirm the reads (Turns.confirm). An emulator
                       (no bench plate: its camera is no evidence) keeps the keeper's continuity check, as before this recovery. The leg the G474
                       named ambiguous still waits, said.
     seed_recovered(.) when every leg reads: the keeper's reference becomes the reads, but only if every leg the recovery did not relabel agrees
@@ -47,7 +46,7 @@ class Leg(enum.Enum):
     ambiguous  the G474 named it ambiguous: the host is picking (or has sent) its whole turn
     refused    the host cannot stand behind a whole turn: the reason names what is missing (or what disagreed)
     unconfirmed  it read again after going silent and no camera angle has confirmed its whole turn yet: the wait names it and the ways out
-    resolved   it has an angle and no doubt about its turn (verified against the camera, or confirmed by a landing)"""
+    resolved   it has an angle and no doubt about its turn (verified against the camera)"""
 
     SILENT = "silent"
     BACK = "back"
@@ -80,15 +79,14 @@ class Turns:
         )  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
         self.unconfirmed: dict[
             int, str
-        ] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh pose or a landing confirms it
+        ] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh camera pose confirms it
         self.slipped: dict[
             int, str
         ] = {}  # a leg relabelled off the camera (turnres.Pick.slip): unconfirmed once it reads, until a re-zero
         self.rezeroing = False  # a camera re-zero is under way (host/camera/visionzero.py): a disagreeing leg may be relabelled (turnres.pick)
 
     def confirm(self, legs) -> list[int]:
-        """A re-zero of what these legs read (a landing zero at home: host/calrun/calwrites.py platform_zero, at its publish; a camera re-zero:
-        host/camera/visionzero.py): their reads are the plate's, so they are verified and the wait ends for them. Returns the legs confirmed
+        """A camera re-zero (host/camera/visionzero.py): the legs' reads are the plate's, so they are verified and the wait ends for them. Returns the legs confirmed
         (none: the legs were neither unconfirmed nor refused)."""
         done = [leg for leg in sorted(legs) if leg in self.unconfirmed or leg in self.bad or leg in self.slipped]
         for leg in done:
@@ -298,11 +296,11 @@ def gated(s) -> bool:
 
 def _unconfirmed_why(s, leg: int, cam: np.ndarray | None) -> str:
     """What the wait says about a read-again leg: the leg, why the camera gives it no angle (`_camera_gap`), and the ways out (a fresh pose verifies or
-    refuses it; a landing at home confirms it)."""
+    refuses it; a camera re-zero also confirms it)."""
     return (
         f"leg {leg}: no fresh camera pose to confirm its whole turn (it read again after going silent; {_camera_gap(s, leg, cam)}): "
         "a fresh camera pose verifies or refuses it; "
-        "with the plate at home, Stop and a landing zero confirm the reads"
+        "Stop, then use cal vision-apply to calibrate from the camera"
     )
 
 

@@ -264,7 +264,7 @@ def accuracy_refusal(row: dict, z: dict, e, zero_rad) -> str | None:
 
 def adopt_rev(s, doc: dict) -> None:
     """The write moved only the file's rev (its `zeros` block): the session's memory takes it, so the rev a page or CLI read from the file is the
-    rev zero.apply compares against. Skipped when a publish moved the memory meanwhile (that writer adopted the file's own rev)."""
+    rev the camera re-zero compares against. Skipped when a publish moved the memory meanwhile (that writer adopted the file's own rev)."""
     # new zeros: what was proven about the old ones stands no more (host/rules/zeros.py)
     zeros.end_turns_proven(s.machine)
     with s.runner.lock:

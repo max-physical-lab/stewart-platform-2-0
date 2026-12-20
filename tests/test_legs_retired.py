@@ -80,8 +80,8 @@ def _calls_rezero(rel: str, tree: ast.Module) -> bool:
     )  # (cached by content)
 
 
-def test_rezero_has_one_caller_the_calrun_zero_apply_verb():
-    """The calibration file is written only through calrun.zero.apply (host/cal/calwrites.platform_zero -> host/calrun/rezero.py). Any other call
+def test_rezero_has_one_camera_calibration_caller():
+    """The re-zero transaction is reached only through the camera calibration writer. Any other call
     to rezero() in production code is a second writer (tests may call it directly)."""
     files = [
         str(f.relative_to(ROOT))

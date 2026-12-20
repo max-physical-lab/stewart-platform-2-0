@@ -57,7 +57,7 @@ def test_no_last_q_fails_closed_then_seeds(emu):
     s = emu
     wait_booted(s)  # booted: off
     assert (
-        s.keeper.held is not None and "no last_q — confirm landing" in s.keeper.held
+        s.keeper.held is not None and "no last_q — use cal vision-apply" in s.keeper.held
     )  # no file: held at open, never seeded by itself
     assert not os.path.exists(_path(s))
     check_enable(s.machine)  # #1559: the no-reference hold is motion-only; the gate sets it and does not refuse Enable
@@ -203,22 +203,16 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
     assert s.keeper.held is None
 
 
-def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
-    """calrun.zero.apply source landing (the Power card's Confirm landing): the reads are the truth, nothing changes but the reference."""
+def test_a_rezero_transaction_seeds_the_reference_and_enable_runs(emu):
+    """The re-zero transaction preserves the reads while it reseeds the continuity reference."""
     from dataclasses import replace
-
-    from host.calrun import calwrites
 
     s = emu
     wait_booted(s)
     assert s.keeper.held is not None and "no last_q" in s.keeper.held
     before = _read(s)
     s.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/cal/calib.py load)
-    from tests.livestub import live_stub, stops_for
-
-    live = live_stub(session=s)
-    live.stops = stops_for(live)
-    calwrites.platform_zero(live, {"source": "landing", "legs": "all"})
+    rezero.rezero(s, before, range(6), keep_fraction=True)
     board_calibrated(s)
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None

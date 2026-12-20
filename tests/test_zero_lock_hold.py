@@ -170,9 +170,9 @@ class FakeVC:
         }
 
 
-def platform_zero(s, live):
-    return calwrites.platform_zero(
-        live, {"type": "calrun", "source": "landing", "legs": [0], "expect_rev": s.calib.rev, "keep_fraction": True}
+def core_rezero(s, live):
+    return rezero.rezero(
+        s, s.machine.status().q + s.calib.zero_error, [0], keep_fraction=True, stops=live.stops, epoch=live.stops.epoch
     )
 
 
@@ -187,7 +187,7 @@ def test_vision_apply_writes_only_the_legs_past_the_camera_models_own_error(emu)
     s = emu
     before = list(zip(s.calib.zero, s.calib.turns, strict=True))
     out = visionzero.calibrate(FakeVC(make_live(s), [-0.73, 2.03, -1.16, 0.39, 0.16, -45.28]), epoch=None)
-    assert out["legs"] == [5], out
+    assert out.get("legs") == [5], out
     assert "legs [0, 1, 2] read 0.6–2.5° off" in out["msg"], out
     assert [i for i, now in enumerate(zip(s.calib.zero, s.calib.turns, strict=True)) if now != before[i]] == [5], out
 
@@ -202,7 +202,7 @@ def rezero_direct(s, live):
 
 
 PLATFORM_WRITERS = {
-    "platform_zero": platform_zero,
+    "core_rezero": core_rezero,
     "vision_apply": vision_apply,
     "platform_trim": platform_trim,
     "rezero_direct": rezero_direct,
@@ -307,7 +307,7 @@ def _phase(monkeypatch, phase: str, action) -> None:
 
 
 @pytest.mark.parametrize("phase", PHASES)
-def test_operator_trim_landing_in_the_staged_phase_is_kept(emu, monkeypatch, phase):
+def test_follow_trim_during_camera_rezero_is_kept(emu, monkeypatch, phase):
     s = emu
     live = make_live(s)
     monkeypatch.setattr(
@@ -324,7 +324,15 @@ def test_operator_trim_landing_in_the_staged_phase_is_kept(emu, monkeypatch, pha
         _phase(monkeypatch, phase, trim)
     rev = s.calib.rev
     out = calwrites.zero_from_truth(
-        s, [0], None, rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch
+        s,
+        [0],
+        np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
+        rev,
+        True,
+        10.0,
+        None,
+        stops=live.stops,
+        epoch=live.stops.epoch,
     )
     assert trims, f"the trim did not land in phase {phase}"
     expected = out["zero"][0] - math.radians(
@@ -348,7 +356,15 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
     _hook(monkeypatch, "still", stop)  # the Stop comes during the first still: nothing has been journaled or moved
     with pytest.raises(ValueError):
         calwrites.zero_from_truth(
-            s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch
+            s,
+            [0],
+            np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
+            s.calib.rev,
+            True,
+            10.0,
+            None,
+            stops=live.stops,
+            epoch=live.stops.epoch,
         )
     assert _cal_path().read_bytes() == before, "a discarded re-zero wrote the store"
     assert getattr(s.machine, "hold_enable", None) == held, "the discard set an Enable hold"
@@ -367,7 +383,15 @@ def test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back(emu
     _hook(monkeypatch, "read_after", stop)  # after ORIGIN (journaled, relabelled), before the publish
     with pytest.raises(ValueError):
         calwrites.zero_from_truth(
-            s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch
+            s,
+            [0],
+            np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
+            s.calib.rev,
+            True,
+            10.0,
+            None,
+            stops=live.stops,
+            epoch=live.stops.epoch,
         )
     doc = CalStore(_cal_path()).read()
     assert tuple(doc["turns"]) == tuple(before["turns"]) and tuple(doc["zero"]) == pytest.approx(

@@ -24,20 +24,16 @@ const byWidget = (root, widget) => [root, ...root.querySelectorAll("*")].find((n
 const STATUS = { rev: 7, legmap: [1, 2, 3, 4, 5, 6], zero: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], turns: [0, 0, 0, 0, 0, 0], current_ma: 800,
   trim_pending: null };
 
-test('the legs card sends the zero, current and trim verbs in the host shape', () => {
-  const sent = [];
-  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
-  byVerb(card.root, 'calrun.zero.apply')[0].dispatchEvent(new Event('click'));
-  byWidget(card.root, 'cal-trim-2-').dispatchEvent(new Event('click'));
-  byWidget(card.root, 'cal-trim-0+').dispatchEvent(new Event('click'));
-  assert.equal(byVerb(card.root, 'calrun.signoff').length, 0, 'no sign-off');
-  assert.deepEqual(noAsk(sent[0]), { type: 'calrun', action: 'zero.apply', source: 'manual', legs: 'all', expect_rev: 7 });
-  assert.deepEqual(noAsk(sent[1]), { type: 'calrun', action: 'trim', leg: 2, deg: -0.1 });
-  assert.deepEqual(noAsk(sent[2]), { type: 'calrun', action: 'trim', leg: 0, deg: 0.1 });
+test('the legs card reads encoder calibration and only offers current adjustment', () => {
+  const card = legsCard({ send: () => {} });
+  assert.equal(byVerb(card.root, 'calrun.current').length, 1);
+  assert.equal(byVerb(card.root, 'calrun.zero.apply').length, 0);
+  assert.equal(byVerb(card.root, 'calrun.trim').length, 0);
+  assert.equal(byVerb(card.root, 'calrun.signoff').length, 0);
 });
 
 test('the legs card shows the host’s per-leg values, and a dash where the host has none', () => {
-  const card = legsCard({ send: () => {}, rev: () => 7 });
+  const card = legsCard({ send: () => {} });
   card.update(STATUS);
   const text = card.root.textContent;
   assert.match(text, /\+0\.10/); // the zero signed, to 0.01°
@@ -51,7 +47,7 @@ test('the legs card shows the host’s per-leg values, and a dash where the host
 test('the legs card says how crooked the IMU sits, with its sds when the record has them, and nothing without an IMU calibration', () => {
   const imu = { board_deg: [0.02, -1.74, -0.12], board_sd_deg: [0.4, 0.38, 0.41], normal_lean_deg: 1.74, total_deg: 1.74, base_level_deg: [1.07, -0.5],
     base_level_sd_deg: [0.6, 0.6], runs: 3, source: 'imu-1211l' };
-  const card = legsCard({ send: () => {}, rev: () => 7 });
+  const card = legsCard({ send: () => {} });
   card.update({ ...STATUS, imu });
   const say = card.root.querySelector('.cal-imu');
   assert.match(say.textContent, /leans 1\.74° from the plate/);
@@ -217,7 +213,7 @@ test('the Fit button\'s widget follows the fit step', () => {
 
 test('the run current is a number box that keeps what is typed: 1025 is sent as typed, 3500 is refused by the row bounds (verbMsg, page side) and not sent', () => {
   const sent = [];
-  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  const card = legsCard({ send: (m) => sent.push(m) });
   card.update(STATUS); // the hello's row: the bounds (100..3000) and the default (1000)
   const ma = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === 'run current, mA');
   const set = byWidget(card.root, 'cal-current');
@@ -255,7 +251,7 @@ test('a running measurement locks Measure and Calibrate with a reason (kit lock,
 // the old raw inputs (git show 532c530d^:web/control/calibrate/job.js): no wrapper element between the row and the control
 test('the bare calibrate fields: root is the input or select with its class and aria-label, a direct child of its row', () => {
   const find = (root, label) => [root, ...root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === label);
-  const legs = legsCard({ send: () => {}, rev: () => 7 });
+  const legs = legsCard({ send: () => {} });
   const ma = find(legs.root, 'run current, mA');
   assert.equal(ma.tagName, 'INPUT');
   assert.equal(ma.getAttribute('type'), 'number');
@@ -279,7 +275,7 @@ test('the bare calibrate fields: root is the input or select with its class and 
 
 test('an emptied run-current box: the Set of a blank entry sends nothing and says the bounds (100..3000)', () => {
   const sent = [];
-  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  const card = legsCard({ send: (m) => sent.push(m) });
   card.update(STATUS);
   const ma = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === 'run current, mA');
   const set = byWidget(card.root, 'cal-current');
@@ -292,7 +288,7 @@ test('an emptied run-current box: the Set of a blank entry sends nothing and say
 
 test('an emptied run-current box refills on change (the kit paints the value in effect): the bounds message once, nothing sent, and the Set after it sends the refilled value', () => {
   const sent = [];
-  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  const card = legsCard({ send: (m) => sent.push(m) });
   card.update(STATUS);
   const ma = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === 'run current, mA');
   const set = byWidget(card.root, 'cal-current');
@@ -311,7 +307,7 @@ test('an emptied run-current box refills on change (the kit paints the value in 
 
 test('a blank box, then a retyped 500: Set sends 500', () => {
   const sent = [];
-  const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
+  const card = legsCard({ send: (m) => sent.push(m) });
   card.update(STATUS);
   const ma = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === 'run current, mA');
   const set = byWidget(card.root, 'cal-current');
@@ -370,7 +366,7 @@ test('the fit step list refills when its steps change with the same length: opti
 
 // the legs table (the kit's table): a zero that rounds to 0.00 carries no sign (never −0.00 or +0.00), an unknown value is the dash
 test('the legs table: a zero that rounds to 0.00 has no sign; unknown values are the dash, never NaN', () => {
-  const card = legsCard({ send: () => {}, rev: () => 7 });
+  const card = legsCard({ send: () => {} });
   card.update({ rev: 7, legmap: [1, 2, 3, 4, 5, 6], zero: [-0.001, NaN, 'x', 0.004, null, 0.5], turns: [0.4, -0.2, NaN, 0, 0, 0],
     current_ma: [800, 800, 800, 800, 800, 800] });
   const text = card.root.textContent;

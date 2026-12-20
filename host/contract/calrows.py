@@ -216,15 +216,6 @@ CAL_ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "calrun",
-        "trim",
-        drives=True,
-        args=args("leg:leg[0,5]@ deg:num[-2,2]@"),
-        widget="cal-trim-<leg>±",
-        cli="cal trim LEG DEG",
-        summary="move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any power state (host/calrun/caltrim.py)",
-    ),
-    Verb(
-        "calrun",
         "current",
         drives=True,
         power="off",
@@ -232,18 +223,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         widget="cal-current",
         cli="cal current MA [--trial|--no-trial] [--end|--no-end]",
         summary="the drives' working current (off only; host/calrun/calcurrent.py)",
-    ),
-    Verb(
-        "calrun",
-        "zero.apply",
-        drives=True,
-        power="off-or-stopped",
-        widget="cal-zero-apply-<source>",
-        args=args(
-            "source:enum(host.calrun.calwrites:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"
-        ),
-        cli="cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction|--no-keep-fraction]",
-        summary="make legs read the given theta (host/calrun/rezero.py: the only re-zero)",
     ),
     Verb(
         "calrun",

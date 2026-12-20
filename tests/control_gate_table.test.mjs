@@ -74,14 +74,14 @@ test('an unknown state need is locked, never open (fail closed), and the oracle 
 test('the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)', () => {
   const off = { up: true, paused: false, lead: null, state: 'off' };
   const on = { ...off, state: 'on' };
-  // calrun.current and restore need the drives off; zero.apply off or stopped; the crank rig's trim needs on, the platform's any
+  // calrun.current and restore need the drives off; camera calibration needs off or stopped
   assert.equal(gateIn(VERB_ROWS, on).why('calrun.current'), `Power is on: Release first`);
   assert.equal(gateIn(VERB_ROWS, off).why('calrun.restore'), null);
   assert.equal(gateIn(VERB_ROWS, on).why('calrun.restore'), `Power is on: Release first`);
-  assert.equal(gateIn(VERB_ROWS, on).why('calrun.zero.apply'), `Power is on: Stop first`);
-  assert.equal(gateIn(VERB_ROWS, { ...on, state: 'stopped' }).why('calrun.zero.apply'), null);
-  assert.equal(gateIn(VERB_ROWS, off).why('calrun.trim'), null, 'the platform rig: a trim is any state');
-  assert.equal(gateIn(VERB_ROWS, { ...off, paused: true }).why('calrun.trim'), WHY.paused, 'and waits for the pause');
+  assert.equal(gateIn(VERB_ROWS, on).why('calrun.vision.apply'), `Power is on: Stop first`);
+  assert.equal(gateIn(VERB_ROWS, { ...on, state: 'stopped' }).why('calrun.vision.apply'), null);
+  assert.equal(gateIn(VERB_ROWS, off).why('calrun.vision.apply'), null, 'camera calibration is allowed off');
+  assert.equal(gateIn(VERB_ROWS, { ...off, paused: true }).why('calrun.vision.apply'), WHY.paused, 'and waits for the pause');
 });
 
 test('Script: Run waits for the power and the pause; Stop never does; bench moves wait for the machine on', () => {

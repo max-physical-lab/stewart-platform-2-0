@@ -124,23 +124,21 @@ const verbOfBound = (first) => {
 
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
-  'calibrate/history.js': 3, 'calibrate/job.js': 3, 'calibrate/legs.js': 4, 'calibrate/vision.js': 4, 'calibrate/wiring.js': 1,
-  'console/rate.js': 1, 'panels/fan.js': 3, 'panels/recorder.js': 4, 'power/landing.js': 1, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
+  'calibrate/history.js': 3, 'calibrate/job.js': 3, 'calibrate/legs.js': 1, 'calibrate/vision.js': 4, 'calibrate/wiring.js': 1,
+  'console/rate.js': 1, 'panels/fan.js': 3, 'panels/recorder.js': 4, 'power/recovery.js': 1, 'power.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
   'panels/fan.js::${type}.set': 'the fan and lamp rows\' switch (tagged fan.set / light.set in fanPanel) and level slider (the kit slider\'s range, no tag of its own: a verb has one tagged control); both send <type>.set',
   'panels/fan.js::${type}.get': 'the fan and lamp rows\' Read button (tagged fan.get / light.get in fanPanel, passed to the row as tags.get); it sends <type>.get',
   'calibrate/legs.js::calrun.current': 'the legs card\'s current button: its builder sends calrun.current (legs.js one sender)',
-  'calibrate/legs.js::calrun.zero.apply': 'the legs card\'s zero button: its builder sends calrun.zero.apply',
-  'calibrate/legs.js::calrun.trim': 'the legs card\'s trim buttons (down, up): its builder sends calrun.trim',
   'calibrate/vision.js::cal.vision.live': 'the Live switch\'s button b: each Live | Off button sends cal.vision.live (vision.js)',
   'console/rate.js::sim.timescale': 'the rate slider: its builder sends sim.timescale',
   'scriptcard.js::script': 'Run: runBtn is built by the card; its run() sends script (bound at the button)',
 };
 // the cmd.run sites the gate does not bind, pinned by file, enclosing function and verb (the key) with the reason
 const EXEMPT = {
-  'calibrate/legs.js::out::?': 'the legs card\'s one sender (out): its buttons (Set, Zero all legs, the trims) are bound where built (calibrate/legs.js bindLock)',
+  'calibrate/legs.js::out::?': 'the legs card\'s one sender (out): Set is bound where built (calibrate/legs.js bindLock)',
   'calibrate/panel.js::read::?': 'read(action): the gate asks gate.why(`cal.${action}`) on the line before the send (a template key: the guard reads literal keys only)',
   'calibrate/vision.js::onChange::cal.vision.live': 'the Live switch\'s onChange: each of its Live | Off buttons is bound (bindLock in vision.js); the switch is built before its change',
   'calibrate/vision.js::onChange::calrun.vision.follow': 'the Follow toggle\'s onChange: the toggle is bound after it is built (bindLock on follow.root)',
@@ -183,7 +181,7 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   const per = {};
   for (const { file } of calls('bindLock')) per[file] = (per[file] ?? 0) + 1;
   assert.deepEqual(per, BIND_SITES);
-  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 30);
+  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 27);
 });
 
 test('each bindLock key is the verb of the command it guards (the tag\'s verb or the cmd.run\'s), or is pinned UNVERIFIED by file and key', () => {

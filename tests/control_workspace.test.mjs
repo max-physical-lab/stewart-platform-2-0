@@ -41,15 +41,15 @@ test('a window shows while it is on the desk and its panel wants it; any group m
 
 test('the palette lists the hello’s verbs, filters them, and moves to a control only where the page has one', () => {
   const verbs = [{ type: 'cal', action: 'status', lease: 'free', summary: 'the calibration file', cli: 'cal status' },
-    { type: 'calrun', action: 'trim', lease: 'lease', summary: 'move one leg’s zero', cli: 'cal trim LEG DEG', widget: 'cal-trim-0+' },
+    { type: 'calrun', action: 'vision.apply', lease: 'lease', summary: 'calibrate with the camera', cli: 'cal vision-apply', widget: 'cal-vision-apply' },
     { type: 'mode', action: null, lease: 'lease', summary: 'the mode', cli: 'mode M' }];
   const ctrl = { scrolled: 0, focused: 0, scrollIntoView() { this.scrolled++; }, focus() { this.focused++; }, classList: { add() {} } };
-  globalThis.document.querySelector = (sel) => (sel === '[data-verb="calrun.trim"]' ? ctrl : null); // the page has a control for calrun.trim only
+  globalThis.document.querySelector = (sel) => (sel === '[data-verb="calrun.vision.apply"]' ? ctrl : null); // the page has a control for calrun.vision.apply only
   const p = palette({ verbs: () => verbs });
   p.open(true);
   assert.equal(p.isOpen(), true);
   const keys = () => [p.root, ...p.root.querySelectorAll("*")].filter((n) => n.getAttribute?.('data-verb')).map((n) => n.getAttribute('data-verb'));
-  assert.deepEqual(keys(), ['cal.status', 'calrun.trim', 'mode']);
+  assert.deepEqual(keys(), ['cal.status', 'calrun.vision.apply', 'mode']);
   assert.equal(verbKey({ type: 'mode', action: null }), 'mode');
   // a verb with no control here: the palette says so and the CLI line, and sends nothing
   const li = [p.root, ...p.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.status');
@@ -58,7 +58,7 @@ test('the palette lists the hello’s verbs, filters them, and moves to a contro
   assert.equal(p.isOpen(), true);
   // a verb with a control here: the palette closes and goes to it, and sends nothing
   p.open(true);
-  [p.root, ...p.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'calrun.trim').dispatchEvent(new Event('click'));
+  [p.root, ...p.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'calrun.vision.apply').dispatchEvent(new Event('click'));
   assert.equal(ctrl.scrolled, 1);
   assert.equal(p.isOpen(), false);
 });

@@ -28,6 +28,6 @@
 - hwc 的 prune 在有兩個以上 release 時會把正在跑的 venv 刪掉（`venv_dir` 沒換行），症狀：部署後 hub 的 lazy import 失敗（`No module named 'hwc.ops.proc'`）。hw-console `7136ea4` 已修，本專案 pin 已升；若再現：`launchctl kickstart -k gui/$(id -u)/com.stewart2.<svc>`。
 - 滑齒校正寫回後，host 的 frame `q` 曾不跟（腿 1 差 5.8°，issue #563）：探測留下的 `trim_frozen` 讓沒上電的 host 保留舊 trim。`157343830` 已修（凍結只約束有上電的機器）；驗證仍可對照哨兵的校準讀數（`slipwatch.jsonl`）與 frame `q`，兩者應一致。
 
-- `cal status` 讀的是檔案 rev；`zero.apply` 的 `expect_rev` 比的是 hub 記憶中的 rev。相機零位檢查寫 `zeros` 標記會讓檔案 rev +1，修復前記憶不跟（`host/calrun/zerocheck.py` `adopt_rev`）。症狀：注入被 `Refused: calibration rev N, the page has N+1` 默默拒絕，下一次求解就判「乾淨」。
+- 相機校正會比對量測期間的校正版本。驗證寫入 `zeros` 標記後，hub 更新記憶中的版本（`host/calrun/zerocheck.py` `adopt_rev`）。
 - 模型誤差（FK、IMU 安裝、其他腿的殘餘）是常數＋傾角比例的混合；加一個常數傾角偏置參數會過擬合（腿 1 −11.4°），所以沒做。
-- `cal restore` 只改檔，板子 ORIGIN 不變；還原之後要再 `cal zero --source manual`（truth＝讀數−注入量）。
+- `cal restore` 還原的零點或圈數若和現行版本不同，會要求以 `cal vision-apply` 重新確認。

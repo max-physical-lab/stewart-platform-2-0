@@ -211,7 +211,7 @@ Handler = Callable[[Any, Any, dict], None]  # (live, page, msg): one admitted co
 
 
 def handler_for(table: dict[str, Handler], msg) -> Handler | None:
-    """The registered handler of a command: its row's name ("calrun.trim"), else its type's ("cal" for "cal.status"). None: none."""
+    """The registered handler of a command: its row's name ("calrun.current"), else its type's ("cal" for "cal.status"). None: none."""
     v = find(msg)
     if v is not None and v.name in table:
         return table[v.name]

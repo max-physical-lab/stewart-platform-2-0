@@ -1,6 +1,6 @@
 // powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
-// wordsOf, legs). The Reboot row (power/reboot.js), the motor switch (power/motor.js) and the landing confirmation (power/landing.js) are their own modules; they take the
-// card's sender, gate and two-press arming as parameters. powerView, the pure part, is web/control/power/view.js.
+// wordsOf, legs). The Reboot row, motor switch and camera recovery are in power/.
+// powerView, the pure part, is web/control/power/view.js.
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
 // the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release, Park (the host's
 // certified move to its park pose, then release: host/served/realpark.py; on a rig whose hello has the verb),
@@ -21,7 +21,7 @@ import { endWord, inflight } from './proto/inflight.js';
 import { stopCues } from './stopcue.js';
 import { makeReboot } from './power/reboot.js';
 import { makeMotor } from './power/motor.js';
-import { makeLanding } from './power/landing.js';
+import { makeCameraRecovery } from './power/recovery.js';
 import { powerView } from './power/view.js';
 
 export { ARM_MS };
@@ -70,10 +70,9 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const motor = makeMotor({ act, twice: (what, go) => twice(what, go), live: (what) => arm.live(what), busy: (...a) => busyOr(...a) }); // the motor supply's switch: power/motor.js
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   const rebootRow = makeReboot({ cell: reboot, act }); // the Reboot row: power/reboot.js
-  // the landing confirmation (Enable held while a leg may be a whole turn off: power_can.enable turn_doubt): power/landing.js
-  const landing = makeLanding({ send, gate, status, twice: (what, go) => twice(what, go) });
+  const recovery = makeCameraRecovery({ send, gate, status });
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), park, motor.node, reboot, landing.row, lockLine.root, stopCue.root, status.root] });
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), park, motor.node, reboot, recovery.row, lockLine.root, stopCue.root, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false, switches = false;
   const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
@@ -126,8 +125,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
     busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release', 'Release');
     busyOr(park, 'park', 'parking…', 'Park', 'Park');
-    landing.show(turnDoubt());
-    landing.btn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
+    recovery.show(turnDoubt());
     motor.paint(p0, switches, why);
     rebootRow.paint(can?.reboot, legs, why);
   }

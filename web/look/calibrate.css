@@ -27,8 +27,6 @@
 .cal-legtable .n { text-align: right; }
 .cal-legtable .trim { text-align: right; padding-right: 0; }
 .cal-legtable tbody tr:last-child > * { border-bottom: 0; }
-.cal-trim { display: inline-flex; gap: 2px; }
-.cal-trim .btn { --btn-h: 24px; --btn-pad: 0; width: 26px; font-family: var(--font-mono); }
 /* the history: rev | what (reason, then when · who · keys) | Restore; the newest first, scrolled past a dozen */
 .cal-hist { list-style: none; margin: 0; padding: 0; color: var(--ink); max-height: 300px; overflow-y: auto; }
 .cal-hist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center;

@@ -155,10 +155,10 @@ def test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_resul
             for msg in (
                 {"type": "power", "action": "release"},
                 {"type": "power", "action": "motor", "to": "off"},
-                {"type": "calrun", "action": "zero.apply"},
+                {"type": "calrun", "action": "vision.apply"},
             ):
                 await say(a, **msg)
-                no = await next_msg(a, "refused")
+                no = await next_msg(a, "refused", re=msg["type"], action=msg["action"])
                 name = msg["type"] + "." + msg["action"]
                 assert no["code"] == "outside_scope" and name in no["message"] and "`motion`" in no["message"], no
             assert live.session.status().state == "on"  # nothing was done, and the connection goes on

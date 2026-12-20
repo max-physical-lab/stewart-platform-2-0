@@ -166,7 +166,7 @@ class StopAdmission:
         """Reject a trim whose admission was voided or whose freeze is set."""
         self.check(epoch)
         if self._trim.frozen():
-            raise ValueError("calrun.trim: a Stop froze the trim: a new drive must start before a trim moves a leg")
+            raise ValueError("vision follow: a Stop froze the trim: a new drive must start before a trim moves a leg")
 
     def precheck(self, epoch: int | None, *, trim: bool = False) -> None:
         """The Stop check BEFORE a durable write (#264, #262): a write that is not yet in the file must not reach it when a Stop admitted since

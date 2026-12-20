@@ -102,12 +102,6 @@ def test_legs_of_parses_all_one_and_lists():
         calwrites.legs_of("7")
 
 
-def test_zero_sources_are_one_table_and_name_what_the_platform_takes():
-    row = verbs.find({"type": "calrun", "action": "zero.apply"})
-    assert row is not None
-    arg = next(arg for arg in row.args if arg.name == "source")
-    assert tuple(arg.choices()) == calwrites.ZERO_SOURCES == ("manual", "landing")
-    for source in calwrites.ZERO_SOURCES:
-        calwrites.source_ok({"source": source})
-    with pytest.raises(ValueError, match="manual or landing"):
-        calwrites.source_ok({"source": "fold"})
+def test_retired_zero_and_trim_have_no_public_contract():
+    for action in ("zero.apply", "trim"):
+        assert verbs.find({"type": "calrun", "action": action}) is None

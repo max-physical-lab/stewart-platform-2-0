@@ -39,7 +39,7 @@ export const isStop = (row) => !!row && row.stop === true; // the host's own fie
 
 // the machine's state a row needs (its `power` field, per rig: hello.verbs): the handler's own check, as the probes pin it
 // (tests/test_gate_rows.py): on (the crank rig's stream: a stopped tick drops the pose), off (calrun.current, restore: the drives off),
-// off-or-stopped (zero.apply), on-or-stopped (the crank rig's script and run: a stopped machine is taken and enabled), any
+// off-or-stopped (camera calibration), on-or-stopped, any
 // the state a row's need reads (powerstate.js: the one vocabulary; a state the page does not know is 'unknown', which locks every need but any)
 function stateReason(f, row) {
   // a row with no `power` is undeclared: an unknown need, so it locks (never open by default; the host publishes every row's power)

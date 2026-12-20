@@ -51,24 +51,24 @@ test('Script: Run waits for the pause and the power; Stop is never locked (DV8)'
   assert.deepEqual(sent, [], 'a locked Run sends nothing');
 });
 
-test('Calibrate writes: trim waits for the lease in any power state', () => {
+test('the current control waits for the lease while off', () => {
   const sent = [];
-  const card = legsCard({ send: (m) => sent.push(m), rev: () => 1, gate });
-  const trim = card.root.querySelectorAll('button').find((b) => b.textContent === '+');
+  const card = legsCard({ send: (m) => sent.push(m), gate });
+  const current = byLabel(card.root, 'Set');
   apply({ state: 'off' });
-  assert.equal(locked(trim), false);
-  apply({ state: 'on', lead: '#2 agent' });
-  assert.equal(locked(trim), true);
-  assert.equal(reason(trim), LEASED('#2 agent'));
-  apply({});
-  assert.equal(locked(trim), false);
+  assert.equal(locked(current), false);
+  apply({ state: 'off', lead: '#2 agent' });
+  assert.equal(locked(current), true);
+  assert.equal(reason(current), LEASED('#2 agent'));
+  apply({ state: 'off' });
+  assert.equal(locked(current), false);
   assert.deepEqual(sent, []);
 });
 
 test('an open gate (a card on its own) locks nothing', () => {
   const node = document.createElement('button');
   const open = openGate();
-  bindLock(node, open, 'calrun.trim');
+  bindLock(node, open, 'calrun.current');
   open.changed();
   assert.equal(locked(node), false);
 });

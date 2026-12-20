@@ -301,21 +301,20 @@ test('Stop during planning that never clears: the cue shows at the planning wait
   } finally { restore(); }
 });
 
-test('Confirm landing on an on machine stays locked: the card repaints without unlocking what bindLock locks (calrun.zero.apply needs off or stopped)', () => {
+test('camera calibration stays locked while the machine is on', () => {
   const facts = { up: true, paused: false, lead: null, readiness: null, state: 'on' };
   const gate = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(withoutAsk(m)), { clock: () => 0, later: () => 0, gate });
   c.hello(HELLO);
   c.frame(P('stopped'), { ...ON, enable: 'turn_doubt' }); // the row shown (the gate's facts still say on: its button stays locked)
-  assert.equal(c.root.querySelector('.landing').hidden, false, 'the landing row is shown');
-  const land = byLabel(c.root, 'Confirm landing');
-  assert.equal(locked(land), true, 'locked by the gate at creation');
-  c.gate(null); // the card's own reasons clear: the paint must not unlock the landing button
-  assert.equal(locked(land), true, 'still locked: the card does not overwrite bindLock');
-  land.dispatchEvent(new Event('click'));
-  land.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, [], 'a locked landing sends nothing');
+  assert.equal(c.root.querySelector('.power-recovery').hidden, false, 'the recovery row is shown');
+  const calibrate = byLabel(c.root, 'Calibrate with camera');
+  assert.equal(locked(calibrate), true, 'locked by the gate at creation');
+  c.gate(null); // the card's own reasons clear: the paint must not unlock the calibration button
+  assert.equal(locked(calibrate), true, 'still locked: the card does not overwrite bindLock');
+  calibrate.dispatchEvent(new Event('click'));
+  assert.deepEqual(sent, [], 'a locked calibration button sends nothing');
 });
 
 test('Stop on the script card: the dead-socket cue clears when a frame shows the script gone after the lapse (a late confirmation)', async () => {

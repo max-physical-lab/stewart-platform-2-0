@@ -14,15 +14,6 @@ from host.cal.calstore import Conflict, origin_of
 from host.base.refused import Refused
 from host.rules import zeros
 
-ZERO_SOURCES = ("manual", "landing")
-
-
-def source_ok(msg: dict) -> None:
-    """Reject unknown calibration sources before writing the zero."""
-    src = msg.get("source")
-    if src not in ZERO_SOURCES:
-        raise ValueError(f"zero.apply: source {src!r} on the platform rig: {' or '.join(ZERO_SOURCES)}")
-
 
 def _conflict(e: Conflict) -> Refused:
     if e.kind == "locked":
@@ -36,11 +27,11 @@ def _conflict(e: Conflict) -> Refused:
 
 
 def _no_file() -> Refused:
-    return Refused("no calibration file behind this session (the emulator): trim and current need the real machine")
+    return Refused("no calibration file behind this session (the emulator): calibration writes require the real machine")
 
 
 def _precheck(stops, epoch: int | None, *, trim: bool = False) -> None:
-    """The Stop check before a durable write (StopAdmission.precheck): a command a Stop has voided writes nothing (#262, #264). None: no admission."""
+    """Reject writes voided by Stop before a durable write."""
     if stops is None:
         return
     try:
@@ -85,54 +76,16 @@ def legs_of(v) -> list[int]:
     return out
 
 
-def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None = None) -> str:
-    """calrun.zero.apply on the platform rig: its truth is the
-    model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there.
-    `epoch`: the Stop count the command was admitted under; a Stop since voids it (checked by the re-zero before its first write, and again
-    under the runner's lock at its publish: StopAdmission.commit). The runner's lock is not held across the re-zero (#230)."""
-    source_ok(msg)
-    legs = legs_of(msg["legs"])
-    _precheck(live.stops, epoch)  # (before anything is written: a zero a Stop voided writes nothing)
-    out = zero_from_truth(
-        live.session,
-        legs,
-        msg.get("truth_deg"),
-        expect_rev(msg),
-        msg.get("keep_fraction") is True,
-        msg["source"],
-        10.0,
-        origin or origin_of(msg["source"], verb="calrun.zero.apply"),
-        stops=live.stops,
-        epoch=epoch,
-        publish_hook=_landing_confirms(live.session, legs) if msg["source"] == "landing" else None,
-    )
-    return f"zeroed {legs}: turns {out['turns']}, rev {out['rev']}"
-
-
-def _landing_confirms(s, legs: list[int]):
-    """A landing zero's publish confirms the legs the wait holds unconfirmed (host/served/realturn.py Turns.confirm): the plate is at home, so
-    the reads are its whole turns. Under the publish's lock, with the zero it writes."""
-    return lambda: s.turns.confirm(legs)
-
-
-def expect_rev(msg: dict) -> int | None:
-    """The calibration rev the page saw (None: not sent; zero_from_truth refuses that unless the source is a landing)."""
-    rev = msg.get("expect_rev")
-    return None if rev is None else int(rev)
-
-
 def zero_from_truth(
     s,
     legs: list[int],
     truth_deg,
     expect_rev: int | None,
     keep_fraction: bool,
-    source: str,
     lock_timeout: float,
     origin: dict | None = None,
     stops=None,
     epoch: int | None = None,
-    publish_hook=None,
 ) -> dict:
     """Apply zero on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model).
     The checks and the re-zero run outside the runner's lock; the re-zero publishes under it, through the Stop check `epoch` (rezero)."""
@@ -141,19 +94,13 @@ def zero_from_truth(
         raise Refused(f"the machine is {st.state}: zero it off or stopped")
     if s.calib.rev is None:
         raise _no_file()
-    if expect_rev is None and source != "landing":
-        raise Refused("zero.apply: expect_rev (the calibration rev the page saw) is needed")
+    if expect_rev is None:
+        raise Refused("camera calibration: expect_rev is needed")
     if expect_rev is not None and expect_rev != s.calib.rev:
         raise Refused(f"calibration rev {s.calib.rev}, the page has {expect_rev}: reload")
-    if source == "landing":
-        truth, keep_fraction = (
-            np.asarray(st.q, float) + s.calib.zero_error,
-            True,
-        )  # (rezero's own `have`: the reads, as calibrated)
-    elif truth_deg is None or len(truth_deg) != 6:
-        raise Refused("zero.apply: truth_deg (six crank values, deg) is needed for source manual")
-    else:
-        truth = np.radians(np.asarray(truth_deg, float))
+    if truth_deg is None or len(truth_deg) != 6:
+        raise Refused("camera calibration requires six crank angles")
+    truth = np.radians(np.asarray(truth_deg, float))
     try:
         return rezero.rezero(
             s,
@@ -164,7 +111,6 @@ def zero_from_truth(
             origin=origin,
             stops=stops,
             epoch=epoch,
-            publish_hook=publish_hook,
         )
     except Conflict as e:
         raise _conflict(e) from e
@@ -228,16 +174,3 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     except (Conflict, KeyError) as e:
         raise ValueError(str(e)) from e
     return {"rev": doc.get("rev")}
-
-
-def write(live, action: str, msg: dict, who: str | None = None, client: str | None = None) -> str:
-    """calrun.zero.apply (the platform's re-zero: platform_zero) and calrun.trim (the platform's increment: host/calrun/caltrim.py)."""
-    org = origin_of(str(msg.get("source") or action), verb=f"calrun.{action}", who=who, client=client)
-    epoch = (
-        live.admitted_epoch()
-    )  # (a Stop admitted after this command voids it: checked before anything is written, and at each publish)
-    if action == "zero.apply":
-        return platform_zero(live, msg, org, epoch=epoch)
-    from host.calrun import caltrim  # lazy: keeps host.server startup unchanged
-
-    return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, epoch=epoch)

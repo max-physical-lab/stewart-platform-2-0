@@ -42,7 +42,7 @@ from host.base.linkvocab import Status
 HOUSEKEEP = (
     0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 )
-NO_REFERENCE = "turn_doubt: no last_q — confirm landing"
+NO_REFERENCE = "turn_doubt: no last_q — use cal vision-apply"
 SETTLE_S = 0.5  # s of STATUS time the reads must hold still, in one state, to be at rest
 FLUSH_WAIT_S = 3.0  # s (wall) `flush` waits at most for that: the supply's cut is never held longer
 
@@ -211,7 +211,7 @@ class Keeper:
         legs = tuple(range(wire.N))
         with self._lk:
             self._mark = tuple(sorted({*self._mark, *legs}))
-        self._hold(f"turn_doubt: guard trip ({why}): confirm the landing, or calibrate from the board", legs)
+        self._hold(f"turn_doubt: guard trip ({why}): calibrate from the camera (cal vision-apply)", legs)
 
     def _latch_driven(self) -> None:
         """A relabel under drive not seen yet: hold Enable, owe the file its mark and the runner the reason."""
@@ -466,7 +466,7 @@ class Keeper:
             except Exception as e:  # noqa: BLE001 (any failure: the commit stands, the hold is what is left to do)
                 with self._lk:
                     self._hold(
-                        f"turn_doubt: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})",
+                        f"turn_doubt: no last_q — use cal vision-apply (the reference after rev {rev} was not recorded: {e})",
                         left,
                     )
                 return

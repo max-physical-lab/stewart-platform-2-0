@@ -89,7 +89,7 @@ const SITES = [
   ['calibrate/history.js:35', 'cal', 'diff', { a: 1, b: 2 }, 'calibrate'],
   ['calibrate/legs.js:53', 'cal', 'status', {}, 'calibrate'],
   ['power.js:45', 'power', 'enable', {}, 'power'],
-  ['power/landing.js (confirm)', 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, 'calibrate'],
+  ['power/recovery.js', 'calrun', 'vision.apply', {}, 'calibrate'],
 ];
 
 for (const [site, type, action, values, place] of SITES) {

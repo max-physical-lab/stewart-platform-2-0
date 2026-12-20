@@ -174,7 +174,6 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         truth.tolist(),
         s.calib.rev,
         not near,  # (keep_fraction: off home the camera picks the whole turn, the encoder keeps its fraction)
-        "vision",
         10.0,
         origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)),
         stops=vc.live.stops,

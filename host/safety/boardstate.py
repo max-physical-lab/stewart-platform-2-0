@@ -150,7 +150,7 @@ STATES: dict[str, dict[str, str]] = {
         "title": "whole turn in doubt",
         "tone": "warn",
         "means": "a leg may be a whole turn (22.5° of crank) off: Enable is held",
-        "next": "confirm the landing, or calibrate from the board (cal vision-apply)",
+        "next": "calibrate from the camera (cal vision-apply)",
     },
     "cal_pending": {
         "layer": "position",

@@ -1,59 +1,68 @@
-"""A Stop voids a previously admitted zero write."""
+"""A Stop voids camera zero transactions before their first write."""
+
+from types import SimpleNamespace
 
 import pytest
 
-from host.calrun import calwrites
-from tests.livestub import live_stub, session_stub, stops_for
+from host.calrun import calwrites, rezero
+from tests.livestub import live_stub, resting_machine, session_stub, stops_for
 from tests.lockorder import Recorder
 
 
-def _platform(admitted: int):
-    """A platform live (no crank engine) whose zero.apply was admitted under Stop count `admitted`."""
-    live = live_stub(session=session_stub(machine=None, host=None), admitted_epoch=lambda: admitted)
+def _platform(admitted):
+    machine = resting_machine()
+    live = live_stub(
+        session=session_stub(machine=machine, calib=SimpleNamespace(rev=1)), admitted_epoch=lambda: admitted
+    )
     live.stops = stops_for(live)
     return live
 
 
-MSG = {"type": "calrun", "legs": [0], "source": "manual", "truth_deg": [0.0] * 6, "expect_rev": 1}
+def _apply(live, epoch):
+    return calwrites.zero_from_truth(live.session, [0], [0.0] * 6, 1, False, 10.0, stops=live.stops, epoch=epoch)
 
 
-def test_a_platform_zero_admitted_before_a_stop_writes_nothing(monkeypatch):
-    wrote: list = []
-    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6, "rev": 2})
-    live = _platform(admitted=0)
-    live.stops.epoch += 1  # a Stop came after the zero.apply was admitted (epoch 0)
-    with pytest.raises(ValueError, match="Stop came"):
-        calwrites.write(live, "zero.apply", dict(MSG), None, None)
-    assert wrote == [], "a platform zero a Stop voided was written"
+def test_camera_zero_admitted_before_stop_writes_nothing(monkeypatch):
+    wrote = []
 
+    def fake(_s, _truth, _legs, **kw):
+        rezero.admitted(kw["stops"], kw["epoch"])
+        wrote.append(True)
 
-def test_a_platform_zero_admitted_after_a_stop_writes(monkeypatch):
-    wrote: list = []
-    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6, "rev": 2})
-    live = _platform(admitted=0)
+    monkeypatch.setattr(rezero, "rezero", fake)
+    live = _platform(0)
     live.stops.epoch += 1
-    live.admitted_epoch = lambda: live.stops.epoch  # admitted after the Stop
-    calwrites.write(live, "zero.apply", dict(MSG), None, None)
-    assert len(wrote) == 1
+    with pytest.raises(ValueError, match="Stop came"):
+        _apply(live, 0)
+    assert not wrote
 
 
-def test_the_platform_zero_check_is_under_the_runner_lock_and_precedes_its_write(monkeypatch):
-    """The Stop precheck (`_precheck`, the admission lock S) runs before the re-zero's first write, and neither runs under R: the write's journal,
-    ORIGIN and store write take no R (#230); the publish takes R through stops.commit, which checks again."""
-    seen: list = []
-    live = _platform(admitted=0)
+def test_camera_zero_admitted_after_stop_writes(monkeypatch):
+    wrote = []
+
+    def fake(_s, _truth, _legs, **kw):
+        rezero.admitted(kw["stops"], kw["epoch"])
+        wrote.append(True)
+
+    monkeypatch.setattr(rezero, "rezero", fake)
+    live = _platform(0)
+    live.stops.epoch += 1
+    _apply(live, live.stops.epoch)
+    assert wrote == [True]
+
+
+def test_camera_zero_precheck_precedes_staging_outside_runner_lock(monkeypatch):
+    seen = []
+    live = _platform(0)
     rec = Recorder()
-    live.session.runner.lock = rec.wrap(
-        "R", live.session.runner.lock
-    )  # (the recorder's per-thread stack: is the runner's lock held here)
+    live.session.runner.lock = rec.wrap("R", live.session.runner.lock)
     check = live.stops.check
     live.stops.check = lambda epoch: seen.append(("check", "R" in rec.stack())) or check(epoch)
-    monkeypatch.setattr(
-        calwrites,
-        "zero_from_truth",
-        lambda *a, **k: seen.append(("write", "R" in rec.stack())) or {"turns": [0] * 6, "rev": 2},
-    )
-    calwrites.write(live, "zero.apply", dict(MSG), None, None)
-    assert seen == [("check", False), ("write", False)], (
-        f"the precheck did not precede the write, or a step ran under R (#230): {seen}"
-    )
+
+    def fake(_s, _truth, _legs, **kw):
+        rezero.admitted(kw["stops"], kw["epoch"])
+        seen.append(("write", "R" in rec.stack()))
+
+    monkeypatch.setattr(rezero, "rezero", fake)
+    _apply(live, 0)
+    assert seen == [("check", False), ("write", False)]

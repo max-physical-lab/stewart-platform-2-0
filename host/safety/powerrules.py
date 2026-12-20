@@ -84,7 +84,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "state_not_allowed": "not in this state",
     "tripped": "legs are tripped (0x3E): Clear first",
     "pose_unknown": "the platform's pose is unknown",
-    "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): confirm the landing, or calibrate from the board (cal vision-apply)",
+    "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): calibrate from the camera (cal vision-apply)",
     "cal_pending": "a calibration write's outcome is unknown: restart the server (its open reconciles the journal)",
     "no_motor_power": "no encoder read from the drives (the motor supply is off, or they do not answer): the host asks them again by itself",
     "supply_off": "the motor supply is off: Motor on first (the drives boot by themselves in about 3 s)",
@@ -100,7 +100,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
 # an Enable hold's code is its message's prefix: the whole-turn keeper's (host/safety/lastpose.py) or the calibration journal's
 # (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
 HELD_HINTS = {
-    "turn_doubt": "fix the whole turns first. cal vision-check only verifies pending zeros. While off or stopped, use cal vision-apply or cal zero --source landing|manual (host/calrun/rezero.py)",
+    "turn_doubt": "fix the whole turns first. While off or stopped, use cal vision-apply; cal vision-check verifies pending zeros.",
     "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile; still held: the log says why it could not)",
 }
 
