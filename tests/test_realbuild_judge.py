@@ -13,7 +13,7 @@ from host.base import stopthread
 from host.cal import calib
 from host.camera import visionwork, visionzero
 from host.served import realbuild, reallive
-from tests.livestub import host_stub
+from tests.livestub import host_stub, runner_stub
 
 
 class _Child:
@@ -51,6 +51,7 @@ class _Session:
             add=lambda *a, **k: None
         )  # (the served session's event log: the readiness push records into it)
         self.host = host_stub()
+        self.runner = runner_stub()
         self.calib_path, self.geom = (
             None,
             None,
