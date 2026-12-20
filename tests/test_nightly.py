@@ -92,6 +92,28 @@ def test_dry_run_with_a_window_of_three_sends_one_file_per_test_call(tmp_path):
     assert jobs_lines(done.stdout) == [*[dry_test(f) for f in FILES], *[dry_timing(f) for f in TIMING_FILES]]
 
 
+def test_dry_run_selects_node_test_entry_points_and_both_browser_checks(tmp_path):
+    repo = checkout_with_tests(tmp_path)
+    seed = tmp_path / "seed"
+    javascript = [
+        "tests/browser/chrome.test.mjs",
+        "tests/browser/smoke.mjs",
+        "tests/browser/themecheck.mjs",
+        "tests/example.test.mjs",
+    ]
+    for name in [*javascript, "tests/fk_place.mjs", "tests/browser/hostproc.mjs", "tests/browser/shots.mjs"]:
+        path = seed / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("// Test discovery fixture.\n")
+    git(seed, "add", "tests")
+    git(seed, "commit", "-q", "-m", "add JavaScript entry points and helpers")
+    git(seed, "push", "-q", "origin", "main")
+
+    done = run_nightly(tmp_path, repo, "--dry-run")
+    assert done.returncode == 0, done.stderr
+    assert jobs_lines(done.stdout) == [dry_test(*sorted([*FILES, *javascript])), *[dry_timing(f) for f in TIMING_FILES]]
+
+
 def test_submit_keeps_at_most_the_window_outstanding_and_reports_a_failed_job(tmp_path):
     repo = checkout_with_tests(tmp_path)
     shim = tmp_path / "bin"

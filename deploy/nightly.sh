@@ -62,7 +62,8 @@ esac
 
 sync_tree || { echo "nightly: cannot bring $TREE to origin/main" >&2; exit 1; }
 cd "$TREE" || exit 1
-files=$(git ls-files -- 'tests/test_*.py' 'tests/*.mjs' | sort) || files=
+# Match the Node discovery in tools/stages.py and the standalone browser checks in package.json.
+files=$(git ls-files -- 'tests/test_*.py' 'tests/*.test.mjs' tests/browser/smoke.mjs tests/browser/themecheck.mjs | sort) || files=
 [ -n "$files" ] || { echo "nightly: origin/main names no test file" >&2; exit 1; }
 # the timing files: the ones tools/lane-pin.sh's marker finds, a line that marks a test or its module with pytest.mark.timing (not a string that names it)
 timing=$(git grep -lE '^[[:space:]]*(@pytest\.mark\.timing|pytestmark.*timing)' -- 'tests/test_*.py' | sort) || timing=
