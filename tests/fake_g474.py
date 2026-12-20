@@ -65,6 +65,8 @@ class FakeG474:
         self.mute, self.deaf = mute, False
         self.targets, self.powers, self.configs = [], [], []
         self.origins: list = []  # ORIGIN frames received (wire.OriginCmd); each applied when the G474 is off with every angle (the firmware's rule)
+        self.origin_crcs: list[int] = []  # The board's CRC immediately after each accepted ORIGIN.
+        self.drop_next_origin_reply = False  # Apply the command and continue STATUS without sending its reply.
         self.last_config: wire.ConfigCmd | None = (
             None  # the CONFIG the G474 accepted last: an ORIGIN relabels that wiring's turns
         )
@@ -156,6 +158,10 @@ class FakeG474:
         turns = tuple(c.turns[i] if t == wire.NO_TURN else t for i, t in enumerate(m.turns))
         self.last_config = wire.ConfigCmd(c.seq, c.addr, c.sign, turns, c.current)
         self.cfg = self.last_config.crc
+        self.origin_crcs.append(self.cfg)
+        if self.drop_next_origin_reply:
+            self.drop_next_origin_reply = False
+            return
         self._put(wire.Reply(m.seq, True))
 
     def _refusal(self, action: str, leg: int | None) -> str | None:
