@@ -48,6 +48,13 @@ class _Reads:
     def at(self, t):
         return np.zeros((len(t), 6)), np.zeros((len(t), 6))  # (at rest: no speed, so no row uncertainty)
 
+    def at_with_source(self, t):
+        q, v = self.at(t)
+        return q, v, None  # (no source to bind: ReadHistory's base reports None, which stays current)
+
+    def source_current(self, source):
+        return source is None
+
     def why(self, t):
         return ""
 
