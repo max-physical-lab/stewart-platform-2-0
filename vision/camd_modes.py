@@ -8,3 +8,5 @@ RECORD_MODES = ("plate", "lens", "video")
 # the camera's frame rate per profile (camd: --cam-fps, --ball-fps)
 PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}
 PROFILE_NAMES = tuple(PROFILES)
+CALIBRATION_PROFILE = "calibration"
+CALIBRATION_EXPOSURE_MS = 20.0  # REAL stationary plate with ten stickers, full lamp, gain 160

@@ -3,8 +3,14 @@ It moves nothing (no safety device): any machine state takes it. The rtcore daem
 
 from __future__ import annotations
 
+import logging
+import threading
+from contextlib import contextmanager
+
 from host.link import wire
 from host.machine.machine import per_mille as _per_mille
+
+_WRITE = threading.RLock()
 
 
 def per_mille(level: float) -> int:
@@ -23,4 +29,32 @@ def get(machine) -> dict:
 
 def set_level(machine, level: float) -> dict:
     """The lamp to `level` (0 off, 1 full), and the level the board answers."""
-    return state(machine.light(per_mille(level)))
+    with _WRITE:
+        return state(machine.light(per_mille(level)))
+
+
+@contextmanager
+def for_calibration(machine):
+    """Light the stationary camera target, then restore the previous lamp setting if it is still ours."""
+    before = None
+    try:
+        with _WRITE:
+            previous = get(machine)["level"]
+            if previous != 1.0:
+                before = previous
+                if set_level(machine, 1.0)["level"] != 1.0:
+                    raise ValueError("calibration lamp did not reach full brightness")
+        yield
+    finally:
+        if before is not None:
+            _restore(machine, before)
+
+
+def _restore(machine, before: float) -> None:
+    try:
+        with _WRITE:
+            if get(machine)["level"] == 1.0 and set_level(machine, before)["level"] != before:
+                raise ValueError(f"lamp did not return to {before:g}")
+    except (OSError, RuntimeError, ValueError):
+        # A completed calibration still stands if its lamp could not be restored, for example on link loss.
+        logging.getLogger(__name__).exception("Could not restore the lamp after camera calibration")

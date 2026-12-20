@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 import urllib.request
+from contextlib import contextmanager
 
 from host.camera import camproxy
+from vision.camd_modes import CALIBRATION_PROFILE
 
 
 def camd_post(path: str, timeout: float = 5.0) -> dict:
@@ -31,3 +34,20 @@ def camd_control(action: str, **kw) -> dict:
         except ValueError:
             msg = None
         return {"ok": False, "msg": f"HTTP {e.code}: {msg or e.reason}"}
+
+
+@contextmanager
+def calibration_profile():
+    """Use the longer stationary exposure for the stills, then return the camera to the board profile."""
+    reply = camd_control("profile", name=CALIBRATION_PROFILE)
+    if not reply.get("ok"):
+        raise ValueError(reply.get("msg", "camera rejected the calibration exposure"))
+    try:
+        yield
+    finally:
+        try:
+            reply = camd_control("profile", name="board")
+            if not reply.get("ok"):
+                raise ValueError(reply.get("msg", "camera rejected the board profile"))
+        except (OSError, ValueError):
+            logging.getLogger(__name__).exception("Could not restore the board profile after camera calibration")

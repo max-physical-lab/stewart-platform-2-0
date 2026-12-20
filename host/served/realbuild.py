@@ -68,7 +68,9 @@ def attach(live, runs_dir: str) -> list:
         rig
     )  # one lazy child for all (started by the first judgement): a judgement waits at most one Live judge call
     try:  # (a failure below closes it: nothing else has started)
-        live.vision = VisionCal(live, rig, worker=judge, emulated=live.spec.kind == "emu")
+        live.vision = VisionCal(
+            live, rig, worker=judge, emulated=live.spec.kind == "emu", calibration_light=live.spec.kind == "real"
+        )
         users: list[Any] = [live.vision]
         live.companions.append(live.vision)
         from .realwall import RealWall  # lazy: defers numba

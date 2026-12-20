@@ -17,6 +17,7 @@ from host.calrun import calhandlers, zerocheck
 from host.camera import visioncal, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
+from host.link import wire
 from host.rules.applied import TAU_NOMINAL
 from space.scene import home_pose
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
@@ -482,6 +483,51 @@ def test_a_job_that_raises_leaves_the_thread_running(tmp_path, store, monkeypatc
         vc.check_zeros()
         until(lambda: len(ran) == 2 and vc.check is not None)
         assert vc.thread.is_alive() and vc.snapshot()["check"]["ok"] is True  # (the outcome is kept: #432)
+    finally:
+        vc.stop()
+
+
+@pytest.mark.parametrize("outcome", ["completed", "capture_failed", "manual_change", "profile_busy"])
+def test_calibration_lights_the_plate_and_restores_its_setting(tmp_path, store, monkeypatch, outcome):
+    writes, profiles = [], []
+    level = 150
+
+    def lamp(value):
+        nonlocal level
+        if value != wire.LIGHT_QUERY:
+            writes.append(value)
+            level = value
+        return wire.LightState(level)
+
+    def capture(*_args):
+        assert level == wire.LIGHT_LEVEL_MAX
+        assert profiles == ["calibration"]
+        if outcome == "manual_change":
+            visioncal.light.set_level(live.session.machine, 0.4)
+        if outcome == "capture_failed":
+            raise ValueError("no still")
+        return {"ok": False, "msg": "fixture finished without writing zeros"}
+
+    def profile(action, *, name):
+        assert action == "profile"
+        profiles.append(name)
+        return {"ok": outcome != "profile_busy", "msg": "camera is busy"}
+
+    monkeypatch.setattr(visioncal.camdctl, "camd_control", profile)
+    monkeypatch.setattr(visionzero, "calibrate", capture)
+    live = live_stub(session=session_stub(machine=resting_machine(light=lamp)))
+    vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge(), calibration_light=True)
+    vc.calibrate()
+    vc.thread.start()
+    try:
+        until(lambda: not vc.busy)
+        assert writes == [wire.LIGHT_LEVEL_MAX, 400 if outcome == "manual_change" else 150]
+        assert profiles == (["calibration"] if outcome == "profile_busy" else ["calibration", "board"])
+        assert vc.result is not None and not vc.result["ok"]
+        if outcome == "capture_failed":
+            assert "no still" in vc.result["msg"]
+        if outcome == "profile_busy":
+            assert "camera is busy" in vc.result["msg"]
     finally:
         vc.stop()
 

@@ -26,6 +26,7 @@ import time
 import traceback
 from typing import Any
 from collections import deque
+from contextlib import ExitStack
 from pathlib import Path
 
 import numpy as np
@@ -39,7 +40,7 @@ from host.cal import calib
 from host.cal.calstore import CalStore
 from host.cal.stills import MIN_IDS
 from host.cal.visionlimits import LIMIT, TRUST_PX
-from host.calrun import zerocheck, zerostate
+from host.calrun import camdctl, zerocheck, zerostate
 from host.calrun.slipguard import SlipGuard
 from host.camera import visionzero
 from host.camera.visionacquire import FRAMES, acquire
@@ -47,6 +48,7 @@ from host.camera.visionstream import VisionStream
 from host.camera.visiontrim import VisionTrim
 from host.camera.visionwork import applied_geom, judge_worker
 from host.link.readhist import machine_feed
+from host.machine import light
 from host.rules import zeros
 from host.rules.applied import TAU_NOMINAL, latency_of
 
@@ -84,8 +86,10 @@ class VisionCal:
         log_dir: Path | None = None,
         worker=None,
         emulated: bool = False,
+        calibration_light: bool = False,
     ):
         self.live, self.emulated = live, emulated
+        self.calibration_light = calibration_light
         self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (set_follow, calibrate)
         self.epoch: int | None = None  # the Stop count the last calibrate was admitted under (visionzero._voided)
         self.store_path = store_path or str(calib.default_path())
@@ -414,6 +418,7 @@ class VisionCal:
 
         def arm() -> None:  # (before the thread is woken: it reads them the moment it wakes)
             self.issuer, self.epoch = (who, client), epoch
+            self.result = None
 
         self._ask("calibrate", arm)
 
@@ -468,16 +473,15 @@ class VisionCal:
             job, self._job = self._job, "measure"
             self.progress = {"job": job, "step": "", "k": 0, "n": 1}
             try:
-                if job == "calibrate":
-                    self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
-                    self._checked(self._proof(self.result))
-                elif job == "zerocheck":
-                    self._checked(zerocheck.run(self))
+                if job in ("calibrate", "zerocheck"):
+                    self._calibration_job(job)
                 else:
                     self.record(self.one())
             except Exception as e:  # noqa: BLE001 a job's bug: said, and the thread lives (it ended here once, and no zero check ran again, #430)
                 if job == "zerocheck":
                     self._checked({"ok": False, "msg": f"zero check failed: {e}"})
+                elif job == "calibrate" and self.result is None:
+                    self.result = {"at": time.time(), "ok": False, "msg": f"calibration failed: {e}"}
                 jsonlog.event(
                     logging.getLogger(__name__),
                     logging.ERROR,
@@ -488,6 +492,20 @@ class VisionCal:
             finally:
                 self.progress = None
                 self.busy = False
+
+    def _calibration_job(self, job: str) -> None:
+        session = self.live.session
+        with ExitStack() as settings:
+            if self.calibration_light:
+                settings.enter_context(light.for_calibration(session.machine))
+                settings.enter_context(camdctl.calibration_profile())
+            if self.live.session is not session or self.stopping():
+                raise ValueError("camera calibration cancelled before taking a still")
+            if job == "calibrate":
+                self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
+                self._checked(self._proof(self.result))
+            else:
+                self._checked(zerocheck.run(self))
 
     def _proof(self, out: dict) -> dict:
         """What a Calibrate's outcome proves of the zeros (#1183, #1208): one near home that passed is their proof, on the board or the stickers

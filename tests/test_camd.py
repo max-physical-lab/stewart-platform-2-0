@@ -181,6 +181,26 @@ def test_profile_switch_refused_while_recording(out):
     d.stop()
 
 
+def test_calibration_profile_owns_the_camera_until_board_is_restored(out):
+    opened = []
+
+    def camera(profile):
+        opened.append(profile)
+        return FakeSrc()
+
+    d = camd.Camd(camera, Target())
+    try:
+        assert d.set_profile("calibration")["ok"]
+        with pytest.raises(camd.Busy, match="calibration"):
+            d.set_profile("ball")
+        with pytest.raises(camd.Busy, match="calibration"):
+            d.record("during-calibration", "plate", 10)
+        assert d.set_profile("board")["ok"]
+        assert opened == ["board", "calibration", "board"]
+    finally:
+        d.src.close()
+
+
 def test_status_names_the_commit_it_runs(out):
     """deploy-felix.sh polls camd's /status for the sha it staged (ops.json probe /status): the 12 hex digits of HEAD, as the host reports."""
     d = camd.Camd(lambda p: FakeSrc(), Target())

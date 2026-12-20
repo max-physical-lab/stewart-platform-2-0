@@ -33,7 +33,7 @@ from hwc.ops.jsonlog import (
 
 from . import camowner, uvc
 from .camopen import open_camera_quiet, wait_for_camera
-from .camd_modes import PROFILES, RECORD_MODES
+from .camd_modes import CALIBRATION_EXPOSURE_MS, CALIBRATION_PROFILE, PROFILES, RECORD_MODES
 from .camd_video import Video
 from .source import Grab, Source
 from .tap import TapSource
@@ -165,6 +165,7 @@ class Camd:
             threading.Lock(),
         )  # snap() has its own: never shared with the head
         self.lock = threading.Lock()  # guards everything below that is written by more than one thread
+        self.profile_lock = threading.Lock()  # serializes reopen and record admission
         self.src = open_src(profile)
         self.frame, self.t, self.n, self.t0 = None, 0.0, 0, time.monotonic()
         self.frame_seq, self.frame_cv = 0, threading.Condition(self.lock)  # frames decoded; snap() waits for a new one
@@ -416,6 +417,10 @@ class Camd:
             r["count"] = k + 1
 
     def record(self, name: str, mode: str, seconds: float) -> dict:
+        with self.profile_lock:
+            return self._record(name, mode, seconds)
+
+    def _record(self, name: str, mode: str, seconds: float) -> dict:
         if not isinstance(seconds, (int, float)) or not math.isfinite(seconds) or not 0 < seconds <= REC_MAX_S:
             raise BadRequest(f"seconds: a number in (0, {REC_MAX_S:g}]")
         if not NAME.match(name):
@@ -424,6 +429,8 @@ class Camd:
             raise BadRequest("mode: " + " | ".join(RECORD_MODES))
         if self.dead:
             raise Unavailable(self.dead)
+        if self.profile == CALIBRATION_PROFILE:
+            raise Busy("camera calibration is using the camera")
         if mode == "video":
             return self._record_video(name, seconds)
         with self.lock:
@@ -492,11 +499,16 @@ class Camd:
         return {"ok": True, "msg": board or said or ("no video" if mode == "video" else "not recording")}
 
     def set_profile(self, name: str) -> dict:
-        if name not in PROFILES:
+        with self.profile_lock:
+            return self._set_profile(name)
+
+    def _set_profile(self, name: str) -> dict:
+        if name not in PROFILES and name != CALIBRATION_PROFILE:
             raise BadRequest("profile: " + " | ".join(PROFILES))
         with self.lock:
             if name == self.profile and not self.dead:
                 return {"ok": True, "msg": f"already {name}"}
+            self._check_calibration_profile(name)
             if self.recording():  # (#1180: a video too; board, asked by nobody waiting, is kept for the end: a refused ball asker asks again)
                 self.home = "board" if name == "board" else self.home
                 raise Busy("recording: stop it first")
@@ -513,6 +525,12 @@ class Camd:
             self.src = src
         self._start_grab()
         return {"ok": True, "msg": f"profile {name}"}
+
+    def _check_calibration_profile(self, name: str) -> None:
+        if name == CALIBRATION_PROFILE and (self.profile != "board" or len(self.taps) > 1):
+            raise Busy("camera calibration needs the board profile with no camera subscribers")
+        if self.profile == CALIBRATION_PROFILE and name != "board":
+            raise Busy("camera calibration is using the camera")
 
     def health(self) -> dict:
         sha = _sha()  # a subprocess, once per process: outside the lock
@@ -668,6 +686,9 @@ def main() -> None:
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
     exposures, gains = profile_uvc(a)
+    rates[CALIBRATION_PROFILE] = rates["board"]
+    exposures[CALIBRATION_PROFILE] = CALIBRATION_EXPOSURE_MS
+    gains[CALIBRATION_PROFILE] = gains["board"]
     camd = wait_for_camera(
         lambda: Camd(
             lambda p: uvc.open_source(
