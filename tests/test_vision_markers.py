@@ -15,10 +15,12 @@ from vision import plate as P
 from vision import stickers as S
 from vision.target import MARKER_DICT, Markers, Target, detect, detector, marker_dictionary, nominal
 
-AT = tuple(
+RIM = tuple(
     (126.0 * np.cos(np.radians(a)), 126.0 * np.sin(np.radians(a))) for a in (0.0, 24.0, 156.0, 180.0, 240.0, 300.0)
 )
 """A test world's sticker centres (mm, plate frame): the rim, as the bench stuck them first. The code knows no place; a render needs one."""
+AT = RIM + ((60.0, 65.0), (-60.0, 65.0), (-75.0, -45.0), (75.0, -45.0))
+
 BOARD_IDS = range(162)  # the plate's ChArUco markers (vision/plate.py plate_target: 289 corners, 18 × 18 squares)
 
 
@@ -78,16 +80,17 @@ def test_a_marker_set_is_what_is_printed_and_knows_no_place():
 
 def test_the_sticker_ids_are_far_from_every_board_id_and_from_each_other():
     ids = S.STICKER_IDS
-    assert len(set(ids)) == len(ids) == 6 and not set(ids) & set(BOARD_IDS)
+    assert len(set(ids)) == len(ids) == 10 and not set(ids) & set(BOARD_IDS)
     assert (
         min(_apart(a, b) for a in ids for b in BOARD_IDS) >= 3
     )  # a board marker seen badly is not read as a sticker, nor the reverse
-    assert min(_apart(a, b) for i, a in enumerate(ids) for b in ids[i + 1 :]) >= 5
+    assert min(_apart(a, b) for i, a in enumerate(ids) for b in ids[i + 1 :]) >= 4
+    assert min(_apart(a, b) for i, a in enumerate(ids[:6]) for b in ids[i + 1 : 6]) >= 5
     assert (
         min(int((_bits(a) != np.rot90(_bits(a), k)).sum()) for a in ids for k in (1, 2, 3)) >= 8
     )  # no marker reads as itself turned: its corner 0 is never in doubt
     d = marker_dictionary(S.STICKERS)  # and the detector's dictionary holds exactly these, in this order
-    assert d.bytesList.shape[0] == 6 and all(
+    assert d.bytesList.shape[0] == len(ids) and all(
         (d.bytesList[i] == cv2.aruco.getPredefinedDictionary(MARKER_DICT).bytesList[mid]).all()
         for i, mid in enumerate(ids)
     )
@@ -108,7 +111,7 @@ def test_the_artwork_is_the_texture_and_reads_at_its_corners():
     # and the texture read by the detector, flat and head on at the camera's scale (4 px/mm: a 12 mm marker is 48 px, its module 8): 24 corners at the design
     ppm = 4.0
     ids, px = detect(m, S.sticker_texture(m, AT, ppm))
-    assert list(ids) == list(range(24))
+    assert list(ids) == list(range(4 * len(m.ids)))
     assert (
         np.abs(px - ((S.squares(m, AT) + 140.0) * ppm - 0.5)[ids]).max() < 0.6
     )  # (half a texel of the raster's rounding, and the detector's own)
@@ -123,8 +126,8 @@ def test_a_marker_found_twice_is_kept_once_by_its_larger_quad():
     twice = np.array(sorted({int(i) for i in raw if raw.count(i) > 1}), int)
     assert len(twice)  # (the premise: this texture does it)
     ids, px = detect(m, tex)
-    assert list(ids) == list(range(24))  # each marker once, whatever the detector said
-    side = np.linalg.norm(px.reshape(6, 4, 2) - np.roll(px.reshape(6, 4, 2), -1, axis=1), axis=-1)
+    assert list(ids) == list(range(4 * len(m.ids)))  # each marker once, whatever the detector said
+    side = np.linalg.norm(px.reshape(len(m.ids), 4, 2) - np.roll(px.reshape(len(m.ids), 4, 2), -1, axis=1), axis=-1)
     assert np.abs(side[twice] - m.side * 20.0).max() < 1.5  # and the border's edge where it had two to choose from
 
 
@@ -137,7 +140,7 @@ def test_every_sticker_is_found_at_home_to_a_fraction_of_a_pixel(cam):
     m = S.STICKERS
     img, truth = sticker_frame(cam, m, home_pose())
     ids, px = detect(m, img)
-    assert list(ids) == list(range(24))  # all six, their corners in print order
+    assert list(ids) == list(range(4 * len(m.ids)))  # all ten, their corners in print order
     err = np.hypot(*(px - truth).T)
     assert np.median(err) < 0.4 and err.max() < 1.0, (
         err.max()
@@ -152,7 +155,7 @@ def test_a_sticker_is_not_lost_to_its_own_white_square(cam, seed, off):
     `minMarkerDistanceRate` (merging near quads) keeps the bigger one, which does not decode: the marker is gone. At these two poses of the bench the
     default read 4 and 5 of 6; the detector of `Markers` reads all of them."""
     m = S.STICKERS
-    img, _ = sticker_frame(cam, m, home_pose() + np.asarray(off), seed)
+    img, _ = sticker_frame(cam, Markers(m.ids[:6], m.side), home_pose() + np.asarray(off), seed, at=RIM)
     ids, _ = detect(m, img)
     assert sorted({int(i) // 4 for i in ids}) == list(range(6))
     default = cv2.aruco.ArucoDetector(marker_dictionary(m), detector(m).getDetectorParameters())

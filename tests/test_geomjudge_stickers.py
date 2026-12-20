@@ -31,7 +31,11 @@ CENTRES = [
     (-123.4, -9.8),
     (-65.1, -106.8),
     (67.6, -106.7),
-]  # mm, the bench's (stick-1035)
+    (60.0, 65.0),
+    (-60.0, 65.0),
+    (-75.0, -45.0),
+    (75.0, -45.0),
+]  # mm, six surveyed centers with four synthetic additions
 UP = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])  # the look pose's lift: every sticker in view
 
 

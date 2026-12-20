@@ -32,7 +32,7 @@ HIGH = np.array(
 ALT = np.r_[0:4, 8:12, 16:20]  # corners of three markers spread round the rim (0°, 156°, 240°)
 ADJ = np.arange(8)  # of the two closest (0° and 24°: the worst two)
 TURNS = np.array(
-    [180.0, -86.0, 0.0, 0.0, 0.0, 0.0]
+    [180.0, -86.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 )  # deg each sticker is turned in the plate (stuck by hand: any angle)
 CAM_OFF = np.array(
     [1.5, -2.0, 1.0, 0.4, -0.3, 0.6]
@@ -255,7 +255,8 @@ def test_a_recording_of_frames_is_read_and_fits_the_stickers_where_they_were_pri
     ):  # every sticker well in view is read, none outside it
         px = sticker_frame(cam0, m, pose)[1]
         inside, clear = (
-            set(np.flatnonzero(np.repeat(_inview(cam0, px, e).reshape(6, 4).all(1), 4)).tolist()) for e in (0.0, 15.0)
+            set(np.flatnonzero(np.repeat(_inview(cam0, px, e).reshape(len(m.ids), 4).all(1), 4)).tolist())
+            for e in (0.0, 15.0)
         )
         assert clear <= set(sel.tolist()) <= inside and len(sel) >= 8, pose
     got = SF.fit(vb, p, *SF.board_poses(vb_b, p_b, frames))

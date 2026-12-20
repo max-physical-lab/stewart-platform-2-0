@@ -46,7 +46,11 @@ STICKER_IDS = (
     188,
     245,
     248,
-)  # DICT_4X4_250 ids ≥ 162 (the board's are 0–161): ≥ 3 bits from every board id (tests/test_vision_markers.py), 5 from each other
+    165,
+    181,
+    208,
+    225,
+)  # DICT_4X4_250 ids ≥ 162 (the board's are 0–161): ≥ 3 bits from every board id (tests/test_vision_markers.py), 4 from each other
 STICKER_SIDE = 12.0  # mm: the black square of a sticker's marker
 STICKERS = Markers(STICKER_IDS, STICKER_SIDE)
 MIN_GAP = 20.0  # mm: the least distance between two stickers' centres (the bench in this module's docstring: 18 clean, 2 for the hand)
@@ -92,7 +96,7 @@ def sticker_texture(m: Markers, centers, ppm: float = TEXEL, half: float = 140.0
 
 
 def stickers_pdf(m: Markers, path: Path, printer_scale: float = 1.0) -> None:
-    """The sticker sheet: 210 × 297 mm portrait (ISO paper), vector, 1 mm = 1 mm (print at "actual size", on sticker paper). Two columns of the six stickers, the second a
+    """The sticker sheet: 210 × 297 mm portrait (ISO paper), vector, 1 mm = 1 mm (print at "actual size", on sticker paper). Two columns of the stickers, the second a
     spare of each (one lost or misplaced does not cost a second print: another print has another scale), thin grey cut lines round each white square,
     the id beside it (outside the square), a 100 mm bar to measure the print with. Each sticker is the artwork as the camera
     sees it (the camera looks at the print: no mirroring). `printer_scale` as `a3_pdf`'s."""
@@ -114,7 +118,7 @@ def stickers_pdf(m: Markers, path: Path, printer_scale: float = 1.0) -> None:
     rects = []
     for col in range(2):
         for i, mid in enumerate(m.ids):
-            sx, sy = 30.0 + 90.0 * col, 50.0 + 33.0 * i  # each sticker's centre on the sheet
+            sx, sy = 30.0 + 90.0 * col, 50.0 + 21.0 * i  # each sticker's centre on the sheet
             rects += [
                 Rectangle((x, y), rw, rh)
                 for x, y, rw, rh in marker_ink(d, mid, sx - m.side / 2, sy - m.side / 2, m.side)
