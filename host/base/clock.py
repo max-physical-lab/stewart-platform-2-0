@@ -126,11 +126,6 @@ class Clock:
         v, world, advanced, caught = self.recs.read(4)
         return None if v == 0 else (world, advanced, caught)
 
-    def _both(self) -> tuple[tuple[float, float, float], tuple[float, float, float] | None]:
-        """(segment, progress) read together: the same as `_segment()` and `_progress()` in one lock (`Records.read_pair`), where `now()` took two."""
-        (_, link0, wall0, scale), (v, world, advanced, caught) = self.recs.read_pair()
-        return (link0, wall0, scale), (None if v == 0 else (world, advanced, caught))
-
     def _cap(self, m: float) -> float | None:
         """The cap on link time at monotonic m: the emulator's world + AHEAD while it advanced within EMU_HANG and was caught up within HOLD_MAX,
         else None. A silent or never-catching emulator holds nothing: link time runs on, so the hub can lose the link and reconnect."""
@@ -146,9 +141,10 @@ class Clock:
         """Link seconds since the clock was made, held while the emulator's world is behind (see the class docstring)."""
         with self._lock:  # (a rebase in another thread of this process must not interleave)
             m = self._mono()
-            (link0, wall0, scale), progress = (
-                self._both()
-            )  # (one lock for both records: the tick reads the clock several times)
+            segment, world_record, fresh = self.recs.read_pair()
+            _, link0, wall0, scale = segment
+            v, world, advanced, caught = world_record
+            progress = None if v == 0 else (world, advanced, caught)
             lin = link0 + (m - wall0) * scale
             cap = _cap_of(progress, m)
             t = lin if cap is None else min(lin, cap)
@@ -157,13 +153,9 @@ class Clock:
                 self.owner and cap is None and self._held
             ):  # released: the segment restarts at the held time, so the release does not jump
                 t = self._last
-                holding = not self.recs.write(
-                    0, (t, m, scale)
-                )  # (a restart the lock kept out is retried on the next call)
-            elif self.owner and cap is not None and lin - t > REBASE_LAG:
-                self.recs.write(
-                    0, (t, m, scale)
-                )  # the hub: the cap held the time, so the segment restarts at it (a stall's time is not repaid)
+                holding = not (fresh and self.recs.write_segment_if_pair(segment, world_record, (t, m, scale)))
+            elif self.owner and fresh and cap is not None and lin - t > REBASE_LAG:
+                self.recs.write_segment_if_pair(segment, world_record, (t, m, scale))
             t = max(t, self._last)
             self._held = holding
             self._last = t

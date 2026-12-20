@@ -91,14 +91,14 @@ class Records:
                 "while holding it, or the file is not a clock"
             )
 
-    def read_pair(self) -> tuple[tuple, tuple]:
+    def read_pair(self) -> tuple[tuple, tuple, bool]:
         """The records at 0 and RECORD (the clock's segment and progress, adjacent in the file): the same values `read(0)` and `read(RECORD)`
         return, under one lock where those two take two. Each keeps `read`'s fallback: a lock held gives the last values this object read;
-        a record never read before waits RECORD_FIRST_WAIT and then raises."""
+        a record never read before waits RECORD_FIRST_WAIT and then raises. The third result says whether the pair was read under the lock."""
         with self._mu:
             if self._fd is None:
                 vals = tuple(self.view[: 2 * RECORD].tolist())
-                return vals[:RECORD], vals[RECORD:]
+                return vals[:RECORD], vals[RECORD:], True
             known = 0 in self._last and RECORD in self._last
             if self._lock(0.0 if known else RECORD_FIRST_WAIT):
                 try:
@@ -106,13 +106,29 @@ class Records:
                 finally:
                     fcntl.flock(self._fd, fcntl.LOCK_UN)
                 self._last[0], self._last[RECORD] = vals[:RECORD], vals[RECORD:]
-                return vals[:RECORD], vals[RECORD:]
+                return vals[:RECORD], vals[RECORD:], True
             if known:
-                return self._last[0], self._last[RECORD]
+                return self._last[0], self._last[RECORD], False
             raise OSError(
                 f"clock records at 0 and {RECORD} in {self.path}: locked for {RECORD_FIRST_WAIT:g} s and never read: its writer is stopped "
                 "while holding it, or the file is not a clock"
             )
+
+    def write_segment_if_pair(self, segment: tuple, progress: tuple, vals: tuple) -> bool:
+        """Write a segment only if both records still match the locked snapshot."""
+        with self._mu:
+            if self._fd is not None and not self._lock(0.0):
+                return False
+            try:
+                if self.view[0] != segment[0] or self.view[RECORD] != progress[0]:
+                    return False
+                self.view[0] = max(float(self.view[0]) + 1.0, 1.0)
+                self.view[1:RECORD] = vals
+                self._last[0] = tuple(self.view[:RECORD].tolist())
+                return True
+            finally:
+                if self._fd is not None:
+                    fcntl.flock(self._fd, fcntl.LOCK_UN)
 
     def write(self, at: int, vals: tuple, wait: float = RECORD_LOCK_WAIT) -> bool:
         """The record at `at` set to `vals` (the version counts up), under the lock. False if the lock stayed held past `wait`."""

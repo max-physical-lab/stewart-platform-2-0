@@ -4,6 +4,8 @@ depends on the wall clock."""
 import fcntl
 import os
 import random
+import threading
+import time
 
 import pytest
 
@@ -247,3 +249,49 @@ def test_wall_reads_the_segment_once_and_says_what_held_and_scale_say():
         assert reads.count(0) == 1, (step, reads)  # the segment once, whatever the cap says
         assert got == pytest.approx(_wall_by_parts(c, 1.0)), step
     assert got in (HELD_POLL, PAUSED_POLL)
+
+
+def test_a_cached_progress_snapshot_cannot_rebase_a_clock_after_the_world_advanced(tmp_path):
+    m = Mono()
+    path = str(tmp_path / "clock")
+    c = Clock(path=path, mono=m)
+    other = Clock(path=path, mono=m)
+    c.publish(0.0)
+    c.now()  # cache both records
+    m.t = 0.02
+    other.publish(0.02)
+    holder = os.open(path, os.O_RDWR)
+    fcntl.flock(holder, fcntl.LOCK_EX)
+
+    def release():
+        time.sleep(0.005)
+        fcntl.flock(holder, fcntl.LOCK_UN)
+
+    thread = threading.Thread(target=release)
+    thread.start()
+    try:
+        c.now()  # the cached world is old; a writer is holding the file
+    finally:
+        thread.join()
+        os.close(holder)
+    assert c.segment_version == 1
+    assert c.now() == pytest.approx(0.02)
+
+
+@pytest.mark.parametrize("changed", ["progress", "segment"])
+def test_a_rebase_rejects_a_snapshot_replaced_after_it_was_read(tmp_path, changed):
+    m = Mono()
+    path = str(tmp_path / "clock")
+    c = Clock(path=path, mono=m)
+    other = Clock(path=path, mono=m)
+    c.publish(0.0)
+    segment, progress, fresh = c.recs.read_pair()
+    assert fresh
+    m.t = 0.02
+    if changed == "progress":
+        other.publish(0.02)
+    else:
+        assert other.recs.write(0, (0.02, m.t, 1.0))
+    assert not c.recs.write_segment_if_pair(segment, progress, (AHEAD, m.t, 1.0))
+    assert c.segment_version == (1 if changed == "progress" else 2)
+    assert c.now() == pytest.approx(0.02 if changed == "progress" else AHEAD)
