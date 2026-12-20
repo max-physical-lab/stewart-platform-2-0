@@ -118,6 +118,8 @@ class EspWire:
         }
         if c in fixed:
             return fixed[c]()
+        if c.startswith("imu rate "):
+            return self._rate_query(c)
         w = c.split()
         if w[:1] == ["imu"] and all(x.isdigit() for x in w[2 if w[1:2] in (["cfg"], ["avg"]) else 1 :]):
             if w[1:2] == ["cfg"] and len(w) in (5, 6):
@@ -126,6 +128,12 @@ class EspWire:
                 return self._avg(int(w[2]))
             return self.rate_line(int(w[1])) if len(w) == 2 and w[1] != "avg" else f"? {c[:40]}"
         return f"? {c[:40]}"
+
+    def _rate_query(self, command: str) -> str:
+        query = command.removeprefix("imu rate ")
+        if len(query) == 8 and all(digit in "0123456789abcdef" for digit in query):
+            return f"ok imu rate={self.rate} query={query}"
+        return f"? {command[:40]}"
 
     def cfg_line(self, a: int, g: int, f: int, af: int | None = None) -> str:
         if a > 3 or g > 3 or f > 6 or (af is not None and af > 7):

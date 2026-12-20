@@ -104,6 +104,10 @@ bool imu_command(const char *c, char *out, size_t cap) {
     unsigned long hz, a, g, f, af, n;
     if (strcmp(c, "imu") == 0) {
         sample(out, cap);
+    } else if (strncmp(c, "imu rate ", 9) == 0) {
+        const char *query = c + 9;
+        if (strlen(query) != 8 || strspn(query, "0123456789abcdef") != 8) return false;
+        snprintf(out, cap, "ok imu rate=%lu query=%s", (unsigned long)rate_hz, query);
     } else if (strcmp(c, "imu id") == 0) {
         uint8_t who = 0;
         if (get(0x75, &who, 1)) snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);

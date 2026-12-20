@@ -248,3 +248,17 @@ def test_imu_avg_and_the_accelerometer_filter_answer_as_the_firmware_does(quiet)
         w.answer("imu 0") == "ok imu rate=0" and w.answer("imu 500") == "ok imu rate=200"
     )  # (the stop put the average back to the default 5)
     assert w.answer("imu avg 1") == "ok imu avg=1" and w.answer("imu 500") == "ok imu rate=500"
+
+
+def test_reading_imu_rate_preserves_the_running_stream(quiet):
+    _, wire = moving(lambda t: [0, 0, 0, 0, 0, 0])
+    assert wire.answer("imu rate 010203ab") == "ok imu rate=0 query=010203ab"
+    assert wire.answer("imu 200") == "ok imu rate=200"
+    wire.sample(0.01)
+    wire.sample(0.015)
+    before = (wire.next_sample, tuple(wire.track), wire.avg)
+    assert wire.answer("imu rate 010203ac") == "ok imu rate=200 query=010203ac"
+    assert wire.answer("imu rate 010203AZ").startswith("? imu rate")
+    assert (wire.next_sample, tuple(wire.track), wire.avg) == before
+    assert wire.answer("imu 0") == "ok imu rate=0"
+    assert wire.answer("imu rate 010203ad") == "ok imu rate=0 query=010203ad"
