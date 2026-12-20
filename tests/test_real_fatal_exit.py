@@ -5,6 +5,7 @@ the server is a real subprocess on a free port, nothing but the emulator's pty i
 
 import asyncio
 import json
+import os
 import subprocess
 import sys
 import time
@@ -13,6 +14,7 @@ import pytest
 from aiohttp import ClientSession, WSMsgType
 
 from hwc.serve.lifecycle import FATAL_CODE
+from tests.rtstub import sp2_daemon_binary
 from tests.test_real_signals import ROOT, _port
 
 pytestmark = (
@@ -59,6 +61,7 @@ def test_a_fatal_session_tells_the_pages_and_exits_75(tmp_path):
     proc = subprocess.Popen(
         [sys.executable, "-c", CHILD, str(port), "--machine", "emu", "--scale", "0.25", "--log", str(log)],
         cwd=ROOT,
+        env={**os.environ, "SP2_DAEMON_BIN": str(sp2_daemon_binary())},
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
