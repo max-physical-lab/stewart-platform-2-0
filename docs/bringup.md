@@ -240,6 +240,8 @@ Core: `host/cal/geomsolve.py` (robust sparse bundle adjustment: still poses and 
 
 Off Home, the camera resolves whole turns using the half-turn bound (`SAFE_DEG`, 11.25°). Near Home it also measures each leg's fractional offset. The console reports the current stage. If the camera loses evidence on the way to Home, recover from the new stopped pose.
 
+Recovery Home uses a 0.30 s camera evidence lease and a 0.105 s capture-to-receipt allowance. The speed cap is `E_DEG / (0.30 + 0.105)` so the corresponding blind-travel budget remains 0.7914° per crank. The age allowance rounds up the optical flash mean 69.936 ms plus 2.33 times its 14.895 ms scatter; a still-unusable frame does not renew the lease, and an adverse observation or lost connection revokes it. These measurements do not establish a hard worst-case camera latency.
+
 ## 5. Ball: restitution and friction (not measured)
 
 No bring-up step measures the ball. `hw/ball.py` carries literature values (golf: μ 0.18, e_x 0.1, Cross, Am. J. Phys. 70, 1093 (2002)); the Balance sim depends on them only through the bounce-on-release and the rolling. The fit that once produced them (the angled-drop map) is not built, and its consumers are gone. Until a measurement exists they stay wide priors in §7; the impact's tangential model is `plant/impact.py` (Routh–Coulomb + e_x, `docs/simulation.md`). **[open]** A ball-on-plate measurement is needed only if the ball's sim parameters prove to matter to the Balance margins (§7 sensitivity: the ball rows are not in the current sweep).

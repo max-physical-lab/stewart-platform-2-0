@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 from host.camera import visioncal
 from host.camera.visionstream import VisionStream
+from host.rules.zeros import RECOVERY_EVIDENCE_MAX_S
 from host.served.realmove import Go
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
@@ -72,6 +73,23 @@ def test_unusable_frame_then_good_frame_renews_before_deadline(monkeypatch, tmp_
     v.coverage_row(row(100.05))
     assert v.recovery_epoch() == epoch
     assert v.recovery_deadline(epoch, 0.3) == 100.35
+
+
+def test_one_missing_frame_keeps_only_the_original_authorization_until_a_good_frame(monkeypatch, tmp_path):
+    v, now, _ = camera(monkeypatch, tmp_path)
+    v.coverage_row(row(100.0))
+    epoch = v.recovery_epoch()
+    now[0] = 100.1
+    v.coverage_row(row(100.1, ok=False, e_deg=None, why="too few corners"))
+    now[0] = 100.202
+    assert v.recovery_evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is None
+    assert v.recovery_deadline(epoch, RECOVERY_EVIDENCE_MAX_S) == 100.3
+    v.coverage_row(row(100.1997))
+    assert v.recovery_deadline(epoch, RECOVERY_EVIDENCE_MAX_S) == 100.4997
+    now[0] = 100.5
+    assert v.recovery_evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is not None
+    v.coverage_row(row(100.49))
+    assert v.recovery_evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is not None
 
 
 def test_out_of_order_untrusted_frame_revokes_immediately(monkeypatch, tmp_path):

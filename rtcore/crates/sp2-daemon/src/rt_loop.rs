@@ -30,7 +30,7 @@ use crate::stop_owed::StopCause;
 
 const JITTER_RING: usize = 512;
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
-const MAX_RECOVERY_LEASE_S: f64 = 0.20;
+const MAX_RECOVERY_LEASE_S: f64 = 0.30;
 
 /// Staged trajectory sent from `ipc-bridge` to `rt-tick` before `StartTrajectory`.
 /// Returned via `traj_recycle_tx` so `rt-tick` NEVER deallocates the `Vec`.
@@ -902,6 +902,14 @@ mod tests {
             let events = &mut self.events;
             std::iter::from_fn(|| events.pop().ok()).collect()
         }
+    }
+
+    #[test]
+    fn recovery_lease_rejects_expired_and_overlong_deadlines() {
+        assert!(valid_recovery_lease(0.0, 0.30));
+        assert!(!valid_recovery_lease(0.0, 0.300_001));
+        assert!(!valid_recovery_lease(1.0, 1.0));
+        assert!(!valid_recovery_lease(f64::NAN, 0.1));
     }
 
     #[test]

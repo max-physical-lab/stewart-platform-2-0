@@ -114,13 +114,18 @@ def test_the_move_home_cap_is_closed_until_the_frame_age_is_measured():
 
 
 def test_the_cap_is_the_ball_over_the_detection_time_and_a_move_home_over_it_is_refused():
-    """The cap at a measured frame age: E_DEG over the slip guard's K rows at camd's rate plus the age. Mutants: a cap that drops the age; a
+    """The cap at a measured frame age: E_DEG over the recovery lease plus the age. Mutants: a cap that drops the age; a
     refusal that lets 1.1 times the cap through."""
     age = 0.05
     cap = zeros.home_cap_deg_s(age)
     assert cap is not None
-    assert cap == pytest.approx(zeros.E_DEG / (zeros.SLIP_K / zeros.CAMD_HZ + age))
+    assert cap == pytest.approx(zeros.E_DEG / (zeros.RECOVERY_EVIDENCE_MAX_S + age))
     assert zeros.E_DEG == pytest.approx(math.degrees(1.5 / 108.6))
+    assert zeros.RECOVERY_EVIDENCE_MAX_S == 0.30
+    assert zeros.CAMERA_AGE_BOUND_S == 0.105
+    default_cap = zeros.home_cap_deg_s()
+    assert default_cap is not None
+    assert default_cap * (0.30 + 0.105) == pytest.approx(math.degrees(1.5 / 108.6))
     assert zeros.home_refusal(0.9 * cap, cap) is None
     assert zeros.home_refusal(1.1 * cap, cap) is not None
 

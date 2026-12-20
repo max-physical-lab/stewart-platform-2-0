@@ -138,15 +138,13 @@ class Zeros:
 # The move-home speed cap under the turns-proven state (host/cal/zerogate.py). With the fraction unproven, a crank that slips inside one detection
 # time is undetectable by the camera; the cap keeps that slip smaller than the space error ball (E = 1.5 mm, space/error.py; docs/architecture.md):
 #   cap = E_DEG / T_detect,  E_DEG = degrees(E_BALL_MM / CRANK_LEN_MM)  (the ball's angle at the crank arm)
-#   T_detect = SLIP_K / CAMD_HZ + CAMERA_AGE_BOUND_S
+#   T_detect = RECOVERY_EVIDENCE_MAX_S + CAMERA_AGE_BOUND_S
 E_BALL_MM = 1.5  # the space error ball's e (space/error.py ERR; docs/architecture.md)
 CRANK_LEN_MM = 108.6  # the built crank (cad/hardware.json crank_len)
-CAMD_HZ = 15.0  # camd's frame rate (host/calrun/slipguard.py: "camd's 15 Hz")
-SLIP_K = 3  # rows in a row the slip guard needs (host/calrun/slipguard.py K)
-# The capture-to-receipt window validated with the board camera and an optical lamp in #1335.
-CAMERA_AGE_BOUND_S = 0.094
+# Optical flash measurements: 69.936 ms mean + 2.33 × 14.895 ms scatter, rounded up.
+CAMERA_AGE_BOUND_S = 0.105
 # Expiry is measured from the receipt stamp; the mechanical cap also budgets capture to receipt.
-RECOVERY_EVIDENCE_MAX_S = SLIP_K / CAMD_HZ
+RECOVERY_EVIDENCE_MAX_S = 0.30
 E_DEG = math.degrees(E_BALL_MM / CRANK_LEN_MM)
 # The whole-turn test's fraction bound (SAFE_DEG = TURN/2, host/calrun/zerocheck.py): the largest one-event belt tooth slip in crank degrees (stage 2,
 # the 80-tooth crank pulley: 360/80, docs/mechanics.md §1), the rest-pose model error, and the camera's still-to-still precision p99 at rest (felix
@@ -157,7 +155,7 @@ CAMERA_PRECISION_DEG = 0.238
 
 def detect_s(camera_age_s: float | None) -> float | None:
     """The camera alarm window at the configured rate and capture-to-receipt bound."""
-    return None if camera_age_s is None else SLIP_K / CAMD_HZ + camera_age_s
+    return None if camera_age_s is None else RECOVERY_EVIDENCE_MAX_S + camera_age_s
 
 
 def home_cap_deg_s(camera_age_s: float | None = CAMERA_AGE_BOUND_S) -> float | None:
