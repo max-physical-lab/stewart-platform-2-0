@@ -188,7 +188,7 @@ def test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link(
     assert NOT_FACTS <= set(methods), (
         f"no such RtMachine method (renamed or removed): {sorted(NOT_FACTS - set(methods))}"
     )
-    # a property, or a method with no arguments that reads the link: the runner calls motion_read_refusal() on every tick (#1364)
+    # A property or a parameterless method reading the link provides a fact the stub must also answer.
     facts = {
         name
         for name, f in methods.items()

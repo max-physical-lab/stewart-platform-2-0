@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import math
 import time
-from typing import Protocol, runtime_checkable
 
 import numpy as np
 
@@ -54,24 +53,6 @@ def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: fl
     if live.vision is None:
         return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"
     return f"{why}; run `power stop` if still on, then `cal vision-apply` here while nothing moves"
-
-
-@runtime_checkable
-class _ReadsCheckedMachine(Protocol):
-    """The Python machine: its link's position reads can be too old to drive (the rtcore runner's daemon reads its own)."""
-
-    @property
-    def link(self) -> object | None: ...
-
-    def motion_read_refusal(self) -> str | None: ...
-
-
-def _read_refusal(m) -> str | None:
-    """The Python machine's link reads that are too old to drive (its link's own check); the rtcore machine has no such check."""
-    # structural on purpose: the check belongs to the link, so any machine whose link carries it is asked
-    if isinstance(m, _ReadsCheckedMachine) and m.link is not None:
-        return m.motion_read_refusal()
-    return None
 
 
 RATE_SAMPLES = 2000  # per move of a plan: the crank path's time grid for `planned_rate_deg_s`
@@ -142,7 +123,7 @@ def drive_gate(live, installing: bool = False, action: str = "move", rate_deg_s:
     """
     m = live.session.machine
     refuse = gate(live, action, installing=installing, rate_deg_s=rate_deg_s)
-    if reason := hold_refusal(m) or _read_refusal(m) or stalled(live) or refuse:
+    if reason := hold_refusal(m) or stalled(live) or refuse:
         return reason
     if trust_of(m) is ZeroTrust.WHOLE_TURNS:
         return None
