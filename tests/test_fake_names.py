@@ -63,7 +63,7 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_crank_trim_freeze.py": 1,
     "test_current_trial.py": 1,
     "test_drive_gate.py": 2,
-    "test_drive_label.py": 3,
+    "test_drive_label.py": 2,
     "test_drive_needs_machine_on.py": 1,
     "test_emurate.py": 2,
     "test_emureset.py": 1,
