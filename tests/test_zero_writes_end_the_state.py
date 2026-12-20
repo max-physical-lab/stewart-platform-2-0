@@ -101,14 +101,11 @@ def _is_running_zero(t: ast.Attribute) -> bool:
 
 
 def _is_machine_calib(t: ast.Attribute) -> bool:
-    """The session's calibration setter publishes the machine's calibration."""
+    """The machine's calibration, written through a name `machine` (host/calrun/reconcile.py) or an attribute `<x>.machine` (the session's
+    setter)."""
     v = t.value
-    return (
-        t.attr == "calib"
-        and isinstance(v, ast.Attribute)
-        and v.attr == "machine"
-        and isinstance(v.value, ast.Name)
-        and v.value.id == "self"
+    return t.attr == "calib" and (
+        (isinstance(v, ast.Name) and v.id == "machine") or (isinstance(v, ast.Attribute) and v.attr == "machine")
     )
 
 
@@ -137,29 +134,57 @@ def _zero_targets(node: ast.AST) -> list[ast.Attribute]:
     ]
 
 
-def _ends_and_writes(scope: ast.AST) -> tuple[list[int], list[tuple[int, str]]]:
-    """The lines of the end_turns_proven calls in a scope, and the (line, attribute) of its zero-changing writes, lifts excluded."""
-    ends: list[int] = []
+def _writes(scope: ast.AST) -> list[tuple[int, str]]:
+    """The (line, attribute) of the zero-changing writes in a scope, lifts excluded."""
     writes: list[tuple[int, str]] = []
     for node in _nodes_of(scope):
-        if isinstance(node, ast.Call) and _is_end(node):
-            ends.append(node.lineno)
         writes += [(t.lineno, t.attr) for t in _zero_targets(node)]
-    return ends, writes
+    return writes
+
+
+def _blocks(st: ast.stmt) -> list[list[ast.stmt]]:
+    """The statement lists nested in a compound statement: bodies, else and finally blocks, except-handler and match-case bodies."""
+    blocks: list[list[ast.stmt]] = []
+    for _, value in ast.iter_fields(st):
+        if isinstance(value, list) and value and isinstance(value[0], ast.stmt):
+            blocks.append(value)
+        elif isinstance(value, list):
+            blocks += [h.body for h in value if isinstance(h, (ast.ExceptHandler, ast.match_case))]
+    return blocks
+
+
+def _undominated(stmts: Sequence[ast.stmt], ended: bool, out: list[tuple[int, str]]) -> None:
+    """The zero-changing writes of a statement list that no end dominates, appended to `out`. `ended`: an end ran on every path into the list.
+    An end dominates only the statements after it in its own list, or in a list it is nested in; one inside a branch, loop or handler is not
+    on every path, so it dominates nothing after that compound statement."""
+    for st in stmts:
+        if isinstance(st, _SCOPES):
+            continue  # a nested function or class is scanned as a scope of its own
+        blocks = _blocks(st)
+        if blocks:
+            for block in blocks:
+                _undominated(block, ended, out)
+            continue
+        if not ended:
+            out += [(t.lineno, t.attr) for t in _zero_targets(st)]
+        if any(isinstance(n, ast.Call) and _is_end(n) for n in ast.walk(st)):
+            ended = True
 
 
 def _unended_writes(rel: str, tree: ast.Module) -> tuple[set[tuple[str, str]], list[str]]:
-    """The (file, function) of every zero-changing write in the module, and the ones with no end above them in their own function."""
-    scopes: list[tuple[str, ast.AST]] = [("<module>", tree)]
+    """The (file, function) of every zero-changing write in the module, and the ones no end_turns_proven dominates in their own function."""
+    scopes: list[tuple[str, ast.Module | ast.FunctionDef | ast.AsyncFunctionDef]] = [("<module>", tree)]
     scopes += [(n.name, n) for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     sites: set[tuple[str, str]] = set()
     bad: list[str] = []
     for name, scope in scopes:
-        ends, writes = _ends_and_writes(scope)
-        for line, attr in writes:
+        if _writes(scope):
             sites.add((rel, name))
-            if (rel, name) not in EXEMPT and not any(e < line for e in ends):
-                bad.append(f"{rel}:{line} in {name}: writes {attr} with no end_turns_proven above it")
+        if (rel, name) in EXEMPT:
+            continue
+        late: list[tuple[int, str]] = []
+        _undominated(scope.body, False, late)
+        bad += [f"{rel}:{line} in {name}: writes {attr} with no end_turns_proven above it" for line, attr in late]
     return sites, bad
 
 
@@ -222,3 +247,50 @@ def test_a_machine_calibration_write_requires_an_end():
     sites, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
     assert sites == {("host/x.py", "write")}
     assert bad == ["host/x.py:3 in write: writes calib with no end_turns_proven above it"]
+
+
+def test_an_end_on_one_branch_does_not_dominate_a_write_after_it():
+    """#1368: the scan accepted any end above the write in text order, so an end on a branch the write is not reached through passed. Mutant:
+    the text-order rule (`any(end < write)`)."""
+    src = (
+        "class S:\n"
+        "    def write(self, ok):\n"
+        "        if ok:\n"
+        "            zeros.end_turns_proven(self.machine)\n"
+        "        self.machine.calib = value\n"
+    )
+    sites, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
+    assert sites == {("host/x.py", "write")}
+    assert bad == ["host/x.py:5 in write: writes calib with no end_turns_proven above it"]
+
+
+def test_an_end_in_the_same_block_before_the_write_dominates_it():
+    src = (
+        "class S:\n"
+        "    def write(self, ok):\n"
+        "        if ok:\n"
+        "            zeros.end_turns_proven(self.machine)\n"
+        "            self.machine.calib = value\n"
+    )
+    _, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
+    assert bad == []
+
+
+def test_removing_the_rollback_end_in_reconcile_is_flagged():
+    """#1368 on the real file: the commit path's end (line 89) sits in another branch, so the rollback's write-back (the calib write after
+    origin) is dominated only by its own end (line 102). Mutant: that end removed from host/calrun/reconcile.py."""
+    rel = "host/calrun/reconcile.py"
+    text = (ROOT / rel).read_text(encoding="utf-8")
+    guard = "            zeros.end_turns_proven(machine)\n            machine.calib = replace(\n"
+    assert text.count(guard) == 1
+    mutant = text.replace(guard, "            machine.calib = replace(\n")
+    _, bad = _unended_writes(rel, ast.parse(mutant, filename=rel))
+    assert any(line.startswith(f"{rel}:") and " in reconcile: writes calib" in line for line in bad), bad
+
+
+def test_a_calibration_write_through_a_local_machine_name_requires_an_end():
+    """The local name `machine` (host/calrun/reconcile.py) writes the calibration too. Mutant: the match on `self.machine` only."""
+    src = "def write(machine, value):\n    machine.calib = value\n"
+    sites, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
+    assert sites == {("host/x.py", "write")}
+    assert bad == ["host/x.py:2 in write: writes calib with no end_turns_proven above it"]
