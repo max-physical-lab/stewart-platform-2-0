@@ -1,10 +1,10 @@
-"""#929's recovery end to end on the emulated G474 with its plate IMU (#935): a jump under drive holds Enable for the leg that jumped, a
-re-zero of another leg and a hub restart leave it held. The way back is the doubted leg's own re-zero from the board (host/camera/visionzero.py:
-tests/test_visionzero.py); the plate IMU no longer chooses a turn (#958)."""
+"""A whole-turn read under drive makes the Rust guard stop the emulated G474 and doubt its pose. Re-zeroing one other leg and restarting the
+reference keeper must leave Enable held for the remaining legs (#935, #1555). Camera recovery itself is covered in tests/test_visionzero.py."""
 
 import numpy as np
 import pytest
 
+from host.base.refused import Refused
 from host.calrun import rezero
 from host.calrun.rezero import TURN
 from host.served.realsession import Session
@@ -28,16 +28,18 @@ def _read(s) -> np.ndarray:
     return s.machine.status().q + s.calib.zero_error
 
 
-def _refused(s) -> None:
-    """Enable is refused for leg 0, asked once the released platform has come to rest (a moving one is refused before the gate is asked)."""
+def _refused(s, cause: str, doubted: tuple[int, ...]) -> None:
+    """The turn doubt still refuses Enable after the released platform settles."""
     end = s.clock.now() + 10.0
     while True:
-        with pytest.raises(ValueError) as err:
+        with pytest.raises(Refused) as err:
             s.drive_power("enable")
-        if "moving" not in str(err.value) or s.clock.now() > end:
+        if err.value.code != "moving" or s.clock.now() > end:
             break
         s.clock.sleep(0.1)
-    assert "continuity leg 0" in str(err.value) and s.keeper.doubted == (0,), err.value
+    assert err.value.code == "turn_doubt" and cause in str(err.value), err.value
+    assert s.keeper.doubted == doubted
+    assert s.status().state == "off"
 
 
 def test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and_a_restart(emu):
@@ -58,13 +60,14 @@ def test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and
     assert s.wait(("stopped", "fault"), 10.0), (s.status().state, s.status().fault)
     s.drive_power("release", patience=10.0)
     assert s.wait("off", 10.0), (s.status().state, s.status().fault)
-    _refused(s)
+    _refused(s, "guard trip (the G474 read a whole turn under drive (leg 0", tuple(range(6)))
 
     rezero.rezero(
         s, _read(s), [3], keep_fraction=True
     )  # a landing-type zero of another leg proves nothing about leg 0 (#935)
     s.clock.sleep(0.3)
-    _refused(s)
+    remaining = (0, 1, 2, 4, 5)
+    _refused(s, "continuity leg 0 turn unknown", remaining)
     restart_keeper(s)
     s.clock.sleep(0.3)
-    _refused(s)
+    _refused(s, "continuity leg 0 turn unknown", remaining)
