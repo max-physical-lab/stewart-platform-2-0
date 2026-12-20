@@ -1,19 +1,23 @@
-"""#347 on the emulated G474 (real host tick, its runtime accel guard): a stop installed while the host drives the cranks at tens of deg/s.
-Hold(setpoint) (the old stop) drops the command's speed to 0 in one tick and the guard kills the tick; stop_mode (host/session/brake.py)
-brakes from the command's velocity within the cap, and the tick lives, the guard's largest reading under A_LIM, the host at rest after."""
+"""#347: a stop brakes a moving emulated machine within the acceleration limit, and a still host holds.
+
+The retired Python runner's abrupt-stop guard is covered by firmware/g474/test/ut_admit.c
+`crank_accel_resets_after_enable_admit_reset_and_host_quiet`, Rust's
+`halting_clear_trip_and_link_drop_invariants`, and `tests/test_trip_doubt_daemon_emu.py`.
+The moving-trim freeze is covered by Rust's `stop_freezes_a_moving_trim_with_bounded_deceleration`
+and `trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero` in engine_zero_alloc.rs.
+"""
 
 import math
 
 import numpy as np
 import pytest
 
-from host.safety.accel import A_LIM, A_TRIM
+from host.safety.accel import A_LIM
 from host.served.realsession import Session
 from host.session import machsel
 from host.session.brake import Brake, stop_mode
 from host.session.host import Follow, Hold
 from tests.emufix import commanded_accel, powered, sent_with_status
-from tests.waiting import wait_until
 
 
 @pytest.fixture
@@ -25,23 +29,6 @@ def emu(tmp_path, monkeypatch):
         yield s
     finally:
         s.close()
-
-
-def _readings(s) -> list[float]:
-    """The guard's reading of every tick from here (deg/s²), by wrapping its push."""
-    got: list[float] = []
-    g = s.runner.accel
-    push = g.push
-
-    def watched(t, q):
-        if g.n >= 2 and t > g.prev_t:
-            dq = np.degrees(np.asarray(q, float)) - g.prev_q
-            dt = t - g.prev_t
-            got.append(float((np.abs(dq / dt - g.prev_v) / ((dt + g.prev_dt) / 2)).max()))
-        return push(t, q)
-
-    g.push = watched  # (a test's tap on the guard)
-    return got
 
 
 def _drive(s) -> None:
@@ -61,41 +48,6 @@ def _drive(s) -> None:
 
         s.host.mode = Follow(swing)
     s.clock.sleep(0.31)  # (its fastest: a quarter period)
-
-
-def _swap_at_speed(s, mode) -> None:
-    """Install `mode()` right after a tick that commands at least 25 of the swing's 30 deg/s. A sleep alone does not place the swap: overshot
-    to the turnaround the command stands still, dropping it to 0 is no jump, and the guard rightly reads nothing."""
-
-    def swapped() -> bool:
-        with s.runner.lock:  # (no tick runs while it is held: `swung` is the last one's)
-            if abs(math.sin(2 * math.pi * 0.8 * s.swung)) < 25 / 30:
-                return False
-            s.host.mode = mode()
-            return True
-
-    wait_until(swapped, 10.0, "a tick at speed", clock=s.clock)
-
-
-def test_the_old_stop_dropped_the_speed_in_one_tick_the_guard_trips_and_the_hub_serves_on(emu):
-    """A guard's trip is a fault, not the host's death (#417; the user 2026-12-07): the drives are told stop, `tripped` says why, the
-    tick lives, and the next Enable clears it."""
-    s = emu
-    _drive(s)
-    _swap_at_speed(s, lambda: Hold(s.host.setpoint))
-    s.clock.sleep(0.3)
-    assert s.runner.failed is None, s.runner.failed
-    assert s.runner.tripped is not None and "accelerates" in s.runner.tripped, s.runner.tripped
-    assert s.runner.trips == 1 and s.runner.thread is not None and s.runner.thread.is_alive()
-    assert s.wait("stopped", 5.0)  # the drives told stop: braked and holding
-    assert set(s.machine.status().drives) == {"on"}  # (#953: every drive still enabled after the trip, none released)
-    assert s.report()["tripped"] == s.runner.tripped
-    s.drive_power("enable")
-    assert (
-        s.wait_driving()
-    )  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)
-    s.clock.sleep(0.1)
-    assert s.runner.tripped is None and s.runner.failed is None and s.runner.trips == 1
 
 
 def test_a_stop_brakes_within_the_cap_and_the_host_lives(emu):
@@ -129,33 +81,3 @@ def test_a_still_host_is_held_not_braked(emu):
     with s.runner.lock:
         m = stop_mode(s.host)
     assert type(m) is Hold
-
-
-def test_a_stop_brings_a_moving_trim_to_rest_within_its_share(emu):
-    """The Stop's freeze of a trim under way (#347, 2026-12-05 on SIM: 6,020 deg/s², the brake's 4,000 and the trim's RAMP dropped in one
-    tick): the held cranks' only motion is the trim's, its acceleration at most RAMP_ACC through the freeze; the trim then at rest."""
-    s = emu
-    s.clock.sleep(3.0)
-    s.drive_power("enable")
-    assert (
-        s.wait_driving()
-    )  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)
-    with s.runner.lock:
-        s.host.cal = np.full(
-            s.host.ik.n, 0.3
-        )  # a far zero error: the trim ramps toward it at its full speed (RAMP) after 50 ms
-    s.clock.sleep(0.3)
-    with s.runner.lock:
-        assert s.host.trim_speed is not None and np.abs(s.host.trim_speed).max() > 0.04  # under way at about RAMP
-    got = _readings(s)
-    with s.runner.lock:
-        s.host.trim_frozen = True
-    s.clock.sleep(0.3)
-    assert s.runner.failed is None, s.runner.failed
-    assert got and max(got) < 10 * A_TRIM, max(got)  # (the instant freeze: ~2,300)
-    with s.runner.lock:
-        assert s.host.trim_speed is None
-        t1 = s.host.trim.copy()
-    s.clock.sleep(0.1)
-    with s.runner.lock:
-        assert np.array_equal(s.host.trim, t1)  # frozen at rest

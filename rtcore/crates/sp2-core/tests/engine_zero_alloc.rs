@@ -447,3 +447,41 @@ fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
         .unwrap();
     eng.mode = ControlMode::Hold { pose };
 }
+
+#[test]
+fn stop_freezes_a_moving_trim_with_bounded_deceleration() {
+    let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let dt = 1.0 / 800.0;
+    let mut trim = TrimState::new(800.0);
+    trim.cur = Some([0.0; LEGS]);
+    trim.cal = Some([0.3; LEGS]);
+    for k in 0..160 {
+        trim.update((k + 1) as f64 * dt, true, false, &ZERO_POSE, None);
+    }
+    let mut previous_velocity = trim.vel.expect("trim must be moving");
+    assert!(previous_velocity.iter().all(|v| *v > 0.04));
+    trim.frozen = true;
+    let mut stopped = false;
+    for k in 160..400 {
+        let previous = trim.cur.expect("trim is present");
+        trim.update((k + 1) as f64 * dt, true, false, &ZERO_POSE, None);
+        let velocity = trim.vel.unwrap_or([0.0; LEGS]);
+        let current = trim.cur.expect("trim is present");
+        for i in 0..LEGS {
+            assert!(
+                (velocity[i] - previous_velocity[i]).abs() / dt
+                    <= sp2_core::safety::RAMP_ACC + 1e-9
+            );
+            assert!((current[i] - previous[i] - velocity[i] * dt).abs() < 1e-12);
+        }
+        previous_velocity = velocity;
+        if trim.vel.is_none() {
+            stopped = true;
+            break;
+        }
+    }
+    assert!(stopped, "frozen trim must come to rest");
+    let held = trim.cur;
+    trim.update(0.6, true, false, &ZERO_POSE, None);
+    assert_eq!(trim.cur, held);
+}
