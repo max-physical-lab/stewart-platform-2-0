@@ -273,6 +273,18 @@ mod tests {
     }
 
     #[test]
+    fn an_operator_stop_coalesced_behind_a_trip_does_not_become_an_operator_outcome() {
+        // A report of the retained trip cannot identify or answer the later operator request (#1585).
+        let flag = AtomicU8::new(0);
+        StopCause::Trip.raise_on(&flag);
+        StopCause::Operator.raise_on(&flag);
+        assert_eq!(
+            StopCause::from_code(flag.swap(0, Ordering::AcqRel)),
+            Some(StopCause::Trip)
+        );
+    }
+
+    #[test]
     fn an_outcome_is_ok_only_when_taken_and_refused_only_when_refused() {
         let pick = |ev: IpcEvent| match ev {
             IpcEvent::StopOutcome {
