@@ -4,7 +4,7 @@
 //! Client disconnect (`EOF`) immediately raises the atomic `estop` flag so
 //! `rt-tick` brakes and holds within one 1.25 ms tick. The flag holds the stop's cause (`StopCause`, #1303).
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::fs;
 use std::io;
 use std::os::fd::AsRawFd;
@@ -12,7 +12,7 @@ use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -28,11 +28,17 @@ use crate::protocol::*;
 use crate::rawlog::{AnchorLog, RawAnchor};
 use crate::rt_loop::StagedTrajectory;
 use crate::serial_io::IpcToSerial;
-use crate::stop_owed::StopCause;
+use crate::stop_owed::{StopCause, StopSignal};
 
 const TAPE_BATCH_MAX: usize = 32;
 /// Most anchors sent to a client in one pass, so a long replay never holds the loop that reads its commands.
 const ANCHOR_BATCH_MAX: usize = 64;
+
+#[derive(Default)]
+struct StopWaiters {
+    next: u64,
+    ids: HashMap<u64, (u64, Instant)>,
+}
 
 /// How far a client has been told the raw log's segments: the next segment it has not heard.
 #[derive(Default)]
@@ -153,11 +159,12 @@ pub fn run_ipc_thread(
     sock_path: &Path,
     mut link: LinkTime,
     shutdown: Arc<AtomicBool>,
-    estop: Arc<AtomicU8>,
+    estop: Arc<AtomicU64>,
     mut ch: IpcChannels,
 ) -> io::Result<()> {
     let listener = bind_secure_unix(sock_path)?;
     let mut held = Held::default();
+    let mut stops = StopWaiters::default();
 
     while !shutdown.load(Ordering::Relaxed) {
         while ch.telem_rx.pop().is_ok() {}
@@ -171,7 +178,10 @@ pub fn run_ipc_thread(
 
         match listener.accept() {
             Ok((stream, _)) => {
-                let why = serve_client(stream, &mut link, &shutdown, &estop, &mut ch, &mut held);
+                stops.ids.clear();
+                let why = serve_client(
+                    stream, &mut link, &shutdown, &estop, &mut ch, &mut held, &mut stops,
+                );
                 warn(&format!("sp2-daemon ipc: client disconnected: {why}"));
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
@@ -205,9 +215,10 @@ fn serve_client(
     mut stream: UnixStream,
     link: &mut LinkTime,
     shutdown: &AtomicBool,
-    estop: &AtomicU8,
+    estop: &AtomicU64,
     ch: &mut IpcChannels,
     held: &mut Held,
+    stops: &mut StopWaiters,
 ) -> String {
     if let Err(e) = stream.set_nonblocking(true) {
         StopCause::ClientEof.raise_on(estop);
@@ -231,8 +242,15 @@ fn serve_client(
             loop {
                 match reader.try_read(&mut stream) {
                     Ok(Some((kind, payload))) => {
-                        if !handle_client_frame(&mut out, kind, &payload, link, shutdown, estop, ch)
-                        {
+                        if !handle_client_frame(
+                            &mut out,
+                            (kind, &payload),
+                            link,
+                            shutdown,
+                            estop,
+                            ch,
+                            stops,
+                        ) {
                             break 'serve ended(&out);
                         }
                     }
@@ -245,7 +263,15 @@ fn serve_client(
             }
 
             if !held.tell(&mut out)
-                || !flush_to_client(ch, &mut tape_buf, &mut anchors, &mut drops, &mut out, held)
+                || !flush_to_client(
+                    ch,
+                    &mut tape_buf,
+                    &mut anchors,
+                    &mut drops,
+                    &mut out,
+                    held,
+                    stops,
+                )
             {
                 break 'serve ended(&out);
             }
@@ -293,12 +319,12 @@ fn finish(stream: &mut UnixStream, out: &mut ClientOut) {
 
 fn handle_client_frame(
     out: &mut ClientOut,
-    kind: u8,
-    payload: &[u8],
+    (kind, payload): (u8, &[u8]),
     link: &mut LinkTime,
     shutdown: &AtomicBool,
-    estop: &AtomicU8,
+    estop: &AtomicU64,
     ch: &mut IpcChannels,
+    stops: &mut StopWaiters,
 ) -> bool {
     match kind {
         KIND_BIN_POSE => match decode_fast_target(payload) {
@@ -320,7 +346,7 @@ fn handle_client_frame(
             ),
         },
         KIND_JSON_CMD => match serde_json::from_slice::<IpcCommand>(payload) {
-            Ok(cmd) => dispatch_json_cmd(out, cmd, shutdown, estop, ch),
+            Ok(cmd) => dispatch_json_cmd(out, cmd, shutdown, estop, ch, stops),
             Err(e) => send_event(
                 out,
                 &IpcEvent::Reply {
@@ -374,8 +400,9 @@ fn dispatch_json_cmd(
     out: &mut ClientOut,
     cmd: IpcCommand,
     shutdown: &AtomicBool,
-    estop: &AtomicU8,
+    estop: &AtomicU64,
     ch: &mut IpcChannels,
+    stops: &mut StopWaiters,
 ) -> bool {
     match cmd {
         IpcCommand::Ping { id } => send_event(
@@ -389,6 +416,44 @@ fn dispatch_json_cmd(
         IpcCommand::Stop { id } => {
             StopCause::Operator.raise_on(estop);
             push_rt_cmd(out, id, EngineCmd::Stop, ch)
+        }
+        IpcCommand::StopConfirm { id } => {
+            // A busy latch still represents an urgent stop, but its eventual result is not this request's.
+            stops
+                .ids
+                .retain(|_, (_, started)| started.elapsed() < Duration::from_secs(30));
+            if stops.ids.len() >= 256 || stops.next >= StopSignal::MAX_TOKEN {
+                StopCause::Operator.raise_on(estop);
+                return send_event(
+                    out,
+                    &IpcEvent::Reply {
+                        id,
+                        ok: false,
+                        text: "stop sent; outcome unavailable".to_string(),
+                    },
+                );
+            }
+            stops.next += 1;
+            let signal = StopSignal {
+                cause: StopCause::Operator,
+                token: stops.next,
+            };
+            if !signal.raise_on(estop) {
+                return send_event(
+                    out,
+                    &IpcEvent::Reply {
+                        id,
+                        ok: false,
+                        text: "stop coalesced; its outcome is unconfirmed".to_string(),
+                    },
+                );
+            }
+            stops.ids.insert(signal.token, (id, Instant::now()));
+            let _ = ch.cmd_tx.push(RtCommand {
+                ipc_id: None,
+                action: RtAction::Engine(EngineCmd::Stop),
+            });
+            true
         }
         IpcCommand::Hold { id } => push_rt_cmd(out, id, EngineCmd::Hold, ch),
         IpcCommand::Power { id, action, leg } => match PowerAction::parse(&action) {
@@ -624,14 +689,33 @@ fn flush_to_client(
     drops: &mut Drops,
     out: &mut ClientOut,
     held: &mut Held,
+    stops: &mut StopWaiters,
 ) -> bool {
     if !send_anchors(out, ch, anchors) {
         return false;
     }
     while let Ok(ev) = ch.ser_event_rx.pop() {
+        let answer = match &ev {
+            IpcEvent::StopOutcome {
+                token: Some(token),
+                ok,
+                text,
+                ..
+            } => stops.ids.remove(token).map(|(id, _)| IpcEvent::Reply {
+                id,
+                ok: *ok,
+                text: text.clone(),
+            }),
+            _ => None,
+        };
         if !send_event(out, &ev) {
             // A stop's outcome this client could not take is the next client's (`Held`).
             held.keep(ev);
+            return false;
+        }
+        if let Some(answer) = answer
+            && !send_event(out, &answer)
+        {
             return false;
         }
     }
@@ -718,6 +802,154 @@ mod tests {
     use super::*;
     use rtrb::RingBuffer;
 
+    #[test]
+    fn confirmed_stop_coalescing_never_answers_a_different_request() {
+        let mut ch = quiet_channels();
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let shutdown = AtomicBool::new(false);
+        let estop = AtomicU64::new(0);
+        let mut stops = StopWaiters::default();
+        assert!(dispatch_json_cmd(
+            &mut out,
+            IpcCommand::StopConfirm { id: 11 },
+            &shutdown,
+            &estop,
+            &mut ch,
+            &mut stops
+        ));
+        let first = StopSignal::from_word(estop.load(Ordering::Acquire)).unwrap();
+        assert_eq!(stops.ids.get(&first.token).map(|(id, _)| *id), Some(11));
+        assert!(dispatch_json_cmd(
+            &mut out,
+            IpcCommand::StopConfirm { id: 12 },
+            &shutdown,
+            &estop,
+            &mut ch,
+            &mut stops
+        ));
+        assert_eq!(
+            StopSignal::from_word(estop.swap(0, Ordering::AcqRel)),
+            Some(first)
+        );
+        assert_eq!(stops.ids.len(), 1);
+
+        let mut bytes = Vec::new();
+        out.pump(&mut bytes).unwrap();
+        let mut reader = FrameReader::new();
+        let (_, payload) = reader.try_read(&mut bytes.as_slice()).unwrap().unwrap();
+        let reply: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+        assert_eq!(reply["id"], 12);
+        assert_eq!(reply["ok"], false);
+        assert!(reply["text"].as_str().unwrap().contains("unconfirmed"));
+    }
+
+    #[test]
+    fn full_confirmation_table_does_not_prevent_an_urgent_stop() {
+        let mut ch = quiet_channels();
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let shutdown = AtomicBool::new(false);
+        let estop = AtomicU64::new(0);
+        let mut stops = StopWaiters::default();
+        for token in 1..=256 {
+            stops.ids.insert(token, (token, Instant::now()));
+        }
+        assert!(dispatch_json_cmd(
+            &mut out,
+            IpcCommand::StopConfirm { id: 300 },
+            &shutdown,
+            &estop,
+            &mut ch,
+            &mut stops,
+        ));
+        assert_eq!(
+            StopSignal::from_word(estop.swap(0, Ordering::AcqRel)),
+            Some(StopSignal {
+                cause: StopCause::Operator,
+                token: 0
+            })
+        );
+    }
+
+    #[test]
+    fn old_session_stop_outcome_cannot_answer_reused_ipc_id() {
+        let mut ch = quiet_channels();
+        let (mut tx, rx) = RingBuffer::new(4);
+        ch.ser_event_rx = rx;
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let mut stops = StopWaiters::default();
+        let shutdown = AtomicBool::new(false);
+        let estop = AtomicU64::new(0);
+        assert!(dispatch_json_cmd(
+            &mut out,
+            IpcCommand::StopConfirm { id: 1 },
+            &shutdown,
+            &estop,
+            &mut ch,
+            &mut stops
+        ));
+        let old = StopSignal::from_word(estop.swap(0, Ordering::AcqRel)).unwrap();
+        stops.ids.clear(); // a new IPC session, whose request ids may start at one again
+        assert!(dispatch_json_cmd(
+            &mut out,
+            IpcCommand::StopConfirm { id: 1 },
+            &shutdown,
+            &estop,
+            &mut ch,
+            &mut stops
+        ));
+        let new = StopSignal::from_word(estop.swap(0, Ordering::AcqRel)).unwrap();
+        assert_ne!(old.token, new.token);
+        tx.push(crate::stop_owed::signal_answered(old, false, "old refusal"))
+            .unwrap();
+        let mut tape = Vec::new();
+        let mut anchors = AnchorCursor::default();
+        let mut drops = Drops::new(&ch);
+        assert!(flush_to_client(
+            &mut ch,
+            &mut tape,
+            &mut anchors,
+            &mut drops,
+            &mut out,
+            &mut Held::default(),
+            &mut stops
+        ));
+        assert_eq!(stops.ids.get(&new.token).map(|(id, _)| *id), Some(1));
+        let mut bytes = Vec::new();
+        out.pump(&mut bytes).unwrap();
+        let mut reader = FrameReader::new();
+        let mut input = bytes.as_slice();
+        let mut events = Vec::new();
+        while let Ok(Some((_, payload))) = reader.try_read(&mut input) {
+            events.push(serde_json::from_slice::<serde_json::Value>(&payload).unwrap());
+        }
+        assert!(events.iter().all(|event| event["event"] != "reply"));
+
+        tx.push(crate::stop_owed::signal_answered(new, true, "new accepted"))
+            .unwrap();
+        assert!(flush_to_client(
+            &mut ch,
+            &mut tape,
+            &mut anchors,
+            &mut drops,
+            &mut out,
+            &mut Held::default(),
+            &mut stops,
+        ));
+        assert!(stops.ids.is_empty());
+        let mut bytes = Vec::new();
+        out.pump(&mut bytes).unwrap();
+        let mut input = bytes.as_slice();
+        let mut events = Vec::new();
+        while let Ok(Some((_, payload))) = reader.try_read(&mut input) {
+            events.push(serde_json::from_slice::<serde_json::Value>(&payload).unwrap());
+        }
+        assert!(
+            events
+                .iter()
+                .any(|event| event["event"] == "reply" && event["id"] == 1 && event["ok"] == true)
+        );
+    }
+
     /// IpcChannels whose far ends nobody holds: every ring is empty and stays so; only the two drop counters are the test's to move.
     fn quiet_channels() -> IpcChannels {
         IpcChannels {
@@ -752,7 +984,8 @@ mod tests {
             &mut anchors,
             drops,
             out,
-            &mut Held::default()
+            &mut Held::default(),
+            &mut StopWaiters::default(),
         ));
         let mut wire = Vec::new();
         out.pump(&mut wire).unwrap();
@@ -895,6 +1128,7 @@ mod tests {
             ok: true,
             refused: false,
             text: n.to_string(),
+            token: None,
         };
         let mut held = Held::default();
         held.keep(IpcEvent::LinkState {
@@ -961,6 +1195,7 @@ mod tests {
                 ok: true,
                 refused: false,
                 text: n.to_string(),
+                token: None,
             });
         }
         for state in ["off", "enabling", "on"] {
@@ -995,18 +1230,18 @@ mod tests {
         let mut ch = quiet_channels();
         ch.cmd_tx = cmd_tx;
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
-        let (shutdown, estop) = (AtomicBool::new(false), AtomicU8::new(0));
+        let (shutdown, estop) = (AtomicBool::new(false), AtomicU64::new(0));
         let ttl = 1.0;
         let payload = target_payload(0.0, ttl);
         let before = link.now();
         assert!(handle_client_frame(
             &mut out,
-            KIND_BIN_POSE,
-            &payload,
+            (KIND_BIN_POSE, &payload),
             &mut link,
             &shutdown,
             &estop,
             &mut ch,
+            &mut StopWaiters::default(),
         ));
         let after = link.now();
         // A command that is not a target reads as NaN, which fails the range check below.

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { cmd } from '../web/control/proto/cmd.js';
+import { inflight } from '../web/control/proto/inflight.js';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 import { setVerbs } from '../web/control/verbmsg.js';
 import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
@@ -26,6 +27,30 @@ function dial() {
     onJobStopped: on('stopped'), onThrow: on('throw'), onPreview: on('preview') });
   return { link, sock: sockets.at(-1), got };
 }
+
+test('the public Stop waits for its matching board success on the real link dispatch', () => {
+  try {
+    const { link, sock } = dial();
+    sock.open();
+    assert.equal(cmd.run(link.send, 'power', 'stop'), true);
+    const ask = sock.sent.at(-1).ask;
+    assert.equal(inflight.get('power.stop').state, 'asking');
+    for (const m of [
+      { type: 'power', action: 'stop', ok: true, ask: ask + 1 },
+      { type: 'power', action: 'stop', ok: true },
+      { type: 'power', action: 'stop', ok: false, ask },
+      { type: 'power', action: 'enable', ok: true, ask },
+    ]) {
+      sock.say(m);
+      assert.equal(inflight.get('power.stop').state, 'asking');
+    }
+    sock.say({ type: 'power', action: 'stop', to: 3, ok: true, ask, data: {} });
+    assert.equal(inflight.get('power.stop').state, 'shown');
+  } finally {
+    inflight.drop('power.stop');
+    mock.timers.reset();
+  }
+});
 
 test('each message of the host reaches its handler; a throw and a preview hand on the throw itself', () => {
   try {

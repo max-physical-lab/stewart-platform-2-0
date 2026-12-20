@@ -8,11 +8,12 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+import pytest
 
 from core.rig import rig_of
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
-from host.link import wire
+from host.link import stopnote, wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
 from kin.crank import CrankIK
@@ -77,6 +78,46 @@ def test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words() -> 
             assert "stop: not while off" in row["why"], row
             assert _rows(m, "stop", "operator") == []
         finally:
+            m.close(stop=False)
+    finally:
+        board.close()
+
+
+def test_public_stop_reports_this_board_refusal_while_internal_stop_still_returns() -> None:
+    board = _board()
+    try:
+        m: RtMachine = _machine(board).open()
+        try:
+            assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0)
+            board.stop_reply = "refuse"
+            m.power("stop")  # internal caller keeps the engine ACK contract
+            assert wait_until(lambda: _rows(m, "stop_refused", "operator"), 2.0)
+            with stopnote.confirmed() as confirmation:
+                m.power("stop")
+                with pytest.raises(ValueError, match="stop: not while off"):
+                    confirmation.wait()
+            assert wait_until(lambda: len(_rows(m, "stop_refused", "operator")) == 2, 2.0)
+        finally:
+            m.close(stop=False)
+    finally:
+        board.close()
+
+
+def test_public_stop_reports_no_reply_without_treating_status_as_an_ack() -> None:
+    board = _board()
+    try:
+        m: RtMachine = _machine(board).open()
+        try:
+            assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0)
+            board.stop_reply = "silent"
+            with stopnote.confirmed() as confirmation:
+                m.power("stop")
+                with pytest.raises(ValueError, match="no reply"):
+                    confirmation.wait()
+            assert board.stops_seen >= 1
+            assert wait_until(lambda: _rows(m, "stop_failed", "operator"), 2.0)
+        finally:
+            board.stop_reply = "ok"
             m.close(stop=False)
     finally:
         board.close()

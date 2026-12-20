@@ -4,7 +4,7 @@ import time
 
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
-from tests.livestub import host_stub, resting_machine
+from tests.livestub import host_stub, live_stub, resting_machine, session_stub, stops_for
 from tests.manualclock import ManualClock
 
 
@@ -50,6 +50,27 @@ def test_marked_start_uses_expiring_daemon_authorization():
     assert client.calls[0] == ("load", {"recovery": True})
     assert client.calls[1][0] == "start_recovery"
     assert client.calls[1][1]["traj_id"] == 1
+
+
+def test_frozen_recovery_is_forwarded_once_stop_is_no_longer_pending():
+    client = Client()
+    r, mode = runner(client)
+    session = session_stub(host=r.host, runner=r)
+    live = live_stub(session=session)
+    live.stops = stops_for(live)
+    live.stops.bind(session)
+    live.stops.take_token()
+    r.host.trim_frozen = True
+    r.forward_mode()
+    assert client.calls == []
+    live.stops.give_token()
+    assert r.host.trim_frozen and r.host.mode is mode
+    r.forward_mode()
+    assert [name for name, _ in client.calls] == ["load", "start_recovery"]
+    live.stops.take_token()
+    r.forward_mode()
+    assert [name for name, _ in client.calls] == ["load", "start_recovery"]
+    live.stops.give_token()
 
 
 def test_loss_during_load_prevents_start():

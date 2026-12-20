@@ -1,4 +1,4 @@
-"""`sp2.rt/10` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/11` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
-PROTOCOL = "sp2.rt/10"  # Recovery trajectories need a daemon-enforced deadline.
+PROTOCOL = "sp2.rt/11"  # Public Stop waits for its correlated board outcome.
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83

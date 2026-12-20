@@ -81,6 +81,8 @@ class RtRunner:
     ) -> None:
         self.host: Any = host  # (the platform's Host: a test runs the runner on a stub; attach takes a Host only)
         self.machine = machine
+        # Replaced by StopAdmission.bind when served; an unattached runner has no pending Stop.
+        self.stop_pending: Callable[[], bool] = lambda: False
         self.clock = clock
         self.rate = float(rate)
         self.log = log
@@ -388,6 +390,10 @@ class RtRunner:
         send_hold, pose_vec, start_mode, new_stream = False, None, None, False
         with self.lock:
             mode = self.host.mode
+            # A Stop has already been admitted, but its host Hold may be waiting for this lock.
+            # pending() is a lock-free read: it never takes the admission lock under the runner lock.
+            if self.stop_pending() and not isinstance(mode, Hold):
+                return None, False, None, None, None, False
             stream = None
             if isinstance(mode, Hold):
                 send_hold, pose_vec = self._step_hold(mode)

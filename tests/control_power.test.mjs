@@ -185,7 +185,7 @@ test('silent-dead socket: a Stop on the script card is said after the ask wait (
 const alertText = (root) => [root, ...root.querySelectorAll("*")].filter((n) => n.getAttribute?.('role') === 'alert').map((n) => n.textContent).join('');
 const frameOf = (state) => ({ host: { power: P(state) } });
 
-test('E-stop: a frame that shows the drives stopped (received after the press) confirms it: no cue, even past the ask wait', () => {
+test('E-stop: a stopped frame cannot confirm it; its own board reply confirms it', () => {
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c, sent } = card();
@@ -195,13 +195,15 @@ test('E-stop: a frame that shows the drives stopped (received after the press) c
     fk.advance(100);
     const f = frameOf('stopped');
     inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
+    assert.equal(inflight.get('power.stop').state, 'asking');
+    inflight.reply('power.stop', inflight.get('power.stop').ask);
     fk.advance(2500);
     assert.equal(inflight.get('power.stop').state, 'shown');
     assert.equal(alertText(c.root), '', 'a successful E-stop is not said unanswered');
   } finally { restore(); }
 });
 
-test('E-stop: nothing answers within the ask wait: the cue is said in its own assertive node; a frame that shows it stopped later clears it', () => {
+test('E-stop: the timeout cue stays through a stopped frame until its matching reply', () => {
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c } = card();
@@ -213,8 +215,10 @@ test('E-stop: nothing answers within the ask wait: the cue is said in its own as
     assert.deepEqual(polite, [], 'the polite status line never carries it');
     const f = frameOf('stopped');
     inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
-    assert.equal(inflight.get('power.stop').state, 'shown', 'the late frame shows the stop: the wait ends as shown');
-    assert.equal(alertText(c.root), '', 'the cue clears');
+    assert.equal(inflight.get('power.stop').state, 'timeout', 'a late frame is not the board reply');
+    assert.equal(alertText(c.root), CUE('E-stop'));
+    inflight.reply('power.stop', inflight.get('power.stop').ask);
+    assert.equal(alertText(c.root), '', 'the matching late reply clears the cue');
   } finally { restore(); }
 });
 
@@ -335,7 +339,7 @@ test('Stop on the script card: the dead-socket cue clears when a frame shows the
   } finally { restore(); }
 });
 
-test('reconnect during an unanswered E-stop keeps the cue (clear is a timeout for a Stop); a stopped frame after the reconnect clears it', () => {
+test('reconnect during an unanswered E-stop keeps the cue through a stopped frame', () => {
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c } = card();
@@ -347,12 +351,12 @@ test('reconnect during an unanswered E-stop keeps the cue (clear is a timeout fo
     assert.equal(alertText(c.root), CUE('E-stop'), 'the cue persists across the reconnect: the stop is still unconfirmed');
     const f = frameOf('stopped');
     inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
-    assert.equal(alertText(c.root), '', 'a stopped frame after the reconnect clears it');
+    assert.equal(alertText(c.root), CUE('E-stop'), 'a stopped frame after reconnect does not answer this Stop');
   } finally { restore(); }
 });
 
 // B1: the cue survives a re-press. It says the stop is unconfirmed; a re-press (asking again) does not clear it, only a shown answer does
-test('E-stop: timeout, then a re-press: the cue stays (still unconfirmed); a frame that shows the stop clears it', () => {
+test('E-stop: timeout then re-press keeps the cue until that press receives its board reply', () => {
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c, sent } = card();
@@ -367,7 +371,9 @@ test('E-stop: timeout, then a re-press: the cue stays (still unconfirmed); a fra
     assert.equal(alertText(c.root), CUE('E-stop'), 'the re-press does not clear the cue: the stop is still unconfirmed');
     const f = frameOf('stopped');
     inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
-    assert.equal(alertText(c.root), '', 'a shown stop clears the cue');
+    assert.equal(alertText(c.root), CUE('E-stop'), 'the stopped frame does not answer the new press');
+    inflight.reply('power.stop', inflight.get('power.stop').ask);
+    assert.equal(alertText(c.root), '', 'the matching reply clears the cue');
   } finally { restore(); }
 });
 
@@ -446,6 +452,8 @@ test('stop cues: one store keyed by stop kind; a Script-mode Stop cue survives a
     assert.equal(alertText(pw.root), `${CUE('E-stop')} · ${CUE('Script Stop')}`, 'two kinds unanswered: both in the one cue area, by kind');
     const stopped = frameOf('stopped');
     inflight.arrive(stopped); inflight.frame(stopped);
-    assert.equal(alertText(pw.root), '', 'a stopped frame with no script running confirms both Stops: the one area is empty');
+    assert.equal(alertText(pw.root), CUE('E-stop'), 'the frame confirms only the Script Stop');
+    inflight.reply('power.stop', inflight.get('power.stop').ask);
+    assert.equal(alertText(pw.root), '', 'the E-stop board reply clears its cue');
   } finally { restore(); }
 });

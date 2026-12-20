@@ -9,6 +9,8 @@ import { createGate } from '../web/control/gate/gate.js';
 import { STATES, STOPPED, UNKNOWN, machineOn, needKnown, needMet, stateOf, stateValue } from '../web/control/gate/powerstate.js';
 import { kindOf, status } from '../web/control/status.js';
 import { CONFIRM } from '../web/control/proto/confirm.js';
+import { makeInflight } from '../web/control/proto/inflight.js';
+import { fakeClock } from './control_fakes.mjs';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./power_states.json', import.meta.url), 'utf8'));
 const GARBAGE = ['Stopped', 'on ', 'running', '', 42, null];
@@ -70,12 +72,15 @@ test('an unknown state locks off-or-stopped and on-or-stopped (it is never read 
   }
 });
 
-test('the Stop cue: a frame in a stopped state (the Stop set) confirms a power.stop; every other state, garbage and missing do not', () => {
+test('no power state, garbage or missing frame can confirm a power.stop', () => {
+  const I = makeInflight(fakeClock());
+  I.begin('power.stop', {}, 1);
   for (const v of EVERY) {
-    const shown = CONFIRM['power.stop'].shown(frame(v));
-    assert.equal(shown, FIXTURE.states.includes(v) && STOPPED.includes(v), `power.stop shown for ${String(v)}`);
+    I.frame(frame(v));
+    assert.equal(I.get('power.stop').state, 'asking', `power.stop still waits for its reply: ${String(v)}`);
   }
-  assert.equal(CONFIRM['power.stop'].shown(frame('fault')), true, 'a fault frame after a Stop: the machine stopped (fw_power.c)');
+  assert.equal(CONFIRM['power.stop'].by, 'reply');
+  assert.equal(I.reply('power.stop', 1), true, 'the matching board reply confirms it');
 });
 
 test('the status line\'s kind: an unnamed line is unknown, never stopped (no power state is read from display text)', () => {

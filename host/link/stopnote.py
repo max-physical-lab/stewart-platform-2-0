@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -15,6 +16,24 @@ HOST = (
     "the host itself (a guard, a calibration, a link that was lost or closed, or a fault's handling)",
 )  # (cause, words)
 _AUTHOR: contextvars.ContextVar[tuple[str, str] | None] = contextvars.ContextVar("stop_author", default=None)
+_CONFIRM: contextvars.ContextVar[Confirmation | None] = contextvars.ContextVar("stop_confirm", default=None)
+CONFIRM_TIMEOUT_S = 2.0  # the daemon RPC's existing bound, including a public Stop's host Hold
+
+
+class Confirmation:
+    """A Stop sent now, whose board answer is awaited after the host has installed its Hold."""
+
+    def __init__(self) -> None:
+        self.finish: Callable[[], None] | None = None
+        self.cancel: Callable[[], None] | None = None
+        self.deadline = time.monotonic() + CONFIRM_TIMEOUT_S
+
+    def wait(self) -> None:
+        if self.finish is not None:
+            self.finish()
+
+    def remaining(self) -> float:
+        return max(0.0, self.deadline - time.monotonic())
 
 
 @dataclass(frozen=True)
@@ -41,6 +60,37 @@ def author(who: tuple[str, str] | None) -> Iterator[None]:
         yield
     finally:
         _AUTHOR.reset(token)
+
+
+@contextlib.contextmanager
+def confirmed() -> Iterator[Confirmation]:
+    """The public Stop must report the board's own answer; internal emergency callers keep their non-waiting contract."""
+    request = Confirmation()
+    token = _CONFIRM.set(request)
+    try:
+        yield request
+    finally:
+        if request.cancel is not None:
+            request.cancel()
+        _CONFIRM.reset(token)
+
+
+def confirmation_requested() -> bool:
+    return _CONFIRM.get() is not None
+
+
+def defer_confirmation(finish: Callable[[], None], cancel: Callable[[], None], deadline: float | None = None) -> None:
+    request = _CONFIRM.get()
+    if request is None or request.finish is not None:
+        raise RuntimeError("no unique public Stop confirmation is active")
+    request.finish, request.cancel = finish, cancel
+    if deadline is not None:
+        request.deadline = deadline
+
+
+def from_client() -> bool:
+    """Whether StopQueue is running a Stop admitted from a page or client."""
+    return _AUTHOR.get() is not None
 
 
 def noted(board: dict, machine: Any) -> dict:

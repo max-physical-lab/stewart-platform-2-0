@@ -13,7 +13,7 @@ use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, drain_offline, to_snapshot};
 use crate::serial_port::PortFd;
-use crate::stop_owed::{self, StopCause, StopEnd, StopOwed};
+use crate::stop_owed::{self, StopCause, StopEnd, StopOwed, StopSignal};
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
 const REPLY_TIMEOUT_S: f64 = 0.5;
@@ -532,6 +532,14 @@ pub(crate) fn power_reply(st: &mut ConnState, stop: &mut StopOwed, seq: u16, ok:
     }
 }
 
+fn take_state_reply(st: &mut ConnState, seq: u16) -> Option<(ReplyTo, f64)> {
+    if matches!(st.pending.get(&seq), Some((ReplyTo::Stop(_), _))) {
+        None
+    } else {
+        st.pending.remove(&seq)
+    }
+}
+
 pub(crate) fn handle_wire_msg(
     msg: WireMsg,
     cfg: &mut SerialConfig,
@@ -611,7 +619,7 @@ pub(crate) fn handle_wire_msg(
             }
         }
         WireMsg::FanState(f) => {
-            if let Some((to, _)) = st.pending.remove(&f.seq) {
+            if let Some((to, _)) = take_state_reply(st, f.seq) {
                 let text = format!(
                     "level={} pm={} duty={} kick={}",
                     f.level, f.pm, f.duty, f.kick
@@ -620,14 +628,14 @@ pub(crate) fn handle_wire_msg(
             }
         }
         WireMsg::LightState(l) => {
-            if let Some((to, _)) = st.pending.remove(&l.seq) {
+            if let Some((to, _)) = take_state_reply(st, l.seq) {
                 let text = format!("level={}", l.level);
                 let _ = ch.event_tx.push(outcome_event(l.seq, to, Some(true), text));
             }
         }
         WireMsg::MpwrState(m) => {
             let _ = ch.event_tx.push(IpcEvent::MotorSupply { on: m.on });
-            if let Some((to, _)) = st.pending.remove(&m.seq) {
+            if let Some((to, _)) = take_state_reply(st, m.seq) {
                 let text = format!("on={} ms={} dwell_ms={}", m.on, m.ms, m.dwell_ms);
                 let _ = ch.event_tx.push(outcome_event(m.seq, to, Some(true), text));
             }
@@ -673,17 +681,19 @@ pub(crate) fn fail_pending(
 pub enum ReplyTo {
     Client(u64),
     Steady,
-    Stop(StopCause),
+    Stop(StopSignal),
 }
 
 /// The event that tells a pending frame's outcome. `answer` is the board's (Some(ok)), or None where no reply came: the reply timed
 /// out or the link went down, and `text` says which.
 fn outcome_event(seq: u16, to: ReplyTo, answer: Option<bool>, text: String) -> IpcEvent {
     match (to, answer) {
-        (ReplyTo::Stop(cause), Some(ok)) => stop_owed::answered(cause, ok, &text),
-        (ReplyTo::Stop(cause), None) => {
-            stop_owed::outcome(cause, StopEnd::Failed, format!("written, no reply: {text}"))
-        }
+        (ReplyTo::Stop(signal), Some(ok)) => stop_owed::signal_answered(signal, ok, &text),
+        (ReplyTo::Stop(signal), None) => stop_owed::signal_outcome(
+            signal,
+            StopEnd::Failed,
+            format!("written, no reply: {text}"),
+        ),
         (ReplyTo::Client(id), answer) => IpcEvent::Reply {
             id,
             ok: answer.unwrap_or(false),
@@ -701,6 +711,113 @@ fn outcome_event(seq: u16, to: ReplyTo, answer: Option<bool>, text: String) -> I
 mod tests {
     #![allow(clippy::expect_used)]
     use super::*;
+
+    #[test]
+    fn stop_reply_keeps_the_token_of_its_own_wire_sequence() {
+        let a = StopSignal {
+            cause: StopCause::Operator,
+            token: 41,
+        };
+        let b = StopSignal {
+            cause: StopCause::Operator,
+            token: 42,
+        };
+        let first = outcome_event(8, ReplyTo::Stop(a), Some(false), "refused".to_string());
+        let second = outcome_event(9, ReplyTo::Stop(b), Some(true), "ok".to_string());
+        assert!(matches!(
+            first,
+            IpcEvent::StopOutcome {
+                token: Some(41),
+                ok: false,
+                refused: true,
+                ..
+            }
+        ));
+        assert!(matches!(
+            second,
+            IpcEvent::StopOutcome {
+                token: Some(42),
+                ok: true,
+                refused: false,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn unrelated_state_with_stop_sequence_cannot_confirm_stop() {
+        let (mut ch, _ipc, mut events) = crate::serial_io::offline_tests::channels();
+        let mut cfg = serial([0; LEGS]);
+        let signal = StopSignal {
+            cause: StopCause::Operator,
+            token: 42,
+        };
+        let mut st = ConnState {
+            pending: HashMap::from([(7, (ReplyTo::Stop(signal), 1.0))]),
+            pending_origins: HashMap::new(),
+            last_rx: 0.0,
+            last_cfg_sent: f64::NEG_INFINITY,
+            board_cfg: None,
+            driving: false,
+            last_fault: None,
+            last_state: None,
+            power_seqs: HashSet::new(),
+            held: None,
+            pending_motion: None,
+            enable_seq: None,
+        };
+        let mut stop = StopOwed::default();
+        let messages = [
+            WireMsg::FanState(FanState {
+                seq: 7,
+                level: 1,
+                pm: 2,
+                duty: 3,
+                kick: false,
+            }),
+            WireMsg::LightState(LightState { seq: 7, level: 4 }),
+            WireMsg::MpwrState(MpwrState {
+                seq: 7,
+                on: true,
+                ms: 5,
+                dwell_ms: 6,
+            }),
+        ];
+        let mut saw_motor_supply = false;
+        for msg in messages {
+            handle_wire_msg(msg, &mut cfg, &mut ch, &mut st, 0.0, 0.0, &mut stop);
+            assert_eq!(st.pending.get(&7), Some(&(ReplyTo::Stop(signal), 1.0)));
+            while let Ok(event) = events.pop() {
+                if matches!(event, IpcEvent::MotorSupply { on: true }) {
+                    saw_motor_supply = true;
+                }
+                assert!(!matches!(event, IpcEvent::StopOutcome { .. }));
+            }
+        }
+        assert!(saw_motor_supply);
+        handle_wire_msg(
+            WireMsg::Reply(Reply {
+                seq: 7,
+                ok: true,
+                text: "actual stop".to_string(),
+            }),
+            &mut cfg,
+            &mut ch,
+            &mut st,
+            0.0,
+            0.0,
+            &mut stop,
+        );
+        assert!(!st.pending.contains_key(&7));
+        assert!(matches!(
+            events.pop(),
+            Ok(IpcEvent::StopOutcome {
+                token: Some(42),
+                ok: true,
+                ..
+            })
+        ));
+    }
 
     fn drain(rx: &mut rtrb::Consumer<IpcEvent>) -> Vec<IpcEvent> {
         std::iter::from_fn(|| rx.pop().ok()).collect()
@@ -770,8 +887,8 @@ mod tests {
         let (tx, mut rx) = rtrb::RingBuffer::<IpcEvent>::new(8);
         let mut tx = EventTx::new(tx, Default::default());
         let mut pending = HashMap::new();
-        pending.insert(1u16, (ReplyTo::Stop(StopCause::Operator), 1.0));
-        pending.insert(2u16, (ReplyTo::Stop(StopCause::Trip), 9.0));
+        pending.insert(1u16, (ReplyTo::Stop(StopCause::Operator.into()), 1.0));
+        pending.insert(2u16, (ReplyTo::Stop(StopCause::Trip.into()), 9.0));
         expire_pending(&mut pending, 2.0, &mut tx);
         fail_pending(&mut pending, &mut tx, "port closed");
         let ends = |evs: Vec<IpcEvent>| -> Vec<(String, bool, bool, String)> {
@@ -782,6 +899,7 @@ mod tests {
                         ok,
                         refused,
                         text,
+                        ..
                     } => Some((cause, ok, refused, text)),
                     _ => None,
                 })
@@ -807,13 +925,13 @@ mod tests {
         let replied = [
             outcome_event(
                 3,
-                ReplyTo::Stop(StopCause::LinkLoss),
+                ReplyTo::Stop(StopCause::LinkLoss.into()),
                 Some(true),
                 String::new(),
             ),
             outcome_event(
                 4,
-                ReplyTo::Stop(StopCause::Operator),
+                ReplyTo::Stop(StopCause::Operator.into()),
                 Some(false),
                 "stop: not while off".to_string(),
             ),

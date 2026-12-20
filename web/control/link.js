@@ -39,6 +39,8 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       onRoutines(m);
     else if (m.type === 'fan' || m.type === 'light')
       onFan(m);
+    else if (m.type === 'power' && m.action === 'stop' && m.ok === true)
+      inflight.reply('power.stop', m.ask);
     else if (m.type === 'power' && m.data?.unsaved)
       onError({ message: m.data.unsaved });
   }; // Motor on/off was done, its record was not written

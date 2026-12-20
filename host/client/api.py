@@ -309,7 +309,15 @@ class Client:
             mark = len(self._refused)
 
         def refusal() -> dict | None:
-            return next((m for m in self._refused[mark:] if m.get("re") == msg.get("type")), None)
+            own_stop = msg.get("type") == "power" and msg.get("action") == "stop" and isinstance(msg.get("ask"), int)
+            return next(
+                (
+                    m
+                    for m in self._refused[mark:]
+                    if m.get("re") == msg.get("type") and (not own_stop or m.get("ask") == msg["ask"])
+                ),
+                None,
+            )
 
         self._call(self._ws.send_str(json.dumps(msg)))
         done = self.wait_until(
@@ -324,12 +332,15 @@ class Client:
         if until is not None and not done:
             raise TimeoutError(f"{msg} did not take effect within {timeout:g} s")
 
-    def ask(self, msg: dict, timeout: float = 10.0) -> object:
+    def ask(self, msg: dict, timeout: float = 10.0, *, stir: bool = True) -> object:
         """Send `msg` with an id of its own and wait for its reply (a verb that answers its page: cal.*, calrun.*) -> the reply's data."""
         with self._cv:
             self._ids += 1
             mid = f"cli-{self._ids}"
-        self.command({**msg, "id": mid}, until=lambda: mid in self.answers, timeout=timeout, stir=True)
+            ask = self._ids
+        if msg.get("type") == "power" and msg.get("action") == "stop":
+            msg = {**msg, "ask": ask}
+        self.command({**msg, "id": mid}, until=lambda: mid in self.answers, timeout=timeout, stir=stir)
         with self._cv:
             answer = self.answers.pop(mid)
         if (
@@ -348,6 +359,18 @@ class Client:
             self.wait_for(lambda f: f.get("power_can", {}).get(action) != "moving", timeout)
         if action == "stop" and self.who:  # (a Stop claims nothing: it says who presses it itself, #777)
             fields = {**fields, "who": self.who}
+        if action == "stop":
+            start = time.monotonic()
+            self.ask({"type": "power", "action": "stop", **fields}, timeout=timeout, stir=False)
+            if not self.wait_until(
+                lambda: self._frame is not None and answered(self._frame, ("stopped",), None),
+                max(0.0, timeout - (time.monotonic() - start)),
+                "stopped after the board accepted Stop",
+            ):
+                raise TimeoutError(
+                    f"power stop: board accepted it but state did not become stopped within {timeout:g} s"
+                )
+            return
         state = EXPECT.get(action)
         want = (
             (state, "fault") if action == "enable" else (state,)

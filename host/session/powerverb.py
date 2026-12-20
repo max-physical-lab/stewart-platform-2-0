@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import threading
 import time
+from contextlib import nullcontext
 
 import logging
 
 from host import jsonlog
-from host.link import wire
+from host.link import stopnote, wire
 from host.machine import motorsupply
 from host.session.basicmodes import at_rest
 
@@ -24,34 +25,46 @@ def _platform_stop(live, leg) -> None:
     (the trim's freeze, the mode's hand-over) runs under the runner's lock, waited for at most STOP_WAIT_S; a busy lock hands the hold to a
     thread, and the Stop's token is held until that hold is applied (given back there)."""
     s, sp = live.snapshot()
-    try:
-        s.drive_power("stop", leg=leg)
-    finally:
-        lock = s.runner.lock
-        if lock.acquire(timeout=STOP_WAIT_S):
-            try:
-                end = live.hold_locked(None, True, session=s, spec=sp)
-            finally:
-                lock.release()
-            live.hold_after(end, None, session=s)
-        else:
-            live.stops.take_token()  # the thread's own: pending until its hold is applied (it gives it back)
-            try:
-                threading.Thread(
-                    target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"),
-                    daemon=True,
-                    name="platform-stop-hold",
-                ).start()
-            except (
-                BaseException
-            ):  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
-                live.stops.give_token()
-                raise
+    # Send the urgent Stop first; hand over the host Hold before awaiting the board's answer.
+    with stopnote.confirmed() if stopnote.from_client() else nullcontext() as confirmation:
+        try:
+            s.drive_power("stop", leg=leg)
+        finally:
+            handover = _stop_handover(live, s, sp)
+        if confirmation is not None:
+            confirmation.wait()
+            if handover is not None and not handover.wait(confirmation.remaining()):
+                raise RuntimeError("the board accepted Stop; the host Hold is not yet confirmed")
 
 
-def _platform_stop_hold(live) -> None:
+def _stop_handover(live, s, sp) -> threading.Event | None:
+    lock = s.runner.lock
+    if lock.acquire(timeout=STOP_WAIT_S):
+        try:
+            end = live.hold_locked(None, True, session=s, spec=sp)
+        finally:
+            lock.release()
+        live.hold_after(end, None, session=s)
+        return None
+    else:
+        live.stops.take_token()
+        completed = threading.Event()
+        try:
+            threading.Thread(
+                target=live.end.guarded(lambda: _platform_stop_hold(live, completed), "platform-stop-hold"),
+                daemon=True,
+                name="platform-stop-hold",
+            ).start()
+        except BaseException:  # a thread that did not start applies nothing: return its token and propagate the error
+            live.stops.give_token()
+            raise
+        return completed
+
+
+def _platform_stop_hold(live, completed: threading.Event) -> None:
     try:
         live.hold(stopped=True)
+        completed.set()
     finally:
         live.stops.give_token()
 

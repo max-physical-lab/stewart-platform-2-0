@@ -1,6 +1,12 @@
 """#777: who stopped the machine is recorded where every POWER is written, and frame.board says it while the machine is stopped."""
 
 from host.link import stopnote
+from host.session import powerverb
+from host.session.host import Follow, Hold
+from host.served.realstops import StopQueue
+from tests.livestub import double_live, host_stub, live_stub, session_stub, stops_for
+from types import SimpleNamespace
+import threading
 from tests.realws import emu_server, run
 from tests.test_fault_matrix_emu import client, settled, status
 from tests.machinestub import MachineStub
@@ -30,6 +36,324 @@ def test_a_stop_nobody_claimed_is_the_hosts_own():
     last = stopnote.written(None, "stop", 1.0)
     assert last is not None and (last.cause, last.by) == stopnote.HOST and last.cause == "host"
     assert stopnote.client("gui", None) == ("playground", "the playground (power stop)")
+
+
+def test_only_a_client_stop_requests_a_board_outcome():
+    seen = []
+    session = session_stub(
+        drive_power=lambda action, leg=None: seen.append((action, stopnote.confirmation_requested()))
+    )
+    live = live_stub(session=session)
+    live.hold_locked = lambda *args, **kwargs: None
+    live.hold_after = lambda *args, **kwargs: None
+    with stopnote.author(stopnote.client("agent", "alice")):
+        powerverb.power(live, {"type": "power", "action": "stop"})
+    powerverb.power(live, {"type": "power", "action": "stop"})
+    assert seen == [("stop", True), ("stop", False)]
+    assert not stopnote.confirmation_requested()
+
+
+def test_public_stop_hands_over_host_hold_before_waiting_for_delayed_board_reply():
+    sent, waiting, release = threading.Event(), threading.Event(), threading.Event()
+    host = host_stub()
+    old_mode = Follow(lambda t: [0.0] * 6, 1.0)
+    host.mode = old_mode
+    session = session_stub(host=host)
+    live = live_stub(session=session)
+
+    def send(action, leg=None):
+        assert action == "stop"
+        sent.set()
+
+        def finish():
+            waiting.set()
+            assert release.wait(5)
+
+        stopnote.defer_confirmation(finish, lambda: None)
+
+    session.drive_power = send
+    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    live.stops.bind(session)
+    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+    assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
+    assert host.trim_frozen and live.stops.pending()
+    thread = threading.Thread(target=live.stops.run_stop, args=(msg,))
+    thread.start()
+    try:
+        assert sent.wait(2) and waiting.wait(2)
+        assert isinstance(host.mode, Hold) and host.mode is not old_mode
+        assert host.trim_frozen and live.stops.pending()
+        actions = []
+        session.runner.host = host
+        session.runner.machine.client = SimpleNamespace(
+            connected=True,
+            rpc=lambda cmd, **kwargs: actions.append(cmd),
+            send_pose_target=lambda *args: actions.append("target"),
+        )
+        session.runner.forward_mode()
+        assert "target" not in actions
+    finally:
+        release.set()
+        thread.join(5)
+    assert not thread.is_alive() and not live.stops.pending()
+
+
+def test_busy_runner_stop_cannot_report_success_before_host_hold():
+    sent, board_answered, done = threading.Event(), threading.Event(), threading.Event()
+    host = host_stub()
+    host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+    session = session_stub(host=host)
+    live = live_stub(session=session)
+    errors = []
+
+    def send(action, leg=None):
+        sent.set()
+        stopnote.defer_confirmation(lambda: board_answered.set(), lambda: None)
+
+    session.drive_power = send
+    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    live.stops.bind(session)
+    actions = []
+    session.runner.host = host
+    session.runner.machine.client = SimpleNamespace(
+        connected=True,
+        rpc=lambda cmd, **kwargs: actions.append(cmd),
+        send_pose_target=lambda *args: actions.append("target"),
+    )
+    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+    assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
+
+    def run():
+        try:
+            live.stops.run_stop(msg)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            done.set()
+
+    with session.runner.lock:
+        thread = threading.Thread(target=run)
+        thread.start()
+        assert sent.wait(2) and board_answered.wait(2)
+        assert not done.wait(0.05), "Stop reported success while the host Hold was blocked"
+        assert host.trim_frozen and live.stops.pending()
+        session.runner.forward_mode()
+        assert actions == [], "the old Follow must not forward while Stop is pending"
+    assert done.wait(2)
+    thread.join(2)
+    assert errors == [] and isinstance(host.mode, Hold) and not live.stops.pending()
+
+
+def test_busy_runner_stop_timeout_leaves_background_hold_protected(monkeypatch):
+    monkeypatch.setattr(stopnote, "CONFIRM_TIMEOUT_S", 0.35)
+    sent, board_answered, done = threading.Event(), threading.Event(), threading.Event()
+    host = host_stub()
+    host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+    session = session_stub(host=host)
+    live = live_stub(session=session)
+    errors = []
+
+    def send(action, leg=None):
+        sent.set()
+        stopnote.defer_confirmation(lambda: board_answered.set(), lambda: None)
+
+    session.drive_power = send
+    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+    assert live.stops.admit(1, "power.stop", True, msg, frozenset({"move"})) is None
+
+    def run():
+        try:
+            live.stops.run_stop(msg)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            done.set()
+
+    with session.runner.lock:
+        thread = threading.Thread(target=run)
+        thread.start()
+        assert sent.wait(2) and board_answered.wait(2) and done.wait(2)
+        assert (
+            len(errors) == 1
+            and "board accepted Stop" in str(errors[0])
+            and "Hold is not yet confirmed" in str(errors[0])
+        )
+        assert host.trim_frozen and live.stops.pending()
+        assert live.stops.admit(2, "move", False, {"type": "move"}, frozenset({"move"})) is not None
+    thread.join(2)
+    for _ in range(200):
+        if not live.stops.pending():
+            break
+        threading.Event().wait(0.01)
+    assert not live.stops.pending() and isinstance(host.mode, Hold)
+
+
+def test_busy_runner_preserves_board_refusal_and_pending_hold():
+    done = threading.Event()
+    host = host_stub()
+    host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+    session = session_stub(host=host)
+    live = live_stub(session=session)
+    errors = []
+
+    def send(action, leg=None):
+        def finish():
+            raise ValueError("board refused this Stop")
+
+        stopnote.defer_confirmation(finish, lambda: None)
+
+    session.drive_power = send
+    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+    assert live.stops.admit(1, "power.stop", True, msg, frozenset()) is None
+
+    def run():
+        try:
+            live.stops.run_stop(msg)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            done.set()
+
+    with session.runner.lock:
+        thread = threading.Thread(target=run)
+        thread.start()
+        assert done.wait(2)
+        assert len(errors) == 1 and str(errors[0]) == "board refused this Stop"
+        assert host.trim_frozen and live.stops.pending()
+    thread.join(2)
+    for _ in range(200):
+        if not live.stops.pending():
+            break
+        threading.Event().wait(0.01)
+    assert not live.stops.pending() and isinstance(host.mode, Hold)
+
+
+def test_waiting_stop_does_not_borrow_the_running_stops_board_result():
+    waiting, release, answered = threading.Event(), threading.Event(), threading.Event()
+    host = host_stub()
+    session = session_stub(host=host)
+    live = live_stub(session=session)
+    calls, answers = [], []
+
+    def send(action, leg=None):
+        calls.append(action)
+        n = len(calls)
+
+        def finish():
+            if n == 1:
+                waiting.set()
+                assert release.wait(5)
+            else:
+                raise ValueError("second stop refused")
+
+        stopnote.defer_confirmation(finish, lambda: None)
+
+    def answer(page, msg, why):
+        answers.append((page, why))
+        answered.set()
+
+    def run(msg):
+        try:
+            powerverb.power(live, msg)
+        except ValueError as exc:
+            return str(exc)
+        return None
+
+    session.drive_power = send
+    live.stops = stops_for(live, run=run)
+    live.stops.queue = StopQueue(
+        live.stops.run_stop, answer, lambda fn: threading.Thread(target=fn, daemon=True).start()
+    )
+    first = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "one")}
+    second = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "two")}
+    assert live.stops.admit(1, "power.stop", True, first, frozenset({"move"})) is None
+    live.stops.submit_stop("power.stop", 1, first)
+    try:
+        assert waiting.wait(2)
+        assert isinstance(host.mode, Hold) and host.trim_frozen and live.stops.pending()
+        assert live.stops.admit(3, "move", False, {"type": "move"}, frozenset({"move"})) is not None
+        assert live.stops.admit(2, "power.stop", True, second, frozenset({"move"})) is None
+        live.stops.submit_stop("power.stop", 2, second)
+        assert calls == ["stop"]
+    finally:
+        release.set()
+    assert answered.wait(5)
+    assert calls == ["stop", "stop"]
+    assert answers == [(2, "second stop refused")]
+
+
+def test_joined_waiting_stops_keep_each_callers_reply_id():
+    running, release, done = threading.Event(), threading.Event(), threading.Event()
+    replies, calls = [], []
+
+    def run(msg):
+        calls.append(msg["id"])
+        if len(calls) == 1:
+            running.set()
+            assert release.wait(5)
+        return None
+
+    def complete(page, msg):
+        replies.append((page, msg["id"], msg["ask"]))
+        if len(replies) == 3:
+            done.set()
+
+    queue = StopQueue(run, lambda *args: None, lambda fn: threading.Thread(target=fn, daemon=True).start(), complete)
+
+    def make(n):
+        return {"type": "power", "action": "stop", "id": f"cli-{n}", "ask": n}
+
+    queue.submit("power.stop", 1, make(1))
+    try:
+        assert running.wait(2)
+        queue.submit("power.stop", 2, make(2))
+        queue.submit("power.stop", 3, make(3))
+    finally:
+        release.set()
+    assert done.wait(5)
+    assert calls == ["cli-1", "cli-2"]
+    assert replies == [(1, "cli-1", 1), (2, "cli-2", 2), (3, "cli-3", 3)]
+
+
+def test_joined_waiting_stop_refusals_keep_each_callers_ask():
+    running, release, done = threading.Event(), threading.Event(), threading.Event()
+    replies, calls = [], []
+
+    def run(msg):
+        calls.append(msg["ask"])
+        if len(calls) == 1:
+            running.set()
+            assert release.wait(5)
+            return None
+        return "board refused"
+
+    def answer(page, msg, why):
+        replies.append((page, msg["ask"], why))
+        if len(replies) == 2:
+            done.set()
+
+    queue = StopQueue(run, answer, lambda fn: threading.Thread(target=fn, daemon=True).start())
+    queue.submit("power.stop", 1, {"ask": 1})
+    try:
+        assert running.wait(2)
+        queue.submit("power.stop", 2, {"ask": 2})
+        queue.submit("power.stop", 3, {"ask": 3})
+    finally:
+        release.set()
+    assert done.wait(5)
+    assert calls == [1, 2]
+    assert replies == [(2, 2, "board refused"), (3, 3, "board refused")]
+
+
+def test_stop_completion_is_directed_and_keeps_legacy_no_id_silent():
+    sent = []
+    live = double_live(sent.append)
+    live.stop_completed(4, {"type": "power", "action": "stop"})
+    assert sent == []
+    live.stop_completed(4, {"type": "power", "action": "stop", "ask": 3, "id": "cli-2"})
+    assert sent == [{"type": "power", "action": "stop", "to": 4, "ask": 3, "id": "cli-2", "ok": True, "data": {}}]
 
 
 def test_only_a_stopped_board_says_who():

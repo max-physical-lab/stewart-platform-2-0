@@ -547,6 +547,27 @@ class RtMachine:
         except RtError as e:
             raise LinkError(str(e)) from e
 
+    def _begin_confirmed_stop(self) -> None:
+        """Send the urgent request now; the public handler awaits its board result after handing over the host Hold."""
+        try:
+            ticket = self._require_client().begin_rpc("stop_confirm", timeout_s=stopnote.CONFIRM_TIMEOUT_S)
+        except RtError as e:
+            raise LinkError(str(e)) from e
+
+        def finish() -> None:
+            try:
+                ticket.wait()
+            except RtRpcRefused as e:
+                raise ValueError(str(e)) from e
+            except RtError as e:
+                raise LinkError(str(e)) from e
+
+        try:
+            stopnote.defer_confirmation(finish, ticket.cancel, ticket.deadline)
+        except BaseException:
+            ticket.cancel()
+            raise
+
     def end_turns_proven(self) -> None:
         """Ends the turns-proven state and counts the end: a proof taken across one is void (host/rules/zeros.py). The count is read-modify-write:
         it runs under the lock, so two ends always count twice."""
@@ -588,7 +609,10 @@ class RtMachine:
             if why := enable_refusal(self.qok, None):
                 raise ValueError(why)
         if action == "stop" and leg is None:
-            self._call_rpc("stop")
+            if stopnote.confirmation_requested():
+                self._begin_confirmed_stop()
+            else:
+                self._call_rpc("stop")
         else:
             p = {"action": action} if leg is None else {"action": action, "leg": int(leg)}
             up_before = (

@@ -7,7 +7,7 @@
 //!
 //! Each stop the daemon writes carries its cause, and its outcome goes to the host as one `stop_outcome` event (`outcome`, #1303).
 
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use sp2_core::LEGS;
 use sp2_core::wire::{BoardState, DriveState};
@@ -30,6 +30,37 @@ pub enum StopCause {
     Trip = 5,
     /// Recovery evidence expired or the host halted its active recovery.
     Recovery = 6,
+}
+
+/// One atomic stop decision: the low byte is its cause; the remaining bits identify one confirmed IPC request, or zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StopSignal {
+    pub cause: StopCause,
+    pub token: u64,
+}
+
+impl From<StopCause> for StopSignal {
+    fn from(cause: StopCause) -> Self {
+        Self { cause, token: 0 }
+    }
+}
+
+impl StopSignal {
+    pub const MAX_TOKEN: u64 = u64::MAX >> 8;
+
+    pub fn from_word(word: u64) -> Option<Self> {
+        Some(Self {
+            cause: StopCause::from_code(word & 0xff)?,
+            token: word >> 8,
+        })
+    }
+
+    pub fn raise_on(self, flag: &AtomicU64) -> bool {
+        debug_assert!(self.token <= Self::MAX_TOKEN);
+        let word = (self.token << 8) | self.cause as u64;
+        flag.compare_exchange(0, word, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    }
 }
 
 impl StopCause {
@@ -55,14 +86,18 @@ impl StopCause {
     }
 
     /// The cause a flag holds; 0, no stop raised, is None.
-    pub fn from_code(code: u8) -> Option<Self> {
-        Self::ALL.into_iter().find(|c| *c as u8 == code)
+    pub fn from_code(code: u64) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| *c as u64 == code)
     }
 
     /// Raises a stop with this cause on a flag the rt or serial thread takes (`swap(0)`). A stop raised and not yet taken keeps its
     /// cause: the first decision names the one stop both lead to.
-    pub fn raise_on(self, flag: &AtomicU8) {
-        let _ = flag.compare_exchange(0, self as u8, Ordering::AcqRel, Ordering::Acquire);
+    pub fn raise_on(self, flag: &AtomicU64) {
+        let _ = StopSignal {
+            cause: self,
+            token: 0,
+        }
+        .raise_on(flag);
     }
 }
 
@@ -84,7 +119,16 @@ pub fn outcome(cause: StopCause, end: StopEnd, text: String) -> IpcEvent {
         ok: end == StopEnd::Taken,
         refused: end == StopEnd::Refused,
         text,
+        token: None,
     }
+}
+
+pub fn signal_outcome(signal: StopSignal, end: StopEnd, text: String) -> IpcEvent {
+    let mut event = outcome(signal.cause, end, text);
+    if let IpcEvent::StopOutcome { token, .. } = &mut event {
+        *token = (signal.token != 0).then_some(signal.token);
+    }
+    event
 }
 
 /// The outcome of a stop the board answered: taken when its REPLY accepts it, refused otherwise, with the board's words.
@@ -102,6 +146,14 @@ pub fn answered(cause: StopCause, ok: bool, words: &str) -> IpcEvent {
     outcome(cause, end, text)
 }
 
+pub fn signal_answered(signal: StopSignal, ok: bool, words: &str) -> IpcEvent {
+    let mut event = answered(signal.cause, ok, words);
+    if let IpcEvent::StopOutcome { token, .. } = &mut event {
+        *token = (signal.token != 0).then_some(signal.token);
+    }
+    event
+}
+
 /// A stop the board has not been seen to take, and whether the current connection still has to write it.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct StopOwed {
@@ -109,14 +161,20 @@ pub struct StopOwed {
     due: bool,
     /// The cause of the latest raise, while the stop is owed.
     cause: Option<StopCause>,
+    token: u64,
 }
 
 impl StopOwed {
     /// A stop was raised: an operator's Stop, a client gone, a trip, or the brake written on a link loss. The latest raise names it.
     pub fn raise(&mut self, cause: StopCause) {
+        self.raise_signal(StopSignal { cause, token: 0 });
+    }
+
+    pub fn raise_signal(&mut self, signal: StopSignal) {
         self.owed = true;
         self.due = true;
-        self.cause = Some(cause);
+        self.cause = Some(signal.cause);
+        self.token = signal.token;
     }
 
     /// The link is up again. A board that has already stopped releases the stop; otherwise it is due on this connection.
@@ -156,6 +214,13 @@ impl StopOwed {
     /// The cause of the stop this connection has to write now, or None when none is due.
     pub fn due(&self) -> Option<StopCause> {
         if self.due { self.cause } else { None }
+    }
+
+    pub fn due_signal(&self) -> Option<StopSignal> {
+        self.due().map(|cause| StopSignal {
+            cause,
+            token: self.token,
+        })
     }
 
     /// Whether a stop is still owed.
@@ -254,7 +319,7 @@ mod tests {
 
     #[test]
     fn a_cause_raised_on_a_flag_keeps_the_first_until_it_is_taken() {
-        let flag = AtomicU8::new(0);
+        let flag = AtomicU64::new(0);
         assert_eq!(StopCause::from_code(0), None);
         StopCause::Operator.raise_on(&flag);
         StopCause::ClientEof.raise_on(&flag);
@@ -268,20 +333,60 @@ mod tests {
             Some(StopCause::ClientEof)
         );
         for c in StopCause::ALL {
-            assert_eq!(StopCause::from_code(c as u8), Some(c));
+            assert_eq!(StopCause::from_code(c as u64), Some(c));
         }
     }
 
     #[test]
     fn an_operator_stop_coalesced_behind_a_trip_does_not_become_an_operator_outcome() {
         // A report of the retained trip cannot identify or answer the later operator request (#1585).
-        let flag = AtomicU8::new(0);
+        let flag = AtomicU64::new(0);
         StopCause::Trip.raise_on(&flag);
         StopCause::Operator.raise_on(&flag);
         assert_eq!(
             StopCause::from_code(flag.swap(0, Ordering::AcqRel)),
             Some(StopCause::Trip)
         );
+    }
+
+    #[test]
+    fn a_confirmed_stop_keeps_its_token_atomic_with_its_cause() {
+        let flag = AtomicU64::new(0);
+        let one = StopSignal {
+            cause: StopCause::Operator,
+            token: 31,
+        };
+        let two = StopSignal {
+            cause: StopCause::Operator,
+            token: 32,
+        };
+        assert!(one.raise_on(&flag));
+        assert!(!two.raise_on(&flag));
+        assert_eq!(
+            StopSignal::from_word(flag.swap(0, Ordering::AcqRel)),
+            Some(one)
+        );
+        assert!(two.raise_on(&flag));
+        assert_eq!(
+            StopSignal::from_word(flag.swap(0, Ordering::AcqRel)),
+            Some(two)
+        );
+    }
+
+    #[test]
+    fn confirmed_stop_stays_owed_on_reconnect_without_fabricating_an_answer() {
+        let signal = StopSignal {
+            cause: StopCause::Operator,
+            token: 91,
+        };
+        let mut owed = StopOwed::default();
+        owed.raise_signal(signal);
+        owed.written();
+        owed.connected(BoardState::On, &DRIVES_ON);
+        assert_eq!(owed.due_signal(), Some(signal));
+        owed.observe(BoardState::Off, &DRIVES_OFF);
+        assert!(!owed.is_owed());
+        assert_eq!(owed.due_signal(), None);
     }
 
     #[test]

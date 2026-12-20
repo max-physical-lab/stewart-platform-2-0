@@ -136,6 +136,27 @@ class _PendingRpc:
         self.transport_err = False
 
 
+class RpcTicket:
+    """A sent RPC whose reply can be awaited after the caller has installed its immediate safety state."""
+
+    def __init__(self, client: RtClient, req_id: int, cmd: str, pending: _PendingRpc, deadline: float) -> None:
+        self.client, self.req_id, self.cmd, self.pending, self.deadline = client, req_id, cmd, pending, deadline
+
+    def cancel(self) -> None:
+        with self.client._state_lock:
+            self.client._pending.pop(self.req_id, None)
+
+    def wait(self) -> str:
+        try:
+            if not self.pending.event.wait(max(0.0, self.deadline - time.monotonic())):
+                raise RtError(f"IPC RPC {self.cmd!r} (id={self.req_id}) timed out before its reply")
+        finally:
+            self.cancel()
+        if not self.pending.ok:
+            raise (RtError if self.pending.transport_err else RtRpcRefused)(self.pending.text)
+        return self.pending.text
+
+
 class RtClient:
     def __init__(
         self,
@@ -194,6 +215,20 @@ class RtClient:
 
     def send_pose_target(self, pose: Sequence[float], ttl_s: float) -> None:
         self._send_raw(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, pose)), ttl_s))
+
+    def begin_rpc(self, cmd: str, timeout_s: float = 2.0) -> RpcTicket:
+        """Send now; let the caller wait after its safety handover, without delaying the request."""
+        pending = _PendingRpc()
+        with self._state_lock:
+            req_id, self._next_id = self._next_id, self._next_id + 1
+            self._pending[req_id] = pending
+        ticket = RpcTicket(self, req_id, cmd, pending, time.monotonic() + timeout_s)
+        try:
+            self._send_raw(proto.pack_json_cmd({"cmd": cmd, "id": req_id}))
+        except BaseException:
+            ticket.cancel()
+            raise
+        return ticket
 
     def rpc(self, cmd: str, params: dict[str, Any] | None = None, timeout_s: float = 2.0) -> str:
         w = _PendingRpc()

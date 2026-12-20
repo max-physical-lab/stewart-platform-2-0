@@ -21,7 +21,7 @@ class _Call:
     __slots__ = ("key", "msg", "pages")
 
     def __init__(self, key: Any, msg: dict, page: Any):
-        self.key, self.msg, self.pages = key, msg, [page]
+        self.key, self.msg, self.pages = key, msg, [(page, msg)]
 
 
 class StopQueue:
@@ -33,8 +33,9 @@ class StopQueue:
         run: Callable[[dict], str | None],
         answer: Callable[[Any, dict, str], None],
         start: Callable[[Callable[[], None]], None],
+        complete: Callable[[Any, dict], None] | None = None,
     ):
-        self._run, self._answer, self.start_fn = run, answer, start
+        self._run, self._answer, self.start_fn, self._complete = run, answer, start, complete
         self._lock = threading.Lock()
         self._waiting: list[_Call] = []  # not yet taken by the thread, in order
         self._running: _Call | None = None
@@ -56,7 +57,7 @@ class StopQueue:
         with self._lock:
             for call in self._waiting:
                 if call.key == key:
-                    call.pages.append(page)  # the same outcome as that call's: it has not checked yet
+                    call.pages.append((page, msg))  # same outcome, each caller keeps its own reply id
                     return False
             self._waiting.append(_Call(key, msg, page))
             if self._busy:
@@ -106,7 +107,10 @@ class StopQueue:
                 why = f"{type(e).__name__}: {e}"
             with self._lock:  # (a page that sends the same kind now starts a new waiting call, answered by that one)
                 pages, self._running = call.pages, None
-            if why is not None:
-                for page in pages:
-                    if page is not None:
-                        self._answer(page, call.msg, why)
+            for page, msg in pages:
+                if page is None:
+                    continue
+                if why is not None:
+                    self._answer(page, msg, why)
+                elif self._complete is not None:
+                    self._complete(page, msg)

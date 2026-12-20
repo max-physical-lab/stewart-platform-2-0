@@ -27,7 +27,8 @@ use crate::link_stats::LinkCounts;
 /// filter stood outside the tube of certified stream targets (`tube_exits`), after `resynced`, and the daemon tells each excursion (`tube_exit`). 8 (#1546): the daemon tells each change of the board's state
 /// as its STATUS reports it (`board_state`: the state, the drives and the fault text), which the host logs as the Python link does (`state`).
 /// 9 (#1614): every tape tick carries the engine's setpoint. 10: recovery plans require a current camera authorization to start and continue.
-pub const PROTOCOL: &str = "sp2.rt/10";
+/// 11 (#1585): an operator can await the outcome of its own urgent board Stop.
+pub const PROTOCOL: &str = "sp2.rt/11";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -448,6 +449,10 @@ pub enum IpcCommand {
     Stop {
         id: u64,
     },
+    /// Like Stop, but the reply is the board's result, correlated to this request.
+    StopConfirm {
+        id: u64,
+    },
     Hold {
         id: u64,
     },
@@ -670,6 +675,8 @@ pub enum IpcEvent {
         ok: bool,
         refused: bool,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        token: Option<u64>,
     },
     AuxLine {
         seq: u16,

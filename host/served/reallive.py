@@ -163,6 +163,7 @@ class RealLive:
                 target=self.end.guarded(fn, "stop"), name="real-stop", daemon=True
             ).start(),
             cancel=self.end.cancel_jobs,
+            complete=self.stop_completed,
         )
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. Port claim state (`serial_token`, `pending_release`, `pending_stop`) lives in `self.port`.
@@ -383,6 +384,26 @@ class RealLive:
 
     def admitted_epoch(self) -> int:
         return self.stops.admitted_epoch(self._cmd.epoch)  # (this thread's command, or the current)
+
+    def stop_completed(self, page, msg) -> None:
+        """An id-bearing public power Stop is answered only after its own board outcome is known."""
+        if msg.get("type") != "power" or msg.get("action") != "stop":
+            return
+        ident, ask = msg.get("id"), msg.get("ask")
+        valid_ask = isinstance(ask, int) and not isinstance(ask, bool) and ask >= 1
+        if not isinstance(ident, str) and not valid_ask:
+            return
+        self._out(
+            {
+                "type": "power",
+                "action": "stop",
+                "to": page,
+                "ok": True,
+                "data": {},
+                **({"id": ident} if isinstance(ident, str) else {}),
+                **({"ask": ask} if valid_ask else {}),
+            }
+        )
 
     def command(self, msg, page=None) -> bool:
         """A page's command: whether the session took it (the lease's: hwc.serve.lease). A claim is taken and nothing more.

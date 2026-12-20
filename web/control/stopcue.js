@@ -1,7 +1,7 @@
 // The unanswered Stop cues: one store, keyed by the stop kind (a key is a stop kind when its CONFIRM entry says `stop`: power.stop,
 // stopScript). Every outcome of a Stop that is not shown sets a sticky cue in the kind's words: its wait lapsed ("no answer from the
-// host"), the host refused it (its reason), or it was never sent (its reason, the link down). Only a shown answer clears the cue (a frame
-// that shows the machine stopped included, inflight.frame's late-shown branch). A re-press leaves it: the stop is still unconfirmed. No
+// host"), the host refused it (its reason), or it was never sent (its reason, the link down). Only a shown answer clears the cue: E-stop
+// needs its own board reply, while a Script Stop can be shown by a frame. A re-press leaves it: the stop is still unconfirmed. No
 // mode switch touches it: no card owns it. It is rendered in one place, the Power window's cue area (power.js).
 import { inflight } from './proto/inflight.js';
 import { confirmOf, STOP_UNANSWERED } from './proto/confirm.js';

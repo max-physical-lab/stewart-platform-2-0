@@ -31,7 +31,7 @@ pub mod stop_owed;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -117,8 +117,8 @@ fn start_raw_log(
 /// Start all three threads and block until `shutdown` is set (via IPC `Shutdown` or signal).
 pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<()> {
     let origin = Instant::now();
-    let estop = Arc::new(AtomicU8::new(0)); // the cause of a stop raised by the IPC thread (stop_owed::StopCause), 0 for none
-    let power_stop_pending = Arc::new(AtomicU8::new(0)); // the cause of a stop the rt tick decided, not yet written
+    let estop = Arc::new(AtomicU64::new(0)); // the cause of a stop raised by the IPC thread (stop_owed::StopCause), 0 for none
+    let power_stop_pending = Arc::new(AtomicU64::new(0)); // the cause of a stop the rt tick decided, not yet written
     let link = open_link_time(origin, opts.clock.as_deref())?;
     let rt_link = open_link_time(origin, opts.clock.as_deref())?;
     let raw_anchors = Arc::new(AnchorLog::default());

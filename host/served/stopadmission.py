@@ -61,8 +61,9 @@ class StopAdmission:
         answer: Callable[[Any, dict, str], None],
         start: Callable[[Callable[[], None]], None],
         cancel: Callable[[], None] | None = None,
+        complete: Callable[[Any, dict], None] | None = None,
     ):
-        self.lock = threading.Lock()  # the admission lock: every field below is read and written under it
+        self.lock = threading.Lock()  # the admission lock; pending() reads the token count without taking it
         self._cancel = (
             cancel  # a Stop's cancel of the calibration jobs under way (after its run; under no lock: see run_stop)
         )
@@ -74,7 +75,7 @@ class StopAdmission:
         self.admitted: dict[int, int] = {}
         self._trim = trim
         self.queue = StopQueue(
-            run=self.run_stop, answer=answer, start=start
+            run=self.run_stop, answer=answer, start=start, complete=complete
         )  # the Stops' calls: each run gives its token back
         self._run = run
 
@@ -82,6 +83,9 @@ class StopAdmission:
         """A session this served machine opens (its start, a demote, an adopt) shares the machine's freeze cell: the freeze outlives the session
         (round 12 #145). No session (RealLive starts with none while none is up), or one without a host (host None), has none to bind."""
         host = None if session is None else session.host
+        runner = None if session is None else session.runner
+        if runner is not None:
+            runner.stop_pending = self.pending  # read without taking the admission lock while the runner lock is held
         if host is not None:
             self.freeze.value = (
                 self.freeze.value or host.trim_frozen

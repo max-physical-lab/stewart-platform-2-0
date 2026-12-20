@@ -10,8 +10,8 @@
 // A frame confirms only what was received after the command was sent: web/control/playout.js holds frames for the host's pace, so a frame received
 // before the press can be handed on after it. web/control/link.js stamps each received frame (arrive), and begin records the last stamp it had
 // (seen): a frame with a stamp at or below it is older than the command and confirms nothing. A frame without a stamp is new (a test's).
-// A Stop (stop: true) is confirmed by the frame that shows it stopped (power.stop, stopScript); a Stop a frame shows after its wait lapsed is
-// shown late (frame()), so its cue clears. A Stop whose certification is winding down (the frame shows `certifying`) waits for the wind-down,
+// A Script Stop is confirmed by the frame that shows it stopped, including after its wait lapsed. A power Stop is confirmed only by its own
+// board reply, even if a frame already shows stopped. A Stop whose certification is winding down (the frame shows `certifying`) waits for the wind-down,
 // up to policy.inflight.planning from its press. STOP_UNANSWERED (confirm.js) is the cue a Stop shows when nothing answers within its ask wait.
 // The commands cmd.run sends are all here. Two sends are not: Disturb's hand sends its sim disturb and stream messages through its own
 // builder (web/control/disturb/gmodel.js sendBuilt), a continuous hand with no per-message answer; its refusals still reach the card (refusals.js).
@@ -147,10 +147,19 @@ export function makeInflight(clock = realClock) {
       }
       lastScript = sc ? { name: sc.name, elapsed: sc.elapsed, T: sc.T } : null; // after the asks: a press's pre is the run before its frame
     },
-    /** The host's reply to the command (a `by: 'reply'` command): shown. */
-    reply(key) {
-      if (confirmOf(key).by === 'reply')
-      end(key, 'shown');
+    /** The host's reply to a `by: 'reply'` command; power Stop must name the ask. */
+    reply(key, ask = null) {
+      if (confirmOf(key).by !== 'reply')
+        return false;
+      const e = map.get(key);
+      if (key === 'power.stop' && (!Number.isInteger(ask) || ask < 1 || e?.ask !== ask))
+        return false;
+      if (key === 'power.stop' && e.state === 'timeout') {
+        e.state = 'shown';
+        changed(key);
+        return true;
+      }
+      return end(key, 'shown');
     },
     /** The host refused the command: refused. Its refusal names the ask (the routing keys: the action, a reboot's leg; and `ask`, the
      *  sequence cmd.run stamped, echoed by host/contract/verbs.py refusal), so it ends exactly that ask. A refusal with no ask, or with
@@ -160,6 +169,12 @@ export function makeInflight(clock = realClock) {
       const e = map.get(key);
       if (!Number.isInteger(ask) || ask < 1 || e?.ask !== ask)
         return false; // an older ask's refusal (or one with no ask) ends nothing
+      if (key === 'power.stop' && e.state === 'timeout') {
+        e.state = 'refused';
+        e.why = why;
+        changed(key);
+        return true;
+      }
       return end(key, 'refused', why);
     },
     /** Ends the wait with an outcome (tests, and the page's own ends): shown | refused | timeout. */
@@ -186,7 +201,7 @@ export function makeInflight(clock = realClock) {
       map.delete(key);
       changed(key);
     },
-    /** The link is down: nothing more answers. A Stop asking ends as a timeout (its cue stays until a stopped frame, as clear()); any other ask
+    /** The link is down: nothing more answers. A Stop asking ends as a timeout (its cue stays until confirmed); any other ask
      *  ends now as dropped with the reason (its busy control says "not sent: <why>", no wait for the lapse). */
     down(why = 'link down') {
       for (const key of [...map.keys()]) {
@@ -205,8 +220,8 @@ export function makeInflight(clock = realClock) {
       }
     },
     /** A new session (hello): the answers to the old one's waits never come, so the asking ones end. Shown ones stay (a loop reads them).
-     *  A Stop still asking ends as a timeout, not dropped: its unanswered cue must persist (the operator is told it is unconfirmed) until a
-     *  frame shows the machine stopped (frame(): the late-shown branch). Every other ask is dropped (no outcome, nothing to say). */
+     *  A Stop still asking ends as a timeout, not dropped: its unanswered cue persists until its own confirmation arrives.
+     *  Every other ask is dropped (no outcome, nothing to say). */
     clear() {
       for (const key of [...map.keys()]) {
         if (!api.asking(key))

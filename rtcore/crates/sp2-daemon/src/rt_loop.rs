@@ -4,7 +4,7 @@
 //! zero heap allocations or deallocations in the tick hot path.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -26,7 +26,7 @@ use crate::protocol::{
     RtAction, RtCommand, RtEvent, TapeSample, TelemetrySnapshot, board_state_code, pack_drives,
 };
 use crate::serial_io::{RtToSerial, SerialToRt};
-use crate::stop_owed::StopCause;
+use crate::stop_owed::{StopCause, StopSignal};
 
 const JITTER_RING: usize = 512;
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
@@ -350,9 +350,9 @@ fn control_step(
     ch: &mut RtChannels,
     flags: &mut LinkFlags,
     latest_status: &mut Option<StatusSnapshot>,
-    estop: &AtomicU8,
+    estop: &AtomicU64,
     time: StepTimes,
-) -> (TickOutput, Option<StopCause>) {
+) -> (TickOutput, Option<StopSignal>) {
     // 1–3. Serial status, trajectory loads and IPC commands (see `intake`).
     let recovery_stop = intake(
         engine,
@@ -366,7 +366,7 @@ fn control_step(
     // 4. Consume atomic emergency stop flag (set by IPC Stop or client EOF): its cause, 0 for none.
     let emergency = estop.swap(0, Ordering::AcqRel);
     let emergency = if emergency == 0 && recovery_stop {
-        StopCause::Recovery as u8
+        StopCause::Recovery as u64
     } else {
         emergency
     };
@@ -385,9 +385,12 @@ fn control_step(
         status: *latest_status,
         emergency_stop: emergency != 0,
     });
-    let cause = out
-        .power_stop
-        .then(|| StopCause::from_code(emergency).unwrap_or(StopCause::Trip));
+    let cause = out.power_stop.then(|| {
+        StopSignal::from_word(emergency).unwrap_or(StopSignal {
+            cause: StopCause::Trip,
+            token: 0,
+        })
+    });
     if recovering
         && let Some(plan) = &mut flags.recovery
         && !running_trajectory(engine, plan.id)
@@ -404,8 +407,8 @@ pub fn run_rt_thread(
     mut engine: ControlEngine,
     mut link: LinkTime,
     shutdown: Arc<AtomicBool>,
-    estop: Arc<AtomicU8>,
-    power_stop_pending: Arc<AtomicU8>,
+    estop: Arc<AtomicU64>,
+    power_stop_pending: Arc<AtomicU64>,
     mut ch: RtChannels,
 ) {
     if let Err(msg) = promote_rt_tick(engine.rate_hz) {
@@ -471,9 +474,9 @@ pub fn run_rt_thread(
         ticks += 1;
 
         // 6. Emit serial output: power_stop uses an atomic latch so it can NEVER be dropped.
-        if let Some(cause) = stop {
-            cause.raise_on(&power_stop_pending);
-            let _ = ch.serial_tx.push(RtToSerial::PowerStop(cause));
+        if let Some(signal) = stop {
+            signal.raise_on(&power_stop_pending);
+            let _ = ch.serial_tx.push(RtToSerial::PowerStop(signal));
         } else if let Some(q) = out.send_q {
             let _ = ch.serial_tx.push(RtToSerial::Target { tag_s: now, q });
         }
@@ -750,7 +753,7 @@ mod tests {
         ),
         flags: LinkFlags,
         latest: Option<StatusSnapshot>,
-        estop: AtomicU8,
+        estop: AtomicU64,
         /// The cause of the stop the last tick decided (`control_step`).
         stop: Option<StopCause>,
     }
@@ -786,7 +789,7 @@ mod tests {
                 _far_ends: (serial_out, recycled, telem, tape),
                 flags: LinkFlags::default(),
                 latest: None,
-                estop: AtomicU8::new(0),
+                estop: AtomicU64::new(0),
                 stop: None,
             }
         }
@@ -841,7 +844,7 @@ mod tests {
                     mono: now,
                 },
             );
-            self.stop = stop;
+            self.stop = stop.map(|signal| signal.cause);
             out
         }
 
@@ -1110,7 +1113,7 @@ mod tests {
                     ..
                 }
             )));
-            bench.estop.store(stop as u8, Ordering::Release);
+            bench.estop.store(stop as u64, Ordering::Release);
             for seq in [5, 6] {
                 bench.action(
                     50,
@@ -1375,8 +1378,8 @@ mod tests {
                     engine,
                     link,
                     shutdown,
-                    Arc::new(AtomicU8::new(0)),
-                    Arc::new(AtomicU8::new(0)),
+                    Arc::new(AtomicU64::new(0)),
+                    Arc::new(AtomicU64::new(0)),
                     ch,
                 );
             })
@@ -1575,6 +1578,36 @@ mod tests {
     }
 
     #[test]
+    fn confirmed_stop_keeps_token_and_sends_no_replacement_target() {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q0, &mut t);
+        let signal = StopSignal {
+            cause: StopCause::Operator,
+            token: 42,
+        };
+        assert!(signal.raise_on(&bench.estop));
+        t += DT;
+        let (out, stop) = control_step(
+            &mut bench.engine,
+            &mut bench.ch,
+            &mut bench.flags,
+            &mut bench.latest,
+            &bench.estop,
+            StepTimes {
+                tag: t,
+                link: t,
+                mono: t,
+            },
+        );
+        assert!(out.power_stop);
+        assert!(out.send_q.is_none());
+        assert_eq!(stop, Some(signal));
+    }
+
+    #[test]
     fn a_relabel_in_a_frame_drained_behind_a_later_one_of_the_same_tick_still_trips() {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
@@ -1633,7 +1666,7 @@ mod tests {
         assert_eq!(out.trips, 1);
         assert!(out.power_stop);
         assert_eq!(
-            stop,
+            stop.map(|signal| signal.cause),
             Some(StopCause::Trip),
             "a stop the engine decided on its own trip is told as a trip"
         );
@@ -1879,8 +1912,8 @@ mod tests {
                     engine,
                     link,
                     shutdown,
-                    Arc::new(AtomicU8::new(0)),
-                    Arc::new(AtomicU8::new(0)),
+                    Arc::new(AtomicU64::new(0)),
+                    Arc::new(AtomicU64::new(0)),
                     ch,
                 );
             })

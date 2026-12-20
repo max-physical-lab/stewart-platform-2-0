@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -34,7 +34,7 @@ use crate::serial_handshake::{
     handle_wire_msg, handshake, maybe_resend_config, read_diag_log, stop_written,
 };
 use crate::serial_port::PortFd;
-use crate::stop_owed::{self, StopCause, StopEnd, StopOwed};
+use crate::stop_owed::{self, StopCause, StopEnd, StopOwed, StopSignal};
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
 // The G474's FW_READ_FRESH, below its FW_USB_QUIET. Keep the parity test below.
@@ -72,7 +72,7 @@ pub enum RtToSerial {
         q: [f64; LEGS],
     },
     /// A stop the rt tick decided, with its cause (#1303).
-    PowerStop(StopCause),
+    PowerStop(StopSignal),
 }
 
 /// Outbound RPC commands from `ipc-bridge` into `serial-io`.
@@ -241,7 +241,7 @@ pub fn run_serial_thread(
     mut cfg: SerialConfig,
     origin: Instant,
     shutdown: Arc<AtomicBool>,
-    power_stop_pending: Arc<AtomicU8>,
+    power_stop_pending: Arc<AtomicU64>,
     mut ch: SerialChannels,
     mut link: LinkTime,
 ) {
@@ -314,10 +314,10 @@ pub fn run_serial_thread(
                 drain_offline(&mut ch, &mut cfg, "stale command queued before reconnect");
                 // A stop requested while the link was down is owed on this connection. It is converted before `connected`
                 // decides whether the board has taken it; left latched, the first flush would raise it again after that (#1425).
-                if let Some(cause) =
-                    StopCause::from_code(power_stop_pending.swap(0, Ordering::AcqRel))
+                if let Some(signal) =
+                    StopSignal::from_word(power_stop_pending.swap(0, Ordering::AcqRel))
                 {
-                    stop.raise(cause);
+                    stop.raise_signal(signal);
                 }
                 stop.connected(first_snap.board_state, &first_snap.drives);
                 // The connect report names the firmware the board accepted and the one this daemon expected (#1565), so a pin
@@ -570,7 +570,7 @@ fn pump_connected(
     seq: &mut u16,
     origin: Instant,
     shutdown: &AtomicBool,
-    power_stop_pending: &AtomicU8,
+    power_stop_pending: &AtomicU64,
     ch: &mut SerialChannels,
     status_clock: &mut ClockModel,
     link: &mut LinkTime,
@@ -828,7 +828,7 @@ fn flush_outbound(
     seq: &mut u16,
     origin: Instant,
     shutdown: &AtomicBool,
-    power_stop_pending: &AtomicU8,
+    power_stop_pending: &AtomicU64,
     ch: &mut SerialChannels,
     st: &mut ConnState,
     status_clock: &ClockModel,
@@ -838,12 +838,12 @@ fn flush_outbound(
     stop: &mut StopOwed,
 ) -> Result<(), String> {
     let mut latest_target: Option<(f64, [f64; LEGS])> = None;
-    let mut requested = StopCause::from_code(power_stop_pending.swap(0, Ordering::AcqRel));
+    let mut requested = StopSignal::from_word(power_stop_pending.swap(0, Ordering::AcqRel));
     let mut targets: u64 = 0;
     while let Ok(item) = ch.rt_rx.pop() {
         match item {
             // The latch and the ring carry the same stop: the latch's cause, raised first, names it.
-            RtToSerial::PowerStop(cause) => requested = requested.or(Some(cause)),
+            RtToSerial::PowerStop(signal) => requested = requested.or(Some(signal)),
             RtToSerial::Target { tag_s, q } => {
                 targets += 1;
                 latest_target = Some((tag_s, q));
@@ -852,16 +852,18 @@ fn flush_outbound(
     }
     // Only a pass's newest TARGET can be written: the ones it replaced are dropped (#1325). The newest is counted below, sent or dropped.
     ch.stats.dropped(targets.saturating_sub(1));
-    if let Some(cause) = requested {
-        stop.raise(cause);
+    if let Some(signal) = requested {
+        stop.raise_signal(signal);
     }
-    if let Some(cause) = stop.due() {
+    if let Some(signal) = stop.due_signal() {
         ch.stats.dropped(u64::from(latest_target.is_some())); // (the stop goes out in its place)
         // Its outcome goes to the host (#1303): not written now, or the board's reply to it, or no reply (`ReplyTo::Stop`).
         let failed = |ch: &mut SerialChannels, why: String| {
-            let _ = ch
-                .event_tx
-                .push(stop_owed::outcome(cause, StopEnd::Failed, why.clone()));
+            let _ = ch.event_tx.push(stop_owed::signal_outcome(
+                signal,
+                StopEnd::Failed,
+                why.clone(),
+            ));
             why
         };
         *seq = seq.wrapping_add(1);
@@ -875,7 +877,7 @@ fn flush_outbound(
             .map_err(|e| failed(ch, format!("write stop: {e}")))?;
         st.pending.insert(
             *seq,
-            (ReplyTo::Stop(cause), elapsed_s(origin) + REPLY_TIMEOUT_S),
+            (ReplyTo::Stop(signal), elapsed_s(origin) + REPLY_TIMEOUT_S),
         );
         stop_written(st, stop);
         // Reject any queued IPC RPCs (e.g. stale Power(enable)) so they cannot override stop.
@@ -1408,7 +1410,7 @@ pub(crate) mod offline_tests {
                 .unwrap();
         }
         rt_tx
-            .push(RtToSerial::PowerStop(StopCause::LinkLoss))
+            .push(RtToSerial::PowerStop(StopCause::LinkLoss.into()))
             .unwrap();
         drain_offline(&mut ch, &mut config(), "link offline");
         assert_eq!(
@@ -1597,7 +1599,7 @@ pub(crate) mod offline_tests {
             &mut 0,
             origin,
             &AtomicBool::new(false),
-            &AtomicU8::new(0),
+            &AtomicU64::new(0),
             &mut ch,
             &mut st,
             &clock,
@@ -1683,7 +1685,7 @@ pub(crate) mod offline_tests {
             &mut 0,
             origin,
             &AtomicBool::new(false),
-            &AtomicU8::new(0),
+            &AtomicU64::new(0),
             &mut ch,
             &mut st,
             &clock,
