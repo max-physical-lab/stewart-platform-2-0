@@ -11,7 +11,7 @@ import os
 import socket
 import uuid
 from collections.abc import Callable, Iterable
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -239,11 +239,15 @@ class CalStore:
         guard: Iterable[str] = (),
         create: bool = False,
         origin: dict | None = None,
+        publication=None,
     ) -> dict:
         """Run fn on a copy of the file under the lock; write it back as rev+1. `expect_rev` (the rev the caller loaded) with `guard` (the host
         keys it writes): Conflict if another writer changed one of those after it; without `guard`, if the rev moved at all; None = unchecked
-        (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error)."""
-        return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create, origin=origin)
+        (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error).
+        `publication`, when supplied, is entered only after acquiring the store lock, before any history or file write."""
+        return self._update(
+            actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create, origin=origin, publication=publication
+        )
 
     def adopt(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_digest: str | None) -> dict:
         """Only `calcli adopt` uses this: the file was rewritten by a program that does not know the store (ForeignWrite otherwise), and is
@@ -263,6 +267,7 @@ class CalStore:
         accept_foreign: bool = False,
         expect_digest: str | None = None,
         origin: dict | None = None,
+        publication=None,
     ) -> dict:
         prefix, allowed = rule(actor)
         org = origin_of(actor) if origin is None else origin
@@ -289,7 +294,9 @@ class CalStore:
                 raise _error(f"{actor}: a calibration needs legmap, sign, turns and zero")
             new_rev, at = have + 1, calhist.now()
             doc, keys = self._stamp(doc, before, keys, actor, prefix, reason, new_rev, at, org)
-            return self._persist(raw, before, doc, keys, actor, reason, at, org)
+            # The fence covers the complete durable publication, including history, but not waiting for this store lock.
+            with publication() if publication is not None else nullcontext():
+                return self._persist(raw, before, doc, keys, actor, reason, at, org)
 
     def _base_rev(self, before: dict, accept_foreign: bool) -> int:
         """The rev the next write goes after: the file's own, unless the file was rewritten by a program that does not know the store

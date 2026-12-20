@@ -52,7 +52,7 @@ def _sweep(knock: float | None, follow: bool, seed: int = 5, noise: float = 0.1)
             cal[2] += np.radians(knock)  # the crank slipped on its shaft: the host's zero error is off by it
             host.cal, knocked = cal, True
         e = np.degrees(truth - cal) + rng.normal(0, noise, 6)
-        vt.consume(_row(m.plant.t, e))
+        vt.consume(_row(m.plant.t, e), source=vt.live.session)
     return np.degrees(m.plant.cranks()[0] - m.plant.q0), vt
 
 
@@ -73,10 +73,10 @@ def test_noise_alone_trims_nothing():
 def _vt(monkeypatch):
     calls = []
     monkeypatch.setattr(
-        caltrim, "trim", lambda live, leg, deg, origin=None, epoch=None: calls.append((leg, deg))
+        caltrim, "trim", lambda live, leg, deg, origin=None, epoch=None, *, source=None: calls.append((leg, deg))
     )  # (the real signature: the origin and the admission epoch)
     clock = [0.0]
-    vt = VT.VisionTrim(live_stub(), clock=lambda: clock[0])
+    vt = VT.VisionTrim(live_stub(session=session_stub()), clock=lambda: clock[0])
     vt.set_on(True)
     return vt, calls, clock
 
@@ -84,21 +84,21 @@ def _vt(monkeypatch):
 def test_rows_exposed_before_an_increment_wait_and_untrusted_rows_are_not_counted(monkeypatch):
     vt, calls, clock = _vt(monkeypatch)
     for k in range(VT.N):
-        vt.consume(_row(1.0 + k * 0.01, [1.0, 0, 0, 0, 0, 0]))
+        vt.consume(_row(1.0 + k * 0.01, [1.0, 0, 0, 0, 0, 0]), source=vt.live.session)
     assert calls == [(0, pytest.approx(-1.0))]
     clock[0] = 2.0  # (the increment's instant: what came before it is measured against the old zero)
     vt._estimate(
-        np.tile([1.0, 0, 0, 0, 0, 0], (VT.N, 1)), 0
+        np.tile([1.0, 0, 0, 0, 0, 0], (VT.N, 1)), 0, vt.live.session
     )  # (one more, at clock 2.0; the stop count it was batched under)
     n = len(calls)
     for _ in range(VT.N):
-        vt.consume(_row(2.0 + VT.SETTLE / 2, [1.0, 0, 0, 0, 0, 0]))  # inside SETTLE: not counted
-        vt.consume(_row(2.5, [1.0, 0, 0, 0, 0, 0], trusted=False))
+        vt.consume(_row(2.0 + VT.SETTLE / 2, [1.0, 0, 0, 0, 0, 0]), source=vt.live.session)  # inside SETTLE
+        vt.consume(_row(2.5, [1.0, 0, 0, 0, 0, 0], trusted=False), source=vt.live.session)
     assert len(calls) == n and vt.counts["used"] == VT.N
 
 
 def test_a_slip_of_any_size_the_rows_agree_on_is_applied(monkeypatch):
     vt, calls, _ = _vt(monkeypatch)
     for _ in range(VT.N):
-        vt.consume(_row(1.0, [-18.1, 0, 0, 0, 0.5, 0]))  # (the real machine 11-30, knocked: leg 1 off by −18.1°)
+        vt.consume(_row(1.0, [-18.1, 0, 0, 0, 0.5, 0]), source=vt.live.session)
     assert calls == [(0, pytest.approx(18.1)), (4, pytest.approx(-0.5))]

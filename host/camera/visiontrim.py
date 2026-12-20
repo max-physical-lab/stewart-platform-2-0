@@ -51,6 +51,7 @@ class VisionTrim:
         self.counts = {"rows": 0, "used": 0, "estimates": 0, "applied": 0, "voided": 0}
         self.issuer: tuple = (None, None)  # (who, client) of the page that turned the follow on (set_on)
         self._rows: list[np.ndarray] = []
+        self._source = None  # every row in a batch belongs to this exact session
         self._batch_epoch = 0  # the Stop count when the batch's first row was accepted (consume)
         self._lock = threading.Lock()
 
@@ -58,6 +59,7 @@ class VisionTrim:
         """`who`/`client`: the page that turned the follow on (the lease holder's name, its page): every increment records it."""
         with self._lock:
             self.on, self._rows = bool(on), []
+            self._source = None
             self.since = self.clock()
             self.issuer = (who, client)
 
@@ -65,11 +67,14 @@ class VisionTrim:
         who, client = self.issuer
         return origin_of("vision", verb="calrun.vision.follow", who=who, client=client)
 
-    def consume(self, row: dict) -> None:
+    def consume(self, row: dict, *, source=None) -> None:
         """One stream row (host/camera/visionstream.py, called on its thread in detection order)."""
         with self._lock:
-            if not self.on:
+            if not self.on or source is None or self.live.session is not source:
                 return
+            if self._source is not source:
+                self._rows = []
+                self._source = source
             self.counts["rows"] += 1
             t = row.get("t_exp")  # (a Measure's still has none: only the stream's rows are corrected from)
             if t is None or not (row.get("ok") and row.get("trusted")) or t < self.since + SETTLE:
@@ -84,9 +89,9 @@ class VisionTrim:
                 return
             e, self._rows = np.array(self._rows), []
             epoch = self._batch_epoch
-        self._estimate(e, epoch)
+        self._estimate(e, epoch, source)
 
-    def _estimate(self, e: np.ndarray, epoch: int) -> None:
+    def _estimate(self, e: np.ndarray, epoch: int, source) -> None:
         self.counts["estimates"] += 1
         med = np.median(e, axis=0)
         spread = 1.4826 * np.median(np.abs(e - med), axis=0)
@@ -103,7 +108,7 @@ class VisionTrim:
         done: list[int] = []
         for i in fix:
             try:
-                caltrim.trim(self.live, i, -float(med[i]), origin=self.origin(), epoch=epoch)
+                caltrim.trim(self.live, i, -float(med[i]), origin=self.origin(), epoch=epoch, source=source)
             except ValueError:  # a Stop since this batch's first row voided the rest (check_stop): counted and never raised; the legs already
                 # applied stay in the ledger (they moved the zeros), and only the legs not applied are voided (round 9 nit 6)
                 self.counts["voided"] += len(fix) - len(done)

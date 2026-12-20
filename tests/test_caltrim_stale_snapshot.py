@@ -29,7 +29,7 @@ def test_a_zero_written_after_the_snapshot_is_not_overwritten_by_it(cal_file, mo
     real = caltrim.update_with_retry
     first = []
 
-    def operator_then_trim(path, geom, put, reason, origin, rev):
+    def operator_then_trim(path, geom, put, reason, origin, rev, live=None, source=None):
         if (
             not first
         ):  # the operator's zero.apply: its file write lands after the snapshot, its publish (under the lock) later
@@ -45,7 +45,7 @@ def test_a_zero_written_after_the_snapshot_is_not_overwritten_by_it(cal_file, mo
             publisher = threading.Thread(target=publish)
             publisher.start()
             first.append(publisher)
-        return real(path, geom, put, reason, origin, rev)
+        return real(path, geom, put, reason, origin, rev, live, source)
 
     monkeypatch.setattr(caltrim, "update_with_retry", operator_then_trim)
     caltrim.save_snapshot(psess, "trim", origin_of("trim", verb="calrun.trim"))

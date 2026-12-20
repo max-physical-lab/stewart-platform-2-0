@@ -216,7 +216,7 @@ class VisionCal:
             if source is not None and float(row["t_exp"]) <= self._session_after:
                 return
         if self.on:
-            self.record(row)
+            self.record(row, source)
         elif self.guard(row):
             self._log(row)  # (the trip's row is kept: Live off keeps no other)
         self.coverage_row(row, source)
@@ -554,10 +554,11 @@ class VisionCal:
             "trusted": float(v["rms_px"]) <= TRUST_PX,
         }
 
-    def record(self, row: dict) -> None:
+    def record(self, row: dict, source=None) -> None:
         self.rows.append(row)
         self.guard(row)  # (before Follow: a slipped leg is held and Follow turned off, not trimmed after)
-        self.follow.consume(row)
+        if source is not None:
+            self.follow.consume(row, source=source)
         self._log(row)
 
     def _log(self, row: dict) -> None:

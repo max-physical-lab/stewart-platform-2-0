@@ -49,16 +49,18 @@ def test_a_voided_estimate_is_counted_and_dropped_not_raised(monkeypatch):
     """A Stop admitted after the batch's epoch voids the increment: caltrim's check raises ValueError. The estimate counts it and stops;
     the error does not leave `_estimate` (it used to unwind the stream thread)."""
     monkeypatch.setattr(
-        visiontrim.caltrim, "trim", lambda live, leg, deg, origin=None, epoch=None: live.stops.check(epoch)
+        visiontrim.caltrim,
+        "trim",
+        lambda live, leg, deg, origin=None, epoch=None, *, source=None: live.stops.check(epoch),
     )  # (the trim's Stop check, as caltrim.trim makes it)
     live = _Live()
     vt = visiontrim.VisionTrim(cast(Any, live), clock=lambda: 0.0)
     vt.set_on(True)
     row = {"t_exp": 1e9, "ok": True, "trusted": True, "e_deg": [3.0, 0, 0, 0, 0, 0]}
     for _ in range(visiontrim.N - 1):  # the batch's rows, admitted at epoch 0
-        vt.consume(row)
+        vt.consume(row, source=live.session)
     live.stops.epoch += 1  # a Stop after the batch's admission
-    vt.consume(row)  # the batch's last row: its estimate runs, and must not raise
+    vt.consume(row, source=live.session)  # the batch's last row: its estimate runs, and must not raise
     assert vt.counts["voided"] == 1, "a voided increment was not counted"
     assert vt.counts["applied"] == 0, "a voided estimate was applied"
 

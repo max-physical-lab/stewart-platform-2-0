@@ -115,10 +115,10 @@ def test_a_batch_begun_before_a_stop_writes_no_zero_even_when_it_completes_after
     vt.set_on(True)
     row = {"t_exp": 1000.0, "ok": True, "trusted": True, "e_deg": [3.0, 0.0, 0.0, 0.0, 0.0, 0.0]}
     for _ in range(vt_mod.N - 1):
-        vt.consume(row)  # the batch's first row is taken at stop count 0
+        vt.consume(row, source=live.session)  # the batch's first row is taken at stop count 0
     live.stop_epoch = 1  # a Stop lands (Follow still on in this interleaving: the close is after it, in this model)
     vt.consume(
-        row
+        row, source=live.session
     )  # the batch completes: its estimate's increment is refused under the lock, and the estimate is dropped and counted (round 7 P7)
     assert live.session.host.cal is None, "a zero was written from rows a Stop voided"
     assert vt.events == type(vt.events)(), "the voided estimate is not recorded as applied"
@@ -153,13 +153,13 @@ def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(mon
     ledger matches the zeros), and only the legs not applied are voided."""
     calls: list[int] = []
 
-    def fake_trim(live, leg, deg, origin=None, epoch=None):
+    def fake_trim(live, leg, deg, origin=None, epoch=None, *, source=None):
         calls.append(leg)
         if len(calls) == 2:  # a Stop lands before the second leg's check (caltrim.trim's own check raises)
             raise ValueError("not run: a Stop came since")
 
     monkeypatch.setattr(visiontrim.caltrim, "trim", fake_trim)
-    live = live_stub(admitted_epoch=lambda: 0)
+    live = live_stub(admitted_epoch=lambda: 0, session=session_stub())
     vt = visiontrim.VisionTrim(live, clock=lambda: 0.0)
     vt.set_on(True)
     row = {
@@ -169,7 +169,7 @@ def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(mon
         "e_deg": [0.5, 0.5, 0, 0, 0, 0],
     }  # two legs well outside their deadband: both are fixed
     for _ in range(visiontrim.N):  # the stream's rows: the N-th completes the batch and its estimate
-        vt.consume(row)
+        vt.consume(row, source=live.session)
     assert calls == [0, 1], "the estimate's legs were not both tried"
     assert vt.counts["applied"] == 1, "the leg applied before the Stop is not in the ledger"
     assert [e["legs"] for e in vt.events] == [[0]], "the events do not match the zeros that moved"
@@ -183,4 +183,6 @@ def test_the_fake_trim_takes_the_real_trims_arguments():
     from host.camera import visiontrim
 
     sig = inspect.signature(visiontrim.caltrim.trim)
-    sig.bind(None, 0, 1.0, origin=None, epoch=None)  # raises TypeError when the real signature drops one of them
+    sig.bind(
+        None, 0, 1.0, origin=None, epoch=None, source=None
+    )  # raises TypeError when the real signature drops one of them

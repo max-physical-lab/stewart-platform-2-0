@@ -19,6 +19,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
+from contextlib import contextmanager
 
 import numpy as np
 
@@ -33,16 +34,18 @@ _worker: threading.Thread | None = None
 _start = threading.Lock()
 
 
-def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | None = None) -> str:
+def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | None = None, *, source=None) -> str:
     """Leg `leg` moves by `deg` crank degrees: its zero by −deg (the host sends q − zero), now in memory, then in the file. `origin`
     (origin_of) is who asked for it: the page's trim, or the vision follow's loop. `epoch` (the Stop count the caller was admitted under) is
     checked by the one admission helper, under the runner's lock: a Stop since refuses the increment, a trim a Stop froze too."""
     if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
         raise ValueError("trim: a leg (0-5) and a step in degrees (not 0)")
-    s = live.session
+    s = live.session if source is None else source
     dz = -np.radians(deg)
 
     def write() -> None:
+        if live.session is not s:
+            raise ValueError("vision follow: the source session is no longer active")
         if zeros.trust_of(s.machine) is not zeros.ZeroTrust.HOME_VERIFIED:
             raise ValueError("vision follow: finish camera calibration at Home before trimming a leg")
         cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
@@ -56,7 +59,7 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, epoch: int | No
     )  # the Stop check and the in-memory write, under the runner's lock (no rollback)
     if s.calib.rev is None:
         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"
-    post_job((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")))
+    post_job((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim"), live))
     return f"leg {leg} {deg:+g}°"
 
 
@@ -71,9 +74,9 @@ def post_job(job) -> None:
 
 def _drain() -> None:
     while True:
-        s, reason, origin = _jobs.get()
+        s, reason, origin, live = _jobs.get()
         try:
-            save_snapshot(s, reason, origin)
+            save_snapshot(s, reason, origin, live)
         except Exception as e:  # noqa: BLE001 a write that failed for good is said in the log; the host's trim stays (it is the machine's)
             if (
                 s.log is not None
@@ -83,7 +86,7 @@ def _drain() -> None:
             _jobs.task_done()
 
 
-def save_snapshot(s, reason: str, origin: dict) -> None:
+def save_snapshot(s, reason: str, origin: dict, live=None) -> None:
     """The running zero (host.cal) as the file's; beyond MAX_ZERO into trim_pending. Optimistic publish (round 19 #217): the snapshot copy
     under the runner's lock is O(1); the store write (which may wait for the file lock, ~10 s) runs OUTSIDE the lock, so the tick never waits
     on it. The publish is then checked under the lock: if an operator's zero changed host.cal meanwhile (its write and its change are one
@@ -101,7 +104,7 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
         put = _calib.trim_put(cal, calhist.now())
         try:
             doc = update_with_retry(
-                path, geom, put, reason, origin, mem_rev if file_rev is None else file_rev
+                path, geom, put, reason, origin, mem_rev if file_rev is None else file_rev, live, s
             )  # (conditional on the rev the file holds before this write: #210)
         except Conflict as e:
             if e.kind != "rev":
@@ -117,7 +120,15 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
     raise Conflict("the running zero kept changing during the save: not published", kind="busy")
 
 
-def update_with_retry(path, geom, put, reason: str, origin: dict, rev: int | None) -> dict:
+@contextmanager
+def _publication(live, source):
+    with live.cal_publication:
+        if live.session is not source:
+            raise ValueError("vision follow: the source session is no longer active")
+        yield
+
+
+def update_with_retry(path, geom, put, reason: str, origin: dict, rev: int | None, live=None, source=None) -> dict:
     """The store write, retried while its file lock is busy. Conditional on `rev` (the rev the snapshot was taken at), guarded on the zero: a
     zero written to the file since (a camera re-zero publish is still pending) raises Conflict(`rev`) to the caller, which snapshots again (#210:
     a stale snapshot never overwrites a newer zero). Other keys (a current, say) do not conflict: the trim writes only the zero.
@@ -125,7 +136,13 @@ def update_with_retry(path, geom, put, reason: str, origin: dict, rev: int | Non
     for k in range(RETRIES):
         try:
             return CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update(
-                "host:trim", reason, put, expect_rev=rev, guard=("zero",), origin=origin
+                "host:trim",
+                reason,
+                put,
+                expect_rev=rev,
+                guard=("zero",),
+                origin=origin,
+                publication=None if live is None else lambda: _publication(live, source),
             )
         except Conflict as e:
             if e.kind != "locked" or k == RETRIES - 1:
