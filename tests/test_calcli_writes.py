@@ -22,6 +22,7 @@ from host.link import calmodel
 from host.cal.calstore import CalStore, Conflict
 from host.served import relink as relink_mod
 from host.rules.opening import Opening
+from host.rules import zeros
 from host.served import realbuild
 from host.served.reallive import RealLive
 from host.served.realsession import Session
@@ -89,6 +90,29 @@ def test_restore_at_the_rev_it_read_goes_through(tmp_path):
     assert doc["rev"] == 3 and doc["turns"] == GOOD["turns"]
 
 
+@pytest.mark.parametrize("change_turns", [False, True])
+def test_restore_does_not_reinstate_old_camera_verification(tmp_path, change_turns):
+    path = tmp_path / "cal.json"
+    seed_cal(calmodel.validate(GOOD), path)
+    st = CalStore(path)
+    st.update(
+        "host:zerocheck",
+        "camera confirmed",
+        lambda d: d.update(zeros=zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=2).to_doc()),
+    )
+    if change_turns:
+        st.update("host:rezero", "turns changed", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
+    st.update(
+        "host:zerocheck",
+        "later doubt",
+        lambda d: d.update(zeros=zeros.Zeros(zeros.DOUBTED, reason="camera found a discrepancy").to_doc()),
+    )
+    assert calcli.cmd_restore(st, 2, "agent", "restore settings", st.rev()) == 0
+    doc = st.read()
+    assert doc["turns"] == GOOD["turns"]
+    assert zeros.Zeros.from_doc(doc).state == zeros.DOUBTED
+
+
 def test_every_calcli_write_is_refused_while_a_hub_holds_the_port(tmp_path, capsys):
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
@@ -130,6 +154,22 @@ def test_adopt_takes_in_the_foreign_file_the_operator_reviewed(tmp_path):
     assert calcli.main(["--path", str(path), "adopt", "--by", "agent"]) == 0
     doc = CalStore(path).read()
     assert doc["rev"] == 2 and doc["turns"] == [0, 1, -2, 0, 0, 4]
+
+
+def test_adopt_requires_camera_to_verify_foreign_reference(tmp_path):
+    path = tmp_path / "cal.json"
+    seed_cal(calmodel.validate(GOOD), path)
+    foreign = {
+        **GOOD,
+        "turns": [0, 1, -2, 0, 0, 4],
+        "zeros": zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=1).to_doc(),
+    }
+    path.write_text(json.dumps(foreign), encoding="utf-8")
+    st = CalStore(path)
+    assert calcli.cmd_adopt(st, "agent") == 0
+    doc = st.read()
+    assert doc["turns"] == foreign["turns"]
+    assert zeros.Zeros.from_doc(doc).state == zeros.DOUBTED
 
 
 def test_adopt_refuses_a_file_that_changed_between_the_review_and_the_adopt(tmp_path, monkeypatch, capsys):

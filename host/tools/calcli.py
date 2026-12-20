@@ -31,8 +31,10 @@ from core.rig import rig_of
 from host.emu import geomsim
 from host.link import calgeom
 from host.cal import calhist
+from host.calrun import zerocheck
 from host.link.calmodel import CalibrationError
 from host.cal.calstore import CalStore, Conflict
+from host.rules import zeros
 
 
 def _refuse(msg: str) -> int:
@@ -129,7 +131,9 @@ def cmd_diff(st: CalStore, a: int, b: int) -> int:
 
 def cmd_restore(st: CalStore, rev: int, by: str, reason: str, expect_rev: int) -> int:
     try:
-        doc = st.restore(rev, "cal:restore", f"{reason} (by {by})", expect_rev=expect_rev)
+        doc = st.restore(
+            rev, "cal:restore", f"{reason} (by {by})", expect_rev=expect_rev, adjust=zerocheck.after_restore
+        )
     except (Conflict, CalibrationError, KeyError) as e:
         return _refuse(str(e))
     print(f"restored rev {rev} as rev {doc['rev']}")
@@ -176,8 +180,12 @@ def cmd_adopt(st: CalStore, by: str) -> int:
     if last:
         print(f"what the file holds against history rev {last} (the write being taken in):")
         _print_diff(calhist.diff(calhist.snapshot(st.history_dir, last, last), doc))
+
+    def require_camera(doc: dict) -> None:
+        doc["zeros"] = zeros.Zeros(zeros.DOUBTED, reason="adopted encoder reference needs camera verification").to_doc()
+
     try:
-        out = st.adopt("adopt", f"adopt the file as it is (by {by})", lambda d: None, expect_digest=dig)
+        out = st.adopt("adopt", f"adopt external settings (by {by})", require_camera, expect_digest=dig)
     except (Conflict, CalibrationError) as e:
         return _refuse(str(e))
     print(f"adopted as rev {out['rev']}")

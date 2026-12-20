@@ -420,7 +420,7 @@ def test_a_write_that_leaves_the_reads_keeps_their_verdict(tmp_path, monkeypatch
     these reads. A restore of other whole turns relabels the running legs (ORIGIN), so it owes every leg again."""
     verdict = {"state": "trusted", "source": "vision", "rev": 3}
     doc = {"rev": 5, "turns": [-1] * 6, "zero": [0.1] * 6, "zeros": dict(verdict)}
-    zerocheck.after_restore({"turns": [-1] * 6, "zero": [0.1] * 6}, doc)
+    zerocheck.after_restore({"turns": [-1] * 6, "zero": [0.1] * 6, "zeros": dict(verdict)}, doc)
     assert doc["zeros"] == verdict
     zerocheck.after_restore({"turns": [1, -1, -1, -1, -1, -1], "zero": [0.1] * 6}, doc)
     assert (

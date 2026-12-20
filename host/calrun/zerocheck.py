@@ -34,7 +34,7 @@ from host.rules import zeros
 from space.scene import home_pose
 
 ACTOR = "host:zerocheck"
-RESTORED_UNREAD = "restored zeros: not read against the machine"  # a restore that moved the zeros or the turns: doubted until a still reads them
+RESTORED_UNREAD = "restored encoder reference needs camera verification"
 # Safety. The camera model's own crank error off home: 2–4.4° per leg (docs/geometric-identification.md §1, the worst measured). A correct
 # zero reads within 4.4° + noise at any pose; a whole-turn error reads at least TURN_DEG − 4.4° = 18.1°. SAFE_DEG is their midpoint: a half turn.
 # It is also the rounding edge of every whole-turn write (rezero.py:375, boardhome.py:103: a leg's error rounds to the nearest turn, which flips at
@@ -92,11 +92,13 @@ def same_zeros(a, b) -> bool:
 
 
 def after_restore(before: dict, doc: dict) -> None:
-    """The store's `adjust` of a restore: restored zeros or whole turns that differ from the file they replace were never read against the machine
-    as it is (a later re-zero of a few legs would owe only those), so the zeros are doubted until a still reads them (#628). The whole turns count
-    because the host sends a restore's to the running board as an ORIGIN (host/rtclient/machine.py `origin`): the legs read 22.5 deg a turn off.
-    Both the same: the zeros block the restored file holds stands."""
-    if same_zeros(doc.get("zero"), before.get("zero")) and doc.get("turns") == before.get("turns"):
+    """A restore can recover settings. Keep the current verdict on the same encoder reference, or require a new camera check."""
+    frame_keys = ("legmap", "sign", "turns", "geom", "geomfit")
+    if same_zeros(doc.get("zero"), before.get("zero")) and all(doc.get(key) == before.get(key) for key in frame_keys):
+        if "zeros" in before:
+            doc["zeros"] = before["zeros"]
+        else:
+            doc.pop("zeros", None)
         return
     doc["zeros"] = zeros.Zeros(zeros.DOUBTED, reason=RESTORED_UNREAD, rev=int(doc.get("rev", 0)) + 1).to_doc()
 
