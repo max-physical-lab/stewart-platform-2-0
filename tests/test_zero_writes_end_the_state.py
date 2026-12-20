@@ -100,6 +100,18 @@ def _is_running_zero(t: ast.Attribute) -> bool:
     )
 
 
+def _is_machine_calib(t: ast.Attribute) -> bool:
+    """The session's calibration setter publishes the machine's calibration."""
+    v = t.value
+    return (
+        t.attr == "calib"
+        and isinstance(v, ast.Attribute)
+        and v.attr == "machine"
+        and isinstance(v.value, ast.Name)
+        and v.value.id == "self"
+    )
+
+
 def _is_end(call: ast.Call) -> bool:
     """`end_turns_proven(...)`, called by name or as an attribute (`zeros.end_turns_proven(...)`)."""
     fn = call.func
@@ -119,7 +131,9 @@ def _zero_targets(node: ast.AST) -> list[ast.Attribute]:
         return []
     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
     return [
-        t for t in _flat(targets) if isinstance(t, ast.Attribute) and (t.attr in DOUBT_ATTRS or _is_running_zero(t))
+        t
+        for t in _flat(targets)
+        if isinstance(t, ast.Attribute) and (t.attr in DOUBT_ATTRS or _is_running_zero(t) or _is_machine_calib(t))
     ]
 
 
@@ -166,10 +180,11 @@ def test_every_zero_changing_write_in_host_ends_the_state_first():
         ("host/calrun/slipguard.py", "consume"),
         ("host/calrun/rezero.py", "_publish"),
         ("host/calrun/rezero.py", "_restore_memory"),
-        ("host/calrun/calwrites.py", "_publish_trim"),
+        ("host/calrun/calwrites.py", "write"),  # restore publishes the restored zero-doubt flags
         ("host/calrun/caltrim.py", "write"),
         ("host/calrun/reconcile.py", "reconcile"),
         ("host/calrun/zerostate.py", "inject"),
+        ("host/served/realsession.py", "calib"),
     }
     assert known <= sites
     assert len(sites) >= 14
@@ -200,3 +215,10 @@ def test_an_augmented_none_write_is_not_a_lift():
     sites, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
     assert sites == {("host/x.py", "bump")}
     assert bad == ["host/x.py:3 in bump: writes zeros_unverified with no end_turns_proven above it"]
+
+
+def test_a_machine_calibration_write_requires_an_end():
+    src = "class S:\n    def write(self):\n        self.machine.calib = value\n"
+    sites, bad = _unended_writes("host/x.py", ast.parse(src, filename="host/x.py"))
+    assert sites == {("host/x.py", "write")}
+    assert bad == ["host/x.py:3 in write: writes calib with no end_turns_proven above it"]
