@@ -57,6 +57,7 @@ class VisionStream:
         worker: Worker,
         geom: Callable[[], dict | None] = lambda: None,
         on_pose: Callable[[np.ndarray, float], None] | None = None,
+        on_session_pose: Callable[[np.ndarray, float, object], None] | None = None,
         on_gap: Callable[[], None] = lambda: None,
     ):
         """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
@@ -65,6 +66,7 @@ class VisionStream:
         full(): whether camd's full rate is needed now, asked before each call; False: the call is `fetch(since, IDLE_WAIT, False)`."""
         self.reads, self.store_path, self.on_row = reads, store_path, on_row
         self.on_pose = on_pose  # (pose mm/deg, the exposure's monotonic time) of each still whose pixels fit (rms_px ≤ TRUST_PX): the host's camera pose
+        self.on_session_pose = on_session_pose
         self.on_gap = on_gap
         self.geom = geom  # the identification the session's host drives (host/camera/visionwork.py applied_geom), read at each row
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
@@ -208,7 +210,7 @@ class VisionStream:
         if not np.isfinite(q).all():
             self.counts["no_reads"] += 1
             meta = {**meta, "why": f"no trusted encoder reads around the exposure ({self.reads.why(t_exp)})"}
-            if self.on_pose is None:
+            if self.on_pose is None and self.on_session_pose is None:
                 self._pending.append((meta, None))
                 return
             # the plate's pose is from pixels only, so it is still judged: the whole-turn recovery needs it exactly when a leg has no read
@@ -250,8 +252,12 @@ class VisionStream:
 
     def _hand_pose(self, meta: dict, j: dict) -> None:
         """A judged still's plate pose (pixels only: no read enters it) to `on_pose`, at its exposure's monotonic instant (arrival − τ)."""
-        if self.on_pose is not None and j.get("plate") is not None and float(j["rms_px"]) <= TRUST_PX:
-            self.on_pose(np.asarray(j["plate"], float), meta["t_exp"])
+        if j.get("plate") is not None and float(j["rms_px"]) <= TRUST_PX:
+            pose = np.asarray(j["plate"], float)
+            if self.on_session_pose is not None:
+                self.on_session_pose(pose, meta["t_exp"], meta["_source"])
+            elif self.on_pose is not None:
+                self.on_pose(pose, meta["t_exp"])
 
     def _seen(self, meta: dict, judged: dict | None) -> None:
         """The detection to the recording's tap (`tap`), after its row went out. A tap that raises is counted in `errors` and said in `error`: it never takes a row or the thread."""

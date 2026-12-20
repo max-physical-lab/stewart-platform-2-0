@@ -319,3 +319,20 @@ def test_a_judgement_queued_before_session_change_is_not_delivered(monkeypatch):
     worker.settle(worker.futures[0])
     stream.collect()
     assert rows == []
+
+
+def test_a_current_session_without_encoder_pairs_still_receives_the_optical_pose(monkeypatch):
+    rows, poses = [], []
+    worker = FakeWorker(hold=True)
+    stream = make(rows, worker)
+    source = object()
+    monkeypatch.setattr(
+        stream.reads, "at_with_source", lambda ts: (np.full((1, LEGS), np.nan), np.full((1, LEGS), np.nan), source)
+    )
+    monkeypatch.setattr(stream.reads, "source_current", lambda got: got is source)
+    stream.on_session_pose = lambda pose, t, got: poses.append((pose, t, got))
+    stream.submit(det(1, mono=2.0))
+    worker.futures[0].set_result({"plate": [1.0] * 6, "rms_px": 0.2})
+    stream.collect()
+    assert len(poses) == 1 and poses[0][2] is source
+    assert rows[0]["ok"] is False

@@ -197,7 +197,7 @@ class VisionCal:
                 tau_sd_s=self.tau[1],
                 worker=self._judge(),
                 geom=lambda: applied_geom(self.live),
-                on_pose=self._camera_pose,
+                on_session_pose=self.camera_pose,
                 on_gap=self.coverage_gap,
                 full=self.full_rate,
             )
@@ -252,12 +252,13 @@ class VisionCal:
             return None
         try:
             at = float(row["mono"])
+            exposure = float(row["t_exp"])
         except (KeyError, TypeError, ValueError):
             self.coverage_gap("camera frame has no valid timestamp")
             return None
         with self._coverage_lock:
             self._sync_coverage_session()
-            if source is not self._coverage_session or row.get("t_exp", -math.inf) <= self._session_after:
+            if source is not self._coverage_session or not math.isfinite(exposure) or exposure <= self._session_after:
                 return None
             chronological = (
                 math.isfinite(at)
@@ -366,12 +367,19 @@ class VisionCal:
             self.set_live(True)
         self.follow.set_on(on, who, client)
 
-    def _camera_pose(self, pose, t_mono: float) -> None:
+    def camera_pose(self, pose, t_mono: float, source) -> None:
         """A judged still's plate pose (mm, deg) into the served host's camera pose (host/sense/campose.py), at the link's time of the
         exposure: the FK seed while it is fresh. Nothing without a session (an absent machine has no host to seed)."""
-        s = self.live.session
-        if s is not None:
-            s.host.camera.set(pose, float(s.clock.at_monotonic(t_mono)))
+        with self._coverage_lock:
+            self._sync_coverage_session()
+            if (
+                source is None
+                or source is not self._coverage_session
+                or not math.isfinite(t_mono)
+                or t_mono <= self._session_after
+            ):
+                return
+        source.host.camera.set(pose, float(source.clock.at_monotonic(t_mono)))
 
     def _end_stream(self) -> bool:
         """The stream stopped (and forgotten); False: it still runs, and it stays (its stop is said again by the next call)."""

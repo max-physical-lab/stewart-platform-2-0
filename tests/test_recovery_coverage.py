@@ -198,3 +198,54 @@ def test_adopted_session_cannot_start_recovery_on_old_session_row(monkeypatch, t
     zerogate.arm_home_recovery(live, new, go, "move_home")
     assert go.recovery_check is not None
     assert go.recovery_check() is None
+
+
+def testcamera_pose_is_bound_to_source_and_exposure_across_session_change(monkeypatch, tmp_path):
+    import numpy as np
+
+    v, now, old = camera(monkeypatch, tmp_path)
+    old.clock.at_monotonic = lambda t: t
+    pose = np.arange(6, dtype=float)
+    v.camera_pose(pose, 99.9, old)
+    np.testing.assert_array_equal(old.host.camera.fresh(99.9), pose)
+    new = session_stub(host=host_stub(), machine=resting_machine())
+    new.clock.at_monotonic = lambda t: t
+    now[0] = 100.1
+    v.live.session = new
+    v.camera_pose(pose, 100.05, old)
+    v.camera_pose(pose, 100.05, new)
+    assert new.host.camera.fresh(100.1) is None
+    now[0] = 100.2
+    v.camera_pose(pose, 100.15, new)
+    np.testing.assert_array_equal(new.host.camera.fresh(100.2), pose)
+
+
+def testcamera_pose_switch_after_identity_check_writes_only_original_host(monkeypatch, tmp_path):
+    import numpy as np
+
+    v, now, old = camera(monkeypatch, tmp_path)
+    new = session_stub(host=host_stub(), machine=resting_machine())
+
+    def switch(t):
+        v.live.session = new
+        return t
+
+    old.clock.at_monotonic = switch
+    v.camera_pose(np.zeros(6), 99.9, old)
+    assert old.host.camera.fresh(99.9) is not None
+    assert new.host.camera.fresh(99.9) is None
+
+
+def test_nonfinite_or_missing_exposure_cannot_authorize_or_seed_pose(monkeypatch, tmp_path):
+    import numpy as np
+
+    v, _, session = camera(monkeypatch, tmp_path)
+    session.clock.at_monotonic = lambda t: t
+    v.coverage_row(row(99.9, t_exp=float("nan")), session)
+    assert v.recovery_evidence(v.recovery_epoch(), 0.3) is not None
+    v.camera_pose(np.zeros(6), float("nan"), session)
+    assert session.host.camera.fresh(100.0) is None
+    missing = row(99.95)
+    del missing["t_exp"]
+    v.coverage_row(missing, session)
+    assert v.recovery_evidence(v.recovery_epoch(), 0.3) is not None
