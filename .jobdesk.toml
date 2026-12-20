@@ -164,6 +164,13 @@ needs = []
 over = "felix"
 
 [[rule]]
+# The real hub owns the live calibration write even while Felix is closed to general work.
+match = 'host\.cal\.stickerfit --write .*/sp2-state/board/'
+needs = []
+over = "felix"
+serves = "bench"
+
+[[rule]]
 # rtf.sh around the timing tests is a pass/fail verdict: a rented node taken whole (--alone) judged the tier as felix did (#507). Around anything
 # else it records a number, comparable only on one machine.
 match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/fw-flash\.sh|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'
