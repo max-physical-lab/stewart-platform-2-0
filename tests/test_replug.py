@@ -9,7 +9,6 @@ import json
 import os
 import subprocess
 import sys
-from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -23,6 +22,7 @@ from host.served import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
+from tests.livestub import session_stub
 from tests.machinestub import MachineStub
 
 GOOD = {
@@ -54,8 +54,7 @@ class FakeMachine(MachineStub):
 
 
 def connected_live(machine: FakeMachine, closed: list):
-    session = SimpleNamespace(
-        log=SimpleNamespace(add=lambda *a, **k: None),
+    session = session_stub(
         host=None,
         machine=machine,
         close=lambda stop=True: closed.append(("old", stop)),
@@ -106,9 +105,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
         "resolve",
         lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"),
     )
-    fresh = SimpleNamespace(
-        log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: None
-    )
+    fresh = session_stub(host=None, machine=FakeMachine(), close=lambda stop=True: None)
     monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)
     relinks[0].run()
@@ -171,12 +168,7 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
     closed: list = []
     live = connected_live(FakeMachine(), closed)
     relink = relink_mod.Relink(live, live.spec, first=0.0)
-    fresh = SimpleNamespace(
-        log=SimpleNamespace(add=lambda *a, **k: None),
-        host=None,
-        machine=FakeMachine(),
-        close=lambda stop=True: closed.append(("fresh", stop)),
-    )
+    fresh = session_stub(host=None, machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop)))
 
     def open_then_stop(cls, spec, *a, **kw):
         relink.halt.set()  # stop() arrives during the open
