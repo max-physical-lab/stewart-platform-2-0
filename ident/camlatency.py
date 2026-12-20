@@ -41,6 +41,8 @@ from typing import Callable, Protocol, cast
 
 import numpy as np
 
+from ident import camdrecord
+
 from core import owner, paths
 from core.owner import open_serial
 from core.rig import rig_of
@@ -240,8 +242,6 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
             t0 = time.monotonic()
             c.ask({"type": "light", "action": "set", "level": level})
             return t0, time.monotonic()
-
-        from ident import camdrecord
 
         was = cast("dict[str, float]", c.ask({"type": "light", "action": "get"}))["level"]
         with camdrecord.video(c, name, min(n * 0.7 + 5, 120), profile=profile):

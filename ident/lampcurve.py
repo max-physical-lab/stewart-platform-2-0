@@ -30,6 +30,8 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
+from ident import camdrecord
+
 from core import paths
 
 Arr = NDArray[np.float64]
@@ -236,8 +238,6 @@ def sweep(hub: str, roi: tuple[int, int, int, int] | None, passes: int = 2, save
     name = f"lampcurve-{int(time.time())}"
     marks: list[tuple[float, float, float]] = []
     with Client(paths.url(hub)) as c:
-        from ident import camdrecord
-
         was = cast("dict[str, float]", c.ask({"type": "light", "action": "get"}))["level"]
         with camdrecord.video(c, name, min(len(order) * DWELL + 6, 120)):
             try:
