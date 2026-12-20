@@ -144,7 +144,14 @@ class FakeStream:
         def run():
             while not self._stop.wait(0.02):
                 self.on_row(
-                    {"at": time.time(), "mono": time.monotonic(), "ok": True, "e_deg": list(FakeStream.E), "trusted": True, "rms_px": 0.3}
+                    {
+                        "at": time.time(),
+                        "mono": time.monotonic(),
+                        "ok": True,
+                        "e_deg": list(FakeStream.E),
+                        "trusted": True,
+                        "rms_px": 0.3,
+                    }
                 )
 
         threading.Thread(target=run, daemon=True).start()
