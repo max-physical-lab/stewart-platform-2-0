@@ -234,7 +234,7 @@ Core: `host/cal/geomsolve.py` (robust sparse bundle adjustment: still poses and 
 
 The camera establishes the encoder reference. The IMU tilt watch signals a disagreement at rest. The camera slip guard can hold the platform at its current pose during motion with the drives powered. The Power card's **Calibrate with camera** button requests the same calibration as `cal vision-apply`. [Alarm behavior](slip-pipeline.md)
 
-On REAL, camera calibration and its explicit verification turn the lamp to full brightness and use a 20 ms still exposure. The service restores the normal camera profile and the prior lamp brightness when the job ends. A manual brightness change made during the job takes precedence. The camera must still see enough consistent board or sticker corners to qualify a still.
+On REAL, camera calibration and its explicit verification turn the lamp to full brightness and set exposure to 20 ms. When the still confirms only the whole turns, those settings stay active for the slow move to Home. The service restores the normal camera profile and prior brightness when the proof ends or the session changes. A manual brightness change takes precedence. The camera must still see enough consistent board or sticker corners to qualify a still or support the recovery move.
 
 | Calibration stage | Next step |
 | --- | --- |

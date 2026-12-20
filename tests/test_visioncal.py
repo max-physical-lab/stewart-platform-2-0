@@ -6,6 +6,7 @@ import json
 import math
 import threading
 import time
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import numpy as np
@@ -530,6 +531,56 @@ def test_calibration_lights_the_plate_and_restores_its_setting(tmp_path, store, 
             assert "camera is busy" in vc.result["msg"]
     finally:
         vc.stop()
+
+
+@pytest.mark.parametrize("ending", ["home", "proof_lost", "session_swap", "shutdown"])
+def test_recovery_lighting_follows_the_whole_turn_proof(tmp_path, store, monkeypatch, ending):
+    history = []
+    machine = resting_machine(admits_turns_proven=True, zeros_unverified="camera must check the zeros")
+    session = session_stub(machine=machine, host=host_stub())
+    live = live_stub(session=session)
+
+    @contextmanager
+    def lamp(seen_machine):
+        assert seen_machine is machine
+        history.append("bright")
+        yield
+        history.append("restore lamp")
+
+    @contextmanager
+    def profile():
+        history.append("calibration exposure")
+        yield
+        history.append("restore exposure")
+
+    def check(_vc):
+        if not machine.turns_proven:
+            machine.prove_turns(True, machine.turns_epoch)
+            return {"ok": False, "msg": "whole turns confirmed, return to Home"}
+        machine.end_turns_proven()
+        return {"ok": True, "msg": "Home verified"}
+
+    monkeypatch.setattr(visioncal.light, "for_calibration", lamp)
+    monkeypatch.setattr(visioncal.camdctl, "calibration_profile", profile)
+    monkeypatch.setattr(zerocheck, "run", check)
+    vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge(), calibration_light=True)
+    vc.check_zeros()
+    vc.thread.start()
+    try:
+        until(lambda: not vc.busy)
+        assert machine.turns_proven and history == ["bright", "calibration exposure"]
+        if ending == "home":
+            vc.check_zeros()
+            until(lambda: not vc.busy)
+        elif ending == "proof_lost":
+            machine.end_turns_proven()
+        elif ending == "session_swap":
+            live.session = session_stub(host=host_stub())
+        if ending != "shutdown":
+            until(lambda: len(history) == 4)
+    finally:
+        vc.stop()
+    assert history == ["bright", "calibration exposure", "restore exposure", "restore lamp"]
 
 
 def test_vision_check_reserves_the_job_without_moving_or_rezeroing(tmp_path, store, monkeypatch):

@@ -90,6 +90,7 @@ class VisionCal:
     ):
         self.live, self.emulated = live, emulated
         self.calibration_light = calibration_light
+        self._recovery_settings: tuple[Any, ExitStack] | None = None  # owned exclusively by the vision thread
         self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (set_follow, calibrate)
         self.epoch: int | None = None  # the Stop count the last calibrate was admitted under (visionzero._voided)
         self.store_path = store_path or str(calib.default_path())
@@ -464,7 +465,14 @@ class VisionCal:
         }
 
     def _run(self) -> None:
+        try:
+            self._run_jobs()
+        finally:
+            self._restore_recovery_settings()
+
+    def _run_jobs(self) -> None:
         while not self._stop.is_set():
+            self._expire_recovery_settings()
             if not self._asked.wait(IDLE):
                 continue
             self._asked.clear()
@@ -493,10 +501,28 @@ class VisionCal:
                 self.progress = None
                 self.busy = False
 
+    def _restore_recovery_settings(self) -> None:
+        if self._recovery_settings is not None:
+            _, settings = self._recovery_settings
+            self._recovery_settings = None
+            settings.close()
+
+    def _expire_recovery_settings(self) -> None:
+        if self._recovery_settings is None:
+            return
+        session, _ = self._recovery_settings
+        if self.live.session is not session or zeros.trust_of(session.machine) is not zeros.ZeroTrust.WHOLE_TURNS:
+            self._restore_recovery_settings()
+
     def _calibration_job(self, job: str) -> None:
         session = self.live.session
         with ExitStack() as settings:
-            if self.calibration_light:
+            self._expire_recovery_settings()
+            if self._recovery_settings is not None:
+                _, held = self._recovery_settings
+                self._recovery_settings = None
+                settings.enter_context(held)
+            elif self.calibration_light:
                 settings.enter_context(light.for_calibration(session.machine))
                 settings.enter_context(camdctl.calibration_profile())
             if self.live.session is not session or self.stopping():
@@ -506,6 +532,13 @@ class VisionCal:
                 self._checked(self._proof(self.result))
             else:
                 self._checked(zerocheck.run(self))
+            if (
+                self.calibration_light
+                and self.live.session is session
+                and not self.stopping()
+                and zeros.trust_of(session.machine) is zeros.ZeroTrust.WHOLE_TURNS
+            ):
+                self._recovery_settings = session, settings.pop_all()
 
     def _proof(self, out: dict) -> dict:
         """What a Calibrate's outcome proves of the zeros (#1183, #1208): one near home that passed is their proof, on the board or the stickers
