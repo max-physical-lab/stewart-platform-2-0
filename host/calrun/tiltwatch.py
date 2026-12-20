@@ -87,7 +87,7 @@ class TiltWatch:
     """The companion: the watch's state, its last look, its log and its thread (start/stop/ended). `doubts` counts the
     doubts this hub raised; the `tilt_doubt` log line per doubt is the field count (doubts per hour)."""
 
-    def __init__(self, live: Any, log_dir: Path | None = None) -> None:
+    def __init__(self, live: Any, log_dir: Path | None = None, *, begin_stream=None) -> None:
         self.live = live
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = True
@@ -105,7 +105,7 @@ class TiltWatch:
                 MotionProbe,
             )  # lazy: SciPy interpolation is used only by the opt-in probe
 
-            self._motion = MotionProbe(live)
+            self._motion = MotionProbe(live, begin_stream=begin_stream)
 
     def start(self) -> None:
         self._thread.start()
@@ -124,6 +124,8 @@ class TiltWatch:
 
     def set(self, on: bool) -> None:
         self.on = bool(on)
+        if self._motion is not None:
+            self._motion.set(self.on)
         if not self.on:
             self.watch, self.status = zeroswatch.Watch(), "ok"
 
