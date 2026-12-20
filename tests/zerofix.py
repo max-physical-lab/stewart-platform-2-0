@@ -1,5 +1,7 @@
 """A served emulated session after one re-zero, for the zeros-check tests (host/calrun/zerocheck.py)."""
 
+from contextlib import ExitStack
+
 import numpy as np
 
 from host.calrun import rezero
@@ -13,8 +15,11 @@ def rezero_once(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
-    wait_booted(s)
-    seed_cal(s.calib, path)
-    q0 = s.machine.status().q.copy()
-    rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
+    with ExitStack() as cleanup:
+        cleanup.callback(s.close)
+        wait_booted(s)
+        seed_cal(s.calib, path)
+        q0 = s.machine.status().q.copy()
+        rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
+        cleanup.pop_all()
     return s, path
