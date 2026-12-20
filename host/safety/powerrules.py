@@ -227,10 +227,7 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     # Enable is refused: a leg with no angle is rebooted only from off or fault)
     if can["enable"]["ok"]:
         steps.append("power enable")
-    emu_turn_hold = c.kind == "emu" and v.state == "on" and v.held is not None and held_code(v.held) == "turn_doubt"
-    if can["release"]["ok"] and (
-        v.state == "fault" or (v.state == "stopped" and not can["enable"]["ok"]) or emu_turn_hold
-    ):
+    if can["release"]["ok"] and _offer_release(v, c, can_enable=bool(can["enable"]["ok"])):
         steps.append("power release")
     if (
         not can["enable"]["ok"]
@@ -239,6 +236,14 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     ):
         steps.append("power enable (once off)")
     return [_when(x, v, c) for x in steps]
+
+
+def _offer_release(v: View, c: Ctx, *, can_enable: bool) -> bool:
+    if v.state == "fault":
+        return True
+    if v.state == "stopped":
+        return not can_enable
+    return c.kind == "emu" and v.state == "on" and v.held is not None and held_code(v.held) == "turn_doubt"
 
 
 def _only_step(v: View, c: Ctx) -> list[str] | None:
