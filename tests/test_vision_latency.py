@@ -143,12 +143,16 @@ def test_the_lamp_measures_the_profile_asked_for_and_leaves_camd_where_it_was(tm
         def __exit__(self, *exc):
             return None
 
-        def ask(self, msg, timeout=10.0):
-            if msg.get("type") == "camd":  # (#1212: camd control through the hub, as the hub runs it)
-                from host.calrun import camdctl
+        def command(self, msg):
+            from host.calrun import camdctl
 
-                kw = {k: v for k, v in msg.items() if k not in ("type", "action")}
-                return camdctl.camd_control(msg["action"], **kw)
+            kw = {k: v for k, v in msg.items() if k not in ("type", "action")}
+            result = camdctl.camd_control(msg["action"], **kw)
+            if not result.get("ok"):
+                raise RuntimeError(result.get("msg"))
+
+        def ask(self, msg, timeout=10.0):
+            assert msg.get("type") != "camd"
             if msg["action"] == "set":
                 self.level = msg["level"]
                 rig.edges.append((time.monotonic(), self.level > 0.5))

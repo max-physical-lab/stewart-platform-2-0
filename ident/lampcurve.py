@@ -236,23 +236,23 @@ def sweep(hub: str, roi: tuple[int, int, int, int] | None, passes: int = 2, save
     name = f"lampcurve-{int(time.time())}"
     marks: list[tuple[float, float, float]] = []
     with Client(paths.url(hub)) as c:
-
-        def camd(action: str, **kw) -> None:  # (through the hub, #1212: camd control only under its lease)
-            c.ask({"type": "camd", "action": action, **kw})
+        from ident import camdrecord
 
         was = cast("dict[str, float]", c.ask({"type": "light", "action": "get"}))["level"]
-        camd("record", name=name, mode="video", seconds=min(len(order) * DWELL + 6, 120))
-        try:
-            time.sleep(1.0)
-            for level in order:
-                t0 = time.monotonic()
-                c.ask({"type": "light", "action": "set", "level": level})
-                marks.append((level, t0, time.monotonic()))
-                time.sleep(DWELL - (time.monotonic() - t0))
-        finally:
-            c.ask({"type": "light", "action": "set", "level": was})
-            camd("stop", mode="video")
+        with camdrecord.video(c, name, min(len(order) * DWELL + 6, 120)):
+            try:
+                time.sleep(1.0)
+                for level in order:
+                    t0 = time.monotonic()
+                    c.ask({"type": "light", "action": "set", "level": level})
+                    marks.append((level, t0, time.monotonic()))
+                    time.sleep(DWELL - (time.monotonic() - t0))
+            finally:
+                c.ask({"type": "light", "action": "set", "level": was})
+
     d = paths.board_dir() / name
+    if not d.is_dir():
+        raise RuntimeError(f"recording not found at {d}; set SP2_STATE_DIR to the camd host state directory")
     (d / "marks.json").write_text(json.dumps(marks))
     return finish(d, marks, roi, save)
 

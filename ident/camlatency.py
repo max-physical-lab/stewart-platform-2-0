@@ -35,7 +35,6 @@ import argparse
 import json
 import sys
 import time
-import urllib.request
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Protocol, cast
@@ -237,39 +236,27 @@ def lamp(hub: str, n: int, save: bool, dim: float = 0.2, profile: str = "board")
     marks: list[tuple[float, float]] = []  # (command sent, answered) of each switch to full
     with Client(paths.url(hub)) as c:
 
-        def camd(
-            action: str, **kw
-        ) -> None:  # (through the hub, #1212: camd control only under its lease; the /status read below stays direct)
-            c.ask({"type": "camd", "action": action, **kw})
-
         def light(level: float) -> tuple[float, float]:
             t0 = time.monotonic()
             c.ask({"type": "light", "action": "set", "level": level})
             return t0, time.monotonic()
 
-        with urllib.request.urlopen(paths.url("camd") + "/status", timeout=10) as r:
-            status = json.load(r)
-        before = status["profile"]
-        if before != profile and status["subscribers"]:
-            raise RuntimeError(f"camd is at the {before} profile with a subscriber: not switched under it")
+        from ident import camdrecord
+
         was = cast("dict[str, float]", c.ask({"type": "light", "action": "get"}))["level"]
-        try:
-            if before != profile:
-                camd("profile", name=profile)
-                time.sleep(3.0)  # (the camera reopens)
-            camd("record", name=name, mode="video", seconds=min(n * 0.7 + 5, 120))
-            time.sleep(1.0)
-            for _ in range(n):
-                light(dim)
-                time.sleep(float(rng.uniform(0.2, 0.3)))
-                marks.append(light(1.0))
-                time.sleep(0.2)
-        finally:
-            light(was)
-            camd("stop", mode="video")
-            if before != profile:
-                camd("profile", name=before)
+        with camdrecord.video(c, name, min(n * 0.7 + 5, 120), profile=profile):
+            try:
+                time.sleep(1.0)
+                for _ in range(n):
+                    light(dim)
+                    time.sleep(float(rng.uniform(0.2, 0.3)))
+                    marks.append(light(1.0))
+                    time.sleep(0.2)
+            finally:
+                light(was)
         d = paths.board_dir() / name
+        if not d.is_dir():
+            raise RuntimeError(f"recording not found at {d}; set SP2_STATE_DIR to the camd host state directory")
         res = of_video(d, marks)
         if profile == "board":  # (H7 is Return's need, on the ball stream: the board's is corrected for, not gated)
             res = replace(res, verdict="PASS")
