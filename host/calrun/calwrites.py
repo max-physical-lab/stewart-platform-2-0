@@ -27,7 +27,9 @@ def _conflict(e: Conflict) -> Refused:
 
 
 def _no_file() -> Refused:
-    return Refused("no calibration file behind this session (the emulator): calibration writes require the real machine")
+    return Refused(
+        "no calibration file behind this session (the emulator): calibration writes require the real machine"
+    )
 
 
 def _precheck(stops, epoch: int | None, *, trim: bool = False) -> None:
