@@ -11,6 +11,7 @@ import time
 
 import pytest
 
+from host.calrun.consistency import CAMERA
 from host.served import reallive, realframe
 from host.session.host import Follow, Hold
 
@@ -64,6 +65,7 @@ def test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work():
             since = len(power.stops())
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))  # Stop still goes
             await stop_answered(a, power, since)
+            live.consistency.look(CAMERA, True)  # a fresh rest check precedes installing the Follow mode
             live.drive(me, Follow(lambda t: live.session.host.setpoint))
             await a.close()  # and the leader leaving still ends in a Hold
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None)
@@ -144,6 +146,7 @@ def test_a_stop_with_the_drives_off_still_leaves_the_host_holding():
     async def go():
         async with emu_server() as (c, hub, live):
             a, me = await _claimed(c, hub)
+            live.consistency.look(CAMERA, True)
             live.drive(me, Follow(lambda t: live.session.host.setpoint))
             assert not isinstance(live.session.host.mode, Hold)
             power = SlowEnable(live.session.machine)  # a pass-through: it records how the Stop's call ended

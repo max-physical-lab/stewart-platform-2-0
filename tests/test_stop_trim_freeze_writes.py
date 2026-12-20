@@ -12,6 +12,7 @@ from tests.livestub import live_stub, resting_machine, session_stub, stops_for
 from tests.trim_freeze_support import drive_host, make_live, run
 
 from host.calrun import caltrim
+from host.calrun.consistency import CAMERA
 from host.base.linkvocab import Status
 from host.session.host import Hold, Host
 from host.served.realmodes import Plan, Request
@@ -252,12 +253,13 @@ def test_a_drive_whose_install_fails_before_it_installs_leaves_the_freeze_as_it_
     h.trim_frozen = True
     live = _real(h)
     live.session.machine = resting_machine()
+    live.consistency.look(CAMERA, True)
 
     class Failing:
         def attach(self, *a, **k):
             raise RuntimeError("probe: the recording cannot attach")
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="probe: the recording cannot attach"):
         live.drive("page", drive, Failing())
     assert h.trim_frozen is True, "a drive that failed before its install thawed the trim"
     assert live.started_by is None and h.mode is not drive, "the failed drive was installed"
