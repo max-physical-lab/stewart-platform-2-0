@@ -34,7 +34,9 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
     """Each code a readiness document can carry is a key of CODES: the sweep takes each kind, and the states whose rules refuse."""
     seen = set()
     for kind in ("real", "emu", None, "bogus"):
-        for m in _rep(_live(kind))["modes"].values():
+        doc = _rep(_live(kind))
+        assert doc["rig"] == "platform"
+        for m in doc["modes"].values():
             seen |= {x["code"] for x in m["missing"]}
     snaps = [
         _ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
