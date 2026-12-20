@@ -3,11 +3,16 @@ drive's label: a Stop's hold in the gap after the drive returns keeps its own la
 
 from types import SimpleNamespace
 
+import numpy as np
+
+from host.base.linkvocab import Status
+from host.rules import zeros
+
 from host.rules.planning import Plan
 from host.served import realmove
 from host.served.realmove import Go
 from tests.built import home, rig
-from tests.livestub import real_live, session_stub, stops_for
+from tests.livestub import real_live, resting_machine, session_stub, stops_for
 from tests.livestub import LeaseStub
 
 
@@ -22,9 +27,9 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
     """realmove hands drive a Go (its label is move); it writes none of its own after the drive returns (a Stop's hold could be overwritten then)."""
     p = SimpleNamespace(signature="sig", rig=rig(), rate=1.0, home=home())
     host = SimpleNamespace(trim_frozen=False, mode=SimpleNamespace(label="idle"), setpoint=p.home.copy())
-    s = session_stub(
-        host=host, machine=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), zeros_unverified=None)
-    )
+    machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
+    assert zeros.trust_of(machine) is zeros.ZeroTrust.HOME_VERIFIED
+    s = session_stub(host=host, machine=machine)
     s.require_on = lambda *a, **k: None
     s.ready = lambda: [p]
     s.plan_start = lambda: host.setpoint.copy()
