@@ -48,7 +48,10 @@ def run(monkeypatch, counts, moving=False, trusted=True, frames=8, gap_at=None):
         if i > len(counts):
             return {"dets": [], "gap": 0}
         ids = list(range(counts[i - 1]))
-        return {"dets": [{"seq": i, "mono": clock[0], "ids": ids, "px": [[float(j), 0.0] for j in ids]}], "gap": int(i == gap_at)}
+        return {
+            "dets": [{"seq": i, "mono": clock[0], "ids": ids, "px": [[float(j), 0.0] for j in ids]}],
+            "gap": int(i == gap_at),
+        }
 
     monkeypatch.setattr(acq.camdfeed, "detections", detections)
     result = acq.acquire(SimpleNamespace(session=object()), frames=frames, on_frame=progress.append)
@@ -68,7 +71,9 @@ def test_clean_first_window_returns_without_waiting(monkeypatch):
     assert len(result["ids"]) == 16 and elapsed == pytest.approx(8 * 0.07)
 
 
-@pytest.mark.parametrize("moving,trusted,counts", [(False, True, [8] * 60), (True, True, [16] * 60), (False, False, [16] * 60)])
+@pytest.mark.parametrize(
+    "moving,trusted,counts", [(False, True, [8] * 60), (True, True, [16] * 60), (False, False, [16] * 60)]
+)
 def test_no_qualified_window_is_refused(monkeypatch, moving, trusted, counts):
     result, elapsed, _ = run(monkeypatch, counts, moving=moving, trusted=trusted)
     assert "q" not in result and elapsed >= acq.ACQUIRE_S
