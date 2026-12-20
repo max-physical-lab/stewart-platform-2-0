@@ -129,12 +129,17 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
         )
         monkeypatch.setattr(espaux, "streaming", lambda m: False)
         monkeypatch.setattr(espaux, "stream_gate", lambda m: None)
-        monkeypatch.setattr(
-            tiltwatch.zerocheck, "owe", lambda s, why: setattr(s.machine, "zeros_unverified", why)
-        )  # (the file write is zerocheck's)
+        hold_callbacks = []
+
+        def owe(s, why, hold):
+            hold_callbacks.append(hold)
+            s.machine.zeros_unverified = why
+
+        monkeypatch.setattr(tiltwatch.zerocheck, "owe", owe)
         tilt = live.tilt
         assert tilt is not None  # (the attach: without it the hub has no watch and this fails here)
         assert [tilt.sample() for _ in range(3)] == ["suspect", "suspect", "doubt"]
+        assert hold_callbacks == [None]
         assert "tilt watch" in str(zerogate.gate(live))  # Enable is refused on the zeros the watch doubted
         assert (
             tilt.snapshot()["status"] == "doubt"

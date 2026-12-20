@@ -122,7 +122,7 @@ HAND_WRITTEN = {  # file -> the hand-written stand-ins of those roles it still h
     "test_session_snapshot.py": 4,
     "test_slipguard.py": 2,
     "test_stop_admission_latency.py": 2,
-    "test_stop_install_window.py": 2,
+    "test_stop_install_window.py": 1,
     "test_stop_never_lost.py": 2,
     "test_stop_scenarios.py": 1,
     "test_stop_trim_freeze.py": 3,
