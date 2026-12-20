@@ -22,7 +22,7 @@ from host.link import wire
 from host.machine.machine import AuxLink
 from host.base.linkvocab import LinkClosed
 from host.base.linkvocab import LinkBusy, LinkError
-from host.sense.imumount import Range, parse_cfg
+from host.sense.imumount import Range, parse, parse_cfg
 
 STREAM_LIVE_S = (
     1.0  # s: a sample heard this recently means a stream is running (a recording's or the tilt watch's to leave alone)
@@ -292,13 +292,14 @@ class Heard:
             self.meter.reset("esp", self.REBASE)
             return
         if f[0] == "imu" and len(f) == 9:
+            sample = parse(m.text)
+            if sample is None:
+                return
             if self.asked:
                 self.asked -= 1
             else:
                 self.imu_at = now
-            frac = _ticks(f[8])
-            if math.isnan(frac):
-                return
+            frac = sample[3]
             near = self.meter.local("esp", now)
             esp = frac if math.isnan(near) else frac + self.WRAP * round((near - frac) / self.WRAP)
             self.meter.heard("imu", "esp", esp, now, lost=lost)
@@ -333,8 +334,3 @@ class Heard:
                 self._restarted_if_earlier(int(f[1]))
                 self.meter.ping("esp", sent, int(f[1]) * 1e-6, t)
                 return
-
-
-def _ticks(text: str) -> float:
-    """An imu stamp (10 µs units, 7 digits) in s; NaN if it is not one."""
-    return int(text) * 1e-5 if len(text) == 7 and text.isdigit() else math.nan
