@@ -515,7 +515,7 @@ def test_calibration_lights_the_plate_and_restores_its_setting(tmp_path, store, 
 
     monkeypatch.setattr(visioncal.camdctl, "camd_control", profile)
     monkeypatch.setattr(visionzero, "calibrate", capture)
-    live = live_stub(session=session_stub(machine=resting_machine(light=lamp)))
+    live = live_stub(session=session_stub(machine=resting_machine(light=lamp), host=host_stub()))
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge(), calibration_light=True)
     vc.calibrate()
     vc.thread.start()

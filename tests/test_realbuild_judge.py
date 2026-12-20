@@ -116,6 +116,7 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
 
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
     live, judge = _attached(monkeypatch, tmp_path)
+    monkeypatch.setattr(live.vision, "calibration_light", False)  # this lifecycle fixture has no board or camera service
     released = []
     monkeypatch.setattr(live, "release_claim", lambda token: released.append(token))
     live.port.serial_token = "tok"
