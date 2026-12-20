@@ -22,7 +22,7 @@ def _platform(lock: threading.Lock, log: list):
     def hold_locked(
         why, stopped, session=None, label="idle", spec=None
     ):  # (RealLive.hold_locked's signature: powerverb passes all of them)
-        log.append(("hold_locked", stopped))
+        log.append(("hold_locked", stopped, session, spec, lock.locked()))
         return None
 
     session = session_stub(drive_power=drive_power, runner=runner_stub(lock=lock), machine=None)
@@ -30,12 +30,7 @@ def _platform(lock: threading.Lock, log: list):
         session=session,
         spec=SimpleNamespace(kind="real"),
         hold_locked=hold_locked,
-        hold_after=lambda end, why, session=None: log.append(("hold_after",)),
-        hold=lambda **k: (
-            lock.acquire(),
-            lock.release(),
-            log.append(("hold", k)),
-        ),  # (the real hold waits for the runner's lock)
+        hold_after=lambda end, why, session=None: log.append(("hold_after", session, lock.locked())),
         end=SimpleNamespace(guarded=lambda fn, name: fn),
     )
     live.snapshot = snapshot_of(live)
@@ -69,7 +64,11 @@ def test_the_machine_is_told_before_the_runner_lock_is_waited_for():
     lock.release()
     new[0].join(WAIT)
     assert not new[0].is_alive()
-    assert ("hold", {"stopped": True}) in log, f"the Stop's hold did not run once the lock freed: {log}"
+    assert log == [
+        ("machine", "stop"),
+        ("hold_locked", True, live.session, live.spec, True),
+        ("hold_after", live.session, False),
+    ], f"the Stop's hold did not run on the original session once the lock freed: {log}"
     assert live.stops.tokens == 1, "the hand-off token was not given back once the hold was applied"
 
 
@@ -80,4 +79,6 @@ def test_with_the_lock_free_the_hold_runs_at_once_under_it():
     powerverb.power(live, {"type": "power", "action": "stop"})
     assert [e[0] for e in log] == ["machine", "hold_locked", "hold_after"], log
     assert log[1][1] is True, "the trailing hold is the Stop's (it freezes the trim)"
+    assert log[1][2:] == (live.session, live.spec, True), "the hold uses the captured session under its runner lock"
+    assert log[2][1:] == (live.session, False), "the after step retains that session after releasing the runner lock"
     assert live.stops.tokens == 1, "no hand-off token is taken when the lock is free"

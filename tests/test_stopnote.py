@@ -381,3 +381,150 @@ def test_status_names_the_client_that_pressed_stop_on_the_emulated_machine():
 
     said = run(body(), timeout=300)
     assert said.startswith("stopped by an agent 'bob' (power stop) at t="), said
+
+
+def test_stop_never_confirms_hold_of_a_replacement_session():
+    sent, worker_ready, proceed, done = (threading.Event() for _ in range(4))
+    old_host = host_stub()
+    old_host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+    old = session_stub(host=old_host)
+    old.close = lambda stop=True: None
+    live = live_stub(session=old)
+    errors = []
+
+    def send(action, leg=None):
+        sent.set()
+        stopnote.defer_confirmation(lambda: None, lambda: None)
+
+    old.drive_power = send
+    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    live.stops.bind(old)
+    guarded = live.end.guarded
+
+    def delay_worker(fn, name):
+        def delayed():
+            worker_ready.set()
+            assert proceed.wait(3)
+            fn()
+
+        return guarded(delayed, name)
+
+    live.end.guarded = delay_worker
+    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+    assert live.stops.admit(1, "power.stop", True, msg, frozenset({"move"})) is None
+
+    def run():
+        try:
+            live.stops.run_stop(msg)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            done.set()
+
+    with old.runner.lock:
+        thread = threading.Thread(target=run)
+        thread.start()
+        try:
+            assert sent.wait(2) and worker_ready.wait(2)
+            live.demote("offline test")
+            new_host = live.session.host
+            new_host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+            proceed.set()
+            assert done.wait(2)
+            assert len(errors) == 1 and "session" in str(errors[0]).lower()
+            assert isinstance(new_host.mode, Follow), "Stop of the old session must not hold the replacement"
+        finally:
+            proceed.set()
+    thread.join(2)
+    assert not thread.is_alive() and not live.stops.pending()
+
+
+def test_stop_does_not_confirm_a_session_replaced_while_board_reply_waits():
+    waiting, answer, done = (threading.Event() for _ in range(3))
+    old_host = host_stub()
+    old_host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+    old = session_stub(host=old_host)
+    old.close = lambda stop=True: None
+    live = live_stub(session=old)
+    errors = []
+
+    def send(action, leg=None):
+        def finish():
+            waiting.set()
+            assert answer.wait(3)
+
+        stopnote.defer_confirmation(finish, lambda: None)
+
+    old.drive_power = send
+    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    live.stops.bind(old)
+    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+    assert live.stops.admit(1, "power.stop", True, msg, frozenset({"move"})) is None
+
+    def run():
+        try:
+            live.stops.run_stop(msg)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            done.set()
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    try:
+        assert waiting.wait(2) and isinstance(old_host.mode, Hold)
+        live.demote("offline test")
+        answer.set()
+        assert done.wait(2)
+        assert len(errors) == 1 and "session changed" in str(errors[0]).lower()
+    finally:
+        answer.set()
+        thread.join(2)
+    assert not thread.is_alive() and not live.stops.pending()
+
+
+def test_delayed_stop_cleanup_does_not_replace_new_session_mode():
+    in_after, release, done = (threading.Event() for _ in range(3))
+    old_host = host_stub()
+    old_host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+    old = session_stub(host=old_host)
+    old.close = lambda stop=True: None
+    live = live_stub(session=old)
+    errors = []
+    old.drive_power = lambda action, leg=None: stopnote.defer_confirmation(lambda: None, lambda: None)
+    live.stops = stops_for(live, run=lambda msg: powerverb.power(live, msg))
+    live.stops.bind(old)
+    hold_after = live.hold_after
+
+    def delayed_after(end, why, session=None):
+        in_after.set()
+        assert release.wait(3)
+        hold_after(end, why, session=session)
+
+    live.hold_after = delayed_after
+    msg = {"type": "power", "action": "stop", stopnote.BY: stopnote.client("agent", "alice")}
+    assert live.stops.admit(1, "power.stop", True, msg, frozenset({"move"})) is None
+
+    def run():
+        try:
+            live.stops.run_stop(msg)
+        except Exception as exc:
+            errors.append(exc)
+        finally:
+            done.set()
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    try:
+        assert in_after.wait(2) and isinstance(old_host.mode, Hold)
+        live.demote("offline test")
+        new_host = live.session.host
+        new_host.mode = Follow(lambda t: [0.0] * 6, 1.0)
+        release.set()
+        assert done.wait(2)
+        assert len(errors) == 1 and "session changed" in str(errors[0]).lower()
+        assert isinstance(new_host.mode, Follow)
+    finally:
+        release.set()
+        thread.join(2)
+    assert not thread.is_alive() and not live.stops.pending()

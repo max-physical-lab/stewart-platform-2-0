@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import threading
 import time
+from concurrent.futures import Future, TimeoutError as FutureTimeout
 from contextlib import nullcontext
 
 import logging
@@ -18,6 +19,10 @@ from host.session.basicmodes import at_rest
 
 # A platform Stop waits at most this long for the runner's lock (the machine is told first; see `_platform_stop`).
 STOP_WAIT_S = 0.2
+
+
+class _StopSessionChanged(RuntimeError):
+    """The session for which the board was told Stop is no longer active."""
 
 
 def _platform_stop(live, leg) -> None:
@@ -33,38 +38,74 @@ def _platform_stop(live, leg) -> None:
             handover = _stop_handover(live, s, sp)
         if confirmation is not None:
             confirmation.wait()
-            if handover is not None and not handover.wait(confirmation.remaining()):
-                raise RuntimeError("the board accepted Stop; the host Hold is not yet confirmed")
+            if handover is not None:
+                try:
+                    handover.result(timeout=confirmation.remaining())
+                except FutureTimeout as e:
+                    raise RuntimeError("the board accepted Stop; the host Hold is not yet confirmed") from e
+            if not live.swap.acquire(timeout=confirmation.remaining()):
+                raise RuntimeError("the board accepted Stop; the session is changing")
+            try:
+                if live.snapshot()[0] is not s:
+                    raise RuntimeError("the board accepted Stop; the session changed before confirmation")
+            finally:
+                live.swap.release()
 
 
-def _stop_handover(live, s, sp) -> threading.Event | None:
-    lock = s.runner.lock
-    if lock.acquire(timeout=STOP_WAIT_S):
+def _stop_handover(live, s, sp) -> Future | None:
+    if _try_stop_hold(live, s, sp) == "held":
+        return None
+    live.stops.take_token()
+    completed = Future()
+    try:
+        threading.Thread(
+            target=live.end.guarded(lambda: _platform_stop_hold(live, s, sp, completed), "platform-stop-hold"),
+            daemon=True,
+            name="platform-stop-hold",
+        ).start()
+    except BaseException:  # a thread that did not start applies nothing: return its token and propagate the error
+        live.stops.give_token()
+        raise
+    return completed
+
+
+def _try_stop_hold(live, s, sp) -> str:
+    if live.snapshot()[0] is not s:
+        raise _StopSessionChanged("Stop session changed before host Hold")
+    if not s.runner.lock.acquire(timeout=STOP_WAIT_S):
+        return "runner"
+    try:
+        # Never wait for swap while holding the runner: demote takes swap first.
+        if not live.swap.acquire(blocking=False):
+            return "swap"
         try:
+            if live.snapshot()[0] is not s:
+                raise _StopSessionChanged("Stop session changed before host Hold")
             end = live.hold_locked(None, True, session=s, spec=sp)
         finally:
-            lock.release()
-        live.hold_after(end, None, session=s)
-        return None
-    else:
-        live.stops.take_token()
-        completed = threading.Event()
-        try:
-            threading.Thread(
-                target=live.end.guarded(lambda: _platform_stop_hold(live, completed), "platform-stop-hold"),
-                daemon=True,
-                name="platform-stop-hold",
-            ).start()
-        except BaseException:  # a thread that did not start applies nothing: return its token and propagate the error
-            live.stops.give_token()
-            raise
-        return completed
+            live.swap.release()
+    finally:
+        s.runner.lock.release()
+    live.hold_after(end, None, session=s)
+    return "held"
 
 
-def _platform_stop_hold(live, completed: threading.Event) -> None:
+def _platform_stop_hold(live, s, sp, completed: Future) -> None:
     try:
-        live.hold(stopped=True)
-        completed.set()
+        while True:
+            result = _try_stop_hold(live, s, sp)
+            if result == "held":
+                break
+            if result == "swap":
+                with live.swap:  # wait only after releasing the runner's lock
+                    pass
+        completed.set_result(None)
+    except _StopSessionChanged as e:
+        completed.set_exception(e)
+        _LOG.warning("%s", e)
+    except Exception as e:
+        completed.set_exception(e)
+        raise  # retain the thread guard's fatal handling
     finally:
         live.stops.give_token()
 
