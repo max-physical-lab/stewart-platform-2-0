@@ -208,8 +208,8 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     explicit option; stopped lists release only when Enable is refused). An Enable that only the release in front of it opens is listed too, marked
     `once off`. With the motor supply switched off and no drive on, the one step is `power motor on`: the host's own retry cannot bring the drives
     back. (Switch off with a drive on: a G474 that rebooted says `off` while something else still feeds the held drives, and it refuses the switch
-    until they are released.) A state that is `on` or that has nothing to do (no drive reads with the supply on: the host asks them again by itself)
-    has none. Off or stopped with every leg read but a whole turn not to be trusted (a `turn_doubt` hold, or cranks that fit no pose) no power
+    until they are released.) An enabled emulator with a turn_doubt hold needs Release to reach its off-state recovery. Otherwise an enabled
+    platform needs no power step. Off or stopped with every leg read but a whole turn not to be trusted (a `turn_doubt` hold, or cranks that fit no pose) no power
     verb mends it: the one step is the IMU's re-zero (#729; it takes a choice of turns only when it alone fits, and says why when it cannot).
     An emulator with no calibration file takes `sim reset` instead (#866). With the supply off and a drive still tripped, Clear comes first (#865).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
@@ -227,7 +227,10 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     # Enable is refused: a leg with no angle is rebooted only from off or fault)
     if can["enable"]["ok"]:
         steps.append("power enable")
-    if can["release"]["ok"] and (v.state == "fault" or (v.state == "stopped" and not can["enable"]["ok"])):
+    emu_turn_hold = c.kind == "emu" and v.state == "on" and v.held is not None and held_code(v.held) == "turn_doubt"
+    if can["release"]["ok"] and (
+        v.state == "fault" or (v.state == "stopped" and not can["enable"]["ok"]) or emu_turn_hold
+    ):
         steps.append("power release")
     if (
         not can["enable"]["ok"]

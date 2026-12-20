@@ -245,6 +245,18 @@ def test_a_platform_still_settling_keeps_its_way_back():
     assert R.next_steps(stuck, Ctx("emu")) == ["power release (once at rest)"]
 
 
+def test_an_emulator_held_after_enable_can_reach_its_reset():
+    held = "turn_doubt: continuity leg 1 k=+1"
+    emu = Ctx("emu")
+    assert R.next_steps(v(held=held), emu) == ["power release"]
+    assert R.next_steps(v(held=held, crank_speed=2 * R.REST), emu) == ["power release (once at rest)"]
+    assert R.next_steps(v(held=held, state="off", drives=("off",) * 6), emu) == ["sim reset"]
+    assert R.next_steps(v(held=held), Ctx("real")) == []
+    assert R.next_steps(v(held=held, link="lost"), emu) == []
+    assert R.next_steps(v(held="cal_pending: journal"), emu) == []
+    assert R.next_steps(GOOD, emu) == []
+
+
 def test_whole_turns_that_cannot_be_trusted_name_the_board_re_zero():
     """#729: off with no platform pose, or held in `turn_doubt`, `next` was []: no power verb mends a turn read wrong."""
     ctx, all_legs = Ctx("real"), ["cal vision-apply"]
