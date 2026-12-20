@@ -209,9 +209,9 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
         ),
     ),
     ("host/calrun/zerocheck.py", "run"): (
-        "runs on the vision thread (visioncal.py:236), moves no leg; its only store write is _mark",
+        "runs on the vision thread (visioncal.py _calibration_job), moves no leg; its only store write is _mark",
         (
-            ("host/camera/visioncal.py", "_run", "zerocheck.run(self)"),
+            ("host/camera/visioncal.py", "_calibration_job", "zerocheck.run(self)"),
             ("host/calrun/zerocheck.py", "run", "_mark(store"),
         ),
     ),
