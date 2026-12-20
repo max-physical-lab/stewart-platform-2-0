@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
+from host.safety.trialmeter import Trial
 from host.served import realmodes, reallive
 from tests.livestub import real_live, session_stub
 from tests.livestub import LeaseStub
@@ -32,7 +33,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     runner = runner_stub(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
     live.session = session_stub(host=host, runner=runner, mode="trial")
-    live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+    live.trials.trial = Trial("balance", "S1", 0.25, 0.0, 10.0)
     live.trials.meter, live.trials.mark, live.trials.sig = None, 0, "sig"
     live.recs.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
@@ -63,7 +64,7 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     live.spec = SimpleNamespace(kind="real")
 
     def trial_ends():
-        live.trials.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
+        live.trials.trial = Trial("balance", "S1", 0.25, 0.0, 10.0)
         live.trials.mark, live.trials.sig = 0, "sig"
         reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
 
