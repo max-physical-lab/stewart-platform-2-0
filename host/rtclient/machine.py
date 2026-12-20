@@ -123,7 +123,7 @@ class _AuxLink:
     def _await_reply(self, seq: int) -> wire.Reply:
         return self._rep.pop(seq)
 
-    def feed(self, now: float, seq: int, text: str) -> None:
+    def feed(self, now: float, seq: int, text: str, *, sensor_receipt: float | None = None) -> None:
         m = wire.AuxLine(seq, text)
         with self.cond:
             lost = aux_lost(self._seq, seq)
@@ -132,7 +132,7 @@ class _AuxLink:
             self.aux_rx.append((now, m))
             self.cond.notify_all()
         if (hear := self.on_aux) is not None:
-            hear(now, m, lost)
+            hear(now if sensor_receipt is None else sensor_receipt, m, lost)
 
     def stats_snapshot(self) -> dict[str, int]:
         return {"aux_lost": self._lost}
@@ -984,8 +984,8 @@ class RtMachine:
             self._on_unlisted_event(kind, ev)
 
     def _on_aux_line(self, ev: dict[str, Any]) -> None:
-        # Align sensor arrival with tape ticks before ESP clock fitting. Legacy daemon builds and an unmapped clock
-        # still deliver command replies at IPC receipt time.
+        # Sensor observations share the tape clock. Command listeners order replies against the host's send time,
+        # using IPC arrival on that same command path, even when the link-offset estimate places the sensor event earlier.
         now = self.clock.now()
         link_stamp = ev.get("rx_link_s")
         stamp = (
@@ -993,8 +993,8 @@ class RtMachine:
             if isinstance(link_stamp, (int, float)) and not isinstance(link_stamp, bool)
             else math.nan
         )
-        received = stamp if math.isfinite(stamp) and stamp <= now else now
-        self.link.feed(received, int(ev.get("seq", 0)), str(ev.get("text", "")))
+        received = stamp if math.isfinite(stamp) and stamp <= now and not self._link_unknown else None
+        self.link.feed(now, int(ev.get("seq", 0)), str(ev.get("text", "")), sensor_receipt=received)
 
     def _on_abandoned(self, ev: dict[str, Any]) -> None:
         """The daemon's engine abandoned the motion in hand (sp2-core `invalidate_motion`: a link loss or the G474's hold, a host stall, an

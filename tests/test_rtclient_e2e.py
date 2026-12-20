@@ -804,24 +804,34 @@ def test_rtmachine_aux_link_supports_realesp_and_esp_lines_age() -> None:
     assert espaux.stream_state(m) == espaux.OFF
 
 
-def test_aux_age_uses_the_serial_receipt_on_the_tape_clock() -> None:
+def test_aux_sensor_timing_does_not_move_command_replies_before_the_send() -> None:
+    from host.clock.latency import LatencyMeter
+    from host.clock.registry import Clocks
+    from host.machine import espaux
     from host.rtclient.protocol import decode_telemetry
 
     machine = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
+    machine.hear(LatencyMeter(Clocks(0.01, 1.0)))
+    seen = []
+    machine.link.on_aux.tap = lambda received, _line: seen.append(received)
     machine.handle_telemetry(
         decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
     )
     received = machine.host_time(0.88)
-    now = machine.clock.now()
+    sent = machine.clock.now()
     machine.handle_event({"event": "aux_line", "seq": 1, "text": "pong 123", "rx_link_s": 0.88})
 
-    stamp, _ = machine.link.aux_rx[-1]
+    (stamp,) = seen
     assert abs(stamp - received) < 1e-9
-    assert machine.esp_lines(1)[0]["age"] >= 0.12
+    assert sent - stamp >= 0.12
+    replies = espaux.listen(machine.link, sent, 0.0)
+    assert [row["text"] for row in replies] == ["pong 123"]
+    assert machine.esp_lines(1)[0]["age"] < 0.12
 
     # Earlier daemon builds omit the serial receipt. Their command answers remain readable.
     machine.handle_event({"event": "aux_line", "seq": 2, "text": "pong 456"})
-    assert machine.link.aux_rx[-1][0] >= now
+    assert seen[-1] >= sent
+    assert machine.link.aux_rx[-1][0] >= sent
 
 
 def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> None:
