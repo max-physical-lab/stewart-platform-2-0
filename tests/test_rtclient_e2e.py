@@ -279,7 +279,7 @@ def test_protocol_constants_match_rust_layout() -> None:
     )  # + the board's config CRC, u32 (#1331); + each drive's read time, the board's now and off, the tick's link time (#1327);
     # + the pose filter's spacing violations, u64 (#1495); + each leg's relabel count, 6 u32 (#1507); + the link's counters, 8 u64 and
     # max_gap f64, and the engine's counts, 4 u64 (#1325); + the engine's re-aimed holds, u64 (#1540); + the ticks outside the tube of certified targets, u64 (#1539)
-    assert TAPE_SAMPLE_BYTES == 116  # + each drive's read time and the tick's link time (#1327)
+    assert TAPE_SAMPLE_BYTES == 164  # includes each tick's f64 engine setpoint (#1614)
     pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
     assert len(pkt) == 4 + 1 + 56
 
@@ -288,9 +288,11 @@ def test_a_tape_sample_decodes_each_drives_read_time_and_the_ticks_link_time_fro
     """#1327: the tape ends with each drive's read time and the tick's link time (rtcore protocol.rs TapeSample, its test
     a_tape_sample_is_its_size_and_ends_with_each_drives_read_time_and_the_ticks_link_time)."""
     t_read = (1.0, 1.5, 1.25, 1.75, 1.125, 1.875)
-    row = struct.pack("<d6f6fHBB7d", 9.0, *(0.0,) * 12, 7, 3, 0x3F, *t_read, 2.25)
+    pose = (1.125, 2.25, 3.5, 4.75, 5.0, 6.0)
+    row = struct.pack("<d6f6fHBB13d", 9.0, *(0.0,) * 12, 7, 3, 0x3F, *t_read, 2.25, *pose)
     (s,) = decode_tape_batch(row)
     assert (s.t_s, s.status_seq, s.board_state, s.qok, s.t_read, s.link_s) == (9.0, 7, 3, 0x3F, t_read, 2.25)
+    assert s.pose == pose
 
 
 def wait_until(pred, timeout: float = 2.0, step: float = 0.01) -> bool:
@@ -303,6 +305,8 @@ def wait_until(pred, timeout: float = 2.0, step: float = 0.01) -> bool:
 
 
 def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
+    from host.tapes.runlog import Recorder
+
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     ik = CrankIK(rig)
@@ -312,7 +316,8 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
         tape_rows = SentLog()
-        runner.sent_log = tape_rows
+        rec = Recorder().attach(runner.host, machine)
+        runner.set_recording(tape_rows, rec)
         runner.start()
         try:
             assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
@@ -334,6 +339,15 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
             min_err = min(float(np.abs(row[1] - q_peak).max()) for row in tape_rows)
             assert min_err < 5e-3, f"tape never reached z=+2 mm peak (min_err={min_err:.5f} rad)"
             assert machine.stats["ticks"] >= 20 and machine.stats["trips"] == 0 and runner.jitter()["n"] >= 20
+            runner.set_recording(None, None)
+            run = rec.run()
+            moving = (run.setpoint[:, 2] > 0.2) & (run.setpoint[:, 2] < 1.8)
+            assert moving.sum() >= 5
+            assert np.unique(run.setpoint[moving, 2]).size >= 5
+            for pose, sent in zip(run.setpoint[moving], run.sent[moving], strict=True):
+                expected = np.asarray(ik.solve(pose), dtype=np.float32)
+                # The wire sends f32; one ULP permits independent Rust/Python IK rounding.
+                assert np.all(np.abs(sent - expected) <= np.abs(np.spacing(expected)))
             machine.power("release")
         finally:
             runner.stop()
@@ -755,7 +769,7 @@ def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> 
     rec = Recorder().attach(runner.host, m)
     runner.set_recording(SentLog(), rec)
     batch = [
-        TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F, (1.0,) * 6, 1.0 + i * 0.0025)
+        TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F, (1.0,) * 6, 1.0 + i * 0.0025, (0.0,) * 6)
         for i in range(4)
     ]
     runner.on_tape(batch)
@@ -828,7 +842,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     )
 
     batch = [
-        TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F, (1.0 + i * 0.0025,) * 6, 1.0 + i * 0.0025)
+        TapeSample(1.0 + i * 0.0025, (0.0,) * 6, (0.0,) * 6, i + 1, 2, 0x3F, (1.0 + i * 0.0025,) * 6, 1.0 + i * 0.0025, (0.0,) * 6)
         for i in range(4)
     ]
     runner.on_tape(batch)

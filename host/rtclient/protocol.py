@@ -1,4 +1,4 @@
-"""`sp2.rt/8` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
+"""`sp2.rt/9` IPC binary + JSON wire codec matching `rtcore/crates/sp2-daemon/src/protocol.rs` (PROTOCOL: the daemon names it in its ping
 reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
@@ -8,12 +8,12 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
-PROTOCOL = "sp2.rt/8"  # (#1327: telemetry and tape carry each drive's read time and the board's STATUS clock; #1495: then the pose filter's spacing violations; #1507: then each leg's relabel count; #1325: then the link's counters and the engine's counts; #1540: then the engine's re-aimed holds; #1539: then the ticks outside the tube of certified targets; #1546: the daemon tells each change of the board's state, `board_state`)
+PROTOCOL = "sp2.rt/9"  # #1614: tape samples include each tick's engine setpoint
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd6Q"), struct.Struct("<d6f6fHBB7d")
+_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd6Q"), struct.Struct("<d6f6fHBB13d")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
@@ -94,7 +94,7 @@ class Telemetry(NamedTuple):
 
 class TapeSample(NamedTuple):
     t_s: float
-    q_cmd: tuple[float, ...]
+    q_cmd: tuple[float, ...]  # sent command when available; otherwise the engine's pre-trim command
     q_read: tuple[float, ...]
     status_seq: int
     board_state: int
@@ -103,6 +103,7 @@ class TapeSample(NamedTuple):
         float, ...
     ]  # each drive's encoder read time in the STATUS status_seq names, G474 s (NaN: none; #1327)
     link_s: float  # the tick's link time, as the telemetry's (NaN: unknown)
+    pose: tuple[float, ...]  # engine setpoint in mm/degrees; a guard may prevent sending it
 
 
 def pack_frame(kind: int, payload: bytes) -> bytes:
@@ -200,6 +201,7 @@ def decode_tape_batch(payload: bytes) -> list[TapeSample]:
             int(v[15]),
             tuple(map(float, v[16:22])),
             float(v[22]),
+            tuple(map(float, v[23:29])),
         )
         for v in rows
     ]

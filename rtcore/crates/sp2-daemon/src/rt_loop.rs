@@ -348,6 +348,7 @@ pub fn run_rt_thread(
             qok: latest_status.map_or(0, |s| s.qok),
             t_read: board_clock(latest_status.as_ref()).0,
             link_s: link_now,
+            pose: out.pose,
         };
         if ch.tape_tx.push(sample).is_err() {
             ch.tape_dropped.fetch_add(1, Ordering::Relaxed);

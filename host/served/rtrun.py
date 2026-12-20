@@ -187,7 +187,6 @@ class RtRunner:
         timed = self.machine.timed(
             samples
         )  # (each tick at its host time on the link clock; one with none is counted, not kept: #1327)
-        sp = np.zeros(6) if self.host.setpoint is None else self.host.setpoint
         with self._rec_lock:
             self.tape_ticks += len(samples)  # (each tick the tape brought, kept or not: what mark counts, #1528)
             if (sink := self.sent_log) is not None:
@@ -201,7 +200,7 @@ class RtRunner:
                     ok = [(s.qok >> i) & 1 for i in range(6)]
                     st_t = [s.t_read[i] if ok[i] else nan for i in range(6)]
                     q_r = [s.q_read[i] if ok[i] else nan for i in range(6)]
-                    rec.record_tick(t, theta, s.q_cmd, sp, st_t, q_r)
+                    rec.record_tick(t, theta, s.q_cmd, s.pose, st_t, q_r)
 
     def _z_geom(self) -> np.ndarray:
         ik, cad = self.host.ik, self.host.cad

@@ -456,7 +456,7 @@ def test_a_stamp_after_the_read_is_no_fresh_health_and_the_bound_holds_at_its_ed
     assert silence.current([(1.0, msg)], 1.0) == (1.0, msg)  # age 0: current
 
 
-@pytest.mark.parametrize("pong", ["pong", "pong sp2.rt/2", "pong sp2.rt/9"])
+@pytest.mark.parametrize("pong", ["pong", "pong sp2.rt/0", f"pong sp2.rt/{int(PROTOCOL.rsplit('/', 1)[1]) + 1}"])
 def test_a_daemon_that_speaks_another_protocol_is_refused_at_open_naming_both_versions(
     monkeypatch: pytest.MonkeyPatch, pong: str
 ):

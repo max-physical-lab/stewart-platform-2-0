@@ -26,7 +26,8 @@ use crate::link_stats::LinkCounts;
 /// telemetry ends with the engine's re-aimed holds (`resynced`), after `abandons`. 7 (#1539): the telemetry ends with the ticks the pose
 /// filter stood outside the tube of certified stream targets (`tube_exits`), after `resynced`, and the daemon tells each excursion (`tube_exit`). 8 (#1546): the daemon tells each change of the board's state
 /// as its STATUS reports it (`board_state`: the state, the drives and the fault text), which the host logs as the Python link does (`state`).
-pub const PROTOCOL: &str = "sp2.rt/8";
+/// 9 (#1614): every tape tick carries the engine's setpoint.
+pub const PROTOCOL: &str = "sp2.rt/9";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -303,9 +304,11 @@ pub struct TapeSample {
     pub t_read: [f64; LEGS],
     /// The tick's link time, as the telemetry's `link_s` (NaN: unknown).
     pub link_s: f64,
+    /// Engine setpoint on this tick (mm, degrees). A later guard can reject sending it.
+    pub pose: [f64; LEGS],
 }
 
-pub const TAPE_SAMPLE_BYTES: usize = 8 + 24 + 24 + 4 + 6 * 8 + 8;
+pub const TAPE_SAMPLE_BYTES: usize = 8 + 24 + 24 + 4 + 6 * 8 + 8 + 6 * 8;
 
 impl TapeSample {
     pub fn encode_into(&self, out: &mut Vec<u8>) {
@@ -323,6 +326,9 @@ impl TapeSample {
             out.extend_from_slice(&v.to_le_bytes());
         }
         out.extend_from_slice(&self.link_s.to_le_bytes());
+        for v in self.pose {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
     }
 }
 
@@ -1027,13 +1033,15 @@ mod tests {
             qok: 0x3F,
             t_read,
             link_s: 2.25,
+            pose: [3.0; LEGS],
         }
         .encode_into(&mut out);
         assert_eq!(out.len(), TAPE_SAMPLE_BYTES);
-        let (words, _) = out[TAPE_SAMPLE_BYTES - 56..].as_chunks::<8>();
+        let (words, _) = out[TAPE_SAMPLE_BYTES - 104..].as_chunks::<8>();
         let tail: Vec<f64> = words.iter().map(|b| f64::from_le_bytes(*b)).collect();
         assert_eq!(tail[..LEGS], t_read);
         assert_eq!(tail[LEGS], 2.25);
+        assert_eq!(tail[LEGS + 1..], [3.0; LEGS]);
     }
 
     /// The event's golden shape: its keys are the host's HealthMsg fields plus the tag. tests/test_rtclient_health.py reads the same file.

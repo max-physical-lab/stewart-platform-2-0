@@ -22,13 +22,15 @@ class _Machine(MachineStub):
 
 
 class _Tape:
-    """A recording's tape (host/tapes/runlog.py record_tick): the host time of each tick it was given."""
+    """The host times and pose values handed to the recorder."""
 
     def __init__(self) -> None:
         self.rows: list[float] = []
+        self.poses: list[tuple[float, ...]] = []
 
-    def record_tick(self, t: float, *_: Any) -> None:
+    def record_tick(self, t: float, _theta: float, _q: tuple[float, ...], pose: tuple[float, ...], *_: Any) -> None:
         self.rows.append(t)
+        self.poses.append(tuple(pose))
 
 
 def _snap(ticks: int) -> Telemetry:
@@ -61,7 +63,8 @@ def _snap(ticks: int) -> Telemetry:
 
 def _batch(first: int, n: int) -> list[TapeSample]:
     return [
-        TapeSample(i / RATE, (0.0,) * 6, (0.0,) * 6, i, 0, 0x3F, (0.0,) * 6, i / RATE) for i in range(first, first + n)
+        TapeSample(i / RATE, (0.0,) * 6, (0.0,) * 6, i, 0, 0x3F, (0.0,) * 6, i / RATE, (float(i),) * 6)
+        for i in range(first, first + n)
     ]
 
 
@@ -88,6 +91,15 @@ def test_a_recordings_ticks_are_the_ticks_its_tape_holds():
     tape, loop = _recorded(_Machine(), drop=0)
     # (the snapshot's delta, 12, is not the tape's)
     assert len(tape.rows) == 13 and loop["ticks"] == 13, (len(tape.rows), loop)
+
+
+def test_each_tape_tick_keeps_its_own_pose_not_the_latest_telemetry():
+    runner = RtRunner(host_stub(), cast(Any, _Machine()), ManualClock(), rate=RATE)
+    runner.on_telemetry(_snap(100))
+    tape = _Tape()
+    runner.set_recording([], tape)
+    runner.on_tape(_batch(4, 3))
+    assert tape.poses == [(4.0,) * 6, (5.0,) * 6, (6.0,) * 6]
 
 
 def test_a_tick_the_daemon_dropped_from_the_tape_is_one_the_recording_lacks():
