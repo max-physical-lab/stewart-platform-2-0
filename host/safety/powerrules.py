@@ -62,6 +62,11 @@ class View:
         None  # the legs a re-zero would name (those the keeper doubts; empty: not known, all), None: none can be made
     )
 
+    @property
+    def reads_all(self) -> bool:
+        """STATUS came and every leg reads (an 'unknown' View carries no reads, so it does not count)."""
+        return self.state != "unknown" and not self.unread
+
 
 @dataclass(frozen=True)
 class Ctx:

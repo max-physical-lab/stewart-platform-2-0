@@ -35,11 +35,19 @@ class Waiting:
     heartbeat: bool = False  # the G474 reports the drives that come back (Status.back): a look costs nothing, so the Powerup looks often (realpowerup.FAST_PERIOD)
 
 
-def refuse_while_waiting(w: Waiting | None, action: str, leg: int | None = None, back: tuple | None = None) -> None:
-    """No power verb but Stop (and nothing that drives) while the drives give no encoder read: the host asks them again by itself (Refused, code
-    no_motor_power). `w`: the session's `waiting`. The one exception is a reboot of a leg whose drive answers (`back`: the G474's Status.back):
-    that leg is not silent, so the operator's reboot of it is let through (the wait does not hold a drive that is there)."""
-    if w is not None and not (action == "reboot" and leg is not None and back is not None and leg in back):
+def refuse_while_waiting(
+    w: Waiting | None, action: str, leg: int | None = None, back: tuple | None = None, reads_all: bool = False
+) -> None:
+    """Refuses (Refused, code no_motor_power) every drive and every power verb while `w` (the session's `waiting`) is set, except Stop, which the
+    caller never passes here. Two exemptions: a reboot of a leg whose drive answers (`back`: the G474's Status.back); and an Enable while
+    `reads_all` (STATUS came and every leg reads). With every leg read, the wait holds only turns the camera has not confirmed or disagrees
+    with (Turns.unconfirmed, Turns.bad); Enable holds each drive where its encoder reads whatever label its turn carries
+    (firmware/g474/test/ut_enable_turn.c, case a), and no motion is let through until the turn proof passes (Session.require_on)."""
+    if w is None:
+        return
+    if action == "enable" and reads_all:
+        return
+    if not (action == "reboot" and leg is not None and back is not None and leg in back):
         raise Refused(
             f"{action}: not while the wait holds legs {w.legs} (no encoder read, or no camera confirmation of their turn yet: {w.why}); "
             "the host looks again by itself, `power stop` is taken",

@@ -25,7 +25,7 @@ from host.served.realreprobe import Waiting, power_step
 from host.served.realsession import Session
 from host.session.ready import NotReady
 from tests.fake_g474 import FakeG474
-from tests.livestub import live_stub, session_stub
+from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 from tests.rtstub import daemon_binary
 from tests.waiting import holds_within
 
@@ -209,6 +209,89 @@ def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a
         Session.require_on(cast(Any, s))
     assert e.value.code == "no_motor_power"
     Session.power_rules(cast(Any, s), "stop")  # (never refused: the rules read nothing for a stop)
+
+
+def _waiting_on_reads(monkeypatch, unread: tuple[int, ...], state: str, drives: tuple[str, ...], why: str) -> Any:
+    """A waiting session whose reads give `unread` legs without a valid read, with the G474 in `state` and the drives `drives`; `why` is what
+    the wait holds (the camera's not-yet-confirmed or disagreeing turn)."""
+    view = View(state, drives, unread=unread, motor="on")
+    monkeypatch.setattr(powerview, "view", lambda *a, **k: view)
+    return session_stub(waiting=Waiting(LEGS, why, FINISH), machine=resting_machine())
+
+
+UNCONFIRMED = "the camera has not confirmed leg 2's whole turn"
+DISAGREES = "the camera disagrees with leg 2's whole turn"
+
+
+def test_while_waiting_on_an_unconfirmed_turn_with_every_leg_reading_enable_goes_and_a_move_is_refused(monkeypatch):
+    s = _waiting_on_reads(monkeypatch, (), "off", ("off",) * 6, UNCONFIRMED)
+    assert Session.power_rules(cast(Any, s), "enable") is False  # (the rules let it go: nothing else refuses it)
+    with pytest.raises(Refused, match="no encoder read") as e:
+        Session.require_on(cast(Any, s))
+    assert e.value.code == "no_motor_power"
+
+
+def test_while_waiting_on_a_turn_the_camera_disagrees_with_and_every_leg_reading_enable_goes_and_a_move_is_refused(
+    monkeypatch,
+):
+    s = _waiting_on_reads(monkeypatch, (), "off", ("off",) * 6, DISAGREES)
+    s.turns.bad[2] = "leg 2: reads 12.0°, +12.00° from the camera's (> 2.50°): not trusted"
+    assert Session.power_rules(cast(Any, s), "enable") is False
+    with pytest.raises(Refused, match="no encoder read") as e:
+        Session.require_on(cast(Any, s))
+    assert e.value.code == "no_motor_power"
+
+
+@pytest.mark.parametrize("unread", [(3,), tuple(LEGS)])
+def test_while_waiting_with_a_silent_leg_enable_is_still_refused(monkeypatch, unread):
+    s = _waiting_on_reads(monkeypatch, unread, "off", ("off",) * 6, UNCONFIRMED)
+    with pytest.raises(Refused, match="no encoder read") as e:
+        Session.power_rules(cast(Any, s), "enable")
+    assert e.value.code == "no_motor_power"
+
+
+def test_while_waiting_with_no_status_enable_is_refused_and_never_reaches_the_machine():
+    sent: list[str] = []
+
+    def no_status():
+        raise LinkError("no STATUS yet")
+
+    s = session_stub(
+        waiting=Waiting(LEGS, UNCONFIRMED, FINISH),
+        machine=resting_machine(status=no_status, power=lambda action, leg=None: sent.append(action)),
+    )
+    with pytest.raises(Refused) as e:
+        Session.power_rules(cast(Any, s), "enable")
+    assert e.value.code == "no_motor_power"
+    assert sent == []
+
+
+@pytest.mark.parametrize("state", ["fault", "off"])
+def test_the_wait_look_with_every_leg_reading_releases_and_reboots_nothing(state):
+    """realreprobe.reprobe acts only on a silent leg: every leg reading in a fault or off G474 is left as it is."""
+    sent: list[str] = []
+    st = Status(np.zeros(6), np.zeros(6), state=state, drives=("off",) * 6, fault=None)
+    s = session_stub(
+        waiting=Waiting(LEGS, UNCONFIRMED, FINISH),
+        host=host_stub(enc=SimpleNamespace(qd=np.zeros(6))),
+        machine=resting_machine(status=lambda: st, power=lambda action, leg=None: sent.append(action)),
+    )
+    assert Session.reprobe(cast(Any, s)) == []
+    assert sent == []
+
+
+def test_a_power_step_with_the_machine_on_every_leg_reading_and_the_turn_unconfirmed_stays_waiting_and_sends_nothing():
+    sent: list[str] = []
+    st = Status(np.zeros(6), np.zeros(6), state="on", drives=("on",) * 6, fault=None)
+    s = session_stub(
+        waiting=Waiting(LEGS, UNCONFIRMED, FINISH),
+        host=host_stub(enc=SimpleNamespace(qd=np.zeros(6))),
+        machine=resting_machine(status=lambda: st, power=lambda action, leg=None: sent.append(action)),
+    )
+    s.turns.unconfirmed[2] = UNCONFIRMED
+    assert power_step(cast(Any, s)) is False
+    assert sent == []
+    assert s.waiting is not None
 
 
 def test_a_reboot_of_a_leg_whose_drive_answers_is_let_through_while_waiting():
