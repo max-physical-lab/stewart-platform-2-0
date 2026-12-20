@@ -18,7 +18,7 @@ from host.cal import imucal, zerogate
 from host.calrun import consistency, imuwindow, tiltwatch
 from host.machine import espaux
 from host.rules import zeroswatch
-from host.session.basicmodes import Hold
+from host.session.basicmodes import Hold, at_rest
 from tests.built import fresh_rig
 from tests.livestub import live_stub
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
@@ -303,8 +303,8 @@ def test_the_watch_looks_at_the_plate_a_finished_move_holds(monkeypatch, tmp_pat
             await enable_on(a, live)
             s = live.session
             await a.send_str(json.dumps({"type": "move", "target": [0, 0, 5, 0, 0, 0], "speed": 1.0}))
-            await until(lambda: s.mode == "move" and type(s.host.mode) is not Hold, 120)
-            await until(lambda: type(s.host.mode) is Hold, 120)
+            await until(lambda: s.mode == "move" and not at_rest(s), 120)
+            await until(lambda: at_rest(s), 120)
             assert s.mode == "move"  # (the hold says the run it was left by)
             cal = dataclasses.replace(imucal.ideal(fresh_rig()), r_mm=np.zeros(3))
             g = np.linalg.inv(cal.A) @ imucal.plate_vertical(
