@@ -101,7 +101,9 @@ class TiltWatch:
         self._thread = threading.Thread(target=self._run, name="real-tilt", daemon=True)
         self._motion = None
         if os.environ.get("SP2_IMU_MOTION_SHADOW") == "1":
-            from host.calrun.motionprobe import MotionProbe  # lazy: SciPy interpolation is used only by the opt-in probe
+            from host.calrun.motionprobe import (
+                MotionProbe,
+            )  # lazy: SciPy interpolation is used only by the opt-in probe
 
             self._motion = MotionProbe(live)
 
