@@ -4,7 +4,7 @@ module, so the calibration writes never import the camera's calibration job (hos
 
 from __future__ import annotations
 
-TRIES = 3  # stills tried for each one taken (a still the plate's motion spoiled: "the plate moved: no still")
+TRIES = 3  # attempts per still; a retry can get a complete, stable sequence of paired frames
 
 
 def trusted_still(vc, label: str) -> dict:

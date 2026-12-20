@@ -23,7 +23,7 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
         exposure has no q, and a still cannot run through it).
         -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners, paired}:
         whether any frame saw the board, the most corners one saw, and how many frames had the encoders' reads around their exposure (not seen:
-        the board is not in view; seen but none paired: no reads to pair; else the plate moved; host/camera/visioncal.py why). on_frame(k): after
+        neither target is in view; seen but none paired: no reads to pair; else no run qualified; host/camera/visioncal.py why). on_frame(k): after
     each frame (k of `frames`). The skip monitor's and the vision calibration's (host/camera/visioncal.py)."""
     reads = machine_feed(lambda: live.session)
     since = camdfeed.head()  # the frames from now on: nothing kept from before

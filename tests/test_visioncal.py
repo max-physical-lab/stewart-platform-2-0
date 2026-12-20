@@ -89,7 +89,16 @@ def test_a_judged_row(tmp_path, store, monkeypatch):
     "still, why",
     [
         ({"seen": False, "corners": 0, "paired": 0}, "neither the board nor the plate's stickers detected"),
-        ({"seen": True, "corners": 12, "paired": 8}, "the plate moved: no still"),
+        (
+            {"seen": True, "corners": 0, "sticker_corners": 8, "paired": 40},
+            "too few corners for a still (peak 0 board corners, 8 sticker corners; need 12 from one target). "
+            "Check lighting and visibility.",
+        ),
+        (
+            {"seen": True, "corners": 0, "sticker_corners": 36, "paired": 41},
+            "no stable sequence of paired frames (peak 0 board corners, 36 sticker corners). "
+            "Retry with the plate still and the same corners visible.",
+        ),
         ({"seen": True, "corners": 76, "paired": 0}, visioncal.no_still({"seen": True, "paired": 0})),
     ],
 )
@@ -97,6 +106,7 @@ def test_no_still_says_why(tmp_path, store, monkeypatch, still, why):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: still)
     r = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
     assert not r["ok"] and r["why"] == why and r["corners"] == still["corners"]
+    assert r["sticker_corners"] == still.get("sticker_corners", 0)
 
 
 def test_no_board_model_and_camd_down(tmp_path, store, monkeypatch):

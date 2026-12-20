@@ -534,7 +534,12 @@ class VisionCal:
             label = (self.progress or {}).get("step") or "still"
             st = acquire(self.live, on_frame=lambda k: self.step(label, k, FRAMES), tau=self.tau[0])
             if "q" not in st:
-                return {**row, "corners": st["corners"], "why": no_still(st)}
+                return {
+                    **row,
+                    "corners": st["corners"],
+                    "sticker_corners": st.get("sticker_corners", 0),
+                    "why": no_still(st),
+                }
             self.step(f"{label}: judging", FRAMES, FRAMES)
             v = self._judge().call("judge", st, geom).result()
         except Exception as e:  # noqa: BLE001 camd down, the judge failed: a row that says so; the thread lives
@@ -586,7 +591,11 @@ def no_still(st: dict) -> str:
         return "neither the board nor the plate's stickers detected"
     if not st.get("paired"):
         return f"no encoder reads at the frames' exposures ({st.get('reads', 'the machine sent none')})"
-    return "the plate moved: no still"
+    board, stickers = st.get("corners", 0), st.get("sticker_corners", 0)
+    seen = f"peak {board} board corners, {stickers} sticker corners"
+    if max(board, stickers) < MIN_IDS:
+        return f"too few corners for a still ({seen}; need {MIN_IDS} from one target). Check lighting and visibility."
+    return f"no stable sequence of paired frames ({seen}). Retry with the plate still and the same corners visible."
 
 
 def verb(live, msg: dict) -> dict:
