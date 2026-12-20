@@ -125,6 +125,7 @@ class Emulator:
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
         self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
         self._rx_lock, self._rx_buf, self._rx_last = threading.Lock(), bytearray(), -math.inf  # the receive (`_drain`)
+        self._rx_sent = 0  # _rx_buf's head bytes the board already has (an unended frame's, a console word: #1509)
         self.pending = (
             bytearray()
         )  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
@@ -338,7 +339,12 @@ class Emulator:
         """What the pty holds now, read and queued frame by frame, each stamped (`stamp`). Both the receive thread and the serving loop
         call it (one at a time: the lock), so the loop, draining before it moves the world, never passes a packet the host has written:
         on a loaded computer the thread may run late, and a packet it read then was stamped then (a burst of 150 ms of TARGETs at once,
-        their count standing still on the G474's own clock: deaf, to the host, 11-30)."""
+        their count standing still on the G474's own clock: deaf, to the host, 11-30).
+        The bytes after the last delimiter are given to the board too, as they came: the board takes each USB packet as it lands, its console
+        words matched byte by byte before the deframer (firmware/g474/src/usb_link.c:175-183 hal_core_usb_rx -> dfu_watch :159 -> watch_log
+        :138-141), and a console word ("LOG!\n") has no delimiter. Held for the next frame, a host that wrote nothing after it (sp2-daemon's
+        `fw log` reads with its writes paused) was never answered (#1509). The frame they begin is stamped whole when its delimiter comes,
+        and only its rest is given then. They go at once and move no frame's stamp: every frame is stamped as it was without them."""
         with self._rx_lock:
             while data := tp.read(0.0):
                 got = self._plant_now()
@@ -346,12 +352,20 @@ class Emulator:
                 while (i := self._rx_buf.find(0)) >= 0:
                     frame = bytes(self._rx_buf[: i + 1])
                     del self._rx_buf[: i + 1]
-                    rx.put((self.stamp(frame[:-1], got), frame))
+                    rx.put((self.stamp(frame[:-1], got), frame[self._rx_sent :]))
+                    self._rx_sent = 0
                 if (
                     len(self._rx_buf) > 2 * wire.MAX_FRAME
                 ):  # (no delimiter in a frame's length: noise, passed on as it came)
-                    rx.put((self.stamp(b"", got), bytes(self._rx_buf)))
+                    rx.put((self.stamp(b"", got), bytes(self._rx_buf[self._rx_sent :])))
                     self._rx_buf.clear()
+                    self._rx_sent = 0
+            if len(self._rx_buf) > self._rx_sent:  # the pty is empty: the bytes after the last delimiter go now
+                # at once (the last frame's stamp, or the world's now if later), and _rx_last is left as it is: a frame split across reads
+                # (a daemon's TARGETs, often, on Linux) would else raise it to the read time and stamp the TARGETs after it off their tags
+                # (job 35203: the hold 4 mm off its move's end)
+                rx.put((max(self._rx_last, self.board.world.p.t), bytes(self._rx_buf[self._rx_sent :])))
+                self._rx_sent = len(self._rx_buf)
 
     def stamp(self, raw: bytes, got: float) -> float:
         """The plant s a host frame reached the board: a TARGET's at its tag (the host's link time, the clock this world shares) plus
