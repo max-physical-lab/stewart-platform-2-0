@@ -98,7 +98,7 @@ def _recording(name: str = "r1", *, detach_raises: bool = False) -> SimpleNamesp
         if detach_raises:
             raise OSError("the tap is gone")
 
-    return SimpleNamespace(name=name, t0=0.0, ticks=lambda: 5, detach=detach, calls=calls)
+    return SimpleNamespace(name=name, t0=0.0, meta={}, ticks=lambda: 5, detach=detach, calls=calls)
 
 
 def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
