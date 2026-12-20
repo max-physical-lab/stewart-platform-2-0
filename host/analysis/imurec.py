@@ -230,11 +230,11 @@ def read_still(c, secs: float = HOLD_READ) -> dict:
     }
 
 
-def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str:
+def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True, speed: float | None = None) -> str:
     with out.open("a") as fh:
         for r in rows:
             try:
-                recdrive.go(c, r["target"])
+                recdrive.go(c, r["target"], speed)
             except Exception as e:  # noqa: BLE001 a pose the space does not certify is skipped; anything else ends the record
                 if recdrive.space_refusal(e) and not r["home"]:
                     log(json.dumps({"k": r["k"], "skip": f"{type(e).__name__}: {e}"[:200]}))
@@ -346,6 +346,16 @@ def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False
     return "done"
 
 
+def _speed(value: str) -> float:
+    try:
+        speed = float(value)
+    except ValueError as err:
+        raise argparse.ArgumentTypeError("speed must be a number with 0 < speed <= 1") from err
+    if not 0 < speed <= 1:
+        raise argparse.ArgumentTypeError("speed must be a number with 0 < speed <= 1")
+    return speed
+
+
 def _args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument(
@@ -356,6 +366,12 @@ def _args() -> argparse.Namespace:
     )
     runname.add_arguments(ap)
     ap.add_argument("--hub", default="real")
+    ap.add_argument(
+        "--speed",
+        type=_speed,
+        default=recdrive.SPEED,
+        help="positioning move speed as a share of the maximum (0 < speed <= 1; default 0.5); scripts keep their own timings",
+    )
     ap.add_argument("--holds", type=int, default=24)
     ap.add_argument(
         "--hops",
@@ -387,12 +403,12 @@ def _campaign(c, a: argparse.Namespace, rows: list[dict], todo: tuple, d: Path) 
             c.power("enable", timeout=20)
             time.sleep(1.0)
         log = lambda s: print(s, flush=True)
-        ended = holds(c, rows, d / "holds.jsonl", log, camera=not a.no_camera)
+        ended = holds(c, rows, d / "holds.jsonl", log, camera=not a.no_camera, speed=a.speed)
         if ended == "done":
-            recdrive.go(c, home_pose())
+            recdrive.go(c, home_pose(), a.speed)
             ended = motions(c, a.name, d / "motions.jsonl", todo, camera=a.wide and not a.no_camera, log=log)
         if ended == "done":
-            recdrive.go(c, home_pose())  # (ends holding at home: the hub parks it once left unused)
+            recdrive.go(c, home_pose(), a.speed)  # (ends holding at home: the hub parks it once left unused)
         time.sleep(2 * POLL)
     return ended + f"; tap: {tap.n} lines" + (f", its last error {tap.err}" if tap.err else "")
 
@@ -456,6 +472,7 @@ def main() -> None:
         ),  # (the board the stills see: the store may not name it, #501)
         "range": astuple(IM.RANGE),
         "rate": STREAM_HZ,
+        "speed": a.speed,
         "id": ok,
         "cfg": cfg,
         "hub": a.hub,

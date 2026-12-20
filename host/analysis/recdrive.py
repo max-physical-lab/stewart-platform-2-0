@@ -27,13 +27,14 @@ def _retryable(e: Exception) -> bool:
     return isinstance(e, Refused) and "while it was certified" in str(e)
 
 
-def go(c, pose) -> None:
+def go(c, pose, speed: float | None = None) -> None:
     """A certified move, returned once the plate is at `pose`. Refused for the moment (`_retryable`): asked again, up to MOVE_TRIES in all.
     RuntimeError: the move ended short of the pose (the fault, loss or cancel the frames say)."""
     target = [float(x) for x in pose]
+    speed = SPEED if speed is None else speed
     for k in range(MOVE_TRIES):
         try:
-            plan = c.move(target, SPEED)
+            plan = c.move(target, speed)
             break
         except Exception as e:
             if not _retryable(e) or k == MOVE_TRIES - 1:
