@@ -601,6 +601,21 @@ class RtMachine:
             if self.turns_epoch == epoch and not self.turns_writes:
                 self.turns_proven = proven
 
+    @contextlib.contextmanager
+    def proven_send(self, epoch: int) -> Iterator[RtClient]:
+        """Yields the daemon client for one recovery lease write (start or renewal) made inside the block. Raises RtRpcRefused when the
+        turns-proven state the move was admitted under (`epoch`) has ended, and RtError when the client is not connected. The write is made
+        under turns_lock, so a caller that ends the state waits for the write. If the daemon stops reading, the write fails with RtError after the
+        client's send timeout (conn.py SO_SNDTIMEO, 2 s) and that wait is what the ender sees. Await the reply after the block, not inside it:
+        the reply is read on the rx thread, which may end the state."""
+        with self.turns_lock:
+            if not (self.admits_turns_proven and self.turns_proven and self.turns_epoch == epoch):
+                raise RtRpcRefused("the camera's whole-turn proof ended")
+            client = self.client
+            if client is None or not client.connected:
+                raise RtError("sp2-daemon IPC not connected")
+            yield client
+
     def power(self, action: str, leg: int | None = None) -> None:
         if action != "enable":
             self.end_turns_proven()  # any power command but Enable ends the state (host/rules/zeros.py)

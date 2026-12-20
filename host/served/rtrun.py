@@ -302,7 +302,7 @@ class RtRunner:
                 self._require_recovery_expiry(mode)
                 client.load_trajectory(self._traj_id, dt, poses, recovery=True)
                 expiry = self._require_recovery_expiry(mode)
-                client.rpc("start_recovery", {"traj_id": self._traj_id, "expires_at": expiry}, timeout_s=1.0)
+                self._write_recovery(mode, "start_recovery", {"traj_id": self._traj_id, "expires_at": expiry})
                 self._recovery_expiry_sent = expiry
                 self._require_recovery_expiry(mode)
             else:
@@ -316,6 +316,13 @@ class RtRunner:
         except RtError as e:
             self._traj = None
             self._abandon(mode, "trajectory_unanswered", e)
+
+    def _write_recovery(self, mode: Any, cmd: str, params: dict[str, Any]) -> None:
+        """A recovery lease write (start or renewal), made only while the proof the move was admitted under still holds (RtMachine.proven_send).
+        Its reply is awaited outside that lock."""
+        with self.machine.proven_send(mode.recovery_epoch) as client:
+            ticket = client.begin_rpc(cmd, params, timeout_s=1.0)
+        ticket.wait()
 
     def _require_recovery_expiry(self, mode: Any) -> float:
         """Check the installed Go and its evidence before issuing or renewing a lease."""
@@ -383,7 +390,7 @@ class RtRunner:
             return
         if expiry > self._recovery_expiry_sent:
             try:
-                client.rpc("renew_recovery", {"traj_id": self._traj_id, "expires_at": expiry}, timeout_s=1.0)
+                self._write_recovery(mode, "renew_recovery", {"traj_id": self._traj_id, "expires_at": expiry})
                 self._recovery_expiry_sent = expiry
             except RtError as e:
                 self._abandon(mode, "recovery_refresh_failed", e)

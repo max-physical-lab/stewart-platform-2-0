@@ -24,6 +24,15 @@ class Client:
     def rpc(self, name, params=None, **kwargs):
         self.calls.append((name, params))
 
+    def begin_rpc(self, name, params=None, **kwargs):
+        self.calls.append((name, params))
+        return _Ticket()
+
+
+class _Ticket:
+    def wait(self):
+        return "ok"
+
 
 class Plan:
     T = 0.0
@@ -38,7 +47,7 @@ def runner(client):
     mode.recovery_check = lambda: None if client.valid else "lost"
     mode.recovery_deadline = lambda: time.monotonic() + 0.2
     host = host_stub(power="on", mode=mode, measured=lambda: [0.0] * 6)
-    machine = resting_machine(client=client, resume_motion=lambda: None)
+    machine = resting_machine(client=client, resume_motion=lambda: None, turns_proven=True, turns_epoch=4)
     r = RtRunner(host, machine, ManualClock(), rate=200)
     return r, mode
 
@@ -91,14 +100,15 @@ def test_invalid_before_forwarding_does_not_load_or_start():
 
 def test_evidence_lost_during_start_abandons_even_after_ack():
     client = Client()
-    original = client.rpc
+    original = client.begin_rpc
 
     def delayed_start(name, params=None, **kwargs):
-        original(name, params, **kwargs)
+        ticket = original(name, params, **kwargs)
         if name == "start_recovery":
             client.valid = False
+        return ticket
 
-    client.rpc = delayed_start
+    client.begin_rpc = delayed_start
     r, mode = runner(client)
     r.forward_mode()
     assert r.host.mode is not mode

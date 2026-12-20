@@ -216,7 +216,7 @@ class RtClient:
     def send_pose_target(self, pose: Sequence[float], ttl_s: float) -> None:
         self._send_raw(proto.pack_fast_target(proto.KIND_BIN_POSE, tuple(map(float, pose)), ttl_s))
 
-    def begin_rpc(self, cmd: str, timeout_s: float = 2.0) -> RpcTicket:
+    def begin_rpc(self, cmd: str, params: dict[str, Any] | None = None, timeout_s: float = 2.0) -> RpcTicket:
         """Send now; let the caller wait after its safety handover, without delaying the request."""
         pending = _PendingRpc()
         with self._state_lock:
@@ -224,7 +224,7 @@ class RtClient:
             self._pending[req_id] = pending
         ticket = RpcTicket(self, req_id, cmd, pending, time.monotonic() + timeout_s)
         try:
-            self._send_raw(proto.pack_json_cmd({"cmd": cmd, "id": req_id}))
+            self._send_raw(proto.pack_json_cmd({**(params or {}), "cmd": cmd, "id": req_id}))
         except BaseException:
             ticket.cancel()
             raise
@@ -236,7 +236,7 @@ class RtClient:
             req_id, self._next_id = self._next_id, self._next_id + 1
             self._pending[req_id] = w
         try:
-            self._send_raw(proto.pack_json_cmd({"cmd": cmd, "id": req_id, **(params or {})}))
+            self._send_raw(proto.pack_json_cmd({**(params or {}), "cmd": cmd, "id": req_id}))
             if not w.event.wait(timeout_s):
                 raise RtError(f"IPC RPC {cmd!r} (id={req_id}) timed out after {timeout_s:.2f} s")
         finally:
