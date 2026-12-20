@@ -79,12 +79,13 @@ class FakeSession:
         return self.state in (state if isinstance(state, tuple) else (state,))
 
 
-def live_of(sess):
+def live_of(sess, **fields):
     # (no Stop count: a command admitted with none checks nothing; the H5 Enable goes through the Stop check, `stops.check`)
-    return SimpleNamespace(
+    return live_stub(
         session=sess,
         admitted_epoch=lambda: None,
         stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False),
+        **fields,
     )
 
 
@@ -196,8 +197,8 @@ def test_a_collect_is_answered_when_the_tape_has_been_read(cal, tmp_path):
     queue = iter(pending)
     hub = calrecord.Hub(script=_unused, tape_path=lambda n: tmp_path / f"{n}.tape.mcap", collect=lambda *a: next(queue))
     sent, refused = [], []
-    live = live_stub(
-        **vars(live_of(FakeSession())),
+    live = live_of(
+        FakeSession(),
         _out=sent.append,
         tell_refused=lambda page, msg, why: refused.append((page, msg["id"], why)),
     )
