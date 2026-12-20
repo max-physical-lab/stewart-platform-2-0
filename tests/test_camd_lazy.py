@@ -19,6 +19,7 @@ import pytest
 import numpy as np
 
 from host.machine.absent import AbsentMachine
+from host.session.basicmodes import Hold
 from host.camera import camproxy, visioncal, visionstream
 from tests.waiting import holds_within
 from vision import camd, camd_http
@@ -266,11 +267,11 @@ def test_the_stream_asks_for_the_full_rate_only_while_its_owner_needs_it():
 
 
 def _cal(tmp_path, emulated=False, state="off", drives=("off",) * 6, waiting=None, lost=None, absent=False):
-    machine = AbsentMachine("no board") if absent else None
+    machine = AbsentMachine("no board") if absent else SimpleNamespace(zeros_injected=None, zeros_unverified=None)
     session = SimpleNamespace(
         machine=machine,
         waiting=waiting,
-        host=SimpleNamespace(lost=lost),
+        host=SimpleNamespace(lost=lost, mode=Hold()),
         status=lambda: SimpleNamespace(state=state, drives=drives),
     )
     live = live_stub(session=session)
