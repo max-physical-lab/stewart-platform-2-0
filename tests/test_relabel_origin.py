@@ -24,9 +24,11 @@ def connected():
         machine = RtMachine(board.device, BASE, daemon_binary(), link_timeout=0.5).open()
         try:
             assert wait_until(
-                lambda: board.last_config is not None
-                and machine.qok == wire.QOK_ALL
-                and reported_crc(machine) == BASE.config().crc,
+                lambda: (
+                    board.last_config is not None
+                    and machine.qok == wire.QOK_ALL
+                    and reported_crc(machine) == BASE.config().crc
+                ),
                 WAIT_S,
             )
             yield machine, board
