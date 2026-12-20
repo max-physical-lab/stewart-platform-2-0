@@ -179,7 +179,7 @@ class VisionStream:
             "corners": len(d["ids"]),
         }  # the latest detection, judged or not: what `cal status` reads as board in view
         t_exp = d["mono"] - self.tau
-        q, v = self.reads.at([t_exp])
+        q, v, source = self.reads.at_with_source([t_exp])
         meta = {
             "seq": d["seq"],
             "mono": d["mono"],
@@ -192,6 +192,7 @@ class VisionStream:
             "px": d["px"],
             "sids": d.get("sids") or [],  # the stickers' corners (camd's, #1030): an older camd sends none
             "spx": d.get("spx") or [],
+            "_source": source,
         }
         if len(self._pending) >= PENDING:
             self.on_gap()
@@ -225,6 +226,8 @@ class VisionStream:
     def collect(self) -> None:
         while self._pending and (self._pending[0][1] is None or self._pending[0][1].done()):
             meta, fut = self._pending.popleft()
+            if not self.reads.source_current(meta["_source"]):
+                continue
             judged, why = (
                 None,
                 meta.get("why"),
@@ -240,9 +243,9 @@ class VisionStream:
             if judged is None or why is not None:
                 if judged is not None:
                     self._hand_pose(meta, judged)
-                self._emit(self._not_judged(meta, str(why)))
+                self._emit(self._not_judged(meta, str(why)), meta["_source"])
             else:
-                self._emit(self._row(meta, judged))
+                self._emit(self._row(meta, judged), meta["_source"])
             self._seen(meta, judged)
 
     def _hand_pose(self, meta: dict, j: dict) -> None:
@@ -323,6 +326,8 @@ class VisionStream:
             "trusted": bool(rms_px <= TRUST_PX and sigma <= ROW_SIGMA_DEG),
         }
 
-    def _emit(self, row: dict) -> None:
+    def _emit(self, row: dict, source=None) -> None:
         self.counts["rows"] += 1
+        if source is not None:
+            row["_source"] = source
         self.on_row(row)

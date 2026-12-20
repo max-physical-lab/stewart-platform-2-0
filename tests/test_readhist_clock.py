@@ -103,3 +103,46 @@ def test_at_reads_only_around_the_instant_and_says_what_the_whole_history_would(
     for ts in asks:
         for got, want in zip(h.at(ts), whole.at(ts), strict=True):
             np.testing.assert_array_equal(got, want)
+
+
+def test_machine_feed_never_pairs_reads_across_sessions():
+    clock = Clock()
+    base = time.monotonic()
+    old_reads = []
+    old = _session(clock, old_reads)
+    current = [old]
+    feed = machine_feed(lambda: current[0])
+    for k in range(3):
+        old_reads.append((clock.at_monotonic(base + 0.01 * k) + THETA, float(k)))
+        feed.feed_once()
+    assert np.isfinite(feed.at([base + 0.015])[0]).all()
+    new_reads = []
+    new = _session(clock, new_reads)
+    current[0] = new
+    assert np.isnan(feed.at([base + 0.015])[0]).all()
+    assert feed.source_current(new)  # independent optical pose remains available without encoder pairs
+    for k in range(3):
+        new_reads.append((clock.at_monotonic(base + 0.03 + 0.01 * k) + THETA, 10.0 + k))
+        feed.feed_once()
+    assert np.isnan(feed.at([base + 0.025])[0]).all()
+    np.testing.assert_allclose(feed.at([base + 0.045])[0], 11.5, atol=1e-5)
+
+
+def test_machine_feed_drops_poll_when_session_changes_between_status_and_zero():
+    clock = Clock()
+    reads = [(clock.now() + THETA, 1.0)]
+    old = _session(clock, reads)
+    new = _session(clock, [(clock.now() + THETA, 2.0)])
+    current = [old]
+    status = old.machine.status
+
+    def switch_during_status():
+        result = status()
+        current[0] = new
+        return result
+
+    old.machine.status = switch_during_status
+    feed = machine_feed(lambda: current[0])
+    feed.feed_once()
+    assert np.isnan(feed.at([time.monotonic()])[0]).all()
+    assert all(not t for t in feed.hist.t)

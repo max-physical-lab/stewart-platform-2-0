@@ -24,6 +24,7 @@ import math
 import threading
 import time
 import traceback
+from typing import Any
 from collections import deque
 from pathlib import Path
 
@@ -95,6 +96,8 @@ class VisionCal:
         self._coverage_lock = threading.Lock()
         self._coverage_epoch = 0
         self._coverage_after = time.monotonic()
+        self._coverage_session = live.session
+        self._session_after = self._coverage_after
         self._coverage_at: float | None = None
         self._coverage_seen: float | None = None
         self._coverage_reason = "no accepted camera frame"
@@ -205,11 +208,28 @@ class VisionCal:
     def _streamed(self, row: dict) -> None:
         """A streamed row: the slip guard reads every one; Live on keeps it (the page's rows, Follow, the log). Off, nothing is kept: the
         stream at the camera's rate is ~394 MB/day of log (12-05: 430 B a row, 10.6 rows/s)."""
+        source = row.pop("_source", None)
+        with self._coverage_lock:
+            self._sync_coverage_session()
+            if source is not None and source is not self._coverage_session:
+                return
+            if source is not None and float(row["t_exp"]) <= self._session_after:
+                return
         if self.on:
             self.record(row)
         elif self.guard(row):
             self._log(row)  # (the trip's row is kept: Live off keeps no other)
-        self.coverage_row(row)
+        self.coverage_row(row, source)
+
+    def _sync_coverage_session(self) -> None:
+        """Under the coverage lock, invalidate observations from an earlier session."""
+        current = self.live.session
+        if current is not self._coverage_session:
+            self._coverage_session = current
+            self._coverage_epoch += 1
+            self._session_after = self._coverage_after = time.monotonic()
+            self._coverage_at = self._coverage_seen = None
+            self._coverage_reason = "the session changed"
 
     def coverage_gap(self, reason: str = "camera stream gap or failure") -> None:
         """Invalidate evidence, including results still queued before this gap."""
@@ -226,13 +246,19 @@ class VisionCal:
         if s is not None and zeros.recovering(s.host.mode):
             zeros.end_turns_proven(s.machine)
 
-    def coverage_row(self, row: dict) -> None:
+    def _coverage_timestamp(self, row: dict, source) -> float | None:
+        if source is None:
+            self.coverage_gap("camera row has no session identity")
+            return None
         try:
             at = float(row["mono"])
         except (KeyError, TypeError, ValueError):
             self.coverage_gap("camera frame has no valid timestamp")
-            return
+            return None
         with self._coverage_lock:
+            self._sync_coverage_session()
+            if source is not self._coverage_session or row.get("t_exp", -math.inf) <= self._session_after:
+                return None
             chronological = (
                 math.isfinite(at)
                 and self._coverage_after < at <= time.monotonic()
@@ -242,6 +268,12 @@ class VisionCal:
                 self._coverage_seen = at
         if not chronological:
             self.coverage_gap("camera frame timestamp is out of order")
+            return None
+        return at
+
+    def coverage_row(self, row: dict, source: Any = None) -> None:
+        at = self._coverage_timestamp(row, source)
+        if at is None:
             return
         errors = _coverage_errors(row)
         if errors is None:
@@ -252,16 +284,17 @@ class VisionCal:
         if any(abs(e) >= zerocheck.SAFE_DEG for e in errors):
             # One adverse observation ends the temporary proof immediately; K rows
             # are only needed to latch and persist a slip alarm.
-            s = self.live.session
-            if s is not None:
-                zeros.end_turns_proven(s.machine)
+            zeros.end_turns_proven(source.machine)
             self.coverage_gap("camera residual exceeds the whole-turn limit")
             return
-        self._coverage_accept(at)
+        self._coverage_accept(at, source, row.get("t_exp", at))
 
-    def _coverage_accept(self, at: float) -> None:
+    def _coverage_accept(self, at: float, source: Any, exposure: float) -> None:
         """Advance the coverage generation from one accepted observation."""
         with self._coverage_lock:
+            self._sync_coverage_session()
+            if source is not self._coverage_session or exposure <= self._session_after:
+                return
             now, prior = time.monotonic(), self._coverage_at
             late = prior is not None and self._coverage_max_age is not None and now - prior > self._coverage_max_age
             if not late and at > self._coverage_after and (prior is None or at > prior):
@@ -278,11 +311,13 @@ class VisionCal:
 
     def recovery_epoch(self) -> int:
         with self._coverage_lock:
+            self._sync_coverage_session()
             return self._coverage_epoch
 
     def recovery_evidence(self, epoch: int, max_age_s: float | None) -> str | None:
         """A recovery needs continuous judged camera evidence, not just a recent sighting."""
         with self._coverage_lock:
+            self._sync_coverage_session()
             if max_age_s is None or not math.isfinite(max_age_s) or max_age_s <= 0:
                 return "camera coverage deadline is not established"
             self._coverage_max_age = max_age_s
@@ -301,6 +336,7 @@ class VisionCal:
         if max_age_s is None or self.recovery_evidence(epoch, max_age_s) is not None:
             return None
         with self._coverage_lock:
+            self._sync_coverage_session()
             if epoch != self._coverage_epoch or self._coverage_at is None:
                 return None
             return self._coverage_at + max_age_s

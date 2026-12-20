@@ -302,3 +302,20 @@ def test_a_restarted_camd_is_followed_from_its_new_head():
         assert s.counts["restarts"] == 1
     finally:
         s.stop()
+
+
+def test_a_judgement_queued_before_session_change_is_not_delivered(monkeypatch):
+    rows = []
+    worker = FakeWorker(hold=True)
+    stream = make(rows, worker)
+    linear_reads(stream, v=0.0)
+    old = object()
+    current = [old]
+    at = stream.reads.at
+    monkeypatch.setattr(stream.reads, "at_with_source", lambda ts: (*at(ts), old))
+    monkeypatch.setattr(stream.reads, "source_current", lambda source: source is current[0])
+    stream.submit(det(1, mono=2.0))
+    current[0] = object()
+    worker.settle(worker.futures[0])
+    stream.collect()
+    assert rows == []
