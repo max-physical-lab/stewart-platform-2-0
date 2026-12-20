@@ -92,13 +92,23 @@ def lens_record(msg: dict) -> dict:
 
 
 class Job:
-    def __init__(self, jid: str, argv: list[str], log: Path, cwd: Path | None = None, determinate: bool = True):
+    def __init__(
+        self,
+        jid: str,
+        argv: list[str],
+        log: Path,
+        cwd: Path | None = None,
+        determinate: bool = True,
+        *,
+        done_stage: str = "",
+    ):
         self.jid = jid
         self.argv = argv
         self.log = log
         self.cwd = cwd
         self.state = "idle"
         self.stage, self.fraction = "", 0.0
+        self.done_stage = done_stage
         self.determinate = (
             determinate  # its PROGRESS fractions are measured; False: it prints none (the page says indeterminate)
         )
@@ -159,6 +169,8 @@ class Job:
                 elif error is not None:
                     self.state = self._failed(f"failed (reader: {type(error).__name__}: {error})")
                 else:
+                    if code == 0 and self.done_stage:
+                        self.stage = self.done_stage
                     self.state = "done" if code == 0 else self._failed(f"failed ({code})")
 
     def stop(self) -> dict | None:
@@ -201,11 +213,13 @@ class Jobs:
         self.current: Job | None = None
         self._n = 0
 
-    def start(self, argv: list[str], log_dir: Path, cwd: Path | None = None, determinate: bool = True) -> Job:
+    def start(
+        self, argv: list[str], log_dir: Path, cwd: Path | None = None, determinate: bool = True, *, done_stage: str = ""
+    ) -> Job:
         if self.current is not None and self.current.state == "running":
             raise ValueError(f"a calibration job is under way ({self.current.jid}): wait for it")
         self._n += 1
-        job = Job(f"cal-{self._n}", argv, log_dir / f"cal-{self._n}.log", cwd, determinate)
+        job = Job(f"cal-{self._n}", argv, log_dir / f"cal-{self._n}.log", cwd, determinate, done_stage=done_stage)
         job.start()
         self.current = job
         return job
@@ -300,6 +314,7 @@ FIT_ARGS = {
     "stickers": ("host.cal.stickerfit", "--write"),
 }
 FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; a measured value should replace this one)
+STICKERS_SAVED = "Sticker map saved. Start a new hub session and verify the applied revision before removing the board."
 PROGRESS_FITS = (
     "selfcal",
     "baseline",
@@ -321,7 +336,13 @@ def fit(step: str, recs: str) -> dict:
         raise ValueError("calrun.fit: recs: one or more recording names, comma-separated")
     _no_lens_under_way("calrun.fit")
     dirs = [str(paths.board_dir() / r) for r in names]
-    job = JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT, determinate=step in PROGRESS_FITS)
+    job = JOBS.start(
+        fit_argv(step, dirs),
+        paths.logs_dir(),
+        cwd=ROOT,
+        determinate=step in PROGRESS_FITS,
+        done_stage=STICKERS_SAVED if step == "stickers" else "",
+    )
     job.rev_before = _rev()
     return job.view()
 

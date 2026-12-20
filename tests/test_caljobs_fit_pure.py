@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from host.calrun import caljobs
+from tests.waiting import holds_within
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,6 +33,27 @@ def test_the_recs_are_names_not_paths():
         caljobs.fit("lens", "../etc")
     with pytest.raises(ValueError, match="recs"):
         caljobs.fit("lens", " , ")
+
+
+@pytest.mark.parametrize(
+    "step,rc,expected_state,shows_restart",
+    [("stickers", 0, "done", True), ("stickers", 2, "failed", False), ("lens", 0, "done", False)],
+)
+def test_fit_job_reports_reload_only_after_a_successful_sticker_fit(
+    tmp_path, monkeypatch, step, rc, expected_state, shows_restart
+):
+    monkeypatch.setattr(caljobs, "JOBS", caljobs.Jobs())
+    monkeypatch.setattr(caljobs.paths, "logs_dir", lambda: tmp_path)
+    monkeypatch.setattr(caljobs.paths, "board_dir", lambda: tmp_path)
+    monkeypatch.setattr(caljobs, "fit_argv", lambda *_: [sys.executable, "-c", f"raise SystemExit({rc})"])
+    caljobs.fit(step, "survey")
+    job = caljobs.JOBS.current
+    assert job is not None
+    assert holds_within(lambda: job.state != "running")
+    view = caljobs.job_view()
+    assert view is not None
+    assert view["state"].startswith(expected_state)
+    assert ("before removing the board" in view["stage"]) == shows_restart
 
 
 @pytest.mark.parametrize(
