@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import threading
 import time
 from collections.abc import Callable
@@ -98,18 +99,26 @@ class TiltWatch:
         self._stop = threading.Event()
         self._wake = threading.Event()  # set: look now (look_now), or the stop
         self._thread = threading.Thread(target=self._run, name="real-tilt", daemon=True)
+        self._motion = None
+        if os.environ.get("SP2_IMU_MOTION_SHADOW") == "1":
+            from host.calrun.motionprobe import MotionProbe  # lazy: SciPy interpolation is used only by the opt-in probe
+
+            self._motion = MotionProbe(live)
 
     def start(self) -> None:
         self._thread.start()
+        if self._motion is not None:
+            self._motion.start()
 
     def stop(self) -> bool:
         """True when the thread has ended."""
         self._stop.set()
         self._wake.set()
-        return join_thread(self._thread, "tilt watch")
+        motion_done = self._motion is None or self._motion.stop()
+        return join_thread(self._thread, "tilt watch") and motion_done
 
     def ended(self) -> bool:
-        return not self._thread.is_alive()
+        return not self._thread.is_alive() and (self._motion is None or self._motion.ended())
 
     def set(self, on: bool) -> None:
         self.on = bool(on)

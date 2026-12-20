@@ -101,6 +101,7 @@ class RtRunner:
         self._settle_ok = 0
         self._traj_id = 0
         self._recovery_expiry_sent = 0.0
+        self.motion_pose_tap: Callable[[Telemetry], None] | None = None
 
     def set_recording(self, sent_log: Any, tape_rec: Any = None) -> tuple[int, int, int, dict[str, int]]:
         """Switch the tap, and the counters (`mark`) at the switch: taken under the lock on_tape counts and records under, so a recording's
@@ -186,6 +187,8 @@ class RtRunner:
             self.doubt(
                 self.tripped or "sp2-daemon guard trip"
             )  # (once per trip: the trip stays latched in the telemetry)
+        if (tap := self.motion_pose_tap) is not None:
+            tap(snap)
 
     def on_tape(self, samples: list[TapeSample]) -> None:
         timed = self.machine.timed(

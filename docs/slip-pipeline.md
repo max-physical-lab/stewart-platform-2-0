@@ -6,6 +6,8 @@
 
 IMU 靜止警報的結果在 `cal.tilt` 與 `tiltwatch.jsonl`。相機另有滑齒守衛，同一腿連續三筆像素擬合合格，而且曲柄偏差扣除三倍量測不確定度後仍達 11.25°，就會原地保持並要求相機重新確認。三腿以相反方向交替滑移時可能不改變傾角，因此仍需要相機守衛（#1030）。
 
+以 `SP2_IMU_MOTION_SHADOW=1` 啟動 hub 可記錄運動中的候選角度差。`imu_motion_probe` 記錄的角度差是陀螺儀旋轉和下達姿態之間的差異，並附本次使用的延遲假設、樣本數或資料不可用的原因。這項診斷不送出 Stop 或寫入校正。
+
 判定與門檻由 `host/calrun/tiltwatch.py`、`host/calrun/slipguard.py`、`host/rules/zeros.py` 和 `host/calrun/zerocheck.py` 維護。相機的靜止校正在 `host/camera/visionzero.py`。
 
 ## 陷阱
