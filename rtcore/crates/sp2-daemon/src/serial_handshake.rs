@@ -644,6 +644,7 @@ pub(crate) fn handle_wire_msg(
             let _ = ch.event_tx.push(IpcEvent::AuxLine {
                 seq: a.seq,
                 text: a.text,
+                rx_link_s: rx_link_s.is_finite().then_some(rx_link_s),
             });
         }
         _ => {}
@@ -711,6 +712,44 @@ fn outcome_event(seq: u16, to: ReplyTo, answer: Option<bool>, text: String) -> I
 mod tests {
     #![allow(clippy::expect_used)]
     use super::*;
+
+    #[test]
+    fn aux_events_keep_the_serial_link_receipt_or_explicit_unknown() {
+        let (mut ch, _, mut events) = crate::serial_io::offline_tests::channels();
+        let mut cfg = serial([0; LEGS]);
+        let mut st = ConnState {
+            pending: HashMap::new(),
+            pending_origins: HashMap::new(),
+            last_rx: 0.0,
+            last_cfg_sent: f64::NEG_INFINITY,
+            board_cfg: None,
+            driving: false,
+            last_fault: None,
+            last_state: None,
+            power_seqs: HashSet::new(),
+            held: None,
+            pending_motion: None,
+            enable_seq: None,
+        };
+        for (link_time, expected) in [(4.25, Some(4.25)), (f64::NAN, None)] {
+            handle_wire_msg(
+                WireMsg::AuxLine(AuxLine {
+                    seq: 8,
+                    text: "pong 123".to_string(),
+                }),
+                &mut cfg,
+                &mut ch,
+                &mut st,
+                8.5,
+                link_time,
+                &mut StopOwed::default(),
+            );
+            let event = events.pop().expect("AUX event");
+            assert!(
+                matches!(event, IpcEvent::AuxLine { seq: 8, rx_link_s, .. } if rx_link_s == expected)
+            );
+        }
+    }
 
     #[test]
     fn stop_reply_keeps_the_token_of_its_own_wire_sequence() {

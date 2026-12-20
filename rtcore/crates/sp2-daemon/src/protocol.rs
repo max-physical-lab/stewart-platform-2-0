@@ -681,6 +681,9 @@ pub enum IpcEvent {
     AuxLine {
         seq: u16,
         text: String,
+        /// Serial receipt on the same link clock as tape samples and HEALTH.
+        #[serde(default)]
+        rx_link_s: Option<f64>,
     },
     /// The link to the board came up, or is down (`reason`). `lost`: this down report ends a connection that was up, the loss the daemon
     /// counts (`LinkStats::lost`; not a shutdown), which the host logs as the Python link does (`lost`, #1538). A one-shot event: one

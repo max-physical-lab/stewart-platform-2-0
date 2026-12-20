@@ -973,7 +973,7 @@ class RtMachine:
         elif kind == "board_fault":
             self.board_fault = ev.get("fault")
         elif kind == "aux_line":
-            self.link.feed(self.clock.now(), int(ev.get("seq", 0)), str(ev.get("text", "")))
+            self._on_aux_line(ev)
         elif kind in ("trip", "fatal"):
             msg = reason or ("guard trip" if kind == "trip" else "fatal")
             setattr(self, "last_trip" if kind == "trip" else "_link_lost", msg)
@@ -982,6 +982,19 @@ class RtMachine:
             self._on_raw_event(kind, ev)
         else:
             self._on_unlisted_event(kind, ev)
+
+    def _on_aux_line(self, ev: dict[str, Any]) -> None:
+        # Align sensor arrival with tape ticks before ESP clock fitting. Legacy daemon builds and an unmapped clock
+        # still deliver command replies at IPC receipt time.
+        now = self.clock.now()
+        link_stamp = ev.get("rx_link_s")
+        stamp = (
+            self.host_time(float(link_stamp))
+            if isinstance(link_stamp, (int, float)) and not isinstance(link_stamp, bool)
+            else math.nan
+        )
+        received = stamp if math.isfinite(stamp) and stamp <= now else now
+        self.link.feed(received, int(ev.get("seq", 0)), str(ev.get("text", "")))
 
     def _on_abandoned(self, ev: dict[str, Any]) -> None:
         """The daemon's engine abandoned the motion in hand (sp2-core `invalidate_motion`: a link loss or the G474's hold, a host stall, an

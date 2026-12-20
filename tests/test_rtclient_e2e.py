@@ -804,6 +804,26 @@ def test_rtmachine_aux_link_supports_realesp_and_esp_lines_age() -> None:
     assert espaux.stream_state(m) == espaux.OFF
 
 
+def test_aux_age_uses_the_serial_receipt_on_the_tape_clock() -> None:
+    from host.rtclient.protocol import decode_telemetry
+
+    machine = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
+    machine.handle_telemetry(
+        decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
+    )
+    received = machine.host_time(0.88)
+    now = machine.clock.now()
+    machine.handle_event({"event": "aux_line", "seq": 1, "text": "pong 123", "rx_link_s": 0.88})
+
+    stamp, _ = machine.link.aux_rx[-1]
+    assert abs(stamp - received) < 1e-9
+    assert machine.esp_lines(1)[0]["age"] >= 0.12
+
+    # Earlier daemon builds omit the serial receipt. Their command answers remain readable.
+    machine.handle_event({"event": "aux_line", "seq": 2, "text": "pong 456"})
+    assert machine.link.aux_rx[-1][0] >= now
+
+
 def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> None:
     """#1327 (rule 13): a tape tick is timed by the link offset its telemetry sets; one that comes before any link time has no host time, so it
     is not kept, and the machine's stats (the frame's host.link) count it. Once a telemetry has carried a link time the same ticks are kept."""
