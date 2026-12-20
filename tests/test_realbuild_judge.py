@@ -13,6 +13,7 @@ from host.base import stopthread
 from host.cal import calib
 from host.camera import visionwork, visionzero
 from host.served import realbuild, reallive
+from tests.livestub import host_stub
 
 
 class _Child:
@@ -49,7 +50,7 @@ class _Session:
         self.log = SimpleNamespace(
             add=lambda *a, **k: None
         )  # (the served session's event log: the readiness push records into it)
-        self.host = None  # (no trim to bind)
+        self.host = host_stub()
         self.calib_path, self.geom = (
             None,
             None,

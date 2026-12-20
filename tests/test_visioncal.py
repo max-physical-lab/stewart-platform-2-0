@@ -24,7 +24,7 @@ from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 def _live() -> SimpleNamespace:
     """The served live as VisionCal reads it: applied_geom takes session.applied.geom (None: the store's board model judges)."""
-    return live_stub(session=SimpleNamespace(applied=SimpleNamespace(geom=None)))
+    return live_stub(session=session_stub(host=host_stub(), applied=SimpleNamespace(geom=None)))
 
 
 def _tripping(monkeypatch, store, **fields) -> tuple:
@@ -144,7 +144,7 @@ class FakeStream:
         def run():
             while not self._stop.wait(0.02):
                 self.on_row(
-                    {"at": time.time(), "ok": True, "e_deg": list(FakeStream.E), "trusted": True, "rms_px": 0.3}
+                    {"at": time.time(), "mono": time.monotonic(), "ok": True, "e_deg": list(FakeStream.E), "trusted": True, "rms_px": 0.3}
                 )
 
         threading.Thread(target=run, daemon=True).start()
@@ -363,8 +363,8 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
         status=lambda: SimpleNamespace(q=[0.0] * 6)
     )  # (every leg reads: no wait before the stills)
     calib = SimpleNamespace(rev=1, legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
-    session = SimpleNamespace(
-        calib=calib, turns=realturn.Turns(), machine=machine, clock=SimpleNamespace(now=lambda: 0.0)
+    session = session_stub(
+        calib=calib, turns=realturn.Turns(), machine=machine, host=host_stub(), clock=SimpleNamespace(now=lambda: 0.0)
     )
     live = live_stub(session=session, stops=None)  # (no Stop admission)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
@@ -472,7 +472,7 @@ def test_a_job_that_raises_leaves_the_thread_running(tmp_path, store, monkeypatc
 def test_vision_check_reserves_the_job_without_moving_or_rezeroing(tmp_path, store, monkeypatch):
     """#1132, #1238: the accepted check owns the slot before the thread wakes. No previous pass leaks."""
     replies, jobs = [], []
-    live = live_stub(_out=replies.append, session=session_stub(machine=resting_machine()))
+    live = live_stub(_out=replies.append, session=session_stub(machine=resting_machine(), host=host_stub()))
     msg = {"type": "calrun", "action": "vision.check", "id": "check-1"}
     ask = calhandlers.REAL["calrun.vision.check"]
     with pytest.raises(ValueError, match="no camera"):
