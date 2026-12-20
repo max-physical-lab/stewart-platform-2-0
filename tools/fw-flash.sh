@@ -70,7 +70,10 @@ flash_and_restart() {
     image=
     if [ -n "$bin" ]; then
         # The build can replace both source files while the hub is stopping.
-        stage_dir=$(mktemp -d "${TMPDIR:-/tmp}/sp2-fw.XXXXXX") || {
+        # macOS TMPDIR ends in "/": without stripping it the staged path has "//"
+        tmp_root=${TMPDIR:-/tmp}
+        tmp_root=${tmp_root%/}
+        stage_dir=$(mktemp -d "$tmp_root/sp2-fw.XXXXXX") || {
             echo "cannot stage the firmware image; check TMPDIR and retry" >&2
             return 1
         }
