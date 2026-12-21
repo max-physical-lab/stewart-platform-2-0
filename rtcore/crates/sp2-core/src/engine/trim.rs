@@ -105,6 +105,13 @@ impl TrimState {
         self.vel = nv;
     }
 
+    /// Freeze the trim where it is (a Stop's freeze): it settles to rest under `update` and stays
+    /// until a motion command `apply_cmd` accepts thaws it (`StartTrajectory`, `SetPoseTarget`).
+    /// Idempotent: freezing a frozen trim changes nothing.
+    pub fn freeze(&mut self) {
+        self.frozen = true;
+    }
+
     /// What the plate's real crank angle is past the encoder's read: the trim the machine is ramping to (`target`), not the one it has reached
     /// (`cur`). `cur` is the command's offset, moved at most `RAMP` a second so the sent angles do not jump; the motor follows the command,
     /// so while it ramps the plate really moves and `read + cur` stays on the commanded pose. The plate's rotation as the gyro sees it
@@ -149,6 +156,21 @@ impl TrimState {
     }
 }
 
+/// The trim freeze's engine side (#1678): `FreezeTrim` freezes without touching the mode (the
+/// Stop that sends it already held the machine where it stands, in the host), and the telemetry
+/// bit the host reads back is this flag (`is_trim_frozen`).
+impl super::tick::ControlEngine {
+    /// `EngineCmd::FreezeTrim`: always applies, so the confirming reply is never a refusal.
+    pub fn freeze_trim(&mut self) -> bool {
+        self.trim.freeze();
+        true
+    }
+
+    pub fn is_trim_frozen(&self) -> bool {
+        self.trim.frozen
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -173,5 +195,46 @@ mod tests {
     #[test]
     fn with_no_trim_the_frame_is_the_reads() {
         assert_eq!(TrimState::new(800.0).frame(), [0.0; LEGS]);
+    }
+
+    /// A freeze holds the trim where it is: brought to rest, it neither ramps on toward the
+    /// target nor jumps; every other tick keeps settling it in place.
+    #[test]
+    fn a_freeze_holds_the_trim_where_it_is() {
+        let mut trim = TrimState::new(800.0);
+        trim.cal = Some([0.1; LEGS]);
+        trim.update(0.0, false, false, &[0.0; LEGS], None);
+        trim.cal = Some([0.3; LEGS]);
+        for k in 1..=3 {
+            trim.update(f64::from(k) / 800.0, true, false, &[0.0; LEGS], None);
+        }
+        let at_freeze = trim.cur.unwrap();
+        assert!(
+            at_freeze[0] > 0.1 && at_freeze[0] < 0.3,
+            "{at_freeze:?}: not mid-ramp"
+        );
+        trim.freeze();
+        assert!(trim.frozen);
+        for k in 4..=23 {
+            trim.update(f64::from(k) / 800.0, true, false, &[0.0; LEGS], None);
+        }
+        let settled = trim.cur.unwrap();
+        for k in 24..=43 {
+            trim.update(f64::from(k) / 800.0, true, false, &[0.0; LEGS], None);
+        }
+        assert_eq!(
+            trim.cur,
+            Some(settled),
+            "a frozen trim kept moving after it settled"
+        );
+        assert!(
+            (settled[0] - at_freeze[0]).abs() < (0.3 - at_freeze[0]) / 2.0,
+            "{settled:?}: a frozen trim ramped on toward its target"
+        );
+        trim.freeze();
+        assert!(
+            trim.frozen && trim.cur == Some(settled),
+            "a second freeze moved the trim"
+        );
     }
 }
