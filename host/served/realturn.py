@@ -45,7 +45,7 @@ _LOG = logging.getLogger(__name__)
 
 APPLY_RETRY_S = 10.0  # s (session clock) between a refused host apply and the next try: a try itself takes two stills and a judgement, so this
 # paces a camera that briefly cannot see without hammering its thread
-APPLY_MAX_FAILS = 3  # consecutive refused host applies in one bad-episode after which the host stops asking: that many refusals in a row say the
+APPLY_MAX_FAILS = 3  # consecutive refused (or operator-superseded) host applies in one bad-episode after which the host stops asking: that many in a row say the
 # camera systematically cannot see or agree, which asking again will not fix — cal vision-apply stays in waiting_view's next for the operator
 
 
@@ -305,7 +305,8 @@ def consume_apply(s, turns: Turns, vc) -> bool:
     or the refusal's reason); a refusal arms the next try APPLY_RETRY_S later (session clock) and counts toward APPLY_MAX_FAILS, at which the
     host stops for this episode (logged in the same entry). The finished result is the one written since the start (`pending['before']` is the
     result object at the start) and still armed by the host (`vc.issuer` ("host", None)): a result an operator's own apply wrote instead is not
-    the host's outcome — the pending start is dropped uncounted and unlogged, and a later look retries after the same backoff. Read before
+    the host's outcome — the pending start is dropped and counted as a failure like a refusal (the backoff and the APPLY_MAX_FAILS cap; settle resets
+    the counters once a real confirm empties `bad`), not logged as the host's outcome, and a later look retries after the backoff. Read before
     `power_step` in the look: a success there replaces `s.turns`, and the outcome belongs to the turns that started the job. True: an outcome
     was read (or a superseded start dropped)."""
     pending = turns.apply_pending
@@ -316,6 +317,8 @@ def consume_apply(s, turns: Turns, vc) -> bool:
         return False
     turns.apply_pending = None
     if vc.issuer != ("host", None):
+        turns.apply_fails += 1
+        turns.apply_exhausted = turns.apply_fails >= APPLY_MAX_FAILS
         turns.apply_retry_at = s.clock.now() + APPLY_RETRY_S
         return True
     legs = pending["legs"]
