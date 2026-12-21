@@ -1,4 +1,4 @@
-// hwc/operator/viewcube.js on happy-dom: the cube's DOM (6 faces of 9 cells, the triad, ⌂), its sync with the camera, and the input
+// hwc/web/operator/viewcube.js on happy-dom: the cube's DOM (6 faces of 9 cells, the triad, ⌂), its sync with the camera, and the input
 // that drives the orbit: a click on a cell turns to its view, a drag orbits from the press's view (past 5 px), the arrow keys step
 // the 26 views and Home goes home. Pinned as the orbit's calls, so the split of the input from the geometry keeps them.
 import assert from 'node:assert/strict';

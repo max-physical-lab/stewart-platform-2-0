@@ -12,8 +12,6 @@
     "web/control/notice/state.js",
     "web/control/plan.js",
     "web/control/routinefacts.js",
-    "web/control/viewcube-geom.js",
-    "web/control/viewcube.js",
     "web/control/window/card.js",
     "web/shared/numfmt.js",
     "web/shared/kin/placement.js",

@@ -1,4 +1,4 @@
-// hwc/operator/viewcube.js: the cube turns as the camera does, and each cell
+// hwc/web/operator/viewcube.js: the cube turns as the camera does, and each cell
 // turns the camera where it says. Camera matrices are built here as
 // viewer.view builds them: Z-up, looking at the target from (az, el).
 import assert from 'node:assert/strict';

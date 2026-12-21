@@ -1,4 +1,4 @@
-// The monitor page's socket state machine, pure (web/monitor/feed.js): main.js only wires the socket to it.
+// The monitor page's socket state machine, pure (web/monitor/feed.js): web/monitor/main.js only wires the socket to it.
 // A broken (unparseable) relayed frame is counted, never silently skipped; a lost real hub clears its hello/frame
 // so nothing of it is shown as if current.
 import assert from 'node:assert/strict';

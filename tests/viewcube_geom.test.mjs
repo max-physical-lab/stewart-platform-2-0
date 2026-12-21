@@ -1,4 +1,4 @@
-// hwc/operator/viewcube-geom.js (the view cube's pure geometry, direct): the CSS matrices are homogeneous 4x4 (w = 1), the arrow keys
+// hwc/web/operator/viewcube-geom.js (the view cube's pure geometry, direct): the CSS matrices are homogeneous 4x4 (w = 1), the arrow keys
 // name their steps, and a cell's name says its faces. tests/viewcube.test.mjs pins the views; this pins the seam's own shapes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
