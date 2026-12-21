@@ -485,9 +485,7 @@ def test_a_revert_whose_file_write_fails_adopts_the_committed_file():
         def read(self):
             return doc
 
-    machine = SimpleNamespace(
-        origin=lambda turns, origin=None: None, zeros_unverified="doubted", hold_enable=None
-    )
+    machine = SimpleNamespace(origin=lambda turns, origin=None: None, zeros_unverified="doubted", hold_enable=None)
     session = SimpleNamespace(
         machine=machine,
         calib=replace(committed, rev=4),

@@ -601,7 +601,9 @@ def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None
         session.calib, m.zeros_unverified, session.host.cal = (prior.calib, prior.zeros_unverified, prior.host_cal)
     else:
         session.calib = replace(session.calib, zero=base.zero)
-    if doc is not None:  # (the file's calibration: a revert that landed wrote `base` back; one that failed kept the commit's)
+    if (
+        doc is not None
+    ):  # (the file's calibration: a revert that landed wrote `base` back; one that failed kept the commit's)
         session.calib = replace(
             base,
             turns=tuple(doc.get("turns", base.turns)),
