@@ -6,7 +6,7 @@
 
 ## 系統結構
 
-三層、一個控制器。所有控制都在主機 `host/`；頁面與腳本只看與問。
+三層、一個控制器。所有控制都經主機 `host/`（800 Hz 即時執行在 `sp2-daemon`）；頁面與腳本只看與問。
 
 ```
 cad/*.step（Shapr3D 重匯，不手改）
@@ -193,7 +193,7 @@ agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 ## 使用者操作頁（control.html）
 
-頁面是操作面板，不是控制器：唯一的控制器是 Python 主機（`host/server.py`）。頁面經 `/ws` 送命令、畫主機回報的 frame；協議見 `host/served/realframe.py` 與 `host/session/hostframe.py` 檔頭，`readiness` 廣播在 `host/served/readypush.py`。所有頁面看同一台機器；命令的回覆（`refused`、`planned`）只回發命令的頁，錯誤、`trial`、`recorded` 每頁都收到。斷線重撥見 `web/control/link.js`。
+頁面是操作面板，不是控制器：唯一的控制器是主機 hub（`host/server.py`；800 Hz 即時迴圈在 `sp2-daemon`）。頁面經 `/ws` 送命令、畫主機回報的 frame；協議見 `host/served/realframe.py` 與 `host/session/hostframe.py` 檔頭，`readiness` 廣播在 `host/served/readypush.py`。所有頁面看同一台機器；命令的回覆（`refused`、`planned`）只回發命令的頁，錯誤、`trial`、`recorded` 每頁都收到。斷線重撥見 `web/control/link.js`。
 
 ### 每個職責一個擁有者
 
@@ -342,7 +342,7 @@ host 回應
   - **斷線處置**：(1) 管子還能寫就送 `stop`（F7 煞停保持；**絕不 `release`**，會讓平台掉下去）；(2) `state=fault, fault="link lost: …"`，`Host` 不再驅動、改跟編碼器；(3) 斷線、STATUS 過期或 `cfg` 不符期間不寫任何 TARGET；(4) 關管子，退避（0.25 → 2 s）重連；(5) **絕不自己 enable**。
   - **qok**：STATUS 的 `qok`（bit i = 第 i 腿的 q 有效）不全為 1 時，無效腿的 q 是 NaN，不寫任何 TARGET；`power enable` 被拒，點名哪幾腿；`power reboot <leg>`（只在 off／fault）重啟那顆驅動器。
   - **記錄**：`EventLog`（環 + JSONL）；有 `--log` 時另寫原始位元組分段檔 `<log>.raw.<n>.gz`（寫入中為 `.part`）（寫入端 `rtcore/crates/sp2-daemon/src/rawlog.rs`；`host/base/eventlog.py` `read_raw` 讀回）。
-- **校正閘**（`host/cal/calib.py`、`host/session/machsel.py`、`host/cal/calstore.py`）：`real:` 沒有合法的 `calibration.json`（`<state>/calibration.json`，規則見 `workflow.md`〈球平衡與錄製〉；`SP2_CALIBRATION` 可改）就拒絕啟動；幾何戳記與 rig.json 不符也拒絕（`host/link/calgeom.py`）。檔案欄位：`legmap`（每腿 CAN 位址）、`sign`（±1）、`turns`（整圈數）、`zero`（編碼器零位誤差，曲柄 rad）；前三者在連線時以 CONFIG 送 G474（它回報持有的 CRC，不符不驅動），`zero` 進 `Host.cal`。`emu` 不需檔案（identity）。寫入一律經 `host/cal/calstore.py`（flock、新 rev、gzip 快照）。
+- **校正閘**（`host/cal/calib.py`、`host/session/machsel.py`、`host/cal/calstore.py`）：`real:` 沒有合法的 `calibration.json`（路徑規則見 `workflow.md`〈球平衡與錄製〉）就拒絕啟動；幾何戳記與 rig.json 不符也拒絕（`host/link/calgeom.py`）。檔案欄位：`legmap`（每腿 CAN 位址）、`sign`（±1）、`turns`（整圈數）、`zero`（編碼器零位誤差，曲柄 rad）；前三者在連線時以 CONFIG 送 G474（它回報持有的 CRC，不符不驅動），`zero` 進 `Host.cal`。`emu` 不需檔案（identity）。寫入一律經 `host/cal/calstore.py`（flock、新 rev、gzip 快照）。
 - **emulator**（`host/emu/emulator.py`）：子行程，pty 上說 wire；`host/emu/world.py` 的 `World` 是 C 核心 + plant 轉接（`MujocoPlant`／`CrudePlant`）+ 驅動器故障轉接 + CAN 匯流排（`hw/can.py`）。故障注入：SIGUSR1 靜音上行、SIGUSR2 聾掉下行；stdin 指令 `fault <leg> mute|frozen_f5|trip|lose_enable`、`reboot <cause>`。不建模 USB 匯流排的延遲或掉幀。**與實機的差異**：模擬器停住時，它的時間與主機共用的時鐘一起停在上限（見上節「主機端時間」）；實機的 G474 不會凍結。
   - 已知韌體缺口（未修，`fw_reads.c` follow_check；改韌體會換 binary，列 controller-g474 §10）：靜止的驅動器遇到一步跳 > 2° 的目標，可能被判「does not follow F5」。主機的 Follow 從現在位置連續起步時不發生。
 - **入口**：`uv run python -m host.server [port] [addr] --machine emu|real:<dev> [--scale S] [--log PATH]`。一個行程擁有機器，所有人都能看，lease 決定誰能下指令。`RealLive` 不 park（G474 對靜默 250 ms 會 fault，`RealGate` 恆開）。Stop 永遠可送且不排隊；Release 與其他驅動指令只收 lease 持有者的。看門狗（20 Hz）：沒有 lease 的非 Hold 頁 → 換成 `Hold(setpoint)`，絕不 Release。每條執行緒有兜底：任一條死亡、連續 12 個 frame 失敗 → 對頁面發 fatal error、立刻 `close(stop=True)`，不自動重建。

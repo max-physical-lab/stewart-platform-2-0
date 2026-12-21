@@ -36,5 +36,6 @@
 - [`g474-delivery.md`](g474-delivery.md)：G474 的 F5 送達韌體規格（主機時間標籤與軌跡重建、每顆驅動器的 tick 估計、pattern 時槽（現 3 tick 送 1；5 送 4 與 8 送 7 為備案）、匯流排派送、擷取、失效處理、設計比較、待 bench 量的假設）。
 - [`lessons-from-1.0.md`](lessons-from-1.0.md)：**1.0 實機教訓精華**（CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律）。碰任何硬體之前必讀。
 - [`servo42d/00-index.md`](servo42d/00-index.md)：SERVO42D/57D CAN 手冊（V1.0.9 整理版），可依指令碼查表。
+- [`servo42d-tuning-20261114/README.md`](servo42d-tuning-20261114/README.md)：SERVO42D 調校實驗的原始 JSON 與圖（2026-11-14）。
 
 CAN 共通事實：標準幀、500 kbps、位址 0x01–0x06、`CRC = (CAN_ID + 所有 data bytes) & 0xFF`、big-endian。常用指令：`0x30`/`0x35` 讀取編碼器、`0x92` 把當前位置設為零點、`0xF3` 使能、`0xF5` 絕對位置模式（可即時更新目標）、`0xF7` 緊急停止、`0x8C` 設定回覆模式（no-ack）。

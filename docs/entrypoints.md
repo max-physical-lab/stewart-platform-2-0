@@ -55,7 +55,7 @@
 
 ## 互斥（同一顆 G474）
 
-`host.server --machine real:<dev>`、`host.served.realsession real` 都想獨占同一個序列埠。所有開序列埠的程式都經 daemon 的 `rtcore/crates/sp2-daemon/src/serial_port.rs`（flock＋TIOCEXCL 獨占），第二個會在序列埠層被拒。**一次只開一個。** emu 模式下各擁有者各自起一個 emulator，互不相通。
+`host.server --machine real:<dev>` 會獨占序列埠。所有開序列埠的程式都經 daemon 的 `rtcore/crates/sp2-daemon/src/serial_port.rs`（flock＋TIOCEXCL 獨占），第二個會在序列埠層被拒。**一次只開一個。** emu 模式下各擁有者各自起一個 emulator，互不相通。
 
 ## 重複與撞名
 

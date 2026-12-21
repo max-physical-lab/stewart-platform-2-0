@@ -11,6 +11,8 @@
 - `tools/migration_gate.py`（lint，只看結構與 commit，不跑測試）：檔案形狀與狀態；開放中的遷移，舊檔不准新增非空白行；`old_paths` 是單調集合（見下）；`done`、`retired` 的舊檔路徑與開關文字不得由任何 commit 重新加入（無 trailer 豁免）；守護的移除須有對應 trailer：項目、開關、整檔為 `Parity-drop`，`old_paths` 條目為 `Old-path-drop`。
 - `tools/migration_proof.py`（`jobdesk parity-proof`，land 的閘之一）：跑對映測試。只在 diff 觸及該遷移（其路徑、對映測試的檔、開關）、或遷移轉為 `done`、`retired` 時跑；日報以 `--full` 全跑。
 
+下例取自已完成的 rtcore 遷移（`rtcore.json`，`state: done`）：其中的舊路徑與開關皆已不在樹上，僅示檔案形狀。
+
 ```json
 {
   "schema": "parity/2",

@@ -1,7 +1,7 @@
 # Stewart Platform 2.0
 
 六軸 Stewart 平台的**第二代**：機構重新設計（減速箱 + 萬向節式腿部關節），從零開發。
-目前的階段：**Phase 1 收尾**（使用者 2026-10-20 的三階段：1 前置準備：健康的 codebase、整理好的研究成果、成績好的 Balance → 2 使用者組裝實機（含 bring-up、系統鑑別、模擬重擬合，[`docs/bringup.md`](docs/bringup.md)）→ 3 RL）。設計在 Shapr3D 裡完成，匯出 STEP 後自動抽出零件、命名、上色、量出關節軸；主機（Python）解 closed-form IK、認證動作空間、跑 Balance；MuJoCo plant 從馬達模擬到平台；瀏覽器只畫。
+目前的階段：**Phase 1 收尾**（使用者 2026-10-20 的三階段：1 前置準備：健康的 codebase、整理好的研究成果、成績好的 Balance → 2 使用者組裝實機（含 bring-up、系統鑑別、模擬重擬合，[`docs/bringup.md`](docs/bringup.md)）→ 3 RL）。設計在 Shapr3D 裡完成，匯出 STEP 後自動抽出零件、命名、上色、量出關節軸；主機 hub（Python）認證動作空間、跑 Balance，800 Hz 即時迴圈與 IK/FK 在 Rust daemon（`sp2-daemon`，[`docs/entrypoints.md`](docs/entrypoints.md)）；MuJoCo plant 從馬達模擬到平台；瀏覽器只畫。
 
 > 這是**全新的 repo**，跟 1.0（`MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）沒有程式碼相依。1.0 留下的必要硬體知識已經搬到 [`docs/hardware/`](docs/hardware/README.md)。
 
@@ -32,7 +32,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 四個頁面，操作分開，各自一份場景：
 
-- **`/control.html`：Playground（使用者操作頁）**。常駐在 felix：`http://<felix>:8730/control.html`（位址：`deploy/ops.json`）。Python 主機（`npm run serve`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形成 800 Hz 曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
+- **`/control.html`：Playground（使用者操作頁）**。常駐在 felix：`http://<felix>:8730/control.html`（位址：`deploy/ops.json`）。主機 hub（`npm run serve`，Python＋`sp2-daemon`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形、`sp2-daemon` 以 800 Hz 送曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
 - **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m evals.record` 產生，`<state>/runs/`，預設 `design/out/runs/`），UI 只加在這頁與另兩個操作頁。
 - **`/script.html`：Routine 規劃頁**。選生成器（`sweep`／`waypoints`／`brown`／`wave`／`excite`）與參數，主機編譯成不可變的動作（取樣表＋雜湊 id），看預覽與曲柄檢查，存檔；此頁只規劃，不下令給機器。動作是不可改的「編譯檔」：另一個幅度或另一台機器就重新編譯成另一個動作（id 涵蓋編譯時的條件）。要跑：先 Move home，操作頁 Script 卡選已存的動作、Run（沒有參數；條件不符會拒絕並要求重新編譯）；每次執行都錄製並掛在該動作底下，Recorder 也列出尚未執行的動作。與操作頁同一個 hub 與租約。
 - **`/`：實機監控頁**，完全唯讀：經本 hub 的 `/ws/monitor` 單向轉送 REAL（:8731）的 frame，顯示板子狀態（主機 `host/safety/boardstate.py` 的分層狀態表：哪一層、為什麼、下一步）、六腿驅動與曲柄、連線統計與 3D 姿態；右上開關可關閉（關閉即斷線，REAL 不再為它送 frame）。
@@ -44,14 +44,14 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 | 標題數字 | 綁住它的 | 文檔 |
 |---|---|---|
-| 標稱 1000/1000 穩定；相機雜訊 2–4 px 991/1000（自適應濾波，逐幀截斷 4×；原 197）；延遲 80–145 ms 964/1000；延遲與雜訊皆 3× 948/1000；60 mm 擾動 0.46 s 回穩；風（持續負載）1.23 m/s²（golf，物理 1.37）。**以上量自 2026-12-12 重寫前的控制律（`6fc3af0b6`），新控制律尚未重跑** | 2 Hz 桌面晃動 golf 雙峰 3.4／8 m/s²（球到盤緣，非能力） | [`balance-limits.md`](docs/balance-limits.md) |
+| 現行控制律蒙地卡羅 872/1000 收斂（`f24764e2a`）；梯子與延遲／雜訊壓力測試是 2026-12-12 重寫前控制律的歷史數字，尚未在現行律重跑 | 2 Hz 桌面晃動 golf 雙峰 3.4／8 m/s²（球到盤緣，非能力） | [`balance-limits.md`](docs/balance-limits.md) |
 
 | 已完成 | 數值 / 說明 |
 |---|---|
 | STEP → 218 個零件、關節量測、closed-form IK（只在主機） | 軸線交會 < 0.01 mm；STEP 曲柄 68.80 mm（建置用 108.6 mm 替代曲柄，見 [`docs/mechanism.md`](docs/mechanism.md)）、連桿 165.02 mm；六腿閉合 1e-6 mm |
 | 動作空間：一份可行定義（IK、關節範圍、精確網格碰撞、1.5 mm 間隙、操作誤差球 1.5 mm），主機每個指令姿態先認證 | `space/`、`host/safety/guard.py`；`motion_space.json` |
 | 頂板重新設計、1:16 皮帶齒輪箱、SERVO42D 擬合模型 | [`mechanics.md`](docs/mechanics.md) |
-| 馬達 → 平台完整模擬（主機 → USB → G474 → 伺服 → 齒輪箱 → MuJoCo） | 主機控制緒每 tick 上限 1.25 ms |
+| 馬達 → 平台完整模擬（主機 → USB → G474 → 伺服 → 齒輪箱 → MuJoCo） | 800 Hz tick 在 `sp2-daemon`（見 [`architecture.md`](docs/architecture.md)〈主機端時間〉） |
 | 物理接觸：每個接觸代理都和其他所有代理碰撞，只排除有證明的對（`plant/through.py`）；斷電拖動腿不再互穿 | 236 次放開＋12 次拖動，最深 1.44 mm；指令軌跡零代理互碰（守衛測試）；代價 RTF ≥ 2.17×；MJX 待 phase 3（31 248 對） |
 | Bring-up 校準與系統鑑別流程（隱藏真值的模擬驗證） | 水平殘差 0.023°；曲柄零點 14 次保持 0.112° rms；J0 誤差 4 %、kv 7 %；延遲 ≤ 0.03 ms；`ident/`、[`bringup.md`](docs/bringup.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
@@ -72,6 +72,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 - [`docs/balance-limits.md`](docs/balance-limits.md)：Balance 極限與 Monte Carlo 結果。
 - [`docs/bringup.md`](docs/bringup.md)：實機 bring-up、校準、系統鑑別與硬體需求 H2–H7。
 - [`docs/geometric-identification.md`](docs/geometric-identification.md)：相機校正曲柄的研究——誤差傳播、模型取捨、區域驗收。
+- [`docs/slip-pipeline.md`](docs/slip-pipeline.md)：滑齒偵測、相機復位與陀螺儀警報（#1617）。
 - [`docs/workflow.md`](docs/workflow.md)：指令、推送閘、git 規則。
 - [`docs/compute.md`](docs/compute.md)：jobdesk 佇列、run.sh、計時。
 - [`docs/entrypoints.md`](docs/entrypoints.md)：行程、埠、launchd、部署。

@@ -2,7 +2,7 @@
 
 本檔是這項研究的唯一記錄：問題、誤差如何從編碼器傳到平台、量到了什麼、試過哪些模型與為何取捨、補償放在主機哪一層、怎麼驗收、還沒解的。**操作步驟**（錄製、擬合、套用的指令與參數區塊表）在 [`bringup.md` §4.2](bringup.md#42-geometric-identification-zeros-backlash-the-lens-and-the-board-from-encoder--vision-stills-12-01)。
 
-**可重現性**：原始量測全部凍結在 [`bench/results/2026-12-01-geomid/`](../bench/results/2026-12-01-geomid/README.md)。每個實驗由 `ident/geomstudy` 從那裡重算成 `study/<實驗>.json`，圖由同一份 JSON 畫出。本檔所有表格都在 `geomstudy:鍵` 的 HTML 註解標記之間（原始檔可見），由程式寫入，退役前的 `test_geomstudy` 會檢查表格與 JSON 一致（研究程式已於 phase 3 退役，#958；在 tag `archive/calib-pre-rewrite`）。敘述裡的數字取自這些表。重算方式見 §10。
+**可重現性**：原始量測全部凍結在 [`bench/results/2026-12-01-geomid/`](../bench/results/2026-12-01-geomid/README.md)。每個實驗原由 `ident/geomstudy`（已退役，tag `archive/calib-pre-rewrite`）從那裡重算成 `study/<實驗>.json`，圖由同一份 JSON 畫出。本檔所有表格都在 `geomstudy:鍵` 的 HTML 註解標記之間（原始檔可見），由程式寫入，退役前的 `test_geomstudy` 會檢查表格與 JSON 一致（研究程式已於 phase 3 退役，#958；在 tag `archive/calib-pre-rewrite`）。敘述裡的數字取自這些表。重算方式見 §10。
 
 ## 0. 結論（心智模型）
 
@@ -421,7 +421,7 @@ d、f、h、i 四筆的標頭相同（store rev 88、同一組零點、圈數 [�
 - SIM 用辨識出的機構（42dc4e16）：模擬器與 SIM hub 的主機直接讀 REAL store 中通過驗收的擬合（`host/emu/geomsim.py`，每次啟動讀取；#919 起不再有匯出的 `identified.json`），CAD 的腿、每腿的曲柄零點、驅動背隙，並以 store 的幾何戳記校驗。REAL store 目前沒有通過驗收的擬合，所以 SIM 仍是 CAD 的。擬合定案寫入 REAL 之後，SIM 下次啟動就與 REAL 跑同一套補償。
 - 之後的階段：可觀測性、可控性、強健性（自主恢復，無人工閘門）。
 
-## 10. 重現
+## 10. 重現（已退役：在 tag `archive/calib-pre-rewrite` 上跑，現行樹無此程式）
 
 ```bash
 sh tools/run.sh 4 uv run python -m ident.geomstudy main anchor variants load rep pilot   # 重算全部實驗（數十分鐘，felix）
@@ -443,7 +443,7 @@ uv run python -m ident.geomstudy summary                                       #
 | 機構建構（零點、背隙） | `kin/mech.py` `identified` |
 | store 的區段（sense、mech、geomfit） | `host/cal/geomstore.py` |
 | 主機的 trim 補償 | `host/session/host.py` `use_ik`、`_trim_target` |
-| 研究的實驗、圖、表；相機錨點（§8） | `ident/geomstudy/`（`anchor.py`） |
+| 研究的實驗、圖、表；相機錨點（§8） | 已退役（tag `archive/calib-pre-rewrite` 的 `ident/geomstudy/`） |
 | 原始資料、`study/*.json`、圖 | `bench/results/2026-12-01-geomid/` |
 | 測試 | 退役的 test_geomid（tag archive/calib-pre-rewrite）、`tests/test_lash.py`、退役的 test_geomstudy |
 
