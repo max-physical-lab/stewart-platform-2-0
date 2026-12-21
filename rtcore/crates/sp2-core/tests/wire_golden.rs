@@ -267,10 +267,27 @@ fn golden_frames_cover_every_wiremsg_variant_and_power_action() {
         .map(|f| f["fields"]["type"].as_str().unwrap())
         .collect();
     for want in [
-        "target", "power", "config", "origin", "aux", "fan", "light", "motion", "mpwr", "status", "reply", "health",
-        "auxline", "fanstate", "lightstate", "mpwrstate",
+        "target",
+        "power",
+        "config",
+        "origin",
+        "aux",
+        "fan",
+        "light",
+        "motion",
+        "mpwr",
+        "status",
+        "reply",
+        "health",
+        "auxline",
+        "fanstate",
+        "lightstate",
+        "mpwrstate",
     ] {
-        assert!(types.contains(want), "no golden frame for WireMsg variant {want}");
+        assert!(
+            types.contains(want),
+            "no golden frame for WireMsg variant {want}"
+        );
     }
     let actions: std::collections::HashSet<&str> = frames
         .iter()
@@ -278,7 +295,10 @@ fn golden_frames_cover_every_wiremsg_variant_and_power_action() {
         .map(|f| f["fields"]["action"].as_str().unwrap())
         .collect();
     for want in ["enable", "release", "stop", "clear", "reboot", "inject"] {
-        assert!(actions.contains(want), "no golden frame for power action {want}");
+        assert!(
+            actions.contains(want),
+            "no golden frame for power action {want}"
+        );
     }
 }
 

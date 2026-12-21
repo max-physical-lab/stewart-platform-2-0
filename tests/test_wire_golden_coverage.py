@@ -12,7 +12,9 @@ MSG_RS = (ROOT / "rtcore/crates/sp2-core/src/wire/msg.rs").read_text()
 
 
 def test_every_wiremsg_variant_has_a_golden_frame():
-    enum_body = re.search(r"pub enum WireMsg \{(.*?)\n\}", MSG_RS, re.S).group(1)
+    found = re.search(r"pub enum WireMsg \{(.*?)\n\}", MSG_RS, re.S)
+    assert found is not None
+    enum_body = found.group(1)
     variants = re.findall(r"^\s+(\w+)\(", enum_body, re.M)
     golden_types = {c["fields"]["type"] for c in GOLD["frames"]}
     assert {v.lower() for v in variants} == golden_types

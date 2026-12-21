@@ -11,8 +11,8 @@ use sp2_core::LEGS;
 use sp2_core::safety::accel::{AccelGuard, GuardTrip};
 
 fn load_fixture() -> Value {
-    let path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../tests/fixtures/accel_guard_vectors.json");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../tests/fixtures/accel_guard_vectors.json");
     let text = fs::read_to_string(&path).expect("read accel_guard_vectors.json");
     serde_json::from_str(&text).expect("parse accel_guard_vectors.json")
 }
@@ -31,14 +31,26 @@ fn accel_guard_matches_the_shared_vectors() {
         for (push, want) in pushes.iter().zip(expect) {
             let t = push[0].as_f64().unwrap();
             let qdeg = push[1].as_array().unwrap();
-            let q_rad: [f64; LEGS] = core::array::from_fn(|i| qdeg[i].as_f64().unwrap().to_radians());
+            let q_rad: [f64; LEGS] =
+                core::array::from_fn(|i| qdeg[i].as_f64().unwrap().to_radians());
             if want == "ok" {
-                assert!(guard.push(t, &q_rad).is_ok(), "{name}: expected ok at t={t}");
+                assert!(
+                    guard.push(t, &q_rad).is_ok(),
+                    "{name}: expected ok at t={t}"
+                );
             } else {
                 let trip = &want["trip"];
                 match guard.push(t, &q_rad) {
-                    Err(GuardTrip::Accel { leg, accel_deg_s2, t: trip_t }) => {
-                        assert_eq!(leg, trip["leg"].as_u64().unwrap() as usize, "{name}: trip leg");
+                    Err(GuardTrip::Accel {
+                        leg,
+                        accel_deg_s2,
+                        t: trip_t,
+                    }) => {
+                        assert_eq!(
+                            leg,
+                            trip["leg"].as_u64().unwrap() as usize,
+                            "{name}: trip leg"
+                        );
                         let want_a = trip["accel_deg_s2"].as_f64().unwrap();
                         assert!(
                             (accel_deg_s2 - want_a).abs() <= 1e-6 * want_a.abs().max(1.0),
@@ -46,7 +58,7 @@ fn accel_guard_matches_the_shared_vectors() {
                         );
                         assert!((trip_t - t).abs() < 1e-12, "{name}: trip t");
                     }
-                    other => panic!("{name}: expected an Accel trip at t={t}, got {other:?}"),
+                    other => unreachable!("{name}: expected an Accel trip at t={t}, got {other:?}"),
                 }
             }
         }

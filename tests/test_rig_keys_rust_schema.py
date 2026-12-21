@@ -1,6 +1,6 @@
-"""The daemon's rig subset is pinned to the geometry Python reads: every key kin/crank.py's CrankIK takes from rig.json
+"""The daemon's rig subset is pinned to the geometry Python reads: every key kin/crank.py's CrankIK takes from the built rig
 (platform.center; per leg joints[0].point/dir, lower, upper, mount.R/t) exists in the Rust structs of
-rtcore/crates/sp2-daemon/src/rig.rs (RigFile/PlatformSpec/LegSpec/JointSpec/MountSpec) and in the built rig.json.
+rtcore/crates/sp2-daemon/src/rig.rs (RigFile/PlatformSpec/LegSpec/JointSpec/MountSpec) and in the built rig JSON.
 
 The daemon reads only that subset by design (it ignores the rest silently, no deny_unknown_fields), so the danger this pins is the
 other direction: a rig rebuild adding or renaming a geometry key Python consumes while the daemon keeps the old geometry. Adding a
@@ -23,7 +23,7 @@ PINNED = {
     "JointSpec": {"point", "dir"},
     "MountSpec": {"R", "t"},
 }
-# the rig.json paths CrankIK reads, per Rust struct that owns the key
+# the built rig's paths CrankIK reads, per Rust struct that owns the key
 CRANKIK_KEYS = {
     "PlatformSpec": {"center"},
     "LegSpec": {"joints", "lower", "upper", "mount"},
@@ -71,7 +71,9 @@ def test_every_key_crankik_reads_exists_in_the_rust_structs():
 
 
 def test_every_rust_required_key_exists_in_the_built_rig():
-    legs_n = int(re.search(r"pub const LEGS: usize = (\d+)", (ROOT / "rtcore/crates/sp2-core/src/lib.rs").read_text()).group(1))
+    m = re.search(r"pub const LEGS: usize = (\d+)", (ROOT / "rtcore/crates/sp2-core/src/lib.rs").read_text())
+    assert m is not None
+    legs_n = int(m.group(1))
     rig = rig_of()
     assert len(rig["platform"]["center"]) == 3
     assert len(rig["legs"]) == legs_n

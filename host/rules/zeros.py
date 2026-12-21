@@ -142,7 +142,9 @@ class Zeros:
 #   cap = E_DEG / T_detect,  E_DEG = degrees(E_BALL_MM / CRANK_LEN_MM)  (the ball's angle at the crank arm)
 #   T_detect = RECOVERY_EVIDENCE_MAX_S + CAMERA_AGE_BOUND_S
 E_BALL_MM = 1.5  # the space error ball's e (space/error.py ERR; docs/architecture.md)
-CRANK_LEN_MM = float(json.loads(hardware_json().read_text())["crank_len"])  # the built crank (cad/hardware.json crank_len)
+CRANK_LEN_MM = float(
+    json.loads(hardware_json().read_text())["crank_len"]
+)  # the built crank (cad/hardware.json crank_len)
 # Optical flash measurements: 69.936 ms mean + 2.33 × 14.895 ms scatter, rounded up.
 CAMERA_AGE_BOUND_S = 0.105
 # Expiry is measured from the receipt stamp; the mechanical cap also budgets capture to receipt.
