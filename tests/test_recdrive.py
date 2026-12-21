@@ -4,6 +4,8 @@ is asked again; any other refusal is not (12-05: c1205e stopped at its first hol
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from host.analysis import recdrive
@@ -97,3 +99,44 @@ def test_a_move_refused_for_the_moment_is_asked_again_and_ends_at_the_pose(monke
 def test_a_move_that_ends_short_stops_the_recorder():
     with pytest.raises(RuntimeError, match="leg 3 stalled"):
         recdrive.go(_Mover("short"), [1.0] * 6)
+
+
+def test_each_retry_is_said_once_with_its_refusal_and_try_count(monkeypatch):
+    monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
+    said: list[str] = []
+    recdrive.go(
+        _Mover("done", ("move: the setpoint moved while it was certified",) * 2), [0.0] * 6, log=said.append
+    )
+    assert [json.loads(line)["try"] for line in said] == [1, 2]
+    assert all("while it was certified" in line for line in said)
+    said.clear()
+    recdrive.still(_Client(["busy (zerocheck): wait for it"] * 2), 24, log=said.append)
+    assert [json.loads(line)["try"] for line in said] == [1, 2]
+    assert all("busy (zerocheck)" in line for line in said)
+    said.clear()
+    recdrive.release(
+        _Power(["release: legs [2] not known to be at rest"] * 2), log=said.append
+    )
+    assert [json.loads(line)["try"] for line in said] == [1, 2]
+    assert all("not known to be at rest" in line for line in said)
+
+
+def test_a_retry_surfaces_on_stderr_when_no_log_is_given(monkeypatch, capsys):
+    monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
+    recdrive.go(_Mover("done", ("move: the setpoint moved while it was certified",)), [0.0] * 6)
+    assert "while it was certified" in capsys.readouterr().err
+
+
+class _Frame:
+    def __init__(self, frame: dict):
+        self._frame = frame
+
+    def frame(self, fresh: bool) -> dict:
+        return self._frame
+
+
+def test_state_is_none_when_the_frame_has_no_power_state():
+    assert recdrive.state(_Frame({})) is None
+    assert recdrive.state(_Frame({"host": {}})) is None
+    assert recdrive.state(_Frame({"host": {"power": {}}})) is None
+    assert recdrive.state(_Frame({"host": {"power": {"state": "on"}}})) == "on"
