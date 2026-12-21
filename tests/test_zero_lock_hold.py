@@ -158,7 +158,9 @@ class FakeVC:
     def one(self) -> dict:
         s = self.live.session
         time.sleep(0.3)
-        read = np.degrees(s.machine.status().q + s.calib.zero_error).tolist()  # (the row's read: calibrated, as the judge pairs it)
+        read = np.degrees(
+            s.machine.status().q + s.calib.zero_error
+        ).tolist()  # (the row's read: calibrated, as the judge pairs it)
         e = self.err if isinstance(self.err, list) else [self.err, 0.0, 0.0, 0.0, 0.0, 0.0]
         return {
             "ok": True,

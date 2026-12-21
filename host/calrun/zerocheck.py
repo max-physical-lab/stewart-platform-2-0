@@ -197,7 +197,8 @@ def _already_proved(s, row, truth, e_deg, plate, why, rev, z_rev, voided, epoch0
         "near": False,
         "wrote": False,
         "msg": (
-            "whole turns already written" + (" and proven" if not voided else ", unproven")
+            "whole turns already written"
+            + (" and proven" if not voided else ", unproven")
             + f" from the camera (rev {rev}, nothing written); "
             "the fraction is pending near home: zeros stay doubted"
             + (f" (no plate pose: {why})" if plate is None else "")
@@ -220,7 +221,9 @@ def run(vc) -> dict:
     s = vc.live.session
     # a zero check ends the turns-proven state: an older proof does not stand over zeros being checked (host/rules/zeros.py)
     zeros.end_turns_proven(s.machine)
-    epoch0 = zeros.turns_epoch(s.machine)  # (read before the still: an end during the check voids its proof, zeros.py's contract)
+    epoch0 = zeros.turns_epoch(
+        s.machine
+    )  # (read before the still: an end during the check voids its proof, zeros.py's contract)
     store = calreads.store(s)
     z = pending(store.read())
     if z is None:
@@ -248,7 +251,10 @@ def run(vc) -> dict:
     plate, why = _plate_of(row, e)
     near = near_home(plate)
     e_deg = [round(float(x), 3) for x in e]
-    if not near and (proved := _already_proved(s, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, epoch0)) is not None:
+    if (
+        not near
+        and (proved := _already_proved(s, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, epoch0)) is not None
+    ):
         return proved
     epoch = (
         vc.epoch
@@ -288,7 +294,9 @@ def run(vc) -> dict:
         "e_deg": e_deg,
         "near": False,
         "msg": (
-            "whole turns written from the camera" + (" and proven" if not voided else ", unproven") + f" (rev {out['rev']}); "
+            "whole turns written from the camera"
+            + (" and proven" if not voided else ", unproven")
+            + f" (rev {out['rev']}); "
             "the fraction is pending near home: zeros stay doubted"
             + (f" (no plate pose: {why})" if plate is None else "")
             + ("; proof voided: the turns proof ended during this check" if voided else "")

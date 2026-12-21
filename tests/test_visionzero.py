@@ -118,7 +118,9 @@ def test_every_leg_is_written_to_the_camera_crank_whatever_the_encoder_reads(mon
     r = visionzero.calibrate(vc)
     ((legs, truth, rev, origin, keep_fraction, camera, still_read),) = calls
     assert legs == list(range(6)) and rev == 7 and not keep_fraction and camera
-    assert still_read == pytest.approx([10.0, -10.0, 10.0, -10.0, 10.0, -10.0])  # (the stills' paired reads, for the write-time match)
+    assert still_read == pytest.approx(
+        [10.0, -10.0, 10.0, -10.0, 10.0, -10.0]
+    )  # (the stills' paired reads, for the write-time match)
     assert truth[4] == pytest.approx(30.0) and truth[5] == pytest.approx(-13.2)
     assert r["ok"] and r["legs"] == list(range(6)) and r["rev"] == 8 and r["near"] is True
     assert "zeros trusted" in r["msg"]

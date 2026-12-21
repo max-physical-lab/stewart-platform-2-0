@@ -222,7 +222,9 @@ def test_calwrites_refuses_while_on_without_naming_camera_kinds(tmp_path, monkey
                 camera=True,
                 keep_fraction=False,
             )
-        assert s.machine.status().state == "on" and CalStore(path).rev() == rev  # (refused: still held, nothing written)
+        assert (
+            s.machine.status().state == "on" and CalStore(path).rev() == rev
+        )  # (refused: still held, nothing written)
         with pytest.raises(Refused, match="cannot keep the encoder's fraction"):
             calwrites.zero_from_truth(
                 s,

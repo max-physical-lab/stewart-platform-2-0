@@ -80,7 +80,9 @@ def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock):
     assert zerogate.gate(live, "move") is not None and v.asks == [7]  # (the backoff holds: no second ask)
     zeros.prove_turns_unless_ended(m, True, zeros.turns_epoch(m))  # (a still proved the turns again)
     clock[0] += zerogate.KICK_BACKOFF_S
-    assert zerogate.gate(live, "move_home") is None and v.asks == [7] and m.turns_proven  # (permitted: no ask, proof intact)
+    assert (
+        zerogate.gate(live, "move_home") is None and v.asks == [7] and m.turns_proven
+    )  # (permitted: no ask, proof intact)
 
 
 def test_install_after_admission_finds_the_proof_it_was_admitted_under(clock):

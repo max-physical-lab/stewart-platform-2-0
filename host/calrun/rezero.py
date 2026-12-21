@@ -309,11 +309,17 @@ def _planned(q0, base, still_read, legs) -> np.ndarray:
     return planned
 
 
-def _fail(session, store: CalStore, op: _Operation, base: Calib, floor0: dict[int, int], e: BaseException, origin: dict) -> None:
+def _fail(
+    session, store: CalStore, op: _Operation, base: Calib, floor0: dict[int, int], e: BaseException, origin: dict
+) -> None:
     """A rezero that raised: hold when the outcome is unknown, undo when it never committed. The caller re-raises."""
-    if op.unknown is not None and op.op_id is not None:  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
+    if (
+        op.unknown is not None and op.op_id is not None
+    ):  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
         _hold(session.machine, store, op.op_id, op.unknown, ACTOR, origin)
-    elif not op.committed:  # (the file took the operation: its journal is closed, nothing to undo or abort: round 18 #208)
+    elif (
+        not op.committed
+    ):  # (the file took the operation: its journal is closed, nothing to undo or abort: round 18 #208)
         _undo_failed(session, store, op, base, floor0, e, origin)
 
 
@@ -364,7 +370,9 @@ def rezero(
     floor0 = {i: math.floor(q_plan[i] / TURN) for i in legs}
     op = _Operation(publish_hook=publish_hook)
     misses: list[np.ndarray] = []
-    rounds = 1 if still_read is not None else 3  # (a camera-still write plans its one round from the still's reads: never a newer read)
+    rounds = (
+        1 if still_read is not None else 3
+    )  # (a camera-still write plans its one round from the still's reads: never a newer read)
     try:
         for r in range(rounds):
             q = q_plan if r == 0 else still(session)
