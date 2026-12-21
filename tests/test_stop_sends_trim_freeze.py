@@ -133,6 +133,16 @@ def test_a_frozen_holds_tail_sends_no_pose_target_that_would_thaw_the_daemon():
     host.freeze.value = True
     send_hold, pose_vec = runner._step_hold(mode)
     assert (send_hold, pose_vec) == (False, None), "a frozen hold's tail sent pose traffic"
+    # The latch: once a freeze is on its way the tail stays silent even while the mirror still
+    # reads unfrozen, or a pose target lands after the freeze and thaws it again in the daemon.
+    host.freeze.value = False
+    machine = resting_machine()
+    machine.client = SimpleNamespace(connected=True, rpc=lambda cmd, timeout_s=None: "trim frozen")
+    runner.machine = machine
+    runner.freeze_trim()
+    host.freeze.value = False  # the mirror has not caught up yet
+    send_hold, pose_vec = runner._step_hold(mode)
+    assert (send_hold, pose_vec) == (False, None), "the tail sent pose traffic during an unmirrored freeze"
 
 
 def test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_stops():
