@@ -6,19 +6,20 @@ use std::path::Path;
 use serde::Deserialize;
 use sp2_core::LEGS;
 use sp2_core::kin::{CrankIK, LashIK, LegGeom};
-use sp2_core::wire::CURRENT_DEFAULT;
 
 use crate::serial_io::SerialConfig;
 
 /// Optional JSON config file (`--config`) passed by the Python hub so calibration,
-/// wiring, backlash, and clock parameters come from one source of truth.
+/// wiring, backlash, and clock parameters come from one source of truth. The wiring
+/// (`addr`/`sign`/`turns`/`current`) is required in it (#1677): absent or null is a
+/// parse error, never identity wiring.
 #[derive(Debug, Deserialize)]
 pub struct DaemonConfigFile {
     pub expected_fw: Option<u32>,
-    pub addr: Option<[u8; LEGS]>,
-    pub sign: Option<[i8; LEGS]>,
-    pub turns: Option<[i16; LEGS]>,
-    pub current: Option<[u16; LEGS]>,
+    pub addr: [u8; LEGS],
+    pub sign: [i8; LEGS],
+    pub turns: [i16; LEGS],
+    pub current: [u16; LEGS],
     pub q_ref: Option<[Option<f32>; LEGS]>,
     #[serde(default)]
     pub adoptable: Vec<u32>,
@@ -65,10 +66,10 @@ impl DaemonConfigFile {
         SerialConfig {
             device,
             expected_fw: self.expected_fw,
-            addr: self.addr.unwrap_or([1, 2, 3, 4, 5, 6]),
-            sign: self.sign.unwrap_or([1; LEGS]),
-            turns: self.turns.unwrap_or([0; LEGS]),
-            current: self.current.unwrap_or([CURRENT_DEFAULT; LEGS]),
+            addr: self.addr,
+            sign: self.sign,
+            turns: self.turns,
+            current: self.current,
             q_ref: self.q_ref,
             adoptable: self.adoptable.clone(),
             link_timeout_s: self.link_timeout_s.unwrap_or(default_timeout_s),
@@ -219,5 +220,51 @@ mod tests {
             cfg.into_serial("dev".to_string(), 1.0).expected_fw,
             Some(0xA4D4_3B18)
         );
+    }
+
+    /// #1677: a config file that omits (or nulls) the wiring must be refused, not read as identity wiring
+    /// ([1..6] / sign +1 / turns 0 / default current): the hub always writes all four, so a file without them
+    /// is not a wiring anyone chose.
+    #[test]
+    fn a_config_file_without_the_wiring_is_refused() {
+        let full = [
+            ("addr", "[9, 8, 7, 6, 5, 4]"),
+            ("sign", "[-1, -1, 1, 1, -1, 1]"),
+            ("turns", "[3, 2, 1, -1, -2, -3]"),
+            ("current", "[1000, 1100, 1200, 1300, 1400, 1500]"),
+        ];
+        let text = |omit: Option<&str>, null: Option<&str>| {
+            let fields: Vec<String> = full
+                .iter()
+                .filter(|(k, _)| Some(*k) != omit)
+                .map(|(k, v)| {
+                    if Some(*k) == null {
+                        format!("\"{k}\": null")
+                    } else {
+                        format!("\"{k}\": {v}")
+                    }
+                })
+                .collect();
+            format!("{{{}}}", fields.join(", "))
+        };
+        for (field, _) in full {
+            let missing = text(Some(field), None);
+            assert!(
+                serde_json::from_str::<DaemonConfigFile>(&missing).is_err(),
+                "config without {field} must be refused: {missing}"
+            );
+            let nulled = text(None, Some(field));
+            assert!(
+                serde_json::from_str::<DaemonConfigFile>(&nulled).is_err(),
+                "config with null {field} must be refused: {nulled}"
+            );
+        }
+        let cfg: DaemonConfigFile =
+            serde_json::from_str(&text(None, None)).unwrap(); // (the hub's full wiring parses)
+        let serial = cfg.into_serial("dev".to_string(), 1.0);
+        assert_eq!(serial.addr, [9, 8, 7, 6, 5, 4]);
+        assert_eq!(serial.sign, [-1, -1, 1, 1, -1, 1]);
+        assert_eq!(serial.turns, [3, 2, 1, -1, -2, -3]);
+        assert_eq!(serial.current, [1000, 1100, 1200, 1300, 1400, 1500]);
     }
 }
