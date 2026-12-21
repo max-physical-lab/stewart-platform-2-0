@@ -174,7 +174,7 @@ class AccelGuard:
         )
         self.dq: NDArray[np.float64] = np.zeros(
             6
-        )  # (deg) over dt after dt_prev (s): what the runtime guard logs past half the cap (#384)
+        )  # (deg) over dt after dt_prev (s): the step behind the last reading
         self.dt = self.dt_prev = 0.0
 
     def push(self, t: float, q_rad: ArrayLike) -> None:
