@@ -34,11 +34,11 @@ RULES: dict[str, Rule] = {
     "MODES": Rule(
         r"""^MODES\s*=[^"'\n]*\s*["'](idle|hold|balance|stream|move|script)["']""",
         PY,
-        only=("host/contract/modereg.py",),
+        only=("host/base/modereg.py",),
     ),  # (the dict's first key may be on the next line: ruff format)
     "mode sets": Rule(
         r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0
-    ),  # derived from MODES' flags (host/contract/modereg.py), never re-listed
+    ),  # derived from MODES' flags (host/base/modereg.py), never re-listed
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(

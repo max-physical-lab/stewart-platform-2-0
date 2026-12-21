@@ -1,10 +1,10 @@
-"""host/contract/modereg.py: the one registry of the host's modes (names, the page's labels, which ones go about home first)."""
+"""host/base/modereg.py: the one registry of the host's modes (names, the page's labels, which ones go about home first)."""
 
 import dataclasses
 
 import pytest
 
-from host.contract.modereg import MODES, ModeSpec, hello_modes
+from host.base.modereg import MODES, ModeSpec, hello_modes
 
 
 def test_the_registry_names_every_mode_the_host_runs():

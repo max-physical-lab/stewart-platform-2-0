@@ -21,7 +21,7 @@ from jsonschema import Draft202012Validator
 from host.world import launch
 from host.session import hostframe, machsel, modectx
 from host.rules import robotjson
-from host.contract.modereg import MODES
+from host.base.modereg import MODES
 from host.rules.opening import Opening
 from host.machine.silence import HostSilence
 from host.session.policy import REAL_POLICY

@@ -22,7 +22,7 @@ from typing import Any, TypedDict
 from core import durable, fileid
 from host.base.refused import is_number
 from host.cal.calfile import Check
-from host.contract.modereg import MODES
+from host.base.modereg import MODES
 
 FIRST_SCALE = 0.25  # the scale of a stage that is not graded (docs/bringup.md §3)
 TOP = 1.0  # a graded stage is passed at this scale
@@ -164,7 +164,7 @@ STAGES = {
 
 
 def stage_of(mode: str, camera: bool) -> str | None:
-    """The stage a real machine's mode runs under: its modereg stage (host/contract/modereg.py), S2 instead of S1 with a camera; None: no stage."""
+    """The stage a real machine's mode runs under: its modereg stage (host/base/modereg.py), S2 instead of S1 with a camera; None: no stage."""
     stage = MODES[mode].stage if mode in MODES else None
     return "S2" if stage == "S1" and camera else stage
 

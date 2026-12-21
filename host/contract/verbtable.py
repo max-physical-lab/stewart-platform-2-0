@@ -15,7 +15,7 @@ from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
 from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and its disturbances: the verb rows name them
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
-MODE_ENUM = "enum(host.contract.modereg:MODES)"
+MODE_ENUM = "enum(host.base.modereg:MODES)"
 BALANCE_MIN_S = 10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
 EMU_LATE_PCT = 0.2  # %: the emulator's (EMU_LATE_MAX x 100: the same test pins it)

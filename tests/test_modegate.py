@@ -10,7 +10,7 @@ import pytest
 from host.rules import zeros
 from host.session import modegate
 from host.safety.ladder import Ladder
-from host.contract.modereg import MODES
+from host.base.modereg import MODES
 from tests.livestub import live_stub
 
 

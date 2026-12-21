@@ -94,7 +94,7 @@ class ClientOpt:
 
 
 def args(spec: str) -> tuple[Arg, ...]:
-    """'mode:enum(host.contract.modereg:MODES)@ speed?:num' -> Args: `?` optional, `@` positional, enum(<module:NAME>) its values' source.
+    """'mode:enum(host.base.modereg:MODES)@ speed?:num' -> Args: `?` optional, `@` positional, enum(<module:NAME>) its values' source.
     A numeric bound and default follow the type: 'deg:num[-2,2]', 'ma:ma6[100,3000]=1000' (a bound is inclusive; `[`…`]` only)."""
     out = []
     for tok in spec.split():
