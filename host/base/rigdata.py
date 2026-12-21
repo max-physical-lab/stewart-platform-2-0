@@ -12,6 +12,7 @@ definition per number. Theta is a leg's crank angle (90 = vertical up, 0 = horiz
 """
 
 import json
+from collections.abc import Iterable
 
 from core.paths import hardware_json
 
@@ -36,7 +37,7 @@ FK_STARTS = (
 PARK_TOL = (1.0, 0.5)  # mm, deg: the measured pose this near PARK_POSE is parked (chosen)
 
 
-def at_park(pose) -> bool:
+def at_park(pose: Iterable[float]) -> bool:
     """The one at-park rule: `pose` within PARK_TOL of PARK_POSE (the server's release check and the client's park verdict)."""
     off = [abs(float(a) - b) for a, b in zip(pose, PARK_POSE, strict=True)]
     return max(off[:3]) <= PARK_TOL[0] and max(off[3:]) <= PARK_TOL[1]
