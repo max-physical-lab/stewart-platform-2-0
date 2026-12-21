@@ -226,6 +226,17 @@ fn poll_readable(stream: &UnixStream, timeout_ms: i32) -> bool {
     rc > 0 && (pfd.revents & (libc::POLLIN | libc::POLLHUP | libc::POLLERR)) != 0
 }
 
+fn poll_writable(stream: &UnixStream, timeout_ms: i32) -> bool {
+    let mut pfd = libc::pollfd {
+        fd: stream.as_raw_fd(),
+        events: libc::POLLOUT,
+        revents: 0,
+    };
+    // SAFETY: valid pollfd pointer for 1 fd.
+    let rc = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
+    rc > 0 && (pfd.revents & (libc::POLLOUT | libc::POLLHUP | libc::POLLERR)) != 0
+}
+
 /// Serves one client until it ends the session or the daemon shuts down. Returns why it ended, for the log.
 /// However the session ends, the estop flag is raised before anything else is done for the client (the brake-and-hold of a
 /// gone client must not wait for the up-to-20 ms flush of its last replies): this function is the one place that raises it.
@@ -324,14 +335,8 @@ fn finish(stream: &mut UnixStream, out: &mut ClientOut) {
         if now >= deadline {
             return;
         }
-        let mut pfd = libc::pollfd {
-            fd: stream.as_raw_fd(),
-            events: libc::POLLOUT,
-            revents: 0,
-        };
         let rem = ((deadline - now).as_millis() as i32).clamp(1, 10);
-        // SAFETY: valid pollfd pointer for 1 fd.
-        let _ = unsafe { libc::poll(&mut pfd, 1, rem) };
+        let _ = poll_writable(stream, rem);
     }
 }
 
