@@ -163,7 +163,7 @@ pub(crate) fn to_snapshot(m: &StatusMsg) -> StatusSnapshot {
 pub struct SerialChannels {
     pub rt_rx: Consumer<RtToSerial>,
     pub ipc_rx: Consumer<IpcToSerial>,
-    pub rt_tx: Producer<SerialToRt>,
+    pub rt_tx: EventTx<SerialToRt>,
     pub event_tx: EventTx<IpcEvent>,
     /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
     pub health_tx: Arc<DropOldestRing<HealthEvent>>,
@@ -1344,7 +1344,7 @@ pub(crate) mod offline_tests {
         let ch = SerialChannels {
             rt_rx,
             ipc_rx,
-            rt_tx: to_rt_tx,
+            rt_tx: EventTx::new(to_rt_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             event_tx: EventTx::new(event_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             health_tx: Arc::new(DropOldestRing::new(4)),
             beat,

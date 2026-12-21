@@ -68,7 +68,7 @@ impl StagedTrajectory {
 
 pub struct RtChannels {
     pub serial_rx: Consumer<SerialToRt>,
-    pub serial_tx: Producer<RtToSerial>,
+    pub serial_tx: EventTx<RtToSerial>,
     pub cmd_rx: Consumer<RtCommand>,
     pub traj_rx: Consumer<StagedTrajectory>,
     pub traj_recycle_tx: Producer<StagedTrajectory>,
@@ -772,7 +772,10 @@ mod tests {
                 engine,
                 ch: RtChannels {
                     serial_rx,
-                    serial_tx,
+                    serial_tx: EventTx::new(
+                        serial_tx,
+                        std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0)),
+                    ),
                     cmd_rx,
                     traj_rx,
                     traj_recycle_tx,

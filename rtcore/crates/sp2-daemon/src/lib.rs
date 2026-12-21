@@ -197,7 +197,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                 SerialChannels {
                     rt_rx: rt_to_ser_rx,
                     ipc_rx: ipc_to_ser_rx,
-                    rt_tx: ser_to_rt_tx,
+                    rt_tx: EventTx::new(ser_to_rt_tx, Arc::clone(&events_refused_ser)),
                     event_tx: EventTx::new(ev_ser_tx, events_refused_ser),
                     health_tx: health_ser,
                     beat,
@@ -223,7 +223,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                 psp_rt,
                 RtChannels {
                     serial_rx: ser_to_rt_rx,
-                    serial_tx: rt_to_ser_tx,
+                    serial_tx: EventTx::new(rt_to_ser_tx, Arc::clone(&events_refused_rt)),
                     cmd_rx,
                     traj_rx,
                     traj_recycle_tx,
@@ -249,10 +249,10 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         Arc::clone(&shutdown),
         estop,
         IpcChannels {
-            cmd_tx,
+            cmd_tx: EventTx::new(cmd_tx, Arc::clone(&events_refused)),
             traj_tx,
             traj_recycle_rx,
-            serial_tx: ipc_to_ser_tx,
+            serial_tx: EventTx::new(ipc_to_ser_tx, Arc::clone(&events_refused)),
             telem_rx,
             tape_rx,
             tape_dropped,

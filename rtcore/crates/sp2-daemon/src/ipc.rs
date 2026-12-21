@@ -22,6 +22,7 @@ use sp2_core::wire::PowerAction;
 
 use crate::client_out::{ClientOut, OUT_QUEUE_BYTES};
 use crate::diag::warn;
+use crate::event_tx::EventTx;
 use crate::health_ring::DropOldestRing;
 use crate::link_clock::LinkTime;
 use crate::protocol::*;
@@ -48,10 +49,10 @@ struct AnchorCursor {
 }
 
 pub struct IpcChannels {
-    pub cmd_tx: Producer<RtCommand>,
+    pub cmd_tx: EventTx<RtCommand>,
     pub traj_tx: Producer<StagedTrajectory>,
     pub traj_recycle_rx: Consumer<StagedTrajectory>,
-    pub serial_tx: Producer<IpcToSerial>,
+    pub serial_tx: EventTx<IpcToSerial>,
     pub telem_rx: Consumer<TelemetrySnapshot>,
     pub tape_rx: Consumer<TapeSample>,
     /// The rt thread's count of tape samples its ring had no room for (rt_loop.rs).
@@ -952,15 +953,16 @@ mod tests {
 
     /// IpcChannels whose far ends nobody holds: every ring is empty and stays so; only the two drop counters are the test's to move.
     fn quiet_channels() -> IpcChannels {
+        let events_refused = Arc::new(AtomicU64::new(0));
         IpcChannels {
-            cmd_tx: RingBuffer::new(1).0,
+            cmd_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&events_refused)),
             traj_tx: RingBuffer::new(1).0,
             traj_recycle_rx: RingBuffer::new(1).1,
-            serial_tx: RingBuffer::new(1).0,
+            serial_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&events_refused)),
             telem_rx: RingBuffer::new(1).1,
             tape_rx: RingBuffer::new(1).1,
             tape_dropped: Arc::new(AtomicU64::new(0)),
-            events_refused: Arc::new(AtomicU64::new(0)),
+            events_refused,
             ser_event_rx: RingBuffer::new(1).1,
             health_rx: Arc::new(DropOldestRing::new(1)),
             rt_event_rx: RingBuffer::new(1).1,
@@ -1228,7 +1230,7 @@ mod tests {
         let mut link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path).unwrap()));
         let (cmd_tx, mut cmd_rx) = RingBuffer::<RtCommand>::new(8);
         let mut ch = quiet_channels();
-        ch.cmd_tx = cmd_tx;
+        ch.cmd_tx = EventTx::new(cmd_tx, Arc::clone(&ch.events_refused));
         let mut out = ClientOut::new(OUT_QUEUE_BYTES);
         let (shutdown, estop) = (AtomicBool::new(false), AtomicU64::new(0));
         let ttl = 1.0;
@@ -1252,6 +1254,39 @@ mod tests {
         assert!(
             (before + ttl..=after + ttl).contains(&expires_at),
             "the expiry {expires_at} is not the link clock {before}..{after} plus the TTL {ttl}"
+        );
+        fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_fast_target_the_command_ring_refuses_is_counted_for_the_client() {
+        let path = clock_file("refused-target", [1.0, 0.0, monotonic_s(), 1.0]);
+        let mut link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path).unwrap()));
+        let (mut cmd_tx, _cmd_rx) = RingBuffer::<RtCommand>::new(1);
+        cmd_tx
+            .push(RtCommand {
+                ipc_id: None,
+                action: RtAction::Engine(EngineCmd::Hold),
+            })
+            .unwrap();
+        let mut ch = quiet_channels();
+        ch.cmd_tx = EventTx::new(cmd_tx, Arc::clone(&ch.events_refused));
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let (shutdown, estop) = (AtomicBool::new(false), AtomicU64::new(0));
+        let payload = target_payload(0.0, 1.0);
+        assert!(handle_client_frame(
+            &mut out,
+            (KIND_BIN_POSE, &payload),
+            &mut link,
+            &shutdown,
+            &estop,
+            &mut ch,
+            &mut StopWaiters::default(),
+        ));
+        assert_eq!(
+            ch.events_refused.load(Ordering::Relaxed),
+            1,
+            "a target the full command ring refused is counted, not lost silently"
         );
         fs::remove_file(&path).unwrap();
     }
