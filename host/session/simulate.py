@@ -72,7 +72,7 @@ class OnMachine:
         mode = self.mode = host.mode = ScriptRun(name, home, runner.next, script=played)
         if mode.script.push:
             world.script_push(runner, mode, lambda: host.mode is mode)
-        self.start, self.T, self.home_s = mode.t0 + home.T, mode.script.duration, home.T
+        self.start, self.T = mode.t0 + home.T, mode.script.duration
 
     def steps(self) -> Iterator[float]:
         p, host, runner = self.sim.plant, self.sim.host, self.sim.runner
