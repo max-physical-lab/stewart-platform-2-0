@@ -265,6 +265,19 @@ impl PoseFilter {
         self.crank_unverified
     }
 
+    /// The steps taken at a spacing outside the declared window since this filter was made (always 0 for a steady stream).
+    pub fn spacing_violations(&self) -> u64 {
+        self.spacing_violations
+    }
+
+    /// The number of (tick, axis) pairs where the allowance was below what the axis's planned stop owes: zero whenever the targets and the
+    /// spacings stay as declared (a stop planned on one tick is payable on every later one), and the only thing that makes it grow is a
+    /// target that jumped or a budget that fell; a stop that no deceleration up to `STREAM_A_MAX` makes (`stop`, #1514) counts too, though
+    /// the budget pays what `need` asks of it. A stop planned on the whole allowance and paid less goes past its target (#1495).
+    pub fn shortfalls(&self) -> u64 {
+        self.shortfalls
+    }
+
     /// `step`, with the crank check: the step's acceleration is cut back (toward the plan's next step) as far as the board's reading of the step,
     /// and of the stop after it, needs to stay under the budget.
     pub fn step_with(&mut self, target: &[f64; LEGS], dt: f64, raw: &dyn CrankMap) -> [f64; LEGS] {

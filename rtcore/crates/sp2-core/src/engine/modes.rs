@@ -284,8 +284,8 @@ pub struct PoseFilter {
     pub(super) window: Option<(f64, f64)>,
     /// How many steps (and brakes) were taken at a spacing outside the declared window: the bound `need` proves holds for the window only, so a
     /// nonzero count is a stream that broke what it declared. Such a step is planned at its own, shorter spacing (never more credit than it has).
-    spacing_violations: u64,
-    shortfalls: u64,
+    pub(super) spacing_violations: u64,
+    pub(super) shortfalls: u64,
     /// The spacing of the last step the board was sent (0: none yet). The board reads a step at `a * 2 rho / (1 + rho)`, `rho` this step's spacing
     /// over this one (`tag_grid`), so a step is also held under `a_cap(dt, dt_prev)`: the safety net for a spacing outside the declared ratio. It
     /// belongs to the tag stream, not to the filter's state: `reset` moves the pose and keeps it, and the engine tells it the spacing of the ticks the
@@ -325,6 +325,12 @@ pub(super) struct Proposal {
 const STREAM_OMEGA: f64 = 135.0; // rad/s (~21 Hz bandwidth)
 const STREAM_A_MAX: [f64; LEGS] = [4500.0, 4500.0, 4500.0, 900.0, 900.0, 900.0]; // mm/s² and deg/s²
 
+impl Default for PoseFilter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PoseFilter {
     /// A filter for a steady tick stream: every tick is the spacing of the one before (a window of one spacing, whatever it is).
     pub fn new() -> Self {
@@ -358,19 +364,6 @@ impl PoseFilter {
             f.window = Some((least, greatest.min(FILTER_DT_MAX_S)));
         }
         f
-    }
-
-    /// The steps taken at a spacing outside the declared window since this filter was made (always 0 for a steady stream).
-    pub fn spacing_violations(&self) -> u64 {
-        self.spacing_violations
-    }
-
-    /// The number of (tick, axis) pairs where the allowance was below what the axis's planned stop owes: zero whenever the targets and the
-    /// spacings stay as declared (a stop planned on one tick is payable on every later one), and the only thing that makes it grow is a
-    /// target that jumped or a budget that fell; a stop that no deceleration up to `STREAM_A_MAX` makes (`stop`, #1514) counts too, though
-    /// the budget pays what `need` asks of it. A stop planned on the whole allowance and paid less goes past its target (#1495).
-    pub fn shortfalls(&self) -> u64 {
-        self.shortfalls
     }
 
     /// The largest ratio of spacing declared (1 for a steady stream): the budget a stop is planned under is `a_cap_at` it.
