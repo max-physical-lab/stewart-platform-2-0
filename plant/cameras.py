@@ -155,6 +155,7 @@ class ExtCam:
         d = d @ self.rot
         return d / np.linalg.norm(d, axis=-1, keepdims=True)
 
+
 @dataclass(frozen=True)
 class ExtRig:
     cams: tuple  # ExtCam in the mount's frame
