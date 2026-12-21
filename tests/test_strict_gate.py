@@ -76,6 +76,43 @@ def test_a_nested_js_candidate_check_leaves_the_outer_config_alone(monkeypatch):
     assert not list(Path(sgj.ROOT).glob("tsconfig.strict.*.tmp.json"))
 
 
+@pytest.mark.parametrize(
+    "listed_error,candidate_error,want_rc",
+    [
+        (False, False, 1),  # (a clean candidate must be listed)
+        (False, True, 0),  # (a candidate with an error is not yet required to be listed)
+        (True, False, 1),
+        (True, True, 1),
+    ],
+)
+def test_main_classifies_both_checks_from_one_tsc_run(
+    tmp_path, monkeypatch, capsys, listed_error, candidate_error, want_rc
+):
+    """Both classifications come from the one stubbed tsc run: a second run would make the call count two."""
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "listed.js").write_text("export const a = 1;\n")
+    (tmp_path / "web" / "cand.js").write_text("export const b = 1;\n")
+    (tmp_path / "tsconfig.strict.json").write_text(json.dumps({"files": ["web/listed.js"]}))
+    monkeypatch.setattr(sgj, "ROOT", tmp_path)
+    lines = []
+    if listed_error:
+        lines.append("web/listed.js(1,1): error TS7006: implicit any")
+    if candidate_error:
+        lines.append("web/cand.js(1,1): error TS7006: implicit any")
+    calls = []
+
+    def fake_tsc(config):
+        calls.append(config)
+        return list(lines)
+
+    monkeypatch.setattr(sgj, "tsc", fake_tsc)
+    assert sgj.main(["web/cand.js"]) == want_rc
+    assert len(calls) == 1, calls
+    err = capsys.readouterr().err
+    assert ("listed but not strict-clean" in err) is listed_error, err
+    assert ("passes strict with 0 errors" in err) is (not candidate_error), err
+
+
 def test_one_run_judges_the_changes_scope_and_the_stale_listed_paths(monkeypatch, capsys):
     """#920: the type check and the strict ratchet were two basedpyright programs side by side. Now one: an error fails anywhere, a
     warning only in a listed (strict) path."""
