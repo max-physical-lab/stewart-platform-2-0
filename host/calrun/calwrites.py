@@ -87,13 +87,26 @@ def zero_from_truth(
     origin: dict | None = None,
     stops=None,
     epoch: int | None = None,
+    keep_fraction: bool = False,
+    camera: bool = True,
+    settle_held: bool = False,
 ) -> dict:
     """Apply a camera's crank truth on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model). The
-    camera is the absolute authority, so the legs' whole turns and fractions are written as given and the zeros are trusted by the same commit
-    (rezero camera=True). The checks and the re-zero run outside the runner's lock; the re-zero publishes under it, through the Stop check `epoch`."""
+    camera is the absolute authority for the turns it is trusted with: `camera=True` (a near-home still, #1690) writes the whole turns and fractions
+    as given and trusts the zeros by the same commit; `camera=False` with `keep_fraction=True` (stills away from home) writes whole turns only, the
+    encoder keeps its fraction and the zeros stay doubted (rezero). `settle_held` (the zero check's automatic ask, #1690): a machine enabled and
+    holding still is stopped first (rezero's settle: braked holding, left stopped) instead of refused; the calibrate ask leaves it False and is
+    refused while `on`, as before. The checks and the re-zero run outside the runner's lock; the re-zero publishes under it, through the Stop check
+    `epoch`."""
     st = s.machine.status()
     if st.state not in ("off", "stopped"):
-        raise Refused(f"the machine is {st.state}: zero it off or stopped")
+        if settle_held and st.state == "on":
+            rezero.settle_for_zero(
+                s
+            )  # (braked holding, then stopped: the still was taken while held, ORIGIN needs stopped)
+            st = s.machine.status()
+        if st.state not in ("off", "stopped"):
+            raise Refused(f"the machine is {st.state}: zero it off or stopped")
     if s.calib.rev is None:
         raise _no_file()
     if expect_rev is None:
@@ -112,7 +125,8 @@ def zero_from_truth(
             origin=origin,
             stops=stops,
             epoch=epoch,
-            camera=True,
+            keep_fraction=keep_fraction,
+            camera=camera,
         )
     except Conflict as e:
         raise _conflict(e) from e

@@ -1,5 +1,6 @@
-"""host/cal/zerogate.py kick (#1671): the gate's automatic check ask is backed off, so repeated refusals while no still can verify the
-zeros do not ORIGIN in a loop. Only an accepted ask starts the clock: a busy vision thread is re-asked at the next gate."""
+"""host/cal/zerogate.py kick (#1671, #1690): the gate's automatic check ask is backed off, so repeated refusals while no still can verify the
+zeros do not ORIGIN in a loop. Only an accepted ask starts the clock: a busy vision thread is re-asked at the next gate. While the whole turns are
+proven but the fraction is pending (WHOLE_TURNS), the gate asks the check the same way, so a still near home completes the trust with no person."""
 
 from types import SimpleNamespace
 
@@ -58,3 +59,24 @@ def test_no_ask_when_the_zeros_are_not_doubted(clock):
     v = Vision()
     zerogate.kick(_live(v, doubted=None))
     assert v.asks == []
+
+
+def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock):
+    """#1690: WHOLE_TURNS (turns proven, fraction pending near home) asks the check from the gate, backed off like every automatic ask: a refused
+    drive asks once and ends the proof; after the backoff a permitted move home asks again, so the near-home still can complete the trust."""
+    from host.link.calmodel import Calib
+    from host.rules import zeros
+    from tests.rtstub import rt_machine
+
+    m = rt_machine(Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6))
+    m.zeros_unverified = "zeros doubted (test)"
+    m.zeros_injected = None
+    m.turns_proven = True
+    v = Vision()
+    live = live_stub(session=session_stub(machine=m), vision=v, admitted_epoch=lambda: 7)
+    why = zerogate.gate(live, "move")
+    assert why and "whole turns are proven" in why and v.asks == [7] and not m.turns_proven
+    assert zerogate.gate(live, "move") is not None and v.asks == [7]  # (the backoff holds: no second ask)
+    zeros.prove_turns_unless_ended(m, True, zeros.turns_epoch(m))  # (a still proved the turns again)
+    clock[0] += zerogate.KICK_BACKOFF_S
+    assert zerogate.gate(live, "move_home") is None and v.asks == [7, 7]
