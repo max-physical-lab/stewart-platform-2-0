@@ -290,9 +290,6 @@ class Reply:
     text: str = ""
 
 
-Answer = (
-    Reply | FanState | LightState | MpwrState
-)  # what a command's seq is answered by: a REPLY, or the state its own kind reports
 CONFIG_WIRING = struct.Struct(
     "<6B6b6h6H"
 )  # CONFIG's wiring: addr, sign, turns, current (the frame's body after seq, and the CRC's input)
