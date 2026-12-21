@@ -1236,7 +1236,8 @@ class RtMachine:
 
     def _on_run_gap(self, ev: dict[str, Any]) -> None:
         """A run gap of the daemon (link_watch.rs RunGap, #1303): its watch thread woke `ms` late. That thread is not the RT tick (which runs
-        SCHED_FIFO and may have run), so this is no "whole process not run": it is logged as `process_stall` with `who="rust"`, and the
+        the Mach time-constraint class on macOS, SCHED_FIFO on Linux, and may have run), so this is no "whole process not run": it is logged as
+        `process_stall` with `who="rust"`, and the
         link-stall metric counts it apart from the hub's own run gaps (host/analysis/linkstall.py DAEMON). `core_wait_ms` near `ms`:
         the machine's other load held it off. A field the daemon did not send is None, never 0.
         Not observed on the RT path: the hub process's own run gaps (host/base/stallwatch.py). The hub
