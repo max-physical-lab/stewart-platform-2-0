@@ -1,5 +1,6 @@
 """tools/rust_toolchain_check.sh and lint.sh (#1283): the Rust gate fails, with its fix, when rtcore/ is linted without cargo. It never skips."""
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -67,3 +68,12 @@ def test_lint_no_longer_skips_the_rust_gate():
     text = (ROOT / "tools" / "lint.sh").read_text(encoding="utf-8")
     assert "rust skipped" not in text
     assert "rust_toolchain_check.sh" in text
+
+
+def test_every_script_the_fix_names_exists_in_the_repo(repo, tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    res = _check(repo, str(_only_sed(tmp_path)), home)
+    named = re.findall(r"\b(?:sh|bash) ((?:deploy|tools)/\S+\.sh)", res.stderr)
+    for path in named:
+        assert (ROOT / path).is_file(), f"the fix names {path}, which is not in the repo: a dead fix (#1300)"
