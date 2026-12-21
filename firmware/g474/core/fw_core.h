@@ -229,6 +229,7 @@ void fw_set_target_all(fw_t *f);                  /* target = N (q - c), the set
 void fw_stream(fw_t *f, int leg, double mid);
 void fw_reply_tick(fw_t *f, int leg, double start, double tr, bool current); /* start: the reply's first bit (fw_reads.c rx_start) */
 void fw_sends(fw_t *f, double t);
+bool fw_sending(const fw_t *f); /* the states whose slots send (fw_sends): ON, an unbraked fault or adopted boot, a partial ENABLING */
 double fw_send_wake(const fw_t *f);
 void fw_expect_reply(fw_t *f, int leg, double tau);
 double fw_acquiring(const fw_t *f, int bus);
