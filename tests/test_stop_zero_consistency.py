@@ -91,8 +91,15 @@ def test_a_stop_admitted_during_the_round_discards_the_zero_and_leaves_consisten
     stops = live.stops
     with pytest.raises(ValueError):
         calwrites.zero_from_truth(
-            session, [0], [0.0] * 6, session.calib.rev, 10.0, stops=stops, epoch=stops.epoch,
-            camera=True, keep_fraction=False,
+            session,
+            [0],
+            [0.0] * 6,
+            session.calib.rev,
+            10.0,
+            stops=stops,
+            epoch=stops.epoch,
+            camera=True,
+            keep_fraction=False,
         )
     doc = CalStore(cal_file).read()
     assert "pending" not in doc, "the journal is still open"
@@ -112,8 +119,15 @@ def test_a_zero_admitted_before_a_stop_is_refused_before_it_moves(cal_file, monk
     live.stops.admit(1, "stop", True, STOP, frozenset())
     with pytest.raises(ValueError, match="Stop came"):
         calwrites.zero_from_truth(
-            session, [0], [0.0] * 6, session.calib.rev, 10.0, stops=live.stops, epoch=epoch,
-            camera=True, keep_fraction=False,
+            session,
+            [0],
+            [0.0] * 6,
+            session.calib.rev,
+            10.0,
+            stops=live.stops,
+            epoch=epoch,
+            camera=True,
+            keep_fraction=False,
         )
     assert session.machine.origins == [], "the G474 was told to relabel after a Stop"
     assert CalStore(cal_file).rev() == before and session.machine.hold_enable is None

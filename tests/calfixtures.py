@@ -68,7 +68,9 @@ def trusted_row(s) -> dict:
         "ok": True,
         "trusted": True,
         "read_deg": np.degrees(np.asarray(s.machine.status().q, float) + s.calib.zero_error).tolist(),
-        "plate": list(home_pose()),  # (near home: the check writes the fraction and trusts, whatever pose the emulator stands at)
+        "plate": list(
+            home_pose()
+        ),  # (near home: the check writes the fraction and trusts, whatever pose the emulator stands at)
     }
 
 
