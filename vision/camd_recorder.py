@@ -73,9 +73,7 @@ class BoardRecorder:
             }
         return d
 
-    def log_frame(
-        self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray, sids=None, spx=None
-    ) -> None:
+    def log_frame(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray, sids=None, spx=None) -> None:
         """One detected frame's row (and its image, when due): nothing without a recording; an expired
         recording is ended through on_expired, never by a frame of a newer one."""
         with self.lock:

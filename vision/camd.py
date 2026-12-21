@@ -144,7 +144,9 @@ class Camd:
         self.frame_ages = FrameAgeTracker()  # the frame ages at detection (#1272 chain), owned with their lock
         self.gen = 0  # the camera generation: a closed source's thread must not kill the new one
         self.taps: list[TapSource] = []
-        self.board_recorder = BoardRecorder(self.t0, self._stop_board)  # the board recording owns its state, file and PNG writer
+        self.board_recorder = BoardRecorder(
+            self.t0, self._stop_board
+        )  # the board recording owns its state, file and PNG writer
         self.board_tap = self.tap()
         self._start_grab()
         threading.Thread(target=self.work, args=(self.board_tap,), daemon=True, name="work").start()
