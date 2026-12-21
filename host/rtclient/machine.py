@@ -196,7 +196,6 @@ class RtMachine:
     _motor_supply: str | None = None
     on_tape_cb: Callable[[list[TapeSample]], None] | None = None
     telemetry_cb: Callable[[Telemetry], None] | None = None
-    _t_off: float | None = None
     # host time − the daemon's link time, least seen (None: no telemetry with a known link time yet); whether the last telemetry's link time
     # was NaN (logged once when it starts); the tape ticks with no host time (no link offset yet, or no link time of their own): counted
     _link_off: float | None = None
@@ -285,7 +284,6 @@ class RtMachine:
         # a connection's HEALTH is its own: the last connection's is not this machine's state (host_silence)
         with self._health_lock:
             self._health_rx.clear()
-        self._t_off = None  # a daemon has its own link origin: the last connection's telemetry offset maps nothing here
         self._link_off, self._link_unknown, self._untimed = None, False, 0
         self._spacing = (
             0,
@@ -489,25 +487,18 @@ class RtMachine:
             float("nan"),
         )
 
-    @property
-    def t_off(self) -> float:
-        """Host time − the daemon's wall stamp, least seen. Nothing on the host's clock maps through it: θ, the tick stamps and the HEALTH
-        receipts all take the link offset."""
-        return 0.0 if self._t_off is None else self._t_off
-
     def theta(self, snap: Telemetry) -> float:
         """The G474's clock − the host's link time (host/clock/model.py ClockModel.theta): the daemon's own clock fit (its engine's, sampled on
-        the daemon's link time, `link_s`) moved onto the host's clock by the link offset (the least host time − link_s seen, as `t_off` is
-        taken). The one θ on this runner (#1327): the host fits none of its own. NaN while no telemetry has carried a link time: unknown, never
-        a guess (the wall offset `t_off` is another clock: it ran 0.3 s off in 3 s at scale 1, #1327). Before the board's first STATUS the
-        engine's fit is its initial 0, so θ is a placeholder then; no read exists to map (t_read is NaN). The offset only ever falls, as t_off:
-        a link clock that stepped back within one connection would hold it low until the next open()."""
+        the daemon's link time, `link_s`) moved onto the host's clock by the link offset (the least host time − link_s seen). The one θ on
+        this runner (#1327): the host fits none of its own. NaN while no telemetry has carried a link time: unknown, never a guess. Before the
+        board's first STATUS the engine's fit is its initial 0, so θ is a placeholder then; no read exists to map (t_read is NaN). The offset
+        only ever falls: a link clock that stepped back within one connection would hold it low until the next open()."""
         return math.nan if self._link_off is None else snap.theta_s - self._link_off
 
     def host_time(self, link_s: float) -> float:
-        """A daemon tick's host time: its link time moved by the link offset, the mapping θ takes (#1327: the wall offset `t_off` ran off the
-        host's link clock wherever the two rates differ, so the tape's ticks and the angles sent sat 12 ms off the reads at scale 0.25). NaN
-        while no link time has set the offset, or for a tick that carried none (the status's `link_time_unknown` says so)."""
+        """A daemon tick's host time: its link time moved by the link offset, the mapping θ takes (a wall-clock offset would drift from the
+        host's link clock wherever the two rates differ). NaN while no link time has set the offset, or for a tick that carried none (the
+        status's `link_time_unknown` says so)."""
         return math.nan if self._link_off is None else link_s + self._link_off
 
     def timed(self, samples: list[TapeSample]) -> list[tuple[float, TapeSample]]:
@@ -850,11 +841,8 @@ class RtMachine:
 
     def handle_telemetry(self, snap: Telemetry) -> None:
         now = self.clock.now()
-        off = now - snap.t_s
         # A NaN stamp must not latch the offset: min(nan, x) keeps nan. Link-time stamps are NaN
         # while the daemon's clock file is unreadable (#1309).
-        if np.isfinite(off):
-            self._t_off = off if self._t_off is None else min(self._t_off, off)
         if math.isfinite(link := now - snap.link_s):
             self._link_off = link if self._link_off is None else min(self._link_off, link)
             self._link_unknown = False

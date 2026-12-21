@@ -28,7 +28,6 @@ class MachineStub(RtMachine):
     has_firmware: Any = False
     stats: Any = {}
     expect: Any = 0
-    t_off: Any = 0.0
     clock: Any = SimpleNamespace(now=time.monotonic, sleep=time.sleep)
     log: Any = SimpleNamespace(add=lambda *a, **k: None)
     jumps: Any = 0

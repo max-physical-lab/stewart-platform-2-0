@@ -52,16 +52,21 @@ def _snap(
     )
 
 
-def test_a_nan_first_stamp_does_not_latch_the_offset():
+def test_the_host_keeps_no_wall_offset_that_could_stand_in_for_an_unknown_link_time():
+    _, m = _machine()
+    assert not hasattr(m, "t_off")
+
+
+def test_a_nan_first_stamp_does_not_latch_the_link_offset():
     clk, m = _machine()
-    m.handle_telemetry(_snap(float("nan")))
-    # t_off reads 0.0 until a finite stamp latches it; a latched NaN would read back as nan.
-    assert m.t_off == 0.0
-    m.handle_telemetry(_snap(clk.now() - 2.0))
-    assert math.isfinite(m.t_off) and abs(m.t_off - 2.0) < 0.5
-    before = m.t_off
-    m.handle_telemetry(_snap(float("nan")))
-    assert m.t_off == before
+    m.handle_telemetry(_snap(clk.now(), link_s=float("nan")))
+    # no link offset yet: the host time of a tick is unknown (NaN), never a 0 offset
+    assert math.isnan(m.host_time(1.0))
+    m.handle_telemetry(_snap(clk.now(), link_s=clk.now() - 2.0))
+    assert math.isfinite(m.host_time(1.0)) and abs(m.host_time(1.0) - 3.0) < 0.5
+    before = m.host_time(1.0)
+    m.handle_telemetry(_snap(clk.now(), link_s=float("nan")))
+    assert m.host_time(1.0) == before
 
 
 def test_theta_is_the_daemons_fit_moved_by_the_link_offset_and_unknown_until_a_link_time_arrives():
