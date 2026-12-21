@@ -850,9 +850,7 @@ class RtMachine:
     def fan(self, level: int) -> wire.FanState:
         f = self._kv("fan", {"level": int(level)})
         self._kv_require("fan", f, "level", "pm", "duty", "kick")
-        return wire.FanState(
-            int(f["level"]), int(f["pm"]), int(f["duty"]), self._kv_bool("fan", f, "kick"), 0
-        )
+        return wire.FanState(int(f["level"]), int(f["pm"]), int(f["duty"]), self._kv_bool("fan", f, "kick"), 0)
 
     def motor_power(self, level: int) -> MpwrState:
         if (

@@ -193,7 +193,9 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
         raise ValueError(f"{path}: fewer than two commanded ticks with a crank read: nothing to draw")
     t = np.array([x["t"] for x in T], float)
     if (z := _zero_deg(rec)) is None:
-        raise ValueError(f"{path}: no usable zero_deg in the header: nothing to draw (the crank reads are angles from the zero offset)")
+        raise ValueError(
+            f"{path}: no usable zero_deg in the header: nothing to draw (the crank reads are angles from the zero offset)"
+        )
     crank = np.radians(np.array([x["r_deg"] for x in T], float) + z)
     cmd = np.array([x["theta_cmd"] for x in T], float)
     read = np.array([x["theta_read"] for x in T], float)
