@@ -5,8 +5,29 @@ import json
 import pytest
 
 from host.client import fwirq
+from host.emu.applib import AppC
 from host.link import fwdiag
-from tests.test_realdiag import mixed_stream
+
+
+def mixed_stream(reset: int = 3, ticks: int = 40) -> tuple[bytes, str]:
+    """(the pipe's bytes: STATUS frames, then the LOG! answer among them), and the answer's text as the core wrote it."""
+    app = AppC(0.0, reset=reset)
+    for k in range(ticks):
+        app.run(0.005 * k)
+    app.rx(0.2, b"LOG!\n")
+    raw = app.up_bytes()
+    text = raw[raw.rindex(b"N |reset=") :].decode("ascii")  # (the boot note is empty on the emulator)
+    return raw, text
+
+
+def test_the_interrupt_costs_are_parsed_from_the_i_line():
+    """#796/#632: LOG!'s I line (what FDCAN1, FDCAN2 and USB cost, hal_isr.h) is in the parse, and the legs after it still are."""
+    _, text = mixed_stream()
+    got = fwdiag.parse_log(text)
+    assert set(got["isr"]) == {"can1", "can2", "usb"} and set(got["isr"]["can1"]) == {"n", "avg", "max", "sum_k"}
+    assert len(got["legs"]) == 6 and got["complete"]  # (the emulator has no handlers: its counts read 0)
+    with pytest.raises(ValueError, match="I line"):
+        fwdiag.parse_log(text.replace("\nI can1 ", "\nI can1 x "))
 
 
 def log(

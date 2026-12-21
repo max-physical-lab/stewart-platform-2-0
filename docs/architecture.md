@@ -28,7 +28,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 - **host/ 套件地圖**（`[[tool.importlinter.contracts]]` `host is layered`，低層不 import 高層；頂層只剩 `server.py`）：
   - `base/`：葉模組（速率、拒絕、執行緒、電流、worker、位姿 I/O、build id、進度、rig 數據、事件與原始位元組記錄 eventlog）。
   - `link/`：只剩線上格式與故障現場（`wire.py` 位元組格式、`linkwatch.py`、`faulttext.py`）。串列埠、握手、看門狗、loss 與重連由 daemon 擁有（`rtcore/crates/sp2-daemon/src/serial_io.rs`、`serial_handshake.rs`）。
-  - `machine/`：機器狀態與時鐘（`machine.py` 的 `MachineView`、`absent`、`timing`、`realdiag`）。`rtclient/`：硬即時 Rust 控制守護行程 `sp2-daemon`（`rtcore/`）的唯一接配層 `RtMachine`（透過本機 Unix 網域通訊端傳遞 50 Hz 遙測、800 Hz tape 樣本與控制 RPC；格式版本見 [`protocol.py`](../host/rtclient/protocol.py)，tape 每筆帶控制引擎的 f64 姿態設定值（保護機制仍可能阻止送出））；`host/served/rtrun.py` 的 `RtRunner` 只掛在 daemon 上。`emu/`：模擬器子行程與其幾何（emulator、world、geomsim）；`sense/`：相機、IMU、板幾何；`world/`：球、擾動、讀出。
+  - `machine/`：機器狀態與時鐘（`machine.py` 的 `MachineView`、`absent`、`timing`）。`rtclient/`：硬即時 Rust 控制守護行程 `sp2-daemon`（`rtcore/`）的唯一接配層 `RtMachine`（透過本機 Unix 網域通訊端傳遞 50 Hz 遙測、800 Hz tape 樣本與控制 RPC；格式版本見 [`protocol.py`](../host/rtclient/protocol.py)，tape 每筆帶控制引擎的 f64 姿態設定值（保護機制仍可能阻止送出））；`host/served/rtrun.py` 的 `RtRunner` 只掛在 daemon 上。`emu/`：模擬器子行程與其幾何（emulator、world、geomsim）；`sense/`：相機、IMU、板幾何；`world/`：球、擾動、讀出。
   - `cal/`：純校正模型（store、擬合、幾何求解、跳過規則）；`safety/`：安全閘；`rules/`：規劃數學（plan、setpoint、stream budget、dynamics、admit）；`contract/`：動詞表（`verbtable.py`、`verbs.py`）與模式註冊表（`modereg.py`）；`tapes/`：錄製格式。
   - `session/`：模式機與腳本（host、modes、scripts、runner、leasing、policy、modegate）；`calrun/`：校正工作（zero、homing、skips、boards）；`served/`：實機與 emu 的 session；`camera/`、`shadow/`。
   - `routines/`：軌跡規劃器的核心（純函式，在 session 之上、served 之下）：生成器＋參數 → 編譯成不可變的 Routine（整數微單位取樣表＋id）→ 存取（`store.py` 是唯一知道檔案怎麼放的模組，`SP2_ROUTINES_DIR`）；`generators/` 加一個檔＋清單一行即新增一種生成器。

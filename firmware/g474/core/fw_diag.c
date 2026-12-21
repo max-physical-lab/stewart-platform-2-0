@@ -70,7 +70,7 @@ void fw_console_put(fw_hist *h, fw_irq_q *q, fw_out_fn out, void *ctx, const cha
     }
 }
 
-/* the terminator: every LOG! text ends with it, so a host reading the link stops here (host/machine/realdiag.py) */
+/* the terminator: every LOG! text ends with it, so a host reading the link stops here (rtcore/crates/sp2-daemon/src/serial_handshake.rs read_diag_log) */
 #define FW_LOG_END "LOG end\n"
 #define FW_LOG_END_N (sizeof FW_LOG_END - 1)
 

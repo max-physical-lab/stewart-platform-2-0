@@ -401,7 +401,7 @@ fn wait_for_mpwr(
     Err(format!("no MPWR_STATE for seq {want_seq}"))
 }
 
-/// Read G474 console text via `LOG!\n` (mirrors `host/machine/realdiag.py`).
+/// Read G474 console text via `LOG!\n`.
 pub fn read_diag_log(
     port: &PortFd,
     wait_s: f64,
@@ -1459,5 +1459,63 @@ mod tests {
             ],
             [7, 9, 11]
         );
+    }
+
+    /// LOG! text cut out of a stream of COBS frames. testdata/serial_diag holds the AppC emulator's output (host/emu/applib.py): frames
+    /// interleaved with the console text, and the expected text.
+    fn diag_bytes(name: &str) -> Vec<u8> {
+        let path = format!("{}/testdata/serial_diag/{name}", env!("CARGO_MANIFEST_DIR"));
+        std::fs::read(path).expect("a serial_diag fixture")
+    }
+
+    fn diag_text(name: &str) -> String {
+        String::from_utf8(diag_bytes(name)).expect("ASCII text")
+    }
+
+    #[test]
+    fn diag_text_comes_out_of_a_stream_of_frames_exactly() {
+        let raw = diag_bytes("mixed.bin");
+        assert!(raw.contains(&0), "the frames are in the stream");
+        assert_eq!(extract_diag_text(&raw), diag_text("mixed.txt"));
+    }
+
+    #[test]
+    fn diag_a_stream_of_frames_alone_has_no_text() {
+        assert_eq!(extract_diag_text(&diag_bytes("frames.bin")), "");
+    }
+
+    #[test]
+    fn diag_text_alone_is_text() {
+        assert_eq!(
+            extract_diag_text(&diag_bytes("text.bin")),
+            diag_text("text.bin")
+        );
+    }
+
+    #[test]
+    fn diag_text_without_the_terminator_is_all_text() {
+        let raw = b"N x|reset=0\nM \nP tick n=0";
+        assert_eq!(extract_diag_text(raw), "N x|reset=0\nM \nP tick n=0");
+    }
+
+    #[test]
+    fn diag_a_frame_between_two_pieces_of_the_text_is_taken_out_and_the_text_joins() {
+        let text = diag_bytes("text_reset3.txt");
+        let frames = diag_bytes("frames_after.bin");
+        let mut raw = text[..128].to_vec();
+        raw.extend_from_slice(&frames);
+        raw.extend_from_slice(&text[128..]);
+        assert_eq!(extract_diag_text(&raw), diag_text("text_reset3.txt"));
+    }
+
+    #[test]
+    fn diag_bytes_after_the_terminator_are_not_text() {
+        let frames = diag_bytes("frames_after.bin");
+        assert!(frames.contains(&0), "the frames are in the stream");
+        let mut raw = diag_bytes("text_reset3.txt");
+        raw.extend_from_slice(&frames[..frames.len() - 7]);
+        let got = extract_diag_text(&raw);
+        assert_eq!(got, diag_text("text_reset3.txt"));
+        assert!(got.ends_with("LOG end\n"));
     }
 }

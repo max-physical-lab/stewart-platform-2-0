@@ -1,0 +1,11 @@
+N |reset=0
+M 
+P tick n=0 avg=0 max=0 rx n=0 avg=0 max=0 usb n=0 max=0 (cycles; 170 MHz) cpu: 0 of 0 ON samples (1 kHz) in an interrupt handler, main loop starved 30 ms or more: 0 times, longest 0 ms, iwdg pr=0 rlr=0
+I can1 n=0 avg=0 max=0 sum_k=0 can2 n=0 avg=0 max=0 sum_k=0 usb n=0 avg=0 max=0 sum_k=0 (cycles; sum_k in 1024s)
+L 0 skips=0 slips=0 epoch=1 locked=0 stalls=0 worst=0.0 wait=0.0 rt=0.0 asks=0 ms restart=0 unlocked=0 unl_ticks=0/0 old=0,0,0,0,0,0,0,0 ref=0,0,0,0 tick n=0 err_us<10,20,50,100,200,more=0,0,0,0,0,0
+L 1 skips=0 slips=0 epoch=1 locked=0 stalls=0 worst=0.0 wait=0.0 rt=0.0 asks=0 ms restart=0 unlocked=0 unl_ticks=0/0 old=0,0,0,0,0,0,0,0 ref=0,0,0,0 tick n=0 err_us<10,20,50,100,200,more=0,0,0,0,0,0
+L 2 skips=0 slips=0 epoch=1 locked=0 stalls=0 worst=0.0 wait=0.0 rt=0.0 asks=0 ms restart=0 unlocked=0 unl_ticks=0/0 old=0,0,0,0,0,0,0,0 ref=0,0,0,0 tick n=0 err_us<10,20,50,100,200,more=0,0,0,0,0,0
+L 3 skips=0 slips=0 epoch=1 locked=0 stalls=0 worst=0.0 wait=0.0 rt=0.0 asks=0 ms restart=0 unlocked=0 unl_ticks=0/0 old=0,0,0,0,0,0,0,0 ref=0,0,0,0 tick n=0 err_us<10,20,50,100,200,more=0,0,0,0,0,0
+L 4 skips=0 slips=0 epoch=1 locked=0 stalls=0 worst=0.0 wait=0.0 rt=0.0 asks=0 ms restart=0 unlocked=0 unl_ticks=0/0 old=0,0,0,0,0,0,0,0 ref=0,0,0,0 tick n=0 err_us<10,20,50,100,200,more=0,0,0,0,0,0
+L 5 skips=0 slips=0 epoch=1 locked=0 stalls=0 worst=0.0 wait=0.0 rt=0.0 asks=0 ms restart=0 unlocked=0 unl_ticks=0/0 old=0,0,0,0,0,0,0,0 ref=0,0,0,0 tick n=0 err_us<10,20,50,100,200,more=0,0,0,0,0,0
+LOG end
