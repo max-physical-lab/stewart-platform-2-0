@@ -5,7 +5,7 @@
 
 use crate::LEGS;
 use crate::clock::ClockModel;
-use crate::kin::{CrankIK, LashIK, ZERO_POSE};
+use crate::kin::{CrankIK, LashIK, ZERO_POSE, wrap};
 use crate::safety::turnjump::{Relabel, TurnJudge, V_MAX_RAD_S};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
@@ -201,11 +201,15 @@ impl ControlEngine {
                 true
             }
             EngineCmd::StartTrajectory { start_t } => {
+                // `trajectory_starts_at_command` is also what keeps a first point at the
+                // stale setpoint from stepping the command while the held cranks have no
+                // pose (`held_without_pose`): the gap is the brake tail, past the tolerance.
                 if !self.state.allows_motion_command()
                     || self.traj.is_empty()
                     || self.lost_pose
                     || !start_t.is_finite()
                     || matches!(self.mode, ControlMode::CrankBrake { .. })
+                    || !self.trajectory_starts_at_command()
                 {
                     return false;
                 }
@@ -220,11 +224,14 @@ impl ControlEngine {
                 true
             }
             EngineCmd::SetPoseTarget { pose, expires_at } => {
+                // The filter and tube seed from `setpoint`, which is stale while the held
+                // cranks have no pose: the first command would step by the difference.
                 if !self.state.allows_motion_command()
                     || self.lost_pose
                     || !expires_at.is_finite()
                     || !pose.iter().all(|v| v.is_finite())
                     || matches!(self.mode, ControlMode::CrankBrake { .. })
+                    || self.held_without_pose()
                 {
                     return false;
                 }
@@ -253,6 +260,39 @@ impl ControlEngine {
                 true
             }
         }
+    }
+
+    /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK
+    /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.
+    pub fn held_without_pose(&self) -> bool {
+        matches!(self.mode, ControlMode::CrankHold { .. }) && self.unreachable
+    }
+
+    /// The cranks the last tick sent (raw `q` less the live trim): what a new command must
+    /// continue from, and what the measured cranks of a resting machine agree with.
+    fn sent_cranks_now(&self) -> [f64; LEGS] {
+        match self.trim.cur {
+            Some(cur) => core::array::from_fn(|i| self.q[i] - cur[i]),
+            None => self.q,
+        }
+    }
+
+    /// Whether the staged trajectory's first point continues the cranks last sent: its IK
+    /// within one tick's accel-guard step (`A_G` over `DT`-squared) of them on every leg.
+    /// A first point farther away steps the sent command by the gap in one tick. The host
+    /// plans from its own pose estimate, but only this check sees the command the brake
+    /// actually left behind.
+    pub fn trajectory_starts_at_command(&self) -> bool {
+        if self.traj.is_empty() {
+            return false;
+        }
+        let (pose0, _) = self.traj.eval(0.0);
+        let Ok(q_first) = self.ik.solve(&pose0, Some(&self.q), None) else {
+            return false;
+        };
+        let sent = self.sent_cranks_now();
+        let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);
+        (0..LEGS).all(|i| wrap(q_first[i] - sent[i]).abs() <= tol)
     }
 
     /// The mode a Hold/Stop leaves the engine in: a moving stream brakes through its filter, a moving
@@ -1163,6 +1203,195 @@ mod tests {
         );
     }
 
+    /// Cranks two 5 mm steps past the +z FK edge: no pose solves them.
+    fn past_edge_cranks(ik: &CrankIK) -> [f64; LEGS] {
+        let edge = z_edge(ik);
+        let q_edge = ik
+            .solve(&[0.0, 0.0, edge, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
+        let q_m5 = ik
+            .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
+        core::array::from_fn(|i| q_edge[i] + (q_edge[i] - q_m5[i]) * 2.0)
+    }
+
+    /// Runs a crafted brake from the zero pose's cranks to `q_end` (past the FK edge) to its
+    /// `CrankHold` end: the held cranks have no pose, `setpoint` is the last solvable pose.
+    fn brake_to_crank_hold_without_pose(
+        eng: &mut ControlEngine,
+        q_end: [f64; LEGS],
+    ) -> (f64, u16, [f64; LEGS]) {
+        let q_zero = eng.ik.solve(&ZERO_POSE, None, None).unwrap();
+        let disp_deg = (0..LEGS)
+            .map(|i| (q_end[i] - q_zero[i]).abs().to_degrees())
+            .fold(0.0, f64::max);
+        let dur = (2.0 * disp_deg / 2500.0).sqrt();
+        let v0: [f64; LEGS] = core::array::from_fn(|i| (q_end[i] - q_zero[i]) * 2.0 / dur);
+        assert!(
+            v0.iter()
+                .map(|v| v.abs().to_degrees() / dur)
+                .fold(0.0, f64::max)
+                < 4000.0,
+            "premise: the crafted brake must itself stay under the guard"
+        );
+        let (mut t, mut seq, mut q_sim) = on_at(eng, q_zero);
+        let t0 = t;
+        eng.mode = ControlMode::CrankBrake {
+            q0: q_zero,
+            v0,
+            t0,
+            dur,
+        };
+        for _ in 0..((dur / DT).ceil() as u32 + 5) {
+            let out = tick(eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(
+                out.tripped.is_none(),
+                "crafted brake tripped: {:?}",
+                out.tripped
+            );
+            q_sim = out.send_q.unwrap();
+            if matches!(eng.mode, ControlMode::CrankHold { .. }) {
+                break;
+            }
+        }
+        assert!(
+            matches!(eng.mode, ControlMode::CrankHold { .. }) && eng.unreachable,
+            "premise: the brake must end holding cranks with no pose"
+        );
+        (t, seq, q_sim)
+    }
+
+    /// Stages a two-sample trajectory through `p0`, `p1` (equal: a still first point).
+    fn stage_still_trajectory(eng: &mut ControlEngine, id: u64, p0: [f64; LEGS]) {
+        let poses = [p0, p0];
+        assert!(
+            eng.traj
+                .load(id, DT, &poses, &crate::engine::spline_curvature(&poses))
+        );
+    }
+
+    /// While the held cranks have no platform pose, `setpoint` is a stale pose: a pose
+    /// target seeded from it (`tick.rs` `SetPoseTarget`) commands `IK(setpoint)`, a step
+    /// from the held cranks. The pose command must be refused instead.
+    #[test]
+    fn pose_targets_are_refused_while_the_held_crank_has_no_pose() {
+        let ik = symmetric_ik();
+        let q_end = past_edge_cranks(&ik);
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (t, _seq, _q) = brake_to_crank_hold_without_pose(&mut eng, q_end);
+        assert!(
+            !eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose: eng.setpoint,
+                expires_at: t + 1.0,
+            }),
+            "a pose target from cranks with no pose must be refused"
+        );
+    }
+
+    /// The same stale-setpoint step through a trajectory: a first point at the last
+    /// solvable pose is not continuous with the held cranks and must be refused.
+    #[test]
+    fn trajectories_are_refused_from_held_crank_without_pose_on_a_far_first_point() {
+        let ik = symmetric_ik();
+        let q_end = past_edge_cranks(&ik);
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (t, _seq, _q) = brake_to_crank_hold_without_pose(&mut eng, q_end);
+        let stale = eng.setpoint;
+        let q_stale = eng.ik.solve(&stale, Some(&q_end), None).unwrap();
+        assert!(
+            (0..LEGS).any(|i| (q_stale[i] - q_end[i]).abs() > 0.05f64.to_radians()),
+            "premise: IK(stale setpoint) must be far from the held cranks"
+        );
+        stage_still_trajectory(&mut eng, 1, stale);
+        assert!(
+            !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a trajectory starting at the stale pose must be refused"
+        );
+    }
+
+    /// The recovery-shaped start stays possible: a trajectory whose first point is the
+    /// held cranks' own pose (IK back to the sent cranks) is continuous even though the
+    /// engine's seeded FK cannot place those cranks (its far seeds are throttled) — the
+    /// host's FK of the measured cranks finds the pose the engine's seeded solve missed.
+    #[test]
+    fn a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pose() {
+        let ik = symmetric_ik();
+        let edge = z_edge(&ik);
+        // A pose that is reachable, that the seeded FK finds only through its throttled
+        // far seeds, and that the throttled solve misses: searched, not assumed.
+        let mut found = None;
+        let mut z = edge;
+        while z > 0.0 {
+            if let Ok(qz) = ik.solve(&[0.0, 0.0, z, 0.0, 0.0, 0.0], None, None) {
+                let (mut g1, mut f1) = (ZERO_POSE, 1.0e18);
+                let throttled_misses = solve_fk_seeded(&ik, 0.0, &qz, &mut g1, &mut f1).is_none();
+                let (mut g2, mut f2) = (ZERO_POSE, f64::NEG_INFINITY);
+                let seeded_finds = solve_fk_seeded(&ik, 0.0, &qz, &mut g2, &mut f2).is_some();
+                if throttled_misses && seeded_finds {
+                    found = Some(([0.0, 0.0, z, 0.0, 0.0, 0.0], qz));
+                    break;
+                }
+            }
+            z -= 0.25;
+        }
+        let (pose_star, q_star) = found.expect("a seeded-only-missed pose below the edge");
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q_star);
+        eng.mode = ControlMode::CrankHold { q: q_star };
+        eng.far_t = t;
+        for _ in 0..2 {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(
+                out.tripped.is_none(),
+                "hold tick tripped: {:?}",
+                out.tripped
+            );
+            q_sim = out.send_q.unwrap();
+        }
+        assert!(
+            eng.unreachable,
+            "premise: the throttled seeded FK must miss the held cranks"
+        );
+        stage_still_trajectory(&mut eng, 7, pose_star);
+        assert!(
+            eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a first point at the held cranks' pose must be accepted"
+        );
+        for _ in 0..3 {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(
+                out.tripped.is_none(),
+                "recovery tick tripped: {:?}",
+                out.tripped
+            );
+            q_sim = out.send_q.unwrap();
+            assert!(
+                (0..LEGS).all(|i| q_sim[i].to_bits() == q_star[i].to_bits()),
+                "the accepted start stepped off the held cranks"
+            );
+        }
+    }
+
+    /// A trajectory's first point must continue the command already sent, whatever the
+    /// mode: starting one elsewhere steps the sent cranks by the gap in one tick.
+    #[test]
+    fn a_trajectory_must_start_at_the_commanded_cranks() {
+        let ik = symmetric_ik();
+        let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (t, _seq, _q) = bring_on(&mut eng, q_zero);
+        stage_still_trajectory(&mut eng, 1, [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]);
+        assert!(
+            !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a first point away from the commanded cranks must be refused"
+        );
+        stage_still_trajectory(&mut eng, 2, ZERO_POSE);
+        assert!(
+            eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a first point at the commanded cranks must be accepted"
+        );
+    }
+
     /// A trim drop must never step the sent command: `trim.rs` drops `cur` when
     /// `FK(sent + target)` fails, and every mode that does not re-seat its target
     /// would send the untrimmed cranks next tick — a step of `|cur|` in one tick.
@@ -1181,9 +1410,8 @@ mod tests {
         let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
         let cur0: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
         // A cal whose `sent + target` check lands past the FK edge: the drop's premise.
-        let cal_bad: [f64; LEGS] = core::array::from_fn(|i| {
-            q_edge[i] - q_zero[i] + (q_edge[i] - q_m5[i]) * 2.0 + cur0[i]
-        });
+        let cal_bad: [f64; LEGS] =
+            core::array::from_fn(|i| q_edge[i] - q_zero[i] + (q_edge[i] - q_m5[i]) * 2.0 + cur0[i]);
         let check_q: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
         assert!(
             ik.forward(&check_q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
@@ -1205,7 +1433,11 @@ mod tests {
         let mut sent_hist: Vec<[f64; LEGS]> = Vec::new();
         // One tick with the trim live and the check passing: sent = q - cur.
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-        assert!(out.tripped.is_none(), "setup tick tripped: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "setup tick tripped: {:?}",
+            out.tripped
+        );
         q_sim = out.send_q.unwrap();
         sent_hist.push(q_sim);
         assert!(
@@ -1215,7 +1447,11 @@ mod tests {
         // The drop tick: the check fails, the trim drops, sent is still q - cur.
         eng.trim.cal = Some(cal_bad);
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-        assert!(out.tripped.is_none(), "drop tick tripped: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "drop tick tripped: {:?}",
+            out.tripped
+        );
         q_sim = out.send_q.unwrap();
         sent_hist.push(q_sim);
         assert!(
