@@ -90,6 +90,8 @@ def loop_health(loop: Mapping[str, Any] | None, machine: object) -> dict[str, An
     no loop counts."""
     if not loop or not loop.get("ticks") or "overruns" not in loop:  # (a tape from before the loop kept these)
         return {}
+    # skipped None (a daemon recording: the daemon counts no never-run ticks, its loop ticks each wake and rebases) adds no term: the
+    # share rests on the measured overruns, and None stays in the block below saying so.
     share = (loop["overruns"] + (loop.get("skipped") or 0)) / loop["ticks"]
     ceiling = EMU_LATE_MAX if str(machine).startswith("emu") else OVERRUN_MAX
     ok = share <= ceiling

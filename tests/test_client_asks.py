@@ -146,6 +146,20 @@ def test_a_run_says_in_one_line_whether_its_numbers_count():
     assert reasons.counts_line({}) is None
 
 
+def test_a_loop_with_unmeasured_skipped_names_the_overruns_alone():
+    """#1725: skipped=None (the daemon counts none) must not be added in as a measured 0: the line names the overruns it rests on."""
+    loop = {
+        "ticks": 8000,
+        "overruns": 40,
+        "skipped": None,
+        "load1": 7.3,
+        "valid": True,
+        "why": None,
+    }
+    line = reasons.counts_line({"loop": loop})
+    assert line is not None and "40 of 8000 host ticks late" in line and "not measured" in line, line
+
+
 def test_readiness_says_who_is_busy():
     view = {
         "ok": False,

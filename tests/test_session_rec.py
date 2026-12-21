@@ -282,11 +282,11 @@ def _no_tick_between(tmp_path, live, pairs) -> None:
     loop = {n: hwcrun.read(tmp_path / "runs" / f"{n}.json", robot)["meta"]["loop"] for pair in pairs for n in pair}
     for a, b in pairs:
         ta, tb = _ticks(tmp_path, a), _ticks(tmp_path, b)
-        assert len(ta) == loop[a]["ticks"] and loop[a]["skipped"] == 0, (
+        assert len(ta) == loop[a]["ticks"] and loop[a]["skipped"] is None, (
             a,
             len(ta),
             loop[a],
-        )  # every tick of its span is in its tape
+        )  # every tick of its span is in its tape (skipped None: #1725, the daemon counts none)
         # the gap is one period, and the hand-over's lock can make that tick late (b's lateness says by how much): a tick held twice
         # would give 0, one lost a second period (measured: 1.85 ms at the roll, 1.25 at the yield; 800 Hz, its first tick 0.6 ms late)
         gap = tb[0] - ta[-1]
