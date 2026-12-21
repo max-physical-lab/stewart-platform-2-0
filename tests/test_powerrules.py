@@ -189,7 +189,7 @@ def test_a_continuity_hold_admits_enable_and_its_hint_is_the_motion_refusal():
     assert can_all(View("off", ("off",) * 6, held=held), Ctx("real"))["enable"]["ok"]
     hint = zerogate.hold_refusal(SimpleNamespace(hold_enable=held))
     assert hint is not None
-    assert "leg 4" in hint and "vision-apply" in hint and "only verifies pending zeros" in hint
+    assert "leg 4" in hint and "vision-apply" in hint and "whole turns" in hint
     assert hint.index("vision-check") < hint.index("vision-apply")
     assert can_all(View("off", ("off",) * 6), Ctx("real"))["enable"]["ok"]
 
