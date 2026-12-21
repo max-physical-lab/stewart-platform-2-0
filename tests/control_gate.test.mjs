@@ -13,7 +13,7 @@ useVerbRows(); // the page's rows: its commands are built from them
 install();
 const { createGate, LEASED, WHY } = await import('../web/control/gate/gate.js');
 const { PAUSED_DRAFT, has, outOfReach, status, targetHint } = await import('../web/control/status.js');
-const { rowOf } = await import('../web/control/verbmsg.js');
+const { rowOf, setVerbs } = await import('../web/control/verbmsg.js');
 const { noteOf } = await import('../web/control/verdict.js');
 const { pauseControl } = await import('../web/control/pause.js');
 const { makeRefusals, route } = await import('../web/control/refusals.js');
@@ -44,9 +44,12 @@ test('the gate: a move is open when linked, running, powered and nobody else dri
 
 test('has: whether this hub takes a verb (hello.verbs), not a kind flag', () => {
   const hello = { verbs: [{ type: 'sim', action: 'drop' }, { type: 'move', action: null }] };
+  setVerbs(hello.verbs); // the rows the hello brought (the verbs step sets them on the page)
   assert.ok(has(hello, 'sim', 'drop') && has(hello, 'move'));
   assert.equal(has(hello, 'sim', 'throw'), null);
+  setVerbs([]); // no rows yet: nothing can be built
   assert.equal(has({}, 'move'), null);
+  useVerbRows();
 });
 
 test('refusals: one route per type, and per sim action; a pause or a rate never lands on the Pitcher', () => {
