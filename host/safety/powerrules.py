@@ -19,6 +19,7 @@ from host.base.fwcfg import const
 from host.base.linkvocab import ACTIONS, MOVING, N
 from host.base.fwcfg import QOK_ALL
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from host.base.heldhint import HELD_HINTS, held_code  # noqa: F401 — the hold's codes and hints (re-exported)
 from host.machine.machine import enable_held_by_motion_only  # the one classification of motion-only holds (#1559)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
@@ -112,20 +113,6 @@ WORDS = {  # code -> the few plain words the pages show for a refusal drawn from
     "needs_leg": "Not available",
     "nothing_to_reboot": "Not needed",
 }
-
-
-# an Enable hold's code is its message's prefix: the whole-turn keeper's (host/safety/lastpose.py) or the calibration journal's
-# (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
-HELD_HINTS = {
-    "turn_doubt": "fix the whole turns first: cal vision-check writes them when its still finds them changed; while off or stopped, cal vision-apply writes them from the camera. `cal recalibrate` does both and goes home.",
-    "rotation_alarm": "`cal dismiss` if the machine itself was turned or bumped (nothing moves, no zero is written); otherwise a crank slipped: `cal recalibrate`.",
-    "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile; still held: the log says why it could not)",
-}
-
-
-def held_code(held: str) -> str:
-    code = held.split(":", 1)[0]
-    return code if code in HELD_HINTS else "cal_pending"
 
 
 def _no(code: str, message: str, hint: str = "") -> Verdict:

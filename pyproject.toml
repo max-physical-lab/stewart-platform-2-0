@@ -535,7 +535,5 @@ ignore_imports = [
     "host.cal.zerogate -> host.rules.plan",
     "host.cal.zerogate -> host.rules.planning",
     "host.cal.zerogate -> host.rules.zeros",
-    "host.cal.zerogate -> host.safety.accel",
-    "host.cal.zerogate -> host.safety.powerrules",
     "host.safety.admission -> host.rules.scriptmath",
 ]

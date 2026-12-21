@@ -15,6 +15,8 @@ from typing import Protocol
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from host.base.crankpath import Reach, Reacher, crank_path  # noqa: F401 — the pose path through the IK (re-exported)
+
 A_MOTOR_BOUND = 86650.0  # deg/s²: the motor's bound (0.8·amax/N, the drive model's row 6)
 A_CLEAN_OBS = 5000.0  # deg/s²: the largest camera-checked clean level
 A_SLIP_OBS = 6000.0  # deg/s²: the lowest observed slip (stochastic). Camera-judged z pulses (V 150 deg/s, 10 cosines per turn, visual home after
@@ -36,21 +38,6 @@ MIN_JERK_PEAK = (
     10 / 3**0.5
 )  # |u''| max over τ ∈ [0, 1] of the min-jerk profile u = 10τ³ − 15τ⁴ + 6τ⁵ (at τ = ½ ± 1/(2√3))
 CAP_ITERS = 20  # CrankCap's bisection steps on λ (lo is always the feasible end: fewer steps only leave 2⁻²⁰ of the change unused)
-
-
-class Reach(Protocol):
-    """The crank IK's reach (kin/crank.py CrankIK.reach): the crank angles (rad) of a pose on the branch `prev` keeps, and per leg
-    whether it closes."""
-
-    def __call__(
-        self, pose: NDArray[np.float64], prev: NDArray[np.float64] | None = None
-    ) -> tuple[NDArray[np.float64], NDArray[np.bool_]]: ...
-
-
-class Reacher(Protocol):
-    """An object with the crank IK's reach (kin/crank.py CrankIK): the paths are walked through it."""
-
-    reach: Reach
 
 
 class Plan(Protocol):
@@ -87,22 +74,6 @@ def peak_accel(theta_deg: ArrayLike, dt: float, rest: bool = True) -> tuple[floa
     a = np.abs(np.diff(v, axis=0)) / dt
     k, leg = np.unravel_index(int(np.argmax(a)), a.shape)
     return float(a[k, leg]), int(k) + (0 if rest else 1), int(leg)
-
-
-def crank_path(ik: Reacher, poses: Iterable[ArrayLike], rate: float) -> NDArray[np.float64]:
-    """K×6 crank angles (deg) of a pose path sampled at the tick (rate, Hz), through the IK in its own branch (prev keeps it continuous).
-    ValueError naming the sample where a leg cannot close."""
-    prev: NDArray[np.float64] | None = None
-    out: list[NDArray[np.float64]] = []
-    for k, pose in enumerate(poses):
-        q, ok = ik.reach(np.asarray(pose, float), prev=prev)
-        if not ok.all():
-            raise ValueError(
-                f"the path leaves the crank's reach at t = {k / rate:.4f} s (leg {int(np.flatnonzero(~ok)[0])})"
-            )
-        out.append(np.degrees(q))
-        prev = q
-    return np.array(out)
 
 
 def ticks(plan: Plan, rate: float) -> list[NDArray[np.float64]]:

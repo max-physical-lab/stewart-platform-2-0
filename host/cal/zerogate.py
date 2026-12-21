@@ -31,8 +31,8 @@ from host.rules.zeros import (
     trust_of,
     turns_epoch,
 )
-from host.safety.accel import crank_path
-from host.safety.powerrules import HELD_HINTS, held_code
+from host.base.crankpath import crank_path
+from host.base.heldhint import HELD_HINTS, held_code
 
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
 STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a motion again (38 REAL sessions: they come in bursts, under load)
@@ -88,7 +88,7 @@ RATE_SAMPLES = 2000  # per move of a plan: the crank path's time grid for `plann
 
 def planned_rate_deg_s(plan, rig: dict) -> float | None:
     """An upper bound on the crank speed any leg is asked for along the plan, deg/s. A plan's poses are mm and deg on the platform, so the crank
-    speed is the IK's along the path, not the pose's (#1442): each move's crank path through the rig's IK (host/safety/accel.py crank_path, as the
+    speed is the IK's along the path, not the pose's (#1442): each move's crank path through the rig's IK (host/base/crankpath.py crank_path, as the
     admission's), on RATE_SAMPLES steps of h = T / RATE_SAMPLES. None when a pose leaves the cranks' reach: an unknown rate, which the cap refuses
     (host/rules/zeros.py home_refusal); so is a move with no finite time to run on, a 0 s move that goes somewhere (a jump), or a bound that is not finite.
 
