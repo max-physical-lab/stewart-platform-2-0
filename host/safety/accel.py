@@ -172,9 +172,7 @@ class AccelGuard:
         self.a: NDArray[np.float64] | None = (
             None  # the last push's reading per leg (deg/s²; None: no reading yet), with its step:
         )
-        self.dq: NDArray[np.float64] = np.zeros(
-            6
-        )  # (deg) over dt after dt_prev (s): the step behind the last reading
+        self.dq: NDArray[np.float64] = np.zeros(6)  # (deg) over dt after dt_prev (s): the step behind the last reading
         self.dt = self.dt_prev = 0.0
 
     def push(self, t: float, q_rad: ArrayLike) -> None:
