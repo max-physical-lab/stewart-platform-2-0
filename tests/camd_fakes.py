@@ -50,4 +50,3 @@ def frame(i: int = 0) -> Grab:
 def out(tmp_path, monkeypatch):
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
     return tmp_path / "board"
-
