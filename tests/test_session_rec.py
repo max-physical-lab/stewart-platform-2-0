@@ -404,26 +404,29 @@ def _watch_live(state: str, host_t: float):
 
 
 def test_powered_is_a_powered_hold_on_fault_and_stopped_too():
-    """#1696: `fault` (the other legs hold) and `stopped` (braked and holding) are powered holds like `on`
-    (host/safety/boardstate.py): the automatic recording ends only when the drives leave them (release, park)."""
+    """#1696: `fault` (the other legs hold), `stopped` (braked and holding) and the `enabling`/`clearing` transients between the
+    powered holds (host/safety/boardstate.py, fw_power.c) count as powered like `on`: the automatic recording ends only when the
+    drives leave them (`off` at a release, a park)."""
     for state, powered in (
         ("on", True),
         ("fault", True),
         ("stopped", True),
+        ("enabling", True),
+        ("clearing", True),
         ("off", False),
-        ("enabling", False),
+        ("booting", False),
         ("disconnected", False),
     ):
         assert realsessionrec.powered(_watch_live(state, 0.0)) is powered, state
 
 
 def test_watch_rolls_the_automatic_recording_on_through_a_fault(monkeypatch):
-    """#1696: in `fault`/`stopped` the watchdog neither ends the automatic recording (`off`) nor waits past the
-    limit: at MAX_S the segment rolls on under the same lock, as it does `on`; only `off` ends it."""
+    """#1696: in `fault`/`stopped` (and the `enabling`/`clearing` between powered holds) the watchdog neither ends the automatic
+    recording (`off`) nor waits past the limit: at MAX_S the segment rolls on under the same lock, as it does `on`; only `off` ends it."""
     calls: list[tuple] = []
     monkeypatch.setattr(realsessionrec, "finish", lambda live, ended, **kw: calls.append(("finish", ended)))
     monkeypatch.setattr(realsessionrec, "roll_auto", lambda live, last: calls.append(("auto", last.name)))
-    for state in ("on", "fault", "stopped"):
+    for state in ("on", "fault", "stopped", "enabling", "clearing"):
         calls.clear()
         realsessionrec.watch(_watch_live(state, 10.0))
         assert calls == [], state  # (under the limit: still recording)
