@@ -263,6 +263,8 @@ class _Operation:
     committed: bool = False  # the file took the operation (its journal closed): no undo
     moved: bool = False
     unknown: str | None = None
+    voided: bool = False  # (an external turns-proof end ran during staging, against the caller's pre-write epoch: its proof is void)
+    published_epoch: int | None = None  # (the turns epoch after the write's own ends: the epoch a proof is taken against)
     publish_hook: Callable[[], None] | None = (
         None  # the caller's part of the publish, under R (calwrites: the crank engine's zero)
     )
@@ -343,6 +345,7 @@ def rezero(
     camera: bool = False,
     still_read=None,
     still_at=None,
+    turns_epoch_before: int | None = None,
 ) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). `camera`: the truth is a near-home camera still's (#1690), so the commit writes
     the zeros trusted (set_legs); away from home callers pass camera=False with keep_fraction (whole turns only, the zeros stay doubted).
@@ -351,7 +354,9 @@ def rezero(
     never written at another — and plans from `still_read` in that one round, never from a newer read: a read-back miss after ORIGIN refuses
     and rolls back (the caller measures again) rather than planning a fresher still. `still_at` (wall s, the still row's own time) is then
     required: its age is measured against STILL_WRITE_MAX_S, the latency the match bound assumes, and an unmeasured or over-budget age
-    refuses (`_ready`). Ungiven (a fixture, a direct re-zero), the
+    refuses (`_ready`). `turns_epoch_before`: the caller's turns epoch captured before the write (#1690 round 3): an external end during
+    staging changes it before the round, and the result then says "voided" (its proof is void) and carries "epoch", the epoch after this
+    write's own ends, for the caller to prove against. Ungiven (a fixture, a direct re-zero), the
     machine is settled as before and the rounds plan from fresh stills.
     ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again — three times, or once for a
@@ -386,7 +391,20 @@ def rezero(
         for r in range(rounds):
             q = q_plan if r == 0 else still(session)
             result, miss = zero_round(
-                session, store, op, legs, truth, q, keep_fraction, origin, base, floor0, stops, epoch, camera
+                session,
+                store,
+                op,
+                legs,
+                truth,
+                q,
+                keep_fraction,
+                origin,
+                base,
+                floor0,
+                stops,
+                epoch,
+                camera,
+                turns_epoch_before,
             )
             if result is not None:
                 return result
@@ -468,10 +486,14 @@ def zero_round(
     stops=None,
     epoch: int | None = None,
     camera: bool = False,
+    turns_epoch_before: int | None = None,
 ) -> tuple[dict | None, np.ndarray]:
     """One round: journal the operation, ORIGIN, read the legs back. (the result when they read the truth and the file took it, else None;
-    how far each leg read from its truth)."""
+    how far each leg read from its truth). `turns_epoch_before` is the caller's pre-write turns epoch: an external end since it (during
+    staging, before this round) marks the operation voided — the write still lands, its proof does not."""
     m = session.machine
+    if turns_epoch_before is not None and zeros.turns_epoch(m) != turns_epoch_before:
+        op.voided = True
     want = truth
     if keep_fraction:  # the nearest whole turn from the truth, the leg's own calibrated fraction kept (a truth good to a few degrees is no better than the zero)
         have = q + m.calib.zero_error
@@ -512,6 +534,8 @@ def zero_round(
         "zero": {i: new.zero[i] for i in legs},
         "read": read[legs],
         "rev": doc["rev"],
+        "epoch": op.published_epoch,
+        "voided": op.voided,
     }, miss
 
 
@@ -593,6 +617,9 @@ def _commit_zero(
             "the keeper seed failed after the publish",
             proved=legs,
         )
+    op.published_epoch = zeros.turns_epoch(
+        session.machine
+    )  # (every own end — ORIGIN, publish, keeper seed — has counted by now: a caller's proof is taken against this epoch)
     return doc
 
 

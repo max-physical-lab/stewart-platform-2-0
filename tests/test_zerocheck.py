@@ -179,7 +179,12 @@ def test_a_check_while_held_on_is_refused_and_stops_nothing(tmp_path, monkeypatc
     try:
         assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))["ok"]  # trusted at rest first
         zerocheck.owe(s, "legs slipped (test)")  # doubted again, as a slip doubts them
-        s.drive_power("enable")
+        for _ in range(100):  # (Enable waits for rest: the re-zero's settle may still be moving)
+            try:
+                s.drive_power("enable")
+                break
+            except Exception:  # noqa: BLE001 (the platform is still moving: wait and Enable again)
+                s.clock.sleep(0.1)
         for _ in range(100):  # (Enable lands on the runner: wait for the held state)
             if s.machine.status().state == "on":
                 break
@@ -206,7 +211,12 @@ def test_calwrites_refuses_while_on_without_naming_camera_kinds(tmp_path, monkey
     try:
         assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))["ok"]
         zerocheck.owe(s, "legs slipped (test)")
-        s.drive_power("enable")
+        for _ in range(100):  # (Enable waits for rest: the re-zero's settle may still be moving)
+            try:
+                s.drive_power("enable")
+                break
+            except Exception:  # noqa: BLE001 (the platform is still moving: wait and Enable again)
+                s.clock.sleep(0.1)
         for _ in range(100):
             if s.machine.status().state == "on":
                 break
@@ -774,6 +784,31 @@ def test_the_write_match_bound_is_a_quarter_degree_on_both_sides(tmp_path, monke
             assert out["ok"] is False and "moved" in out["msg"] and "since the camera still" in out["msg"]
             assert _zeros(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
             assert s.machine.zeros_unverified is not None
+    finally:
+        s.close()
+
+
+def test_an_end_during_the_write_voids_the_proof_but_not_the_turns_write(tmp_path, monkeypatch):
+    """#1690 round 3 (write-path epoch): the proof is taken against the epoch captured before the write (rezero compares it at its round,
+    and publishes the epoch its own ends left). An end during the write's staging — after the still, before ORIGIN — voids the proof: the
+    turns are still written, but the machine does not take WHOLE_TURNS from a check an external end crossed. (Proving with a fresh epoch
+    read after the write forgave exactly this end.)"""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    _carrier(s)
+    try:
+        turns = s.calib.turns
+        row = _still(s, [0.0, 0.0, 0.0, 0.0, 0.0, 22.5 - 4.4], OFF_HOME, later_deg=0.0)
+        real_still = rezero.still
+
+        def still_then_end(session, seconds=0.3):
+            zeros.end_turns_proven(s.machine)  # (an external end while the write stages, after the camera still)
+            return real_still(session, seconds)
+
+        monkeypatch.setattr(rezero, "still", still_then_end)
+        out = _run(monkeypatch, s, row)
+        assert out["ok"] is True and "proof voided" in out["msg"] and "unproven" in out["msg"]
+        assert s.calib.turns[5] == turns[5] + 1  # (the camera's whole turn was written)
+        assert zeros.trust_of(s.machine) is zeros.ZeroTrust.UNCONFIRMED  # (but nothing was proven across the end)
     finally:
         s.close()
 
