@@ -197,7 +197,40 @@ static void stopped_held_losing_enable_is_detected_by_the_timer_reads_alone(void
     CHECK(w.now - lost_at <= 0.15);
 }
 
+/* production scheduling in a braked fault, the same bound as the STOPPED test above (a timer read a leg every
+ * 10 ms, the flags one in six reads: the enable is asked within 60 ms, the trip check one read after it).
+ * The fault is reached as production reaches it: a Stop leaves f->braked standing (fw_power.c), and the next
+ * fault out of STOPPED keeps it (fw_fault.c fail) with every slot parked (fw_sends), so no locked gap carries
+ * a flag here either. No fw_expect forcing 0x3A (run_for does): the timer reads alone must carry it. */
+static void braked_fault_held_losing_enable_is_detected_by_the_timer_reads_alone(void) {
+    booted_and_enabled();
+    CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
+    for (double end = w.now + 0.3, step = w.now + 0.01; w.now < end; step += 0.01) { /* held still, host alive, no check forcing */
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, step < end ? step : end);
+    }
+    CHECK(w.f.state == FW_STOPPED && w.f.braked && w.f.qok_mask == 63);
+    fw_fail(&w.f, "test: a fault while stopped-held", false); /* STOPPED && braked: the fault is braked, defer 0, no hold F5 */
+    for (double end = w.now + 0.3, step = w.now + 0.01; w.now < end; step += 0.01) { /* held in the fault, host alive, no check forcing */
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, step < end ? step : end);
+    }
+    CHECK(w.f.state == FW_FAULT && w.f.braked && w.f.qok_mask == 63);
+    CHECK(!isfinite(w.f.leg[2].slot_t)); /* no slot sending: the timer reads alone carry the flags */
+    int asked_before = b.d[2].sent[0x3A];
+    double lost_at = w.now;
+    b.d[2].enabled = false; /* the drive restarted: still answering, enable gone */
+    while ((w.f.qok_mask >> 2 & 1) && w.now - lost_at < 1.0) {
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, w.now + 0.005);
+    }
+    CHECK(b.d[2].sent[0x3A] > asked_before); /* 0x3A was asked in the braked fault, by the reads alone */
+    CHECK(!(w.f.qok_mask >> 2 & 1) && strstr(w.f.fault, "leg 2: disabled (0x3A = 0) while held (fault)") != NULL);
+    CHECK(w.now - lost_at <= 0.15);
+}
+
 void ut_held(void) {
+    braked_fault_held_losing_enable_is_detected_by_the_timer_reads_alone();
     stopped_held_losing_enable_is_detected_by_the_timer_reads_alone();
     inject_is_taken_from_on_at_rest_only();
     every_fault_keeps_the_drives_enabled_at_the_measured_pose();
