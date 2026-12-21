@@ -365,7 +365,9 @@ def run_stages(
     for s in todo:
         t0 = time.time()
         jobrec.progress(rec, st.data["stages"], s["n"])
-        if _expected_median(s["cmd"]) > 60:  # a long stage's estimate is progress; a short one's is only noise before its result
+        if (
+            _expected_median(s["cmd"]) > 60
+        ):  # a long stage's estimate is progress; a short one's is only noise before its result
             say(f"[{name}] {s['n']}/{len(cmds)} {estimate.line(s['cmd'])}")
         rc = run_stage(st, s, out, tick, stall_min * 60, cwd)
         s.update(rc=rc, ended=_now(), elapsed_s=round(time.time() - t0, 1))
