@@ -4,3 +4,4 @@ mod brake_tests;
 mod common;
 mod starts_a;
 mod starts_b;
+mod trimdrop_b;

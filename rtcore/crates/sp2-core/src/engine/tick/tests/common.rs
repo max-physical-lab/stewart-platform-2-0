@@ -199,6 +199,18 @@ pub(super) fn brake_to_crank_hold_without_pose(
     (t, seq, q_sim)
 }
 
+/// The largest per-tick second difference in `hist`, in deg/s²: the accel guard's reading.
+pub(super) fn max_accel_deg(hist: &[[f64; LEGS]]) -> f64 {
+    hist.windows(3)
+        .map(|w| {
+            (0..LEGS)
+                .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
+                .fold(0.0, f64::max)
+                .to_degrees()
+        })
+        .fold(0.0, f64::max)
+}
+
 /// Stages a two-sample trajectory through `p0`, `p1` (equal: a still first point).
 pub(super) fn stage_still_trajectory(eng: &mut ControlEngine, id: u64, p0: [f64; LEGS]) {
     let poses = [p0, p0];
