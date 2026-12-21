@@ -26,6 +26,7 @@ import json
 import os
 import sys
 from dataclasses import replace
+from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +38,9 @@ from OCP.TopExp import TopExp_Explorer
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt, gp_Trsf
+
+from source import float_env
+from source.closure import code_fingerprint, imports
 
 from .catalog import slug
 from .features import cylinder_axes
@@ -258,11 +262,6 @@ def _spec_cache(step: Path) -> tuple[str, Path]:
     """(the STEP's sha256, its spec cache file): keyed by the file's bytes, the code that
     derives the spec (its import closure's fingerprint, twin/tessellation.py's pattern),
     the mesher/library version and the float environment (source/kept.py's key)."""
-    from importlib.metadata import version
-
-    from source import float_env
-    from source.closure import code_fingerprint, imports
-
     sha = hashlib.sha256(step.read_bytes()).hexdigest()
     files = sorted(f for f in imports(["twin/gearbox.py"]) if not f.startswith("source/"))
     key = hashlib.sha256(
