@@ -124,6 +124,7 @@ def test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look
     waiting = Waiting(LEGS, "first", FINISH)
     s = SimpleNamespace(
         supply=None,
+        lamp=None,
         waiting=waiting,
         await_turns=lambda: False,
         power_step=lambda: (_ for _ in ()).throw(RuntimeError("the link went down meanwhile")),
@@ -140,7 +141,7 @@ def test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look
 
 def test_the_powerup_thread_looks_each_period_and_ends_when_stopped():
     seen: list[int] = []
-    s = SimpleNamespace(supply=None, waiting=Waiting(LEGS, "x", FINISH), power_step=lambda: seen.append(1) or False)
+    s = SimpleNamespace(supply=None, lamp=None, waiting=Waiting(LEGS, "x", FINISH), power_step=lambda: seen.append(1) or False)
     p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))), period=0.01)
     p.start()
     try:
