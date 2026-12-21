@@ -112,5 +112,5 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `package.json`、`package-lock.json` | npm 腳本（`build`、`assets`、`space`、`lint`、`test:changed`、`serve` 等）與前端依賴的鎖定檔 | [`workflow.md`](docs/workflow.md)（指令全表） |
 | `pyproject.toml`、`uv.lock` | Python 專案定義、套件分層（importlinter）、basedpyright 設定、依賴鎖定（hwc 以 git rev 釘住） | [`workflow.md`](docs/workflow.md) |
 | `AGENTS.md` | `CLAUDE.md` 的符號連結（同一份守則） | `CLAUDE.md` |
-| `CLAUDE.md` | agent 的開發守則：鐵律、日常流程、已踩過的坑索引 | 本身 |
+| `CLAUDE.md` | agent 的開發守則：鐵律、流程、文件地圖 | 本身 |
 | `README.md` | 本頁：簡介、快速開始、現況、文檔與目錄地圖 | 本身 |

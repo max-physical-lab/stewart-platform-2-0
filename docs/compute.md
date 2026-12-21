@@ -1,6 +1,6 @@
 # 運算資源：佇列、放置、felix、RTF 量測
 
-> 由 CLAUDE.md 的〈運算資源〉展開。指令與工具清單見 [`workflow.md`](workflow.md)。
+> 由 CLAUDE.md 規則 3（耗時操作進 jobdesk）展開。指令與工具清單見 [`workflow.md`](workflow.md)。
 
 ## 分工
 

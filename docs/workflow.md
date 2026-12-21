@@ -1,6 +1,6 @@
 # 日常流程：指令與工具
 
-> 由 CLAUDE.md 的〈日常流程〉展開。每個指令在 CLAUDE.md 只有一行；這裡是完整說明（時間、旗標、輸入輸出、過期規則）。重工作從 oscar 背景交給 `jobdesk`。用 `jobdesk tasks` 查已宣告的任務，用 `jobdesk board` 查放置與等待原因。送件與計時細節見 [`compute.md`](compute.md)。
+> 由 CLAUDE.md §4〈怎麼做〉展開。每個指令在 CLAUDE.md 只有一行；這裡是完整說明（時間、旗標、輸入輸出、過期規則）。重工作從 oscar 背景交給 `jobdesk`。用 `jobdesk tasks` 查已宣告的任務，用 `jobdesk board` 查放置與等待原因。送件與計時細節見 [`compute.md`](compute.md)。
 
 ## 生成物
 
