@@ -22,7 +22,6 @@ SOURCES = (VISION,)
 
 NO_ZEROS = "no zeros written yet: no vision calibration has run"
 STATE_MISSING = "the zeros block has no state: the store predates the zeros state (run a vision calibration)"
-MIGRATED_UNVERIFIED = "migrated: the zeros were not verified by a camera still after their last zero write"
 # The kinds of doubt, and the one table of what each names as its remedy: the words the refusal and readiness show, and the host.client command
 # that resolves it. A real doubt is lifted by a camera still or the board's vision calibration; an injected one (a live test's, calrun.zeros.inject)
 # by calrun.zeros.clear alone. No other module owns these texts.
