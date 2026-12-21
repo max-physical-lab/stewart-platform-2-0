@@ -10,10 +10,8 @@ dependencies = [
     "cobs==1.2.3",
     "hwc",
     "manifold3d>=3.5.5",
-    "mapbox-earcut>=2.1.0",
     "mcap>=1.7",
     "mujoco==3.17.0",
-    "networkx>=3.7",
     "numba>=0.68.0",
     "numpy>=2.5.4",
     "opencv-python-headless>=5.0.0.93",
@@ -22,7 +20,6 @@ dependencies = [
     "rtree>=1.4.1",
     "ruckig>=0.19.4",
     "scipy>=1.18.1",
-    "shapely>=2.2.0",
     "trimesh>=5.2.2",
 ]
 
