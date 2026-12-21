@@ -1,6 +1,7 @@
 //! Control modes and pre-allocated trajectory player for the 800 Hz tick loop.
 
 use crate::LEGS;
+use crate::kin::CrankIK;
 use crate::tag_grid::{FILTER_DT_MAX_S, PD_SUBSTEP_S, a_cap, a_cap_at};
 
 /// Maximum pre-allocated trajectory samples (60 s @ 800 Hz = 48,000 samples, ~2.3 MB).
@@ -152,6 +153,24 @@ impl TrajectoryStore {
             out[k] = v * p0[k] + u * p1[k] + cu * m1[k] + cv * m0[k];
         }
         (out, false)
+    }
+
+    /// The first tick, on the engine's tick grid (`rate_hz`, from the plan's start), at which `eval`'s pose is outside the crank model's
+    /// reach: its time (s) and the stored sample nearest to it. The trajectory mode sends `eval`'s poses, so the samples alone do not
+    /// decide what it plays. `None` for an empty store, or a grid that is not positive and finite.
+    pub fn first_unreachable_tick(&self, ik: &CrankIK, rate_hz: f64) -> Option<(f64, usize)> {
+        if self.len == 0 || !(rate_hz > 0.0 && rate_hz.is_finite()) {
+            return None;
+        }
+        let ticks = ((self.len - 1) as f64 * self.dt * rate_hz).floor() as u64;
+        (0..=ticks).find_map(|k| {
+            let t = k as f64 / rate_hz;
+            let (pose, _) = self.eval(t);
+            (!ik.reachable(&pose)).then(|| {
+                let nearest = ((t / self.dt).round() as usize).min(self.len - 1);
+                (t, nearest)
+            })
+        })
     }
 }
 
