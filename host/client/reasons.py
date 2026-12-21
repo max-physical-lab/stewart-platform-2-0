@@ -48,7 +48,9 @@ def counts_line(score: dict) -> str | None:
     """Whether a run's tracking numbers count, in one line, from its score's loop verdict (host/safety/ladder.py loop_health); None: it has none."""
     if not (loop := score.get("loop")):
         return None
-    if (skipped := loop.get("skipped")) is None:  # (the daemon counts no skipped ticks: the line rests on the measured overruns)
+    if (
+        skipped := loop.get("skipped")
+    ) is None:  # (the daemon counts no skipped ticks: the line rests on the measured overruns)
         late = f"{loop['overruns']} of {loop['ticks']} host ticks late (skipped ticks not measured), load1 {loop.get('load1')}"
     else:
         late = f"{loop['overruns'] + skipped} of {loop['ticks']} host ticks late or never, load1 {loop.get('load1')}"
