@@ -108,7 +108,9 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     live.stops = stops_for(live)
     hold = Hold(h.setpoint.copy())
     run(h, 50, hold)  # settled in Hold (what a Stop leaves)
-    TrimFreeze(live).close_follow()  # the Stop's admission hook: Follow closed (the freeze is the daemon's, mirrored in)
+    TrimFreeze(
+        live
+    ).close_follow()  # the Stop's admission hook: Follow closed (the freeze is the daemon's, mirrored in)
     assert h.trim_frozen is False, "the Stop's admission wrote the freeze itself"
     h.trim_frozen = True  # the daemon's freeze, mirrored into the host from its telemetry
     with pytest.raises(ValueError, match="froze the trim"):
