@@ -413,7 +413,6 @@ host 回應
 **已修的發現**：
 - **N1**（已修：`host/served/reallive.py` `_active` 原子 tuple + `snapshot()`，`realhold.py`/`realframe.py`/`relink.py`/`powerverb.py` 全程操作單一快照，`tests/test_session_snapshot.py`）。
 - **N4**（已修：`host/served/realend.py` `SessionEnd._die_lock` 確保 `die()` 至多發送一次 `fatal` 與啟動一次 `real-close`，`tests/test_loopstats_and_die.py`）。
-- **N6**（已修：`host/served/loopstats.py` `LoopStats._lock` 保護 `observe`/`summary`/`mark`/`window`，`tests/test_loopstats_and_die.py`）。
 - **N12**（已修：`host/served/realsession.py` `Session.mode` 讀 `host.mode.label`（無鎖；#843 起標籤在動作物件上，不再有第二份與葉鎖），E-stop `send_power("stop")` 永不阻塞於 `runner.lock`（Stop 的收尾 hold 才把標籤換成 idle），`tests/test_session_snapshot.py`）。
 
 ### 事件去處（記錄 sink）
