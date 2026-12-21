@@ -77,9 +77,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_WINDOW 128
 #define FW_SPAN 20
 #define FW_LOCK_N 6
-#ifndef FW_LOCK_ERR /* 50 us since the stamp day 2026-11-26 */
-#define FW_LOCK_ERR 50e-6
-#endif
+#define FW_LOCK_ERR 50e-6 /* s: samples within this of the fit count toward locking it (stamp day 2026-11-26) */
 #define FW_LOST 0.2
 #define FW_LOST_N 3 /* off-lock samples in a row before the fit starts again: one late reply (a 0.2-1 ms tail, 1.5 % of replies) is no slip */
 #define FW_STALE 0.5
@@ -178,9 +176,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_STALL_ON 1 /* the drive's own stall guard (0x9D); off it hung as often (2/301 vs ~1/50, bench 2026-11-25: not the cause of the silent F5 hang) */
 #define FW_STALL_TIME 10
 #define FW_SILENCE_MS 300 /* 0x98 heartbeat ms (off too it hung as often: bench arm nosup 4/208) */
-#ifndef FW_F5_ACC
-#define FW_F5_ACC 0 /* the F5 acc field: 0 = the reference jumps (bench hang hunt arm: 255 = the gentlest ramp) */
-#endif
+#define FW_F5_ACC 0 /* the F5 acc field: 0 = the reference jumps to each target */
 #define FW_REWRITES 3
 /* the boot's other settings (controller-g474 §6 step 2), the bench's values (servo42d-model) */
 #define FW_CURRENT_MA_MIN 100  /* 0x83, the no-save form: each drive's working current comes from the host's CONFIG (host/base/currents.py CURRENT_*), within */

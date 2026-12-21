@@ -9,11 +9,7 @@
 #include "fw_canbits.h"
 #include "fw_core.h"
 
-#ifdef FW_ROT_POS_ONLY /* bench hang hunt arm: only position reads between F5s */
-static const int ROTATION[6] = {RQ_POS, RQ_POS, RQ_POS, RQ_POS, RQ_POS, RQ_POS};
-#else
 static const int ROTATION[6] = {RQ_POS, RQ_POS, RQ_TRIP, RQ_POS, RQ_POS, RQ_EN};
-#endif
 
 static double rad_of(int64_t counts) { return (double)counts / (FW_ABS_AXIS / FW_TWO_PI); }
 
