@@ -14,7 +14,7 @@ import numpy as np
 
 from host.base.linkvocab import RATIO
 from host.emu import lib as c
-from host.emu.settings import SettingsWorld
+from host.emu.world import World
 from host.link import reads
 from tests.conftest import cold_clocks
 from tests.g474c.world import cal_and_start
@@ -34,11 +34,11 @@ def _delta(tau: float) -> float:
     return _sweep(tau) + (_sweep(tau - 1.0) if tau >= 1.0 else 0.0)
 
 
-def _world() -> SettingsWorld:
+def _world() -> World:
     rng = np.random.default_rng(3)
     clocks = cold_clocks(3)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    return SettingsWorld(abs0, cal, theta0, clocks, fw=c.FwC(0.0))
+    return World(abs0, cal, theta0, clocks, fw=c.FwC(0.0))
 
 
 class _Run:
@@ -55,7 +55,7 @@ class _Run:
         self.last_read = math.nan
 
 
-def _stream(w: SettingsWorld, run: _Run, t: float) -> None:
+def _stream(w: World, run: _Run, t: float) -> None:
     """The host's TARGETs every TICK from `on`, and the freeze at the first sweep's end."""
     assert run.q_on is not None
     while run.t0 + run.k * TICK <= t:
@@ -78,7 +78,7 @@ def _record(run: _Run, st: dict) -> None:
         run.tgt.append(float(st["target"][LEG]) / RATIO + float(st["c"][LEG]))  # motor rad -> the crank it aims at
 
 
-def _scenario() -> tuple[SettingsWorld, _Run]:
+def _scenario() -> tuple[World, _Run]:
     """The hang on the emulator: enable, stream the sweeps, freeze leg 2 between them, run to its follow fault."""
     w, run = _world(), _Run()
     enabled = False

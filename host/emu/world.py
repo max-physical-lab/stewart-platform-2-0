@@ -1,6 +1,8 @@
 """The C firmware (core + USB codec, host/emu/lib.py, applib.py) over six SERVO42D models on the CAN buses (hw/can.py): the
 one simulated G474. What it sits on is an adapter (host/emu/plants.py: a crude unit-inertia shaft under each drive, or the MuJoCo
-machine); what a drive does wrong is another (host/emu/drivelink.py: mute, frozen, trip, lose_enable, set by `fault`).
+machine); what a drive does wrong is another (host/emu/drivelink.py: mute, frozen, trip, lose_enable, set by `fault`). Each drive
+also keeps its settings page (FACTORY below: the config reads and writes the boot provisions from, controller-g474 §6 step 2), and in
+the factory's ack mode says a command is done with frames nobody asked for after each F5 (servo42d-model §1).
 
 A frame the firmware sends reaches its drive when its last bit is on the wire (`at_drive` is the drive's side: the commands the
 model answers, including a follow fault's diagnosis reads); what the drive answers goes back over the same wire. `step`
@@ -66,6 +68,24 @@ READS: dict[int, Callable[[DriveLink], bytes]] = {
     0x3E: lambda dv: bytes([int(dv.tripped)]),
 }
 
+FACTORY = {  # (code, sub) -> the bytes its read answers after the code, as the factory ships the drives
+    (0x8C, None): b"\x01\x01",
+    (0x82, None): b"\x07",
+    (0x83, None): b"\x03\x20",
+    (0x96, 0): b"\x00\x20\x00\x00",
+    (0x96, 1): b"\x00\x08\x00\x00",
+    (0x95, None): b"\x00\x00\x40",
+    (0x4A, None): b"\x01",
+}
+WRITES = {
+    0x8C: (1, 3),
+    0x82: (1, 2),
+    0x83: (1, 3),
+    0x95: (1, 4),
+    0x4A: (1, 2),
+    0x96: (2, 6),
+}  # code: the bytes of the frame that are the value
+
 
 @runtime_checkable
 class SupplyPin(Protocol):
@@ -91,13 +111,16 @@ class World:
         jitter: tuple[float, float] | None = None,
         seed: int = 0,
         keep: int | None = None,
+        refuse=(),
+        regs=None,
     ):
         """fw: the firmware object, always the caller's (the whole app, host/emu/applib.py; the bare core c.FwC is the tests' reference);
         addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the
         world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). believed: the legmap the firmware's CONFIG
         holds (the ID it takes each leg to be; default: addr, a correctly wired machine). jitter: (sigma s, tail share) of a drive's reply
         time past its tick (None: none, the parity worlds'); see `_late`. keep: the newest entries each record keeps (host/emu/record.py;
-        None: every one)."""
+        None: every one). refuse: {(leg, code)}: that drive answers the write of that code with status 0. regs: per leg, the settings
+        registers a drive starts from (default: FACTORY, as shipped; a caller may give one a previous boot wrote, shared across worlds)."""
         self.log: Record = record(keep) if log is None else log
         self.p = plant(self.log) if plant else CrudePlant(abs0, clocks, theta0, self.log)
         self.buses = buses()
@@ -123,6 +146,13 @@ class World:
         self._pin = (
             self._pin_now()
         )  # the motor supply's pin as the firmware last drove it (None: a firmware with no pin, the bare core)
+        self.refuse = set(refuse)
+        self.regs = regs if regs is not None else [dict(FACTORY) for _ in range(N)]
+        self.unsolicited = [0] * N  # frames a drive sent that no request of the firmware asked for
+        self.writes = [0] * N  # settings written, by leg
+
+    def _ack_mode(self, leg: int) -> bool:
+        return self.regs[leg][(0x8C, None)] != b"\x00\x00"
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
     def emit(self) -> None:
@@ -218,6 +248,10 @@ class World:
             if code == 0xF5:
                 n = int.from_bytes(d[4:7], "big", signed=True)
                 dv.f5(ta, n / Q, (d[1] << 8) | d[2], d[3])
+                if self._ack_mode(leg) and dv.takes("f5"):  # frames nobody asked for
+                    self.unsolicited[leg] += 2
+                    self.reply(leg, b"\xf5\x01")(ta + 2e-4)
+                    self.reply(leg, b"\xf5\x02")(ta + 5e-3)
             elif code == 0xF3:
                 dv.f3(ta, bool(d[1]))
             elif code == 0xF7:
@@ -228,6 +262,10 @@ class World:
                 dv.clear(ta)
             elif code in READS:
                 dv.request(ta, self.reply(leg, lambda: bytes([code]) + READS[code](dv)))
+            elif code == 0x40:
+                dv.request(
+                    ta, self.reply(leg, b"\x40\x12\x01\x00\x09")
+                )  # a real drive's: 40 12 01 00 09 + crc
             elif code == 0x00 and d[1] == 0x9D:
 
                 def cfg():
@@ -240,6 +278,23 @@ class World:
                 code == 0x00 and d[1] == 0x90
             ):  # a follow fault's diagnosis: an unsupported read answers FF FF (fw_boot.c)
                 dv.request(ta, self.reply(leg, b"\x90\xff\xff"))
+            elif code == 0x00:
+                key = (d[1], d[2] if d[1] == 0x96 else None)
+                val = self.regs[leg].get(key, b"\xff\xff")  # (an unsupported read answers FF FF)
+                dv.request(ta, self.reply(leg, bytes([d[1]]) + val))
+            elif code in WRITES or code == 0x01:
+                # (what it answers; a drive still powering up keeps nothing: drivelink.py TAKES)
+                ok = (leg, code) not in self.refuse
+                if code == 0x01:
+                    dv.request(ta, self.reply(leg, bytes([0x01, d[1], int(ok)])))
+                else:
+                    if ok and dv.takes("setting"):
+                        a, b = WRITES[code]
+                        self.regs[leg][(code, d[1] if code == 0x96 else None)] = bytes(d[a:b])
+                        self.writes[leg] += 1
+                    dv.request(
+                        ta, self.reply(leg, bytes([code, 2 if code == 0x83 and ok else int(ok)]))
+                    )
             elif code == 0x9D:
                 units, cnt = (d[2] << 8) | d[3], (d[4] << 8) | d[5]
                 dv.set_stall(

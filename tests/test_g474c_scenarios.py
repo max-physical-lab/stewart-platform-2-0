@@ -6,7 +6,7 @@ drive was sent and the firmware's state every `every` steps, hashed, against thi
 The stopped-disable scenario below carries no digest pin: it is a strict xfail for #1682, so it turns red (XPASS)
 the day that gap is fixed, instead of staying xfail on a golden recorded from the buggy trajectory.
 
-The goldens pin the C core over the settings-page drives (host/emu/settings.py: the full provisioning boot
+The goldens pin the C core over the drives' settings page (host/emu/world.py: the full provisioning boot
 runs, as on the bench). A change of what the firmware sends re-records them (--force-regen, reviewed)."""
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 from host.emu import lib as c
-from host.emu.settings import SettingsWorld
+from host.emu.world import World
 from tests.allowance import allowed
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import q32, us
@@ -55,7 +55,7 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
     w = (
         c_world(abs0, cal, theta0, clocks)
         if c_world
-        else SettingsWorld(
+        else World(
             abs0,
             cal,
             theta0,

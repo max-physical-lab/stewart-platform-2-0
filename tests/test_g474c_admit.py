@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.emu.settings import SettingsWorld
+from host.emu.world import World
 from tests.built import _built
 from tests.test_g474c_app import go, heard, machine, stream
 from tests.test_repo_rules import ROOT
@@ -123,9 +123,9 @@ def test_the_envelope_is_the_certified_motion_space():
         assert 0 <= lo_c - a < 1e-4 and 0 <= b - hi_c < 1e-4, (leg, c, a, b)
 
 
-def test_settings_world_is_what_the_hardened_app_boots_against():
+def test_the_world_is_what_the_hardened_app_boots_against():
     w, ad, calib, _ = machine()
-    assert isinstance(w, SettingsWorld)
+    assert isinstance(w, World)
 
 
 # ---- host silence (#945): a stall of the host is a hold, never a fault; a long one releases ----

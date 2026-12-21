@@ -17,12 +17,12 @@ from host.link import wire
 from host.link.calmodel import TURN, Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
-from host.emu.settings import SettingsWorld
+from host.emu.world import World
 from tests.test_g474c_scenarios import MUTE_RELEASE, assert_mute_release, run
 
 
 def app_world(abs0, cal, theta0, clocks):
-    return SettingsWorld(abs0, cal, theta0, clocks, fw=AppAdapter(0.0))
+    return World(abs0, cal, theta0, clocks, fw=AppAdapter(0.0))
 
 
 def test_the_app_over_bytes_boots_enables_and_streams(golden):
@@ -65,12 +65,12 @@ LEGMAP, SIGN = (3, 1, 2, 4, 6, 5), (1, -1, 1, -1, -1, 1)
 
 
 def machine(seed=7, legmap=LEGMAP, sign=SIGN, reset=0):
-    """A cold machine lying at `land` (crank rad per leg, several turns off zero) with encoder offsets `abs0`, a SettingsWorld
+    """A cold machine lying at `land` (crank rad per leg, several turns off zero) with encoder offsets `abs0`, a World
     wired as `legmap`; the app has no CONFIG yet. Returns (world, adapter, calib) with the turn counts the host would send."""
     rng = np.random.default_rng(seed)
     abs0, land = rng.uniform(-0.4, 0.4, 6), rng.uniform(-0.9, 0.5, 6)  # motor rad of encoder offset; crank rad
     ad = AppAdapter(0.0, reset=reset)
-    w = SettingsWorld(abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=ad, addr=legmap)
+    w = World(abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=ad, addr=legmap)
     want = land + np.array(sign) * abs0 / 16  # what the encoders say the crank is
     turns = tuple(int(k) for k in np.floor(want / TURN))
     return w, ad, Calib(legmap, sign, turns, (0.0,) * 6), want
@@ -194,7 +194,7 @@ def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_i
         np.isnan(s.q[1]) and np.isnan(s.t[1]) and np.isfinite(np.delete(s.q, 1)).all()
     )  # and the wire says so: no pose, not a number
     sent = [(a, c) for _, a, c in w.sent if a == LEGMAP[1]]
-    assert cast(SettingsWorld, w).writes[1] == 0 and not {0x92, 0x8C, 0x82, 0x83, 0x95, 0x4A} & {
+    assert cast(World, w).writes[1] == 0 and not {0x92, 0x8C, 0x82, 0x83, 0x95, 0x4A} & {
         c for _, c in sent
     }  # nothing written to it
     assert not [
