@@ -1186,6 +1186,86 @@
             "enables_acked": {
               "description": "the Enables the G474 has processed since the link came up: a client sent an Enable from a fault is answered when this rises (#984)",
               "type": "integer"
+            },
+            "sent": {
+              "description": "frames the daemon's serial thread sent to the board since the link came up",
+              "type": "integer"
+            },
+            "dropped": {
+              "description": "frames the daemon dropped before sending them",
+              "type": "integer"
+            },
+            "rtcore": {
+              "description": "true: this block is the rtcore daemon's own counters (host/rtclient/machine.py stats), not the Python link's",
+              "type": "boolean"
+            },
+            "ticks": {
+              "description": "the daemon's RT tick count, as of the last telemetry the host received",
+              "type": "integer"
+            },
+            "overruns": {
+              "description": "ticks on which the RT loop missed a whole period (the count the telemetry carries)",
+              "type": "integer"
+            },
+            "trips": {
+              "description": "the daemon's runtime guard trips, as the telemetry counts them",
+              "type": "integer"
+            },
+            "spacing_violations": {
+              "description": "the pose filter's steps at a spacing outside its declared window: nonzero means a stream broke its bound (#1495)",
+              "type": "integer"
+            },
+            "jitter_p50_ms": {
+              "description": "the daemon's RT tick lateness p50 over its recent 512-tick ring, in ms (host load signal)",
+              "type": "number"
+            },
+            "jitter_p99_ms": {
+              "description": "the daemon's RT tick lateness p99 over its recent 512-tick ring, in ms",
+              "type": "number"
+            },
+            "jitter_max_ms": {
+              "description": "the daemon's RT tick lateness max over its recent 512-tick ring, in ms (the value target_gap_ms reports)",
+              "type": "number"
+            },
+            "link_time_unknown": {
+              "description": "true: the daemon's clock file was unreadable at the last telemetry, so the time offset is held (#1309)",
+              "type": "boolean"
+            },
+            "untimed_ticks": {
+              "description": "tape ticks not kept for want of a host time",
+              "type": "integer"
+            },
+            "crank_shortfalls": {
+              "description": "the pose filter's crank checks that fell short (#1515)",
+              "type": "integer"
+            },
+            "crank_unverified": {
+              "description": "the pose filter's crank checks that could not be verified (#1515)",
+              "type": "integer"
+            },
+            "crank_budget_out": {
+              "description": "the pose filter's crank checks that ran over their budget (#1515)",
+              "type": "integer"
+            },
+            "abandons": {
+              "description": "motions the daemon's engine abandoned (#1325)",
+              "type": "integer"
+            },
+            "resynced": {
+              "description": "holds the engine re-aimed where it found the machine again (#1540)",
+              "type": "integer"
+            },
+            "tube_exits": {
+              "description": "ticks the pose filter stood outside the error ball of the certified stream targets (#1539)",
+              "type": "integer"
+            },
+            "log_errors": {
+              "description": "event-log events not in the file after a write error",
+              "type": "integer"
+            },
+            "raw_dropped": {
+              "description": "raw records dropped (queue full or file gone)",
+              "type": "integer"
             }
           }
         },
