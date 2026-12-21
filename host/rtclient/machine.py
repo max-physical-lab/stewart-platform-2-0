@@ -994,6 +994,11 @@ class RtMachine:
         # Sensor observations share the tape clock. Command listeners order replies against the host's send time,
         # using IPC arrival on that same command path, even when the link-offset estimate places the sensor event earlier.
         now = self.clock.now()
+        seq = ev.get("seq")
+        if not isinstance(seq, int) or isinstance(seq, bool):
+            # The daemon always numbers an aux line (AuxLine.seq, a u16). A line without a number is refused here: a raise would close the IPC socket.
+            self.log.add("aux_malformed", fields=sorted(ev))
+            return
         link_stamp = ev.get("rx_link_s")
         stamp = (
             self.host_time(float(link_stamp))
@@ -1001,7 +1006,7 @@ class RtMachine:
             else math.nan
         )
         received = stamp if math.isfinite(stamp) and stamp <= now and not self._link_unknown else None
-        self.link.feed(now, int(ev.get("seq", 0)), str(ev.get("text", "")), sensor_receipt=received)
+        self.link.feed(now, seq, str(ev.get("text", "")), sensor_receipt=received)
 
     def _on_abandoned(self, ev: dict[str, Any]) -> None:
         """The daemon's engine abandoned the motion in hand (sp2-core `invalidate_motion`: a link loss or the G474's hold, a host stall, an

@@ -31,6 +31,20 @@ def _machine():
     clk = Clock(1.0)
     log = EventLog(clock=clk)
     return log, rt_machine(IDENTITY, clock=clk, log=log)
+def test_an_aux_line_without_a_seq_is_logged_as_malformed_and_never_fed_to_the_link(monkeypatch: pytest.MonkeyPatch):
+    log, m = _machine()
+    fed: list[tuple[Any, ...]] = []
+
+    def feed(*a: Any, **_k: Any) -> None:
+        fed.append(a)
+
+    monkeypatch.setattr(m.link, "feed", feed)
+    m.handle_event({"event": "aux_line", "text": "pong 1"})
+    m.handle_event({"event": "aux_line", "seq": "3", "text": "pong 2"})
+    assert [e["fields"] for e in log.events("aux_malformed")] == [["event", "text"], ["event", "seq", "text"]]
+    assert fed == []
+
+
 
 
 def test_a_steady_config_outcome_is_logged_with_its_seq_and_text():
