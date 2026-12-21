@@ -43,7 +43,7 @@ use crate::diag::warn;
 use crate::event_tx::EventTx;
 use crate::health_ring::{DropOldestRing, HEALTH_SLOTS};
 use crate::ipc::{IpcChannels, run_ipc_thread};
-use crate::link_clock::{LinkClock, LinkTime, monotonic_s};
+use crate::link_clock::{Floor, LinkClock, LinkTime, monotonic_s};
 use crate::rawlog::{AnchorLog, QUEUE_BYTES, RawAnchor, RawLog, RawLogConfig};
 use crate::rt_loop::{RtChannels, run_rt_thread};
 use crate::serial_io::{RawWire, SerialChannels, SerialConfig, run_serial_thread};
@@ -69,9 +69,11 @@ pub struct DaemonOptions {
 }
 
 /// The daemon's link time over the host's clock file, or over the wall clock when there is none. Each thread holds its own
-/// `LinkTime`: a reader keeps its own last values and its own monotone floor.
-fn open_link_time(origin: Instant, clock: Option<&Path>) -> io::Result<LinkTime> {
-    let clock = clock.map(LinkClock::open).transpose()?;
+/// `LinkTime` (its own last values), all on the one `floor` of the process.
+fn open_link_time(origin: Instant, clock: Option<&Path>, floor: &Floor) -> io::Result<LinkTime> {
+    let clock = clock
+        .map(|path| LinkClock::open_sharing(path, floor))
+        .transpose()?;
     Ok(LinkTime::new(origin, clock))
 }
 
@@ -83,10 +85,11 @@ fn start_raw_log(
     segment_bytes: u64,
     origin: Instant,
     clock: Option<&Path>,
+    floor: &Floor,
     anchors: &Arc<AnchorLog>,
 ) -> io::Result<(RawWire, RawLog)> {
-    let mut tap_link = open_link_time(origin, clock)?;
-    let mut anchor_link = open_link_time(origin, clock)?;
+    let mut tap_link = open_link_time(origin, clock, floor)?;
+    let mut anchor_link = open_link_time(origin, clock, floor)?;
     let anchors = Arc::clone(anchors);
     let opened = Box::new(move |segment: u64| {
         let (t, scale) = anchor_link.now_and_scale();
@@ -119,8 +122,9 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let origin = Instant::now();
     let estop = Arc::new(AtomicU64::new(0)); // the cause of a stop raised by the IPC thread (stop_owed::StopCause), 0 for none
     let power_stop_pending = Arc::new(AtomicU64::new(0)); // the cause of a stop the rt tick decided, not yet written
-    let link = open_link_time(origin, opts.clock.as_deref())?;
-    let rt_link = open_link_time(origin, opts.clock.as_deref())?;
+    let floor = Floor::default();
+    let link = open_link_time(origin, opts.clock.as_deref(), &floor)?;
+    let rt_link = open_link_time(origin, opts.clock.as_deref(), &floor)?;
     let raw_anchors = Arc::new(AnchorLog::default());
     let raw = opts
         .raw_base
@@ -131,12 +135,13 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                 opts.raw_segment_bytes,
                 origin,
                 opts.clock.as_deref(),
+                &floor,
                 &raw_anchors,
             )
         })
         .transpose()?;
     let (raw_wire, raw_log) = raw.unzip();
-    let ipc_link = open_link_time(origin, opts.clock.as_deref())?;
+    let ipc_link = open_link_time(origin, opts.clock.as_deref(), &floor)?;
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
@@ -181,7 +186,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     // `stall_watch` (host/rtclient/machine.py open, host/analysis/linkstall.py).
     let watch_handle = link_watch::spawn(
         origin,
-        open_link_time(origin, opts.clock.as_deref())?,
+        open_link_time(origin, opts.clock.as_deref(), &floor)?,
         beat_stream,
         target_stream,
         Arc::clone(&shutdown),

@@ -209,9 +209,9 @@ impl Watch {
 /// board's clock, which FW_USB_QUIET counts on and the loop that writes them is paced on (#1485): a link time the emulator holds is no
 /// TARGET silence, as on host/base/stallwatch.py's link clock. Where the two are one (REAL, no clock file) nothing differs. A report's
 /// `ms` and `blind_ms` are on its watch's clock: wall ms for `real-link`, link ms for `target` (a watch blind while link time is held
-/// reads 0 there). `link` is this thread's own LinkTime, with its own floor: where the file's line goes back, it and the serial thread's
-/// each hold the most they saw, at most one read apart (a few link ms, under HOLD_S). Its first read, which may wait for the file's lock,
-/// is on the watch's thread, not the caller's.
+/// reads 0 there). `link` is this thread's own LinkTime, on the process's floor: where the file's line goes back, it holds the same
+/// monotone time as every other reader of the file. Its first read, which may wait for the file's lock, is on the watch's thread, not
+/// the caller's.
 pub fn spawn(
     origin: Instant,
     mut link: LinkTime,

@@ -11,6 +11,8 @@ use std::io;
 use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::fs::FileExt;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -53,22 +55,58 @@ fn read_clock(clock: libc::clockid_t) -> f64 {
     ts.tv_sec as f64 + ts.tv_nsec as f64 * 1e-9
 }
 
-/// The host's link clock as a reader: the file it names, the last values read, and the monotone floor `Clock.now` keeps.
+/// The one monotone floor a process keeps on link time: every reader sharing it returns at least the largest value any of them
+/// returned, so no two readers of the host's clock file disagree about which way time has gone. Lock-free: the RT thread reads it
+/// every tick, and a lock shared with the other threads would let a preempted holder stall the tick.
+#[derive(Clone)]
+pub struct Floor(Arc<AtomicU64>);
+
+impl Default for Floor {
+    fn default() -> Self {
+        Self(Arc::new(AtomicU64::new(f64::NEG_INFINITY.to_bits())))
+    }
+}
+
+impl Floor {
+    /// `t` raised to the floor, and the floor becomes that.
+    fn raise(&self, t: f64) -> f64 {
+        let mut current = self.0.load(Ordering::Acquire);
+        loop {
+            let floor = f64::from_bits(current).max(t);
+            match self.0.compare_exchange_weak(
+                current,
+                floor.to_bits(),
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return floor,
+                Err(seen) => current = seen,
+            }
+        }
+    }
+}
+
+/// The host's link clock as a reader: the file it names, the last values read, and the monotone floor it shares.
 pub struct LinkClock {
     file: File,
     /// The first read's wait for the lock, spent by that read: a first read that fails does not wait again.
     first_wait: Option<Duration>,
     last: Option<(Segment, Option<Progress>)>,
-    floor: f64,
+    floor: Floor,
 }
 
 impl LinkClock {
-    /// Open the host's clock file. It must be the file the host made: exactly `FILE_FLOATS` float64s.
+    /// Open the host's clock file with a floor of its own. It must be the file the host made: exactly `FILE_FLOATS` float64s.
     pub fn open(path: &Path) -> io::Result<Self> {
-        Self::open_with_first_wait(path, FIRST_WAIT)
+        Self::open_sharing(path, &Floor::default())
     }
 
-    fn open_with_first_wait(path: &Path, first_wait: Duration) -> io::Result<Self> {
+    /// Open the host's clock file on the floor `floor` (the process's, for every reader of the file).
+    pub fn open_sharing(path: &Path, floor: &Floor) -> io::Result<Self> {
+        Self::open_with_first_wait(path, FIRST_WAIT, floor)
+    }
+
+    fn open_with_first_wait(path: &Path, first_wait: Duration, floor: &Floor) -> io::Result<Self> {
         let file = File::open(path)?;
         let len = file.metadata()?.len();
         let want = (FILE_FLOATS * 8) as u64;
@@ -85,7 +123,7 @@ impl LinkClock {
             file,
             first_wait: Some(first_wait),
             last: None,
-            floor: f64::NEG_INFINITY,
+            floor: floor.clone(),
         })
     }
 
@@ -97,8 +135,7 @@ impl LinkClock {
         if t.is_nan() {
             return Ok(t);
         }
-        self.floor = t.max(self.floor);
-        Ok(self.floor)
+        Ok(self.floor.raise(t))
     }
 
     /// Link time now.
@@ -340,6 +377,32 @@ mod tests {
     }
 
     #[test]
+    fn raise_keeps_the_largest_value_across_negative_and_positive_times() {
+        let floor = Floor::default();
+        let kept: Vec<f64> = [-10.0, -7.0, 3.5, 2.0]
+            .into_iter()
+            .map(|t| floor.raise(t))
+            .collect();
+        assert_eq!(kept, [-10.0, -7.0, 3.5, 3.5]);
+    }
+
+    #[test]
+    fn readers_of_one_file_in_one_process_share_one_floor() -> io::Result<()> {
+        let path = write_file("shared", &file_bytes(SEG, [0.0; 4]))?;
+        let floor = Floor::default();
+        let mut ahead_reader = LinkClock::open_sharing(&path, &floor)?;
+        let mut behind_reader = LinkClock::open_sharing(&path, &floor)?;
+        let ahead = ahead_reader.now_at(103.5);
+        // the line steps back to -7 at 103.0: a reader that never saw 3.5 must not return less than one that did
+        std::fs::write(&path, file_bytes([1.0, -10.0, 100.0, 1.0], [0.0; 4]))?;
+        let behind = behind_reader.now_at(103.0);
+        std::fs::remove_file(&path)?;
+        assert_eq!(ahead?, 3.5);
+        assert_eq!(behind?, 3.5);
+        Ok(())
+    }
+
+    #[test]
     fn a_nan_reading_is_nan_and_leaves_the_floor_alone() -> io::Result<()> {
         let path = write_file("nan", &file_bytes(SEG, [0.0; 4]))?;
         let mut clock = LinkClock::open(&path)?;
@@ -374,7 +437,8 @@ mod tests {
         let path = write_file("never", &file_bytes(SEG, [0.0; 4]))?;
         let holder = File::open(&path)?;
         assert!(lock(holder.as_raw_fd(), Duration::ZERO)?);
-        let mut clock = LinkClock::open_with_first_wait(&path, Duration::from_millis(20))?;
+        let mut clock =
+            LinkClock::open_with_first_wait(&path, Duration::from_millis(20), &Floor::default())?;
         let read = clock.now_at(101.0);
         unlock(holder.as_raw_fd());
         drop(holder);
@@ -434,7 +498,8 @@ mod tests {
         let path = write_file("again", &file_bytes(SEG, [0.0; 4]))?;
         let holder = File::open(&path)?;
         assert!(lock(holder.as_raw_fd(), Duration::ZERO)?);
-        let mut clock = LinkClock::open_with_first_wait(&path, Duration::from_millis(200))?;
+        let mut clock =
+            LinkClock::open_with_first_wait(&path, Duration::from_millis(200), &Floor::default())?;
         let started = Instant::now();
         let first = clock.now_at(101.0);
         let first_took = started.elapsed();
@@ -497,7 +562,11 @@ mod tests {
         assert!(lock(holder.as_raw_fd(), Duration::ZERO)?);
         let mut link = LinkTime::new(
             Instant::now(),
-            Some(LinkClock::open_with_first_wait(&path, Duration::ZERO)?),
+            Some(LinkClock::open_with_first_wait(
+                &path,
+                Duration::ZERO,
+                &Floor::default(),
+            )?),
         );
         let (t, raw) = link.tick_pair();
         assert!(
