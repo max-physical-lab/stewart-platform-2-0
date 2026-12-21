@@ -68,6 +68,25 @@ def io_error(owner: str, what: str, e: Exception) -> None:
         pass
 
 
+def _abandon(q: queue.Queue[Any], counted: Callable[[int], None], owner: str, noun: str) -> None:
+    """A writer stuck in a write that did not end within CLOSE_WAIT: drain `q`, count what was queued (`counted` adds it under the owner's lock), leave
+    a sentinel so the writer ends when its disk answers, and say the loss once. The writer's in-flight batch is not counted: it reaches its file when
+    the disk answers."""
+    lost = 0
+    while True:
+        try:
+            lost += q.get_nowait() is not None
+        except queue.Empty:
+            break
+    counted(lost)
+    try:
+        q.put_nowait(None)
+    except queue.Full:  # (a producer filled the room meanwhile: what it queued is the writer's to find when it wakes; close does not wait for it)
+        pass
+    if lost:
+        io_error(owner, f"stuck: {lost} queued {noun} not written", OSError("writer did not end within close"))
+
+
 def seal(seg: Path, level: int = 1) -> None:
     """A finished segment (`<n>.part`, or a plain `<n>` an older writer left) -> `<n>.gz` with its mtime. The `.gz` is read back
     and compared before the original goes; a failure keeps the original. Level 1 on the live host: 4.2x, 0.15 s of CPU for 32 MB."""
@@ -232,26 +251,6 @@ class RawLog:
     def up(self, data: bytes) -> None:
         self.add(UP, data)
 
-    def _abandon(self) -> None:
-        """The writer is stuck in a write that did not end within CLOSE_WAIT: the records still queued are counted in `dropped` and said once, with their
-        count (the in-flight batch reaches the segment when the disk answers; the queued ones do not). A sentinel is left, so the writer ends then."""
-        lost = 0
-        while True:
-            try:
-                lost += self.q.get_nowait() is not None
-            except queue.Empty:
-                break
-        with self._count_lock:
-            self.dropped += lost
-        try:
-            self.q.put_nowait(None)
-        except queue.Full:  # (a producer filled the room meanwhile: its records are the writer's to find when it wakes; close does not wait for it)
-            pass
-        if lost:
-            io_error(
-                "the raw log", f"stuck: {lost} queued record(s) not written", OSError("writer did not end within close")
-            )
-
     def close(self) -> None:
         if self.thread.is_alive():
             try:
@@ -262,7 +261,12 @@ class RawLog:
                 pass
             self.thread.join(CLOSE_WAIT)
             if self.thread.is_alive():
-                self._abandon()
+
+                def counted(n: int) -> None:
+                    with self._count_lock:
+                        self.dropped += n
+
+                _abandon(self.q, counted, "the raw log", "record(s)")
         if not self.thread.is_alive():  # (a stuck writer still writes into the segment: sealing now would pack it mid-write; it stays a `.part` for the next sweep)
             try:
                 self._seal()
@@ -462,26 +466,6 @@ class EventLog:
                 ):  # the file failed on the write above (said there): a close that fails too changes nothing
                     pass
 
-    def _abandon(self) -> None:
-        """The writer is stuck in a write that did not end within CLOSE_WAIT: the lines still queued are counted in `errors` and said once, with their
-        count (the ring and the raw log have them; the file does not). A sentinel is left, so the writer ends when its disk answers."""
-        lost = 0
-        while True:
-            try:
-                lost += self.q.get_nowait() is not None
-            except queue.Empty:
-                break
-        with self.lock:
-            self.errors += lost
-        try:
-            self.q.put_nowait(None)
-        except queue.Full:  # (a producer filled the room meanwhile: its lines are the writer's to find when it wakes; close does not wait for it)
-            pass
-        if lost:
-            io_error(
-                "the event log", f"stuck: {lost} queued line(s) not written", OSError("writer did not end within close")
-            )
-
     def close(self) -> None:
         thread = self.thread
         if thread is not None and thread.is_alive():
@@ -493,7 +477,12 @@ class EventLog:
                 pass
             thread.join(CLOSE_WAIT)
             if thread.is_alive():
-                self._abandon()
+
+                def counted(n: int) -> None:
+                    with self.lock:
+                        self.errors += n
+
+                _abandon(self.q, counted, "the event log", "line(s)")
         with self.lock:
             file, self.file = self.file, None
         if file is not None and (thread is None or not thread.is_alive()):
