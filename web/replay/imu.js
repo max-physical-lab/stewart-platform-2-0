@@ -5,10 +5,12 @@
 // plate's tilt is not the gravity's) and the die's temperature (#481: the formula is not trusted). A run with no series hides the strips.
 import { nice } from '../control/chart/timeaxis.js';
 import { DEG_PER_RAD } from '../shared/units.js';
+import { GUTTER, watchTheme } from './plotkit.js';
 
 export const BINS = 1200; // time bins across the run: more than the pixels of any canvas here
 const AXES = ['--pose-x', '--pose-y', '--pose-z']; // x, y, z: the pose's three hues (hwc/web/look/tokens.css)
-const L = 30, R = 6, T = 14, B = 16, GAP = 16; // px: as plot.js (left gutter, right edge, the label row, the time labels) and the strips' gap
+const { L, R, T, B } = GUTTER;
+const GAP = 16; // px: the strips' gap
 
 // the largest magnitude of rows (n×3), at least `floor`: no spread operator (a run of 26,000 rows is 78,000 arguments)
 function peak(rows, floor) {
@@ -133,10 +135,7 @@ export function imuPlot({ height = 180, onSeek = (..._a) => {} } = {}) {
     redraw();
   });
   sizing.observe(canvas);
-  const theme = new MutationObserver(redraw); // the colors follow the theme, as the ball plot's do
-  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  const system = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
-  system?.addEventListener('change', redraw);
+  watchTheme(redraw);
 
   function draw() {
     pending = 0;

@@ -5,6 +5,7 @@
 // The plate IMU's strips (web/replay/imu.js) are a canvas of their own under it (`imuRoot`), on the same time axis and cursor.
 import { nice } from '../control/chart/timeaxis.js';
 import { imuPlot } from './imu.js';
+import { GUTTER, watchTheme } from './plotkit.js';
 
 // The settle band is the run's own meta.settle_mm (host/served/tape_export.py run_doc). A run recorded before that has none, and draws no
 // band: the number is not copied into the page. The axis floor (10 mm) does not depend on the band.
@@ -23,12 +24,8 @@ export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
     redraw();
   });
   sizing.observe(canvas);
-  // the colors follow the theme (<html data-theme>) and the system: a redraw reads the tokens afresh
-  const theme = new MutationObserver(redraw);
-  theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  const system = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
-  system?.addEventListener('change', redraw);
-  const L = 30, R = 6, T = 14, B = 16;
+  watchTheme(redraw);
+  const { L, R, T, B } = GUTTER;
 
   const dist = (xy) => (xy[0] === null ? null : Math.hypot(xy[0] - run.target[0], xy[1] - run.target[1]));
   function draw() {
