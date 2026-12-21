@@ -178,6 +178,7 @@ pub fn run_ipc_thread(
         while let Ok(ev) = ch.ser_event_rx.pop() {
             held.keep(ev);
         }
+        // No client is connected: these events had no receiver, so they are not losses; a client reads current state when it connects.
         while ch.rt_event_rx.pop().is_ok() {}
         while ch.watch_event_rx.pop().is_ok() {}
         while ch.traj_recycle_rx.pop().is_ok() {}
