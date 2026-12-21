@@ -219,3 +219,68 @@ def test_a_stop_after_admission_voids_the_job_and_the_retry_carries_the_new_epoc
     box["now"] += 10.0
     powerup.look()
     assert vc.calls == [("host", None, 0), ("host", None, 1)]  # (admitted afresh under the new Stop count)
+
+
+def test_repeated_operator_supersede_of_the_host_apply_counts_toward_the_cap_and_stops_the_host():
+    s, vc, _logged, powerup, box = _rig()
+
+    def host_starts() -> int:
+        return sum(1 for who, _client, _epoch in vc.calls if who == "host")
+
+    for i in range(realturn.APPLY_MAX_FAILS):
+        powerup.look()  # (the host starts its apply)
+        assert host_starts() == i + 1
+        vc.finish({"ok": False, "msg": "the host apply was refused"})  # (its job ends refused)
+        vc.calibrate(
+            who="operator", client="page"
+        )  # (the operator asks its own apply before a look reads the host's outcome)
+        vc.finish(
+            {"ok": False, "msg": "the operator apply was refused"}
+        )  # (that result, not the host's, is what the next look finds)
+        powerup.look()  # (the superseded start is dropped and counted like a refusal; the backoff arms)
+        box["now"] += realturn.APPLY_RETRY_S
+    powerup.look()
+    box["now"] += realturn.APPLY_RETRY_S
+    powerup.look()
+    assert host_starts() == realturn.APPLY_MAX_FAILS  # (bounded: a supersede loop cannot keep the host asking forever)
+    assert s.turns.apply_fails == realturn.APPLY_MAX_FAILS and s.turns.apply_exhausted
+
+
+def test_a_successful_recovery_look_with_no_bad_leg_starts_no_spurious_apply():
+    s, vc, _logged, powerup, _box = _rig(finish=None)
+    powerup.look()
+    assert vc.calls == [("host", None, 0)] and 2 in s.turns.bad
+    vc.finish({"ok": True, "rev": 8, "msg": "re-zeroed all six legs (rev 8)"})
+    s.turns.confirm(range(6))  # (the apply confirmed every leg: the episode is over, `bad` empty)
+    assert powerup.look() is True  # (the successful-recovery look)
+    assert not s.turns.bad
+    assert vc.calls == [("host", None, 0)]  # (one start only: with nothing bad, no start — its legs would be [])
+
+
+def test_a_finished_but_unread_outcome_keeps_the_latch_and_starts_no_second_apply():
+    s, vc, _logged, powerup, _box = _rig()
+    powerup.look()
+    assert vc.calls == [("host", None, 0)]
+    vc.busy = False  # (the job ended, its thread clear; the outcome is still unread: `vc.result` is still the object at the start)
+    powerup.look()
+    powerup.look()
+    assert vc.calls == [("host", None, 0)]  # (the pending latch holds: one start per try, read before any retry)
+    assert s.turns.apply_pending is not None
+
+
+def test_a_calibrate_value_error_busy_or_stopping_starts_nothing_and_the_next_try_starts():
+    s, vc, logged, powerup, _box = _rig()
+    real_calibrate = vc.calibrate
+
+    def busy_start(who=None, client=None, epoch=None):
+        raise ValueError("vision: busy (calibrate): wait for it")
+
+    cast(Any, vc).calibrate = busy_start
+    powerup.look()  # (settle makes leg 2 bad; the start is refused busy: nothing starts, nothing pending)
+    assert 2 in s.turns.bad and vc.calls == [] and s.turns.apply_pending is None
+    assert [kind for kind, _kw in logged if kind == "turn_apply"] == []
+    assert realturn.maybe_apply(s, s.turns, vc, 0) is False  # (the ValueError is caught here, not raised)
+    assert s.turns.apply_fails == 0 and s.turns.apply_pending is None  # (not counted, no backoff: a later look retries)
+    vc.calibrate = real_calibrate
+    assert realturn.maybe_apply(s, s.turns, vc, 0) is True
+    assert vc.calls == [("host", None, 0)] and s.turns.apply_pending is not None
