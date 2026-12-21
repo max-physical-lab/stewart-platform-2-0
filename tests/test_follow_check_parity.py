@@ -29,54 +29,86 @@ def _sweep(tau: float) -> float:
     return 0.3 * 0.5 * (1.0 - math.cos(math.pi * u))
 
 
-def test_follow_stalls_fires_where_the_c_follow_check_fired():
+def _delta(tau: float) -> float:
+    """The sweep of both seconds: the first 0.3 rad, then another (the freeze lands between them)."""
+    return _sweep(tau) + (_sweep(tau - 1.0) if tau >= 1.0 else 0.0)
+
+
+def _world() -> SettingsWorld:
     rng = np.random.default_rng(3)
     clocks = cold_clocks(3)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    w = SettingsWorld(abs0, cal, theta0, clocks, fw=c.FwC(0.0, hardened=True))
+    return SettingsWorld(abs0, cal, theta0, clocks, fw=c.FwC(0.0, hardened=True))
 
+
+class _Run:
+    """The scenario's state: when the stream started, how many TARGETs went out, the frozen leg, the reads taken."""
+
+    def __init__(self) -> None:
+        self.q_on: np.ndarray | None = None
+        self.t0, self.k = 0.0, 0
+        self.frozen = False
+        self.t_c: float | None = None
+        self.t_read: list[float] = []
+        self.q: list[float] = []
+        self.tgt: list[float] = []
+        self.last_read = math.nan
+
+
+def _stream(w: SettingsWorld, run: _Run, t: float) -> None:
+    """The host's TARGETs every TICK from `on`, and the freeze at the first sweep's end."""
+    assert run.q_on is not None
+    while run.t0 + run.k * TICK <= t:
+        tau = run.k * TICK
+        w.usb(run.q_on + _delta(tau), run.t0 + tau)
+        run.k += 1
+    if not run.frozen and t - run.t0 >= 1.0:
+        w.fault(LEG, "frozen_f5")
+        run.frozen = True
+
+
+def _record(run: _Run, st: dict) -> None:
+    """One recorded read, when the leg was read again and the core holds a finite angle and target for it."""
+    if st["t_read"][LEG] == run.last_read or not np.isfinite(st["t_read"][LEG]):
+        return
+    run.last_read = float(st["t_read"][LEG])
+    if np.isfinite(st["q"][LEG]) and np.isfinite(st["target"][LEG]):
+        run.t_read.append(run.last_read)
+        run.q.append(float(st["q"][LEG]))
+        run.tgt.append(float(st["target"][LEG]) / RATIO + float(st["c"][LEG]))  # motor rad -> the crank it aims at
+
+
+def _scenario() -> tuple[SettingsWorld, _Run]:
+    """The hang on the emulator: enable, stream the sweeps, freeze leg 2 between them, run to its follow fault."""
+    w, run = _world(), _Run()
     enabled = False
-    q_on: np.ndarray | None = None
-    t_stream0, k = 0.0, 0
-    frozen = False
-    t_c: float | None = None
-    t_read: list[float] = []
-    q: list[float] = []
-    tgt: list[float] = []
-    last_read = math.nan
-    while w.p.t < 12.0 and t_c is None:
+    while w.p.t < 12.0 and run.t_c is None:
         t = w.p.t
         if not enabled and t >= 0.3:
             assert w.power("enable") == ""
             enabled = True
-        st = w.snap()
-        if q_on is None and st["state"] == "on":
-            q_on, t_stream0 = st["q"].copy(), t
-        if q_on is not None:
-            while t_stream0 + k * TICK <= t:
-                tau = k * TICK
-                delta = _sweep(tau) + (_sweep(tau - 1.0) if tau >= 1.0 else 0.0)
-                w.usb(q_on + delta, t_stream0 + tau)
-                k += 1
-            if not frozen and t - t_stream0 >= 1.0:
-                w.fault(LEG, "frozen_f5")
-                frozen = True
+        if run.q_on is None and w.snap()["state"] == "on":
+            run.q_on, run.t0 = w.snap()["q"].copy(), t
+        if run.q_on is not None:
+            _stream(w, run, t)
         w.step()
         st = w.snap()
-        if q_on is not None and st["t_read"][LEG] != last_read and np.isfinite(st["t_read"][LEG]):
-            last_read = float(st["t_read"][LEG])
-            if np.isfinite(st["q"][LEG]) and np.isfinite(st["target"][LEG]):
-                t_read.append(last_read)
-                q.append(float(st["q"][LEG]))
-                tgt.append(float(st["target"][LEG]) / RATIO + float(st["c"][LEG]))  # motor rad -> the crank angle it aims at
+        if run.q_on is not None:
+            _record(run, st)
         if st["state"] == "fault" and "does not follow F5" in st["fault"]:
-            t_c = w.p.t
+            run.t_c = w.p.t
+    return w, run
 
-    assert frozen and q_on is not None, "the scenario never froze leg 2 (the core never came on?)"
-    assert t_c is not None, f"the C follow check never fired: state={w.snap()['state']!r} fault={w.snap()['fault']!r}"
-    hits = reads.follow_stalls(np.array(t_read), np.array(q), np.array(t_read), np.array(tgt))
-    assert len(hits) == 1, f"follow_stalls fired {hits} on the core's own reads; the C check fired at {t_c}"
-    assert abs(hits[0] - t_c) <= 0.06, (
-        f"follow_stalls fired at {hits[0]} (its read), the C check at {t_c} (detection step): "
-        f"{len(t_read)} reads recorded, the last at {t_read[-1]}"
+
+def test_follow_stalls_fires_where_the_c_follow_check_fired():
+    w, run = _scenario()
+    assert run.frozen and run.q_on is not None, "the scenario never froze leg 2 (the core never came on?)"
+    assert run.t_c is not None, (
+        f"the C follow check never fired: state={w.snap()['state']!r} fault={w.snap()['fault']!r}"
+    )
+    hits = reads.follow_stalls(np.array(run.t_read), np.array(run.q), np.array(run.t_read), np.array(run.tgt))
+    assert len(hits) == 1, f"follow_stalls fired {hits} on the core's own reads; the C check fired at {run.t_c}"
+    assert abs(hits[0] - run.t_c) <= 0.06, (
+        f"follow_stalls fired at {hits[0]} (its read), the C check at {run.t_c} (detection step): "
+        f"{len(run.t_read)} reads recorded, the last at {run.t_read[-1]}"
     )

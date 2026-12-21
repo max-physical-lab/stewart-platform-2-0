@@ -174,7 +174,9 @@ def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
     _run(m, emu_world.UP_ANSWER[0] / 2)  # (no drive answers yet)
     m.motor_power(wire.MPWR_OFF)
     n = len(m.world.sent)
-    _run(m, emu_world.UP_END_RANGE[1] + 0.3)  # (past every time of the power-ups that were under way; inside the off-dwell)
+    _run(
+        m, emu_world.UP_END_RANGE[1] + 0.3
+    )  # (past every time of the power-ups that were under way; inside the off-dwell)
     assert len(m.world.sent) == n and m.status().state == "fault"  # the G474 asks nothing more
     assert all(
         dv.supply is Supply.DARK and not dv.enabled for dv in m.world.p.drives
