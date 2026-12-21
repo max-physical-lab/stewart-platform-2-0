@@ -62,8 +62,9 @@ def test_no_ask_when_the_zeros_are_not_doubted(clock):
 
 
 def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock):
-    """#1690: WHOLE_TURNS (turns proven, fraction pending near home) asks the check from the gate, backed off like every automatic ask: a refused
-    drive asks once and ends the proof; after the backoff a permitted move home asks again, so the near-home still can complete the trust."""
+    """#1690 review: WHOLE_TURNS (turns proven, fraction pending near home) asks the check from the gate only on a refusal: a refused drive asks
+    once (backed off) and ends the proof. A permitted move home asks nothing — the check must never race the move it permits (it ends the proof
+    before its still, and settling would stop the move partway)."""
     from host.link.calmodel import Calib
     from host.rules import zeros
     from tests.rtstub import rt_machine
@@ -79,4 +80,24 @@ def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock):
     assert zerogate.gate(live, "move") is not None and v.asks == [7]  # (the backoff holds: no second ask)
     zeros.prove_turns_unless_ended(m, True, zeros.turns_epoch(m))  # (a still proved the turns again)
     clock[0] += zerogate.KICK_BACKOFF_S
-    assert zerogate.gate(live, "move_home") is None and v.asks == [7, 7]
+    assert zerogate.gate(live, "move_home") is None and v.asks == [7] and m.turns_proven  # (permitted: no ask, proof intact)
+
+
+def test_install_after_admission_finds_the_proof_it_was_admitted_under(clock):
+    """#1690 review (install-after-kick): admission permits move home under WHOLE_TURNS, then install is asked under the runner lock. No ask at
+    admission may end the proof between the two — the only path home must not livelock against its own check."""
+    from host.link.calmodel import Calib
+    from host.rules import zeros
+    from tests.rtstub import rt_machine
+
+    m = rt_machine(Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6))
+    m.zeros_unverified = "zeros doubted (test)"
+    m.zeros_injected = None
+    m.turns_proven = True
+    epoch = zeros.turns_epoch(m)
+    v = Vision()
+    live = live_stub(session=session_stub(machine=m), vision=v, admitted_epoch=lambda: 7)
+    assert zerogate.gate(live, "move_home") is None  # (admission)
+    assert v.asks == [] and m.turns_proven and zeros.turns_epoch(m) == epoch
+    assert zerogate.gate(live, "move_home", installing=True, rate_deg_s=0.0) is None  # (install, under the cap)
+    assert v.asks == [] and m.turns_proven

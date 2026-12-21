@@ -11,9 +11,10 @@ legs at rest for ORIGIN, and each reading the camera's angle back after it (host
                        camera (host/cal/stills.py: the corners hold still). They must agree with each other: every leg's camera crank within AGREE
                        (camnoise.AGREE_DEG, four sd of a camera-vs-camera difference). The camera's crank is their mean: read + e. Near home is
                        both stills' plate within NEAR_HOME_RHO of home (host/calrun/zerocheck.py near_home; no plate: not near home).
-    apply              all six legs at the file's rev, `camera=near`, `keep_fraction=not near`. Refused when the stills disagree, are not finite, a
-                       Stop came since the ask, or what turns a read into a crank angle (_frame) was rewritten since the first still. The residual
-                       e (camera minus encoder, per leg) goes into the zero's record.
+    apply              all six legs at the file's rev, `camera=near`, `keep_fraction=not near`, with the stills' mean paired reads
+                       (`still_read_deg`: the write refuses while `on`, and when the drives no longer read them, host/calrun/rezero.py). Refused
+                       when the stills disagree, are not finite, a Stop came since the ask, or what turns a read into a crank angle (_frame) was
+                       rewritten since the first still. The residual e (camera minus encoder, per leg) goes into the zero's record.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
 is. Each step is the job's `progress` (host/camera/visioncal.py snapshot): the page draws it."""
@@ -74,9 +75,9 @@ def _frame(calib) -> tuple:
     return tuple(calib.legmap), tuple(calib.sign), tuple(calib.turns), tuple(calib.zero)
 
 
-def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool] | dict:
+def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool, np.ndarray] | dict:
     """Two stills whose camera cranks agree: (each leg's residual e (deg), the camera's crank for each leg (model deg), what the stills were judged
-    on, whether both stills' plate is near home), else the refusal."""
+    on, whether both stills' plate is near home, the stills' mean paired reads (deg)), else the refusal."""
     frame = _frame(s.calib)
     a = trusted_still(vc, "still 1 of 2")
     _voided(vc, epoch)  # (a Stop during the first still: the job ends here, nothing is written)
@@ -102,13 +103,14 @@ def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool
     e = (np.asarray(a["e_deg"]) + np.asarray(b["e_deg"])) / 2
     stickers = "stickers" in (a.get("target"), b.get("target"))
     near = near_home(a.get("plate")) and near_home(b.get("plate"))  # (no plate: not near home, whole turns only)
-    return e, (ca + cb) / 2, "stickers" if stickers else "board", near
+    read = (np.asarray(a["read_deg"], float) + np.asarray(b["read_deg"], float)) / 2
+    return e, (ca + cb) / 2, "stickers" if stickers else "board", near, read
 
 
 def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     if isinstance(got := _stills(vc, s, epoch), dict):
         return got
-    e, truth, judged_by, near = got
+    e, truth, judged_by, near, read = got
     residual = [round(float(x), 3) for x in e]
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
@@ -136,6 +138,7 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         epoch=epoch,
         keep_fraction=not near,
         camera=near,
+        still_read_deg=read.tolist(),
     )
     s.turns.confirm(range(6))  # (every leg's whole turn is the camera's now: any turn doubt the wait holds ends)
     what = "all six legs' whole turns" if not near else "all six legs"

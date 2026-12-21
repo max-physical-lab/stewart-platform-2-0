@@ -89,7 +89,10 @@ def drive_current(live, page, msg: dict) -> None:
 
 
 def vision_check(live, page, msg: dict) -> None:
-    """Queue the existing verification only. No Enable, movement or re-zero."""
+    """calrun.vision.check: queue the zero check (host/calrun/zerocheck.py run) on the vision thread. Off or stopped only — refused while `on`
+    here and again at write time; this verb never enables, moves or stops the machine (no settling: an explicit check held `on` is refused, stop
+    it first). Near home the still writes the fraction and trusts the zeros; away from home it writes/proves whole turns only (nothing written
+    when they already match), the fraction pending near home. A later Stop voids its write."""
     vc = live.vision
     if vc is None:
         raise ValueError("calrun.vision.check: this machine has no vision calibration (no camera)")
@@ -107,6 +110,9 @@ def vision_apply(live, page, msg: dict) -> None:
     vc = live.vision
     if vc is None:
         raise ValueError("calrun.vision.apply: this machine has no vision calibration (no camera)")
+    state = live.session.machine.status().state
+    if state not in ("off", "stopped"):
+        raise ValueError(f"calrun.vision.apply: the machine is {state}: calibrate off or stopped")
     vc.calibrate(
         *issuer(live, page), epoch=live.admitted_epoch()
     )  # (a Stop admitted after this command cancels the job: visionzero._voided)

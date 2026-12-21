@@ -158,7 +158,7 @@ class FakeVC:
     def one(self) -> dict:
         s = self.live.session
         time.sleep(0.3)
-        read = np.degrees(s.machine.status().q).tolist()
+        read = np.degrees(s.machine.status().q + s.calib.zero_error).tolist()  # (the row's read: calibrated, as the judge pairs it)
         e = self.err if isinstance(self.err, list) else [self.err, 0.0, 0.0, 0.0, 0.0, 0.0]
         return {
             "ok": True,
@@ -336,6 +336,8 @@ def test_follow_trim_during_camera_rezero_is_kept(emu, monkeypatch, phase):
         None,
         stops=live.stops,
         epoch=live.stops.epoch,
+        camera=True,
+        keep_fraction=False,
     )
     assert trims, f"the trim did not land in phase {phase}"
     expected = out["zero"][0] - math.radians(
@@ -367,6 +369,8 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
             None,
             stops=live.stops,
             epoch=live.stops.epoch,
+            camera=True,
+            keep_fraction=False,
         )
     assert _cal_path().read_bytes() == before, "a discarded re-zero wrote the store"
     assert getattr(s.machine, "hold_enable", None) == held, "the discard set an Enable hold"
@@ -393,6 +397,8 @@ def test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back(emu
             None,
             stops=live.stops,
             epoch=live.stops.epoch,
+            camera=True,
+            keep_fraction=False,
         )
     doc = CalStore(_cal_path()).read()
     assert tuple(doc["turns"]) == tuple(before["turns"]) and tuple(doc["zero"]) == pytest.approx(

@@ -87,26 +87,24 @@ def zero_from_truth(
     origin: dict | None = None,
     stops=None,
     epoch: int | None = None,
-    keep_fraction: bool = False,
-    camera: bool = True,
-    settle_held: bool = False,
+    *,
+    camera: bool,
+    keep_fraction: bool,
+    still_read_deg=None,
 ) -> dict:
     """Apply a camera's crank truth on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model). The
     camera is the absolute authority for the turns it is trusted with: `camera=True` (a near-home still, #1690) writes the whole turns and fractions
-    as given and trusts the zeros by the same commit; `camera=False` with `keep_fraction=True` (stills away from home) writes whole turns only, the
-    encoder keeps its fraction and the zeros stay doubted (rezero). `settle_held` (the zero check's automatic ask, #1690): a machine enabled and
-    holding still is stopped first (rezero's settle: braked holding, left stopped) instead of refused; the calibrate ask leaves it False and is
-    refused while `on`, as before. The checks and the re-zero run outside the runner's lock; the re-zero publishes under it, through the Stop check
-    `epoch`."""
+    as given and trusts the zeros by the same commit; `camera=False` and `keep_fraction=True` (stills away from home) writes whole turns only, the
+    encoder keeps its fraction and the zeros stay doubted (rezero). Both given is refused: no still is trusted with a fraction it keeps. No ask
+    here ever stops a held machine: `on` is refused (rezero refuses again at write time, defence in depth). `still_read_deg`: the calibrated crank
+    reads paired with the still the truth came from (deg); given, the re-zero verifies the drives still read them at write time and plans from them
+    (rezero), refusing when the machine moved since the still. The checks and the re-zero run outside the runner's lock; the re-zero publishes under
+    it, through the Stop check `epoch`."""
+    if camera and keep_fraction:
+        raise Refused("a trusted (camera) zero cannot keep the encoder's fraction: name one")
     st = s.machine.status()
     if st.state not in ("off", "stopped"):
-        if settle_held and st.state == "on":
-            rezero.settle_for_zero(
-                s
-            )  # (braked holding, then stopped: the still was taken while held, ORIGIN needs stopped)
-            st = s.machine.status()
-        if st.state not in ("off", "stopped"):
-            raise Refused(f"the machine is {st.state}: zero it off or stopped")
+        raise Refused(f"the machine is {st.state}: zero it off or stopped")
     if s.calib.rev is None:
         raise _no_file()
     if expect_rev is None:
@@ -127,6 +125,7 @@ def zero_from_truth(
             epoch=epoch,
             keep_fraction=keep_fraction,
             camera=camera,
+            still_read=None if still_read_deg is None else np.radians(np.asarray(still_read_deg, float)),
         )
     except Conflict as e:
         raise _conflict(e) from e
