@@ -9,7 +9,7 @@ SIM 和 REAL 曾可選不同的執行器。測試可能只驗到 Python 路徑�
 ## 維護分工
 
 下表左欄為標籤中的舊模組名。Rust 檔名以 `rtcore/crates/sp2-daemon/src/` 為起點。
-舊有量測及事件是否已在新路徑驗證，以[遷移清冊](../parity/rtcore.json)為準。
+舊有量測及事件已在遷移完成時對映驗證（清冊在 git 歷史中）；退役路徑由 `tests/test_python_runner_retired.py` 守護。
 
 | 舊模組 | 現在的責任歸屬 |
 | --- | --- |
@@ -23,10 +23,10 @@ SIM 和 REAL 曾可選不同的執行器。測試可能只驗到 Python 路徑�
 | ask | RtMachine 透過 daemon 操作風扇與燈。ESP 命令和更新經 AUX 交給 `host/machine/espaux.py` 和 `host/machine/espota.py`。 |
 | mpwr | RtMachine 的 motor_power 經 daemon 操作馬達電源。 |
 | linklog | `rawlog.rs` 寫原始紀錄，`host/base/eventlog.py` 的 read_raw 讀取分段資料。 |
-| lagwatch | 接收延遲處理的驗證見清冊 lag_give_up 與 lag_flush。 |
-| rtt | 往返時間的驗證見清冊 measurement:rtt。 |
-| slowwrite | 寫入停頓的驗證見清冊 write_stall、slow_write 與 slow_writes。 |
-| targetgap | 指令間隔的驗證見清冊 measurement:target_gap。 |
+| lagwatch | 接收延遲處理的驗證在遷移清冊的 lag_give_up 與 lag_flush 項（git 歷史）。 |
+| rtt | 往返時間的驗證在遷移清冊的 measurement:rtt 項（git 歷史）。 |
+| slowwrite | 寫入停頓的驗證在遷移清冊的 write_stall、slow_write 與 slow_writes 項（git 歷史）。 |
+| targetgap | 指令間隔的驗證在遷移清冊的 measurement:target_gap 項（git 歷史）。 |
 
 Python 繼續負責規劃、視覺、操作介面、模擬器與通訊格式。離線研究用執行器另見
 [#1298](https://github.com/max-physical-lab/stewart-platform-2-0/issues/1298)。
@@ -37,11 +37,8 @@ Python 繼續負責規劃、視覺、操作介面、模擬器與通訊格式。�
 
 ```sh
 jobdesk test tests/test_python_runner_retired.py
-jobdesk parity-proof --full
-jq -r '.items[] | select(.status=="open") | [.key,.safety,.issue] | @tsv' docs/parity/rtcore.json
 ```
 
-第一項檢查舊切換開關和匯入是否重現。第二項重跑已對映的測試，即使目前沒有程式差異也會執行。
-最後一項列出未證明的行為、安全標記與追蹤編號。`retired` 表示舊路徑已移除，仍須追蹤
+它檢查舊切換開關、退役路徑和匯入是否重現。舊路徑已移除，仍須追蹤
 [#1561](https://github.com/max-physical-lab/stewart-platform-2-0/issues/1561) 的驗證缺口。
 這些檢查不包含實機驗收。

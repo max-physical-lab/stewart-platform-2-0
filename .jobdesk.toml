@@ -35,26 +35,18 @@ needs = []
 reserve = "p90"
 cpu = 2
 
-# CLAUDE.md rule 11 (tools/migration_proof.py): every mapped test of a migration (docs/parity/*.json) passes. A no-op unless the diff touches
-# a migration (its paths, its mapped tests' files, its switch) or a migration turns done. The daily report only reads the parity JSON
-# (tools/dailyparity.py); a full manual proof is `jobdesk parity-proof --full`.
-# Its Rust proofs run cargo: the Mac nodes carry it, a rented Linux node does not (#1299, the land failed there): needs = darwin.
-[task.parity-proof]
-cmd = "uv run python -m tools.migration_proof"
-needs = ["darwin"]
-
 # What `npm run test:changed` does beside the test files, for the split `jobdesk test` form (#778).
 [task.fw-test]          # the G474 core's C unit tests: a change under firmware/g474 needs them, no pytest file runs them
 cmd = "make -s -C firmware/g474 test"
 
-# cargo is on the Macs only: a rented Linux node has none and the task fails rc 127 there (#1338, as parity-proof in #1299).
+# cargo is on the Macs only: a rented Linux node has none and the task fails rc 127 there (#1338).
 [task.rust-test]        # the Rust hard-real-time core's unit tests (rtcore/), bounded: a run that stops making progress ends (#1394)
 cmd = "sh tools/rust-test.sh"
 needs = ["darwin"]
 
 [task.rust-lint]        # the Rust hard-real-time core's fmt + clippy gate (rtcore/): tools/rust_gate.sh, the one script lint runs too
 cmd = "sh tools/rust_gate.sh"
-needs = ["darwin"]      # cargo is not on a rented Linux node (#1338, as parity-proof #1299)
+needs = ["darwin"]      # cargo is not on a rented Linux node (#1338)
 
 [task.heldout]          # the held-out ball-detection gate (#1168): verify the clips against bench/heldout/SHA256SUMS, score them with this checkout's detector, compare with bench/heldout/expected.txt (data: oscar ~/sp2-state/fixtures/detect-heldout)
 cmd = "uv run python -m bench.heldout check"
@@ -248,9 +240,9 @@ inputs = ["package.json", "package-lock.json"]
 # rebase 後重寫生成檔，並把 Python 排版好：排版是機械性的，像生成檔一樣由佇列寫，不退件
 # （12-14 的 6 小時內 41 次退件中 10 次含 ruff-format（7 次只有它），每次都讓整疊進二分）
 regen = "sh tools/regen.sh && uv run ruff format -q ."
-# 整疊要過的閘：lint（格式、型別、規則、遷移的凍結與結構）與 parity-proof（遷移的對映測試，只在 diff 觸及遷移時真的跑）
-gate = ["lint", "parity-proof"]
-# 整合 worktree 沒有 gitignored 的建置產物（web/assets，parity-proof 的 e2e 測試要讀）：先跟本機取一份對這份程式新鮮的
+# 整疊要過的閘：lint（格式、型別、規則）
+gate = ["lint"]
+# 整合 worktree 沒有 gitignored 的建置產物（web/assets，e2e 測試要讀）：先跟本機取一份對這份程式新鮮的
 # （tools/assets-pull.sh local：kept 產物集、其他 checkout、已部署的 build），再核對 CORE（tests/built.py，唯一清單）都在。
 # assets-pull 的 exit：0 新鮮/已取到/本地沒有且無來源可取；1 本地已陳舊且本機無新鮮來源；其餘（71 搬移失敗、73 沒給出判決、74 鎖、75 忙…）原樣
 # 傳出＝infra 退件。0 會讓「沒產物」溜過，所以接著核對 CORE 缺哪個就 exit 3 並說出檔名（infra，不怪作者）。

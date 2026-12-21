@@ -288,8 +288,6 @@ strict = [
     "tests/test_camd_priority.py",
     "tests/test_dailyparity.py",
     "tests/test_dailyrunner.py",
-    "tests/test_migration_gate.py",
-    "tests/test_migration_proof.py",
     "tests/test_rtclient_clock_offset.py",
     "tests/test_rtclient_conn.py",
     "tests/test_rtclient_events.py",
