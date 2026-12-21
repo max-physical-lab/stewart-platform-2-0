@@ -64,10 +64,6 @@ class Calib:
         fw = self.meta.get("fw")
         return None if fw is None else int(fw, 16) if isinstance(fw, str) else fw
 
-    @property
-    def is_identity(self) -> bool:
-        return (self.legmap, self.sign, self.turns) == (IDENTITY_MAP, (1,) * N, (0,) * N) and not any(self.zero)
-
     def to_json(self) -> dict:
         return {
             "version": CALIB_VERSION,
