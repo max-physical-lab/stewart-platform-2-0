@@ -1,7 +1,13 @@
 //! OS-level real-time thread scheduling and monotonic clock helpers.
 //!
-//! macOS: promotes ONLY `rt-tick` to `QOS_CLASS_USER_INTERACTIVE` +
-//! `THREAD_TIME_CONSTRAINT_POLICY` (matching `host/served/realrun.py`).
+//! The calling thread is promoted: `rt-tick` (800 Hz control) and
+//! `serial-io` (the link thread whose stall ages STATUS past the drive
+//! limit, #1699). Each promotion returns the class actually obtained, or
+//! what was obtained before the failure, so the startup log names it.
+//!
+//! macOS refuses `SCHED_FIFO` to unprivileged processes; the real-time
+//! class such a process can obtain is the Mach time-constraint policy
+//! (`thread_policy_set`, TN2169), entered at `QOS_CLASS_USER_INTERACTIVE`.
 //! Linux: best-effort `SCHED_FIFO` + `mlockall`.
 
 use std::time::Instant;
@@ -12,15 +18,35 @@ pub fn elapsed_s(origin: Instant) -> f64 {
     origin.elapsed().as_secs_f64()
 }
 
-/// Promote the calling thread (`rt-tick` only) to real-time priority.
-/// Returns `Ok(())` on success or a diagnostic message on non-fatal failure.
-pub fn promote_rt_tick(rate_hz: f64) -> Result<(), String> {
+/// Promote the calling thread (`rt-tick`, periodic at `rate_hz`).
+/// `Ok(class)` names the scheduling class obtained; `Err` names what was
+/// obtained before the failure.
+pub fn promote_rt_tick(rate_hz: f64) -> Result<String, String> {
     let period_s = 1.0 / rate_hz.max(1.0);
-    promote_platform(period_s, 0.5 * period_s, period_s)
+    promote_platform(period_s, 0.5 * period_s, period_s, true)
+}
+
+/// Promote the calling thread (`serial-io`, paced by its 1 ms poll).
+pub fn promote_serial_io() -> Result<String, String> {
+    promote_platform(0.001, 0.0005, 0.001, true)
+}
+
+/// Seconds to Mach absolute-time units under a `mach_timebase_info` ratio.
+#[cfg(any(target_os = "macos", test))]
+fn mach_units(secs: f64, numer: u32, denom: u32) -> u32 {
+    if numer == 0 || secs <= 0.0 {
+        return 0;
+    }
+    (secs * f64::from(denom) / f64::from(numer) * 1e9 + 0.5) as u32
 }
 
 #[cfg(target_os = "macos")]
-fn promote_platform(period_s: f64, computation_s: f64, constraint_s: f64) -> Result<(), String> {
+fn promote_platform(
+    period_s: f64,
+    computation_s: f64,
+    constraint_s: f64,
+    with_tc: bool,
+) -> Result<String, String> {
     #[repr(C)]
     struct MachTimebaseInfo {
         numer: u32,
@@ -57,38 +83,50 @@ fn promote_platform(period_s: f64, computation_s: f64, constraint_s: f64) -> Res
         if rc != 0 {
             return Err(format!("pthread_set_qos_class_self_np failed ({rc})"));
         }
+        if !with_tc {
+            return Ok("QOS_CLASS_USER_INTERACTIVE".to_string());
+        }
         let mut tb = MachTimebaseInfo { numer: 1, denom: 1 };
         let rc_tb = mach_timebase_info(&mut tb);
         if rc_tb != 0 || tb.numer == 0 {
-            return Err(format!("mach_timebase_info failed ({rc_tb})"));
+            return Err(format!(
+                "got QOS_CLASS_USER_INTERACTIVE; mach_timebase_info failed ({rc_tb})"
+            ));
         }
-        let per_s = f64::from(tb.denom) / f64::from(tb.numer) * 1e9;
         let pol = ThreadTimeConstraintPolicy {
-            period: (period_s * per_s) as u32,
-            computation: (computation_s * per_s) as u32,
-            constraint: (constraint_s * per_s) as u32,
+            period: mach_units(period_s, tb.numer, tb.denom),
+            computation: mach_units(computation_s, tb.numer, tb.denom),
+            constraint: mach_units(constraint_s, tb.numer, tb.denom),
             preemptible: 0,
         };
         let mach_tid = pthread_mach_thread_np(libc::pthread_self());
         let kr = thread_policy_set(mach_tid, THREAD_TIME_CONSTRAINT_POLICY, &pol, 4);
         if kr != 0 {
-            return Err(format!("thread_policy_set(time_constraint) failed ({kr})"));
+            return Err(format!(
+                "got QOS_CLASS_USER_INTERACTIVE; thread_policy_set(time_constraint) failed ({kr})"
+            ));
         }
     }
-    Ok(())
+    Ok(format!(
+        "QOS_CLASS_USER_INTERACTIVE + THREAD_TIME_CONSTRAINT_POLICY (period {:.3} ms)",
+        period_s * 1e3
+    ))
 }
 
 #[cfg(target_os = "linux")]
-fn promote_platform(_period_s: f64, _computation_s: f64, _constraint_s: f64) -> Result<(), String> {
-    let mut warnings: Vec<String> = Vec::new();
+fn promote_platform(
+    _period_s: f64,
+    _computation_s: f64,
+    _constraint_s: f64,
+    _with_tc: bool,
+) -> Result<String, String> {
     // SAFETY: best-effort mlockall + SCHED_FIFO on calling thread.
     unsafe {
-        if libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE) != 0 {
-            warnings.push(format!(
-                "mlockall failed ({})",
-                std::io::Error::last_os_error()
-            ));
-        }
+        let mlock = if libc::mlockall(libc::MCL_CURRENT | libc::MCL_FUTURE) == 0 {
+            "mlockall held".to_string()
+        } else {
+            format!("mlockall failed ({})", std::io::Error::last_os_error())
+        };
         let pmin = libc::sched_get_priority_min(libc::SCHED_FIFO);
         let pmax = libc::sched_get_priority_max(libc::SCHED_FIFO);
         let prio = if pmin >= 0 && pmax >= pmin {
@@ -101,17 +139,45 @@ fn promote_platform(_period_s: f64, _computation_s: f64, _constraint_s: f64) -> 
         };
         let rc = libc::pthread_setschedparam(libc::pthread_self(), libc::SCHED_FIFO, &param);
         if rc != 0 {
-            warnings.push(format!("pthread_setschedparam(SCHED_FIFO) failed ({rc})"));
+            return Err(format!(
+                "{mlock}; pthread_setschedparam(SCHED_FIFO) failed ({rc})"
+            ));
         }
-    }
-    if warnings.is_empty() {
-        Ok(())
-    } else {
-        Err(warnings.join("; "))
+        Ok(format!("SCHED_FIFO priority {prio} + {mlock}"))
     }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn promote_platform(_period_s: f64, _computation_s: f64, _constraint_s: f64) -> Result<(), String> {
-    Ok(())
+fn promote_platform(
+    _period_s: f64,
+    _computation_s: f64,
+    _constraint_s: f64,
+    _with_tc: bool,
+) -> Result<String, String> {
+    Ok("default scheduler class (no promotion on this platform)".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mach_units_converts_seconds_by_the_timebase_ratio() {
+        // Apple silicon timebase 125/3: 1.25 ms is 30000 mach units.
+        assert_eq!(mach_units(0.00125, 125, 3), 30_000);
+        assert_eq!(mach_units(0.001, 1, 1), 1_000_000);
+        assert_eq!(mach_units(0.0, 125, 3), 0);
+        assert_eq!(mach_units(0.001, 0, 1), 0);
+    }
+
+    /// The #1699 contract: an unprivileged macOS thread can obtain the
+    /// time-constraint class (SCHED_FIFO is refused there).
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn serial_io_promotion_obtains_the_time_constraint_class() {
+        let promoted = promote_serial_io();
+        assert!(promoted.is_ok(), "{promoted:?}");
+        let class = promoted.unwrap_or_default();
+        assert!(class.contains("THREAD_TIME_CONSTRAINT_POLICY"), "{class}");
+    }
 }

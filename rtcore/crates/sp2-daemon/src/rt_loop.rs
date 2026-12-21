@@ -485,10 +485,11 @@ pub fn run_rt_thread(
     power_stop_pending: Arc<AtomicU64>,
     mut ch: RtChannels,
 ) {
-    if let Err(msg) = promote_rt_tick(engine.rate_hz) {
-        warn(&format!(
-            "sp2-daemon rt-tick: {msg} (continuing at default scheduler class)"
-        ));
+    match promote_rt_tick(engine.rate_hz) {
+        Ok(class) => warn(&format!("sp2-daemon rt-tick: scheduling class {class}")),
+        Err(msg) => warn(&format!(
+            "sp2-daemon rt-tick: {msg} (continuing without the full real-time class)"
+        )),
     }
 
     let period_s = 1.0 / engine.rate_hz;
