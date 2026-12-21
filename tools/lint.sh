@@ -42,7 +42,7 @@
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
 # The steps run in TIERS (see `step`/`settle` below), each tier's steps in parallel: 0 the environment (1 s); 1 the cheap static checks, the formatters
-# and the gates (≤1.5 GB; the five JS checks — tsc, strict-js, eslint, knip, depcruise — only when the diff touches a JS-relevant file, see
+# and the gates (≤1.5 GB; the six JS checks — tsc, strict-js, eslint, knip, depcruise, depcruise-agent — only when the diff touches a JS-relevant file, see
 # js_changed below); 2 the repo-rule tests, the type check and the two import-isolation tests, the likeliest failures and the longest
 # steps (~2 GB together), with vulture. A tier with a failure ends the run (exit 1, that tier's failures printed): the 25 failed runs of 12-14 lost 40-120 s
 # each to stages that could not change the verdict (#1022). SP2_LINT_KEEP_GOING=1 runs every tier (CI). Each is timed. A new Python hit is fixed, not
@@ -102,7 +102,7 @@ settle() { # settle: wait for the stages of this tier, print the failures' outpu
   [ -z "$bad" ] || [ -n "${SP2_LINT_KEEP_GOING:-}" ] || { echo "lint: failed:$failed (the later tiers did not run: fix these, run again)" >&2; exit 1; }
 }
 
-# Whether the five JS checks will run, settled before Tier 0 (which exists for them): the diff vs $base — the same base the rust gate
+# Whether the six JS checks will run, settled before Tier 0 (which exists for them): the diff vs $base — the same base the rust gate
 # below diffs, so CI's merge_group range (BASE from the workflow) scopes this exactly as it scopes rust — touches a JS subject (web/
 # JS/TS/HTML, the JS tests and tools knip scans), a manifest or config those checks resolve through (package.json/lock, tsconfig*,
 # eslint/knip/depcruise configs, pyproject.toml/uv.lock for the hwc pin tsc resolves), or a checker script itself. Any untracked file
@@ -110,7 +110,7 @@ settle() { # settle: wait for the stages of this tier, print the failures' outpu
 js_changed=$( { git diff --name-only --no-renames "$base" -- \
   'web/*.js' 'web/*.mjs' 'web/*.ts' 'web/*.html' 'tests/*.mjs' 'tests/*.js' 'tools/*.mjs' 'tools/*.js' \
   'package.json' 'package-lock.json' 'tsconfig*.json' 'pyproject.toml' 'uv.lock' \
-  'eslint.config.mjs' 'knip.json' '.dependency-cruiser.control.cjs' \
+  'eslint.config.mjs' 'knip.json' '.dependency-cruiser.control.cjs' '.dependency-cruiser.cjs' \
   'tools/lint.sh' 'tools/strict_gate_js.py' 'tools/felix-venv.sh'; \
   git ls-files --others --exclude-standard; } | head -n 1 )
 
@@ -159,6 +159,7 @@ step regen uv run python -I tools/regen.py --check
 step imports uv run lint-imports --no-cache  # the package layers (pyproject.toml [tool.importlinter])
 if [ -n "$all" ] || [ -n "$js_changed" ]; then
   step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/control  # no import cycle under web/control (.dependency-cruiser.control.cjs)
+  step depcruise-agent node tools/depcruise_agent.mjs  # the read-only agent page takes no UI kit (.dependency-cruiser.cjs via the API, rule 6)
 fi
 pyfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
 # the JS half (tools/strict_gate_js.py, #160): tsconfig.strict.json's listed web/ modules stay strict-clean and a changed web/ module
