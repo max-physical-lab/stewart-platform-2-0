@@ -4,6 +4,7 @@ use sp2_core::wire::{Decoder, StatusMsg, WireMsg};
 
 use crate::link_stats::LinkStats;
 
+// The G474's FW_READ_FRESH, below its FW_USB_QUIET. Keep the parity test below.
 pub(super) const MOTION_READ_MAX_AGE_S: f64 = 0.1;
 pub(super) const STATUS_CLOCK_RISE: f64 = 200e-6;
 /// The link reader's silence cut, in seconds: a silence this long is held
