@@ -25,7 +25,6 @@ GOOD: dict[str, Any] = {
 }  # (the first revision: a whole host calibration, as tests/calfixtures.py seeds one)
 LAST = (  # (actor, the one top-level key it writes, its value): each writer owns its own key (host/cal/calrules.py)
     ("ident:lamp", "latency", {"lamp_ms": 42.0}),
-    ("host:zeros", "zeros", {"verified": True}),
 )
 
 
