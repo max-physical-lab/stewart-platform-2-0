@@ -190,6 +190,14 @@ impl CrankIK {
         (q, ok)
     }
 
+    /// The first pose the crank model cannot reach, by the same leg flags `reach` gives (the ones the engine's `command_pose` reads).
+    /// A non-finite pose is not a reach question: it is left to the trajectory store's refusal.
+    pub fn first_unreachable(&self, poses: &[[f64; LEGS]]) -> Option<usize> {
+        poses.iter().position(|p| {
+            p.iter().all(|v| v.is_finite()) && !self.reach(p, None, None).1.iter().all(|&b| b)
+        })
+    }
+
     pub fn solve(
         &self,
         pose: &[f64; LEGS],

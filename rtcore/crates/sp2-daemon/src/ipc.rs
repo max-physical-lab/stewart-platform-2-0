@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use rtrb::{Consumer, Producer};
 use sp2_core::engine::EngineCmd;
+use sp2_core::kin::CrankIK;
 use sp2_core::wire::PowerAction;
 
 use crate::client_out::{ClientOut, OUT_QUEUE_BYTES};
@@ -49,6 +50,8 @@ struct AnchorCursor {
 }
 
 pub struct IpcChannels {
+    /// The crank model the trajectory load is judged on (`CrankIK::first_unreachable`), the one the engine drives.
+    pub ik: CrankIK,
     pub cmd_tx: EventTx<RtCommand>,
     pub traj_tx: Producer<StagedTrajectory>,
     pub traj_recycle_rx: Consumer<StagedTrajectory>,
@@ -527,6 +530,16 @@ fn dispatch_json_cmd(
             poses,
             recovery,
         } => {
+            if let Some(sample) = ch.ik.first_unreachable(&poses) {
+                return send_event(
+                    out,
+                    &IpcEvent::Reply {
+                        id,
+                        ok: false,
+                        text: format!("trajectory sample {sample} is unreachable"),
+                    },
+                );
+            }
             if ch
                 .traj_tx
                 .push(StagedTrajectory::new(id, traj_id, dt, poses, recovery))
@@ -951,10 +964,25 @@ mod tests {
         );
     }
 
+    /// A crank model for the channels a test does not drive kinematics through (any well-formed rig will do).
+    fn quiet_ik() -> CrankIK {
+        let leg = sp2_core::kin::LegGeom {
+            upper: [0.0, 0.0, 180.0],
+            pivot: [0.0; 3],
+            e1: [1.0, 0.0, 0.0],
+            e2: [0.0, 0.0, 1.0],
+            w: [0.0, 1.0, 0.0],
+            c: 80.0,
+            rod: 180.0,
+        };
+        CrankIK::new([0.0, 0.0, 180.0], [leg; sp2_core::LEGS])
+    }
+
     /// IpcChannels whose far ends nobody holds: every ring is empty and stays so; only the two drop counters are the test's to move.
     fn quiet_channels() -> IpcChannels {
         let events_refused = Arc::new(AtomicU64::new(0));
         IpcChannels {
+            ik: quiet_ik(),
             cmd_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&events_refused)),
             traj_tx: RingBuffer::new(1).0,
             traj_recycle_rx: RingBuffer::new(1).1,
