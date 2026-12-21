@@ -63,7 +63,10 @@ def trusted_row(s) -> dict:
 
     from space.scene import home_pose
 
+    import time
+
     return {
+        "at": time.time(),
         "e_deg": [0.0] * 6,
         "ok": True,
         "trusted": True,

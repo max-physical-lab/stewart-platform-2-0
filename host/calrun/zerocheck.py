@@ -287,6 +287,7 @@ def run(vc) -> dict:
             keep_fraction=not near,
             camera=near,
             still_read_deg=row["read_deg"],
+            still_at=row.get("at"),
         )
     except Exception as err:  # noqa: BLE001 (a refusal, a conflict, a link error: said, nothing else is written)
         return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}

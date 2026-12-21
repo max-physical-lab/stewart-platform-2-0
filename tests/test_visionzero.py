@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import itertools
 import threading
+import time
 
 import numpy as np
 import pytest
@@ -42,9 +43,11 @@ class OwnLock:
         return self._owner == threading.get_ident()
 
 
-def fake_row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True, rms_px=0.5, plate=None):
-    """A judged still: `e` is the camera minus the encoder (deg), `read` the encoder's crank (deg), `plate` its pose (mm, deg) or None."""
+def fake_row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True, rms_px=0.5, plate=None, at=None):
+    """A judged still: `e` is the camera minus the encoder (deg), `read` the encoder's crank (deg), `plate` its pose (mm, deg) or None,
+    `at` its time (wall s: the write's still-age budget reads it)."""
     return {
+        "at": time.time() if at is None else at,
         "ok": ok,
         "trusted": trusted,
         "e_deg": list(e),
@@ -101,6 +104,7 @@ def apply_calls(monkeypatch, rev: int = 8, turns=None):
         keep_fraction=False,
         camera=True,
         still_read_deg=None,
+        still_at=None,
     ):
         calls.append((list(legs), list(truth), expect_rev, origin, keep_fraction, camera, still_read_deg))
         return {"rev": rev, "turns": turns or {4: 1}}
@@ -272,6 +276,26 @@ def test_a_leg_that_never_reads_refuses_the_job_naming_why(tmp_path):
     vc.live.session.turns.refused[1] = "leg 1: no fresh trusted camera pose"
     r = visionzero.calibrate(vc)
     assert not r["ok"] and "[1]" in r["msg"] and "no fresh trusted camera pose" in r["msg"]
+
+
+def test_the_apply_carries_the_oldest_stills_time_to_the_write(monkeypatch, tmp_path):
+    """#1690 round 3: the write-match bound assumes the stills reach the write within the latency budget ((0.25 − 0.05)° at the held creep
+    0.026°/s, rezero.STILL_WRITE_MAX_S ≈ 7.7 s; the refusal itself is the write's, host/calrun/rezero.py). The apply therefore hands the
+    write the oldest still's time — the age is measured there, never silently passed: this test pins that the time arrives at all."""
+    seen: list = []
+
+    def fake(s, legs, truth, rev, timeout, origin=None, stops=None, epoch=None, **kw):
+        seen.append(kw.get("still_at"))
+        return {"rev": 8, "turns": {4: 1}}
+
+    monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", fake)
+    old = time.time() - 100.0
+    vc = Fake(
+        [fake_row((0.0,) * 6, plate=HOME, at=old), fake_row((0.0,) * 6, plate=HOME)],
+        tmp_path / "calib.json",
+    )
+    r = visionzero.calibrate(vc)
+    assert r["ok"] and seen == [pytest.approx(old)]  # (the oldest still ages the write, not the newest)
 
 
 def test_a_frame_rewritten_between_the_stills_is_refused(monkeypatch, tmp_path):

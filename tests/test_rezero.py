@@ -165,7 +165,7 @@ def test_a_camera_still_rezero_never_plans_a_second_round_from_a_newer_read(tmp_
 
         monkeypatch.setattr(rezero, "plan", wrong_zero)
         with pytest.raises(ValueError, match="off after one try"):
-            rezero.rezero(s, truth, [0], still_read=still_read)
+            rezero.rezero(s, truth, [0], still_read=still_read, still_at=time.time())
         assert plans == [1]  # (one round planned, from the still's reads: never a newer one)
         s.clock.sleep(0.3)
         assert np.abs(s.machine.status().q - q0).max() < 1e-6  # the frame is back
@@ -173,6 +173,29 @@ def test_a_camera_still_rezero_never_plans_a_second_round_from_a_newer_read(tmp_
         on_disk = CalStore(path).read()
         assert {k: on_disk[k] for k in keys} == keys and "pending" not in on_disk
         assert on_disk["last_abort"]["rolled_back"] is True
+    finally:
+        s.close()
+
+
+def test_a_camera_still_write_without_the_stills_time_or_past_its_budget_refuses(tmp_path, monkeypatch):
+    """#1690 round 3: a write paired with a camera still measures the still's age against the latency budget the match bound assumes
+    ((0.25 − 0.05)° at 0.026°/s held creep ≈ 7.7 s, rezero.STILL_WRITE_MAX_S). No time (None) is not a silent pass, and a still older than
+    the budget refuses before anything is journalled or moved."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = crude_session()
+    try:
+        wait_booted(s)
+        seed_cal(s.calib, path)
+        q0 = s.machine.status().q.copy()
+        still_read = q0 + s.calib.zero_error
+        with pytest.raises(ValueError, match="still's time"):
+            rezero.rezero(s, q0, [0], still_read=still_read)
+        with pytest.raises(ValueError, match="old"):
+            rezero.rezero(
+                s, q0, [0], still_read=still_read, still_at=time.time() - (rezero.STILL_WRITE_MAX_S + 5.0)
+            )
+        assert "pending" not in CalStore(path).read()  # (nothing was journalled: both refused before the write)
     finally:
         s.close()
 
