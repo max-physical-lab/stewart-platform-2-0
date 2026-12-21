@@ -16,8 +16,10 @@ case $file in
     echo "test-one: $file has no test in the default tier: running its slow ones" >&2
     uv run pytest -q -p no:cacheprovider -m 'slow and not timing' "$file" "$@"
     rc=$?
-    # 5 again: the file holds timing tests only, or none. Its timing tests are not run here: a verdict from a shared machine is not an
-    # --alone run (#507). The nightly runs them through [task.timing] in .jobdesk.toml, on a Mac (#736); a file with no test in any tier stays 5
-    [ $rc = 5 ] && echo "test-one: $file has no default or slow test: its timing tests run in the nightly timing lane (#736)" >&2
-    exit $rc ;;
+    [ $rc = 5 ] || exit $rc
+    # 5 again: timing tests only, or none. Timing tests are only collected here, never run: a verdict from a shared machine is not an
+    # --alone run (#507); the nightly runs them through [task.timing] in .jobdesk.toml, on a Mac (#736). A file with no test in any tier stays 5
+    uv run pytest -q -p no:cacheprovider --collect-only -m timing "$file" "$@" >/dev/null || exit $?
+    echo "test-one: $file has no default or slow test: its timing tests run in the nightly timing lane (#736)" >&2
+    exit 0 ;;
 esac
