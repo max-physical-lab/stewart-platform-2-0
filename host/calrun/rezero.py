@@ -51,6 +51,7 @@ TOLERANCE = math.radians(
 )  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
 ACTOR = "host:rezero"
 FRESH_WAIT = 0.5  # link s for the first reading after an ORIGIN: a STATUS comes every tick (~1.25 ms), and a silence past LINK_TIMEOUT (50 ms) reads as a fault
+STILL_WAIT_S = 3.0  # link s a leg may take to settle after an ORIGIN before still() refuses it (#1669)
 SETTLED = (
     "off",
     "stopped",
@@ -79,15 +80,22 @@ def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
 
 
 def still(session, seconds: float = 0.3) -> np.ndarray:
+    """The crank angles once every leg holds still across one `seconds` window: consecutive samples are compared, and a leg still
+    settling (its sag after an ORIGIN) is waited for — judged on the samples, bounded by STILL_WAIT_S of session time, never on
+    wall-clock (#1669). ValueError, naming the legs still moving or unknown (a NaN leg is never still), after the bound."""
     a = session.machine.status().q.copy()
-    session.clock.sleep(seconds)
-    b = session.machine.status().q.copy()
-    moved = np.abs(b - a)
-    if not np.all(moved < STILL):  # (NaN: a leg with no angle: no)
-        raise ValueError(
-            f"legs {np.flatnonzero(~(moved < STILL)).tolist()} are moving or unknown: a zero is taken at rest"
-        )
-    return b
+    end = session.clock.now() + STILL_WAIT_S
+    while True:
+        session.clock.sleep(seconds)
+        b = session.machine.status().q.copy()
+        moved = np.abs(b - a)
+        if np.all(moved < STILL):  # (NaN: a leg with no angle: never still)
+            return b
+        a = b
+        if session.clock.now() >= end:
+            raise ValueError(
+                f"legs {np.flatnonzero(~(moved < STILL)).tolist()} are moving or unknown: a zero is taken at rest"
+            )
 
 
 def read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarray:

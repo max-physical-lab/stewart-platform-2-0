@@ -501,3 +501,42 @@ def test_a_revert_whose_file_write_fails_adopts_the_committed_file():
     assert machine.hold_enable is not None  # (Enable held until the next open settles it)
     assert (session.calib.turns, session.calib.zero, session.calib.rev) == (committed.turns, committed.zero, 5)
     assert machine.zeros_unverified is None  # (the file's trusted marker, adopted with it)
+
+
+class _StillClock:
+    def __init__(self):
+        self.t = 0.0
+
+    def now(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+def test_still_waits_for_a_leg_still_settling_then_takes_it_at_rest():
+    """#1669: a leg sagging after an ORIGIN settles across samples: still() compares consecutive samples and waits (bounded session
+    time), instead of judging one 0.3 s window — under host load that window caught the sag mid-flight and refused a leg at rest."""
+    from types import SimpleNamespace
+
+    clock = _StillClock()
+    samples = [np.array([v, 0.0, 0.0, 0.0, 0.0, 0.0]) for v in (0.02, 0.01, 0.004, 0.004)]
+    machine = SimpleNamespace(status=lambda: SimpleNamespace(q=samples.pop(0)))
+    got = rezero.still(SimpleNamespace(machine=machine, clock=clock))
+    assert got[0] == 0.004 and clock.t == pytest.approx(0.9)  # (three windows: the sag, then still)
+
+
+def test_still_refuses_a_leg_that_never_settles_and_one_with_no_angle():
+    """#1669: the wait is bounded on session time: a leg that keeps moving, and one with no angle (NaN), refuse by the bound, named."""
+    import itertools
+    from types import SimpleNamespace
+
+    clock = _StillClock()
+    n = itertools.count()
+
+    def status():
+        return SimpleNamespace(q=np.array([0.01 * next(n), np.nan, 0.0, 0.0, 0.0, 0.0]))
+
+    with pytest.raises(ValueError, match=r"legs \[0, 1\] are moving or unknown"):
+        rezero.still(SimpleNamespace(machine=SimpleNamespace(status=status), clock=clock))
+    assert clock.t <= rezero.STILL_WAIT_S + 0.3  # (bounded: no hang)
