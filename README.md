@@ -98,7 +98,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `docs/` | 文檔：架構、機構、力學、模擬、實機、坑、硬體、過程紀錄 | 本頁〈文檔〉 |
 | `.dependency-cruiser.cjs` | 代理頁（`agent.html`）的 import 規則：不得觸及 hwc 的 ui kit 與 `web/control/ui.js`（CLAUDE.md 鐵律 6） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、`CLAUDE.md` |
 | `.dependency-cruiser.control.cjs` | 控制頁的模組圖：`web/control` 無循環、視窗資料夾互不 import（`tools/lint.sh` 的 depcruise 步驟） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、[`workflow.md`](docs/workflow.md)（推送閘） |
-| `.github/` | CI 設定：`tests.yml`（每晚 schedule：台北 02:00 在 GitHub hosted Linux 跑全套、03:30 在 felix 跑 Mac 限定的檔；另可手動 workflow_dispatch）、`suite-hosted.yml`（手動分片）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
+| `.github/` | CI 設定：`tests.yml`（每晚 schedule：台北 02:00 在 GitHub hosted Linux 跑全套、03:30 在 felix 跑 Mac 限定的檔；另可手動 workflow_dispatch）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
 | `.gitignore` | 不進版控的生成物與本地目錄（`cad/out/`、`web/assets/`、`.venv/`、`node_modules/`、`.pio/`） | [`workflow.md`](docs/workflow.md)（生成物） |
 | `.python-version` | uv 使用的 Python 版本（3.13） | README〈快速開始〉（`uv sync`） |
 | `rust-toolchain.toml` | Rust 硬即時核心鎖定的工具鏈版本與元件（`rustfmt`、`clippy`） | `rtcore/Cargo.toml` |
@@ -107,7 +107,6 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `knip.json` | knip 的入口清單：未使用 export 檢查的 entry 點 | [`architecture.md`](docs/architecture.md)（守衛表）、[`workflow.md`](docs/workflow.md)（推送閘） |
 | `tsconfig.json` | 前端 JS 的型別檢查設定（`checkJs`、`noEmit`） | [`workflow.md`](docs/workflow.md) |
 | `tsconfig.strict.json` | web/ 的 strict 型別閘：列出的模組必須 strict 乾淨（`tools/strict_gate_js.py`，#160） | [`workflow.md`](docs/workflow.md)（推送閘） |
-| `.test_durations` | pytest-split 的測試耗時表（`least_duration` 分片）；hosted 跑的 JUnit 時間更新（#155） | [`workflow.md`](docs/workflow.md)（推送閘、CI） |
 | `eslint.config.mjs`、`eslint-suppressions.json` | web/ 的函式大小與圈複雜度閘（ESLint flat config）；既有超標記在 suppressions，只准縮，不准加（`tools/lint.sh`） | [`workflow.md`](docs/workflow.md)（推送閘） |
 | `package.json`、`package-lock.json` | npm 腳本（`build`、`assets`、`space`、`lint`、`test:changed`、`serve` 等）與前端依賴的鎖定檔 | [`workflow.md`](docs/workflow.md)（指令全表） |
 | `pyproject.toml`、`uv.lock` | Python 專案定義、套件分層（importlinter）、basedpyright 設定、依賴鎖定（hwc 以 git rev 釘住） | [`workflow.md`](docs/workflow.md) |
