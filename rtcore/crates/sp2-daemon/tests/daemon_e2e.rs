@@ -1128,10 +1128,13 @@ fn exercise_daemon(slow_status: bool) {
         (0, false)
     };
 
-    // On a healthy session, EOF itself must cause an immediate POWER(stop).
+    // On a healthy session, EOF itself must cause an immediate POWER(stop). Judged on the stop
+    // arriving; the bound only ends a stop that never comes, at the same order as the TARGET
+    // wait above, so a loaded runner's scheduling delay is not read as a missing stop (#1688:
+    // 500 ms failed that way while fixing #1681, job 41415).
     let stops_before = stops_seen.load(Ordering::Relaxed);
     drop(stream);
-    let stop_deadline = Instant::now() + Duration::from_millis(500);
+    let stop_deadline = Instant::now() + Duration::from_secs(10);
     while !slow_status
         && Instant::now() < stop_deadline
         && stops_seen.load(Ordering::Relaxed) == stops_before
@@ -2315,15 +2318,24 @@ fn a_stop_owed_across_an_outage_beats_the_link_loss_deadline_with_the_raw_log_on
     );
 }
 
+/// What a finite recording board has done so far, for a test that waits until the daemon has drained the board's whole
+/// stream (#1688): the bytes written to the pty, and whether the stream is over.
+#[derive(Clone, Default)]
+struct BoardMark {
+    written: Arc<AtomicUsize>,
+    finished: Arc<AtomicBool>,
+}
+
 /// The fake board of the raw-log tests: answers POWER, streams STATUS, and keeps the bytes it wrote and the bytes it read.
 /// `status_frames`: it streams that many STATUS frames and then only answers (a finite stream a test can wait out and compare
-/// whole); `None`: it streams until stopped.
+/// whole); `None`: it streams until stopped. `mark`: the board's progress, when a test waits on it.
 fn spawn_recording_board(
     master_fd: RawFd,
     q: [f64; LEGS],
     want_crc: u32,
     stop: Arc<AtomicBool>,
     status_frames: Option<usize>,
+    mark: Option<BoardMark>,
 ) -> thread::JoinHandle<(Vec<u8>, Vec<u8>)> {
     thread::spawn(move || {
         let origin = Instant::now();
@@ -2340,7 +2352,7 @@ fn spawn_recording_board(
                 received.extend_from_slice(&buf[..n as usize]);
                 for msg in dec.feed(&buf[..n as usize]) {
                     if let Some(a) = probe_answer(&msg) {
-                        write_board(master_fd, &a, &mut written);
+                        write_board(master_fd, &a, &mut written, mark.as_ref());
                     }
                     // A finite board is silent once its stream is over: the daemon's Stop at shutdown is not answered, so what the
                     // board wrote is exactly the stream a test compares with the log.
@@ -2354,7 +2366,7 @@ fn spawn_recording_board(
                             text: String::new(),
                         }))
                         .unwrap();
-                        write_board(master_fd, &rep, &mut written);
+                        write_board(master_fd, &rep, &mut written, mark.as_ref());
                     }
                 }
             }
@@ -2385,7 +2397,13 @@ fn spawn_recording_board(
                 qok: QOK_ALL,
             }))
             .unwrap();
-            write_board(master_fd, &st, &mut written);
+            write_board(master_fd, &st, &mut written, mark.as_ref());
+            // The stream is over: every byte the board will write from its stream is in the pty.
+            if status_frames == Some(frames)
+                && let Some(m) = &mark
+            {
+                m.finished.store(true, Ordering::Relaxed);
+            }
             thread::sleep(Duration::from_millis(2));
         }
         unsafe {
@@ -2412,10 +2430,13 @@ fn probe_answer(msg: &WireMsg) -> Option<Vec<u8>> {
     }
 }
 
-fn write_board(master_fd: RawFd, bytes: &[u8], written: &mut Vec<u8>) {
+fn write_board(master_fd: RawFd, bytes: &[u8], written: &mut Vec<u8>, mark: Option<&BoardMark>) {
     let n = unsafe { libc::write(master_fd, bytes.as_ptr().cast(), bytes.len()) };
     if n > 0 {
         written.extend_from_slice(&bytes[..n as usize]);
+        if let Some(m) = mark {
+            m.written.store(written.len(), Ordering::Relaxed);
+        }
     }
 }
 
@@ -2433,6 +2454,24 @@ fn raw_records(mut data: &[u8]) -> Vec<(f64, u8, Vec<u8>)> {
     }
     assert!(data.is_empty(), "trailing bytes after the last raw record");
     out
+}
+
+/// The up bytes a still-open segment `.part` already holds: complete records only, so a writer caught mid-record counts
+/// only what is whole. A missing segment holds 0.
+fn up_bytes_recorded(part: &std::path::Path) -> usize {
+    let data = fs::read(part).unwrap_or_default();
+    let (mut at, mut up) = (0usize, 0usize);
+    while data.len() - at >= HEADER_LEN {
+        let n = u32::from_le_bytes(data[at + 9..at + 13].try_into().unwrap()) as usize;
+        if data.len() - at < HEADER_LEN + n {
+            break;
+        }
+        if data[at + 8] == UP {
+            up += n;
+        }
+        at += HEADER_LEN + n;
+    }
+    up
 }
 
 /// How long a test waits for a daemon's socket to listen. The daemon spawns its threads before it binds
@@ -2511,6 +2550,28 @@ fn start_raw_logged_daemon_with(
     raw_segment_bytes: u64,
     status_frames: Option<usize>,
 ) -> RawRun {
+    start_raw_logged_daemon_marked(dir, raw_segment_bytes, status_frames, None)
+}
+
+/// As [`start_raw_logged_daemon_with`], with the board's progress kept in the returned mark, for a test that waits until
+/// the daemon has drained the board's finite stream (#1688).
+fn start_raw_logged_daemon_finite(
+    dir: &std::path::Path,
+    raw_segment_bytes: u64,
+    status_frames: Option<usize>,
+) -> (RawRun, BoardMark) {
+    let mark = BoardMark::default();
+    let run =
+        start_raw_logged_daemon_marked(dir, raw_segment_bytes, status_frames, Some(mark.clone()));
+    (run, mark)
+}
+
+fn start_raw_logged_daemon_marked(
+    dir: &std::path::Path,
+    raw_segment_bytes: u64,
+    status_frames: Option<usize>,
+    mark: Option<BoardMark>,
+) -> RawRun {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let (master_fd, slave_path) = open_pty();
@@ -2533,6 +2594,7 @@ fn start_raw_logged_daemon_with(
         want_crc,
         Arc::clone(&board_stop),
         status_frames,
+        mark,
     );
     let daemon_shutdown = Arc::new(AtomicBool::new(false));
     let d_sh = Arc::clone(&daemon_shutdown);
@@ -2585,8 +2647,8 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
     let sock_path = dir.join("daemon.sock");
     // The board writes 100 STATUS frames (about 0.25 s at 2 ms apiece) and goes quiet: what the daemon reads is then a whole,
     // known stream, and the log must hold all of it, not a prefix.
-    let (board, board_stop, daemon, daemon_shutdown) =
-        start_raw_logged_daemon_with(&dir, SEGMENT_BYTES, Some(100));
+    let ((board, board_stop, daemon, daemon_shutdown), board_mark) =
+        start_raw_logged_daemon_finite(&dir, SEGMENT_BYTES, Some(100));
     let mut stream = connect_when_listening(&sock_path);
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
@@ -2595,7 +2657,25 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
         await_link_up(&mut stream, Duration::from_secs(5)),
         "the link never came up"
     );
-    thread::sleep(Duration::from_secs(1)); // the stream is over by now, and the daemon has read the last of it
+    // Judged on the drain, not on a sleep: the board has finished its stream and the tap's segment file holds every byte
+    // it wrote, so the daemon has read the last of it (#1688: a 1 s sleep failed under load, job 41415, with the serial
+    // thread still behind). The bound only ends a drain that never completes.
+    let part = dir.join("link.jsonl.raw.0.part");
+    let drain_deadline = Instant::now() + Duration::from_secs(30);
+    while !(board_mark.finished.load(Ordering::Relaxed)
+        && up_bytes_recorded(&part) == board_mark.written.load(Ordering::Relaxed))
+        && Instant::now() < drain_deadline
+    {
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        board_mark.finished.load(Ordering::Relaxed)
+            && up_bytes_recorded(&part) == board_mark.written.load(Ordering::Relaxed),
+        "the daemon did not drain the board's stream within 30 s: finished={}, the segment holds {} up bytes of the {} written",
+        board_mark.finished.load(Ordering::Relaxed),
+        up_bytes_recorded(&part),
+        board_mark.written.load(Ordering::Relaxed)
+    );
     drop(stream);
     daemon_shutdown.store(true, Ordering::Release);
     daemon.join().unwrap().unwrap();
