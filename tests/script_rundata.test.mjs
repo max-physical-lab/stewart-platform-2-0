@@ -38,6 +38,15 @@ test('each hub is read at its own origin and carries its kind; one that does not
   assert.equal(await readRun({ origin: 'http://h:8731' }, 'a b', { get: async (u) => u }), 'http://h:8731/runs/a%20b.json');
 });
 
+test('when /api/hubs does not answer, this hub is still read and the failure is an error row of its own', async () => {
+  const got = await readHubs({ get: async (u) => { if (u === '/api/hubs') throw new Error('HTTP 500'); return get(u); } });
+  const failed = got.filter((h) => h.error);
+  assert.equal(failed.length, 1);
+  assert.match(failed[0].error, /^no list of hubs: HTTP 500$/);
+  assert.deepEqual(failed[0].runs, []);
+  assert.deepEqual(got.filter((h) => !h.error).map((h) => h.runs.map((r) => r.name)), [['a', 'c']]);
+});
+
 test('a run\'s pose series is at most 600 points, keeps the last sample and the run\'s length', () => {
   const n = 5000, doc = { t: Array.from({ length: n }, (_, i) => i / 200), base: Array.from({ length: n }, (_, i) => ({ pose: [i, 0, 0, 0, 0, 0] })) };
   const s = poseSeries(doc);

@@ -77,10 +77,11 @@ function legsOf(frame, board, hello) {
   const h = frame?.host;
   const drives = h?.power?.drives ?? [];
   const named = new Set(board?.legs ?? []);
-  const sense = hello?.crank ? crankSense(hello.crank) : { sign: [1, 1, 1, 1, 1, 1] };
+  const sense = hello?.crank ? crankSense(hello.crank) : null; // (no hello yet: the sense is unknown, so no angle is shown)
   const rest = hello?.restDeg ?? 0;
   return [0, 1, 2, 3, 4, 5].map((i) => ({
-    leg: i, drive: drives[i] ?? null, crankDeg: crankDeg(h?.q, i, sense, rest), speedDps: crankRate(h?.qd, i, sense), named: named.has(i),
+    leg: i, drive: drives[i] ?? null,
+    crankDeg: sense ? crankDeg(h?.q, i, sense, rest) : null, speedDps: sense ? crankRate(h?.qd, i, sense) : null, named: named.has(i),
   }));
 }
 

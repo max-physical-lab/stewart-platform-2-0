@@ -32,8 +32,13 @@ export async function ask(what, body, { timeout = undefined, signal = timeout ? 
   return out;
 }
 
-// A report as the host sends it; JSON has no infinity: no clearance under the margin.
-const unpack = (rep) => (rep.ok ? { ...rep, minClearance: rep.minClearance ?? Infinity } : rep);
+// A report as the host sends it; JSON has no infinity: no clearance under the margin arrives as null, read here as
+// Infinity (the pages' >margin sentinel). No minClearance at all is unknown, never that sentinel: an error.
+const unpack = (rep) => {
+  if (rep.ok && rep.minClearance === undefined)
+    throw new Error('the host report has no minClearance (an older host?)');
+  return rep.ok ? { ...rep, minClearance: rep.minClearance ?? Infinity } : rep;
+};
 
 export function attachInspect(viewer, org, kin) {
   const { THREE, scene, render } = viewer;

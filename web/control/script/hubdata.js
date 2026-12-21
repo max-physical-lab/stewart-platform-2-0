@@ -22,10 +22,16 @@ export function hubsToRead(doc) {
   return list;
 }
 
-/** every hub's catalogue (a hub that does not answer, or answers in an older build with no /api/runs: its row says why) @returns {Promise<HubData[]>} */
+/** every hub's catalogue (a hub that does not answer, or answers in an older build with no /api/runs: its row says why; /api/hubs itself
+ * not answering is an error row of its own, and this hub alone is still read) @returns {Promise<HubData[]>} */
 export async function readHubs({ get = json } = {}) {
-  const doc = await get('/api/hubs').catch(() => null);
-  return Promise.all(hubsToRead(doc).map(async (h) => {
+  let doc = null, hubsError = null;
+  try {
+    doc = await get('/api/hubs');
+  } catch (e) {
+    hubsError = `no list of hubs: ${e.message}`;
+  }
+  const rows = await Promise.all(hubsToRead(doc).map(async (h) => {
     try {
       const d = await get(`${h.origin}/api/runs`);
       return { ...h, kind: d.kind ?? h.kind, runs: d.runs ?? [], error: null };
@@ -33,6 +39,7 @@ export async function readHubs({ get = json } = {}) {
       return { ...h, runs: [], error: `no list from ${h.name}: ${e.message}` };
     }
   }));
+  return hubsError ? [{ name: 'hubs', origin: '', self: false, kind: null, runs: [], error: hubsError }, ...rows] : rows;
 }
 
 /** a run's document (hwc.run/1) from the hub that recorded it */

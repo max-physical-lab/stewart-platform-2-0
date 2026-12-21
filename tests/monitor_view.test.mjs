@@ -68,6 +68,13 @@ test('the legs: the drive, the crank in the pages\' θ and its rate, the named l
   assert.ok(monitorView({ feed: LIVE, hello: null, frame: null, age: Infinity }).legs.every((l) => l.drive === null && l.crankDeg === null));
 });
 
+test('until hello comes, the legs\' crank is unknown (null): no guessed sense or rest turns q into an angle', () => {
+  const v = monitorView({ feed: LIVE, hello: null, frame: frame({ state: 'on', legs: [] }), age: 0 });
+  assert.ok(v.legs.every((l) => l.crankDeg === null && l.speedDps === null));
+  const noCrank = monitorView({ feed: LIVE, hello: { ...HELLO, crank: undefined }, frame: frame({ state: 'on', legs: [] }), age: 0 });
+  assert.ok(noCrank.legs.every((l) => l.crankDeg === null && l.speedDps === null));
+});
+
 test('the page paints the state, the ladder, the legs and the definitions, and takes no input of its own', () => {
   const root = document.createElement('div');
   const page = monitorPage(root);
