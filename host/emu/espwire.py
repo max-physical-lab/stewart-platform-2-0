@@ -230,7 +230,7 @@ class EspWire:
         f = self.axes.T @ (R.inv().apply(self._accel(t, p) / G0 + EZ)) + self.bias_g + self.rng.normal(0, NOISE_G, 3)
         w = (
             self.gain_w * (self.axes.T @ self._body_rate(t, R)) + self.bias_w + self.rng.normal(0, NOISE_RAD, 3)
-        )  # (the body rate, plate axes -> the sensor's; then the sensor's gain and bias: the fit's model, host/analysis/gyroresidual.py residual)
+        )  # (the body rate, plate axes -> the sensor's; then the sensor's gain and bias: the fit's model, design/imu/2026-12-21-gyro-residual/result.json)
         if not self.track or t > self.track[-1][0]:
             self.track = (self.track + [(t, p, R)])[-4:]
         a = np.clip(np.rint(f / self.cfg.g_per_count), -32768, 32767).astype(int)
