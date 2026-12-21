@@ -11,6 +11,7 @@ const { makeBus, busFrom, FRAME, HELLO } = await import('../web/control/bus.js')
 const { BUS } = await import('../web/control/window/registry.js');
 const { ARM_MS, arming, put } = await import('../web/control/ui.js');
 const { has } = await import('../web/control/status.js');
+const { setVerbs } = await import('../web/control/verbmsg.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'web', 'control');
 
@@ -86,6 +87,7 @@ test('put writes a node text only when it changes', () => {
 
 test('has is the verb lookup the page uses everywhere', () => {
   const hello = { verbs: [{ type: 'power', action: 'reboot' }, { type: 'sim', action: null }, { type: 'cal', action: 'vision' }] };
+  setVerbs(hello.verbs); // the rows the hello brought (the verbs step sets them on the page)
   assert.ok(has(hello, 'power', 'reboot'));
   assert.ok(has(hello, 'sim'));
   assert.equal(has(hello, 'cal', 'status'), null);

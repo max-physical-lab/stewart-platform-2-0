@@ -68,8 +68,9 @@ test('a reply to another read does not clear the refusal of the status row: the 
 test('a Vision poll whose cal vision row is missing says it on the window’s line, and never on the Now panel sink', (t) => {
   globalThis.localStorage = { getItem: () => 'vision', setItem() {} }; // the mode the page remembers
   t.after(() => { delete globalThis.localStorage; });
-  const w = panelWith(t, without('cal', 'vision'));
-  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] }); // this machine has the vision calibration (hello.verbs)
+  const w = panelWith(t, VERB_ROWS);
+  w.p.hello({ verbs: VERB_ROWS }); // this machine has the vision calibration (hello.verbs)
+  setVerbs(without('cal', 'vision')); // the poll then asks with the row missing
   w.p.active(true);
   w.p.active(false);
   w.p.active(true); // the next poll: the same refusal
@@ -80,9 +81,10 @@ test('a Vision poll whose cal vision row is missing says it on the window’s li
 test('the remembered Vision mode survives the first paint: it is shown and polled once the hello has the camera', (t) => {
   globalThis.localStorage = { getItem: () => 'vision', setItem() {} }; // the page remembers Vision
   t.after(() => { globalThis.localStorage = undefined; });
-  const w = panelWith(t, VERB_ROWS);
-  w.p.hello({ verbs: [] }); // the simulation: no camera, Manual is shown
-  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] }); // then the real machine's hello
+  const w = panelWith(t, without('cal', 'vision'));
+  w.p.hello({ verbs: without('cal', 'vision') }); // the simulation: no camera, Manual is shown
+  setVerbs(VERB_ROWS);
+  w.p.hello({ verbs: VERB_ROWS }); // then the real machine's hello
   w.p.active(true);
   assert.ok(w.sent.some((m) => m.type === 'cal' && m.action === 'vision'), 'the Vision mode polls cal.vision');
 });
@@ -93,8 +95,9 @@ const shownNode = (n) => { for (let x = n; x; x = x.parentNode) if (x.hidden) re
 test('a refused Vision poll is visible in Vision mode (its own line, not the hidden Manual section)', (t) => {
   globalThis.localStorage = { getItem: () => 'vision', setItem() {} };
   t.after(() => { globalThis.localStorage = undefined; });
-  const w = panelWith(t, without('cal', 'vision'));
-  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] });
+  const w = panelWith(t, VERB_ROWS);
+  w.p.hello({ verbs: VERB_ROWS });
+  setVerbs(without('cal', 'vision')); // the poll then asks with the row missing
   w.p.active(true);
   const line = lineOf(w.cfg());
   assert.ok(line, 'the refusal is on a line');
@@ -104,8 +107,8 @@ test('a refused Vision poll is visible in Vision mode (its own line, not the hid
 test('a remembered Vision mode with a camera-less hello shows Manual and polls no vision read', (t) => {
   globalThis.localStorage = { getItem: () => 'vision', setItem() {} };
   t.after(() => { globalThis.localStorage = undefined; });
-  const w = panelWith(t, VERB_ROWS);
-  w.p.hello({ verbs: [] });
+  const w = panelWith(t, without('cal', 'vision'));
+  w.p.hello({ verbs: without('cal', 'vision') });
   w.p.active(true);
   const reads = w.sent.filter((m) => m.type === 'cal').map((m) => m.action);
   assert.ok(reads.includes('status') && reads.includes('job'), 'Manual reads are polled');
@@ -141,15 +144,16 @@ test('a hello forgets the refusals: a read that has its row now leaves no refusa
   w.p.active(true);
   assert.equal(leafOf(w), 'not on this machine');
   setVerbs(VERB_ROWS); // the host now has the row
-  w.p.hello({ verbs: [] });
+  w.p.hello({ verbs: VERB_ROWS });
   assert.equal(leafOf(w), '', 'the stale refusal is gone with the hello');
 });
 
 test('a Vision press clears its own refusal, not the poll\'s refusal on the same line', (t) => {
   globalThis.localStorage = { getItem: () => 'vision', setItem() {} };
   t.after(() => { globalThis.localStorage = undefined; });
-  const w = panelWith(t, without('cal', 'vision'));
-  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] });
+  const w = panelWith(t, VERB_ROWS);
+  w.p.hello({ verbs: VERB_ROWS });
+  setVerbs(without('cal', 'vision')); // the poll then asks with the row missing
   w.p.active(true);
   assert.equal(leafOf(w), 'not on this machine', 'the poll is refused');
   const measure = all(w.cfg().body).find((n) => n.tagName === 'BUTTON' && n.textContent === 'Measure');
@@ -163,7 +167,7 @@ test('a mode change forgets the refusals: the Manual line is blank once the wind
   globalThis.localStorage = { getItem: () => 'manual', setItem() {} };
   t.after(() => { globalThis.localStorage = undefined; });
   const w = panelWith(t, without('cal', 'status'));
-  w.p.hello({ verbs: [{ type: 'cal', action: 'vision' }] });
+  w.p.hello({ verbs: VERB_ROWS });
   w.p.active(true);
   assert.equal(leafOf(w), 'not on this machine', 'Manual\'s status read is refused');
   const vision = all(w.cfg().body).find((n) => n.getAttribute?.('data-mode') === 'vision');

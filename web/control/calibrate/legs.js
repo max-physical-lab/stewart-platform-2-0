@@ -3,7 +3,7 @@ import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { LEGS } from '../common.js';
 import { UNKNOWN, button, el, int, num, numberField, signed, table, tag } from '../ui.js';
-import { rowOf } from '../verbmsg.js';
+import { rowBounds, rowDefault, rowOf } from '../verbmsg.js';
 import { cmd } from '../proto/cmd.js';
 import { inlineNote } from '../notice/index.js';
 
@@ -53,8 +53,9 @@ export function legsCard({ send, gate = openGate() }) {
     if (!r || shown)
       return;
     shown = true;
-    ma.bounds(r.bounds.ma[0], r.bounds.ma[1]);
-    ma.set(r.defaults?.ma ?? ma.get());
+    const b = rowBounds(r, 'ma');
+    ma.bounds(b[0], b[1]);
+    ma.set(rowDefault(r, 'ma') ?? ma.get());
   };
   // an emptied box is blank until it is typed in again: the kit repaints the box to the value in effect on blur, so the blank is kept here.
   // A blank (or any non-finite) value is never sent: verbMsg refuses it with the bounds message, as for an out-of-range value

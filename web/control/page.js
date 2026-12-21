@@ -85,6 +85,7 @@ export function build(app, link, first) {
   // through helloOf/modesOf/powered below: a second copy of one could disagree with the gate about power, modes or the last hello.
   let ball = null, plateTop = null, shown = null;
   const store = createPageState({ link: link.up(), ready: first.readiness, hello: first, power: stateValue(first.power) }), modeOf = () => store.get().mode; // the shared facts (state/pageState.js)
+  setVerbs(first.verbs); // the first hello's rows, before any card asks (the verbs step re-reads them at every hello)
   const helloOf = () => store.get().hello, modesOf = () => { const hm = helloOf(); return hm?.modes ? modeNames(hm) : []; }, powered = () => store.get().power === ON;
   const follow = followPanel({ changed: () => {
     if (modeOf() === 'stream')

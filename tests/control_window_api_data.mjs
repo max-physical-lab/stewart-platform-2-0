@@ -74,6 +74,7 @@ export const UNITS = {
     'link.up',
     'stateValue',
     'store.get',
+    'setVerbs',
     'followPanel',
     'modeOf',
     'pose.retell',

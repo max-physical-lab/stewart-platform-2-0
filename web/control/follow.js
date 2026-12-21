@@ -5,7 +5,7 @@
 // (hello.verbs bounds and defaults, the host's one copy): the slider is built when the hello brings them, on a log track.
 import { slider, logScale } from 'hwc/ui/index.js';
 import { el } from './ui.js';
-import { rowOf } from './verbmsg.js';
+import { rowBounds, rowDefault, rowOf } from './verbmsg.js';
 
 // changed(): the knob was let go at a new value (the page tells the host the target again, with it)
 export function followPanel({ changed }) {
@@ -15,7 +15,7 @@ export function followPanel({ changed }) {
     tail: [box],
     // the stream row's range and default, once the hello has the rows (a later hello re-spans and keeps the value)
     hello() {
-      const row = rowOf('stream'), b = row?.bounds?.omega, d = row?.defaults?.omega;
+      const row = rowOf('stream'), b = rowBounds(row, 'omega'), d = rowDefault(row, 'omega');
       if (!b)
         return;
       if (knob) {

@@ -5,7 +5,7 @@ import { laneFor } from './control_lane.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 import { fakeClock } from './control_fakes.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
@@ -18,7 +18,7 @@ const { STOP_UNANSWERED } = await import('../web/control/proto/confirm.js');
 // the cue names its kind (stopcue.js): the E-stop's, the Script Stop's
 const CUE = (kind) => `${kind}: ${STOP_UNANSWERED}`;
 const CUE_NOT_SENT = 'E-stop not sent: link down';
-const { rowOf } = await import('../web/control/verbmsg.js');
+const { rowOf, setVerbs } = await import('../web/control/verbmsg.js');
 const { stopCues } = await import('../web/control/stopcue.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 // the wire's ask sequence (web/control/proto/cmd.js) is not part of what the playground fixture records: the messages are compared without it
@@ -106,9 +106,11 @@ test('Reboot: one row per leg the host says may reboot, only on a hub that has t
   assert.deepEqual(c.root.querySelectorAll('button').filter((b) => /^Reboot L\d+$/.test(b.textContent)).map((b) => b.textContent), ['Reboot L2', 'Reboot L4']);
   byLabel(c.root, 'Reboot L4').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'power', action: 'reboot', leg: 4 }]);
+  setVerbs(VERB_ROWS.filter((r) => !(r.type === 'power' && (r.action === 'reboot' || r.action === 'motor')))); // a hub without the reboot verb: the rows are the hello's
   c.hello({ ...HELLO, verbs: [] });
   c.frame(P('fault'), { ...ON, reboot: { legs: [1] } });
   assert.equal(byLabel(c.root, 'Reboot L1'), undefined, 'the sim has no reboot');
+  setVerbs(VERB_ROWS);
 });
 
 test('the page\'s power, lease and script messages are the ones tests/test_playground_emu.py sends the emulated hub', async () => {

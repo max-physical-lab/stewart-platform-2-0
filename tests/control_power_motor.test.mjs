@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
 const { powerCard } = await import('../web/control/power.js');
+const { setVerbs } = await import('../web/control/verbmsg.js');
 const { stopCues } = await import('../web/control/stopcue.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
@@ -46,7 +47,9 @@ test('motor on: Motor off takes two presses; no switch told or no verb: no butto
   assert.deepEqual(sent, [{ type: 'power', action: 'motor', state: 'off' }]);
   c.frame(P('on', null), ON);
   assert.equal(off.hidden, true);
+  setVerbs(VERB_ROWS.filter((r) => !(r.type === 'power' && r.action === 'motor'))); // a hub without the motor verb: the rows are the hello's
   c.hello(HELLO);
   c.frame(P('on', 'on'), ON);
   assert.equal(off.hidden, true);
+  setVerbs(VERB_ROWS);
 });

@@ -16,6 +16,14 @@ export function rowOf(type, action = null) {
 export function haveRows() {
   return verbs.rows.length > 0;
 }
+/** A row's bound for one arg (hello.verbs[].bounds), or undefined (no row, or the arg is unbounded). */
+export function rowBounds(row, key) {
+  return row?.bounds?.[key];
+}
+/** A row's default for one arg (hello.verbs[].defaults), or undefined. */
+export function rowDefault(row, key) {
+  return row?.defaults?.[key];
+}
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 
@@ -101,5 +109,7 @@ function addOpenFields(msg, row, values, name0) {
 }
 
 
-/** Whether the host has the verb (type, action) on this machine: a row of hello.verbs (the page reads it at every hello). */
-export const has = (hello, type, action = null) => (hello?.verbs ?? []).find((v) => v.type === type && (v.action ?? null) === action) ?? null;
+/** Whether the host has the verb (type, action) on this machine: its live row (the page reads the rows at every hello, and
+ * build() seeds the first hello's, so the rows are never a snapshot of another machine's). The hello is the callers' context:
+ * by the bus order (window/registry.js) every hello step that asks runs after the verbs step set this hello's rows. */
+export const has = (_hello, type, action = null) => rowOf(type, action);

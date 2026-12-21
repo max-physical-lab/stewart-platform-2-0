@@ -13,7 +13,8 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 globalThis.requestAnimationFrame ??= () => 0;
 const { legsCard } = await import('../web/control/calibrate/legs.js');
 const { setVerbs } = await import('../web/control/verbmsg.js');
-setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'))); // the host's rows (hello.verbs)
+const ROWS = JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'));
+setVerbs(ROWS); // the host's rows (hello.verbs)
 const { historyCard } = await import('../web/control/calibrate/history.js');
 const { jobCard } = await import('../web/control/calibrate/job.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
@@ -134,8 +135,10 @@ test('Vision is offered only where the machine has it (hello.verbs), and its mod
   const desk2 = { add: (o) => { body = o.body; return { root: {}, body: o.body, show() {} }; } };
   const p2 = calibratePanel(desk2, { send: (m) => sent.push(m) });
   const vision = pills(body[0]).find((b) => b.getAttribute('data-mode') === 'vision');
+  setVerbs(ROWS.filter((r) => !(r.type === 'cal' && r.action === 'vision'))); // a hub without the vision verb: the rows are the hello's
   p2.hello({ verbs: [] });
   assert.equal(vision.getAttribute('aria-disabled') === 'true', true, 'the simulation: no camera');
+  setVerbs(ROWS);
   p2.hello(VISION_VERBS);
   assert.equal(vision.getAttribute('aria-disabled') === 'true', false);
   p2.active(true);
