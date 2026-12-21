@@ -38,7 +38,7 @@ PARK_TOL = (1.0, 0.5)  # mm, deg: the measured pose this near PARK_POSE is parke
 
 def at_park(pose) -> bool:
     """The one at-park rule: `pose` within PARK_TOL of PARK_POSE (the server's release check and the client's park verdict)."""
-    off = [abs(float(a) - b) for a, b in zip(pose, PARK_POSE)]
+    off = [abs(float(a) - b) for a, b in zip(pose, PARK_POSE, strict=True)]
     return max(off[:3]) <= PARK_TOL[0] and max(off[3:]) <= PARK_TOL[1]
 
 
