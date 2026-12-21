@@ -104,9 +104,7 @@ def test_a_move_that_ends_short_stops_the_recorder():
 def test_each_retry_is_said_once_with_its_refusal_and_try_count(monkeypatch):
     monkeypatch.setattr(recdrive.time, "sleep", lambda s: None)
     said: list[str] = []
-    recdrive.go(
-        _Mover("done", ("move: the setpoint moved while it was certified",) * 2), [0.0] * 6, log=said.append
-    )
+    recdrive.go(_Mover("done", ("move: the setpoint moved while it was certified",) * 2), [0.0] * 6, log=said.append)
     assert [json.loads(line)["try"] for line in said] == [1, 2]
     assert all("while it was certified" in line for line in said)
     said.clear()
@@ -114,9 +112,7 @@ def test_each_retry_is_said_once_with_its_refusal_and_try_count(monkeypatch):
     assert [json.loads(line)["try"] for line in said] == [1, 2]
     assert all("busy (zerocheck)" in line for line in said)
     said.clear()
-    recdrive.release(
-        _Power(["release: legs [2] not known to be at rest"] * 2), log=said.append
-    )
+    recdrive.release(_Power(["release: legs [2] not known to be at rest"] * 2), log=said.append)
     assert [json.loads(line)["try"] for line in said] == [1, 2]
     assert all("not known to be at rest" in line for line in said)
 

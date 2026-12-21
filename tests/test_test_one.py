@@ -16,7 +16,12 @@ ROOT = Path(__file__).resolve().parent.parent
     [
         (0, 0, 0, 1),  # selected in the default or slow tier, passed
         (1, 0, 1, 1),  # selected, failed
-        (5, 0, 5, 2),  # timing tests only: collected, not run here (#736); nothing ran is exit 5 with the fix line, never green (#1714)
+        (
+            5,
+            0,
+            5,
+            2,
+        ),  # timing tests only: collected, not run here (#736); nothing ran is exit 5 with the fix line, never green (#1714)
         (5, 5, 5, 2),  # no test in any tier: 5
     ],
 )
