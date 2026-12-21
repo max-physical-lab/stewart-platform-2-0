@@ -63,7 +63,7 @@ pub fn cobs_encode(data: &[u8]) -> Vec<u8> {
 }
 
 /// Canonical COBS encode into a caller-owned buffer (cleared first).
-pub fn cobs_encode_into(data: &[u8], out: &mut Vec<u8>) {
+fn cobs_encode_into(data: &[u8], out: &mut Vec<u8>) {
     out.clear();
     if data.is_empty() {
         out.push(1);
@@ -97,7 +97,7 @@ pub fn cobs_decode(data: &[u8]) -> Result<Vec<u8>, WireError> {
 }
 
 /// Decode one COBS body into a caller-owned buffer (cleared first).
-pub fn cobs_decode_into(data: &[u8], out: &mut Vec<u8>) -> Result<(), WireError> {
+fn cobs_decode_into(data: &[u8], out: &mut Vec<u8>) -> Result<(), WireError> {
     out.clear();
     let n = data.len();
     let mut i = 0;
