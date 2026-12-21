@@ -366,7 +366,7 @@ impl ControlEngine {
                 let q0: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
                 self.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
             }
-            ControlMode::Trajectory { .. } => self.freeze_trim_at(cur),
+            ControlMode::Trajectory { .. } => self.freeze_trim_at(cur, sent),
             ControlMode::PoseStream { .. } | ControlMode::PoseBrake => {
                 match self.solve_fk(t, &sent) {
                     Some(p) => {
@@ -377,7 +377,7 @@ impl ControlEngine {
                         self.pose_filter.plan_tgt = None;
                         self.tube.reset(&p);
                     }
-                    None => self.freeze_trim_at(cur),
+                    None => self.freeze_trim_at(cur, sent),
                 }
             }
             ControlMode::Hold { .. } => match self.solve_fk(t, &sent) {
@@ -394,8 +394,11 @@ impl ControlEngine {
 
     /// Undoes a trim drop by freezing the trim at the dropped value: the sent command keeps
     /// subtracting the same `cur`, so it does not step, and the ramp resumes smoothly when the
-    /// next motion command clears `frozen`.
-    fn freeze_trim_at(&mut self, cur: [f64; LEGS]) {
+    /// next motion command clears `frozen`. `q` goes back to the raw cranks (`sent + cur`):
+    /// the drop tick left it in sent space, and `sent_cranks_now` would subtract `cur` twice
+    /// in the intake window before the next tick overwrites it.
+    fn freeze_trim_at(&mut self, cur: [f64; LEGS], sent: [f64; LEGS]) {
+        self.q = core::array::from_fn(|i| sent[i] + cur[i]);
         self.trim.cur = Some(cur);
         self.trim.vel = None;
         self.trim.frozen = true;
@@ -1545,6 +1548,113 @@ mod tests {
                 "tick {k} after the drop stepped off the dropped sent cranks"
             );
         }
+    }
+
+    /// A trim drop in `Trajectory` freezes the trim at the dropped value instead of
+    /// dropping it (`reseat_after_trim_drop`): `eng.q` must stay in raw space, or the
+    /// intake window until the next tick double-subtracts the trim in
+    /// `sent_cranks_now` and a legitimate start is judged displaced by `|cur|`.
+    #[test]
+    fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
+        use crate::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
+        let ik = symmetric_ik();
+        let edge = z_edge(&ik);
+        let q_edge = ik
+            .solve(&[0.0, 0.0, edge, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
+        let q_m5 = ik
+            .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
+        let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let cur0: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+        // A cal whose `sent + target` check lands past the FK edge: the drop's premise.
+        let cal_bad: [f64; LEGS] =
+            core::array::from_fn(|i| q_edge[i] - q_zero[i] + (q_edge[i] - q_m5[i]) * 2.0 + cur0[i]);
+        let check_q: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
+        assert!(
+            ik.forward(&check_q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
+                .is_err(),
+            "premise: sent+target must be FK-unsolvable"
+        );
+
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 128);
+        let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
+        // Long enough that the mode is still `Trajectory` on the drop tick.
+        let still = vec![ZERO_POSE; 64];
+        assert!(
+            eng.traj
+                .load(1, DT, &still, &crate::engine::spline_curvature(&still))
+        );
+        assert!(
+            eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "premise: the still start must be accepted"
+        );
+        eng.trim.cur = Some(cur0);
+        eng.trim.cal = Some(cur0);
+        eng.last_sent = None;
+        eng.accel.reset();
+        eng.switch.reset();
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(
+            out.tripped.is_none(),
+            "setup tick tripped: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+        assert!(eng.trim.cur.is_some(), "premise: the trim must be live");
+        let mut hist = vec![q_sim];
+        // The drop tick: in `Trajectory` the reseat freezes the trim at the dropped value.
+        eng.trim.cal = Some(cal_bad);
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(
+            out.tripped.is_none(),
+            "drop tick tripped: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+        hist.push(q_sim);
+        assert!(
+            eng.trim.cur.is_some() && eng.trim.cal.is_none(),
+            "premise: the Trajectory arm must have frozen the trim at the dropped cur"
+        );
+        assert!(
+            matches!(eng.mode, ControlMode::Trajectory { .. }),
+            "premise: the drop must land in the Trajectory freeze arm"
+        );
+        // The intake window: no tick has overwritten `eng.q` since the drop.
+
+        stage_still_trajectory(&mut eng, 2, ZERO_POSE);
+        assert!(
+            eng.trajectory_starts_at_command(),
+            "a start in the trim-drop window must be judged at the sent cranks, not displaced by cur"
+        );
+        assert!(
+            eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a start in the trim-drop window at the held pose must be accepted"
+        );
+        for _ in 0..3 {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(
+                out.tripped.is_none(),
+                "post-start tick tripped: {:?}",
+                out.tripped
+            );
+            q_sim = out.send_q.unwrap();
+            hist.push(q_sim);
+        }
+        let max_acc = hist
+            .windows(3)
+            .map(|w| {
+                (0..LEGS)
+                    .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
+                    .fold(0.0, f64::max)
+                    .to_degrees()
+            })
+            .fold(0.0, f64::max);
+        assert!(
+            max_acc < 5000.0,
+            "the window start stepped the sent command: {max_acc:.0} deg/s^2 over the guard"
+        );
     }
 
     /// An encoder jump must not create a long brake: `enter_crank_brake` clamps each
