@@ -117,14 +117,23 @@ impl ControlEngine {
     /// that continuous). A trajectory's samples are poses, so no crank offset can fold into
     /// them: there the trim freezes at the dropped value instead of dropping. A stream whose
     /// sent cranks have no pose freezes the same way.
+    ///
+    /// An arm that folds also shifts `last_raw_q` by the dropped offset (`shift_raw_tracker`):
+    /// the tracker was updated this tick, before the drop, in the pre-drop crank space, so a
+    /// Hold re-entering the brake from it in the next intake would brake from cranks `|cur|`
+    /// away from what was sent, and one tick later the velocity it averages reads a spike of
+    /// `cur/dt`. The freeze arms keep the pre-drop space (the trim stays subtracted), so they
+    /// do not shift it.
     pub(super) fn reseat_after_trim_drop(&mut self, t: f64, sent: [f64; LEGS], cur: [f64; LEGS]) {
         match self.mode {
             ControlMode::CrankHold { .. } => {
                 self.mode = ControlMode::CrankHold { q: sent };
+                self.shift_raw_tracker(cur);
             }
             ControlMode::CrankBrake { q0, v0, t0, dur } => {
                 let q0: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
                 self.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
+                self.shift_raw_tracker(cur);
             }
             ControlMode::Trajectory { .. } => self.freeze_trim_at(cur, sent),
             ControlMode::PoseStream { .. } | ControlMode::PoseBrake => {
@@ -136,6 +145,7 @@ impl ControlEngine {
                         self.pose_filter.x = p;
                         self.pose_filter.plan_tgt = None;
                         self.tube.reset(&p);
+                        self.shift_raw_tracker(cur);
                     }
                     None => self.freeze_trim_at(cur, sent),
                 }
@@ -144,12 +154,21 @@ impl ControlEngine {
                 Some(p) => {
                     self.setpoint = p;
                     self.mode = ControlMode::Hold { pose: p };
+                    self.shift_raw_tracker(cur);
                 }
                 None => {
                     self.mode = ControlMode::CrankHold { q: sent };
+                    self.shift_raw_tracker(cur);
                 }
             },
         }
+    }
+
+    /// Shifts the raw-velocity tracker's last cranks by a dropped trim (`reseat_after_trim_drop`):
+    /// the tracker stays in the space the mode now commands, so its next average is the commanded
+    /// velocity, not a spike of `cur/dt`. Its velocity needs no shift (a constant offset).
+    fn shift_raw_tracker(&mut self, cur: [f64; LEGS]) {
+        self.last_raw_q = core::array::from_fn(|i| self.last_raw_q[i] - cur[i]);
     }
 
     /// Undoes a trim drop by freezing the trim at the dropped value: the sent command keeps
