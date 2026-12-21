@@ -9,20 +9,20 @@ import numpy as np
 
 from tests.conftest import cold_clocks
 from host.emu import lib as c
-from host.emu.settings import SettingsWorld
+from host.emu.world import World
 from tests.g474c.world import cal_and_start
 
 LATE = {0xF3, 0xF5, 0x92, 0x3D, 0xF7}  # what moves a drive, or is the first thing that does
 
 
-def build(seed: int = 3, **k) -> SettingsWorld:
+def build(seed: int = 3, **k) -> World:
     rng = np.random.default_rng(seed)
     clocks = cold_clocks(seed)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    return SettingsWorld(abs0, cal, theta0, clocks, fw=c.FwC(0.0), **k)
+    return World(abs0, cal, theta0, clocks, fw=c.FwC(0.0), **k)
 
 
-def run(w: SettingsWorld, until: float, enable_at: float | None = None, stream_from: float | None = None) -> None:
+def run(w: World, until: float, enable_at: float | None = None, stream_from: float | None = None) -> None:
     q, k = None, 0
     while w.p.t < until:
         t = w.p.t

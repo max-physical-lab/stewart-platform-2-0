@@ -46,7 +46,7 @@ class _Capturing(World):
 
 def test_the_crude_world_answers_a_follow_faults_diagnosis_reads():
     """#1691: fw_boot.c's diagnosis reads 0x34 (the IO byte: no input wired in the sim, 0) and 0x00 0x90 (the end-limit
-    config: an unsupported read answers FF FF); the plain World must model both, as SettingsWorld does over it."""
+    config: an unsupported read answers FF FF); the plain World must model both."""
     rng = np.random.default_rng(3)
     clocks = cold_clocks(3)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
@@ -64,6 +64,18 @@ def test_a_reply_marks_its_bus_busy_to_the_core_only_at_its_last_bit():
     w.now = end
     w.buses[0].step(end)
     assert w.fw.get(BUS_FREE, 0) == end
+
+
+def test_plain_world_steps_the_hardened_boot_past_the_version_read():
+    """#1695: the core is always the hardened one now, so its boot's first provisioning frame is the 0x40 version read
+    (B_VER, fw_boot.c), then the config reads and writes; the plain World must answer every one it sends (it raised
+    AssertionError at B_VER instead, the answers living only in the settings layer)."""
+    w = _world()
+    while w.p.t < 2.0 and w.snap()["state"] != "off":
+        w.step()
+    assert w.snap()["state"] == "off", w.snap()["fault"]
+    sent = [code for _, _, code in w.sent]
+    assert 0x40 in sent and 0x8C in sent  # (the version read, then ack mode off: provisioning ran)
 
 
 def test_a_reply_delivered_up_to_an_intermission_early_is_timed_as_on_time():

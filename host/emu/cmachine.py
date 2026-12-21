@@ -46,7 +46,7 @@ from . import applib as A
 from . import board as B
 from .plants import MujocoPlant
 from .record import record
-from .settings import SettingsWorld
+from .world import World
 
 DRIVE_NAME = {v: k for k, v in A.DRIVE_C.items()}  # the firmware's fw_dv order -> the wire's names
 BOOT_LIMIT = 5.0  # plant s the fixture holds for the firmware to reach `on` (0.1 s measured)
@@ -123,7 +123,7 @@ class CMachine:
         self.app = A.AppC(
             mp.t, 0, fw_id=B.FW_ID, tim=tim, fifo=B.FIFO, lib=None, drives_switched=True
         )  # (dark: _supply_on)
-        self.world = SettingsWorld(
+        self.world = World(
             abs0,
             None,
             None,
