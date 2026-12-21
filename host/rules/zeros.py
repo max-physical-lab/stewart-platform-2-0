@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
@@ -181,11 +180,6 @@ def home_refusal(rate_deg_s: float | None, cap: float | None) -> str | None:
         got = "unknown" if rate_deg_s is None else f"{rate_deg_s:.2f}"
         return f"move home refused: planned crank rate {got} deg/s is over the cap {cap:.2f} deg/s (E {E_DEG:.2f}° / T_detect)"
     return None
-
-
-def still_proves_turns(e_deg: Iterable[float], safe_deg: float) -> bool:
-    """A camera still at rest that puts every leg less than SAFE_DEG off proves the whole turns (none is in doubt), not the fraction."""
-    return all(abs(float(x)) < safe_deg for x in e_deg)
 
 
 def power_lost(prev: tuple[str, int], cur: tuple[str, int]) -> bool:

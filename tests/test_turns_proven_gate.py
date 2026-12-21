@@ -38,10 +38,6 @@ from tests.rtstub import rt_machine
 
 TRIP = "leg 3 read jumped a turn under drive"
 DOUBT = "zeros doubted (test)"
-# The REAL rev 2063 residuals at rest (camera minus read, deg): leg 0 at −11.28° sits on the whole-turn write's rounding edge.
-REV2063 = [-11.28, 7.77, -3.54, 1.83, -0.67, 6.02]
-
-
 def _calib() -> Calib:
     return Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
 
@@ -84,13 +80,6 @@ def test_the_whole_turn_bounds_hold_with_the_camera_precision():
     assert zerocheck.SAFE_DEG == TURN_DEG / 2
     assert zeros.TOOTH_CRANK_DEG + zerocheck.MODEL_ERR_OFF_HOME_DEG + zeros.CAMERA_PRECISION_DEG < zerocheck.SAFE_DEG
     assert TURN_DEG - zerocheck.MODEL_ERR_OFF_HOME_DEG - zeros.CAMERA_PRECISION_DEG > zerocheck.SAFE_DEG
-
-
-def test_a_still_proves_the_turns_only_when_every_leg_is_under_the_safety_bound():
-    """Mutant: drop the abs (a leg a whole turn the other way would pass)."""
-    assert zeros.still_proves_turns([11.2, -11.2, 0.0, 1.0, -0.5, 3.0], zerocheck.SAFE_DEG)
-    assert not zeros.still_proves_turns(REV2063, zerocheck.SAFE_DEG)
-    assert not zeros.still_proves_turns([0.0, 0.0, 0.0, 0.0, 0.0, -18.1], zerocheck.SAFE_DEG)
 
 
 def test_observed_power_loss_is_a_supply_drop_or_a_leg_read_drop_and_a_stop_is_not_one():
