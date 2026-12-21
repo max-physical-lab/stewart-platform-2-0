@@ -80,7 +80,10 @@ void fw_read(fw_t *f, unsigned which, int reg) {
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
         int wanted = l->diag ? fw_diag_rq(l) : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
         bool uniform = FW_FLAG_EVERY > 0; /* every slot a position read; the flags have their own gap (fw_slots.c) */
-        int r = reg >= 0 ? reg : wanted ? wanted : uniform ? RQ_POS : ROTATION[l->rot % 6];
+        /* held with no slot sending (STOPPED, or a braked fault: fw_sends parks every slot): no locked gap will ask a flag, so the timer
+         * reads rotate through them (0x3A once in six reads) or a held drive that loses its enable is never seen */
+        bool held = (f->state == FW_STOPPED || (f->state == FW_FAULT && f->braked)) && l->drive == DV_ON && !isfinite(l->slot_t);
+        int r = reg >= 0 ? reg : wanted ? wanted : uniform && !held ? RQ_POS : ROTATION[l->rot % 6];
         if (fw_request(f, i, r) && !(reg >= 0 || wanted)) {
             l->rot = (l->rot + 1) % 6;
             if (uniform) l->flag_pos++;
