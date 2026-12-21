@@ -277,11 +277,11 @@ impl ControlEngine {
         }
     }
 
-    /// Whether the staged trajectory's first point continues the cranks last sent: its IK
-    /// within one tick's accel-guard step (`A_G` over `DT`-squared) of them on every leg.
-    /// A first point farther away steps the sent command by the gap in one tick. The host
-    /// plans from its own pose estimate, but only this check sees the command the brake
-    /// actually left behind.
+    /// Whether the staged trajectory's first point continues the cranks last sent: its IK,
+    /// less the live trim the first tick will send it under, within one tick's accel-guard
+    /// step (`A_G` over `DT`-squared) of them on every leg. A first point farther away steps
+    /// the sent command by the gap in one tick. The host plans from its own pose estimate,
+    /// but only this check sees the command the brake actually left behind.
     pub fn trajectory_starts_at_command(&self) -> bool {
         if self.traj.is_empty() {
             return false;
@@ -291,8 +291,12 @@ impl ControlEngine {
             return false;
         };
         let sent = self.sent_cranks_now();
+        let first_sent: [f64; LEGS] = match self.trim.cur {
+            Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),
+            None => q_first,
+        };
         let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);
-        (0..LEGS).all(|i| wrap(q_first[i] - sent[i]).abs() <= tol)
+        (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)
     }
 
     /// The mode a Hold/Stop leaves the engine in: a moving stream brakes through its filter, a moving
@@ -1390,6 +1394,44 @@ mod tests {
             eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
             "a first point at the commanded cranks must be accepted"
         );
+    }
+
+    /// With a live trim the sent cranks are the raw cranks less the trim, and the first
+    /// trajectory tick sends its first point less the same trim: continuity is judged in
+    /// sent cranks, so a first point at the held pose is accepted (and a far one still
+    /// refused) while the trim is live — the emulated machine's every move.
+    #[test]
+    fn a_trajectory_must_start_at_the_sent_cranks_when_the_trim_is_live() {
+        let ik = symmetric_ik();
+        let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let cur: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
+        eng.trim.cur = Some(cur);
+        eng.trim.cal = Some(cur);
+        eng.last_sent = None;
+        eng.accel.reset();
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(out.tripped.is_none(), "setup tick tripped: {:?}", out.tripped);
+        q_sim = out.send_q.unwrap();
+        let sent: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur[i]);
+        assert_eq!(q_sim, sent, "premise: the held tick sends the trimmed cranks");
+        stage_still_trajectory(&mut eng, 1, [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]);
+        assert!(
+            !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a far first point must still be refused with the trim live"
+        );
+        stage_still_trajectory(&mut eng, 2, ZERO_POSE);
+        assert!(
+            eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a first point at the held pose must be accepted with the trim live"
+        );
+        for _ in 0..3 {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(out.tripped.is_none(), "start tick tripped: {:?}", out.tripped);
+            q_sim = out.send_q.unwrap();
+            assert_eq!(q_sim, sent, "the accepted start stepped off the sent cranks");
+        }
     }
 
     /// A trim drop must never step the sent command: `trim.rs` drops `cur` when
