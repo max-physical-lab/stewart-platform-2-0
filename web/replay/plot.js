@@ -24,7 +24,7 @@ export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
     redraw();
   });
   sizing.observe(canvas);
-  watchTheme(redraw);
+  const unwatch = watchTheme(redraw);
   const { L, R, T, B } = GUTTER;
 
   const dist = (xy) => (xy[0] === null ? null : Math.hypot(xy[0] - run.target[0], xy[1] - run.target[1]));
@@ -108,8 +108,7 @@ export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
     },
     dispose() { // the observers go; a frame not yet drawn is dropped
       sizing.disconnect();
-      theme.disconnect();
-      system?.removeEventListener('change', redraw);
+      unwatch();
       cancelAnimationFrame(pending);
       pending = 0;
       imu.dispose();

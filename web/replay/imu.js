@@ -135,7 +135,7 @@ export function imuPlot({ height = 180, onSeek = (..._a) => {} } = {}) {
     redraw();
   });
   sizing.observe(canvas);
-  watchTheme(redraw);
+  const unwatch = watchTheme(redraw);
 
   function draw() {
     pending = 0;
@@ -198,8 +198,7 @@ export function imuPlot({ height = 180, onSeek = (..._a) => {} } = {}) {
     },
     dispose() {
       sizing.disconnect();
-      theme.disconnect();
-      system?.removeEventListener('change', redraw);
+      unwatch();
       cancelAnimationFrame(pending);
       pending = 0;
     },
