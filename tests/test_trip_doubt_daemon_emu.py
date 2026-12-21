@@ -68,6 +68,9 @@ def test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_c
         assert runner.failed is None, runner.failed  # a fault, not the host's death
         assert runner.thread is not None and runner.thread.is_alive()
         assert runner.tripped is not None and runner.trips == 1, (runner.tripped, runner.trips)
+        wait_until(
+            lambda: bool(s.machine.log.events("rt_trip")), 5.0, "the daemon's trip row in the client's log", clock=s.clock
+        )
         assert s.wait("stopped", 5.0), s.status()  # the drives told stop: braked and holding
         assert set(s.machine.status().drives) == {"on"}, (
             s.machine.status().drives
