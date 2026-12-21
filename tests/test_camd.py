@@ -17,7 +17,7 @@ import pytest
 
 from core import paths
 from vision import camd, camd_http
-from vision.source import CameraError, Grab, Source
+from vision.source import CameraError, Grab
 from vision.tap import TapSource
 from vision.target import Target
 from tests.camd_fakes import FakeSrc, LiveSrc, frame, out  # noqa: F401 (the `out` fixture)
@@ -81,7 +81,7 @@ def test_board_head_survives_a_detector_exception(monkeypatch):
     assert d.health()["camera"] == "ok" and len(seen) >= 2
 
 
-def test_record_seconds_bounded(out):
+def test_record_seconds_bounded(out):  # noqa: F811 (out: the fixture)
     d = camd.Camd(lambda p: FakeSrc(), Target())
     for bad in (math.nan, math.inf, 0, 601):
         with pytest.raises(camd.BadRequest):
@@ -90,7 +90,7 @@ def test_record_seconds_bounded(out):
     d.stop()
 
 
-def test_rows_carry_mono_and_no_legs_state(out):
+def test_rows_carry_mono_and_no_legs_state(out):  # noqa: F811 (out: the fixture)
     d = camd.Camd(lambda p: FakeSrc(), Target())
     d.record("rows", "plate", 60)
     d.log_frame(np.zeros((960, 1280), np.uint8), 1.0, np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]]))
@@ -110,7 +110,7 @@ def test_two_taps_never_block_each_other():
     assert got >= 25
 
 
-def test_profile_switch_refused_while_recording(out):
+def test_profile_switch_refused_while_recording(out):  # noqa: F811 (out: the fixture)
     d = camd.Camd(lambda p: FakeSrc(), Target())
     d.record("busy", "plate", 60)
     with pytest.raises(camd.Busy):
@@ -118,7 +118,7 @@ def test_profile_switch_refused_while_recording(out):
     d.stop()
 
 
-def test_calibration_profile_owns_the_camera_until_board_is_restored(out):
+def test_calibration_profile_owns_the_camera_until_board_is_restored(out):  # noqa: F811 (out: the fixture)
     opened = []
 
     def camera(profile):
@@ -140,7 +140,7 @@ def test_calibration_profile_owns_the_camera_until_board_is_restored(out):
         d.src.close()
 
 
-def test_status_names_the_commit_it_runs(out):
+def test_status_names_the_commit_it_runs(out):  # noqa: F811 (out: the fixture)
     """deploy-felix.sh polls camd's /status for the sha it staged (ops.json probe /status): the 12 hex digits of HEAD, as the host reports."""
     d = camd.Camd(lambda p: FakeSrc(), Target())
     head = subprocess.run(
@@ -153,7 +153,7 @@ def test_status_names_the_commit_it_runs(out):
     d.stop()
 
 
-def test_status_says_when_camd_is_not_the_release_deployed_with_the_real_hub(out, tmp_path, monkeypatch):
+def test_status_says_when_camd_is_not_the_release_deployed_with_the_real_hub(out, tmp_path, monkeypatch):  # noqa: F811 (out: the fixture)
     """#1190: camd ran the main checkout's code under a REAL deploy of another commit, and only a person comparing two shas saw it."""
     table = json.loads((paths.ROOT / "deploy" / "ops.json").read_text()) | {"deploy_dir": str(tmp_path)}
     (tmp_path / "ops.json").write_text(json.dumps(table))
@@ -187,7 +187,7 @@ def call_on(server, path: str, method: str = "GET") -> int:
         return e.code
 
 
-def test_http_status_codes(out):
+def test_http_status_codes(out):  # noqa: F811 (out: the fixture)
     live = camd.Camd(lambda p: FakeSrc(), Target())
     dead = camd.Camd(lambda p: FakeSrc([CameraError("gone")]), Target())
     assert holds_within(lambda: dead.health()["camera"] == "dead", 1.0)
@@ -222,7 +222,7 @@ def test_http_status_codes(out):
         dead.src.close()
 
 
-def test_http_stream_with_the_hubs_query_serves_frames_and_frees_its_slot(out):
+def test_http_stream_with_the_hubs_query_serves_frames_and_frees_its_slot(out):  # noqa: F811 (out: the fixture)
     """The hub's proxy asks /stream?fps=10&w=640 (host/camera/camproxy.py STREAM_QUERY): a frame part comes, and a client that leaves gives its
     slot back (12-07: parse_qs's lists reached float() and every stream ended in a TypeError, the Camera card "every stream slot is taken")."""
     live = camd.Camd(lambda p: LiveSrc(), Target())
@@ -246,7 +246,7 @@ def test_http_stream_with_the_hubs_query_serves_frames_and_frees_its_slot(out):
 
 
 @pytest.mark.timing  # a latency claim: the next frame answers an ask within its period (a speed; oscar's clock)
-def test_asked_detection_is_the_next_frame_not_a_stale_one(out):
+def test_asked_detection_is_the_next_frame_not_a_stale_one(out):  # noqa: F811 (out: the fixture)
     """After idle (detection at 1 Hz) an ask is answered by the next frame the camera makes: no 1 s wait, no frame from before."""
     d = camd.Camd(lambda p: LiveSrc(), Target())
     assert holds_within(lambda: d.seq >= 1, 2.0)
@@ -260,7 +260,7 @@ def test_asked_detection_is_the_next_frame_not_a_stale_one(out):
     d.src.close()
 
 
-def test_detections_since_head_gap_and_bounds(out, monkeypatch):
+def test_detections_since_head_gap_and_bounds(out, monkeypatch):  # noqa: F811 (out: the fixture)
     monkeypatch.setattr(camd, "DET_KEEP", 5)
     d = camd.Camd(lambda p: FakeSrc([frame(i) for i in range(400)], pace=0.01), Target())
     d.watched = time.monotonic() + 3.0
@@ -275,7 +275,7 @@ def test_detections_since_head_gap_and_bounds(out, monkeypatch):
     d.src.close()
 
 
-def test_http_detections_route(out):
+def test_http_detections_route(out):  # noqa: F811 (out: the fixture)
     d = camd.Camd(lambda p: FakeSrc([frame(i) for i in range(50)], pace=0.02), Target())
     assert holds_within(lambda: d.seq >= 1, 2.0)
     server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(d, threading.Semaphore(2)))
@@ -362,7 +362,7 @@ def raw_call(server, method: str, path: str, headers: dict) -> int:
     return status
 
 
-def test_http_host_and_origin_rule(out):
+def test_http_host_and_origin_rule(out):  # noqa: F811 (out: the fixture)
     """camd binds loopback, but a page in the browser on this machine can still send a cross-site POST (no preflight), and a
     DNS-rebound page names a host of its own: both are refused (hwc/serve/access.py's rule), before any camera action."""
     d = camd.Camd(lambda p: FakeSrc(), Target())
@@ -407,13 +407,13 @@ def test_only_the_hubs_allow_list_reaches_camd_from_another_address(monkeypatch)
     assert at == ("100.118.39.104", 8751)
 
     def answer(peer: str, host: str = "100.118.39.104:8751") -> bytes:
-        out = io.BytesIO()
+        buf = io.BytesIO()
         ask = SimpleNamespace(
             makefile=lambda *a: io.BytesIO(f"GET /nope HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode())
         )
-        ask.sendall, ask.settimeout = out.write, lambda s: None
+        ask.sendall, ask.settimeout = buf.write, lambda s: None
         handler(ask, (peer, 5), None)
-        return out.getvalue().split(b"\r\n")[0].split()[1]
+        return buf.getvalue().split(b"\r\n")[0].split()[1]
 
     assert answer("100.79.106.79") == b"404"  # oscar: let in (the path is unknown)
     assert answer("100.118.39.104") == b"404" and answer("127.0.0.1", "127.0.0.1:8751") == b"404"

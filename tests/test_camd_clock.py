@@ -44,7 +44,7 @@ def _detections_on_a_fake_clock(
     return d.seq
 
 
-def test_a_recording_on_the_fake_clock_expires_and_stamps_on_it(monkeypatch, out):
+def test_a_recording_on_the_fake_clock_expires_and_stamps_on_it(monkeypatch, out):  # noqa: F811 (out: the fixture)
     """Patching camd.time before constructing Camd (the pattern above) drives the recording too: the 60 s taken at fake
     1000.0 expires at fake 1061.0, and the row's wall is the fake clock's, not the real one's."""
     clock = _FakeClock()
