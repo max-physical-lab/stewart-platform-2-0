@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 
-from tests.livestub import live_stub
 from host.served.realmodes import Plan, Request
 from tests.machinestub import MachineStub
 

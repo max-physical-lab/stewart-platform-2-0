@@ -37,7 +37,6 @@ from host.cal import zerogate
 from host.calrun.consistency import Consistency
 from host.contract import verbs
 from host.machine.absent import AbsentMachine
-from host.rules import zeros
 from host.rules.opening import Opening
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from host.session import leasing, machsel
