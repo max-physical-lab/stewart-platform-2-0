@@ -1346,7 +1346,10 @@ pub(crate) mod offline_tests {
             ipc_rx,
             rt_tx: EventTx::new(to_rt_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             event_tx: EventTx::new(event_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
-            health_tx: Arc::new(DropOldestRing::new(4)),
+            health_tx: Arc::new(DropOldestRing::new(
+                4,
+                Arc::new(std::sync::atomic::AtomicU64::new(0)),
+            )),
             beat,
             target: TargetBeat::new(target),
             raw: None,

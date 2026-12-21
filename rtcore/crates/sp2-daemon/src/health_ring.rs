@@ -4,7 +4,7 @@
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 /// The HEALTH ring's slots: 6.4 s of the G474's 10 Hz HEALTH at a stalled consumer.
 pub const HEALTH_SLOTS: usize = 64;
@@ -14,16 +14,16 @@ pub const HEALTH_SLOTS: usize = 64;
 pub struct DropOldestRing<T> {
     entries: Mutex<VecDeque<T>>,
     slots: usize,
-    dropped: AtomicU64,
+    refused: Arc<AtomicU64>,
 }
 
 impl<T> DropOldestRing<T> {
-    pub fn new(slots: usize) -> Self {
+    pub fn new(slots: usize, refused: Arc<AtomicU64>) -> Self {
         debug_assert!(slots > 0, "a ring needs at least one slot");
         Self {
             entries: Mutex::new(VecDeque::with_capacity(slots)),
             slots,
-            dropped: AtomicU64::new(0),
+            refused,
         }
     }
 
@@ -32,7 +32,7 @@ impl<T> DropOldestRing<T> {
         let mut entries = self.lock();
         if entries.len() >= self.slots {
             entries.pop_front();
-            self.dropped.fetch_add(1, Ordering::Relaxed);
+            self.refused.fetch_add(1, Ordering::Relaxed);
         }
         entries.push_back(entry);
     }
@@ -40,11 +40,6 @@ impl<T> DropOldestRing<T> {
     /// The oldest entry still held, if any.
     pub fn pop(&self) -> Option<T> {
         self.lock().pop_front()
-    }
-
-    /// Entries evicted since the ring was made.
-    pub fn dropped(&self) -> u64 {
-        self.dropped.load(Ordering::Relaxed)
     }
 
     /// Every operation holds the lock for one push or pop, so a poisoned lock still guards a whole queue: it is taken as it is.
@@ -57,26 +52,45 @@ impl<T> DropOldestRing<T> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
     use super::DropOldestRing;
 
     #[test]
     fn a_full_ring_evicts_its_oldest_entry_and_counts_it() {
-        let ring = DropOldestRing::new(4);
+        let refused = Arc::new(AtomicU64::new(0));
+        let ring = DropOldestRing::new(4, Arc::clone(&refused));
         for i in 0..7 {
             ring.push(i);
         }
-        assert_eq!(ring.dropped(), 3);
+        assert_eq!(refused.load(Ordering::Relaxed), 3);
         let held: Vec<i32> = std::iter::from_fn(|| ring.pop()).collect();
         assert_eq!(held, [3, 4, 5, 6], "the newest four are kept, oldest first");
     }
 
     #[test]
+    fn an_eviction_is_counted_in_the_refusal_counter_the_daemon_shares() {
+        let refused = Arc::new(AtomicU64::new(0));
+        let ring = DropOldestRing::new(2, Arc::clone(&refused));
+        for i in 0..5 {
+            ring.push(i);
+        }
+        assert_eq!(
+            refused.load(Ordering::Relaxed),
+            3,
+            "each evicted entry is one refusal"
+        );
+    }
+
+    #[test]
     fn a_ring_with_room_keeps_every_entry_in_order() {
-        let ring = DropOldestRing::new(4);
+        let refused = Arc::new(AtomicU64::new(0));
+        let ring = DropOldestRing::new(4, Arc::clone(&refused));
         for i in 0..4 {
             ring.push(i);
         }
-        assert_eq!(ring.dropped(), 0);
+        assert_eq!(refused.load(Ordering::Relaxed), 0);
         let held: Vec<i32> = std::iter::from_fn(|| ring.pop()).collect();
         assert_eq!(held, [0, 1, 2, 3]);
         assert_eq!(ring.pop(), None);

@@ -1163,7 +1163,11 @@ mod tests {
     /// old as it waited, never as the current state.
     #[test]
     fn a_stalled_consumer_gets_each_frame_with_its_own_receipt() {
-        let ring = crate::health_ring::DropOldestRing::new(crate::health_ring::HEALTH_SLOTS);
+        let refused = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let ring = crate::health_ring::DropOldestRing::new(
+            crate::health_ring::HEALTH_SLOTS,
+            std::sync::Arc::clone(&refused),
+        );
         for i in 0..70 {
             ring.push(HealthEvent::of(
                 &frame(),
@@ -1180,7 +1184,7 @@ mod tests {
             "the ring holds its 64 slots, the newest frames"
         );
         assert_eq!(
-            ring.dropped(),
+            refused.load(std::sync::atomic::Ordering::Relaxed),
             6,
             "each of the 6 oldest frames evicted is counted"
         );

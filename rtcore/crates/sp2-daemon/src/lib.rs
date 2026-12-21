@@ -151,11 +151,6 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let link_stats_rt = Arc::clone(&link_stats);
     let tape_dropped_rt = Arc::clone(&tape_dropped);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
-    // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault. A full ring drops its OLDEST frame
-    // and counts it (health_ring.rs), so the newest frame, with the G474's latest latched ambiguity, is never the one lost; each frame it keeps
-    // carries its receipt (protocol.rs HealthEvent::rx_s), so a backlog reads old at the host (#1420).
-    let health = Arc::new(DropOldestRing::new(HEALTH_SLOTS));
-    let health_ser = Arc::clone(&health);
     let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(128);
     let (watch_tx, watch_rx) = RingBuffer::new(64);
     // Every event the serial thread, the rt thread or the link watch could not queue: the IPC thread tells the client the total (#1458).
@@ -163,6 +158,14 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let watch_tx = EventTx::new(watch_tx, Arc::clone(&events_refused));
     let events_refused_ser = Arc::clone(&events_refused);
     let events_refused_rt = Arc::clone(&events_refused);
+    // 10 Hz HEALTH frames (6.4 s at a stalled consumer); kept off ev_ser so they cannot evict BoardFault. A full ring drops its OLDEST frame
+    // and counts it (health_ring.rs), so the newest frame, with the G474's latest latched ambiguity, is never the one lost; each frame it keeps
+    // carries its receipt (protocol.rs HealthEvent::rx_s), so a backlog reads old at the host (#1420).
+    let health = Arc::new(DropOldestRing::new(
+        HEALTH_SLOTS,
+        Arc::clone(&events_refused),
+    ));
+    let health_ser = Arc::clone(&health);
     let (beat, beat_stream) = reader_history::channel();
     let (target, target_stream) = reader_history::channel();
     let engine = ControlEngine::new(
