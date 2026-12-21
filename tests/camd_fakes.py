@@ -33,7 +33,6 @@ class FakeSrc(Source):
         self.stop.set()
 
 
-
 class LiveSrc(FakeSrc):
     """A camera at 50 fps: each frame's arrival is stamped when it is read (FakeSrc's frames carry their construction time)."""
 
@@ -43,17 +42,14 @@ class LiveSrc(FakeSrc):
         return Grab(np.zeros((960, 1280), np.uint8), time.monotonic(), None, 0)
 
 
-
 def frame(i: int = 0) -> Grab:
     return Grab(np.zeros((960, 1280), np.uint8), time.monotonic(), None, i)
-
 
 
 @pytest.fixture
 def out(tmp_path, monkeypatch):
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
     return tmp_path / "board"
-
 
 
 class _FakeClock:
@@ -71,4 +67,3 @@ class _FakeClock:
 
     def strftime(self, fmt: str) -> str:
         return time.strftime(fmt, time.localtime(self.now))
-
