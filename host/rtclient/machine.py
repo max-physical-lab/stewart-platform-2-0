@@ -456,9 +456,12 @@ class RtMachine:
                 ("ticks", "overruns", "trips", "spacing_violations", "max_gap", *LINK_COUNTS, *ENGINE_COUNTS)
             )
             return {**unmeasured, **unknown}
+        # A telemetry without its counter block says None for each count, so the frame shows the gap instead of losing the keys.
+        link: dict[str, Any] = s.link if s.link is not None else dict.fromkeys(("max_gap", *LINK_COUNTS))
+        engine: dict[str, Any] = s.engine if s.engine is not None else dict.fromkeys(ENGINE_COUNTS)
         return {
-            **(s.link or {}),
-            **(s.engine or {}),
+            **link,
+            **engine,
             **unknown,
             "ticks": s.ticks,
             "overruns": s.overruns,

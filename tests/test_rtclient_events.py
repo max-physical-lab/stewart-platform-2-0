@@ -31,6 +31,15 @@ def _machine():
     clk = Clock(1.0)
     log = EventLog(clock=clk)
     return log, rt_machine(IDENTITY, clock=clk, log=log)
+
+
+def test_a_telemetry_without_its_link_block_shows_every_link_count_as_none_not_missing():
+    from host.rtclient.protocol import LINK_COUNTS
+
+    stats = _Linked().stats
+    assert all(k in stats and stats[k] is None for k in (*LINK_COUNTS, "max_gap"))
+
+
 def test_a_reply_nobody_waits_for_is_logged_not_dropped():
     log, m = _machine()
     m.handle_event({"event": "reply_unmatched", "id": 9, "ok": True, "text": "late"})
@@ -50,8 +59,6 @@ def test_an_aux_line_without_a_seq_is_logged_as_malformed_and_never_fed_to_the_l
     m.handle_event({"event": "aux_line", "seq": "3", "text": "pong 2"})
     assert [e["fields"] for e in log.events("aux_malformed")] == [["event", "text"], ["event", "seq", "text"]]
     assert fed == []
-
-
 
 
 def test_a_steady_config_outcome_is_logged_with_its_seq_and_text():
