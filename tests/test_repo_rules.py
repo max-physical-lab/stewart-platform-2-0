@@ -1,6 +1,7 @@
 """CLAUDE.md's iron rules 2 and 6 as tests: they had no check, and files went over.
 
-2. Large modules warn by AST statement count (advisory; split by responsibility, never a class into mixins to fit).
+2. Large modules ratchet by AST statement count / code lines against tests/module_size_baseline.json: a new or grown
+   over-limit module fails (split by responsibility, never a class into mixins to fit), and the baseline only shrinks.
 6. The agent page (web/agent.html, web/main.js) takes no input, nor do the
    modules it shares with the other pages; no page runs IK (the slider preview's
    JS IK is gone: the pages draw the host's joint vectors).
@@ -15,7 +16,6 @@ import re
 import subprocess
 import sys
 import tomllib
-import warnings
 from pathlib import Path
 
 from tests.cite_guard import CODE_SUFFIXES, DOC_SUFFIXES, Index, stale_cached, stale_in
@@ -24,8 +24,9 @@ from tests.helpers import tracked
 from tests.scanfacts import scan
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_PY_STMTS = 400  # advisory threshold (AST statements, format-invariant); warns instead of blocking
-MAX_CODE_LINES = 500  # advisory threshold for non-Python files (non-blank, non-comment lines)
+MAX_PY_STMTS = 400  # ratchet threshold (AST statements, format-invariant); over-limit modules are baselined below
+MAX_CODE_LINES = 500  # ratchet threshold for non-Python files (non-blank, non-comment lines)
+SIZE_BASELINE = ROOT / "tests" / "module_size_baseline.json"  # file -> count, today's over-limit modules; exact, only shrinks
 SELECTED_BY = (
     "*.py",
     "*.js",
@@ -48,7 +49,7 @@ def hwc_web() -> Path:
 
 
 def _module_size(path: str) -> tuple[int, int]:
-    """Return (size, threshold) for advisory size warning: AST statements for .py, code lines for other sources."""
+    """Return (size, threshold) for the size ratchet: AST statements for .py, code lines for other sources."""
     data = (ROOT / path).read_bytes()
     if path.endswith(".py"):
         try:
@@ -63,17 +64,60 @@ def _module_size(path: str) -> tuple[int, int]:
     return code_lines, MAX_CODE_LINES
 
 
-def test_large_modules_warn_by_ast() -> None:
-    """Advisory only: warn when a module grows large (AST statements for .py, code lines otherwise); never blocks."""
+def _size_ratchet(over: dict[str, tuple[int, int]], baseline: dict[str, int]) -> tuple[list[str], list[str], list[str]]:
+    """-> (grew, shrank, stale) failure lines, judging over-limit counts (file -> (count, limit)) against the baseline
+    (file -> count). Exact, like the getattr/private-reach ratchets: a baselined module below its count must lower its
+    entry with the code, and one under the limit (or deleted) must drop it, so the baseline only shrinks."""
+    grew, shrank = [], []
+    for f, (n, lim) in sorted(over.items()):
+        if f not in baseline or n > baseline[f]:
+            grew.append(f"{f} ({n}>{lim}, baseline {baseline.get(f, 'none')}): split by responsibility (rule 2)")
+        elif n < baseline[f]:
+            shrank.append(f"{f} ({n}>{lim}, baseline {baseline[f]}): lower its entry in {SIZE_BASELINE.name} to {n}")
+    stale = [
+        f"{f} (baseline {baseline[f]}): no longer over the limit (or deleted): remove its entry from {SIZE_BASELINE.name}"
+        for f in sorted(baseline)
+        if f not in over
+    ]
+    return grew, shrank, stale
+
+
+def test_module_sizes_only_shrink() -> None:
+    """Rule 2's ratchet: no module is newly over its limit (400 AST statements for .py, 500 code lines otherwise),
+    none grows past its baseline count, and a baselined counting that lowered (or a module that dropped under the
+    limit, or vanished) fails until its baseline entry follows the code down. Success prints nothing."""
     suffixes = (".py", ".js", ".mjs", ".c", ".h", ".rs", ".sh")
     files = tracked(*suffixes)
     assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), (
         "git ls-files found no file of some kind"
     )
-    over = {f: (n, lim) for f in files if (n_lim := _module_size(f))[0] > (lim := n_lim[1]) and (n := n_lim[0])}
-    if over:
-        summary = ", ".join(f"{f} ({n}>{lim})" for f, (n, lim) in sorted(over.items()))
-        warnings.warn(f"large modules (advisory, consider splitting by responsibility): {summary}", stacklevel=1)
+    over = {f: size for f in files if (size := _module_size(f))[0] > size[1]}
+    baseline = json.loads(SIZE_BASELINE.read_text())
+    grew, shrank, stale = _size_ratchet(over, baseline)
+    assert not grew, "large modules (split by responsibility, rule 2; never a class into mixins to fit): " + "; ".join(grew)
+    assert not shrank, "a baselined module shrank (lower its baseline entry with the code): " + "; ".join(shrank)
+    assert not stale, "a baseline entry is stale (remove it, the baseline only shrinks): " + "; ".join(stale)
+
+
+def test_the_size_ratchet_sees_growth_shrink_and_stale(tmp_path: Path) -> None:
+    """The ratchet itself, on a temporary module counted the way _module_size counts .py (AST statements): growth and
+    a new over-limit module fail naming file, count and limit; a shrink fails until the baseline follows; an exact
+    count passes; a baseline entry for a module under the limit (or deleted) is stale."""
+    mod = tmp_path / "grown.py"
+    mod.write_text("".join(f"x{i} = 0\n" for i in range(MAX_PY_STMTS + 5)))
+    n = sum(isinstance(x, ast.stmt) for x in ast.walk(ast.parse(mod.read_bytes())))
+    assert n == MAX_PY_STMTS + 5
+    over = {"grown.py": (n, MAX_PY_STMTS)}
+    grew, shrank, stale = _size_ratchet(over, {"grown.py": n - 3})
+    assert grew and "grown.py" in grew[0] and f"{n}>{MAX_PY_STMTS}" in grew[0] and "split by responsibility (rule 2)" in grew[0]
+    assert not shrank and not stale
+    grew, _, _ = _size_ratchet(over, {})  # newly over the limit, no baseline entry
+    assert grew and "split by responsibility (rule 2)" in grew[0]
+    assert _size_ratchet(over, {"grown.py": n}) == ([], [], [])
+    _, shrank, _ = _size_ratchet(over, {"grown.py": n + 5})
+    assert shrank and "lower its entry" in shrank[0]
+    _, _, stale = _size_ratchet({}, {"gone.py": n})
+    assert stale and "remove its entry" in stale[0]
 
 
 # Mixins sharing hidden state are how classes got cut to fit (rule 2). Allow-list of today's remaining ones; the ratchet only shrinks.
