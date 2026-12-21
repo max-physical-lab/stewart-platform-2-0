@@ -248,6 +248,7 @@ static void origin(fw_t *f, int i, double a, double t) {
 static void adopt(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
     l->adopted = true; /* (not DV_ON yet: no F5 goes to it before its position is read, or it would be sent to its old zero) */
+    l->en_seen = true; /* (B_ENQ read 0x3A = 1: a later 0x3A = 0 while held is a lost enable, not one not yet seen) */
     l->target = NAN; /* and no target either: should any path send before then, an F5 skips a leg with none */
     f->adopted_mask |= 1u << i;
     l->boot = step_index(f, i, B_SILENCE);

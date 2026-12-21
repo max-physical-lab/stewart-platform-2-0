@@ -3,6 +3,7 @@
  * bus: one outstanding per drive (C2), given up on after NO_REPLY (fw_run), a reply asked before a
  * 0x92 or 0x3D (an epoch) dropped. A drive's read slot asks one register by ROTATION (0x31 mostly, the
  * flags between), unless a check wants one first (`want`). */
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -73,6 +74,15 @@ bool fw_request(fw_t *f, int i, int kind) {
     return fw_request_frame(f, i, kind, &fr, code, dlc);
 }
 
+/* the states where a 0x3A = 0 of a DV_ON drive the core holds is a lost enable (fw_got_en suspects
+ * it, disabled faults it): CLEARING and a braked BOOTING park every slot for their duration, so
+ * without this a loss there waits for the STOPPED/FAULT backstop (#1774). A clearing leg is
+ * DV_CLEARING, not DV_ON, so the enable its 0x3D has not restored yet is not judged */
+static bool en_watch(fw_t *f) {
+    return f->state == FW_ON || f->state == FW_STOPPED || f->state == FW_FAULT || f->state == FW_CLEARING ||
+           (f->state == FW_BOOTING && f->braked);
+}
+
 /* a read of each drive in `which`: the register its slot is on (or `reg`, or what a check wants) */
 void fw_read(fw_t *f, unsigned which, int reg) {
     for (int i = 0; i < FW_N; i++) {
@@ -80,13 +90,15 @@ void fw_read(fw_t *f, unsigned which, int reg) {
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
         int wanted = l->diag ? fw_diag_rq(l) : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
         bool uniform = FW_FLAG_EVERY > 0; /* every slot a position read; the flags have their own gap (fw_slots.c) */
-        /* held with no slot sending (STOPPED, or a braked fault: fw_sends parks every slot): no locked gap will ask a flag, so the timer
-         * reads rotate through them (0x3A once in six reads) or a held drive that loses its enable is never seen */
-        bool held = (f->state == FW_STOPPED || (f->state == FW_FAULT && f->braked)) && l->drive == DV_ON && !isfinite(l->slot_t);
+        /* held with no slot sending (STOPPED, CLEARING, a braked fault or boot: fw_sends parks every slot): no locked gap will ask a
+         * flag, so the timer reads rotate through them (0x3A once in six reads) or a held drive that loses its enable is never seen */
+        bool held = (f->state == FW_STOPPED || f->state == FW_CLEARING || (f->state == FW_FAULT && f->braked) ||
+                     (f->state == FW_BOOTING && f->braked)) &&
+                    l->drive == DV_ON && !isfinite(l->slot_t);
         int r = reg >= 0 ? reg : wanted ? wanted : uniform && !held ? RQ_POS : ROTATION[l->rot % 6];
         if (fw_request(f, i, r) && !(reg >= 0 || wanted)) {
             l->rot = (l->rot + 1) % 6;
-            if (uniform) l->flag_pos++;
+            if (uniform && l->flag_pos < INT_MAX) l->flag_pos++; /* (held timer reads reset it nowhere: saturate, never overflow) */
         }
     }
 }
@@ -162,16 +174,17 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
     l->q = q;
 }
 
-/* a drive the core holds (driven or held, ON, STOPPED or FAULT) reads 0x3A = 0 and is not tripped: its supply was cut, so it restarted, its
+/* a drive the core holds (driven or held, en_watch) reads 0x3A = 0 and is not tripped: its supply was cut, so it restarted, its
  * 0x31 is 0 where the shaft stands and the crank angle is gone (fw_turn.c): the angle is forgotten and the machine faults. The ON words are
  * the retired Python firmware's (the scenario goldens pin them); the angle forgetting came with the C core (SD9). */
 static void disabled(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
-    if (l->enabled || !l->en_seen || l->drive != DV_ON || !(f->state == FW_ON || f->state == FW_STOPPED || f->state == FW_FAULT)) return;
+    if (l->enabled || !l->en_seen || l->drive != DV_ON || !en_watch(f)) return;
     char s[120];
     l->drive = DV_OFF;
     if (f->state == FW_ON) snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while on", i);
-    else snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while held (%s): its drive restarted, crank angle lost (qok 0)", i, f->state == FW_STOPPED ? "stopped" : "fault");
+    else snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while held (%s): its drive restarted, crank angle lost (qok 0)", i,
+                  f->state == FW_STOPPED ? "stopped" : f->state == FW_CLEARING ? "clearing" : f->state == FW_BOOTING ? "booting" : "fault");
     fw_q_forget(f, 1u << i);
     fw_fail(f, s, false);
 }
@@ -200,7 +213,7 @@ void fw_got_en(fw_t *f, int i, bool enabled) {
     if (enabled) l->en_seen = true;
     l->k_en = l->asks;
     if (l->want == WANT_EN && l->asks > l->since) l->want = WANT_NONE; /* one asked before the check does not do */
-    if (!enabled && l->drive == DV_ON && (f->state == FW_ON || f->state == FW_STOPPED || f->state == FW_FAULT)) { /* a trip shows 0x3A = 0 as well: 0x3E tells them apart, asked next */
+    if (!enabled && l->drive == DV_ON && en_watch(f)) { /* a trip shows 0x3A = 0 as well: 0x3E tells them apart, asked next */
         l->suspect = true;
         l->want = WANT_TRIP;
     }
