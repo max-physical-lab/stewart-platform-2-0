@@ -1,6 +1,6 @@
 """#156: a bug-fix commit must bring its regression test. For each commit in a range whose message says `Fixes #N` and that changes
 production code (any file outside tests/, docs/ and .github/ that is not prose, a lockfile or an image), the commit must also change a test file (under tests/, or a
-test file: test_*.py, or a node test file under tests) or carry a `No-test: <reason>` trailer. Otherwise the check fails, naming the commit.
+test file: test_*.py, a node test file under tests, a Rust integration test under rtcore/**/tests/, or a firmware ut_* test) or carry a `No-test: <reason>` trailer. Otherwise the check fails, naming the commit.
 
     uv run python -I tools/regression_test_check.py <base> <head>      # the commits of base..head
     exit 0 every fix commit is covered; 1 a commit is not (named on stderr); 2 usage or git failure
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 FIX = re.compile(r"\bFixes #\d+\b", re.IGNORECASE)
 NO_TEST = re.compile(r"^No-test:[ \t]*(\S.*)$", re.MULTILINE)
-TEST_NAME = re.compile(r"(^|/)test_[^/]*\.py$|\.test\.(mjs|cjs|js)$")
+TEST_NAME = re.compile(r"(^|/)test_[^/]*\.py$|\.test\.(mjs|cjs|js)$|^rtcore/.*/tests/.*\.rs$|^firmware/[^/]+/test/ut_")
 EXEMPT = ("tests/", "docs/", ".github/")  # CI definitions are checked by running them, not by a pytest
 NOT_CODE = (
     ".md",

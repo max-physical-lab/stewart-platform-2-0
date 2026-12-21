@@ -26,6 +26,13 @@ def test_a_root_level_test_file_counts_as_a_test():
     assert rtc.violation(fake("Fix\n\nFixes #1", ["web/a.js", "web/a.test.mjs"])) is None
 
 
+def test_rust_integration_tests_and_firmware_unit_tests_count_as_tests():
+    # #1681's fix touched only rtcore/crates/sp2-daemon/tests/daemon_e2e.rs and was refused as "production code with no test"
+    assert rtc.violation(fake("Fix\n\nFixes #1", ["rtcore/crates/sp2-daemon/tests/daemon_e2e.rs"])) is None
+    assert rtc.violation(fake("Fix\n\nFixes #1", ["firmware/g474/core/a.c", "firmware/g474/test/ut_admit.c"])) is None
+    assert rtc.violation(fake("Fix\n\nFixes #1", ["rtcore/crates/sp2-core/src/engine/tick.rs"])) is not None
+
+
 def test_docs_and_markdown_are_not_production():
     assert rtc.violation(fake("Doc\n\nFixes #1", ["docs/a.md", "README.md", "tests/readme.txt"])) is None
 
