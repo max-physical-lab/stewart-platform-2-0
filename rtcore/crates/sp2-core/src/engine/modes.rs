@@ -608,7 +608,7 @@ impl PoseFilter {
     /// `need`, and whether that stop is feasible at all: `false` where no deceleration up to `STREAM_A_MAX` ends the axis at its target (it is at
     /// or past the target at a speed one step cannot shed, or the target is nearer than `B(v, STREAM_A_MAX)`). `need` is capped, so on its own it
     /// hides such a stop: whenever the budget pays the cap, `lim == need` and the axis still goes past (#1514). `shortfalls` counts it.
-    fn stop(&self, i: usize, target: f64, dt_min: f64) -> (f64, bool) {
+    pub(super) fn stop(&self, i: usize, target: f64, dt_min: f64) -> (f64, bool) {
         let v = self.v[i].abs();
         if v <= ACTIVE_EPS || !target.is_finite() {
             return (0.0, true);
@@ -636,7 +636,7 @@ impl PoseFilter {
     /// The crank acceleration (deg/s^2) a pose acceleration `acc` (mm/s^2 for the three linear axes, deg/s^2 for the three angular) is estimated to
     /// ask of any one crank: the fixed gains times `|acc|`, summed. An estimate of the first-order term at one pose; the board's own reading, which
     /// holds the gain where the pose is and the curvature too, is what `crank_check` verifies.
-    fn crank_accel_est(&self, acc: &[f64; LEGS]) -> f64 {
+    pub(super) fn crank_accel_est(&self, acc: &[f64; LEGS]) -> f64 {
         (0..LEGS).map(|j| GAINS_FIXED[j] * acc[j].abs()).sum()
     }
 
@@ -772,7 +772,7 @@ const QDD_BUDGET: f64 = 3600.0;
 /// How far (relative) the crank acceleration the planned stops owe may stand above the budget and still be paid whole: rounding, not a change
 /// in the budget (the stops' arithmetic has errors of 1e-15 per tick; 1e-9 is six orders above, and nothing real changes the budget by that
 /// little: the guard stands 40% over it).
-const BUDGET_EQUALITY: f64 = 1e-9;
+pub(super) const BUDGET_EQUALITY: f64 = 1e-9;
 
 /// A braking axis at or under this speed (`PoseFilter::is_moving`'s threshold) has stopped: a brake held under `a_cap` sheds a fraction of the
 /// speed a step and would otherwise approach zero for ever.

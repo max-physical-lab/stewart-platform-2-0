@@ -9,7 +9,7 @@
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::LEGS;
-use sp2_core::engine::tube::{E_MM, Tube, dist_to_segment};
+use sp2_core::engine::tube::{E_MM, Tube, ball_dist, dist_to_segment};
 use sp2_core::engine::{ControlEngine, EngineCmd, PoseFilter, StatusSnapshot, TickInput};
 use sp2_core::kin::{CrankIK, ZERO_POSE};
 use sp2_core::tag_grid::filter_spacing_window;
@@ -396,4 +396,102 @@ fn a_chord_is_not_taken_while_the_filter_carries_speed_across_it() {
         p1,
         "40 mm/s across the chord: the corner is kept as the aim"
     );
+}
+
+/// A hand that turns back on its own line: up to an apex and down again, `over` mm past where the filter turns. Both branches pass through the
+/// filter's pose, so the chain must let go of the branch already taken: held to it, the filter stands still until `CHAIN_CAP` targets push the apex
+/// out, and then jumps. The rates are what the host sends (its runner forwards at up to 200 Hz).
+#[test]
+fn a_stream_that_reverses_on_its_own_line_is_followed_without_a_stall() {
+    let ik = symmetric_ik();
+    for axis in 0..LEGS {
+        for amp in [4.0, 8.0] {
+            for hz in [0.5, 1.0, 2.0] {
+                for rate in [60.0, 120.0, 200.0] {
+                    let mut f = filter();
+                    f.reset(ZERO_POSE);
+                    let mut tube = Tube::new();
+                    tube.reset(&ZERO_POSE);
+                    let (mut held, mut longest) = (0u32, 0u32);
+                    for k in 0..3200usize {
+                        let t = ((k as f64 + 1.0) * DT * rate).floor() / rate;
+                        let mut tg = ZERO_POSE;
+                        tg[axis] = amp * (std::f64::consts::TAU * hz * t).sin();
+                        let before = f.x;
+                        let aim = tube.aim(&f, DT, &tg);
+                        let x = f.step_with(&aim, DT, &ik);
+                        tube.observe(&x);
+                        let still = (x[axis] - before[axis]).abs() < 1e-6;
+                        held = if still && (tg[axis] - x[axis]).abs() > 1.0 {
+                            held + 1
+                        } else {
+                            0
+                        };
+                        longest = longest.max(held);
+                    }
+                    let case = format!("axis {axis}, {amp} at {hz} Hz, targets at {rate} Hz");
+                    assert!(
+                        longest <= 8,
+                        "{case}: stood still {longest} ticks, over 1 from its target"
+                    );
+                    assert_eq!(tube.overflow(), 0, "{case}: the chain filled up");
+                    assert_eq!(tube.exits(), 0, "{case}: left the tube");
+                }
+            }
+        }
+    }
+}
+
+/// The same turn with every axis moving, and with the way back beside the way out instead of on it: the axes share one budget and the filter
+/// carries speed across the chain, so the branch it lets go of must be one it can leave without leaving the host's polyline.
+#[test]
+fn a_reversal_of_all_axes_stays_on_the_certified_line_without_a_stall() {
+    let ik = symmetric_ik();
+    let ways = [
+        [6.0, -5.0, 6.0, 3.0, -2.0, 3.0],
+        [-3.0, 7.0, 2.0, -2.0, 3.0, 1.0],
+        [7.0, 7.0, 7.0, 0.0, 0.0, 0.0],
+    ];
+    let beside = [1.0, 0.8, -1.0, -0.4, 0.3, 0.5];
+    for (n, way) in ways.iter().enumerate() {
+        for off in [0.0, 1.0] {
+            for hz in [0.5, 1.0, 2.0] {
+                for rate in [60.0, 200.0] {
+                    let mut f = filter();
+                    f.reset(ZERO_POSE);
+                    let mut tube = Tube::new();
+                    tube.reset(&ZERO_POSE);
+                    let mut line = vec![ZERO_POSE; 2];
+                    let (mut held, mut longest, mut worst) = (0u32, 0u32, 0.0f64);
+                    for k in 0..2400usize {
+                        let t = ((k as f64 + 1.0) * DT * rate).floor() / rate;
+                        let th = std::f64::consts::TAU * hz * t;
+                        let tg: P = std::array::from_fn(|i| {
+                            way[i] * th.sin() + off * beside[i] * (1.37 * th).sin()
+                        });
+                        if line.last() != Some(&tg) {
+                            line.push(tg);
+                        }
+                        let before = f.x;
+                        let aim = tube.aim(&f, DT, &tg);
+                        let x = f.step_with(&aim, DT, &ik);
+                        tube.observe(&x);
+                        worst = worst.max(polyline_dist(&x, &line));
+                        let still = ball_dist(&x, &before) < 1e-6;
+                        held = if still && ball_dist(&tg, &x) > 1.5 {
+                            held + 1
+                        } else {
+                            0
+                        };
+                        longest = longest.max(held);
+                    }
+                    let case = format!("way {n}, beside {off}, {hz} Hz, targets at {rate} Hz");
+                    assert!(longest <= 8, "{case}: stood still {longest} ticks");
+                    assert!(worst <= E_MM, "{case}: {worst:.3} mm from the host's line");
+                    assert_eq!(tube.overflow(), 0, "{case}: the chain filled up");
+                    assert_eq!(tube.exits(), 0, "{case}: left the tube");
+                }
+            }
+        }
+    }
 }

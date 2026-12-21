@@ -22,8 +22,9 @@
 
 use crate::LEGS;
 use crate::kin::rot::{DEG, rpy_matrix};
+use crate::tag_grid::FILTER_DT_MAX_S;
 
-use super::modes::PoseFilter;
+use super::modes::{BUDGET_EQUALITY, PoseFilter};
 
 /// The certificate's error ball (`space/error.py:36`): `e` mm of part motion, `rho` mm per radian.
 pub const E_MM: f64 = 1.5;
@@ -77,6 +78,17 @@ pub fn dist_to_segment(x: &Pose, a: &Pose, b: &Pose) -> f64 {
     };
     let q: Pose = std::array::from_fn(|i| a[i] + t * (b[i] - a[i]));
     ball_dist(x, &q)
+}
+
+/// Whether the filter can still stop at `tgt` on a step of `dt`: every axis on its own (`PoseFilter::stop`), and all of them together within the
+/// crank-acceleration budget they share. Each axis alone is held to `STREAM_A_MAX`, so three that each just stop owe more than the budget pays.
+fn can_stop_at(f: &PoseFilter, tgt: &Pose, dt: f64) -> bool {
+    let dt = dt.min(FILTER_DT_MAX_S);
+    let dt_min = f.dt_min(dt);
+    let stops: [(f64, bool); LEGS] = std::array::from_fn(|i| f.stop(i, tgt[i], dt_min));
+    stops.iter().all(|s| s.1)
+        && f.crank_accel_est(&stops.map(|s| s.0))
+            <= f.budget(dt, f.dt_prev) * (1.0 + BUDGET_EQUALITY)
 }
 
 /// A tick on which the filter stood outside the tube (`Tube::observe`): where, and how far from the chain (mm, ball metric).
@@ -185,10 +197,32 @@ impl Tube {
             s += 1;
         }
         if s > 0 {
-            self.pts.copy_within(s..self.len, 0);
-            self.len -= s;
-            self.aim_idx = self.aim_idx.saturating_sub(s).max(1);
+            self.drop_before(s);
         }
+    }
+
+    /// Drops the chain up to the latest segment the filter stands on (within `AIM_MM`), if it can still stop at that segment's end and turn onto it.
+    ///
+    /// `advance` walks forward only while the next segment is nearer, so where the chain doubles back on itself (a hand reversing) it stays on the
+    /// branch it came by, while the aim may already lie on the way back: the filter arrives at its aim and every farther chord is refused for the
+    /// turning point it no longer has to visit. The certificate bounds where the filter is, not which vertices it passes: from within `AIM_MM` of a
+    /// later segment the chord to its end is within `AIM_MM` of it too, by convexity.
+    fn rejoin(&mut self, f: &PoseFilter, dt: f64) {
+        let latest = (1..self.len.saturating_sub(1)).rev().find(|&s| {
+            dist_to_segment(&f.x, &self.pts[s], &self.pts[s + 1]) <= self.aim_mm
+                && can_stop_at(f, &self.pts[s + 1], dt)
+                && self.turn_ok(f, dt, s + 1)
+        });
+        if let Some(s) = latest {
+            self.drop_before(s);
+        }
+    }
+
+    /// The chain from vertex `s` on.
+    fn drop_before(&mut self, s: usize) {
+        self.pts.copy_within(s..self.len, 0);
+        self.len -= s;
+        self.aim_idx = self.aim_idx.saturating_sub(s).max(1);
     }
 
     /// Whether the chord from `x` to vertex `j` stays within `AIM_MM` of the vertices between (the first vertex, 0, is behind the filter).
@@ -227,6 +261,7 @@ impl Tube {
         let x = &f.x;
         self.push(target);
         self.advance(x);
+        self.rejoin(f, dt);
         let last = self.len - 1;
         if last < 2 || self.chord_holds(f, dt, last) {
             self.aim_idx = last.max(1);
@@ -296,5 +331,45 @@ mod tests {
             "every target past CHAIN_CAP is counted"
         );
         assert_eq!(tube.exits(), 0, "overflow alone is no excursion");
+    }
+
+    /// The branch already taken is let go only for one the filter can take as it moves: each case is refused by one gate alone, and taken at rest.
+    #[test]
+    fn a_later_branch_is_not_taken_at_a_speed_the_filter_cannot_shed_for_it() {
+        let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
+        let xyz = |x: f64, y: f64, z: f64| [x, y, z, 0.0, 0.0, 0.0];
+        let cases = [
+            (
+                "one axis cannot stop",
+                xyz(90.0, 0.0, 0.0),
+                xyz(2.0, 0.0, 0.0),
+                xyz(0.4, 0.0, 0.0),
+            ),
+            (
+                "each axis can stop, the budget cannot pay all three",
+                xyz(60.0, 60.0, 60.0),
+                xyz(2.0, 2.0, 2.0),
+                xyz(0.4, 0.4, 0.4),
+            ),
+            (
+                "the speed across the chord leaves the ball",
+                xyz(0.0, 40.0, 0.0),
+                xyz(0.65, 2.0, 0.0),
+                xyz(0.65, 0.22, 0.0),
+            ),
+        ];
+        for (what, v, apex, back) in cases {
+            for (v, len) in [(v, 3), ([0.0; LEGS], 2)] {
+                let mut f = PoseFilter::with_spacing_window(lo, hi);
+                f.reset([0.0; LEGS]);
+                f.v = v;
+                let mut tube = Tube::new();
+                tube.reset(&[0.0; LEGS]);
+                tube.push(&apex);
+                tube.push(&back);
+                tube.rejoin(&f, 1.0 / 800.0);
+                assert_eq!(tube.len, len, "{what}, at {v:?}");
+            }
+        }
     }
 }
