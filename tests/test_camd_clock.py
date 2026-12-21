@@ -44,7 +44,6 @@ def _detections_on_a_fake_clock(
     return d.seq
 
 
-
 def test_a_recording_on_the_fake_clock_expires_and_stamps_on_it(monkeypatch, out):
     """Patching camd.time before constructing Camd (the pattern above) drives the recording too: the 60 s taken at fake
     1000.0 expires at fake 1061.0, and the row's wall is the fake clock's, not the real one's."""
@@ -65,7 +64,6 @@ def test_a_recording_on_the_fake_clock_expires_and_stamps_on_it(monkeypatch, out
     finally:
         d.stop()
         d.src.close()
-
 
 
 def test_a_consumer_that_asks_without_pause_gets_max_fps(monkeypatch):
@@ -90,4 +88,3 @@ def test_a_consumer_that_starts_asking_mid_idle_gets_max_fps_from_its_first_ask(
     1 idle detection at 0 s and 8 from 0.5 s (9 in 1.5 s). Without the wake the first asked detection waits for the idle wait to end at
     1.0 s, which is 5 in all."""
     assert _detections_on_a_fake_clock(monkeypatch, cam_fps=64, max_fps=8.0, ask_from=0.5) == 9
-
