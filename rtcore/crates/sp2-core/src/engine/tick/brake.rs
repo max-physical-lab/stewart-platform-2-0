@@ -128,6 +128,11 @@ impl ControlEngine {
         match self.mode {
             ControlMode::CrankHold { .. } => {
                 self.mode = ControlMode::CrankHold { q: sent };
+                // The held cranks changed; nothing has judged their pose yet, and
+                // `setpoint` still describes the pre-drop cranks. Read as held without
+                // a pose until the next tick's FK judges honestly, or a pose target
+                // drained in this window is seeded from the stale setpoint.
+                self.unreachable = true;
                 self.shift_raw_tracker(cur);
             }
             ControlMode::CrankBrake { q0, v0, t0, dur } => {
@@ -158,6 +163,9 @@ impl ControlEngine {
                 }
                 None => {
                     self.mode = ControlMode::CrankHold { q: sent };
+                    // FK of the sent cranks just failed above, and `setpoint` still
+                    // describes the pre-drop cranks: held without a pose from here.
+                    self.unreachable = true;
                     self.shift_raw_tracker(cur);
                 }
             },
