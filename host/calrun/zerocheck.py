@@ -197,7 +197,7 @@ def _already_proved(s, row, truth, e_deg, plate, why, rev, z_rev, voided, epoch0
         "near": False,
         "wrote": False,
         "msg": (
-            f"whole turns already written" + (" and proven" if not voided else ", unproven")
+            "whole turns already written" + (" and proven" if not voided else ", unproven")
             + f" from the camera (rev {rev}, nothing written); "
             "the fraction is pending near home: zeros stay doubted"
             + (f" (no plate pose: {why})" if plate is None else "")
@@ -288,7 +288,7 @@ def run(vc) -> dict:
         "e_deg": e_deg,
         "near": False,
         "msg": (
-            f"whole turns written from the camera" + (" and proven" if not voided else ", unproven") + f" (rev {out['rev']}); "
+            "whole turns written from the camera" + (" and proven" if not voided else ", unproven") + f" (rev {out['rev']}); "
             "the fraction is pending near home: zeros stay doubted"
             + (f" (no plate pose: {why})" if plate is None else "")
             + ("; proof voided: the turns proof ended during this check" if voided else "")
