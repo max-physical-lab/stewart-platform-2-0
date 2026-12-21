@@ -209,6 +209,7 @@ impl ControlEngine {
                     || self.lost_pose
                     || !start_t.is_finite()
                     || matches!(self.mode, ControlMode::CrankBrake { .. })
+                    || !self.commanded_at_rest()
                     || !self.trajectory_starts_at_command()
                 {
                     return false;
@@ -272,6 +273,15 @@ impl ControlEngine {
     /// are refused while this holds, and the daemon's refusal replies name it.
     pub fn lost_pose(&self) -> bool {
         self.lost_pose
+    }
+
+    /// Whether the velocity the last tick commanded is small enough that a rest-start plan's first
+    /// tick discarding it reads at most `A_G` on every leg (`|v|/DT <= A_G`): what a start from a
+    /// moving stream or trajectory must satisfy besides position continuity, or the discard itself
+    /// steps the sent command by `v*DT` in one tick.
+    pub fn commanded_at_rest(&self) -> bool {
+        let v_max = A_G.to_radians() / self.rate_hz;
+        self.raw_vel.iter().all(|v| v.abs() <= v_max)
     }
 
     /// The cranks the last tick sent (raw `q` less the live trim): what a new command must
@@ -1660,6 +1670,149 @@ mod tests {
         assert!(
             max_acc < 5000.0,
             "the window start stepped the sent command: {max_acc:.0} deg/s^2 over the guard"
+        );
+    }
+
+    /// Starting a trajectory discards the velocity the last tick commanded: a rest-start plan's
+    /// first tick reads `v/DT` on the accel guard. Position continuity alone is not enough — a
+    /// start from a moving stream or trajectory, first point exactly at the current pose, is
+    /// refused while the commanded crank velocity discarded would read over `A_G`.
+    #[test]
+    fn a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone() {
+        let ik = symmetric_ik();
+        let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 256);
+        let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
+        let poses: Vec<[f64; LEGS]> = (0..=200)
+            .map(|k| {
+                let u = f64::from(k) / 200.0;
+                [0.0, 0.0, 20.0 * (u * u * (3.0 - 2.0 * u)), 0.0, 0.0, 0.0]
+            })
+            .collect();
+        assert!(
+            eng.traj
+                .load(1, DT, &poses, &crate::engine::spline_curvature(&poses))
+        );
+        assert!(
+            eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "premise: the start from rest must be accepted"
+        );
+        for _ in 0..100 {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(out.tripped.is_none(), "the move tripped: {:?}", out.tripped);
+            q_sim = out.send_q.unwrap();
+        }
+        let v_max = A_G.to_radians() / eng.rate_hz;
+        assert!(
+            eng.raw_vel.iter().any(|v| v.abs() > v_max),
+            "premise: mid-plan the commanded velocity must exceed one guard tick: {:?}",
+            eng.raw_vel
+        );
+        // A still plan whose first point is exactly the pose being passed through now.
+        let here = eng.setpoint;
+        stage_still_trajectory(&mut eng, 2, here);
+        assert!(
+            eng.trajectory_starts_at_command(),
+            "premise: the first point is position-continuous"
+        );
+        assert!(
+            !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a start discarding a guard-tick of velocity must be refused on velocity alone"
+        );
+        // Braked to rest, the same-shaped start (first point at the held pose) is taken again.
+        assert!(eng.apply_cmd(EngineCmd::Hold));
+        assert!(
+            matches!(eng.mode, ControlMode::CrankBrake { .. }),
+            "premise: the Hold mid-plan must brake, mode {:?}",
+            eng.mode.kind()
+        );
+        for _ in 0..400 {
+            if matches!(eng.mode, ControlMode::CrankHold { .. }) {
+                break;
+            }
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(out.tripped.is_none(), "the brake tripped: {:?}", out.tripped);
+            q_sim = out.send_q.unwrap();
+        }
+        assert!(
+            matches!(eng.mode, ControlMode::CrankHold { .. }),
+            "premise: the brake must end in CrankHold"
+        );
+        let held = eng.setpoint;
+        stage_still_trajectory(&mut eng, 3, held);
+        assert!(
+            eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a start from the braked-to-rest cranks must be accepted"
+        );
+        for _ in 0..3 {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(
+                out.tripped.is_none(),
+                "post-start tick tripped: {:?}",
+                out.tripped
+            );
+            q_sim = out.send_q.unwrap();
+        }
+    }
+
+    /// A trajectory may start while the trim is still ramping: `cur` is subtracted on both
+    /// sides of the start check, so it cancels, and the ramp's own accel is already reserved
+    /// inside `A_G`. `cur ≠ target` with a live ramp velocity is the mid-ramp state no live-trim
+    /// start test had covered.
+    #[test]
+    fn a_trajectory_may_start_while_the_trim_is_mid_ramp() {
+        let ik = symmetric_ik();
+        let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let cur_mid: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+        let target: [f64; LEGS] = [0.2f64.to_radians(); LEGS];
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
+        eng.trim.cur = Some(cur_mid);
+        eng.trim.target = Some(target);
+        eng.trim.cal = Some(target);
+        eng.trim.vel = Some([0.03; LEGS]);
+        eng.last_sent = None;
+        eng.accel.reset();
+        eng.switch.reset();
+        stage_still_trajectory(&mut eng, 1, ZERO_POSE);
+        assert!(
+            eng.trajectory_starts_at_command(),
+            "premise: mid-ramp, cur cancels on both sides of the check"
+        );
+        assert!(
+            eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
+            "a start with the trim mid-ramp must be accepted"
+        );
+        let mut hist = Vec::new();
+        for k in 0..60 {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(
+                out.tripped.is_none(),
+                "mid-ramp start tick {k} tripped: {:?}",
+                out.tripped
+            );
+            q_sim = out.send_q.unwrap();
+            hist.push(q_sim);
+            if k == 9 {
+                let cur = eng.trim.cur.expect("the trim stays live");
+                assert!(
+                    cur[0] > cur_mid[0],
+                    "premise: ten ticks in, the ramp must have moved cur toward the target: {cur:?}"
+                );
+            }
+        }
+        let max_acc = hist
+            .windows(3)
+            .map(|w| {
+                (0..LEGS)
+                    .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
+                    .fold(0.0, f64::max)
+                    .to_degrees()
+            })
+            .fold(0.0, f64::max);
+        assert!(
+            max_acc < 5000.0,
+            "the mid-ramp start stepped the sent command: {max_acc:.0} deg/s^2 over the guard"
         );
     }
 
