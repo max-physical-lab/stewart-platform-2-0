@@ -306,6 +306,58 @@ impl ControlEngine {
         true
     }
 
+    /// Re-seats the active mode after a trim drop (`trim.rs` cleared `cur` and `cal` with the
+    /// check `FK(sent + target)` failing): the dropped offset is folded into what the mode
+    /// commands next, so the next tick sends what the drop tick sent instead of stepping by
+    /// `|cur|`. `cal` stays cleared (the host re-sends `SetCalZero` to re-trim; the ramp makes
+    /// that continuous). A trajectory's samples are poses, so no crank offset can fold into
+    /// them: there the trim freezes at the dropped value instead of dropping. A stream whose
+    /// sent cranks have no pose freezes the same way.
+    fn reseat_after_trim_drop(&mut self, t: f64, sent: [f64; LEGS], cur: [f64; LEGS]) {
+        match self.mode {
+            ControlMode::CrankHold { .. } => {
+                self.mode = ControlMode::CrankHold { q: sent };
+            }
+            ControlMode::CrankBrake { q0, v0, t0, dur } => {
+                let q0: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
+                self.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
+            }
+            ControlMode::Trajectory { .. } => self.freeze_trim_at(cur),
+            ControlMode::PoseStream { .. } | ControlMode::PoseBrake => {
+                match self.solve_fk(t, &sent) {
+                    Some(p) => {
+                        self.setpoint = p;
+                        // Keep the filter's velocity: re-seating x alone keeps the sent
+                        // command's velocity, and the verified plan was made for the old x.
+                        self.pose_filter.x = p;
+                        self.pose_filter.plan_tgt = None;
+                        self.tube.reset(&p);
+                    }
+                    None => self.freeze_trim_at(cur),
+                }
+            }
+            ControlMode::Hold { .. } => match self.solve_fk(t, &sent) {
+                Some(p) => {
+                    self.setpoint = p;
+                    self.mode = ControlMode::Hold { pose: p };
+                }
+                None => {
+                    self.mode = ControlMode::CrankHold { q: sent };
+                }
+            },
+        }
+    }
+
+    /// Undoes a trim drop by freezing the trim at the dropped value: the sent command keeps
+    /// subtracting the same `cur`, so it does not step, and the ramp resumes smoothly when the
+    /// next motion command clears `frozen`.
+    fn freeze_trim_at(&mut self, cur: [f64; LEGS]) {
+        self.trim.cur = Some(cur);
+        self.trim.vel = None;
+        self.trim.frozen = true;
+        self.trim.dropped = self.trim.dropped.saturating_sub(1);
+    }
+
     /// Forgets the raw-velocity tracker: the next finite tick re-seeds it instead of averaging a
     /// velocity across the gap or jump that interrupted the tick stream.
     fn reset_raw_tracker(&mut self) {
@@ -476,16 +528,14 @@ impl ControlEngine {
         self.last_raw_t = t;
 
         self.history.push(t, self.setpoint);
+        let dropped_cur = self.trim.cur;
         let (q_kept, dropped) =
             self.trim
                 .apply(&self.ik, raw_q, &self.setpoint, is_on, self.lost_pose);
         if dropped {
             self.q = q_kept;
-            if let Some(p) = self.solve_fk(t, &q_kept) {
-                self.setpoint = p;
-                if matches!(self.mode, ControlMode::Hold { .. }) {
-                    self.mode = ControlMode::Hold { pose: p };
-                }
+            if let Some(cur) = dropped_cur {
+                self.reseat_after_trim_drop(t, q_kept, cur);
             }
         }
         let q_cont = self.switch.step(
@@ -1111,6 +1161,98 @@ mod tests {
             eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
             "the non-finite tick left a stale raw-velocity tracker behind"
         );
+    }
+
+    /// A trim drop must never step the sent command: `trim.rs` drops `cur` when
+    /// `FK(sent + target)` fails, and every mode that does not re-seat its target
+    /// would send the untrimmed cranks next tick — a step of `|cur|` in one tick.
+    /// In `CrankHold` the sent cranks must repeat after the drop.
+    #[test]
+    fn trim_drop_in_crank_hold_keeps_the_sent_command() {
+        use crate::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
+        let ik = symmetric_ik();
+        let edge = z_edge(&ik);
+        let q_edge = ik
+            .solve(&[0.0, 0.0, edge, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
+        let q_m5 = ik
+            .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
+        let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let cur0: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+        // A cal whose `sent + target` check lands past the FK edge: the drop's premise.
+        let cal_bad: [f64; LEGS] = core::array::from_fn(|i| {
+            q_edge[i] - q_zero[i] + (q_edge[i] - q_m5[i]) * 2.0 + cur0[i]
+        });
+        let check_q: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
+        assert!(
+            ik.forward(&check_q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
+                .is_err(),
+            "premise: sent+target must be FK-unsolvable"
+        );
+
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
+        eng.mode = ControlMode::CrankHold { q: q_zero };
+        eng.trim.cur = Some(cur0);
+        eng.trim.cal = Some(cur0);
+        eng.trim.frozen = false;
+        // The manually injected trim is a setup teleport, not a command: judge the
+        // ticks from here fresh, as `on_at` does.
+        eng.last_sent = None;
+        eng.accel.reset();
+        eng.switch.reset();
+        let mut sent_hist: Vec<[f64; LEGS]> = Vec::new();
+        // One tick with the trim live and the check passing: sent = q - cur.
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(out.tripped.is_none(), "setup tick tripped: {:?}", out.tripped);
+        q_sim = out.send_q.unwrap();
+        sent_hist.push(q_sim);
+        assert!(
+            eng.trim.cur.is_some(),
+            "premise: the trim must be live before the drop"
+        );
+        // The drop tick: the check fails, the trim drops, sent is still q - cur.
+        eng.trim.cal = Some(cal_bad);
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(out.tripped.is_none(), "drop tick tripped: {:?}", out.tripped);
+        q_sim = out.send_q.unwrap();
+        sent_hist.push(q_sim);
+        assert!(
+            eng.trim.cal.is_none() && eng.trim.cur.is_none(),
+            "premise: the drop cleared cal and cur"
+        );
+        // The next ticks: only the re-seat keeps the sent command where the drop left it.
+        for _ in 0..3 {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(
+                out.tripped.is_none(),
+                "post-drop tick tripped: {:?}",
+                out.tripped
+            );
+            q_sim = out.send_q.unwrap();
+            sent_hist.push(q_sim);
+        }
+        let max_acc = sent_hist
+            .windows(3)
+            .map(|w| {
+                (0..LEGS)
+                    .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
+                    .fold(0.0, f64::max)
+                    .to_degrees()
+            })
+            .fold(0.0, f64::max);
+        assert!(
+            max_acc < 5000.0,
+            "the trim drop stepped the sent command: {max_acc:.0} deg/s^2 over the guard"
+        );
+        let dropped_sent = sent_hist[1];
+        for (k, q) in sent_hist.iter().enumerate().skip(2) {
+            assert!(
+                (0..LEGS).all(|i| q[i].to_bits() == dropped_sent[i].to_bits()),
+                "tick {k} after the drop stepped off the dropped sent cranks"
+            );
+        }
     }
 
     /// An encoder jump must not create a long brake: `enter_crank_brake` clamps each
