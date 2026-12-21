@@ -61,7 +61,7 @@ READS: dict[int, Callable[[DriveLink], bytes]] = {
     # the position error, 51200 per motor turn (frozen while tripped: Drive.read_err)
     0x39: lambda dv: round(dv.read_err() / (2 * math.pi) * 51200).to_bytes(4, "big", signed=True),
     0x32: lambda dv: round(dv.omega * 60 / (2 * math.pi)).to_bytes(2, "big", signed=True),  # RPM of the motor
-    0x34: lambda dv: bytes([getattr(dv, "io", 0)]),  # the IO port byte; no input modelled until a drive has one
+    0x34: lambda dv: bytes([0]),  # the IO port byte: no input wired in the sim
     0x3A: lambda dv: bytes([int(dv.enabled)]),
     0x3E: lambda dv: bytes([int(dv.tripped)]),
 }
@@ -236,7 +236,9 @@ class World:
                     return bytes([0x9D, int(err > 0), units >> 8, units & 255, cnt >> 8, cnt & 255])
 
                 dv.request(ta, self.reply(leg, cfg))
-            elif code == 0x00 and d[1] == 0x90:  # a follow fault's diagnosis: an unsupported read answers FF FF (fw_boot.c)
+            elif (
+                code == 0x00 and d[1] == 0x90
+            ):  # a follow fault's diagnosis: an unsupported read answers FF FF (fw_boot.c)
                 dv.request(ta, self.reply(leg, b"\x90\xff\xff"))
             elif code == 0x9D:
                 units, cnt = (d[2] << 8) | d[3], (d[4] << 8) | d[5]

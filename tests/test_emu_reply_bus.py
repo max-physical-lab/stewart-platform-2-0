@@ -3,6 +3,8 @@ reply marks its bus busy to the core only at its last bit (fw_can_rx), and the r
 frame's end. The sim never delivered early, so only the C unit test (ut_bus.c) covered that path; here the same reply, delivered early,
 must leave the core's tick where an on-time delivery does."""
 
+from collections.abc import Callable
+
 import numpy as np
 
 from hw import can
@@ -30,26 +32,29 @@ def reply(w: World) -> float:
     return w.buses[0].flight[0][0]
 
 
-def _answered(w: World, frame: bytes) -> list[bytes]:
-    """The reply body the drive serves for `frame` (captured at the reply seam, evaluated as the drive serves it)."""
-    got: list[bytes] = []
-    orig = w.reply
+class _Capturing(World):
+    """A World that records the reply body each served frame carries (evaluated as the drive serves it)."""
 
-    def capturing(leg, payload):
-        got.append(payload() if callable(payload) else payload)
-        return orig(leg, payload)
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.got: list[bytes] = []
 
-    w.reply = capturing  # type: ignore[method-assign]
-    w.at_drive(0, frame)(0.0)
-    return got
+    def reply(self, leg: int, payload: bytes | Callable[[], bytes]) -> Callable[[float], None]:
+        self.got.append(payload() if callable(payload) else payload)
+        return super().reply(leg, payload)
 
 
 def test_the_crude_world_answers_a_follow_faults_diagnosis_reads():
     """#1691: fw_boot.c's diagnosis reads 0x34 (the IO byte: no input wired in the sim, 0) and 0x00 0x90 (the end-limit
     config: an unsupported read answers FF FF); the plain World must model both, as SettingsWorld does over it."""
-    w = _world()
-    assert _answered(w, b"\x34") == [b"\x34\x00"]
-    assert _answered(w, b"\x00\x90") == [b"\x90\xff\xff"]
+    rng = np.random.default_rng(3)
+    clocks = cold_clocks(3)
+    abs0, cal, theta0 = cal_and_start(clocks, rng)
+    w = _Capturing(abs0, cal, theta0, clocks, fw=FwC(0.0))
+    w.at_drive(0, b"\x34")(0.0)
+    assert w.got == [b"\x34\x00"]
+    w.at_drive(0, b"\x00\x90")(0.0)
+    assert w.got == [b"\x34\x00", b"\x90\xff\xff"]
 
 
 def test_a_reply_marks_its_bus_busy_to_the_core_only_at_its_last_bit():
