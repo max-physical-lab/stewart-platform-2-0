@@ -142,6 +142,41 @@ def test_failed_rezero_rolls_back_origin(tmp_path, monkeypatch):
         s.close()
 
 
+def test_a_camera_still_rezero_never_plans_a_second_round_from_a_newer_read(tmp_path, monkeypatch):
+    """#1690 review: a write paired with a camera still (`still_read`) plans only from that still's reads, in one round. Its first round
+    reads wrong after ORIGIN (the plan's zero two degrees out, as in test_failed_rezero_rolls_back_origin): the write refuses and rolls
+    back after that one round — no second round plans from a still newer than the camera's, at whatever pose the machine since took."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = crude_session()
+    try:
+        wait_booted(s)
+        seed_cal(s.calib, path)  # the file as it stands before the operation (rev 1)
+        keys = {k: C.load(path).to_json()[k] for k in ("legmap", "sign", "turns", "zero")}
+        q0 = s.machine.status().q.copy()
+        truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
+        still_read = q0 + s.calib.zero_error  # the camera still's paired calibrated reads
+        real_plan, before, plans = rezero.plan, s.calib, []
+
+        def wrong_zero(calib, q, want, legs):  # the plan's zero, two degrees out: ORIGIN lands, the leg reads wrong
+            plans.append(1)
+            k, new = real_plan(calib, q, want, legs)
+            return k, replace(new, zero=tuple(z + math.radians(2.0) for z in new.zero))
+
+        monkeypatch.setattr(rezero, "plan", wrong_zero)
+        with pytest.raises(ValueError, match="off after one try"):
+            rezero.rezero(s, truth, [0], still_read=still_read)
+        assert plans == [1]  # (one round planned, from the still's reads: never a newer one)
+        s.clock.sleep(0.3)
+        assert np.abs(s.machine.status().q - q0).max() < 1e-6  # the frame is back
+        assert s.calib.turns == before.turns and s.calib.zero == before.zero
+        on_disk = CalStore(path).read()
+        assert {k: on_disk[k] for k in keys} == keys and "pending" not in on_disk
+        assert on_disk["last_abort"]["rolled_back"] is True
+    finally:
+        s.close()
+
+
 def test_conflict_before_origin_moves_nothing(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
