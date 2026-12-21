@@ -21,7 +21,7 @@ from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.rules import zeros
 from host.session.basicmodes import Hold
-from host.session.host import HISTORY, Host, Reading
+from host.session.host import HISTORY, Reading
 
 from .realsensor import poll_sensor
 
@@ -74,7 +74,7 @@ class RtRunner:
     def __init__(
         self, host: Any, machine: RtMachine, clock: Clock, rate: float = HOST_HZ, log: Any = None, sensor: Any = None
     ) -> None:
-        self.host: Any = host  # (the platform's Host: a test runs the runner on a stub; attach takes a Host only)
+        self.host: Any = host  # (the platform's Host: a test runs the runner on a stub)
         self.machine = machine
         # Replaced by StopAdmission.bind when served; an unattached runner has no pending Stop.
         self.stop_pending: Callable[[], bool] = lambda: False
@@ -109,18 +109,6 @@ class RtRunner:
     @property
     def next(self) -> float:
         return self.clock.now()
-
-    def attach(self, host: object) -> None:
-        """Attach a platform Host for the runner to mirror and drive."""
-        if not isinstance(host, Host):
-            raise NotImplementedError(f"the daemon requires a platform Host, got {type(host).__name__}")
-        was = self.thread is not None and self.thread.is_alive()
-        if was:
-            self.stop()
-        self.host, self._held, self._traj = host, None, None
-        self._stop.clear()
-        if was:
-            self.start()
 
     def start(self) -> None:
         if self.thread is not None and self.thread.is_alive():
