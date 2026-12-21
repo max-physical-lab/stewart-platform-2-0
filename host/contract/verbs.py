@@ -171,17 +171,20 @@ class Verb:
         return self.type if self.action is None else f"{self.type}.{self.action}"
 
 
-@functools.cache
-def rows() -> tuple[Verb, ...]:
-    """host/contract/verbtable.py's VERBS, checked once: one row per (type, action), drives / coalesced uniform within a type."""
-    from host.contract.verbtable import VERBS  # the table imports Verb and args from here  # lazy: breaks import cycle
+_TABLE: tuple[Verb, ...] | None = None  # verbtable.py's VERBS, registered by verbtable at its import (below)
 
-    assert len({v.key for v in VERBS}) == len(VERBS), "a (type, action) row twice"
-    for t in {v.type for v in VERBS}:
-        assert len({(v.drives, v.coalesced) for v in VERBS if v.type == t}) == 1, (
-            f"{t}: drives / coalesced differ within the type"
-        )
-    return VERBS
+
+def register_rows(table: tuple[Verb, ...]) -> None:
+    """Sets the table rows() reads: called once by host/contract/verbtable.py after it builds and checks VERBS."""
+    global _TABLE
+    _TABLE = table
+
+
+def rows() -> tuple[Verb, ...]:
+    """host/contract/verbtable.py's VERBS (host.contract's __init__ imports the table, so it is registered before any row is read)."""
+    if _TABLE is None:
+        raise RuntimeError("the verb table is not loaded: import host.contract.verbtable")
+    return _TABLE
 
 
 @functools.cache

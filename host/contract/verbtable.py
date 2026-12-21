@@ -10,7 +10,7 @@ from dataclasses import replace
 from host.base.rigdata import MOVE_SPEED
 from host.contract.calrows import CAL_ROWS
 from host.contract.routinerows import ROWS as ROUTINE_ROWS
-from host.contract.verbs import EMU, ClientOpt, Verb, args
+from host.contract.verbs import EMU, ClientOpt, Verb, args, register_rows
 from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
 from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and its disturbances: the verb rows name them
 
@@ -453,3 +453,9 @@ VERBS: tuple[Verb, ...] = tuple(
     )
     for v in _ROWS
 )
+assert len({v.key for v in VERBS}) == len(VERBS), "a (type, action) row twice"
+for t in {v.type for v in VERBS}:
+    assert len({(v.drives, v.coalesced) for v in VERBS if v.type == t}) == 1, (
+        f"{t}: drives / coalesced differ within the type"
+    )
+register_rows(VERBS)  # the table verbs.rows() reads (verbs.py cannot import this module: it imports Verb from there)
