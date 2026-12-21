@@ -325,10 +325,12 @@ def local_cards(root: Path) -> list[tuple[str, float, str]]:
     return [(p.name, p.stat().st_mtime, p.read_text()) for p in newest]
 
 
-def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]]:
+def card_groups(texts: list[tuple[str, float, str]]) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """Per ball group the REAL front with each variant's trials, from each file (the newest first); a group that two files score (two sources of one
-    ball) is listed once per file, named `group @ file`. A file that does not parse is skipped."""
+    ball) is listed once per file, named `group @ file`. A file that does not parse is an error row of its own ({file, error}),
+    never silently skipped: the scorecard must say which of its files it could not read."""
     per_file: list[tuple[str, dict[str, Any]]] = []
+    unreadable: list[dict[str, Any]] = []
     for name, _, text in texts:
         try:
             doc = json.loads(text)
@@ -342,7 +344,8 @@ def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]
                 for g, by in cells.items()
                 if "real" in by
             }
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError) as e:
+            unreadable.append({"file": name, "error": f"{type(e).__name__}: {e}"})
             continue
         per_file.append((name, found))
     seen = [g for _, found in per_file for g in found]
@@ -350,7 +353,7 @@ def card_groups(texts: list[tuple[str, float, str]]) -> dict[str, dict[str, Any]
     for name, found in per_file:
         for g, v in found.items():
             groups.setdefault(g if seen.count(g) == 1 else f"{g} @ {name.removesuffix('.json')}", v)
-    return groups
+    return groups, unreadable
 
 
 def card(root: Path) -> dict[str, Any] | str:
@@ -359,15 +362,19 @@ def card(root: Path) -> dict[str, Any] | str:
     found = local_cards(root)
     if not found:
         return nm(f"no card file in {root / 'card'} (felix's card dir was not fetched, or it holds none)")
-    groups = card_groups(found)
+    groups, unreadable = card_groups(found)
     if not groups:
-        return nm(f"{len(found)} card file(s) in {root / 'card'}, none with a parsable REAL group")
+        why = f"{len(found)} card file(s) in {root / 'card'}, none with a parsable REAL group"
+        if unreadable:
+            why += " (unreadable: " + "; ".join(f"{e['file']}: {e['error']}" for e in unreadable) + ")"
+        return nm(why)
     newest = max(c[1] for c in found)
     return {
         "files": sorted({v["file"] for v in groups.values()}),
         "date": datetime.fromtimestamp(newest).strftime("%Y-%m-%d"),
         "age_days": int((time.time() - newest) // 86400),
         "groups": groups,
+        "unreadable": unreadable,
     }
 
 
@@ -390,6 +397,7 @@ def _card(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
             + ", ".join(f"{k} {n}" for k, n in v["trials"].items())
             + changed
         )
+    out += [f"    unreadable {e['file']}: {e['error']}" for e in c.get("unreadable", [])]
     return out
 
 

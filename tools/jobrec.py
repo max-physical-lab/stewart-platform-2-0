@@ -97,15 +97,38 @@ def load(rid: str) -> dict | None:
 
 
 def load_all() -> list[dict]:
-    recs = [r for r in map(_read, sorted(jobs_dir().glob("*.json"))) if r] if jobs_dir().is_dir() else []
+    recs = list(map(_read, sorted(jobs_dir().glob("*.json")))) if jobs_dir().is_dir() else []
     return sorted(recs, key=lambda r: r.get("started", 0))
 
 
-def _read(f: Path) -> dict | None:
+def _unreadable(f: Path, e: Exception) -> dict:
+    """The error row of a record file that cannot be read as a record: it exists, so `jobs` shows it instead of dropping
+    the run it records. Its `state` is no LIVE state, so `resume` leaves it alone (and says so)."""
     try:
-        return json.loads(f.read_text())
-    except (OSError, ValueError):
-        return None
+        started = round(f.stat().st_mtime, 1)
+    except OSError:
+        started = 0
+    return {
+        "id": f.stem,
+        "name": f.name,
+        "sha": "",
+        "cwd": str(f.parent),
+        "status": str(f),
+        "state": "unreadable",
+        "stages": [],
+        "started": started,
+        "note": f"{type(e).__name__}: {e}",
+    }
+
+
+def _read(f: Path) -> dict:
+    try:
+        rec = json.loads(f.read_text())
+    except (OSError, ValueError) as e:
+        return _unreadable(f, e)
+    return (
+        rec if isinstance(rec, dict) else _unreadable(f, ValueError(f"a record is an object, not {type(rec).__name__}"))
+    )
 
 
 def _stage_copy(stages: list[dict]) -> list[dict]:
@@ -227,6 +250,11 @@ def _say(rec: dict, msg: str) -> None:
     print(f"resume {rec['id']}: {msg}", file=sys.stderr, flush=True)
 
 
+def _note_unreadable(rec: dict) -> None:
+    if rec.get("state") == "unreadable":
+        _say(rec, f"unreadable record ({rec.get('note')}): not resumed")
+
+
 def _mark(rec: dict, state: str, note: str, dry: bool) -> None:
     _say(rec, f"{state} ({note})")
     if not dry:
@@ -246,6 +274,7 @@ def resume(pipelines: dict, dry: bool) -> int:
         print("resume: the boot time is unknown (plat_boottime): nothing resumed", file=sys.stderr)
         return 1
     for rec in load_all():
+        _note_unreadable(rec)
         if rec["state"] not in LIVE or alive(rec, boot):
             continue
         name = rec["name"]
@@ -328,9 +357,10 @@ def spawn(argv: list[str], cwd: Path, name: str, keep: dict | None = None) -> su
 
 def _status(rec: dict) -> dict:
     try:
-        return json.loads(Path(rec["status"]).read_text())
+        st = json.loads(Path(rec["status"]).read_text())
     except (OSError, ValueError):
         return {}
+    return st if isinstance(st, dict) else {}
 
 
 def _row(rec: dict, boot: str, now: float) -> dict:

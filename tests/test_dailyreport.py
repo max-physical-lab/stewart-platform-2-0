@@ -167,7 +167,7 @@ def _card_doc(group, variants, front):
     )
 
 
-def test_card_summarises_the_real_front_per_ball_and_ignores_a_broken_file(tmp_path):
+def test_card_summarises_the_real_front_per_ball_and_surfaces_a_broken_file_as_an_error_row(tmp_path):
     (tmp_path / "card").mkdir()
     (tmp_path / "card" / "broken.json").write_text("{")
     (tmp_path / "card" / "real.json").write_text(_card_doc("r15mm", {"rest5": 7, "rest8": 9}, ["rest8"]))
@@ -175,6 +175,9 @@ def test_card_summarises_the_real_front_per_ball_and_ignores_a_broken_file(tmp_p
     assert isinstance(got, dict) and got["groups"] == {
         "r15mm": {"front": ["rest8"], "trials": {"rest5": 7, "rest8": 9}, "file": "real.json"}
     }
+    assert len(got["unreadable"]) == 1 and got["unreadable"][0]["file"] == "broken.json"
+    assert got["unreadable"][0]["error"].startswith("JSONDecodeError:")
+    assert any("unreadable broken.json" in line for line in dr.render(_report(card=got), {}))
     assert got["age_days"] >= 0 and got["date"] == time.strftime("%Y-%m-%d", time.localtime())
 
 
@@ -183,18 +186,20 @@ def test_a_card_dir_with_no_real_group_is_not_measured_and_never_an_empty_scorec
     (tmp_path / "card").mkdir()
     (tmp_path / "card" / "broken.json").write_text("{")
     got = dr.card(tmp_path)
-    assert got == dr.nm(f"1 card file(s) in {tmp_path / 'card'}, none with a parsable REAL group")
+    assert str(got).startswith(str(dr.nm(f"1 card file(s) in {tmp_path / 'card'}, none with a parsable REAL group")))
+    assert "unreadable: broken.json: JSONDecodeError:" in str(got)
     assert str(dr.card(tmp_path / "nowhere")).startswith(NM + ": no card file in")
 
 
 def test_a_ball_group_scored_by_two_card_files_is_listed_once_per_file():
-    got = dr.card_groups(
+    got, unreadable = dr.card_groups(
         [
             ("b.json", 2.0, _card_doc("pp", {"x": 1}, ["x"])),
             ("a.json", 1.0, _card_doc("pp", {"y": 2}, ["y"])),
             ("c.json", 0.0, _card_doc("q", {"z": 3}, ["z"])),
         ]
     )
+    assert unreadable == []
     assert sorted(got) == ["pp @ a", "pp @ b", "q"] and got["pp @ b"]["front"] == ["x"]
 
 
