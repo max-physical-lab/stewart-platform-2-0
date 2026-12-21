@@ -244,12 +244,15 @@ impl TestPty {
     #[allow(clippy::expect_used)]
     pub(crate) fn open() -> Self {
         let (mut master, mut slave) = (0, 0);
-        // SAFETY: openpty fills two fds; the name and termios pointers may be null.
+        // openpty writes the slave's path here: ttyname's static buffer is shared by every test thread and crashed the lib
+        // tests (SIGSEGV in about half the oscar runs, 12-22).
+        let mut name = [0 as libc::c_char; 256];
+        // SAFETY: openpty fills two fds and the name buffer (macOS writes at most 128 bytes); termios and winsize may be null.
         let rc = unsafe {
             libc::openpty(
                 &mut master,
                 &mut slave,
-                std::ptr::null_mut(),
+                name.as_mut_ptr(),
                 std::ptr::null_mut(),
                 std::ptr::null_mut(),
             )
@@ -262,8 +265,8 @@ impl TestPty {
             libc::cfmakeraw(&mut tio);
             assert_eq!(libc::tcsetattr(slave, libc::TCSANOW, &tio), 0, "tcsetattr");
         }
-        // SAFETY: ttyname on the open slave fd returns a NUL-terminated static buffer.
-        let path = unsafe { std::ffi::CStr::from_ptr(libc::ttyname(slave)) }
+        // SAFETY: openpty returned 0, so it wrote a NUL-terminated path into `name`.
+        let path = unsafe { std::ffi::CStr::from_ptr(name.as_ptr()) }
             .to_string_lossy()
             .into_owned();
         Self {
