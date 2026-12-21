@@ -13,7 +13,8 @@ import pytest
 
 from tests.test_camd import FakeSrc, frame
 from tests.waiting import holds_within
-from vision import camd, camd_uds
+from vision import camd_core as camd
+from vision import camd_uds
 from vision.sensor import VisionSensor
 from vision.target import Target
 

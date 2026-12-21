@@ -26,7 +26,8 @@ from tests.livestub import live_stub, runner_stub, session_stub
 from tests.test_camd import FakeSrc
 from tests.test_camera_hold import Camd as FakeCamd
 from tests.waiting import holds_within
-from vision import camd, camd_uds, cli, synth
+from vision import camd_core as camd
+from vision import camd_uds, cli, synth
 from vision.detect import DetectorSpec
 from vision.remote import RemoteSensor
 from vision.source import Grab

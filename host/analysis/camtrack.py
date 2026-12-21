@@ -136,7 +136,7 @@ def frames(cam_dir: Path, off: float, every: int = 1) -> tuple[np.ndarray, list]
 def motion(work, geom, row: dict, off: float, tau0: float, every: int) -> dict:
     """One motion of the record: its tape's reads, its camd frames judged at the reads at arrival − tau0, compared."""
     from host.tapes.runlog import RunLog  # lazy: the tape reader
-    from vision.camd import OUT  # lazy: the daemon's module (cv2)
+    from vision.camd_core import OUT  # lazy: the daemon's core (cv2)
 
     run = RunLog.from_tape(Path(row["tape"]))
     reads = [run.host_reads(i) for i in range(6)]  # (the hub's frame: its judge's, Follow's)

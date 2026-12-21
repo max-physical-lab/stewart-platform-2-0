@@ -16,7 +16,8 @@ import numpy as np
 import pytest
 
 from core import paths
-from vision import camd, camd_http
+from vision import camd_http
+from vision import camd_core as camd
 from vision.source import CameraError, Grab
 from vision.tap import TapSource
 from vision.target import Target

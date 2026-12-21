@@ -91,7 +91,7 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
     gives each the legs' angles from the host's run ticks."""
     import threading
 
-    from vision import camd
+    from vision import camd_core as camd
 
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
 

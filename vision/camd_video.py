@@ -16,7 +16,7 @@ import cv2
 from hwc.ops.jsonlog import event
 
 if TYPE_CHECKING:
-    from .camd import Camd
+    from .camd_core import Camd
 
 _LOG = logging.getLogger("vision.camd_video")
 

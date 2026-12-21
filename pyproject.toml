@@ -496,17 +496,6 @@ source_modules = ["evals"]
 forbidden_modules = ["tools"]
 allow_indirect_imports = false
 
-[[tool.importlinter.contracts]]
-name = "vision.camd, camd_http and camd_uds depend on each other today (#1747)"
-type = "independence"
-modules = ["vision.camd", "vision.camd_http", "vision.camd_uds"]
-ignore_imports = [
-    "vision.camd -> vision.camd_http",
-    "vision.camd -> vision.camd_uds",
-    "vision.camd_http -> vision.camd",
-    "vision.camd_uds -> vision.camd",
-]
-
 # host's internal layers, listed high to low: a layer may import the layers below it, never above. "a : b" puts packages in one
 # floor that may import each other (import-linter does not check that pair); "a | b" would make them independent (no imports either way).
 # The floors, from the top: the command table and the real machine's served session (served) > the shadow beside the machine (shadow)

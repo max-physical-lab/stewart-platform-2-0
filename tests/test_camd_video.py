@@ -9,7 +9,7 @@ import pytest
 
 from tests.test_camd import LiveSrc, out  # noqa: F401 (the fixture)
 from tests.waiting import holds_within
-from vision import camd
+from vision import camd_core as camd
 from vision.target import Target
 
 

@@ -6,7 +6,7 @@ import time
 import numpy as np
 
 from tests.camd_fakes import FakeSrc, out  # noqa: F401 (the `out` fixture)
-from vision import camd
+from vision import camd_core as camd
 from vision.source import Grab
 from vision.target import Target
 from vision.tap import TapSource

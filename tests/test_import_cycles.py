@@ -30,7 +30,6 @@ CYCLES: frozenset[tuple[str, ...]] = frozenset(
             "tools.dailyops",
             "tools.dailyreport",
         ),  # dailyreport imports dailyops at top; dailyops imports dailyreport.jobdesk_dir inside a function (one definition of where the jobdesk state is)
-        ("vision.camd", "vision.camd_http", "vision.camd_uds"),
     }
 )
 

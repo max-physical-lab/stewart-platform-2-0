@@ -7,7 +7,8 @@ import logging
 import os
 
 from host.jsonlog import JsonFormatter
-from vision import camd, camopen
+from vision import camd_core as camd
+from vision import camopen
 from vision.source import CameraError
 from vision.target import Target
 from tests.test_camd import FakeSrc

@@ -22,7 +22,8 @@ from host.machine.absent import AbsentMachine
 from host.session.basicmodes import Hold
 from host.camera import camproxy, visioncal, visionstream
 from tests.waiting import holds_within
-from vision import camd, camd_http
+from vision import camd_http
+from vision import camd_core as camd
 from vision.source import Grab, Source, VideoSource
 from vision.target import Target
 from tests.livestub import live_stub

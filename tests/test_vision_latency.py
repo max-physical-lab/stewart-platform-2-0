@@ -12,7 +12,7 @@ import pytest
 
 from core import paths
 from ident import camlatency as latency
-from vision import camd
+from vision import camd_core as camd
 from vision.camd_http import make_handler
 from vision.fakes import DARK, LIT, FlashRig, LedSource
 from vision.target import Target

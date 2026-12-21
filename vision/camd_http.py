@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlparse
 import cv2
 from hwc.serve.access import LOCAL, Allow
 
-from .camd import BadRequest, Busy, Camd, Unavailable
+from .camd_core import BadRequest, Busy, Camd, Unavailable
 from .camd_modes import RECORD_MODES
 
 ALLOW_ENV = (

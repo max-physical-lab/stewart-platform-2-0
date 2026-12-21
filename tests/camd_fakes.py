@@ -6,7 +6,7 @@ import time
 import numpy as np
 import pytest
 
-from vision import camd
+from vision import camd_core as camd
 from vision.source import Grab, Source
 
 

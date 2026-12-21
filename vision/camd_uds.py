@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, cast
 
 from core import paths
 
-from .camd import Busy, Camd
+from .camd_core import Busy, Camd
 from .detect import Detector, DetectorSpec
 from .lines import send
 from .sensor import VisionSensor

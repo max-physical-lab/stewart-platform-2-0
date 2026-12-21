@@ -3,7 +3,7 @@
 import pytest
 
 from tests.test_camd import FakeSrc
-from vision import camd
+from vision import camd_core as camd
 from vision.source import Grab
 from vision.target import Target
 

@@ -81,7 +81,7 @@ def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
     from host.calrun import camdctl
     from host.camera import camproxy
     from vision import camd_http
-    from vision.camd import BadRequest
+    from vision.camd_core import BadRequest
 
     class Fake:
         dead, asked = None, []
