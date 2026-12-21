@@ -12,7 +12,7 @@
 前置需求：`uv`（管理 Python 3.13 與 venv）、Node（`npm ci`）、`jq`（`tools/felix-lib.sh` 必需，缺它會 exit 2）、C 編譯器（`make -C firmware/g474 test`），以及能讀取私有 repo `hw-console`（`uv sync` 以 git rev 取得 hwc）。
 
 ```bash
-npm run bootstrap      # 一條指令：uv sync --frozen + npm ci + 生成物（先從公開 release `products` 下載、sha256 驗證、判定新鮮；再從 felix 取；取不到就在本機建置，做過的階段直接複製）；tools/bootstrap.sh，發布見 `.github/workflows/products.yml`
+npm run bootstrap      # 一條指令：uv sync --frozen + npm ci + 生成物（先從公開 release `products` 下載、sha256 驗證、判定新鮮；再從 felix 取；取不到就停下 rc=1 並印修法，bootstrap 不自建（#891））；tools/bootstrap.sh，發布見 `.github/workflows/products.yml`
 uv sync --frozen       # （bootstrap 已做）Python 3.13 環境，照 uv.lock 不解析新版本
 npm ci                 # （bootstrap 已做）前端／viewer 依賴，照 package-lock.json
 make -C firmware/g474 test  # G474 韌體 core 的主機單元測試（C99，無 HAL；build/fwtest）
