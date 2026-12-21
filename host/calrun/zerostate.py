@@ -1,43 +1,11 @@
-"""The vision calibration's own proof of its zeros (the calibration rewrite, phase 2): a successful vision calibration near home, on the board
-or the stickers (#1208: off home it decides whole turns only), writes the trusted zeros state (vision, rev). Its camera fit is the verification,
-so no separate still is taken after it; the operator's zero check (zerocheck.run) stays for a check the operator asks for. The write is one store write under the actor `host:zeros`, whose one key is `zeros`.
-
-The injected doubt (calrun.zeros.inject, `cal zeros-inject`; the emulator's launch flag --zeros-doubted is the same call) is an overlay in memory:
-it refuses exactly as a real doubt and shows as injected, but writes no store and is gone on a restart. Only calrun.zeros.clear lifts it."""
+"""The injected doubt of the zeros (calrun.zeros.inject, `cal zeros-inject`; the emulator's launch flag --zeros-doubted is the same call): an overlay in
+memory that refuses exactly as a real doubt and shows as injected, but writes no store and is gone on a restart. Only calrun.zeros.clear lifts it.
+A real zero is trusted by the camera's own commit (host/calrun/rezero.py camera), never by this module."""
 
 from __future__ import annotations
 
-from host.cal.calstore import Conflict, origin_of
-from host.calrun import calreads
-from host.calrun.zerocheck import adopt_rev
 from host.machine.machine import zeros_refusal
 from host.rules import zeros
-
-ACTOR = "host:zeros"
-REASON = "zeros verified by the vision calibration near home"  # (the board or the stickers: host/camera/visionzero.py, #1208)
-
-
-def trust_by_vision(vc) -> dict:
-    """The board calibration's zeros trusted, on the vision thread, after its calibrate job wrote them. A refusal, or a change by another writer
-    since, is said and nothing is written. Never raises."""
-    s = vc.live.session
-    store = calreads.store(s)
-    before = s.machine.zeros_unverified
-    expected = store.read().get("zeros")
-
-    def verify(doc: dict) -> None:
-        if doc.get("zeros") != expected:
-            raise Conflict("the zeros changed during the Home verification", "zeros")
-        doc["zeros"] = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=int(doc.get("rev", 0)) + 1).to_doc()
-
-    try:
-        doc = store.update(ACTOR, REASON, verify, origin=origin_of("vision", verb="calrun.vision.apply"))
-    except Conflict as err:
-        return {"ok": False, "msg": f"zeros not trusted: {err}"}
-    adopt_rev(s, doc)
-    if not vc.slip.clear_if(s.machine, before):  # the slip guard refused the zeros while this ran: its refusal stands
-        return {"ok": False, "rev": doc["rev"], "msg": f"refused while this ran: {s.machine.zeros_unverified}"}
-    return {"ok": True, "rev": doc["rev"], "msg": REASON}
 
 
 def seed_doubted(s, detail: str | None):

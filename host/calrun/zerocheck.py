@@ -1,21 +1,18 @@
-"""The zeros check: a camera still that verifies the zeros, or leaves them doubted (the calibration rewrite, phase 2).
+"""The zeros check: one trusted camera still, which writes the zeros from the camera (the calibration rewrite, phase 2).
 
-The zeros state is in the calibration file (`zeros`, host/rules/zeros.py): trusted(vision, rev) when a camera still verified them, doubted
+The zeros state is in the calibration file (`zeros`, host/rules/zeros.py): trusted(vision, rev) when the camera verified them, doubted
 (reason, legs, rev, pose_deg) otherwise. Enable and status read that state and nothing else. The still is taken by the hub itself (the vision
-thread: visioncal's `zerocheck` job; nothing waits for a person). The board vision calibration verifies its own zeros (host/calrun/zerostate.py).
+thread: visioncal's `zerocheck` job; nothing waits for a person). The camera is the absolute authority for the crank angles: a check with doubted
+zeros takes one trusted still at rest, and writes every leg's whole turn and fraction from it, trusted by the same commit (host/calrun/rezero.py).
+Nothing here is gated by the encoders or by the plate's pose: only the still's own quality (host/camera/visioncal.py one()) decides whether it counts.
 
-Safety (Enable's whole-turn bound): every leg's camera-minus-read within SAFE_DEG. A crank turn is TURN_DEG (the gearbox, host/link/calmodel).
-A correct zero reads at most MODEL_ERR_OFF_HOME_DEG (plus noise) at any pose; a zero wrong by a whole turn reads TURN_DEG − that or more. The
-half turn is the midpoint between the two, so it needs no pose.
-
-Accuracy (trusted): a still near home (NEAR_HOME_RHO, the accepted region of docs/geometric-identification.md §7), from a pose other than the
-re-zero's own truth source (`pose_deg`: a still at that pose agrees with itself).
+Safety (Enable's whole-turn bound): SAFE_DEG is a half turn. A crank turn is TURN_DEG (the gearbox, host/link/calmodel). Slip detection (slipguard)
+still raises a doubt when a camera row puts a leg a half turn off its encoder; the doubt is cleared by the next camera write, never by a veto on it.
 
 Without a camera still the zeros stay doubted: the plate IMU only detects (host/calrun/tiltwatch.py), the board's vision calibration is the one truth."""
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import Any, Protocol
 
@@ -23,55 +20,22 @@ import numpy as np
 
 from host.base.linkvocab import N
 from host.cal import calib as _calib
-from host.cal.calstore import CalStore, Conflict, origin_of
-from host.cal.camnoise import SIGMA_STILL_DEG, STILL
+from host.cal.calstore import CalStore, origin_of
 from host.calrun import calreads
 from host.calrun.trusted import trusted_still
 from host.link.calmodel import TURN_DEG
-from host.link.readhist import running_zero
 from host.machine.machine import zeros_refusal
 from host.rules import zeros
-from space.scene import home_pose
 
 ACTOR = "host:zerocheck"
 RESTORED_UNREAD = "restored encoder reference needs camera verification"
-# Safety. The camera model's own crank error off home: 2–4.4° per leg (docs/geometric-identification.md §1, the worst measured). A correct
-# zero reads within 4.4° + noise at any pose; a whole-turn error reads at least TURN_DEG − 4.4° = 18.1°. SAFE_DEG is their midpoint: a half turn.
-# It is also the rounding edge of every whole-turn write (rezero.py:375, boardhome.py:103: a leg's error rounds to the nearest turn, which flips at
-# TURN_DEG / 2). A leg at that edge is refused, correctly: −11.28° at rev 2063 is that wrap-edge signature, not a larger error.
+# Slip detection's bound (host/calrun/slipguard.py): a leg a half turn off its encoder is a slipped gear or a wrong camera turn; a correct zero reads
+# at most MODEL_ERR_OFF_HOME_DEG (plus noise) off, so the half turn is the midpoint between a correct zero and a whole-turn error.
 MODEL_ERR_OFF_HOME_DEG = 4.4
 SAFE_DEG = TURN_DEG / 2  # 11.25°
-# Accuracy. The residual at pose 0 (rev 92, §9: leg 5, +2.0°). Inside the near-home window the held-out worst tip error is 2.57 mm (§7, ρ ≤ 0.75),
-# which is 1.35° at 1° ≈ 1.9 mm (§0): inside the 2.0° the pose-0 residual gives. The window: ρ ≤ 0.75 of the recorder box's half widths.
-MODEL_RESIDUAL_DEG = 2.0
-NEAR_HOME_RHO = 0.75
-
-
-def threshold() -> float:
-    """The accuracy bound per leg, deg: the model's residual (MODEL_RESIDUAL_DEG) plus three noise sd of one still (3 × 0.16° = 0.48°), rounded up
-    to 0.1°: 2.5°. A zero the camera sees within noise and the model's own error passes; a zero off by a few degrees does not."""
-    return math.ceil((MODEL_RESIDUAL_DEG + 3 * SIGMA_STILL_DEG) * 10) / 10
-
-
-def near_home(plate) -> bool:
-    """The still's plate pose (mm, deg; the judge's `plate`) within NEAR_HOME_RHO of home: the largest axis's distance from home over the box's
-    half width (the measure docs/geometric-identification.md §7 uses). No plate: not near home."""
-    if plate is None:
-        return False
-    from host.cal.geomsolve import BOX_HI, BOX_LO  # lazy: heavy library (scipy.optimize, 7 s cold: the solver's box)
-
-    half = (BOX_HI - BOX_LO) / 2
-    return bool(np.abs((np.asarray(plate, float) - home_pose()) / half).max() <= NEAR_HOME_RHO)
-
-
-def same_pose(read_deg, z: dict, zero_rad) -> bool:
-    """Compare the still and the re-zero in raw crank degrees within STILL. Without a recorded pose,
-    the still cannot establish that the plate moved."""
-    pose = z.get("pose_deg")
-    if pose is None:
-        return True
-    raw_deg = np.asarray(read_deg, float) - np.degrees(zero_rad)
-    return bool(np.abs(raw_deg - np.asarray(pose, float)).max() < math.degrees(STILL))
+NEAR_HOME_RHO = (
+    0.75  # the accepted region of the camera model (docs/geometric-identification.md §7): reported, not gating
+)
 
 
 def owed(z: dict | None, legs) -> list[int]:
@@ -154,20 +118,21 @@ def frame_block(live) -> dict:
 
 
 def run(vc) -> dict:
-    """The check, on the vision thread: one trusted still taken now. Safety first (a leg a half turn off refuses it); then accuracy (near home,
-    not the re-zero's pose, within threshold()). Trusted only when both pass (`_mark`). Without a camera still the zeros stay doubted. Never raises."""
+    """The check, on the vision thread: one trusted still taken now, and its camera crank for every leg written as the zeros (camera apply: trusted
+    by the same commit, host/calrun/rezero.py). The still's own quality is the only gate. Doubted zeros only: trusted zeros have nothing to check.
+    Refused when the machine is not off or stopped (the write needs it, as any re-zero). Never raises."""
+    from host.calrun import (
+        calwrites,
+    )  # lazy: calwrites -> rezero -> this module (zerocheck is imported first by rezero)
+
     s = vc.live.session
-    # a zero check ends the turns-proven state; a still that proves the turns sets it again (host/rules/zeros.py)
+    # a zero check ends the turns-proven state: an older proof does not stand over zeros being checked (host/rules/zeros.py)
     zeros.end_turns_proven(s.machine)
-    epoch = zeros.turns_epoch(s.machine)  # an end after this point voids the proof the still makes
     store = calreads.store(s)
-    before = (
-        s.machine.zeros_unverified
-    )  # (the refusal this check may clear: one set after this, the slip guard's, is not it)
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
-    zero = running_zero(s).copy()
+    rev = store.rev()  # the file as the check began: a change to it during the still is refused
     try:
         row = trusted_still(vc, "zero check")
     except ValueError as err:
@@ -178,98 +143,34 @@ def run(vc) -> dict:
             "rev": z.get("rev"),
             "msg": f"zero check: no camera still ({err}): the zeros stay doubted until a camera still verifies them",
         }
-    e = np.asarray(row["e_deg"], float)
-    if refused := _camera_refusal(e, z):
-        return refused
-    why = accuracy_refusal(row, z, e, zero)
-    changed = not np.array_equal(zero, running_zero(s))  # a zero written during the still: no proof from it
-    if changed:
-        why = "the host zero changed while taking the still"
-    if (
-        s.machine.zeros_unverified != before
-    ):  # the slip guard refused the zeros while the still was taken: its refusal stands, nothing written
-        return {"ok": False, "rev": z.get("rev"), "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
-    if why is not None:  # safe, not verified: the zeros stay doubted (nothing written)
-        if not changed:  # the whole turns at rest; void if an end of the state ran during the still
-            zeros.prove_turns_unless_ended(s.machine, zeros.still_proves_turns(e, SAFE_DEG), epoch)
+    if store.rev() != rev:
         return {
             "ok": False,
             "rev": z.get("rev"),
-            "e_deg": [round(float(x), 3) for x in e],
-            "accurate": False,
-            "msg": f"zeros not verified: {why}",
+            "msg": f"the zeros changed since this check (rev {rev}, now {store.rev()}): nothing written",
         }
+    e = np.asarray(row["e_deg"], float)
+    truth = np.asarray(row["read_deg"], float) + e
+    epoch = vc.epoch  # (the admission the check runs under: the write is refused after a Stop)
     try:
-        adopt_rev(s, _mark(store, z))
-    except (
-        Conflict
-    ) as err:  # (a newer re-zero, or the slip guard, changed the zeros since this still: the next check reads them)
-        return {"ok": False, "rev": z.get("rev"), "msg": f"the zeros changed since this check: {err}"}
-    if not vc.slip.clear_if(
-        s.machine, before
-    ):  # the slip guard refused the zeros while this check ran: its refusal stands
-        return {"ok": False, "rev": z.get("rev"), "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
+        out = calwrites.zero_from_truth(
+            s,
+            list(range(N)),
+            truth.tolist(),
+            rev,
+            10.0,
+            origin_of("zerocheck", verb="zero.check", residual_deg=[round(float(x), 3) for x in e]),
+            stops=vc.live.stops,
+            epoch=epoch,
+        )
+    except Exception as err:  # noqa: BLE001 (a refusal, a conflict, a link error: said, nothing else is written)
+        return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
     return {
         "ok": True,
-        "rev": z.get("rev"),
+        "rev": out["rev"],
         "e_deg": [round(float(x), 3) for x in e],
-        "accurate": True,
-        "msg": "zeros verified against the camera",
+        "msg": f"zeros written from the camera and trusted (rev {out['rev']})",
     }
-
-
-def _camera_refusal(e, z: dict) -> dict | None:
-    """The refusal when a leg reads SAFE_DEG or more off the camera (a whole turn is wrong), else None."""
-    if off := [i for i in range(len(e)) if abs(e[i]) >= SAFE_DEG]:
-        return {
-            "ok": False,
-            "rev": z.get("rev"),
-            "legs": off,
-            "e_deg": [round(float(x), 3) for x in e],
-            "msg": f"legs {off} read {SAFE_DEG:g}° or more off the camera: a whole turn is wrong, the zeros stay doubted",
-        }
-    return None
-
-
-def _plate_of(row: dict, e) -> tuple[np.ndarray | None, str | None]:
-    """The still's plate pose (mm, deg) and why there is none. The judge's own (the identified geometry's); the handheld board model gives none
-    (its pose is not the host's camera pose, host/calrun/skipwatch.py), so the pose is the FK of the cranks the camera implies (read + e): the
-    plate where the camera puts it, in the rig's own kinematics. None when those cranks reach no pose."""
-    if (plate := row.get("plate")) is not None:
-        return np.asarray(plate, float), None
-    from core.rig import rig_of  # lazy: the rig
-    from kin.crank import CrankIK  # lazy: numba
-
-    try:
-        return CrankIK(rig_of()).forward(
-            np.radians(np.asarray(row["read_deg"], float) + np.asarray(e, float)), guess=home_pose()
-        ), None
-    except ValueError as err:
-        return None, str(err)
-
-
-def accuracy_refusal(row: dict, z: dict, e, zero_rad) -> str | None:
-    """Why this still does not verify the zeros' accuracy, or None when it does."""
-    plate, why = _plate_of(row, e)
-    if plate is None:
-        return f"the camera's cranks reach no plate pose ({why}), so the still cannot be placed near home"
-    if not near_home(plate):
-        return "the still is not near home"
-    if same_pose(row["read_deg"], z, zero_rad):
-        return "the still is at the re-zero's own pose (it would agree with itself)"
-    if (worst := float(np.abs(e).max())) >= threshold():
-        return f"a leg reads {worst:.2f}° off the camera (threshold {threshold():g}°)"
-    return None
-
-
-def adopt_rev(s, doc: dict) -> None:
-    """The write moved only the file's rev (its `zeros` block): the session's memory takes it, so the rev a page or CLI read from the file is the
-    rev the camera re-zero compares against. Skipped when a publish moved the memory meanwhile (that writer adopted the file's own rev)."""
-    # new zeros: what was proven about the old ones stands no more (host/rules/zeros.py)
-    zeros.end_turns_proven(s.machine)
-    with s.runner.lock:
-        if s.calib.rev == doc["rev"] - 1:
-            s.calib = _calib.adopt(s.calib, doc, s.calib.zero)
 
 
 def mark_unsafe(store: CalStore, e, why: str) -> dict:
@@ -302,16 +203,11 @@ def owe(s, why: str, hold: Callable[[str], None] | None = None) -> None:
     adopt_rev(s, mark_unsafe(calreads.store(s), (), why))
 
 
-def _mark(store: CalStore, z: dict) -> dict:
-    """The trusted state, written over the doubted block `z` the check read: the camera still verified the zeros. Compare-and-set: a block changed
-    since (a re-zero, or the slip guard marking it unsafe while the still was taken) is a Conflict, and nothing is written."""
-    rev = z.get("rev")
-
-    def fn(doc: dict) -> None:
-        if doc.get("zeros") != z:
-            raise Conflict(f"the file's zeros changed since the check began (rev {rev})", "zeros")
-        doc["zeros"] = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=int(doc.get("rev", 0)) + 1).to_doc()
-
-    return store.update(
-        ACTOR, f"zeros rev {rev} verified by a still", fn, origin=origin_of("zerocheck", verb="zero.check")
-    )
+def adopt_rev(s, doc: dict) -> None:
+    """The write moved only the file's rev (its `zeros` block): the session's memory takes it, so the rev a page or CLI read from the file is the
+    rev the camera re-zero compares against. Skipped when a publish moved the memory meanwhile (that writer adopted the file's own rev)."""
+    # new zeros: what was proven about the old ones stands no more (host/rules/zeros.py)
+    zeros.end_turns_proven(s.machine)
+    with s.runner.lock:
+        if s.calib.rev == doc["rev"] - 1:
+            s.calib = _calib.adopt(s.calib, doc, s.calib.zero)

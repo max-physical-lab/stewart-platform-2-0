@@ -52,7 +52,7 @@ def _rt() -> RtMachine:
 
 
 def _doubted() -> RtMachine:
-    """The rtcore machine with its zeros doubted and its state proven (what a camera still at rest leaves)."""
+    """The rtcore machine with its zeros doubted and the whole-turns-proven state set (a fixture: the state zeros.end_turns_proven ends)."""
     m = _rt()
     m.zeros_unverified = DOUBT
     m.zeros_injected = None
@@ -322,18 +322,13 @@ def test_a_zero_the_session_adopts_ends_the_turns_proven_state():
 # ---- the zero check and the calibration writes end the state ----
 
 
-def _zero_check(
-    monkeypatch: pytest.MonkeyPatch, machine: RtMachine, still: Callable[[], dict], zero_reads: list[np.ndarray]
-) -> dict:
-    """zerocheck.run on `machine`, with the camera still (`still`: it may raise, or end the state) and the host zero stubbed: the zero is read
-    from `zero_reads` in order, before the still and after it. The pending zeros, the store and the accuracy judge are stubbed (not under test)."""
-    reads = iter(zero_reads)
-    store = SimpleNamespace(read=lambda: None)
+def _zero_check(monkeypatch: pytest.MonkeyPatch, machine: RtMachine, still: Callable[[], dict]) -> dict:
+    """zerocheck.run on `machine`, with the camera still (`still`: it may raise, or end the state). The pending zeros and the store are stubbed
+    (not under test)."""
+    store = SimpleNamespace(read=lambda: None, rev=lambda: 0)
     monkeypatch.setattr(zerocheck, "calreads", SimpleNamespace(store=lambda _session: store))
     monkeypatch.setattr(zerocheck, "pending", lambda _doc: {"rev": 9})
-    monkeypatch.setattr(zerocheck, "running_zero", lambda _session: next(reads))
     monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, _what: still())
-    monkeypatch.setattr(zerocheck, "accuracy_refusal", lambda _row, _z, _e, _zero: "not verified")
     session = session_stub(machine=machine, calib=_calib())
     return zerocheck.run(SimpleNamespace(live=live_stub(session=session), stopping=lambda: False))
 
@@ -436,30 +431,9 @@ def test_a_zero_check_that_takes_no_still_ends_the_state(monkeypatch: pytest.Mon
         raise ValueError("no camera still in time")
 
     m = _doubted()
-    out = _zero_check(monkeypatch, m, no_still, [np.zeros(6)])
+    out = _zero_check(monkeypatch, m, no_still)
     assert out["ok"] is False and "no camera still" in out["msg"]
     assert m.turns_proven is False
-
-
-@pytest.mark.parametrize(
-    ("ends", "writes", "proven"),
-    [(False, False, True), (True, False, False), (False, True, False)],
-    ids=["clean-still", "end-during-still", "zero-written-during-still"],
-)
-def test_a_still_proves_the_turns_only_when_no_end_or_zero_write_ran_during_it(
-    monkeypatch: pytest.MonkeyPatch, ends: bool, writes: bool, proven: bool
-):
-    """Mutants: a proof set across an end (the epoch in zerocheck.run, and the check in prove_turns_unless_ended); a proof set though the host zero
-    moved while the still was taken (the changed guard). The zero is read before the still and after it; the still may end the state."""
-    m = _doubted()
-
-    def still() -> dict:
-        if ends:
-            zeros.end_turns_proven(m)  # the state ends while the camera takes the still
-        return {"e_deg": [0.1] * 6}
-
-    _zero_check(monkeypatch, m, still, [np.zeros(6), np.ones(6) if writes else np.zeros(6)])
-    assert m.turns_proven is proven
 
 
 def test_a_proof_taken_across_an_end_is_void():

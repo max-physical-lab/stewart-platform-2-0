@@ -38,7 +38,6 @@ def _camera_zero(s, live):
         [0],
         np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
         s.calib.rev,
-        True,
         10.0,
         None,
         stops=live.stops,

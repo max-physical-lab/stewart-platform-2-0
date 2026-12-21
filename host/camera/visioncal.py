@@ -40,7 +40,7 @@ from host.cal import calib
 from host.cal.calstore import CalStore
 from host.cal.stills import MIN_IDS
 from host.cal.visionlimits import LIMIT, TRUST_PX
-from host.calrun import camdctl, zerocheck, zerostate
+from host.calrun import camdctl, zerocheck
 from host.calrun.slipguard import SlipGuard
 from host.camera import visionzero
 from host.camera.visionacquire import FRAMES, acquire
@@ -541,12 +541,11 @@ class VisionCal:
                 self._recovery_settings = session, settings.pop_all()
 
     def _proof(self, out: dict) -> dict:
-        """What a Calibrate's outcome proves of the zeros (#1183, #1208): one near home that passed is their proof, on the board or the stickers
-        (no still after it); one away from home decides whole turns only, so the zero check judges them (it trusts near home only); one that
-        did not pass leaves them as they were."""
-        if not out.get("ok"):
-            return {"ok": False, "msg": f"calibrate did not pass, the zeros stay as they were: {out.get('msg', '')}"}
-        return zerostate.trust_by_vision(self) if out.get("near") else zerocheck.run(self)
+        """What a Calibrate's outcome says: the camera's apply writes the zeros trusted in its own commit (host/calrun/rezero.py, camera), so a
+        passed one is already the proof; a failed one says why, and what it wrote is in its own message."""
+        if out.get("ok"):
+            return {"ok": True, "msg": out.get("msg", "")}
+        return {"ok": False, "msg": f"calibrate did not pass: {out.get('msg', '')}"}
 
     def _checked(self, out: dict) -> None:
         """The zero check's outcome kept (`check`) and said: the zeros' flags tell only whether it passed (#432)."""

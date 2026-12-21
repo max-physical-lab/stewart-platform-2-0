@@ -45,30 +45,28 @@ def cal_file(tmp_path, monkeypatch):
 
 
 def check_vc(s):
-    """The vision thread's surface zerocheck.run uses: the session's live, and its slip guard (whose lock the check's clear takes)."""
+    """The vision thread's surface zerocheck.run uses: the session's live with the served Stop admission (the write commits through it), and its
+    slip guard (whose lock the check's clear takes)."""
 
     from host.calrun.slipguard import SlipGuard
+    from tests.livestub import stops_for
 
-    live = live_stub(session=s, stops=SimpleNamespace(epoch=0, came_since=lambda _epoch: False))
-    return SimpleNamespace(live=live, slip=SlipGuard(live), stopping=lambda: False)
+    live = live_stub(session=s)
+    live.stops = stops_for(live)
+    return SimpleNamespace(live=live, slip=SlipGuard(live), stopping=lambda: False, epoch=0)
 
 
 def trusted_row(s) -> dict:
-    """A trusted still that reads every leg on the camera (zero error) with its plate at home: what host/camera/visioncal.py gives the zero
-    check. The raw crank read is taken at another pose than the re-zero's own (a read the same as it would only agree with itself). Trust needs
-    the accuracy the check verifies, which needs a still near home (zerocheck._accuracy_refusal)."""
+    """A trusted still at rest that reads every leg on the camera (camera minus read is zero): the calibrated crank the machine reads now, so the
+    camera's crank is the read (what host/camera/visioncal.py gives the zero check). The camera is the authority: the write takes it as the truth."""
     import numpy as np
 
-    from host.calrun import calreads, zerocheck
-    from space.scene import home_pose
-
-    pose = (zerocheck.pending(calreads.store(s).read()) or {}).get("pose_deg")
     return {
         "e_deg": [0.0] * 6,
         "ok": True,
         "trusted": True,
-        "read_deg": [x + 3.0 for x in pose] if pose is not None else [3.0] * 6,
-        "plate": np.asarray(home_pose(), float).tolist(),
+        "read_deg": np.degrees(np.asarray(s.machine.status().q, float) + s.calib.zero_error).tolist(),
+        "plate": None,
     }
 
 
@@ -85,9 +83,14 @@ def verify_zeros(s) -> None:
 
 
 def board_calibrated(s) -> None:
-    """The board vision calibration has run on this machine: its zeros trusted by the write a successful calibration makes
-    (host/calrun/zerostate.py). Unlike `verify_zeros` it needs no doubted record: a re-zero that changes nothing writes none."""
-    from host.calrun import zerostate
+    """The board vision calibration has run on this machine: its zeros written from the camera and trusted by that commit (the calibrate's apply,
+    host/camera/visionzero.py). Unlike `verify_zeros` it needs no doubted record: the write is made whatever the zeros were."""
+    import numpy as np
 
-    out = zerostate.trust_by_vision(check_vc(s))
-    assert out["ok"], out
+    from host.calrun import calwrites
+    from host.cal.calstore import origin_of
+
+    truth = np.degrees(np.asarray(s.machine.status().q, float) + s.calib.zero_error).tolist()
+    calwrites.zero_from_truth(
+        s, list(range(6)), truth, s.calib.rev, 10.0, origin_of("vision", verb="calrun.vision.apply")
+    )

@@ -143,6 +143,7 @@ class FakeVC:
 
     def __init__(self, live, err: float | list[float]):
         self.live, self.err = live, err
+        self.epoch = None  # (no Stop count: the fake is not admitted under one; zerocheck.run hands it to the write)
         self.slip = SlipGuard(live)  # (zerocheck.run's clear takes its lock)
 
     def stopping(self) -> bool:
@@ -178,18 +179,21 @@ def core_rezero(s, live):
 
 def vision_apply(s, live):
     out = visionzero.calibrate(FakeVC(live, 3.0), epoch=None)
-    assert "re-zeroed legs [0]" in out["msg"], out
+    assert out["ok"] is True and out["legs"] == list(range(6)), out
     return out
 
 
-def test_vision_apply_writes_only_the_legs_past_the_camera_models_own_error(emu):
-    """07:59 REAL (#878): a camera model a remount had made stale read legs 0–2 off by 0.7–2.0° beside a real slip of leg 5."""
+def test_vision_apply_writes_every_leg_from_the_camera_and_records_each_residual(emu):
+    """The camera is the truth for every leg: a remount's stale camera model (legs 0–2 read 0.7–2.0° off) and a real slip (leg 5) are both written
+    from the camera's crank, and the residuals go into the zero's record."""
     s = emu
     before = list(zip(s.calib.zero, s.calib.turns, strict=True))
     out = visionzero.calibrate(FakeVC(make_live(s), [-0.73, 2.03, -1.16, 0.39, 0.16, -45.28]), epoch=None)
-    assert out.get("legs") == [5], out
-    assert "legs [0, 1, 2] read 0.6–2.5° off" in out["msg"], out
-    assert [i for i, now in enumerate(zip(s.calib.zero, s.calib.turns, strict=True)) if now != before[i]] == [5], out
+    assert out["ok"] is True and out["legs"] == list(range(6)), out
+    assert out["residual_deg"] == [-0.73, 2.03, -1.16, 0.39, 0.16, -45.28], out
+    assert [i for i, now in enumerate(zip(s.calib.zero, s.calib.turns, strict=True)) if now != before[i]] == list(
+        range(6)
+    ), out
 
 
 def platform_trim(s, live):
@@ -328,7 +332,6 @@ def test_follow_trim_during_camera_rezero_is_kept(emu, monkeypatch, phase):
         [0],
         np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
         rev,
-        True,
         10.0,
         None,
         stops=live.stops,
@@ -360,7 +363,6 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
             [0],
             np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
             s.calib.rev,
-            True,
             10.0,
             None,
             stops=live.stops,
@@ -387,7 +389,6 @@ def test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back(emu
             [0],
             np.degrees(s.machine.status().q + s.calib.zero_error).tolist(),
             s.calib.rev,
-            True,
             10.0,
             None,
             stops=live.stops,

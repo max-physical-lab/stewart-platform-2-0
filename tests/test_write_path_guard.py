@@ -65,10 +65,6 @@ EXEMPT = {
         "_undo_failed",
     ): "rezero's failure path for a non-Stop failure before its commit: undoes ORIGIN under the caller's lock; reached only from rezero (see rezero), never on a Stop",
     (
-        "host/calrun/zerocheck.py",
-        "run",
-    ): "the zero check, by a still taken after a re-zero: marks the zeros verified; no leg moves and no zero or current is written",
-    (
         "host/cal/calfile.py",
         "record",
     ): "the bring-up tool's own file writer (host/cal/calfile.py, run by hand): not the served machine",
@@ -81,20 +77,12 @@ EXEMPT = {
     ("host/calrun/reconcile.py", "reconcile"): "the next open settles a journal entry: a recovery, not a command",
     (
         "host/calrun/zerocheck.py",
-        "_mark",
-    ): "marks zeros as verified by a still the vision already took: no leg moves and no zero or current is written, so a Stop has nothing to void",
-    (
-        "host/calrun/zerocheck.py",
         "mark_unsafe",
     ): "the slip guard marks the zeros unsafe (#374): only the zeros state (doubted, with its reason and legs) is written, no zero angle or current, and no leg moves; it makes Enable refuse, so a Stop has nothing to void",
     (
         "host/calrun/zerocheck.py",
         "owe",
     ): "the tilt watch doubts the zeros (host/calrun/tiltwatch.py): Enable is refused at once, then mark_unsafe; no zero angle or current is written and no leg moves, so a Stop has nothing to void",
-    (
-        "host/calrun/zerostate.py",
-        "trust_by_vision",
-    ): "the board calibration's trust, on the vision thread after the calibrate job (visioncal._run): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
     (
         "host/calrun/boardcal.py",
         "write_lens",
@@ -199,27 +187,6 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
         (
             ("host/rules/applied.py", "trim", "def trim("),
             ("host/rules/applied.py", "trim", "host.cal = self.zero.copy()"),
-        ),
-    ),
-    ("host/calrun/zerostate.py", "trust_by_vision"): (
-        "the vision calibration's trust near home, on the vision thread after the calibrate job (visioncal._proof): its one store write is the zeros state (trusted, rev-guarded by Conflict); no leg moves and no zero or current is written, so a Stop has nothing to void",
-        (
-            ("host/camera/visioncal.py", "_proof", "zerostate.trust_by_vision(self)"),
-            ("host/calrun/zerostate.py", "trust_by_vision", "store.update("),
-        ),
-    ),
-    ("host/calrun/zerocheck.py", "run"): (
-        "runs on the vision thread (visioncal.py _calibration_job), moves no leg; its only store write is _mark",
-        (
-            ("host/camera/visioncal.py", "_calibration_job", "zerocheck.run(self)"),
-            ("host/calrun/zerocheck.py", "run", "_mark(store"),
-        ),
-    ),
-    ("host/calrun/zerocheck.py", "_mark"): (
-        "writes only the zeros' verified marker (doc['zeros'] only), rev-guarded by Conflict; no zero or current key",
-        (
-            ("host/calrun/zerocheck.py", "_mark", "raise Conflict("),
-            ("host/calrun/zerocheck.py", "_mark", "store.update("),
         ),
     ),
     ("host/calrun/rezero.py", "_hold"): (

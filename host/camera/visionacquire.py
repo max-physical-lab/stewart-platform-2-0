@@ -68,10 +68,20 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
 
 
 def _pair(rows, reads, tau):
+    """Each row's crank angles: the mean, per leg, of the encoder reads at the rows' exposures. The rows are one still's window, and the plate is at
+    rest in it (the camera's corners hold still: host/cal/stills.py), so one mean stands for every frame. A leg no frame has a read for leaves
+    the rows unpaired; a frame missing some legs is not dropped on its own."""
+    if not rows:
+        return
+    got = np.array(
+        [reads.at([row["mono"] - tau])[0][0] for row in rows], float
+    )  # (rows, 6): NaN where a read is not trusted
+    seen = np.isfinite(got)
+    count = seen.sum(axis=0)
+    mean = np.divide(np.where(seen, got, 0.0).sum(axis=0), count, out=np.full(6, np.nan), where=count > 0)
     for row in rows:
-        q, _ = reads.at([row["mono"] - tau])
-        if np.isfinite(q).all():
-            row["q"] = q[0].tolist()
+        if np.isfinite(mean).all():
+            row["q"] = mean.tolist()
         else:
             row.pop("q", None)
 

@@ -72,11 +72,19 @@ def test_clean_first_window_returns_without_waiting(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "moving,trusted,counts", [(False, True, [8] * 60), (True, True, [16] * 60), (False, False, [16] * 60)]
+    "trusted,counts", [(True, [8] * 60), (False, [16] * 60)], ids=["few-corners", "no-encoder-reads"]
 )
-def test_no_qualified_window_is_refused(monkeypatch, moving, trusted, counts):
-    result, elapsed, _ = run(monkeypatch, counts, moving=moving, trusted=trusted)
+def test_no_qualified_window_is_refused(monkeypatch, trusted, counts):
+    """The camera's corner count gates a still; with no trusted encoder read there is no offset to write, so no still either."""
+    result, elapsed, _ = run(monkeypatch, counts, trusted=trusted)
     assert "q" not in result and elapsed >= acq.ACQUIRE_S
+
+
+def test_encoder_motion_alone_is_not_a_gate(monkeypatch):
+    """The camera's own rest decides the still: an encoder that moves while the plate is still is no refusal (the window's encoder mean is the
+    offset's read, and a slip is the slip guard's alarm)."""
+    result, elapsed, _ = run(monkeypatch, [16] * 30, moving=True)
+    assert len(result["ids"]) == 16 and "q" in result and elapsed == pytest.approx(8 * 0.07)
 
 
 def test_explicit_frame_count_keeps_window_contract(monkeypatch):
