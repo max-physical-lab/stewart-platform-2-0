@@ -11,15 +11,12 @@ pub const BUSES: usize = 2;
 pub const NONE_US: i64 = i64::MIN;
 pub const MAX_TEXT: usize = 200;
 pub const AUX_TEXT: usize = 60;
-pub const AUX_NEVER: u32 = 0xFFFF_FFFF;
 pub const QOK_ALL: u8 = (1u8 << LEGS) - 1;
 pub const NO_TURN: i16 = i16::MIN;
 pub const MAX_TURNS: i16 = 40;
 pub const GEAR_RATIO: f64 = 16.0;
 pub const QREF_MAX: f64 = (MAX_TURNS as f64 + 1.0) * TAU / GEAR_RATIO;
 
-pub const CURRENT_MIN: u16 = 100;
-pub const CURRENT_MAX: u16 = 3000;
 pub const CURRENT_DEFAULT: u16 = 3000;
 
 pub const FAN_LEVEL_MAX: u16 = 1000;
