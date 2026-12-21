@@ -70,7 +70,6 @@
     "host/analysis/imurec.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "host/analysis/e5rec.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "host/analysis/imuana.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
-    "host/analysis/gyroresidual.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/analysis/camtrack.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "ident/bringup.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "ident/dryrun.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
