@@ -92,7 +92,9 @@ class VisionCal:
         self.calibration_light = calibration_light
         self._recovery_settings: tuple[Any, ExitStack] | None = None  # owned exclusively by the vision thread
         self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (set_follow, calibrate)
-        self.epoch: int | None = None  # the Stop count the last calibrate was admitted under (visionzero._voided)
+        self.epoch: int | None = (
+            None  # the Stop count the running calibrate or zero check was admitted under (its write is voided by a Stop since)
+        )
         self.store_path = store_path or str(calib.default_path())
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = False
@@ -409,9 +411,14 @@ class VisionCal:
         st = acquire(self.live, frames=frames, tau=self.tau[0])
         return st if "q" in st else {**st, "why": no_still(st)}
 
-    def check_zeros(self) -> None:
-        """The zeros check (host/calrun/zerocheck.py) on the thread; ValueError while it is busy."""
-        self._ask("zerocheck")
+    def check_zeros(self, epoch: int) -> None:
+        """The zeros check (host/calrun/zerocheck.py) on the thread; ValueError while it is busy. `epoch`: the Stop count the command (or the
+        gate's ask) was admitted under: a Stop since voids the check's write."""
+
+        def arm() -> None:
+            self.epoch = epoch
+
+        self._ask("zerocheck", arm)
 
     def calibrate(self, who: str | None = None, client: str | None = None, epoch: int | None = None) -> None:
         """The legs the camera sees off re-zeroed to where it sees them (host/camera/visionzero.py), on the thread; ValueError while it is busy.

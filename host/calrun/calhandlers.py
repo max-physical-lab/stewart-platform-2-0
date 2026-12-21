@@ -96,7 +96,7 @@ def vision_check(live, page, msg: dict) -> None:
     state = live.session.machine.status().state
     if state not in ("off", "stopped"):
         raise ValueError(f"calrun.vision.check: the machine is {state}: check zeros off or stopped")
-    vc.check_zeros()
+    vc.check_zeros(live.admitted_epoch())  # (a later Stop voids its write)
     calreads.answer(live, page, msg, vc.snapshot())
 
 

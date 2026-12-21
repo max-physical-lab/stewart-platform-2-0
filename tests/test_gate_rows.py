@@ -84,7 +84,7 @@ def _probe_current(monkeypatch, tmp_path=None):
 
 def _probe_vision_check(monkeypatch, tmp_path=None):
     def fn(state):
-        vc = SimpleNamespace(check_zeros=lambda: None)
+        vc = SimpleNamespace(check_zeros=lambda _epoch: None)
         _stop_at_write(monkeypatch, vc, "check_zeros")
         live = live_stub(vision=vc, session=session_stub(machine=_machine(state)))
         calhandlers.vision_check(live, 1, {})

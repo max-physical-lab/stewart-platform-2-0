@@ -204,6 +204,6 @@ def kick(live) -> None:
     if vc is None or live.session.machine.zeros_unverified is None:
         return
     try:
-        vc.check_zeros()
+        vc.check_zeros(live.admitted_epoch())  # (a Stop after the ask voids its write)
     except ValueError:  # (busy: the next gate or the next job asks again)
         pass

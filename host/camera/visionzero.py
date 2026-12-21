@@ -1,8 +1,8 @@
 """The vision calibration's Calibrate (user 11-30: the Calibrate window's Vision mode calibrates the machine, not only measures it). The camera is the
 absolute authority for every leg's crank angle: two trusted stills of the plate at rest that agree with each other give the camera's crank for all
 six legs, and the apply writes all six legs' whole turns and fractions to it (host/calrun/rezero.py, the only re-zero). The zeros are trusted by that
-same commit. Nothing is gated by the encoders: their reads give only the offset at that instant, and that offset (the residual) is recorded with the
-zero.
+same commit. No encoder agreement gates it: the reads give only the offset at that instant, and that offset (the residual) is recorded with the
+zero. The re-zero's own preconditions stand: the legs at rest for ORIGIN, and each reading the camera's angle back after it (host/calrun/rezero.py).
 
     still 1, still 2   two trusted stills (host/camera/visioncal.py one(): quality only, rms px and the corners). Each one is a plate at rest in the
                        camera (host/cal/stills.py: the corners hold still). They must agree with each other: every leg's camera crank within AGREE

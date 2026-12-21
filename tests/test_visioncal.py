@@ -471,10 +471,10 @@ def test_a_job_that_raises_leaves_the_thread_running(tmp_path, store, monkeypatc
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     vc.thread.start()  # (the thread alone: no stream, no warm-up)
     try:
-        vc.check_zeros()
+        vc.check_zeros(0)
         until(lambda: len(ran) == 1 and not vc.busy)
         assert vc.check is not None and not vc.check["ok"] and "a bug in the check" in vc.check["msg"]
-        vc.check_zeros()
+        vc.check_zeros(0)
         until(lambda: len(ran) == 2 and vc.check is not None)
         assert vc.thread.is_alive() and vc.snapshot()["check"]["ok"] is True  # (the outcome is kept: #432)
     finally:
@@ -557,13 +557,13 @@ def test_recovery_lighting_follows_the_whole_turn_proof(tmp_path, store, monkeyp
     monkeypatch.setattr(visioncal.camdctl, "calibration_profile", profile)
     monkeypatch.setattr(zerocheck, "run", check)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge(), calibration_light=True)
-    vc.check_zeros()
+    vc.check_zeros(0)
     vc.thread.start()
     try:
         until(lambda: not vc.busy)
         assert machine.turns_proven and history == ["bright", "calibration exposure"]
         if ending == "home":
-            vc.check_zeros()
+            vc.check_zeros(0)
             until(lambda: not vc.busy)
         elif ending == "proof_lost":
             machine.end_turns_proven()

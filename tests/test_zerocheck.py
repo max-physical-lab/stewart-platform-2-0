@@ -285,6 +285,27 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
         s.close()
 
 
+def test_a_stop_while_the_checks_still_is_taken_voids_its_write(tmp_path, monkeypatch):
+    """The check's write is admitted under the Stop count its command was (visioncal.check_zeros): a Stop during the still writes nothing."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
+        vc = check_vc(s)
+
+        def still_then_stop(_vc, label):
+            vc.live.stops.epoch += 1  # a Stop admitted while the still is taken
+            return row
+
+        monkeypatch.setattr(zerocheck, "trusted_still", still_then_stop)
+        rev = CalStore(path).rev()
+        out = zerocheck.run(vc)
+        assert out["ok"] is False and "Stop" in out["msg"]
+        assert _zeros(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
+        assert s.machine.zeros_unverified is not None
+    finally:
+        s.close()
+
+
 def test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_camera_write(tmp_path, monkeypatch):
     """The slip guard is an alarm only. The machine's in-memory flag set during the still is no veto; the camera write, trusted, clears it."""
     s, path = rezero_once(tmp_path, monkeypatch)

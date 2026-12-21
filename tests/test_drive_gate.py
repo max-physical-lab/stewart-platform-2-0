@@ -113,7 +113,7 @@ def test_the_stall_watch_keeps_a_silent_link_reader_and_not_the_tick_thread():
 def test_what_a_refusal_and_the_tilt_watch_say_of_motion_is_so():
     """#1132: the zeros check moves nothing (host/calrun/zerocheck.py); measuring the level again does."""
     live = _live("emu")
-    live.vision = SimpleNamespace(check_zeros=lambda: None)
+    live.vision = SimpleNamespace(check_zeros=lambda _epoch: None)
     live.session.machine.zeros_unverified = "zeros unverified: a test"
     why = zerogate.drive_gate(live)
     assert why is not None and "nothing moves" in why and "moves each leg" not in why

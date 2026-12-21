@@ -4,7 +4,8 @@ The zeros state is in the calibration file (`zeros`, host/rules/zeros.py): trust
 (reason, legs, rev, pose_deg) otherwise. Enable and status read that state and nothing else. The still is taken by the hub itself (the vision
 thread: visioncal's `zerocheck` job; nothing waits for a person). The camera is the absolute authority for the crank angles: a check with doubted
 zeros takes one trusted still at rest, and writes every leg's whole turn and fraction from it, trusted by the same commit (host/calrun/rezero.py).
-Nothing here is gated by the encoders or by the plate's pose: only the still's own quality (host/camera/visioncal.py one()) decides whether it counts.
+No encoder agreement gates it: the still's own quality (host/camera/visioncal.py one()) decides whether it counts. The re-zero's own preconditions
+stand: the legs at rest for ORIGIN, and each reading the camera's angle back after it (host/calrun/rezero.py).
 
 Safety (Enable's whole-turn bound): SAFE_DEG is a half turn. A crank turn is TURN_DEG (the gearbox, host/link/calmodel). Slip detection (slipguard)
 still raises a doubt when a camera row puts a leg a half turn off its encoder; the doubt is cleared by the next camera write, never by a veto on it.
@@ -151,7 +152,9 @@ def run(vc) -> dict:
         }
     e = np.asarray(row["e_deg"], float)
     truth = np.asarray(row["read_deg"], float) + e
-    epoch = vc.epoch  # (the admission the check runs under: the write is refused after a Stop)
+    epoch = (
+        vc.epoch
+    )  # (the Stop count the check was admitted under, visioncal.check_zeros: the write is refused after a Stop)
     try:
         out = calwrites.zero_from_truth(
             s,
@@ -165,6 +168,7 @@ def run(vc) -> dict:
         )
     except Exception as err:  # noqa: BLE001 (a refusal, a conflict, a link error: said, nothing else is written)
         return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
+    s.turns.confirm(range(N))  # (every leg is the camera's now: any turn doubt the wait holds ends)
     return {
         "ok": True,
         "rev": out["rev"],
