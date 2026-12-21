@@ -1159,7 +1159,7 @@
         },
         "targetBy": {},
         "link": {
-          "description": "the board link's counters (host/link/linkcore.py stats); null: a playback.",
+          "description": "the board link's counters (host/rtclient/machine.py `stats`); null: a playback.",
           "type": [
             "object",
             "null"
@@ -1279,7 +1279,7 @@
           ]
         },
         "tripped": {
-          "description": "the last runtime guard trip's why (host/served/realrun.py _trip: the drives stopped, the hub serves on), until the drives are on again; null: none.",
+          "description": "the last runtime guard trip's why (host/served/rtrun.py `on_telemetry`: the drives stopped, the hub serves on), until the drives are on again; null: none.",
           "type": [
             "string",
             "null"
