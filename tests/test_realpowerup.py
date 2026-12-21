@@ -27,7 +27,7 @@ from host.session.ready import NotReady
 from tests.fake_g474 import FakeG474
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 from tests.rtstub import daemon_binary
-from tests.waiting import holds_within
+from tests.waiting import holds_within, wait_until
 
 NAN = float("nan")
 LEGS = list(range(6))
@@ -343,6 +343,14 @@ def test_a_reboot_of_a_leg_whose_drive_answers_is_let_through_while_waiting():
         )  # a reboot without a leg is never exempt
 
 
+def _await_up(m: RtMachine) -> None:
+    """Wait until the link is up and STATUS is demonstrably flowing again: the premise the unanswered-POWER assertions are judged on, which a
+    scheduling hiccup (the daemon's wall-clock silence cut) can have taken away since open()."""
+    wait_until(lambda: m.lost is None, 10.0, "the link to come up")
+    seen = m.stats["status"] or 0
+    wait_until(lambda: (m.stats["status"] or 0) > seen, 10.0, "STATUS to flow again")
+
+
 @pytest.fixture
 def fake():
     g = FakeG474()
@@ -356,8 +364,9 @@ def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_ena
     clock = Clock()
     m = RtMachine(fake.device, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
     try:
-        fake.deaf = True
+        fake.power_deaf = True
         for n in range(1, 4):
+            _await_up(m)
             with pytest.raises(Unanswered):
                 m.power("reboot", 2)
             assert m.link.lost is None and m.silent_reboots == n  # (up: the next period asks again)
@@ -366,11 +375,13 @@ def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_ena
             1,
             2,
         ]  # (the 1st and the 2nd, not every one: the event ring is 5000 events)
+        losses = len(m.log.events("lost"))
+        _await_up(m)
         with pytest.raises(Unanswered):
             m.power("enable")
         assert holds_within(
-            lambda: m.link.lost is not None
-        )  # (an enable that nobody answered: the link is declared lost)
+            lambda: len(m.log.events("lost")) > losses, 10.0
+        )  # (an enable that nobody answered: the link is declared lost, judged on the logged loss, not the transient state a reconnect clears)
     finally:
         m.close()
 
@@ -380,10 +391,12 @@ def test_a_reboot_that_is_answered_clears_the_count(fake):
     m = RtMachine(fake.device, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
     try:
         fake.qok = wire.QOK_ALL & ~1  # leg 0's crank angle is unknown: the only leg the firmware reboots
-        fake.deaf = True
+        fake.power_deaf = True
+        _await_up(m)
         with pytest.raises(Unanswered):
             m.power("reboot", 0)
-        fake.deaf = False
+        fake.power_deaf = False
+        _await_up(m)
         m.power("reboot", 0)
         assert m.silent_reboots == 0 and fake.reboots == [0]
     finally:
