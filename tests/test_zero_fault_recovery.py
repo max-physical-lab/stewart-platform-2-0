@@ -33,7 +33,7 @@ def test_one_leg_a_whole_turn_off_is_written_from_the_camera(monkeypatch, tmp_pa
     kept, the judging target recorded."""
     e = (0.1, 0.3, 0.1, 0.2, TURN_DEG, 0.1)
     calls, r = _apply(monkeypatch, tmp_path, e, target)
-    ((legs, truth, _, origin, keep_fraction, camera),) = calls
+    ((legs, truth, _, origin, keep_fraction, camera, _),) = calls
     assert legs == list(range(6)) and r["ok"] is True and r["near"] is False
     assert keep_fraction is True and camera is False
     assert np.allclose(truth, _truth(e)) and origin["judged_by"] == target
@@ -46,7 +46,7 @@ def test_alternating_legs_a_whole_turn_off_are_written_together(monkeypatch, tmp
     camera, judged on the board or on the stickers; the fractions stay the encoder's away from home."""
     e = tuple(sign * TURN_DEG * (1 if i % 2 == 0 else -1) for i in range(6))
     calls, r = _apply(monkeypatch, tmp_path, e, target)
-    ((legs, truth, _, _, keep_fraction, camera),) = calls
+    ((legs, truth, _, _, keep_fraction, camera, _),) = calls
     assert legs == list(range(6)) and r["ok"] is True and np.allclose(truth, _truth(e))
     assert keep_fraction is True and camera is False
 
@@ -57,7 +57,7 @@ def test_a_fraction_off_is_written_near_home(monkeypatch, tmp_path, off):
     the zeros trusted by the same commit, the residual kept in the zero's record."""
     e = (0.1, 0.3, 0.1, off, -off, 0.1)
     calls, r = _apply(monkeypatch, tmp_path, e, plate=HOME)
-    ((legs, truth, _, origin, keep_fraction, camera),) = calls
+    ((legs, truth, _, origin, keep_fraction, camera, _),) = calls
     assert legs == list(range(6)) and np.allclose(truth, _truth(e)) and r["near"] is True
     assert keep_fraction is False and camera is True
     assert np.allclose(origin["residual_deg"], e, atol=1e-3)
@@ -69,7 +69,7 @@ def test_the_rest_pose_model_error_cannot_rewrite_any_zero_fraction(monkeypatch,
     12-22)."""
     e = (-4.09, 2.15, -1.40, 1.73, -3.06, 4.47)
     calls, r = _apply(monkeypatch, tmp_path, e, plate=REST)
-    ((legs, truth, _, _, keep_fraction, camera),) = calls
+    ((legs, truth, _, _, keep_fraction, camera, _),) = calls
     assert legs == list(range(6)) and np.allclose(truth, _truth(e))
     assert keep_fraction is True and camera is False and r["near"] is False
     assert "fraction is pending near home" in r["msg"]
