@@ -82,6 +82,38 @@ def test_g_e1_flags_an_unverified_mapping(tmp_path):
     assert doc["meta"]["drawn"] == "unverified crank mapping" and doc["meta"]["crank_check_deg"] > tape_export.G_E1_TOL
 
 
+def _legs_without_zero_deg(tmp_path):
+    """The legs fixture tape with `zero_deg` removed from its header line (#1677)."""
+    src = legs_tape0(tmp_path / "legs.jsonl")
+    lines = [json.loads(x) for x in open(src)]
+    lines[0].pop("zero_deg", None)
+    bad = tmp_path / "nozero.jsonl"
+    bad.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    return bad
+
+
+def test_a_legs_tape_without_zero_deg_is_refused_not_drawn_at_zero_offset(tmp_path):
+    """#1677: without the header's zero offset the crank angles cannot be placed, so the export refuses instead of drawing them at a
+    guessed zero offset (an error of 0 that was never measured), and writes nothing."""
+    bad = _legs_without_zero_deg(tmp_path)
+    with pytest.raises(ValueError, match="zero_deg"):
+        tape_export.export(bad, tmp_path / "runs")
+    assert not (tmp_path / "runs").exists()
+
+
+def test_crank_check_is_none_without_zero_deg_and_a_number_with_one(tmp_path):
+    """#1677: the crank mapping's check is unknown (None) when the header carries no zero offset; a present offset of all zeros is a
+    real offset, not an absence, and still gives a number."""
+    bad = _legs_without_zero_deg(tmp_path)
+    assert tape_export.crank_check(tape.read(str(bad))) is None
+    src = legs_tape0(tmp_path / "legs.jsonl")
+    lines = [json.loads(x) for x in open(src)]
+    lines[0]["zero_deg"] = [0.0] * 6
+    zeroed = tmp_path / "zeroed.jsonl"
+    zeroed.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    assert tape_export.crank_check(tape.read(str(zeroed))) is not None
+
+
 def served_run(n: int = 1000):
     """A served script's RunLog of `n` ticks at 200 Hz from 50 s: a small wave, one HEALTH frame pair, one camera frame pair."""
     from host.tapes.runlog import BUS_FIELDS, FIELDS, LEG_FIELDS, Health, RunLog

@@ -137,11 +137,20 @@ def reindex(out: Path) -> None:
     hwcrun.write_index(out, known=known_runs(out))
 
 
+def _zero_deg(rec: TapeFile) -> np.ndarray | None:
+    """The header's zero offset (6, deg), or None when it carries none usable: an absent offset is unknown, never a guessed zero (#1677)."""
+    z = rec.header.get("zero_deg")
+    if z is None:
+        return None
+    z = np.asarray(z, float)
+    return z if z.shape == (6,) else None
+
+
 def crank_check(rec: TapeFile) -> float | None:
-    """Max over the reads of |theta_read − to_target(r_deg + zero_deg)| (deg), the crank mapping's check; None when no tick carries r_deg."""
-    z = np.asarray(rec.header.get("zero_deg") or np.zeros(6), float)
+    """Max over the reads of |theta_read − to_target(r_deg + zero_deg)| (deg), the crank mapping's check; None when no tick carries
+    r_deg or the header carries no usable zero_deg."""
     T = [x for x in rec.ticks if x.get("r_deg") is not None and x.get("theta_read") is not None]
-    if not T:
+    if not T or (z := _zero_deg(rec)) is None:
         return None
     x = np.array([p["r_deg"] for p in T], float) + z
     th = np.array([p["theta_read"] for p in T], float)
@@ -173,7 +182,9 @@ def imu_streams(rec: TapeFile, origin: float, end: float) -> dict:
 
 
 def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
-    """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
+    """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc). Refuses
+    (ValueError) a tape whose header carries no usable zero_deg: drawn at a guessed zero offset, its legs would show a measured
+    zero error that was never measured (#1677)."""
     from host.base.aim import Aim  # lazy: defers numba
     from host.session.host import ZERO  # lazy: defers numba
 
@@ -181,7 +192,8 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
     if len(T) < 2:
         raise ValueError(f"{path}: fewer than two commanded ticks with a crank read: nothing to draw")
     t = np.array([x["t"] for x in T], float)
-    z = np.asarray(rec.header.get("zero_deg") or np.zeros(6), float)
+    if (z := _zero_deg(rec)) is None:
+        raise ValueError(f"{path}: no usable zero_deg in the header: nothing to draw (the crank reads are angles from the zero offset)")
     crank = np.radians(np.array([x["r_deg"] for x in T], float) + z)
     cmd = np.array([x["theta_cmd"] for x in T], float)
     read = np.array([x["theta_read"] for x in T], float)
