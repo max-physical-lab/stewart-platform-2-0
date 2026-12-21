@@ -45,7 +45,7 @@ const script = {
     p.state.ball = null;
     p.plot.root.hidden = true; // no ball, no camera, no plot: a script of the served machine (host/served/realrecord.py)
     put(p.say, run.label);
-    put(p.facts, `${run.meta.script} ${JSON.stringify(run.meta.params)} · ended: ${run.meta.ended}`);
+    put(p.facts, `${run.meta.script ?? run.meta.kind ?? 'run'}${run.meta.params == null ? '' : ` ${JSON.stringify(run.meta.params)}`} · ended: ${run.meta.ended}`);
     return undefined; // (hwc's status line already says how many samples)
   },
   frame(s, run, p) {

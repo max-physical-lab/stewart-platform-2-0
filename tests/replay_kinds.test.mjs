@@ -44,6 +44,14 @@ test('a script kind needs no metrics: its facts are the script, its params and h
   assert.equal(p.plot.root.hidden, true);
 });
 
+test('a script-kind run whose meta has no script/params names its kind, never undefined (#1704)', () => {
+  const p = parts();
+  const run = { label: 'imu992-1214-100125-s8-slip', t: [0, 1], meta: { kind: 'script', ended: 'fault' } };
+  loadRun(run, ctx, p);
+  assert.equal(text(p.facts), 'script · ended: fault');
+  assert.equal(text(p.facts).includes('undefined'), false);
+});
+
 test('a session kind lists its event log beside the playhead: the last event the playhead has passed is marked, one panel per run', () => {
   const p = parts();
   const events = [{ t: 0, kind: 'rec_start', name: 's1' }, { t: 1.5, kind: 'mode', mode: 'script' }, { t: 3, kind: 'rec_end', ended: 'ended' }];
