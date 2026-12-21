@@ -118,3 +118,11 @@ def test_the_two_trim_freeze_owners_agree_after_a_stop_and_the_motions_after_it(
         f"  {label}: python={py} daemon={daemon} (daemon mode {kind}, board {state})"
         for label, py, daemon, kind, state in rows
     )
+    # Agreement is not enough (round 2): only a Stop establishes the freeze and every Stop does
+    # (docs/pitfalls.md#trim-freeze-rule), so the rows after each Stop stand frozen on both sides,
+    # and the next accepted motion thaws both.
+    frozen = {label: py for label, py, _daemon, _kind, _state in rows}
+    assert frozen["after stopScript (its trailing hold)"] is True, "a stopScript froze nothing"
+    assert frozen["stream asked again after stopScript"] is False, "the new motion did not thaw the trim"
+    assert frozen["after power Stop"] is True, "a power Stop froze nothing"
+    assert frozen["after a new move"] is False, "the new move did not thaw the trim"
