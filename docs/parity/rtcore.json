@@ -72,16 +72,18 @@
     {
       "key": "measurement:overruns",
       "kind": "measurement",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "self.overruns += 1"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/protocol.rs",
+        "text": "pub overruns: u64,"
+      },
+      "test": "rtcore/crates/sp2-daemon/tests/telemetry_golden.rs::the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_config_crc",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:host_died",
@@ -406,30 +408,34 @@
     {
       "key": "log:firmware",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linkcore.py",
         "text": "log.add(\"firmware\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_io.rs",
+        "text": "The reason of the link-up report"
+      },
+      "test": "rtcore/crates/sp2-daemon/src/serial_handshake.rs::a_connect_to_another_firmware_is_refused_before_any_config",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:config_mismatch_powered",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linkcore.py",
         "text": "log.add(\"config_mismatch_powered\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_handshake.rs",
+        "text": "fn config_due("
+      },
+      "test": "rtcore/crates/sp2-daemon/src/serial_handshake.rs::a_steady_config_never_goes_to_a_board_under_power",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "behaviour:no_config_under_power",
@@ -450,16 +456,18 @@
     {
       "key": "log:lag_give_up",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linkcore.py",
         "text": "log.add(\"lag_give_up\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_io.rs",
+        "text": "No clock reading (the link clock unreadable, #1309) is a stale status"
+      },
+      "test": "rtcore/crates/sp2-daemon/tests/daemon_e2e.rs::daemon_stops_sending_targets_while_the_board_status_stream_is_behind",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "log:lag_flush",
@@ -520,16 +528,18 @@
     {
       "key": "log:config_reply",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linkrx.py",
         "text": "log.add(\"config_reply\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/serial_handshake.rs",
+        "text": "IpcEvent::ConfigReply {"
+      },
+      "test": "rtcore/crates/sp2-daemon/src/serial_handshake.rs::steady_config_timeout_is_a_config_reply_and_a_client_timeout_stays_a_reply",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:stop.linksup",
@@ -610,30 +620,34 @@
     {
       "key": "log:hold_end",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "add(\"hold_end\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "def resume_motion(self) -> None:"
+      },
+      "test": "tests/test_rtclient_e2e.py::test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "log:hold_start",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "add(\"hold_start\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "def motion_hold(self)"
+      },
+      "test": "tests/test_rtclient_e2e.py::test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never_resumes",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "log:lost",
@@ -654,44 +668,50 @@
     {
       "key": "log:connect",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "log.add(\"connect\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"rt_link_state\", up=up, reason=reason)"
+      },
+      "test": "tests/test_rtclient_e2e.py::test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:connect_refused",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "log.add(\"connect_refused\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"reconnect_failed\", why=reason or \"link down\")"
+      },
+      "test": "tests/test_rtclient_e2e.py::test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:up",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/linksup.py",
         "text": "log.add(\"up\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"rt_link_state\", up=up, reason=reason)"
+      },
+      "test": "tests/test_rtclient_e2e.py::test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_board_last_said",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:slow_write",
@@ -727,19 +747,18 @@
     {
       "key": "log:esp",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/realesp.py",
         "text": "log.add(\"esp\""
       },
       "new": {
         "file": "host/machine/espaux.py",
-        "text": "log.add(\"esp\""
+        "text": "link.log.add(\"esp\", text=text, ok=True)"
       },
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "test": "tests/test_rtclient_e2e.py::test_rtmachine_aux_link_supports_realesp_and_esp_lines_age",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:open_failed",
@@ -1144,30 +1163,34 @@
     {
       "key": "log:fault_text",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/link/faulttext.py",
         "text": "log.add(\"fault_text\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"state\", state=state, was=self._board_state_seen"
+      },
+      "test": "tests/test_rtclient_e2e.py::test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_state_row",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "measurement:per_drive_read_time",
       "kind": "measurement",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "q, t = st.q.copy(), st.t.copy()"
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
+      "new": {
+        "file": "rtcore/crates/sp2-daemon/src/protocol.rs",
+        "text": "pub t_read: [f64; LEGS],"
+      },
+      "test": "rtcore/crates/sp2-daemon/src/protocol.rs::a_tape_sample_is_its_size_and_ends_with_each_drives_read_time_and_the_ticks_link_time",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "log:motion",
@@ -1202,16 +1225,18 @@
     {
       "key": "log:motion_refused",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "self.log.add(\"motion_refused\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
+      "new": {
+        "file": "host/served/rtrun.py",
+        "text": "\"motion_refused\""
+      },
+      "test": "tests/test_rtclient_e2e.py::test_a_refused_motion_on_the_daemon_runner_abandons_the_run_once",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "log:health",
