@@ -68,6 +68,7 @@ class ImuStream:
         self._give_lock = (
             threading.Lock()
         )  # the starter's refusal stop and a holder's detach stop claim the give-up here, one of them only
+        self.give_up_hook: Callable[[], None] | None = None  # test seam: see `_claim_give_up`
         if self.starter is not None:
             with share.lock:
                 share.starter = self.starter
@@ -113,10 +114,14 @@ class ImuStream:
 
     def _claim_give_up(self) -> bool:
         """This hold's one give-up, claimed atomically: the starter (on a refusal) and the holder (at its stop) stop
-        from different threads, and only the first claim reaches `give` — a second would take the share twice."""
+        from different threads, and only the first claim reaches `give` — a second would take the share twice.
+        `give_up_hook` is a test seam: when set, it is called between the check and the set, under the lock, so a
+        test can hold one claim there while another tries; production leaves it None."""
         with self._give_lock:
             if self._given_up:
                 return False
+            if self.give_up_hook is not None:
+                self.give_up_hook()
             self._given_up = True
             return True
 
