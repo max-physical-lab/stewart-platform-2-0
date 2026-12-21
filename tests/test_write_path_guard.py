@@ -264,17 +264,31 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
             )
 
 
+# One derivation per process, shared by the three tests that call writers_by_unit(): the per-file facts do not depend on the fixpoint
+# variable (only closed() does), and the scanned files do not change while one pytest process runs, so re-deriving can only repeat it.
+_FACTS: dict[str, dict[str, tuple[bool, bool, set[str]]]] | None = None
+_WRITERS: dict[tuple[str, str], bool] | None = None
+
+
+def _facts_by_file() -> dict[str, dict[str, tuple[bool, bool, set[str]]]]:
+    global _FACTS
+    if _FACTS is None:
+        _FACTS = {rel: {n.name: direct(n) for n in unit_defs(ast.parse((ROOT / rel).read_text()))} for rel in SCANNED}
+    return _FACTS
+
+
 def writers_by_unit() -> dict[tuple[str, str], bool]:
     """{(file, function): guarded} for every unit (top-level function or method) that writes, closed over its same-module helpers. An
     `epoch=` hand-off to a callee in another module guards only when that callee is itself guarded somewhere (a fixpoint over the names)."""
+    global _WRITERS
+    if _WRITERS is not None:
+        return _WRITERS
     guarded_names: frozenset[str] = frozenset()
     found: dict[tuple[str, str], bool] = {}
     for _ in range(4):
         found = {}
-        for rel in SCANNED:
-            units = {n.name: n for n in unit_defs(ast.parse((ROOT / rel).read_text()))}
-            facts = {name: direct(node) for name, node in units.items()}
-            for name in units:
+        for rel, facts in _facts_by_file().items():
+            for name in facts:
                 prim, guard = closed(name, facts, frozenset(), guarded_names)
                 if (
                     prim or name in PRIMITIVES
@@ -284,6 +298,7 @@ def writers_by_unit() -> dict[tuple[str, str], bool]:
         if names == guarded_names:
             break
         guarded_names = names
+    _WRITERS = found
     return found
 
 
