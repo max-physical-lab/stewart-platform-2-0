@@ -101,5 +101,10 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
   const root = el('div', { class: 'rdata' }, list, note, detail);
   return { root, refresh, forget() {
     arm.disarm();
+    hubs = [];
+    shown = null;
+    seq++; // an inspect answer still out is of the old line: it does not draw
+    detail.hidden = true;
+    draw();
   } };
 }

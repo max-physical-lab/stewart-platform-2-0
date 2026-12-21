@@ -86,6 +86,17 @@ test('Delete of this hub\'s run is two presses then the runs.delete verb (no lea
   assert.equal(rows[1].querySelector('a[download]').getAttribute('href'), 'http://h:8731/runs/b.json');
 });
 
+test('forget (the line down) clears the list and the open detail, like the Recorder', async () => {
+  const { d } = build();
+  await d.refresh();
+  [...d.root.querySelectorAll('.rrun')][0].querySelectorAll('button')[0].dispatchEvent(new Event('click'));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(d.root.querySelector('.rdetail').hidden, false);
+  d.forget();
+  assert.deepEqual(labels(d.root), [], 'no stale rows of the old line');
+  assert.equal(d.root.querySelector('.rdetail').hidden, true, 'no open detail of the old line');
+});
+
 test('inspecting a run says what it is and reads its document from the hub that recorded it', async () => {
   const { d } = build();
   await d.refresh();
