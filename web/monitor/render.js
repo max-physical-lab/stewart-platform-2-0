@@ -1,19 +1,12 @@
 // The monitor's page (web/index.html) painted from monitorView (view.js): the state, the layers, the legs, the facts and the states'
 // definitions, one section each. Builds its nodes once and writes text into them after; takes no input of its own (the toggle is
 // main.js's).
+import { el, put as putText } from 'hwc/ui/dom.js';
+import { fixed } from '../shared/format.js';
 
-const h = (tag, attrs = {}, ...kids) => {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs))
-    n.setAttribute(k, v);
-  n.append(...kids);
-  return n;
-};
-const put = (n, text) => {
-  const t = text == null || text === '' ? '–' : String(text);
-  if (n.textContent !== t)
-  n.textContent = t;
-};
+const h = el;
+// a missing value reads as a dash (the legs and facts tables); the write itself is the kit's (no no-op churn)
+const put = (n, text) => putText(n, text == null || text === '' ? '–' : String(text));
 const say = (n, text) => {
   const t = text ?? '';
   if (n.textContent !== t)
@@ -23,7 +16,6 @@ const shown = (n, text) => {
   n.hidden = !text;
   put(n, text);
 };
-const fixed = (x, d) => (x == null ? null : x.toFixed(d));
 const MARK = { ok: 'ok', here: 'here', unjudged: 'not judged' };
 
 // the state: its title in its tone, what it means, the machine's own words, what to do next, the legs it names

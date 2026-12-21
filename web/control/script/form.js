@@ -3,8 +3,7 @@
 // units and the words; the host validates again (the page's bounds are a hint, not the rule). values() is the `params` object a compile takes.
 // A field edit calls onChange(); a table's row buttons too. set(values) puts values in without calling it (a loaded routine's recipe).
 import { button, el, lockNode, numberField, select } from '../ui.js';
-
-const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
+import { AXES } from '../poseaxes.js';
 
 // one number box of a schema entry (a parameter, a table column, one axis of a vec6)
 function numBox(p, label, hidden, onChange, value = p.default) {
@@ -23,7 +22,7 @@ function scalar(p, label, hidden, onChange, value) {
 }
 
 function vec6(p, onChange) {
-  const boxes = AXES.map((a, i) => numBox({ ...p, kind: 'num', unit: i < 3 ? 'mm' : '°' }, a, false, onChange, p.default[i]));
+  const boxes = AXES.map(([name, unit], i) => numBox({ ...p, kind: 'num', unit }, name, false, onChange, p.default[i]));
   return { root: el('div', { class: 'vec6' }, ...boxes.map((b) => b.root)), get: () => boxes.map((b) => b.get()),
     set: (v) => boxes.forEach((b, i) => b.set(Array.isArray(v) ? v[i] : v)) };
 }

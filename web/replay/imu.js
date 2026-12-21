@@ -4,9 +4,9 @@
 // the line, so a 200 Hz record is one column per bin, not a path of 24,000 points redrawn every frame. Not drawn: an orientation (a moving
 // plate's tilt is not the gravity's) and the die's temperature (#481: the formula is not trusted). A run with no series hides the strips.
 import { nice } from '../control/chart/timeaxis.js';
+import { DEG_PER_RAD } from '../shared/units.js';
 
 export const BINS = 1200; // time bins across the run: more than the pixels of any canvas here
-const DEG = 180 / Math.PI;
 const AXES = ['--pose-x', '--pose-y', '--pose-z']; // x, y, z: the pose's three hues (hwc/web/look/tokens.css)
 const L = 30, R = 6, T = 14, B = 16, GAP = 16; // px: as plot.js (left gutter, right edge, the label row, the time labels) and the strips' gap
 
@@ -50,7 +50,7 @@ export function imuModel(run) {
   const T1 = t[t.length - 1];
   if (!(T1 > 0))
     return null;
-  const gyro = s.w.map((r) => r.map((x) => x * DEG));
+  const gyro = s.w.map((r) => r.map((x) => x * DEG_PER_RAD));
   const specs = [{ key: 'accel', name: 'specific force', unit: 'g', rows: s.f, floor: 1 }, { key: 'gyro', name: 'body rate', unit: '°/s', rows: gyro, floor: 10 }];
   return {
     T1,

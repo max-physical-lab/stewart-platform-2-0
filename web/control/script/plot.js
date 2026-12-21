@@ -4,7 +4,7 @@
 // is drawn, the axis colors are the page's (--pose-*, as the Playground's sliders). Pure drawing: no state but the last plot (a resize redraws it).
 import { setVar } from '../style.js';
 import { el, num } from '../ui.js';
-import { AXES, UNITS } from './diag.js';
+import { AXIS_NAMES as AXES, AXIS_UNITS as UNITS } from '../poseaxes.js';
 
 const STRIP = 44, GUTTER = 64, FOOT = 18, PAD = 4;
 

@@ -6,9 +6,8 @@
 // pulleys drawn from them, the host's: no IK in the page). Read-only by
 // design: driven by window.twin.simulate(name) or ?sim=<name>.
 import { ask } from './inspect.js';
+import { numRow } from './format.js';
 import { RPM } from './units.js';
-
-const fmt = (a, d = 2) => a.map((x) => x.toFixed(d).padStart(7)).join('');
 
 export function attachSim(viewer, kin, status) {
   let raf = 0, pending = null, gen = 0; // bumped by stop() (and so by play, frame): a run asked before it is not played
@@ -83,8 +82,8 @@ export function attachSim(viewer, kin, status) {
       return;
     const err = f.pose.map((x, k) => x - f.setpoint[k]);
     status.textContent = `sim ${res.name}  t ${f.t.toFixed(3)} s   (run on the host in ${res.ms} ms)\n`
-      + `pose  ${fmt(f.pose)}\nerror ${fmt(err, 3)}   (to the host's setpoint)\n`
-      + `drive load ${(100 * Math.max(...f.load)).toFixed(0)} %   motor ${f.qd ? fmt(f.qd.map((w) => w * res.ratio * RPM), 0) : '   —'} RPM`;
+      + `pose  ${numRow(f.pose)}\nerror ${numRow(err, 3)}   (to the host's setpoint)\n`
+      + `drive load ${(100 * Math.max(...f.load)).toFixed(0)} %   motor ${f.qd ? numRow(f.qd.map((w) => w * res.ratio * RPM), 0) : '   —'} RPM`;
   }
 
   // Show a run's frame nearest time t (s), without playback.

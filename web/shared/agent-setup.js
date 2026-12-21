@@ -1,5 +1,6 @@
 // The agent page's setup (web/main.js passes it to hwc's startAgent): the host places the first picture from ?pose=, and the
 // page's twin gets its operations. A malformed ?pose= throws here, so startAgent sets twin.error and leaves twin.ready unset.
+import { numRow } from './format.js';
 import { poseParam } from './pose-param.js';
 
 export function agentSetup(status) {
@@ -15,10 +16,9 @@ export function agentSetup(status) {
       collision.forget(); // an inspection still out is of the pose before: not drawn,
       const my = ++asked; // nor written to the status
       const out = await kin.setPose(pose);
-      const fmt = (a) => (a ? a.map((x) => x.toFixed(1).padStart(6)).join('') : '   —');
       if (my === asked && !out.stale) { // stale: overtaken by a drawn frame (a ?sim= playback)
-        status.textContent = `pose ${fmt(pose)}   ${out.ok ? 'ok' : `UNREACHABLE: ${out.why}`}\n`
-          + `crank°${fmt(out.crankDeg)}`;
+        status.textContent = `pose ${numRow(pose, 1, 6)}   ${out.ok ? 'ok' : `UNREACHABLE: ${out.why}`}\n`
+          + `crank°${numRow(out.crankDeg, 1, 6)}`;
       }
       return out;
     }

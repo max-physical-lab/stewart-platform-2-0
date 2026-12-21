@@ -1,9 +1,7 @@
 // What a compile's answer says about a routine, in words and numbers (host/served/realroutines.py _data: the routine's facts, its stamped conditions and its check).
 // Pure: no DOM. The check is the walk of the compile about this hub's home: the verdict a Run is held to (a routine is run as it was compiled, for this machine).
 import { num } from '../ui.js';
-
-export const AXES = Object.freeze(['x', 'y', 'z', 'roll', 'pitch', 'yaw']);
-export const UNITS = Object.freeze(['mm', 'mm', 'mm', '°', '°', '°']);
+import { AXIS_NAMES as AXES, AXIS_UNITS as UNITS } from '../poseaxes.js';
 
 /**
  * The verdict of a compiled routine: {tone: 'ok' | 'warn' | 'bad', text}. `bad` (the walk leaves the motion space) and `k > 1` (the crank would have
