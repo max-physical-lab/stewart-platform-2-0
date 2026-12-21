@@ -14,15 +14,11 @@ def behind(h: dict, since: list) -> str | None:
         return None
     over = t["overruns"] - since[0][1]
     skipped = (
-        None
-        if t.get("skipped") is None or since[0][2] is None
-        else t["skipped"] - since[0][2]
+        None if t.get("skipped") is None or since[0][2] is None else t["skipped"] - since[0][2]
     )  # (None: the daemon sends no skipped count; a frame from before it said None carries one)
     if over <= 0 and (skipped is None or skipped <= 0):
         return None
-    said_skipped = (
-        "skipped ticks not measured by the daemon" if skipped is None else f"{skipped} skipped ticks"
-    )
+    said_skipped = "skipped ticks not measured by the daemon" if skipped is None else f"{skipped} skipped ticks"
     return (
         f"no fault, loss, cancel or limit, but the host's tick ran late during it: {over} overruns and {said_skipped}, "
         f"worst {t.get('max_ms', 0.0):.0f} ms late over its last ticks (the host behind real time drops late targets: `fw log`)"
