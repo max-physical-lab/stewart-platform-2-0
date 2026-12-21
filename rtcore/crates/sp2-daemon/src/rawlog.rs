@@ -570,7 +570,7 @@ fn parent_dir(path: &Path) -> &Path {
 
 /// Seals one closed segment: `<base>.<n>.part` becomes `<base>.<n>.gz`. A segment another process has sealed meanwhile
 /// is not an error.
-pub fn seal(part: &Path) -> io::Result<()> {
+pub(crate) fn seal(part: &Path) -> io::Result<()> {
     let file = match File::open(part) {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
@@ -620,7 +620,7 @@ fn seal_locked(src: &File, part: &Path) -> io::Result<()> {
 
 /// Seals the segments a dead writer left open in `dir` (`host/base/eventlog.py` `sweep`): each `<base>.raw.<n>.part` that no one
 /// holds the lock of and that has bytes. An empty one stays, since its writer may not have locked it yet.
-pub fn sweep(dir: &Path) {
+pub(crate) fn sweep(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
