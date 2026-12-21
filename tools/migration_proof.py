@@ -69,11 +69,15 @@ def mapped_tests(spec: dict[str, Any]) -> list[str]:
     items = spec.get("items")
     if not isinstance(items, list):
         return []
-    return [
-        i["test"]
-        for i in items
-        if isinstance(i, dict) and i.get("status") == "mapped" and isinstance(i.get("test"), str)
-    ]
+    # one item per behaviour, but several items may name the same test (a log kind and a measurement proved by one node):
+    # running it once proves both, so the duplicates (8 of rtcore's 44) run once.
+    return list(
+        dict.fromkeys(
+            i["test"]
+            for i in items
+            if isinstance(i, dict) and i.get("status") == "mapped" and isinstance(i.get("test"), str)
+        )
+    )
 
 
 def _files(spec: dict[str, Any]) -> set[str]:
