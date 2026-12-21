@@ -87,7 +87,8 @@ fi
 mkdir -p "$cache_dir"
 if [ ! -x "$bin" ] || [ "$(stamped_key "$bin")" != "$key" ]; then
   PATH="$HOME/.cargo/bin:$PATH"
-  command -v cargo >/dev/null 2>&1 || { echo "build-rtcore: cargo not found on this machine" >&2; exit 1; }
+  # no cargo: fail with the rustup fix (tools/rust_toolchain_check.sh, #1283), the one wording every Rust step fails with
+  (cd "$root" && sh tools/rust_toolchain_check.sh "build-rtcore: cargo is not installed on this node, so sp2-daemon cannot be built") || exit 1
   cargo build --release --locked --manifest-path "$root/rtcore/Cargo.toml" -p sp2-daemon
   built=$root/rtcore/target/release/sp2-daemon
   tmp=$bin.tmp.$$

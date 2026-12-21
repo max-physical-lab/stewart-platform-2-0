@@ -44,6 +44,21 @@ def test_without_cargo_the_gate_fails_and_names_the_fix(repo, tmp_path):
     assert "rustup toolchain install 1.100.1" in res.stderr
 
 
+def test_a_caller_names_what_cannot_run(repo, tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    res = subprocess.run(
+        ["/bin/sh", str(CHECK), "build-rtcore: cargo is not installed on this node, so sp2-daemon cannot be built"],
+        cwd=repo,
+        env={"PATH": str(_only_sed(tmp_path)), "HOME": str(home)},
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 1
+    assert "sp2-daemon cannot be built" in res.stderr
+    assert "rustup toolchain install 1.100.1" in res.stderr
+
+
 def test_cargo_on_the_path_passes_silently(repo, tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
