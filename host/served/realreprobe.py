@@ -38,14 +38,15 @@ class Waiting:
 def refuse_while_waiting(
     w: Waiting | None, action: str, leg: int | None = None, back: tuple | None = None, reads_all: bool = False
 ) -> None:
-    """Refuses (Refused, code no_motor_power) every drive and every power verb while `w` (the session's `waiting`) is set, except Stop, which the
-    caller never passes here. Two exemptions: a reboot of a leg whose drive answers (`back`: the G474's Status.back); and an Enable while
-    `reads_all` (STATUS came and every leg reads). With every leg read, the wait holds only turns the camera has not confirmed or disagrees
-    with (Turns.unconfirmed, Turns.bad); Enable holds each drive where its encoder reads whatever label its turn carries
+    """Refuses (Refused, code no_motor_power) every drive and every power verb while `w` (the session's `waiting`) is set, except Stop (the caller
+    never passes it here) and Release (never refused, CLAUDE.md §5: the wait's own reprobe releases a drive the same way, _drives_off, and a release
+    leaves `w` in place, so the next look goes on). Two more exemptions: a reboot of a leg whose drive answers (`back`: the G474's Status.back); and
+    an Enable while `reads_all` (STATUS came and every leg reads). With every leg read, the wait holds only turns the camera has not confirmed or
+    disagrees with (Turns.unconfirmed, Turns.bad); Enable holds each drive where its encoder reads whatever label its turn carries
     (firmware/g474/test/ut_enable_turn.c, case a), and no motion is let through until the turn proof passes (Session.require_on)."""
     if w is None:
         return
-    if action == "enable" and reads_all:
+    if action == "release" or (action == "enable" and reads_all):
         return
     if not (action == "reboot" and leg is not None and back is not None and leg in back):
         raise Refused(

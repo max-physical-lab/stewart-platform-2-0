@@ -199,16 +199,44 @@ def test_a_release_in_the_dark_sends_nothing_and_one_with_a_tripped_drive_is_sen
     assert sent == (["release"] if tripped else [])
 
 
-def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a_stop_is_not(monkeypatch):
+def test_while_the_drives_give_no_read_only_stop_and_release_are_let_through(monkeypatch):
     s = _waiting_on_view(monkeypatch, "on")
-    for action in ("enable", "release", "clear", "reboot"):
+    for action in ("enable", "clear", "reboot"):
         with pytest.raises(Refused, match="no encoder read") as e:
             Session.power_rules(cast(Any, s), action)
         assert e.value.code == "no_motor_power"
     with pytest.raises(Refused) as e:
         Session.require_on(cast(Any, s))
     assert e.value.code == "no_motor_power"
+    assert (
+        Session.power_rules(cast(Any, s), "release") is False
+    )  # (let through: the rules judge it, and nothing refuses it here)
     Session.power_rules(cast(Any, s), "stop")  # (never refused: the rules read nothing for a stop)
+
+
+def test_a_release_during_the_wait_reaches_the_machine_and_the_wait_stays(monkeypatch):
+    s = _waiting_on_view(monkeypatch, "on")
+    sent: list[str] = []
+    s.send_power = lambda action, leg=None: sent.append(action)
+    s.drive_power("release")
+    assert (
+        sent == ["release"] and s.waiting is not None
+    )  # (a release lifts no wait: the look that follows recovers the legs)
+
+
+def test_a_release_is_let_through_while_waiting_and_enable_and_driving_are_not():
+    from host.served.realreprobe import refuse_while_waiting
+
+    for leg, back in ((None, None), (3, None), (3, (3,)), (4, (3,))):
+        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "release", leg=leg, back=back)
+    with pytest.raises(Refused) as e:
+        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "enable")
+    assert e.value.code == "no_motor_power"
+    with pytest.raises(Refused):
+        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "drive")
+    refuse_while_waiting(
+        Waiting(LEGS, "x", FINISH), "enable", reads_all=True
+    )  # (every leg reads: the turn proof decides, Session.require_on)
 
 
 def _waiting_on_reads(monkeypatch, unread: tuple[int, ...], state: str, drives: tuple[str, ...], why: str) -> Any:
@@ -313,10 +341,6 @@ def test_a_reboot_of_a_leg_whose_drive_answers_is_let_through_while_waiting():
         refuse_while_waiting(
             Waiting(LEGS, "x", FINISH), "reboot", leg=None, back=(3,)
         )  # a reboot without a leg is never exempt
-    with pytest.raises(Refused):
-        refuse_while_waiting(
-            Waiting(LEGS, "x", FINISH), "release", leg=3, back=(3,)
-        )  # only a reboot is exempt, never a release
 
 
 @pytest.fixture
