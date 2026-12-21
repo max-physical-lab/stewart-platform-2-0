@@ -31,8 +31,8 @@ def test_a_matched_pair_closes_at_home(tmp_path):
     assert assetspair.pair_fault(pair_into(tmp_path)) is None
 
 
-def test_a_mixed_pair_names_the_gap_and_the_command(tmp_path):
-    assets = pair_into(tmp_path)
+def mixed_pair_into(tmp: Path) -> Path:
+    assets = pair_into(tmp)
     xml = assets / "stewart.xml"
     s = xml.read_text()
     m = re.search(
@@ -42,7 +42,11 @@ def test_a_mixed_pair_names_the_gap_and_the_command(tmp_path):
     x = [float(v) for v in m.group(1).split()]
     x[0] += 0.005
     xml.write_text(s.replace(m.group(0), f'<site name="tip0" pos="{x[0]:.10f} {x[1]:.10f} {x[2]:.10f}"', 1))
-    fault = assetspair.pair_fault(assets)
+    return assets
+
+
+def test_a_mixed_pair_names_the_gap_and_the_command(tmp_path):
+    fault = assetspair.pair_fault(mixed_pair_into(tmp_path))
     assert fault is not None and "mixed pair" in fault and "npm run build" in fault
 
 
@@ -63,17 +67,15 @@ def test_the_pair_is_judged_only_when_both_members_are_here(tmp_path, monkeypatc
 
 
 def test_the_pair_command_refuses_a_mixed_pair_and_names_it(tmp_path, monkeypatch, capsys):
-    assets = pair_into(tmp_path)
-    monkeypatch.setattr(paths, "ASSETS", assets)
+    monkeypatch.setattr(paths, "ASSETS", mixed_pair_into(tmp_path))
     monkeypatch.setattr(
         assetsfresh, "stale", lambda xml=None: None
     )  # the provenance and motion-space checks are not this test's
     monkeypatch.setattr(provenance, "report", lambda assets=None: {})
     monkeypatch.setattr(provenance, "stale_lines", lambda report: [])
-    monkeypatch.setattr(assetspair, "pair_fault", lambda d: "rig.json and stewart.xml are a mixed pair: fixture")
     assert assetspair.main([]) == 1
     err = capsys.readouterr().err
-    assert "check: pair" in err and "mixed pair: fixture" in err
+    assert "check: pair" in err and "mixed pair" in err and "npm run build" in err
 
 
 def test_the_leaf_judge_does_not_load_the_pair(monkeypatch):
