@@ -90,7 +90,7 @@ typedef struct {
     double heard;      /* when a frame of this drive last arrived (any: a reply, a late one, an unasked one); -inf none (fw_can_rx): the drive heartbeat's evidence (fw_ping.c) */
     double ping_next;  /* the earliest the next heartbeat ping may go; NaN: not scheduled (fw_ping.c) */
     double read_due; /* FW_FLAG_EVERY: the time of the next position read (NaN: not started) */
-    int flag_pos, flag_alt; /* FW_FLAG_EVERY: position reads since the last flag read; which flag is next */
+    int flag_pos, flag_alt; /* FW_FLAG_EVERY: position reads since the last flag read; which flag is next (flag_alt toggled, 0/1) */
     double ask_t;    /* when the request whose reply is being taken was asked (set by the reply, read by fw_got_pos) */
     int64_t asks_p;  /* the leg's request count at its last position reply */
     uint32_t ep_p; /* the tick fit's epoch at the last position reply */

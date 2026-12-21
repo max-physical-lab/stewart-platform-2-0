@@ -164,7 +164,9 @@ static void uniform_read(fw_t *f, int i, double tau, int k) {
     } else if (l->flag_pos >= FW_FLAG_EVERY && isnan(l->asked) && l->read_due - tau <= T - 2.0 * P && l->read_due - tau > 2.0 * P &&
                !partner_read(f, i, tau) && !partner_due(f, i, tau)) { /* (a position read first) */
         l->flag_pos = 0;
-        gap_read(f, i, tau, l->flag_alt++ & 1 ? RQ_EN : RQ_TRIP);
+        int rq = l->flag_alt ? RQ_EN : RQ_TRIP;
+        l->flag_alt = !l->flag_alt; /* (only the parity is used: toggle it, never count up to overflow) */
+        gap_read(f, i, tau, rq);
     }
 }
 
