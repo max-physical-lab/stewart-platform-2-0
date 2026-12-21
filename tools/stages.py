@@ -323,9 +323,20 @@ def run(
     return rc
 
 
+def _expected_median(cmd: str) -> float:
+    """The history median for `cmd` (0 when it has none): the length a stage is expected to run, for deciding whether it is a long
+    task whose estimate line is worth printing (CLAUDE.md §9: quiet on success)."""
+    try:
+        e = estimate.estimate(cmd)
+    except Exception:  # noqa: BLE001 — advisory only, as in estimate.line: a broken estimate must not stop the job it describes
+        return 0.0
+    return e.median if e is not None else 0.0
+
+
 def _pipeline_estimate(name: str, todo: list[dict]) -> None:
-    """The pipeline's total when more than one stage is left (each stage then says its own estimate as it starts; tools/estimate.py)."""
-    if len(todo) > 1:
+    """The pipeline's total when more than one stage is left and their expected medians together exceed a minute (each long stage
+    then says its own estimate as it starts; tools/estimate.py)."""
+    if len(todo) > 1 and sum(_expected_median(s["cmd"]) for s in todo) > 60:
         say(f"[{name}] {estimate.pipeline_line(name, [s['cmd'] for s in todo])}")
 
 
@@ -354,13 +365,14 @@ def run_stages(
     for s in todo:
         t0 = time.time()
         jobrec.progress(rec, st.data["stages"], s["n"])
-        say(f"[{name}] {s['n']}/{len(cmds)} {estimate.line(s['cmd'])}")
+        if _expected_median(s["cmd"]) > 60:  # a long stage's estimate is progress; a short one's is only noise before its result
+            say(f"[{name}] {s['n']}/{len(cmds)} {estimate.line(s['cmd'])}")
         rc = run_stage(st, s, out, tick, stall_min * 60, cwd)
         s.update(rc=rc, ended=_now(), elapsed_s=round(time.time() - t0, 1))
         estimate_history.record_stage(name, s, os.environ.get("SP2_LANE_REQUEST"))
         if s["state"] == "running":
             s["state"] = "done" if rc == 0 else "failed"
-        if rc != 0 or s["elapsed_s"] > 60 or len(cmds) > 1:  # (a quick one-command job says nothing)
+        if rc != 0 or s["elapsed_s"] > 60:  # (a quick successful stage says nothing, in a pipeline as alone: §9)
             say(
                 f"[{name}] {s['n']}/{len(cmds)} {s['cmd']}: {s['state']} rc={rc} in {s['elapsed_s']:.0f}s  ({s['log']})"
             )

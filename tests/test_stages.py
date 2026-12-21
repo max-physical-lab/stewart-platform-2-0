@@ -397,6 +397,69 @@ def test_a_stage_a_unit_test_runs_is_not_backfilled_into_the_history(tmp_path, m
     assert not (tmp_path / "est" / "runs").exists() or not any((tmp_path / "est" / "runs").glob("*.json"))
 
 
+def _est(median):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(median=median)
+
+
+def _printing_run(tmp_path, monkeypatch, cmds, estimate_of, rcs):
+    """run_stages with the stage runner stubbed; `estimate_of(cmd)` is the history lookup the printing decisions read."""
+    out = tmp_path / "out"
+    out.mkdir(exist_ok=True)
+    st = stages.Status("t", cmds, out)
+
+    def fake_run_stage(_st, s, _out, _tick, _stall, _cwd=None):
+        s["state"] = "running"
+        return rcs[s["cmd"]]
+
+    monkeypatch.setattr(stages, "run_stage", fake_run_stage)
+    monkeypatch.setattr(stages.estimate, "estimate", estimate_of)
+    monkeypatch.setattr(stages.estimate, "line", lambda cmd: f"est {cmd}")
+    monkeypatch.setattr(stages.estimate, "pipeline_line", lambda name, cs: "PIPE")
+    monkeypatch.setattr(stages.estimate_history, "record_stage", lambda *a: None)
+    monkeypatch.setattr(stages.jobrec, "progress", lambda *a, **k: None)
+    return stages.run_stages(st, cmds, out, 1, 0.2, 30.0)
+
+
+def test_a_quick_successful_pipeline_prints_nothing(tmp_path, monkeypatch, capsys):
+    """§9: success is the result: a quick successful pipeline prints no estimate line and no completion line."""
+    rc = _printing_run(tmp_path, monkeypatch, ["echo a", "echo b"], lambda cmd: None, {"echo a": 0, "echo b": 0})
+    assert rc == 0 and capsys.readouterr().err == ""
+
+
+def test_a_broken_estimate_prints_nothing_and_fails_nothing(tmp_path, monkeypatch, capsys):
+    """The estimate is advisory (printing only): a broken lookup reads as no history, never as a failed stage."""
+
+    def boom(cmd):
+        raise RuntimeError("no history")
+
+    rc = _printing_run(tmp_path, monkeypatch, ["echo a"], boom, {"echo a": 0})
+    assert rc == 0 and capsys.readouterr().err == ""
+
+
+def test_a_long_expected_stage_prints_its_estimate_but_no_completion_for_a_quick_success(tmp_path, monkeypatch, capsys):
+    rc = _printing_run(tmp_path, monkeypatch, ["longcmd"], lambda cmd: _est(120.0), {"longcmd": 0})
+    err = capsys.readouterr().err
+    assert rc == 0 and "[t] 1/1 est longcmd" in err and "PIPE" not in err and "rc=0" not in err, err
+
+
+def test_a_pipeline_total_over_a_minute_prints_and_exactly_a_minute_does_not(tmp_path, monkeypatch, capsys):
+    medians = {"a": 30.0, "b": 30.0}
+    rc = _printing_run(tmp_path, monkeypatch, ["a", "b"], lambda cmd: _est(medians[cmd]), {"a": 0, "b": 0})
+    assert rc == 0 and capsys.readouterr().err == ""  # (exactly a minute is not long)
+    medians["a"] = 31.0  # (31+30: the total prints, neither stage is long enough for its own line)
+    rc = _printing_run(tmp_path, monkeypatch, ["a", "b"], lambda cmd: _est(medians[cmd]), {"a": 0, "b": 0})
+    err = capsys.readouterr().err
+    assert rc == 0 and "[t] PIPE" in err and "est a" not in err and "rc=0" not in err, err
+
+
+def test_a_failed_stage_keeps_its_completion_context_and_stops_the_pipeline(tmp_path, monkeypatch, capsys):
+    rc = _printing_run(tmp_path, monkeypatch, ["bad", "never"], lambda cmd: None, {"bad": 3, "never": 0})
+    err = capsys.readouterr().err
+    assert rc == 3 and "[t] 1/2 bad: failed rc=3" in err and "2/2" not in err, err
+
+
 def test_the_stage_root_follows_sp2_stages_dir(tmp_path, monkeypatch):
     """#320: a stage's jobs and status go under SP2_STAGES_DIR when it is set (tests/test_lane.py points it at its tmp dir)."""
     monkeypatch.setenv("SP2_STAGES_DIR", str(tmp_path / "stages"))
