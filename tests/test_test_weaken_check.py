@@ -173,3 +173,26 @@ def test_a_file_outside_the_scope_is_not_judged(repo):
     base = "def g():\n    assert True\n"
     _commit(repo, {"src/foo.py": base}, "src base")
     assert _under_test(repo, {"src/foo.py": "def g():\n    pass\n"}, "drop a production assert") == []
+
+
+WRAPPED_BASE = (
+    "def test_long():\n"
+    "    assert f(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22) == 1\n"
+)
+WRAPPED = (
+    "def test_long():\n"
+    "    assert f(\n"
+    "        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22\n"
+    "    ) == 1\n"
+)
+
+
+def test_a_pure_reformat_of_a_multiline_assert_passes_without_trailer(repo):
+    _commit(repo, {"tests/test_wrap.py": WRAPPED_BASE}, "wrap base")
+    assert _under_test(repo, {"tests/test_wrap.py": WRAPPED}, "regen: ruff format") == []
+
+
+def test_a_reformat_that_also_changes_an_assert_value_fails(repo):
+    _commit(repo, {"tests/test_wrap.py": WRAPPED_BASE}, "wrap base")
+    changed = WRAPPED.replace(") == 1", ") == 2")
+    assert _under_test(repo, {"tests/test_wrap.py": changed}, "regen: ruff format")
