@@ -27,7 +27,7 @@ def clock(monkeypatch):
     return now
 
 
-def _live(vision, doubted="legs [0] slipped"):
+def _live(vision, doubted: str | None = "legs [0] slipped"):
     return live_stub(
         session=session_stub(machine=resting_machine(zeros_unverified=doubted)),
         vision=vision,

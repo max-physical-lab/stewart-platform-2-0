@@ -48,6 +48,7 @@ class Fake:
             None,
             [],
         )
+        self.zeros_unverified = None
         self.clock = Clock()  # (RtMachine.clock: every real link has one)
 
     def status(self):

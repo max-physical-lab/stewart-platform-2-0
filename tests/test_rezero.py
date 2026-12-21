@@ -453,7 +453,9 @@ def test_a_keeper_seed_failure_after_the_publish_does_not_unwrite_the_commit(tmp
             def stop(self):
                 pass
 
-        s.keeper = Keeper()
+        from typing import Any, cast
+
+        s.keeper = cast(Any, Keeper())
         was = s.calib.turns[0]
         truth = s.machine.status().q.copy()
         truth[0] += TURN
@@ -523,7 +525,7 @@ def test_still_waits_for_a_leg_still_settling_then_takes_it_at_rest():
     time), instead of judging one 0.3 s window — under host load that window caught the sag mid-flight and refused a leg at rest."""
     clock = _StillClock()
     samples = iter([np.array([v, 0.0, 0.0, 0.0, 0.0, 0.0]) for v in (0.02, 0.01, 0.004, 0.004)])
-    machine = resting_machine(status=lambda: Status(0.0, next(samples), state="off"))
+    machine = resting_machine(status=lambda: Status(np.zeros(6), next(samples), state="off"))
     got = rezero.still(session_stub(machine=machine, clock=clock))
     assert got[0] == 0.004 and clock.t == pytest.approx(0.9)  # (three windows: the sag, then still)
 
@@ -536,7 +538,7 @@ def test_still_refuses_a_leg_that_never_settles_and_one_with_no_angle():
     n = itertools.count()
 
     def status():
-        return Status(0.0, np.array([0.01 * next(n), np.nan, 0.0, 0.0, 0.0, 0.0]), state="off")
+        return Status(np.zeros(6), np.array([0.01 * next(n), np.nan, 0.0, 0.0, 0.0, 0.0]), state="off")
 
     with pytest.raises(ValueError, match=r"legs \[0, 1\] are moving or unknown"):
         rezero.still(session_stub(machine=resting_machine(status=status), clock=clock))
