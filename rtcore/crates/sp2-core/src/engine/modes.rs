@@ -68,10 +68,6 @@ impl TrajectoryStore {
         }
     }
 
-    pub fn capacity(&self) -> usize {
-        self.samples.len()
-    }
-
     /// Load a compiled trajectory into the pre-allocated buffer (returns `false` if invalid/too large). `curv` is `spline_curvature(poses)`,
     /// computed by the caller off the real-time thread: this call only copies, so a load costs the tick no more than a copy of the samples.
     pub fn load(&mut self, id: u64, dt: f64, poses: &[[f64; LEGS]], curv: &[[f64; LEGS]]) -> bool {
@@ -289,7 +285,7 @@ pub struct PoseFilter {
     pub(super) crank_work_max: u64,
     /// The steps `step_with` and `brake_with` took on that plan's next step, for no other step passed the check.
     pub(super) crank_tail: u64,
-    /// The tracker's bandwidth (rad/s): `STREAM_OMEGA` for the stream the daemon runs (its wire carries no other); a test's way to run another.
+    /// The tracker's bandwidth (rad/s): `STREAM_OMEGA`, the only bandwidth the daemon's stream runs at.
     omega: f64,
 }
 
@@ -333,14 +329,6 @@ impl PoseFilter {
             crank_tail: 0,
             omega: STREAM_OMEGA,
         }
-    }
-
-    /// The same filter at bandwidth `omega` rad/s (finite, positive: else unchanged).
-    pub fn with_omega(mut self, omega: f64) -> Self {
-        if omega.is_finite() && omega > 0.0 {
-            self.omega = omega;
-        }
-        self
     }
 
     /// A filter whose stops are planned for a stream whose every spacing lies in `[least, greatest]` seconds (`greatest` at most
