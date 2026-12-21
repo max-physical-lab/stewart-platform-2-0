@@ -95,7 +95,9 @@ def _gap_under_a_running_session(tmp_path, moves: dict[int, float]):
     rig = Rig(m, str(tmp_path / "last_pose.json"), PlantCamera(m, SEED))
     rig.s.await_turns = lambda: realreprobe.await_turns(rig.s)
     rig.s.power_step = lambda: realreprobe.power_step(rig.s)
-    powerup = Powerup(SimpleNamespace(snapshot=lambda: (rig.s, None)))  # (a stand-in hub)
+    powerup = Powerup(
+        SimpleNamespace(snapshot=lambda: (rig.s, None), vision=None)
+    )  # (a stand-in hub: no vision, no host apply)
 
     def look() -> None:
         powerup.look()

@@ -347,7 +347,7 @@ def test_power_motor_on_makes_a_waiting_session_drivable_and_the_host_sends_no_p
         return real_power(action, leg)
 
     s.machine.power = power
-    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))))
+    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None), vision=None)))
     p.start()
     try:
         _switch_on(s)
@@ -388,7 +388,7 @@ def test_an_emulated_machine_nobody_asked_anything_of_is_fed_by_the_hub_and_a_de
     """SIM 12-14: each deploy left the machine dark (a new emulator, its record emptied) until a person pressed Motor on."""
     s = fresh_session
     assert s.waiting is not None and _supply(s) == "off"
-    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))))
+    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None), vision=None)))
     p.start()
     try:
         assert holds_within(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
@@ -405,7 +405,7 @@ def test_a_g474_reset_under_a_supply_asked_on_is_fed_again_and_one_asked_off_sta
     """#912: every G474 reset leaves the switch off, and only `power motor on` sent MPWR ON, so a reset (a watchdog, a crash) left the drives dark
     until a person noticed."""
     s = waiting_session
-    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))))
+    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None), vision=None)))
     p.start()
     try:
         s.clock.sleep(motorsupply.DWELL_S)  # (the boot's off-dwell)
