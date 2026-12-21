@@ -171,8 +171,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         Arc::clone(&events_refused),
     ));
     let health_ser = Arc::clone(&health);
-    let (beat, beat_stream) = reader_history::channel();
-    let (target, target_stream) = reader_history::channel();
+    let (beat, beat_stream) = reader_history::channel(Arc::clone(&events_refused));
+    let (target, target_stream) = reader_history::channel(Arc::clone(&events_refused));
     let engine = ControlEngine::new(
         opts.ik,
         opts.lash,

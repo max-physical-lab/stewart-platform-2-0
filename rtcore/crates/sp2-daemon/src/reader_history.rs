@@ -3,9 +3,11 @@
 
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
-use rtrb::{Consumer, Producer, RingBuffer};
+use rtrb::{Consumer, RingBuffer};
+
+use crate::event_tx::EventTx;
 
 /// The history the ring holds: about a minute of the reader's passes at 1 kHz, so only a watch left undrained that long overflows it.
 const RING: usize = 1 << 16;
@@ -61,7 +63,7 @@ struct Shared {
 /// The reader's half: its loop records every pass, and its exit, here, and enters its phases. Only the reader's thread records, so the
 /// `RefCell` never borrows twice.
 pub struct Beat {
-    events: RefCell<Producer<Event>>,
+    events: RefCell<EventTx<Event>>,
     shared: Arc<Shared>,
 }
 
@@ -147,7 +149,7 @@ impl TargetBeat {
 }
 
 /// The two halves of the reader's history: the reader's and the watch's.
-pub fn channel() -> (Beat, Stream) {
+pub fn channel(refused: Arc<AtomicU64>) -> (Beat, Stream) {
     let (tx, rx) = RingBuffer::new(RING);
     let shared = Arc::new(Shared {
         phase: AtomicU8::new(Phase::Loop as u8),
@@ -155,7 +157,7 @@ pub fn channel() -> (Beat, Stream) {
     });
     (
         Beat {
-            events: RefCell::new(tx),
+            events: RefCell::new(EventTx::new(tx, refused)),
             shared: Arc::clone(&shared),
         },
         Stream { events: rx, shared },
@@ -174,7 +176,7 @@ mod tests {
 
     #[test]
     fn the_reader_records_each_pass_and_its_exit_in_order_and_the_watch_sees_its_phase() {
-        let (beat, mut stream) = channel();
+        let (beat, mut stream) = channel(Arc::new(AtomicU64::new(0)));
         beat.pass(at(1500));
         beat.enter(Phase::Flush);
         beat.pass(at(1600));
@@ -196,7 +198,7 @@ mod tests {
     #[test]
     fn the_target_history_ends_once_when_the_board_is_seen_not_on_and_not_again_until_a_target_is_written()
      {
-        let (beat, mut stream) = channel();
+        let (beat, mut stream) = channel(Arc::new(AtomicU64::new(0)));
         let target = TargetBeat::new(beat);
         target.ended(at(1000)); // (no TARGET yet: nothing under way)
         target.written(at(1100));
@@ -219,11 +221,17 @@ mod tests {
 
     #[test]
     fn a_history_one_entry_past_its_ring_overflows_once_and_the_flag_is_taken_once() {
-        let (beat, stream) = channel();
+        let refused = Arc::new(AtomicU64::new(0));
+        let (beat, stream) = channel(Arc::clone(&refused));
         for _ in 0..=RING {
             beat.pass(0.0);
         }
         assert!(stream.take_overflowed());
         assert!(!stream.take_overflowed());
+        assert_eq!(
+            refused.load(Ordering::Relaxed),
+            1,
+            "the one entry the full ring refused is in the daemon's shared total"
+        );
     }
 }

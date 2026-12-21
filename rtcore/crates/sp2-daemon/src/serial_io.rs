@@ -1343,8 +1343,8 @@ pub(crate) mod offline_tests {
         let (ipc_tx, ipc_rx) = RingBuffer::new(8);
         let (to_rt_tx, _to_rt_rx) = RingBuffer::new(8);
         let (event_tx, event_rx) = RingBuffer::new(8);
-        let (beat, _stream) = reader_history::channel();
-        let (target, _target_stream) = reader_history::channel();
+        let (beat, _stream) = reader_history::channel(Arc::new(AtomicU64::new(0)));
+        let (target, _target_stream) = reader_history::channel(Arc::new(AtomicU64::new(0)));
         let ch = SerialChannels {
             rt_rx,
             ipc_rx,
