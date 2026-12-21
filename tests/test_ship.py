@@ -139,7 +139,9 @@ def test_ship_hands_over_to_origin_mains_copy_when_the_branchs_differs(tmp_path:
     subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, env=env)
 
     def git(*args: str) -> None:
-        subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=repo, env=env, check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", *args], cwd=repo, env=env, check=True, capture_output=True
+        )
 
     (repo / "tools").mkdir()
     shipped = (ROOT / "tools/ship.sh").read_text()
