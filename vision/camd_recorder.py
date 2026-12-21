@@ -5,6 +5,8 @@ behind a queue: the detector never waits on a PNG, a full queue drops the image 
 no image). Camd admits a recording (validation, the dead and calibration refusals) and passes the output
 dir, camera info and target info to `start`; a frame that finds its recording expired reports it through
 the `on_expired` callable Camd gives the recorder, which ends that recording and settles the profile.
+The recorder's clock is the one Camd captured at construction (the stdlib time module, or a test's fake
+standing in for it), so patching camd.time before constructing Camd covers recording again.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 import cv2
 import numpy as np
@@ -26,6 +29,14 @@ LENS_MIN = 20  # corners a lens-mode frame needs to be kept
 PNG_QUEUE = 16  # saved images waiting for the writer thread (#491): a full queue drops the image (png_dropped), the detector never waits on a PNG
 
 
+class Clock(Protocol):
+    """The three clock reads recording makes; the stdlib time module is one, a test's fake is another."""
+
+    def monotonic(self, /) -> float: ...
+    def time(self, /) -> float: ...
+    def strftime(self, format: str, /) -> str: ...
+
+
 class Busy(RuntimeError):
     """A board recording is running, or the name is taken (Camd translates it to its own Busy)."""
 
@@ -33,8 +44,8 @@ class Busy(RuntimeError):
 class BoardRecorder:
     """One board recording at a time: its rows file, its saved images and the counts health() reports."""
 
-    def __init__(self, t0: float, on_expired: Callable[[dict], str | None]):
-        self.t0, self.on_expired = t0, on_expired
+    def __init__(self, t0: float, on_expired: Callable[[dict], str | None], clock: Clock = time):
+        self.t0, self.on_expired, self.clock = t0, on_expired, clock
         self.lock = threading.Lock()  # guards the recording, the queue's counts and the writer's count
         self.rec: dict | None = None
         self.png_q: queue.Queue = queue.Queue(maxsize=PNG_QUEUE)  # (path, image) for the writer thread
@@ -57,7 +68,7 @@ class BoardRecorder:
                 "name": name,
                 "mode": mode,
                 "seconds": seconds,
-                "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "started": self.clock.strftime("%Y-%m-%d %H:%M:%S"),
                 "camera": camera_info,
                 "target": target_info,
             }
@@ -69,7 +80,7 @@ class BoardRecorder:
                 "fh": open(d / "rows.jsonl", "w"),
                 "count": 0,
                 "last_img": -1e9,
-                "until": time.monotonic() + seconds,
+                "until": self.clock.monotonic() + seconds,
             }
         return d
 
@@ -80,7 +91,7 @@ class BoardRecorder:
             r = self.rec
         if r is None:
             return
-        if time.monotonic() > r["until"]:
+        if self.clock.monotonic() > r["until"]:
             self.on_expired(r)
             return
         with self.lock:
@@ -96,7 +107,9 @@ class BoardRecorder:
                 except queue.Full:  # the writer is behind: the row says no image (img null), png_dropped counts it
                     self.png_dropped += 1
                     name = None
-            wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: the host's run ticks are on it
+            wall = self.clock.time() - (
+                self.clock.monotonic() - t
+            )  # the grab on the wall clock: the host's run ticks are on it
             row = {
                 "k": k,
                 "mono": round(t, 6),
