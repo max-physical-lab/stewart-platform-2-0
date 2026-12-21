@@ -1,7 +1,6 @@
 """#1303: the Python real-time runner is retired and the rtcore daemon is the only runner. Reintroducing its switch (SP2_RTCORE),
 one of its deleted files, or an import of a deleted module fails here, in lint, with no trailer to excuse it. The retired paths are
-the ones docs/parity/rtcore.json's old_paths listed when the migration finished; they are named here so the guard outlives the
-migration file."""
+the finished migration's old_paths, named here so the guard outlives the migration file."""
 
 import ast
 import re
@@ -32,8 +31,8 @@ RETIRED_MODULES = frozenset(
 )
 SWITCH = re.compile(r"\bSP2_RTCORE\b")
 
-# every old_path of the finished rtcore migration (docs/parity/rtcore.json at its deletion), plus tests/linkkit.py, whose
-# modules the import check below has always named
+# every old_path of the finished rtcore migration, plus the deleted linkkit test helper, whose module the import check
+# below has always named
 RETIRED_PATHS = frozenset(
     {
         "host/link/ask.py",
