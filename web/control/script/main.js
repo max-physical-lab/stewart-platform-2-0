@@ -7,7 +7,7 @@
 // line, the gate, the in-flight commands and the refusal path are the Playground's own modules. This file only joins them.
 import { makeLink } from '../link.js';
 import { unbindLock } from '../gate/bind.js';
-import { createGate } from '../gate/gate.js';
+import { createGate, openFacts } from '../gate/gate.js';
 import { createPageState } from '../state/pageState.js';
 import { inlineNote } from '../notice/index.js';
 import { cmd } from '../proto/cmd.js';
@@ -20,8 +20,9 @@ import { makeRunData } from './rundata.js';
 import { makeShelf } from './shelf.js';
 
 const store = createPageState();
-// the page's gate: the link and the verb rows are its only facts (the rows it sends are free of the lease, a pause and a power state), so a control waits only for the line
-const gate = createGate(() => ({ up: store.get().link, paused: false, off: false, state: undefined, lead: null, readiness: null, row: rowOf }));
+// the page's gate: the link and the verb rows are its only facts (openFacts: nothing else holds), so a control waits for the
+// line and for whatever its row requires (today the rows it sends require nothing: free of the lease, a pause and a power state)
+const gate = createGate(openFacts(() => ({ up: store.get().link, row: rowOf })));
 const say = inlineNote(1);
 say.root.classList.add('rsay');
 

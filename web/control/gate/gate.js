@@ -126,5 +126,10 @@ export function createGate(facts) {
 // mode: lock() reads the mode (the stream and move targets' gates differ by it), so a mode change relocks; sendWhy is a gate.why call, read live.
 export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session, playback: s.playback });
 
+// the facts nothing holds beyond (linked, unpaused, unleaded, no state, no playback), with `more`'s facts differing: a page
+// whose only facts are the link and the verb rows (the routines page) reads its gate through these, so the rows the host
+// publishes decide every lock it can take, never a hand-written copy of the row's fields on the page
+export const openFacts = (more = () => ({})) => () => ({ up: true, paused: false, off: false, state: UNKNOWN, lead: null, readiness: null, playback: null, row: () => ({ lease: 'free', pausedOk: true, power: 'any' }), ...more() });
+
 // a gate with nothing holding: a card built without the page (a test, a card on its own) is open, its controls go
-export const openGate = () => createGate(() => ({ up: true, paused: false, off: false, state: UNKNOWN, lead: null, readiness: null, row: () => ({ lease: 'free', pausedOk: true, power: 'any' }) }));
+export const openGate = () => createGate(openFacts());
