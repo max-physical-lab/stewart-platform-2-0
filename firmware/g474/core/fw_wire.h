@@ -1,4 +1,4 @@
-/* The PC <-> G474 USB wire: host/link/wire.py is the format (its docstring is the spec), this is its C end. The two
+/* The PC <-> G474 USB wire: host/link/wire.py is the one spec owner (its docstring is the spec), this is its C end. The two
  * encoders and the two decoders are compared byte for byte (tests/test_g474c_wire.py).
  *
  * A frame is COBS(type u8, payload, crc16 u16) 0x00, little-endian, crc16 = CRC-16/CCITT-FALSE over type +

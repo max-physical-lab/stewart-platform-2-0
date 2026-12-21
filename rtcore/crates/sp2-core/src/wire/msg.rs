@@ -1,5 +1,5 @@
 //! Wire message vocabulary shared between PC and STM32 G474.
-//! Matches `firmware/g474/core/fw_wire.h` and `host/base/linkvocab.py`.
+//! Follows `host/link/wire.py`, the wire's one spec owner (`firmware/g474/core/fw_wire.h` is its C end).
 
 use std::f64::consts::TAU;
 

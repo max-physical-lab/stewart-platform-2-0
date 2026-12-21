@@ -1,7 +1,8 @@
-/* Constants of the G474 firmware core: each one is a Python constant of host/fw*.py (the spec in
- * code; the file named at each). The core is plain C99 with no HAL: times are G474 seconds (double),
- * the port converts from its timer. Compile with -ffp-contract=off: the parity tests compare the
- * Python's IEEE operations one for one (a fused multiply-add would differ in the last bit). */
+/* Constants of the G474 firmware core: each one's owner is the file named at its definition (hw/,
+ * host/base/, the rig JSON); Python reads them through host/base/fwcfg.py, never copies. The core is
+ * plain C99 with no HAL: times are G474 seconds (double), the port converts from its timer. Compile with
+ * -ffp-contract=off: the host tests compare the core's IEEE operations one for one (a fused multiply-add
+ * would differ in the last bit). */
 #ifndef FW_CFG_H
 #define FW_CFG_H
 
@@ -82,7 +83,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_LOST_N 3 /* off-lock samples in a row before the fit starts again: one late reply (a 0.2-1 ms tail, 1.5 % of replies) is no slip */
 #define FW_STALE 0.5
 /* the host link and the power steps */
-/* Host silence (#945: the hub is a Python process on a shared laptop, and stalls of 300 ms and more happen). A silent host is a hold, never a fault and never a release
+/* Host silence (#945: the host can stall for 300 ms and more on a loaded machine). A silent host is a hold, never a fault and never a release
  * (#953, the user 2026-12-14: a failure keeps the drives enabled and holding until it is fixed, so nothing lets go in an awkward pose):
  *   > FW_USB_QUIET    `host_quiet` (HEALTH): the machine stays ON and every drive holds where it measures now (fw_run.c host_silence: not at the last target, which may be the
  *                     cause), with the F5 stream and the drive heartbeat going on. It has no end of its own and the stream coming back does not end it (SC3, #1199:
