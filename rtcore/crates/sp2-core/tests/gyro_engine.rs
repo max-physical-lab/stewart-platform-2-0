@@ -8,7 +8,7 @@ mod common;
 use common::symmetric_ik;
 use sp2_core::LEGS;
 use sp2_core::engine::gyro::{
-    BIAS_RAD_S, Blind, GYRO_FULL_SCALE_DPS, MOUNT, THRESHOLD_DEG, WINDOW_S,
+    BIAS_RAD_S, Blind, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS, MOUNT, THRESHOLD_DEG, WINDOW_S,
 };
 use sp2_core::engine::*;
 use sp2_core::kin::{DEG, ZERO_POSE};
@@ -210,4 +210,29 @@ fn a_step_of_the_zero_error_while_driven_refills_the_window_and_does_not_trip() 
         outs.last().unwrap().gyro_state,
         GyroState::Blind(Blind::Filling)
     );
+}
+
+/// A zero error taken in while driven moves the trim reached (`cur`) at the ramp's pace and its target at once; the plate's real crank angle is the
+/// read plus the target, so the alarm sees the new offset at once. A plate that did not turn then reads as a residual the size of that offset's turn.
+#[test]
+fn the_alarm_is_given_the_trims_target_not_the_trim_reached() {
+    let mut b = Bench::on();
+    b.eng.feed_imu(ImuFeed::GyroRange {
+        dps: GYRO_FULL_SCALE_DPS,
+    });
+    b.run(WINDOW_S + 0.7, Some([0.0; 3]));
+    let cal = [0.008, -0.008, 0.008, -0.008, 0.008, -0.008];
+    assert!(0.008 < FRAME_STEP_RAD);
+    assert!(b.eng.apply_cmd(EngineCmd::SetCalZero(Some(cal))));
+    let outs = b.run(0.03, Some([0.0; 3]));
+    let peak = outs
+        .iter()
+        .map(|o| o.gyro_resid_deg)
+        .filter(|r| r.is_finite())
+        .fold(0.0, f64::max);
+    assert!(
+        peak > 0.15,
+        "a step of the zero error reached the alarm as it ramped: residual {peak} deg"
+    );
+    assert!(outs.iter().all(|o| o.tripped.is_none()));
 }
