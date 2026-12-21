@@ -114,7 +114,7 @@ def test_explicit_daemon_bin_wins_over_the_cache(monkeypatch: pytest.MonkeyPatch
     explicit = tmp_path / "explicit" / "sp2-daemon"
     monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
     monkeypatch.setenv("SP2_DAEMON_BIN", str(explicit))
-    assert rtenv.daemon_bin() == explicit
+    assert rtenv.binary().path == explicit
 
 
 def test_cached_daemon_for_this_key_is_found_where_env_sh_finds_it(
@@ -127,7 +127,7 @@ def test_cached_daemon_for_this_key_is_found_where_env_sh_finds_it(
     cached.chmod(0o755)
     monkeypatch.delenv("SP2_DAEMON_BIN", raising=False)
     monkeypatch.setenv("SP2_RTCORE_CACHE", str(cache))
-    assert rtenv.daemon_bin() == cached
+    assert rtenv.binary().path == cached
     daemon = _hook(tmp_path)  # env.sh resolves the same file from the same cache
     assert daemon == str(cached)
 
@@ -142,7 +142,7 @@ def test_daemon_bin_falls_back_to_the_local_build_and_names_the_cache_miss(
     local = repo / "rtcore" / "target" / "release" / "sp2-daemon"
     local.parent.mkdir(parents=True)
     local.write_bytes(b"daemon")  # a local build that nothing stamped
-    assert rtenv.daemon_bin() == local
+    assert rtenv.binary().path == local
     b = rtenv.binary()
     assert (b.source, b.stale) == ("root", "stale (key unknown: no stamp names this build)")
     assert b.cache_miss == _hash(repo)  # not runnable: a named miss, not a silent fallback (rule 13)

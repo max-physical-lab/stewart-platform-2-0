@@ -192,11 +192,6 @@ def _lookup_clause(b: Binary) -> str:
     return f"; the cached-daemon lookup failed ({b.lookup_why})" if b.lookup_why else ""
 
 
-def daemon_bin() -> Path:
-    """The daemon a hub would run now: binary().path."""
-    return binary().path
-
-
 def _daemon_clause(found: Binary | None) -> str:
     """The daemon as its record names it: the one a hub launched, else the one the hub resolved at its start."""
     b = reported() if found is None else found

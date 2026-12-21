@@ -50,7 +50,7 @@ def test_a_real_start_without_the_daemon_is_refused_before_anything_opens(tmp_pa
     # the runner env.py resolved, and the daemon it looked for: the refusal must name both
     runner, _ = rtenv.runner("real")
     assert runner in msg
-    assert str(rtenv.daemon_bin()) in msg
+    assert str(rtenv.binary().path) in msg
     _names_the_fix(msg)
 
 
@@ -68,7 +68,7 @@ def test_real_refusal_is_none_on_the_daemon_else_names_runner_daemon_and_fix(dae
     # the runner env.py resolved and the daemon it looked for: the refusal must name both
     runner, _ = rtenv.runner("real")
     assert runner in why
-    assert str(rtenv.daemon_bin()) in why
+    assert str(rtenv.binary().path) in why
     _names_the_fix(why)
 
 
