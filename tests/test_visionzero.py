@@ -104,7 +104,7 @@ def test_every_leg_is_written_to_the_camera_crank_whatever_the_encoder_reads(mon
 
 
 def test_small_residuals_are_written_too_and_recorded_with_the_zero(monkeypatch, tmp_path):
-    """D2: no |e| threshold gates the write; the residual (camera minus encoder) per leg goes into the zero's record."""
+    """No |e| threshold gates the write; the residual (camera minus encoder) per leg goes into the zero's record."""
     e = (0.1, -0.2, 0.0, 0.3, -0.4, 0.05)
     calls = apply_calls(monkeypatch)
     r = visionzero.calibrate(Fake([fake_row(e), fake_row(e)], tmp_path / "calib.json"))

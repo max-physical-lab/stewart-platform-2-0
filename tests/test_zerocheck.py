@@ -286,7 +286,7 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
 
 
 def test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_camera_write(tmp_path, monkeypatch):
-    """D3: the slip guard is an alarm only. The machine's in-memory flag set during the still is no veto; the camera write, trusted, clears it."""
+    """The slip guard is an alarm only. The machine's in-memory flag set during the still is no veto; the camera write, trusted, clears it."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
         row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
