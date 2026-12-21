@@ -143,25 +143,31 @@ main() {
   fi
   if [ -n "$ins" ]; then  # same tar | ssh as assets_ (macOS openrsync cannot push)
     COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $ins | ssh_ "$target" "tar -C $run -xf -" || { echo "felix-run: could not ship$ins" >&2; exit 69; }
-    echo "felix-run: shipped$ins" >&2
   fi
   # The venv for this checkout's uv.lock: built once per key (tools/felix-venv.sh: bounded, logged, stamped last, one build at a time
   # per key), then used as it is: a stamped venv costs no uv call. The build's own output is on felix (<venv>.log); its failure says where.
   # UV_FROZEN: the run never rewrites uv.lock.
-  venv=$(ssh_ "$target" "cd $run && sh tools/felix-venv.sh ensure \$HOME/.cache/sp2-venv" | tail -n 1) || {
+  # The ensure's own lines (present/built/waiting) go to a file shown only on failure: on success they are transport chatter (§9).
+  venv_log=$(mktemp)
+  venv=$(ssh_ "$target" "cd $run && sh tools/felix-venv.sh ensure \$HOME/.cache/sp2-venv" 2>"$venv_log" | tail -n 1) || {
+    cat "$venv_log" >&2; rm -f "$venv_log"
     echo "felix-run: the venv for this uv.lock is not ready on $target_name (see the lines above; $(felix_state_cmd) names felix's queue)" >&2
     ssh_ "$target" "$(felix_state_cmd)" 2>&1 | sed 's/^/felix-run:   /' >&2 || :
     exit 1
   }
+  rm -f "$venv_log"
   case $venv in /*) ;; *) echo "felix-run: no venv path from $target_name: got '$venv'" >&2; exit 1 ;; esac
-  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv" >&2 || :  # the venvs no run has used for 2 days (#349)
+  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv" >/dev/null 2>&1 || :  # the venvs no run has used for 2 days (#349); its removals are not the job's result
   step_ venv
   # node_modules the same way, keyed by package-lock.json (#367: a run linked felix main's, whatever three it held, and web_imports went red)
-  ssh_ "$target" "cd $run && sh tools/felix-venv.sh link-node \$HOME/.cache/sp2-node" || {
+  node_log=$(mktemp)  # link-node's own lines, shown only on failure (as the venv ensure above)
+  ssh_ "$target" "cd $run && sh tools/felix-venv.sh link-node \$HOME/.cache/sp2-node" >"$node_log" 2>&1 || {
+    cat "$node_log" >&2; rm -f "$node_log"
     echo "felix-run: node_modules for this package-lock.json are not ready on $target_name (see the lines above)" >&2
     exit 1
   }
-  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-node" >&2 || :
+  rm -f "$node_log"
+  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-node" >/dev/null 2>&1 || :
 
   step_ node
   # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)
