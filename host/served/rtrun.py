@@ -98,7 +98,7 @@ class RtRunner:
         self._recovery_expiry_sent = 0.0
         self.motion_pose_tap: Callable[[Telemetry], None] | None = None
 
-    def set_recording(self, sent_log: Any, tape_rec: Any = None) -> tuple[int, int, int, dict[str, int]]:
+    def set_recording(self, sent_log: Any, tape_rec: Any = None) -> tuple[int, int, int | None, dict[str, int]]:
         """Switch the tap, and the counters (`mark`) at the switch: taken under the lock on_tape counts and records under, so a recording's
         count and its tape cover the same batches (#1528). Not runner.lock: on_tape runs on the IPC reader thread, which also delivers the
         replies a runner.lock holder may wait on (job 34783: on_tape under runner.lock timed out a `power` RPC in 2 of 3 runs)."""
