@@ -1,5 +1,5 @@
 """#929: a leg's read that jumps a whole turn while its drive is on. The drive turns the shaft until the read matches the command again, so no
-later look at the angles sees it: the jump itself holds Enable (host/safety/lastpose.py driven_relabel), across a hub restart too, until a seed.
+later look at the angles sees it: the jump itself holds Enable (host/safety/lastpose.py _latch_driven), across a hub restart too, until a seed.
 The link's own tracking of which jumps were under drive has no
 daemon counterpart test yet; its cases are in #1561."""
 
@@ -41,12 +41,11 @@ def test_a_jump_under_drive_holds_though_the_angles_agree_and_the_next_session_h
     k = Keeper(m, p)
     c.seed_last_pose(p, [0.0] * 6, k.frame(), 1, 0.0, qok=wire.QOK_ALL)
     k.check()
-    assert k.held is None and k.driven_relabel() is None
+    assert k.held is None
 
     m.driven_jumps = (0, 0, 1, 0, 0, 0)
-    why = k.driven_relabel()
-    assert why is not None and "continuity leg 2" in why and m.hold_enable == why and k.doubted == (2,)
-    assert k.driven_relabel() is None  # once: the runner trips on it once
+    k.check()  # the next look latches the jump and holds Enable
+    assert k.held is not None and "continuity leg 2" in k.held and m.hold_enable == k.held and k.doubted == (2,)
 
     k.housekeep()  # the mark is written by the housekeeping pass, not the tick
     last = c.read_last_pose(p, k.frame())
@@ -88,11 +87,11 @@ def test_a_commit_of_another_leg_keeps_a_leg_the_continuity_check_found_a_turn_o
 
 
 @pytest.mark.parametrize("first", ["check", "housekeep"])
-def test_the_runner_is_told_of_a_jump_another_look_latched(tmp_path, first):
+def test_a_jump_another_look_latches_holds_enable_and_doubts_its_leg(tmp_path, first):
     m = _machine()
     k = Keeper(m, str(tmp_path / "last_pose.json"))
     c.seed_last_pose(k.path, [0.0] * 6, k.frame(), 1, 0.0, qok=wire.QOK_ALL)
     m.driven_jumps = (1, 0, 0, 0, 0, 0)
-    getattr(k, first)()  # an Enable's check or a housekeeping pass gets there before the tick
+    getattr(k, first)()  # an Enable's check or a housekeeping pass gets there first
     assert m.hold_enable is not None and "continuity leg 0" in m.hold_enable
-    assert k.driven_relabel() == m.hold_enable and k.driven_relabel() is None
+    assert k.held == m.hold_enable and k.doubted == (0,)

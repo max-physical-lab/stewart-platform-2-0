@@ -9,10 +9,10 @@
                 A write follows the live reads while no relabel came since the last sample (the link's `jumps`: each leg's read is judged
                 against its own last one, by their G474 stamps: a step the crank cannot make in that time), so a crank that moves, however
                 fast, keeps its reference current, across lost STATUS too; the file is judged against the reads only before the first sample.
-    trip_driven()     asked each tick: a leg's read jumped a whole turn with the drives on. The drives turn the shaft until the read matches the
-                command again, so the angles then agree with the reference while the crank stands a turn off (#929): motion is held whatever they
-                say, the reference is marked (a restart holds too), and the runner stops the drives (whoever saw the jump first: check() and
-                the passes latch it too).
+    trip_driven(why)  the runner's trip seam, asked once on the daemon trip's rising edge. The daemon stops the drives; this holds Enable on every leg
+                and marks the reference, so a restart holds too. check() and the passes latch a leg's read jump with the drives on the same way
+                (#929): the drives turn the shaft until the read matches the command again, so the angles then agree with the reference while
+                the crank stands a turn off.
     seed()      a rezero commit (host/calrun/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
                 commit made, and it is the only exit from a continuity hold, for the legs the commit proved: any other leg in doubt stays held and marked.
 
@@ -32,7 +32,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 from . import continuity as c
-from .accel import GuardTrip
 from ..link import wire
 from ..rules.zeros import TurnsProvenHolder, end_turns_proven, power_lost
 from ..link.calmodel import TURN, Calib
@@ -163,7 +162,6 @@ class Keeper:
         self._mark: tuple[
             int, ...
         ] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)
-        self._untold: str | None = None  # a relabel under drive latched and not yet told to the runner (driven_relabel)
         self._lk = threading.Lock()  # the in-memory state and check (Enable): never held across a durable write (its fsync can take hundreds of ms)
         self._wlk = threading.Lock()  # every write of the reference (a pass, a seed), one at a time: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
@@ -189,24 +187,10 @@ class Keeper:
         return last.q
 
     # ---- the check ----
-    def driven_relabel(self) -> str | None:
-        """Why, once, for a relabel under drive the runner has not been told of; None: none. No file I/O: the control tick asks."""
-        self._latch_driven()
-        if self._untold is None:
-            return None
-        with self._lk:
-            why, self._untold = self._untold, None
-        return why
-
-    def trip_driven(self, why: str | None = None) -> None:
-        """The runner's trip seam (`doubt`). why=None: the Python runner's tick: a relabel under drive is a guard's trip, so the drives are told
-        stop (raises GuardTrip). why set: the rtcore runner, once on a daemon trip's rising edge. The daemon stopped the drives wherever it found
-        the plate, so the pose the file holds is no zero source: every leg is doubted (held, marked in the file for the next pass) (#1282).
-        A trip ends the turns-proven state (host/rules/zeros.py); a tick with no relabel does not (the Python runner asks every tick)."""
-        if why is None:
-            if why := self.driven_relabel():
-                raise GuardTrip(why)
-            return
+    def trip_driven(self, why: str) -> None:
+        """The runner's trip seam (`doubt`), called once per daemon trip on its rising edge with the trip's reason. The daemon stopped the drives
+        wherever it found the plate, so the pose the file holds is no zero source: every leg is doubted (held, marked in the file for the next
+        pass). A trip ends the turns-proven state (host/rules/zeros.py)."""
         end_turns_proven(self.machine)
         legs = tuple(range(wire.N))
         with self._lk:
@@ -214,7 +198,7 @@ class Keeper:
         self._hold(f"turn_doubt: guard trip ({why}): calibrate from the camera (cal vision-apply)", legs)
 
     def _latch_driven(self) -> None:
-        """A relabel under drive not seen yet: hold Enable, owe the file its mark and the runner the reason."""
+        """A relabel under drive not seen yet: hold Enable and owe the file its mark."""
         if self.machine.driven_jumps == self._driven:
             return
         with self._lk:
@@ -226,7 +210,6 @@ class Keeper:
             why = _driven_why(legs)
             # a whole turn read under drive: the turns are no longer proven (host/rules/zeros.py)
             end_turns_proven(self.machine)
-            self._untold = why
             self._mark = tuple(sorted({*self._mark, *legs}))
             self._hold(why, tuple(sorted({*self.doubted, *legs})))
 
@@ -476,7 +459,7 @@ class Keeper:
                     (tuple(q) if angles is None else None),
                     m.jumps,
                 )  # (given angles are not reads that were followed)
-                self._driven, self._mark, self._untold = m.driven_jumps, (), None
+                self._driven, self._mark = m.driven_jumps, ()
                 self.pacer.wrote(self.clock.now(), q)
                 self._marked = False  # (seed_last_pose writes it unmarked: the plate may still move)
                 if self.held is not None:

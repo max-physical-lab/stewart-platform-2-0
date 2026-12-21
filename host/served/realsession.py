@@ -286,7 +286,7 @@ class Session:
             ensure_emulated_state_dir()
         if continuity:
             self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
-            self.runner.doubt = self.keeper.trip_driven  # (both runners' trip seam, #1282)
+            self.runner.doubt = self.keeper.trip_driven  # (the runner's trip seam, #1282)
         self.supply = SupplyWant(own_file("motor_supply", boot_truth))
 
     def _finish_open(self, real: bool, ready_timeout: float | None, unpowered_ok: bool, finish: tuple) -> None:

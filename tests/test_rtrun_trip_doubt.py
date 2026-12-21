@@ -1,5 +1,5 @@
 """#1282: a guard trip under rtcore leaves the saved pose doubted. The daemon's trip shows in the telemetry; RtRunner calls its `doubt` seam once on
-the trip's rising edge; realsession wires that seam to the keeper's trip_driven (the same seam the Python runner's tick uses), which doubts
+the trip's rising edge; realsession wires that seam to the keeper's trip_driven, which doubts
 every leg and marks the file. Mutants: remove the edge call (RtRunner), remove the wiring (realsession), remove the mark (keeper)."""
 
 from typing import Any, cast
@@ -98,12 +98,6 @@ def test_a_trip_doubts_every_leg_and_marks_the_file(tmp_path):
     k.housekeep(flush=True)  # the mark is written: the next pass holds every leg too
     lp = c.read_last_pose(path, k.frame())
     assert lp is not None and tuple(lp.doubt) == tuple(range(6))
-
-
-def test_the_python_tick_seam_raises_only_on_a_relabel_under_drive(tmp_path):
-    k, _ = _keeper(tmp_path, ManualClock())
-    k.trip_driven()  # the tick with no relabel: nothing, no hold
-    assert k.held is None and k.doubted == ()
 
 
 def test_a_trip_under_rtcore_leaves_the_pose_doubted_through_the_real_wiring(tmp_path, monkeypatch):

@@ -28,7 +28,6 @@ from host.rtclient.machine import RtMachine
 from host.rules import zeros
 from host.safety import continuity as c
 from host.safety import lastpose
-from host.safety.accel import GuardTrip
 from host.safety.lastpose import Keeper
 from host.session import scriptverb, streamverb
 from tests.doubtrecorder import DoubtRecorder
@@ -296,16 +295,14 @@ def test_a_paused_pass_still_sees_a_power_loss_on_a_machine_that_carries_the_sta
     assert m.turns_proven is False
 
 
-def test_a_daemon_trip_or_a_relabel_under_drive_ends_the_state_and_a_quiet_tick_does_not(tmp_path: Path):
-    """Mutants: no expiry in trip_driven's daemon branch; none in _latch_driven; an unconditional one in trip_driven (the seam's why=None branch,
-    which the frozen runner calls every tick: the state would never survive it)."""
+def test_a_daemon_trip_or_a_relabel_under_drive_ends_the_state_and_a_quiet_look_does_not(tmp_path: Path):
+    """Mutants: no expiry in trip_driven; none in _latch_driven (a relabel under drive is latched by the check at each Enable)."""
     m = _doubted()
     k = _keeper(tmp_path, m)
-    k.trip_driven()  # a quiet tick: nothing relabelled
+    k.check()  # a quiet look: nothing relabelled
     assert m.turns_proven is True
     m.driven_jumps = (1, 0, 0, 0, 0, 0)  # leg 0 read a whole turn under drive
-    with pytest.raises(GuardTrip):
-        k.trip_driven()
+    k.check()
     assert m.turns_proven is False
     m.turns_proven = True
     k.trip_driven(TRIP)  # the rtcore runner's daemon trip
