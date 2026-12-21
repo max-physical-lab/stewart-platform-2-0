@@ -130,7 +130,7 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
   paint();
   return {
     /** hello: whether this machine has the vision calibration (the cal.vision row) */
-    hello() {
+    hello(_m) { // the bus's hello, unused: the rows are setVerbs' by the time this step runs
       hasVision = !!has('cal', 'vision');
       forget(); // the rows are the new hello's: an earlier refusal is not the same read's
       paint();
