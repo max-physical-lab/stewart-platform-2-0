@@ -6,9 +6,9 @@ to it: a crank slip happens downstream of the encoders, so only the gyro's strea
 `host/analysis/gyroresidual.py` injects (`slip_move`: the plate's rotation when the cranks turn without the encoders; a minimum-jerk step of the
 given duration through the sensor's 41 Hz filter), in the plate's frame: the test turns it into counts with the inverse of the alarm's own mount.
 
-    uv run python -m host.analysis.gyroreplay TAPE --rig RIG.json --start S --secs N --onsets T... --out rtcore/testdata/gyro_replay.json
+    uv run python -m host.analysis.gyroreplay TAPE --rig RIG --start S --secs N --onsets T... --out rtcore/testdata/gyro_replay.json
 
-RIG.json is the rig JSON the tape's run used (the tape's header names its sha256); `web/assets/rig.json` of a build of that sha.
+RIG is the rig JSON the tape's run used: the tape's header names its sha256, and a build of that sha writes the file.
 
 Times in the file are integer microseconds from the stretch's start (link time), crank angles integer microradians."""
 
@@ -144,7 +144,7 @@ def slips(ik: CrankIK, st: dict, onsets_s: tuple[float, ...]) -> list[dict]:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("tape", type=Path)
     ap.add_argument("--rig", type=Path, required=True)
     ap.add_argument("--start", type=float, required=True, help="s from the tape's first tick")
