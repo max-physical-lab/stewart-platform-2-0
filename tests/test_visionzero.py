@@ -164,6 +164,7 @@ def test_an_off_home_apply_that_keeps_a_trusted_verdict_says_so(monkeypatch, tmp
     """#1690 round 3: away from home the apply writes whole turns only, but when the write keeps the zeros and whole turns already there
     (rezero's kept case) the machine stays trusted — the message must say what the commit left (the flags), not what `near` alone implies:
     'zeros stay doubted' beside a trusted machine contradicted the check's own 'no zeros to check' in the same snapshot."""
+
     def fake(s, legs, truth, rev, timeout, origin=None, stops=None, epoch=None, **kw):
         s.machine.zeros_unverified = None  # (the write kept the verdict: same zeros, same turns)
         return {"rev": 8, "turns": {4: 1}}

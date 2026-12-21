@@ -183,7 +183,7 @@ def test_a_check_while_held_on_is_refused_and_stops_nothing(tmp_path, monkeypatc
             try:
                 s.drive_power("enable")
                 break
-            except Exception:  # noqa: BLE001 (the platform is still moving: wait and Enable again)
+            except Exception:  # (the platform is still moving: wait and Enable again)
                 s.clock.sleep(0.1)
         for _ in range(100):  # (Enable lands on the runner: wait for the held state)
             if s.machine.status().state == "on":
@@ -215,7 +215,7 @@ def test_calwrites_refuses_while_on_without_naming_camera_kinds(tmp_path, monkey
             try:
                 s.drive_power("enable")
                 break
-            except Exception:  # noqa: BLE001 (the platform is still moving: wait and Enable again)
+            except Exception:  # (the platform is still moving: wait and Enable again)
                 s.clock.sleep(0.1)
         for _ in range(100):
             if s.machine.status().state == "on":
@@ -736,9 +736,7 @@ def test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_st
         monkeypatch.setattr(zerocheck, "trusted_still", recording_still)
         # (the wake window: a recovery Go is installed, bound to the proof epoch, the machine not yet read as on)
         installed = s.host.mode
-        s.host.mode = SimpleNamespace(
-            recovery_epoch=epoch, frame=None, label="move", pose=lambda t, h: home_pose()
-        )
+        s.host.mode = SimpleNamespace(recovery_epoch=epoch, frame=None, label="move", pose=lambda t, h: home_pose())
         try:
             out = zerocheck.run(check_vc(s))
         finally:
@@ -750,7 +748,7 @@ def test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_st
             try:
                 s.drive_power("enable")
                 break
-            except Exception:  # noqa: BLE001 (the platform is still moving: wait and Enable again)
+            except Exception:  # (the platform is still moving: wait and Enable again)
                 s.clock.sleep(0.1)
         for _ in range(100):
             if s.machine.status().state == "on":

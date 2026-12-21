@@ -209,15 +209,33 @@ def _already_proved(s, row, truth, e_deg, plate, why, rev, z_rev, voided, epoch0
     }
 
 
+def _begin(s, z) -> tuple[int | None, dict | None]:
+    """The check's start, under the runner's lock a move installs under: the state blocker first (#1690 round 3 — a check queued while off
+    that wakes behind an admitted recovery move_home must not void that move's epoch), then the turns proof ended and its epoch read before
+    the still (zeros.py's contract). (the epoch, None) when the check runs, (None, the refusal) when it does not: nothing ended, no still."""
+    lock = getattr(getattr(s, "runner", None), "lock", None)
+    with lock if lock is not None else contextlib.nullcontext():
+        if (why_block := check_blocker(s)) is not None:
+            return None, {
+                "ok": False,
+                "rev": z.get("rev"),
+                "msg": f"zero check: {why_block}: nothing checked, the turns proof is untouched: "
+                "stop it and clear any running move, then ask again",
+            }
+        # a zero check ends the turns-proven state: an older proof does not stand over zeros being checked (host/rules/zeros.py)
+        zeros.end_turns_proven(s.machine)
+        return zeros.turns_epoch(s.machine), None
+
+
 def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now. Near home its camera crank for every leg is written as the zeros, trusted by
     the same commit; away from home only the whole turns are written (keep_fraction: the encoder keeps its fraction), the turns are proven in
     memory and the zeros stay doubted, the fraction pending near home (#1690) — or, when the camera's whole turns already are the file's, proven
     in memory only, with no ORIGIN and no rev bump. The still's own quality and its pose decide; no encoder agreement does. The write refuses
     while the machine is `on` (off or stopped, checked again at write time) and when the drives no longer read the still's reads: no check stops
-    or brakes a machine, automatic or asked. The machine's state and any installed move are checked before the turns proof is ended, under the
-    runner's lock a move installs under: a check that wakes behind an admitted recovery move_home refuses without ending the proof, taking a
-    still or writing (host/cal/zerogate.py `check_blocker`). Doubted zeros only: trusted zeros have nothing to check. Never raises."""
+    or brakes a machine, automatic or asked. The machine's state and any installed recovery move are checked before the turns proof is ended,
+    under the runner's lock a move installs under: a check that wakes behind an admitted recovery move_home refuses without ending the proof,
+    taking a still or writing (host/cal/zerogate.py `check_blocker`). Doubted zeros only: trusted zeros have nothing to check. Never raises."""
     from host.calrun import (
         calwrites,
     )  # lazy: calwrites -> rezero -> this module (zerocheck is imported first by rezero)
@@ -227,22 +245,9 @@ def run(vc) -> dict:
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
-    lock = getattr(getattr(s, "runner", None), "lock", None)
-    with lock if lock is not None else contextlib.nullcontext():
-        # (the state is checked before the proof is ended, under the runner's lock a move installs under (#1690 round 3): a check queued
-        # while off that wakes behind an admitted recovery move_home — machine on, its mode installed — must not void that move's epoch)
-        if (why_block := check_blocker(s)) is not None:
-            return {
-                "ok": False,
-                "rev": z.get("rev"),
-                "msg": f"zero check: {why_block}: nothing checked, the turns proof is untouched: "
-                "stop it and clear any running move, then ask again",
-            }
-        # a zero check ends the turns-proven state: an older proof does not stand over zeros being checked (host/rules/zeros.py)
-        zeros.end_turns_proven(s.machine)
-        epoch0 = zeros.turns_epoch(
-            s.machine
-        )  # (read before the still: an end during the check voids its proof, zeros.py's contract)
+    epoch0, refusal = _begin(s, z)
+    if refusal is not None:
+        return refusal
     rev = store.rev()  # the file as the check began: a change to it during the still is refused
     try:
         row = trusted_still(vc, "zero check")
