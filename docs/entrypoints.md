@@ -25,6 +25,16 @@
 
 埠與位址的單一來源是 `deploy/ops.json`（`core/paths.py` 讀它）。
 
+## 「sim」的三個意思與兩棧邊界
+
+「sim」在這個 repo 指三件不同的事，寫文件或讀 log 時先分清：
+
+1. **SIM hub（:8730，`com.stewart2.sim`）**：部署在 felix 的服務名（`deploy-felix.sh sim`）。它餵的機器是 `--machine emu`，kind 是 `emu`——emulator + Rust daemon 的 served 棧（link clock，與產線相同的執行路徑）。
+2. **模擬 run（`/api/simulate`）**：頁面的模擬回放與 `routines compile` 的預測，跑的是 CMachine（`host/session/simulate.py` 的 `OnMachine`，in-process），不是任何 hub 餵的機器。REAL hub 也裝了同一個 `OnMachine`，但 `plays=False`：只回答 `predict`，不播 scenario、不下令硬體。
+3. **頁面 pill 的 `sim` kind**：`web/control/machinepill.js` 在 hello 沒給 kind 時的備用標籤。實際 served kind 只有 `emu`／`real`（`host/contract/verbs.py` 的 `EMU`／`REAL`）；pill 顯示 `sim` 表示「這頁沒接到 kind」，不是一台叫 sim 的機器。
+
+邊界規則（兩棧都保留，因為呼叫者不重疊）：**served = emulator + daemon**（SIM hub、dev hub、agentbench 的 emu 軌、served／safety／link 測試；需要 daemon、wire 或 hub 的測試只能用它）；**offline／batch／replay = CMachine**（unit 測試、Monte Carlo 與各種 eval、ident；需要 seed 確定性、隱藏真值注入或大量 trial 的只能用它）。兩棧共用下層的 C firmware、drives 與 plant（`host/emu/applib.py`、`world.py`、`plants.py`），差在 transport 與 tick 擁有者；`tests/test_sim_stack_parity.py` 釘住兩棧必須一致的結果（冷開機→CONFIG→Enable→一個 min-jerk→hold、trip 故障、整圈 relabel 的 motion-only hold）。
+
 ## launchd 與 felix 部署（意圖布局）
 
 模板在 `deploy/launchd/*.plist.in`，`sh deploy/install.sh <svc>` 渲染並 bootstrap；服務殼 `deploy/sp2-host.sh <sim|real|camd>` 讀 `~/sp2-state/env/<svc>.env`，等 tailnet IP，再以子行程跑 `host.server`（camd 則跑 `vision.camd`）；非零結束會崩潰回報，見下。

@@ -2,6 +2,12 @@
 its six drives on the CAN buses (host/emu/world.py) over the MuJoCo plant, in a process of its own time (no pty, no wall clock): the
 machine a Runner (host/session/runner.py) steps.
 
+Boundary (docs/entrypoints.md): this is the offline/batch/replay stack -- plant clock, deterministic per seed, never served.
+The served machines (the SIM and dev hubs, agentbench, the served-path tests) are host/emu/emulator.py behind sp2-daemon (link
+clock, prod-identical). A test that needs the daemon, the wire or the hub uses the emulator; one that needs seed-determinism,
+hidden truth (`set_zero`/`level`) or many trials uses this machine. The stacks share the firmware, drives and plant below this
+module; tests/test_sim_stack_parity.py pins where they must agree.
+
 Booted (`booted`): the real firmware refuses drives found enabled at power-up (their crank angle unknown:
 "enabled at power-up … qok 0"), so a booted machine is made the way the bench makes one, CONFIG then Enable, with the platform held
 at pose 0 by a fixture while it boots (MuJoCo's gravity off: the unpowered plant starts at pose 0 and nothing falls) and let go once

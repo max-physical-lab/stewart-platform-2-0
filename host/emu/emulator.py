@@ -19,7 +19,13 @@ frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <j
 line on stdout (EMU_BALL, EMU_DISTURB), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/link/usb.py has those for the simulated link),
-bus-off and error frames (the buses are hw/can.py's); the ESP32-C3 only as host/emu/espwire.py has it (mujoco plant: its plate IMU, gravity and rate); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's)."""
+bus-off and error frames (the buses are hw/can.py's); the ESP32-C3 only as host/emu/espwire.py has it (mujoco plant: its plate IMU, gravity and rate); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's).
+
+Boundary (docs/entrypoints.md): this is the served stack -- the only prod-identical simulated machine (the SIM hub, the dev hub,
+agentbench, the served/safety/link tests), on the link clock behind sp2-daemon. The offline/batch/replay stack is
+host/emu/cmachine.py CMachine (plant clock, deterministic, never served); a test that needs seed-determinism, hidden truth or
+many trials uses it, one that needs the daemon, the wire or the hub uses this process. The stacks share the firmware, drives and
+plant; tests/test_sim_stack_parity.py pins where they must agree."""
 
 from __future__ import annotations
 
