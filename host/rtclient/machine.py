@@ -1071,10 +1071,14 @@ class RtMachine:
         told once per blind, with the cause (`GYRO_STATES`, by the telemetry's code), the daemon's link time it began and how long it had lasted. While
         it lasts the frame's `gyro_state` says the same."""
         state = ev.get("state")
-        known = isinstance(state, int) and not isinstance(state, bool) and 0 <= state < len(GYRO_STATES)
+        cause = (
+            GYRO_STATES[state]
+            if isinstance(state, int) and not isinstance(state, bool) and 0 <= state < len(GYRO_STATES)
+            else f"unknown gyro state {state}"
+        )
         self.log.add(
             "gyro_blind",
-            cause=GYRO_STATES[state] if known else f"unknown gyro state {state}",
+            cause=cause,
             since_link_s=ev.get("since_link_s"),
             blind_s=ev.get("blind_s"),
         )
