@@ -90,6 +90,31 @@ test('by default the switcher fetches /api/hubs from the hub the line is on', as
   assert.deepEqual(asked, ['http://h:8731/api/hubs', '/api/hubs']);
 });
 
+test('a slow poll landing after a newer one does not repaint or mark stale: only the newest poll speaks (#1701)', async () => {
+  const pending = [];
+  const get = () => new Promise((res, rej) => pending.push({ res, rej }));
+  let pollNow = null;
+  const s = hubSwitch({ get, every: (fn) => { pollNow = fn; return 0; }, here: { port: () => 8730, served: (h) => h.port === 8730, origin: () => '' } });
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  pollNow(); // a second poll while the first (from construction) is still out
+  pending[1].res(DOC); // the newer poll answers first
+  await tick();
+  assert.equal(s.root.dataset.stale, undefined);
+  const real = [...s.root.children].find((a) => a.dataset.hub === 'real');
+  assert.equal(real.getAttribute('href'), 'http://h:8731/control.html');
+  pending[0].rej(new Error('slow down')); // the older poll fails, late
+  await tick();
+  assert.equal(s.root.dataset.stale, undefined, 'a late failure of an older poll does not mark a switcher a newer poll just painted');
+  assert.equal(real.dataset.tone, 'up');
+  pollNow(); pollNow(); // two more overlapping polls
+  pending[3].res({ hubs: [DOC.hubs[0], { ...DOC.hubs[1], up: false }] }); // the newer answers: REAL down
+  await tick();
+  assert.equal(real.getAttribute('href'), null);
+  pending[2].res(DOC); // the older answers late, saying REAL up
+  await tick();
+  assert.equal(real.getAttribute('href'), null, 'a late success of an older poll does not overwrite the newer paint');
+});
+
 test('a failed poll keeps the last paint, marked stale; the next answer clears the mark', async () => {
   let fail = false, pollNow = null;
   const s = hubSwitch({ get: () => (fail ? Promise.reject(new Error('down')) : Promise.resolve(DOC)),

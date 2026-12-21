@@ -53,12 +53,16 @@ function paintHubs(root, segs, rows, how) {
 }
 
 /** polls `get()` (the /api/hubs document) every policy.hub.poll while the page is visible, each answer to `paint`;
- * an unanswered poll goes to `fail` (the last paint stays, marked stale there: silence here would pass it off as now) */
+ * an unanswered poll goes to `fail` (the last paint stays, marked stale there: silence here would pass it off as now).
+ * Polls may overlap (a slow answer outlives its tick): only the newest poll may paint or fail — an older poll's late
+ * answer or failure is dropped, never painted over a newer poll's paint nor marking it stale */
 function pollHubs(get, every, paint, fail = () => {}) {
+  let seq = 0;
   const poll = () => {
     if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible')
       return;
-    get().then(paint, fail);
+    const mine = ++seq;
+    get().then((doc) => { if (mine === seq) paint(doc); }, (e) => { if (mine === seq) fail(e); });
   };
   poll();
   every(poll, policy.hub.poll);
@@ -76,7 +80,7 @@ export function inPage(h, page) {
  * get(): the /api/hubs document (by default the hub this tab's line is on answers: a hub that served the page and went away, a deploy, does not
  * freeze the switcher; its sibling_cors lets the page read it); onSwitch(h): move this tab's line to hub h (none: every press loads its page) -> {root}
  */
-export function hubSwitch({ here = hubTarget, get = () => getJson(`${here.origin()}/api/hubs`), every = policy.every, onSwitch = null } = {}) {
+export function hubSwitch({ here = hubTarget, get = () => getJson(`${here.origin()}/api/hubs`, { signal: AbortSignal.timeout(policy.hub.poll) }), every = policy.every, onSwitch = null } = {}) {
   const root = el('nav', { class: 'hubs sys', 'aria-label': 'switch machine', hidden: '' });
   const segs = new Map(); // name -> {a, label, state}
   let last = null, page = null; // the latest document; the row of the hub that served the page, as first seen: its build (the page's, whatever that hub runs later)
