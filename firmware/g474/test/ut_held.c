@@ -173,7 +173,32 @@ static void inject_is_taken_from_on_at_rest_only(void) {
     CHECK(!fw_power(&w.f, w.now, FW_POWER_INJECT) && strstr(w.f.err, "inject: not while fault") != NULL); /* (a fault is not injected twice) */
 }
 
+/* production scheduling while STOPPED: no fw_expect forcing 0x3A (run_for does): the timer reads alone must
+ * carry the flags. A held drive that loses enable but still answers is a fault within the read schedule's
+ * bound: per leg a timer read every 1/read_hz (10 ms at the default 100 Hz over the 1/800 s tick), the flags
+ * one in six reads, so the enable is asked within 60 ms, the trip check one read after it: 0.15 s asserted. */
+static void stopped_held_losing_enable_is_detected_by_the_timer_reads_alone(void) {
+    booted_and_enabled();
+    CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
+    for (double end = w.now + 0.3, step = w.now + 0.01; w.now < end; step += 0.01) { /* held still, host alive, no check forcing */
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, step < end ? step : end);
+    }
+    CHECK(w.f.state == FW_STOPPED && w.f.qok_mask == 63);
+    int asked_before = b.d[2].sent[0x3A];
+    double lost_at = w.now;
+    b.d[2].enabled = false; /* the drive restarted: still answering, enable gone */
+    while (w.f.state == FW_STOPPED && w.now - lost_at < 1.0) {
+        w.f.usb_t = w.now;
+        ud_run(&w, &b, w.now + 0.005);
+    }
+    CHECK(b.d[2].sent[0x3A] > asked_before); /* 0x3A was asked after the stop, by the reads alone */
+    CHECK(w.f.state == FW_FAULT && !(w.f.qok_mask >> 2 & 1) && strstr(w.f.fault, "leg 2: disabled (0x3A = 0) while held (stopped)") != NULL);
+    CHECK(w.now - lost_at <= 0.15);
+}
+
 void ut_held(void) {
+    stopped_held_losing_enable_is_detected_by_the_timer_reads_alone();
     inject_is_taken_from_on_at_rest_only();
     every_fault_keeps_the_drives_enabled_at_the_measured_pose();
     held_in_stopped_a_power_cut_forgets_the_angle_and_faults();
