@@ -78,7 +78,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`） | 列印件填充 0.5 是假設值；換量測值見 [`mechanics.md`](mechanics.md) |
 | 轉子慣量 J0 | `servo.json` `fixed.j0` = `twin/massmodel.py` `ASSUMED.rotor_inertia`（測試核對） | 實測範圍 80–165 g·cm² |
 | 關節極限 | web/assets/joint_limits.json（`npm run limits`） | `table` 依腿部 CAD（`space/limits.py` 的 `leg_signature(rig)`，JSON 鍵 `signature`）；`partners` 依頂板、頂座與參與碰撞零件的簽章；不符即拒用 |
-| 二維間隙表 | `web/assets/clearance.npz`（`npm run clearance`） | 簽章不符或無檔就不用（少一種證明，不會較不安全） |
+| 二維間隙表 | `web/assets/clearance.npz`（`npm run clearance`） | 簽章不符或無檔即拒絕（`space/cleartables.py require()`），修法 `npm run clearance` |
 | 碰撞網格 | `web/assets/collision.npz`（`twin/deflection.py`） | 判定用它；`model.glb` 是 0.1 mm 弦差的顯示網格。戳記（`GENERATOR`、OCCT 版本）不符即拒用；網格不變的改動用 `python -m twin.restamp` |
 | 動作空間極值 | web/assets/motion_space.json（`npm run space`） | 各軸極值、腿的曲柄包絡（MJCF `ctrlrange`）、`home`、`home.balance`；`spaceSignature` 過期由 `tests/test_space_assets.py` 擋 |
 | 產物來源 | web/assets/provenance.json（`source/provenance.py`） | 生成器寫產物時記程式閉包與輸入雜湊；`Plant` 拒用過期的 build |
