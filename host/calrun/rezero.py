@@ -266,6 +266,57 @@ class _Operation:
     prior: _Prior | None = None
 
 
+def _legs(legs: Iterable[int]) -> list[int]:
+    """The legs to re-zero, sorted and unique; ValueError outside 0..N-1."""
+    out = sorted(set(int(i) for i in legs))
+    if not out or any(not 0 <= i < N for i in out):
+        raise ValueError(f"rezero: legs within 0-{N - 1}, got {out!r}")
+    return out
+
+
+def _ready(session, still_read) -> None:
+    """Before a re-zero: a direct re-zero settles a held machine; a camera-still write refuses one (it never stops it)."""
+    if still_read is None:
+        settle_for_zero(session)
+    elif (state := session.machine.status().state) not in SETTLED:
+        raise ValueError(
+            f"rezero: not while {state} (off or stopped): a camera-still zero refuses a held machine, it never stops one"
+        )
+
+
+def _planned(q0, base, still_read, legs) -> np.ndarray:
+    """The read the write plans from: a camera-still write verifies the drives still read `still_read` (within WRITE_MATCH, no whole-turn
+    crossing) and plans from it; without one, the fresh still `q0` itself."""
+    if still_read is None:
+        return q0
+    still_read = np.asarray(still_read, float)
+    if still_read.shape != (N,) or not np.isfinite(still_read).all():
+        raise ValueError("rezero: the still's reads are not six finite angles")
+    moved = np.abs((q0 + base.zero_error) - still_read)
+    if not np.all(moved[legs] < WRITE_MATCH):
+        bad = [i for i in legs if not moved[i] < WRITE_MATCH]
+        raise ValueError(
+            f"rezero: leg(s) {bad} moved {np.degrees(moved[bad]).round(3).tolist()}° since the camera still "
+            f"(more than {WRITE_MATCH_DEG}°): a fraction measured at the still's pose is not written at another pose"
+        )
+    planned = still_read - base.zero_error  # (plan from the still's reads: no newer read is planned from)
+    crossed = [i for i in legs if math.floor(q0[i] / TURN) != math.floor(planned[i] / TURN)]
+    if crossed:
+        raise ValueError(
+            f"rezero: leg(s) {crossed} moved across a whole-turn boundary since the camera still: "
+            "the still's turn is not written at another pose"
+        )
+    return planned
+
+
+def _fail(session, store: CalStore, op: _Operation, base: Calib, floor0: dict[int, int], e: BaseException, origin: dict) -> None:
+    """A rezero that raised: hold when the outcome is unknown, undo when it never committed. The caller re-raises."""
+    if op.unknown is not None and op.op_id is not None:  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
+        _hold(session.machine, store, op.op_id, op.unknown, ACTOR, origin)
+    elif not op.committed:  # (the file took the operation: its journal is closed, nothing to undo or abort: round 18 #208)
+        _undo_failed(session, store, op, base, floor0, e, origin)
+
+
 def rezero(
     session,
     truth,
@@ -297,45 +348,19 @@ def rezero(
     command was admitted under) there. A Stop before the journal discards with nothing written; a Stop after the commit reverts it
     (`_revert_published`): the G474 relabel goes back, the file's legs return to `base`, and nothing is published. A failure before the commit
     undoes the ORIGIN as before."""
-    legs = sorted(set(int(i) for i in legs))
+    legs = _legs(legs)
     origin = (
         origin_of("unknown", verb="rezero") if origin is None else origin
     )  # (every caller names its source; see calstore.origin_of)
-    if not legs or any(not 0 <= i < N for i in legs):
-        raise ValueError(f"rezero: legs within 0-{N - 1}, got {legs!r}")
     truth = np.asarray(truth, float)
     m = session.machine
     admitted(stops, epoch)
-    if still_read is None:
-        settle_for_zero(session)
-    elif (state := m.status().state) not in SETTLED:
-        raise ValueError(
-            f"rezero: not while {state} (off or stopped): a camera-still zero refuses a held machine, it never stops one"
-        )
+    _ready(session, still_read)
     base = m.calib
     store = CalStore(
         path if path is not None else session.calib_path, geom=session.geom, lock_timeout=lock_timeout
     )  # (the session's own file: a SIM session never writes the hub's)
-    q0 = still(session)
-    q_plan = q0
-    if still_read is not None:
-        still_read = np.asarray(still_read, float)
-        if still_read.shape != (N,) or not np.isfinite(still_read).all():
-            raise ValueError("rezero: the still's reads are not six finite angles")
-        moved = np.abs((q0 + base.zero_error) - still_read)
-        if not np.all(moved[legs] < WRITE_MATCH):
-            bad = [i for i in legs if not moved[i] < WRITE_MATCH]
-            raise ValueError(
-                f"rezero: leg(s) {bad} moved {np.degrees(moved[bad]).round(3).tolist()}° since the camera still "
-                f"(more than {WRITE_MATCH_DEG}°): a fraction measured at the still's pose is not written at another pose"
-            )
-        q_plan = still_read - base.zero_error  # (plan from the still's reads: no newer read is planned from)
-        crossed = [i for i in legs if math.floor(q0[i] / TURN) != math.floor(q_plan[i] / TURN)]
-        if crossed:
-            raise ValueError(
-                f"rezero: leg(s) {crossed} moved across a whole-turn boundary since the camera still: "
-                "the still's turn is not written at another pose"
-            )
+    q_plan = _planned(still(session), base, still_read, legs)
     floor0 = {i: math.floor(q_plan[i] / TURN) for i in legs}
     op = _Operation(publish_hook=publish_hook)
     misses: list[np.ndarray] = []
@@ -353,15 +378,7 @@ def rezero(
             f"rezero: legs read {np.degrees(misses[-1]).round(2).tolist()}° off after {'one try' if rounds == 1 else 'three tries'}: not saved"
         )
     except BaseException as e:
-        if (
-            op.unknown is not None and op.op_id is not None
-        ):  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
-            _hold(m, store, op.op_id, op.unknown, ACTOR, origin)
-            raise
-        if (
-            not op.committed
-        ):  # (the file took the operation: its journal is closed, nothing to undo or abort: round 18 #208)
-            _undo_failed(session, store, op, base, floor0, e, origin)
+        _fail(session, store, op, base, floor0, e, origin)
         raise
 
 

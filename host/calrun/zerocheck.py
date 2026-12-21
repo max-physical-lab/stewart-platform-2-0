@@ -162,6 +162,50 @@ def _camera_turns(s, read_deg, truth_deg) -> dict[int, int]:
     return k_of
 
 
+def _already_proved(s, row, truth, e_deg, plate, why, rev, z_rev, voided, epoch0) -> dict | None:
+    """An off-home still whose camera whole turns already are the file's: prove them in memory only (no ORIGIN, no rev bump, no churn on
+    the gate's refused-path asks), or None when a turn differs (the write path decides). The proof is of the pose still read, so the
+    drives must still read it — the same match the write enforces — and the machine must be off or stopped."""
+    if any(k != s.calib.turns[i] for i, k in _camera_turns(s, row["read_deg"], truth).items()):
+        return None  # (the camera's whole turns pick something the file does not hold: the write decides)
+    from host.calrun import rezero  # lazy: rezero imports this module
+
+    try:
+        now = rezero.still(s) + s.calib.zero_error
+    except ValueError as err:
+        return {"ok": False, "rev": z_rev, "msg": f"zero check: {err}"}
+    moved = np.abs(np.degrees(now - np.radians(np.asarray(row["read_deg"], float))))
+    if not np.all(moved < rezero.WRITE_MATCH_DEG):
+        return {
+            "ok": False,
+            "rev": z_rev,
+            "msg": f"zero check: leg(s) {np.flatnonzero(~(moved < rezero.WRITE_MATCH_DEG)).tolist()} moved since the still: nothing proven",
+        }
+    if (state := s.machine.status().state) not in ("off", "stopped"):
+        return {
+            "ok": False,
+            "rev": rev,
+            "msg": f"zero check: the machine is {state}: nothing is proven while on, stop it first",
+        }
+    s.turns.confirm(range(N))  # (every leg's turn is the camera's now: any turn doubt the wait holds ends)
+    if not voided:
+        zeros.prove_turns_unless_ended(s.machine, True, epoch0)  # (no write ended it since the still: epoch0 proves)
+    return {
+        "ok": True,
+        "rev": rev,
+        "e_deg": e_deg,
+        "near": False,
+        "wrote": False,
+        "msg": (
+            f"whole turns already written" + (" and proven" if not voided else ", unproven")
+            + f" from the camera (rev {rev}, nothing written); "
+            "the fraction is pending near home: zeros stay doubted"
+            + (f" (no plate pose: {why})" if plate is None else "")
+            + ("; proof voided: the turns proof ended during this check" if voided else "")
+        ),
+    }
+
+
 def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now. Near home its camera crank for every leg is written as the zeros, trusted by
     the same commit; away from home only the whole turns are written (keep_fraction: the encoder keeps its fraction), the turns are proven in
@@ -204,48 +248,8 @@ def run(vc) -> dict:
     plate, why = _plate_of(row, e)
     near = near_home(plate)
     e_deg = [round(float(x), 3) for x in e]
-    already = not near and all(
-        k == s.calib.turns[i] for i, k in _camera_turns(s, row["read_deg"], truth).items()
-    )  # (the camera's whole turns pick nothing the file does not hold)
-    if already:
-        # the camera's whole turns already are the file's: prove them in memory only (no ORIGIN, no rev bump, no churn on the gate's
-        # refused-path asks). The proof is of the pose still read, so the drives must still read it — the same match the write enforces.
-        from host.calrun import rezero  # lazy: rezero imports this module
-
-        try:
-            now = rezero.still(s) + s.calib.zero_error
-        except ValueError as err:
-            return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
-        moved = np.abs(np.degrees(now - np.radians(np.asarray(row["read_deg"], float))))
-        if not np.all(moved < rezero.WRITE_MATCH_DEG):
-            return {
-                "ok": False,
-                "rev": z.get("rev"),
-                "msg": f"zero check: leg(s) {np.flatnonzero(~(moved < rezero.WRITE_MATCH_DEG)).tolist()} moved since the still: nothing proven",
-            }
-        if (state := s.machine.status().state) not in ("off", "stopped"):
-            return {
-                "ok": False,
-                "rev": rev,
-                "msg": f"zero check: the machine is {state}: nothing is proven while on, stop it first",
-            }
-        s.turns.confirm(range(N))  # (every leg's turn is the camera's now: any turn doubt the wait holds ends)
-        if not voided:
-            zeros.prove_turns_unless_ended(s.machine, True, epoch0)  # (no write ended it since the still: epoch0 proves)
-        return {
-            "ok": True,
-            "rev": rev,
-            "e_deg": e_deg,
-            "near": False,
-            "wrote": False,
-            "msg": (
-                f"whole turns already written" + (" and proven" if not voided else ", unproven")
-                + f" from the camera (rev {rev}, nothing written); "
-                "the fraction is pending near home: zeros stay doubted"
-                + (f" (no plate pose: {why})" if plate is None else "")
-                + ("; proof voided: the turns proof ended during this check" if voided else "")
-            ),
-        }
+    if not near and (proved := _already_proved(s, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, epoch0)) is not None:
+        return proved
     epoch = (
         vc.epoch
     )  # (the Stop count the check was admitted under, visioncal.check_zeros: the write is refused after a Stop)
