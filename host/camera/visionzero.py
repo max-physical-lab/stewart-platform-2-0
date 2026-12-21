@@ -75,9 +75,10 @@ def _frame(calib) -> tuple:
     return tuple(calib.legmap), tuple(calib.sign), tuple(calib.turns), tuple(calib.zero)
 
 
-def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool, np.ndarray] | dict:
+def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool, np.ndarray, float | None] | dict:
     """Two stills whose camera cranks agree: (each leg's residual e (deg), the camera's crank for each leg (model deg), what the stills were judged
-    on, whether both stills' plate is near home, the stills' mean paired reads (deg)), else the refusal."""
+    on, whether both stills' plate is near home, the stills' mean paired reads (deg), the oldest still's time (wall s; ages the write,
+    host/calrun/rezero.py STILL_WRITE_MAX_S)), else the refusal."""
     frame = _frame(s.calib)
     a = trusted_still(vc, "still 1 of 2")
     _voided(vc, epoch)  # (a Stop during the first still: the job ends here, nothing is written)
@@ -104,13 +105,15 @@ def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str, bool
     stickers = "stickers" in (a.get("target"), b.get("target"))
     near = near_home(a.get("plate")) and near_home(b.get("plate"))  # (no plate: not near home, whole turns only)
     read = (np.asarray(a["read_deg"], float) + np.asarray(b["read_deg"], float)) / 2
-    return e, (ca + cb) / 2, "stickers" if stickers else "board", near, read
+    at = (a.get("at"), b.get("at"))
+    still_at = min(at) if all(t is not None for t in at) else None  # (the oldest still ages the write: its reads are the stalest)
+    return e, (ca + cb) / 2, "stickers" if stickers else "board", near, read, still_at
 
 
 def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
     if isinstance(got := _stills(vc, s, epoch), dict):
         return got
-    e, truth, judged_by, near, read = got
+    e, truth, judged_by, near, read, still_at = got
     residual = [round(float(x), 3) for x in e]
     if vc.stopping():  # a stop that came during the stills: the re-zero is not written
         return {"ok": False, "msg": "stopped before the re-zero: nothing was written"}
@@ -139,6 +142,7 @@ def _rezero(vc, s, issuer: tuple, epoch: int | None) -> dict:
         keep_fraction=not near,
         camera=near,
         still_read_deg=read.tolist(),
+        still_at=still_at,
     )
     s.turns.confirm(range(6))  # (every leg's whole turn is the camera's now: any turn doubt the wait holds ends)
     what = "all six legs' whole turns" if not near else "all six legs"

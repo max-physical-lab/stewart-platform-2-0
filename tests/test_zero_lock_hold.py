@@ -163,6 +163,7 @@ class FakeVC:
         ).tolist()  # (the row's read: calibrated, as the judge pairs it)
         e = self.err if isinstance(self.err, list) else [self.err, 0.0, 0.0, 0.0, 0.0, 0.0]
         return {
+            "at": time.time(),
             "ok": True,
             "trusted": True,
             "why": None,

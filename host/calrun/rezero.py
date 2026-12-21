@@ -28,6 +28,7 @@ from __future__ import annotations
 import logging
 import contextlib
 import math
+import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
@@ -63,8 +64,11 @@ SETTLED = (
 # reads by at most this. The encoder count is 22.5°/16384 ≈ 0.0014° (servo42d: 16384 counts a motor rev, a crank turn is one motor rev),
 # so counts are negligible beside noise: the bound is the at-rest creep (worst 0.026°/s held, host/calrun/consistency.py) over the
 # still-to-write seconds plus the STILL window (0.05°), rounded up. Undetected motion inside it miswrites a fraction by < 0.25°; more refuses.
+# The still-to-write latency that bound assumes is enforced, not assumed: a still older than STILL_WRITE_MAX_S — (0.25 − 0.05)° of creep
+# room at 0.026°/s ≈ 7.7 s — refuses the write (`_ready`: the age is measured from the still's own time, `still_at`; no time, no write).
 WRITE_MATCH_DEG = 0.25
 WRITE_MATCH = math.radians(WRITE_MATCH_DEG)  # the same, in rad (rezero compares angles in rad)
+STILL_WRITE_MAX_S = (WRITE_MATCH_DEG - 0.05) / 0.026  # s: the still-to-write latency budget above (≈7.7 s)
 
 
 def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
@@ -274,11 +278,27 @@ def _legs(legs: Iterable[int]) -> list[int]:
     return out
 
 
-def _ready(session, still_read) -> None:
-    """Before a re-zero: a direct re-zero settles a held machine; a camera-still write refuses one (it never stops it)."""
+def _ready(session, still_read, still_at=None) -> None:
+    """Before a re-zero: a direct re-zero settles a held machine; a camera-still write refuses one (it never stops it) and refuses a still
+    whose age (`still_at`, wall s, the still row's own time) is unmeasured or past the latency budget the write-match bound assumes
+    (STILL_WRITE_MAX_S): reads unmeasured for that long may have crept past the bound unseen — no silent pass (#1690 round 3)."""
     if still_read is None:
         settle_for_zero(session)
-    elif (state := session.machine.status().state) not in SETTLED:
+        return
+    try:
+        at = float(still_at)  # type: ignore[arg-type] (a still row's time: malformed is unmeasured, refused below)
+    except (TypeError, ValueError):
+        at = math.nan
+    if not math.isfinite(at):
+        raise ValueError("rezero: a camera-still write needs the still's time (still_at): measure again")
+    if (age := time.time() - at) < 0:
+        raise ValueError(f"rezero: the still's time is {-age:.1f} s in the future: measure again")
+    if age > STILL_WRITE_MAX_S:
+        raise ValueError(
+            f"rezero: the camera still is {age:.1f} s old (more than the {STILL_WRITE_MAX_S:.1f} s its reads may creep "
+            f"within {WRITE_MATCH_DEG}° unseen at 0.026°/s): measure again"
+        )
+    if (state := session.machine.status().state) not in SETTLED:
         raise ValueError(
             f"rezero: not while {state} (off or stopped): a camera-still zero refuses a held machine, it never stops one"
         )
@@ -322,13 +342,16 @@ def rezero(
     publish_hook: Callable[[], None] | None = None,
     camera: bool = False,
     still_read=None,
+    still_at=None,
 ) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). `camera`: the truth is a near-home camera still's (#1690), so the commit writes
     the zeros trusted (set_legs); away from home callers pass camera=False with keep_fraction (whole turns only, the zeros stay doubted).
     `still_read`: the calibrated crank reads paired with the camera still the truth came from (rad, all legs). Given, the write refuses while the
     machine is `on` (never settling it) and when the drives no longer read `still_read` within WRITE_MATCH — a fraction measured at one pose is
     never written at another — and plans from `still_read` in that one round, never from a newer read: a read-back miss after ORIGIN refuses
-    and rolls back (the caller measures again) rather than planning a fresher still. Ungiven (a fixture, a direct re-zero), the
+    and rolls back (the caller measures again) rather than planning a fresher still. `still_at` (wall s, the still row's own time) is then
+    required: its age is measured against STILL_WRITE_MAX_S, the latency the match bound assumes, and an unmeasured or over-budget age
+    refuses (`_ready`). Ungiven (a fixture, a direct re-zero), the
     machine is settled as before and the rounds plan from fresh stills.
     ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again — three times, or once for a
@@ -347,7 +370,7 @@ def rezero(
     truth = np.asarray(truth, float)
     m = session.machine
     admitted(stops, epoch)
-    _ready(session, still_read)
+    _ready(session, still_read, still_at)
     base = m.calib
     store = CalStore(
         path if path is not None else session.calib_path, geom=session.geom, lock_timeout=lock_timeout

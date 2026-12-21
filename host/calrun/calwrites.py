@@ -91,6 +91,7 @@ def zero_from_truth(
     camera: bool,
     keep_fraction: bool,
     still_read_deg=None,
+    still_at=None,
 ) -> dict:
     """Apply a camera's crank truth on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model). The
     camera is the absolute authority for the turns it is trusted with: `camera=True` (a near-home still, #1690) writes the whole turns and fractions
@@ -98,8 +99,9 @@ def zero_from_truth(
     encoder keeps its fraction and the zeros stay doubted (rezero). Both given is refused: no still is trusted with a fraction it keeps. No ask
     here ever stops a held machine: `on` is refused (rezero refuses again at write time, defence in depth). `still_read_deg`: the calibrated crank
     reads paired with the still the truth came from (deg); given, the re-zero verifies the drives still read them at write time and plans from them
-    (rezero), refusing when the machine moved since the still. The checks and the re-zero run outside the runner's lock; the re-zero publishes under
-    it, through the Stop check `epoch`."""
+    (rezero), refusing when the machine moved since the still, and `still_at` (that still's wall time) is required with it: its age is measured
+    against the still-to-write latency budget the match bound assumes (rezero.STILL_WRITE_MAX_S). The checks and the re-zero run outside the
+    runner's lock; the re-zero publishes under it, through the Stop check `epoch`."""
     if camera and keep_fraction:
         raise Refused("a trusted (camera) zero cannot keep the encoder's fraction: name one")
     st = s.machine.status()
@@ -126,6 +128,7 @@ def zero_from_truth(
             keep_fraction=keep_fraction,
             camera=camera,
             still_read=None if still_read_deg is None else np.radians(np.asarray(still_read_deg, float)),
+            still_at=still_at,
         )
     except Conflict as e:
         raise _conflict(e) from e

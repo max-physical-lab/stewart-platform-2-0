@@ -5,9 +5,11 @@ doubted, the fraction pending near home. No encoder agreement decides either wri
 Without a camera still the zeros stay doubted and refused. A restart reads the state back. The fixtures are the 2026-12-04 REAL readings (the issue)."""
 
 import threading
+import time
 from types import MethodType, SimpleNamespace
 
 import numpy as np
+import pytest
 
 from host.cal import zerogate
 from host.cal.calstore import CalStore
@@ -51,6 +53,7 @@ def _still(s, e_deg, plate, later_deg=0.0):
     re-zero) moved `later_deg` on leg 0 (a later pose)."""
     read = np.degrees(s.machine.status().q + s.calib.zero_error) + np.array([later_deg, 0, 0, 0, 0, 0])
     return {
+        "at": time.time(),
         "e_deg": list(e_deg),
         "ok": True,
         "trusted": True,
@@ -754,3 +757,42 @@ def test_a_check_that_wakes_behind_a_recovery_move_ends_no_proof_and_takes_no_st
 
 def _proof_intact(s, epoch) -> bool:
     return bool(s.machine.turns_proven) and zeros.turns_epoch(s.machine) == epoch
+
+
+@pytest.mark.parametrize("later_deg, written", [(0.24, True), (0.26, False)])
+def test_the_write_match_bound_is_a_quarter_degree_on_both_sides(tmp_path, monkeypatch, later_deg, written):
+    """#1690 round 3: WRITE_MATCH_DEG itself is pinned, not only its distant points. The drives read leg 0 `later_deg` from the still's
+    paired read: just inside 0.25° the fraction is written (and trusted near home); just outside the write refuses and nothing is written.
+    (Mutating the constant to 2.0 made the outside case pass before this test existed.)"""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        rev = CalStore(path).rev()
+        out = _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=later_deg))
+        if written:
+            assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED
+        else:
+            assert out["ok"] is False and "moved" in out["msg"] and "since the camera still" in out["msg"]
+            assert _zeros(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
+            assert s.machine.zeros_unverified is not None
+    finally:
+        s.close()
+
+
+def test_a_still_older_than_the_write_latency_budget_writes_nothing(tmp_path, monkeypatch):
+    """#1690 round 3: WRITE_MATCH_DEG assumes a still-to-write latency budget — (0.25 − 0.05)° at the held creep of 0.026°/s is ≈7.7 s
+    (rezero.STILL_WRITE_MAX_S). A still older than the budget refuses the write (its reads may have crept past the match unseen); the same
+    still inside the budget writes. Age is measured from the still row's own time, never silently passed."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        rev = CalStore(path).rev()
+        stale = _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0)
+        stale["at"] = time.time() - (rezero.STILL_WRITE_MAX_S + 5.0)
+        out = _run(monkeypatch, s, stale)
+        assert out["ok"] is False and "old" in out["msg"] and "measure again" in out["msg"]
+        assert _zeros(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
+        fresh = _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0)
+        fresh["at"] = time.time() - (rezero.STILL_WRITE_MAX_S - 2.0)
+        out = _run(monkeypatch, s, fresh)
+        assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED
+    finally:
+        s.close()
