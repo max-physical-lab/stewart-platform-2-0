@@ -436,14 +436,48 @@ def test_watch_rolls_the_automatic_recording_on_through_a_fault(monkeypatch):
     assert calls == [("finish", realsessionrec.OFF)]
 
 
-@pytest.mark.usefixtures("patient_emulator")
-def test_the_automatic_recording_holds_through_a_fault_until_park(tmp_path, monkeypatch):
-    """#1696 on the emulated served machine (AUTO_MACHINES widened to it): a follow fault (`frozen_f5`: the drive
-    stops following F5, the firmware faults the board) mid-move leaves the machine powered at the fault pose.
-    The automatic recording keeps the tap through the fault and the held period, the fault's diagnosis rows land
-    in its events, and it ends `off` only when park releases the drives at the park pose."""
+def _fault_rows(events: list) -> list:
+    """The diagnosis rows in a tape's events: what names the fault (its `state`/`fault_text` rows, a hold's why)."""
+    return [
+        e
+        for e in events
+        if e.get("state") == "fault" or "fault" in e["kind"] or e.get("fault") or "fault" in str(e.get("why") or "")
+    ]
+
+
+async def _faults_mid_move_then_parks(cl, live, auto_name: str, hold_link_s: float) -> dict:
+    """#1696: a follow fault (`frozen_f5`: leg 1 stops following F5, the firmware faults the board) mid-move, the
+    powered hold at the fault pose, then the fault taken away, Enable again and a park to `off`. The automatic
+    recording keeps the tap through it all (the same segment, ended `off` at park's end, not at the fault)."""
     import asyncio
 
+    moving = asyncio.create_task(off_loop(cl.move, [0.0, 0.0, 135.0, 0.0, 0.0, 0.0], 0.1))
+    await until(lambda: type(live.session.host.mode).__name__ == "Go", 60)
+    live.session.emulator.command("fault 1 frozen_f5")  # (the follow fault: leg 1 stops following)
+    await until(lambda: live.session.machine.status().state == "fault", 120)
+    try:
+        await moving  # (the move ended at the fault: refused, or answered with the fault)
+    except hc.Refused:
+        pass
+    fault_at = live.session.clock.now()
+    await until(lambda: live.session.clock.now() >= fault_at + hold_link_s, 180)
+    assert live.recs.session_rec is not None and live.recs.session_rec.name == auto_name, (
+        "the automatic recording ended at the fault"
+    )
+    live.session.emulator.command("fault 1 frozen_f5 off")
+    await enable_when_allowed(cl)
+    await until(lambda: (st := live.session.machine.status()).state == "on" and not st.fault, 120)
+    await off_loop(cl.park)
+    await until(lambda: live.recs.session_rec is None, 60)
+    return await off_loop(cl.wait_recorded, auto_name, 240.0)
+
+
+@pytest.mark.usefixtures("patient_emulator")
+def test_the_automatic_recording_holds_through_a_fault_until_park(tmp_path, monkeypatch):
+    """#1696 on the emulated served machine (AUTO_MACHINES widened to it): a follow fault mid-move leaves the
+    machine powered at the fault pose. The automatic recording keeps the tap through the fault and the held
+    period, the fault's diagnosis rows land in its events, and it ends `off` only when park releases the drives
+    at the park pose."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(realsessionrec, "AUTO_MACHINES", ("emu",))
     hold_link_s = 4.0  # link s held at the fault pose before the fault is taken away
@@ -458,40 +492,13 @@ def test_the_automatic_recording_holds_through_a_fault_until_park(tmp_path, monk
                 auto_name = live.recs.session_rec.name
                 await move_home(cl, live)
                 assert live.recs.session_rec.name == auto_name
-                moving = asyncio.create_task(off_loop(cl.move, [0.0, 0.0, 135.0, 0.0, 0.0, 0.0], 0.1))
-                await until(lambda: type(live.session.host.mode).__name__ == "Go", 60)
-                live.session.emulator.command("fault 1 frozen_f5")  # (the follow fault: leg 1 stops following)
-                await until(lambda: live.session.machine.status().state == "fault", 120)
-                try:
-                    await moving  # (the move ended at the fault: refused, or answered with the fault)
-                except hc.Refused:
-                    pass
-                fault_at = live.session.clock.now()
-                await until(lambda: live.session.clock.now() >= fault_at + hold_link_s, 180)
-                assert live.recs.session_rec is not None and live.recs.session_rec.name == auto_name, (
-                    "the automatic recording ended at the fault"
-                )
-                live.session.emulator.command("fault 1 frozen_f5 off")
-                await enable_when_allowed(cl)
-                await until(
-                    lambda: (st := live.session.machine.status()).state == "on" and not st.fault, 120
-                )
-                await off_loop(cl.park)
-                await until(lambda: live.recs.session_rec is None, 60)
-                got = await off_loop(cl.wait_recorded, auto_name, 240.0)
+                got = await _faults_mid_move_then_parks(cl, live, auto_name, hold_link_s)
                 assert got["ended"] == "off"  # (at park's end, not at the fault)
             finally:
                 await off_loop(cl.close)
         doc = hwcrun.read(tmp_path / "runs" / f"{auto_name}.json", robotjson.robot_of(realrecord_rig()))
         events = doc["meta"]["events"]
-        fault_rows = [
-            e
-            for e in events
-            if e.get("state") == "fault"
-            or "fault" in e["kind"]
-            or e.get("fault")
-            or "fault" in str(e.get("why") or "")
-        ]
+        fault_rows = _fault_rows(events)
         assert fault_rows, [e["kind"] for e in events]  # (the diagnosis rows are in the tape)
         assert doc["t"][-1] - fault_rows[0]["t"] >= hold_link_s - 1.0  # (the held period's ticks are recorded)
         assert events[0]["kind"] == "rec_start" and events[-1]["kind"] == "rec_end"
