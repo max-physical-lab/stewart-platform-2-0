@@ -25,6 +25,7 @@
 #include <esp_timer.h>
 
 #include "imu.h"
+#include "linkcmd.h"
 #include "ota.h"
 
 #include "nmea_line.h"
@@ -52,43 +53,50 @@ static bool link_line(const char *body) {
     return true;
 }
 
-// a command `c` and its answer into `out` (cap BODY + 1: a longer answer is cut to one that still fits a line; printable, no `$` or `*`)
+// a command `c` and its answer into `out` (cap BODY + 1: a longer answer is cut to one that still fits a line; printable, no `$` or `*`;
+// which command `c` is: linkcmd.h, host-tested)
 static void command(const char *c, bool from_link, char *out, size_t cap) {
     unsigned long v;
-    if (strcmp(c, "ping") == 0) {
-        snprintf(out, cap, "pong %lld", (long long)esp_timer_get_time());
-        return;
-    }
-    if (strcmp(c, "status") == 0) {
-        snprintf(out, cap, "tx=%lu good=%lu bad=%lu g474=%lu", (unsigned long)seq, (unsigned long)rx.good, (unsigned long)rx.bad,
-                 (unsigned long)g474_seq);
-        return;
+    switch (linkcmd_head(c)) {
+        case LINKCMD_PING:
+            snprintf(out, cap, "pong %lld", (long long)esp_timer_get_time());
+            return;
+        case LINKCMD_STATUS:
+            snprintf(out, cap, "tx=%lu good=%lu bad=%lu g474=%lu", (unsigned long)seq, (unsigned long)rx.good, (unsigned long)rx.bad,
+                     (unsigned long)g474_seq);
+            return;
+        default:
+            break;
     }
     if (imu_command(c, out, cap) || ota_command(c, out, cap)) return;
-    if (strcmp(c, "counts") == 0) {
-        uint32_t n, skipped;
-        imu_counts(&n, &skipped);
-        snprintf(out, cap, "counts imu=%lu skipped=%lu drop_imu=%lu drop_ans=%lu", (unsigned long)n, (unsigned long)skipped, (unsigned long)drop_imu,
-                 (unsigned long)drop_ans);
-        return;
-    }
-    if (strcmp(c, "reboot") == 0) {
-        snprintf(out, cap, "rebooting");
-        reboot_at = millis() + 20;  // (the answer goes out first)
-        return;
-    }
-    if (sscanf(c, "rate %lu", &v) == 1) rate_hz = v;
-    else if (sscanf(c, "pad %lu", &v) == 1) pad = v > NMEA_MAX ? NMEA_MAX : v;
-    else if (sscanf(c, "baud %lu", &v) == 1 && v >= 1200) {
-        if (from_link) {
-            snprintf(out, cap, "? baud is USB only (the G474's is fixed at its build)");
+    switch (linkcmd_tail(c, from_link, &v)) {
+        case LINKCMD_COUNTS: {
+            uint32_t n, skipped;
+            imu_counts(&n, &skipped);
+            snprintf(out, cap, "counts imu=%lu skipped=%lu drop_imu=%lu drop_ans=%lu", (unsigned long)n, (unsigned long)skipped,
+                     (unsigned long)drop_imu, (unsigned long)drop_ans);
             return;
         }
-        baud = v;
-        Serial1.updateBaudRate(baud);
-    } else {
-        snprintf(out, cap, "? %.40s", c);
-        return;
+        case LINKCMD_REBOOT:
+            snprintf(out, cap, "rebooting");
+            reboot_at = millis() + 20;  // (the answer goes out first)
+            return;
+        case LINKCMD_RATE:
+            rate_hz = v;
+            break;
+        case LINKCMD_PAD:
+            pad = linkcmd_pad_clamp(v);
+            break;
+        case LINKCMD_BAUD:
+            baud = v;
+            Serial1.updateBaudRate(baud);
+            break;
+        case LINKCMD_BAUD_USB_ONLY:
+            snprintf(out, cap, "? baud is USB only (the G474's is fixed at its build)");
+            return;
+        default:  // LINKCMD_UNKNOWN
+            snprintf(out, cap, "? %.40s", c);
+            return;
     }
     snprintf(out, cap, "ok rate=%lu pad=%lu baud=%lu", (unsigned long)rate_hz, (unsigned long)pad, (unsigned long)baud);
 }

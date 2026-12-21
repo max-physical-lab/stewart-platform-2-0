@@ -14,13 +14,13 @@ static const uint32_t AVG_MAX = 16;  // reads a line may average (imuavg.h: the 
 static const uint32_t RATE_MAX = 1000;  // samples/s a stream may ask: the accelerometer's own output rate (1 kHz; the gyro's is 1-8 kHz);
                                         // a read is ~0.4 ms at 400 kHz and a ~45-byte line ~0.45 ms of the 1 Mbaud link
 static uint32_t rate_hz, next_us;
-static uint8_t afs, gfs, dlpf, adlpf;  // adlpf: the accelerometer's own filter (A_DLPF_CFG, register 0x1D; the sensor's reset value 0 = 460 Hz)
+static uint8_t afs, gfs, dlpf, adlpf;  // the ranges and filter set by `imu cfg` (the sensor's reset values: 0, 0, 0); adlpf: the accelerometer's own filter (A_DLPF_CFG, register 0x1D; its reset value 0 = 460 Hz)
 static bool adlpf_set;  // `imu cfg` gave it: only then is 0x1D written (the MPU-6050 has no such register)
 static const uint8_t AVG_DEFAULT = 5;  // reads averaged into a line unless `imu avg` says otherwise (user 12-12: 200 lines/s of 1 kHz reads; REAL A/B: the 50-100 Hz noise falls 30 %)
 static uint8_t avg_n = AVG_DEFAULT;  // `imu avg <n>`: reads averaged into one line (1: every read is a line)
 static imuavg_t acc;
-static bool awake;
-static uint32_t n_samples, n_skipped;  // the stream's samples taken, and the slots it skipped (behind by more than 100 ms: counts)  // woken and its ranges set since the last failure  // the ranges and filter set by `imu cfg` (the sensor's reset values: 0, 0, 0)
+static bool awake;  // woken and its ranges set since the last failure
+static uint32_t n_samples, n_skipped;  // the stream's samples taken, and the slots it skipped (behind by more than 100 ms: counts)
 
 static bool put(uint8_t reg, uint8_t v) {
     Wire.beginTransmission(MPU);
