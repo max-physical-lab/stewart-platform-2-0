@@ -26,14 +26,15 @@ def test_a_sagging_first_fresh_read_after_origin_still_commits_in_one_round(tmp_
         wait_booted(s)
         assert not path.exists()
         real_status, real_origin = s.machine.status, s.machine.origin
-        main, sag = threading.get_ident(), {"t0": None}
+        main = threading.get_ident()
+        sag: dict[str, float | None] = {"t0": None}  # (set at ORIGIN)
 
         def status():
-            st = real_status()
-            if sag["t0"] is None or threading.get_ident() != main:
+            st, t0 = real_status(), sag["t0"]
+            if t0 is None or threading.get_ident() != main:
                 return st
             q = st.q.copy()
-            q[1] += math.radians(2.0) * math.exp(-(s.clock.now() - sag["t0"]) / 0.15)
+            q[1] += math.radians(2.0) * math.exp(-(s.clock.now() - t0) / 0.15)
             return replace(st, q=q)
 
         def origin(turns, origin=None):
