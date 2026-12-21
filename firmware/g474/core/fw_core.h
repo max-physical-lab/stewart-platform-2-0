@@ -10,9 +10,11 @@
 
 typedef enum { FW_BOOTING, FW_OFF, FW_ENABLING, FW_ON, FW_STOPPED, FW_FAULT, FW_CLEARING } fw_state;
 typedef enum { DV_OFF, DV_ON, DV_TRIPPED, DV_CLEARING } fw_dv;
-typedef enum { RQ_NONE, RQ_POS, RQ_EN, RQ_TRIP, RQ_STALL_RD, RQ_STALL_WR, RQ_SILENCE, RQ_ORIGIN, RQ_ERR, RQ_SPD, RQ_CFG, RQ_CFGW, RQ_PING, RQ_UP } fw_rq; /* RQ_PING: the drive heartbeat's version read (fw_ping.c); RQ_UP: the 0x3A a leg asks while its drive powers up (fw_boot.c); kinds after RQ_CFGW, so expected()'s tables (kinds below RQ_CFG) are untouched */
+typedef enum { RQ_NONE, RQ_POS, RQ_EN, RQ_TRIP, RQ_STALL_RD, RQ_STALL_WR, RQ_SILENCE, RQ_ORIGIN, RQ_ERR, RQ_SPD, RQ_CFG, RQ_CFGW, RQ_PING, RQ_UP, RQ_DSTAT, RQ_DIO, RQ_DHOME, RQ_DORIGIN } fw_rq; /* RQ_DSTAT, RQ_DIO, RQ_DHOME, RQ_DORIGIN: a follow fault's diagnosis reads 0x3E, 0x34, 0x00 0x90 and 0x35 (fw_boot.c); the 0x35 has a kind of its own, so a late answer to it can never be taken for the boot's origin (RQ_ORIGIN); RQ_PING: the drive heartbeat's version read (fw_ping.c); RQ_UP: the 0x3A a leg asks while its drive powers up (fw_boot.c); kinds after RQ_CFGW, so expected()'s tables (kinds below RQ_CFG) are untouched */
 typedef enum { WANT_NONE, WANT_EN, WANT_TRIP } fw_want;
-typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED } fw_ts;
+typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED, TS_DIAG } fw_ts;
+/* a follow fault's diagnosis: the step a leg waits for, in the order asked (0: none). 0x39 first: the lag it shows is the key datum and a hold ends it */
+enum { DG_NONE, DG_ERR, DG_ORIGIN, DG_SPD, DG_STAT, DG_IO, DG_HOME, DG_END };
 
 #define FW_FAULT_LEN 192
 #define FW_STOP_NOTE_MAX 96 /* the pending-Stop notice fw_status puts before a fault ("stop: F7 not yet on the wire for legs [0, 1, 2, 3, 4, 5] (...); ": 90 bytes at most) */
@@ -49,8 +51,16 @@ typedef struct {
     int misses, rot, boot, rewrites, drive, want, req_kind;
     int64_t req_k, req_ep;
     bool enabled, tripped, suspect, acq_hold, boot_wr;
-    uint8_t diag;     /* a follow fault reads the drive's 0x35 (1), 0x39 (2), 0x32 (3) one after another; dg_q, dg_e keep the first two until the line is logged (fw_boot.c). */
+    uint8_t diag;     /* a follow fault reads the drive's 0x39, 0x35, 0x32, 0x3E, 0x34, 0x90 (DG_*) one after another; the answers are kept in dg_* until the line is logged (fw_boot.c fw_diag_end). */
     double dg_q, dg_e;
+    double dg_cmd, dg_read; /* crank deg: the command, and the leg's last stored position read (the one the hold uses), as they stood at the fault before any hold */
+    double hold_to;   /* hold_wait: the target the hold sets, taken at the fault from the leg's stored read (its command when that read was already older than FW_READ_FRESH: hold_stale) */
+    bool hold_stale;
+    double hold_by;   /* hold_wait: the leg's hold F5 waits for its diagnosis until then (FW_DIAG_CAP after the fault), then goes out whatever the drive answered */
+    bool hold_wait;   /* the fault's hold of this leg is deferred: it keeps its command until fw_diag_end */
+    uint8_t dg_have;  /* bit DG_* set: that answer is in */
+    uint8_t dg_stat, dg_io, dg_home[6], dg_home_n; /* 0x3E status, 0x34 IO bits, 0x90's payload bytes as sent (its layout is not documented: hex) */
+    int dg_rpm;
     bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
     bool up;           /* its drive is powering up (the supply's switch went on: fw_supply): asked 0x3A until its wait is over (fw_up_end), nothing else (fw_boot.c) */
     uint8_t offs;      /* F3 0 sent to it this boot: a drive that powered up enabled is disabled before its boot (FW_UP_OFF_TRIES at most) */
@@ -212,6 +222,7 @@ void fw_txq_clear(fw_bus *b);
 bool fw_txq_pop(fw_bus *b, int64_t *seq, double *dt); /* the oldest of our queued frames leaves the port: its span's number and wire time; false if none is recorded (fw_send.c) */
 void fw_f5(fw_t *f, int leg, double x);
 void fw_f5_all(fw_t *f);
+void fw_f5_legs(fw_t *f, unsigned legs);          /* the hold F5 of the legs in the mask */
 void fw_set_target_all(fw_t *f);                  /* target = N (q - c), the setter: the playout restarts */
 void fw_stream(fw_t *f, int leg, double mid);
 void fw_reply_tick(fw_t *f, int leg, double start, double tr, bool current); /* start: the reply's first bit (fw_reads.c rx_start) */
@@ -254,6 +265,10 @@ bool fw_restart_seen(fw_t *f, int leg, double q, double t); /* a position read q
 bool fw_turn_pick(fw_t *f, int leg, double res, double *q); /* the origin's whole turn: continuity with q_ref, else the window; false: ambiguous, refused (fw_turn.c) */
 uint32_t fw_picked_crc(const fw_t *f);             /* the CONFIG CRC with each leg's picked turns in place of `turns` (fw_config.c) */
 void fw_boot_done(fw_t *f, int leg, int kind, const fw_reply *r, double tr);
+int fw_diag_rq(const fw_leg *l); /* the request a leg's diagnosis asks next; RQ_NONE: none */
+void fw_diag_end(fw_t *f, int leg, const char *why); /* a follow fault's diagnosis ends (NULL: complete): the deferred hold goes out, the line is said (fw_boot.c) */
+void fw_diag_end_all(fw_t *f, const char *why);
+void fw_fail_defer(fw_t *f, const char *why, int leg); /* fw_fail with leg's hold deferred to its diagnosis (fw_fault.c) */
 void fw_got_pos(fw_t *f, int leg, double r, double t);
 void fw_got_trip(fw_t *f, int leg, bool tripped);
 void fw_got_en(fw_t *f, int leg, bool enabled);

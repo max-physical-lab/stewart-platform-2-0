@@ -13,6 +13,7 @@ int main(void) {
     ut_qok();
     ut_stop();
     ut_silent();
+    ut_follow_diag();
     ut_read_age();
     ut_fuzz();
     ut_reboot();

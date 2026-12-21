@@ -132,5 +132,9 @@ void fw_due_run(fw_t *f, const fw_due *d) {
     case TS_RELEASED: released(f); break;
     case TS_EXPECT: fw_expect(f, d->mask); break;
     case TS_CLEARED: cleared(f, d->mask, d->until); break;
+    case TS_DIAG: /* a follow fault's diagnosis has had FW_DIAG_CAP (a diagnosis that ended sooner, or another fault's, leaves nothing waiting) */
+        for (int i = 0; i < FW_N; i++)
+            if ((d->mask >> i & 1) && f->leg[i].hold_wait && f->now >= f->leg[i].hold_by) fw_diag_end(f, i, "cap");
+        break;
     }
 }

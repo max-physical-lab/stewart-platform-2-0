@@ -68,6 +68,10 @@ bool fw_request(fw_t *f, int i, int kind) {
     case RQ_STALL_RD: can42d_cfg_read(&fr, id, 0x9D, -1); break;
     case RQ_STALL_WR: can42d_stall(&fr, id, FW_STALL_ON, FW_STALL_TIME, FW_STALL_ERR); break;
     case RQ_SILENCE: can42d_silence(&fr, id, FW_SILENCE_MS); break;
+    case RQ_DSTAT: can42d_cmd(&fr, id, 0x3E); code = 0x3E; dlc = 3; break; /* a follow fault's diagnosis: the status byte, ... */
+    case RQ_DIO: can42d_cmd(&fr, id, 0x34); code = 0x34; dlc = 3; break;   /* ... the IO port byte, ... */
+    case RQ_DORIGIN: can42d_cmd(&fr, id, 0x35); code = 0x35; dlc = 8; break;
+    case RQ_DHOME: can42d_cfg_read(&fr, id, 0x90, -1); code = 0x90; dlc = 0; break; /* ... the end-limit configuration (any length) */
     default: can42d_cmd(&fr, id, code); break; /* 0x31 0x3A 0x3E 0x35 */
     }
     return fw_request_frame(f, i, kind, &fr, code, dlc);
@@ -78,7 +82,7 @@ void fw_read(fw_t *f, unsigned which, int reg) {
     for (int i = 0; i < FW_N; i++) {
         fw_leg *l = &f->leg[i];
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
-        int wanted = l->diag == 1 ? RQ_ORIGIN : l->diag == 2 ? RQ_ERR : l->diag == 3 ? RQ_SPD : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
+        int wanted = l->diag ? fw_diag_rq(l) : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
         bool uniform = f->cfg.hardened && FW_FLAG_EVERY > 0; /* every slot a position read; the flags have their own gap (fw_slots.c) */
         int r = reg >= 0 ? reg : wanted ? wanted : uniform ? RQ_POS : ROTATION[l->rot % 6];
         if (fw_request(f, i, r) && !(reg >= 0 || wanted)) {
@@ -109,8 +113,8 @@ static void follow_fault(fw_t *f, int i, double t, double k) {
     snprintf(s, sizeof s, "leg %d: drive does not follow F5 (reads within %.2f deg for %.0f ms, target moved %.2f deg, the last %ld replies carried the same bytes)", i,
              (l->fz_rhi - l->fz_rlo) / k, (t - l->fz_t) * 1e3, (l->fz_hi - l->fz_lo) / k, (long)l->same);
     l->fz_t = l->fz_c = NAN;
-    l->diag = 1;
-    fw_fail(f, s, false); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
+    l->diag = DG_ERR;
+    fw_fail_defer(f, s, i); /* (the others held where they read; this leg keeps its command until its diagnosis is in, so the drive's lag is still there to read, fw_boot.c) */
 }
 
 static void follow_check(fw_t *f, int i, double r, double t) {

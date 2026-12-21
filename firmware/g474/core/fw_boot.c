@@ -20,6 +20,7 @@
  * host sends nothing (until 12-11 the host released and rebooted the legs one by one as they came back, and a Release was refused while any leg was
  * still unbooted: the legs that came back first were found disabled and booted, the later ones enabled and held, and nothing could release them). A fresh
  * drive that stays enabled after FW_UP_OFF_TRIES F3 0 is adopted, as above. */
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -274,9 +275,148 @@ static void adopted_at(fw_t *f, int i, int64_t counts, double t) { /* its 0x31: 
     }
 }
 
+/* ---- a follow fault's diagnosis (#341): the drive of the leg that stopped following is asked, one request at a time (a read slot each), 0x39 first (the position
+ * error is the lag: whether the drive followed the F5s), then 0x35, 0x32, 0x3E, 0x34 and 0x90. The leg's hold F5 waits for it (fw_fault.c fail), so every answer
+ * is the drive's own state under the command that failed; it ends when the last answer is in, at FW_DIAG_CAP, on a second fault or on any power command, and the
+ * hold goes out then. */
+static const uint8_t DG_RQ[DG_END] = {RQ_NONE, RQ_ERR, RQ_DORIGIN, RQ_SPD, RQ_DSTAT, RQ_DIO, RQ_DHOME};
+#define DG_LINE 256 /* the console line's room; the fault text keeps what fits after its cause */
+static const char *const DG_NAME[DG_END] = {"", "0x39", "0x35", "0x32", "0x3E", "0x34", "0x90"};
+
+int fw_diag_rq(const fw_leg *l) { return l->diag > DG_NONE && l->diag < DG_END ? DG_RQ[l->diag] : RQ_NONE; }
+
+static void diag_got(fw_t *f, int i, int kind, const fw_reply *r) {
+    fw_leg *l = &f->leg[i];
+    int step = l->diag;
+    if (kind == RQ_DORIGIN) { /* 0x35: the drive's own angle as a crank angle */
+        double N = f->cfg.ratio, sg = f->cfg.sign[i];
+        double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
+        double turn = FW_TWO_PI / N; /* the residue in the whole turn q is in (not the CONFIG window: a continuity pick may differ from it) */
+        l->dg_q = (pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + turn * floor(l->q / turn)) * (180.0 / M_PI);
+    } else if (kind == RQ_ERR) { /* 0x39: the position error, 51200 per turn of the motor */
+        int32_t e = (int32_t)((uint32_t)r->body[0] << 24 | (uint32_t)r->body[1] << 16 | (uint32_t)r->body[2] << 8 | r->body[3]);
+        l->dg_e = (double)e / 51200.0 * 360.0 / f->cfg.ratio;
+    } else if (kind == RQ_SPD) { /* 0x32: the speed, RPM of the motor */
+        l->dg_rpm = (int16_t)((uint16_t)r->body[0] << 8 | r->body[1]);
+    } else if (kind == RQ_DSTAT) { /* 0x3E: the stall status byte (read here, not through fw_got_trip: the diagnosis changes no drive state) */
+        l->dg_stat = (uint8_t)r->val;
+    } else if (kind == RQ_DIO) { /* 0x34: bit0 IN_1, bit1 IN_2, bit2 OUT_1, bit3 OUT_2 (docs/hardware/servo42d/10-io-ports.md) */
+        l->dg_io = (uint8_t)r->val;
+    } else { /* 0x00 0x90: the end-limit configuration; the reply's layout is not documented, so its bytes are kept as they came (an unsupported read answers FF FF) */
+        l->dg_home_n = r->dlc >= 2 ? (uint8_t)(r->dlc - 2) : 0;
+        if (l->dg_home_n > sizeof l->dg_home) l->dg_home_n = sizeof l->dg_home;
+        memcpy(l->dg_home, r->body, l->dg_home_n);
+    }
+    l->dg_have |= (uint8_t)(1u << step);
+    if (++l->diag == DG_END) fw_diag_end(f, i, NULL);
+}
+
+static void say_add(char *m, size_t *n, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    if (*n < DG_LINE) *n += (size_t)vsnprintf(m + *n, DG_LINE - *n, fmt, ap);
+    va_end(ap);
+}
+
+static void say_io(char *m, size_t *n, uint8_t io) { /* 0x34's byte, then the ports that read set (docs/hardware/servo42d/10-io-ports.md bit order) */
+    static const char *const PORT[4] = {"IN_1", "IN_2", "OUT_1", "OUT_2"};
+    say_add(m, n, "0x34 0x%02X", io);
+    for (int k = 0, first = 1; k < 4; k++)
+        if (io >> k & 1) say_add(m, n, first-- > 0 ? " %s" : "+%s", PORT[k]);
+}
+
+static void say_home(char *m, size_t *n, const fw_leg *l) { /* 0x90: the payload bytes as sent */
+    say_add(m, n, "0x90");
+    for (int b = 0; b < l->dg_home_n; b++) say_add(m, n, " %02X", l->dg_home[b]);
+}
+
+static void say_missing(char *m, size_t *n, const fw_leg *l) {
+    say_add(m, n, "no answer:");
+    for (int d = DG_ERR; d < DG_END; d++)
+        if (!(l->dg_have >> d & 1)) say_add(m, n, " %s", DG_NAME[d]);
+}
+
+/* The diagnosis line, one field at a time in the order of what matters when the text is cut: ends[k] is where field k ends. Returns the fields. */
+static int diag_line(const fw_leg *l, int i, const char *held, char *m, size_t *ends) {
+    size_t n = 0;
+    int k = 0;
+    say_add(m, &n, "leg %d: %s", i, held);
+    ends[k++] = n;
+#define FIELD(have, ...) \
+    if (have) { say_add(m, &n, ", "); say_add(m, &n, __VA_ARGS__); ends[k++] = n; }
+#define HAVE(step) (l->dg_have >> (step) & 1)
+    if (l->dg_have != (1u << DG_END) - 2u) {
+        say_add(m, &n, ", ");
+        say_missing(m, &n, l);
+        ends[k++] = n;
+    }
+    FIELD(HAVE(DG_ERR), "0x39 error %.2f deg", l->dg_e)
+    FIELD(HAVE(DG_SPD), "0x32 %d rpm", l->dg_rpm)
+    FIELD(HAVE(DG_STAT), "0x3E %d", l->dg_stat)
+    if (HAVE(DG_IO)) {
+        say_add(m, &n, ", ");
+        say_io(m, &n, l->dg_io);
+        ends[k++] = n;
+    }
+    if (HAVE(DG_HOME)) {
+        say_add(m, &n, ", ");
+        say_home(m, &n, l);
+        ends[k++] = n;
+    }
+    FIELD(1, "command %.2f deg", l->dg_cmd)
+    FIELD(1, "read %.2f", l->dg_read)
+    FIELD(HAVE(DG_ORIGIN), "0x35 crank %.2f", l->dg_q)
+#undef HAVE
+#undef FIELD
+    return k;
+}
+
+/* The diagnosis is over: the leg's deferred hold goes out, at the pose fixed at the fault (fw_fault.c fail), unless the state moved on (a Stop's F7 stands: no F5 over it); then
+ * the line says what was read, and whether and when the hold went. `why`: NULL = every answer came; else what cut it short. The fault text keeps its cause (the host reads it),
+ * so the line gets what room is left and is cut at a field, the ones that matter first; the console gets all of it. */
+void fw_diag_end(fw_t *f, int i, const char *why) {
+    fw_leg *l = &f->leg[i];
+    if (!l->diag && !l->hold_wait) return;
+    char held[96] = "not held";
+    if (l->hold_wait) {
+        l->hold_wait = false;
+        if (f->state == FW_FAULT && !f->braked) {
+            l->target = l->hold_to;
+            l->fz_t = l->fz_c = NAN;
+            fw_f5_legs(f, 1u << i);
+            if (l->hold_stale) snprintf(held, sizeof held, "read older than %.0f ms at the fault, keeps its command", FW_READ_FRESH * 1e3);
+            else snprintf(held, sizeof held, "held after %.0f ms", (f->now - (l->hold_by - FW_DIAG_CAP)) * 1e3);
+        }
+    }
+    l->diag = 0;
+    if (why) snprintf(held + strlen(held), sizeof held - strlen(held), " (%s)", why);
+    char m[DG_LINE];
+    size_t ends[16];
+    int k = diag_line(l, i, held, m, ends);
+    if (f->port.log) {
+        char line[DG_LINE + 4];
+        fw_log_error(line, sizeof line, m);
+        f->port.log(f->port.ctx, line);
+    }
+    size_t room = f->has_fault ? FW_FAULT_LEN - 3 - strlen(f->fault) : FW_FAULT_LEN - 1;
+    while (k > 0 && ends[k - 1] > room) k--;
+    if (!k) return;
+    m[ends[k - 1]] = 0;
+    fw_say(f, m);
+}
+
+void fw_diag_end_all(fw_t *f, const char *why) {
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].diag || f->leg[i].hold_wait) fw_diag_end(f, i, why);
+}
+
 void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     fw_leg *l = &f->leg[i];
     int s = step_of(f, i);
+    if (l->diag && kind == fw_diag_rq(l)) { /* (a follow fault's diagnosis, not a boot step) */
+        diag_got(f, i, kind, r);
+        return;
+    }
     if (kind == RQ_UP) { /* a powering-up drive's 0x3A */
         if (!l->up) return; /* (its wait ended while this was out) */
         if (up_waits(f, i, r->val != 0)) return; /* still powering up: asked again, nothing written */
@@ -296,23 +436,6 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
             f->reboot_mask &= ~(1u << i);
             fw_fail(f, m, false);
         }
-    } else if (kind == RQ_ORIGIN && l->diag == 1) { /* (a follow fault's diagnosis, not an origin: nothing is zeroed) the drive's own angle as a crank angle */
-        double N = f->cfg.ratio, sg = f->cfg.sign[i];
-        double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
-        double turn = FW_TWO_PI / N; /* the residue in the whole turn q is in (not the CONFIG window: a continuity pick may differ from it) */
-        l->dg_q = (pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + turn * floor(l->q / turn)) * (180.0 / M_PI);
-        l->diag = 2;
-    } else if (kind == RQ_ERR) { /* 0x39: the position error, 51200 per turn of the motor */
-        int32_t e = (int32_t)((uint32_t)r->body[0] << 24 | (uint32_t)r->body[1] << 16 | (uint32_t)r->body[2] << 8 | r->body[3]);
-        l->dg_e = (double)e / 51200.0 * 360.0 / f->cfg.ratio;
-        l->diag = 3;
-    } else if (kind == RQ_SPD) { /* 0x32: the speed, RPM of the motor */
-        int rpm = (int16_t)((uint16_t)r->body[0] << 8 | r->body[1]);
-        double qc = f->cfg.sign[i] * l->target / f->cfg.ratio + l->c;
-        char m[120];
-        l->diag = 0;
-        snprintf(m, sizeof m, "leg %d: 0x35 crank %.2f deg, read %.2f, command %.2f, 0x39 error %.2f deg(crank), 0x32 %d rpm", i, l->dg_q, l->q * (180.0 / M_PI), qc * (180.0 / M_PI), l->dg_e, rpm);
-        fw_say(f, m);
     } else if (kind == RQ_ORIGIN) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         origin(f, i, a, tr);

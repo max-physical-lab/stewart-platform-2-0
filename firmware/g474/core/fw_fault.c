@@ -25,13 +25,16 @@ void fw_boot_finished(fw_t *f) {
     f->trip_only = false;
 }
 
-/* into fault (`trip`: a stall trip, which clear can undo); during a fault or clearing the cause is added */
-void fw_fail(fw_t *f, const char *why, bool trip) {
+/* into fault (`trip`: a stall trip, which clear can undo); during a fault or clearing the cause is added. The legs in `defer` are not held here: a follow fault
+ * (#341) leaves its leg its command until the diagnosis reads are in (fw_diag_end, at the latest FW_DIAG_CAP on), so the 0x39 position error says whether the drive lagged,
+ * which a hold F5 at its read position first would hide */
+static void fail(fw_t *f, const char *why, bool trip, unsigned defer) {
     /* (a leg's boot re-running by itself, reboot_mask, is not ended here: it is reads and settings of one disabled drive, and it ends with its own
      * origin or its own failure, which clears its bit where it happens. Until 12-11 any fault ended every one, so one leg found enabled, or one
      * ambiguous turn, left the legs rebooting beside it without an angle) */
     f->stop_settles = false; /* a new cause after a Stop: the fault stands until a Stop of its own */
     if (f->state == FW_FAULT || f->state == FW_CLEARING) {
+        fw_diag_end_all(f, "second fault"); /* a hold still waiting for its diagnosis goes out now */
         fw_say(f, why);
         f->trip_only = f->trip_only && trip;
         f->relapse = true;
@@ -39,14 +42,39 @@ void fw_fail(fw_t *f, const char *why, bool trip) {
     }
     fw_ctl_cancel_enables(f); /* an F3 1 still waiting for its bus is not sent into a fault */
     bool braked = (f->state == FW_STOPPED || f->state == FW_BOOTING) && f->braked; /* an E-stop stands (also one given while booting with a drive running): no hold heartbeat over the F7 */
+    if (braked) defer = 0;
+    double command[FW_N];
+    unsigned stale = fw_stale_legs(f);
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &f->leg[i];
+        command[i] = l->target;
+        if (!(defer >> i & 1)) continue;
+        l->dg_have = 0;
+        l->dg_cmd = (f->cfg.sign[i] * l->target / f->cfg.ratio + l->c) * (180.0 / M_PI); /* as it stood at the fault, before any hold */
+        l->dg_read = l->q * (180.0 / M_PI);
+    }
     f->state = FW_FAULT;
     f->has_fault = false;
     fw_say(f, why);
     f->trip_only = trip;
     f->braked = braked;
     fw_set_target_all(f); /* held where each drive stands (a command that caused the fault is no hold point); a leg that stopped answering keeps the command it has */
-    if (!braked) fw_f5_all(f); /* braking (F7): let it finish, an F5 here would end the deceleration */
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &f->leg[i];
+        if (!(defer >> i & 1)) continue;
+        l->hold_to = l->target; /* the pose its stored read gives, or its command if that read is old: fixed here, whatever its reads do while the diagnosis displaces them */
+        l->hold_stale = stale >> i & 1;
+        l->target = command[i];
+        l->hold_wait = true;
+        l->hold_by = f->now + FW_DIAG_CAP;
+        fw_at(f, l->hold_by, TS_DIAG, 1u << i, NAN);
+    }
+    if (!braked) fw_f5_legs(f, FW_ALL_LEGS & ~defer); /* braking (F7): let it finish, an F5 here would end the deceleration */
 }
+
+void fw_fail(fw_t *f, const char *why, bool trip) { fail(f, why, trip, 0); }
+
+void fw_fail_defer(fw_t *f, const char *why, int leg) { fail(f, why, false, 1u << leg); }
 
 void fw_at(fw_t *f, double t, int kind, unsigned mask, double until) {
     if (f->ndue == FW_DUE_MAX) { /* never: at most a few steps are pending; a step that is dropped silently is an Enable or Release that never finishes */

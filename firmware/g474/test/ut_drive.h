@@ -26,6 +26,10 @@ typedef struct {
     bool t_seen;
     int sent[256];           /* frames of this first byte seen, by code */
     int writes;              /* settings written */
+    int32_t perr;            /* 0x39: the position error (counts, 51200 a motor turn) */
+    int16_t rpm;             /* 0x32: the speed */
+    uint8_t io;              /* 0x34: the IO port byte */
+    bool deaf[256];          /* a request of this code (a 0x00 read: of the code it reads) is not answered: the rest is */
     int nack;                /* ack-mode replies it would have sent unasked (never in this scripted model) */
 } udrive;
 
@@ -63,7 +67,7 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
     udrive *d = &b->d[leg];
     uint8_t code = fr->d[0];
     d->sent[code]++;
-    if (d->mute) return;
+    if (d->mute || d->deaf[code == 0x00 ? fr->d[1] : code]) return;
     uint8_t p[8];
     int64_t v;
     switch (code) {
@@ -82,6 +86,9 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
         }
         break;
     }
+    case 0x39: p[0] = code; for (int i = 0; i < 4; i++) p[1 + i] = (uint8_t)((uint32_t)d->perr >> (8 * (3 - i))); ud_reply(w, leg, p, 5); break;
+    case 0x32: p[0] = code; p[1] = (uint8_t)((uint16_t)d->rpm >> 8); p[2] = (uint8_t)d->rpm; ud_reply(w, leg, p, 3); break;
+    case 0x34: p[0] = code; p[1] = d->io; ud_reply(w, leg, p, 2); break;
     case 0x3A: case 0x3E: p[0] = code; p[1] = code == 0x3A ? d->enabled : d->tripped; ud_reply(w, leg, p, 2); break;
     case 0x31: case 0x35:
         if (code == 0x31 && d->hold31) break;

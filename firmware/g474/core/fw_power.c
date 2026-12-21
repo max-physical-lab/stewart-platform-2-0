@@ -180,6 +180,7 @@ bool fw_power(fw_t *f, double now, int action) {
     unsigned tripped = fw_legs_where(f, 0);
     f->now = now;
     f->err[0] = 0;
+    fw_diag_end_all(f, "power command"); /* a hold still waiting for a follow fault's diagnosis goes out before any command acts */
     if (f->unpowered && action != FW_POWER_STOP) { /* (a Stop is never refused: with no drive powered it has nothing to brake) */
         snprintf(f->err, sizeof f->err, "%s: the motor supply is off (switch it on: MPWR)", ACTION[action]);
         return false;

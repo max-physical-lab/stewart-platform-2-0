@@ -158,11 +158,13 @@ void fw_f5(fw_t *f, int leg, double x) {
     fw_tx(f, leg, &fr);
 }
 
-void fw_f5_all(fw_t *f) {
+void fw_f5_legs(fw_t *f, unsigned legs) {
     for (int i = 0; i < FW_N; i++)
-        if (f->leg[i].drive == DV_ON && isfinite(f->leg[i].target)) fw_f5(f, i, f->leg[i].target); /* (no target: nothing to hold at) */
+        if ((legs >> i & 1) && f->leg[i].drive == DV_ON && isfinite(f->leg[i].target)) fw_f5(f, i, f->leg[i].target); /* (no target: nothing to hold at) */
     f->f5_t = f->now;
 }
+
+void fw_f5_all(fw_t *f) { fw_f5_legs(f, FW_ALL_LEGS); }
 
 void fw_set_target_all(fw_t *f) { /* `self.target = N (q - c)`: the setter, the playout restarts */
     unsigned stale = fw_stale_legs(f); /* a leg that stopped answering keeps the command it has: its last read is not where it is now */
