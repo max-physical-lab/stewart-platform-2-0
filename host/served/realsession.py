@@ -270,10 +270,8 @@ class Session:
                 ik := s.applied.legs_ik(rig_of())
             ) is not None:  # the identified legs, from this session's start (a later fit: the next session)
                 s.host.use_ik(ik, s.applied.geom)
-            if spec.kind == "emu":
-                ensure_emulated_state_dir()
             s.keep_state(
-                real if continuity is None else continuity, boot_truth
+                real if continuity is None else continuity, boot_truth, spec.kind == "emu"
             )  # (continuity: the real machine by default; emu opts in)
             s.runner.start()
             s._attach(camera, r)
@@ -282,8 +280,10 @@ class Session:
             own.pop_all()  # opened: nothing to undo
         return s
 
-    def keep_state(self, continuity: bool, boot_truth: bool) -> None:
+    def keep_state(self, continuity: bool, boot_truth: bool, emulated: bool = False) -> None:
         """What this machine keeps across its hub's restarts: the whole-turn continuity's last pose, and the motor supply asked for."""
+        if emulated:
+            ensure_emulated_state_dir()
         if continuity:
             self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
             self.runner.doubt = self.keeper.trip_driven  # (both runners' trip seam, #1282)
