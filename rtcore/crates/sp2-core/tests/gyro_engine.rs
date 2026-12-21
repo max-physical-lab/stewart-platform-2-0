@@ -221,8 +221,8 @@ fn the_alarm_is_given_the_trims_target_not_the_trim_reached() {
         dps: GYRO_FULL_SCALE_DPS,
     });
     b.run(WINDOW_S + 0.7, Some([0.0; 3]));
-    let cal = [0.008, -0.008, 0.008, -0.008, 0.008, -0.008];
-    assert!(0.008 < FRAME_STEP_RAD);
+    let cal: [f64; 6] = [0.008, -0.008, 0.008, -0.008, 0.008, -0.008];
+    assert!(cal.iter().all(|c| c.abs() < FRAME_STEP_RAD));
     assert!(b.eng.apply_cmd(EngineCmd::SetCalZero(Some(cal))));
     let outs = b.run(0.03, Some([0.0; 3]));
     let peak = outs
