@@ -25,7 +25,7 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     ),  # the still that verifies a re-zero (host/calrun/zerocheck.py): its own key, no other
     "host:zeros": frozenset(
         {"zeros"}
-    ),  # the trusted state the verified board calibration writes (host/calrun/zerocheck.py _mark): its own key
+    ),  # the trusted state the verified board calibration writes (host/calrun/rezero.py: the camera apply's commit): its own key
     "host:trim": frozenset({"zero", "trim_pending"}),
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,

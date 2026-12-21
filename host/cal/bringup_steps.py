@@ -59,7 +59,7 @@ STEPS = (
         "§2",
         "two stills of the plate at rest agree within camnoise.AGREE_DEG on every leg; residual tilt <= 0.1 deg, pose <= 0.5 mm / 0.12 deg (1 sigma over the test poses), crank sd <= 0.25 deg",
         "Camera on, plate at rest: the Calibrate window's Vision mode takes two trusted stills and re-zeroes the legs (host/camera/visionzero.py); the stills' errors are the step's file.",
-        "The camera model's own residual (zerocheck.MODEL_RESIDUAL_DEG) bounds what a still can tell; the IMU is not a zero's producer (it only detects; #501)",
+        "The camera model's own residual (host/cal/visionlimits.py) bounds what a still can tell; the IMU is not a zero's producer (it only detects; #501)",
     ),
     Step(
         "servo",

@@ -14,8 +14,7 @@ SIGMA_STILL_RAD = math.radians(SIGMA_STILL_DEG)
 AGREE_DEG = (
     4 * math.sqrt(2) * SIGMA_STILL_DEG
 )  # deg: two independent crank values (each one still's sd) differ by more than 4 sd of their difference
-# (√2 σ): one of them is a camera still, so a check of a still against another crank value uses the same bound (visionzero's two-still AGREE, and
-# the whole-turn agreement in host/safety/turnres.py)
+# (√2 σ): one of them is a camera still, so a check of a still against another crank value uses the same bound (visionzero's two-still AGREE).
 STILL = math.radians(
     0.05
 )  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
