@@ -23,12 +23,12 @@ pub fn elapsed_s(origin: Instant) -> f64 {
 /// obtained before the failure.
 pub fn promote_rt_tick(rate_hz: f64) -> Result<String, String> {
     let period_s = 1.0 / rate_hz.max(1.0);
-    promote_platform(period_s, 0.5 * period_s, period_s, true)
+    promote_platform(period_s, 0.5 * period_s, period_s)
 }
 
 /// Promote the calling thread (`serial-io`, paced by its 1 ms poll).
 pub fn promote_serial_io() -> Result<String, String> {
-    promote_platform(0.001, 0.0005, 0.001, true)
+    promote_platform(0.001, 0.0005, 0.001)
 }
 
 /// Seconds to Mach absolute-time units under a `mach_timebase_info` ratio.
@@ -45,7 +45,6 @@ fn promote_platform(
     period_s: f64,
     computation_s: f64,
     constraint_s: f64,
-    with_tc: bool,
 ) -> Result<String, String> {
     #[repr(C)]
     struct MachTimebaseInfo {
@@ -83,9 +82,6 @@ fn promote_platform(
         if rc != 0 {
             return Err(format!("pthread_set_qos_class_self_np failed ({rc})"));
         }
-        if !with_tc {
-            return Ok("QOS_CLASS_USER_INTERACTIVE".to_string());
-        }
         let mut tb = MachTimebaseInfo { numer: 1, denom: 1 };
         let rc_tb = mach_timebase_info(&mut tb);
         if rc_tb != 0 || tb.numer == 0 {
@@ -118,7 +114,6 @@ fn promote_platform(
     _period_s: f64,
     _computation_s: f64,
     _constraint_s: f64,
-    _with_tc: bool,
 ) -> Result<String, String> {
     // SAFETY: best-effort mlockall + SCHED_FIFO on calling thread.
     unsafe {
@@ -152,7 +147,6 @@ fn promote_platform(
     _period_s: f64,
     _computation_s: f64,
     _constraint_s: f64,
-    _with_tc: bool,
 ) -> Result<String, String> {
     Ok("default scheduler class (no promotion on this platform)".to_string())
 }
@@ -171,13 +165,80 @@ mod tests {
     }
 
     /// The #1699 contract: an unprivileged macOS thread can obtain the
-    /// time-constraint class (SCHED_FIFO is refused there).
+    /// time-constraint class (SCHED_FIFO is refused there). The policy is
+    /// read back from the kernel, not trusted from the returned string: a
+    /// promotion that never called `thread_policy_set` must fail here.
     #[cfg(target_os = "macos")]
     #[test]
     fn serial_io_promotion_obtains_the_time_constraint_class() {
         let promoted = promote_serial_io();
         assert!(promoted.is_ok(), "{promoted:?}");
-        let class = promoted.unwrap_or_default();
-        assert!(class.contains("THREAD_TIME_CONSTRAINT_POLICY"), "{class}");
+
+        #[repr(C)]
+        struct MachTimebaseInfo {
+            numer: u32,
+            denom: u32,
+        }
+
+        #[repr(C)]
+        struct ThreadTimeConstraintPolicy {
+            period: u32,
+            computation: u32,
+            constraint: u32,
+            preemptible: i32,
+        }
+
+        const THREAD_TIME_CONSTRAINT_POLICY: u32 = 2;
+
+        unsafe extern "C" {
+            fn mach_timebase_info(info: *mut MachTimebaseInfo) -> i32;
+            fn pthread_mach_thread_np(thread: libc::pthread_t) -> u32;
+            fn thread_policy_get(
+                thread: u32,
+                flavor: u32,
+                policy_info: *mut ThreadTimeConstraintPolicy,
+                count: *mut u32,
+                get_default: *mut i32,
+            ) -> i32;
+        }
+
+        // SAFETY: Mach queries on valid stack pointers; the calling thread's own port.
+        unsafe {
+            let mut tb = MachTimebaseInfo { numer: 1, denom: 1 };
+            assert_eq!(mach_timebase_info(&mut tb), 0, "mach_timebase_info");
+            assert_ne!(tb.numer, 0);
+            let mut pol = ThreadTimeConstraintPolicy {
+                period: 0,
+                computation: 0,
+                constraint: 0,
+                preemptible: 0,
+            };
+            let mut count: u32 = 4;
+            let mut get_default: i32 = 0;
+            let kr = thread_policy_get(
+                pthread_mach_thread_np(libc::pthread_self()),
+                THREAD_TIME_CONSTRAINT_POLICY,
+                &mut pol,
+                &mut count,
+                &mut get_default,
+            );
+            assert_eq!(kr, 0, "thread_policy_get(time_constraint) failed ({kr})");
+            assert_eq!(
+                get_default, 0,
+                "policy is the thread's current setting, not the default"
+            );
+            assert_eq!(pol.period, mach_units(0.001, tb.numer, tb.denom), "period");
+            assert_eq!(
+                pol.computation,
+                mach_units(0.0005, tb.numer, tb.denom),
+                "computation"
+            );
+            assert_eq!(
+                pol.constraint,
+                mach_units(0.001, tb.numer, tb.denom),
+                "constraint"
+            );
+            assert_eq!(pol.preemptible, 0);
+        }
     }
 }
