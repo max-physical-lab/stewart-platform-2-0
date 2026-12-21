@@ -17,6 +17,7 @@ from tests.test_zero_lock_hold import (
     emu,  # noqa: F401 (emu: the fixture)
 )
 
+
 def measure(lock_setter, run) -> tuple[float, float, int, int, object]:
     """Run `run()` with a recorder on the runner's lock and a tick taking it every millisecond: (longest R hold, tick wait p99, ticks,
     the writer's own R takes, what run() returned). The writer's takes are the holds beyond the tick's own: a writer that never takes R

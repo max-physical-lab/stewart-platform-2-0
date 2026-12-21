@@ -17,6 +17,7 @@ from kin.crank import CrankIK
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
 
+
 def _quiet(machine: RtMachine, board: FakeG474Pty) -> tuple[int, int]:
     """(the daemon's STATUS count, the board's) at a point where neither moves: the board is silent for QUIET_S, under the link's 0.3 s timeout,
     with the drives off (a stale STATUS ends only a driving link), and the telemetry has caught up."""
