@@ -266,7 +266,9 @@ def _spec_cache(step: Path) -> tuple[str, Path]:
     sha = hashlib.sha256(step.read_bytes()).hexdigest()
     files = sorted(f for f in imports(["twin/gearbox.py"]) if not f.startswith("source/"))
     key = hashlib.sha256(
-        json.dumps([sha, code_fingerprint(files), version("cadquery-ocp-novtk"), float_env.key()], sort_keys=True).encode()
+        json.dumps(
+            [sha, code_fingerprint(files), version("cadquery-ocp-novtk"), float_env.key()], sort_keys=True
+        ).encode()
     ).hexdigest()
     root = Path(os.environ.get("SP2_STEP_CACHE") or Path.home() / ".cache" / "sp2-steps") / "gearbox-spec"
     return sha, root / f"{key}.json"
