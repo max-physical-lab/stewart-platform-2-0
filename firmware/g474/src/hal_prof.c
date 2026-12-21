@@ -13,8 +13,18 @@
 extern uint32_t _edata, _etext; /* link.ld: the end of the RAM image (.data, where the hot code runs) and of the flash code */
 static uint16_t prof_ram[PRF_RAM_BINS], prof_fl[PRF_FL_BINS];
 static uint32_t prof_out; /* samples whose pc fell outside both windows: PRFOUT says it, so a too-small window shows up instead of being read as "the rest" */
-/* (pc bin, lr bin) pairs, sparse: a soft-double routine's caller is its lr, so "which code is paying for the arithmetic" is read from here */
-#define PRF_PAIRS 2048U /* a power of two: the trace image's RAM budget (#521) leaves room for 2048 pairs, 4096 overflowed RAM by 9.4 KB */
+/* (pc bin, lr bin) pairs, sparse: a soft-double routine's caller is its lr, so "which code is paying for the arithmetic" is read from here.
+ * A power of two (the hash masks with PRF_PAIRS - 1). The trace env halves it: production .data+.bss is 93344 B of the 128 KiB RAM, and the
+ * trace image adds the flight recorder's ring (hal_trace.c, 9224 B of .noinit) and this table; at 2048 pairs (16384 B) the link overflowed
+ * RAM by 1744 B, at 1024 (8192 B) it fits with ~6 KB to spare. The collisions a smaller table takes only saturate pairs sooner. The prof
+ * env (no ring) keeps 2048. */
+#ifdef HAL_TRACE
+#define PRF_PAIRS 1024U
+#define PRF_SHIFT 22U /* >> (32 - log2(PRF_PAIRS)): the hash's top slot bits */
+#else
+#define PRF_PAIRS 2048U
+#define PRF_SHIFT 21U
+#endif
 static struct { uint32_t key; uint16_t n; } prof_pair[PRF_PAIRS];
 static uint32_t prof_id(uint32_t a) { /* a code address as one 16-bit bin id: RAM image in 16 B bins (0..PRF_RAM_BINS-1), flash image in 32 B bins (PRF_RAM_BINS..) */
     if (a - 0x20000000U < PRF_RAM_BINS * 16U) return (a - 0x20000000U) >> 4;
@@ -45,7 +55,7 @@ void prof_sample(const uint32_t *sp, uint32_t exc) {
             }
     }
     uint32_t key = prof_id(pc) << 16 | prof_id(who);
-    for (unsigned h = (key * 2654435761U) >> 21, k = 0; k < 32U; k++, h = (h + 1U) & (PRF_PAIRS - 1U)) { /* >> 21: the top 11 bits, 2048 slots */
+    for (unsigned h = (key * 2654435761U) >> PRF_SHIFT, k = 0; k < 32U; k++, h = (h + 1U) & (PRF_PAIRS - 1U)) { /* the top log2(PRF_PAIRS) bits */
         if (prof_pair[h].n == 0U) prof_pair[h].key = key;
         if (prof_pair[h].key == key) {
             prof_pair[h].n++;
