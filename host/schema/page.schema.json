@@ -1228,10 +1228,6 @@
                 "null"
               ]
             },
-            "rtcore": {
-              "description": "true: this block is the rtcore daemon's own counters (host/rtclient/machine.py stats), not the Python link's",
-              "type": "boolean"
-            },
             "ticks": {
               "description": "the daemon's RT tick count, as of the last telemetry the host received; null before the daemon's first telemetry",
               "type": [

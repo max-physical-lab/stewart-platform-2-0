@@ -458,12 +458,11 @@ class RtMachine:
             unmeasured = dict.fromkeys(
                 ("ticks", "overruns", "trips", "spacing_violations", "max_gap", *LINK_COUNTS, *ENGINE_COUNTS)
             )
-            return {"rtcore": True, **unmeasured, **unknown}
+            return {**unmeasured, **unknown}
         return {
             **(s.link or {}),
             **(s.engine or {}),
             **unknown,
-            "rtcore": True,
             "ticks": s.ticks,
             "overruns": s.overruns,
             "trips": s.trips,
