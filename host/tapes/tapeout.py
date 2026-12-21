@@ -15,22 +15,6 @@ from host.tapes import sources
 from host.tapes.columns import DET
 from host.tapes.jsonsafe import json_safe
 
-LEGS_CHANNELS = {
-    "tick": [
-        {"name": "theta_cmd", "shape": [6], "unit": "deg", "frame": "leg theta"},
-        {"name": "theta_read", "shape": [6], "unit": "deg", "frame": "leg theta"},
-        {"name": "c_deg", "shape": [6], "unit": "deg", "frame": "crank (sent)"},
-        {"name": "r_deg", "shape": [6], "unit": "deg", "frame": "crank (read, raw encoder)"},
-        {"name": "g474_t", "shape": [6], "unit": "s", "frame": "G474 clock"},
-        {"name": "state", "shape": [], "unit": ""},
-        {"name": "drives", "shape": [6], "unit": ""},
-        {"name": "fault", "shape": [], "unit": ""},
-        {"name": "phase", "shape": [], "unit": ""},
-        {"name": "prog", "shape": [], "unit": "s"},
-        {"name": "rate", "shape": [], "unit": ""},
-    ]
-}
-
 SCRIPT_CHANNELS = {
     "tick": [f.channel() for f in sources.TICK_FIELDS],
     "event": {s.line: s.about for s in sources.EVENT_SOURCES},
