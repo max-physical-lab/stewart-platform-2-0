@@ -90,6 +90,8 @@
 | [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型、驗證、佔位值清單、plant |
 | [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標、基準、Monte Carlo 結果 |
 | [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 衝擊與 Type-2 奇異 |
+| [`docs/geometric-identification.md`](docs/geometric-identification.md) | 相機校正曲柄：誤差傳播、模型取捨、驗收 |
+| [`docs/slip-pipeline.md`](docs/slip-pipeline.md) | 滑齒偵測、相機復位與 IMU 警報 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、推送閘、預覽、CAD 更新、git 規則 |
 | [`docs/compute.md`](docs/compute.md) | jobdesk、lane、felix |
 | [`docs/entrypoints.md`](docs/entrypoints.md) | 行程、埠、launchd、部署、頁面角色 |

@@ -64,21 +64,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 ## 文檔
 
-- [`CLAUDE.md`](CLAUDE.md)：給 agent 的開發守則（`AGENTS.md` 是同一份）。
-- [`docs/architecture.md`](docs/architecture.md)：pipeline、真相源、id 與命名、viewer API。
-- [`docs/mechanism.md`](docs/mechanism.md)：拓撲、幾何、慣例、IK、已知特性。
-- [`docs/mechanics.md`](docs/mechanics.md)：齒輪箱、伺服模型、平台力學與模擬、最佳化結論、待做實驗。
-- [`docs/simulation.md`](docs/simulation.md)：MuJoCo 模型、驗證數據、佔位值。
-- [`docs/balance-limits.md`](docs/balance-limits.md)：Balance 極限與 Monte Carlo 結果。
-- [`docs/bringup.md`](docs/bringup.md)：實機 bring-up、校準、系統鑑別與硬體需求 H2–H7。
-- [`docs/geometric-identification.md`](docs/geometric-identification.md)：相機校正曲柄的研究——誤差傳播、模型取捨、區域驗收。
-- [`docs/slip-pipeline.md`](docs/slip-pipeline.md)：滑齒偵測、相機復位與陀螺儀警報（#1617）。
-- [`docs/workflow.md`](docs/workflow.md)：指令、推送閘、git 規則。
-- [`docs/compute.md`](docs/compute.md)：jobdesk 佇列、run.sh、計時。
-- [`docs/entrypoints.md`](docs/entrypoints.md)：行程、埠、launchd、部署。
-- [`docs/decisions.md`](docs/decisions.md)：關鍵決策紀錄（ADR），每條附理由與出處。
-- [`docs/hardware/`](docs/hardware/README.md)：2.0 的硬體清單與待定項、1.0 實機教訓、SERVO42D CAN 手冊。
-- [`docs/process/`](docs/process/README.md)：數位分身建構過程的截圖與結論。
+完整地圖見 [`CLAUDE.md`](CLAUDE.md) §6〈文件地圖〉（唯一地圖；`AGENTS.md` 是同一份）。
 
 ## 目錄地圖
 
@@ -112,7 +98,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `docs/` | 文檔：架構、機構、力學、模擬、實機、坑、硬體、過程紀錄 | 本頁〈文檔〉 |
 | `.dependency-cruiser.cjs` | 代理頁（`agent.html`）的 import 規則：不得觸及 hwc 的 ui kit 與 `web/control/ui.js`（CLAUDE.md 鐵律 6） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、`CLAUDE.md` |
 | `.dependency-cruiser.control.cjs` | 控制頁的模組圖：`web/control` 無循環、視窗資料夾互不 import（`tools/lint.sh` 的 depcruise 步驟） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、[`workflow.md`](docs/workflow.md)（推送閘） |
-| `.github/` | CI 設定：`tests.yml`（push 與每晚在 GitHub hosted Linux；Mac 限定的檔每晚在 felix）、`suite-hosted.yml`（手動分片）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
+| `.github/` | CI 設定：`tests.yml`（每晚 schedule：台北 02:00 在 GitHub hosted Linux 跑全套、03:30 在 felix 跑 Mac 限定的檔；另可手動 workflow_dispatch）、`suite-hosted.yml`（手動分片）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
 | `.gitignore` | 不進版控的生成物與本地目錄（`cad/out/`、`web/assets/`、`.venv/`、`node_modules/`、`.pio/`） | [`workflow.md`](docs/workflow.md)（生成物） |
 | `.python-version` | uv 使用的 Python 版本（3.13） | README〈快速開始〉（`uv sync`） |
 | `rust-toolchain.toml` | Rust 硬即時核心鎖定的工具鏈版本與元件（`rustfmt`、`clippy`） | `rtcore/Cargo.toml` |
