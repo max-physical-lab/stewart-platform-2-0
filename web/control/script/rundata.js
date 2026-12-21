@@ -4,15 +4,13 @@
 // The lists come from hubdata.js (every hub's /api/runs). A delete is the `runs delete` verb on this page's line, so it is of this page's own hub's runs; a run
 // of the other hub has a link to that hub's own routines page, where it is the hub's own (a page sends commands to one hub only: its line).
 import { bindLock, unbindLock } from '../gate/bind.js';
-import { arming, button, el, num, put } from '../ui.js';
+import { arming, button, el, put } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
-import { playedWord } from '../routinefacts.js';
+import { runFacts } from '../routinefacts.js';
 import { readHubs, readRun } from './hubdata.js';
 import { makePlot } from './plot.js';
 
-const MB = 1e6, POINTS = 600;
-const size = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)} MB`;
-const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : [`${num(r.duration_s ?? 0, 1)} s`, r.ended ?? '?', playedWord(r), size(r)].filter(Boolean).join(' · '));
+const POINTS = 600;
 
 /** a run's document as the plot's input: the measured pose a sample, at most POINTS of them @param {any} doc */
 export function poseSeries(doc) {
@@ -43,7 +41,7 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
     shown = mark(hub, run);
     detail.hidden = false;
     put(title, run.label && run.label !== run.name ? run.label : run.name);
-    put(info, `${hub.kind ?? hub.name} · ${facts(run)} · ${run.name}`);
+    put(info, `${hub.kind ?? hub.name} · ${runFacts(run)} · ${run.name}`);
     plot.draw(null);
     try {
       const d = await doc(hub, run.name);
@@ -71,7 +69,7 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
 
   const row = (hub, run) => el('li', { class: 'rrow rrun', ...(mark(hub, run) === shown ? { 'aria-current': 'true' } : {}) },
     el('span', { class: 'rkind', 'data-kind': hub.kind ?? 'unknown' }, hub.kind ?? '?'),
-    el('span', { class: 'rlabel' }, el('strong', {}, run.label && run.label !== run.name ? run.label : run.name), el('span', { class: 'muted' }, `${run.name} · ${facts(run)}`)),
+    el('span', { class: 'rlabel' }, el('strong', {}, run.label && run.label !== run.name ? run.label : run.name), el('span', { class: 'muted' }, `${run.name} · ${runFacts(run)}`)),
     el('span', { class: 'ract' },
       button('Inspect', () => inspect(hub, run), { size: 'sm', variant: 'quiet' }),
       el('a', { class: 'rdl', href: `${hub.origin}/control.html?play=${encodeURIComponent(run.name)}`, target: '_blank', rel: 'noopener' }, 'Play ↗'), // (opens that hub's Playground playing it: the Recorder's playback)
