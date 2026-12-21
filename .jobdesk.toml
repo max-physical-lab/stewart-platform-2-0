@@ -164,6 +164,12 @@ needs = []
 over = "felix"
 
 [[rule]]
+# A hub's environment lives in felix ~/sp2-state/env and takes effect only at the hub's launch: setting a key restarts that hub.
+match = 'deploy/hubenv\.sh'
+needs = []
+over = "felix"
+
+[[rule]]
 # The real hub owns the live calibration write even while Felix is closed to general work.
 match = 'host\.cal\.stickerfit --write .*/sp2-state/board/'
 needs = []
