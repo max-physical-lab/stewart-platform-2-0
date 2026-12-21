@@ -244,14 +244,6 @@ impl ControlEngine {
                 self.trim.cal = cal;
                 true
             }
-            EngineCmd::ClearTrip => {
-                if !self.halting && self.prev_board != Some(BoardState::On) {
-                    self.tripped = None;
-                    true
-                } else {
-                    false
-                }
-            }
         }
     }
 
@@ -274,7 +266,7 @@ impl ControlEngine {
         // whole-turn relabel with the drives on is a trip: the drives stop, and the host doubts the pose (#1282). The
         // first cause latches: while an earlier trip holds the drives off, a relabel is no new trip and keeps the cause,
         // but it still re-sends the power stop. When the board goes Off, `halting` clears but the latch stays until
-        // `ClearTrip` or the next driven tick; that tick's drives are set after this judge, so a relabel on it must trip.
+        // the next driven tick (the first on-tick after an Enable); that tick's drives are set after this judge, so a relabel on it must trip.
         let latest = self.judge_turns(input.status).filter(|r| r.driven);
         let relabel = self.pending_relabel.take().or(latest);
         let relabeled = relabel.is_some();

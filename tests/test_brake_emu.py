@@ -2,7 +2,7 @@
 
 The retired Python runner's abrupt-stop guard is covered by firmware/g474/test/ut_admit.c
 `crank_accel_resets_after_enable_admit_reset_and_host_quiet`, Rust's
-`halting_clear_trip_and_link_drop_invariants`, and `tests/test_trip_doubt_daemon_emu.py`.
+`halting_holds_the_trip_until_the_next_driven_tick_and_link_drop_invariants`, and `tests/test_trip_doubt_daemon_emu.py`.
 The moving-trim freeze is covered by Rust's `stop_freezes_a_moving_trim_with_bounded_deceleration`
 and `trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero` in engine_zero_alloc.rs.
 """

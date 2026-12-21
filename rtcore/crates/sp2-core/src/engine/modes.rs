@@ -243,8 +243,6 @@ pub enum EngineCmd {
     SetPoseTarget { pose: [f64; LEGS], expires_at: f64 },
     /// Set calibrated zero-error trim target (rad per crank); `None` clears trim.
     SetCalZero(Option<[f64; LEGS]>),
-    /// Clear trip latch (allowed only when board is not `On`).
-    ClearTrip,
 }
 
 /// Critically damped, acceleration-limited 2nd-order pose tracker for 120 Hz `PoseStream`

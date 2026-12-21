@@ -28,7 +28,8 @@ use crate::link_stats::LinkCounts;
 /// as its STATUS reports it (`board_state`: the state, the drives and the fault text), which the host logs as the Python link does (`state`).
 /// 9 (#1614): every tape tick carries the engine's setpoint. 10: recovery plans require a current camera authorization to start and continue.
 /// 11 (#1585): an operator can await the outcome of its own urgent board Stop.
-pub const PROTOCOL: &str = "sp2.rt/11";
+/// 12 (#1543): a trip clears on the first on-tick after an Enable; no command clears it.
+pub const PROTOCOL: &str = "sp2.rt/12";
 pub const MAX_IPC_FRAME: usize = 8 * 1024 * 1024;
 pub const KIND_JSON_CMD: u8 = 0x01;
 pub const KIND_BIN_POSE: u8 = 0x02;
@@ -542,9 +543,6 @@ pub enum IpcCommand {
         id: u64,
         cal: Option<[f64; LEGS]>,
     },
-    ClearTrip {
-        id: u64,
-    },
     Shutdown {
         id: u64,
     },
@@ -1025,6 +1023,12 @@ mod tests {
             (Some("PoseStream"), true)
         );
         assert_eq!(mode_word(ModeKind::Hold), "Hold");
+    }
+
+    /// A trip clears on the first on-tick after an Enable and by no command: a client that sends `clear_trip` gets an invalid command, not a clear.
+    #[test]
+    fn the_clear_trip_command_is_gone() {
+        assert!(serde_json::from_str::<IpcCommand>(r#"{"cmd":"clear_trip","id":1}"#).is_err());
     }
 
     /// The host matches `tube_exit` (host/rtclient/machine.py `_on_tube_exit`): the word and the fields are the wire (#1539).

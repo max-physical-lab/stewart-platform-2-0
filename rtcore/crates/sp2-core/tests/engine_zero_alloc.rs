@@ -188,7 +188,7 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
 }
 
 #[test]
-fn halting_clear_trip_and_link_drop_invariants() {
+fn halting_holds_the_trip_until_the_next_driven_tick_and_link_drop_invariants() {
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
@@ -217,9 +217,6 @@ fn halting_clear_trip_and_link_drop_invariants() {
         Some(GuardTrip::Accel { leg: 0, .. })
     ));
 
-    // ClearTrip MUST be refused while board is still On / halting.
-    assert!(!eng.apply_cmd(EngineCmd::ClearTrip));
-
     // Packet drop (status=None) MUST NOT clear halting.
     t += dt;
     let drop_pkt = eng.step(TickInput {
@@ -231,6 +228,8 @@ fn halting_clear_trip_and_link_drop_invariants() {
     });
     assert_eq!(drop_pkt.state, MachineState::Stopped);
     assert!(drop_pkt.send_q.is_none());
+    // The trip is not cleared while the board is still On / halting (a packet drop does not clear it).
+    assert!(drop_pkt.tripped.is_some());
 
     // Link drop while halting MUST report Disconnected AND keep halting armed.
     t += dt;
@@ -243,6 +242,7 @@ fn halting_clear_trip_and_link_drop_invariants() {
     });
     assert_eq!(link_down.state, MachineState::Disconnected);
     assert!(link_down.send_q.is_none());
+    assert!(link_down.tripped.is_some());
 
     // Link returns while board still On -> STILL halting, zero TARGET sent.
     t += dt;
@@ -255,8 +255,9 @@ fn halting_clear_trip_and_link_drop_invariants() {
     });
     assert_eq!(still_on.state, MachineState::Stopped);
     assert!(still_on.send_q.is_none());
+    assert!(still_on.tripped.is_some());
 
-    // Board confirms Off -> halting releases, ClearTrip succeeds.
+    // Board confirms Off -> halting releases, but the latch stays: only the next driven tick (the first on-tick after an Enable) clears it.
     t += dt;
     let off = eng.step(TickInput {
         t,
@@ -266,7 +267,7 @@ fn halting_clear_trip_and_link_drop_invariants() {
         emergency_stop: false,
     });
     assert_eq!(off.state, MachineState::Off);
-    assert!(eng.apply_cmd(EngineCmd::ClearTrip));
+    assert!(off.tripped.is_some());
 }
 
 #[test]
