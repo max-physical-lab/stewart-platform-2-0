@@ -6,7 +6,7 @@
 // pulleys drawn from them, the host's: no IK in the page). Read-only by
 // design: driven by window.twin.simulate(name) or ?sim=<name>.
 import { ask } from './inspect.js';
-import { numRow } from './format.js';
+import { numRow } from './numfmt.js';
 import { RPM } from './units.js';
 
 export function attachSim(viewer, kin, status, askSim = ask) {

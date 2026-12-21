@@ -2,7 +2,7 @@
 // definitions, one section each. Builds its nodes once and writes text into them after; takes no input of its own (the toggle is
 // main.js's).
 import { el, put as putText } from 'hwc/ui/dom.js';
-import { fixed } from '../shared/format.js';
+import { fixed } from '../shared/numfmt.js';
 
 const h = el;
 // a missing value reads as a dash (the legs and facts tables); the write itself is the kit's (no no-op churn)

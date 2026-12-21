@@ -1,6 +1,6 @@
 // The agent page's setup (web/main.js passes it to hwc's startAgent): the host places the first picture from ?pose=, and the
 // page's twin gets its operations. A malformed ?pose= throws here, so startAgent sets twin.error and leaves twin.ready unset.
-import { numRow } from './format.js';
+import { numRow } from './numfmt.js';
 import { poseParam } from './pose-param.js';
 
 export function agentSetup(status) {
