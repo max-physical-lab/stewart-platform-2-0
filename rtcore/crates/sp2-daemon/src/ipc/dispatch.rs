@@ -10,7 +10,8 @@ use crate::rt_loop::StagedTrajectory;
 use crate::serial_io::IpcToSerial;
 use crate::stop_owed::{StopCause, StopSignal};
 
-use super::{IpcChannels, StopWaiters, forward_serial, send_event};
+use super::flush::{forward_serial, send_event};
+use super::{IpcChannels, StopWaiters};
 
 pub(super) fn push_rt_cmd(out: &mut ClientOut, id: u64, cmd: EngineCmd, ch: &mut IpcChannels) -> bool {
     push_rt_action(out, id, RtAction::Engine(cmd), ch)
@@ -258,7 +259,8 @@ mod tests {
 
     use rtrb::RingBuffer;
 
-    use super::super::{AnchorCursor, Drops, Held, flush_to_client};
+    use super::super::flush::{Drops, flush_to_client};
+    use super::super::{AnchorCursor, Held};
     use super::*;
     use crate::client_out::OUT_QUEUE_BYTES;
     use crate::ipc::tests::quiet_channels;
