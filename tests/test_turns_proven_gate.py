@@ -38,6 +38,8 @@ from tests.rtstub import rt_machine
 
 TRIP = "leg 3 read jumped a turn under drive"
 DOUBT = "zeros doubted (test)"
+
+
 def _calib() -> Calib:
     return Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
 
