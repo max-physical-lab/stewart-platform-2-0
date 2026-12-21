@@ -123,3 +123,28 @@ test('drawn: the strips are labelled with their units and axes, the playhead is 
   loadRun({ label: 'no imu', t: [0, 1], meta: { kind: 'script', ended: 'done' } }, ctx, plotParts);
   assert.equal(p.imuRoot.hidden, true);
 });
+
+test('dispose unwatches the theme on both canvases: every observer disconnected, every matchMedia listener removed (#1702)', () => {
+  const observers = [], media = [], sizings = [];
+  const prev = { MO: globalThis.MutationObserver, MM: globalThis.matchMedia, RO: globalThis.ResizeObserver };
+  globalThis.MutationObserver = class { constructor() { this.disconnected = 0; observers.push(this); } observe() {} disconnect() { this.disconnected++; } };
+  globalThis.matchMedia = () => {
+    const m = { added: [], removed: [], addEventListener(t, fn) { this.added.push([t, fn]); }, removeEventListener(t, fn) { this.removed.push([t, fn]); } };
+    media.push(m);
+    return m;
+  };
+  globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; this.disconnected = 0; sizings.push(this); } observe() { this.cb([{ contentRect: { width: 600, height: 150 } }]); } disconnect() { this.disconnected++; } };
+  try {
+    const p = runPlot({ onSeek: () => {} }); // the ball plot and its IMU strips: one theme watcher each
+    assert.deepEqual([observers.length, media.length, sizings.length], [2, 2, 2]);
+    p.dispose();
+    assert.ok(observers.every((o) => o.disconnected === 1), 'both theme observers disconnected');
+    assert.ok(media.every((m) => m.removed.length === 1 && m.removed[0][0] === 'change' && m.added.some(([t, fn]) => t === 'change' && fn === m.removed[0][1])),
+      'both matchMedia listeners removed (the one that was added)');
+    assert.ok(sizings.every((o) => o.disconnected === 1), 'both sizing observers disconnected');
+  } finally {
+    globalThis.MutationObserver = prev.MO;
+    globalThis.matchMedia = prev.MM;
+    globalThis.ResizeObserver = prev.RO;
+  }
+});
