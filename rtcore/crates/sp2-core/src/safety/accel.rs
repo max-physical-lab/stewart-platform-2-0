@@ -6,7 +6,7 @@ use std::fmt;
 
 use crate::LEGS;
 
-pub const A_LIM: f64 = 5_000.0;
+pub const A_LIM: f64 = crate::fw_cfg::ACCEL_LIM;
 pub const A_TRIM: f64 = 180.0 / PI; // 1 rad/s^2 in deg/s^2
 pub const A_PLAN: f64 = A_LIM - A_TRIM;
 pub const JUMP_PER_TICK_RAD: f64 = 2.0 * PI / 180.0;

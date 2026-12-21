@@ -52,10 +52,10 @@ pub fn solve_fk_seeded(
 /// Maximum extrapolation horizon for encoder reads (matches `host/session/host.py AGE_MAX`).
 pub const AGE_MAX_S: f64 = 0.1;
 
-/// Host silence after which the G474 holds (`FW_USB_QUIET`, firmware/g474/core/fw_cfg.h; the parity test in
-/// rtcore/crates/sp2-daemon/src/serial_io.rs reads that header). A gap of at least this much on the loop clock
+/// Host silence after which the G474 holds (`FW_USB_QUIET`, firmware/g474/core/fw_cfg.h, generated
+/// by build.rs). A gap of at least this much on the loop clock
 /// (`TickInput::t`: seconds since the daemon origin) is a host stall (`ControlEngine::observe_clock`).
-pub const FW_USB_QUIET_S: f64 = 0.25;
+pub const FW_USB_QUIET_S: f64 = crate::fw_cfg::USB_QUIET;
 
 /// Fixed ring-buffer length for setpoint history (512 ticks = 0.64 s at 800 Hz).
 pub const HISTORY_LEN: usize = 512;

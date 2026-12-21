@@ -7,48 +7,48 @@ use crate::LEGS;
 
 use super::framing::{WireError, crc32};
 
-pub const BUSES: usize = 2;
-pub const NONE_US: i64 = i64::MIN;
-pub const MAX_TEXT: usize = 200;
-pub const AUX_TEXT: usize = 60;
+pub const BUSES: usize = crate::fw_cfg::BUSES;
+pub const NONE_US: i64 = crate::fw_cfg::NONE_US;
+pub const MAX_TEXT: usize = crate::fw_cfg::MAX_TEXT;
+pub const AUX_TEXT: usize = crate::fw_cfg::AUX_TEXT;
 pub const QOK_ALL: u8 = (1u8 << LEGS) - 1;
-pub const NO_TURN: i16 = i16::MIN;
-pub const MAX_TURNS: i16 = 40;
-pub const GEAR_RATIO: f64 = 16.0;
+pub const NO_TURN: i16 = crate::fw_cfg::NO_TURN;
+pub const MAX_TURNS: i16 = crate::fw_cfg::MAX_TURNS;
+pub const GEAR_RATIO: f64 = crate::fw_cfg::GEAR_RATIO;
 pub const QREF_MAX: f64 = (MAX_TURNS as f64 + 1.0) * TAU / GEAR_RATIO;
 
-pub const CURRENT_DEFAULT: u16 = 3000;
+pub const CURRENT_DEFAULT: u16 = crate::fw_cfg::CURRENT_DEFAULT;
 
-pub const FAN_LEVEL_MAX: u16 = 1000;
-pub const FAN_QUERY: u16 = 0xFFFF;
-pub const LIGHT_LEVEL_MAX: u16 = 1000;
-pub const LIGHT_QUERY: u16 = 0xFFFF;
-pub const MPWR_OFF: u8 = 0;
-pub const MPWR_ON: u8 = 1;
-pub const MPWR_QUERY: u8 = 0xFF;
+pub const FAN_LEVEL_MAX: u16 = crate::fw_cfg::FAN_LEVEL_MAX;
+pub const FAN_QUERY: u16 = crate::fw_cfg::FAN_QUERY;
+pub const LIGHT_LEVEL_MAX: u16 = crate::fw_cfg::LIGHT_LEVEL_MAX;
+pub const LIGHT_QUERY: u16 = crate::fw_cfg::LIGHT_QUERY;
+pub const MPWR_OFF: u8 = crate::fw_cfg::MPWR_OFF;
+pub const MPWR_ON: u8 = crate::fw_cfg::MPWR_ON;
+pub const MPWR_QUERY: u8 = crate::fw_cfg::MPWR_QUERY;
 
-pub const ST_CLEARABLE: u8 = 0x01;
-pub const ST_PINGS: u8 = 0x02;
-pub const ST_BACK_SHIFT: u8 = 2;
+pub const ST_CLEARABLE: u8 = crate::fw_cfg::ST_CLEARABLE;
+pub const ST_PINGS: u8 = crate::fw_cfg::ST_PINGS;
+pub const ST_BACK_SHIFT: u8 = crate::fw_cfg::ST_BACK_SHIFT;
 
-pub const T_TARGET: u8 = 0x01;
-pub const T_POWER: u8 = 0x02;
-pub const T_CONFIG: u8 = 0x03;
-pub const T_ORIGIN: u8 = 0x04;
-pub const T_AUX: u8 = 0x05;
-pub const T_FAN: u8 = 0x06;
-pub const T_MPWR: u8 = 0x07;
-pub const T_LIGHT: u8 = 0x08;
-pub const T_MOTION: u8 = 0x09;
-pub const T_STATUS: u8 = 0x81;
-pub const T_REPLY: u8 = 0x82;
-pub const T_HEALTH: u8 = 0x83;
-pub const T_AUXLINE: u8 = 0x84;
-pub const T_FANST: u8 = 0x85;
-pub const T_MPWRST: u8 = 0x86;
-pub const T_LIGHTST: u8 = 0x87;
+pub const T_TARGET: u8 = crate::fw_cfg::T_TARGET;
+pub const T_POWER: u8 = crate::fw_cfg::T_POWER;
+pub const T_CONFIG: u8 = crate::fw_cfg::T_CONFIG;
+pub const T_ORIGIN: u8 = crate::fw_cfg::T_ORIGIN;
+pub const T_AUX: u8 = crate::fw_cfg::T_AUX;
+pub const T_FAN: u8 = crate::fw_cfg::T_FAN;
+pub const T_MPWR: u8 = crate::fw_cfg::T_MPWR;
+pub const T_LIGHT: u8 = crate::fw_cfg::T_LIGHT;
+pub const T_MOTION: u8 = crate::fw_cfg::T_MOTION;
+pub const T_STATUS: u8 = crate::fw_cfg::T_STATUS;
+pub const T_REPLY: u8 = crate::fw_cfg::T_REPLY;
+pub const T_HEALTH: u8 = crate::fw_cfg::T_HEALTH;
+pub const T_AUXLINE: u8 = crate::fw_cfg::T_AUXLINE;
+pub const T_FANST: u8 = crate::fw_cfg::T_FANST;
+pub const T_MPWRST: u8 = crate::fw_cfg::T_MPWRST;
+pub const T_LIGHTST: u8 = crate::fw_cfg::T_LIGHTST;
 
-pub const RESET_COUNT: u8 = 5;
+pub const RESET_COUNT: u8 = crate::fw_cfg::RESET_COUNT;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -399,4 +399,56 @@ pub enum WireMsg {
     FanState(FanState),
     LightState(LightState),
     MpwrState(MpwrState),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::wire::{Decoder, WireMsg};
+
+    fn unhex(s: &str) -> Vec<u8> {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| {
+                let v = u8::from_str_radix(&s[i..i + 2], 16);
+                assert!(v.is_ok(), "fixture hex");
+                v.unwrap_or(0)
+            })
+            .collect()
+    }
+
+    /// The CONFIG golden of tests/fixtures/wire_frames.json (the Python codec and the C firmware
+    /// test against the same file): the frame decodes field by field, and its crc32 (over the
+    /// 36-byte pack, 6B 6b 6h 6H) is the fixture's.
+    #[test]
+    fn config_crc_matches_the_golden_frame() {
+        let addr = [3, 1, 2, 4, 5, 6];
+        let sign = [1, -1, 1, -1, 1, -1];
+        let turns = [0, -3, 5, 0, 1, 40];
+        let current = [3000, 1000, 100, 2500, 1500, 3000];
+        assert_eq!(config_crc(&addr, &sign, &turns, &current), 1_597_283_065);
+        let golden = unhex(
+            "0303090d03010204050601ff01ff01ff0104fdff0501010201022806b80be8036409c409dc05b80bd99300",
+        );
+        let mut dec = Decoder::new();
+        let msgs = dec.feed(&golden);
+        assert_eq!(msgs.len(), 1, "one CONFIG frame: {msgs:?}");
+        assert!(
+            matches!(&msgs[0], WireMsg::Config(_)),
+            "not a CONFIG: {:?}",
+            msgs[0]
+        );
+        let WireMsg::Config(cmd) = &msgs[0] else {
+            return;
+        };
+        assert_eq!(cmd.seq, 9);
+        assert_eq!(cmd.addr, addr);
+        assert_eq!(cmd.sign, sign);
+        assert_eq!(cmd.turns, turns);
+        assert_eq!(cmd.current, current);
+        assert_eq!(cmd.q_ref, None);
+        assert_eq!(cmd.crc(), 1_597_283_065);
+        assert_eq!(dec.frames, 1);
+        assert_eq!(dec.bad, 0);
+    }
 }

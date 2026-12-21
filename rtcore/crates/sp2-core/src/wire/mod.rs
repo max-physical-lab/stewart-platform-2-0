@@ -68,3 +68,62 @@ impl Decoder {
         out
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unhex(s: &str) -> Vec<u8> {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| {
+                let v = u8::from_str_radix(&s[i..i + 2], 16);
+                assert!(v.is_ok(), "fixture hex");
+                v.unwrap_or(0)
+            })
+            .collect()
+    }
+
+    /// The TARGET golden of tests/fixtures/wire_frames.json.
+    const TARGET_GOLDEN: &str =
+        "0501d0121301010101010101023f010380be0101023e010101010103c0bf0101044092ed00";
+
+    /// Back-to-back delimiters are empty segments, not bad frames: the golden TARGET after them
+    /// still decodes, field by field.
+    #[test]
+    fn back_to_back_delimiters_before_a_frame_are_not_bad_frames() {
+        let mut dec = Decoder::new();
+        assert!(dec.feed(b"\x00\x00").is_empty());
+        assert_eq!(dec.frames, 0);
+        assert_eq!(dec.bad, 0);
+        let msgs = dec.feed(&unhex(TARGET_GOLDEN));
+        assert_eq!(msgs.len(), 1, "{msgs:?}");
+        assert!(
+            matches!(&msgs[0], WireMsg::Target(_)),
+            "not a TARGET: {:?}",
+            msgs[0]
+        );
+        let WireMsg::Target(t) = &msgs[0] else {
+            return;
+        };
+        assert_eq!(t.tag_s, 1.25);
+        assert_eq!(t.q, [0.5, -0.25, 0.125, 0.0, -1.5, 2.0]);
+        assert_eq!(dec.frames, 1);
+        assert_eq!(dec.bad, 0);
+    }
+
+    /// A stream with no delimiter past twice a frame is dropped and counted once, and the next
+    /// frame after it decodes (the buffer was cleared, not left holding the noise).
+    #[test]
+    fn an_overrun_without_a_delimiter_is_counted_and_cleared() {
+        let mut dec = Decoder::new();
+        let noise = vec![1u8; 2 * MAX_FRAME + 1];
+        assert!(dec.feed(&noise).is_empty());
+        assert_eq!(dec.bad, 1);
+        assert_eq!(dec.last_error, "no frame delimiter");
+        let msgs = dec.feed(&unhex(TARGET_GOLDEN));
+        assert_eq!(msgs.len(), 1, "{msgs:?}");
+        assert_eq!(dec.frames, 1);
+        assert_eq!(dec.bad, 1);
+    }
+}

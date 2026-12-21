@@ -6,7 +6,7 @@
 pub mod clock;
 pub mod engine;
 
-/// The firmware's numbers this crate mirrors, generated from fw_cfg.h by build.rs (never typed).
+/// The firmware's numbers this crate mirrors, generated from the firmware headers by build.rs (never typed).
 pub mod fw_cfg {
     include!(concat!(env!("OUT_DIR"), "/fw_cfg_gen.rs"));
 }

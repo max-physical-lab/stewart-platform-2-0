@@ -99,8 +99,8 @@ mod tests {
     use super::*;
     use crate::fw_cfg::ACCEL_LIM;
 
-    /// The guard's number is the header's: `A_LIM` is typed in `safety/accel.rs` (and `host/safety/accel.py`), `FW_ACCEL_LIM` is read here from
-    /// `fw_cfg.h` by `build.rs`; two copies of one threshold agree or the build's tests say so.
+    /// The guard's number is the header's: `A_LIM` in `safety/accel.rs` is `fw_cfg::ACCEL_LIM`, generated from
+    /// `FW_ACCEL_LIM` by `build.rs`; this guards the alias itself, so a wrong generated name fails here.
     #[test]
     fn the_guard_is_the_firmwares() {
         assert_eq!(A_LIM, ACCEL_LIM);
@@ -114,7 +114,7 @@ mod tests {
         let ulp = 2.0_f64.powi(-22);
         assert_eq!(Q_ULP_RAD, ulp);
         let f32_worst = 2.0 * ulp / (0.25e-3 * 0.25e-3) * 180.0 / std::f64::consts::PI;
-        let a_g = 5000.0 - 2.0 * 180.0 / std::f64::consts::PI - f32_worst - 50.0;
+        let a_g = ACCEL_LIM - 2.0 * 180.0 / std::f64::consts::PI - f32_worst - 50.0;
         assert!((A_G - a_g).abs() < 1e-9, "{A_G} {a_g}");
         const { assert!(A_G > 4390.0 && A_G < 4400.0) };
     }

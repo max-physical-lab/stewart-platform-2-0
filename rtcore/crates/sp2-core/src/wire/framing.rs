@@ -4,7 +4,7 @@
 use std::fmt;
 
 /// Maximum unencoded frame bytes (type + payload + crc16) before COBS.
-pub const MAX_FRAME: usize = 512;
+pub const MAX_FRAME: usize = crate::fw_cfg::MAX_FRAME;
 
 /// Error produced when encoding or decoding a wire frame fails.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -142,6 +142,13 @@ mod tests {
     fn crc16_standard_check_value() {
         assert_eq!(crc16(b"123456789"), 0x29B1);
         assert_eq!(crc16(b""), 0xFFFF);
+    }
+
+    /// The IEEE check value (the same `0xCBF43926` zlib.crc32 and the G474's `fw_crc32` give).
+    #[test]
+    fn crc32_standard_check_value() {
+        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+        assert_eq!(crc32(b""), 0);
     }
 
     #[test]

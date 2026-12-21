@@ -1772,7 +1772,7 @@ mod tests {
         );
     }
 
-    const A_LIM: f64 = 5000.0; // host/safety/accel.py A_LIM
+    const A_LIM: f64 = sp2_core::safety::A_LIM;
     const PERIOD: f64 = 1.0 / 800.0;
 
     /// A TARGET as the G474 reads it: the frame the daemon's serial writer sends, decoded.
