@@ -15,6 +15,7 @@ from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.rtrun import RtRunner
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from host.session.host import FreezeCell, Hold
+from tests.livestub import live_stub, resting_machine, session_stub
 
 
 class _Trim:
@@ -86,7 +87,8 @@ def test_a_failed_trim_freeze_never_refuses_the_stop():
 
 
 def _runner(rpc, rows):
-    machine = SimpleNamespace(client=SimpleNamespace(connected=True, rpc=rpc))
+    machine = resting_machine()
+    machine.client = SimpleNamespace(connected=True, rpc=rpc)
     log = SimpleNamespace(add=lambda kind, **kw: rows.append((kind, kw)))
     return RtRunner(None, machine, SimpleNamespace(now=lambda: 0.0), 400.0, log)
 
@@ -138,7 +140,7 @@ def test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_s
     fails loudly on the runner (recorded), and the Stop it rode on still stops."""
     rows: list = []
     runner = _runner(lambda cmd, timeout_s=None: "trim frozen", rows)
-    live = SimpleNamespace(session=SimpleNamespace(runner=runner), vision=None)
+    live = live_stub(session=session_stub(runner=runner), vision=None)
     stops = StopAdmission(
         TrimFreeze(live),
         run=lambda msg: "stopped",
@@ -149,7 +151,7 @@ def test_a_stop_through_the_real_trim_tells_the_runner_and_a_dead_daemon_still_s
     assert stops.run_stop({"type": "stopScript"}) == "stopped"
     assert runner.trim_freeze_failed is None
 
-    runner.machine = SimpleNamespace(client=None)
+    runner.machine.client = None
     stops.tokens = 1
     assert stops.run_stop({"type": "stopScript"}) == "stopped", "a dead daemon refused the Stop"
     assert runner.trim_freeze_failed is not None and "trim_freeze_failed" in [k for k, _ in rows]
