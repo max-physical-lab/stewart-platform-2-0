@@ -1,4 +1,5 @@
-// The control page's module graph, checked by `npm run lint` (tools/lint.sh): no import cycle under web/control, no window folder
+// The pages' module graph, checked by `npm run lint` (tools/lint.sh): no import cycle anywhere under web/ (web/shared and web/look
+// load on every page), and, under web/control, no window folder
 // importing another window folder, and no support folder importing a window. A plain config for the depcruise CLI (the CLI validates
 // its schema and clones the config; the agent-page rule in .dependency-cruiser.cjs, which takes the kit alias, is lint's
 // depcruise-agent step, and tests/web_reach.test.mjs additionally scans each reached module's AST).
@@ -51,10 +52,10 @@ const exceptionRules = WINDOW_EXCEPTIONS.map((e) => ({
 module.exports = {
   forbidden: [
     {
-      name: 'no-cycles-in-control',
+      name: 'no-cycles-in-web',
       comment: 'a cycle makes two modules load each other: one of them takes the value from the other module that it needs (status <-> power was one)',
       severity: 'error',
-      from: { path: '^web/control/' },
+      from: { path: '^web/' },
       to: { circular: true },
     },
     ...windowRules,
@@ -67,5 +68,5 @@ module.exports = {
       to: { path: `^web/control/(${WINDOWS.join('|')})/` },
     },
   ],
-  options: { doNotFollow: { path: 'node_modules' }, moduleSystems: ['es6'] },
+  options: { doNotFollow: { path: ['node_modules', '^web/vendor/', '^web/assets/'] }, moduleSystems: ['es6'] },
 };

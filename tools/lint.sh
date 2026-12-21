@@ -158,7 +158,7 @@ step suppression uv run python -I tools/suppression_gate.py
 step regen uv run python -I tools/regen.py --check
 step imports uv run lint-imports --no-cache  # the package layers (pyproject.toml [tool.importlinter])
 if [ -n "$all" ] || [ -n "$js_changed" ]; then
-  step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/control  # no import cycle under web/control (.dependency-cruiser.control.cjs)
+  step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/main.js web/monitor web/replay web/shared web/look web/control  # no import cycle under web/; control's window rules (.dependency-cruiser.control.cjs)
   step depcruise-agent node tools/depcruise_agent.mjs  # the read-only agent page takes no UI kit (.dependency-cruiser.cjs via the API, rule 6)
 fi
 pyfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
