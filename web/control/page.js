@@ -31,7 +31,7 @@ import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
 import { adoptHello, lockModes, modeList, newer } from './modebar.js';
 import { createGate, gateFacts } from './gate/gate.js';
-import { machineOn, stateOf, stateValue } from './gate/powerstate.js';
+import { ON, machineOn, stateOf, stateValue } from './gate/powerstate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
@@ -81,9 +81,11 @@ export function build(app, link, first) {
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
     band: () => [bar?.root, hubs.root, lib?.fab, playback?.bar.root] })); // the console, the switcher, Components, the playback bar: fixed, nothing laid over them
   // build()'s own, read by build's closures only: ball (the simulated ball, rebuilt on a new plant), plateTop (its plant's height, hello),
-  // shown (the last drawn pose and joints, the redraw check), h (the latest hello), powered (the power last applied to the ghost), modes (the host's, hello)
-  let ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
-  const store = createPageState({ link: link.up(), ready: first.readiness }), modeOf = () => store.get().mode; // the shared facts (state/pageState.js)
+  // shown (the last drawn pose and joints, the redraw check). The host facts live in the store (state/pageState.js) and are read
+  // through helloOf/modesOf/powered below: a second copy of one could disagree with the gate about power, modes or the last hello.
+  let ball = null, plateTop = null, shown = null;
+  const store = createPageState({ link: link.up(), ready: first.readiness, hello: first, power: stateValue(first.power) }), modeOf = () => store.get().mode; // the shared facts (state/pageState.js)
+  const helloOf = () => store.get().hello, modesOf = () => { const hm = helloOf(); return hm?.modes ? modeNames(hm) : []; }, powered = () => store.get().power === ON;
   const follow = followPanel({ changed: () => {
     if (modeOf() === 'stream')
     pose.retell();
@@ -122,7 +124,7 @@ export function build(app, link, first) {
       inspect.onSettle();
     }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
-      askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has(h, 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
+      askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has(helloOf(), 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
     },
     tail: [...follow.tail, ...move.tail], after: move.notes,
   });
@@ -144,7 +146,7 @@ export function build(app, link, first) {
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, router, gate }); // the world's hands: drag, rotate, hit (their gestures are the Disturb tool's)
   const calib = calibratePanel(desk, { send: link.send, gate }); // the Calibration windows and reads (calibrate/panel.js)
   lib = libraryMenu(desk);
-  const pal = palette({ verbs: () => (h ?? first).verbs ?? [] }); // Components (library.js); the ⌘K palette (palette.js)
+  const pal = palette({ verbs: () => helloOf()?.verbs ?? [] }); // Components (library.js); the ⌘K palette (palette.js)
   const calOn = () => calib.active(!desk.tabs.isAway('calibrate'));
   desk.tabs.onChange(calOn);
   calOn(); // its reads while it is on the desk
@@ -181,7 +183,7 @@ export function build(app, link, first) {
   const stream = (p) => target.stream(p);
   // the page's mode and its side effects on the windows (state/modeController.js; its table: tests/control_mode_controller.test.mjs)
   const modeCtl = createModeController({ store, fx: {
-    knows: (m) => modes.includes(m) || m === 'idle', // the host's modes (hello); idle is the page's own fallback when the host lists none
+    knows: (m) => modesOf().includes(m) || m === 'idle', // the host's modes (hello); idle is the page's own fallback when the host lists none
     pick: (m) => poseCtl.select(m), collision: (on) => collision.show(on, 'Streaming or Move'), moveShow: (on) => move.show(on), catcherShow: (on) => catcher.show(on),
     nowReset: () => now.reset('…'), moveCancel: () => move.cancel(), scriptCancel: () => script.cancel(), inspectClear: () => inspect.clear(),
     sendMode: (m) => cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)), // the send begins its wait (inflight.js)
@@ -196,7 +198,7 @@ export function build(app, link, first) {
   const setMode = (m, send = true) => modeCtl.set(m, send);
 
   bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
-    onGhost: (on) => ghost.visible(on && powered),
+    onGhost: (on) => ghost.visible(on && powered()),
     onRate: (k) => sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
@@ -225,6 +227,7 @@ export function build(app, link, first) {
   // a host event the registry routes by its type (job_stopped: the Calibrate card's): the owner's event; no owner: the Now panel
   const events = (m) => routeEvent(W, m, (t) => now.alert(t));
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
+  store.subscribe((s) => s.power, (p) => ghost.visible(p === ON && bar.ghost())); // the ghost follows the store's power: the one power the gate reads too
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera);
@@ -256,16 +259,14 @@ export function build(app, link, first) {
   const steps = {
     reload: { hello: (m) => reload.hello(m.build) },
     words: { hello: (m) => {
-      h = m;
       setWords(m);
       sw.retitle('stream', `streaming: sliders streamed live (${show(words.f5Hz)} Hz)`);
       poseCtl.hello(m.modes);
     } },
     lead: { hello: (m) => lead.hello(m.you) },
     modes: { hello: (m) => {
-      modes = modeNames(m);
       store.setReady(adoptHello(m));
-    } }, // hello.modes: the host's registry (host/contract/modereg.py MODES)
+    } }, // hello.modes: the host's registry (host/contract/modereg.py MODES); modesOf reads them from the store's hello
     verbs: { hello: (m) => {
       setVerbs(m.verbs);
       follow.hello();
@@ -315,7 +316,7 @@ export function build(app, link, first) {
           plateTop = nextTop;
           ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
         }
-        const want = modes.includes(m.mode) ? m.mode : 'idle';
+        const want = modesOf().includes(m.mode) ? m.mode : 'idle';
         sw.show(want); // the host's: a page never picks one on connect
         modeCtl.hello(want); // the host may hold another mode than this page last chose: set it again
       },
@@ -324,14 +325,10 @@ export function build(app, link, first) {
       }, // a frame with no power state is 'unknown' (it locks the rows that need one), never 'on'
     },
     mode: { frame: (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
-      const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = machineOn(f); // off: no target to show, nothing to drive
-      if (on !== powered) {
-        powered = on;
-        ghost.visible(on && bar.ghost());
-      }
-      if (modes.includes(m) && modeCtl.follow(m))
+      const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode;
+      if (modesOf().includes(m) && modeCtl.follow(m))
         sw.show(m);
-    } },
+    } }, // the ghost's visibility follows the store's power (the subscriber above), set by the gate frame step
     pause: { frame: (f) => {
       if (!f.sim)
         return;
@@ -374,7 +371,7 @@ export function build(app, link, first) {
           ball.set(f.sim.ball, f.sim.kind, f.sim.radius);
           ball.estimate(est, f.base.pose);
         } else if (est) {
-          ball.setAtPlate(est.pos, f.base.pose, est.radius ?? h.balance?.radius ?? 20, h.balance?.kind ?? 'pingpong');
+          ball.setAtPlate(est.pos, f.base.pose, est.radius ?? helloOf()?.balance?.radius ?? 20, helloOf()?.balance?.kind ?? 'pingpong');
           ball.estimate(est, f.base.pose);
         } else {
           ball.set(null);
@@ -383,7 +380,7 @@ export function build(app, link, first) {
       }
       camPanel.overlay(f.host.est?.px ? f.host.est : null);
     } },
-    readouts: { frame: (f) => sample(f, f.host, slider(modeOf()) && !f.host.playback ? pose.pose() : f.host.target, modeOf(), h) }, // the feed, then the instruments' numbers (a recording's frame: its own setpoint is the goal)
+    readouts: { frame: (f) => sample(f, f.host, slider(modeOf()) && !f.host.playback ? pose.pose() : f.host.target, modeOf(), helloOf()) }, // the feed, then the instruments' numbers (a recording's frame: its own setpoint is the goal)
     instruments: { frame: (f) => {
       recorder.update(f.host); // what the host records (host.recording)
       move.progress(f.host.move, certifyingOf(f, 'move')); // the Go's planning: the shared reader (proto/certifying.js)
@@ -398,7 +395,7 @@ export function build(app, link, first) {
       ball?.set(null);
     }, exit: () => {
       shown = null;
-      ghost.visible(powered && bar.ghost());
+      ghost.visible(powered() && bar.ghost());
     } } });
   document.body.append(playback.bar.root);
   store.subscribe((s) => s.playback, (n) => recorder.playing(n)); // the Recorder's row says which run plays
