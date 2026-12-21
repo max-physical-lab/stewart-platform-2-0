@@ -21,9 +21,11 @@ cold = cold_fixture("cold")
 @pytest.fixture(scope="module")
 def booted():
     s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
-    on_again(s)  # (braked at connect: on again)
-    yield s
-    s.close()
+    try:
+        on_again(s)  # (braked at connect: on again)
+        yield s
+    finally:
+        s.close()  # also when on_again fails: the leak check would report a second error
 
 
 def test_fw_log_on_the_emulator_is_the_cores_text_and_parses(cold):

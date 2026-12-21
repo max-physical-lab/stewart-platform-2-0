@@ -27,9 +27,11 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 @pytest.fixture(scope="module")
 def sess():
     s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
-    on_again(s)  # (braked at connect: on again)
-    yield s
-    s.close()
+    try:
+        on_again(s)  # (braked at connect: on again)
+        yield s
+    finally:
+        s.close()  # also when on_again fails: the leak check would report a second error
 
 
 @pytest.fixture
