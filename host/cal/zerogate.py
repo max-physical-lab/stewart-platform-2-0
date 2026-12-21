@@ -32,6 +32,7 @@ from host.rules.zeros import (
 )
 from host.safety.accel import crank_path
 from host.safety.powerrules import HELD_HINTS, held_code
+from host.session.basicmodes import Hold
 
 HOST_QUIET_S = const("USB_QUIET")  # s: a host silent this long is one the G474 holds against
 STALL_HOLD_S = 60.0  # s after such a stall of the host before it may start a motion again (38 REAL sessions: they come in bursts, under load)
@@ -39,6 +40,19 @@ KICK_BACKOFF_S = 10.0  # s between the gate's automatic check asks (#1671): a re
 _kicked_at: weakref.WeakKeyDictionary = (
     weakref.WeakKeyDictionary()
 )  # the hub -> the monotonic time of its last accepted automatic check ask (weak: a dead hub's entry goes with it)
+
+
+def check_blocker(session) -> str | None:
+    """Why an automatic zeros check must not start on `session` (None when it will run): the machine is not off or stopped, or a move is
+    installed (the host's mode is no Hold: a recovery move_home bound to the turns proof included). Checked before any turns proof is ended
+    for a check (#1690 round 3): ending it behind a move the proof admitted would void that move's epoch and hold the machine mid-move, so a
+    check that will not run ends nothing and asks for no still."""
+    if (state := session.machine.status().state) not in ("off", "stopped"):
+        return f"the machine is {state}"
+    mode = getattr(getattr(session, "host", None), "mode", None)
+    if mode is not None and not isinstance(mode, Hold):
+        return "a move is installed"
+    return None
 
 
 def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: float | None = None) -> str | None:
@@ -49,11 +63,13 @@ def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: fl
         return None
     if trust is ZeroTrust.WHOLE_TURNS:
         if not proven_permits(action):
-            end_turns_proven(m)
-            if not installing:
-                kick(
-                    live
-                )  # (the fraction is pending: a still near home completes the trust, #1690; backed off like every automatic ask)
+            if check_blocker(live.session) is None:
+                # (at rest with nothing installed a check asked now will run; only then does it end the proof it replaces)
+                end_turns_proven(m)
+                if not installing:
+                    kick(
+                        live
+                    )  # (the fraction is pending: a still near home completes the trust, #1690; backed off like every automatic ask)
             return proven_refusal(action)
         if installing and action == "move_home":
             return home_refusal(rate_deg_s, home_cap_deg_s())
@@ -214,9 +230,10 @@ def kick(live) -> None:
     """Ask the vision thread for the check while the zeros are doubted, at most once per KICK_BACKOFF_S: only an accepted ask starts the
     clock, so a busy thread (its ask refused) is re-asked at the next gate, and repeated refusals while no still can verify do not ORIGIN
     in a loop. An explicit ask (calrun.vision.check) is never backed off: it does not go through here. The gate calls this only where it has
-    just refused the motion (or ended the proof it refused on): the check's still and write run while that refusal stands, the check ends any
-    older proof before its still, and it refuses while the machine is `on` — never settling it — so no ask here can stop, brake or outrun a
-    move the gate permitted. A permitted move home is never kicked for: its install must find the proof it was admitted under intact."""
+    just refused the motion and a check will run (off or stopped, no move installed: `check_blocker`): the check's still and write run while
+    that refusal stands, the check ends any older proof before its still, and it refuses while the machine is `on` — never settling it — so no
+    ask here can stop, brake or outrun a move the gate permitted. A permitted move home is never kicked for: its install must find the proof it
+    was admitted under intact."""
     vc = live.vision
     if vc is None or live.session.machine.zeros_unverified is None:
         return
