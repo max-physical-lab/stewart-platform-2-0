@@ -1,4 +1,4 @@
-// web/control/viewcube.js on happy-dom: the cube's DOM (6 faces of 9 cells, the triad, ⌂), its sync with the camera, and the input
+// hwc/operator/viewcube.js on happy-dom: the cube's DOM (6 faces of 9 cells, the triad, ⌂), its sync with the camera, and the input
 // that drives the orbit: a click on a cell turns to its view, a drag orbits from the press's view (past 5 px), the arrow keys step
 // the 26 views and Home goes home. Pinned as the orbit's calls, so the split of the input from the geometry keeps them.
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ proto.releasePointerCapture ??= () => {};
 globalThis.window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 globalThis.MutationObserver ??= class { observe() {} };
 
-const { viewCube, FACES, cellDir, nextView, viewOf, cubeMatrix } = await import('../web/control/viewcube.js');
+const { viewCube, FACES, cellDir, nextView, viewOf, cubeMatrix } = await import('hwc/operator/viewcube.js');
 
 const RAD = Math.PI / 180;
 const norm = (v) => { const r = Math.hypot(...v); return v.map((x) => x / r); };

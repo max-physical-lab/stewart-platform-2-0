@@ -1,9 +1,9 @@
-// web/control/viewcube.js: the cube turns as the camera does, and each cell
+// hwc/operator/viewcube.js: the cube turns as the camera does, and each cell
 // turns the camera where it says. Camera matrices are built here as
 // viewer.view builds them: Z-up, looking at the target from (az, el).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FACES, cellDir, cubeMatrix, faceMatrix, nextView, viewOf } from '../web/control/viewcube.js';
+import { FACES, cellDir, cubeMatrix, faceMatrix, nextView, viewOf } from 'hwc/operator/viewcube.js';
 
 const RAD = Math.PI / 180;
 const norm = (v) => { const r = Math.hypot(...v); return v.map((x) => x / r); };
@@ -106,7 +106,7 @@ test('the cube matrix is a pure rotation-reflection (CSS y down): no scale, no s
 
 // the Home button names itself (its glyph is ⌂): aria-label, its title says what it does
 test('the Home button is labelled Home view', async () => {
-  const { viewCube } = await import('../web/control/viewcube.js');
+  const { viewCube } = await import('hwc/operator/viewcube.js');
   const { install } = await import('./dom.mjs');
   install();
   const parent = document.createElement('div');
@@ -120,7 +120,7 @@ test('the Home button is labelled Home view', async () => {
 
 // dispose takes back what viewCube added: its change listener on the camera (a removed listener is no longer called) and its group
 test('dispose removes the camera listener and the mounted group', async () => {
-  const { viewCube } = await import('../web/control/viewcube.js');
+  const { viewCube } = await import('hwc/operator/viewcube.js');
   const { install } = await import('./dom.mjs');
   install();
   const parent = document.createElement('div');

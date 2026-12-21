@@ -64,7 +64,7 @@ import { createTargetController } from './state/targetController.js';
 import { inflight } from './proto/inflight.js';
 import { certifyingOf } from './proto/certifying.js';
 import { has, targetHint } from './status.js';
-import { viewCube } from './viewcube.js';
+import { viewCube } from 'hwc/operator/viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { fanPanel } from './panels/fan.js';

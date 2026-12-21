@@ -11,7 +11,7 @@ import { eyeCam } from './eyecam.js';
 import { makeGhost } from '../control/ghost.js';
 import * as ui from '../control/ui.js';
 import { fetchJSON, put } from 'hwc/ui/dom.js';
-import { viewCube } from '../control/viewcube.js';
+import { viewCube } from 'hwc/operator/viewcube.js';
 import { runPlot } from './plot.js';
 import { loadRun, frameRun } from './kinds.js';
 import { vsName, sampleAt, compareWords, loadVs } from './compare.js';
