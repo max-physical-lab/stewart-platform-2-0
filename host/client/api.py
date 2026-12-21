@@ -125,6 +125,7 @@ class Client:
         self.doing = ""  # what it is claiming for, its name when `who` is not given (host/client/trials.py claim_for)
         self._closed = False
         self._renewing = None
+        self._reader = None  # the read task (_read), once connected
         self._keeper = None  # the keepalive task (_keep), once connected
 
     @classmethod
@@ -567,6 +568,8 @@ class Client:
             return
         if self._renewing is not None:
             self._renewing.cancel()
+        if self._reader is not None:
+            self._reader.cancel()
         if self._keeper is not None:
             self._keeper.cancel()
         ws = self._ws

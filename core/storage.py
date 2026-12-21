@@ -3,7 +3,7 @@
 A record's id is its path relative to the state dir (`tapes/real-1.tape.mcap`, `board/run-7/video.mjpg`). Retention (`hwc ops retain`, the table's
 backup.retain) moves a file from the state dir to the offload disk and keeps its hash in the ledger; this module reads both:
 
-    storage.locate(rel)  -> Location(where, path, sha256, offload_online)
+    storage.locate(rel)  -> Location(where, path, sha256)
     storage.resolve(rel) -> a readable Path (the local file, else the offload copy), or FileNotFoundError saying why not
 
 `where` is derived from the disks, never stored (a stored column drifts the day a file moves): local | both | offload | offline (the ledger says it
@@ -39,7 +39,6 @@ class Location:
     where: Where
     path: Path | None  # what to open: the local file, else the offload copy (None: nothing readable now)
     sha256: str | None  # the hash on record (None: no ledger line): of the CONTENT, so it holds for a packed copy too
-    offload_online: bool
     encoding: Literal["gzip"] | None = (
         None  # the offload copy is `<rel>.gz`: `read_bytes` decompresses; `path` is the .gz
     )
@@ -100,10 +99,10 @@ def locate(rel: str, state: Path | None = None, offload: Path | None = None) -> 
     copy = _offload_copy(offload / rel) if online and offload is not None else None
     sha = ledger(state, offload).get(rel)
     if here.exists():
-        return Location(rel, "both" if copy else "local", here, sha, online)
+        return Location(rel, "both" if copy else "local", here, sha)
     if copy is not None:
-        return Location(rel, "offload", copy[0], sha, online, copy[1])
-    return Location(rel, "offline" if sha is not None and not online else "missing", None, sha, online)
+        return Location(rel, "offload", copy[0], sha, copy[1])
+    return Location(rel, "offline" if sha is not None and not online else "missing", None, sha)
 
 
 def _offload_copy(there: Path) -> tuple[Path, Literal["gzip"] | None] | None:
