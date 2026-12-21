@@ -79,6 +79,7 @@ class RtRunner:
         # Replaced by StopAdmission.bind when served; an unattached runner has no pending Stop.
         self.stop_pending: Callable[[], bool] = lambda: False
         self.trim_freeze_failed: str | None = None  # the last trim freeze the daemon did not confirm (freeze_trim)
+        self._freeze_latch = False  # a freeze_trim is in flight or stands: a hold's tail sends no pose target (it would thaw the daemon)
         self.clock = clock
         self.rate = float(rate)
         self.log = log
@@ -261,13 +262,16 @@ class RtRunner:
         held the machine in the host (a stopScript) is not one the daemon saw, so its run sends this before it returns (its confirming reply
         is the daemon's apply). Raises RtError when the daemon does not confirm (no client, unanswered, refused); the failure is recorded
         (`trim_freeze_failed`, the log's `trim_freeze_failed` row) before it raises, so the Stop riding on it still stops with the failure on
-        record (rule 13). A confirmed freeze clears the record."""
+        record (rule 13). A confirmed freeze clears the record. The latch goes up before the send: a hold tail pose target that reached the
+        daemon after the freeze applied would thaw it again, and the mirror of the daemon's bit cannot be trusted to win that race."""
+        self._freeze_latch = True
         try:
             client = self.machine.client if self.machine is not None else None
             if client is None or not client.connected:
                 raise RtError("sp2-daemon client is not connected: no trim freeze was sent")
             client.rpc(CMD_FREEZE_TRIM, timeout_s=1.0)
         except RtError as e:
+            self._freeze_latch = False
             why = f"{type(e).__name__}: {e}"
             self.trim_freeze_failed = why
             if self.log is not None:
@@ -387,7 +391,7 @@ class RtRunner:
         )
         if tail and self._settle_ok < 12:
             self._held = None
-            if self.host.trim_frozen:  # a Stop froze the trim: the tail's pose targets would thaw it in the daemon (#1678)
+            if self.host.trim_frozen or self._freeze_latch:  # a Stop froze the trim: the tail's pose targets would thaw it (#1678)
                 return False, None
             return False, [float(x) for x in mode.target]
         if mode is self._held:
@@ -418,6 +422,8 @@ class RtRunner:
             if self.stop_pending() and not isinstance(mode, Hold):
                 return None, False, None, None, None, False
             stream = None
+            if not isinstance(mode, Hold):
+                self._freeze_latch = False  # a motion is installed: it thaws the daemon's trim itself
             if isinstance(mode, Hold):
                 send_hold, pose_vec = self._step_hold(mode)
             elif self.host.power != "on":
