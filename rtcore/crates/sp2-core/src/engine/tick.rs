@@ -1412,10 +1412,17 @@ mod tests {
         eng.last_sent = None;
         eng.accel.reset();
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-        assert!(out.tripped.is_none(), "setup tick tripped: {:?}", out.tripped);
+        assert!(
+            out.tripped.is_none(),
+            "setup tick tripped: {:?}",
+            out.tripped
+        );
         q_sim = out.send_q.unwrap();
         let sent: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur[i]);
-        assert_eq!(q_sim, sent, "premise: the held tick sends the trimmed cranks");
+        assert_eq!(
+            q_sim, sent,
+            "premise: the held tick sends the trimmed cranks"
+        );
         stage_still_trajectory(&mut eng, 1, [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]);
         assert!(
             !eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }),
@@ -1428,9 +1435,16 @@ mod tests {
         );
         for _ in 0..3 {
             let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
-            assert!(out.tripped.is_none(), "start tick tripped: {:?}", out.tripped);
+            assert!(
+                out.tripped.is_none(),
+                "start tick tripped: {:?}",
+                out.tripped
+            );
             q_sim = out.send_q.unwrap();
-            assert_eq!(q_sim, sent, "the accepted start stepped off the sent cranks");
+            assert_eq!(
+                q_sim, sent,
+                "the accepted start stepped off the sent cranks"
+            );
         }
     }
 
