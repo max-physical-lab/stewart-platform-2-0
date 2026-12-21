@@ -336,6 +336,11 @@ fn handle_client_frame(
         KIND_BIN_POSE => match decode_fast_target(payload) {
             Some((pose, ttl_s)) => {
                 let expires_at = link.now() + ttl_s.clamp(0.005, 5.0);
+                // A target with no expiry is refused here: the binary path has no reply, so the refusal is counted for the client.
+                if !expires_at.is_finite() {
+                    ch.events_refused.fetch_add(1, Ordering::Relaxed);
+                    return true;
+                }
                 let _ = ch.cmd_tx.push(RtCommand {
                     ipc_id: None,
                     action: RtAction::Engine(EngineCmd::SetPoseTarget { pose, expires_at }),
@@ -1317,6 +1322,38 @@ mod tests {
         assert!(
             (before + ttl..=after + ttl).contains(&expires_at),
             "the expiry {expires_at} is not the link clock {before}..{after} plus the TTL {ttl}"
+        );
+        fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_binary_target_whose_link_clock_is_unreadable_is_counted_for_the_client() {
+        let path = clock_file("unreadable", [1.0, 0.0, monotonic_s(), 1.0]);
+        let mut link = LinkTime::new(Instant::now(), Some(LinkClock::open(&path).unwrap()));
+        fs::write(&path, []).unwrap();
+        let (cmd_tx, mut cmd_rx) = RingBuffer::<RtCommand>::new(8);
+        let mut ch = quiet_channels();
+        ch.cmd_tx = EventTx::new(cmd_tx, Arc::clone(&ch.events_refused));
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let (shutdown, estop) = (AtomicBool::new(false), AtomicU64::new(0));
+        let payload = target_payload(0.0, 1.0);
+        assert!(handle_client_frame(
+            &mut out,
+            (KIND_BIN_POSE, &payload),
+            &mut link,
+            &shutdown,
+            &estop,
+            &mut ch,
+            &mut StopWaiters::default(),
+        ));
+        assert!(
+            cmd_rx.pop().is_err(),
+            "a target with no expiry must not reach the engine"
+        );
+        assert_eq!(
+            ch.events_refused.load(Ordering::Relaxed),
+            1,
+            "a target refused for an unreadable link clock is counted, not dropped silently"
         );
         fs::remove_file(&path).unwrap();
     }
