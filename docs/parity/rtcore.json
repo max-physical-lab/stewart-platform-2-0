@@ -2,7 +2,7 @@
   "schema": "parity/2",
   "owner": "Agent-Metrics (#1272)",
   "opened": "2026-12-17",
-  "state": "retired",
+  "state": "done",
   "switch": {
     "file": "host/rtclient/env.py",
     "text": "def enabled("
