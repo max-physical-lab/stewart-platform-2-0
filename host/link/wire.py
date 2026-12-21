@@ -109,7 +109,6 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     ACTIONS,
     AUX_NEVER,
     AUX_TEXT,
-    Answer,
     DRIVES,
     LEG_ACTIONS,
     MAX_TEXT,
@@ -189,12 +188,6 @@ def _us(t: float) -> int:
 
 def _s(us: int) -> float:
     return math.nan if us == NONE_US else us * 1e-6
-
-
-def tag_time(t: float) -> float:
-    """t as a TARGET's tag carries it (whole µs): the time a tick evaluates its angles at, so the board's acceleration guard reads the
-    pose at the time it was computed for (a pose at the unrounded time, under tick jitter, read up to ±125 deg/s² off: #1433)."""
-    return _s(_us(t))
 
 
 def _text(s: str | None) -> bytes:
@@ -442,12 +435,11 @@ _DECODERS = {
 
 class Decoder:
     """A byte stream -> messages. `feed` takes whatever arrived (any split); a frame that does not parse
-    is dropped and counted in `bad` (with why, `last_error`); `frames` counts those that did."""
+    is dropped and counted in `bad`; `frames` counts those that did."""
 
     def __init__(self):
         self.buf = bytearray()
         self.frames = self.bad = 0
-        self.last_error = ""
 
     def feed(self, data: bytes) -> list:
         out = []
@@ -460,11 +452,9 @@ class Decoder:
             try:
                 out.append(decode(raw))
                 self.frames += 1
-            except WireError as e:
+            except WireError:
                 self.bad += 1
-                self.last_error = str(e)
         if len(self.buf) > 2 * MAX_FRAME:  # no delimiter in a frame's length: noise, dropped
             self.buf.clear()
             self.bad += 1
-            self.last_error = "no frame delimiter"
         return out
