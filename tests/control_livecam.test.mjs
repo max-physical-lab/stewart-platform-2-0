@@ -22,13 +22,15 @@ const tick = () => new Promise((r) => setImmediate(r));
 const closed = []; // the decoded pictures that were closed (an ImageBitmap holds memory until it is)
 const decode = async (blob) => { const pic = { blob, close() { closed.push(pic); } }; return pic; };
 
-// the hub: /api/camera/stream answers per `stream` (a status code, or 'live' for a body the test feeds), /api/camera/status says `camera`.
+// the hub: /api/camera/stream answers per `stream` (a status code, or 'live' for a body the test feeds), /api/camera/status says `camera`:
+// ok is 200; camd down is the hub's 503 {"camera":"down"} and camd dead is camd's 503 {"camera":"dead"} passed through (host/camera/camproxy.py,
+// vision/camd_http.py), so down/dead arrive as a non-2xx answer carrying the diagnosis.
 // setTimeout is recorded, not run: the test fires the timers it means to.
 function hub({ stream = 'live', camera = 'ok' } = {}) {
   const h = { asked: [], timers: [], signal: null, push: null, end: null };
   globalThis.fetch = async (url, init) => {
     h.asked.push(url);
-    if (url === '/api/camera/status') { if (camera === 'throw') throw new Error('offline'); if (camera === 'hang') return new Promise(() => {}); return { ok: true, status: 200, json: async () => ({ camera }) }; }
+    if (url === '/api/camera/status') { if (camera === 'throw') throw new Error('offline'); if (camera === 'hang') return new Promise(() => {}); const ok = camera === 'ok'; return { ok, status: ok ? 200 : 503, json: async () => (camera === 'down' ? { camera, msg: 'camd is not answering' } : { camera }) }; }
     if (stream !== 'live') return { ok: false, status: stream, body: null };
     h.signal = init.signal;
     const body = new ReadableStream({ start(c) {
@@ -283,7 +285,7 @@ test('the status of an old failed stream, arriving late, does not touch the new 
   let answer = null, streams = 0;
   const first = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
-    if (url === '/api/camera/status') return new Promise((resolve) => { answer = () => resolve({ json: async () => ({ camera: 'down' }) }); });
+    if (url === '/api/camera/status') return new Promise((resolve) => { answer = () => resolve({ ok: false, status: 503, json: async () => ({ camera: 'down', msg: 'camd is not answering' }) }); });
     if (++streams === 1) return first(url, init); // the first ask is refused
     return { ok: true, status: 200, body: new ReadableStream({ start(c) { h.push = (b) => c.enqueue(b); init.signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } }) };
   };
