@@ -4,7 +4,7 @@ through the emulator library over a hardened core) and host/link/reads.py `follo
 One frozen-reads scenario (firmware/g474/test/ut_follow_diag.c's hang, on the emulator's crude plant): every leg sweeps, leg 2's
 drive is then frozen deaf to F5 while the sweep continues, and the C core faults it. The reads the core actually took during the
 run (their times, the crank angles they gave, the target it held at each) are fed to `follow_stalls`, which must fire at the same
-read. The caller picks the stretch (the gating is the core's, reads.py's contract), so recording starts at `on`."""
+read. The caller picks the stretch (the gating is the core's, and `follow_stalls` leaves it to the caller), so recording starts at `on`."""
 
 from __future__ import annotations
 
