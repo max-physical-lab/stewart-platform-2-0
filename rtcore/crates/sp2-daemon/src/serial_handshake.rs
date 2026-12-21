@@ -13,14 +13,14 @@ use crate::os_rt::elapsed_s;
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::serial_io::{SerialChannels, SerialConfig, SerialToRt, to_snapshot};
 use crate::serial_port::PortFd;
-use crate::stop_owed::{self, StopCause, StopEnd, StopOwed, StopSignal};
+use crate::stop_owed::{self, StopEnd, StopOwed, StopSignal};
 
 mod connect;
 
 pub use connect::{handshake, ProbeSeqs};
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
-const REPLY_TIMEOUT_S: f64 = 0.5;
+pub(crate) const REPLY_TIMEOUT_S: f64 = 0.5;
 /// s between steady CONFIGs to a G474 that reset (`host/link/linkcore.py` CONFIG_RESEND).
 const CONFIG_RESEND_S: f64 = 0.2;
 const MPWR_QUERY: u8 = 0xFF;
@@ -414,6 +414,7 @@ fn outcome_event(seq: u16, to: ReplyTo, answer: Option<bool>, text: String) -> I
 mod tests {
     #![allow(clippy::expect_used)]
     use super::*;
+    use crate::stop_owed::StopCause;
 
     #[test]
     fn aux_events_keep_the_serial_link_receipt_or_explicit_unknown() {

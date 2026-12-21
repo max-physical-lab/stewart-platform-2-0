@@ -32,8 +32,8 @@ use crate::rawlog::{
 };
 use crate::reader_history::{Beat, Phase, TargetBeat};
 use crate::serial_handshake::{
-    ConnState, ProbeSeqs, ReplyTo, expire_pending, fail_pending, handle_wire_msg, handshake,
-    maybe_resend_config,
+    ConnState, ProbeSeqs, REPLY_TIMEOUT_S, expire_pending, fail_pending, handle_wire_msg,
+    handshake, maybe_resend_config,
 };
 use crate::serial_port::PortFd;
 use crate::stop_owed::{self, StopCause, StopEnd, StopOwed, StopSignal};
@@ -52,8 +52,6 @@ use status_clock::{
 pub(crate) use status_clock::LINK_STALL_S;
 
 pub const LINK_TIMEOUT_S: f64 = 0.05;
-// The G474's FW_READ_FRESH, below its FW_USB_QUIET. Keep the parity test below.
-const REPLY_TIMEOUT_S: f64 = 0.5;
 const RECONNECT_MIN_MS: u64 = 250;
 const RECONNECT_MAX_MS: u64 = 2000;
 
@@ -815,6 +813,7 @@ mod freshness_tests {
 #[allow(clippy::unwrap_used, clippy::panic)]
 pub(crate) mod offline_tests {
     use super::*;
+    use crate::serial_handshake::ReplyTo;
 
     /// #1565: the link-up report names the board's accepted firmware and the expected one, so a pin incident shows in the host's log.
     #[test]
