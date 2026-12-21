@@ -1,7 +1,7 @@
 """The strict-typing ratchet for web/ JavaScript (#160): the JS half of tools/strict_gate.py.
 
 tsconfig.strict.json extends tsconfig.json with "strict": true and lists in "files" the web/ modules that pass strict.
-Two checks, both with tsc:
+Two checks, both classified from one tsc run over listed ∪ candidates (the superset run):
   1. no error in a listed module (tsc also reports the modules a listed one imports: only the listed files are gated, since
      an unlisted module's strictness is its own business until it is listed);
   2. every candidate (a changed web/*.js, or with --all every web/ module) that is not listed and passes strict with
@@ -55,23 +55,11 @@ def errors_in(lines: list[str], targets: set[str]) -> dict[str, list[str]]:
     return hits
 
 
-def check_listed(files: list[str]) -> bool:
-    """1: every listed module exists and has no error. -> True when it fails."""
-    missing = [f for f in files if not (ROOT / f).is_file()]
-    if missing:
-        print(f"strict: listed in {CONFIG} but missing: {missing}", file=sys.stderr)
-    hits = errors_in(tsc(CONFIG), set(files))
-    for f, msgs in sorted(hits.items()):
-        print(f"strict: {f} is listed but not strict-clean ({len(msgs)}):", file=sys.stderr)
-        for m in msgs[:5]:
-            print(f"  {m}", file=sys.stderr)
-    return bool(missing) or bool(hits)
-
-
-def check_candidates(candidates: list[str], files: list[str]) -> bool:
-    """2: a candidate that passes strict must be listed. -> True when one does."""
+def _superset_lines(files: list[str], candidates: list[str]) -> list[str]:
+    """One tsc run's output over listed ∪ candidates: CONFIG itself when there are no candidates, else a temp config
+    naming the union (a superset of CONFIG's run, so both checks classify from this one output)."""
     if not candidates:
-        return False
+        return tsc(CONFIG)
     # A per-run file in ROOT ("extends" and "files" resolve against it): two lint runs at once must not share a name (#473).
     with tempfile.NamedTemporaryFile(
         "w", dir=ROOT, prefix="tsconfig.strict.", suffix=".tmp.json", encoding="utf-8"
@@ -87,7 +75,26 @@ def check_candidates(candidates: list[str], files: list[str]) -> bool:
             )
         )
         cfgfile.flush()
-        lines = tsc(cfgfile.name)  # the file is removed when the block exits, on every path
+        return tsc(cfgfile.name)  # the file is removed when the block exits, on every path
+
+
+def _listed_failed(lines: list[str], files: list[str]) -> bool:
+    """1: every listed module exists and has no error in `lines`. -> True when it fails."""
+    missing = [f for f in files if not (ROOT / f).is_file()]
+    if missing:
+        print(f"strict: listed in {CONFIG} but missing: {missing}", file=sys.stderr)
+    hits = errors_in(lines, set(files))
+    for f, msgs in sorted(hits.items()):
+        print(f"strict: {f} is listed but not strict-clean ({len(msgs)}):", file=sys.stderr)
+        for m in msgs[:5]:
+            print(f"  {m}", file=sys.stderr)
+    return bool(missing) or bool(hits)
+
+
+def _candidates_failed(lines: list[str], candidates: list[str]) -> bool:
+    """2: a candidate with no error in `lines` must be listed. -> True when one does."""
+    if not candidates:
+        return False
     bad = errors_in(lines, set(candidates))
     if "(tsc)" in errors_in(lines, set()):
         sys.exit("strict: tsc reported a config-level error:\n" + "\n".join(lines[:20]))
@@ -95,6 +102,18 @@ def check_candidates(candidates: list[str], files: list[str]) -> bool:
     for f in clean:
         print(f"strict: {f} passes strict with 0 errors: add it to the files of {CONFIG}", file=sys.stderr)
     return bool(clean)
+
+
+def check_listed(files: list[str]) -> bool:
+    """1 as a standalone check (its own tsc run over CONFIG). -> True when it fails."""
+    return _listed_failed(tsc(CONFIG), files)
+
+
+def check_candidates(candidates: list[str], files: list[str]) -> bool:
+    """2 as a standalone check (its own tsc run over listed ∪ candidates). -> True when one does."""
+    if not candidates:
+        return False
+    return _candidates_failed(_superset_lines(files, candidates), candidates)
 
 
 def main(argv: list[str]) -> int:
@@ -111,7 +130,8 @@ def main(argv: list[str]) -> int:
         ]
     )
     candidates = sorted({f for f in pool if f not in files})
-    failed = check_listed(files) | check_candidates(candidates, files)
+    lines = _superset_lines(files, candidates)  # one tsc run classifies both checks
+    failed = _listed_failed(lines, files) | _candidates_failed(lines, candidates)
     print(
         f"strict (js): {len(files)} listed modules, {len(candidates)} candidates checked"
         + (" (failed)" if failed else ""),
