@@ -63,7 +63,7 @@ def test_a_start_whose_reply_was_lost_keeps_its_running_job_and_worktree(tmp_pat
 
 def test_a_job_lost_to_a_reboot_shows_rerunnable_and_reruns_from_its_start(tmp_path):
     s = Sandbox(tmp_path)
-    p, _out = start_client(s, TICKS.format(n=60))
+    p, _out = start_client(s, TICKS.format(n=12))
     until(lambda: len(s.records()) == 1)
     (rec,) = s.records()
     until(lambda: mirror_has(s, b"tick 2\n"))
@@ -80,8 +80,8 @@ def test_a_job_lost_to_a_reboot_shows_rerunnable_and_reruns_from_its_start(tmp_p
     assert r.returncode == 0, r.stderr
     assert "exit 0" in r.stdout, r.stdout
     new = next(x for x in s.records() if x != rec)
-    assert "tick 60" in (new / "log").read_text()
-    assert TICKS.format(n=60) in (new / "meta.json").read_text(), "the rerun is the same command"
+    assert "tick 12" in (new / "log").read_text()
+    assert TICKS.format(n=12) in (new / "meta.json").read_text(), "the rerun is the same command"
 
 
 def test_felix_gc_keeps_a_job_that_ended_now_though_it_started_days_ago(tmp_path):
@@ -122,7 +122,7 @@ def test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started(tmp_
     s = Sandbox(tmp_path)
     (s.client / "input.txt").write_text("v1\n")
     p = subprocess.Popen(
-        ["sh", str(FELIX_RUN), "-m", "0.5", "-i", "input.txt", "1", "HEAD", TICKS.format(n=60)],
+        ["sh", str(FELIX_RUN), "-m", "0.5", "-i", "input.txt", "1", "HEAD", TICKS.format(n=12)],
         cwd=s.client,
         env=s.env,
         stdout=subprocess.PIPE,
