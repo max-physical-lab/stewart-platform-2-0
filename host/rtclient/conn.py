@@ -17,6 +17,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from core import durable
+
 from . import protocol as proto
 from .protocol import TapeSample, Telemetry
 
@@ -74,7 +76,7 @@ class RtDaemonProcess:
             cmd += ["--raw-base", str(raw_base)]
         if config is not None:
             self._cfg_path = self._tmpdir / "config.json"
-            self._cfg_path.write_text(json.dumps(config), encoding="utf-8")
+            durable.replace_file(self._cfg_path, json.dumps(config).encode(), fullsync=False)
             cmd += ["--config", str(self._cfg_path)]
         self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE)
         self._stderr_tail: deque[str] = deque(maxlen=STDERR_TAIL)

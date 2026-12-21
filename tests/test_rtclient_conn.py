@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from core import durable
 from host.rtclient.conn import RtDaemonProcess, RtError
 
 
@@ -40,5 +43,29 @@ def test_a_running_daemons_stderr_still_reaches_the_hubs_stderr(
             time.sleep(0.01)
             seen += capfd.readouterr().err
         assert "SCHED_FIFO refused" in seen, "the daemon's stderr never reached the hub's stderr"
+    finally:
+        proc.close()
+
+
+def test_the_daemon_config_is_written_through_the_one_atomic_writer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1677: the spawn config is a whole document written through `core.durable.replace_file` like every other whole-document
+    write in the repo, not a bare `write_text`; the daemon still reads the same JSON."""
+    calls: list[tuple[Path, bytes]] = []
+    real = durable.replace_file
+
+    def spy(path: str | Path, data: bytes, **kwargs: Any) -> None:
+        calls.append((Path(path), bytes(data)))
+        real(path, data, **kwargs)
+
+    monkeypatch.setattr(durable, "replace_file", spy)
+    binary = _daemon(tmp_path, ': > "$2"\nsleep 5')
+    config = {"addr": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1]}
+    proc = RtDaemonProcess(binary, "/dev/null", tmp_path / "rig.json", config=config, startup_timeout_s=5.0)
+    try:
+        assert [p.name for p, _ in calls] == ["config.json"]
+        assert json.loads(calls[0][1]) == config
+        assert proc._cfg_path is not None and json.loads(proc._cfg_path.read_text()) == config
     finally:
         proc.close()
