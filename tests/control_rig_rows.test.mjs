@@ -7,7 +7,7 @@ import { setVerbs, rowOf } from '../web/control/verbmsg.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const EMU = load('./verb_rows.json');
-const REAL = EMU.filter((r) => r.type !== 'sim' && !(r.type === 'link' && r.action === 'inject'));
+const REAL = EMU.filter((r) => r.type !== 'sim');
 const ROWS = { real: REAL, emu: EMU };
 const key = (r) => (r.action ? `${r.type}.${r.action}` : r.type);
 const HERE = Object.fromEntries(Object.entries(ROWS).map(([hub, rows]) => [hub, new Set(rows.map(key))]));

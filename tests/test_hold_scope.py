@@ -14,7 +14,6 @@ REFUSED = {
     "power.motor",
     "power.reboot",
     "power.inject",
-    "link.inject",
     "fw.log",
     "fw.settle",
     "esp.send",

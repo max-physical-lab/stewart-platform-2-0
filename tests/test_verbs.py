@@ -108,9 +108,9 @@ DELIBERATE = {
         set(),
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): (
-        {"calrun", "target", "park", "link", "camd"},
+        {"calrun", "target", "park", "camd"},
         {"record"},
-    ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12); link: the TARGET fault (#1118); camd: control under the lease (#1212)
+    ),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive; target: moves Balance's rest point (12-07); park (12-12); camd: control under the lease (#1212)
     ("with_action", "real"): (
         {
             "claim",
@@ -127,7 +127,6 @@ DELIBERATE = {
             "runs",
             "routines",
             "hold",
-            "link",
             "camd",
         },
         {"sim"},
@@ -186,7 +185,6 @@ def test_derived_policy_equals_previous_except_listed():
             "rec",
             "runs",
             "routines",
-            "link",
             "esp",
             "fan",
             "light",

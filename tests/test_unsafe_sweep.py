@@ -70,37 +70,6 @@ async def answer(ws, cmd: dict) -> str:
         return f"ACCEPTED ({e})"
 
 
-def test_link_inject_names_the_missing_daemon_injector_in_every_power_state():
-    async def go():
-        async with emu_server(booted=True) as (ws_client, hub, live):
-            ws, _ = await claimed_ws(ws_client, hub)
-
-            async def refused_in(state):
-                assert live.session.status().state == state
-                for mode in ("drop", "delay", "repeat"):
-                    said = await answer(ws, {"type": "link", "action": "inject", "mode": mode, "secs": 0.1})
-                    assert "no TARGET fault injector on the rtcore daemon" in said and "#1561" in said, (
-                        state,
-                        mode,
-                        said,
-                    )
-                    assert live.session.status().state == state
-
-            await until(lambda: live.session.status().state == "stopped", 30)
-            await refused_in("stopped")
-            await ws.send_str(json.dumps({"type": "power", "action": "release"}))
-            await until(lambda: live.session.status().state == "off", 30)
-            await refused_in("off")
-            await enable_on(ws, live, 30)
-            await refused_in("on")
-            await home_on(ws, live)
-            await inject_fault(ws, live)
-            await refused_in("fault")
-            await ws.close()
-
-    run(go(), 600)
-
-
 @pytest.mark.parametrize("make_unsafe", [doubt, hold_enable], ids=["zeros doubted", "enable held"])
 def test_no_verb_moves_the_plate_in_an_unsafe_state(make_unsafe):
     async def go():

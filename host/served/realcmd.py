@@ -158,14 +158,6 @@ def power_verb(live, page, msg: dict) -> None:
         live._out({"type": "power", "action": "motor", "to": page, "id": msg.get("id"), "ok": True, "data": got})
 
 
-def link_inject(live, page, msg: dict) -> None:
-    """link.inject (#1118): a fault on the TARGET stream. The rtcore daemon has none yet, so the verb refuses with the reason and names the re-cover issue #1561."""
-    raise ValueError(
-        "link inject: no TARGET fault injector on the rtcore daemon (the Python injector was retired with the Python runner, #1303); "
-        "re-cover in the daemon is tracked in #1561"
-    )
-
-
 def fan(live, page, msg: dict) -> None:
     """fan.set / fan.get: the cooling fan on the G474 (host/machine/fan.py); answered to the asking page with the board's state; a refusal is a ValueError."""
     m = live.session.machine
@@ -326,7 +318,6 @@ REAL_HANDLERS = {
     "sense": realsense.sense,
     "camd": camd_verb,
     "fan": fan,
-    "link": link_inject,
     "light": light,
     "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)
     "sim.preview": emuworld.preview,

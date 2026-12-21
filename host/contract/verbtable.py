@@ -16,7 +16,6 @@ from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and it
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
 MODE_ENUM = "enum(host.contract.modereg:MODES)"
-FAULTS = ("drop", "delay", "repeat")  # link inject's modes (#1118): the values the verb row's enum names
 BALANCE_MIN_S = 10.0  # s: the shortest trial that can pass (host/safety/ladder.py S1_MIN_SECS: tests/test_verbs.py pins it; ladder is not imported here, it pulls numpy)
 BALANCE_OVERRUN_PCT = 0.75  # %: the trial's overrun ceiling (host/safety/ladder.py OVERRUN_MAX x 100: tests/test_ladder_overrun.py pins it)
 EMU_LATE_PCT = 0.2  # %: the emulator's (EMU_LATE_MAX x 100: the same test pins it)
@@ -420,18 +419,6 @@ _ROWS: tuple[Verb, ...] = (
         cli="light get",
         summary="the lamp's level as the G474 reports it",
     ),
-    # ---- a fault on the hub's TARGET stream, for the bench (#1118): what the G474 does on a bad link, the hub still running. The Python TARGET
-    # stream it injects into is retired with the Python runner (#1303); the daemon path refuses it (realcmd.link_inject) until re-covered ----
-    Verb(
-        "link",
-        "inject",
-        drives=True,
-        power="any",  # no state claim: the daemon refuses every inject (#1561), whatever the machine's state
-        needs_device=True,
-        args=args("mode:enum(host.contract.verbtable:FAULTS)@ secs:num[0.05,1] after?:num[0,10]"),
-        cli="link inject drop|delay|repeat --secs S [--after S]",
-        summary="for secs, from `after` s on, the hub's TARGET frames are dropped, delayed (then written together) or each followed by an old one again; Stop and Release are not touched",
-    ),
     *CAL_ROWS,
 )
 
@@ -444,7 +431,6 @@ BENCH_ONLY = frozenset(
         "power.motor",
         "power.reboot",
         "power.inject",
-        "link.inject",
         "fw.log",
         "fw.settle",
         "esp.send",
