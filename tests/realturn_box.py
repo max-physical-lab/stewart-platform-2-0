@@ -189,4 +189,7 @@ def power_back(rig: Rig) -> float:
 def boot_machine(tmp_path) -> CMachine:
     m = CMachine(None, seed=SEED)
     m.boot()  # CONFIG and Enable at pose 0, the keeper's reference seeded at boot (no file yet)
+    end = m.plant.t + 0.3  # (settled: every leg's position read answered afresh, as a running machine's are; at the boot's last instant a
+    while m.plant.t < end:  # leg still arming can be past the release gate's freshness window, fw_power.c at_rest; #1804)
+        m.step()
     return m
