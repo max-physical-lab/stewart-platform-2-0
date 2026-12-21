@@ -33,7 +33,7 @@ test('before hello the crank cells are unknown; hello\'s limits without restDeg 
   panel.update(sample, null);
   assert.deepEqual(cells(), [num(null, 1), num(null, 1), num(null, 1), num(null, 1), num(null, 1), num(null, 1)],
     'no guessed sense/rest before hello');
-  panel.limits(LIMITS, undefined); // a hello with crank limits but no restDeg (page.js passes m.restDeg as-is)
+  panel.limits(LIMITS, undefined); // a hello with crank limits but no restDeg (web/control/page.js passes m.restDeg as-is)
   panel.update(sample, null);
   assert.ok(cells().every((c) => c === num(null, 1)), 'still unknown without restDeg');
   panel.limits(null, 40); // restDeg alone is not the sense either
