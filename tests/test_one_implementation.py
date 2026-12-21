@@ -386,7 +386,7 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
         {"host/session/scriptrun.py"},
         "script-runner",
     ),
-    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rules/rigmap.py"}, "rig-map"),
+    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/base/rigdata.py"}, "rig-map"),
     (
         "engine: one controller (Host)",
         _defs("Host", "Engine"),

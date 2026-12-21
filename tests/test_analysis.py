@@ -12,7 +12,7 @@ import pytest
 
 from host.tapes import tape, tapestat
 from host.analysis import gap
-from host.rules.rigmap import to_crank, to_target
+from host.base.rigdata import to_crank, to_target
 
 REAL = str(
     Path(__file__).parent / "fixtures" / "legs_realrun.jsonl.gz"

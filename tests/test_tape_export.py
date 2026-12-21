@@ -16,7 +16,7 @@ import pytest
 from host.tapes import lineio, tape
 from host.served import runbundle, tape_export
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
-from host.rules.rigmap import to_crank
+from host.base.rigdata import to_crank
 
 # a script tape written before the header's `meta` (its run keys at the top level, as the tape writer had them)
 LEGACY_HEADER = {

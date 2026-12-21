@@ -1,5 +1,6 @@
 """The platform's limits, as data. Numbers only (REST_DEG is read once from cad/hardware.json): each safety layer reads them from here, so one
-definition per number. Theta is a leg's crank angle (90 = vertical up, 0 = horizontal out); the crank map is host/rules/rigmap.py.
+definition per number. Theta is a leg's crank angle (90 = vertical up, 0 = horizontal out); the crank map (to_crank/to_target) is
+defined here.
 
   MOVE_SPEED            a `move`'s speed: a share (0,1] of the rig's budget (the platform's plan_move speed)
   WAY_SPEED             a way home's share (0,1] of the fastest move (host/session/homeplan.py)
@@ -8,11 +9,13 @@ definition per number. Theta is a leg's crank angle (90 = vertical up, 0 = horiz
   FK_SEEDS, FK_STARTS   poses FK's Newton also starts from when pose 0 does not converge (the park pose's height among them)
   HOME_TOL              deg of theta a leg may sit from pose 0 and still be at home (the release check, the skip monitor's rest check)
   EASE                  s: the ramp a pause or a resume takes to reach full rate
-  MAP_SIGN, MAP_OFFSET, REST_DEG   the crank map (host/rules/rigmap.py) and the crank angle of pose 0
+  MAP_SIGN, MAP_OFFSET, REST_DEG   the crank map (to_crank/to_target below) and the crank angle of pose 0
 """
 
 import json
 from collections.abc import Iterable
+
+import numpy as np
 
 from core.paths import hardware_json
 
@@ -46,10 +49,38 @@ def at_park(pose: Iterable[float]) -> bool:
 HOME_TOL = 0.5  # deg: at pose 0 to within this (the release check, the skip monitor's rest check); awaits its real-machine check
 EASE = 0.8  # s: chosen, not derived (the ramp time v_peak / a_max, with a_max from the servo fit, is not applied)
 
-# The crank map (the one definition, host/rules/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
+# The crank map (the one definition: to_crank/to_target below): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
 # (90 = vertical up). Even legs are mirrored (REST_DEG − θ), odd legs are not (θ − REST_DEG); the map is its own inverse per leg.
 MAP_SIGN = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0)
 # The crank angle of pose 0 above the CAD's horizontal: cad/hardware.json crank_rest_deg, the one number (twin/crank.py builds it; hello.restDeg,
 # host/session/hostframe.py, and the skip monitor's rest read it too). At q = 0 a leg reads θ = REST_DEG: that is the map's offset.
 REST_DEG = float(json.loads(hardware_json().read_text())["crank_rest_deg"])
 MAP_OFFSET = (REST_DEG, -REST_DEG, REST_DEG, -REST_DEG, REST_DEG, -REST_DEG)
+
+_SIGN = np.asarray(MAP_SIGN, float)
+_OFFSET = np.asarray(MAP_OFFSET, float)
+
+
+def to_crank(rig: str, target, *, ik=None, q0=None) -> np.ndarray:
+    """The crank angles (deg, six) that `target` means on `rig`: a theta vector ("crank") or a pose ("platform", through `ik`)."""
+    if rig == "crank":
+        return _SIGN * np.asarray(target, float) + _OFFSET
+    if rig == "platform":
+        if ik is None:
+            raise ValueError("to_crank('platform') needs the host's IK")
+        q, ok = ik.reach(np.asarray(target, float), np.zeros(6) if q0 is None else np.asarray(q0, float))
+        if not np.all(ok):
+            raise ValueError("to_crank('platform'): the pose is out of reach")
+        return np.degrees(q)
+    raise ValueError(f"rig {rig!r}: 'crank' or 'platform'")
+
+
+def to_target(rig: str, q, *, ik=None, guess=None) -> np.ndarray:
+    """The inverse of `to_crank`: the theta (deg) of crank angles q (deg) in bench coordinates, or the pose they close on (platform: `q` rad)."""
+    if rig == "crank":
+        return _SIGN * (np.asarray(q, float) - _OFFSET)
+    if rig == "platform":
+        if ik is None:
+            raise ValueError("to_target('platform') needs the host's IK")
+        return np.asarray(ik.forward(np.asarray(q, float), guess), float)
+    raise ValueError(f"rig {rig!r}: 'crank' or 'platform'")

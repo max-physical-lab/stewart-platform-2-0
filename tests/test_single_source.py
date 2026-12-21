@@ -42,8 +42,8 @@ RULES: dict[str, Rule] = {
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(
-        r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rules/rigmap.py",)
-    ),  # the one rig map (host/rules/rigmap.py)
+        r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/base/rigdata.py",)
+    ),  # the one rig map (host/base/rigdata.py)
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/session/modectx.py",)),
     "machine IPs": Rule(
         r"100\.118\.39\.104|100\.79\.106\.79",
