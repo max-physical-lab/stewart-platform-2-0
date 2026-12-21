@@ -23,8 +23,8 @@ mod turn;
 
 pub(super) use board::{Saw, probe_answer, spawn_status_board};
 pub(super) use client::{
-    CONNECT_BUDGET, await_event, await_json_event, await_link_up, connect_when_listening, events_for,
-    read_ipc_frame, stalls_of, try_connect_until,
+    CONNECT_BUDGET, await_event, await_json_event, await_link_up, connect_when_listening,
+    events_for, read_ipc_frame, stalls_of, try_connect_until,
 };
 pub(super) use raw_daemon::{
     raw_base_in, raw_test_dir, start_raw_logged_daemon, start_raw_logged_daemon_finite,
