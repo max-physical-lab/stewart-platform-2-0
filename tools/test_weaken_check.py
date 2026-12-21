@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import ast
 from collections import Counter
 from dataclasses import dataclass
 
@@ -213,8 +214,33 @@ def _trailer_msgs(cwd: str | None, c: str, body: str, j: Judged) -> list[str]:
     return []
 
 
+def _show(cwd: str | None, rev: str, path: str) -> str | None:
+    r = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=cwd, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _assert_asts(src: str) -> Counter[str] | None:
+    """The ast.dump of every assert in a Python file (no line numbers): equal multisets mean the same assertions in any layout."""
+    try:
+        tree = ast.parse(src)
+    except SyntaxError:
+        return None
+    return Counter(ast.dump(node) for node in ast.walk(tree) if isinstance(node, ast.Assert))
+
+
+def _reformat_only(cwd: str | None, c: str, lines: list[Line]) -> list[Line]:
+    """Drops the assert lines of a Python file whose asserts are AST-equal before and after c: a re-wrap is not a change."""
+    kept = []
+    for path in sorted({line.path for line in lines if line.lang == "py"}):
+        before = _assert_asts(_show(cwd, f"{c}^", path) or "")
+        after = _assert_asts(_show(cwd, c, path) or "")
+        if before is not None and before == after:
+            kept.append(path)
+    return [line for line in lines if not (line.path in kept and line.lang == "py" and ASSERT["py"].search(line.text))]
+
+
 def _violations_for(cwd: str | None, c: str) -> list[str]:
-    lines = _scope_lines(cwd, c)
+    lines = _reformat_only(cwd, c, _scope_lines(cwd, c))
     if not lines:
         return []
     subject = _git(cwd, "log", "-1", "--format=%s", c).strip()
