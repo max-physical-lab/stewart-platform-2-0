@@ -452,8 +452,7 @@ impl ControlEngine {
         if self.last_raw_t.is_finite() && t > self.last_raw_t {
             let dt_raw = t - self.last_raw_t;
             if dt_raw.is_finite() && dt_raw > 0.0 {
-                self.raw_vel =
-                    core::array::from_fn(|i| (raw_q[i] - self.last_raw_q[i]) / dt_raw);
+                self.raw_vel = core::array::from_fn(|i| (raw_q[i] - self.last_raw_q[i]) / dt_raw);
             }
         }
         self.last_raw_q = raw_q;
@@ -676,12 +675,7 @@ impl ControlEngine {
                 self.command_pose(pose)
             }
             ControlMode::PoseBrake => self.brake_pose_stream(),
-            ControlMode::CrankBrake {
-                q0,
-                v0,
-                t0,
-                dur,
-            } => self.brake_crank(t, q0, v0, t0, dur),
+            ControlMode::CrankBrake { q0, v0, t0, dur } => self.brake_crank(t, q0, v0, t0, dur),
             ControlMode::PoseStream { target, expires_at } => {
                 if !expires_at.is_finite() || link_t > expires_at {
                     self.stream_expired = true;
