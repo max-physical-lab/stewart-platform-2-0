@@ -19,7 +19,7 @@ that ideal; its gyro is REAL's fit (host/emu/espwire.py), which `ideal` does not
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -39,7 +39,7 @@ class Cal:
     ba: np.ndarray  # (3,) g: its bias
     level: np.ndarray  # (2,) rad: the base's tilt
     rev: int | None = None  # the calibration rev it was read at (None: ideal)
-    kg: np.ndarray = field(default_factory=lambda: np.ones(3))  # (3,) the gyro's sensitivity
+    kg: np.ndarray | None = None  # (3,) gyro sensitivity (None: not stored: unknown, never a guessed gain, #1677)
     r_mm: np.ndarray | None = None  # (3,) mm: the IMU's place on the plate, the lever arm (None: not stored)
 
     @property
@@ -139,7 +139,7 @@ def of(doc: dict, rig: dict | None = None) -> Cal:
         np.asarray(s["accel"]["bias_g"], float),
         np.asarray(s["level_rad"], float),
         doc.get("rev"),
-        np.asarray(s.get("gyro", {}).get("k", np.ones(3)), float),
+        None if (k := (s.get("gyro") or {}).get("k")) is None else np.asarray(k, float),
         r_mm=None if s.get("r_mm") is None else np.asarray(s["r_mm"], float),
     )
 

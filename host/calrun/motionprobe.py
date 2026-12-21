@@ -324,8 +324,11 @@ class MotionProbe:
             elif imucal.stale(calibration.history()):
                 self.cal_reason = "IMU calibration predates the current encoder reference"
             else:
-                self.cal = imucal.of(doc)
-                self.cal_reason = None
+                cal = imucal.of(doc)
+                if cal.kg is None:  # (a gyro section without its gain: unknown, never a guessed unit gain, #1677)
+                    self.cal_reason = "no stored gyro calibration"
+                else:
+                    self.cal, self.cal_reason = cal, None
 
     def consume(self, s, receipt: float, now: float, data: Telemetry | GyroArrival | None) -> None:
         """Consume one decoded live input on the probe's single analysis thread."""

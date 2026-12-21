@@ -271,3 +271,26 @@ def test_missing_imu_and_another_observer_are_explicitly_unavailable():
         assert esp.on_aux.gyro_tap is other
     finally:
         assert probe.stop()
+
+
+def test_section_without_gyro_gain_is_unavailable(monkeypatch, tmp_path):
+    calibration = tmp_path / "calibration.json"
+    calibration.write_text("{}")
+    doc = {
+        "imu": {
+            "A": np.eye(3).tolist(),
+            "accel": {"k": [1, 1, 1], "bias_g": [0, 0, 0]},
+            "level_rad": [0, 0],
+            "gyro": {"bias_rad_s": [0, 0, 0]},
+        }
+    }
+    monkeypatch.setattr(
+        motionprobe, "store", lambda _session: SimpleNamespace(path=calibration, read=lambda: doc, history=list)
+    )
+    session = session_stub(
+        machine=resting_machine(host_time=lambda t: t), log=SimpleNamespace(add=lambda event, **row: None)
+    )
+    probe = probe_for(live_stub(session=session))
+    probe.consume(session, 1.0, 1.0, telemetry(1.0, False))
+    assert probe.cal is None and probe.cal_reason == "no stored gyro calibration"
+    assert calibration.read_text() == "{}"
