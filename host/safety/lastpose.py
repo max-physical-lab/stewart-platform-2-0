@@ -34,7 +34,7 @@ from numpy.typing import NDArray
 
 from . import continuity as c
 from ..link import wire
-from ..rules.zeros import TurnsProvenHolder, end_turns_proven, power_lost
+from ..cal.turnsstate import TurnsProvenHolder, end_turns_proven, power_lost
 from ..link.calmodel import TURN, Calib
 from host.base.linkvocab import LinkError
 from host.base.linkvocab import Status
@@ -322,7 +322,7 @@ class Keeper:
             return None
 
     def _power_seen(self, st: Status | None) -> None:
-        """Power lost since the last pass, seen in that pass's own STATUS read with no command (host/rules/zeros.py power_lost), or the link down
+        """Power lost since the last pass, seen in that pass's own STATUS read with no command (host/cal/turnsstate.py power_lost), or the link down
         (`st` None: the drives cannot be seen then): the turns-proven state ends; a camera still proves the turns again. Never raises. Only a
         machine that carries the state is watched (`_carries_state`); any other machine's pass reads nothing more than before."""
         if not self._carries_state:

@@ -16,6 +16,8 @@ from typing import Protocol, runtime_checkable
 
 from core.paths import hardware_json
 
+from host.cal.turnsstate import TurnsProvenHolder, end_turns_proven, power_lost  # noqa: F401 — the turns facts (re-exported)
+
 TRUSTED = "trusted"
 DOUBTED = "doubted"
 
@@ -182,32 +184,6 @@ def home_refusal(rate_deg_s: float | None, cap: float | None) -> str | None:
     return None
 
 
-def power_lost(prev: tuple[str, int], cur: tuple[str, int]) -> bool:
-    """Observed power loss between two reads of (state, qok): the motor supply dropped or the board reset (a state that was not off is now off),
-    or a leg's read dropped (a drive reset or a re-adopt). No command is needed for it."""
-    (ps, pq), (cs, cq) = prev, cur
-    return (ps != "off" and cs == "off") or (pq & ~cq) != 0
-
-
-@runtime_checkable
-class TurnsProvenHolder(Protocol):
-    """The machine that carries the turns-proven state: the rtcore machine (host/rtclient/machine.py). Only one that admits Enable under the
-    state takes it (admits_turns_proven); the Python machine and the emulator carry neither field, so they never take it."""
-
-    admits_turns_proven: bool
-    # in memory only (a hub restart clears it); ended by the keeper's events and the rtcore machine's commands
-    turns_proven: bool
-    # counts every end of the state: a proof taken across an end is void (prove_turns_unless_ended)
-    turns_epoch: int
-
-    def end_turns_proven(self) -> None:
-        """Ends the state and counts the end. The machine does it itself, so the rtcore client does not import this module."""
-
-    def prove_turns(self, proven: bool, epoch: int) -> None:
-        """Sets the state unless an end counted since `epoch` (the count a check read before its still). The count and the set happen under one
-        lock on the machine, so no end lands between them."""
-
-
 class ZeroTrust(StrEnum):
     """What the camera has established about the current encoder calibration."""
 
@@ -240,12 +216,6 @@ def trust_of(machine: ZeroEvidence) -> ZeroTrust:
     if isinstance(machine, TurnsProvenHolder) and machine.admits_turns_proven and machine.turns_proven:
         return ZeroTrust.WHOLE_TURNS
     return ZeroTrust.UNCONFIRMED
-
-
-def end_turns_proven(m: object) -> None:
-    """Ends the state on a machine that carries it: the machine counts the end (its own end_turns_proven)."""
-    if isinstance(m, TurnsProvenHolder):
-        m.end_turns_proven()
 
 
 def turns_epoch(m: object) -> int:
