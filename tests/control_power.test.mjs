@@ -311,7 +311,7 @@ test('camera calibration stays locked while the machine is on', () => {
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(withoutAsk(m)), { clock: () => 0, later: () => 0, gate });
   c.hello(HELLO);
-  c.frame(P('stopped'), { ...ON, enable: 'turn_doubt' }); // the row shown (the gate's facts still say on: its button stays locked)
+  c.frame({ ...P('stopped'), held: 'turn_doubt: continuity leg 3 k=+1' }, { ...ON, enable: null }); // #1559: Enable unlocked, the row shown (the gate's facts still say on: its button stays locked)
   assert.equal(c.root.querySelector('.power-recovery').hidden, false, 'the recovery row is shown');
   const calibrate = byLabel(c.root, 'Calibrate with camera');
   assert.equal(locked(calibrate), true, 'locked by the gate at creation');

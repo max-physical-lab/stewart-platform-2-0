@@ -70,7 +70,9 @@ def test_a_supply_switched_off_names_the_switch_for_every_verb_and_a_release_is_
     fed = v(
         state="off", drives=("off",) * 6, motor="off", held="turn_doubt: continuity leg 3 k=-1"
     )  # (a board reset, its drives fed past the switch)
-    assert code("enable", fed) == "turn_doubt"
+    assert (
+        code("enable", fed) == "ok"
+    )  # #1559, #1599: a turn doubt is motion-only; Enable holds each drive where it reads
     assert (
         code("release", v(state="on", motor="off")) == "ok"
     )  # (a drive still held: it is released before the switch goes on)
@@ -176,15 +178,18 @@ def test_power_can_matches_check():
             assert enc["reboot"]["legs"] == R.reboot_legs(v) != []
 
 
-def test_a_continuity_hold_is_drawn_before_enable_is_pressed():
+def test_a_continuity_hold_admits_enable_and_its_hint_is_the_motion_refusal():
+    """#1599: a turn doubt is motion-only, so Enable is admitted; the hold's hint (HELD_HINTS) is what a motion refusal shows."""
+    from types import SimpleNamespace
+
+    from host.cal import zerogate
     from host.safety.powerrules import Ctx, View, can_all
 
-    v = View("off", ("off",) * 6, held="turn_doubt: continuity leg 4 k=+1 Δ=22.5°")
-    got = can_all(v, Ctx("real"))["enable"]
-    assert not got["ok"] and got["code"] == "turn_doubt" and "leg 4" in str(got["message"])
-    hint = R.verdict("enable", v, Ctx("real")).hint
-    assert "vision-apply" in hint
-    assert "only verifies pending zeros" in hint
+    held = "turn_doubt: continuity leg 4 k=+1 Δ=22.5°"
+    assert can_all(View("off", ("off",) * 6, held=held), Ctx("real"))["enable"]["ok"]
+    hint = zerogate.hold_refusal(SimpleNamespace(hold_enable=held))
+    assert hint is not None
+    assert "leg 4" in hint and "vision-apply" in hint and "only verifies pending zeros" in hint
     assert hint.index("vision-check") < hint.index("vision-apply")
     assert can_all(View("off", ("off",) * 6), Ctx("real"))["enable"]["ok"]
 
@@ -200,7 +205,7 @@ def test_a_journal_hold_is_not_a_whole_turn_in_doubt():
 
     assert code("cal_pending: rezero abc outcome unknown (test)") == "cal_pending"
     assert code("something else: test") == "cal_pending"
-    assert code(NO_REFERENCE) == "turn_doubt"
+    assert code(NO_REFERENCE) == "ok"  # #1599: a turn doubt is motion-only, Enable is admitted
     assert "turn_doubt" in WORDS and "cal_pending" in WORDS
 
 
@@ -332,5 +337,40 @@ def test_an_emulator_with_a_turn_in_doubt_names_the_reset():
     doubted = v(state="off", drives=("off",) * 6, held="turn_doubt: continuity leg 1 k=+1")
     assert R.next_steps(doubted, Ctx("emu")) == ["sim reset"]
     assert R.next_steps(v(state="off", drives=("off",) * 6, pose_lost="no pose"), Ctx("emu")) == ["sim reset"]
-    assert R.next_steps(doubted, Ctx("real")) == []  # (no reset of the real machine)
+    assert R.next_steps(doubted, Ctx("real")) == [
+        "power enable"
+    ]  # (no reset of the real machine; Enable is admitted, #1599)
     assert R.next_steps(v(state="off", drives=("off",) * 6, held="cal_pending: a write"), Ctx("emu")) == []
+
+
+def test_enable_follows_the_motion_only_classification_of_check_enable():
+    """#1599: the rules refuse Enable on the same classification as machine.check_enable (MOTION_ONLY_HOLDS, #1559). A turn doubt is
+    motion-only and admitted; a calibration hold still refuses. Mutant: `_enable_no` refusing every held state (the old rule)."""
+    off = {"state": "off", "drives": ("off",) * 6}
+    assert code("enable", v(held="turn_doubt: continuity leg 3 k=-1", **off)) == "ok"
+    assert code("enable", v(held="turn_doubt: guard trip (leg 0)", **off)) == "ok"
+    assert code("enable", v(held="cal_pending: daemon calibration not confirmed", **off)) == "cal_pending"
+
+
+def test_a_turn_doubt_refuses_every_move_with_its_reason_and_the_page_words():
+    """#1599: Enable admitted does not lift the motion refusal. Mutant: the motion gate letting a turn doubt through (no hold refusal)."""
+    from types import SimpleNamespace
+
+    from host.cal import zerogate
+
+    held = "turn_doubt: continuity leg 3 k=-1"
+    assert zerogate.hold_refusal(SimpleNamespace(hold_enable=held)) == f"{held}; {R.HELD_HINTS['turn_doubt']}"
+
+
+def test_the_no_reference_hold_is_a_motion_only_turn_doubt():
+    """The no-reference hold (host/safety/lastpose.py NO_REFERENCE) is a turn_doubt: the same classification admits Enable, and motion is refused
+    with the hold's reason. Explicit, so a change to the prefix rule shows here."""
+    from types import SimpleNamespace
+
+    from host.cal import zerogate
+    from host.safety.lastpose import NO_REFERENCE
+
+    off = {"state": "off", "drives": ("off",) * 6}
+    assert code("enable", v(held=NO_REFERENCE, **off)) == "ok"
+    refusal = zerogate.hold_refusal(SimpleNamespace(hold_enable=NO_REFERENCE))
+    assert refusal == f"{NO_REFERENCE}; {R.HELD_HINTS['turn_doubt']}"

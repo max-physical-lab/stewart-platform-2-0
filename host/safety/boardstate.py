@@ -21,7 +21,7 @@ playground read both; neither derives a state of its own.
                 clearing        a tripped drive re-enables itself
     position    pose_unknown    the encoders' angles fit no platform pose (a folded leg too)
                 position_lost   legs lost their position after a reset (STATUS.qok)
-                turn_doubt      a leg may be a whole turn off (host/safety/lastpose.py): Enable is held
+                turn_doubt      a leg may be a whole turn off (host/safety/lastpose.py): motion is refused, Enable is not
                 cal_pending     a calibration write's outcome is unknown: Enable is held
     ready       off             drives off, every check passed: Enable may be pressed
                 tripped         a runtime guard stopped the drives (host/served/rtrun.py on_telemetry): braked and holding, the hub serves on
@@ -149,7 +149,7 @@ STATES: dict[str, dict[str, str]] = {
         "layer": "position",
         "title": "whole turn in doubt",
         "tone": "warn",
-        "means": "a leg may be a whole turn (22.5° of crank) off: Enable is held",
+        "means": "a leg may be a whole turn (22.5° of crank) off: motion is refused, Enable is not",
         "next": "calibrate from the camera (cal vision-apply)",
     },
     "cal_pending": {

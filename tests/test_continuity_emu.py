@@ -65,7 +65,8 @@ def test_no_last_q_fails_closed_then_seeds(emu):
     with (
         s.runner.lock
     ):  # (#389) the frame says it before Enable is pressed: its code, and its words for the page (host.power.held)
-        assert hostframe.can(s.host, s.machine, "emu")["enable"] == "turn_doubt"
+        # #1559, #1599: a turn doubt is motion-only, so the frame admits Enable (the motion gate refuses motion)
+        assert hostframe.can(s.host, s.machine, "emu")["enable"] is None
         blk = hostframe.block(s.host, s.machine.status(), s.machine.hold_enable, silence=hostframe.NO_SILENCE)
         assert blk["power"]["held"] == s.keeper.held
     before = s.machine.status().q.copy()

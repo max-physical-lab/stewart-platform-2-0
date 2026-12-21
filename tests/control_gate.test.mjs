@@ -195,7 +195,7 @@ test('camera recovery follows the frame: shown on turn doubt and hidden when the
   c.failed('enable: turn_doubt: no last_q — calibrate with camera');
   assert.equal(row.hidden, true, 'a refusal is not the frame: still hidden');
   const HELD = 'turn_doubt: continuity leg 3 k=+1 Δ=22.4°';
-  const can = { enable: 'turn_doubt', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
+  const can = { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' }; // #1559: a turn doubt is motion-only, Enable is unlocked
   c.frame({ ...POWER('off'), held: 'cal_pending: rezero 7 outcome unknown' }, { ...can, enable: 'cal_pending' });
   assert.equal(row.hidden, true, 'a journal hold requires its own recovery');
   c.frame({ ...POWER('off'), held: HELD }, can);

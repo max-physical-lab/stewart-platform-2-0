@@ -16,6 +16,7 @@ from host.base.fwcfg import const
 from host.base.linkvocab import ACTIONS, N
 from host.base.fwcfg import QOK_ALL
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from host.machine.machine import enable_held_by_motion_only  # the one classification of motion-only holds (#1559)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
@@ -125,9 +126,8 @@ def _bad_legs(qok: int) -> list[int]:
 
 def _enable_no(v: View) -> Verdict | None:
     """The refusals of Enable that the reads decide, in order (None: none of them)."""
-    if (
-        v.held
-    ):  # drawn before it is pressed (RealMachine.power refuses it too): a leg a whole turn off is drawn where it is not
+    # Why: a motion-only hold (a turn doubt) refuses motion, not Enable; the drives hold where they read. Same classification as check_enable.
+    if v.held and not enable_held_by_motion_only(v.held):
         code = held_code(v.held)
         return _no(code, f"enable: {v.held}", HELD_HINTS[code])
     if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:

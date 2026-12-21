@@ -130,7 +130,7 @@ test('the Power camera recovery button sends the same calibration request as Vis
   const sent = [];
   const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
   const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
-  c.frame({ state: 'off', drives: Array(6).fill('off') }, { enable: 'turn_doubt' });
+  c.frame({ state: 'off', drives: Array(6).fill('off'), held: 'turn_doubt: continuity leg 3 k=+1' }, { enable: null });
   const calibrate = byText(c.root, 'Calibrate with camera');
   assert.ok(calibrate);
   calibrate.dispatchEvent(new Event('click'));

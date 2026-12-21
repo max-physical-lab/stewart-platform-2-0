@@ -5,8 +5,10 @@ import numpy as np
 import pytest
 
 from host.base.refused import Refused
+from host.cal import zerogate
 from host.calrun import rezero
 from host.calrun.rezero import TURN
+from host.safety.powerrules import HELD_HINTS
 from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import verify_zeros
@@ -28,18 +30,24 @@ def _read(s) -> np.ndarray:
     return s.machine.status().q + s.calib.zero_error
 
 
-def _refused(s, cause: str, doubted: tuple[int, ...]) -> None:
-    """The turn doubt still refuses Enable after the released platform settles."""
+def _motion_only(s, cause: str, doubted: tuple[int, ...]) -> None:
+    """The turn doubt is motion-only (#1559, #1599): once the released platform settles, Enable is admitted and the drives hold where they
+    read. The hold stands for motion: every move is refused with its reason and the page's words."""
     end = s.clock.now() + 10.0
     while True:
-        with pytest.raises(Refused) as err:
+        try:
             s.drive_power("enable")
-        if err.value.code != "moving" or s.clock.now() > end:
             break
-        s.clock.sleep(0.1)
-    assert err.value.code == "turn_doubt" and cause in str(err.value), err.value
+        except Refused as err:
+            if err.code != "moving" or s.clock.now() > end:
+                raise
+            s.clock.sleep(0.1)
+    assert s.wait("on", 10.0), (s.status().state, s.status().fault)
     assert s.keeper.doubted == doubted
-    assert s.status().state == "off"
+    refusal = zerogate.hold_refusal(s.machine)
+    assert refusal is not None and cause in refusal and HELD_HINTS["turn_doubt"] in refusal, refusal
+    s.drive_power("release", patience=10.0)
+    assert s.wait("off", 10.0), (s.status().state, s.status().fault)
 
 
 def test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and_a_restart(emu):
@@ -60,14 +68,14 @@ def test_a_leg_that_jumped_under_drive_stays_held_after_another_legs_re_zero_and
     assert s.wait(("stopped", "fault"), 10.0), (s.status().state, s.status().fault)
     s.drive_power("release", patience=10.0)
     assert s.wait("off", 10.0), (s.status().state, s.status().fault)
-    _refused(s, "guard trip (the G474 read a whole turn under drive (leg 0", tuple(range(6)))
+    _motion_only(s, "guard trip (the G474 read a whole turn under drive (leg 0", tuple(range(6)))
 
     rezero.rezero(
         s, _read(s), [3], keep_fraction=True
     )  # a landing-type zero of another leg proves nothing about leg 0 (#935)
     s.clock.sleep(0.3)
     remaining = (0, 1, 2, 4, 5)
-    _refused(s, "continuity leg 0 turn unknown", remaining)
+    _motion_only(s, "continuity leg 0 turn unknown", remaining)
     restart_keeper(s)
     s.clock.sleep(0.3)
-    _refused(s, "continuity leg 0 turn unknown", remaining)
+    _motion_only(s, "continuity leg 0 turn unknown", remaining)

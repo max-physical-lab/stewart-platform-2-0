@@ -95,8 +95,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   };
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
-  // the host's words for a whole turn in doubt (host.power.held: which legs, how far; its code's own words when a frame carries none), else null
-  const turnDoubt = () => (no('enable') === 'turn_doubt' ? (p0?.held || sayNo('turn_doubt')) : null);
+  // the host's words for a whole turn in doubt, read off the hold itself (host.power.held): Enable may be admitted while it stands (#1559)
+  const turnDoubt = () => (p0?.held?.startsWith('turn_doubt:') ? p0.held : null);
 
   // the state as the card shows it: the word, its say-line, a cell and a dot per drive (none without a state: p null)
   function showState(p) {

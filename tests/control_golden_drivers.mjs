@@ -231,7 +231,7 @@ export const drivers = {
   'power.motor-off-arm': () => powerDriver('on', ON, (r) => click(r, 'Motor off'), { motor: 'on' }),
   'power.motor-off': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Motor off'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { motor: 'on' }),
   'power.reboot': () => powerDriver('fault', { ...ON, reboot: { legs: [2, 4] } }, (r) => click(r, 'Reboot L4')),
-  'power.recover': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => click(r, 'Calibrate with camera')),
+  'power.recover': () => powerDriver('off', { ...ON, enable: null }, (r) => click(r, 'Calibrate with camera'), { held: 'turn_doubt: continuity leg 3 k=+1' }),
 
   'script.run': () => {
     const { link, wire } = line();

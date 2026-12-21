@@ -1,7 +1,7 @@
 """The owner's side of the whole-turn continuity check (host/safety/continuity.py is the pure half): the last-pose file, its writes, and the hold on Enable.
 
     check()     at open and before every Enable: the G474's angles against the file, in the calibration's frame. A leg that is a whole
-                turn away (flipped), or between two turns (ambiguous), or no file (or another frame): Enable is held until a rezero. Once a pass
+                turn away (flipped), or between two turns (ambiguous), or no file (or another frame): motion is held until a rezero (Enable is not refused, #1559). Once a pass
                 follows the reads (below), a file behind them is only a write not made yet and holds nothing (#944).
     housekeep() on the housekeeping thread, never the control tick: the periodic writes (paced, <= 0.5 Hz), the write at a clean stop, and one when
                 the reads of drives that are not on have come to rest elsewhere (a release sags after the stop's write, #907).
@@ -10,7 +10,7 @@
                 against its own last one, by their G474 stamps: a step the crank cannot make in that time), so a crank that moves, however
                 fast, keeps its reference current, across lost STATUS too; the file is judged against the reads only before the first sample.
     trip_driven()     asked each tick: a leg's read jumped a whole turn with the drives on. The drives turn the shaft until the read matches the
-                command again, so the angles then agree with the reference while the crank stands a turn off (#929): Enable is held whatever they
+                command again, so the angles then agree with the reference while the crank stands a turn off (#929): motion is held whatever they
                 say, the reference is marked (a restart holds too), and the runner stops the drives (whoever saw the jump first: check() and
                 the passes latch it too).
     seed()      a rezero commit (host/calrun/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
