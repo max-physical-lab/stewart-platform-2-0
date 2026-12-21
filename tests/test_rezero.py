@@ -468,9 +468,11 @@ def test_a_keeper_seed_failure_after_the_publish_does_not_unwrite_the_commit(tmp
         s.close()
 
 
-def test_a_revert_whose_file_write_fails_adopts_the_committed_file(tmp_path, monkeypatch):
-    """#1671: a Stop-voided camera commit whose revert write fails leaves the camera's trusted values in the file: memory adopts the
-    file under the hold (one calibration), instead of the pre-publish state beside a file that says otherwise."""
+def test_a_revert_whose_file_write_fails_keeps_memory_on_the_g474_frame(tmp_path, monkeypatch):
+    """#1671: a Stop-voided camera commit whose revert write fails: ORIGIN has already put the G474 back to floor0, so memory
+    goes back to base/prior and matches the G474 (it interprets every crank reading, observation included, during the hold) —
+    never the file's committed turns. The file keeps the committed values under the hold, which records the disagreement;
+    reconcile on the next open resolves file vs G474."""
     import threading
 
     class Stops:
@@ -497,14 +499,18 @@ def test_a_revert_whose_file_write_fails_adopts_the_committed_file(tmp_path, mon
     s = crude_session()
     try:
         wait_booted(s)
-        truth = s.machine.status().q.copy()
+        was, zero0 = s.calib.turns[0], s.calib.zero[0]
+        before = s.machine.status().q.copy()
+        truth = before.copy()
         truth[0] += TURN
         with pytest.raises(ValueError, match="a Stop came since the ask"):
             rezero.rezero(s, truth, [0], stops=Stops(), epoch=1, camera=True)
+        _until_frame(s, before)  # (the G474 is back in the floor0 frame the revert's ORIGIN put it in)
         saved = CalStore(tmp_path / "cal.json").read()
-        assert saved["zeros"]["state"] == "trusted"  # (the camera commit the revert could not take back)
-        assert (s.calib.turns, s.calib.zero, s.calib.rev) == (tuple(saved["turns"]), tuple(saved["zero"]), saved["rev"])
-        assert s.machine.zeros_unverified is None and s.machine.hold_enable is not None  # (adopted, and held)
+        assert saved["turns"][0] == was + 1 and saved["zeros"]["state"] == "trusted"  # (the camera commit the revert could not take back)
+        assert s.calib.turns[0] == was and s.calib.zero[0] == zero0  # (memory matches the G474, not the file)
+        assert s.calib.rev != saved["rev"]  # (the file's rev was not adopted on the failed write)
+        assert s.machine.hold_enable is not None  # (held: the file disagrees until reconcile)
     finally:
         s.close()
 

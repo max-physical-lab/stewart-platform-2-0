@@ -560,8 +560,10 @@ def _revert_published(
 ) -> None:
     """A committed re-zero that a Stop voided, or whose publish failed, before it held: the G474's frame goes back to `floor0` (nothing moves),
     the file's legs are written back to `base` with the zeros marker it had (a new rev, which the session adopts so the next write does not
-    conflict), and every piece of memory the publish replaced goes back (`_restore_memory`). A failed file write holds Enable (the machine and
-    the file may disagree until reconcile)."""
+    conflict), and every piece of memory the publish replaced goes back (`_restore_memory`). Memory must match the G474, never the file:
+    by the time the file write is tried the G474 already holds `floor0`, and the device memory interprets every crank reading (observation
+    is open during the hold), so adopting the file's committed turns would read whole turns off. A failed file write therefore holds Enable
+    — the hold records that the file disagrees — and memory goes back to `base`/`prior`; reconcile on the next open resolves file vs G474."""
     m = session.machine
     rolling = {**origin, "verb": "rollback"}
     try:
@@ -577,12 +579,8 @@ def _revert_published(
             _restore_legs(legs, base, op.zeros_before),
             origin=rolling,
         )
-    except Exception as e:  # noqa: BLE001 the file did not take the revert: held, and memory adopts what the file holds (below)
+    except Exception as e:  # noqa: BLE001 the file did not take the revert: held (it records the disagreement), and memory goes back to base/prior below, matching the G474 at floor0 — never the file's committed turns
         _hold(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", ACTOR, origin)
-        with contextlib.suppress(
-            Exception
-        ):  # (the file kept the committed values: memory takes them, so host and file hold one calibration under the hold)
-            doc = store.read()
     with session.runner.lock:  # (O(1), in memory: the file's write above ran outside R)
         _restore_memory(session, base, op.prior, doc)
     if (
@@ -593,7 +591,10 @@ def _revert_published(
 
 def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None) -> None:
     """The in-memory undo (under R, O(1)): the publish's pieces go back to `prior` (none when no publish ran: the machine's zero is then
-    `base`'s); with the file's `doc` the calibration adopts the file's turns, zero and rev, and `zeros_unverified` is what the file says."""
+    `base`'s). `doc` is the revert write's own doc, so it is not None only when that write succeeded — the file then holds `base`'s legs
+    again, and the session adopts its rev (so the next write does not conflict) and `zeros_unverified` is what the restored file says. When
+    the write failed (`doc` is None) memory stays at `base`/`prior`, matching the G474 the revert's ORIGIN already put back: the file's
+    committed turns are never adopted here."""
     m = session.machine
     # the undo writes zeros back: the state ends first, as the publish did (host/rules/zeros.py)
     zeros.end_turns_proven(m)
@@ -601,13 +602,6 @@ def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None
         session.calib, m.zeros_unverified, session.host.cal = (prior.calib, prior.zeros_unverified, prior.host_cal)
     else:
         session.calib = replace(session.calib, zero=base.zero)
-    if (
-        doc is not None
-    ):  # (the file's calibration: a revert that landed wrote `base` back; one that failed kept the commit's)
-        session.calib = replace(
-            base,
-            turns=tuple(doc.get("turns", base.turns)),
-            zero=tuple(doc.get("zero", base.zero)),
-            rev=doc["rev"],
-        )
+    if doc is not None:  # (a revert that landed: the file holds `base`'s legs at a new rev — adopt the rev, never turns from a failed write)
+        session.calib = replace(base, rev=doc["rev"])
         m.zeros_unverified = zerocheck.flags(doc.get("zeros"))
