@@ -1188,11 +1188,11 @@
               "type": "integer"
             },
             "sent": {
-              "description": "frames the daemon's serial thread sent to the board since the link came up",
+              "description": "TARGETs the daemon's serial thread wrote to the board (rtcore link_stats.rs `sent`)",
               "type": "integer"
             },
             "dropped": {
-              "description": "frames the daemon dropped before sending them",
+              "description": "TARGETs the RT thread made that were never written: a newer one replaced it in the same pass, the board held after a host silence, or the link went down with it queued (link_stats.rs `dropped`)",
               "type": "integer"
             },
             "rtcore": {
