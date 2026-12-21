@@ -860,7 +860,7 @@ class RtMachine:
         f = self._kv("mpwr", {"level": int(level)})
         self._kv_require("mpwr", f, "on", "ms", "dwell_ms")
         on, ms, dwell_ms = self._kv_bool("mpwr", f, "on"), int(f["ms"]), int(f["dwell_ms"])
-        self._motor_supply = "on" if on else "off"  # cached only from a complete reply (#1677)
+        self._motor_supply = "on" if on else "off"
         return MpwrState(on, ms, dwell_ms, 0)
 
     def motor_supply(self) -> str | None:
