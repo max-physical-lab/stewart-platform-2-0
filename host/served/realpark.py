@@ -5,9 +5,7 @@ replaces it, and then nothing is released. `release` stays the immediate one (wh
 
 from __future__ import annotations
 
-import numpy as np
-
-from host.base.rigdata import PARK_POSE, PARK_TOL, WAY_SPEED
+from host.base.rigdata import PARK_POSE, WAY_SPEED, at_park
 from . import realmove
 
 SETTLE = (
@@ -19,11 +17,6 @@ def start(live, page, msg: dict) -> None:
     """A park's start: the Go to PARK_POSE at `speed` (WAY_SPEED), refused as any move is."""
     go = {"target": list(PARK_POSE), "speed": msg.get("speed", WAY_SPEED), "dry": msg.get("dry") is True}
     realmove.start(live, page, go, park=True)
-
-
-def at_park(pose) -> bool:
-    off = np.abs(np.asarray(pose, float) - PARK_POSE)
-    return bool(off[:3].max() <= PARK_TOL[0] and off[3:].max() <= PARK_TOL[1])
 
 
 def settle(live, session, go: realmove.Go) -> None:

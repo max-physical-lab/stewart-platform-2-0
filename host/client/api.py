@@ -29,10 +29,7 @@ import aiohttp
 from core import paths
 from host.session import holding, policy
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
-from host.base.rigdata import (
-    PARK_POSE,
-    PARK_TOL,
-)  # (a park's target and how near counts as there: host/served/realpark.py)
+from host.base.rigdata import PARK_POSE, at_park  # (a park's target and the one at-park rule)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from .powerwait import answered, left_of
@@ -501,17 +498,12 @@ class Client:
             t_cmd,
             float(plan["T"]),
         )
-        off = np.abs(
-            np.asarray(out["pose"], float) - PARK_POSE
-        )  # (the server's own at-park rule, host/served/realpark.py)
-        at_park = bool(off[:3].max() <= PARK_TOL[0] and off[3:].max() <= PARK_TOL[1])
+        parked = at_park(out["pose"])  # (the server's release rule)
         power = self.frame()["host"]["power"]
-        if (
-            at_park and power["state"] == "on"
-        ):  # (the release was sent before the hold that ended the move: the board's word lags it)
+        if parked and power["state"] == "on":  # (the release was sent before the hold that ended the move: the board's word lags it)
             self.wait_for(lambda f: f["host"]["power"]["state"] != "on", PARK_OFF_S)
             power = self.frame()["host"]["power"]
-        if at_park and power["state"] == "off":
+        if parked and power["state"] == "off":
             return plan
         why = out.get("why") or power.get("fault") or f"the machine is {power['state']}"
         raise Refused(f"park: {why} (stopped at {out['pose']}, not released)", re="park")

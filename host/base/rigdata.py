@@ -34,6 +34,14 @@ FK_STARTS = (
     *FK_SEEDS,
 )  # pose 0 and the far seeds: the starts an FK that is a function of q alone takes (kin/crank.py forward_unique)
 PARK_TOL = (1.0, 0.5)  # mm, deg: the measured pose this near PARK_POSE is parked (chosen)
+
+
+def at_park(pose) -> bool:
+    """The one at-park rule: `pose` within PARK_TOL of PARK_POSE (the server's release check and the client's park verdict)."""
+    off = [abs(float(a) - b) for a, b in zip(pose, PARK_POSE)]
+    return max(off[:3]) <= PARK_TOL[0] and max(off[3:]) <= PARK_TOL[1]
+
+
 HOME_TOL = 0.5  # deg: at pose 0 to within this (the release check, the skip monitor's rest check); awaits its real-machine check
 EASE = 0.8  # s: chosen, not derived (the ramp time v_peak / a_max, with a_max from the servo fit, is not applied)
 
