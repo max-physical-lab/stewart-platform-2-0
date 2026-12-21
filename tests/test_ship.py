@@ -1,0 +1,121 @@
+"""tools/ship.sh (#1737): ship rebases onto origin/main before regen/lint, so the local gate
+judges the rebased tree the merge queue will judge. On a rebase conflict it aborts, restores
+the branch and tree as they were, names the conflicting files and exits 1 with nothing pushed.
+The temp repo's gh/jobdesk/uv are stubs; the rebase, fetch and push are real git."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SELECTED_BY = ("tools/ship.sh",)
+BASE = "one\n2\n3\n4\n5\n"
+
+
+def _env(tmp_path: Path) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env |= {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@t",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@t",
+        "PATH": f"{tmp_path / 'bin'}{os.pathsep}{env['PATH']}",
+    }
+    return env
+
+
+def _stubs(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    gh.write_text(
+        '#!/bin/sh\ncase "$*" in\n'
+        '*"--json url"*) echo "https://example.invalid/pr/1" ;;\n'
+        '*state*) exit 1 ;;\n'  # no PR yet: ship creates one
+        '*) exit 0 ;;\n'
+        'esac\n'
+    )
+    for tool in ("jobdesk", "uv"):  # lint passes; ruff format rewrites nothing
+        (bin_dir / tool).write_text("#!/bin/sh\nexit 0\n")
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+
+
+def _ship_scenario(tmp_path: Path, *, feature_text: str, main_text: str) -> tuple[subprocess.CompletedProcess, dict, Path]:
+    """A work repo whose `feature` branch and origin/main both moved off one base, each changing
+    one tracked file (same line = conflict, different lines = clean rebase). Returns (ship's result,
+    {feature tip before ship, main tip}, the work repo)."""
+    _stubs(tmp_path)
+    env = _env(tmp_path)
+    origin, repo = tmp_path / "origin.git", tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, env=env)
+
+    def git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", *args],
+            cwd=repo,
+            env=env,
+            check=check,
+            capture_output=True,
+            text=True,
+        )
+
+    def commit(rel: str, text: str, msg: str) -> str:
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text)
+        git("add", rel)
+        git("commit", "-qm", msg)
+        return git("rev-parse", "HEAD").stdout.strip()
+
+    # ship.sh and a no-op regen stub must be committed: ship refuses a dirty tree, untracked included.
+    (repo / "tools").mkdir(exist_ok=True)
+    shutil.copy(ROOT / "tools/ship.sh", repo / "tools/ship.sh")
+    (repo / "tools/regen.sh").write_text("#!/bin/sh\nexit 0\n")
+    commit("file.txt", BASE, "base")
+    git("add", "tools/ship.sh", "tools/regen.sh")
+    git("commit", "-qm", "ship harness")
+    git("remote", "add", "origin", str(origin))
+    git("push", "-q", "-u", "origin", "main")
+
+    git("switch", "-qc", "feature")
+    feature_tip = commit("file.txt", feature_text, "feature")
+    git("switch", "-q", "main")
+    commit("file.txt", main_text, "main moves")
+    main_tip = git("rev-parse", "HEAD").stdout.strip()
+    git("push", "-q", "origin", "main")
+    git("switch", "-q", "feature")
+
+    r = subprocess.run(["sh", "tools/ship.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=120)
+    return r, {"feature": feature_tip, "main": main_tip}, repo
+
+
+def test_ship_rebases_a_behind_branch_onto_origin_main_before_lint(tmp_path: Path):
+    r, tips, repo = _ship_scenario(
+        tmp_path, feature_text="one\n2\n3\n4\nfive\n", main_text="ONE\n2\n3\n4\n5\n"
+    )
+    assert r.returncode == 0 and "https://example.invalid/pr/1" in r.stdout, r.stderr
+    env = _env(tmp_path)
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", tips["main"], "HEAD"], cwd=repo, env=env, capture_output=True
+    )
+    assert ancestor.returncode == 0, "origin/main is not in the shipped history: ship did not rebase"
+    assert (repo / "file.txt").read_text() == "ONE\n2\n3\n4\nfive\n"  # both sides' changes, rebased
+    assert subprocess.run(["git", "status", "--porcelain"], cwd=repo, env=env, capture_output=True, text=True).stdout == ""
+
+
+def test_ship_conflicting_rebase_exits_1_with_the_tree_restored(tmp_path: Path):
+    r, tips, repo = _ship_scenario(
+        tmp_path, feature_text="ONE-feature\n2\n3\n4\n5\n", main_text="ONE-main\n2\n3\n4\n5\n"
+    )
+    assert r.returncode == 1, (r.stdout, r.stderr)
+    assert "file.txt" in r.stderr and "conflict" in r.stderr, r.stderr
+    env = _env(tmp_path)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, env=env, capture_output=True, text=True).stdout.strip()
+    assert head == tips["feature"], "the branch tip moved: a refused ship must leave the tree as it was"
+    assert (repo / "file.txt").read_text() == "ONE-feature\n2\n3\n4\n5\n"
+    assert subprocess.run(["git", "status", "--porcelain"], cwd=repo, env=env, capture_output=True, text=True).stdout == ""
+    assert not (repo / ".git/rebase-merge").exists() and not (repo / ".git/rebase-apply").exists()
