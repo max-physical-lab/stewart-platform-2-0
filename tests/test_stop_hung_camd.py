@@ -1,5 +1,6 @@
 """Round 18 #211: a Stop gives its token back BEFORE the calibration jobs' cancel (the camd POST) and runs that cancel on a thread of its own.
-A camd that hangs for seconds therefore delays nothing: a driving command is admitted under 100 ms after the Stop's run has applied the stop."""
+A camd that hangs for seconds therefore refuses nothing: a driving command admitted after the Stop's run has applied the stop is not refused
+(default tier), and the admitted-under-100 ms bound on that admission is the timing test's claim (nightly tier)."""
 
 from __future__ import annotations
 
@@ -37,8 +38,7 @@ def _admission(cancel):
     return adm, applied, stops
 
 
-@pytest.mark.timing
-def test_a_hung_camd_does_not_delay_the_drive_after_a_stop():
+def _drive_after_stop_behind_hung_camd():
     cancel_started = threading.Event()
 
     def hung_cancel():  # a camd POST that does not answer for 3 s
@@ -51,10 +51,21 @@ def test_a_hung_camd_does_not_delay_the_drive_after_a_stop():
     assert applied.is_set()
     t0 = time.monotonic()
     refused = adm.admit("drive-1", "drive", False, {"type": "drive"}, DRIVE)
-    dt = time.monotonic() - t0
+    return refused, time.monotonic() - t0, cancel_started
+
+
+def test_a_hung_camd_does_not_refuse_the_drive_after_a_stop():
+    refused, _dt, cancel_started = _drive_after_stop_behind_hung_camd()
+    assert refused is None, "the drive was refused after the Stop applied"
+    assert cancel_started.wait(5), "the cancel never started"  # it does run, on its thread (hang guard only)
+
+
+@pytest.mark.timing
+def test_a_hung_camd_does_not_delay_the_drive_after_a_stop():
+    refused, dt, cancel_started = _drive_after_stop_behind_hung_camd()
     assert refused is None, "the drive was refused after the Stop applied"
     assert dt < 0.1, f"the drive took {dt * 1000:.0f} ms behind a hung camd"
-    assert cancel_started.wait(1), "the cancel never started"  # it does run, on its thread
+    assert cancel_started.wait(5), "the cancel never started"  # it does run, on its thread (hang guard only)
 
 
 def test_the_token_is_given_back_before_the_cancel_is_called():
