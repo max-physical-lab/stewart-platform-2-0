@@ -487,10 +487,6 @@ class Client:
         assert self.ready_doc is not None
         return self.ready_doc
 
-    def script_action(self, action: str) -> None:
-        """script.pause / script.resume: the running routine holds, or goes on."""
-        self.command({"type": "script", "action": action})
-
     def calrun(self, action: str, **kw) -> None:
         """A calibration run's command (`calrun.<action>`)."""
         self.command({"type": "calrun", "action": action, **kw})
