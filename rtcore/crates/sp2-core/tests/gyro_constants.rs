@@ -6,8 +6,9 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use sp2_core::engine::gyro::{
-    BIAS_RAD_S, FREEZE_SAMPLES, MAX_GAP_S, MOUNT, THRESHOLD_DEG, WINDOW_S,
+    BIAS_RAD_S, FREEZE_SAMPLES, GYRO_FULL_SCALE_DPS, MAX_GAP_S, MOUNT, THRESHOLD_DEG, WINDOW_S,
 };
+use sp2_core::imu::RANGE_COMMAND;
 use sp2_core::kin::DEG;
 
 fn result() -> Value {
@@ -60,4 +61,24 @@ fn the_bias_and_the_gains_are_the_fit() {
             );
         }
     }
+}
+
+/// The line the daemon sends is the ranges every host tool reads the sensor at (`host/sense/imumount.py` `RANGE`), and its gyro full scale is the
+/// one the alarm scales the counts by.
+#[test]
+fn the_range_line_the_daemon_sends_is_the_hosts_range() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../host/sense/imumount.py");
+    let src = std::fs::read_to_string(path).unwrap();
+    let args: Vec<u32> = src
+        .lines()
+        .find_map(|l| l.strip_prefix("RANGE = Range(")?.strip_suffix(')'))
+        .expect("host/sense/imumount.py has no `RANGE = Range(a, g, d)` line")
+        .split(',')
+        .map(|v| v.trim().parse().unwrap())
+        .collect();
+    assert_eq!(
+        RANGE_COMMAND,
+        format!("imu cfg {} {} {}", args[0], args[1], args[2])
+    );
+    assert_eq!(250 << args[1], GYRO_FULL_SCALE_DPS);
 }

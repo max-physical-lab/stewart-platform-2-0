@@ -12,7 +12,9 @@ use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 use sp2_core::LEGS;
-use sp2_core::engine::{Abandoned, EngineCmd, MachineState, ModeKind, TubeExit};
+use sp2_core::engine::{
+    Abandoned, BlindNote, EngineCmd, GyroState, MachineState, ModeKind, TubeExit,
+};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BUSES, BoardState, DriveState, HealthMsg};
 
@@ -395,6 +397,8 @@ pub enum RtEvent {
     Abandoned(Abandoned),
     /// The commanded pose left the tube of certified stream targets (`Tube::observe`, #1539): the first tick of an excursion.
     TubeExit(TubeExit),
+    /// The moving-gyro alarm has been blind for longer than a gap and its refill (`GyroAlarm::last_blind`).
+    GyroBlind(BlindNote),
 }
 
 /// A mode's word on the wire (`motion_abandoned`'s `mode`), as the host matches it: fixed here, not the enum's Debug name.
@@ -439,6 +443,11 @@ impl RtEvent {
             Self::TubeExit(e) => IpcEvent::TubeExit {
                 pose: e.pose,
                 dist_mm: e.dist,
+            },
+            Self::GyroBlind(n) => IpcEvent::GyroBlind {
+                state: GyroState::Blind(n.cause).code(),
+                since_link_s: n.since_link_s,
+                blind_s: n.blind_s,
             },
             Self::Abandoned(a) => IpcEvent::MotionAbandoned {
                 reason: a.cause.to_string(),
@@ -744,6 +753,13 @@ pub enum IpcEvent {
     TubeExit {
         pose: [f64; LEGS],
         dist_mm: f64,
+    },
+    /// The moving-gyro alarm, driven, has been blind for `blind_s` (since link time `since_link_s`): told once per blind. `state` is the
+    /// telemetry's `gyro_state` code of the cause (`GyroState::code`), which the host names (`GYRO_STATES`).
+    GyroBlind {
+        state: u64,
+        since_link_s: f64,
+        blind_s: f64,
     },
     /// A silence of the link reader (`link_watch`, #1272): `ms` from the reader's last pass before it to the pass that ends it (or to its
     /// exit), or, when `open`, to the watch's look while it still goes on at OPEN_S. `blind_ms`: how long the watch had not looked before
@@ -1070,6 +1086,22 @@ mod tests {
         assert_eq!(v["state"], "fault");
         assert_eq!(v["drives"], serde_json::json!(["on", "tripped"]));
         assert_eq!(v["fault"], "leg 2: stall");
+    }
+
+    /// The host matches `gyro_blind` (host/rtclient/machine.py `_on_gyro_blind`): the word, the fields and the state code are the wire.
+    #[test]
+    fn a_gyro_blind_goes_out_with_its_state_code_and_times() {
+        use sp2_core::engine::gyro::Blind;
+        let note = BlindNote {
+            cause: Blind::Range,
+            since_link_s: 12.5,
+            blind_s: 1.0,
+        };
+        let v = serde_json::to_value(RtEvent::GyroBlind(note).into_ipc()).expect("serializes");
+        assert_eq!(v["event"], "gyro_blind");
+        assert_eq!(v["state"], 6, "Range is code 6: GYRO_STATES[6]");
+        assert_eq!(v["since_link_s"], 12.5);
+        assert_eq!(v["blind_s"], 1.0);
     }
 
     #[test]

@@ -54,6 +54,15 @@ def test_a_digest_says_how_the_motor_supply_stands_where_the_board_has_a_switch(
     assert "motor" not in digest(_frame(power={**power, "motor": None})) and "motor" not in digest(_frame())
 
 
+def test_a_digest_says_what_the_moving_gyro_alarm_is_doing_while_it_is_not_idle():
+    """#1617: a blind alarm catches nothing, so the digest names it (watching, or blind and why), and says nothing while the machine is not driven."""
+    assert "gyro" not in digest(_frame()) and "gyro" not in digest(_frame(link={"gyro_state": "idle"}))
+    assert digest(_frame(link={"gyro_state": "watching", "gyro_resid_deg": 0.2}))["gyro"] == "watching"
+    blind = digest(_frame(link={"gyro_state": "blind: gyro range not confirmed", "gyro_resid_deg": None}))
+    assert blind["gyro"] == "blind: gyro range not confirmed"
+    assert "gyro" not in digest(_frame(link={"gyro_state": None}))
+
+
 def test_a_digest_names_the_roll_and_pitch_that_are_level_to_gravity():
     d = digest(_frame(), {"level": {"rp": [1.19, -1.07], "why": None}})
     assert d["level"] == [1.19, -1.07] and "level_why" not in d

@@ -6,7 +6,9 @@ mod common;
 
 use common::symmetric_ik;
 use sp2_core::LEGS;
-use sp2_core::engine::gyro::{BIAS_RAD_S, Blind, GYRO_FULL_SCALE_DPS};
+use sp2_core::engine::gyro::{
+    BIAS_RAD_S, BLIND_TELL_S, Blind, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS,
+};
 use sp2_core::engine::{GyroAlarm, GyroState, ImuFeed};
 use sp2_core::kin::{CrankIK, DEG, ZERO_POSE};
 
@@ -135,4 +137,80 @@ fn leaving_the_driven_state_forgets_the_window() {
     assert_eq!(rig.alarm.state(), GyroState::Idle);
     assert_eq!(rig.run(0.3, true, true, true), None);
     assert_ne!(rig.alarm.state(), GyroState::Watching);
+}
+
+#[test]
+fn a_blind_that_outlasts_a_gap_and_its_refill_is_told_once_with_its_cause_and_start() {
+    let mut rig = Rig::new();
+    let armed_at = rig.now;
+    assert_eq!(rig.run(BLIND_TELL_S - 0.1, true, true, true), None);
+    assert_eq!(rig.alarm.blinds(), 0, "told before it had lasted a refill");
+    assert_eq!(rig.run(0.3, true, true, true), None);
+    assert_eq!(rig.alarm.blinds(), 1);
+    let note = rig.alarm.last_blind().unwrap();
+    assert_eq!(note.cause, Blind::Range);
+    assert!((note.since_link_s - armed_at).abs() < 0.01, "{note:?}");
+    assert!(note.blind_s >= BLIND_TELL_S && note.blind_s < BLIND_TELL_S + 0.01);
+    assert_eq!(rig.run(3.0, true, true, true), None);
+    assert_eq!(
+        rig.alarm.blinds(),
+        1,
+        "one blind is told once, not each tick"
+    );
+}
+
+#[test]
+fn one_gap_and_the_refill_after_it_are_not_told() {
+    let mut rig = Rig::new();
+    rig.range(GYRO_FULL_SCALE_DPS);
+    assert_eq!(rig.run(1.0, true, true, true), None);
+    assert_eq!(rig.run(0.1, false, true, true), None);
+    assert_eq!(rig.run(1.0, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Watching);
+    assert_eq!(rig.alarm.blinds(), 0);
+}
+
+#[test]
+fn a_second_blind_after_watching_is_told_again() {
+    let mut rig = Rig::new();
+    rig.range(GYRO_FULL_SCALE_DPS);
+    assert_eq!(rig.run(1.0, true, true, true), None);
+    assert_eq!(rig.run(BLIND_TELL_S + 0.2, false, true, true), None);
+    assert_eq!(rig.alarm.blinds(), 1);
+    assert_eq!(rig.alarm.last_blind().unwrap().cause, Blind::Silent);
+    assert_eq!(rig.run(1.5, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Watching);
+    assert_eq!(rig.run(BLIND_TELL_S + 0.2, false, true, true), None);
+    assert_eq!(rig.alarm.blinds(), 2);
+}
+
+#[test]
+fn the_esp_restarting_takes_the_confirmed_range_back() {
+    let mut rig = Rig::new();
+    rig.range(GYRO_FULL_SCALE_DPS);
+    assert_eq!(rig.run(1.0, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Watching);
+    rig.alarm.feed(ImuFeed::Restarted, true);
+    assert_eq!(rig.run(0.1, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Blind(Blind::Range));
+    rig.range(GYRO_FULL_SCALE_DPS);
+    assert_eq!(rig.run(1.0, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Watching);
+}
+
+#[test]
+fn a_step_of_the_plates_frame_refills_the_window_and_a_drift_does_not() {
+    let mut rig = Rig::new();
+    rig.range(GYRO_FULL_SCALE_DPS);
+    rig.alarm.frame(&[0.0; LEGS]);
+    assert_eq!(rig.run(1.0, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Watching);
+    rig.alarm.frame(&[0.5 * FRAME_STEP_RAD; LEGS]);
+    assert_eq!(rig.run(0.05, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Watching, "a drift refilled");
+    rig.alarm.frame(&[1.6 * FRAME_STEP_RAD; LEGS]);
+    assert_eq!(rig.run(0.05, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Blind(Blind::Filling));
+    assert_eq!(rig.run(1.0, true, true, true), None);
+    assert_eq!(rig.alarm.state(), GyroState::Watching);
 }

@@ -31,7 +31,7 @@ from host.machine.silence import HostSilence, current as silence_current, of as 
 
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
-from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry
+from .protocol import ENGINE_COUNTS, GYRO_STATES, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry
 
 _DEFAULT_TTL_S = 0.05
 SPACING_LOG_EVERY_S = 1.0  # host s: the rise of the daemon's spacing_violations is said in a row at most this often
@@ -983,6 +983,7 @@ class RtMachine:
             "stop_outcome": self._on_stop_outcome,
             "motion_abandoned": self._on_abandoned,
             "tube_exit": self._on_tube_exit,
+            "gyro_blind": self._on_gyro_blind,
             "board_state": self._on_board_state,
         }
         if (on := whole.get(str(kind))) is not None:
@@ -1063,6 +1064,19 @@ class RtMachine:
             "rt_tube_exit",
             pose=[float(v) for v in ev.get("pose") or []],
             dist_mm=float(ev.get("dist_mm", float("nan"))),
+        )
+
+    def _on_gyro_blind(self, ev: dict[str, Any]) -> None:
+        """The daemon's moving-gyro alarm, driven, has been blind for longer than a gap and its refill (sp2-core `GyroAlarm::last_blind`, #1617):
+        told once per blind, with the cause (`GYRO_STATES`, by the telemetry's code), the daemon's link time it began and how long it had lasted. While
+        it lasts the frame's `gyro_state` says the same."""
+        state = ev.get("state")
+        known = isinstance(state, int) and not isinstance(state, bool) and 0 <= state < len(GYRO_STATES)
+        self.log.add(
+            "gyro_blind",
+            cause=GYRO_STATES[state] if known else f"unknown gyro state {state}",
+            since_link_s=ev.get("since_link_s"),
+            blind_s=ev.get("blind_s"),
         )
 
     def take_abandon(self) -> Abandon | None:

@@ -222,6 +222,13 @@ def _tilt(frame: dict) -> dict | None:
     return {k: v for k, v in said if v is not None}
 
 
+def _gyro(frame: dict) -> str | None:
+    """The moving-gyro alarm's state while the machine is driven: `watching`, or `blind: <why>` (the daemon's alarm, host/rtclient/protocol.py
+    `GYRO_STATES`): a blind alarm catches nothing, so an agent reads it here, not only in the raw telemetry field. None: not driven or not known."""
+    state = (frame["host"].get("link") or {}).get("gyro_state")
+    return state if isinstance(state, str) and state not in ("idle",) else None
+
+
 def _reference(hello: dict) -> dict[str, Any]:
     """What `pose` is read against, from hello: `home` (pose 0 is the CAD origin; `move --target home` goes there, so a cold agent sees where home
     is) and `level`, the [roll, pitch] that is level to gravity (pose angles are the base's; `level_why` when a stored one is not applied)."""
@@ -271,6 +278,8 @@ def digest(frame: dict, hello: dict | None = None, me: int | None = None, mine: 
     out.update(_facts(h))
     if tilt := _tilt(frame):
         out["tilt"] = tilt
+    if gyro := _gyro(frame):
+        out["gyro"] = gyro
     out.update(_around(frame))
     if lease := way_out(frame, me, mine):
         out["lease"] = lease

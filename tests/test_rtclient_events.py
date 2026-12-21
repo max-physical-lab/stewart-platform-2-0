@@ -128,6 +128,19 @@ def test_a_tube_exit_is_logged_with_its_pose_and_distance():
     assert log.events("rt_event_unknown") == []
 
 
+def test_a_gyro_blind_is_logged_with_its_cause_named_and_when_it_began():
+    """#1617: the moving-gyro alarm, driven, blind past a gap and its refill: one row with the cause in words (the telemetry's `gyro_state` code)."""
+    log, m = _machine()
+    m.handle_event({"event": "gyro_blind", "state": 6, "since_link_s": 12.5, "blind_s": 1.0})
+    m.handle_event({"event": "gyro_blind", "state": 99, "since_link_s": 20.0, "blind_s": 1.0})
+    rows = [(e["cause"], e["since_link_s"], e["blind_s"]) for e in log.events("gyro_blind")]
+    assert rows == [
+        ("blind: gyro range not confirmed", 12.5, 1.0),
+        ("unknown gyro state 99", 20.0, 1.0),
+    ]
+    assert log.events("rt_event_unknown") == []
+
+
 def test_a_board_state_is_logged_as_the_python_links_state_row_once_per_change():
     """#1546: the daemon tells the board's state on each change it reads, and the first STATUS of every connection. The host writes a `state` row
     when the state differs from the last it told: a reconnect into the state the board was in is none."""

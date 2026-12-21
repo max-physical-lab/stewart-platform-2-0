@@ -2651,6 +2651,37 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The daemon is the one that asks the ESP for the ranges the moving-gyro alarm reads at (#1617): once as the connection begins, not again
+/// before the retry while the board has not answered.
+#[test]
+fn a_connected_daemon_asks_the_esp_for_the_imu_ranges_once() {
+    let _turn = daemon_turn();
+    let dir = raw_test_dir("imucfg");
+    let sock_path = dir.join("daemon.sock");
+    let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
+    let mut stream = connect_when_listening(&sock_path);
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .unwrap();
+    assert!(
+        await_link_up(&mut stream, Duration::from_secs(5)),
+        "the link never came up"
+    );
+    thread::sleep(Duration::from_millis(1000));
+    drop(stream);
+    daemon_shutdown.store(true, Ordering::Release);
+    daemon.join().unwrap().unwrap();
+    board_stop.store(true, Ordering::Release);
+    let (_, received) = board.join().unwrap();
+    let asks = Decoder::new()
+        .feed(&received)
+        .into_iter()
+        .filter(|m| matches!(m, WireMsg::Aux(a) if a.text == "imu cfg 1 1 3"))
+        .count();
+    assert_eq!(asks, 1, "the daemon asked {asks} times in one second");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 #[test]
 fn a_client_that_connects_late_is_told_the_raw_segment_it_missed() {
     let _turn = daemon_turn();

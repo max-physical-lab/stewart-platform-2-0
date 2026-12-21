@@ -391,7 +391,10 @@ impl ControlEngine {
             self.enc.update(&st.t_s, &q_host);
             if !stalled {
                 let read_t = st.t_s.map(|t| self.clock.host(t));
-                self.gyro.reads(&read_t, &q_host);
+                let frame = self.trim.frame();
+                self.gyro.frame(&frame);
+                let crank: [f64; LEGS] = core::array::from_fn(|i| st.q_rad[i] + frame[i]);
+                self.gyro.reads(&read_t, &crank);
             }
         }
 
@@ -537,6 +540,8 @@ impl ControlEngine {
             abandons: self.abandons,
             gyro_resid_deg: self.gyro.resid_deg(),
             gyro_state: self.gyro.state(),
+            gyro_blinds: self.gyro.blinds(),
+            gyro_blind: self.gyro.last_blind(),
         }
     }
 

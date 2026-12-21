@@ -8,7 +8,7 @@ pub mod tick;
 pub mod trim;
 pub mod tube;
 
-pub use gyro::{GyroAlarm, GyroState, GyroTrip, ImuFeed};
+pub use gyro::{BlindNote, GyroAlarm, GyroState, GyroTrip, ImuFeed};
 pub use modes::{
     ControlMode, EngineCmd, MAX_TRAJ_SAMPLES, ModeKind, PoseFilter, TrajectoryStore,
     spline_curvature,

@@ -21,6 +21,7 @@ use sp2_core::engine::{Abandon, StatusSnapshot};
 use sp2_core::wire::*;
 
 use crate::health_ring::DropOldestRing;
+use crate::imu_range::{ImuRange, write_ask};
 use crate::link_clock::LinkTime;
 use crate::link_stats::{LinkStats, acked, missed_between};
 use crate::os_rt::elapsed_s;
@@ -587,6 +588,7 @@ fn pump_connected(
     // (the handshake's, by the caller).
     let (mut status_seq, mut status_at) = (None, link.now());
     let mut counted = (dec.statuses, dec.bad);
+    let mut imu_range = ImuRange::new();
     let mut st = ConnState {
         pending: HashMap::new(),
         pending_origins: HashMap::new(),
@@ -700,6 +702,9 @@ fn pump_connected(
                             }
                             other => other,
                         };
+                        if let WireMsg::AuxLine(a) = &msg {
+                            imu_range.heard(&a.text);
+                        }
                         handle_wire_msg(msg, cfg, ch, &mut st, rx_s, rx_link_s, stop);
                     }
                 }
@@ -724,6 +729,12 @@ fn pump_connected(
         expire_pending(&mut st.pending, now, &mut ch.event_tx);
         if enable_unanswered {
             let why = "no reply to power enable".to_string();
+            fail_pending(&mut st.pending, &mut ch.event_tx, &why);
+            return Ended::Lost(why);
+        }
+        if imu_range.due(now)
+            && let Err(why) = write_ask(port, seq)
+        {
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return Ended::Lost(why);
         }

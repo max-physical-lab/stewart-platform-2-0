@@ -1,6 +1,6 @@
 //! The moving-gyro alarm (#1617): the plate IMU's rotation against the rotation the encoders say, summed over a sliding window.
 //!
-//! Requirement (user 2026-12-21): catch a crank slip of 5 deg or more on any leg. A belt skips several teeth, never one, so a stage-1 tooth
+//! Requirement: catch a crank slip of 5 deg or more on any leg. A belt skips several teeth, never one, so a stage-1 tooth
 //! (0.54 deg at the crank) is out of scope by requirement, not a gap. A 5 deg slip turns the plate by about 2.4 deg (2.17 deg measured for 4.5 deg),
 //! against a clean held-out maximum of 1.68 deg over the same window.
 //!
@@ -30,6 +30,11 @@ pub const THRESHOLD_DEG: f64 = 1.875;
 pub const MAX_GAP_S: f64 = 0.025;
 /// This many bit-identical samples in a row blind it (REAL samples repeat twice at most: result.json `telemetry.freeze_guard_samples`).
 pub const FREEZE_SAMPLES: usize = 3;
+/// A blind that outlasts a gap and its refill (two windows) is told to the host, once; a shorter one is a gap the state already says.
+pub const BLIND_TELL_S: f64 = 2.0 * WINDOW_S;
+/// A step of the crank-to-plate offset (`TrimState::frame`) over this (rad, any leg) in one tick is a change of the model, not a rotation of the
+/// plate: the window is not comparable across it and refills. Under it the step is at most 0.4 deg of the plate against the 1.875 deg threshold.
+pub const FRAME_STEP_RAD: f64 = 0.01;
 /// The gyro's full scale the counts are read at (`imu cfg 1 1 3`, host/sense/imumount.py `RANGE`).
 pub const GYRO_FULL_SCALE_DPS: u32 = 500;
 /// The sensor's per-axis sensitivity (1 + error): result.json `fit.k`.
@@ -66,6 +71,8 @@ pub enum ImuFeed {
     GyroRange {
         dps: u32,
     },
+    /// The ESP started again: the ranges it was given are gone.
+    Restarted,
 }
 
 impl ImuFeed {
@@ -78,6 +85,7 @@ impl ImuFeed {
                 rx_link_s: rx_link_s?,
             }),
             ImuLine::GyroRange { dps } => Some(Self::GyroRange { dps }),
+            ImuLine::Restarted => Some(Self::Restarted),
         }
     }
 }
@@ -113,6 +121,14 @@ impl GyroState {
             Self::Blind(b) => 2 + b as u64,
         }
     }
+}
+
+/// A blind the alarm has been in for [`BLIND_TELL_S`] (`GyroAlarm::last_blind`): why, since when (link time), and how long it had lasted when told.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BlindNote {
+    pub cause: Blind,
+    pub since_link_s: f64,
+    pub blind_s: f64,
 }
 
 /// The alarm: the window's sum (deg) and what it was judged against.
@@ -353,6 +369,7 @@ pub struct GyroAlarm {
     range_dps: Option<u32>,
     last_rx: f64,
     reads: [LegReads; LEGS],
+    frame: Option<[f64; LEGS]>,
     pending: [Pending; PENDING],
     pending_head: usize,
     pending_len: usize,
@@ -360,6 +377,10 @@ pub struct GyroAlarm {
     fk_guess: [f64; LEGS],
     far_t: f64,
     state: GyroState,
+    /// The blind the machine has been in while driven: since when (link time), the last cause but a refill, and whether it has been told.
+    episode: Option<(f64, Blind, bool)>,
+    blinds: u64,
+    last_blind: Option<BlindNote>,
 }
 
 impl GyroAlarm {
@@ -370,6 +391,7 @@ impl GyroAlarm {
             range_dps: None,
             last_rx: f64::NEG_INFINITY,
             reads: [LegReads::new(); LEGS],
+            frame: None,
             pending: [Pending {
                 t: 0.0,
                 counts: [0; 3],
@@ -380,6 +402,9 @@ impl GyroAlarm {
             fk_guess: crate::kin::ZERO_POSE,
             far_t: f64::NEG_INFINITY,
             state: GyroState::Idle,
+            episode: None,
+            blinds: 0,
+            last_blind: None,
         }
     }
 
@@ -391,6 +416,15 @@ impl GyroAlarm {
         self.det.resid_deg()
     }
 
+    /// Blinds told so far, and the last one (the daemon tells the host each, once: `advance`).
+    pub fn blinds(&self) -> u64 {
+        self.blinds
+    }
+
+    pub fn last_blind(&self) -> Option<BlindNote> {
+        self.last_blind
+    }
+
     /// An IMU line from the serial thread. A sample keeps the ESP's clock; it is queued for comparison only while `armed`.
     pub fn feed(&mut self, feed: ImuFeed, armed: bool) {
         let ImuFeed::Sample {
@@ -399,8 +433,10 @@ impl GyroAlarm {
             rx_link_s,
         } = feed
         else {
-            if let ImuFeed::GyroRange { dps } = feed {
-                self.range_dps = Some(dps);
+            match feed {
+                ImuFeed::GyroRange { dps } => self.range_dps = Some(dps),
+                ImuFeed::Restarted => self.range_dps = None,
+                ImuFeed::Sample { .. } => {}
             }
             return;
         };
@@ -434,6 +470,21 @@ impl GyroAlarm {
         self.pending_len += 1;
     }
 
+    /// The offset from the encoders' read to the plate's crank angle, once a tick: a step of it (a new zero error taken in while driven) is no
+    /// rotation of the plate, so the detector refills instead of summing it.
+    pub fn frame(&mut self, offset: &[f64; LEGS]) {
+        if let Some(prev) = self.frame
+            && prev
+                .iter()
+                .zip(offset)
+                .any(|(a, b)| (a - b).abs() > FRAME_STEP_RAD)
+        {
+            self.pending_len = 0;
+            self.det.blind(Blind::Filling);
+        }
+        self.frame = Some(*offset);
+    }
+
     /// The encoders' reads (link time of each, crank angle rad): each leg's new ones.
     pub fn reads(&mut self, t: &[f64; LEGS], q: &[f64; LEGS]) {
         for i in 0..LEGS {
@@ -446,6 +497,8 @@ impl GyroAlarm {
         self.pending_len = 0;
         self.det = Detector::new();
         self.state = GyroState::Idle;
+        self.episode = None;
+        self.frame = None;
     }
 
     /// One tick at link time `now`: compares the queued samples with the encoders' attitude. Returns the alarm.
@@ -496,7 +549,29 @@ impl GyroAlarm {
         } else {
             GyroState::Blind(self.det.why())
         };
+        self.track_blind(now);
         trip
+    }
+
+    /// Counts a blind that lasts [`BLIND_TELL_S`] once, with the cause that is not the refill after it (a window filling follows every other cause).
+    fn track_blind(&mut self, now: f64) {
+        let GyroState::Blind(why) = self.state else {
+            self.episode = None;
+            return;
+        };
+        let (since, cause, told) = self.episode.get_or_insert((now, why, false));
+        if why != Blind::Filling {
+            *cause = why;
+        }
+        if !*told && now - *since >= BLIND_TELL_S {
+            *told = true;
+            self.blinds += 1;
+            self.last_blind = Some(BlindNote {
+                cause: *cause,
+                since_link_s: *since,
+                blind_s: now - *since,
+            });
+        }
     }
 }
 

@@ -12,6 +12,12 @@ IMU 靜止警報的結果在 `cal.tilt` 與 `tiltwatch.jsonl`。相機另有滑�
 
 **需求範圍（使用者 2026-12-21）**：抓曲柄滑動 ≥ 5°；皮帶滑齒不會只跳一齒。第一階段的單齒（0.54°）不在需求內，不是缺口。5° 單腿滑動使平台轉約 2.4°，高於門檻；沒有補償陀螺儀延遲、溫度或比例項。回放測試（`rtcore/crates/sp2-daemon/tests/gyro_replay.rs`，固定檔 `rtcore/testdata/gyro_replay.json`，由 `host/analysis/gyroreplay.py` 從一卷留出 REAL 錄影產生）：乾淨段殘差峰值 0.54°；5° 單腿與三腿同向滑動，滑動 10–100 ms 都在開始後 24–90 ms 內警報。最快的留出錄影（95 dps p99）整卷乾淨峰值 1.52°，距門檻 19%（暫存量測，檔案太大不入庫）。
 
+**陀螺儀量程與致盲通報**：警報讀的計數以 500 dps 為準，ESP 重開機前記得上次給的量程，所以 rtcore 的 daemon 是唯一發 `imu cfg 1 1 3` 的一方（`rtcore/crates/sp2-daemon/src/imu_range.rs`）：連線開始時問一次、ESP 送出 `boot`／`rebooting` 後立刻再問、答案不是 500 dps 或沒回答時每 2 s 重問；答案在就不再問（ESP 每次 `imu cfg` 都會重新初始化感測器）。主機端 `recimu`／`imuwindow` 在開始串流前仍送同一行，因為那是 hub 學到答案的方式（hub 在 daemon 之後連上，聽不到 daemon 已收到的答案）；兩者寫的是同一個值。駕駛中致盲超過兩個視窗（一個間隙加一次重填）時，daemon 送一次 `gyro_blind` 事件（原因、開始的 link 時間、持續秒數），主機記成 `gyro_blind` 列；致盲期間 frame 的 `host.link.gyro_state` 與 agent digest 的 `gyro` 欄顯示 `watching` 或 `blind: 原因`。
+
+**曲柄角的座標**：警報用的曲柄角是編碼器讀值加 trim 的目標（`TrimState::frame`，零點誤差加背隙），不是已經走到的 trim（`cur`）。trim 在 `rtcore/crates/sp2-core/src/engine/trim.rs` 以最多 0.05 rad/s 斜坡逼近目標（`host/rules/level.py` `RAMP`），馬達跟著指令動，斜坡期間平台真的在轉，`讀值＋cur` 卻停在指令姿態；六腿同時走斜坡時約每 0.5 s 視窗 1° 的假殘差。trim 目標一步跳過 0.01 rad（任一腿，換入新的零點誤差）不是平台的旋轉，偵測器改為重填一個視窗（`GyroAlarm::frame`）。
+
+**已知限制（接受，不改）**：致盲視窗內的滑動不會被加總（937k 筆樣本中有 8 次間隙超過 25 ms）；編碼器讀值內插最多跨 0.1 s；高速下的餘裕較小（速度大於 40°/s 時餘裕 11%）；第 1、2、4、5 腿沒有單獨注入測試（單腿只注入第 0、3 腿，三腿同號另測）。
+
 判定與門檻由 `host/calrun/tiltwatch.py`、`host/calrun/slipguard.py`、`host/rules/zeros.py` 和 `host/calrun/zerocheck.py` 維護。相機的靜止校正在 `host/camera/visionzero.py`。
 
 ## 陷阱

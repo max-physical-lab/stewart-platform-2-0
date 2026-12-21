@@ -105,6 +105,14 @@ impl TrimState {
         self.vel = nv;
     }
 
+    /// What the plate's real crank angle is past the encoder's read: the trim the machine is ramping to (`target`), not the one it has reached
+    /// (`cur`). `cur` is the command's offset, moved at most `RAMP` a second so the sent angles do not jump; the motor follows the command,
+    /// so while it ramps the plate really moves and `read + cur` stays on the commanded pose. The plate's rotation as the gyro sees it
+    /// follows the real angle (`GyroAlarm`).
+    pub fn frame(&self) -> [f64; LEGS] {
+        self.target.unwrap_or([0.0; LEGS])
+    }
+
     /// Apply `-cur` to commanded crank angles and verify FK closure on `sent + target`.
     /// Returns `(sent_q, dropped_now)`.
     pub fn apply(
@@ -138,5 +146,32 @@ impl TrimState {
             return (sent, true);
         }
         (sent, false)
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// While the trim ramps toward a new target the plate's real crank angle is the read plus where the ramp ends, not where it has got to.
+    #[test]
+    fn the_frame_is_where_the_ramp_ends_not_where_it_has_got_to() {
+        let mut trim = TrimState::new(800.0);
+        trim.cal = Some([0.1; LEGS]);
+        trim.update(0.0, false, false, &[0.0; LEGS], None);
+        assert_eq!(trim.cur, Some([0.1; LEGS]));
+        trim.cal = Some([0.3; LEGS]);
+        for k in 1..=10 {
+            trim.update(f64::from(k) / 800.0, true, false, &[0.0; LEGS], None);
+        }
+        let cur = trim.cur.unwrap();
+        assert!(cur[0] > 0.1 && cur[0] < 0.2, "{cur:?}: not mid-ramp");
+        assert_eq!(trim.frame(), [0.3; LEGS]);
+    }
+
+    #[test]
+    fn with_no_trim_the_frame_is_the_reads() {
+        assert_eq!(TrimState::new(800.0).frame(), [0.0; LEGS]);
     }
 }

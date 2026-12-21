@@ -3,7 +3,7 @@
 //! 5 deg on three legs the same way, added to the gyro's stream must alarm within 100 ms of its start for slips lasting 10 to 100 ms; a
 //! stretch of the gyro's stream cut out must leave the alarm blind, not alarming.
 //!
-//! Out of scope by requirement (user 2026-12-21): a slip of one tooth (0.54 deg at the crank); a belt skips more than one.
+//! Out of scope by requirement: a slip of one tooth (0.54 deg at the crank); a belt skips more than one.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;
@@ -17,7 +17,7 @@ use sp2_core::kin::{CrankIK, DEG};
 use sp2_daemon::rig::parse_rig_json;
 
 const TICK: f64 = 1.0 / 800.0;
-/// The alarm must come this long after a slip's start at the latest (user 2026-12-21).
+/// The alarm must come this long after a slip's start at the latest.
 const WITHIN_S: f64 = 0.1;
 
 struct Fixture {

@@ -12,6 +12,7 @@ pub mod client_out;
 pub mod diag;
 pub mod event_tx;
 pub mod health_ring;
+pub mod imu_range;
 pub mod ipc;
 pub mod link_clock;
 pub mod link_stats;

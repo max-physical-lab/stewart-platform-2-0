@@ -422,6 +422,46 @@ fn control_step(
     (out, cause)
 }
 
+/// How many of the engine's one-shot events have been told (each `TickOutput` count is the engine's running total).
+#[derive(Default)]
+struct Told {
+    trips: u64,
+    abandons: u64,
+    tube_streaks: u64,
+    gyro_blinds: u64,
+}
+
+impl Told {
+    /// Queues, for each total that rose, the event it stands for: a trip, a motion abandoned (the host's move ends `dropped` with the reason, not run
+    /// out and read `short`, #1525), the first tick of an excursion out of the certified tube (#1539), a gyro blind that outlasted a refill.
+    fn push_new(&mut self, out: &TickOutput, event_tx: &mut EventTx<RtEvent>) {
+        if out.trips > self.trips {
+            self.trips = out.trips;
+            if let Some(trip) = out.tripped {
+                let _ = event_tx.push(RtEvent::Trip(trip));
+            }
+        }
+        if out.abandons > self.abandons {
+            self.abandons = out.abandons;
+            if let Some(abandoned) = out.abandoned {
+                let _ = event_tx.push(RtEvent::Abandoned(abandoned));
+            }
+        }
+        if out.tube_streaks > self.tube_streaks {
+            self.tube_streaks = out.tube_streaks;
+            if let Some(exit) = out.tube_exit {
+                let _ = event_tx.push(RtEvent::TubeExit(exit));
+            }
+        }
+        if out.gyro_blinds > self.gyro_blinds {
+            self.gyro_blinds = out.gyro_blinds;
+            if let Some(note) = out.gyro_blind {
+                let _ = event_tx.push(RtEvent::GyroBlind(note));
+            }
+        }
+    }
+}
+
 pub fn run_rt_thread(
     mut engine: ControlEngine,
     mut link: LinkTime,
@@ -448,9 +488,7 @@ pub fn run_rt_thread(
     let mut latest_status: Option<StatusSnapshot> = None;
     let mut ticks: u64 = 0;
     let mut prev_state = MachineState::Disconnected;
-    let mut prev_trips: u64 = 0;
-    let mut prev_abandons: u64 = 0;
-    let mut prev_tube_streaks: u64 = 0;
+    let mut told = Told::default();
     let mut jitter = JitterStats::new();
 
     while !shutdown.load(Ordering::Relaxed) {
@@ -500,29 +538,8 @@ pub fn run_rt_thread(
             let _ = ch.serial_tx.push(RtToSerial::Target { tag_s: now, q });
         }
 
-        // 7. Emit Copy trip event (formatted off-RT in ipc-bridge).
-        if out.trips > prev_trips {
-            prev_trips = out.trips;
-            if let Some(trip) = out.tripped {
-                let _ = ch.event_tx.push(RtEvent::Trip(trip));
-            }
-        }
-        // A motion in hand the engine abandoned (a link loss or the G474's hold, a host stall, an unreadable link clock): the host's move ends
-        // `dropped` with the reason, not run out and read `short` (#1525).
-        if out.abandons > prev_abandons {
-            prev_abandons = out.abandons;
-            if let Some(abandoned) = out.abandoned {
-                let _ = ch.event_tx.push(RtEvent::Abandoned(abandoned));
-            }
-        }
-
-        // The pose filter left the error ball of the stream the host certified (`Tube::observe`): told once per excursion, at its first tick (#1539).
-        if out.tube_streaks > prev_tube_streaks {
-            prev_tube_streaks = out.tube_streaks;
-            if let Some(exit) = out.tube_exit {
-                let _ = ch.event_tx.push(RtEvent::TubeExit(exit));
-            }
-        }
+        // 7. Tell the engine's one-shot events (formatted off-RT in ipc-bridge).
+        told.push_new(&out, &mut ch.event_tx);
 
         // 8. Stream 800 Hz tape sample (a full ring drops the sample, and counts it: never block RT, never lose one unseen).
         let q_wire = out.send_q.unwrap_or(out.q_cmd);
@@ -677,6 +694,7 @@ mod tests {
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
     use super::*;
+    use crate::protocol::IpcEvent;
     use crate::rig::symmetric_ik;
 
     const DT: f64 = 1.0 / 800.0;
@@ -723,6 +741,7 @@ mod tests {
         serial: Producer<SerialToRt>,
         cmds: Producer<RtCommand>,
         trajs: Producer<StagedTrajectory>,
+        imu: Producer<ImuFeed>,
         events: Consumer<RtEvent>,
         _far_ends: (
             Consumer<RtToSerial>,
@@ -740,7 +759,7 @@ mod tests {
     impl Bench {
         fn new(engine: ControlEngine) -> Self {
             let (serial, serial_rx) = RingBuffer::new(64);
-            let (_imu_tx, imu_rx) = RingBuffer::new(64);
+            let (imu, imu_rx) = RingBuffer::new(64);
             let (serial_tx, serial_out) = RingBuffer::new(64);
             let (cmds, cmd_rx) = RingBuffer::new(64);
             let (trajs, traj_rx) = RingBuffer::new(8);
@@ -769,6 +788,7 @@ mod tests {
                 serial,
                 cmds,
                 trajs,
+                imu,
                 events,
                 _far_ends: (serial_out, recycled, telem, tape),
                 flags: LinkFlags::default(),
@@ -889,6 +909,100 @@ mod tests {
             let events = &mut self.events;
             std::iter::from_fn(|| events.pop().ok()).collect()
         }
+    }
+
+    /// The counts a plate turning at `rate` (rad/s, plate frame) reads, bias included.
+    fn gyro_counts(rate: [f64; 3]) -> [i16; 3] {
+        use sp2_core::engine::gyro::{BIAS_RAD_S, GYRO_FULL_SCALE_DPS, MOUNT};
+        let m = MOUNT;
+        let c = |r: usize, k: usize| {
+            m[(r + 1) % 3][(k + 1) % 3] * m[(r + 2) % 3][(k + 2) % 3]
+                - m[(r + 1) % 3][(k + 2) % 3] * m[(r + 2) % 3][(k + 1) % 3]
+        };
+        let det = m[0][0] * c(0, 0) + m[0][1] * c(0, 1) + m[0][2] * c(0, 2);
+        let per_count = f64::from(GYRO_FULL_SCALE_DPS) * sp2_core::kin::DEG / 32768.0;
+        core::array::from_fn(|i| {
+            let g = (0..3).map(|k| c(k, i) / det * rate[k]).sum::<f64>() + BIAS_RAD_S[i];
+            (g / per_count).round() as i16
+        })
+    }
+
+    /// The plate IMU's lines and a STATUS each tick for `secs`, the plate turning at `rate` about its z; the first tick that trips, with every
+    /// tick's one-shot events told as the loop tells them.
+    fn gyro_ticks(
+        bench: &mut Bench,
+        told: &mut Told,
+        t: &mut f64,
+        secs: f64,
+        rate: f64,
+    ) -> Option<TickOutput> {
+        let q = bench.latest.map_or([0.0; LEGS], |s| s.q_rad);
+        let end = *t + secs;
+        let mut next_sample = *t;
+        while *t < end {
+            *t += DT;
+            if *t >= next_sample {
+                next_sample += 0.005;
+                let stamp = (*t % 100.0 * 1e5).floor() * 1e-5;
+                let mut gyro = gyro_counts([0.0, 0.0, rate]);
+                gyro[0] += i16::from(next_sample * 200.0 % 2.0 < 1.0);
+                assert!(
+                    bench
+                        .imu
+                        .push(ImuFeed::Sample {
+                            gyro,
+                            stamp_s: stamp,
+                            rx_link_s: *t,
+                        })
+                        .is_ok()
+                );
+            }
+            let seq = ((*t * 800.0).round() as u64 % 65536) as u16;
+            let out = bench.tick_at(*t, *t, Some(status(seq, BoardState::On, *t, q)));
+            told.push_new(&out, &mut bench.ch.event_tx);
+            if out.tripped.is_some() {
+                return Some(out);
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn a_plate_that_turns_on_standing_cranks_stops_the_board_and_the_trip_is_told() {
+        use sp2_core::engine::gyro::{GYRO_FULL_SCALE_DPS, THRESHOLD_DEG, WINDOW_S};
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q0, &mut t);
+        assert!(
+            bench
+                .imu
+                .push(ImuFeed::GyroRange {
+                    dps: GYRO_FULL_SCALE_DPS
+                })
+                .is_ok()
+        );
+        let mut told = Told::default();
+        assert!(gyro_ticks(&mut bench, &mut told, &mut t, WINDOW_S + 0.7, 0.0).is_none());
+        let turning = 2.0 * THRESHOLD_DEG * sp2_core::kin::DEG / WINDOW_S;
+        let out = gyro_ticks(&mut bench, &mut told, &mut t, WINDOW_S, turning)
+            .expect("a plate turning 2 thresholds a window did not trip the loop");
+        assert!(out.power_stop);
+        assert_eq!(bench.stop, Some(StopCause::Trip));
+        let tripped: Vec<_> = bench
+            .replies()
+            .into_iter()
+            .filter_map(|e| match e {
+                RtEvent::Trip(g @ GuardTrip::GyroResidual { .. }) => Some(g),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(tripped.len(), 1, "the trip is told once: {tripped:?}");
+        let IpcEvent::Trip { reason } = RtEvent::Trip(tripped[0]).into_ipc() else {
+            panic!("a trip is not told as a trip");
+        };
+        assert!(reason.contains("deg over"), "{reason}");
     }
 
     #[test]

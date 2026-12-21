@@ -1,6 +1,7 @@
 //! The plate IMU's lines as the ESP32-C3 sends them through the G474's AUX tunnel (`host/sense/imumount.py` `parse`, `parse_cfg`):
 //! `imu ax ay az gx gy gz t ts` (seven integer counts and the ESP's clock, 10 us units mod 100 s) and the range answer
-//! `ok imu accel=4g gyro=500dps dlpf=3`. Any other line is not the IMU's data.
+//! `ok imu accel=4g gyro=500dps dlpf=3`, and the ESP's own restart (`boot`, `rebooting`), after which the sensor is back at its reset ranges.
+//! Any other line is not the IMU's data.
 
 /// One parsed line.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -9,7 +10,13 @@ pub enum ImuLine {
     Sample { gyro: [i16; 3], stamp_s: f64 },
     /// The answer to `imu cfg`: the gyro's full scale (deg/s), which the counts of every later sample are in.
     GyroRange { dps: u32 },
+    /// The ESP started again: what `imu cfg` set is gone.
+    Restarted,
 }
+
+/// The line that sets the ranges the alarm reads the counts at (gyro full scale [`crate::engine::gyro::GYRO_FULL_SCALE_DPS`]): the daemon asks for
+/// it and is its one sender (`host/sense/imumount.py` `RANGE.command` is the same line; `tests/gyro_constants.rs` holds them equal).
+pub const RANGE_COMMAND: &str = "imu cfg 1 1 3";
 
 /// The ESP's sample clock wraps every 100 s.
 pub const STAMP_WRAP_S: f64 = 100.0;
@@ -20,6 +27,7 @@ pub fn parse(text: &str) -> Option<ImuLine> {
     match it.next()? {
         "imu" => parse_sample(it),
         "ok" => parse_range(it),
+        "boot" | "rebooting" => Some(ImuLine::Restarted),
         _ => None,
     }
 }
@@ -75,6 +83,13 @@ mod tests {
             Some(ImuLine::GyroRange { dps: 500 })
         );
         assert_eq!(parse("ok imu rate=200"), None);
+    }
+
+    #[test]
+    fn the_esps_restart_lines_say_its_ranges_are_gone() {
+        assert_eq!(parse("boot"), Some(ImuLine::Restarted));
+        assert_eq!(parse("rebooting"), Some(ImuLine::Restarted));
+        assert_eq!(parse("pong 12"), None);
     }
 
     #[test]

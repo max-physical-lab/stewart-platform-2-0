@@ -29,7 +29,7 @@ from host.tapes import tape as _tape
 from host.tapes.runlog import RunLog
 from kin.crank import CrankIK
 
-SLIP_DEG = 5.0  # the requirement: a crank slip of 5 deg or more (user 2026-12-21)
+SLIP_DEG = 5.0  # the requirement: a crank slip of 5 deg or more
 DURATIONS_S = (0.01, 0.05, 0.1)
 # (name, legs, signs): one leg each way and three legs of one sign
 SLIPS = (
