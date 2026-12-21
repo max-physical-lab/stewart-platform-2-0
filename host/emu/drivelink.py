@@ -25,9 +25,12 @@ from enum import Enum
 
 import numpy as np
 
+from host.base.fwcfg import const
+
 from .record import Record
 
-Q = 16384 / (2 * math.pi)  # absAxis counts per motor rad
+ABS_AXIS = int(const("ABS_AXIS"))  # absAxis counts per motor turn (firmware/g474/core/fw_cfg.h FW_ABS_AXIS)
+Q = ABS_AXIS / (2 * math.pi)  # absAxis counts per motor rad
 
 
 class Supply(Enum):
@@ -54,9 +57,9 @@ def qz(x: float) -> float:
 
 def abs_qz(x):
     """The single-turn absolute angle as the firmware reads it (0x35, rad in [0, 2π)): x (rad, a float or an array) to the nearest whole count,
-    the count mod 16384. The one quantizer: DriveLink.read_abs and board.homing_turns both use it, so a shaft within half a count of a turn
+    the count mod ABS_AXIS. The one quantizer: DriveLink.read_abs and board.homing_turns both use it, so a shaft within half a count of a turn
     boundary reads the same side in the readback and in the homing turn count (#835)."""
-    return (np.floor(np.asarray(x, float) * Q + 0.5) % 16384) / Q
+    return (np.floor(np.asarray(x, float) * Q + 0.5) % ABS_AXIS) / Q
 
 
 class DriveLink:
