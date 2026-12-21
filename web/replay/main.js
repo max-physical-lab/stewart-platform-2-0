@@ -10,7 +10,7 @@ import { makeBall } from '../shared/ball.js';
 import { eyeCam } from './eyecam.js';
 import { makeGhost } from '../control/ghost.js';
 import * as ui from '../control/ui.js';
-import { fetchJSON, put } from 'hwc/ui/dom.js';
+import { put } from 'hwc/ui/dom.js';
 import { viewCube } from 'hwc/operator/viewcube.js';
 import { runPlot } from './plot.js';
 import { loadRun, frameRun } from './kinds.js';
@@ -45,7 +45,7 @@ function compareLoad(ctx, run) {
   };
   if (vsCache.has(vs))
     use(vsCache.get(vs));
-  else loadVs(vs, { fetchJson: fetchJSON, robot: ctx.robot, runProblem, rerecord: RERECORD }).then((res) => {
+  else loadVs(vs, { robot: ctx.robot, runProblem, rerecord: RERECORD }).then((res) => { // B read through fetch.js (compare.js's default reader)
     vsCache.set(vs, res);
     use(res);
   });

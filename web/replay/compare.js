@@ -1,7 +1,10 @@
 // A comparison on the replay page: ?run=A&vs=B plays A and draws B's setpoint as a second ghost, at B's
-// own time (linear in the time shown, clamped at both ends), with the two runs' statistics side by side. B is read from ./runs/ and
-// checked with hwc's runProblem like A; a B that is not playable is reported on the facts line and A plays on. A warning says when
+// own time (linear in the time shown, clamped at both ends), with the two runs' statistics side by side. B is read from ./runs/ through
+// the one HTTP wrapper (web/shared/fetch.js, loadVs's default reader; tests inject their own) and checked with hwc's runProblem like A;
+// a B that is not playable is reported on the facts line and A plays on. A warning says when
 // the two runs were not given the same command (their command roots differ: the same rule as legs/gap). The page keeps no copy of ?vs=: it reads the URL as it is.
+import { getJson } from '../shared/fetch.js';
+
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 
 export function vsName(search) {
@@ -57,7 +60,7 @@ export function compareWords(name, a, b) {
 }
 
 // B as the page plays it: fetched, checked; {run} or {problem} (a reason, one sentence)
-export async function loadVs(name, { fetchJson, base = './runs/', robot, runProblem, rerecord = null }) {
+export async function loadVs(name, { fetchJson = getJson, base = './runs/', robot, runProblem, rerecord = null }) {
   let run;
   try {
     run = await fetchJson(`${base}${encodeURIComponent(name)}.json`);

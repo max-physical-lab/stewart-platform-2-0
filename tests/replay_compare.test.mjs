@@ -53,3 +53,10 @@ test('B is read and checked: a read failure or an unplayable file is reported, n
   const gone = await loadVs('b', { fetchJson: async () => { throw new Error('HTTP 404'); }, robot, runProblem: () => null });
   assert.equal(gone.problem, 'could not read b: HTTP 404');
 });
+
+test('without an injected reader, B is read through the one HTTP wrapper (fetch.js), so its refusal is quoted the host way', async () => {
+  const robot = { id: 'x' };
+  globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({ error: 'no such run file' }) });
+  const gone = await loadVs('b', { robot, runProblem: () => null });
+  assert.equal(gone.problem, 'could not read b: no such run file');
+});
