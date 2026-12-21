@@ -10,7 +10,7 @@ import pytest
 
 SELECTED_BY = ("tools/lint.sh", "tools/felix-venv.sh")
 LINT = Path(__file__).resolve().parent.parent / "tools" / "lint.sh"
-JS_STEPS = ("depcruise", "strict-js", "tsc", "knip", "eslint")
+JS_STEPS = ("depcruise", "depcruise-agent", "strict-js", "tsc", "knip", "eslint")
 
 
 def checkout(tmp_path):
@@ -61,7 +61,12 @@ def stubbed(tmp_path, env, **scripts):
     """`env` with every tool lint.sh calls replaced by one that succeeds, but for those given."""
     bin_dir = tmp_path.parent / f"{tmp_path.name}-bin"
     bin_dir.mkdir()
-    for tool in ("uv", "uvx", "npx"):
+    for tool in (
+        "uv",
+        "uvx",
+        "npx",
+        "node",
+    ):  # (node: lint's depcruise-agent step runs tools/depcruise_agent.mjs, which a fake repo does not hold)
         (bin_dir / tool).write_text(f"#!/bin/sh\n{scripts.get(tool, 'exit 0')}\n")
         (bin_dir / tool).chmod(0o755)
     return env | {"PATH": f"{bin_dir}{os.pathsep}{env['PATH']}"}
@@ -146,6 +151,7 @@ def test_a_python_only_diff_runs_no_js_step(tmp_path):
         "eslint.config.mjs",
         "knip.json",
         ".dependency-cruiser.control.cjs",
+        ".dependency-cruiser.cjs",
         "tools/strict_gate_js.py",
         "tools/felix-venv.sh",
     ],

@@ -1,7 +1,7 @@
 // The control page's module graph, checked by `npm run lint` (tools/lint.sh): no import cycle under web/control, no window folder
 // importing another window folder, and no support folder importing a window. A plain config for the depcruise CLI (the CLI validates
-// its schema and clones the config, so the agent-page rule in .dependency-cruiser.cjs, which takes the kit alias, is checked by
-// tests/web_reach.test.mjs instead).
+// its schema and clones the config; the agent-page rule in .dependency-cruiser.cjs, which takes the kit alias, is lint's
+// depcruise-agent step, and tests/web_reach.test.mjs additionally scans each reached module's AST).
 const fs = require('fs');
 const path = require('path');
 
