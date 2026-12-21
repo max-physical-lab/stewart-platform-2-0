@@ -60,12 +60,17 @@ def test_the_daemon_config_is_written_through_the_one_atomic_writer(
         real(path, data, **kwargs)
 
     monkeypatch.setattr(durable, "replace_file", spy)
-    binary = _daemon(tmp_path, ': > "$2"\nsleep 5')
+    seen = tmp_path / "seen.json"
+    body = (
+        f'sock="$2"\nwhile [ $# -gt 0 ]; do if [ "$1" = "--config" ]; then cat "$2" > {seen}; fi; shift; done\n'
+        ': > "$sock"\nsleep 5'
+    )  # (the stand-in copies the config it was given to `seen`, then opens the socket its caller waits for)
+    binary = _daemon(tmp_path, body)
     config = {"addr": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1]}
     proc = RtDaemonProcess(binary, "/dev/null", tmp_path / "rig.json", config=config, startup_timeout_s=5.0)
     try:
         assert [p.name for p, _ in calls] == ["config.json"]
         assert json.loads(calls[0][1]) == config
-        assert proc._cfg_path is not None and json.loads(proc._cfg_path.read_text()) == config
+        assert json.loads(seen.read_text()) == config
     finally:
         proc.close()

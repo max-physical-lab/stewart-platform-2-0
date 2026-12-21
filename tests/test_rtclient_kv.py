@@ -2,13 +2,13 @@
 
 A reply missing a key (daemon/hub skew) used to read as a measured default: lamp and fan level 0, the motor supply cached as
 'off'. Now a missing or unparsable key refuses with ValueError (the path a malformed number already took), and a refused motor-power
-reply leaves the cached supply as it was. No daemon: the machine's `_call_rpc` is stubbed with the reply text under test.
+reply leaves the cached supply as it was. No daemon: a stub subclass answers `_call_rpc` from a dict the test mutates between calls.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -18,14 +18,19 @@ from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 
 
-def _machine(replies: dict[str, str]) -> RtMachine:
-    m = RtMachine("stub", IDENTITY, Binary("env", Path("/nonexistent/sp2-daemon"), present=False))
-    cast(Any, m)._call_rpc = lambda cmd, params=None: replies[cmd]
-    return m
+class _KvMachine(RtMachine):
+    """An RtMachine whose daemon RPC answers from `replies` (mutated by the test between calls, never opened)."""
+
+    def __init__(self, replies: dict[str, str]) -> None:
+        self._replies = replies
+        super().__init__("stub", IDENTITY, Binary("env", Path("/nonexistent/sp2-daemon"), present=False))
+
+    def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
+        return self._replies[cmd]
 
 
 def test_complete_replies_read_as_they_did():
-    m = _machine(
+    m = _KvMachine(
         {
             "light": "level=250",
             "fan": "level=500 pm=145 duty=160 kick=true",
@@ -39,34 +44,37 @@ def test_complete_replies_read_as_they_did():
 
 
 @pytest.mark.parametrize(
-    "cmd,reply,keys",
+    "cmd,reply",
     [
-        ("light", "", ("level",)),
-        ("light", "pm=3", ("level",)),
-        ("fan", "level=500", ("pm", "duty", "kick")),
-        ("fan", "pm=145 duty=160 kick=false", ("level",)),
-        ("fan", "level=500 pm=145 duty=160 kick=maybe", ("kick",)),
-        ("mpwr", "ms=1 dwell_ms=2", ("on",)),
-        ("mpwr", "on=maybe ms=1 dwell_ms=2", ("on",)),
-        ("mpwr", "on=true dwell_ms=2", ("ms",)),
-        ("mpwr", "on=true ms=1", ("dwell_ms",)),
+        ("light", ""),
+        ("light", "pm=3"),
+        ("fan", "level=500"),
+        ("fan", "pm=145 duty=160 kick=false"),
+        ("fan", "level=500 pm=145 duty=160 kick=maybe"),
+        ("mpwr", "ms=1 dwell_ms=2"),
+        ("mpwr", "on=maybe ms=1 dwell_ms=2"),
+        ("mpwr", "on=true dwell_ms=2"),
+        ("mpwr", "on=true ms=1"),
     ],
 )
-def test_a_reply_missing_a_key_refuses_instead_of_reading_a_default(cmd, reply, keys):
-    m = _machine({cmd: reply})
-    m._motor_supply = "on"  # a supply already known: a refused reply must not overwrite it with a guessed 'off' (#1677)
+def test_a_reply_missing_a_key_refuses_instead_of_reading_a_default(cmd, reply):
+    replies = {cmd: reply, "mpwr": "on=true ms=1 dwell_ms=2"}
+    m = _KvMachine(replies)
+    m.motor_power(wire.MPWR_QUERY)  # caches the supply as 'on', through the public surface
+    if cmd == "mpwr":
+        replies["mpwr"] = reply
     call = {"light": lambda: m.light(wire.LIGHT_QUERY), "fan": lambda: m.fan(wire.FAN_QUERY)}.get(cmd)
     if call is None:
         call = lambda: m.motor_power(wire.MPWR_QUERY)
     with pytest.raises(ValueError, match=cmd):
         call()
-    assert m.motor_supply() == "on"
+    assert m.motor_supply() == "on"  # a refused reply must not overwrite a known supply with a guessed 'off' (#1677)
 
 
 def test_a_refused_motor_reply_does_not_cache_off():
     """The dangerous default (#1677): a reply with no `on` key cached the supply as 'off', which the power rules then read as a
     measured off. It stays unknown (None here, nothing said yet)."""
-    m = _machine({"mpwr": "ms=1 dwell_ms=2"})
+    m = _KvMachine({"mpwr": "ms=1 dwell_ms=2"})
     with pytest.raises(ValueError, match="mpwr"):
         m.motor_power(wire.MPWR_ON)
     assert m.motor_supply() is None
