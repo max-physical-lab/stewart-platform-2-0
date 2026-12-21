@@ -79,7 +79,7 @@ PIPELINES = {
         "npm run delivery",
     ],  # (was `npm run assets`)
     "test": [
-        "uv run pytest -q -rs -m '' -n auto --dist worksteal",  # (was `npm test`: pytest && node)
+        "uv run pytest -q -rs -m 'not timing' -n auto --dist worksteal",  # default+slow tiers, as `jobdesk test` (tools/test-one.sh); timing only via jobdesk timing/nightly (#1740; was `npm test`: pytest && node)
         "sh tools/node-test.sh --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
     ],
     "fw-test": [

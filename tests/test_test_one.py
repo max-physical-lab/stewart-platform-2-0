@@ -1,5 +1,6 @@
 """tools/test-one.sh: one pytest startup selects the default and slow tiers together (-m 'not timing'); a file whose tests are all
-timing passes without running them (the nightly runs them as its timing tier, #736); only a file with no test in any tier is 5."""
+timing runs nothing here and exits 5 with the `jobdesk timing <file>` fix line (#1714, #736, #1740), never a green zero-test
+verdict; a file with no test in any tier exits with the collect-only probe's own rc."""
 
 import os
 import subprocess
@@ -15,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
     [
         (0, 0, 0, 1),  # selected in the default or slow tier, passed
         (1, 0, 1, 1),  # selected, failed
-        (5, 0, 0, 2),  # timing tests only: collected, not run here (#736), and not a failure
+        (5, 0, 5, 2),  # timing tests only: collected, not run here (#736); nothing ran is exit 5 with the fix line, never green (#1714)
         (5, 5, 5, 2),  # no test in any tier: 5
     ],
 )
@@ -39,3 +40,5 @@ def test_one_startup_selects_default_and_slow_together_and_never_runs_timing(tmp
     # the timing tier is the nightly's, judged alone (#507): no run here executes it, only collects it
     assert not any("-m timing" in call and "--collect-only" not in call for call in calls)
     assert ("nightly timing lane" in done.stderr) == (timing == 0 and runs == 2)
+    assert ("jobdesk timing" in done.stderr) == (timing == 0 and runs == 2)
+    assert ("ran nothing in any tier" in done.stderr) == (timing != 0 and runs == 2)

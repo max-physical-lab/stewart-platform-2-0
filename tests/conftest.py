@@ -405,7 +405,7 @@ def _host_has(kind: str) -> str | None:
 
 
 def pytest_collection_modifyitems(items):
-    """The slow tier (npm test only) gets an hour per test unless it names its own; every other test pyproject's `timeout`. A test marked
+    """The slow tier (`jobdesk test`/`npm test`: -m 'not timing', tools/test-one.sh, #1740) gets an hour per test unless it names its own; every other test pyproject's `timeout`. A test marked
     `needs_host(kind, why)` runs only where the host has `kind` (macos, ssh, felix); elsewhere it is skipped with the missing capability named."""
     for item in items:
         if item.get_closest_marker("slow") and not item.get_closest_marker("timeout"):
