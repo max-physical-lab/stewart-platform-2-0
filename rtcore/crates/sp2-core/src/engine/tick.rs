@@ -228,12 +228,16 @@ impl ControlEngine {
             }
             EngineCmd::SetPoseTarget { pose, expires_at } => {
                 // The filter and tube seed from `setpoint`, which is stale while the held
-                // cranks have no pose: the first command would step by the difference.
+                // cranks have no pose: the first command would step by the difference. A
+                // takeover mid-trajectory reseeds the filter at rest below, discarding the
+                // velocity the trajectory is commanding in one tick (#1685): refused while
+                // it owns the command; streams are resent, so the takeover lands at rest.
                 if !self.state.allows_motion_command()
                     || self.lost_pose
                     || !expires_at.is_finite()
                     || !pose.iter().all(|v| v.is_finite())
                     || matches!(self.mode, ControlMode::CrankBrake { .. })
+                    || matches!(self.mode, ControlMode::Trajectory { .. })
                     || self.held_without_pose()
                 {
                     return false;
@@ -263,18 +267,6 @@ impl ControlEngine {
                 true
             }
         }
-    }
-
-    /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK
-    /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.
-    pub fn held_without_pose(&self) -> bool {
-        matches!(self.mode, ControlMode::CrankHold { .. }) && self.unreachable
-    }
-
-    /// Whether the measured cranks currently place nowhere (`follow_truth`'s FK failed): pose commands
-    /// are refused while this holds, and the daemon's refusal replies name it.
-    pub fn lost_pose(&self) -> bool {
-        self.lost_pose
     }
 
     /// Forgets the raw-velocity tracker: the next finite tick re-seeds it instead of averaging a

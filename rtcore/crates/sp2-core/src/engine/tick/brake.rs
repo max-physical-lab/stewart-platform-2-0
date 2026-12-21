@@ -47,6 +47,18 @@ impl ControlEngine {
         (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)
     }
 
+    /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK
+    /// failed, so `setpoint` is the last solvable pose, not the pose of the held `q`.
+    pub fn held_without_pose(&self) -> bool {
+        matches!(self.mode, ControlMode::CrankHold { .. }) && self.unreachable
+    }
+
+    /// Whether the measured cranks currently place nowhere (`follow_truth`'s FK failed): pose commands
+    /// are refused while this holds, and the daemon's refusal replies name it.
+    pub fn lost_pose(&self) -> bool {
+        self.lost_pose
+    }
+
     /// The mode a Hold/Stop leaves the engine in: a moving stream brakes through its filter, a moving
     /// trajectory brakes in crank space (#1684: freezing its setpoint read v/dt on the accel guard), anything
     /// at rest holds where it stands. While it brakes, `apply_cmd` refuses a new motion: taking it would
