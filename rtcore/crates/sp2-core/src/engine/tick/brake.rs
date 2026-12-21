@@ -1,0 +1,234 @@
+//! The crank brake and the trajectory-start checks (`super`, #1684): discarding a commanded
+//! velocity or starting away from the commanded cranks steps the sent command in one tick, so
+//! both are judged here, in sent cranks, before the mode that would take them is entered. The
+//! small helpers the brake's ticks share with `step()` (the raw-velocity tracker, the filter
+//! step span) live here too.
+
+use super::*;
+
+impl ControlEngine {
+    /// Whether the velocity the last tick commanded is small enough that a rest-start plan's first
+    /// tick discarding it reads at most `A_G` on every leg (`|v|/DT <= A_G`): what a start from a
+    /// moving stream or trajectory must satisfy besides position continuity, or the discard itself
+    /// steps the sent command by `v*DT` in one tick.
+    pub fn commanded_at_rest(&self) -> bool {
+        let v_max = A_G.to_radians() / self.rate_hz;
+        self.raw_vel.iter().all(|v| v.abs() <= v_max)
+    }
+
+    /// The cranks the last tick sent (raw `q` less the live trim): what a new command must
+    /// continue from, and what the measured cranks of a resting machine agree with.
+    fn sent_cranks_now(&self) -> [f64; LEGS] {
+        match self.trim.cur {
+            Some(cur) => core::array::from_fn(|i| self.q[i] - cur[i]),
+            None => self.q,
+        }
+    }
+
+    /// Whether the staged trajectory's first point continues the cranks last sent: its IK,
+    /// less the live trim the first tick will send it under, within one tick's accel-guard
+    /// step (`A_G` over `DT`-squared) of them on every leg. A first point farther away steps
+    /// the sent command by the gap in one tick. The host plans from its own pose estimate,
+    /// but only this check sees the command the brake actually left behind.
+    pub fn trajectory_starts_at_command(&self) -> bool {
+        if self.traj.is_empty() {
+            return false;
+        }
+        let (pose0, _) = self.traj.eval(0.0);
+        let Ok(q_first) = self.ik.solve(&pose0, Some(&self.q), None) else {
+            return false;
+        };
+        let sent = self.sent_cranks_now();
+        let first_sent: [f64; LEGS] = match self.trim.cur {
+            Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),
+            None => q_first,
+        };
+        let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);
+        (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)
+    }
+
+    /// The mode a Hold/Stop leaves the engine in: a moving stream brakes through its filter, a moving
+    /// trajectory brakes in crank space (#1684: freezing its setpoint read v/dt on the accel guard), anything
+    /// at rest holds where it stands. While it brakes, `apply_cmd` refuses a new motion: taking it would
+    /// discard the brake's velocity in one tick, the same reading.
+    pub(super) fn brake_or_hold(&mut self) {
+        if matches!(
+            self.mode,
+            ControlMode::PoseStream { .. } | ControlMode::PoseBrake
+        ) && self.pose_filter.is_moving()
+        {
+            self.mode = ControlMode::PoseBrake;
+        } else if matches!(
+            self.mode,
+            ControlMode::Trajectory { .. } | ControlMode::CrankBrake { .. }
+        ) && self.enter_crank_brake()
+        {
+            // `enter_crank_brake` set the mode.
+        } else if matches!(self.mode, ControlMode::CrankHold { .. }) {
+            // Already holding the brake's final cranks exactly; a Hold{setpoint} here
+            // would re-solve IK and step by the round-trip residual.
+        } else {
+            self.mode = ControlMode::Hold {
+                pose: self.setpoint,
+            };
+        }
+        self.stream_expired = false;
+    }
+
+    /// Enters `CrankBrake` from the last tick's raw crank velocity, decelerating at the spacing-ratio cap so
+    /// the board's reading of the brake stays under `A_G` at any spacing in the window (`tag_grid`). At rest
+    /// (or with no tick to measure a velocity from) there is nothing to brake. Each leg's velocity is
+    /// clamped to the crank ceiling `V_MAX_RAD_S` first: `raw_vel` averages over the last gap, so an
+    /// encoder jump measured across a short gap reads far past any speed a trajectory can command, and
+    /// unclamped it would stretch the brake far past the motion it stops.
+    fn enter_crank_brake(&mut self) -> bool {
+        let v0: [f64; LEGS] =
+            core::array::from_fn(|i| self.raw_vel[i].clamp(-V_MAX_RAD_S, V_MAX_RAD_S));
+        let vmax_deg = v0.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max);
+        if !vmax_deg.is_finite() || vmax_deg <= STILL_DEG_S || !self.last_raw_t.is_finite() {
+            return false;
+        }
+        let cap = a_cap_at(self.pose_filter.rho_max()).min(A_G);
+        self.mode = ControlMode::CrankBrake {
+            q0: self.last_raw_q,
+            v0,
+            t0: self.last_raw_t,
+            dur: vmax_deg / cap,
+        };
+        true
+    }
+
+    /// Re-seats the active mode after a trim drop (`trim.rs` cleared `cur` and `cal` with the
+    /// check `FK(sent + target)` failing): the dropped offset is folded into what the mode
+    /// commands next, so the next tick sends what the drop tick sent instead of stepping by
+    /// `|cur|`. `cal` stays cleared (the host re-sends `SetCalZero` to re-trim; the ramp makes
+    /// that continuous). A trajectory's samples are poses, so no crank offset can fold into
+    /// them: there the trim freezes at the dropped value instead of dropping. A stream whose
+    /// sent cranks have no pose freezes the same way.
+    pub(super) fn reseat_after_trim_drop(&mut self, t: f64, sent: [f64; LEGS], cur: [f64; LEGS]) {
+        match self.mode {
+            ControlMode::CrankHold { .. } => {
+                self.mode = ControlMode::CrankHold { q: sent };
+            }
+            ControlMode::CrankBrake { q0, v0, t0, dur } => {
+                let q0: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
+                self.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
+            }
+            ControlMode::Trajectory { .. } => self.freeze_trim_at(cur, sent),
+            ControlMode::PoseStream { .. } | ControlMode::PoseBrake => {
+                match self.solve_fk(t, &sent) {
+                    Some(p) => {
+                        self.setpoint = p;
+                        // Keep the filter's velocity: re-seating x alone keeps the sent
+                        // command's velocity, and the verified plan was made for the old x.
+                        self.pose_filter.x = p;
+                        self.pose_filter.plan_tgt = None;
+                        self.tube.reset(&p);
+                    }
+                    None => self.freeze_trim_at(cur, sent),
+                }
+            }
+            ControlMode::Hold { .. } => match self.solve_fk(t, &sent) {
+                Some(p) => {
+                    self.setpoint = p;
+                    self.mode = ControlMode::Hold { pose: p };
+                }
+                None => {
+                    self.mode = ControlMode::CrankHold { q: sent };
+                }
+            },
+        }
+    }
+
+    /// Undoes a trim drop by freezing the trim at the dropped value: the sent command keeps
+    /// subtracting the same `cur`, so it does not step, and the ramp resumes smoothly when the
+    /// next motion command clears `frozen`. `q` goes back to the raw cranks (`sent + cur`):
+    /// the drop tick left it in sent space, and `sent_cranks_now` would subtract `cur` twice
+    /// in the intake window before the next tick overwrites it.
+    fn freeze_trim_at(&mut self, cur: [f64; LEGS], sent: [f64; LEGS]) {
+        self.q = core::array::from_fn(|i| sent[i] + cur[i]);
+        self.trim.cur = Some(cur);
+        self.trim.vel = None;
+        self.trim.frozen = true;
+        self.trim.dropped = self.trim.dropped.saturating_sub(1);
+    }
+
+    /// One tick of `CrankBrake`: the quadratic from `q0` at `t0` along `v0` decelerating to rest over `dur`
+    /// (each leg's deceleration is its share of the cap, `enter_crank_brake`), then `CrankHold` at the
+    /// final cranks. The brake is defined in crank space: `q_brake` is commanded every tick whether or
+    /// not FK can place it — FK only maintains the pose bookkeeping (`setpoint`, `unreachable`) when it
+    /// succeeds, so an unsolvable tail cannot freeze the command mid-brake.
+    pub(super) fn brake_crank(
+        &mut self,
+        t: f64,
+        q0: [f64; LEGS],
+        v0: [f64; LEGS],
+        t0: f64,
+        dur: f64,
+    ) -> [f64; LEGS] {
+        self.pose_filter.note_spacing(self.filter_dt());
+        let s = (t - t0).clamp(0.0, dur);
+        let q_brake: [f64; LEGS] =
+            core::array::from_fn(|i| q0[i] + v0[i] * (s - s * s / (2.0 * dur)));
+        self.q = q_brake;
+        match self.solve_fk(t, &q_brake) {
+            Some(p) => {
+                self.setpoint = p;
+                self.unreachable = false;
+            }
+            None => {
+                self.unreachable = true;
+            }
+        }
+        if t - t0 >= dur {
+            self.mode = ControlMode::CrankHold { q: q_brake };
+        }
+        q_brake
+    }
+
+    pub(super) fn brake_pose_stream(&mut self) -> [f64; LEGS] {
+        let (pose, stopped) = self.pose_filter.brake_with(self.filter_dt(), &self.ik);
+        let q = self.command_pose(pose);
+        if self.unreachable {
+            self.pose_filter.reset(self.setpoint);
+            self.tube.reset(&self.setpoint);
+        }
+        let commanded = self.setpoint;
+        self.observe_tube(&commanded);
+        if self.unreachable || stopped {
+            self.mode = ControlMode::Hold {
+                pose: self.setpoint,
+            };
+        }
+        q
+    }
+
+    /// Counts the commanded pose (the setpoint: on an unreachable pose, the one still held) against the tube of certified targets
+    /// (`Tube::observe`), and keeps where an excursion began.
+    pub(super) fn observe_tube(&mut self, pose: &[f64; LEGS]) {
+        if let Some(exit) = self.tube.observe(pose) {
+            self.tube_exit = Some(exit);
+        }
+    }
+
+    /// Forgets the raw-velocity tracker: the next finite tick re-seeds it instead of averaging a
+    /// velocity across the gap or jump that interrupted the tick stream.
+    pub(super) fn reset_raw_tracker(&mut self) {
+        self.raw_vel = [0.0; LEGS];
+        self.last_raw_t = f64::NAN;
+    }
+
+    pub fn is_trim_frozen(&self) -> bool {
+        self.trim.frozen
+    }
+
+    /// The span the pose filter steps this tick: the spacing of the tick's tag from the one before (what the board reads the filter's
+    /// velocity over), or one period before there is a tick to measure it from.
+    pub(super) fn filter_dt(&self) -> f64 {
+        if self.tag_dt.is_finite() && self.tag_dt > 0.0 {
+            self.tag_dt
+        } else {
+            1.0 / self.rate_hz
+        }
+    }
+}
