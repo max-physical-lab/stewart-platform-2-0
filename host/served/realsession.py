@@ -35,6 +35,7 @@ from ..link.calmodel import IDENTITY, Calib
 from ..cal.calstore import CalStore
 from host.session.host import Host
 from ..safety.lastpose import Keeper
+from ..safety.lampwant import LampWant
 from ..safety.supplywant import SupplyWant
 from host.base.clock import Clock, shared_clock
 from host.base.eventlog import EventLog
@@ -78,7 +79,7 @@ def ensure_emulated_state_dir() -> None:
 
 
 def own_file(stem: str, boot_truth: bool) -> str:
-    """A state file of this machine's (last_pose, motor_supply, idlepark). A simulated machine that boots with its reads as truth (#346) is new at
+    """A state file of this machine's (last_pose, motor_supply, lamp, idlepark). A simulated machine that boots with its reads as truth (#346) is new at
     each open: its own file, emptied here, before the boot CONFIG would name the last emulator's legs (the G474 refuses them as ambiguous: #684)."""
     if not boot_truth:
         return str(paths.state_dir() / f"{stem}.json")
@@ -134,6 +135,9 @@ class Session:
         self.turns = realturn.Turns()  # the whole-turn recovery of a waiting session's ambiguous legs (host/served/realturn.py), reset when it is ready
         self.supply: SupplyWant | None = (
             None  # the motor supply asked for, restored after a G474 reset (host/safety/supplywant.py)
+        )
+        self.lamp: LampWant | None = (
+            None  # the lamp level asked for, restored after a G474 reset (host/safety/lampwant.py)
         )
         self.calib_path = (
             None  # the calibration file this session's store is (open sets it; None: the environment default)
@@ -283,13 +287,14 @@ class Session:
         return s
 
     def keep_state(self, continuity: bool, boot_truth: bool, emulated: bool = False) -> None:
-        """What this machine keeps across its hub's restarts: the whole-turn continuity's last pose, and the motor supply asked for."""
+        """What this machine keeps across its hub's restarts: the whole-turn continuity's last pose, and the motor supply and lamp asked for."""
         if emulated:
             ensure_emulated_state_dir()
         if continuity:
             self.keeper = Keeper(self.machine, own_file("last_pose", boot_truth), self.log)
             self.runner.doubt = self.keeper.trip_driven  # (the runner's trip seam, #1282)
         self.supply = SupplyWant(own_file("motor_supply", boot_truth))
+        self.lamp = LampWant(own_file("lamp", boot_truth))
 
     def _finish_open(self, real: bool, ready_timeout: float | None, unpowered_ok: bool, finish: tuple) -> None:
         """What an open does once the tick runs: the reprobe and the wait for every leg's read (a G474 whose drives give no read stays `waiting`

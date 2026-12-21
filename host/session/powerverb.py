@@ -13,6 +13,7 @@ import logging
 
 from host import jsonlog
 from host.link import stopnote, wire
+from host.machine import light as lightmod
 from host.machine import motorsupply
 from host.session.basicmodes import at_rest
 
@@ -137,6 +138,19 @@ def _asked(s, state: str) -> str | None:
     return None
 
 
+def asked_lamp(s, level: float) -> str | None:
+    """The level the board answered a `light set` with, into the session's lamp record (host/safety/lampwant.py), recorded after the
+    send as an ON is; a record that cannot be written never holds back the lamp: -> the words that say so (None: saved)."""
+    if (want := s.lamp) is not None:
+        try:
+            want.ask(level)
+        except OSError as e:
+            why = want.unsaved(level, e)
+            jsonlog.event(_LOG, logging.ERROR, "lamp_want_not_saved", why)
+            return why
+    return None
+
+
 def restore_supply(s) -> None:
     """A supply asked on last and found off (every G474 reset leaves it off) is sent ON again, under the rules of `power motor on` (#912). The
     power-up companion calls it each look (host/served/realpowerup.py); the runner's lock orders it against the verb."""
@@ -161,6 +175,30 @@ def restore_supply(s) -> None:
         s.machine.motor_power(motorsupply.LEVEL["on"])
     jsonlog.event(
         _LOG, logging.WARNING, "motor_power_restored", "the motor supply was off with `on` asked last: sent ON again"
+    )
+
+
+def restore_lamp(s) -> None:
+    """A lamp asked at a level last and found at another (every G474 reset leaves it at 0, #1781) is sent that level again. The power-up
+    companion calls it each look (host/served/realpowerup.py) beside restore_supply; the lamp moves nothing, so no runner's lock and no
+    refusal rules order it, and a lost link or an unreadable record sends nothing."""
+    want = s.lamp
+    if want is None or want.want is None:
+        return  # (no record to restore by: open did not finish, or the record cannot be read -- the supply's rule)
+    if s.machine.lost is not None:
+        want.why = f"the link is lost, so the lamp is not read: {s.machine.lost}"
+        return
+    board = lightmod.get(s.machine)["level"]
+    if not want.due(board):
+        want.why = None
+        return
+    want.why = None
+    lightmod.set_level(s.machine, want.want)
+    jsonlog.event(
+        _LOG,
+        logging.WARNING,
+        "lamp_restored",
+        f"the lamp read {board:g} with {want.want:g} asked last: sent again",
     )
 
 
