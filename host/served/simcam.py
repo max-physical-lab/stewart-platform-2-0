@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -77,12 +78,19 @@ class VirtualCamera:
         return out
 
 
-def _store(path: Path | None) -> dict:
-    """The hub's calibration store as a dict ({} when it has none or cannot be read: the virtual camera is then CAD's; a recording is never lost to it)."""
+_LOG = logging.getLogger(__name__)
+
+
+def calibration_store(path: Path | None) -> dict:
+    """The hub's calibration store as a dict ({} when it has none: the virtual camera is then CAD's). A store that exists but cannot be read
+    also gives {} (a recording is never lost to it), and that fallback is logged with its path and cause."""
     p = Path(path) if path is not None else paths.calibration_path()
+    if not p.exists():
+        return {}
     try:
-        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
-    except (OSError, ValueError):
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        _LOG.warning("virtual camera: calibration store %s cannot be read (%s); using CAD's geometry", p, e)
         return {}
 
 
@@ -123,7 +131,7 @@ def virtual_frames(run: RunLog, rig: dict | None = None, store: Path | None = No
     """(`run` with its camera frames made the simulated machine's, the tape's `meta.camera`): every frame's `pose` is the twin's, a frame with no ball
     pixel gets the board's corners (`px`), and the run says `frame_simulated`. A run with no frames is returned marked, with the same meta."""
     rig = rig_of() if rig is None else rig
-    cam = VirtualCamera(rig, _store(store))
+    cam = VirtualCamera(rig, calibration_store(store))
     host, legs = twin_host(rig)
     when = (
         run.frame_truth_t if len(run.frame_truth_t) == len(run.frame_t) else run.frame_t
