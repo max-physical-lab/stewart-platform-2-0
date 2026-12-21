@@ -24,6 +24,7 @@ from host.rtclient.protocol import (
     decode_telemetry,
 )
 from tests.rtstub import rt_machine
+from tests.test_rtclient_jumps import FrameFed
 
 GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").read_text())
 
@@ -97,12 +98,9 @@ def test_the_stats_of_a_machine_with_no_telemetry_are_none_and_never_zero():
     assert s["link_time_unknown"] is not None and s["untimed_ticks"] == 0
 
 
-def test_the_stats_of_a_machine_with_telemetry_are_the_telemetry_counts(monkeypatch):
+def test_the_stats_of_a_machine_with_telemetry_are_the_telemetry_counts():
     f = GOLDEN["fields"]
-    t = decode_telemetry(bytes.fromhex(GOLDEN["hex"]))
-    m = rt_machine(IDENTITY)
-    monkeypatch.setattr(m, "_snap", lambda: t)
-    s = m.stats
+    s = FrameFed(decode_telemetry(bytes.fromhex(GOLDEN["hex"]))).stats
     assert (s["ticks"], s["overruns"], s["trips"], s["spacing_violations"]) == (
         f["ticks"],
         f["overruns"],
@@ -114,9 +112,10 @@ def test_the_stats_of_a_machine_with_telemetry_are_the_telemetry_counts(monkeypa
     assert {k: s[k] for k in ENGINE_COUNTS} == {k: f[k] for k in ENGINE_COUNTS}
 
 
-def test_target_gap_is_none_until_the_daemon_measures_its_tick_lateness(monkeypatch):
+def test_target_gap_is_none_until_the_daemon_measures_its_tick_lateness():
     """jobdesk reads target_gap_ms as the host-load signal: a missing measurement is None (not measured), never 0.0 (not late)."""
-    m = rt_machine(IDENTITY)
+    m = FrameFed(decode_telemetry(bytes.fromhex(GOLDEN["hex"])))
+    m.reader.frame = None
     assert m.link.target_gap_ms() is None
-    monkeypatch.setattr(m, "_snap", lambda: decode_telemetry(bytes.fromhex(GOLDEN["hex"])))
+    m.reader.frame = decode_telemetry(bytes.fromhex(GOLDEN["hex"]))
     assert m.link.target_gap_ms() == GOLDEN["fields"]["jitter"][2]
