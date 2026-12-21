@@ -60,21 +60,24 @@ py=0 w=1 lane=
 # A file whose process loads a machine model (GBs) goes through the lane; the others (~100 MB) beside it.
 # -m GB: the heaviest of the files' measured process-tree peaks (tools/test-gb.txt), else the lane's default.
 gb=$(for f in $files; do awk -v f="$f" '$1 == f { print $2 }' tools/test-gb.txt; done | sort -rn | head -n 1)
-# Every pytest goes through tools/run.sh: from oscar (the laptop in use) it runs on felix (heavy work lives there; a light file is a 0.5 GB job).
-lane="sh tools/run.sh -m 0.5 $w"
+# Every pytest goes through tools/run.sh: from oscar (the laptop in use) it runs on felix (heavy work lives there; a light file is a
+# DEFAULT_GB job). DEFAULT_GB is the one declaration of the lane default charged to a file tools/test-gb.txt does not list; that table
+# states no default of its own.
+DEFAULT_GB=0.5
+lane="sh tools/run.sh -m $DEFAULT_GB $w"
 [ "$hv" -eq 0 ] && lane="sh tools/run.sh ${gb:+-m $gb} $w"
 # A selection of more than 3 files runs one pytest with -n workers (above): its whole process tree is measured, not a file's. The push
 # selection's tree peaked at 6.94 GB RSS on felix with 2 workers (2026-12-02, #85: 6.94 GB against the 2.8 GB
 # declared). Per worker: 6.94 / 2 = 3.47 GB, +15 % margin, rounded up to 4 GB. The lane admits what is declared (-m × workers), so the
 # declaration is at least 4 GB a worker: the lane then holds the room the run really takes. Re-measure (jobdesk's `held` on the finished task) and change here.
 SELECTION_GB=4
-[ "$n" -le 3 ] || lane="sh tools/run.sh -m $(awk -v a="${gb:-0.5}" -v b="$SELECTION_GB" 'BEGIN { print (a > b ? a : b) }') $w"
+[ "$n" -le 3 ] || lane="sh tools/run.sh -m $(awk -v a="${gb:-$DEFAULT_GB}" -v b="$SELECTION_GB" 'BEGIN { print (a > b ? a : b) }') $w"
 if [ "$n" -gt 3 ]; then
   $lane sh -c 'sh tools/pytest-run.sh -q -n "${SP2_WORKERS:-2}" --dist worksteal "$@"' pytest $files || py=$?  # (the lane may grant fewer: inside a lane job)
   # 76: the lane says two workers can never fit this machine (memory outside the lane); one worker is the same gate, slower
   if [ $py -eq 76 ] && [ -n "$lane" ]; then
     echo "test:changed: 2 workers never fit here, rerunning with 1" >&2
-    py=0; sh tools/run.sh ${gb:+-m $gb} 1 sh tools/pytest-run.sh -q $files || py=$?
+    py=0; sh tools/run.sh -m ${gb:-$DEFAULT_GB} 1 sh tools/pytest-run.sh -q $files || py=$?
   fi
 elif [ "$n" -gt 0 ]; then
   $lane sh tools/pytest-run.sh -q $files || py=$?
