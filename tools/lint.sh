@@ -3,9 +3,9 @@
 # a few imports load numba/space, ~0.5 GB each, which the memory gate sees): they run outside the lane (basedpyright peaks ~1.6 GB; the
 # memory gate stops it if the machine is short).
 #
-#   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B, BLE, C901 at the ratchet max-complexity)
+#   ruff check .            zero hits, whole repo, 0.1 s (rule set and max-complexity: pyproject.toml [tool.ruff.lint])
 #   ruff format --check .   zero files to reformat, whole repo, ~0.2 s (line-length: pyproject.toml; swept once 2026-12-07, #158)
-#   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
+#   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs; three version: package.json)
 #   lint-imports            the package layers kept (pyproject.toml [tool.importlinter]: a lower package never imports a higher one), ~2 s
 #   basedpyright            (tools/strict_gate.py, one run with the strict ratchet below) no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
 #                           36 s at load 7 (413 files, 1.6 GB), so the default checks the .py files changed
