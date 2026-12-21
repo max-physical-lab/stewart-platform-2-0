@@ -84,7 +84,9 @@ class ImuStream:
                 self._ask(f"imu {IMU_HZ}", "start")
                 if not self.report["started"]:
                     with self.share.lock:
-                        self.share.ours = False  # (not turned on: nothing for the last one out to turn off; the next recording looks again)
+                        if self.share.starter is self.starter:
+                            self.share.ours = False  # (not turned on: nothing for the last one out to turn off; the next recording looks again)
+                    self.stop()  # (#1698: the refused start gives its share back here, where the refusal is known, not at the holder's stop)
         finally:
             if gate is not None:
                 gate.release()
