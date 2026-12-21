@@ -52,6 +52,8 @@ struct AnchorCursor {
 pub struct IpcChannels {
     /// The crank model the trajectory load is judged on (`CrankIK::first_unreachable`), the one the engine drives.
     pub ik: CrankIK,
+    /// The engine's tick rate (Hz): the grid a loaded trajectory is judged on.
+    pub rate_hz: f64,
     pub cmd_tx: EventTx<RtCommand>,
     pub traj_tx: Producer<StagedTrajectory>,
     pub traj_recycle_rx: Consumer<StagedTrajectory>,
@@ -530,7 +532,8 @@ fn dispatch_json_cmd(
             poses,
             recovery,
         } => {
-            if let Some(sample) = ch.ik.first_unreachable(&poses) {
+            let staged = StagedTrajectory::new(id, traj_id, dt, poses, recovery);
+            if let Some(sample) = ch.ik.first_unreachable(staged.poses()) {
                 return send_event(
                     out,
                     &IpcEvent::Reply {
@@ -540,11 +543,17 @@ fn dispatch_json_cmd(
                     },
                 );
             }
-            if ch
-                .traj_tx
-                .push(StagedTrajectory::new(id, traj_id, dt, poses, recovery))
-                .is_err()
-            {
+            if let Some((t, near)) = staged.first_unreachable_tick(&ch.ik, ch.rate_hz) {
+                return send_event(
+                    out,
+                    &IpcEvent::Reply {
+                        id,
+                        ok: false,
+                        text: format!("trajectory is unreachable at {t:.3} s (near sample {near})"),
+                    },
+                );
+            }
+            if ch.traj_tx.push(staged).is_err() {
                 return send_event(
                     out,
                     &IpcEvent::Reply {
@@ -964,25 +973,12 @@ mod tests {
         );
     }
 
-    /// A crank model for the channels a test does not drive kinematics through (any well-formed rig will do).
-    fn quiet_ik() -> CrankIK {
-        let leg = sp2_core::kin::LegGeom {
-            upper: [0.0, 0.0, 180.0],
-            pivot: [0.0; 3],
-            e1: [1.0, 0.0, 0.0],
-            e2: [0.0, 0.0, 1.0],
-            w: [0.0, 1.0, 0.0],
-            c: 80.0,
-            rod: 180.0,
-        };
-        CrankIK::new([0.0, 0.0, 180.0], [leg; sp2_core::LEGS])
-    }
-
     /// IpcChannels whose far ends nobody holds: every ring is empty and stays so; only the two drop counters are the test's to move.
     fn quiet_channels() -> IpcChannels {
         let events_refused = Arc::new(AtomicU64::new(0));
         IpcChannels {
-            ik: quiet_ik(),
+            ik: crate::rig::symmetric_ik(),
+            rate_hz: 800.0,
             cmd_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&events_refused)),
             traj_tx: RingBuffer::new(1).0,
             traj_recycle_rx: RingBuffer::new(1).1,
@@ -997,6 +993,46 @@ mod tests {
             watch_event_rx: RingBuffer::new(1).1,
             raw_anchors: Arc::new(AnchorLog::default()),
         }
+    }
+
+    /// A trajectory whose spline leaves reach between reachable samples is refused with its time, and nothing is staged for the RT loop.
+    #[test]
+    fn a_trajectory_that_leaves_reach_between_its_samples_is_refused_and_nothing_is_staged() {
+        let mut ch = quiet_channels();
+        let (traj_tx, mut traj_rx) = RingBuffer::new(1);
+        ch.traj_tx = traj_tx;
+        let at = |z: f64| [0.0, 0.0, z, 0.0, 0.0, 0.0];
+        let mut z_edge = 0.0;
+        while ch.ik.first_unreachable(&[at(z_edge + 0.5)]).is_none() {
+            z_edge += 0.5;
+            assert!(z_edge < 1000.0, "the rig never leaves reach");
+        }
+        let rest = [0.0; sp2_core::LEGS];
+        let poses = vec![rest, rest, at(z_edge), at(z_edge), at(z_edge), rest, rest];
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let shutdown = AtomicBool::new(false);
+        let estop = AtomicU64::new(0);
+        let mut stops = StopWaiters::default();
+        let _ = dispatch_json_cmd(
+            &mut out,
+            IpcCommand::LoadTrajectory {
+                id: 7,
+                traj_id: 3,
+                dt: 0.02,
+                poses,
+                recovery: false,
+            },
+            &shutdown,
+            &estop,
+            &mut ch,
+            &mut stops,
+        );
+        let mut wire = Vec::new();
+        out.pump(&mut wire).unwrap();
+        let wire = String::from_utf8_lossy(&wire);
+        assert!(wire.contains("\"ok\":false"), "{wire}");
+        assert!(wire.contains("trajectory is unreachable at"), "{wire}");
+        assert!(traj_rx.pop().is_err(), "a refused trajectory is not staged");
     }
 
     /// One pass of `flush_to_client` and its write to the client: what reached it, as (event name, dropped) pairs for

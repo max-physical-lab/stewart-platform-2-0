@@ -177,3 +177,47 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+/// The symmetric six-leg rig of `tests/host_stall_reseat.rs` (test-only).
+pub(crate) fn symmetric_ik() -> CrankIK {
+    let center = [0.0, 0.0, 180.0];
+    let (r_base, r_plate, crank) = (135.0, 110.0, 80.0);
+    let mut legs = [LegGeom {
+        upper: [0.0; 3],
+        pivot: [0.0; 3],
+        e1: [1.0, 0.0, 0.0],
+        e2: [0.0, 0.0, 1.0],
+        w: [0.0, 1.0, 0.0],
+        c: crank,
+        rod: 180.0,
+    }; LEGS];
+    for (i, slot) in legs.iter_mut().enumerate() {
+        let pair = (i / 2) as f64;
+        let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
+        let base_ang = pair * (std::f64::consts::TAU / 3.0) + sign * 0.25;
+        let plate_ang = pair * (std::f64::consts::TAU / 3.0) + sign * 0.18;
+        let pivot = [r_base * base_ang.cos(), r_base * base_ang.sin(), 0.0];
+        let upper = [r_plate * plate_ang.cos(), r_plate * plate_ang.sin(), 180.0];
+        let tang = [-base_ang.sin() * sign, base_ang.cos() * sign, 0.0];
+        let lower = [
+            pivot[0] + crank * tang[0],
+            pivot[1] + crank * tang[1],
+            pivot[2],
+        ];
+        let rod = ((upper[0] - lower[0]).powi(2)
+            + (upper[1] - lower[1]).powi(2)
+            + (upper[2] - lower[2]).powi(2))
+        .sqrt();
+        *slot = LegGeom {
+            upper,
+            pivot,
+            e1: tang,
+            e2: [0.0, 0.0, 1.0],
+            w: [base_ang.cos(), base_ang.sin(), 0.0],
+            c: crank,
+            rod,
+        };
+    }
+    CrankIK::new(center, legs)
+}

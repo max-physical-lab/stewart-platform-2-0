@@ -253,6 +253,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
         estop,
         IpcChannels {
             ik: opts.ik,
+            rate_hz: opts.rate_hz,
             cmd_tx: EventTx::new(cmd_tx, Arc::clone(&events_refused)),
             traj_tx,
             traj_recycle_rx,
