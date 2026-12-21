@@ -142,18 +142,24 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
     let mut eng = ControlEngine::new(ik, Some(lash), 800.0, 200e-6, 1.0, 4096);
 
     let dt = 1.0 / 800.0;
-    let samples: Vec<[f64; LEGS]> = (0..1600)
-        .map(|k| {
-            let phase = (k as f64 / 1599.0) * TAU;
-            let z = 5.0 * (1.0 - phase.cos()) * 0.5;
-            [0.0, 0.0, z, 0.0, 0.0, 0.0]
-        })
-        .collect();
-    assert!(eng.traj.load(42, dt, &samples, &spline_curvature(&samples)));
     assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some([0.001; LEGS]))));
 
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+    // The trajectory starts at the held setpoint, as a host plan does: with the cal and
+    // lash trim live, the raw cranks the engine holds are the fed reads plus the trim, so
+    // a first point at the zero pose would step the sent command by the trim.
+    let start = eng.setpoint;
+    let samples: Vec<[f64; LEGS]> = (0..1600)
+        .map(|k| {
+            let phase = (k as f64 / 1599.0) * TAU;
+            let z = 5.0 * (1.0 - phase.cos()) * 0.5;
+            let mut p = start;
+            p[2] += z;
+            p
+        })
+        .collect();
+    assert!(eng.traj.load(42, dt, &samples, &spline_curvature(&samples)));
     assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t + dt }));
 
     ALLOC_COUNT.store(0, Ordering::SeqCst);
