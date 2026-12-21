@@ -10,9 +10,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import threading
-from collections import deque
 from types import SimpleNamespace
-from typing import cast
 
 import numpy as np
 import pytest
@@ -20,9 +18,7 @@ import pytest
 from host.base.refused import Refused
 from host.cal import imucal
 from host.calrun import imuturn, imuwindow, restwindow, slipsolve, tiltwatch
-from host.link import wire
 from host.machine import espaux
-from host.machine.machine import AuxLink
 from host.sense import imumount as IM
 from hwc.serve.lease import Lease
 from host.served import driveimu, realcmd, recimu
@@ -30,89 +26,8 @@ from host.session import leasing
 from host.session.basicmodes import Hold
 from kin.crank import CrankIK
 from tests.built import fresh_rig
+from tests.espstub import CFG, Esp, sends_to
 from tests.livestub import host_stub, live_stub, real_live, resting_machine, session_stub
-
-CFG = "ok imu accel=4g gyro=500dps dlpf=3"  # (what the ESP answers `imu cfg 1 1 3` with: IM.RANGE)
-
-
-class _Meter:
-    """The latency meter Heard files stamps in: none of it matters to the readers."""
-
-    def reset(self, *a) -> None: ...
-
-    def local(self, *a) -> float:
-        return float("nan")
-
-    def heard(self, *a, **k) -> float:
-        return float("nan")
-
-
-class Esp:
-    """The link's AUX side (the AuxLink the daemon's machine exposes) with the real Heard on it, and the ESP behind it: its plate IMU stream flows at `rate` Hz while link time passes (the clock's
-    `wall`, which `espaux.listen` waits on), `esp` answers a command as the ESP does and `sent` keeps what was sent."""
-
-    def __init__(self, counts, *, stream: bool = True, rate: int = 200, cfg: str | None = CFG):
-        self.cond = threading.Condition()
-        self.aux_rx: deque = deque(maxlen=16384)
-        self.t, self._next, self._seq = 100.0, 100.0, 0
-        self.counts, self.rate, self.stream = counts, rate, stream
-        self.query_supported = True
-        self.dies_at: float | None = None  # link s the stream ends at (a recording's `imu 0`)
-        self.sent: list[str] = []
-        self.clock = SimpleNamespace(now=lambda: self.t, wall=self._pass)
-        self.on_aux = espaux.Heard(_Meter())
-        if cfg is not None:
-            self.say(cfg)
-
-    def stats_snapshot(self) -> dict:
-        return {}
-
-    def say(self, text: str) -> None:
-        """A line from the ESP, filed as the link's reader does (host/rtclient/machine.py on_aux): into the buffer under the lock, then Heard."""
-        self._seq = (self._seq + 1) & 0xFFFF
-        m = wire.AuxLine(self._seq, text)
-        with self.cond:
-            self.aux_rx.append((self.t, m))
-            self.cond.notify_all()
-        self.on_aux(self.t, m, 0)
-
-    def _pass(self, s: float) -> float:
-        """`s` of link time pass, the stream's lines in them; nothing really waits."""
-        end = self.t + s
-        while self.stream and self._next <= end and (self.dies_at is None or self._next < self.dies_at):
-            self.t = self._next
-            x, y, z = self.counts
-            self.say(f"imu {x} {y} {z} 0 0 0 0 {int((self.t % 100.0) * 1e5):07d}")
-            self._next += 1.0 / self.rate
-        self.t = end
-        if not self.stream:
-            self._next = end
-        return 0.0
-
-    def run_for(self, s: float) -> None:
-        """The stream has been running for `s` (a recording's, already on)."""
-        self._pass(s)
-
-    def resume(self, s: float) -> None:
-        """A stalled stream (`stream` false, nothing sent) comes back and runs for `s`."""
-        self.stream, self._next = True, self.t
-        self._pass(s)
-
-    def esp(self, text: str, wait: float = 0.5) -> dict:
-        """the machine's esp(): `text` to the ESP, its lines for up to `wait`."""
-        self.sent.append(text)
-        t0, w = self.t, text.split()
-        if w[:2] == ["imu", "cfg"]:
-            self.say(CFG)
-        elif w[:2] == ["imu", "rate"] and len(w) == 3:
-            self.say(
-                f"ok imu rate={self.rate if self.stream else 0} query={w[2]}" if self.query_supported else "? imu rate"
-            )
-        elif w[0] == "imu" and len(w) == 2 and w[1].isdigit():
-            self.stream, self._next = int(w[1]) > 0, self.t
-            self.rate = int(w[1]) or self.rate
-            self.say(f"ok imu rate={w[1]}")
-        return {"lines": espaux.listen(cast(AuxLink, self), t0, wait), "lost": 0}
 
 
 @pytest.fixture
@@ -345,17 +260,6 @@ def test_a_stream_a_recording_holds_is_never_taken_over_when_its_samples_stall(m
     esp.stream = False
     esp.run_for(2 * espaux.STREAM_LIVE_S)
     assert w.sample() == "ok" and esp.sent == [IM.RANGE.command, f"imu {imuwindow.STREAM_HZ}", "imu 0"]
-
-
-def sends_to(monkeypatch, esp, refuse: str | None = None) -> None:
-    """recimu's sends (espaux.send) go to `esp` as the machine's esp() do; `refuse`: a line the G474 has no room for."""
-
-    def send(link, text, wait):
-        if text == refuse:
-            raise espaux.Full("esp: transmit buffer is full")
-        return esp.esp(text, wait)
-
-    monkeypatch.setattr(espaux, "send", send)
 
 
 def test_observer_starts_and_shares_a_stream_without_recording(monkeypatch):
@@ -887,24 +791,6 @@ def test_a_window_whose_share_start_is_refused_holds_nothing_and_starts_nothing(
     assert esp.sent == [IM.RANGE.command] and not esp.stream and recimu.share_of(esp.on_aux).n == 0
 
 
-def test_a_refused_recording_start_holds_no_share_and_its_stop_sends_nothing(monkeypatch):
-    """#1698: a start the G474 refuses gives the share back where the refusal is known (the starter), not at the
-    holder's later stop: `n` is 0 before any stop, and that stop neither counts again nor sends `imu 0` for a
-    stream that never started."""
-    esp = Esp([0, 0, 8192], stream=False)
-    machine = resting_machine(link=esp, esp=esp.esp)
-    sends_to(monkeypatch, esp, refuse=f"imu {recimu.IMU_HZ}")
-    bad = recimu.begin(machine)
-    assert bad is not None and bad.starter is not None
-    bad.starter.join(5.0)
-    assert not bad.report["started"] and "refused" in bad.report and not esp.stream
-    assert esp.on_aux.share.n == 0 and not esp.on_aux.share.ours
-    esp.sent.clear()
-    bad.stop()
-    bad.settle()
-    assert esp.sent == [] and esp.on_aux.share.n == 0
-
-
 def test_a_window_whose_ranges_send_is_refused_starts_nothing_and_holds_nothing(monkeypatch, rig):
     """The ranges send refused: the window refuses with the send's own error before any stream is started (the counts would be
     mis-scaled), and the take is already undone: nothing sent after it, nothing held."""
@@ -915,91 +801,3 @@ def test_a_window_whose_ranges_send_is_refused_starts_nothing_and_holds_nothing(
     with pytest.raises(espaux.Full, match="transmit buffer is full"):
         imuwindow.read_texts(machine)
     assert esp.sent == [] and not esp.stream and recimu.share_of(esp.on_aux).n == 0
-
-
-def test_a_refusal_and_a_detach_stopping_together_give_the_share_up_once(monkeypatch):
-    """The starter's refusal stop and the holder's detach stop race: exactly one of them gives the share up, so `n`
-    ends at 0 (not -1) however the check-and-set interleaves. The starter is held between the claim's check and its
-    set through the public `give_up_hook` seam (recimu: a test seam), released only once the detach's claim has had
-    its chance: an unchecked claim reaches the hook at once and both give (red); the locked claim makes it wait."""
-    esp = Esp([0, 0, 8192], stream=False)
-    machine = resting_machine(link=esp, esp=esp.esp)
-    allow_refusal = threading.Event()
-    gives: list[int] = []
-    gave = threading.Event()
-    given = recimu.give
-
-    def send(_link, text, wait):
-        if text == f"imu {recimu.IMU_HZ}":
-            assert allow_refusal.wait(5)
-            raise espaux.Full("esp: transmit buffer is full")
-        return esp.esp(text, wait)
-
-    def counting_give(*args, **kwargs):
-        gives.append(1)
-        gave.set()
-        return given(*args, **kwargs)
-
-    monkeypatch.setattr(espaux, "send", send)
-    monkeypatch.setattr(recimu, "give", counting_give)
-    bad = recimu.begin(machine)
-    assert bad is not None and bad.starter is not None
-    starter_ident = bad.starter.ident
-    entered, release, other_claimed = threading.Event(), threading.Event(), threading.Event()
-
-    def hook() -> None:
-        if threading.get_ident() == starter_ident:
-            entered.set()
-            release.wait(5)
-        else:
-            other_claimed.set()
-
-    bad.give_up_hook = hook  # (set before the refusal lands: the starter is still held in its send)
-    allow_refusal.set()
-    assert entered.wait(5)  # the starter is between the check and the set
-    detach = threading.Thread(target=bad.stop, name="detach-stop", daemon=True)
-    detach.start()
-    if other_claimed.wait(0.5):  # (an unchecked claim reaches the hook at once; a locked one waits on the lock)
-        assert gave.wait(5)  # the detach's give is in: its set is done
-    release.set()
-    detach.join(5)
-    bad.settle()
-    assert not detach.is_alive()
-    assert gives == [1] and esp.on_aux.share.n == 0
-
-
-def test_settle_waits_for_the_give_thread_the_starter_starts(monkeypatch):
-    """`settle` joins the starter first and only then reads `_end`: a refusal whose stop starts the give thread
-    (a newer starter holds the share, so ours was not cleared) is waited for, not left sending after settle."""
-    share = espaux.Share()
-    share.n, share.ours = 1, True  # (begin already counted this hold)
-    allow_refuse, stop_entered, stop_finish = threading.Event(), threading.Event(), threading.Event()
-
-    def send(_link, text, wait):
-        if text == IM.RANGE.command:
-            return {"lines": [{"text": CFG}]}
-        if text == f"imu {recimu.IMU_HZ}":
-            assert allow_refuse.wait(5)
-            raise espaux.Full("esp: transmit buffer is full")
-        if text == "imu 0":
-            stop_entered.set()
-            assert stop_finish.wait(5)
-            return {"lines": [{"text": "ok imu rate=0"}]}
-        raise AssertionError(text)
-
-    monkeypatch.setattr(espaux, "send", send)
-    stream = recimu.ImuStream(SimpleNamespace(on_aux=None), share, was_on=False)
-    superseded = threading.Thread(target=lambda: None)
-    superseded.start()
-    superseded.join()
-    share.starter = superseded  # (a newer starter's claim: this refusal does not clear `ours`)
-    settling = threading.Thread(target=lambda: stream.settle(timeout=10.0), name="settle-test", daemon=True)
-    settling.start()
-    allow_refuse.set()
-    assert stop_entered.wait(5)  # the starter's give thread is sending `imu 0`
-    settling.join(0.5)
-    assert settling.is_alive(), "settle returned while the starter's give thread was still sending"
-    stop_finish.set()
-    settling.join(5)
-    assert not settling.is_alive()
-    assert stream.report["stopped"] is True and share.n == 0 and not share.ours
