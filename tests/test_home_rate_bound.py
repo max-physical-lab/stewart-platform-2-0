@@ -10,7 +10,7 @@ from core.rig import rig_of
 from host.cal import zerogate
 from host.cal.calibrate import HOME
 from host.rules.dynamics import model_for
-from host.rules.plan import Path, plan_path
+from host.rules.plan import Path, budget, plan_path
 from host.rules.planning import Plan, plan_move
 from host.served.realtwin import twin_of
 from host.session.homeplan import home_plan
@@ -135,7 +135,8 @@ def test_the_planners_null_move_is_no_motion(twin):
     home = np.asarray(HOME, float)
     null = Plan(home, home + [0, 0, 1e-10, 0, 0, 0], 0.0, 0.0, None)
     assert zerogate.planned_rate_deg_s(null, rig) == 0.0
-    move = plan_move(model_for(rig), RATE, home, home + [0, 0, 4, 0, 0, 0])
+    dyn = model_for(rig)
+    move = plan_move(dyn, budget(dyn, RATE), home, home + [0, 0, 4, 0, 0, 0])
     alone = zerogate.planned_rate_deg_s(move, rig)
     assert alone is not None and alone > 0
     assert zerogate.planned_rate_deg_s(Path([null, move]), rig) == alone

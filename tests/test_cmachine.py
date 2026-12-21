@@ -12,7 +12,7 @@ from host.base.linkvocab import RATIO
 from hw.ball import BALLS
 from plant.plant import Plant
 from host.session.host import Follow, Host
-from host.rules.plan import plan_move
+from host.rules.plan import budget, plan_move
 from host.session.runner import Runner
 from space.scene import ASSETS
 
@@ -31,7 +31,8 @@ def _run(rig):
     m.calibrate_host(host)  # (the magnets' zero error: what a host's calibration holds)
     run = Runner(host, m)
     run.advance(plant.t + 0.5)
-    p = plan_move(Dynamics(rig), RATE, FROM, TO, 1)
+    dyn = Dynamics(rig)
+    p = plan_move(dyn, budget(dyn, RATE), FROM, TO, 1)
     host.mode = Follow(p, p.T)
     out, t0 = [], plant.t
     while plant.t < t0 + p.T + 0.5:

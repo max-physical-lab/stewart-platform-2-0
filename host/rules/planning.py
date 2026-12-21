@@ -42,8 +42,6 @@ class PlanRig(Protocol):
 
     def model(self, pose, qd=None) -> dict: ...
 
-    def budget(self, rate: float) -> "Budget": ...
-
 
 def _root2(a: float, b: float, c: float) -> float:
     """Largest x ≥ 0 with a·x² + b·x ≤ c (a, b ≥ 0, c > 0)."""
@@ -90,8 +88,8 @@ class Plan:
 NULL_MOVE = 1e-9  # pose units: a move shorter than this in every axis is none, planned at T = 0 (plan_move)
 
 
-def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan:
-    """Minimum-jerk move start -> end (poses; mm, deg) at `speed` of the fastest the rig's budget
+def plan_move(rig: PlanRig, budget: Budget, start, end, speed: float = 1.0) -> Plan:
+    """Minimum-jerk move start -> end (poses; mm, deg) at `speed` of the fastest `budget`
     allows. Raises if the straight path leaves the workspace."""
     if not 0 < speed <= 1:
         raise ValueError(f"speed {speed}: need 0 < speed <= 1")
@@ -99,7 +97,7 @@ def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan
     d = b - a
     if np.abs(d).max() < NULL_MOVE:
         return Plan(a, b, 0.0, 0.0, None)
-    B = rig.budget(rate)
+    B = budget
     rig.place(a)
     Tmin, binding = 0.0, None
     peak = np.zeros(0)  # per leg: (largest sampled |q̈₁|, its sample j)

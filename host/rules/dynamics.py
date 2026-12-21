@@ -158,12 +158,6 @@ class Dynamics:
         other.d = mujoco.MjData(self.m)
         return other
 
-    def budget(self, rate: float):
-        """The platform's budget for the one planner (host/rules/plan.py PlanRig): the drives' ceilings at the host's `rate`."""
-        from host.rules.plan import budget as _budget  # plan.py imports this module  # lazy: breaks import cycle
-
-        return _budget(self, rate)
-
     def place(self, pose) -> tuple[np.ndarray, np.ndarray]:
         """Put the model at `pose` (mm, deg): (crank angles, Jc there);
         ReachBoundary if a leg cannot close (the model stays where it was)."""

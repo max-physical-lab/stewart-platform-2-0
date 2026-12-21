@@ -36,7 +36,7 @@ from host.rules.dynamics import Dynamics, model_for
 from host.session.host import Follow
 from host.session.siminproc import assemble
 from host.session.modes import Balance, Policy
-from host.rules.plan import plan_move
+from host.rules.plan import budget, plan_move
 from host.base.rate import HOST_HZ
 
 from plant import joints
@@ -104,7 +104,8 @@ class Trial:
             self.host.use_ik(self.host_ik)
         base, approach = np.asarray(self.base, float), None
         if base.any():
-            plan = plan_move(_planner(p.rig), self.rate, np.zeros(6), base, 0.5)
+            dyn = _planner(p.rig)
+            plan = plan_move(dyn, budget(dyn, self.rate), np.zeros(6), base, 0.5)
             admission.move(
                 p.rig, plan, self.rate, "the base move"
             )  # judged as a served move is (host/safety/admission.py)

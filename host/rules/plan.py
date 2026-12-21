@@ -40,7 +40,6 @@ from host.safety.accel import A_PLAN
 from host.rules.planning import (
     Budget,
     Plan,
-    PlanRig,
     plan_move,
 )  # (the one planner: host/rules/planning.py, pure; re-exported here for the platform's callers)
 from host.rules.dynamics import Dynamics
@@ -121,7 +120,8 @@ class Path:
         return p.rate(s)
 
 
-def plan_path(rig: PlanRig, rate: float, points, speed: float = 1.0) -> Plan | Path:
+def plan_path(dyn: Dynamics, rate: float, points, speed: float = 1.0) -> Plan | Path:
     """Minimum-jerk moves through `points` (the certified waypoints, start first), at rest at each."""
-    plans = [plan_move(rig, rate, a, b, speed) for a, b in pairwise(points)]
+    B = budget(dyn, rate)
+    plans = [plan_move(dyn, B, a, b, speed) for a, b in pairwise(points)]
     return plans[0] if len(plans) == 1 else Path(plans)
