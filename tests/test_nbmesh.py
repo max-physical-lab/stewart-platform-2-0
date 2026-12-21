@@ -12,7 +12,7 @@ from scipy.spatial import ConvexHull
 
 from space import nbmesh, nbobb, nbtree
 from space.tritri import segments
-from tests.coal_oracle import bvh
+from space.coal_oracle import bvh
 
 RNG = np.random.default_rng(7)
 

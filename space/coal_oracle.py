@@ -8,7 +8,7 @@ from __future__ import annotations
 import coal
 import numpy as np
 
-from space.tritri import segments
+from .tritri import segments
 
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
 

@@ -13,7 +13,7 @@ the fast wall (the fast bounds alone refuse where the meshes decide: a pose walk
 poses the mesh test is asked at its limit. Poses come from the kinematic and the fast wall only (no coal, no mesh test), so every tree
 generates the same list.
 
-`tables` compares coal (tests/coal_oracle.py) with the compiled queries at pair level, at the cells where the two-joint clearance tables
+`tables` compares coal (space/coal_oracle.py) with the compiled queries at pair level, at the cells where the two-joint clearance tables
 (space/clearance.py) split: a cell small enough to have been split to its depth lies on the boundary between clear and short, which is where
 a distance sits at the margin: within(base), the distance, and the contact segments at the cell's centre, corners and random points."""
 
@@ -262,7 +262,7 @@ def run_tables(a: argparse.Namespace) -> int:
     from space import clearance as cl
     from space.cleartables import Tables
     from space.collide import CLEAR
-    from tests.coal_oracle import CoalMeshes
+    from space.coal_oracle import CoalMeshes
 
     e = _engine()
     C = e["C"]

@@ -327,8 +327,7 @@ include_external_packages = true
 # import evals. An ignore_imports entry names one measured back-edge that exists today, with its issue in the contract's comment; a
 # back-edge not listed there fails the gate. tools/ is a root package (no __init__.py: a namespace package of entry-point scripts), so
 # tests/test_import_cycles.py and tests/test_lazy_imports.py, which read root_packages, cover it too; tools has no source contract
-# because nothing sits above it and its one upward edge (tools.colliderproof -> tests.coal_oracle) names tests/, which grimp does not
-# see (#1749). The dated scripts under bench/results/ are likewise outside grimp's graph (their directory names are not importable
+# because nothing sits above it. The dated scripts under bench/results/ are likewise outside grimp's graph (their directory names are not importable
 # identifiers), so no contract can name their evals edges; they are frozen records, and the first bench product module that imports
 # evals fails the bench contract.
 root_packages = [

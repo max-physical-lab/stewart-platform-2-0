@@ -44,8 +44,8 @@ def test_the_compiled_broad_phase_is_the_numpy_one():
 
 def test_the_compiled_mesh_queries_answer_as_coal_did():
     """space/collide.py's within, contacts and distance (compiled: space/nbmesh.py) at a pose with 10 collisions and near pairs, pair by pair:
-    the same booleans, the same contact segments, the same distance and nearest points as coal's (tests/coal_oracle.py)."""
-    from tests.coal_oracle import CoalMeshes
+    the same booleans, the same contact segments, the same distance and nearest points as coal's (space/coal_oracle.py)."""
+    from space.coal_oracle import CoalMeshes
 
     scene = load_scene()
     C, P = Collider(scene), Platform(scene.rig)

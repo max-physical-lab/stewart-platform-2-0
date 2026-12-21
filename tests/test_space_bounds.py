@@ -21,7 +21,7 @@ from space.oracle import ball, fib
 from space.tracked_platform import Platform
 from space.scene import load_scene
 from core.rot import rot, rotvec
-from tests.coal_oracle import bvh
+from space.coal_oracle import bvh
 
 
 def _linear_states(e, A, b):
