@@ -37,7 +37,7 @@ def shims(tmp: Path, **scripts: str) -> dict:
 
 
 def harvest(tmp: Path, out: str = "", rc: int = 0, linked: bool = False):
-    """out, rc: what source.assetsfresh answers (its stderr and exit code). linked: the lane's build products are links to another checkout's (a felix-run lane dir links the main checkout's)."""
+    """out, rc: what assets.assetsfresh answers (its stderr and exit code). linked: the lane's build products are links to another checkout's (a felix-run lane dir links the main checkout's)."""
     lane, dep = tmp / "lane", tmp / "deploy" / "sp2-abcdef123456"
     src = tmp / "main" if linked else lane
     (src / "web/assets").mkdir(parents=True)

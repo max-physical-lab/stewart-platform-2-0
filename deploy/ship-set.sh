@@ -1,5 +1,5 @@
 #!/bin/sh
-# deploy/ship-set.sh <kept set dir>: a set of built products this Mac kept (source/publish.py keep_set, <cache>/sets/<name>) into felix's product cache
+# deploy/ship-set.sh <kept set dir>: a set of built products this Mac kept (assets/publish.py keep_set, <cache>/sets/<name>) into felix's product cache
 # under the same name, so felix's prepare takes it in seconds (tools/assets-pull.sh local, assets.repair_cmd in deploy/ops.json) and builds nothing
 # (#836: the build runs on a Mac with room, felix only takes and switches). The set goes whole or not at all: unpacked in a staging dir beside the sets, renamed
 # into place with its `.whole` marker already in it; a set felix holds whole is left alone. This Mac being felix, nothing is shipped.

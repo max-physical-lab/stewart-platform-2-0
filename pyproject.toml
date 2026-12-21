@@ -316,10 +316,11 @@ hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "b17abffbc
 [tool.importlinter]
 include_external_packages = true
 # The package layers (npm run lint: `lint-imports`), as they are today. Low to high: core < source < kin < twin < hw < space <
-# plant < control < vision < host < bench < mech < ident < evals < tools. hw owns the physical machine's facts (the SERVO42D model,
+# assets < plant < control < vision < host < bench < mech < ident < evals < tools. hw owns the physical machine's facts (the SERVO42D model,
 # its CAN link and drive, the camera's pinhole, the ball's specs, the flight law), so the simulation and the real path both import it
-# and neither imports the other. source sits below kin (its leaf modules are the kernels' cache plumbing), except the build
-# orchestration in source.assetsfresh, whose lazy twin/space imports are named in the source contract (#1750). bench sits above host
+# and neither imports the other. source sits below kin (its leaf modules are the kernels' cache plumbing). assets (the built-assets
+# freshness judge and its publishing) sits above space and twin, whose signature and stamp it lazily asks, and below plant and
+# the host, which ask it (#1750). bench sits above host
 # (it replays host tapes) and below mech (mech.servo_* fit against bench's metrics); ident reaches evals only through bench's dated
 # result scripts. Every contract below forbids its package importing a higher one, chains included (allow_indirect_imports = false),
 # except two that check direct imports only: the real machine's modules may not import plant, mujoco or coal, and ident may not
@@ -336,6 +337,7 @@ root_packages = [
     "twin",
     "hw",
     "space",
+    "assets",
     "plant",
     "control",
     "vision",
@@ -352,46 +354,48 @@ root_packages = [
 name = "core is the bottom package"
 type = "forbidden"
 source_modules = ["core"]
-forbidden_modules = ["source", "kin", "twin", "hw", "space", "plant", "control", "vision", "host", "bench", "mech", "ident", "evals", "tools"]
+forbidden_modules = ["source", "kin", "twin", "hw", "space", "assets", "plant", "control", "vision", "host", "bench", "mech", "ident", "evals", "tools"]
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
-name = "source is below kin (its orchestration reaches twin and space today, #1750)"
+name = "source is below kin"
 type = "forbidden"
 source_modules = ["source"]
-forbidden_modules = ["kin", "twin", "hw", "space", "plant", "control", "vision", "host", "bench", "mech", "ident", "evals", "tools"]
+forbidden_modules = ["kin", "twin", "hw", "space", "assets", "plant", "control", "vision", "host", "bench", "mech", "ident", "evals", "tools"]
 allow_indirect_imports = false
-ignore_imports = [
-    "source.assetsfresh -> space.signature",
-    "source.assetsfresh -> twin.restamp",
-    "source.assetsfresh -> twin.tessellation",
-]
 
 [[tool.importlinter.contracts]]
 name = "kin imports only core and source, the packages below it"
 type = "forbidden"
 source_modules = ["kin"]
-forbidden_modules = ["twin", "hw", "space", "plant", "control", "vision", "host", "bench", "mech", "ident", "evals", "tools"]
+forbidden_modules = ["twin", "hw", "space", "assets", "plant", "control", "vision", "host", "bench", "mech", "ident", "evals", "tools"]
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
 name = "twin is below space and the simulation"
 type = "forbidden"
 source_modules = ["twin"]
-forbidden_modules = ["space", "plant", "control", "vision", "host", "ident", "evals", "mech", "bench", "tools"]
+forbidden_modules = ["space", "assets", "plant", "control", "vision", "host", "ident", "evals", "mech", "bench", "tools"]
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
 name = "hw (the physical machine's facts) is below the simulation and the control"
 type = "forbidden"
 source_modules = ["hw"]
-forbidden_modules = ["space", "plant", "control", "vision", "host", "ident", "evals", "mech", "bench", "tools"]
+forbidden_modules = ["space", "assets", "plant", "control", "vision", "host", "ident", "evals", "mech", "bench", "tools"]
 allow_indirect_imports = false
 
 [[tool.importlinter.contracts]]
 name = "space is below the simulation"
 type = "forbidden"
 source_modules = ["space"]
+forbidden_modules = ["assets", "plant", "control", "vision", "host", "ident", "evals", "mech", "bench", "tools"]
+allow_indirect_imports = false
+
+[[tool.importlinter.contracts]]
+name = "assets is above space and twin, below plant and the host (#1750)"
+type = "forbidden"
+source_modules = ["assets"]
 forbidden_modules = ["plant", "control", "vision", "host", "ident", "evals", "mech", "bench", "tools"]
 allow_indirect_imports = false
 
@@ -447,7 +451,7 @@ source_modules = [
     "host.camera.visionwork",
     "host.cal.stills",
     "source.provenance",
-    "source.assetsfresh",
+    "assets.assetsfresh",
     "host.machine.timing",
 ]
 forbidden_modules = ["plant", "mujoco", "coal"]

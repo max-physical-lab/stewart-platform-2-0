@@ -12,7 +12,7 @@ from tests.deploy_harness import DEPLOY, felix_deploy, git_out, harvest, log_lin
 
 
 def test_harvest_and_deploy_refuse_the_same_stale_assets(tmp_path):
-    """Behaviour, not text: when source.assetsfresh says stale, harvest and the deploy both refuse with exit 4."""
+    """Behaviour, not text: when assets.assetsfresh says stale, harvest and the deploy both refuse with exit 4."""
     (tmp_path / "h").mkdir()
     (tmp_path / "d").mkdir()
     r_harvest, _ = harvest(tmp_path / "h", "motion_space.json  stale: rig.json", rc=1)
@@ -37,13 +37,13 @@ def test_a_live_deploy_tags_the_switch_and_pushes_the_tag(tmp_path):
 
 
 def test_the_prepare_judges_with_the_repair_and_the_switch_without(tmp_path):
-    """#467: freshness has one owner, source.assetsfresh. The prepare asks it in the staged checkout with --repair, so a collision.npz whose
+    """#467: freshness has one owner, assets.assetsfresh. The prepare asks it in the staged checkout with --repair, so a collision.npz whose
     stamp alone is stale (the code it was stamped against moved) is restamped there, not served to a session that refuses to open; the switch
     asks it read-only: a repair (the delivery measurement is minutes of CPU) never runs in it."""
     r, _, _ = felix_deploy(tmp_path, answers=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    asks = [ln for ln in (tmp_path / "calls").read_text().splitlines() if "source.assetsfresh" in ln]
-    mine = [ln for ln in switch_calls(tmp_path) if "source.assetsfresh" in ln]
+    asks = [ln for ln in (tmp_path / "calls").read_text().splitlines() if "assets.assetsfresh" in ln]
+    mine = [ln for ln in switch_calls(tmp_path) if "assets.assetsfresh" in ln]
     assert asks and mine and all("--repair" not in ln for ln in mine) and any("--repair" in ln for ln in asks), asks
 
 

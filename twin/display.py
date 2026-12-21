@@ -1,6 +1,6 @@
 """CLI: the model GLB in web/assets -> the display GLB in web/assets (#488): the render model with each part simplified within displayterms.ERROR of
 its extent, the interactive pages' draw model. twin/display.mjs does the simplification (hw-console's own simplifier, the one the pages ran
-at load); this writes its record: the input (model GLB's content) and the terms (twin/displayterms.py). source/assetsfresh.py display_check
+at load); this writes its record: the input (model GLB's content) and the terms (twin/displayterms.py). assets/assetsfresh.py display_check
 refuses the file when either changed, so a stale display model is never served.
 
     uv run python -m twin.display [assets dir]     # npm run display; `npm run assets` runs it after the build

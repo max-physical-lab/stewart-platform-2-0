@@ -47,7 +47,7 @@ hv=1
 if [ -n "$files" ]; then uv run python -m source.affected --heavy $files; hv=$?; fi
 stale=0
 case $hv in
-  0) uv run python -m source.assetsfresh || stale=1 ;;
+  0) uv run python -m assets.assetsfresh || stale=1 ;;
   1) ;;
   *) echo "test:changed: source.affected --heavy failed (exit $hv): which files load a machine model is unknown: failed" >&2; exit 1 ;;
 esac

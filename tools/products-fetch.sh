@@ -2,7 +2,7 @@
 # sh tools/products-fetch.sh (#166): the built products (web/assets, cad/out) from the newest archive on the public GitHub release
 # `products`, which .github/workflows/products.yml publishes from felix main only when they are judged fresh for their commit. Plain HTTPS,
 # no login: gh when present (it may be unauthenticated), else curl. The release's LATEST names the archive; its sha256 must match; the
-# archive may hold only web/assets and cad/out. The copy is unpacked into a staging dir and judged there (source.assetsfresh, against this
+# archive may hold only web/assets and cad/out. The copy is unpacked into a staging dir and judged there (assets.assetsfresh, against this
 # checkout's inputs), and placed only when it is fresh. A local web/assets that is fresh already is left alone, with no download.
 # Exit: 0 placed and fresh, or already fresh; 1 nothing placed (the reason on stderr); 2 not run from a checkout.
 # The caller judges the result again (tools/bootstrap.sh). Test hooks: SP2_PRODUCTS_BASE=<URL or file:// directory> replaces the release's
@@ -13,7 +13,7 @@ repo=max-physical-lab/stewart-platform-2-0
 base=${SP2_PRODUCTS_BASE:-https://github.com/$repo/releases/download/products}
 
 judge() {  # judge <dir>: 0 fresh; the judge's reasons on stderr
-  if [ -n "${SP2_PRODUCTS_JUDGE:-}" ]; then $SP2_PRODUCTS_JUDGE "$1"; else uv run python -m source.assetsfresh "$1" >/dev/null; fi
+  if [ -n "${SP2_PRODUCTS_JUDGE:-}" ]; then $SP2_PRODUCTS_JUDGE "$1"; else uv run python -m assets.assetsfresh "$1" >/dev/null; fi
 }
 sha256_of() {  # sha256_of <file>: the hex digest alone (macOS has shasum; most Linux has sha256sum)
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi

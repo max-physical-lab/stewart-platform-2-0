@@ -12,7 +12,8 @@ from host.session import machsel
 from host.tools import preflight
 from tests import built, rtstub
 from core import paths
-from source import assetsfresh, provenance
+from assets import assetsfresh
+from source import provenance
 
 FLAT_CALIBRATION = {
     "version": 1,

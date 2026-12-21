@@ -18,7 +18,7 @@ space's signature (space/signature.py) is imported when its check runs: numba an
 belong to another module are asked through source/provenance.py's TERMS table (resolved where they are read), so the real hub's
 deployinfo.assets() judges with no MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
 
-    uv run python -m source.assetsfresh [DIR | --repair | --repairable DIR]   # 0 fresh | 1 stale: a line on stderr per refusal, check and fix |
+    uv run python -m assets.assetsfresh [DIR | --repair | --repairable DIR]   # 0 fresh | 1 stale: a line on stderr per refusal, check and fix |
                                             #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
 the pair check (rig JSON with stewart XML, MuJoCo behind it) is host/tools/assetspair.py, a command of its own above this leaf judge.
 The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
@@ -166,7 +166,7 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
     try:
         signature = constrained(xml)[0]
     except RuntimeError as e:
-        return f"stale assets (check: motion space, source/assetsfresh.py constrained): {e}"
+        return f"stale assets (check: motion space, assets/assetsfresh.py constrained): {e}"
     try:
         build_check(xml)
     except RuntimeError as e:
@@ -174,7 +174,7 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
     try:
         display_check(xml.parent)
     except RuntimeError as e:
-        return f"stale assets (check: display model, source/assetsfresh.py display_check; `npm run display`): {e}"
+        return f"stale assets (check: display model, assets/assetsfresh.py display_check; `npm run display`): {e}"
     if (
         xml.parent == paths.ASSETS or (xml.parent / "collision.npz").exists()
     ):  # (a peer's copy before its big files are fetched, assets-pull's step 1: not judged yet)
@@ -185,7 +185,7 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
     try:
         signature_check(xml, signature)
     except RuntimeError as e:
-        return f"stale assets (check: motion space, source/assetsfresh.py signature_check): {e}"
+        return f"stale assets (check: motion space, assets/assetsfresh.py signature_check): {e}"
     if xml.parent == paths.ASSETS if delivery is None else delivery:
         try:
             delivery_check(xml.parent / "delivery.json")

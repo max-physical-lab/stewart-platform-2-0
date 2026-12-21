@@ -1,11 +1,11 @@
-"""#123: the CI checkout's built products (copied from felix main, never written there) are judged by source.assetsfresh; a stale one
+"""#123: the CI checkout's built products (copied from felix main, never written there) are judged by assets.assetsfresh; a stale one
 whose rebuild is cheap is rebuilt in this checkout and judged again. Cheap means the delivery JSON only (`host.session.delivery`, ~86 s; the
-source/assetsfresh.py refusal names its command). Every other stale product (motion space, build, provenance) is expensive and is
+assets/assetsfresh.py refusal names its command). Every other stale product (motion space, build, provenance) is expensive and is
 left stale: the caller fails with the judge's lines, which name the fix.
 
     uv run python -I tools/ci_products.py     # 0 fresh (after any cheap rebuild) | 1 stale, the reasons on stderr | 2 the judge crashed
 
-Exit 2 is a bug in the judge, not a stale product (source/assetsfresh.py's own convention), so the caller must not read it as a rebuild.
+Exit 2 is a bug in the judge, not a stale product (assets/assetsfresh.py's own convention), so the caller must not read it as a rebuild.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 
-JUDGE = ["uv", "run", "python", "-m", "source.assetsfresh"]
+JUDGE = ["uv", "run", "python", "-m", "assets.assetsfresh"]
 DELIVERY_REBUILD = ["uv", "run", "python", "-m", "host.session.delivery"]
 # a refusal naming the delivery JSON only: the provenance report's delivery stale line, or the gate's `stale assets (check: delivery,`
 CHEAP = re.compile(r"^(delivery\.json\s+stale:|stale assets \(check: delivery,)")

@@ -28,8 +28,8 @@ fi
 
 stop() { echo "bootstrap: $1; nothing more is fetched or built" >&2; exit 1; }
 judge_reasons() { printf '%s\n' "$said" | sed 's/^/bootstrap:   /' >&2; }
-fresh() {  # 0 fresh, 1 stale (the reasons kept in $said); any other status is the judge crashing (source/assetsfresh.py): stop
-  said=$(uv run python -m source.assetsfresh 2>&1 >/dev/null); rc=$?
+fresh() {  # 0 fresh, 1 stale (the reasons kept in $said); any other status is the judge crashing (assets/assetsfresh.py): stop
+  said=$(uv run python -m assets.assetsfresh 2>&1 >/dev/null); rc=$?
   case $rc in 0 | 1) return "$rc" ;; esac
   judge_reasons
   stop "the freshness judge gave no verdict (status $rc)"

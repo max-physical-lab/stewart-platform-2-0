@@ -1,4 +1,4 @@
-"""host/tools/assetspair.py (the pair check, run after the leaf judge source/assetsfresh.py): rig JSON and stewart XML must close together at the
+"""host/tools/assetspair.py (the pair check, run after the leaf judge assets/assetsfresh.py): rig JSON and stewart XML must close together at the
 zero pose, and the command felix-run asks names a mixed pair with its fix. The record checks are source/provenance.py's (test_assets_fresh.py).
 Temporary pairs are copies of the real build's files, so the real assets are not touched."""
 
@@ -11,7 +11,8 @@ import pytest
 
 from core import paths
 from host.tools import assetspair
-from source import assetsfresh, provenance
+from assets import assetsfresh
+from source import provenance
 from tests.built import _built
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -89,8 +90,8 @@ def test_the_leaf_judge_does_not_load_the_pair(monkeypatch):
 
 
 def test_the_judge_stays_a_leaf_in_a_fresh_process():
-    """source/assetsfresh.py imports no simulator and not the pair module (host/tools/assetspair.py is its own command)."""
-    code = "import sys\nfrom source import assetsfresh\nprint(int('mujoco' in sys.modules), int('host.tools.assetspair' in sys.modules), int('coal' in sys.modules))"
+    """assets/assetsfresh.py imports no simulator and not the pair module (host/tools/assetspair.py is its own command)."""
+    code = "import sys\nfrom assets import assetsfresh\nprint(int('mujoco' in sys.modules), int('host.tools.assetspair' in sys.modules), int('coal' in sys.modules))"
     out = subprocess.run(
         [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{code}"],
         capture_output=True,

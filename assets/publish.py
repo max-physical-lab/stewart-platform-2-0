@@ -10,10 +10,10 @@ A whole set of products the judge accepts is also kept on this Mac (keep_set: ~/
 with `sh tools/assets-pull.sh local`, after the checkout that made it is gone.
 
 What is written is the table and its provenance record, the one entry of the assets' provenance record, not the file (the main checkout's other records stay
-its own). It stays only when the main checkout's own judge (source.assetsfresh, run there) no longer refuses the delivery: a worktree on
+its own). It stays only when the main checkout's own judge (assets.assetsfresh, run there) no longer refuses the delivery: a worktree on
 other timing code writes a record the main checkout's code does not accept, and that is put back as it was. Never raises: the measurement is
 what the caller asked for, this is what it leaves behind. Not called from host/session/delivery.py (its closure is the measurement's identity: an import there would stale every table):
-`npm run delivery` and the deploy's repair_cmd (deploy/ops.json) run `python -m source.publish` after it."""
+`npm run delivery` and the deploy's repair_cmd (deploy/ops.json) run `python -m assets.publish` after it."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from core import durable, paths
 from source import kept, provenance
 
 TABLE = "delivery.json"
-MARKS = (TABLE, "check: delivery")  # what a delivery refusal of source.assetsfresh names
+MARKS = (TABLE, "check: delivery")  # what a delivery refusal of assets.assetsfresh names
 
 
 def main_checkout(root: Path) -> Path | None:
@@ -53,7 +53,7 @@ def judge(main: Path) -> list[str]:
     """The delivery refusals the main checkout's own judge gives now (its code, its venv: this process's environment must not point it at ours)."""
     env = {k: v for k, v in os.environ.items() if k not in ("UV_PROJECT_ENVIRONMENT", "VIRTUAL_ENV", "UV_NO_SYNC")}
     r = subprocess.run(
-        ["uv", "run", "--frozen", "--no-sync", "python", "-m", "source.assetsfresh"],
+        ["uv", "run", "--frozen", "--no-sync", "python", "-m", "assets.assetsfresh"],
         cwd=main,
         env=env,
         capture_output=True,
@@ -129,7 +129,7 @@ def keep_set(
     try:
         assets, root = Path(assets or paths.ASSETS), Path(root or paths.ROOT)
         if refusals is None:
-            from source.assetsfresh import refusals  # lazy: the signature's numba closure
+            from assets.assetsfresh import refusals  # lazy: the signature's numba closure
 
         if why := refusals():
             return f"publish: the set is not kept, it is not fresh: {why[0][:160]}"

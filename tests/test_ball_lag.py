@@ -94,7 +94,7 @@ def test_a_missing_product_refuses_balance_and_moves_still_run(tmp_path, monkeyp
 
 
 def test_the_judge_calls_the_product_stale_when_an_input_or_a_term_changes(tmp_path, monkeypatch):
-    from source import assetsfresh
+    from assets import assetsfresh
 
     out, stewart, prov = _product(tmp_path, monkeypatch)
     assert assetsfresh.lag_check(out) == {"golf": 0.05}
@@ -109,7 +109,7 @@ def test_the_judge_calls_the_product_stale_when_an_input_or_a_term_changes(tmp_p
 
 
 def test_the_judge_refuses_a_product_without_a_record(tmp_path, monkeypatch):
-    from source import assetsfresh
+    from assets import assetsfresh
 
     out, _, prov = _product(tmp_path, monkeypatch)
     prov.write_text("{}")
@@ -135,7 +135,7 @@ def test_the_producer_writes_each_balls_fit_and_the_real_path_reads_it(tmp_path,
 
 
 def test_the_built_product_has_a_lag_for_each_ball():
-    """This checkout's product. Its value is the fit of the code that made it: a deploy makes it again when that code moved (source/assetsfresh.py
+    """This checkout's product. Its value is the fit of the code that made it: a deploy makes it again when that code moved (assets/assetsfresh.py
     repair), and a fit on the emulated machine is tests/test_balance_control.py's."""
     from tests.built import ball_lag_path
 

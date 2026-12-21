@@ -57,7 +57,7 @@ def test_the_real_machines_modules_load_no_simulator():
 
 def test_the_real_hubs_freshness_judge_loads_no_simulator():
     """deployinfo.assets() (the hub's state page) judges the built assets in a fresh process: the three checks and the provenance's
-    terms run without MuJoCo or coal (source/assetsfresh.py is the one judge; its terms come from host/machine/timing.py and space/terms.py)."""
+    terms run without MuJoCo or coal (assets/assetsfresh.py is the one judge; its terms come from host/machine/timing.py and space/terms.py)."""
     # terms_now is called here too: the judge's terms are asked for even when web/assets lacks the files (the check would pass
     # vacuously then), so the timing module's import is what proves the terms ran.
     code = ASSETS_AS_HERE + (

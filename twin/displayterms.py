@@ -5,7 +5,7 @@ draw, baked once at `npm run assets` instead of simplified in every page at load
 made from (the input) and these terms: the bound, the version of the bake, the simplifier's code (hwc's simplify.js, the page's own
 function, the bake runs the same) and the library's version (meshoptimizer 1.3.0, the page's CDN file: package.json pins it).
 
-Imports nothing heavy: the real hub's judge reads it (source/assetsfresh.py display_check).
+Imports nothing heavy: the real hub's judge reads it (assets/assetsfresh.py display_check).
 """
 
 from __future__ import annotations

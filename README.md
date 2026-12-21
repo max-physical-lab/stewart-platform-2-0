@@ -84,7 +84,8 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `vision/` | 板上相機 `camd`（常駐 daemon）、偵測、tap、UDS／HTTP 介面 | [`docs/hardware/camera.md`](docs/hardware/camera.md)、[`entrypoints.md`](docs/entrypoints.md)（camd） |
 | `ident/` | 實機系統鑑別，先在模擬機上驗證 | [`bringup.md`](docs/bringup.md) |
 | `core/` | 所有層共用的底層：角度、旋轉、運動曲線、物理常數、路徑（`core/paths.py`），不 import 上層 | [`architecture.md`](docs/architecture.md)（分層） |
-| `source/` | 專案自身來源的索引：模組閉包、numba 快取鍵、產物新鮮度判定（`source/assetsfresh.py`）、測試選擇（`source/affected.py`） | [`workflow.md`](docs/workflow.md)（推送閘）、[`pitfalls.md`](docs/pitfalls.md)（numba） |
+| `source/` | 專案自身來源的索引：模組閉包、numba 快取鍵、測試選擇（`source/affected.py`） | [`workflow.md`](docs/workflow.md)（推送閘）、[`pitfalls.md`](docs/pitfalls.md)（numba） |
+| `assets/` | 建置產物的新鮮度判定（`assets/assetsfresh.py`）與 delivery 表在 checkout 間的交接（`assets/publish.py`） | [`workflow.md`](docs/workflow.md)（推送閘） |
 | `evals/` | 評估：蒙地卡羅、擾動、接觸、錄製產生器（`evals/record.py`） | [`balance-limits.md`](docs/balance-limits.md)、[`workflow.md`](docs/workflow.md)（錄製） |
 | `design/` | 軌跡研究（`design/motion/`，唯一留下的設計內容） | [`architecture.md`](docs/architecture.md)（模型建造）、`design/motion/README.md` |
 | `cad/` | Shapr3D 匯出的 STEP 與設計參數（`simplified.step`、`full_gearbox.step`、`plate_design.json`、`hardware.json`）；只能重新匯出，不手改 | [`architecture.md`](docs/architecture.md)（真相源） |

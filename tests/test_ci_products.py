@@ -11,7 +11,7 @@ DELIVERY_GATE = (
     '`jobdesk run --why "Refresh delivery timing" -- npm run delivery`): '
     "delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`"
 )
-SPACE = "stale assets (check: motion space, source/assetsfresh.py constrained): stewart.xml is not constrained: run `npm run space`"
+SPACE = "stale assets (check: motion space, assets/assetsfresh.py constrained): stewart.xml is not constrained: run `npm run space`"
 
 
 def sequence(*results):

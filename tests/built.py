@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from source import assetsfresh
+from assets import assetsfresh
 from space.scene import ASSETS
 
 # The command that makes each product, named when it is missing; any other product comes from `npm run assets`.
@@ -22,7 +22,7 @@ MADE_BY = {
     "joint_limits.json": "npm run limits",
     "ball_lag.json": "npm run lag",
 }
-# The products the freshness judge vouches for (source/assetsfresh.py stale()): a test that loads one refuses with the judge's line when
+# The products the freshness judge vouches for (assets/assetsfresh.py stale()): a test that loads one refuses with the judge's line when
 # the built model is stale, the refusal a Plant gives (its checks: the motion space, the build, the signature; not the delivery, which
 # a session judges), instead of loading the stale model.
 # The rig JSON is made by the same build as the model (provenance "build": cad/hardware.json, plate_design.json ...), so the build check that refuses a

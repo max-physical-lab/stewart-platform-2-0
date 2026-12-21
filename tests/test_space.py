@@ -87,7 +87,7 @@ def test_a_space_closes_its_session():
 
 
 def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_path):
-    from source.assetsfresh import constrained as _constrained
+    from assets.assetsfresh import constrained as _constrained
 
     (tmp_path / "motion_space.json").write_text('{"signature": "abc", "home": {"pose": [0, 0, 30, 0, 0, 0]}}')
     (tmp_path / "m.xml").write_text('<mujoco><custom><text name="motion_space" data="old"/></custom></mujoco>')

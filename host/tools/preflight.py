@@ -4,7 +4,7 @@ symlink moves (deploy/deploy-felix.sh step 5), so a broken build never replaces 
 The runner and the checks every project has (the session's code imports, the state dir is writable, the endpoint table parses) are hw-console's,
 hwc/ops/preflight.py. This module composes them with Stewart's, in this order: the session's code imports (host.served.reallive); the served rig reads
 (core/rig.py) and SP2_RIG names one (host/session/machsel.py rig_kind); the camera spec is one the machine can have (host/served/realsensor.py
-check_spec, the run path's own check); no asset is stale (source/assetsfresh.py refusals: the one freshness judgement); real only, the calibration
+check_spec, the run path's own check); no asset is stale (assets/assetsfresh.py refusals: the one freshness judgement); real only, the calibration
 passes the start gate with the same rig the hub gates with (host/session/machsel.py `gate`, at host/paths.calibration_path()); the state dir is
 writable; the endpoint table parses. It never opens a serial port and never builds a session: a real check is safe while another process owns the G474."""
 
@@ -60,7 +60,7 @@ def _machine(spec, camera: str):
         except (OSError, ValueError) as e:
             problems.append(f"{paths.rig_json()} does not read ({e}): run `npm run assets`")
         try:
-            from source import assetsfresh  # lazy: importing source installs its recorder
+            from assets import assetsfresh  # lazy: importing source installs its recorder
 
             stale = assetsfresh.refusals()
         except Exception as e:  # noqa: BLE001 a check that crashes is a problem line, not a pass

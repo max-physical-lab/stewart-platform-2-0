@@ -2,7 +2,7 @@
 # sh tools/assets-pull.sh [--dry] [--repairable] <local|felix|oscar>: makes this checkout's built assets (web/assets, cad/out; gitignored products) fresh by taking
 # the other Mac's main-checkout copy or, when that is behind, one of its newest deployed builds (~/deploy/sp2-<sha12>), when the local ones are
 # stale or missing and that copy is fresh for THIS checkout's code (a fresh worktree gets fresh products this way, not by an hour's rebuild: #451).
-# Judged in two steps, cheapest first. The local state and the peer's copy are judged by the leaf judge (source.assetsfresh: the motion space,
+# Judged in two steps, cheapest first. The local state and the peer's copy are judged by the leaf judge (assets.assetsfresh: the motion space,
 # the build's input hashes, the delivery; it reads four small files, so a stale copy costs seconds). Only a copy the leaf judge accepts is
 # fetched whole (cad/out too) and judged by the pair check (host.tools.assetspair: rig JSON and stewart XML close together). The whole copy
 # is unpacked into a staging dir under design/out/ and renamed into place (the same volume).
@@ -13,7 +13,7 @@
 # checkout (it may read the products across the two renames). A move that fails puts back what this run moved and exits 71 (a move that
 # reports failure after it placed its copy takes that copy back out first); a rollback move that fails keeps the staging dir, which then
 # holds the copies (named in the message).
-# `local` looks on this Mac only, with no ssh: the kept sets of products (source/publish.py, ~/.cache/sp2-products/sets), this clone's
+# `local` looks on this Mac only, with no ssh: the kept sets of products (assets/publish.py, ~/.cache/sp2-products/sets), this clone's
 # other checkouts, and deployed builds. A source the judge gives no verdict on is said at once with
 # its traceback and passed over (it may be being built); when no source got a verdict at all, the judge is what is broken: exit 73, never
 # "stale" (#827). What each judge refused is printed when no source is taken.
@@ -26,7 +26,7 @@
 # deleted), and the verdict names both paths.
 # --dry runs the same judgments and prints the verdict a real run would give; it swaps nothing. tools/run.sh runs this before it places a
 # job, because a job on either Mac ships or reads these products.
-# --repairable (deploy/build-assets.sh, #915) also takes, and also leaves alone here, a copy `source.assetsfresh --repair` has a remedy for
+# --repairable (deploy/build-assets.sh, #915) also takes, and also leaves alone here, a copy `assets.assetsfresh --repair` has a remedy for
 # (a stale delivery table or ball lag, the collision stamp): that repair takes minutes where a build takes an hour. Read "fresh" below so.
 # Output: one verdict line on stdout when there is something to say (none when the local assets are fresh already); the judges' refusals
 # and the lock's errors on stderr.
@@ -106,7 +106,7 @@ judge() {  # judge <dir> <leaf|pair>: 0 fresh, 1 stale (refusals on stderr), any
   if [ -n "${SP2_ASSETS_JUDGE:-}" ]; then j="$SP2_ASSETS_JUDGE $repairable"
   else
     command -v uv >/dev/null 2>&1 || { echo "assets: uv is not on PATH, so the judge cannot run" >&2; return 73; }
-    if [ "$2" = leaf ]; then j="uv run python -m source.assetsfresh $repairable"
+    if [ "$2" = leaf ]; then j="uv run python -m assets.assetsfresh $repairable"
     else j="uv run python -m host.tools.assetspair $repairable"; fi
   fi
   (cd "$top" && $j "$1" >/dev/null)

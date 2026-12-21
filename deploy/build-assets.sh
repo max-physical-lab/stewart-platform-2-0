@@ -1,5 +1,5 @@
 #!/bin/sh
-# deploy/build-assets.sh <sha|main>: a commit's built products into this Mac's product cache (source/publish.py keep_set), holding no deploy
+# deploy/build-assets.sh <sha|main>: a commit's built products into this Mac's product cache (assets/publish.py keep_set), holding no deploy
 # lock, so a build of hours refuses no other deploy (#830). `deploy-felix.sh --build-assets` runs this first; the locked prepare then takes the
 # kept set in seconds (deploy/ops.json assets.repair_cmd). It builds in a worktree of its own (~/.cache/sp2-build/<sha12>, removed once the
 # set is kept, left for a look when the build fails); a set this Mac already holds for the commit is not built again.
@@ -65,7 +65,7 @@ if [ -n "$ship" ]; then
   (cd "$dir" && sh deploy/build-rtcore.sh --ship) >&2 || { say "the rtcore daemon of $sha12 did not build or ship (the worktree stays at $dir)"; exit 1; }
 fi
 judge() {  # 0 fresh, 1 stale; a judge that gave no verdict ends the run: a crash is not a stale product (#827)
-  said=$(uv run python -m source.assetsfresh 2>&1); rc=$?
+  said=$(uv run python -m assets.assetsfresh 2>&1); rc=$?
   case $rc in 0 | 1) return "$rc" ;; esac
   say "the freshness judge gave no verdict (status $rc): $said"
   exit 1
@@ -78,7 +78,7 @@ if ! judge; then
   sh tools/assets-pull.sh --repairable felix >&2
   log=$state/logs/repair-$sha12.log
   say "repairing, if a repair can (log: $log)"
-  uv run python -m source.assetsfresh --repair >"$log" 2>&1 </dev/null
+  uv run python -m assets.assetsfresh --repair >"$log" 2>&1 </dev/null
 fi
 if ! judge; then
   if [ -n "$staged" ] && [ -n "${JOBDESK_TASK:-}" ]; then  # submitted from this script's checkout: its .jobdesk.toml places and sizes it
@@ -93,7 +93,7 @@ if ! judge; then
   fi
   judge || { say "built, and still not fresh: $said"; exit 4; }
 fi
-kept=$(uv run python -m source.publish --require-set 2>&1 >/dev/null) || { echo "$kept" >&2; say "the set was not kept (the worktree stays at $dir)"; exit 1; }
+kept=$(uv run python -m assets.publish --require-set 2>&1 >/dev/null) || { echo "$kept" >&2; say "the set was not kept (the worktree stays at $dir)"; exit 1; }
 echo "$kept" >&2
 cd "$repo" && git worktree remove --force "$dir"
 say "the set of $sha12 is in the product cache"

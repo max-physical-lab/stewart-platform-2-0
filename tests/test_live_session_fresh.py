@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from source import assetsfresh
+from assets import assetsfresh
 from tests import built
 
 ROOT = Path(__file__).resolve().parent.parent

@@ -1,4 +1,4 @@
-"""source/assetsfresh.py: the gate asks the plant's own refusals, names the check that refused and its command, and
+"""assets/assetsfresh.py: the gate asks the plant's own refusals, names the check that refused and its command, and
 never looks at mtimes. The three checks are replaced by stubs here: the real files are not touched."""
 
 from pathlib import Path
@@ -7,7 +7,8 @@ from typing import Any
 import pytest
 
 from core import paths
-from source import assetsfresh, provenance
+from assets import assetsfresh
+from source import provenance
 from space import signature
 
 

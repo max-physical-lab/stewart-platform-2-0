@@ -1,5 +1,5 @@
 """The plant's numbers that a measurement's freshness depends on (host/machine/timing.py records them in delivery JSON; the judge in
-source/assetsfresh.py compares them). Pure constants, no imports: the judge reads them on the real hub, where no simulator may load."""
+assets/assetsfresh.py compares them). Pure constants, no imports: the judge reads them on the real hub, where no simulator may load."""
 
 MACRO_DEFAULT = 5  # DT steps per MuJoCo step (plant/multirate.py): host/session/delivery.py measures on it
 # multirate's rest and fine-step terms, by the names its telemetry and delivery JSON use (plant/multirate.py DEFAULTS, by index)

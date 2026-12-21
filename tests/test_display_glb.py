@@ -1,5 +1,5 @@
 """twin/display.py (#488): the display GLB is the render model with each part simplified by hw-console's simplifier (the function the pages
-ran at load), its normals float32 and nothing interleaved; its record's input and terms are what source/assetsfresh.py display_check judges."""
+ran at load), its normals float32 and nothing interleaved; its record's input and terms are what assets/assetsfresh.py display_check judges."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import pytest
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeSphere
 
 from core import paths
-from source import assetsfresh
+from assets import assetsfresh
 from twin import display, displayterms, glb
 from twin.step_parts import Part
 

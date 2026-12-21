@@ -25,11 +25,11 @@ the bytes still match (the same content, re-expressed), so the note can then cha
     build              twin/build.py: the STEPs, cad/plate_design.json, twin/materials.json;
                        plant/plant.py Plant refuses it stale (masses built from other materials)
     display GLB  twin/display.py: the render model (model GLB) simplified for the pages; its input is model GLB, its terms
-                       twin/displayterms.py (source/assetsfresh.py display_check)
+                       twin/displayterms.py (assets/assetsfresh.py display_check)
     joint_limits JSON  space/__main__.py limits: terms space/terms.py limits_terms() (ZONE, SLACK, CLEAR,
                        STEP, TOL); space/limits_load.py refuses it swept under others (Limits checks the geometry: its signatures)
     delivery JSON      host/session/delivery.py measures; host/machine/timing.py timing() is its terms, checked by
-                       source/assetsfresh.py delivery_check()
+                       assets/assetsfresh.py delivery_check()
 """
 
 from __future__ import annotations

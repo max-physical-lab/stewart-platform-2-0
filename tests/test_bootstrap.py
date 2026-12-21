@@ -53,7 +53,7 @@ def bootstrap(tmp_path: Path, judge: str, board: str = "") -> subprocess.Complet
 
 
 def test_a_judge_that_crashes_stops_the_bootstrap_before_anything_is_fetched_or_built(tmp_path: Path):
-    """#827: exit 2 from source.assetsfresh is a crash, not a stale product: its traceback is shown, nothing is pulled or built."""
+    """#827: exit 2 from assets.assetsfresh is a crash, not a stale product: its traceback is shown, nothing is pulled or built."""
     r = bootstrap(tmp_path, "echo Traceback: boom >&2; exit 2")
     assert r.returncode == 1 and "gave no verdict" in r.stderr and "Traceback: boom" in r.stderr, (r.stdout, r.stderr)
     assert not list(tmp_path.glob("ran-*"))

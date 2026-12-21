@@ -1,5 +1,5 @@
 """The terms the F5 delivery measurement depends on, as data: timing() is what delivery JSON stores and what the judge
-(source/assetsfresh.py delivery_check) compares with the live model. Pure: it loads no simulator (no MuJoCo, no coal), so the
+(assets/assetsfresh.py delivery_check) compares with the live model. Pure: it loads no simulator (no MuJoCo, no coal), so the
 real hub can judge a measurement. host/session/delivery.py measures and documents what the constants mean."""
 
 from __future__ import annotations
@@ -14,7 +14,8 @@ from host.base.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import DRIVE_TICK
 from hw.servo import MACHINE_VDC, load
-from source import assetsfresh, provenance
+from assets import assetsfresh
+from source import provenance
 from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
 from twin import materials
 
@@ -76,7 +77,7 @@ def timing(assets: Path | None = None) -> dict:
 
 
 def spread(path: Path = OUT) -> float:
-    """s: the measured band beyond the even step; refuses a missing or stale measurement (source/assetsfresh.py)."""
+    """s: the measured band beyond the even step; refuses a missing or stale measurement (assets/assetsfresh.py)."""
     return assetsfresh.delivery_check(path)
 
 

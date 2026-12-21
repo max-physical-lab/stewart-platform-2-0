@@ -22,7 +22,7 @@ def measure() -> dict:
 
 def signature() -> list:
     """What the fit's result is a function of: its terms, its input files, and its code (not a term of the judge's, but a deploy
-    fits again when it moves: source/assetsfresh.py lag_code_moved)."""
+    fits again when it moves: assets/assetsfresh.py lag_code_moved)."""
     return [lag_terms(), provenance.digests(FILES), provenance.code(["host/session/balllag.py"])]
 
 

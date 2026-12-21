@@ -267,7 +267,7 @@ def test_harvest_a_crashed_judge_is_not_a_stale_product(tmp_path):
 def test_harvest_asks_only_assetsfresh(tmp_path):
     r, _ = harvest(tmp_path, "")
     assert r.returncode == 0, r.stderr
-    assert "uv run --frozen python -m source.assetsfresh" in (tmp_path / "calls").read_text()
+    assert "uv run --frozen python -m assets.assetsfresh" in (tmp_path / "calls").read_text()
 
 
 def test_harvest_clones_and_logs(tmp_path):

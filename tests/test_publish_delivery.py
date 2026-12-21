@@ -1,5 +1,5 @@
-"""source/publish.py (#581): a measured delivery table is left in the main checkout of this Mac, and stays only when the main checkout's own
-judge accepts it. Real git worktrees; the judge is a stand-in (its real one is source.assetsfresh run in the main checkout)."""
+"""assets/publish.py (#581): a measured delivery table is left in the main checkout of this Mac, and stays only when the main checkout's own
+judge accepts it. Real git worktrees; the judge is a stand-in (its real one is assets.assetsfresh run in the main checkout)."""
 
 import json
 import subprocess
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from source import publish
+from assets import publish
 
 
 def git(cwd: Path, *a: str) -> None:

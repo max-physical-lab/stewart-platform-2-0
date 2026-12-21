@@ -43,7 +43,7 @@ STALE_STAMP = "{name} is stale (another build of model.glb, or its generator cha
 
 def stamp_problem(npz) -> str | None:
     """The one judgement of a collision.npz's stamp, asked by the session open (space/scene.py, which refuses with this text) and by the
-    deploy's asset check (source/assetsfresh.py): None when it carries the stamp of the GLB beside it and of this code, else the refusal.
+    deploy's asset check (assets/assetsfresh.py): None when it carries the stamp of the GLB beside it and of this code, else the refusal.
     Reads only the stamp member of the file (an npz loads lazily)."""
     from pathlib import Path
 

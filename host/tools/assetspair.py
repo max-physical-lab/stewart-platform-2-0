@@ -1,5 +1,5 @@
 """The pair check of the built assets: rig JSON and stewart XML must close together. It loads MuJoCo and the host's dynamics, so it lives
-above both and runs as its own command after the leaf judge (source/assetsfresh.py, which must not load them):
+above both and runs as its own command after the leaf judge (assets/assetsfresh.py, which must not load them):
 
     uv run python -m host.tools.assetspair   # 0 fresh and paired | 1 stale or mixed: a line on stderr per refusal | 2 a crash
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from core import paths
 from core.rig import rig_of
-from source import assetsfresh
+from assets import assetsfresh
 
 TOL_MM = 0.01  # a mount misses its socket at the zero pose by more than this: the pair is mixed (a matched pair: ~0; a mixed one 1.2–9.5 mm)
 
@@ -81,7 +81,7 @@ def refusals(assets: Path | None = None) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     """`[]`: judge this checkout's built assets; `[DIR]`: judge the directory DIR (the same two checks, the same refusals);
-    `--repairable DIR`: 0 also when what is refused has a remedy without a build (source/assetsfresh.py beyond_repair; a mixed pair has none)."""
+    `--repairable DIR`: 0 also when what is refused has a remedy without a build (assets/assetsfresh.py beyond_repair; a mixed pair has none)."""
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == ["--repairable"]:
         return assetsfresh.run(

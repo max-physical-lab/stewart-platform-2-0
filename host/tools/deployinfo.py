@@ -79,7 +79,7 @@ def calibration(spec) -> dict | None:
 
 
 def assets() -> dict:
-    from source import (
+    from assets import (
         assetsfresh,
     )  # the one freshness judgement (the deploy's and the harvest's)  # lazy: keeps host.server startup unchanged
 

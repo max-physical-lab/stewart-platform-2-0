@@ -27,7 +27,7 @@ from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_o
 from host.machine.machine import zeros_refusal
 from host.rules.zeros import DOUBT, INJECTED, REMEDIES
 from host.machine.timing import BUILT, FILES, FIRMWARE
-from source.assetsfresh import delivery_check
+from assets.assetsfresh import delivery_check
 from host.base.linkvocab import Status
 from host.contract.modereg import MODES, RUNS, TILT_MODES
 from hw.ball import BENCH
@@ -360,7 +360,7 @@ _delivery_memo: tuple[object, str | None] | None = None  # (the path and the jud
 
 
 def delivery_fault() -> str | None:
-    """Why the planner refuses the delivery measurement (source/assetsfresh.py delivery_check, in its words), or None. Judged again only when a file
+    """Why the planner refuses the delivery measurement (assets/assetsfresh.py delivery_check, in its words), or None. Judged again only when a file
     the judge reads changed (the readiness reads it every frame): a checkout pulled under a running hub goes stale here."""
     global _delivery_memo
     path = paths.delivery_json()

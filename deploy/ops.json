@@ -28,8 +28,8 @@
   "assets": {
     "dirs": ["web/assets", "cad/out"],
     "marker": "web/assets/rig.json",
-    "fresh_cmd": "uv run --frozen python -m source.assetsfresh",
-    "repair_cmd": "sh tools/assets-pull.sh local; [ $? -ne 73 ] || exit 2; uv run --frozen python -m source.assetsfresh --repair && uv run --frozen python -m source.publish",
+    "fresh_cmd": "uv run --frozen python -m assets.assetsfresh",
+    "repair_cmd": "sh tools/assets-pull.sh local; [ $? -ne 73 ] || exit 2; uv run --frozen python -m assets.assetsfresh --repair && uv run --frozen python -m assets.publish",
     "build_cmd": "sh tools/felix-venv.sh link-node $HOME/.cache/sp2-node && sh tools/lane.sh 4 npm run assets",
     "clone_from": ["$svc", "sim", "sp2-live"]
   },

@@ -6,7 +6,7 @@ the code hash would throw the build away on every comment. VERSION is that code'
 twin/build.py's import closure), so an edit there fails until its author bumps VERSION (the built model changes: rebuild) or re-pins
 it (it does not). Issue #336: a proxy rule change (4bdd40a5) changed the built model and the assets still read fresh.
 
-Imports nothing heavy: the real hub's judge reads it (source/assetsfresh.py).
+Imports nothing heavy: the real hub's judge reads it (assets/assetsfresh.py).
 """
 
 from __future__ import annotations
