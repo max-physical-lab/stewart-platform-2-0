@@ -38,7 +38,7 @@
 8. **推進 main 只經 `jobdesk land`**：commit 後在自己的 checkout 背景跑 `jobdesk land`，**不** `git push` 到 main。退出碼：0＝已在 origin/main（之後 `git pull --rebase`）；1＝被退回，照輸出修好、commit、再 land；75＝佇列出錯，重跑。閘是 `jobdesk lint`（`tools/lint.sh`，含 `ruff format --check` 全 repo）。land 完刪掉分支與 worktree。細節：[推送閘](docs/workflow.md#推送閘)。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
 10. **pose 控制只有三類入口**：即時（`stream`、`balance`）、`move`（含 `park`）、`script`（先編譯軌跡）。新功能接到這三類動詞上；不自寫驅動腳本，不直接改 `host.mode`。守門：`tests/test_one_implementation.py` 的 `MOTION_INSTALLS`。
-11. **重寫即遷移，必須帶量測**：每個遷移是一檔 `docs/parity/<名稱>.json`（schema `parity/2`），列出舊檔（`old_paths`，單調遞增：加入後凍結，檔案刪除即完成）、取代它的新檔（`new_paths`）、選擇新舊路徑的開關（`switch`），以及舊實作的每項量測、紀錄種類與測試，各自對映到新實作的測試（`items`）。閘 `tools/migration_gate.py`（lint）：遷移開放期間，舊檔不准新增非空白行（例外 trailer `Old-path: <why>`，列印稽核）；項目只能在 trailer `Parity-drop: <why>` 下移除，舊檔離開 `old_paths` 須 trailer `Old-path-drop: <why>`。`done` 時舊檔與開關必須已消失、每項已對映、對映測試在新實作上通過（`tools/migration_proof.py`，`jobdesk parity-proof`，land 的閘之一）。**即時路徑**：新的即時行為只進 rtcore；Python 執行器凍結、待刪（#1284），由 `rtcore.json` 的 `old_paths` 強制凍結。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。格式：[`docs/parity/README.md`](docs/parity/README.md)。
+11. **重寫即遷移，必須帶量測**：遷移完成時，舊檔、開關與對映清冊留在 git 歷史中（已完成的 rtcore 遷移見 [`docs/parity/README.md`](docs/parity/README.md)）；退役路徑由 tombstone 測試守護（`tests/test_python_runner_retired.py`，lint 的 Tier-2），回來即失敗、無 trailer 豁免。新的即時行為只進 rtcore（#1303）。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。新的重寫遷移須先訂定守護方式再動工。
 12. **問題只在 GitHub Issues**：發現 bug、測試失敗、技術債、風險、或文件與程式不符，當下在該 repo 開 issue（`gh issue create`），不要只寫在回報、docs、memory 或 TODO 註解。標題寫一句話根因；內文寫出錯的 repo 路徑（產品檔在前、測試檔在後）、證據、建議修法；標 `severity:high`／`severity:mid`／`severity:low`。修好的 commit 訊息寫 `Fixes #N`。
 13. **沒有靜默退路**：任何退路（fallback）只能是 (a) 明確設定：具名、使用時寫進紀錄、status 看得到；或 (b) 直接失敗，並印出修復指令。
 14. **註解只寫程式說不出的「為什麼」**：行間註解預設不寫，只留給反直覺的演算法、硬體或韌體限制、量測數字、刻意的 workaround；不寫「做了什麼」。不寫變更歷史（新增、修改、修復、「現在」、「之前」）：那屬於 commit message 與 issue。檔頭與 docstring 只寫職責與公開契約（輸入、輸出、不變量、實際會拋的錯），不寫作者、日期、修辭；不宣稱程式沒做到的保證。先用命名、型別、拆小函式表達意圖。閘：process（審查時退回）。
@@ -98,7 +98,7 @@
 | [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別、硬體需求 |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 硬體清單、待定項、手冊索引（碰硬體前讀 `lessons-from-1.0.md`） |
 | [`docs/process/`](docs/process/README.md) | 建構過程截圖與結論 |
-| [`docs/parity/`](docs/parity/README.md) | 重寫的量測對等表（規則 11） |
+| [`docs/parity/`](docs/parity/README.md) | 已退役的遷移機器與 tombstone 守護說明（規則 11） |
 
 ## 7. 待使用者決定（只有這類才問）
 
