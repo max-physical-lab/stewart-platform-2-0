@@ -285,7 +285,6 @@ strict = [
     "vision/uvc.py",
     "tests/test_uvc.py",
     "tests/test_camd_priority.py",
-    "tests/test_dailyparity.py",
     "tests/test_dailyrunner.py",
     "tests/test_rtclient_clock_offset.py",
     "tests/test_rtclient_conn.py",

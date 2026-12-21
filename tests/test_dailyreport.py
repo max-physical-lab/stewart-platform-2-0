@@ -358,7 +358,6 @@ def _report(**over):
         "suite_cpu": dr.nm("x"),
         "felix_out_of_pool": dr.nm("x"),
         "runner": dr.nm("x"),
-        "migrations": dr.nm("x"),
         "skips": dr.nm("x"),
         "cost_of_change": dr.nm("x"),
         "phase0": {"numbers": 0, "of": dr.METRICS, "automatic": True, "streak": 0, "need": dr.PHASE0_DAYS},
@@ -366,7 +365,7 @@ def _report(**over):
     return base | over
 
 
-def test_the_report_shows_the_runner_per_hub_the_migrations_and_the_skips_and_flags_a_python_hub():
+def test_the_report_shows_the_runner_per_hub_and_the_skips_and_flags_a_python_hub():
     d = _report(
         runner={
             "hubs": {
@@ -375,19 +374,12 @@ def test_the_report_shows_the_runner_per_hub_the_migrations_and_the_skips_and_fl
             },
             "issue_1285_closed": False,
         },
-        migrations=[
-            {"name": "rtcore", "switch": "pending", "days_open": 0, "old_lines": 12, "unmapped": [], "items": 4}
-        ],
         skips=dr.nm("x"),
     )
     text = "\n".join(dr.render(d, {}))
     assert "!! FINDING: SIM runs the python runner, not rtcore" in text
     assert "!! FINDING: REAL runs the python runner, not rtcore" in text
     assert "A Runner per hub (felix ps): SIM python; REAL python" in text
-    assert (
-        "B Migrations (docs/parity): rtcore pending, open 0 d, old lines left 12, not mapped on the new side 0 of 4"
-        in text
-    )
     assert "C Skips, 24 h: not measured: x" in text
 
 

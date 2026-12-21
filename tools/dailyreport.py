@@ -16,9 +16,8 @@ from the previous day. A number that cannot be read says why: "not measured: <wh
   8 REAL link reader     host.analysis.linkstall over <state>/links: not measured until #1272 (the Rust core writes no stall events yet)
   A runner per hub       felix's process table: rtcore (with its daemon key) or python per hub; a finding until #1285 closes, an alarm after
                          (tools/dailyrunner.py). Not one of the 8 numbers.
-  B migrations           docs/parity/*.json: days open, old lines left, items not mapped on the new side (tools/dailyparity.py)
   C skips, 24 h          test skips and lint steps reported as skipped in the jobdesk task outputs; target 0 (tools/dailyskips.py)
-  D cost of change       four numbers, each with its 7-day trend, recomputed per day from the raw sources (tools/dailycost.py)
+  D cost of change       three numbers, each with its 7-day trend, recomputed per day from the raw sources (tools/dailycost.py)
 
 The scheduled run (deploy/dailyreport.sh, submitted by launchd through `jobdesk submit`) copies felix's card, links and dailyreport files into
 a scratch state dir and passes it as --state; the other numbers read oscar's jobdesk records and git history. `--save` writes
@@ -51,7 +50,7 @@ from tools import dailyops as ops
 from tools.dailymeasure import measure, measured_from, nm, part, delta, unmeasured
 from tools import debtreport as dr
 from tools.dailysize import size
-from tools import dailycost, dailyparity, dailyrunner, dailyskips
+from tools import dailycost, dailyrunner, dailyskips
 
 LINK_READER_NOT_YET = (
     "#1272: the Rust core writes no stall events the link reader can count; metrics-rt's linkstall change lands it"
@@ -679,7 +678,6 @@ def render(d: dict[str, Any], prev: dict[str, Any]) -> list[str]:
         *_real_trials(d),
         *_link_stall(d),
         *dailyrunner.line(d["runner"]),
-        *dailyparity.line(d["migrations"]),
         *dailyskips.line(d["skips"]),
         *dailycost.line(d["cost_of_change"]),
         *ops.render_cpu(d["suite_cpu"], part(prev, "suite_cpu"), delta),
@@ -717,9 +715,6 @@ def collect(root: Path, trigger: str = "manual", earlier: list[dict[str, Any]] |
         "suite_cpu": measure("no stewart test task in the jobdesk ledger in 24 h", lambda: ops.suite_cpu(t)),
         "felix_out_of_pool": measure("no felix pool numbers", lambda: ops.pool_exit(t)),
         "runner": measure("felix's process table gave no runner numbers", lambda: dailyrunner.check(swept)),
-        "migrations": measure(
-            "no docs/parity numbers", lambda: dailyparity.migrations(ROOT, now)
-        ),  # the checkout, not the state dir
         "skips": measure(
             "no jobdesk ledger in 24 h", lambda: dailyskips.skips(ops.ledger(), jobdesk_dir() / "output", t - 86400)
         ),
@@ -728,7 +723,6 @@ def collect(root: Path, trigger: str = "manual", earlier: list[dict[str, Any]] |
             swept,
             measure("no jobdesk ledger", lint_runs),
             measure("no jobdesk land history", land_history),
-            ROOT,
             measure("git gave no tiered-lint commit", tiered_cut),
         ),
     }

@@ -1,7 +1,7 @@
-"""D, the cost of change (#1337): four numbers, each with its 7-day trend, recomputed for each local day from the raw sources, because the saved
+"""D, the cost of change (#1337): three numbers, each with its 7-day trend, recomputed for each local day from the raw sources, because the saved
 daily files hold 24 h rolling values. Tests red on main: the open `test-health` issues, replayed from the sweep's createdAt and closedAt. Lint
-gate: the passing `tools/lint.sh` runs' seconds (p50), queue wait excluded. Land: jobdesk's own wait from land asked to done (p50). Open
-old_paths: the docs/parity entries the tree still holds (tools/dailyparity.py). A day with no source reads "not measured: <why>", never 0."""
+gate: the passing `tools/lint.sh` runs' seconds (p50), queue wait excluded. Land: jobdesk's own wait from land asked to done (p50). A day with
+no source reads "not measured: <why>", never 0."""
 
 from __future__ import annotations
 
@@ -9,10 +9,8 @@ import statistics
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from functools import partial
-from pathlib import Path
 from typing import Any
 
-from tools import dailyparity
 from tools.dailymeasure import measure, nm, unmeasured
 
 DAYS = 7
@@ -21,7 +19,6 @@ SPECS = (  # block key, label, value format, unit
     ("tests_red", "tests red on main (open test-health issues)", "{:d}", ""),
     ("lint_p50_s", "lint gate run p50 (passing runs, queue wait excluded)", "{:.0f}", " s"),
     ("land_p50_s", "land asked to done p50 (jobdesk's wait)", "{:.0f}", " s"),
-    ("old_paths_open", "open old_paths (docs/parity)", "{:d}", ""),
 )
 
 
@@ -101,10 +98,6 @@ def _land(rows: list[dict[str, Any]], days: list[str]) -> dict[str, Any]:
     return {"trend": _trend(days, lambda d: land_p50(rows, d))}
 
 
-def _paths(checkout: Path, days: list[str]) -> dict[str, Any]:
-    return {"trend": _trend(days, lambda d: dailyparity.old_paths_open(checkout, day_end(d)))}
-
-
 def _from_rows(rows: list[dict[str, Any]] | str, why: str, fn: Callable[[list[dict[str, Any]]], Any]) -> Any:
     """One block read from one source: the source's reason when it was not read (a string); else fn(rows)."""
     if isinstance(rows, str):
@@ -126,17 +119,15 @@ def collect(
     swept: list[dict[str, Any]] | str,
     lint_rows: list[dict[str, Any]] | str,
     land_rows: list[dict[str, Any]] | str,
-    checkout: Path,
     lint_cut: float | str,
 ) -> dict[str, Any]:
-    """The four blocks, oldest day first: {"trend": [{"day", "value"}, ...]}; tests_red also names the numbers open now.
+    """The three blocks, oldest day first: {"trend": [{"day", "value"}, ...]}; tests_red also names the numbers open now.
     Each block reads only its own sources: a source that cannot be read is that block's reason, and the other blocks still read."""
     days = local_days(now)
     return {
         "tests_red": _from_rows(swept, "the GitHub sweep gave no numbers", lambda rows: _tests_red(rows, days, now)),
         "lint_p50_s": _lint_block(lint_rows, lint_cut, days),
         "land_p50_s": _from_rows(land_rows, "no land history", lambda rows: _land(rows, days)),
-        "old_paths_open": measure("no docs/parity numbers", lambda: _paths(checkout, days)),
     }
 
 
