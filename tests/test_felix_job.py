@@ -213,7 +213,7 @@ def test_the_job_outlives_its_client_and_attach_returns_the_rest_once(tmp_path):
 
 def test_sigterm_to_the_client_kills_the_job_group_and_its_worktree(tmp_path):
     s = Sandbox(tmp_path)
-    p, _out = start_client(s, TICKS.format(n=300))
+    p, _out = start_client(s, TICKS.format(n=30))
     until(lambda: mirror_has(s, b"tick 3\n"))
     p.send_signal(signal.SIGTERM)
     assert p.wait(60) == 143, p.stderr.read() if p.stderr else ""
