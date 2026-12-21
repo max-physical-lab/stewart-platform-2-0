@@ -185,6 +185,10 @@ def test_what_acts_on_felix_by_nature_goes_there_out_of_the_pool_but_a_build_or_
         # a deploy step at the end of a chain: the rule is anchored at its start
         (f"sh tools/test-one.sh tests/test_delivery.py && {TASKS['deploy-build']['cmd']} 3183fba7f648", True),
         ("sh tools/lint.sh && sh tools/test-one.sh tests/test_delivery.py", True),
+        # the --all sweep spellings read no built product either (lint.sh accepts --all; package.json's lint:all)
+        ("sh tools/lint.sh --all", False),
+        ("npm run lint:all", False),
+        ("sh tools/lint.sh --all && sh tools/test-one.sh tests/test_delivery.py", True),
         (f"{TASKS['rust-test']['cmd']} && sh tools/test-one.sh tests/test_delivery.py", True),
         ("sh tools/test-one.sh tests/test_delivery.py", True),
     ],

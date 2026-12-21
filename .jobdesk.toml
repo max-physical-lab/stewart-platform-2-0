@@ -76,7 +76,7 @@ here = true
 [[rule]]
 # These read no built product: tools/run.sh copies none to another Mac for them (SP2_ASSETS=0; a lint waited 15 min on assets it never read, 12-13).
 # Anchored: a command chaining one of them with a step that does read the products still gets the copy.
-match = '^(sh tools/lint\.sh|sh tools/rust_gate\.sh|sh tools/rust-test\.sh( [^&|;$`<\n]+)?|npm run lint|make -s -C firmware/g474 test|cargo (test|fmt|clippy) [^&|;$`<\n]+(\s*&&\s*cargo (test|fmt|clippy) [^&|;$`<\n]+)*)$'
+match = '^(sh tools/lint\.sh( [^&|;$`<\n]+)?|sh tools/rust_gate\.sh|sh tools/rust-test\.sh( [^&|;$`<\n]+)?|npm run lint(:all)?|make -s -C firmware/g474 test|cargo (test|fmt|clippy) [^&|;$`<\n]+(\s*&&\s*cargo (test|fmt|clippy) [^&|;$`<\n]+)*)$'
 needs = []
 assets = false
 
