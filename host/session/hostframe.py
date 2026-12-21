@@ -206,9 +206,12 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
     }
 
 
-def can(host, machine, kind: str, failed=None) -> dict:
-    """frame.power_can now (the caller holds the tick's lock on the real machine: Host.reads under it)."""
-    return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind)))
+def can(host, machine, kind: str, failed=None, waiting=None, back=None) -> dict:
+    """frame.power_can now (the caller holds the tick's lock on the real machine: Host.reads under it). `waiting` (the real session's turn
+    wait) and `back` (its heartbeat report) go to can_all, so the list is refused exactly where the hub refuses (powerrules.wait_refusal)."""
+    return power_can(
+        powerrules.can_all(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind), waiting, back)
+    )
 
 
 def recal_legs(calib, keeper) -> tuple[int, ...] | None:
@@ -219,14 +222,14 @@ def recal_legs(calib, keeper) -> tuple[int, ...] | None:
     return () if keeper is None else tuple(keeper.doubted)
 
 
-def next_steps(host, machine, kind: str, failed=None, lock=None, recal=None) -> list[str]:
+def next_steps(host, machine, kind: str, failed=None, lock=None, recal=None, waiting=None, back=None) -> list[str]:
     """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powerrules.py next_steps), for an agent: the one
     builder of the frame's and of Session.report's (`lock`: the caller does not hold the tick's, the view takes it for its reads). No device:
     none, every verb is refused until the hub has opened it, which it does by itself (host/served/relink.py)."""
     if isinstance(machine, AbsentMachine):
         return []
     return powerrules.next_steps(
-        powerview.view(host, machine, failed=failed, lock=lock, recal=recal), powerrules.Ctx(kind)
+        powerview.view(host, machine, failed=failed, lock=lock, recal=recal), powerrules.Ctx(kind), waiting, back
     )
 
 

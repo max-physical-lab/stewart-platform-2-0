@@ -44,7 +44,16 @@ def report(s: Session) -> dict:
     with s.runner.lock:
         pose = s.host.measured()
     recal = hostframe.recal_legs(s.calib, s.keeper)
-    steps = hostframe.next_steps(s.host, s.machine, "real", failed=s.runner.failed, lock=s.runner.lock, recal=recal)
+    steps = hostframe.next_steps(
+        s.host,
+        s.machine,
+        "real",
+        failed=s.runner.failed,
+        lock=s.runner.lock,
+        recal=recal,
+        waiting=s.waiting,
+        back=st.back,
+    )
     waiting = realturn.waiting_view(s)
     # #1285: the runner in use and its daemon's key, in every status
     which = runner_of(s.machine, s.emulator is not None)

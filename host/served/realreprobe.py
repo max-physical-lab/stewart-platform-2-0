@@ -14,6 +14,7 @@ from host.base.fwcfg import const
 from host.base.linkvocab import LinkError, Unanswered
 from host.base.refused import Refused
 from host.session.ready import NotReady, missing
+from host.safety.powerrules import WaitingLike, wait_refusal
 from . import realturn
 
 _log = logging.getLogger(__name__)
@@ -36,24 +37,21 @@ class Waiting:
 
 
 def refuse_while_waiting(
-    w: Waiting | None, action: str, leg: int | None = None, back: tuple | None = None, reads_all: bool = False
+    w: WaitingLike | None,
+    action: str,
+    leg: int | None = None,
+    back: tuple[int, ...] | None = None,
+    reads_all: bool = False,
 ) -> None:
     """Refuses (Refused, code no_motor_power) every drive and every power verb while `w` (the session's `waiting`) is set, except Stop (the caller
     never passes it here) and Release (never refused, CLAUDE.md §5: the wait's own reprobe also releases the drives, _drives_off, and a release
     leaves `w` in place, so the next look goes on). Two more exemptions: a reboot of a leg whose drive answers (`back`: the G474's Status.back); and
     an Enable while `reads_all` (STATUS came and every leg reads). With every leg read, the wait holds only turns the camera has not confirmed or
     disagrees with (Turns.unconfirmed, Turns.bad); Enable holds each drive where its encoder reads whatever label its turn carries
-    (firmware/g474/test/ut_enable_turn.c, case a), and no motion is let through until the turn proof passes (Session.require_on)."""
-    if w is None:
-        return
-    if action == "release" or (action == "enable" and reads_all):
-        return
-    if not (action == "reboot" and leg is not None and back is not None and leg in back):
-        raise Refused(
-            f"{action}: not while the wait holds legs {w.legs} (no encoder read, or no camera confirmation of their turn yet: {w.why}); "
-            "the host looks again by itself, `power stop` is taken",
-            code="no_motor_power",
-        )
+    (firmware/g474/test/ut_enable_turn.c, case a), and no motion is let through until the turn proof passes (Session.require_on).
+    The predicate is host/safety/powerrules.py wait_refusal: can_all draws the same refusal, so the page offers nothing this refuses."""
+    if (r := wait_refusal(action, w, leg, back, reads_all)) is not None:
+        raise Refused(r.message, code=r.code)
 
 
 def _silent(st) -> list[int]:

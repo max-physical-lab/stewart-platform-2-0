@@ -137,9 +137,17 @@ def frame(live) -> dict:
         blk = hostframe.block(
             h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted, motor=motor, silence=quiet
         )
-        can = hostframe.can(h, s.machine, spec.kind, run.failed)  # (under the tick's lock)
+        can = hostframe.can(
+            h, s.machine, spec.kind, run.failed, waiting=s.waiting, back=st.back
+        )  # (under the tick's lock)
         blk["power"]["next"] = hostframe.next_steps(
-            h, s.machine, spec.kind, run.failed, recal=hostframe.recal_legs(s.calib, keeper)
+            h,
+            s.machine,
+            spec.kind,
+            run.failed,
+            recal=hostframe.recal_legs(s.calib, keeper),
+            waiting=s.waiting,
+            back=st.back,
         )
         t, mode, failed = run.clock.now(), mode_of(s), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)

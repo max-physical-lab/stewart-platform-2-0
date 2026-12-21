@@ -2,7 +2,9 @@
 
 `verdict(action, view, ctx)` answers whether the host lets `action` go to the machine, with a stable code and the message the
 old guards said (tests match their substrings); `check` raises `Refused` (a ValueError: every `except ValueError` stays);
-`can_all` is what the pages draw (frame.power_can). The View is built by host/safety/powerview.py alone. Stop is never refused
+`can_all` is what the pages draw (frame.power_can). The View is built by host/safety/powerview.py alone. `wait_refusal` is the turn-wait
+rule (host/served/realreprobe.py's Waiting): the session's power path and `can_all` both ask it, so the page never offers a verb the hub
+refuses while a wait holds. Stop is never refused
 here (the firmware may answer "not while off"). The state sets are fw_power.c's (pinned by
 tests/test_powerrules.py::test_state_sets_match_the_firmware); reboot's legs mirror firmware/g474/core/fw_power.c
 fw_reboot. Order matters: the first rule that fails is the answer.
@@ -11,6 +13,7 @@ fw_reboot. Order matters: the first rule that fails is the answer.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from typing import Protocol
 
 from host.base.fwcfg import const
 from host.base.linkvocab import ACTIONS, N
@@ -67,6 +70,13 @@ class View:
     def reads_all(self) -> bool:
         """STATUS came and every leg reads (an 'unknown' View carries no reads, so it does not count)."""
         return self.state != "unknown" and not self.unread
+
+
+class WaitingLike(Protocol):
+    """What wait_refusal reads off a turn wait (host/served/realreprobe.py Waiting, structurally): the legs it holds and why it waits."""
+
+    legs: list[int]
+    why: str
 
 
 @dataclass(frozen=True)
@@ -173,6 +183,37 @@ def supply_off(v: View) -> bool:
     return v.link is None and v.motor == "off" and v.qok == 0 and not {"on", "tripped"} & set(v.drives)
 
 
+def wait_refusal(
+    action: str,
+    waiting: WaitingLike | None,
+    leg: int | None = None,
+    back: tuple[int, ...] | None = None,
+    reads_all: bool = False,
+) -> Verdict | None:
+    """The turn-wait refusal of `action` while `waiting` (host/served/realreprobe.py Waiting: `.legs`, `.why`) is set; None: the wait lets it
+    go. Release is never refused (CLAUDE.md §5: the wait's own reprobe also releases, and a release leaves the wait in place); an Enable with
+    every leg reading (`reads_all`) goes, the turn proof then deciding motion (Session.require_on); a reboot of a leg whose drive answers
+    (`back`: the G474's Status.back) goes. Every other action, a reboot without its leg or without the heartbeat report included, is refused.
+    The one predicate: Session.power_rules raises it (host/served/realreprobe.py refuse_while_waiting) and can_all draws it."""
+    if waiting is None:
+        return None
+    if action == "release" or (action == "enable" and reads_all):
+        return None
+    if not (action == "reboot" and leg is not None and back is not None and leg in back):
+        return _no(
+            "no_motor_power",
+            f"{action}: not while the wait holds legs {waiting.legs} (no encoder read, or no camera confirmation of their turn yet: {waiting.why}); "
+            "the host looks again by itself, `power stop` is taken",
+        )
+    return None
+
+
+def effective_waiting(v: View, waiting: WaitingLike | None) -> WaitingLike | None:
+    """The wait the rules judge by: none while the link is down or the supply is switched off, which the verdicts name as such instead of as
+    the wait (the session's power path and the frame's can-list read it the same way)."""
+    return None if waiting is None or v.link is not None or supply_off(v) else waiting
+
+
 def _moving(action: str, v: View) -> bool:
     """The platform moves too fast for the firmware to take Enable, Release or Inject (fw_power.c at_rest); a release out of a fault is taken at any speed."""
     if action not in ("enable", "release", "inject") or (action == "release" and v.state == "fault"):
@@ -207,7 +248,7 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
     return Verdict(True, "ok")
 
 
-def next_steps(v: View, c: Ctx) -> list[str]:
+def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[int, ...] | None = None) -> list[str]:
     """The power verbs that take this instant, in the order that leads back to `on` (#626): clear (stall trips), reboot (each leg with no angle),
     enable, then release (a fault holds the drives on, #953: Enable resumes from the held pose with no release; Release stays, listed after it as the
     explicit option; stopped lists release only when Enable is refused). An Enable that only the release in front of it opens is listed too, marked
@@ -218,11 +259,13 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     verb mends it: the one step is the IMU's re-zero (#729; it takes a choice of turns only when it alone fits, and says why when it cannot).
     An emulator with no calibration file takes `sim reset` instead (#866). With the supply off and a drive still tripped, Clear comes first (#865).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
-    refused until then marked `once at rest` (#714: read as none, an agent had no way back)."""
-    if (only := _only_step(v, c)) is not None:
+    refused until then marked `once at rest` (#714: read as none, an agent had no way back). While a turn wait holds (`waiting`, `back`: its
+    heartbeat report), the steps are only the ones the wait lets go (wait_refusal, through can_all)."""
+    waiting = effective_waiting(v, waiting)
+    if (only := _only_step(v, c, waiting)) is not None:
         return only
     at_rest = replace(v, crank_speed=None)
-    can = can_all(at_rest, c)
+    can = can_all(at_rest, c, waiting, back)
     steps: list[str] = []
     if can["clear"]["ok"]:
         steps.append("power clear")
@@ -236,6 +279,7 @@ def next_steps(v: View, c: Ctx) -> list[str]:
         steps.append("power release")
     if (
         not can["enable"]["ok"]
+        and wait_refusal("enable", waiting, reads_all=v.reads_all) is None
         and v.state == "fault"
         and verdict("enable", replace(at_rest, state="off", drives=("off",) * len(v.drives)), Ctx(c.kind)).ok
     ):
@@ -251,14 +295,22 @@ def _offer_release(v: View, c: Ctx, *, can_enable: bool) -> bool:
     return c.kind == "emu" and v.state == "on" and v.held is not None and held_code(v.held) == "turn_doubt"
 
 
-def _only_step(v: View, c: Ctx) -> list[str] | None:
+def _only_step(v: View, c: Ctx, waiting: WaitingLike | None = None) -> list[str] | None:
     """The steps while something no power verb mends stands in the way; None: the power verbs lead back. A link that is down has none: the
     machine takes nothing but a Stop until the host has reconnected, which it does by itself (#730)."""
     if v.link is not None:
         return []
     if v.motor == "off" and "on" not in v.drives:
         # (the G474 takes no supply ON while it holds any drive, a tripped one too: fw_app.c holds_a_drive, #865)
-        return ["power clear"] if "tripped" in v.drives and verdict("clear", v, c).ok else ["power motor on"]
+        return (
+            ["power clear"]
+            if (
+                "tripped" in v.drives
+                and verdict("clear", v, c).ok
+                and wait_refusal("clear", waiting, reads_all=v.reads_all) is None
+            )
+            else ["power motor on"]
+        )
     if _turns_doubted(v, c):
         if v.recal is not None:
             return ["cal vision-apply"]
@@ -298,15 +350,26 @@ def reboot_legs(v: View) -> list[int]:
     return [i for i in range(N) if not v.qok >> i & 1 and (i >= len(v.drives) or v.drives[i] == "off")]
 
 
-def can_all(v: View, c: Ctx) -> dict[str, dict[str, object]]:
-    """Every action's verdict now, for the pages (frame.power_can; host/session/hostframe.py encodes it as codes)."""
+def can_all(
+    v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[int, ...] | None = None
+) -> dict[str, dict[str, object]]:
+    """Every action's verdict now, for the pages (frame.power_can; host/session/hostframe.py encodes it as codes). While a turn wait holds
+    (`waiting`, `back`: its heartbeat report), the wait's refusal is the verdict (wait_refusal, the predicate Session.power_rules raises):
+    the page offers nothing the hub will refuse. Release and Stop are never refused by the wait and stay offered."""
+    waiting = effective_waiting(v, waiting)
     out: dict[str, dict[str, object]] = {}
     for a in ("enable", "release", "clear"):
-        r = verdict(a, v, Ctx(c.kind))
+        r = wait_refusal(a, waiting, reads_all=v.reads_all) or verdict(a, v, Ctx(c.kind))
         out[a] = {"ok": r.ok, "code": r.code, "message": r.message}
     r = verdict("reboot", v, Ctx(c.kind, leg=0))
     legs = reboot_legs(v) if r.ok or r.code == "needs_leg" else []
-    if r.ok and not legs:
+    if waiting is not None:
+        legs = [i for i in legs if wait_refusal("reboot", waiting, leg=i, back=back, reads_all=v.reads_all) is None]
+        if legs:
+            r = Verdict(True, "ok")
+        else:
+            r = wait_refusal("reboot", waiting, leg=0, back=back, reads_all=v.reads_all) or r
+    elif r.ok and not legs:
         r = _no("nothing_to_reboot", "reboot: no leg is disabled with an unknown crank angle")
     out["reboot"] = {"ok": r.ok, "code": r.code, "message": r.message, "legs": legs}
     out["stop"] = {"ok": True, "code": "ok", "message": ""}

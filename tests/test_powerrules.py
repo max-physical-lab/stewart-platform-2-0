@@ -321,6 +321,71 @@ def test_a_wait_keeps_the_switch_in_next():
     assert next_commands(["power release", "power reboot 1", "power reboot 2"], waiting, (2,)) == ["power reboot 2"]
 
 
+def _wait_refused(waiting, action, view, leg=None, back=None) -> str | None:
+    """The hub's refusal code for `action` while `waiting` holds (refuse_while_waiting), or None."""
+    from host.base.refused import Refused
+    from host.served.realreprobe import refuse_while_waiting
+
+    try:
+        refuse_while_waiting(waiting, action, leg=leg, back=back, reads_all=view.reads_all)
+    except Refused as e:
+        return e.code
+    return None
+
+
+def _a_wait():
+    from host.served.realreprobe import Waiting
+
+    return Waiting([2], "leg 2: no valid encoder read", None)
+
+
+def test_can_all_and_next_agree_with_the_wait_refusal():
+    """#1666: while a turn wait holds, frame.power_can (can_all) refuses exactly what the hub refuses (refuse_while_waiting), through the one
+    predicate (powerrules.wait_refusal)."""
+    waiting, real = _a_wait(), Ctx("real")
+    dark_leg = v(state="off", drives=("off",) * 6, unread=(2,))  # Enable would go but for the wait
+    can = R.can_all(dark_leg, real, waiting)
+    assert can["enable"]["ok"] is False and can["enable"]["code"] == "no_motor_power"
+    assert _wait_refused(waiting, "enable", dark_leg) == can["enable"]["code"]
+    assert "not while the wait holds legs [2]" in str(can["enable"]["message"])
+    assert R.can_all(dark_leg, real)["enable"]["ok"]  # (no wait: offered)
+
+    fault = v(state="fault", clearable=True, unread=(2,))  # Clear would go but for the wait
+    can = R.can_all(fault, real, waiting)
+    assert can["clear"]["code"] == "no_motor_power" and _wait_refused(waiting, "clear", fault) == "no_motor_power"
+    assert R.next_steps(fault, real, waiting) == ["power release"]  # (Release is never refused by the wait)
+
+    unknown = v(state="off", drives=("off",) * 6, qok=QOK_ALL & ~0b100, unread=(2,))  # leg 2's angle unknown
+    assert R.can_all(unknown, real)["reboot"]["legs"] == [2]
+    for back, legs in ((None, []), ((3,), []), ((2,), [2])):
+        can = R.can_all(unknown, real, waiting, back)["reboot"]
+        assert can["legs"] == legs and can["ok"] is bool(legs), (back, can)
+        assert (_wait_refused(waiting, "reboot", unknown, leg=2, back=back) is None) is bool(legs)
+    assert R.can_all(unknown, real, waiting)["reboot"]["code"] == "no_motor_power"
+
+
+def test_can_all_keeps_release_and_stop_and_names_link_and_supply_through_a_wait():
+    """#1666: Release and Stop stay offered through a wait (CLAUDE.md §5); Enable with every leg reading is the wait's exemption; a link
+    down or a switched-off supply is named as such, not as the wait (effective_waiting, as Session.power_rules reads it)."""
+    from host.session import hostframe
+
+    waiting, real = _a_wait(), Ctx("real")
+    reading = v(state="off", drives=("off",) * 6)  # every leg reads: Enable is the wait's one exemption
+    assert R.can_all(reading, real, waiting)["enable"]["ok"] and _wait_refused(waiting, "enable", reading) is None
+
+    on = v(unread=(2,))
+    can = R.can_all(on, real, waiting)
+    assert can["release"]["ok"] and can["stop"]["ok"] and _wait_refused(waiting, "release", on) is None
+    dark_leg = v(state="off", drives=("off",) * 6, unread=(2,))
+    enc = hostframe.power_can(R.can_all(dark_leg, real, waiting))
+    assert enc["enable"] == "no_motor_power" and enc["stop"] is None
+
+    down = v(state="off", drives=("off",) * 6, unread=(2,), link="silent 250 ms")
+    assert R.can_all(down, real, waiting)["enable"]["code"] == "link_down"  # (named as the link, not the wait)
+    dark = v(state="off", drives=("off",) * 6, qok=0, unread=tuple(range(6)), motor="off")
+    assert R.can_all(dark, real, waiting)["enable"]["code"] == "supply_off"
+
+
 def test_the_supply_is_named_only_once_the_g474_would_take_it():
     """#865: with the switch off and a drive tripped, `next` named `power motor on`, which the G474 refuses while it holds any drive."""
     off = ("off",) * 6

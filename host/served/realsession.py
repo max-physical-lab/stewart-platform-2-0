@@ -399,7 +399,7 @@ class Session:
         )
         view = powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock)
         # (a link that is down or a supply switched off is said as such, by the rules or by the machine: not as the wait)
-        waiting = None if view.link is not None or powerrules.supply_off(view) else self.waiting
+        waiting = powerrules.effective_waiting(view, self.waiting)
         realreprobe.refuse_while_waiting(waiting, action, leg, back, reads_all=view.reads_all)
         return powerrules.check(action, view, powerrules.Ctx("real", leg=leg))
 
