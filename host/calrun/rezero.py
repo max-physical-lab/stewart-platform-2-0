@@ -55,7 +55,7 @@ TOLERANCE = math.radians(
 )  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
 ACTOR = "host:rezero"
 FRESH_WAIT = 0.5  # link s for the first reading after an ORIGIN: a STATUS comes every tick (~1.25 ms), and a silence past LINK_TIMEOUT (50 ms) reads as a fault
-STILL_WAIT_S = 3.0  # link s a leg may take to settle after an ORIGIN before still() refuses it (#1669)
+STILL_WAIT_S = 3.0  # link s a leg may take to settle after an ORIGIN before still() refuses it (#1669) or read_after gives up (#1687)
 SETTLED = (
     "off",
     "stopped",
@@ -112,18 +112,32 @@ def still(session, seconds: float = 0.3) -> np.ndarray:
 
 
 def read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarray:
-    """The crank angles of the first STATUS the G474 sent after its clock read `sent_after` (the newest STATUS when ORIGIN's reply came, so
-    anything later was sent after the ORIGIN applied). A fault, or a state an ORIGIN is not taken in, is never returned. ValueError after
-    `wait` link s: no fresh reading, so nothing is judged from a stale one."""
+    """The crank angles of the first settled STATUS the G474 sent after its clock read `sent_after` (the newest STATUS when ORIGIN's
+    reply came, so anything later was sent after the ORIGIN applied): fresh samples are taken until two in a row agree within STILL, as
+    `still` waits for its samples, so a plant still sagging after the relabel is not judged mid-flight (#1687). A fault, or a state an
+    ORIGIN is not taken in, is never returned. ValueError when no fresh sample arrives within `wait` link s, or none settles within
+    STILL_WAIT_S of the first fresh one: nothing is judged from a stale or a still-moving read."""
     m, clock = session.machine, session.clock
-    end = clock.now() + wait
+    end, settled_by, prev = clock.now() + wait, None, None
     while True:
         st = m.status()
         if st.state in SETTLED and st.now > sent_after:
-            return st.q.copy()
-        if clock.now() >= end:
+            q = st.q.copy()
+            if prev is not None and np.all(np.abs(q - prev) < STILL):
+                return q
+            if prev is None:
+                settled_by = clock.now() + STILL_WAIT_S  # (the settling bound runs from the first fresh sample)
+            prev = q
+        now = clock.now()
+        if settled_by is None and now >= end:
             raise ValueError(
                 f"rezero: no fresh reading {wait:g} s after ORIGIN (the last status: {st.state}"
+                + (f", {st.fault}" if st.fault else "")
+                + ")"
+            )
+        if settled_by is not None and now >= settled_by:
+            raise ValueError(
+                f"rezero: no settled fresh reading {STILL_WAIT_S:g} s after ORIGIN (the last status: {st.state}"
                 + (f", {st.fault}" if st.fault else "")
                 + ")"
             )
@@ -361,7 +375,7 @@ def rezero(
     write's own ends, for the caller to prove against. Ungiven (a fixture, a direct re-zero), the
     machine is settled as before and the rounds plan from fresh stills.
     ValueError: refused or not at rest; the machine, then, is as it was
-    (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again — three times, or once for a
+    (the legs are read from the settled STATUS sent after ORIGIN (`read_after`); a leg that reads wrong is asked again — three times, or once for a
     camera-still write; then ORIGIN is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
     what was set, what each leg reads now, and the file's rev. Conflict: another writer changed the calibration since it was loaded, before
     anything moved. `lock_timeout`: the calhist wait (calstore.LOCK_WAIT_S from the command thread; 0.05 from calwrites.zero_apply, which runs under the tick's lock).
