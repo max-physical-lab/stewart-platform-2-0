@@ -115,7 +115,6 @@ _SIG = {
     "sa_rx": (None, [vp, C.c_double, u8p, C.c_size_t]),
     "sa_run": (None, [vp, C.c_double]),
     "sa_can_rx": (None, [vp, C.c_double, C.c_int, u8p, C.c_int, C.c_double]),
-    "sa_bus_busy": (None, [vp, C.c_int, C.c_double]),
     "sa_set_busy": (None, [vp, C.c_int]),
     "sa_set_room": (None, [vp, C.c_int]),
     "sa_set_ec": (None, [vp, C.c_int, C.c_int, C.c_int]),
@@ -407,9 +406,6 @@ class AppC:
 
     def tx_done(self, bus: int, t_end: float) -> None:
         self.L.sa_tx_done(self.h, bus, t_end)
-
-    def bus_busy(self, bus: int, until: float) -> None:
-        self.L.sa_bus_busy(self.h, bus, until)
 
     def tx_cancel(self, now: float, bus: int, frames: list[tuple[int, bytes]]) -> None:
         """The port cancelled `frames` (id, data), all of bus `bus`'s FIFO, stuck: every one is told lost, then each leaves the core's wire book."""

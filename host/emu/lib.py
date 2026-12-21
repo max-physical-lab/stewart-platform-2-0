@@ -54,7 +54,6 @@ def _load() -> C.CDLL:
         "sl_fw_power": (C.c_int, [vp, C.c_double, C.c_int]),
         "sl_fw_can_rx": (None, [vp, C.c_double, C.c_int, C.c_char_p, C.c_int, C.c_double]),
         "sl_fw_tx_done": (None, [vp, C.c_int, C.c_double]),
-        "sl_fw_bus_busy": (None, [vp, C.c_int, C.c_double]),
         "sl_fw_next_wake": (C.c_double, [vp]),
         "sl_fw_err": (C.c_char_p, [vp]),
         "sl_fw_reports": (C.c_int, [vp]),
@@ -238,9 +237,6 @@ class FwC:
 
     def can_rx(self, t: float, leg: int, data: bytes, t_end: float) -> None:
         L.sl_fw_can_rx(self.h, t, leg, data, len(data), t_end)
-
-    def bus_busy(self, bus: int, until: float) -> None:
-        L.sl_fw_bus_busy(self.h, bus, until)
 
     def pop(self) -> list[tuple[int, int, bytes, float]]:
         out, o = [], Out()
