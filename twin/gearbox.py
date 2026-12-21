@@ -20,6 +20,11 @@ whole gearbox is built mirrored.
 
 from __future__ import annotations
 
+import copy
+import hashlib
+import json
+import os
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -245,6 +250,85 @@ def analyze(parts: list[Part]) -> dict:
     }
 
 
+_SPEC_KEEP = 8  # spec caches kept per machine (source/kept.py's KEEP, for this one product)
+_SPEC_MEMORY: dict[tuple[str, str], dict] = {}  # (resolved step, its sha256) -> the stored spec (without "one")
+
+
+def _spec_cache(step: Path) -> tuple[str, Path]:
+    """(the STEP's sha256, its spec cache file): keyed by the file's bytes, the code that
+    derives the spec (its import closure's fingerprint, twin/tessellation.py's pattern),
+    the mesher/library version and the float environment (source/kept.py's key)."""
+    from importlib.metadata import version
+
+    from source import float_env
+    from source.closure import code_fingerprint, imports
+
+    sha = hashlib.sha256(step.read_bytes()).hexdigest()
+    files = sorted(f for f in imports(["twin/gearbox.py"]) if not f.startswith("source/"))
+    key = hashlib.sha256(
+        json.dumps([sha, code_fingerprint(files), version("cadquery-ocp-novtk"), float_env.key()], sort_keys=True).encode()
+    ).hexdigest()
+    root = Path(os.environ.get("SP2_STEP_CACHE") or Path.home() / ".cache" / "sp2-steps") / "gearbox-spec"
+    return sha, root / f"{key}.json"
+
+
+def _stored(spec: dict) -> dict:
+    return {
+        "v": 1,
+        "role": dict(spec["role"]),
+        "axes": {r: [float(x) for x in a] for r, a in spec["axes"].items()},
+        "stages": copy.deepcopy(spec["stages"]),
+        "ratio": float(spec["ratio"]),
+    }
+
+
+def _spec(parts: list[Part], stored: dict) -> dict:
+    """The analyze() spec rebuilt from its stored form (`one` from the parts by role); a
+    stored spec that does not fit these parts raises, and load() makes it again."""
+    role = {str(k): str(v) for k, v in stored["role"].items()}
+    if set(role) != {p.id for p in parts}:
+        raise ValueError("gearbox spec cache: roles are not these parts")
+    one = {r: next(p for p in parts if role[p.id] == r) for r in ("base", "motor_pulley", "intermediate", "output")}
+    axes = {r: np.array(a, float) for r, a in stored["axes"].items()}
+    stages = copy.deepcopy(stored["stages"])
+    if set(axes) != {"motor_pulley", "intermediate", "output"} or len(stages) != 2:
+        raise ValueError("gearbox spec cache: axes or stages are not the analyzed ones")
+    return {"role": role, "one": one, "axes": axes, "stages": stages, "ratio": float(stored["ratio"])}
+
+
 def load(step: Path) -> tuple[list[Part], dict]:
+    """The gearbox parts and their spec: the spec (the tooth-band scan, ~35 s) is taken
+    from this machine's cache when the STEP and the deriving code are unchanged
+    (SP2_REMAKE=1 makes it again; SP2_STEP_CACHE moves the cache)."""
     parts = load_parts(step)
-    return parts, analyze(parts)
+    sha, cache = _spec_cache(step)
+    mem = (str(step.resolve()), sha)
+    stored = _SPEC_MEMORY.get(mem)
+    if stored is None and not os.environ.get("SP2_REMAKE") and cache.is_file():
+        try:
+            stored = json.loads(cache.read_text())
+            if stored.get("v") != 1:
+                raise ValueError(f"version {stored.get('v')!r}")
+            _SPEC_MEMORY[mem] = stored
+            print(f"gearbox: spec taken from {cache} (SP2_REMAKE=1 makes it again)", file=sys.stderr)
+        except Exception as e:  # noqa: BLE001 (a cache no reader can take is made again below, loudly)
+            print(f"gearbox: discarding unreadable spec cache {cache} ({e}); making the spec again", file=sys.stderr)
+            stored = None
+    if stored is not None:
+        try:
+            return parts, _spec(parts, stored)
+        except Exception as e:  # noqa: BLE001 (the STEP changed shape under the same hash is impossible; a wrong cache is remade loudly)
+            print(f"gearbox: discarding spec cache {cache} ({e}); making the spec again", file=sys.stderr)
+    spec = analyze(parts)
+    stored = _stored(spec)
+    _SPEC_MEMORY[mem] = stored
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_name(f".{cache.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(stored))
+        os.replace(tmp, cache)
+        for old in sorted(cache.parent.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[_SPEC_KEEP:]:
+            old.unlink(missing_ok=True)
+    except OSError as e:
+        print(f"gearbox: spec cache {cache} not written ({e}); the spec above stands", file=sys.stderr)
+    return parts, spec
