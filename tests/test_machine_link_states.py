@@ -35,6 +35,13 @@ def test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and
     assert e.value.code == "no_link"
 
 
+def test_an_absent_machines_link_counters_are_unknown_not_zero():
+    """No device, no counters (RtMachine.stats before its first telemetry: None, never 0): the frames' host.link must not
+    read as a spotless link that sent nothing and missed nothing."""
+    m = AbsentMachine("not plugged in")
+    assert m.stats and all(v is None for v in m.stats.values()), m.stats
+
+
 def test_no_device_names_no_power_verb():
     """#684: while the hub opens the machine again every power verb is refused (no_device), so frame.power.next names none."""
     assert hostframe.next_steps(None, AbsentMachine("sim.reset: a new emulator is starting", "restarting"), "emu") == []
