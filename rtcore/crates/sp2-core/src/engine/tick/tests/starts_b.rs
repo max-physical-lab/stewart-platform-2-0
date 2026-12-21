@@ -354,3 +354,95 @@ fn a_trajectory_may_start_while_the_trim_is_mid_ramp() {
         "the mid-ramp start stepped the sent command: {max_acc:.0} deg/s^2 over the guard"
     );
 }
+
+/// A pose stream must not take over mid-trajectory (#1685): the takeover reseeds the pose
+/// filter at rest, discarding the velocity the trajectory is commanding in one tick — the
+/// same one-tick velocity discard as a moving trajectory start, through the stream door.
+/// The target is refused while the trajectory owns the command (streams are resent, so the
+/// takeover lands once the command is at rest); from the braked rest it is taken.
+#[test]
+fn a_pose_stream_mid_trajectory_is_refused_until_rest() {
+    let ik = symmetric_ik();
+    let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 256);
+    let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
+    let poses: Vec<[f64; LEGS]> = (0..=200)
+        .map(|k| {
+            let u = f64::from(k) / 200.0;
+            [0.0, 0.0, 20.0 * (u * u * (3.0 - 2.0 * u)), 0.0, 0.0, 0.0]
+        })
+        .collect();
+    assert!(
+        eng.traj
+            .load(1, DT, &poses, &crate::engine::spline_curvature(&poses))
+    );
+    assert!(eng.apply_cmd(EngineCmd::StartTrajectory { start_t: t }));
+    for _ in 0..100 {
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(out.tripped.is_none(), "the move tripped: {:?}", out.tripped);
+        q_sim = out.send_q.unwrap();
+    }
+    let v_max = A_G.to_radians() / eng.rate_hz;
+    assert!(
+        eng.raw_vel.iter().any(|v| v.abs() > v_max),
+        "premise: mid-plan the commanded velocity must exceed one guard tick: {:?}",
+        eng.raw_vel
+    );
+    let target = eng.setpoint;
+    assert!(
+        !eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: target,
+            expires_at: t + 1.0,
+        }),
+        "a stream takeover mid-trajectory reseeds the filter at rest and discards the \
+         commanded velocity in one tick"
+    );
+    assert!(
+        matches!(eng.mode, ControlMode::Trajectory { .. }),
+        "premise: the refusal leaves the trajectory owning the command"
+    );
+    for _ in 0..3 {
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(
+            out.tripped.is_none(),
+            "the refused takeover's next tick tripped: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+    // Braked to rest, the same-shaped stream target is taken.
+    assert!(eng.apply_cmd(EngineCmd::Hold));
+    for _ in 0..400 {
+        if matches!(eng.mode, ControlMode::CrankHold { .. }) {
+            break;
+        }
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(
+            out.tripped.is_none(),
+            "the brake tripped: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+    assert!(
+        matches!(eng.mode, ControlMode::CrankHold { .. }),
+        "premise: the brake must end in CrankHold"
+    );
+    let target = eng.setpoint;
+    assert!(
+        eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: target,
+            expires_at: t + 1.0,
+        }),
+        "from rest the stream takeover must be taken"
+    );
+    for _ in 0..3 {
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+        assert!(
+            out.tripped.is_none(),
+            "post-takeover tick tripped: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+}
