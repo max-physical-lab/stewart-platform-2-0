@@ -209,11 +209,10 @@ class FwC:
         pattern=3,
         tim=(1 / FIRMWARE_HZ, 0.0),
         isr_margin=1e-4,
-        hardened=False,
         sign=(1.0,) * N,
         f5n=0,
     ):
-        c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), *sign, f5n])
+        c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, *sign, f5n])
         self.h = L.sl_fw_new(c, now)
 
     def tx_done(self, bus: int, t_end: float) -> None:

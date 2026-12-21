@@ -5,7 +5,7 @@
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
 The process speaks the G474's USB protocol (host/link/wire.py) on a pty and runs, behind it, the C firmware itself (core + USB codec,
-hardened: host/emu/board.py) over six SERVO42D models on the CAN buses and the MuJoCo plant (host/emu/plants.py; `--plant crude`: a
+host/emu/board.py) over six SERVO42D models on the CAN buses and the MuJoCo plant (host/emu/plants.py; `--plant crude`: a
 unit inertia on each shaft, for the link's own tests): host <-> pty <-> firmware <-> drives <-> plant. It runs on the wall clock
 (x `timescale`: host/base/clock.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
 firmware's bytes go out as it writes them. Cold by default as the live session builds one (lying on its stops, booting to `off`

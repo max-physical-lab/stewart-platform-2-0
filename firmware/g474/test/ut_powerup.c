@@ -180,28 +180,6 @@ static void a_supply_switched_off_in_the_wait_and_on_again_starts_every_wait_ane
     for (int i = 0; i < FW_N; i++) CHECK(!pu_b.d[i].enabled && pu_sent(i, 0xF3) == 1 && pu_sent(i, 0x92) == 1);
 }
 
-static void the_unhardened_core_boots_again_at_once(void) { /* the Python model's core: its drives are in the state the boot wants, no wait */
-    memset(&pu_b, 0, sizeof pu_b);
-    for (int i = 0; i < FW_N; i++) pu_b.d[i].pos = 12345 + 100 * i, pu_b.d[i].abs = 1000 + 50 * i, pu_ans[i] = 0.0, pu_en[i] = pu_rdy[i] = -1;
-    memset(pu_up_done, 0, sizeof pu_up_done);
-    memset(pu_said_en, 0, sizeof pu_said_en);
-    memset(pu_powering, 0, sizeof pu_powering);
-    uw_init_cfg(&pu_w, false);
-    uw_identity_cal(&pu_w);
-    pu_b.done = 0;
-    pu_t_on = 0.0;
-    pu_run(0.5);
-    CHECK(pu_w.f.state == FW_OFF && pu_w.f.qok_mask == FW_ALL_LEGS);
-    int asked[FW_N];
-    for (int i = 0; i < FW_N; i++) asked[i] = pu_sent(i, 0x3A);
-    fw_supply(&pu_w.f, pu_w.now, false);
-    CHECK(pu_w.f.state == FW_FAULT);
-    fw_supply(&pu_w.f, pu_w.now, true);
-    pu_run(pu_w.now + 0.5);
-    CHECK(pu_w.f.state == FW_OFF && pu_w.f.qok_mask == FW_ALL_LEGS);
-    for (int i = 0; i < FW_N; i++) CHECK(pu_sent(i, 0x3A) == 2 * asked[i] && pu_sent(i, 0xF3) == 0); /* the boot's own questions, no more: no power-up wait */
-}
-
 void ut_powerup(void) {
     the_switch_on_boots_every_leg_whatever_order_the_drives_come_up_in_and_the_host_sends_nothing();
     a_drive_that_comes_up_enabled_in_the_middle_of_another_legs_boot_changes_nothing_for_that_leg();
@@ -212,5 +190,4 @@ void ut_powerup(void) {
     a_drive_that_misses_a_question_late_in_its_power_up_is_still_waited_out();
     with_the_switch_off_nothing_is_asked_of_a_drive_and_no_power_command_but_stop_is_taken();
     a_supply_switched_off_in_the_wait_and_on_again_starts_every_wait_anew();
-    the_unhardened_core_boots_again_at_once();
 }

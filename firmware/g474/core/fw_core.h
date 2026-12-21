@@ -41,7 +41,6 @@ typedef struct {
     double isr_margin; /* dispatch ISR latency allowance (the plant's step, 0.1 ms) */
     double sign[FW_N]; /* +1 / -1 per leg: mirrored legs (controller-g474 §0; sim: all +1) */
     bool drives_switched; /* the drives are fed through the motor supply's switch (the DRG ST-10, board.h BOARD_DRIVES_SWITCHED): the core starts with it off (fw_app_init, #512) */
-    bool hardened;     /* the real build's safety layer (controller-g474 §6, §8): the full provisioning boot with the drive's enable state read first, target validation, fresh-read checks. false = the core the scenario goldens pin (tests/test_g474c_scenarios.py) */
     uint32_t fw_id;    /* the source hash baked in (lessons E) */
 } fw_cfg_t;
 
@@ -75,7 +74,7 @@ typedef struct {
     int16_t amb_tenths; /* with amb: the refusal's offset Δ in tenths of a degree (fw_turn_pick; the HEALTH tail carries it, the fault text prints it) */
     bool en_seen;      /* a 0x3A = 1 was read since its last Enable: a disabled read while held is then a drive that lost its enable, not one not yet enabled */
     bool gave_up;      /* a request to it was given up on and no good read has come since (fw_turn.c restart check) */
-    double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (hardened: fw_reply_hazard) */
+    double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (fw_reply_hazard) */
     uint8_t reply_code; /* the code of that frame */
     double cmd;        /* the last crank angle a TARGET was admitted at (the slew limiter's base) */
     double prev_q;     /* the last admitted TARGET's requested crank angle (rad, for the acceleration guard: fw_admit.c) */
@@ -183,7 +182,7 @@ typedef struct {
     bool clearable, has_fault;
     unsigned qok;                      /* bit i: leg i's q and t are valid (STATUS qok) */
     unsigned back;                     /* bit i: leg i has no crank angle (qok 0), no boot of its own under way, the machine is off or in fault, and its drive was heard from within FW_BACK_WINDOW: it is there to be recovered (fw_ping.c) */
-    bool pings;                        /* this core runs the drive heartbeat (STATUS flags: the host may rely on `back`); the unhardened core, the Python model's, does not */
+    bool pings;                        /* this core runs the drive heartbeat (STATUS flags: the host may rely on `back`) */
     char fault[FW_STATUS_FAULT_LEN];
 } fw_status_t;
 
@@ -290,7 +289,7 @@ void fw_ctl_push(fw_t *f, int leg, const fw_frame *fr); /* out now if its bus ca
 bool fw_reply_hazard(const fw_t *f, int leg);          /* a frame queued to that drive now would start together with its reply (fw_send.c) */
 bool fw_ctl_leg_waiting(const fw_t *f, int leg);       /* a control frame for that drive is still waiting (its F5 must not overtake it) */
 unsigned fw_ctl_pending(const fw_t *f, int code);      /* legs with a frame of that first byte still waiting */
-unsigned fw_stale_legs(const fw_t *f);                 /* legs whose last position read is older than FW_READ_FRESH or none (hardened; else 0) */
+unsigned fw_stale_legs(const fw_t *f);                 /* legs whose last position read is older than FW_READ_FRESH or none */
 unsigned fw_legs_where(const fw_t *f, int what);       /* what: 0 tripped drives, 1 disabled legs, 2 enabled legs */
 void fw_q_range(int leg, double *lo, double *hi);       /* the certified crank range of a leg (fw_cfg.h FW_Q_*) */
 void fw_admit_reset(fw_t *f);                          /* the slew limiter's base: the pose held now (Enable) */

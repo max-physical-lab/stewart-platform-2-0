@@ -76,7 +76,7 @@ void pu_unpowered(void) {
         pu_ans[i] = pu_en[i] = pu_rdy[i] = -1;
     }
     pu_t_on = INFINITY;
-    uw_init_cfg(&pu_w, true);
+    uw_init(&pu_w);
     uw_identity_cal(&pu_w);
     pu_b.done = 0;
     pu_run(1.0);

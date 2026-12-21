@@ -43,7 +43,7 @@ void fw_unhold(fw_t *f, int i) { /* i's gap will not be quiet: its partner's tim
 
 static bool partner_read(const fw_t *f, int i, double tau) {
     const fw_bus *b = &f->bus[fw_bus_of(f, i)];
-    double st = f->cfg.hardened && FW_FLAG_EVERY > 0 ? FW_STAGGER_BEAT : FW_STAGGER;
+    double st = FW_FLAG_EVERY > 0 ? FW_STAGGER_BEAT : FW_STAGGER;
     for (int k = 0; k < b->nlegs; k++) {
         int j = b->legs[k];
         if (j != i && fabs(tau - f->leg[j].read_at) < st * f->leg[i].tick.period) return true;
@@ -142,7 +142,7 @@ static bool partner_due(const fw_t *f, int i, double tau) {
     return false;
 }
 
-/* hardened, FW_FLAG_EVERY > 0: the position is read on a fixed beat of the reads' period 1/read_hz in the G474's time (the drives of a bus a third of it
+/* FW_FLAG_EVERY > 0: the position is read on a fixed beat of the reads' period 1/read_hz in the G474's time (the drives of a bus a third of it
  * apart), at the gap a read may take (reply_clear) nearest the beat, not every n gaps (which alternated 10 and 11 ticks, and a read pushed aside by a partner's
  * made the next one a slot later too: 89 Hz of the 100 asked, measured 2026-11-25); the flags take a gap of their own at least two ticks from a position
  * read, yielding to a partner's due position read (12-01, emulated bus: position reads 100 Hz, the oldest 12.3 ms; each flag ~8 Hz) */
@@ -183,7 +183,7 @@ static void slot(fw_t *f, int i, bool skip) {
         else if (k == f->f5n - 1) acquire(f, i, true, nxt - P);
     } else {
         l->gaps++;
-        if (f->cfg.hardened && FW_FLAG_EVERY > 0) {
+        if (FW_FLAG_EVERY > 0) {
             uniform_read(f, i, tau, k);
         } else if (l->gaps >= f->read_gaps && !partner_read(f, i, tau) && !yields(f, i, tau)) {
             l->gaps = 0;
@@ -265,12 +265,12 @@ int64_t fw_tim_residue(int64_t k, int every) {
     return k % every;
 }
 
-/* the drives whose slot the F5 timer's tick asks for (every n-th tick, or a retry the hardened link owes) */
+/* the drives whose slot the F5 timer's tick asks for (every n-th tick, or a retry of a reading the port refused) */
 static unsigned timer_due(const fw_t *f) {
     unsigned due = 0;
     int64_t r = fw_tim_residue(f->tim_k, f->every);
     for (int i = 0; i < FW_N; i++)
-        if (r == f->slot0[i] || (f->cfg.hardened && f->leg[i].retry)) due |= 1u << i;
+        if (r == f->slot0[i] || f->leg[i].retry) due |= 1u << i;
     return due;
 }
 
@@ -287,7 +287,7 @@ static unsigned boot_filter(fw_t *f, unsigned due) {
 /* the bound on a position read's age: a drive its partner's gaps do not reach reads on the timer's slot */
 static bool read_starved(const fw_t *f, int i) {
     const fw_leg *l = &f->leg[i];
-    return f->cfg.hardened && isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX;
+    return isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX;
 }
 
 /* a starved drive that is on: count which of its reads it lacked (old_n) */

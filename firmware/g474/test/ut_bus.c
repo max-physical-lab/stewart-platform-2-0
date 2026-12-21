@@ -1,8 +1,8 @@
 /* A drive answers a request 0.15-2.2 ms later (servo42d-model §1) and its reply carries the request's CAN ID: a frame of ours
  * to it that reaches the wire in the same bit time as the reply is not arbitrated but a bit error, both retried in step, the
  * reply lost (bench 2026-11-25: ~1.6 ms of error frames, reads silent 150-230 ms, an F3 0 not taken, then a fault).
- * So the hardened core sends nothing to a drive while its reply may still be on its way (fw_reply_hazard): F5s and control
- * frames wait in the control queue, a Stop does not. The unhardened core is the Python model's, which has no such wait. */
+ * So the core sends nothing to a drive while its reply may still be on its way (fw_reply_hazard): F5s and control
+ * frames wait in the control queue, a Stop does not. */
 #include <stdio.h>
 #include <string.h>
 
@@ -12,8 +12,8 @@
 
 static uw w;
 
-static void start(bool hardened, int leg, double asked_ago) {
-    uw_init_cfg(&w, hardened);
+static void start(int leg, double asked_ago) {
+    uw_init(&w);
     uw_identity_cal(&w);
     w.now = 1.0;
     w.f.now = w.now;
@@ -23,7 +23,7 @@ static void start(bool hardened, int leg, double asked_ago) {
 }
 
 static void an_f5_waits_for_the_reply_then_goes(void) {
-    start(true, 2, 0.8e-3); /* the bench's case: an F5 0.8 ms behind its read */
+    start(2, 0.8e-3); /* the bench's case: an F5 0.8 ms behind its read */
     fw_stream(&w.f, 2, w.now);
     CHECK(w.n == 0 && w.f.nctl == 1 && w.f.f5_deferred == 1);
     fw_ctl_flush(&w.f);
@@ -34,7 +34,7 @@ static void an_f5_waits_for_the_reply_then_goes(void) {
 }
 
 static void a_reply_that_never_comes_holds_it_back_no_longer_than_it_can_be_on_its_way(void) {
-    start(true, 5, 0.1e-3);
+    start(5, 0.1e-3);
     fw_stream(&w.f, 5, w.now);
     CHECK(w.n == 0 && w.f.nctl == 1);
     w.now += FW_REPLY_PENDING;
@@ -44,21 +44,21 @@ static void a_reply_that_never_comes_holds_it_back_no_longer_than_it_can_be_on_i
 }
 
 static void other_drives_and_idle_drives_are_not_held(void) {
-    start(true, 2, 0.8e-3);
+    start(2, 0.8e-3);
     w.f.leg[4].drive = DV_ON;
     w.f.leg[4].target = 0.0;
     fw_stream(&w.f, 4, w.now); /* another drive: another ID */
     CHECK(w.n == 1 && w.f.nctl == 0);
-    start(true, 2, NAN); /* no request out */
+    start(2, NAN); /* no request out */
     fw_stream(&w.f, 2, w.now);
     CHECK(w.n == 1 && w.f.nctl == 0);
-    start(true, 2, FW_REPLY_PENDING * 1.01); /* past the latest it can be on its way */
+    start(2, FW_REPLY_PENDING * 1.01); /* past the latest it can be on its way */
     fw_stream(&w.f, 2, w.now);
     CHECK(w.n == 1 && w.f.nctl == 0);
 }
 
 static void a_state_changes_f5_waits_too_in_order_with_the_control_frames(void) {
-    start(true, 1, 0.3e-3);
+    start(1, 0.3e-3);
     fw_f5_all(&w.f); /* Release: the F5 where each stands, then F3 0 */
     CHECK(fw_ctl_leg_waiting(&w.f, 1) && w.f.nctl == 1);
     fw_send_ctl(&w.f, 1, 0xF3, false);
@@ -74,7 +74,7 @@ static void a_state_changes_f5_waits_too_in_order_with_the_control_frames(void) 
 static void after_a_run_the_next_wake_lies_ahead(void) {
     static ubus b;
     memset(&b, 0, sizeof b);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     ud_run(&w, &b, 0.6);
     CHECK(w.f.state == FW_OFF && fw_power(&w.f, w.now, FW_POWER_ENABLE));
@@ -96,7 +96,7 @@ static void after_a_run_the_next_wake_lies_ahead(void) {
 /* a Release: F3 0 to all legs; leg 0 has a request out so its F3 0 waits, and leg 2's waits behind it (per-bus order). A read of leg 2 asked
  * in that time would be answered from before its F3 0, and the release check would call it "still running" (bench 2026-11-25, fz15 cycle 20) */
 static void a_read_is_not_asked_of_a_drive_whose_control_frame_still_waits(void) {
-    start(true, 0, 0.3e-3);
+    start(0, 0.3e-3);
     for (int i = 0; i < FW_N; i++) w.f.leg[i].drive = DV_ON;
     for (int i = 0; i < FW_N; i++) fw_send_ctl(&w.f, i, 0xF3, false);
     CHECK(fw_ctl_leg_waiting(&w.f, 0) && fw_ctl_leg_waiting(&w.f, 2) && !fw_ctl_leg_waiting(&w.f, 3));
@@ -113,7 +113,7 @@ static void a_read_is_not_asked_of_a_drive_whose_control_frame_still_waits(void)
 
 /* 0x92 is answered after the drive's flash write: 13.8-33.7 ms (26 bench measurements); a frame of ours in that bit time is a collision too */
 static void a_zero_commands_late_reply_is_waited_for_by_its_drives_f5_and_reads(void) {
-    start(true, 2, NAN);
+    start(2, NAN);
     fw_send_ctl(&w.f, 2, 0x92, false);
     CHECK(w.n == 1 && w.fr[0].d[0] == 0x92);
     fw_stream(&w.f, 2, w.now);
@@ -130,7 +130,7 @@ static void a_zero_commands_late_reply_is_waited_for_by_its_drives_f5_and_reads(
     fw_ctl_flush(&w.f);
     CHECK(w.n == 2 && w.f.nctl == 0 && w.fr[1].d[0] == 0xF5);
     CHECK(fw_request(&w.f, 2, RQ_POS) && w.n == 3);
-    start(true, 4, NAN);
+    start(4, NAN);
     fw_send_ctl(&w.f, 4, 0x92, false);
     w.now += FW_ZERO_REPLY * 1.01; /* it never comes */
     w.f.now = w.now;
@@ -138,21 +138,15 @@ static void a_zero_commands_late_reply_is_waited_for_by_its_drives_f5_and_reads(
 }
 
 static void a_stop_does_not_wait(void) {
-    start(true, 3, 0.3e-3);
+    start(3, 0.3e-3);
     fw_send_ctl(&w.f, 3, 0xF7, false);
     CHECK(w.n == 1 && w.f.nctl == 0 && w.fr[0].d[0] == 0xF7);
-}
-
-static void the_unhardened_core_is_the_pythons_it_does_not_wait(void) {
-    start(false, 2, 0.3e-3);
-    fw_stream(&w.f, 2, w.now);
-    CHECK(w.n == 1 && w.f.nctl == 0 && w.f.f5_deferred == 0);
 }
 
 /* a frame's wire time is its exact stuffed length (fw_can_bits), ours and the drives' alike: a flat 10 % is off by up to ~20 us
  * with the payload, the tick lock's whole tolerance (the delivery sweep, 2026-12-02: drives locked 72-85 % of the time, ripple 3x) */
 static void a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_to_have_waited(void) {
-    start(false, 0, NAN);
+    start(0, NAN);
     fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
     fw_frame f5 = {.id = 1, .dlc = 8}; /* zeros: a stuff bit every fifth, 128 bits against the flat 122.1 */
     double end = w.f.now + (double)fw_can_bits(1, 8, f5.d) / FW_CAN_RATE; /* where it left the wire */
@@ -173,7 +167,7 @@ static void a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_
 /* the port reports our frame done 3 us after the predicted end (the SOF lags the core's prediction on the board): the span takes the
  * reported end, so a reply that began at that end waited for our frame and is not a sample */
 static void a_frame_reported_late_is_where_a_reply_that_waited_for_it_begins(void) {
-    start(false, 0, NAN);
+    start(0, NAN);
     fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
     fw_frame f5 = {.id = 1, .dlc = 8};
     double end = w.f.now + (double)fw_can_bits(1, 8, f5.d) / FW_CAN_RATE;
@@ -194,7 +188,7 @@ static void a_frame_reported_late_is_where_a_reply_that_waited_for_it_begins(voi
 /* a drive's reply that began one tick (100 ns) behind our frame's end waited for it too: the board's clock steps by whole ticks, and the
  * port's end and the reply's first bit need not agree to the nanosecond (a waited reply is not a sample: a sample would be off by the wait) */
 static void a_reply_one_tick_behind_our_frame_end_waited_for_it(void) {
-    start(false, 0, NAN);
+    start(0, NAN);
     fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
     fw_frame f5 = {.id = 1, .dlc = 8};
     double end = w.f.now + (double)fw_can_bits(1, 8, f5.d) / FW_CAN_RATE;
@@ -211,7 +205,7 @@ static void a_reply_one_tick_behind_our_frame_end_waited_for_it(void) {
 /* the port's TX-complete report of our frame keeps a busy mark that is later than the frame's end (a drive's reply the port was told of
  * already): the wire is busy until the later of the two, never the earlier */
 static void a_busy_mark_later_than_our_frame_end_survives_its_tx_done(void) {
-    start(false, 0, NAN);
+    start(0, NAN);
     fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
     fw_frame f5 = {.id = 1, .dlc = 8};
     double end = w.f.now + (double)fw_can_bits(1, 8, f5.d) / FW_CAN_RATE;
@@ -225,7 +219,7 @@ static void a_busy_mark_later_than_our_frame_end_survives_its_tx_done(void) {
 /* a frame the port refuses (FIFO full, or the bus recovering from bus-off) is not on the wire: it books neither the wire's
  * busy time nor a span */
 static void a_refused_frame_books_nothing(void) {
-    start(false, 0, NAN);
+    start(0, NAN);
     fw_bus *b = &w.f.bus[fw_bus_of(&w.f, 0)];
     fw_frame f5 = {.id = 1, .dlc = 8};
     CHECK(fw_tx(&w.f, 0, &f5));
@@ -250,7 +244,7 @@ static void a_refused_frame_books_nothing(void) {
 /* three frames queued: the port reports them done oldest first, and each report is its own frame's end; a cancelled frame (the
  * oldest, stuck) takes no report and the next report is the next frame's */
 static void reports_come_back_to_their_frames_oldest_first(void) {
-    start(false, 0, NAN);
+    start(0, NAN);
     int bus = fw_bus_of(&w.f, 0);
     fw_bus *b = &w.f.bus[bus];
     fw_frame fr[3] = {{.id = 1, .dlc = 8}, {.id = 2, .dlc = 2, .d = {0x31}}, {.id = 3, .dlc = 8, .d = {0xF5, 0xFF, 0xFF}}};
@@ -278,7 +272,7 @@ static void reports_come_back_to_their_frames_oldest_first(void) {
 /* more frames queued than the record holds (a port that does not report them): no report is taken for another frame's; the record
  * starts again once nothing is queued */
 static void an_overflowed_record_corrects_nothing_until_the_queue_drains(void) {
-    start(false, 0, NAN);
+    start(0, NAN);
     int bus = fw_bus_of(&w.f, 0);
     fw_bus *b = &w.f.bus[bus];
     fw_frame f5 = {.id = 1, .dlc = 8};
@@ -295,7 +289,7 @@ static void an_overflowed_record_corrects_nothing_until_the_queue_drains(void) {
 
 /* a read asked while its bus recovers from bus-off is not on the wire: it is not out, and no give-up follows */
 static void a_read_refused_by_a_recovering_bus_is_not_out(void) {
-    start(true, 0, NAN);
+    start(0, NAN);
     fw_bus_off(&w.f, w.now, fw_bus_of(&w.f, 0));
     CHECK(!fw_request(&w.f, 0, RQ_POS) && isnan(w.f.leg[0].asked) && w.n == 0);
 }
@@ -309,7 +303,6 @@ void ut_bus(void) {
     a_read_is_not_asked_of_a_drive_whose_control_frame_still_waits();
     a_zero_commands_late_reply_is_waited_for_by_its_drives_f5_and_reads();
     a_stop_does_not_wait();
-    the_unhardened_core_is_the_pythons_it_does_not_wait();
     a_reply_is_timed_by_its_exact_bits_and_one_behind_our_frame_is_seen_to_have_waited();
     a_frame_reported_late_is_where_a_reply_that_waited_for_it_begins();
     a_reply_one_tick_behind_our_frame_end_waited_for_it();

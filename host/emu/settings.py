@@ -42,6 +42,8 @@ class SettingsWorld(CWorld):
 
     def at_drive(self, leg: int, d: bytes):
         code, dv = d[0], self.p.drives[leg]
+        if code == 0x34:  # a follow fault's diagnosis IO read (fw_boot.c): no input wired in the sim
+            return lambda ta: dv.request(ta, self.reply(leg, b"\x34\x00"))
         if code == 0x40:
             return lambda ta: dv.request(
                 ta, self.reply(leg, b"\x40\x12\x01\x00\x09")

@@ -13,7 +13,7 @@ static ubus b;
 
 static void on(void) { /* a booted machine, enabled and ON */
     memset(&b, 0, sizeof b);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 0.6);

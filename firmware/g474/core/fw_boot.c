@@ -5,13 +5,12 @@
  *   silence  0x98 (written every boot: not kept);
  *   origin   0x35 single-turn angle -> the motor angle at the landing pose (the turn from the
  *            calibration's landing window) -> 0x92 there: the drive's origin. Then off once every drive has one.
- * The real build (cfg.hardened, the default) first asks every drive 0x3A, before any write that could move it, and
+ * The boot first asks every drive 0x3A, before any write that could move it, and
  * provisions it: the version, then 0x8C (ack mode off: a drive in the factory's ack mode answers each F5 with frames
  * nobody asked for), 0x82, 0x83, 0x96, 0x95, each read back and written only if it differs, and 0x4A / 0x01 after the
  * stall and silence settings. Every write's answer is checked: a refused one is a fault, never a machine that runs on
  * settings it does not have. A drive found enabled (the G474 reset under it, not the power) is not written and not
  * zeroed: it is adopted, braked to rest where it stands (F7: no F5, its command coordinates are unknown), its q relative to that pose, and the boot ends in fault.
- * The Python model leaves all of it out (its drives are in the state the boot wants), so the parity runs do too.
  *
  * A drive the G474's own switch powered (fw_run.c fw_supply: the leg is `fresh` until its boot is done) is another case, and the G474 knows it: nothing
  * has moved that drive since it had no power, so it is at rest in its power-up state, which for a SERVO42D is enabled, a moment after it first answers
@@ -28,7 +27,6 @@
 #include "fw_log.h"
 
 enum { B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN, B_ADOPT };
-static const uint8_t SHORT[] = {B_STALLQ, B_STALL, B_SILENCE, B_ORIGIN};
 static const uint8_t FULL[] = {B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN};
 static const uint8_t ADOPT[] = {B_ENQ, B_SILENCE, B_ADOPT}; /* (index 0 is shared with FULL: the 0x3A decides) */
 
@@ -56,9 +54,8 @@ static const cfgstep *cfg_of(const fw_t *f, int i, int s, cfgstep *tmp) {
 
 static const uint8_t *steps(const fw_t *f, int i, int *n) {
     if (f->leg[i].adopted) { *n = (int)sizeof ADOPT; return ADOPT; }
-    if (f->cfg.hardened) { *n = (int)sizeof FULL; return FULL; }
-    *n = (int)sizeof SHORT;
-    return SHORT;
+    *n = (int)sizeof FULL;
+    return FULL;
 }
 static int nsteps(const fw_t *f, int i) { int n; steps(f, i, &n); return n; }
 static int step_of(const fw_t *f, int i) { /* the step this leg's boot is at; -1 once its boot is over (boot == n: a late answer finds no step) */
@@ -124,7 +121,7 @@ void fw_boot_restart(fw_t *f, int i) {
     l->boot = 0;
     l->rewrites = l->misses = 0;
     l->offs = 0;
-    l->up = f->cfg.hardened && (f->fresh_mask & bit); /* a fresh drive: its power-up is waited out before anything is written to it */
+    l->up = f->fresh_mask >> i & 1; /* a fresh drive: its power-up is waited out before anything is written to it */
     if (l->up && f->now >= fw_up_end(l)) { /* its wait was over (a boot that failed after it, or a drive that came up later: its connector, fw_ping.c back): whether
                                             * it restarted since is not known, so it is waited out again, timed from its first answer from here */
         l->up_heard = l->up_en = NAN;
@@ -440,7 +437,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         origin(f, i, a, tr);
     } else if (kind == RQ_CFG && s == B_ENQ) {
-        if (f->cfg.hardened && (f->fresh_mask >> i & 1) && isnan(l->up_heard) && up_waits(f, i, r->val != 0)) return; /* a fresh drive's first answer, after its
+        if ((f->fresh_mask >> i & 1) && isnan(l->up_heard) && up_waits(f, i, r->val != 0)) return; /* a fresh drive's first answer, after its
             * wait for one had ended (it came up later): its power-up runs from about here, and is waited out before anything is written (fw_cfg.h) */
         l->enabled = r->val != 0;
         if (!l->enabled) next_step(f, i, 1);

@@ -22,7 +22,7 @@ static void boot_asks_every_address(void) {
     int seen = 0;
     for (int i = 0; i < w.n; i++) {
         fw_frame want;
-        can42d_cfg_read(&want, w.fr[i].id, 0x9D, -1); /* the boot's first step: read 0x9D before writing it (C4) */
+        can42d_cmd(&want, w.fr[i].id, 0x3A); /* the boot's first step: ask 0x3A before any write that could move it */
         if (w.fr[i].dlc == want.dlc && memcmp(w.fr[i].d, want.d, want.dlc) == 0) seen |= 1 << (w.fr[i].id - 1);
         CHECK(w.bus[i] == (w.fr[i].id - 1) / 3);
     }

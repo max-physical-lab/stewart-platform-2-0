@@ -6,13 +6,12 @@
  * (RQ_PING), outside the read machinery: an unanswered one is no miss and no fault (the machine is already off or faulted; a fault here would turn
  * "off" into "fault"), and nothing is retried faster. A drive heard from within FW_BACK_WINDOW is `back` (fw_status_t.back, STATUS flags): the host
  * acts on that report (release what came up enabled, POWER reboot the leg: host/served/realreprobe.py) and asks nothing by itself. A leg whose
- * reboot is under way is not reported (its boot is the recovery); once it has its crank angle it is not pinged. The unhardened core, which
- * the Python model's goldens pin, has none of it. */
+ * reboot is under way is not reported (its boot is the recovery); once it has its crank angle it is not pinged. */
 #include "fw_core.h"
 
 static bool silent(const fw_t *f, int i) { /* no crank angle and no boot of its own under way, in a state a reboot is allowed in */
     unsigned bit = 1u << i;
-    return f->cfg.hardened && !f->unpowered && (f->state == FW_OFF || f->state == FW_FAULT) && !(f->qok_mask & bit) && !(f->reboot_mask & bit); /* (unpowered: the switch is off, nobody is there to ask) */
+    return !f->unpowered && (f->state == FW_OFF || f->state == FW_FAULT) && !(f->qok_mask & bit) && !(f->reboot_mask & bit); /* (unpowered: the switch is off, nobody is there to ask) */
 }
 
 /* the legs' pings on a grid a sixth of a period apart, whenever each became silent: the first grid time of leg i at or after t */

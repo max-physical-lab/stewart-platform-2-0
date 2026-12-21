@@ -1,4 +1,4 @@
-"""B6, what a TARGET may ask, over the wire: the hardened app decodes host/link/wire.py bytes and a bad angle is a fault with
+"""B6, what a TARGET may ask, over the wire: the app decodes host/link/wire.py bytes and a bad angle is a fault with
 the reason in the STATUS text (the targets held), a late frame is dropped, a step is cut to the certified speed. The firmware's
 crank envelope must be the one of the certified motion space (motion_space JSON (generated in web/assets/))."""
 
@@ -22,7 +22,7 @@ HEADER = ROOT / "firmware" / "g474" / "core" / "fw_cfg.h"
 
 
 def on_machine():
-    w, ad, calib, want = machine(hardened=True)
+    w, ad, calib, want = machine()
     ad.config(w.p.t, calib)
     go(w, 1.5)
     assert ad.power(w.p.t, 0)
@@ -124,7 +124,7 @@ def test_the_envelope_is_the_certified_motion_space():
 
 
 def test_settings_world_is_what_the_hardened_app_boots_against():
-    w, ad, calib, _ = machine(hardened=True)
+    w, ad, calib, _ = machine()
     assert isinstance(w, SettingsWorld)
 
 

@@ -1,4 +1,4 @@
-"""The simulated machine (host/machine/machine.py's interface): the G474's own C firmware (host/emu/applib.py AppC, the hardened build) and
+"""The simulated machine (host/machine/machine.py's interface): the G474's own C firmware (host/emu/applib.py AppC) and
 its six drives on the CAN buses (host/emu/world.py) over the MuJoCo plant, in a process of its own time (no pty, no wall clock): the
 machine a Runner (host/session/runner.py) steps.
 
@@ -121,7 +121,7 @@ class CMachine:
             mp.t
         )  # the G474's boot: its motor supply is off from here, and the off-dwell counts from it (_supply_on)
         self.app = A.AppC(
-            mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None, drives_switched=True
+            mp.t, 0, fw_id=B.FW_ID, tim=tim, fifo=B.FIFO, lib=None, drives_switched=True
         )  # (dark: _supply_on)
         self.world = SettingsWorld(
             abs0,

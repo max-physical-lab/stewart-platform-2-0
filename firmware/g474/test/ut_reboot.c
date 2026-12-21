@@ -16,7 +16,7 @@ static void boot(unsigned enabled_mask) {
         b.d[i].pos = 12345 + 100 * i;
         b.d[i].abs = 1000 + 50 * i;
     }
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
 }

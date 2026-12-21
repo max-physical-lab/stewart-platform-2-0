@@ -148,8 +148,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_CLEAR_QUIET 0.32
 #define FW_READ_MAX 0.030 /* s: the oldest a position read of a drive that is ON may get before the timer's own slot asks (fw_slots.c) */
 #define FW_STALL_READ 0.045 /* s: a position-read gap this long while ON is counted per leg and its worst split into the scheduler's wait and the bus's round trip (LOG!, controller-g474.md §5) */
-#ifndef FW_FLAG_EVERY /* hardened reads: 0 = the flags (0x3E, 0x3A) take every 3rd/6th of a drive's read slots (the position then arrives 12 / 24 ms in turn, measured 2026-11-25); n > 0 = every slot is a position read and one flag read (0x3E and 0x3A in turn) goes in a spare gap after every n position reads */
-#define FW_FLAG_EVERY 5 /* stamp day 2026-11-27: the beat is the default (hardened path only; the unhardened core is untouched). 0 = the old 12/24 ms rotation, for an A/B arm */
+#ifndef FW_FLAG_EVERY /* reads on a beat: 0 = the flags (0x3E, 0x3A) take every 3rd/6th of a drive's read slots (the position then arrives 12 / 24 ms in turn, measured 2026-11-25); n > 0 = every slot is a position read and one flag read (0x3E and 0x3A in turn) goes in a spare gap after every n position reads */
+#define FW_FLAG_EVERY 5 /* stamp day 2026-11-27: the beat is the default. 0 = the old 12/24 ms rotation, for an A/B arm */
 #endif
 #ifndef FW_STAGGER_BEAT
 #define FW_STAGGER_BEAT 0.9 /* ticks: two drives of a bus read this far apart at least, with the reads on a beat (FW_FLAG_EVERY; FW_STAGGER, 2.5, is for reads that wait their turn in gap counts): not in one tick, in adjacent ones (12-01: was 1.2; with reads only in the gap after an F5, 1.2 left one read slot a pattern while a bus's F5s share a tick, and its flags at half their rate) */
@@ -164,7 +164,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * 2 mm / 1.1 deg off). Bounds, measured on the real machine's link log (11-30, ~1700 still-read windows, 11 moves and holds): a healthy
  * drive left at most 0.215 deg unanswered (the floor: no false fault); 2.0 deg crank cost 2 mm of pose there, so the most a hang may
  * pull unseen stays under the certified operating error E 1.5 mm (space/error.py) for spans up to ~1.4 deg (the ceiling) */
-#define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (cfg.hardened: nothing is zeroed, resumed or judged at rest on it) */
+#define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (nothing is zeroed, resumed or judged at rest on it) */
 #define FW_DIAG_CAP 0.08 /* s: how long a follow fault leaves its leg's hold waiting for the diagnosis reads (#341). Six reads, one per read period 1/read_hz (10 ms at 100 Hz, as a position
  * read is), take 60 ms; two periods more cover one read lost to a bus retry. Under FW_READ_FRESH: the hold then still stands on the position read of the fault, which the
  * diagnosis reads displace, and a leg whose read is older than FW_READ_FRESH keeps its command instead of being held. A reply that has not come by then is given up on
@@ -182,12 +182,12 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_F5_ACC 0 /* the F5 acc field: 0 = the reference jumps (bench hang hunt arm: 255 = the gentlest ramp) */
 #endif
 #define FW_REWRITES 3
-/* the boot's other settings (controller-g474 §6 step 2; cfg.hardened only), the bench's values (servo42d-model) */
+/* the boot's other settings (controller-g474 §6 step 2), the bench's values (servo42d-model) */
 #define FW_CURRENT_MA_MIN 100  /* 0x83, the no-save form: each drive's working current comes from the host's CONFIG (host/base/currents.py CURRENT_*), within */
 #define FW_CURRENT_MA_MAX 3000 /* the 42D's own range (servo42d/04: max 3000) */
 #define FW_CURRENT_MA_DEFAULT 3000 /* what a drive's flash holds: the sim's, until a CONFIG says another (host/base/currents.py CURRENT_DEFAULT) */
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
-/* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of motion_space JSON (generated in web/assets/)
+/* what a TARGET may ask (controller-g474 6, B6). The envelope is each crank's range of motion_space JSON (generated in web/assets/)
  * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
  * Copied here by hand, rounded outward at 1e-5 rad, whenever `npm run space` changes that range (tests/test_g474c_admit.py
  * compares; 12-01: the space of the 108.6 mm crank). The slew is the host's own certified motor
@@ -200,7 +200,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_RPM_MAX 2500.0
 #define FW_SLEW (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO) /* crank rad/s */
 #define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
-/* crank acceleration ceiling (cfg.hardened; host/safety/accel.py A_LIM, pinned by tests/test_fw_pins.py): the belt clamp slips from 6,000 deg/s^2,
+/* crank acceleration ceiling (host/safety/accel.py A_LIM, pinned by tests/test_fw_pins.py): the belt clamp slips from 6,000 deg/s^2,
  * 5,000 ran clean; a TARGET sequence whose second divided difference exceeds this is a fault (targets held at the measured pose, drives never released) */
 #define FW_ACCEL_LIM 5000.0
 #define FW_ACCEL_LIM_RAD (FW_ACCEL_LIM * 3.14159265358979323846 / 180.0) /* crank rad/s^2 */

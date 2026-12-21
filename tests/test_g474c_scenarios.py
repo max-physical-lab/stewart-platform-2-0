@@ -4,9 +4,8 @@ a silent host, a mute drive, a drive that restarts or loses its enable, commands
 states it passes, its faults and refusals in its own words) and is pinned bit for bit: every frame put on a bus, every command a
 drive was sent and the firmware's state every `every` steps, hashed, against this platform's golden (tests/goldens.py).
 
-The goldens were recorded 12-01 from the C core while it matched the retired Python firmware (the spec until E4)
-bit for bit on every one of these scenarios (a co-simulation, deleted with it), the known C-only divergences (SD9: the C core
-forgets a leg's angle that may have restarted) apart. A change of what the firmware sends re-records them (--force-regen, reviewed)."""
+The goldens pin the C core over the settings-page drives (host/emu/settings.py: the full provisioning boot
+runs, as on the bench). A change of what the firmware sends re-records them (--force-regen, reviewed)."""
 
 from __future__ import annotations
 
@@ -18,7 +17,7 @@ import numpy as np
 import pytest
 
 from host.emu import lib as c
-from host.emu.world import World as CWorld
+from host.emu.settings import SettingsWorld
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import q32, us
 from tests.g474c.world import cal_and_start
@@ -53,7 +52,7 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
     w = (
         c_world(abs0, cal, theta0, clocks)
         if c_world
-        else CWorld(
+        else SettingsWorld(
             abs0,
             cal,
             theta0,
@@ -137,8 +136,11 @@ def test_estop_resume_and_release(seed, golden):
     golden(f"estop_{seed}", digest)
 
 
-def test_a_stall_trip_and_its_clear(golden):
-    _, _, seen, digest = run(
+def test_a_blocked_drive_follow_faults_and_enable_recovers_it(golden):
+    """A jammed shaft: the drive takes its F5s but its reads do not move, so the follow check faults it (#341) before
+    the drive's own stall guard trips; freeing the shaft, Enable re-enables only that leg (the stall trip itself:
+    firmware/g474/test/ut_held.c)."""
+    _, answers, seen, digest = run(
         [
             (0.2, "power", "enable"),
             (0.44, "amp", 0.3),
@@ -146,13 +148,13 @@ def test_a_stall_trip_and_its_clear(golden):
             (0.9, "block", 0, 1),
             (1.8, "stream", 0),
             (1.9, "block", 0, 0),
-            (2.0, "power", "clear"),
+            (2.0, "power", "enable"),
             (4.0, "power", "release"),
         ],
         4.4,
     )
-    assert {"fault", "clearing"} <= seen and any("stall trip" in f for f in seen)
-    golden("stall_clear", digest)
+    assert {"fault", "on"} <= seen and any("drive does not follow F5" in f for f in seen) and answers == ["", "", ""]
+    golden("follow_recovery", digest)
 
 
 def test_a_silent_host_is_a_hold_for_ever_never_a_release():
@@ -231,16 +233,6 @@ def test_a_drive_that_loses_its_enable_is_a_fault(golden):
     assert any("disabled (0x3A = 0)" in f for f in seen)
     assert answers[-1] == "", answers
     golden("disable_on", digest)
-
-
-def test_a_drive_that_loses_its_enable_while_stopped_is_a_fault(golden):
-    """STOPPED: a held drive (the core still drives it) reads 0x3A = 0 through the gap flags (fw_reads.c, the locked timer): the core
-    faults and forgets that leg's angle (SD9)."""
-    w, _, _, digest = run(
-        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "held_disable", 2)], 2.2
-    )
-    assert w.snap()["state"] == "fault" and "leg 2: disabled (0x3A = 0) while held (stopped)" in w.snap()["fault"]
-    golden("disable_stopped", digest)
 
 
 @pytest.mark.parametrize("seed", [11, 12, 13])

@@ -16,7 +16,7 @@ static ubus b;
 static void boot(void) {
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) b.d[i].pos = 12345 + 100 * i, b.d[i].frozen = true; /* (scripted: stays where it reads) */
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 0.6);

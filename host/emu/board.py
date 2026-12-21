@@ -1,4 +1,4 @@
-"""The emulated machine as a whole: the C firmware (host/emu/applib.py AppC, hardened, the real build's safety layer on) over the
+"""The emulated machine as a whole: the C firmware (host/emu/applib.py AppC, the real build's safety layer on) over the
 co-simulation world (host/emu/world.py) with the drives' settings page (host/emu/settings.py), on a plant adapter
 (host/emu/plants.py). Cold: lying on its stops, the firmware booting from the host's CONFIG; its calibration (`calib`: the
 CONFIG the host must send, the homing turn counts of where the cranks landed against where the encoders say) is what a host
@@ -73,7 +73,7 @@ class Board:
         supply (#511), which the unpowered board's reboot does. `switched`: a `powered` board's core reads the switch as the bench's does (the boot's FW_UP_READY of
         silence before the first angle, #599), the supply as it stood."""
         kw = {**(self.app_kw or {}), **({"drives_switched": False} if self.powered and not switched else {})}
-        self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, hardened=True, **kw)
+        self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, **kw)
         if self.powered:
             self.world._pin = (
                 self.world._pin_now()
@@ -130,7 +130,7 @@ def build(
     }  # (the board's: its drives are fed through the motor supply's switch, which starts off, #511; `powered` closes it below)
     # (no calibration: the boot waits for the host's CONFIG; `powered`: booted a dwell ago, so the switch may close now: the firmware refuses an ON inside
     # the off-dwell of its boot)
-    app = A.AppC(p.t - (DWELL_S + 0.01 if powered else 0.0), 0, fw_id=FW_ID, hardened=True, **kw)
+    app = A.AppC(p.t - (DWELL_S + 0.01 if powered else 0.0), 0, fw_id=FW_ID, **kw)
     world = SettingsWorld(
         abs0,
         None,

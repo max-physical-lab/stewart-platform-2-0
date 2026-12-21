@@ -41,7 +41,7 @@ def test_status_tgt_counts_the_targets_taken_not_the_late_the_replayed_or_the_re
 def test_release_over_a_platform_of_unknown_height_is_taken_at_once():
     """#678 (user 2026-12-12: released at any pose is safe): the G474 reset under a running machine, no leg has a crank angle, and the first
     Release is taken, with no confirmation."""
-    w, ad, calib, _ = machine(hardened=True)
+    w, ad, calib, _ = machine()
     for i, d in enumerate(w.p.drives):
         d.found_enabled(w.p.theta[i])  # the G474 reset under a running machine: every drive still enabled
     ad.config(w.p.t, calib)
@@ -58,7 +58,7 @@ def test_a_drive_adopted_with_its_coordinates_shifted_releases_where_it_stands(d
     (servo42d-model §5); the slow F5 "where it reads" that held it, and the one each Release sends, moved it by Δ, and F3 0 10 ms
     later was refused (still running) on every Release, Stop between or not. The Drive model's Δ reproduced it from 0.05 rad (motor);
     an adopted drive now gets one F7 and never an F5, so it goes off and does not move."""
-    w, ad, calib, _ = machine(hardened=True)
+    w, ad, calib, _ = machine()
     w.p.drives[1].found_enabled(w.p.theta[1], delta)
     ad.config(w.p.t, calib)
     go(w, 1.5)
@@ -70,7 +70,7 @@ def test_a_drive_adopted_with_its_coordinates_shifted_releases_where_it_stands(d
 
 
 def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_other_leg():
-    w, ad, calib, want = machine(hardened=True)
+    w, ad, calib, want = machine()
     th0 = w.p.theta.copy()  # (the angle is judged from here: gravity may settle it a little while held)
     w.p.drives[1].found_enabled(w.p.theta[1])
     ad.config(w.p.t, calib)

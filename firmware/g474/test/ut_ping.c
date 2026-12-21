@@ -1,6 +1,6 @@
 /* #412, the drive heartbeat: a leg with no crank angle is pinged at a low rate while the machine is off or in fault, and a drive that answers is
  * reported `back` (fw_status_t.back, the STATUS flags). The unanswered ping costs nothing: no miss, no giveup, no new fault. A leg whose boot is
- * under way, or that has its angle, is not reported; a booted leg is not pinged (its reads are the evidence); the unhardened core has none of it. */
+ * under way, or that has its angle, is not reported; a booted leg is not pinged (its reads are the evidence). */
 #include <string.h>
 
 #include "ut.h"
@@ -9,14 +9,14 @@
 static uw w;
 static ubus b;
 
-static void power_up(unsigned muted, bool hardened) { /* a G474 that just reset; the drives of `muted` are without motor power */
+static void power_up(unsigned muted) { /* a G474 that just reset; the drives of `muted` are without motor power */
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) {
         b.d[i].pos = 12345 + 100 * i;
         b.d[i].abs = 1000 + 50 * i;
         b.d[i].mute = muted >> i & 1;
     }
-    uw_init_cfg(&w, hardened);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
 }
@@ -34,7 +34,7 @@ static int pings(int leg, int from) { /* 0x40 frames to the leg since frame `fro
 }
 
 static void a_machine_with_no_motor_power_pings_each_silent_leg_at_a_low_rate_and_costs_no_fault(void) {
-    power_up(FW_ALL_LEGS, true); /* the 24 V supply is off: no drive answers */
+    power_up(FW_ALL_LEGS); /* the 24 V supply is off: no drive answers */
     ud_run(&w, &b, 1.0);
     CHECK(w.f.state == FW_FAULT && w.f.qok_mask == 0 && w.f.booted_mask == 0);
     fw_status_t st;
@@ -56,7 +56,7 @@ static void a_machine_with_no_motor_power_pings_each_silent_leg_at_a_low_rate_an
 }
 
 static void the_first_pings_of_the_legs_are_a_sixth_of_a_period_apart(void) {
-    power_up(FW_ALL_LEGS, true);
+    power_up(FW_ALL_LEGS);
     ud_run(&w, &b, 0.7);
     CHECK(w.f.state == FW_FAULT);
     int at = w.n; /* the boot's own 0x40 (its version step) are before the fault */
@@ -72,7 +72,7 @@ static void the_first_pings_of_the_legs_are_a_sixth_of_a_period_apart(void) {
 }
 
 static void a_drive_that_returns_is_reported_within_one_period_and_dropped_when_it_goes_again(void) {
-    power_up(FW_ALL_LEGS, true);
+    power_up(FW_ALL_LEGS);
     ud_run(&w, &b, 1.0);
     CHECK(w.f.state == FW_FAULT && back_now() == 0);
     b.d[2].mute = false; /* the motor power comes (leg 2's drive first) */
@@ -92,7 +92,7 @@ static void a_drive_that_returns_is_reported_within_one_period_and_dropped_when_
 }
 
 static void a_reported_leg_reboots_into_its_angle_and_is_then_neither_reported_nor_pinged(void) {
-    power_up(FW_ALL_LEGS, true);
+    power_up(FW_ALL_LEGS);
     ud_run(&w, &b, 1.0);
     for (int i = 0; i < FW_N; i++) b.d[i].mute = false;
     ud_run(&w, &b, w.now + 0.7);
@@ -109,7 +109,7 @@ static void a_reported_leg_reboots_into_its_angle_and_is_then_neither_reported_n
 }
 
 static void a_booted_leg_is_not_pinged_its_reads_are_the_evidence(void) {
-    power_up(0, true);
+    power_up(0);
     ud_run(&w, &b, 0.6);
     CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS && back_now() == 0);
     b.d[3].mute = true; /* a booted leg goes silent: no reply 3x, its angle forgotten, the machine in fault */
@@ -123,17 +123,12 @@ static void a_booted_leg_is_not_pinged_its_reads_are_the_evidence(void) {
     CHECK(back_now() == 1u << 3 && !(w.f.qok_mask >> 3 & 1)); /* its reads are answered again: back, with no angle */
 }
 
-static void no_ping_and_no_report_while_the_machine_is_on_or_for_the_unhardened_core(void) {
-    power_up(0, true);
+static void no_ping_and_no_report_while_the_machine_is_on(void) {
+    power_up(0);
     ud_run(&w, &b, 0.6);
     CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
     ud_run(&w, &b, w.now + 0.1);
     CHECK(w.f.state == FW_ON && back_now() == 0);
-    power_up(FW_ALL_LEGS, false); /* the Python model's core: no heartbeat, and its STATUS does not claim one */
-    ud_run(&w, &b, 3.0);
-    fw_status_t st;
-    fw_status(&w.f, w.now, &st);
-    CHECK(!st.pings && st.back == 0 && pings(0, 0) == 0);
 }
 
 void ut_ping(void) {
@@ -142,5 +137,5 @@ void ut_ping(void) {
     a_drive_that_returns_is_reported_within_one_period_and_dropped_when_it_goes_again();
     a_reported_leg_reboots_into_its_angle_and_is_then_neither_reported_nor_pinged();
     a_booted_leg_is_not_pinged_its_reads_are_the_evidence();
-    no_ping_and_no_report_while_the_machine_is_on_or_for_the_unhardened_core();
+    no_ping_and_no_report_while_the_machine_is_on();
 }

@@ -78,7 +78,7 @@ static void another_wiring_told_in_the_wait_is_taken_and_each_leg_keeps_the_angl
     pu_hush_leg = -1;
     pu_wrote_enabled = pu_wrote_early = 0;
     for (int i = 0; i < FW_N; i++) pu_b.d[i].pos = 12345 + 100 * i, pu_b.d[i].abs = 1000 + 50 * i, pu_rdy[i] = -1;
-    uw_init_cfg(&pu_w, true);
+    uw_init(&pu_w);
     pu_b.done = 0;
     pu_w.now = 0.0;
     wired(T0, 1, true);
@@ -190,7 +190,7 @@ static void a_switch_on_before_the_wiring_is_known_boots_when_the_config_comes(v
     memset(pu_said_en, 0, sizeof pu_said_en);
     pu_wrote_enabled = pu_wrote_early = 0;
     for (int i = 0; i < FW_N; i++) pu_b.d[i].pos = 12345 + 100 * i, pu_b.d[i].abs = 1000 + 50 * i;
-    uw_init_cfg(&pu_w, true);
+    uw_init(&pu_w);
     pu_b.done = 0;
     pu_staggered();
     pu_w.now = 0.0;
@@ -210,7 +210,7 @@ static void a_config_that_comes_while_the_switch_is_off_boots_nothing(void) {
     memset(pu_powering, 0, sizeof pu_powering);
     pu_wrote_enabled = pu_wrote_early = 0;
     for (int i = 0; i < FW_N; i++) pu_b.d[i].pos = 12345 + 100 * i, pu_b.d[i].abs = 1000 + 50 * i, pu_ans[i] = pu_en[i] = pu_rdy[i] = -1;
-    uw_init_cfg(&pu_w, true);
+    uw_init(&pu_w);
     pu_b.done = 0;
     pu_t_on = INFINITY;
     fw_supply(&pu_w.f, 0.0, true);

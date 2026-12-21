@@ -27,7 +27,7 @@ static int64_t counts_of(double q_deg) { /* the drive's 0x35 for a crank angle: 
 static void boot_at(const double *q_deg) {
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) b.d[i].abs = counts_of(q_deg[i]);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     CHECK(fw_config(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT));
     b.done = 0;
     ud_run(&w, &b, 1.0);
@@ -94,7 +94,7 @@ static float rad(double deg) { return (float)(deg * (M_PI / 180.0)); }
 static void boot_with_ref(const double *q_deg_at, unsigned mask, const float *ref) { /* a G474 that just reset, and a CONFIG that carries the host's last poses */
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) b.d[i].abs = counts_of(q_deg_at[i]);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     CHECK(fw_config_ref(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT, mask, ref));
     b.done = 0;
     ud_run(&w, &b, 1.0);
@@ -124,7 +124,7 @@ static void a_reference_is_a_hint_the_leg_may_already_have_a_better_one(void) {
 }
 
 static void a_bad_reference_refuses_the_whole_config(void) {
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     float ref[FW_N] = {0, 0, 0, 0, 0, 0};
     ref[2] = NAN;
     CHECK(!fw_config_ref(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT, 1u << 2, ref) && !w.f.cal_valid);

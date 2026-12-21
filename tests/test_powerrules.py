@@ -141,10 +141,10 @@ def test_reboot_legs_follow_the_c_rule():
 
 
 def test_state_sets_match_the_firmware():
-    """fw_power.c answers "not while <state>" exactly where STATES refuse: the C core (the hardened build), forced into each state,
+    """fw_power.c answers "not while <state>" exactly where STATES refuse: the C core, forced into each state,
     every other condition left as a fresh core has it (those refuse in other words, never "not while")."""
     for state, action in itertools.product(STATES, ("enable", "release", "clear", "inject")):
-        fw = c.FwC(0.0, hardened=True)
+        fw = c.FwC(0.0)
         fw.force_state(STATES.index(state))
         said = None if fw.power(0.0, ACTIONS.index(action)) else fw.err
         fw_not_while = said is not None and "not while" in said

@@ -21,7 +21,7 @@ static void run_for(double secs) { /* each 0.1 s the held drives' 0x3A is asked 
 
 static void booted_and_enabled(void) { /* the boot against drives that are off, then Enable: ON */
     memset(&b, 0, sizeof b);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 1.0);
@@ -90,7 +90,7 @@ static void a_stall_trip_shows_0x3a_0_and_is_a_trip_not_a_restart(void) {
 
 static void an_enable_not_yet_seen_is_no_lost_enable(void) {
     memset(&b, 0, sizeof b);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 1.0);
@@ -150,7 +150,7 @@ static void every_fault_keeps_the_drives_enabled_at_the_measured_pose(void) {
 /* inject is a rehearsal, never a cause of harm: from on only, at rest only, refused with its reason (and nothing sent) otherwise */
 static void inject_is_taken_from_on_at_rest_only(void) {
     memset(&b, 0, sizeof b);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 1.0);

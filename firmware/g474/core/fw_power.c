@@ -63,7 +63,7 @@ void fw_enable_drives(fw_t *f, double now, unsigned mask) {
         if (!(mask >> i & 1)) continue;
         fw_send_ctl(f, i, 0xF3, true);
         f->leg[i].drive = DV_ON;
-        if (f->cfg.hardened) f->leg[i].target = NAN; /* its F3 1 shifts its coordinates: no absolute F5 (one in the old ones jumps it by the lag it cleared) until the zero sets its target (the unhardened core is the Python model's: its goldens pin the F5s it sends here) */
+        f->leg[i].target = NAN; /* its F3 1 shifts its coordinates: no absolute F5 (one in the old ones jumps it by the lag it cleared) until the zero sets its target */
         f->leg[i].en_seen = false; /* (its 0x3A = 1 comes with the F3's effect: until then a disabled read is not a lost enable) */
     }
     fw_expect(f, mask);
@@ -132,8 +132,7 @@ static bool power_release(fw_t *f, double now, fw_state s) {
     if (s != FW_FAULT) {
         if (!at_rest(f, "release")) return false;
     } else if (f->booted_mask != FW_ALL_LEGS) {
-        snprintf(f->err, sizeof f->err, f->cfg.hardened ? "release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine"
-                                                        : "release: the boot failed, there are no origins: power-cycle the machine"); /* (the unhardened text is the Python model's) */
+        snprintf(f->err, sizeof f->err, "release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine");
         return false;
     }
     f->follow_mask = 0; /* every leg lets go: nothing is left to re-enable */

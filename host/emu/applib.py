@@ -332,7 +332,6 @@ class AppC:
         pattern=3,
         tim=(1 / FIRMWARE_HZ, 0.0),
         isr_margin=1e-4,
-        hardened=False,
         fifo=0,
         lib=None,
         drives_switched=False,
@@ -351,12 +350,11 @@ class AppC:
             tim[0],
             tim[1],
             isr_margin,
-            float(hardened),
             fw_id,
             fifo,
             float(drives_switched),
         )
-        self.h = self.L.sa_new((C.c_double * 12)(*self.cfg), now, reset)
+        self.h = self.L.sa_new((C.c_double * 11)(*self.cfg), now, reset)
         self.up = bytearray()
         self.dec = wire.Decoder()
         self.esp = False  # an ESP32-C3 on USART3 (set_esp: host/emu/espwire.py); none, AUX is refused
@@ -373,7 +371,7 @@ class AppC:
         state = d.pop("state")
         self.__dict__.update(d)
         self.L = L
-        self.h = L.sa_new((C.c_double * 12)(*self.cfg), 0.0, 0)  # (its own pointers; the rest is the bytes)
+        self.h = L.sa_new((C.c_double * 11)(*self.cfg), 0.0, 0)  # (its own pointers; the rest is the bytes)
         L.sa_load(self.h, state)
         L.sa_set_aux(self.h, int(self.esp))  # (sa_load keeps the new object's port: the link is said again)
 

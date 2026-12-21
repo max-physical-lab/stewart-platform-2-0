@@ -42,7 +42,7 @@ static inline void uw_log(void *c, const char *line) {
     }
 }
 
-static inline void uw_init_cfg(uw *w, bool hardened) {
+static inline void uw_init(uw *w) {
     fw_cfg_t cfg;
     fw_port p = {w, uw_tx, uw_report, uw_log};
     w->n = w->reports = w->nlog = 0;
@@ -50,11 +50,8 @@ static inline void uw_init_cfg(uw *w, bool hardened) {
     w->now = 0.0;
     w->refuse = false;
     fw_cfg_default(&cfg);
-    cfg.hardened = hardened; /* the unit tests of the unhardened core are the Python model's; hardened ones say so */
     fw_init(&w->f, &cfg, &p, 0.0);
 }
-
-static inline void uw_init(uw *w) { uw_init_cfg(w, false); }
 
 static inline void uw_run(uw *w, double until) { /* 0.1 ms steps, the plant's */
     for (; w->now < until; w->now += 1e-4) fw_run(&w->f, w->now);

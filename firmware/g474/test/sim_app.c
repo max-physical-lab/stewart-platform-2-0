@@ -195,7 +195,7 @@ static void console(void *ctx, const char *line) {
     if (s->console_n + n < sizeof s->console) { memcpy(s->console + s->console_n, line, n); s->console_n += n; }
 }
 
-/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, hardened, fw_id, fifo depth (0: unbounded), drives_switched */
+/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, fw_id, fifo depth (0: unbounded), drives_switched */
 sa *sa_new(const double *c, double now, int reset) {
     sa *s = calloc(1, sizeof *s);
     s->reset = reset;
@@ -206,9 +206,9 @@ sa *sa_new(const double *c, double now, int reset) {
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
-    cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.hardened = c[8] != 0; cfg.fw_id = (uint32_t)c[9];
-    s->depth = (int)c[10];
-    cfg.drives_switched = c[11] != 0; /* the emulator's start: dark until the motor supply is on (#512), or fed past its switch (--powered) */
+    cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.fw_id = (uint32_t)c[8];
+    s->depth = (int)c[9];
+    cfg.drives_switched = c[10] != 0; /* the emulator's start: dark until the motor supply is on (#512), or fed past its switch (--powered) */
     fw_app_port io = {s, can_tx, usb_write, console, can_ec, NULL, fan_pwm, mpwr_set, NULL};
     fw_app_init(&s->app, &cfg, &io, (fw_reset)reset, now);
     return s;

@@ -12,7 +12,7 @@ static ubus b;
 static void booted(unsigned enabled_mask) { /* the boot against drives some of which are enabled at power-up */
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) b.d[i].enabled = enabled_mask >> i & 1;
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 1.0);

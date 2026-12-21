@@ -54,7 +54,7 @@ static bool run_until(int leg, int misses, double limit) { /* until leg's misses
 static void boot_win(const int16_t *win, const double *q, unsigned ref_mask, const float *ref) { /* a G474 that just reset, the drives powered at q (0x31 0 there) */
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) { place(i, q[i]); restart(i); }
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     CHECK(fw_config_ref(&w.f, 0.0, ADDR, SIGN, win, CURRENT, ref_mask, ref));
     run_to(1.0);
 }

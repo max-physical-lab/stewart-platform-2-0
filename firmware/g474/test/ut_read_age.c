@@ -11,7 +11,7 @@ static ubus b;
 static void on_refused_at_the_slot_of_leg(int leg, double seconds, double *worst_age) {
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) b.d[i].pos = 12345 + 100 * i, b.d[i].frozen = true;
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     ud_run(&w, &b, 0.6);
     CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));

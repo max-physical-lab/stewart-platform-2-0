@@ -1,5 +1,4 @@
-/* What the G474 does with a TARGET (controller-g474 6, B6). The unhardened core (the scenario goldens,
- * tests/test_g474c_scenarios.py) takes every frame. The real build admits a frame only if it is
+/* What the G474 does with a TARGET (controller-g474 6, B6): a frame is admitted only if it is
  *   in order      a tag not after the last admitted one is a late or replayed frame: dropped, counted, and it does
  *                 not feed the silence watchdog (a stuck host replaying one frame must not keep the machine ON);
  *   current       a frame that arrives later than FW_PLAY_AGE after the host made it (its clock held against the least latency) is a backlog:
@@ -62,7 +61,7 @@ static void rejected(fw_t *f, uint32_t *counter, const char *what) {
     f->port.log(f->port.ctx, line);
 }
 
-/* a host that was quiet is back (fw_cfg.h): by its MOTION (fw_motion), or, unhardened, by any TARGET (usb_raw). The frames across the gap are forgotten
+/* a host that was quiet is back (fw_cfg.h): by its MOTION (fw_motion). The frames across the gap are forgotten
  * (a curve through them would span it) and the acceleration guard's velocity reference starts over; the slew limiter credits the gap at most FW_SLEW_DT.
  * Before usb_t moves. */
 static void host_back(fw_t *f, double now) {
@@ -160,21 +159,10 @@ static void accel_commit(fw_t *f, const double *q, double dt, const double *v) {
     for (int i = 0; i < FW_N; i++) f->leg[i].prev_q = q[i];
 }
 
-static bool usb_raw(fw_t *f, double now, const double *q, double tag, bool tagged) {
-    if (f->state == FW_ON) host_back(f, now);
-    f->usb_t = now;
-    if (f->state != FW_ON) return true;
-    for (int i = 0; i < FW_N; i++) f->leg[i].target = fw_motor(f, i, q[i]);
-    if (!tagged) fw_play_reset(&f->play);
-    else fw_play_put(&f->play, now, tag, q);
-    return true;
-}
-
 /* true: the frame is counted (STATUS tgt): taken into the trajectory, or in a state that ignores the host (the host's deaf check
  * runs in every state). false: not taken (late, replayed, held after a host silence, not a pose, outside the envelope, or over crank acceleration limit: a fault) */
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     f->now = now;
-    if (!f->cfg.hardened) return usb_raw(f, now, q, tag, tagged);
     if (f->state != FW_ON) return true; /* (the host is ignored; the silence clock is for ON) */
     if (!qok_ready(f)) return false;
     bool chained = tagged && !isnan(f->last_tag);

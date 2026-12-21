@@ -23,7 +23,7 @@ from host.base.linkvocab import ACTIONS, STATES, Status
 def not_from(state: str, action: str) -> str | None:
     """The firmware's refusal (firmware/g474/core/fw_power.c) of `action` in `state` with no drive tripped and none found enabled, or None
     where the state allows it: asked of the C core itself, forced into that state. (Its other refusals are about drives a bare core has not heard.)"""
-    fw = lib.FwC(0.0, hardened=True)
+    fw = lib.FwC(0.0)
     fw.force_state(STATES.index(state))
     if fw.power(0.0, ACTIONS.index(action)) or not (action == "clear" or "not while" in fw.err):
         return None

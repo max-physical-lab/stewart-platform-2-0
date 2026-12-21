@@ -61,7 +61,7 @@ static void boot(const int16_t *win) {
         place(i, LANDING[i]);
         zero92[i] = shaft[i];
     }
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     CHECK(fw_config_ref(&w.f, 0.0, ADDR, SIGN, win, CURRENT, 0, NULL));
     run_to(1.0);
     CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS);

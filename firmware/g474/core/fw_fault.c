@@ -100,7 +100,6 @@ void fw_zero_here(fw_t *f, int i) {
 
 unsigned fw_stale_legs(const fw_t *f) {
     unsigned m = 0;
-    if (!f->cfg.hardened) return 0;
     for (int i = 0; i < FW_N; i++)
         if (!(f->now - f->leg[i].t_read <= FW_READ_FRESH)) m |= 1u << i; /* (NaN: never read) */
     return m;

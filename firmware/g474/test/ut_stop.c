@@ -19,7 +19,7 @@ static void boot(unsigned enabled_mask) {
         b.d[i].enabled = enabled_mask >> i & 1;
         b.d[i].pos = b.d[i].tgt = 12345 + 100 * i; /* (an enabled drive holds its own reference) */
     }
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
 }

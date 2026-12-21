@@ -75,12 +75,11 @@ bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
     span(b, b->free - dt, b->free);
     txq_push(b, b->span_n - 1, dt);
     b->txq++;
-    if (f->cfg.hardened) { /* these draw a reply too: late for a 0x92 */
-        uint8_t c = fr->d[0];
-        if (c == 0x92 || c == 0xF3 || c == 0xF7 || c == 0x3D) {
-            f->leg[leg].reply_due = f->now + (c == 0x92 ? FW_ZERO_REPLY : FW_REPLY_PENDING);
-            f->leg[leg].reply_code = c;
-        }
+    /* these draw a reply too: late for a 0x92 */
+    uint8_t c = fr->d[0];
+    if (c == 0x92 || c == 0xF3 || c == 0xF7 || c == 0x3D) {
+        f->leg[leg].reply_due = f->now + (c == 0x92 ? FW_ZERO_REPLY : FW_REPLY_PENDING);
+        f->leg[leg].reply_code = c;
     }
     return true;
 }
@@ -123,10 +122,10 @@ void fw_txq_clear(fw_bus *b) { /* nothing of ours is queued: the record starts a
  * queued) is not arbitrated but a bit error: both retried in step, ~1.6 ms of error frames, the reply lost and its read 150 ms
  * silent, an F3 0 not taken (bench 2026-11-25; same-ID rule of servo42d-model §1, which C2 kept only for requests). So no frame
  * to a drive goes while its reply may still be on its way (until it came, at most FW_REPLY_PENDING): F5s and control frames wait
- * in the control queue (fw_ctl.c). The unhardened core is the Python model, which has no such wait (parity runs) */
+ * in the control queue (fw_ctl.c). */
 bool fw_reply_hazard(const fw_t *f, int leg) {
     const fw_leg *l = &f->leg[leg];
-    return f->cfg.hardened && ((!isnan(l->asked) && f->now < l->asked + FW_REPLY_PENDING) || f->now < l->reply_due);
+    return (!isnan(l->asked) && f->now < l->asked + FW_REPLY_PENDING) || f->now < l->reply_due;
 }
 
 void fw_f5(fw_t *f, int leg, double x) {
@@ -137,14 +136,13 @@ void fw_f5(fw_t *f, int leg, double x) {
      * brought to rest by F7 (fw_boot.c adopted_at), and gets F5 only after a reboot's 0x92 */
     if (f->leg[leg].adopted) return;
     if (f->nctl && fw_ctl_leg_waiting(f, leg)) return; /* a 0x92 or F3 for this drive is still waiting for its bus: its F5 would overtake it (the next tick sends it) */
-    if (f->cfg.hardened) { /* a target the 24-bit F5 field cannot hold (or NaN) is a fault, not a clipped count or an undefined cast */
-        double counts = x * (FW_ABS_AXIS / FW_TWO_PI);
-        if (!(fabs(counts) <= 8388607.0)) {
-            char m[96];
-            snprintf(m, sizeof m, "leg %d: F5 target %.4g rad is outside the drive's range, not sent", leg, x);
-            fw_fail(f, m, false);
-            return;
-        }
+    /* a target the 24-bit F5 field cannot hold (or NaN) is a fault, not a clipped count or an undefined cast */
+    double counts = x * (FW_ABS_AXIS / FW_TWO_PI);
+    if (!(fabs(counts) <= 8388607.0)) {
+        char m[96];
+        snprintf(m, sizeof m, "leg %d: F5 target %.4g rad is outside the drive's range, not sent", leg, x);
+        fw_fail(f, m, false);
+        return;
     }
     if (can42d_f5(&fr, f->addr[leg], (uint16_t)f->cfg.rpm, (uint8_t)f->cfg.acc, (int32_t)can42d_quant(x)))
         f->f5_clipped++;
@@ -184,11 +182,10 @@ void fw_stream(fw_t *f, int leg, double mid) {
         return;
     }
     double q = fw_play_at(&f->play, leg, mid - FW_LAG);
-    if (f->cfg.hardened) { /* the playout extrapolates up to FW_HOLD past the last frame: never beyond the certified range it was admitted in */
-        double lo, hi;
-        fw_q_range(leg, &lo, &hi);
-        q = q < lo ? lo : q > hi ? hi : q;
-    }
+    /* the playout extrapolates up to FW_HOLD past the last frame: never beyond the certified range it was admitted in */
+    double lo, hi;
+    fw_q_range(leg, &lo, &hi);
+    q = q < lo ? lo : q > hi ? hi : q;
     fw_f5(f, leg, motor(f, leg, q));
 }
 

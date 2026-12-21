@@ -46,7 +46,7 @@ static probe_run probe_scenario(void) {
     memset(&pb, 0, sizeof pb);
     for (int i = 0; i < FW_N; i++) probe_tick[i] = 0.7e-3 + 0.13e-3 * i;
     for (int i = 0; i < FW_N; i++) pb.d[i].pos = 12345 + 100 * i, pb.d[i].frozen = true;
-    uw_init_cfg(&pw, true);
+    uw_init(&pw);
     uw_identity_cal(&pw);
     ud_run(&pw, &pb, 0.6);
     CHECK(fw_power(&pw.f, pw.now, FW_POWER_ENABLE));

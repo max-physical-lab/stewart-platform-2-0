@@ -1,6 +1,6 @@
 """The whole firmware app (core + USB codec) as the PC sees it, over host/link/wire.py's bytes: the core's scenarios
-(tests/test_g474c_scenarios.py, the host frames quantized as the wire quantizes them; pinned per platform, recorded 12-01 while
-they matched the retired Python firmware bit for bit), the CONFIG (leg map, signs, turn counts), the unsafe-reset fault, the
+(tests/test_g474c_scenarios.py, the host frames quantized as the wire quantizes them; pinned per platform), the CONFIG
+(leg map, signs, turn counts), the unsafe-reset fault, the
 console's X lines, a busy USB pipe. Every STATUS the app sends is checked against the core's own status."""
 
 from __future__ import annotations
@@ -18,12 +18,11 @@ from host.link.calmodel import TURN, Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
 from host.emu.settings import SettingsWorld
-from host.emu.world import World as CWorld
 from tests.test_g474c_scenarios import MUTE_RELEASE, assert_mute_release, run
 
 
 def app_world(abs0, cal, theta0, clocks):
-    return CWorld(abs0, cal, theta0, clocks, fw=AppAdapter(0.0))
+    return SettingsWorld(abs0, cal, theta0, clocks, fw=AppAdapter(0.0))
 
 
 def test_the_app_over_bytes_boots_enables_and_streams(golden):
@@ -65,15 +64,13 @@ def test_estop_and_a_mute_drive_over_bytes(golden):
 LEGMAP, SIGN = (3, 1, 2, 4, 6, 5), (1, -1, 1, -1, -1, 1)
 
 
-def machine(seed=7, legmap=LEGMAP, sign=SIGN, reset=0, hardened=False):
-    """A cold machine lying at `land` (crank rad per leg, several turns off zero) with encoder offsets `abs0`, a CWorld
+def machine(seed=7, legmap=LEGMAP, sign=SIGN, reset=0):
+    """A cold machine lying at `land` (crank rad per leg, several turns off zero) with encoder offsets `abs0`, a SettingsWorld
     wired as `legmap`; the app has no CONFIG yet. Returns (world, adapter, calib) with the turn counts the host would send."""
     rng = np.random.default_rng(seed)
     abs0, land = rng.uniform(-0.4, 0.4, 6), rng.uniform(-0.9, 0.5, 6)  # motor rad of encoder offset; crank rad
-    ad = AppAdapter(0.0, reset=reset, hardened=hardened)
-    w = (SettingsWorld if hardened else CWorld)(
-        abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=ad, addr=legmap
-    )
+    ad = AppAdapter(0.0, reset=reset)
+    w = SettingsWorld(abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=ad, addr=legmap)
     want = land + np.array(sign) * abs0 / 16  # what the encoders say the crank is
     turns = tuple(int(k) for k in np.floor(want / TURN))
     return w, ad, Calib(legmap, sign, turns, (0.0,) * 6), want
@@ -131,7 +128,12 @@ def test_a_permuted_wiring_and_mirrored_legs_run_end_to_end():
     assert ad.power(w.p.t, 0)
     stream(w, ad, lambda s: want, 0.3)
     assert ad.state == "on", ad.status(w.p.t)["fault"]
-    stream(w, ad, lambda s: want + 0.05 * min(1.0, s / 0.25), 1.0)  # a gentle ramp of every crank by +0.05 rad
+
+    def ramp(s):  # a gentle ramp of every crank by +0.05 rad (smooth: a velocity step faults the acceleration guard)
+        u = min(1.0, s / 0.25)
+        return want + 0.05 * u * u * (3 - 2 * u)
+
+    stream(w, ad, ramp, 1.0)
     assert ad.state == "on", ad.status(w.p.t)["fault"]
     moved = w.p.theta - th0
     assert np.all(np.sign(moved) == np.array(SIGN)), (moved, SIGN)  # +q turns each motor the way its sign says
@@ -172,7 +174,7 @@ def test_a_repeat_changes_nothing_a_change_is_taken_only_while_off():
 
 @pytest.mark.parametrize("reset", [0, 1, 2, 3, 4])
 def test_the_reset_flag_decides_nothing_disabled_drives_boot_to_off_whatever_reset_it_was(reset):
-    w, ad, calib, _ = machine(reset=reset, hardened=True)
+    w, ad, calib, _ = machine(reset=reset)
     ad.config(w.p.t, calib)
     go(w, 1.5)
     assert ad.state == "off" and ad.count(12) == 63 and heard(ad).qok == 0x3F
@@ -180,7 +182,7 @@ def test_the_reset_flag_decides_nothing_disabled_drives_boot_to_off_whatever_res
 
 
 def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_in_fault():
-    w, ad, calib, _ = machine(hardened=True)
+    w, ad, calib, _ = machine()
     w.p.drives[1].found_enabled(w.p.theta[1])  # the G474 reset under a running machine: leg 1's drive still enabled
     ad.config(w.p.t, calib)
     go(w, 1.5)
@@ -312,7 +314,7 @@ def test_a_drive_that_stops_answering_is_a_line_on_the_console_with_its_bus():
 def test_health_frames_come_at_10_hz_and_their_counts_only_grow():
     """The per-leg health counters (stamp day 2026-11-27, firmware firmware app source HEALTH): one frame every 80 STATUS, a sequence with no gap,
     counts that never go down, and the decoder finds no bad frame among them."""
-    w, ad, calib, _ = machine(seed=3, hardened=True)
+    w, ad, calib, _ = machine(seed=3)
     ad.config(w.p.t, calib)
     go(w, 1.5)  # configured, booted
     assert ad.power(w.p.t, 0)  # enable: the reads run

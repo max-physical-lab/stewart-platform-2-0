@@ -17,7 +17,6 @@ void fw_cfg_default(fw_cfg_t *c) {
     c->tim_phase = 0.0;
     c->isr_margin = 0.1e-3;
     for (int i = 0; i < FW_N; i++) c->sign[i] = 1.0;
-    c->hardened = true; /* the real build: the safety layer on (the parity tests, which compare with the unhardened Python model, turn it off) */
     c->fw_id = 0;
 }
 
@@ -113,7 +112,7 @@ void fw_supply(fw_t *f, double now, bool on) {
         l->read_slot = l->rw0 = l->rw1 = INFINITY;
         l->reply_due = -INFINITY;
         l->ping_next = NAN;
-        l->up = on && f->cfg.hardened; /* (the unhardened core is the Python model's: its drives are in the state the boot wants) */
+        l->up = on;
         l->up_heard = l->up_en = NAN;
         l->up_by = now + FW_MPWR_UP_S;
     }
@@ -127,15 +126,15 @@ void fw_supply(fw_t *f, double now, bool on) {
         return;
     }
     f->fresh_mask = FW_ALL_LEGS;
-    f->reboot_mask = f->cfg.hardened ? FW_ALL_LEGS : 0; /* each leg's boot is its own: another leg's fault does not end it (fw_slots.c boot_filter) */
+    f->reboot_mask = FW_ALL_LEGS; /* each leg's boot is its own: another leg's fault does not end it (fw_slots.c boot_filter) */
     f->up_at = now;
     f->state = FW_BOOTING;
     f->boot_sent = false; /* (fw_run starts it, once the wiring is known) */
 }
 
 /* Host silence (fw_cfg.h: FW_USB_QUIET, #945): ON only. Past QUIET the machine is `host_quiet`: every drive held where it measures now (not at the last target: the
- * host's command may be what went wrong), no fault, no timer that ends it. The host's MOTION back ends it (fw_admit.c fw_motion); unhardened, its first
- * TARGET does (usb_raw). Its own Release or Stop ends it too. */
+ * host's command may be what went wrong), no fault, no timer that ends it. The host's MOTION back ends it (fw_admit.c fw_motion).
+ * Its own Release or Stop ends it too. */
 static void host_silence(fw_t *f, double t) {
     if (f->state != FW_ON) {
         f->host_quiet = false;
@@ -256,6 +255,6 @@ void fw_status(const fw_t *f, double now, fw_status_t *s) {
     s->now = now;
     s->off = f->play.off;
     s->qok = f->qok_mask;
-    s->pings = f->cfg.hardened;
+    s->pings = true;
     s->back = fw_back(f, now);
 }

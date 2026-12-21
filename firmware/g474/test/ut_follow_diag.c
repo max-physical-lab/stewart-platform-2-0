@@ -47,7 +47,7 @@ static void start(void) {
     b.d[LEG].io = 0x05;
     static const uint8_t home[6] = {0x00, 0x00, 0x0B, 0xB8, 0x01, 0x00};
     ud_store(&b.d[LEG], 0x90, -1, home, 6);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 0.6);
@@ -286,7 +286,7 @@ static void any_other_fault_holds_every_leg_at_once(void) {
     int k = 0;
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) b.d[i].pos = 12345 + 100 * i, b.d[i].frozen = true;
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 0.6);

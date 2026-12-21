@@ -1,4 +1,4 @@
-/* What accel_check (fw_admit.c, hardened) reads of a pose stream whose tag spacing changes (max-physical-lab/stewart-platform-2-0#1309, the
+/* What accel_check (fw_admit.c) reads of a pose stream whose tag spacing changes (max-physical-lab/stewart-platform-2-0#1309, the
  * tag grid): the board takes v = dq / dt per frame and reads |v2 - v1| / ((dt + dt_prev) / 2) against FW_ACCEL_LIM, whatever the spacings are
  * (the gap() floor, FW_PLAY_DT, only touches the playout's extrapolation). A stream stepped by a filter (semi-implicit Euler over the whole
  * span between two tags, acceleration +-A) reads A * 2 rho / (1 + rho) with rho = s2 / s1: a rise in spacing is dear (1.1 -> 3771, 1.25 -> 4000,
@@ -37,7 +37,7 @@ typedef struct {
 
 static void on(void) {
     memset(&b, 0, sizeof b);
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     b.done = 0;
     ud_run(&w, &b, 0.6);

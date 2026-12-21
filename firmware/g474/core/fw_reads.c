@@ -35,7 +35,7 @@ bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code
         l->old_n[8] += old;
         return false;
     }
-    if (f->cfg.hardened && (f->now < l->reply_due || fw_ctl_leg_waiting(f, i))) {
+    if (f->now < l->reply_due || fw_ctl_leg_waiting(f, i)) {
         l->old_n[f->now < l->reply_due ? 9 : 10] += old;
         return false;
     } /* a control frame's reply is still due (fw_reply_hazard), or one waits to go out (fw_ctl.c): a read asked now is answered from before it
@@ -83,7 +83,7 @@ void fw_read(fw_t *f, unsigned which, int reg) {
         fw_leg *l = &f->leg[i];
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
         int wanted = l->diag ? fw_diag_rq(l) : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
-        bool uniform = f->cfg.hardened && FW_FLAG_EVERY > 0; /* every slot a position read; the flags have their own gap (fw_slots.c) */
+        bool uniform = FW_FLAG_EVERY > 0; /* every slot a position read; the flags have their own gap (fw_slots.c) */
         int r = reg >= 0 ? reg : wanted ? wanted : uniform ? RQ_POS : ROTATION[l->rot % 6];
         if (fw_request(f, i, r) && !(reg >= 0 || wanted)) {
             l->rot = (l->rot + 1) % 6;
@@ -120,7 +120,7 @@ static void follow_fault(fw_t *f, int i, double t, double k) {
 static void follow_check(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
     double k = f->cfg.ratio * (FW_TWO_PI / 360.0); /* crank deg to motor rad */
-    if (!f->cfg.hardened || f->state != FW_ON || l->drive != DV_ON || l->adopted || !isfinite(l->target)) {
+    if (f->state != FW_ON || l->drive != DV_ON || l->adopted || !isfinite(l->target)) {
         l->fz_t = l->fz_c = NAN;
         return;
     }

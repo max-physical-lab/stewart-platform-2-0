@@ -18,7 +18,7 @@ static void the_console_line_of_a_power_up_holds_a_time_past_a_long(void) { /* (
 
 static void a_full_fault_text_drops_its_oldest_causes_and_keeps_an_ambiguous_leg_and_the_newest(void) {
     /* the lane of #508 needs "leg N ambiguous: ..." in the text; older causes of other kinds filled FW_FAULT_LEN first and the newest cause was lost */
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     char m[FW_FAULT_LEN];
     snprintf(m, sizeof m, "leg 2 ambiguous: \xce\x94+9.7 deg from the last angle (over 25%% of a turn): no crank angle, CONFIG its q_ref, reboot it");
     fw_say(&w.f, "enable: legs [0, 1, 2, 3, 4, 5] did not take F3 1");
@@ -36,7 +36,7 @@ static void a_full_fault_text_drops_its_oldest_causes_and_keeps_an_ambiguous_leg
 
 static void legs_that_fail_for_one_reason_are_one_cause_that_names_all_of_them(void) { /* #679: six legs' "no reply", one by one, cut the last */
     static const int ORDER[FW_N] = {0, 2, 4, 3, 1, 5};
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     for (int i = 0; i < FW_N; i++) {
         char t[64];
         snprintf(t, sizeof t, "legs [%d]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)", ORDER[i]);

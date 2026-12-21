@@ -23,7 +23,7 @@ static void one_run(int seed, int *states_seen) {
     rng = (uint64_t)seed * 2654435761ULL + 1;
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) b.d[i].pos = 12345 + 100 * i;
-    uw_init_cfg(&w, true);
+    uw_init(&w);
     uw_identity_cal(&w);
     ud_run(&w, &b, 0.6);
     double q[FW_N], tag = 10.0;
