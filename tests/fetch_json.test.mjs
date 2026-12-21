@@ -33,3 +33,7 @@ test('a refusal with no words (or no JSON body) throws HTTP <status>, plus the h
 test('an ok answer that is not JSON is an error, never a silent null', async () => {
   await assert.rejects(unwrap(res(true, 200, new SyntaxError('no json'))), /not JSON/);
 });
+
+test('an ok JSON null is the value null, not "not JSON"', async () => {
+  assert.equal(await unwrap(res(true, 200, null)), null);
+});
