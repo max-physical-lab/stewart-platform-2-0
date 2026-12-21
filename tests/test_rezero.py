@@ -180,9 +180,7 @@ def test_failed_rezero_rolls_back_origin(s, tmp_path, monkeypatch):
         rezero.rezero(s, truth, [0])
     s.clock.sleep(0.3)
     assert np.abs(s.machine.status().q - q0).max() < 1e-6  # the frame is back
-    assert (
-        s.machine.msg.cfg == s.machine.expect
-    )  # (the G474 holds the CRC of the calibration the machine now holds)
+    assert s.machine.msg.cfg == s.machine.expect  # (the G474 holds the CRC of the calibration the machine now holds)
     assert s.calib.turns == before.turns and s.calib.zero == before.zero
     on_disk = CalStore(path).read()
     assert {k: on_disk[k] for k in keys} == keys and "pending" not in on_disk
