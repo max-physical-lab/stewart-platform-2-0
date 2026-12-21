@@ -68,14 +68,20 @@ READS: dict[int, Callable[[DriveLink], bytes]] = {
     0x3E: lambda dv: bytes([int(dv.tripped)]),
 }
 
+# A fresh drive's settings page at the manual's defaults (docs/hardware/servo42d): 0x8C 01 01 ack+completion
+# (04-config-commands.md:103); 0x82 02 CR_vFOC (04:19); 0x96 Kp220/Ki100 (07-pid-tuning.md:19-20) and
+# Kd270/Kv320 (07:26-27); 0x95 enable 1, threshold 200 (04:121-122); 0x4A 00 sync off (11-multi-motor-sync.md:38).
+# 0x83 has no manual default (04:26-27 gives only the range, to 3000 mA): 3000 is the flash value
+# firmware/g474/core/fw_cfg.h FW_CURRENT_MA_DEFAULT states. The boot (fw_boot.c CFG) overwrites each of these
+# except where a manual default already is the provisioned value: 0x95, 0x4A, and 0x83 at the default current.
 FACTORY = {  # (code, sub) -> the bytes its read answers after the code, as the factory ships the drives
     (0x8C, None): b"\x01\x01",
-    (0x82, None): b"\x07",
-    (0x83, None): b"\x03\x20",
-    (0x96, 0): b"\x00\x20\x00\x00",
-    (0x96, 1): b"\x00\x08\x00\x00",
-    (0x95, None): b"\x00\x00\x40",
-    (0x4A, None): b"\x01",
+    (0x82, None): b"\x02",
+    (0x83, None): b"\x0b\xb8",
+    (0x96, 0): b"\x00\xdc\x00\x64",
+    (0x96, 1): b"\x01\x0e\x01\x40",
+    (0x95, None): b"\x01\x00\xc8",
+    (0x4A, None): b"\x00",
 }
 WRITES = {
     0x8C: (1, 3),
@@ -151,9 +157,6 @@ class World:
         self.regs = regs if regs is not None else [dict(FACTORY) for _ in range(N)]
         self.unsolicited = [0] * N  # frames a drive sent that no request of the firmware asked for
         self.writes = [0] * N  # settings written, by leg
-
-    def _ack_mode(self, leg: int) -> bool:
-        return self.regs[leg][(0x8C, None)] != b"\x00\x00"
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
     def emit(self) -> None:
@@ -285,10 +288,14 @@ class World:
     def _f5(self, leg: int, dv: DriveLink, d: bytes, ta: float) -> None:
         n = int.from_bytes(d[4:7], "big", signed=True)
         dv.f5(ta, n / Q, (d[1] << 8) | d[2], d[3])
-        if self._ack_mode(leg) and dv.takes("f5"):  # frames nobody asked for
-            self.unsolicited[leg] += 2
-            self.reply(leg, b"\xf5\x01")(ta + 2e-4)
-            self.reply(leg, b"\xf5\x02")(ta + 5e-3)
+        if dv.takes("f5"):  # frames nobody asked for: 0x8C XX gates the start frame, YY the completion (04:99-109)
+            xx, yy = self.regs[leg][(0x8C, None)]
+            if xx:
+                self.unsolicited[leg] += 1
+                self.reply(leg, b"\xf5\x01")(ta + 2e-4)
+                if yy:
+                    self.unsolicited[leg] += 1
+                    self.reply(leg, b"\xf5\x02")(ta + 5e-3)
 
     def _config_read(self, leg: int, dv: DriveLink, d: bytes, ta: float) -> None:
         """A 0x00 read: the stall config (0x9D, the drive's own), a follow fault's diagnosis end-limit read (0x90:

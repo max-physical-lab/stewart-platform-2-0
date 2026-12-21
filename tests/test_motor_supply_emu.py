@@ -66,9 +66,13 @@ def _waited_out(m: CMachine, since: int) -> bool:
 @pytest.fixture
 def machine():
     """One machine per test (#523): a failure in one test is that test's own, not a cascade through the next ones' state."""
-    return CMachine(
+    m = CMachine(
         None, seed=1
     )  # (booted on at pose 0: its own supply switched on through the same path, cmachine._supply_on)
+    m.boot()
+    _run(m, 0.3)  # (settled: every leg's position read answered afresh, as a running machine's are; at the boot's
+    # last instant a leg still arming can be past the release gate's freshness window, fw_power.c at_rest)
+    return m
 
 
 def _cycled(m: CMachine) -> int:
