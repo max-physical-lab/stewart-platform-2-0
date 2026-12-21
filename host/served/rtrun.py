@@ -42,13 +42,8 @@ class _RtLoopStats:
         if snap.jitter_max_ms >= _USB_QUIET_MS:
             self._stall = (time.monotonic(), snap.jitter_max_ms)
 
-    def mark(self) -> None:
-        pass
-
     def summary(self) -> dict[str, float]:
         return {"p50_ms": self.p50_ms, "p99_ms": self.p99_ms, "max_ms": self.max_ms, "rate_hz": self.rate}
-
-    window = summary
 
     def over(self, quiet_s: float, hold_s: float) -> tuple[float, float, str] | None:
         stall = self._stall
@@ -444,6 +439,9 @@ class RtRunner:
         return self.tape_ticks + self.machine.tape_dropped, self.overruns, self.skipped, dict(self.late_by)
 
     def since(self, m: tuple[int, int, int, dict[str, int]]) -> dict[str, Any]:
+        """The ticks, overruns, skipped and late-by counts since `m` (mark()). `mean_ms` and `max_ms` are NOT the span's: they are the
+        daemon's jitter over its last 512 ticks as of the last telemetry received, `mean_ms` its p50 (the key name is kept: tape meta
+        readers use it), `max_ms` its max; both None when the span had no tick."""
         now = self.mark()
         dt, ov, sk = now[0] - m[0], now[1] - m[1], now[2] - m[2]
         lb, (mm, mx) = (

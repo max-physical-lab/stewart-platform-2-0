@@ -126,11 +126,7 @@ def _telemetry(p50: float, p99: float, max_ms: float) -> Telemetry:
     )
 
 
-def test_loop_stats_window_is_the_summary_and_mark_changes_nothing():
+def test_loop_stats_summary_reads_the_last_telemetry():
     stats = RtRunner(host_stub(), cast(Any, MachineStub()), ManualClock(), rate=200.0).period
     stats.update(_telemetry(1.0, 2.0, 3.0))
-    before = stats.summary()
-    assert before == {"p50_ms": 1.0, "p99_ms": 2.0, "max_ms": 3.0, "rate_hz": 200.0}
-    stats.mark()
-    assert stats.summary() == before
-    assert stats.window() == before
+    assert stats.summary() == {"p50_ms": 1.0, "p99_ms": 2.0, "max_ms": 3.0, "rate_hz": 200.0}
