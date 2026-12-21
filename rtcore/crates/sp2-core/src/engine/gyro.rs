@@ -1,8 +1,9 @@
 //! The moving-gyro alarm (#1617): the plate IMU's rotation against the rotation the encoders say, summed over a sliding window.
 //!
-//! Requirement: catch a crank slip of 5 deg or more on any leg. A belt skips several teeth, never one, so a stage-1 tooth
-//! (0.54 deg at the crank) is out of scope by requirement, not a gap. A 5 deg slip turns the plate by about 2.4 deg (2.17 deg measured for 4.5 deg),
-//! against a clean held-out maximum of 1.68 deg over the same window.
+//! Requirement (user 2026-12-22, #1692): alarm only on a gross disagreement, 5 deg of plate rotation over the window; the IMU misjudged a fast
+//! certified move at the measured 1.875 deg (2.00 deg, no slip by the camera). A slip that turns the plate less, one stage-2 tooth (4.5 deg at
+//! the crank, about 2.2 deg of plate) included, is the camera's to catch. A three-tooth slip (13.5 deg at the crank) turns it about 6.4 deg.
+//! The clean held-out maximum over the same window was 1.68 deg.
 //!
 //! The rule: per IMU sample, `plate_rate = MOUNT * (gyro - BIAS)`; the sample's step is its trapezoid `plate_rate * dt` less the rotation the encoders'
 //! forward kinematics give between the two samples' times; the alarm is the norm of that step summed over the last [`WINDOW_S`], above
@@ -24,8 +25,8 @@ use super::state::{AGE_MAX_S, solve_fk_seeded};
 
 /// The window the step is summed over (s).
 pub const WINDOW_S: f64 = 0.5;
-/// The alarm: the summed step's norm above this (deg). 0.86 of the 2.17 deg a one-tooth stage-2 slip turns the plate.
-pub const THRESHOLD_DEG: f64 = 1.875;
+/// The alarm: the summed step's norm above this (deg): the user's setting (#1692), about 3x the clean held-out maximum.
+pub const THRESHOLD_DEG: f64 = 5.0;
 /// A gap between two samples over this (s) blinds the detector (host/sense/motionwindow.py `MAX_SAMPLE_GAP`).
 pub const MAX_GAP_S: f64 = 0.025;
 /// This many bit-identical samples in a row blind it (REAL samples repeat twice at most: result.json `telemetry.freeze_guard_samples`).
@@ -33,7 +34,7 @@ pub const FREEZE_SAMPLES: usize = 3;
 /// A blind that outlasts a gap and its refill (two windows) is told to the host, once; a shorter one is a gap the state already says.
 pub const BLIND_TELL_S: f64 = 2.0 * WINDOW_S;
 /// A step of the crank-to-plate offset (`TrimState::frame`) over this (rad, any leg) in one tick is a change of the model, not a rotation of the
-/// plate: the window is not comparable across it and refills. Under it the step is at most 0.4 deg of the plate against the 1.875 deg threshold.
+/// plate: the window is not comparable across it and refills. Under it the step is at most 0.4 deg of the plate against the 5 deg threshold.
 pub const FRAME_STEP_RAD: f64 = 0.01;
 /// The gyro's full scale the counts are read at (`imu cfg 1 1 3`, host/sense/imumount.py `RANGE`).
 pub const GYRO_FULL_SCALE_DPS: u32 = 500;

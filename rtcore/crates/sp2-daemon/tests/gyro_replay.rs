@@ -1,9 +1,9 @@
 //! The moving-gyro alarm on a stretch of a REAL tape (#1617): `rtcore/testdata/gyro_replay.json` holds the ESP's raw lines and each leg's reads as
-//! the engine saw them arrive (made by `host/analysis/gyroreplay.py`). The clean stretch must not alarm; a crank slip of 5 deg on one leg, or of
-//! 5 deg on three legs the same way, added to the gyro's stream must alarm within 100 ms of its start for slips lasting 10 to 100 ms; a
+//! the engine saw them arrive (made by `host/analysis/gyroreplay.py`). The clean stretch must not alarm; a crank slip of 13.5 deg (three stage-2 teeth) on one leg, or of
+//! 13.5 deg on three legs the same way, added to the gyro's stream must alarm within 100 ms of its start for slips lasting 10 to 100 ms; a
 //! stretch of the gyro's stream cut out must leave the alarm blind, not alarming.
 //!
-//! Out of scope by requirement: a slip of one tooth (0.54 deg at the crank); a belt skips more than one.
+//! Out of scope by requirement (#1692): a slip turning the plate under the 5 deg threshold; the camera catches those.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;
@@ -203,7 +203,7 @@ fn the_clean_stretch_is_watched_and_never_alarms() {
 }
 
 #[test]
-fn a_five_degree_crank_slip_alarms_within_100_ms_for_slips_of_10_to_100_ms() {
+fn a_three_tooth_crank_slip_alarms_within_100_ms_for_slips_of_10_to_100_ms() {
     let fx = load();
     assert!(!fx.slips.is_empty());
     let mut missed = Vec::new();

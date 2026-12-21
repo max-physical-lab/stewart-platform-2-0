@@ -8,7 +8,7 @@ IMU 靜止警報的結果在 `cal.tilt` 與 `tiltwatch.jsonl`。相機另有滑�
 
 以 `SP2_IMU_MOTION_SHADOW=1` 啟動 hub 可記錄運動中的候選角度差。`imu_motion_probe` 記錄的角度差是陀螺儀旋轉和下達姿態之間的差異，並附本次使用的延遲假設、樣本數或資料不可用的原因。這項診斷不送出 Stop 或寫入校正。
 
-運動中的陀螺儀警報（#1617）只在 rtcore：`rtcore/crates/sp2-core/src/engine/gyro.rs`，由引擎每個 tick 在 `On` 時比對。每個 IMU 樣本的殘差是安裝旋轉後的（陀螺儀 − 常數偏置）減去編碼器經 FK 得到的平台角速度；殘差在 0.5 s 視窗內加總，範數超過 1.875° 就以 `GuardTrip::GyroResidual` 跳脫，走和其他守衛相同的 `trip_on` 加板子 Stop，錯誤文字寫出殘差角、視窗和門檻。樣本間隔超過 25 ms、連續 3 筆位元相同、編碼器讀值插不出或 FK 解不出、陀螺儀量程未確認為 500 dps 時，偵測器致盲，不會警報，直到再過一整個乾淨視窗；致盲原因與目前殘差在遙測的 `gyro_state`、`gyro_resid_deg`（frame 的 `host.link`），沒有靜默退路。常數只在 `gyro.rs` 開頭，由 `design/imu/2026-12-21-gyro-residual/result.json` 釘住。
+運動中的陀螺儀警報（#1617）只在 rtcore：`rtcore/crates/sp2-core/src/engine/gyro.rs`，由引擎每個 tick 在 `On` 時比對。每個 IMU 樣本的殘差是安裝旋轉後的（陀螺儀 − 常數偏置）減去編碼器經 FK 得到的平台角速度；殘差在 0.5 s 視窗內加總，範數超過 5°（使用者 12-22 放寬，#1692；更小的滑齒由相機檢查負責）就以 `GuardTrip::GyroResidual` 跳脫，走和其他守衛相同的 `trip_on` 加板子 Stop，錯誤文字寫出殘差角、視窗和門檻。樣本間隔超過 25 ms、連續 3 筆位元相同、編碼器讀值插不出或 FK 解不出、陀螺儀量程未確認為 500 dps 時，偵測器致盲，不會警報，直到再過一整個乾淨視窗；致盲原因與目前殘差在遙測的 `gyro_state`、`gyro_resid_deg`（frame 的 `host.link`），沒有靜默退路。常數只在 `gyro.rs` 開頭，由 `design/imu/2026-12-21-gyro-residual/result.json` 釘住。
 
 **需求範圍（使用者 2026-12-21）**：抓曲柄滑動 ≥ 5°；皮帶滑齒不會只跳一齒。第一階段的單齒（0.54°）不在需求內，不是缺口。5° 單腿滑動使平台轉約 2.4°，高於門檻；沒有補償陀螺儀延遲、溫度或比例項。回放測試（`rtcore/crates/sp2-daemon/tests/gyro_replay.rs`，固定檔 `rtcore/testdata/gyro_replay.json`，由 `host/analysis/gyroreplay.py` 從一卷留出 REAL 錄影產生）：乾淨段殘差峰值 0.54°；5° 單腿與三腿同向滑動，滑動 10–100 ms 都在開始後 24–90 ms 內警報。最快的留出錄影（95 dps p99）整卷乾淨峰值 1.52°，距門檻 19%（暫存量測，檔案太大不入庫）。
 
