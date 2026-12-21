@@ -22,7 +22,7 @@
 - **3 平衡**：線上估計球的性質，不靠 `--ball`（#967、#985、#1087、#1161）；球偵測評測集（#1168、#1016）。出口：每顆測試球都通過記分卡、換球零校正。
 - **4 代理操作**：agentbench 每版在實機跑一輪，持續進行。
 
-重寫一律帶著量測搬（規則 11）。基礎設施（jobdesk、land、codemap、agentbench）凍結新功能，只修壞的。
+重寫一律帶著量測搬（規則 11）。基礎設施（jobdesk、codemap、agentbench）凍結新功能，只修壞的。
 
 ## 2. 鐵律
 
@@ -35,7 +35,7 @@
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖 .jpg；繪圖產出 .png），並在 `docs/process/README.md` 加一行。
 6. **四個頁面，操作分開**：agent 頁（`web/agent.html`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器。UI 只加在 `web/control.html`、`web/replay.html`、`web/script.html`；共用模組不加輸入處理。**控制只在 `host/`；頁面不跑 IK**，只依主機送來的關節向量組 FK。
 7. **STEP 與生成物不准手改**：`cad/simplified.step`、`cad/arm.step`、`cad/full_gearbox.step` 只能由使用者從 Shapr3D 重匯；`cad/608zz.step` 是供應商模型。`web/assets/` 是建置產物，不入庫。幾何數字只取自 `rig.json`，JS 不寫死。
-8. **推進 main 只經 `jobdesk land`**：commit 後在自己的 checkout 背景跑 `jobdesk land`，**不** `git push` 到 main。退出碼：0＝已在 origin/main（之後 `git pull --rebase`）；1＝被退回，照輸出修好、commit、再 land；75＝佇列出錯，重跑。閘是 `jobdesk lint`（`tools/lint.sh`，含 `ruff format --check` 全 repo）。land 完刪掉分支與 worktree。細節：[推送閘](docs/workflow.md#推送閘)。
+8. **推進 main 只經 GitHub merge queue**：commit 後在自己的 checkout 跑 `sh tools/ship.sh`——它 regen＋format（改到的生成檔另成一個 commit）、push 分支、開（或沿用）PR 並啟用 auto-merge（rebase）。**不** `git push` 到 main。ship 退出碼：0＝已入佇列（印出 PR URL，合併由 GitHub 報，不必等）；1＝本機退回，照輸出修好、commit、再 ship；75＝GitHub/工具出錯，重跑。閘是 required check `lint`（`tools/lint.sh`，含 `ruff format --check` 全 repo）：ship 先在本機以 `jobdesk lint` 判同一閘（紅就退回、什麼都不 push，早期回饋在本機算力上），入佇列後在 rebased 的 commits 上再判一次，過了才合併；GitHub 上 `pull_request` 的同名 job 是秒級 no-op 成功，不重跑整閘。合併後遠端分支自動刪除（`delete_branch_on_merge` 已開），刪掉本機 worktree 並 `git pull --rebase`。細節：[推送閘](docs/workflow.md#推送閘)。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
 10. **pose 控制只有三類入口**：即時（`stream`、`balance`）、`move`（含 `park`）、`script`（先編譯軌跡）。新功能接到這三類動詞上；不自寫驅動腳本，不直接改 `host.mode`。守門：`tests/test_one_implementation.py` 的 `MOTION_INSTALLS`。
 11. **重寫即遷移，必須帶量測**：遷移完成時，舊檔、開關與對映清冊留在 git 歷史中（已完成的 rtcore 遷移見 [`docs/parity/README.md`](docs/parity/README.md)）；退役路徑由 tombstone 測試守護（`tests/test_python_runner_retired.py`，lint 的 Tier-2），回來即失敗、無 trailer 豁免。新的即時行為只進 rtcore（#1303）。違反例：#1272（Rust 核心漏掉 G474 HEALTH 量測，指標歸零）。新的重寫遷移須先訂定守護方式再動工。
@@ -49,7 +49,7 @@
 
 - **自己開 worktree**（從 origin/main 切）：在共用 checkout 執行 `git fetch origin && git worktree add <資料夾>/.wt-<名稱> -b <名稱> origin/main`，然後 `cd` 進去，跑 `npm run bootstrap`（uv sync、npm ci、生成物拉取；拿不到就停下並印出原因，rc=1）。**不要複製另一個 checkout 的 `web/assets`**（可能落後一個條款，#451）。之後所有 git 與 jobdesk 指令都在自己的 worktree 跑。
 - **共用 checkout 上禁止**：`reset`、`checkout`、`clean`、`stash`（裸 `git stash` 會動到別人的 stash）、`commit`。
-- **結束**（land 退出碼 0 之後）：`git worktree remove <路徑>`；`git branch -d <名稱>`；遠端分支 `git push origin --delete <名稱>`。不 `push` 到 main。
+- **結束**（PR 合併後）：遠端分支由 `delete_branch_on_merge` 自動刪；本機 `git worktree remove <路徑>`、`git branch -d <名稱>`。不 `push` 到 main。
 
 ## 4. 怎麼做
 
@@ -59,7 +59,7 @@
 | 跑一個測試檔 | `jobdesk test tests/test_x.py`（背景；可一次多檔）。`jobdesk tasks` 列出全部宣告任務 |
 | 全套 pytest／`npm test` | 不跑，除非使用者要求。合併後的範圍檢查是 `npm run test:changed`（不擋合併，紅的往前修） |
 | 推送閘（lint） | `jobdesk lint`（背景）。等於 `npm run lint` 的排隊版本 |
-| 推進 main | commit → `jobdesk land`（背景）→ 看退出碼（規則 8） |
+| 推進 main | commit → `sh tools/ship.sh`（印 PR URL 即回，不等合併）→ 看退出碼（規則 8） |
 | 部署 SIM | 先 `jobdesk deploy-build <sha>`（產物不在快取時；建好才有素材）→ `jobdesk deploy-prepare <sha>`（慢，排隊、備妥，取用快取的素材）→ `jobdesk deploy sim <sha>`（秒級切換，不排隊）。三步都背景跑，順序不可換。REAL 不得領先 SIM，先 SIM 後 REAL |
 | 本機模擬主機 | `npm run serve`（預設 emu）；預覽：`uv run python -m host.server 8710 --camera emu` |
 | 實機 | `jobdesk real -- sh <腳本>`；實機一律經 jobdesk 取得 bench 權杖（[compute](docs/compute.md#實機realjobdesk-real)） |

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Installed by `npm ci` (package.json "prepare": core.hooksPath = tools/hooks). After a commit, names a test weakening that lacks its trailer
-# (tools/test_weaken_check.py, the same judgement `jobdesk lint` makes at land) while the commit can still be amended. Advisory: a
-# post-commit hook cannot block, and land still judges the commit. Silent when the commit passes, when HEAD has no parent, and during a
+# (tools/test_weaken_check.py, the same judgement the merge queue's `lint` check makes) while the commit can still be amended.
+# Advisory: a post-commit hook cannot block, and the required lint check still judges the commit. Silent when it passes, when HEAD has no parent, and during a
 # rebase (the rebase's commits are judged when it finishes).
 git rev-parse -q --verify HEAD^ >/dev/null || exit 0
 [ -e "$(git rev-parse --git-path rebase-merge)" ] || [ -e "$(git rev-parse --git-path rebase-apply)" ] && exit 0

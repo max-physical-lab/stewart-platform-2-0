@@ -63,4 +63,4 @@ else
     fi
   fi
 fi
-echo "bootstrap: ready. The push gate (pre-push hook) is on: commit, \`jobdesk lint\`, git push. Tests run after: npm run test:changed"
+echo "bootstrap: ready. The push gate (pre-push hook) is on: commit, \`sh tools/ship.sh\` (merge queue). A manual main push still needs \`jobdesk lint\` first. Tests run after: npm run test:changed"
