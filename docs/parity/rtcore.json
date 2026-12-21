@@ -306,16 +306,18 @@
     {
       "key": "log:guard_trip",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/served/realrun.py",
         "text": "self.log.add(\"guard_trip\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": true,
-      "issue": 1561
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(f\"rt_{kind}\", reason=msg)"
+      },
+      "test": "tests/test_trip_doubt_daemon_emu.py::test_a_daemon_guard_trip_is_a_fault_the_drives_stay_on_and_the_next_enable_clears_it",
+      "proved_on": "new",
+      "safety": true
     },
     {
       "key": "measurement:late_by_cause",
@@ -809,16 +811,18 @@
     {
       "key": "log:closed",
       "kind": "log",
-      "status": "open",
+      "status": "mapped",
       "old": {
         "file": "host/machine/realmachine.py",
         "text": "log.add(\"closed\""
       },
-      "new": null,
-      "test": null,
-      "proved_on": "old",
-      "safety": false,
-      "issue": 1561
+      "new": {
+        "file": "host/rtclient/machine.py",
+        "text": "self.log.add(\"closed\", **(closing or self.stats))"
+      },
+      "test": "tests/test_rtclient_stop_rows.py::test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends",
+      "proved_on": "new",
+      "safety": false
     },
     {
       "key": "log:reply.realmachine",

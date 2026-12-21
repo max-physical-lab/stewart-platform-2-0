@@ -136,6 +136,7 @@ def test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends() -> Non
         assert board.state == "stopped" and board.stops_seen >= 1
         assert _rows(m, "stop", "operator"), _stop_rows(m)
         assert m.log.events("stop_failed") == [], _stop_rows(m)
+        assert m.log.events("closed"), "the close is logged once the telemetry was heard"
     finally:
         board.close()
 
