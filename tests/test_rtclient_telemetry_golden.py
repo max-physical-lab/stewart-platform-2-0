@@ -11,15 +11,19 @@ from pathlib import Path
 
 import pytest
 
+from host.link.calmodel import IDENTITY
 from host.rtclient.protocol import (
     BOARD_STATES,
     DRIVE_STATES,
+    ENGINE_COUNTS,
+    LINK_COUNTS,
     MACHINE_STATES,
     MODE_KINDS,
     PROTOCOL,
     TELEMETRY_BYTES,
     decode_telemetry,
 )
+from tests.rtstub import rt_machine
 
 GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").read_text())
 
@@ -82,3 +86,29 @@ def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_
 def test_the_golden_names_the_protocol_the_host_speaks():
     """The Rust side asserts the same name against its `PROTOCOL` (telemetry_golden.rs): a layout change that forgets the version fails one."""
     assert PROTOCOL in GOLDEN["_"]
+
+
+def test_the_stats_of_a_machine_with_no_telemetry_are_none_and_never_zero():
+    """Before the daemon's first telemetry (and while none is held) its counts are not measured: None, so no reader takes them for a
+    measured 0. The host's own facts (the link time, the log's health) are real and stay."""
+    s = rt_machine(IDENTITY).stats
+    counted = ("ticks", "overruns", "trips", "spacing_violations", "max_gap", *LINK_COUNTS, *ENGINE_COUNTS)
+    assert {k: s[k] for k in counted} == dict.fromkeys(counted)
+    assert s["link_time_unknown"] is not None and s["untimed_ticks"] == 0
+
+
+def test_the_stats_of_a_machine_with_telemetry_are_the_telemetry_counts(monkeypatch):
+    f = GOLDEN["fields"]
+    t = decode_telemetry(bytes.fromhex(GOLDEN["hex"]))
+    m = rt_machine(IDENTITY)
+    monkeypatch.setattr(m, "_snap", lambda: t)
+    s = m.stats
+    assert (s["ticks"], s["overruns"], s["trips"], s["spacing_violations"]) == (
+        f["ticks"],
+        f["overruns"],
+        f["trips"],
+        f["spacing_violations"],
+    )
+    assert s["jitter_max_ms"] == f["jitter"][2]
+    assert s["sent"] == f["link"]["sent"] and s["max_gap"] == f["link"]["max_gap_s"]
+    assert {k: s[k] for k in ENGINE_COUNTS} == {k: f[k] for k in ENGINE_COUNTS}

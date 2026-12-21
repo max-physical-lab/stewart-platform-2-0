@@ -450,11 +450,13 @@ class RtMachine:
         silent.) The link's counters (`sent`, `status`, `missed`, `bad`, `losses`, `reconnects`, `max_gap`, `enables_acked`, `dropped`) are the
         daemon's serial thread's, and the logs' health is this log's, so
         `host.link` reads the same on both runners (#1325); the engine's counts are the daemon's pose filter's crank checks (#1515) and the motions
-        its engine abandoned (`abandons`)."""
+        its engine abandoned (`abandons`). The daemon's counts are None until its first telemetry, and while none is held: not measured, never 0."""
         unknown = {"link_time_unknown": self._link_unknown, "untimed_ticks": self._untimed, **self.log.health()}
         if (s := self._snap()) is None:
-            zeros = {**dict.fromkeys(LINK_COUNTS, 0), "max_gap": 0.0, **dict.fromkeys(ENGINE_COUNTS, 0)}
-            return {"rtcore": True, "ticks": 0, "overruns": 0, "trips": 0, "spacing_violations": 0, **zeros, **unknown}
+            unmeasured = dict.fromkeys(
+                ("ticks", "overruns", "trips", "spacing_violations", "max_gap", *LINK_COUNTS, *ENGINE_COUNTS)
+            )
+            return {"rtcore": True, **unmeasured, **unknown}
         return {
             **(s.link or {}),
             **(s.engine or {}),

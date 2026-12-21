@@ -1166,54 +1166,99 @@
           ],
           "properties": {
             "status": {
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "null before the daemon's first telemetry"
             },
             "missed": {
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "null before the daemon's first telemetry"
             },
             "bad": {
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "null before the daemon's first telemetry"
             },
             "losses": {
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "null before the daemon's first telemetry"
             },
             "reconnects": {
-              "type": "integer"
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "null before the daemon's first telemetry"
             },
             "max_gap": {
-              "type": "number"
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "null before the daemon's first telemetry"
             },
             "enables_acked": {
-              "description": "the Enables the G474 has processed since the link came up: a client sent an Enable from a fault is answered when this rises (#984)",
-              "type": "integer"
+              "description": "the Enables the G474 has processed since the link came up: a client sent an Enable from a fault is answered when this rises (#984); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "sent": {
-              "description": "TARGETs the daemon's serial thread wrote to the board (rtcore link_stats.rs `sent`)",
-              "type": "integer"
+              "description": "TARGETs the daemon's serial thread wrote to the board (rtcore link_stats.rs `sent`); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "dropped": {
-              "description": "TARGETs the RT thread made that were never written: a newer one replaced it in the same pass, the board held after a host silence, or the link went down with it queued (link_stats.rs `dropped`)",
-              "type": "integer"
+              "description": "TARGETs the RT thread made that were never written: a newer one replaced it in the same pass, the board held after a host silence, or the link went down with it queued (link_stats.rs `dropped`); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "rtcore": {
               "description": "true: this block is the rtcore daemon's own counters (host/rtclient/machine.py stats), not the Python link's",
               "type": "boolean"
             },
             "ticks": {
-              "description": "the daemon's RT tick count, as of the last telemetry the host received",
-              "type": "integer"
+              "description": "the daemon's RT tick count, as of the last telemetry the host received; null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "overruns": {
-              "description": "ticks on which the RT loop missed a whole period (the count the telemetry carries)",
-              "type": "integer"
+              "description": "ticks on which the RT loop missed a whole period (the count the telemetry carries); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "trips": {
-              "description": "the daemon's runtime guard trips, as the telemetry counts them",
-              "type": "integer"
+              "description": "the daemon's runtime guard trips, as the telemetry counts them; null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "spacing_violations": {
-              "description": "the pose filter's steps at a spacing outside its declared window: nonzero means a stream broke its bound (#1495)",
-              "type": "integer"
+              "description": "the pose filter's steps at a spacing outside its declared window: nonzero means a stream broke its bound (#1495); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "jitter_p50_ms": {
               "description": "the daemon's RT tick lateness p50 over its recent 512-tick ring, in ms (host load signal)",
@@ -1236,28 +1281,46 @@
               "type": "integer"
             },
             "crank_shortfalls": {
-              "description": "the pose filter's crank checks that fell short (#1515)",
-              "type": "integer"
+              "description": "the pose filter's crank checks that fell short (#1515); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "crank_unverified": {
-              "description": "the pose filter's crank checks that could not be verified (#1515)",
-              "type": "integer"
+              "description": "the pose filter's crank checks that could not be verified (#1515); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "crank_budget_out": {
-              "description": "the pose filter's crank checks that ran over their budget (#1515)",
-              "type": "integer"
+              "description": "the pose filter's crank checks that ran over their budget (#1515); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "abandons": {
-              "description": "motions the daemon's engine abandoned (#1325)",
-              "type": "integer"
+              "description": "motions the daemon's engine abandoned (#1325); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "resynced": {
-              "description": "holds the engine re-aimed where it found the machine again (#1540)",
-              "type": "integer"
+              "description": "holds the engine re-aimed where it found the machine again (#1540); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "tube_exits": {
-              "description": "ticks the pose filter stood outside the error ball of the certified stream targets (#1539)",
-              "type": "integer"
+              "description": "ticks the pose filter stood outside the error ball of the certified stream targets (#1539); null before the daemon's first telemetry",
+              "type": [
+                "integer",
+                "null"
+              ]
             },
             "log_errors": {
               "description": "event-log events not in the file after a write error",

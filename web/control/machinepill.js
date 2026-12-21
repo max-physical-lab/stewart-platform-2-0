@@ -21,7 +21,7 @@ function linkView(f) {
   const m = f?.machine, s = f?.host?.link ?? {};
   if (!m)
     return { state: '–', tone: 'cool', where: '', counts: '' };
-  const n = (k) => s[k] ?? 0;
+  const n = (k) => s[k] ?? '—';  // null: the daemon has not measured it yet (host/rtclient/machine.py stats)
   return { state: LINK[m.link] ?? m.link, tone: LTONE[m.link] ?? 'hot',
     where: m.link === 'link_down' && m.why ? m.why : m.device ?? (m.sn ? `sn ${m.sn}` : m.why ?? ''),
     counts: `status ${n('status')} · dropped ${n('dropped')} · losses ${n('losses')} · reconnects ${n('reconnects')}` };
