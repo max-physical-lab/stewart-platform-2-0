@@ -56,11 +56,6 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     link = {k: v for k, v in f["link"].items() if k != "max_gap_s"} | {"max_gap": f["link"]["max_gap_s"]}
     assert t.link is not None and t.link == link and t.link["sent"] == 1001 and t.link["max_gap"] == 0.0625
     assert (
-        (t.gyro_resid_deg, t.gyro_state)
-        == (f["gyro_resid_deg"], GYRO_STATES[f["gyro_state"]])
-        == (0.25, "blind: gyro gap")
-    )
-    assert (
         t.engine
         == {
             k: f[k]
@@ -74,6 +69,15 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
             "resynced": 2,
             "tube_exits": 7,
         }
+    )
+
+
+def test_the_host_decodes_the_gyro_alarms_residual_and_state():
+    t, f = decode_telemetry(bytes.fromhex(GOLDEN["hex"])), GOLDEN["fields"]
+    assert (
+        (t.gyro_resid_deg, t.gyro_state)
+        == (f["gyro_resid_deg"], GYRO_STATES[f["gyro_state"]])
+        == (0.25, "blind: gyro gap")
     )
 
 

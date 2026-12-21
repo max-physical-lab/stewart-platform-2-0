@@ -61,31 +61,35 @@ def reduced_rig(rig: dict) -> dict:
     }
 
 
+def leg_reads(run: RunLog, leg: int, window: tuple[float, float], base: float) -> list:
+    """(arrival, read time, crank angle) of the leg's reads that arrived inside `window`, as the engine takes them in: the angle is the host's."""
+    trim = np.zeros(6) if run.trim is None else np.asarray(run.trim, float)
+    keep = rd.fresh(run.stamp[:, leg], run.tol)
+    arrive, t_read, q = run.tick_t[keep], run.read_t[keep, leg], run.read_q[keep, leg] + trim[leg]
+    sel = (arrive >= window[0] - 0.2) & (arrive < window[1])
+    return [[a, b, c] for a, b, c in zip(us(arrive[sel] - base), us(t_read[sel] - base), us(q[sel]), strict=True)]
+
+
+def range_line_of(rec, aux: list[dict], end: float, name: str) -> str:
+    """The gyro range answer in force: the last one in the tape up to `end`, else the one the tape's meta says the recording began in."""
+    answers = [e["text"] for e in aux if str(e["text"]).startswith("ok imu accel=") and e["t"] <= end]
+    line = answers[-1] if answers else str(_tape.run_meta(rec.header).get("imu_cfg") or "")
+    if not line.startswith("ok imu accel="):
+        raise SystemExit(f"{name}: no gyro range answer before the stretch")
+    return line
+
+
 def stretch(path: Path, start: float, secs: float) -> dict:
     run, rec = RunLog.read_tape(path, frames=False)
     t0 = float(run.tick_t[0]) + start
-    base = t0 - 0.05
-    end = t0 + secs
+    base, end = t0 - 0.05, t0 + secs
     aux = [e for e in rec.events if e.get("type") == "aux"]
-    answers = [e for e in aux if str(e["text"]).startswith("ok imu accel=") and e["t"] <= end]
     lines = [e for e in aux if IM.parse(str(e["text"])) is not None and t0 <= e["t"] < end]
-    legs = []
-    trim = np.zeros(6) if run.trim is None else np.asarray(run.trim, float)
-    for leg in range(6):
-        keep = rd.fresh(run.stamp[:, leg], run.tol)
-        arrive, t_read, q = run.tick_t[keep], run.read_t[keep, leg], run.read_q[keep, leg] + trim[leg]
-        sel = (arrive >= t0 - 0.2) & (arrive < end)
-        legs.append(
-            [[a, b, c] for a, b, c in zip(us(arrive[sel] - base), us(t_read[sel] - base), us(q[sel]), strict=True)]
-        )
-    range_line = answers[-1]["text"] if answers else str(_tape.run_meta(rec.header).get("imu_cfg") or "")
-    if not range_line.startswith("ok imu accel="):
-        raise SystemExit(f"{path.name}: no gyro range answer before the stretch")
     return {
         "base": base,
-        "range_line": range_line,
+        "range_line": range_line_of(rec, aux, end, path.name),
         "imu": [[us(e["t"] - base)[0], e["text"]] for e in lines],
-        "reads": legs,
+        "reads": [leg_reads(run, leg, (t0, end), base) for leg in range(6)],
         "from_us": us(t0 - base)[0],
         "to_us": us(end - base)[0],
         "guess_t": (run.tick_t - base).tolist(),
