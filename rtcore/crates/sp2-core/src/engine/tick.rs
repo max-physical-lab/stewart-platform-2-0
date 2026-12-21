@@ -266,6 +266,7 @@ impl ControlEngine {
                 self.trim.cal = cal;
                 true
             }
+            EngineCmd::FreezeTrim => self.freeze_trim(),
         }
     }
 

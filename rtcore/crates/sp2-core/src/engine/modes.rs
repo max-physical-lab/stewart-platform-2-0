@@ -259,6 +259,10 @@ pub enum EngineCmd {
     SetPoseTarget { pose: [f64; LEGS], expires_at: f64 },
     /// Set calibrated zero-error trim target (rad per crank); `None` clears trim.
     SetCalZero(Option<[f64; LEGS]>),
+    /// Freeze the trim where it is (a Stop's freeze, #1678), without touching the mode: the Stop
+    /// that sends it already held the machine where it stands, so unlike `Stop` it neither brakes
+    /// nor re-aims a hold. Thawed by the next accepted motion command, like `Stop`'s freeze.
+    FreezeTrim,
 }
 
 /// Critically damped, acceleration-limited 2nd-order pose tracker for 120 Hz `PoseStream`
@@ -320,12 +324,6 @@ pub(super) struct Proposal {
 
 const STREAM_OMEGA: f64 = 135.0; // rad/s (~21 Hz bandwidth)
 const STREAM_A_MAX: [f64; LEGS] = [4500.0, 4500.0, 4500.0, 900.0, 900.0, 900.0]; // mm/s² and deg/s²
-
-impl Default for PoseFilter {
-    fn default() -> Self {
-        Self::new()
-    }
-}
 
 impl PoseFilter {
     /// A filter for a steady tick stream: every tick is the spacing of the one before (a window of one spacing, whatever it is).

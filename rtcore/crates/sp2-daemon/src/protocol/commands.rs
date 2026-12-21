@@ -126,6 +126,12 @@ pub enum IpcCommand {
     Hold {
         id: u64,
     },
+    /// Freeze the trim where it is (a Stop's freeze the daemon did not itself see: a script stop
+    /// holds the machine in the host, and its run sends this, #1678). Answered by the RT loop's
+    /// apply, like `Hold`.
+    FreezeTrim {
+        id: u64,
+    },
     /// The explicit request for a new motion (SC3, #1199): ends the board's host-silence hold with a MOTION naming it. Answered ok with no
     /// frame when the board reports no hold; refused when the board refuses (its hold changed).
     ResumeMotion {
@@ -217,6 +223,15 @@ pub enum IpcCommand {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    /// The host's Stop sends `freeze_trim` (host/rtclient/protocol.py `CMD_FREEZE_TRIM`, #1678):
+    /// the word and its id are the wire, so a rename must not pass silently.
+    #[test]
+    fn a_freeze_trim_command_is_the_hosts_word_with_its_id() {
+        let cmd: IpcCommand =
+            serde_json::from_str(r#"{"cmd":"freeze_trim","id":7}"#).expect("parses");
+        assert!(matches!(cmd, IpcCommand::FreezeTrim { id: 7 }));
+    }
 
     /// The host matches these words (host/served/realhold.py `daemon_dropped`): a renamed variant must not change the wire (#1525).
     #[test]
