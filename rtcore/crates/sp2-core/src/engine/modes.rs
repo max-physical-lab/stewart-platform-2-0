@@ -36,19 +36,28 @@ pub enum ControlMode {
     /// Braking a trajectory in crank space (`tick.rs`): a trajectory has no pose-filter velocity to brake
     /// with, so a Hold that froze its setpoint dropped the commanded crank speed to zero in one tick and the
     /// accel guard read v/dt on the stop itself (#1684). From `q0` at `t0` along `v0` (rad/s), decelerating
-    /// linearly to rest over `dur`, then a Hold at the stopped pose.
+    /// linearly to rest over `dur`, then `CrankHold` at the final cranks.
     CrankBrake {
         q0: [f64; LEGS],
         v0: [f64; LEGS],
         t0: f64,
         dur: f64,
     },
+    /// A finished crank brake: holds the brake's final cranks exactly, in crank space. Ending the brake
+    /// into `Hold{FK(q)}` would re-solve IK on the next tick and step by the FK->IK round-trip residual,
+    /// so the end state is this mode instead — counted as a Hold everywhere a Hold is required, and new
+    /// motion is accepted from it (unlike the still-running `CrankBrake`).
+    CrankHold {
+        q: [f64; LEGS],
+    },
 }
 
 impl ControlMode {
     pub fn kind(self) -> ModeKind {
         match self {
-            Self::Hold { .. } | Self::PoseBrake | Self::CrankBrake { .. } => ModeKind::Hold,
+            Self::Hold { .. } | Self::PoseBrake | Self::CrankBrake { .. } | Self::CrankHold { .. } => {
+                ModeKind::Hold
+            }
             Self::Trajectory { .. } => ModeKind::Trajectory,
             Self::PoseStream { .. } => ModeKind::PoseStream,
         }

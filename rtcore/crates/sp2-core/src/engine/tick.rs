@@ -6,7 +6,7 @@
 use crate::LEGS;
 use crate::clock::ClockModel;
 use crate::kin::{CrankIK, LashIK, ZERO_POSE};
-use crate::safety::turnjump::{Relabel, TurnJudge};
+use crate::safety::turnjump::{Relabel, TurnJudge, V_MAX_RAD_S};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
 use crate::wire::{BoardState, QOK_ALL};
@@ -272,6 +272,9 @@ impl ControlEngine {
         ) && self.enter_crank_brake()
         {
             // `enter_crank_brake` set the mode.
+        } else if matches!(self.mode, ControlMode::CrankHold { .. }) {
+            // Already holding the brake's final cranks exactly; a Hold{setpoint} here
+            // would re-solve IK and step by the round-trip residual.
         } else {
             self.mode = ControlMode::Hold {
                 pose: self.setpoint,
@@ -282,10 +285,14 @@ impl ControlEngine {
 
     /// Enters `CrankBrake` from the last tick's raw crank velocity, decelerating at the spacing-ratio cap so
     /// the board's reading of the brake stays under `A_G` at any spacing in the window (`tag_grid`). At rest
-    /// (or with no tick to measure a velocity from) there is nothing to brake.
+    /// (or with no tick to measure a velocity from) there is nothing to brake. Each leg's velocity is
+    /// clamped to the crank ceiling `V_MAX_RAD_S` first: `raw_vel` averages over the last gap, so an
+    /// encoder jump measured across a short gap reads far past any speed a trajectory can command, and
+    /// unclamped it would stretch the brake far past the motion it stops.
     fn enter_crank_brake(&mut self) -> bool {
-        let vmax_deg = self
-            .raw_vel
+        let v0: [f64; LEGS] =
+            core::array::from_fn(|i| self.raw_vel[i].clamp(-V_MAX_RAD_S, V_MAX_RAD_S));
+        let vmax_deg = v0
             .iter()
             .map(|v| v.abs().to_degrees())
             .fold(0.0, f64::max);
@@ -295,11 +302,18 @@ impl ControlEngine {
         let cap = a_cap_at(self.pose_filter.rho_max()).min(A_G);
         self.mode = ControlMode::CrankBrake {
             q0: self.last_raw_q,
-            v0: self.raw_vel,
+            v0,
             t0: self.last_raw_t,
             dur: vmax_deg / cap,
         };
         true
+    }
+
+    /// Forgets the raw-velocity tracker: the next finite tick re-seeds it instead of averaging a
+    /// velocity across the gap or jump that interrupted the tick stream.
+    fn reset_raw_tracker(&mut self) {
+        self.raw_vel = [0.0; LEGS];
+        self.last_raw_t = f64::NAN;
     }
 
     pub fn is_trim_frozen(&self) -> bool {
@@ -335,6 +349,7 @@ impl ControlEngine {
         }
 
         if input.emergency_stop {
+            self.reset_raw_tracker();
             self.trim.frozen = true;
             self.mode = ControlMode::Hold {
                 pose: self.setpoint,
@@ -364,10 +379,14 @@ impl ControlEngine {
         // `a_non_finite_link_time_is_not_a_tick` (sp2-core/tests/engine_link_time.rs) and
         // `a_link_time_nan_mid_trajectory_abandons_it_with_no_trip` (sp2-core/tests/host_stall_reseat.rs).
         if !t.is_finite() {
+            self.reset_raw_tracker();
             if self.tripped.is_none() || !self.halting {
                 self.trip_on(GuardTrip::NonFiniteClock);
             }
         } else if !link_t.is_finite() {
+            // Before `invalidate_motion`: its Stop must not brake from a velocity measured
+            // before the gap either.
+            self.reset_raw_tracker();
             self.invalidate_motion(Abandon::LinkClockUnreadable);
         }
         if !t.is_finite() || !link_t.is_finite() {
@@ -392,6 +411,7 @@ impl ControlEngine {
 
         // A relabel with the drives on stops them on this tick, a new trip or not: the output carries the power stop.
         if relabeled {
+            self.reset_raw_tracker();
             self.was_on = false;
             self.state = MachineState::from_board(input.link_up, board, qok, self.halting);
             return self.output(None, true, input.status);
@@ -676,6 +696,20 @@ impl ControlEngine {
             }
             ControlMode::PoseBrake => self.brake_pose_stream(),
             ControlMode::CrankBrake { q0, v0, t0, dur } => self.brake_crank(t, q0, v0, t0, dur),
+            ControlMode::CrankHold { q } => {
+                self.pose_filter.note_spacing(self.filter_dt());
+                self.q = q;
+                match self.solve_fk(t, &q) {
+                    Some(p) => {
+                        self.setpoint = p;
+                        self.unreachable = false;
+                    }
+                    None => {
+                        self.unreachable = true;
+                    }
+                }
+                q
+            }
             ControlMode::PoseStream { target, expires_at } => {
                 if !expires_at.is_finite() || link_t > expires_at {
                     self.stream_expired = true;
@@ -698,8 +732,10 @@ impl ControlEngine {
     }
 
     /// One tick of `CrankBrake`: the quadratic from `q0` at `t0` along `v0` decelerating to rest over `dur`
-    /// (each leg's deceleration is its share of the cap, `enter_crank_brake`), then a Hold at the stopped
-    /// pose. A brake pose the FK cannot solve holds the last cranks, as `command_pose` does.
+    /// (each leg's deceleration is its share of the cap, `enter_crank_brake`), then `CrankHold` at the
+    /// final cranks. The brake is defined in crank space: `q_brake` is commanded every tick whether or
+    /// not FK can place it — FK only maintains the pose bookkeeping (`setpoint`, `unreachable`) when it
+    /// succeeds, so an unsolvable tail cannot freeze the command mid-brake.
     fn brake_crank(
         &mut self,
         t: f64,
@@ -710,27 +746,22 @@ impl ControlEngine {
     ) -> [f64; LEGS] {
         self.pose_filter.note_spacing(self.filter_dt());
         let s = (t - t0).clamp(0.0, dur);
-        let ended = t - t0 >= dur;
         let q_brake: [f64; LEGS] =
             core::array::from_fn(|i| q0[i] + v0[i] * (s - s * s / (2.0 * dur)));
+        self.q = q_brake;
         match self.solve_fk(t, &q_brake) {
             Some(p) => {
-                self.q = q_brake;
                 self.setpoint = p;
                 self.unreachable = false;
-                if ended {
-                    self.mode = ControlMode::Hold { pose: p };
-                }
-                q_brake
             }
             None => {
                 self.unreachable = true;
-                self.mode = ControlMode::Hold {
-                    pose: self.setpoint,
-                };
-                self.q
             }
         }
+        if t - t0 >= dur {
+            self.mode = ControlMode::CrankHold { q: q_brake };
+        }
+        q_brake
     }
 
     fn brake_pose_stream(&mut self) -> [f64; LEGS] {
@@ -770,5 +801,331 @@ impl ControlEngine {
 
     fn solve_fk(&mut self, t: f64, q: &[f64; LEGS]) -> Option<[f64; LEGS]> {
         solve_fk_seeded(&self.ik, t, q, &mut self.fk_guess, &mut self.far_t)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::f64::consts::TAU;
+
+    use super::*;
+    use crate::kin::LegGeom;
+    use crate::safety::turnjump::{TURN_RAD, V_MAX_RAD_S};
+    use crate::tag_grid::A_G;
+    use crate::wire::{DriveState, QOK_ALL};
+
+    const DT: f64 = 1.0 / 800.0;
+
+    fn symmetric_ik() -> CrankIK {
+        let center = [0.0, 0.0, 180.0];
+        let r_base = 135.0;
+        let r_plate = 110.0;
+        let crank = 80.0;
+        let mut legs = [LegGeom {
+            upper: [0.0; 3],
+            pivot: [0.0; 3],
+            e1: [1.0, 0.0, 0.0],
+            e2: [0.0, 0.0, 1.0],
+            w: [0.0, 1.0, 0.0],
+            c: crank,
+            rod: 180.0,
+        }; LEGS];
+        for (i, slot) in legs.iter_mut().enumerate() {
+            let pair = (i / 2) as f64;
+            let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let base_ang = pair * (TAU / 3.0) + sign * 0.25;
+            let plate_ang = pair * (TAU / 3.0) + sign * 0.18;
+            let pivot = [r_base * base_ang.cos(), r_base * base_ang.sin(), 0.0];
+            let upper = [r_plate * plate_ang.cos(), r_plate * plate_ang.sin(), 180.0];
+            let radial = [base_ang.cos(), base_ang.sin(), 0.0];
+            let tang = [-base_ang.sin() * sign, base_ang.cos() * sign, 0.0];
+            let lower = [pivot[0] + crank * tang[0], pivot[1] + crank * tang[1], pivot[2]];
+            let rod = ((upper[0] - lower[0]).powi(2)
+                + (upper[1] - lower[1]).powi(2)
+                + (upper[2] - lower[2]).powi(2))
+            .sqrt();
+            *slot = LegGeom {
+                upper,
+                pivot,
+                e1: tang,
+                e2: [0.0, 0.0, 1.0],
+                w: [radial[0], radial[1], 0.0],
+                c: crank,
+                rod,
+            };
+        }
+        CrankIK::new(center, legs)
+    }
+
+    fn status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+        let d = match state {
+            BoardState::On => DriveState::On,
+            _ => DriveState::Off,
+        };
+        StatusSnapshot {
+            seq,
+            board_state: state,
+            drives: [d; LEGS],
+            clearable: true,
+            now_s: t,
+            off_s: 0.0,
+            t_s: [t; LEGS],
+            q_rad: q,
+            qok: QOK_ALL,
+            tgt: seq,
+            ack: seq,
+            cfg: 1,
+            fw: 1,
+            back_mask: None,
+        }
+    }
+
+    fn tick(
+        eng: &mut ControlEngine,
+        t: &mut f64,
+        seq: &mut u16,
+        state: BoardState,
+        q_sim: [f64; LEGS],
+    ) -> TickOutput {
+        *t += DT;
+        *seq += 1;
+        eng.step(TickInput {
+            t: *t,
+            link_t: *t,
+            link_up: true,
+            status: Some(status(*seq, state, *t, q_sim)),
+            emergency_stop: false,
+        })
+    }
+
+    /// Drives off five ticks, then on seven: the engine follows truth, then commands it.
+    fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS]) -> (f64, u16, [f64; LEGS]) {
+        let (mut t, mut seq) = (0.0f64, 0u16);
+        for _ in 0..5 {
+            tick(eng, &mut t, &mut seq, BoardState::Off, q0);
+        }
+        let mut q_sim = q0;
+        for _ in 0..7 {
+            let out = tick(eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(out.tripped.is_none(), "bring-on tripped: {:?}", out.tripped);
+            q_sim = out.send_q.unwrap();
+        }
+        (t, seq, q_sim)
+    }
+
+    /// The top of the +z reach from the zero pose (binary search on IK solvability).
+    fn z_edge(ik: &CrankIK) -> f64 {
+        let (mut lo, mut hi) = (0.0f64, 300.0f64);
+        for _ in 0..50 {
+            let mid = 0.5 * (lo + hi);
+            if ik.solve(&[0.0, 0.0, mid, 0.0, 0.0, 0.0], None, None).is_ok() {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
+    }
+
+    /// Puts the engine on with the encoders at `q0`, then clears the sent/accel/switch
+    /// state: the state a crafted `CrankBrake` starts from, its first tick judged fresh
+    /// against `q0` (a teleport of the encoder feed would judge a relabel instead).
+    /// The FK guess is rewound to the zero pose and the far-seed throttle released, so
+    /// the brake's FK sees the same stale guess a mid-trajectory brake can have.
+    fn on_at(eng: &mut ControlEngine, q0: [f64; LEGS]) -> (f64, u16, [f64; LEGS]) {
+        let (t, seq, q_sim) = bring_on(eng, q0);
+        eng.q = q0;
+        eng.last_sent = None;
+        eng.accel.reset();
+        eng.switch.reset();
+        eng.fk_guess = ZERO_POSE;
+        eng.far_t = f64::NEG_INFINITY;
+        (t, seq, q_sim)
+    }
+
+    /// A brake whose tail leaves the FK-solvable set must command the brake curve every
+    /// tick regardless: FK is pose bookkeeping here, and freezing at the first unsolvable
+    /// crank drops the commanded speed to zero in one tick (#1684's failure, on the brake).
+    #[test]
+    fn brake_past_the_fk_edge_keeps_commanding_the_brake_curve() {
+        let ik = symmetric_ik();
+        let edge = z_edge(&ik);
+        let q_edge = ik.solve(&[0.0, 0.0, edge, 0.0, 0.0, 0.0], None, None).unwrap();
+        let q_m5 = ik
+            .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
+            .unwrap();
+        let dq: [f64; LEGS] = core::array::from_fn(|i| q_edge[i] - q_m5[i]);
+        // Two 5 mm steps past the edge: outside the FK branch image altogether, so no
+        // seed solves it (the premise) — not even the tracked previous pose.
+        let q_end: [f64; LEGS] = core::array::from_fn(|i| q_edge[i] + dq[i] * 2.0);
+        let (mut guess, mut far) = (ZERO_POSE, f64::NEG_INFINITY);
+        assert!(
+            solve_fk_seeded(&ik, 0.0, &q_end, &mut guess, &mut far).is_none(),
+            "premise: the brake tail must be FK-unsolvable"
+        );
+        let v0: [f64; LEGS] = core::array::from_fn(|i| dq[i] * 40.0);
+        let vmax_deg = v0.iter().map(|v| v.abs()).fold(0.0, f64::max).to_degrees();
+        let dur = vmax_deg / 2000.0;
+        let q0: [f64; LEGS] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
+
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q0);
+        let t0 = t;
+        eng.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
+        let mut hist: Vec<[f64; LEGS]> = Vec::new();
+        let mut unreachable_ticks = 0u32;
+        let mut frozen_unreachable = 0u32;
+        for k in 0..((dur / DT).ceil() as u32 + 10) {
+            let was = hist.last().copied();
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(
+                out.tripped.is_none(),
+                "brake past the FK edge tripped at tick {k}: {:?}",
+                out.tripped
+            );
+            q_sim = out.send_q.unwrap();
+            if out.unreachable {
+                unreachable_ticks += 1;
+                // While the brake still runs the command must keep moving; after it
+                // ends, CrankHold rightly repeats the final cranks.
+                if t - t0 < dur && was == Some(q_sim) {
+                    frozen_unreachable += 1;
+                }
+            }
+            hist.push(q_sim);
+        }
+        assert!(
+            unreachable_ticks > 0,
+            "premise: FK never failed during the brake"
+        );
+        assert_eq!(
+            frozen_unreachable, 0,
+            "the command froze on an FK-failed brake tick"
+        );
+        let max_acc = hist
+            .windows(3)
+            .map(|w| {
+                (0..LEGS)
+                    .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
+                    .fold(0.0, f64::max)
+                    .to_degrees()
+            })
+            .fold(0.0, f64::max);
+        assert!(
+            max_acc < 5000.0,
+            "per-tick commanded accel {max_acc:.0} deg/s^2 over the guard"
+        );
+    }
+
+    /// The brake ends holding its final crank angles bit-for-bit: landing into
+    /// `Hold{FK(q)}` and re-solving IK stepped by the FK->IK round-trip residual.
+    #[test]
+    fn brake_end_holds_the_final_crank_bits() {
+        let ik = symmetric_ik();
+        let q_end = ik.solve(&[0.0, 0.0, 20.0, 0.0, 0.0, 0.0], None, None).unwrap();
+        let q_15 = ik.solve(&[0.0, 0.0, 15.0, 0.0, 0.0, 0.0], None, None).unwrap();
+        let v0: [f64; LEGS] = core::array::from_fn(|i| (q_end[i] - q_15[i]) * 8.0);
+        let dur = 0.08;
+        let q0: [f64; LEGS] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
+
+        let mut eng = ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 16);
+        let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q0);
+        let t0 = t;
+        eng.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
+        let mut sent: Vec<[f64; LEGS]> = Vec::new();
+        let mut end_tick = None;
+        for k in 0..((dur / DT).ceil() as usize + 6) {
+            let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
+            assert!(out.tripped.is_none(), "brake tripped at {k}: {:?}", out.tripped);
+            q_sim = out.send_q.unwrap();
+            sent.push(q_sim);
+            if end_tick.is_none() && t - t0 >= dur {
+                end_tick = Some(sent.len() - 1);
+            }
+        }
+        let end = end_tick.expect("the brake ended within the tick run");
+        let q_final = sent[end];
+        for (k, q) in sent.iter().enumerate().skip(end + 1) {
+            assert!(
+                (0..LEGS).all(|i| q[i].to_bits() == q_final[i].to_bits()),
+                "tick {k} after the brake end stepped off the final cranks: {q:?} vs {q_final:?}"
+            );
+        }
+    }
+
+    /// A driven relabel stops the tick before the raw-velocity update: the tracker must
+    /// be reset there, or the next measured velocity averages across the encoder jump.
+    #[test]
+    fn a_relabel_resets_the_raw_velocity_tracker() {
+        let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+        let q_zero = eng.q;
+        let (mut t, mut seq, _) = bring_on(&mut eng, q_zero);
+        for _ in 0..3 {
+            tick(&mut eng, &mut t, &mut seq, BoardState::On, q_zero);
+        }
+        assert!(eng.last_raw_t.is_finite(), "premise: tracker was live");
+        let mut q_jump = q_zero;
+        q_jump[0] += TURN_RAD;
+        let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_jump);
+        assert!(
+            out.tripped.is_some(),
+            "premise: the jump must judge a driven relabel and trip"
+        );
+        assert!(
+            eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
+            "the relabel tick left a stale raw-velocity tracker behind"
+        );
+    }
+
+    /// Same reset on the non-finite-time early return.
+    #[test]
+    fn a_non_finite_tick_resets_the_raw_velocity_tracker() {
+        let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+        let q_zero = eng.q;
+        let (t, seq, _) = bring_on(&mut eng, q_zero);
+        assert!(eng.last_raw_t.is_finite(), "premise: tracker was live");
+        let out = eng.step(TickInput {
+            t: f64::NAN,
+            link_t: t,
+            link_up: true,
+            status: Some(status(seq + 1, BoardState::On, t, q_zero)),
+            emergency_stop: false,
+        });
+        assert!(out.tripped.is_some(), "premise: a non-finite tick trips");
+        assert!(
+            eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
+            "the non-finite tick left a stale raw-velocity tracker behind"
+        );
+    }
+
+    /// An encoder jump must not create a long brake: `enter_crank_brake` clamps each
+    /// leg's initial brake velocity to the crank ceiling `V_MAX_RAD_S`.
+    #[test]
+    fn brake_velocity_from_a_jumped_reading_is_clamped() {
+        let mut eng = ControlEngine::new(symmetric_ik(), None, 800.0, 200e-6, 1.0, 16);
+        let q_at_rest = eng.q;
+        let (t, _seq, _) = bring_on(&mut eng, q_at_rest);
+        eng.mode = ControlMode::Trajectory {
+            start_t: t,
+            dt: 0.005,
+            len: 1,
+            id: 7,
+        };
+        eng.raw_vel = [100.0; LEGS];
+        eng.last_raw_q = eng.q;
+        eng.last_raw_t = t;
+        assert!(eng.apply_cmd(EngineCmd::Hold));
+        let ControlMode::CrankBrake { v0, dur, .. } = eng.mode else {
+            panic!("premise: the jumped velocity must enter a crank brake, got {:?}", eng.mode.kind());
+        };
+        assert!(
+            v0.iter().all(|v| v.abs() <= V_MAX_RAD_S + 1e-12),
+            "brake velocity past the crank ceiling: {v0:?}"
+        );
+        let dur_max = V_MAX_RAD_S.to_degrees() / (A_G / 2.0);
+        assert!(
+            dur <= dur_max + 1e-9,
+            "brake duration {dur} s past the clamped bound {dur_max} s"
+        );
     }
 }
