@@ -304,14 +304,14 @@ class RtRunner:
             self._abandon(mode, "trajectory_unanswered", e)
 
     def _write_recovery(self, mode: Any, cmd: str, params: dict[str, Any]) -> None:
-        """A recovery lease write (start or renewal), made only while the proof the move was admitted under still holds (RtMachine.proven_send).
-        Its reply is awaited outside that lock."""
+        """A recovery authorization write (start or renewal; the camera-recovery lease, not a page lease): made only while the proof the
+        move was admitted under still holds (RtMachine.proven_send). Its reply is awaited outside that lock."""
         with self.machine.proven_send(mode.recovery_epoch) as client:
             ticket = client.begin_rpc(cmd, params, timeout_s=1.0)
         ticket.wait()
 
     def _require_recovery_expiry(self, mode: Any) -> float:
-        """Check the installed Go and its evidence before issuing or renewing a lease."""
+        """Check the installed Go and its evidence before issuing or renewing its recovery authorization."""
         try:
             with self.lock:
                 if self.host.mode is not mode or mode.recovery_check is None:

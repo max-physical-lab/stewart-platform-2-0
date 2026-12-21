@@ -116,7 +116,7 @@ class RealLive:
         self.trials = TrialState()  # active trial, meter, and trial-finish threads (host/served/livestate.py)
         self.port = PortClaimState(
             RELEASE_WAIT
-        )  # serial_token, pending_release, pending_stop (host/served/livestate.py)
+        )  # the serial port claim (not the page lease): serial_token, pending_release, pending_stop (host/served/livestate.py)
         self.stage_max = (
             self.opening.stage_max
         )  # --stage-max (SP2_STAGE_MAX): the furthest stage this deploy opens; None: none (realmodes.start refuses)
