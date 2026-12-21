@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rtrb::{Consumer, Producer};
+use rtrb::Consumer;
 
 use crate::event_tx::EventTx;
 use sp2_core::LEGS;
@@ -1334,7 +1334,11 @@ pub(crate) mod offline_tests {
     }
 
     /// The serial thread's channel ends and the far ends a test drives: (channels, ipc producer, event consumer).
-    pub(crate) fn channels() -> (SerialChannels, Producer<IpcToSerial>, Consumer<IpcEvent>) {
+    pub(crate) fn channels() -> (
+        SerialChannels,
+        rtrb::Producer<IpcToSerial>,
+        Consumer<IpcEvent>,
+    ) {
         let (_rt_tx, rt_rx) = RingBuffer::new(8);
         let (ipc_tx, ipc_rx) = RingBuffer::new(8);
         let (to_rt_tx, _to_rt_rx) = RingBuffer::new(8);
