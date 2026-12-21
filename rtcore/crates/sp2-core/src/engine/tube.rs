@@ -273,3 +273,28 @@ impl Tube {
         first.then_some(TubeExit { pose: *x, dist: d })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Targets aimed at past the chain's room are dropped from its start and counted (#1675): a
+    /// stream whose lag stays within CHAIN_CAP targets overflows nothing.
+    #[test]
+    fn targets_dropped_for_want_of_room_are_counted() {
+        let f = PoseFilter::new();
+        let mut tube = Tube::new();
+        tube.reset(&[0.0; LEGS]);
+        for i in 1..=(CHAIN_CAP + 44) as u32 {
+            let mut target = [0.0; LEGS];
+            target[0] = f64::from(i) * 10.0;
+            tube.aim(&f, 1.0 / 800.0, &target);
+        }
+        assert_eq!(
+            tube.overflow(),
+            45,
+            "every target past CHAIN_CAP is counted"
+        );
+        assert_eq!(tube.exits(), 0, "overflow alone is no excursion");
+    }
+}

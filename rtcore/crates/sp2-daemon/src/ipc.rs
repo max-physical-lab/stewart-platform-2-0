@@ -62,6 +62,10 @@ pub struct IpcChannels {
     pub tape_rx: Consumer<TapeSample>,
     /// The rt thread's count of tape samples its ring had no room for (rt_loop.rs).
     pub tape_dropped: Arc<AtomicU64>,
+    /// The rt thread's count of telemetry snapshots its ring had no room for (#1675): stamped onto each HEALTH frame sent.
+    pub telem_dropped: Arc<AtomicU64>,
+    /// The engine's tube overflow as of the last tick (#1675): stamped onto each HEALTH frame sent.
+    pub tube_overflow: Arc<AtomicU64>,
     /// The count of one-shot events the serial thread, the rt thread and the link watch found their ring full for (event_tx.rs, #1458).
     pub events_refused: Arc<AtomicU64>,
     pub ser_event_rx: Consumer<IpcEvent>,
@@ -751,6 +755,12 @@ fn flush_to_client(
     // Sent with its receipt (protocol.rs `rx_s`): a frame the ring held while the client was away reads as old as its wait (#1420).
     while out.has_room() {
         let Some(ev) = ch.health_rx.pop() else { break };
+        // The daemon's own drop counts ride each HEALTH frame (#1675): stamped at sending, so the host reads the totals as of
+        // this frame, not as of its receipt.
+        let ev = ev.stamped(
+            ch.telem_dropped.load(Ordering::Relaxed),
+            ch.tube_overflow.load(Ordering::Relaxed),
+        );
         if !send_event(out, &IpcEvent::Health(Box::new(ev))) {
             return false;
         }
@@ -991,6 +1001,8 @@ mod tests {
             telem_rx: RingBuffer::new(1).1,
             tape_rx: RingBuffer::new(1).1,
             tape_dropped: Arc::new(AtomicU64::new(0)),
+            telem_dropped: Arc::new(AtomicU64::new(0)),
+            tube_overflow: Arc::new(AtomicU64::new(0)),
             events_refused: Arc::clone(&events_refused),
             ser_event_rx: RingBuffer::new(1).1,
             health_rx: Arc::new(DropOldestRing::new(1, Arc::clone(&events_refused))),
@@ -1105,6 +1117,80 @@ mod tests {
                 ("events_dropped".to_string(), 3)
             ],
             "both counts are told, each with its own total"
+        );
+    }
+
+    fn health_msg() -> sp2_core::wire::HealthMsg {
+        sp2_core::wire::HealthMsg {
+            seq: 7,
+            f5_deferred: 0,
+            f5_clipped: 0,
+            stray: 0,
+            bad_crc: 0,
+            tx_refused: 0,
+            tec: [0; sp2_core::wire::BUSES],
+            rec: [0; sp2_core::wire::BUSES],
+            asks: [0; sp2_core::LEGS],
+            misses: [0; sp2_core::LEGS],
+            skips: [0; sp2_core::LEGS],
+            slips: [0; sp2_core::LEGS],
+            giveups: [0; sp2_core::LEGS],
+            reset: None,
+            up_ms: None,
+            turns: None,
+            turns_crc: None,
+            aux: None,
+            fan: None,
+            mpwr: None,
+            ambiguous: None,
+            down: None,
+            quiet: None,
+            tgt: None,
+        }
+    }
+
+    /// Each HEALTH frame sent carries the daemon's drop counts as of sending (#1675): stamped by `flush_to_client`, not the
+    /// zeros `HealthEvent::of` left in them.
+    #[test]
+    fn a_health_frame_sent_carries_the_daemons_drop_counts() {
+        let mut ch = quiet_channels();
+        ch.telem_dropped.store(3, Ordering::Relaxed);
+        ch.tube_overflow.store(5, Ordering::Relaxed);
+        ch.health_rx.push(HealthEvent::of(&health_msg(), 2.0, 1.0));
+        let mut drops = Drops::new(&ch);
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let mut tape_buf = Vec::new();
+        let mut anchors = AnchorCursor::default();
+        assert!(flush_to_client(
+            &mut ch,
+            &mut tape_buf,
+            &mut anchors,
+            &mut drops,
+            &mut out,
+            &mut Held::default(),
+            &mut StopWaiters::default(),
+        ));
+        let mut wire = Vec::new();
+        out.pump(&mut wire).unwrap();
+        let mut bytes = wire.as_slice();
+        let mut reader = FrameReader::new();
+        let mut health = None;
+        while let Ok(Some((kind, payload))) = reader.try_read(&mut bytes) {
+            if kind == KIND_JSON_EVENT {
+                let ev: serde_json::Value = serde_json::from_slice(&payload).unwrap();
+                if ev["event"] == "health" {
+                    health = Some(ev);
+                }
+            }
+        }
+        let health = health.expect("the health frame was sent");
+        assert_eq!(
+            health["telem_dropped"], 3,
+            "the telemetry refusals ride the frame"
+        );
+        assert_eq!(
+            health["tube_overflow"], 5,
+            "the tube overflow rides the frame"
         );
     }
 

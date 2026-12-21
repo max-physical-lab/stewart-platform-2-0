@@ -154,9 +154,13 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let (telem_tx, telem_rx) = RingBuffer::new(64);
     let (tape_tx, tape_rx) = RingBuffer::new(2048);
     let tape_dropped = Arc::new(AtomicU64::new(0));
+    let telem_dropped = Arc::new(AtomicU64::new(0));
+    let tube_overflow = Arc::new(AtomicU64::new(0));
     let link_stats = Arc::new(link_stats::LinkStats::default());
     let link_stats_rt = Arc::clone(&link_stats);
     let tape_dropped_rt = Arc::clone(&tape_dropped);
+    let telem_dropped_rt = Arc::clone(&telem_dropped);
+    let tube_overflow_rt = Arc::clone(&tube_overflow);
     let (ev_ser_tx, ev_ser_rx) = RingBuffer::new(128);
     let (ev_rt_tx, ev_rt_rx) = RingBuffer::new(128);
     let (watch_tx, watch_rx) = RingBuffer::new(64);
@@ -242,6 +246,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     telem_tx,
                     tape_tx,
                     tape_dropped: tape_dropped_rt,
+                    telem_dropped: telem_dropped_rt,
+                    tube_overflow: tube_overflow_rt,
                     link_stats: link_stats_rt,
                     event_tx: EventTx::new(ev_rt_tx, events_refused_rt),
                 },
@@ -270,6 +276,8 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
             telem_rx,
             tape_rx,
             tape_dropped,
+            telem_dropped,
+            tube_overflow,
             events_refused,
             ser_event_rx: ev_ser_rx,
             health_rx: health,

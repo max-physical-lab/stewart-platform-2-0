@@ -601,6 +601,12 @@ pub struct HealthEvent {
     pub down: Option<[u32; 4]>,
     pub quiet: Option<(u32, u8, u16)>,
     pub tgt: Option<[u32; 3]>,
+    /// The daemon's own counts at the moment the ipc thread sends this frame (#1675), stamped by `HealthEvent::stamped`:
+    /// telemetry snapshots the rt thread's ring had no room for since the daemon started, and certified tube targets dropped
+    /// for want of room (`TickOutput::tube_overflow`). Not board fields: the host reads them as the daemon's, never as the
+    /// G474's counters.
+    pub telem_dropped: u64,
+    pub tube_overflow: u64,
     /// The receipt on the daemon's wall clock (wall s: the clock telemetry `t_s` is stamped with, rt_loop.rs), read by serial-io with the serial
     /// bytes that carried the frame. The host's liveness and silence read the link-time receipt (`rx_link_s`); this one is kept for the
     /// wall-clock record. A receipt that is not finite goes out as null, which the host refuses.
@@ -671,9 +677,19 @@ impl HealthEvent {
             down: h.down,
             quiet: h.quiet,
             tgt: h.tgt,
+            telem_dropped: 0,
+            tube_overflow: 0,
             rx_s,
             rx_link_s,
         }
+    }
+
+    /// This frame with the daemon's drop counts as of now (#1675): stamped by the ipc thread as it sends, so each HEALTH frame
+    /// the host reads carries the totals at its sending, not at its receipt.
+    pub fn stamped(mut self, telem_dropped: u64, tube_overflow: u64) -> Self {
+        self.telem_dropped = telem_dropped;
+        self.tube_overflow = tube_overflow;
+        self
     }
 }
 
@@ -1112,7 +1128,8 @@ mod tests {
         assert_eq!(tail[LEGS + 1..], [3.0; LEGS]);
     }
 
-    /// The event's golden shape: its keys are the host's HealthMsg fields plus the tag. tests/test_rtclient_health.py reads the same file.
+    /// The event's golden shape: its keys are the host's HealthMsg fields plus the tag, the two receipts, and the daemon's two
+    /// drop counts (#1675). tests/test_rtclient_health.py reads the same file.
     const GOLDEN: &str = include_str!("../../../../tests/fixtures/ipc_health_event.json");
 
     fn frame() -> HealthMsg {

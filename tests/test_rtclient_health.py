@@ -308,9 +308,11 @@ class _SilentClient:
 
 
 def test_the_daemon_health_event_has_exactly_the_healthmsg_fields():
-    """The contract between sp2-daemon and the host: the event's keys are the HealthMsg fields, the tag, and the receipt the daemon read the
-    frame at (`rx_s` on the wall clock, `rx_link_s` on link time), no more and no fewer."""
-    assert set(_golden()) - {"event", "rx_s", "rx_link_s"} == {f.name for f in dataclasses.fields(wire.HealthMsg)}
+    """The contract between sp2-daemon and the host: the event's keys are the HealthMsg fields, the tag, the receipts the daemon read the
+    frame at (`rx_s` on the wall clock, `rx_link_s` on link time), and the daemon's two drop counts (#1675), no more and no fewer."""
+    assert set(_golden()) - {"event", "rx_s", "rx_link_s", "telem_dropped", "tube_overflow"} == {
+        f.name for f in dataclasses.fields(wire.HealthMsg)
+    }
     assert _golden()["rx_s"] >= 0 and _golden()["rx_link_s"] >= 0
 
 
@@ -327,6 +329,7 @@ def test_a_health_event_with_every_tail_reads_as_the_host_fields():
     )
     assert msg.quiet == (3, 1, 250) and msg.down == (0, 1, 0, 2) and msg.tgt == (4, 0, 1)
     assert msg.turns == (1, -2, 3, 0, 0, 0) and msg.aux == (1, 2, 3, 4, 5, 6, 7)
+    assert m.daemon_telem_dropped == 3 and m.daemon_tube_overflow == 5  # the daemon's counts, kept out of HealthMsg
 
 
 def test_the_host_silence_is_the_last_health_quiet_tail_and_not_measured_before_one():

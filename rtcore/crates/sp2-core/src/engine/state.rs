@@ -340,6 +340,9 @@ pub struct TickOutput {
     pub tube_exits: u64,
     pub tube_streaks: u64,
     pub tube_exit: Option<TubeExit>,
+    /// Certified targets dropped from the tube's chain for want of room (`Tube::overflow`, #1675): zero for a stream within
+    /// `CHAIN_CAP` targets of lag; the daemon tells the host with each HEALTH frame.
+    pub tube_overflow: u64,
     /// The moving-gyro alarm (`gyro.rs`): the window's residual (deg; NaN while blind or idle) and what the detector is doing.
     pub gyro_resid_deg: f64,
     pub gyro_state: GyroState,

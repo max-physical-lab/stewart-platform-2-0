@@ -93,6 +93,12 @@ pub struct RtChannels {
     /// Tape samples the ring had no room for, since the daemon started: counted here, with or without a client; each client is told the
     /// count since it connected (ipc.rs `TapeDrops`).
     pub tape_dropped: Arc<AtomicU64>,
+    /// Telemetry snapshots the ring had no room for, since the daemon started (#1675): the host is told the total with each HEALTH
+    /// frame (protocol.rs `HealthEvent`), so a stalled ipc consumer shows as a stale frame with a number on it, never silently.
+    pub telem_dropped: Arc<AtomicU64>,
+    /// The engine's tube overflow (`TickOutput::tube_overflow`, #1675) as of the last tick: stored here each tick, told to the host
+    /// with each HEALTH frame.
+    pub tube_overflow: Arc<AtomicU64>,
     /// The link's counters the serial thread keeps: each telemetry frame carries them (#1325).
     pub link_stats: Arc<LinkStats>,
     pub event_tx: EventTx<RtEvent>,
@@ -404,6 +410,7 @@ fn control_step(
         status: *latest_status,
         emergency_stop: emergency != 0,
     });
+    ch.tube_overflow.store(out.tube_overflow, Ordering::Relaxed);
     let cause = out.power_stop.then(|| {
         StopSignal::from_word(emergency).unwrap_or(StopSignal {
             cause: StopCause::Trip,
@@ -459,6 +466,14 @@ impl Told {
                 let _ = event_tx.push(RtEvent::GyroBlind(note));
             }
         }
+    }
+}
+
+/// Offer one telemetry snapshot to the ipc thread: a full ring drops it and counts it (#1675), as a tape sample's drop is
+/// counted — never block the RT loop, never lose one unseen. The host is told the total with each HEALTH frame.
+fn push_telemetry(ch: &mut RtChannels, snap: TelemetrySnapshot) {
+    if ch.telem_tx.push(snap).is_err() {
+        ch.telem_dropped.fetch_add(1, Ordering::Relaxed);
     }
 }
 
@@ -573,7 +588,8 @@ pub fn run_rt_thread(
             let back_byte = latest_status
                 .and_then(|s| s.back_mask)
                 .map_or(0, |m| 0x80 | (m & 0x3F));
-            let _ = ch.telem_tx.push(TelemetrySnapshot {
+            let link_counts = ch.link_stats.counts();
+            let snap = TelemetrySnapshot {
                 t_s: wall_s,
                 state: out.state,
                 board_state: board_state_code(latest_status.map(|s| s.board_state)),
@@ -599,7 +615,7 @@ pub fn run_rt_thread(
                 link_s: link_now,
                 spacing_violations: out.spacing_violations,
                 relabels: out.relabels,
-                link: ch.link_stats.counts(),
+                link: link_counts,
                 crank_shortfalls: out.crank_shortfalls,
                 crank_unverified: out.crank_unverified,
                 crank_budget_out: out.crank_budget_out,
@@ -608,7 +624,8 @@ pub fn run_rt_thread(
                 tube_exits: out.tube_exits,
                 gyro_resid_deg: out.gyro_resid_deg,
                 gyro_state: out.gyro_state.code(),
-            });
+            };
+            push_telemetry(&mut ch, snap);
         }
     }
 }
@@ -782,6 +799,8 @@ mod tests {
                     telem_tx,
                     tape_tx,
                     tape_dropped: Arc::new(AtomicU64::new(0)),
+                    telem_dropped: Arc::new(AtomicU64::new(0)),
+                    tube_overflow: Arc::new(AtomicU64::new(0)),
                     link_stats: Arc::new(LinkStats::default()),
                     event_tx: EventTx::new(event_tx, Arc::new(AtomicU64::new(0))),
                 },
@@ -2099,5 +2118,97 @@ mod tests {
             }
             other => panic!("not a trajectory: {other:?}"),
         }
+    }
+
+    fn snap() -> TelemetrySnapshot {
+        TelemetrySnapshot {
+            t_s: 0.0,
+            state: MachineState::Disconnected,
+            board_state: 0,
+            mode_kind: ModeKind::Hold,
+            qok: 0,
+            flags: 0,
+            drives_packed: 0,
+            back_byte: 0,
+            pose: [0.0; LEGS],
+            q_cmd: [0.0; LEGS],
+            q_read: [0.0; LEGS],
+            theta_s: 0.0,
+            jitter_p50_ms: 0.0,
+            jitter_p99_ms: 0.0,
+            jitter_max_ms: 0.0,
+            ticks: 0,
+            overruns: 0,
+            trips: 0,
+            cfg: 0,
+            t_read: [0.0; LEGS],
+            board_now_s: 0.0,
+            board_off_s: 0.0,
+            link_s: 0.0,
+            spacing_violations: 0,
+            relabels: [0; LEGS],
+            link: Default::default(),
+            crank_shortfalls: 0,
+            crank_unverified: 0,
+            crank_budget_out: 0,
+            abandons: 0,
+            resynced: 0,
+            tube_exits: 0,
+            gyro_resid_deg: 0.0,
+            gyro_state: 0,
+        }
+    }
+
+    /// A snapshot the telemetry ring has no room for is dropped and counted (#1675), never silently: the counter the host is told
+    /// with each HEALTH frame is the count of these refusals.
+    #[test]
+    fn a_snapshot_the_telemetry_ring_has_no_room_for_is_counted() {
+        let refused = Arc::new(AtomicU64::new(0));
+        let (telem_tx, _telem) = RingBuffer::new(2);
+        let mut ch = RtChannels {
+            serial_rx: RingBuffer::new(1).1,
+            imu_rx: RingBuffer::new(1).1,
+            serial_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&refused)),
+            cmd_rx: RingBuffer::new(1).1,
+            traj_rx: RingBuffer::new(1).1,
+            traj_recycle_tx: RingBuffer::new(1).0,
+            telem_tx,
+            tape_tx: RingBuffer::new(1).0,
+            tape_dropped: Arc::new(AtomicU64::new(0)),
+            telem_dropped: Arc::new(AtomicU64::new(0)),
+            tube_overflow: Arc::new(AtomicU64::new(0)),
+            link_stats: Arc::new(LinkStats::default()),
+            event_tx: EventTx::new(RingBuffer::new(1).0, refused),
+        };
+        push_telemetry(&mut ch, snap());
+        push_telemetry(&mut ch, snap());
+        assert_eq!(
+            ch.telem_dropped.load(Ordering::Relaxed),
+            0,
+            "both snapshots fit the ring"
+        );
+        push_telemetry(&mut ch, snap());
+        push_telemetry(&mut ch, snap());
+        assert_eq!(
+            ch.telem_dropped.load(Ordering::Relaxed),
+            2,
+            "each refusal past the full ring is counted"
+        );
+    }
+
+    /// The tube overflow of the last tick is kept where the ipc thread reads it for the host (#1675).
+    #[test]
+    fn the_tube_overflow_of_the_last_tick_is_kept_for_the_host() {
+        let ik = symmetric_ik();
+        let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+        let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 200e-6, 1.0, 4096));
+        let mut t = 0.0;
+        bench.bring_on(q0, &mut t);
+        t += DT;
+        let out = bench.tick_at(t, t, Some(status(10, BoardState::On, t, q0)));
+        assert_eq!(
+            bench.ch.tube_overflow.load(Ordering::Relaxed),
+            out.tube_overflow
+        );
     }
 }

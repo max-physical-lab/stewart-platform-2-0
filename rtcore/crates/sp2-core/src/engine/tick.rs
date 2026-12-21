@@ -532,6 +532,7 @@ impl ControlEngine {
             tube_exits: self.tube.exits(),
             tube_streaks: self.tube.streaks(),
             tube_exit: self.tube_exit,
+            tube_overflow: self.tube.overflow(),
             spacing_violations: self.pose_filter.spacing_violations(),
             relabels: self.relabels,
             crank_shortfalls: self.pose_filter.crank_shortfalls(),

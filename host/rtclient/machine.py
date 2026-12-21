@@ -269,6 +269,10 @@ class RtMachine:
         # host_silence(); logged by LinkWatch (host/link/linkwatch.py)
         # (host s, HealthMsg); the host s is None while untimed: no link offset yet
         self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)
+        # the daemon's own drop counts, told with each HEALTH frame (#1675): snapshots its telemetry ring had no room for,
+        # and certified tube targets dropped for want of room; 0 until a frame tells them
+        self.daemon_telem_dropped = 0
+        self.daemon_tube_overflow = 0
         self._health_lock = threading.Lock()
         self._health = LinkWatch(self.log, self.health, {})
         self._thermal = stallctx.thermal()  # read as each daemon stall arrives: the level then
@@ -926,6 +930,13 @@ class RtMachine:
         if self.on_tape_cb is not None:
             self.on_tape_cb(samples)
 
+    def _daemon_counts(self, ev: dict[str, Any]) -> None:
+        """A HEALTH frame's daemon drop counts (#1675): kept on the machine beside the HealthMsg they ride, never inside it."""
+        for key, attr in (("telem_dropped", "daemon_telem_dropped"), ("tube_overflow", "daemon_tube_overflow")):
+            told = ev.get(key)
+            if isinstance(told, int) and not isinstance(told, bool):
+                setattr(self, attr, told)
+
     def _on_health(self, ev: dict[str, Any]) -> None:
         """A decoded HEALTH frame from sp2-daemon: its fields are the HealthMsg fields the log keeps (host/link/linkwatch.py `row`); lists come
         as JSON arrays and are read as tuples, the fan and motor tails as their states. A frame the host cannot read is logged, never dropped
@@ -952,8 +963,11 @@ class RtMachine:
             and math.isfinite(rx_link)
             else None
         )
+        self._daemon_counts(ev)
         fields: dict[str, Any] = {
-            k: tuple(v) if isinstance(v, list) else v for k, v in ev.items() if k not in ("event", "rx_s", "rx_link_s")
+            k: tuple(v) if isinstance(v, list) else v
+            for k, v in ev.items()
+            if k not in ("event", "rx_s", "rx_link_s", "telem_dropped", "tube_overflow")
         }
         try:
             if isinstance(fields.get("fan"), dict):
