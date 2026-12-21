@@ -8,7 +8,6 @@ use crate::LEGS;
 use super::rot::{DEG, cross3, dot3, norm3, rpy_matrix, solve_6x6, wrap};
 
 pub const ZERO_POSE: [f64; LEGS] = [0.0; LEGS];
-pub const SAME_POSE: f64 = 1e-3;
 pub const DEFAULT_FK_TOL: f64 = 1e-10;
 pub const DEFAULT_FK_ITERS: usize = 12;
 
@@ -312,32 +311,6 @@ impl CrankIK {
             }
         }
         Err(KinError("FK did not converge"))
-    }
-
-    /// Unique FK across multiple starting guesses (rejects assembly-mode ambiguity).
-    pub fn forward_unique(
-        &self,
-        q: &[f64; LEGS],
-        starts: &[[f64; LEGS]],
-    ) -> Result<[f64; LEGS], KinError> {
-        let mut found: Option<[f64; LEGS]> = None;
-        for start in starts {
-            let Ok(pose) = self.forward(q, start, DEFAULT_FK_TOL, DEFAULT_FK_ITERS) else {
-                continue;
-            };
-            if let Some(first) = found {
-                let mut diff = 0.0f64;
-                for i in 0..LEGS {
-                    diff = diff.max((pose[i] - first[i]).abs());
-                }
-                if diff > SAME_POSE {
-                    return Err(KinError("FK is ambiguous: two assembly modes close q"));
-                }
-            } else {
-                found = Some(pose);
-            }
-        }
-        found.ok_or(KinError("FK did not converge from any start"))
     }
 
     /// Damped Newton search allowing legs on their alternate (folded) branch.
