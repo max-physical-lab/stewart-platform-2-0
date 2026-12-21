@@ -14,7 +14,8 @@ What it holds (units as host/cal/imudyn.py, which identifies them; the model the
 
 Why it is stored (#418): read as the CAD's frame with no bias, the accelerometer's ~146 mg z bias turns gravity by ~9.5° (sweep6-1207: every
 IMU whole-turn choice refused at a 9.3° floor); the static fit with the gyro's mount leaves the six holds 0.05-0.15° from the encoders.
-No section: `ideal` (the CAD's frame, unit gain, no bias, a level base): the emulator's sensor (host/emu/espwire.py)."""
+No section: `ideal` (the CAD's frame, unit gain, no bias, a level base): the sensor as read before any identification. The emulator's accelerometer is
+that ideal; its gyro is REAL's fit (host/emu/espwire.py), which `ideal` does not hold, so an unidentified emulator reads its rate with the bias and gain in it."""
 
 from __future__ import annotations
 

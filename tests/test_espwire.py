@@ -1,11 +1,13 @@
 """host/emu/espwire.py: the emulated ESP's lines are the firmware's (checksummed, its answers' words), and its IMU reads the plate it rides on."""
 
+import json
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
+from core import paths
 from host.cal import imudyn as D
 from host.emu import espwire as E
 from host.sense import imumount as IM
@@ -79,12 +81,18 @@ def quiet(monkeypatch):
     monkeypatch.setattr(E, "NOISE_RAD", 0.0)
 
 
-def moving(pose_of, lever=LEVER):
-    """A wire on a plate whose pose at plant time t is pose_of(t) (mm, deg)."""
+IDEAL_GYRO = {
+    "bias_rad_s": np.zeros(3),
+    "gyro_gain": np.ones(3),
+}  # (an ideal gyro: the models' own body rate, to the count)
+
+
+def moving(pose_of, lever=LEVER, **gyro):
+    """A wire on a plate whose pose at plant time t is pose_of(t) (mm, deg). `gyro`: the wire's gyro (default: REAL's fit)."""
     p = SimpleNamespace(t=0.0, plant=None)
     p.plant = SimpleNamespace(pose=lambda: np.asarray(pose_of(p.t), float))
     b = SimpleNamespace(app=App(), world=SimpleNamespace(p=p))
-    return b, E.EspWire(b, axes=AXES, lever=lever)
+    return b, E.EspWire(b, axes=AXES, lever=lever, **gyro)
 
 
 def reading(b, w, t) -> np.ndarray:
@@ -163,7 +171,7 @@ def test_the_gyro_is_the_models_body_rate_at_the_sample_instant(quiet, fs, tol):
     gyro, a backward difference, lagged half a spacing: 8.2 % of the peak off at 100 Hz, 4.1 % at 200 Hz on this sweep (#431). The error that remains
     is the two discrete models' own (imudyn's linear interpolation of the midpoint rates, the wire's quadratic extrapolation)."""
     T = np.arange(0.0, 3.0, 1 / fs)
-    b, w = moving(sweep)
+    b, w = moving(sweep, **IDEAL_GYRO)
     got = rates(b, w, T)
     want = D.motion(T, np.array([sweep(t) for t in T])).w
     s = slice(10, -10)  # (the first samples' history, and the motion's edge)
@@ -177,7 +185,7 @@ def test_the_gyro_and_the_accelerometer_share_one_instant(quiet):
     half spacing at 100 Hz would show as a phase error of ω Δ/2 = 0.09 rad here)."""
     fs, f = 100.0, 3.0
     T = np.arange(0.0, 2.0, 1 / fs)
-    b, w = moving(lambda t: [0, 0, 0, 5 * np.sin(2 * np.pi * f * t), 0, 0])
+    b, w = moving(lambda t: [0, 0, 0, 5 * np.sin(2 * np.pi * f * t), 0, 0], **IDEAL_GYRO)
     got = rates(b, w, T)[10:, 0]
     want = np.radians(5) * 2 * np.pi * f * np.cos(2 * np.pi * f * T[10:])
     assert np.abs(got - want).max() < 0.005 * want.max()
@@ -185,14 +193,14 @@ def test_the_gyro_and_the_accelerometer_share_one_instant(quiet):
 
 def test_at_rest_the_gyro_is_zero_apart_from_the_noise():
     pose = [0, 0, 0, 6.0, -4.0, 10.0]
-    b, w = moving(lambda t: pose)
+    b, w = moving(lambda t: pose, **IDEAL_GYRO)
     got = rates(b, w, 0.5 + 0.01 * np.arange(3000))
     assert np.abs(got.mean(axis=0)).max() < 4 * E.NOISE_RAD / np.sqrt(len(got))  # (zero mean: no rate, no bias)
     assert np.allclose(got.std(axis=0), E.NOISE_RAD, rtol=0.1)  # (the white noise's σ, no more)
 
 
 def test_at_rest_without_noise_the_gyro_reads_zero_to_the_count(quiet):
-    b, w = moving(lambda t: [0, 0, 0, 6.0, -4.0, 10.0])
+    b, w = moving(lambda t: [0, 0, 0, 6.0, -4.0, 10.0], **IDEAL_GYRO)
     assert np.abs(rates(b, w, 0.5 + 0.01 * np.arange(20))).max() < IM.RESET.rad_per_count
 
 
@@ -200,7 +208,9 @@ def test_the_first_samples_and_those_after_a_rate_change_degrade_order_without_b
     """A constant 1 rad/s turn about x: every order has the exact rate; with no history the rate is 0 (not NaN, not a spike). A step in the
     rate (1 → 2 rad/s): the quadratic extrapolation overshoots by its weights (0.375, −1.25, 1.875: at most 2.875 here), bounded, and it settles in
     three samples. `imu N` (a new stream) forgets the history: the order drops again."""
-    b, w = moving(lambda t: [0, 0, 0, np.degrees(1.0 * t) if t < 1.0 else np.degrees(1.0 + 2.0 * (t - 1.0)), 0, 0])
+    b, w = moving(
+        lambda t: [0, 0, 0, np.degrees(1.0 * t) if t < 1.0 else np.degrees(1.0 + 2.0 * (t - 1.0)), 0, 0], **IDEAL_GYRO
+    )
     T = 0.9 + 0.01 * np.arange(30)
     got = rates(b, w, T)[:, 0]
     assert got[0] == 0.0  # (no history)
@@ -262,3 +272,32 @@ def test_reading_imu_rate_preserves_the_running_stream(quiet):
     assert (wire.next_sample, tuple(wire.track), wire.avg) == before
     assert wire.answer("imu 0") == "ok imu rate=0"
     assert wire.answer("imu rate 010203ad") == "ok imu rate=0 query=010203ad"
+
+
+def test_the_default_gyro_is_the_fit_read_the_way_the_alarm_inverts_it(quiet):
+    """The default wire's gyro is REAL's fit (result.json `fit`, read here and not copied): at rest it reads the bias, and a roll reads through the
+    gains. The alarm's own inverse (rtcore engine/gyro.rs: MOUNT = the sensor's axes over the gains, by column, taking the bias out) gives the plate's
+    rate back, to the count."""
+    fit = json.loads((paths.ROOT / "design" / "imu" / "2026-12-21-gyro-residual" / "result.json").read_text())["fit"]
+    k, bias = np.asarray(fit["k"], float), np.radians(fit["bias_dps"])
+    axes = IM.sensor_axes()
+    mount = axes / k
+    p = SimpleNamespace(t=0.0, plant=None)
+    p.plant = SimpleNamespace(pose=lambda: np.array([0, 0, 0, 4 * np.sin(2 * np.pi * 0.5 * p.t), 0, 0]))
+    b = SimpleNamespace(app=App(), world=SimpleNamespace(p=p))
+    w = E.EspWire(b, axes=axes)
+    w.answer("imu cfg 1 1 3")
+    rate = np.radians(4) * 2 * np.pi * 0.5
+    got = []
+    for t in 1.0 + np.arange(400) / 200.0:
+        p.t = t
+        sample = IM.parse(w.sample(t), IM.RANGE)
+        assert sample is not None
+        plate = mount @ (sample[1] - bias)
+        if t > 1.1:
+            got.append((plate[0] - rate * np.cos(2 * np.pi * 0.5 * t), plate[1], plate[2]))
+    err = np.abs(np.asarray(got)).max(axis=0)
+    assert np.all(err < 3 * IM.RANGE.rad_per_count), (
+        err
+    )  # (the roll's rate on x, and nothing on y or z, to the count's rounding)
+    assert np.allclose(bias, w.bias_w) and np.allclose(k, w.gain_w)

@@ -69,7 +69,9 @@ def test_a_sim_tape_carries_the_emulated_esps_imu_and_reads_back_at_the_ranges_i
     pose = np.zeros(6)  # a plate at rest (mm, deg): the specific force is gravity alone
     p = SimpleNamespace(t=0.0, plant=SimpleNamespace(pose=lambda: pose))
     board = SimpleNamespace(world=SimpleNamespace(p=p))
-    wire = E.EspWire(board, axes=np.eye(3), lever=np.array([10.0, 0.0, 5.0]))
+    wire = E.EspWire(
+        board, axes=np.eye(3), lever=np.array([10.0, 0.0, 5.0]), bias_rad_s=np.zeros(3)
+    )  # (the rest assertion below is the ideal gyro's; the fitted bias is not what it tests)
     wire.rate_line(200)
     # (the recording starts the ESP's stream: tests/test_imu_stream.py tests that)
     monkeypatch.setattr(espaux, "send", lambda link, text, wait=0.0: {"lines": []})
