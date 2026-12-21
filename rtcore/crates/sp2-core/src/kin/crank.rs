@@ -313,50 +313,6 @@ impl CrankIK {
         Err(KinError("FK did not converge"))
     }
 
-    /// Damped Newton search allowing legs on their alternate (folded) branch.
-    pub fn folded(
-        &self,
-        q: &[f64; LEGS],
-        guesses: &[[f64; LEGS]],
-        tol: f64,
-        steps: usize,
-    ) -> Option<([f64; LEGS], [bool; LEGS])> {
-        for guess in guesses {
-            let mut x = *guess;
-            for _ in 0..steps {
-                let (cands, ok) = self.candidates(&x);
-                if !ok.iter().all(|&b| b) {
-                    break;
-                }
-                let mut branch = [0u8; LEGS];
-                let mut max_err = 0.0f64;
-                for i in 0..LEGS {
-                    let e0 = wrap(cands[0][i] - q[i]).abs();
-                    let e1 = wrap(cands[1][i] - q[i]).abs();
-                    branch[i] = u8::from(e1 < e0);
-                    let e = wrap(q[i] - cands[usize::from(branch[i])][i]).abs();
-                    if e > max_err || e.is_nan() {
-                        max_err = e;
-                    }
-                }
-                if max_err < tol {
-                    let mut off = [false; LEGS];
-                    let mut any_off = false;
-                    for i in 0..LEGS {
-                        off[i] = branch[i] != (self.branch[i] & 1);
-                        any_off |= off[i];
-                    }
-                    return if any_off { Some((x, off)) } else { None };
-                }
-                let Some(next) = self.damped_step(q, &x, &branch) else {
-                    break;
-                };
-                x = next;
-            }
-        }
-        None
-    }
-
     fn damped_step(
         &self,
         q: &[f64; LEGS],
