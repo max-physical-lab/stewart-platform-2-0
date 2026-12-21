@@ -1,12 +1,11 @@
 # The G474 firmware links in every env (#174): `npm run fw:build`'s command (tools/pio.sh, PlatformIO pinned there and in
-# firmware/g474/platformio.ini) on a GitHub-hosted runner, on each push or pull request that changes the firmware or its toolchain pin.
+# firmware/g474/platformio.ini) on a GitHub-hosted runner, on each push to main that changes the firmware or its toolchain pin.
 # A static buffer that outgrows the 128 KB RAM in one env (the trace recorders) fails here, not on the bench the day the image is needed.
 name: firmware
 
 on:
-  push:
-    paths: ["firmware/g474/**", "tools/pio.sh", ".github/workflows/firmware.yml"]
-  pull_request:
+  push:  # main only, post-merge: a shipped branch push and its PR would each pay a GitHub-hosted build (budgeted, org flagged 12-03)
+    branches: [main]
     paths: ["firmware/g474/**", "tools/pio.sh", ".github/workflows/firmware.yml"]
 
 permissions:
