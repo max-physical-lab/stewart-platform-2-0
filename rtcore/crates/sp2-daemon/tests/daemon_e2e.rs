@@ -37,6 +37,17 @@ const TURN_BUDGET: Duration = Duration::from_secs(120);
 /// The sp2-daemon child processes a test spawned (`BoardDaemon`), so the watchdog can end them before it aborts: `abort` runs no `Drop`.
 static CHILDREN: Mutex<Vec<libc::pid_t>> = Mutex::new(Vec::new());
 
+/// Read one whole IPC frame from the daemon, blocking: the test client's side of `FrameReader` (the daemon's non-blocking
+/// reader), looped until a frame completes. `FrameReader` never reads past the frame, so a fresh one per call loses nothing.
+fn read_ipc_frame(r: &mut impl Read) -> std::io::Result<(u8, Vec<u8>)> {
+    let mut reader = FrameReader::new();
+    loop {
+        if let Some(frame) = reader.try_read(r)? {
+            return Ok(frame);
+        }
+    }
+}
+
 /// A test's turn: the lock, and the watchdog that ends the binary when the test overstays `TURN_BUDGET`. Dropping it ends both.
 struct Turn {
     _lock: MutexGuard<'static, ()>,

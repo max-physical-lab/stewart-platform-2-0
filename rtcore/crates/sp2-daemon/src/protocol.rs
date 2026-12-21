@@ -965,23 +965,6 @@ impl FrameReader {
     }
 }
 
-pub fn read_ipc_frame(r: &mut impl Read) -> io::Result<(u8, Vec<u8>)> {
-    let mut len_buf = [0u8; 4];
-    r.read_exact(&mut len_buf)?;
-    let total = u32::from_le_bytes(len_buf) as usize;
-    if total == 0 || total > MAX_IPC_FRAME {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("invalid ipc frame length {total}"),
-        ));
-    }
-    let mut kind = [0u8; 1];
-    r.read_exact(&mut kind)?;
-    let mut payload = vec![0u8; total - 1];
-    r.read_exact(&mut payload)?;
-    Ok((kind[0], payload))
-}
-
 fn write_f64(b: &mut [u8], at: &mut usize, v: f64) {
     b[*at..*at + 8].copy_from_slice(&v.to_le_bytes());
     *at += 8;
