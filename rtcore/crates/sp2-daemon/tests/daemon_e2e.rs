@@ -600,15 +600,7 @@ impl BoardDaemon {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .push(pid);
 
-        let mut stream = None;
-        for _ in 0..100 {
-            if let Ok(s) = UnixStream::connect(&sock_path) {
-                stream = Some(s);
-                break;
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
-        let mut stream = stream.expect("connect to sp2-daemon unix socket");
+        let mut stream = connect_when_listening(&sock_path);
         stream
             .set_read_timeout(Some(Duration::from_millis(200)))
             .unwrap();
@@ -1051,27 +1043,14 @@ fn exercise_daemon(slow_status: bool) {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
-                raw_base: raw_base_in(if slow_status {
-                    "exercise-slow"
-                } else {
-                    "exercise"
-                }),
+                raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
         );
     });
 
-    // Wait for Unix socket to appear and connect.
-    let mut client = None;
-    for _ in 0..100 {
-        if let Ok(s) = UnixStream::connect(&sock_path) {
-            client = Some(s);
-            break;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    let mut stream = client.expect("connect to sp2-daemon unix socket");
+    let mut stream = connect_when_listening(&sock_path);
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
@@ -1087,17 +1066,25 @@ fn exercise_daemon(slow_status: bool) {
 
     let mut enabled_reply = false;
     let mut saw_on_telem = false;
-    let deadline = Instant::now() + Duration::from_secs(3);
+    // Judged on the reply, not on one try inside 3 s: a loaded runner starves the board thread past the
+    // status freshness bound and the daemon refuses the enable until the stream is fresh again, so a
+    // refusal is answered with the enable resent.
+    let deadline = Instant::now() + Duration::from_secs(30);
     while Instant::now() < deadline && !(enabled_reply && saw_on_telem) {
         if let Ok((kind, payload)) = read_ipc_frame(&mut stream) {
             match kind {
                 KIND_JSON_EVENT => {
                     let ev: IpcEvent = serde_json::from_slice(&payload).unwrap();
-                    if let IpcEvent::Reply {
-                        id: 1, ok: true, ..
-                    } = ev
-                    {
-                        enabled_reply = true;
+                    match ev {
+                        IpcEvent::Reply {
+                            id: 1, ok: true, ..
+                        } => enabled_reply = true,
+                        IpcEvent::Reply {
+                            id: 1, ok: false, ..
+                        } if !enabled_reply => {
+                            write_ipc_frame(&mut stream, KIND_JSON_CMD, &cmd).unwrap();
+                        }
+                        _ => {}
                     }
                 }
                 KIND_BIN_TELEMETRY => {
@@ -1113,8 +1100,12 @@ fn exercise_daemon(slow_status: bool) {
     assert!(enabled_reply, "did not receive enable reply");
     assert!(saw_on_telem, "did not reach MachineState::On");
 
-    // Let daemon stream TARGET frames for 50 ms.
-    thread::sleep(Duration::from_millis(50));
+    // Let daemon stream TARGET frames: judged on five having arrived, not on a 50 ms sleep having been
+    // long enough for the daemon and the board to write them.
+    let targets_deadline = Instant::now() + Duration::from_secs(10);
+    while targets_seen.load(Ordering::Relaxed) < 5 && Instant::now() < targets_deadline {
+        thread::sleep(Duration::from_millis(5));
+    }
     assert!(
         targets_seen.load(Ordering::Relaxed) >= 5,
         "expected >= 5 TARGET frames while On"
@@ -1281,7 +1272,7 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
-                raw_base: raw_base_in("enable-refused"),
+                raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
@@ -1289,15 +1280,7 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
         let _ = result_tx.send(res);
     });
 
-    let mut client = None;
-    // Five seconds: the daemon spawns its threads before it binds, and a loaded runner can take a while to do both.
-    for _ in 0..250 {
-        if let Ok(s) = UnixStream::connect(&sock_path) {
-            client = Some(s);
-            break;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
+    let client = try_connect_until(&sock_path, CONNECT_BUDGET);
     let daemon_result = result_rx.try_recv();
     assert!(
         client.is_some(),
@@ -1517,7 +1500,7 @@ impl SteadyRig {
         let daemon_shutdown = Arc::new(AtomicBool::new(false));
         let d_sh = Arc::clone(&daemon_shutdown);
         let d_sock = sock_path.clone();
-        let raw_base = raw_base_in(name);
+        let raw_base = raw_base_in();
         let (result_tx, result_rx) = std::sync::mpsc::channel();
         let daemon_handle = thread::spawn(move || {
             let res = run_daemon(
@@ -1537,14 +1520,7 @@ impl SteadyRig {
             );
             let _ = result_tx.send(res);
         });
-        let mut client = None;
-        for _ in 0..250 {
-            if let Ok(s) = UnixStream::connect(&sock_path) {
-                client = Some(s);
-                break;
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
+        let client = try_connect_until(&sock_path, CONNECT_BUDGET);
         let daemon_result = result_rx.try_recv();
         assert!(
             client.is_some(),
@@ -1879,22 +1855,14 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
                 rise: 200e-6,
                 rebase: 1.0,
                 clock: None,
-                raw_base: raw_base_in("outage"),
+                raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
             },
             d_sh,
         );
     });
 
-    let mut client = None;
-    for _ in 0..100 {
-        if let Ok(s) = UnixStream::connect(&sock_path) {
-            client = Some(s);
-            break;
-        }
-        thread::sleep(Duration::from_millis(20));
-    }
-    let mut stream = client.expect("connect to sp2-daemon unix socket");
+    let mut stream = connect_when_listening(&sock_path);
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
         .unwrap();
@@ -1975,7 +1943,7 @@ impl Rig {
     fn start(name: &str, state: BoardState, silent: bool) -> Self {
         // The raw link log is on, as REAL runs (realsession raw = kind != "emu"): the serial thread does its raw-log work on every pass
         // before it writes a stop, so a test about what the daemon does for the board runs with it.
-        let raw_base = raw_base_in(&format!("rig-{name}"));
+        let raw_base = raw_base_in();
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
         let (master_fd, slave_path) = open_pty();
@@ -2021,15 +1989,7 @@ impl Rig {
             );
         });
 
-        let mut stream = None;
-        for _ in 0..100 {
-            if let Ok(s) = UnixStream::connect(&sock_path) {
-                stream = Some(s);
-                break;
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
-        let stream = stream.expect("connect to sp2-daemon unix socket");
+        let stream = connect_when_listening(&sock_path);
         stream
             .set_read_timeout(Some(Duration::from_secs(2)))
             .unwrap();
@@ -2475,17 +2435,36 @@ fn raw_records(mut data: &[u8]) -> Vec<(f64, u8, Vec<u8>)> {
     out
 }
 
-/// Connects to the daemon's socket once it listens.
-fn connect_when_listening(sock_path: &std::path::Path) -> UnixStream {
-    let mut stream = None;
-    for _ in 0..100 {
+/// How long a test waits for a daemon's socket to listen. The daemon spawns its threads before it binds
+/// (`run_daemon` in lib.rs), so on a loaded runner the bind can take seconds of wall time while the test
+/// thread is simply not scheduled: a fixed try count judged that scheduling luck, not the daemon (#1681:
+/// three tests panicked here under full-suite load while passing alone). The wait judges on the connect
+/// succeeding; this is only the bound that ends a daemon that never listens. Half the turn budget, so a
+/// wedged start still fails inside the turn the watchdog names.
+const CONNECT_BUDGET: Duration = Duration::from_secs(60);
+
+/// Connects to the daemon's socket once it listens, or gives up after `within`.
+fn try_connect_until(sock_path: &std::path::Path, within: Duration) -> Option<UnixStream> {
+    let deadline = Instant::now() + within;
+    loop {
         if let Ok(s) = UnixStream::connect(sock_path) {
-            stream = Some(s);
-            break;
+            return Some(s);
+        }
+        if Instant::now() >= deadline {
+            return None;
         }
         thread::sleep(Duration::from_millis(20));
     }
-    stream.expect("connect to sp2-daemon unix socket")
+}
+
+/// Connects to the daemon's socket once it listens.
+fn connect_when_listening(sock_path: &std::path::Path) -> UnixStream {
+    let stream = try_connect_until(sock_path, CONNECT_BUDGET);
+    assert!(
+        stream.is_some(),
+        "connect to sp2-daemon unix socket at {sock_path:?}"
+    );
+    stream.unwrap()
 }
 
 /// Reads IPC events as JSON until one matches or `within` passes.
@@ -2580,12 +2559,20 @@ fn start_raw_logged_daemon_with(
 }
 
 /// The raw link log of a test daemon, in its own directory: the configuration REAL runs in.
-fn raw_base_in(name: &str) -> Option<std::path::PathBuf> {
-    Some(raw_test_dir(name).join("link.jsonl.raw"))
+fn raw_base_in() -> Option<std::path::PathBuf> {
+    Some(raw_test_dir().join("link.jsonl.raw"))
 }
 
-fn raw_test_dir(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("sp2-e2e-{name}-{}", std::process::id()));
+/// A fresh directory for one test's daemon socket and raw log. The name carries no test name on purpose: a
+/// unix socket path is capped (104 bytes including the NUL on macOS), and jobdesk's TMPDIR on a loaded node
+/// is already 66 chars, so `sp2-e2e-raw-live-anchor-<pid>/daemon.sock` (108) made the daemon's bind fail in
+/// its thread while the test waited out its connect budget for a socket that would never appear (#1681).
+/// The pid separates concurrent test binaries on one node, the counter tests within this one.
+static RAW_DIR_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+fn raw_test_dir() -> std::path::PathBuf {
+    let seq = RAW_DIR_SEQ.fetch_add(1, Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("s2e-{}-{seq}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
@@ -2594,7 +2581,7 @@ fn raw_test_dir(name: &str) -> std::path::PathBuf {
 #[test]
 fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("raw");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     // The board writes 100 STATUS frames (about 0.25 s at 2 ms apiece) and goes quiet: what the daemon reads is then a whole,
     // known stream, and the log must hold all of it, not a prefix.
@@ -2667,7 +2654,7 @@ fn the_raw_log_holds_every_byte_that_crossed_the_serial_link() {
 #[test]
 fn a_connected_daemon_asks_the_esp_for_the_imu_ranges_once() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("imucfg");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
     let mut stream = connect_when_listening(&sock_path);
@@ -2696,7 +2683,7 @@ fn a_connected_daemon_asks_the_esp_for_the_imu_ranges_once() {
 #[test]
 fn a_client_that_connects_late_is_told_the_raw_segment_it_missed() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("raw-anchor");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
     // Segment 0 opened when the daemon started: no client was connected to hear it.
@@ -2752,7 +2739,7 @@ fn await_raw_segments(stream: &mut UnixStream, n: usize, within: Duration) -> Ve
 #[test]
 fn a_connected_client_hears_each_new_raw_segment_and_a_later_one_hears_them_all() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("raw-live-anchor");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     // Segments rotate every 2 KiB, so the link's own traffic opens segment after segment while a client is connected.
     let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon_rotating(&dir, 2048);
@@ -2786,7 +2773,7 @@ fn a_connected_client_hears_each_new_raw_segment_and_a_later_one_hears_them_all(
 fn a_raw_log_that_fails_to_write_tells_the_client_why_and_counts_what_it_drops() {
     use std::os::unix::fs::PermissionsExt;
     let _turn = daemon_turn();
-    let dir = raw_test_dir("raw-failed");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon_rotating(&dir, 2048);
     let mut client = connect_when_listening(&sock_path);
@@ -2833,7 +2820,7 @@ fn a_raw_log_that_fails_to_write_tells_the_client_why_and_counts_what_it_drops()
 #[test]
 fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("raw-refused");
+    let dir = raw_test_dir();
     // A file where the raw log's folder must be: the log cannot be opened.
     let blocker = dir.join("blocked");
     fs::write(&blocker, b"not a folder").unwrap();
@@ -2878,7 +2865,7 @@ fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
 #[test]
 fn a_slow_but_live_client_keeps_its_session_when_its_socket_stalls() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("stall");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
     let mut stream = connect_when_listening(&sock_path);
@@ -2931,7 +2918,7 @@ fn a_slow_but_live_client_keeps_its_session_when_its_socket_stalls() {
 #[test]
 fn a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("stall-count");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
     let mut stream = connect_when_listening(&sock_path);
@@ -2966,7 +2953,7 @@ fn a_client_that_stopped_reading_is_told_how_many_telemetry_frames_it_missed() {
 #[test]
 fn a_client_whose_replies_cannot_be_queued_is_disconnected_and_the_next_client_is_served() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("reply-overflow");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
     let mut stream = connect_when_listening(&sock_path);
@@ -3047,7 +3034,7 @@ fn a_client_whose_replies_cannot_be_queued_is_disconnected_and_the_next_client_i
 #[test]
 fn a_client_that_stopped_reading_is_told_how_many_tape_samples_it_missed() {
     let _turn = daemon_turn();
-    let dir = raw_test_dir("stall-tape");
+    let dir = raw_test_dir();
     let sock_path = dir.join("daemon.sock");
     let (board, board_stop, daemon, daemon_shutdown) = start_raw_logged_daemon(&dir);
     let mut stream = connect_when_listening(&sock_path);
