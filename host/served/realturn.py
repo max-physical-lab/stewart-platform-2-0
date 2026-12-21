@@ -16,6 +16,10 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
                       (Turns.confirm). An emulator
                       (no bench plate: its camera is no evidence) keeps the keeper's continuity check, as before this recovery. The leg the G474
                       named ambiguous still waits, said.
+    maybe_apply(...)  the host itself starts the camera apply while the machine is off or stopped (#1668: the camera is the authority and
+                      recovery runs with no person); while driven nothing starts (the slip alarm stops the machine first).
+    consume_apply(.)    a finished host apply's outcome (`vc.result`: the job reports a refusal as ok=False, it does not raise), read once at
+                      the next look: logged, and a refusal retried after APPLY_RETRY_S, bounded per episode (APPLY_MAX_FAILS).
     seed_recovered(.) when every leg reads: the keeper's reference becomes the reads, but only if every leg the recovery did not relabel agrees
                       with the last-pose file (host/safety/continuity.py classify). Otherwise the keeper holds Enable as it does for any doubt.
 
@@ -38,6 +42,11 @@ from host.safety import turnres
 from host.safety.turnres import Pick
 
 _LOG = logging.getLogger(__name__)
+
+APPLY_RETRY_S = 10.0  # s (session clock) between a refused host apply and the next try: a try itself takes two stills and a judgement, so this
+# paces a camera that briefly cannot see without hammering its thread
+APPLY_MAX_FAILS = 3  # consecutive refused host applies in one bad-episode after which the host stops asking: that many refusals in a row say the
+# camera systematically cannot see or agree, which asking again will not fix — cal vision-apply stays in waiting_view's next for the operator
 
 
 class Leg(enum.Enum):
@@ -71,7 +80,17 @@ class Turns:
         self.refused: dict[int, str] = {}  # a leg not relabelled: the pick's reason (pruned once the leg is not silent)
         self.bad: dict[
             int, str
-        ] = {}  # a relabelled leg whose angle disagrees with its camera: kept until the session ends
+        ] = {}  # a leg whose read disagrees with its camera by a whole turn: kept until a camera apply confirms it (confirm); the host starts
+        # that apply itself while off or stopped (maybe_apply)
+        self.apply_pending: dict | None = (
+            None  # the host apply maybe_apply started ({before, legs}) whose outcome no look has read yet:
+        )
+        # in flight, or finished and unread (consume_apply) — the latch that keeps one start per try
+        self.apply_fails: int = 0  # consecutive refused/failed host applies in the current bad-episode
+        self.apply_retry_at: float = (
+            -math.inf
+        )  # session clock (s.clock.now) of the earliest next host start after a refusal
+        self.apply_exhausted: bool = False  # APPLY_MAX_FAILS refusals reached: the host starts no more this episode
         self.said: tuple[str, ...] = ()
         self.seen: tuple = ()
         self.looked: tuple = ()  # what the last logged reprobe found: (fault, drives, silent legs) (host/served/realreprobe.py)
@@ -257,6 +276,12 @@ def settle(s, turns: Turns, st) -> None:
     kept for the wait until a camera apply reads back within half a turn). With no camera angle for the leg it stays unconfirmed (`unconfirmed`, said)
     on a bench session: the G474 takes a silent leg's wrong whole turn without a name, and the keeper's flip test (0.75 turn) cannot see an alias
     inside its window. An emulator keeps the keeper's judgment (see gated)."""
+    if not turns.bad:
+        # (bad empty at a look's entry closes the last episode: an apply confirmed it between looks. The pending outcome is not reset
+        # here: consume_apply reads it — a job still in flight keeps its latch, a finished one's outcome is still to be logged.)
+        turns.apply_fails = 0
+        turns.apply_exhausted = False
+        turns.apply_retry_at = -math.inf
     gone = [leg for leg in range(len(st.q)) if not math.isfinite(st.q[leg])]
     turns.gone.update(gone)
     for leg in gone:  # (a leg silent again is confirmed again when it reads: its unconfirmed reason is for a read)
@@ -271,6 +296,83 @@ def settle(s, turns: Turns, st) -> None:
             continue
         turns.unconfirmed.pop(leg, None)
         _judge(turns, leg, float(st.q[leg]), ref)
+
+
+def consume_apply(s, turns: Turns, vc) -> bool:
+    """Read the outcome of the host apply `maybe_apply` started, once, at the first look after the job finished: the job reports a refusal as
+    `vc.result` ok=False without raising (host/camera/visionzero.py `calibrate` never raises; host/camera/visioncal.py clears `result` when a
+    calibrate is armed and sets it when the job ends), so the outcome is read here, not raised. Logged once (`turn_apply_done`: ok with its rev,
+    or the refusal's reason); a refusal arms the next try APPLY_RETRY_S later (session clock) and counts toward APPLY_MAX_FAILS, at which the
+    host stops for this episode (logged in the same entry). The finished result is the one written since the start (`pending['before']` is the
+    result object at the start) and still armed by the host (`vc.issuer` ("host", None)): a result an operator's own apply wrote instead is not
+    the host's outcome — the pending start is dropped uncounted and unlogged, and a later look retries after the same backoff. Read before
+    `power_step` in the look: a success there replaces `s.turns`, and the outcome belongs to the turns that started the job. True: an outcome
+    was read (or a superseded start dropped)."""
+    pending = turns.apply_pending
+    if pending is None or vc.busy:
+        return False
+    result = vc.result
+    if result is None or result is pending["before"]:
+        return False
+    turns.apply_pending = None
+    if vc.issuer != ("host", None):
+        turns.apply_retry_at = s.clock.now() + APPLY_RETRY_S
+        return True
+    legs = pending["legs"]
+    ok = bool(result.get("ok"))
+    msg = result.get("msg", "")
+    kw: dict = {"legs": legs, "ok": ok, "msg": msg}
+    if ok:
+        kw["rev"] = result.get("rev")
+        words = f"whole-turn recovery: the host's camera apply settled legs {legs} (rev {kw['rev']}): {msg}"
+    else:
+        turns.apply_fails += 1
+        turns.apply_exhausted = turns.apply_fails >= APPLY_MAX_FAILS
+        turns.apply_retry_at = s.clock.now() + APPLY_RETRY_S
+        kw["fails"] = turns.apply_fails
+        kw["exhausted"] = turns.apply_exhausted
+        words = f"whole-turn recovery: the host's camera apply for legs {legs} was refused: {msg}; " + (
+            f"the host stops asking for this episode after {turns.apply_fails} refusals: cal vision-apply remains for the operator"
+            if turns.apply_exhausted
+            else f"retried after {APPLY_RETRY_S:g} s"
+        )
+    s.log.add("turn_apply_done", **kw)
+    jsonlog.event(_LOG, logging.INFO if ok else logging.WARNING, "turn_apply_done", words)
+    return True
+
+
+def maybe_apply(s, turns: Turns, vc, epoch: int | None) -> bool:
+    """Start the camera apply (`vc.calibrate`, host/camera/visioncal.py) for the current bad-episode (#1668): the camera is the absolute
+    authority and recovery runs with no person, so a leg a whole turn off (`bad` non-empty) starts it itself, logged with its cause — while the
+    machine is off or stopped, the apply verb's own gate (host/contract/calrows.py). While driven nothing starts: the slip alarm stops the machine
+    first, and a look once stopped starts it then. The pending latch (`apply_pending`) is set only on a start and cleared only when a look reads
+    the finished job's outcome (consume_apply), so a refused apply — result ok=False, nothing raised — is retried after APPLY_RETRY_S until
+    APPLY_MAX_FAILS in the episode, then left to the operator (`cal vision-apply` stays in waiting_view's next); settle resets the counters when
+    a look finds `bad` empty. Nothing starts while the vision thread is busy (a job in flight) or stopping: a later look retries. `epoch`: the
+    Stop count the start is admitted under (live.admitted_epoch), read afresh at each start: a Stop since voids its write (the job's own check,
+    host/camera/visionzero.py). True: started."""
+    if not turns.bad or turns.apply_pending is not None or turns.apply_exhausted or vc.busy:
+        return False
+    if s.clock.now() < turns.apply_retry_at:
+        return False
+    if s.machine.status().state not in ("off", "stopped"):
+        return False
+    before = vc.result
+    try:
+        vc.calibrate(who="host", epoch=epoch)
+    except ValueError:  # (busy or stopping raced the check above: a later look retries, still nothing pending)
+        return False
+    legs = sorted(turns.bad)
+    turns.apply_pending = {"before": before, "legs": legs}
+    why = "; ".join(turns.bad[leg] for leg in legs)
+    s.log.add("turn_apply", legs=legs, why=why)
+    jsonlog.event(
+        _LOG,
+        logging.INFO,
+        "turn_apply",
+        f"whole-turn recovery: the host starts the camera apply for legs {legs} (off or stopped, a whole turn off the camera): {why}",
+    )
+    return True
 
 
 def gated(s) -> bool:

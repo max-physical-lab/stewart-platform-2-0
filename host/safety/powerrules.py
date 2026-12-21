@@ -256,7 +256,7 @@ def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[
     back. (Switch off with a drive on: a G474 that rebooted says `off` while something else still feeds the held drives, and it refuses the switch
     until they are released.) An enabled emulator with a turn_doubt hold needs Release to reach its off-state recovery. Otherwise an enabled
     platform needs no power step. Off or stopped with every leg read but a whole turn not to be trusted (a `turn_doubt` hold, or cranks that fit no pose) no power
-    verb mends it: the one step is the IMU's re-zero (#729; it takes a choice of turns only when it alone fits, and says why when it cannot).
+    verb mends it: the one step is `cal vision-apply`, the camera re-zero, when a re-zero can be named (View.recal).
     An emulator with no calibration file takes `sim reset` instead (#866). With the supply off and a drive still tripped, Clear comes first (#865).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
     refused until then marked `once at rest` (#714: read as none, an agent had no way back). While a turn wait holds (`waiting`, `back`: its

@@ -20,6 +20,7 @@ import threading
 
 from host import jsonlog
 from host.session import powerverb
+from . import realturn
 
 PERIOD = 0.5  # s between looks (a look that finds the drives silent takes the G474's REPLY_TIMEOUT 0.5 s more: a cycle of ~1 s)
 FAST_PERIOD = 0.1  # s between looks when the G474 reports the returns itself (Waiting.heartbeat): a look reads a status and nothing else
@@ -51,15 +52,23 @@ class Powerup:
         return not self._thread.is_alive() or self._thread is threading.current_thread()
 
     def look(self) -> bool:
-        """One look at the hub's session as it is now (a demote or an adoption swaps it): True when it was waiting and is ready now."""
+        """One look at the hub's session as it is now (a demote or an adoption swaps it): True when it was waiting and is ready now. A look
+        first reads the outcome of a host camera apply already finished (`Turns.bad`'s recovery, realturn.consume_apply) before the look's
+        settle can replace the session's turns, then a settle that left a leg a whole turn off starts the camera apply itself while off or
+        stopped (realturn.maybe_apply, #1668)."""
         s = self.live.snapshot()[0]
         try:
             powerverb.restore_supply(s)
             powerverb.restore_lamp(s)
+            vc = self.live.vision
+            if vc is not None:
+                realturn.consume_apply(s, s.turns, vc)
             if s.waiting is None:
                 s.await_turns()  # (a leg named ambiguous under a running session: the next look is its wait's first)
                 return False
             done = s.power_step()
+            if vc is not None:
+                realturn.maybe_apply(s, s.turns, vc, self.live.admitted_epoch())
         except Exception as e:  # noqa: BLE001 -- a look that failed (the link down meanwhile, a keeper that could not start): said once, tried again next period
             if (why := f"{type(e).__name__}: {e}") != self._said:
                 self._said = why
