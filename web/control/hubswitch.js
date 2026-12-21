@@ -55,14 +55,21 @@ function paintHubs(root, segs, rows, how) {
 /** polls `get()` (the /api/hubs document) every policy.hub.poll while the page is visible, each answer to `paint`;
  * an unanswered poll goes to `fail` (the last paint stays, marked stale there: silence here would pass it off as now).
  * Polls may overlap (a slow answer outlives its tick): only the newest poll may paint or fail — an older poll's late
- * answer or failure is dropped, never painted over a newer poll's paint nor marking it stale */
+ * answer or failure is dropped, never painted over a newer poll's paint nor marking it stale
+ * @param {(e: any) => void} [fail] */
 function pollHubs(get, every, paint, fail = () => {}) {
   let seq = 0;
   const poll = () => {
     if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible')
       return;
     const mine = ++seq;
-    get().then((doc) => { if (mine === seq) paint(doc); }, (e) => { if (mine === seq) fail(e); });
+    get().then((doc) => {
+      if (mine === seq)
+        paint(doc);
+    }, (e) => {
+      if (mine === seq)
+        fail(e);
+    });
   };
   poll();
   every(poll, policy.hub.poll);
