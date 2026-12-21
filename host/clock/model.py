@@ -28,14 +28,14 @@ class ClockModel:
         self.up = math.nan  # s: the least arrival − device time, leaking up
         self.seen: float = -math.inf  # host s of the last sample taken
         self.now: float = -math.inf  # its device time
-        self.theta = 0.0  # s: device time − host time
+        self.theta = math.nan  # s: device time − host time; NaN until a sample (or a mirrored fit) sets it: unknown, never a guessed 0 (#1667)
         self.off = math.nan  # s: the downlink's least device time − host send time (the device's report or the pings')
         self._ping_t = -math.inf  # host s of the last ping that fed `off` (its leak)
 
     def sample(self, t: float, dev: float, off: float | None = None) -> bool:
         """A sample stamped `dev` (device s) in by host time `t`; `off`: the device's own downlink offset riding it (the G474's STATUS),
         None: keep the one the pings made. False: not taken (no device time, or the last one again)."""
-        if math.isnan(dev) or dev == self.now:
+        if not math.isfinite(dev) or not math.isfinite(t) or dev == self.now:
             return False
         d = t - dev
         if math.isnan(self.up) or d > self.up + self.rebase:  # (the device restarted: its clock from 0, not latency)
@@ -78,7 +78,13 @@ class ClockModel:
         return True
 
     def note(self) -> str:
-        """θ and what it was made of, for a diagnosis."""
+        """θ and what it was made of, for a diagnosis. Unknown θ (no sample yet) and a θ this host did not fit itself
+        (the REAL runner mirrors the daemon's fit into `theta`; its up/off were never sampled here) say so, instead of
+        reading as a fit made of NaNs (#1667)."""
+        if math.isnan(self.theta):
+            return "θ unknown (no sample yet)"
+        if math.isnan(self.up) or math.isnan(self.off):
+            return f"θ {self.theta:+.4f} s (mirrored from the daemon's fit; no host-side samples)"
         return f"θ {self.theta:+.4f} s (uplink least {self.up * 1e3:.2f} ms, downlink offset {self.off:+.4f} s)"
 
     def local(self, t: float) -> float:

@@ -21,6 +21,26 @@ class _G474(ClockModel):
         self.sample(t, now, off)
 
 
+def test_theta_is_unknown_until_a_sample_and_a_nonfinite_sample_is_refused():
+    """#1667: the initial θ was a guessed 0.0, so camera instants mapped onto the board's clock as if the fit were
+    exact (felix 12-15: θ +0.0000 with every read ~1.9 s from the mapped instant). Unknown is NaN, and the note says
+    so; a sample with no finite arrival or stamp is not taken (it would poison the least)."""
+    import math
+
+    m = ClockModel(RISE, REBASE)
+    assert math.isnan(m.theta) and math.isnan(m.local(10.0))
+    assert m.note() == "θ unknown (no sample yet)"
+    assert not m.sample(float("nan"), 80.0) and not m.sample(10.0, float("nan"))
+    assert math.isnan(m.theta)
+    m.sample(10.0, 80.0)
+    assert m.theta == pytest.approx(70.0)
+    mirrored = ClockModel(
+        RISE, REBASE
+    )  # (the REAL runner mirrors the daemon's fit; up/off stay unsampled on this host)
+    mirrored.theta = 151465.69
+    assert "mirrored" in mirrored.note() and "nan" not in mirrored.note()
+
+
 def test_a_g474_that_restarts_moves_the_uplink_offset_but_a_latency_spike_does_not():
     s = _G474()
     s.status(10.0, 80.0)  # the G474 is 70 s ahead: arrival - now = -70

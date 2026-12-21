@@ -128,6 +128,21 @@ def test_machine_feed_never_pairs_reads_across_sessions():
     np.testing.assert_allclose(feed.at([base + 0.045])[0], 11.5, atol=1e-5)
 
 
+def test_why_names_a_missing_link_time_base_instead_of_drifting_per_leg():
+    """#1667: with no board clock fit yet θ is unknown (NaN); the why named that state, not a distance from a
+    NaN instant per leg (and not the fit's old guessed 0)."""
+    from host.base.fwcfg import const
+    from host.clock.model import ClockModel
+
+    clock = Clock()
+    s = _session(clock, [(clock.now() + THETA, 0.0)])
+    s.host.sync = ClockModel(const("RISE"), const("PLAY_REBASE"))  # unsampled: theta NaN
+    feed = machine_feed(lambda: s)
+    why = feed.why(time.monotonic())
+    assert why.startswith("no link time base")
+    assert "θ unknown" in why
+
+
 def test_machine_feed_drops_poll_when_session_changes_between_status_and_zero():
     clock = Clock()
     reads = [(clock.now() + THETA, 1.0)]

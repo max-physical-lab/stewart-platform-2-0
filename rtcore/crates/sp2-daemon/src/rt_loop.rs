@@ -585,7 +585,7 @@ pub fn run_rt_thread(
                 pose: out.pose,
                 q_cmd: out.q_cmd,
                 q_read: out.q_read,
-                theta_s: engine.clock.theta,
+                theta_s: engine.clock.known_theta(),
                 jitter_p50_ms: p50,
                 jitter_p99_ms: p99,
                 jitter_max_ms: max,

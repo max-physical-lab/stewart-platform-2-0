@@ -230,9 +230,13 @@ class MachineReadFeed(ReadFeed):
 
     def why(self, ts: float) -> str:
         source = self.session()
-        t = float(source.clock.at_monotonic(np.asarray([ts], float))[0] + source.host.sync.theta)
-        with self.lock:
-            why = self.hist.why(t) if source is self.source else "no reads for the current session"
+        if not math.isfinite(source.host.sync.theta):
+            # no fit to map the instant with: named here, not a per-leg distance from a NaN instant (#1667)
+            why = "no link time base"
+        else:
+            t = float(source.clock.at_monotonic(np.asarray([ts], float))[0] + source.host.sync.theta)
+            with self.lock:
+                why = self.hist.why(t) if source is self.source else "no reads for the current session"
         why += f"; the feed: {self.error}" if self.error else ""
         note = source.host.sync.note()
         return why + (f"; {note}" if note else "")

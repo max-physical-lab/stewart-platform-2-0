@@ -54,6 +54,7 @@ pub struct TelemetrySnapshot {
     pub pose: [f64; LEGS],
     pub q_cmd: [f64; LEGS],
     pub q_read: [f64; LEGS],
+    /// The engine clock fit's θ (G474 s − link s), NaN until its first STATUS sample: unknown, never the fit's initial 0 (#1667).
     pub theta_s: f64,
     pub jitter_p50_ms: f32,
     pub jitter_p99_ms: f32,

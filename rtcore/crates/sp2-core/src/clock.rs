@@ -78,6 +78,16 @@ impl ClockModel {
         }
     }
 
+    /// The fit's θ, or NaN until the first sample was taken: `theta`'s initial 0 is a placeholder for the engine's own
+    /// arithmetic, never a measurement, and a reader that maps another clock with it must see unknown instead (#1667).
+    pub fn known_theta(&self) -> f64 {
+        if self.up.is_finite() {
+            self.theta
+        } else {
+            f64::NAN
+        }
+    }
+
     /// Convert host time `t` to device time.
     pub fn local(&self, t: f64) -> f64 {
         t + self.theta
@@ -103,6 +113,14 @@ mod tests {
         assert!((cm.theta - 10.0).abs() < 1e-12);
         assert!((cm.local(10.0) - 20.0).abs() < 1e-12);
         assert!((cm.host(20.0) - 10.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn theta_is_unknown_until_the_first_sample() {
+        let mut cm = ClockModel::new(200e-6, 1.0);
+        assert!(cm.known_theta().is_nan());
+        assert!(cm.sample(10.001, 20.0, Some(10.001)));
+        assert!((cm.known_theta() - 10.0).abs() < 1e-12);
     }
 
     #[test]

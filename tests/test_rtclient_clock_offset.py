@@ -90,6 +90,16 @@ def test_theta_is_the_daemons_fit_moved_by_the_link_offset_and_unknown_until_a_l
     assert m.stats["link_time_unknown"] is False
 
 
+def test_a_daemon_theta_that_is_unknown_stays_unknown_even_with_a_link_offset():
+    """#1667: before the daemon engine's first STATUS sample its theta_s is NaN (unknown), and the host's θ must stay
+    NaN even once the link offset is known — never the offset's negation, which read as a measured fit."""
+    clk, m = _machine()
+    m.handle_telemetry(_snap(clk.now(), link_s=clk.now() - 3.0, theta_s=float("nan")))
+    assert math.isnan(m.theta(_snap(0.0, theta_s=float("nan"))))
+    m.handle_telemetry(_snap(clk.now(), link_s=clk.now() - 3.0, theta_s=5.0))
+    assert math.isfinite(m.theta(_snap(0.0, theta_s=5.0)))
+
+
 def test_the_status_says_the_link_time_is_unknown_from_the_first_telemetry_without_one():
     clk, m = _machine()
     assert m.stats["link_time_unknown"] is False  # (no telemetry yet: nothing is held)

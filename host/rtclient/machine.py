@@ -508,9 +508,9 @@ class RtMachine:
     def theta(self, snap: Telemetry) -> float:
         """The G474's clock − the host's link time (host/clock/model.py ClockModel.theta): the daemon's own clock fit (its engine's, sampled on
         the daemon's link time, `link_s`) moved onto the host's clock by the link offset (the least host time − link_s seen). The one θ on
-        this runner (#1327): the host fits none of its own. NaN while no telemetry has carried a link time: unknown, never a guess. Before the
-        board's first STATUS the engine's fit is its initial 0, so θ is a placeholder then; no read exists to map (t_read is NaN). The offset
-        only ever falls: a link clock that stepped back within one connection would hold it low until the next open()."""
+        this runner (#1327): the host fits none of its own. NaN while no telemetry has carried a link time, or while the daemon's fit has
+        taken no sample yet (its `theta_s` is NaN then, #1667): unknown, never a guess. The offset only ever falls: a link clock that
+        stepped back within one connection would hold it low until the next open()."""
         return math.nan if self._link_off is None else snap.theta_s - self._link_off
 
     def host_time(self, link_s: float) -> float:
