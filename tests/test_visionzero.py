@@ -138,6 +138,21 @@ def test_stills_whose_camera_cranks_disagree_apply_nothing(monkeypatch, tmp_path
     assert not r["ok"] and "camera cranks disagree" in r["msg"] and "measure again" in r["msg"]
 
 
+def test_a_still_with_no_finite_camera_crank_is_refused_and_nothing_is_applied(monkeypatch, tmp_path):
+    """#1671: a NaN camera crank (read + e) makes the stills' difference NaN, which compares False against AGREE and used to reach the
+    apply: it refuses here, naming the leg, whether the NaN is in the residual or the read."""
+    calls = apply_calls(monkeypatch)
+    nan = float("nan")
+    cases = [
+        (fake_row((0.0, 0.0, nan, 0.0, 0.0, 0.0)), fake_row((0.0,) * 6), 2),
+        (fake_row((0.0,) * 6), fake_row((0.0,) * 6, read=(10.0, -10.0, 10.0, -10.0, nan, -10.0)), 4),
+    ]
+    for a, b, leg in cases:
+        r = visionzero.calibrate(Fake([a, b], tmp_path / "calib.json"))
+        assert not r["ok"] and f"leg(s) [{leg}]" in r["msg"] and "measure again" in r["msg"]
+    assert calls == []
+
+
 def test_an_encoder_disagreement_alone_is_not_a_gate(monkeypatch, tmp_path):
     """The two stills' encoder reads differ by 5° (the plate's encoder reads moved), but their camera cranks agree: the apply goes ahead."""
     calls = apply_calls(monkeypatch)

@@ -66,12 +66,14 @@ class Fake:
         self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(6)))
 
 
-def _journal(tmp_path, op_id="abc"):
+def _journal(tmp_path, op_id="abc", camera=False):
     """A file at rev 1 (BASE) with a pending rezero of leg 5 that a host died in the middle of."""
     path = tmp_path / "cal.json"
     seed_cal(BASE, path)
     store = CalStore(path, fullsync=False)
-    store.begin("rezero", "host:rezero", rezero.payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id=op_id)
+    store.begin(
+        "rezero", "host:rezero", rezero.payload([5], {5: 6}, WANT, NEW, FLOOR0, camera), expect_rev=1, op_id=op_id
+    )
     return path, store
 
 
@@ -101,6 +103,20 @@ def test_the_new_crc_with_the_wanted_reads_is_committed(tmp_path):
     on_disk = store.read()
     assert on_disk["turns"] == list(NEW.turns) and on_disk["zero"] == list(NEW.zero) and "pending" not in on_disk
     assert m.calib == out and m.origins == []
+    assert on_disk["zeros"]["state"] == "doubted"  # (an encoder re-zero's: a still must verify it)
+
+
+def test_a_camera_operation_reconciles_trusted(tmp_path):
+    """#1671: a camera ORIGIN the G474 took before the hub died reconciles trusted, as its own commit writes it: the journal carries
+    `camera` and reconcile passes it to the store apply (without it, the same commit is doubted and costs a second still)."""
+    path, store = _journal(tmp_path, camera=True)
+    assert store.read()["pending"]["camera"] is True  # (journaled: reconcile reads it back)
+    calib = C.load(path)
+    m = Fake(NEW.config().crc, Q_OK)
+    out = reconcile.reconcile(m, store, calib)
+    on_disk = store.read()
+    assert on_disk["zeros"] == {"state": "trusted", "source": "vision", "rev": on_disk["rev"]}
+    assert m.zeros_unverified is None and out.turns == NEW.turns and out.zero == NEW.zero
 
 
 def test_the_new_crc_with_wrong_reads_is_undone_on_the_g474(tmp_path):

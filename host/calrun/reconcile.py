@@ -82,7 +82,11 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
             read = machine.status().q + new.zero_error
             if np.all(np.abs(read - np.asarray(pend["want"], float))[legs] < TOLERANCE):
                 doc = store.commit(
-                    oid, RECONCILE, set_legs(legs, new, read - new.zero_error), "reconcile rezero", origin=ro
+                    oid,
+                    RECONCILE,
+                    set_legs(legs, new, read - new.zero_error, camera=bool(pend.get("camera"))),
+                    "reconcile rezero",
+                    origin=ro,
                 )
                 out = replace(new, rev=doc["rev"])
                 # a committed zero ends the turns-proven state before the machine takes it (host/rules/zeros.py)

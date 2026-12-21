@@ -429,3 +429,75 @@ def test_the_host_follows_a_zero_written_while_a_probe_left_the_trim_frozen(tmp_
         assert np.allclose(enc.q, want, atol=1e-3), np.degrees(enc.q - want)
     finally:
         s.close()
+
+
+def test_a_keeper_seed_failure_after_the_publish_does_not_unwrite_the_commit(tmp_path, monkeypatch):
+    """#1671: the keeper seed is a file write after the commit and the publish: its failure is logged, and the re-zero still returns the
+    committed calibration — it used to raise over camera zeros already committed and trusted, reported as `did not pass`."""
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = crude_session()
+    try:
+        wait_booted(s)
+        attempts = []
+
+        class Keeper:
+            def seed(self, calib, rev, proved=None):
+                attempts.append((calib, rev, proved))
+                raise OSError("the keeper file is gone")
+
+            def flush(self):  # (the session's close flushes and stops the keeper)
+                pass
+
+            def stop(self):
+                pass
+
+        s.keeper = Keeper()
+        was = s.calib.turns[0]
+        truth = s.machine.status().q.copy()
+        truth[0] += TURN
+        out = rezero.rezero(s, truth, [0], camera=True)
+        assert attempts and attempts[0][2] == [0]  # (the seed was tried, with the proved legs)
+        saved = C.load(tmp_path / "cal.json")
+        assert saved.turns[0] == was + 1 == s.calib.turns[0] and out["rev"] == saved.rev  # (the commit stands)
+        assert s.machine.zeros_unverified is None  # (trusted by the camera commit, as saved)
+    finally:
+        s.close()
+
+
+def test_a_revert_whose_file_write_fails_adopts_the_committed_file():
+    """#1671: a Stop-voided commit whose revert write fails leaves the camera's trusted values in the file: memory adopts the file under
+    the hold (one calibration), instead of restoring the pre-publish state beside a file that says otherwise."""
+    import threading
+    from types import SimpleNamespace
+
+    committed = calmodel.Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0, 0.0, 0.0, 0.0, 0.0, 0.01))
+    doc = {
+        "turns": list(committed.turns),
+        "zero": list(committed.zero),
+        "rev": 5,
+        "zeros": {"state": "trusted", "source": "vision", "rev": 5},
+    }
+
+    class Store:
+        def update(self, actor, msg, fn, origin=None):
+            raise OSError("the file is gone")
+
+        def read(self):
+            return doc
+
+    machine = SimpleNamespace(
+        origin=lambda turns, origin=None: None, zeros_unverified="doubted", hold_enable=None
+    )
+    session = SimpleNamespace(
+        machine=machine,
+        calib=replace(committed, rev=4),
+        host=SimpleNamespace(cal=None),
+        runner=SimpleNamespace(lock=threading.Lock()),
+        keeper=None,
+    )
+    rezero._revert_published(
+        session, Store(), BASE, [5], {5: 4}, {}, "op1", SimpleNamespace(prior=None, zeros_before=None)
+    )
+    assert machine.hold_enable is not None  # (Enable held until the next open settles it)
+    assert (session.calib.turns, session.calib.zero, session.calib.rev) == (committed.turns, committed.zero, 5)
+    assert machine.zeros_unverified is None  # (the file's trusted marker, adopted with it)

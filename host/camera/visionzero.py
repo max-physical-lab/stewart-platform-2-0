@@ -79,7 +79,13 @@ def _stills(vc, s, epoch: int | None) -> tuple[np.ndarray, np.ndarray, str] | di
     _voided(vc, epoch)
     ca = np.asarray(a["read_deg"]) + np.asarray(a["e_deg"])
     cb = np.asarray(b["read_deg"]) + np.asarray(b["e_deg"])
-    if (d := np.abs(ca - cb)).max() > AGREE:
+    d = np.abs(ca - cb)
+    if not np.isfinite(d).all():  # (a NaN difference compares False against AGREE: it must refuse here, not at the apply)
+        return {
+            "ok": False,
+            "msg": f"leg(s) {np.flatnonzero(~np.isfinite(d)).tolist()} have no finite camera crank in a still: measure again",
+        }
+    if d.max() > AGREE:
         return {
             "ok": False,
             "msg": f"the two stills' camera cranks disagree by {d.max():.2f}° (> {AGREE:.2f}°): the plate or the board moved; measure again",

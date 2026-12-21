@@ -109,15 +109,19 @@ def read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarr
         clock.sleep(0.01)
 
 
-def payload(legs: list[int], k_of: dict[int, int], want, new: Calib, floor0: dict[int, int]) -> dict:
+def payload(
+    legs: list[int], k_of: dict[int, int], want, new: Calib, floor0: dict[int, int], camera: bool = False
+) -> dict:
     """What the journal says the operation is: enough for reconcile to tell, after a crash, whether the G474 took it, and where to put the
-    G474 back (`floor0`: each leg's whole turn before the operation; the G474 may hold it, not the file's turn)."""
+    G474 back (`floor0`: each leg's whole turn before the operation; the G474 may hold it, not the file's turn). `camera`: the truth is a
+    camera still's, so a reconcile that commits the operation writes the zeros trusted, as the operation itself would have."""
     return {
         "legs": list(legs),
         "k_of": {str(i): k for i, k in k_of.items()},
         "want": [float(x) for x in want],
         "new": {"turns": list(new.turns), "zero": [float(z) for z in new.zero]},
         "floor0": {str(i): floor0[i] for i in legs},
+        "camera": bool(camera),
     }
 
 
@@ -386,7 +390,7 @@ def zero_round(
     doc = store.begin(
         "rezero",
         ACTOR,
-        payload(legs, k_of, want, new, floor0),
+        payload(legs, k_of, want, new, floor0, camera),
         expect_rev=base.rev,
         op_id=op.op_id,
         seed=None if store.path.exists() else base.to_json(),
@@ -418,6 +422,23 @@ def zero_round(
         "read": read[legs],
         "rev": doc["rev"],
     }, miss
+
+
+def _seed_keeper(session, calib: Calib, rev: int, what: str, proved=None) -> None:
+    """The keeper's reference (a file write), written only after the state it names is settled: its failure is logged loudly and is never the
+    operation's outcome — the calibration above stands, and the keeper keeps the pose it holds."""
+    try:
+        if proved is None:
+            session.keeper.seed(calib, rev)
+        else:
+            session.keeper.seed(calib, rev, proved=proved)
+    except Exception as e:  # noqa: BLE001 (the seed is a file write after the commit: said, not the operation's verdict)
+        jsonlog.event(
+            logging.getLogger(__name__),
+            logging.ERROR,
+            "keeper_seed_failed",
+            f"rezero: {what} ({type(e).__name__}: {e}); the calibration stands, the keeper keeps its old pose",
+        )
 
 
 def _commit_zero(
@@ -474,7 +495,13 @@ def _commit_zero(
     if (
         session.keeper is not None
     ):  # the commit's own reference (and the one exit from a continuity hold: host/safety/lastpose.py): a file write, so after R (#263)
-        session.keeper.seed(replace(new, rev=doc["rev"]), doc["rev"], proved=legs)
+        _seed_keeper(
+            session,
+            replace(new, rev=doc["rev"]),
+            doc["rev"],
+            "the keeper seed failed after the publish",
+            proved=legs,
+        )
     return doc
 
 
@@ -542,19 +569,23 @@ def _revert_published(
             _restore_legs(legs, base, op.zeros_before),
             origin=rolling,
         )
-    except Exception as e:  # noqa: BLE001 the file did not take the revert: held, and the memory goes back to what it was before the publish
+    except Exception as e:  # noqa: BLE001 the file did not take the revert: held, and memory adopts what the file holds (below)
         _hold(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", ACTOR, origin)
+        with contextlib.suppress(
+            Exception
+        ):  # (the file kept the committed values: memory takes them, so host and file hold one calibration under the hold)
+            doc = store.read()
     with session.runner.lock:  # (O(1), in memory: the file's write above ran outside R)
         _restore_memory(session, base, op.prior, doc)
     if (
         op.prior is not None and session.keeper is not None
     ):  # (the keeper's reference went to the published calibration: back to the one it holds now; a file write, so outside R)
-        session.keeper.seed(session.calib, session.calib.rev)
+        _seed_keeper(session, session.calib, session.calib.rev, "the keeper seed failed after the revert")
 
 
 def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None) -> None:
     """The in-memory undo (under R, O(1)): the publish's pieces go back to `prior` (none when no publish ran: the machine's zero is then
-    `base`'s); with the file's `doc` the calibration adopts its rev and `zeros_unverified` is what the restored file says."""
+    `base`'s); with the file's `doc` the calibration adopts the file's turns, zero and rev, and `zeros_unverified` is what the file says."""
     m = session.machine
     # the undo writes zeros back: the state ends first, as the publish did (host/rules/zeros.py)
     zeros.end_turns_proven(m)
@@ -562,6 +593,11 @@ def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None
         session.calib, m.zeros_unverified, session.host.cal = (prior.calib, prior.zeros_unverified, prior.host_cal)
     else:
         session.calib = replace(session.calib, zero=base.zero)
-    if doc is not None:
-        session.calib = replace(base, rev=doc["rev"])
+    if doc is not None:  # (the file's calibration: a revert that landed wrote `base` back; one that failed kept the commit's)
+        session.calib = replace(
+            base,
+            turns=tuple(doc.get("turns", base.turns)),
+            zero=tuple(doc.get("zero", base.zero)),
+            rev=doc["rev"],
+        )
         m.zeros_unverified = zerocheck.flags(doc.get("zeros"))
