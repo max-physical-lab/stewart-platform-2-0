@@ -296,7 +296,7 @@ export function build(app, link, first) {
     stage: { hello: (m) => {
       pose.home(m.home, m.space);
       timeline.home(m.home);
-      timeline.limits(m.crank ?? null, m.restDeg ?? 0);
+      timeline.limits(m.crank ?? null, m.restDeg);
     } },
     'sim-windows': { hello: (m) => {
       catcher.hello(m);

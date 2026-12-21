@@ -73,6 +73,8 @@ test('until hello comes, the legs\' crank is unknown (null): no guessed sense or
   assert.ok(v.legs.every((l) => l.crankDeg === null && l.speedDps === null));
   const noCrank = monitorView({ feed: LIVE, hello: { ...HELLO, crank: undefined }, frame: frame({ state: 'on', legs: [] }), age: 0 });
   assert.ok(noCrank.legs.every((l) => l.crankDeg === null && l.speedDps === null));
+  const noRest = monitorView({ feed: LIVE, hello: { ...HELLO, restDeg: undefined }, frame: frame({ state: 'on', legs: [] }), age: 0 });
+  assert.ok(noRest.legs.every((l) => l.crankDeg === null), 'a hello with crank limits but no restDeg draws no angle from a guessed rest 0');
 });
 
 test('the page paints the state, the ladder, the legs and the definitions, and takes no input of its own', () => {
