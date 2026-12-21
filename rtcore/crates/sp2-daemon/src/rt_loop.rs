@@ -2221,11 +2221,7 @@ mod tests {
                     expires_at: t + 0.5,
                 },
             );
-            out = bench.tick_at(
-                t,
-                t,
-                Some(status((10 + i) as u16, BoardState::On, t, q0)),
-            );
+            out = bench.tick_at(t, t, Some(status((10 + i) as u16, BoardState::On, t, q0)));
         }
         assert!(
             out.tube_overflow > 0,
