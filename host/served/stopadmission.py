@@ -1,8 +1,8 @@
 """The served machine's Stop admission (host/served/reallive.py owns one, `RealLive.stops`): the Stop count, the pending Stop tokens and the
-epochs of the admitted commands, under one lock (`lock`, the admission lock), and a Stop's effect at admission (Follow's close, through the
-`trim` collaborator the session gives; the trim's freeze is the daemon's, read back from its telemetry by the runner, #1678). It reads no other
-state and takes no other lock except one: the Stop's Follow close (TrimFreeze.close_follow -> vision.set_follow -> the Follow's lock V) runs
-under `lock`, so the order is S -> V (never V -> S).
+epochs of the admitted commands, under one lock (`lock`, the admission lock), a Stop's effect at admission (Follow's close, through the
+`trim` collaborator the session gives), and the trim freeze a Stop establishes (the daemon's, told to it by the Stop's run before the run
+returns and read back from its telemetry by the runner, #1678). It reads no other state and takes no other lock except one: the Stop's Follow
+close (TrimFreeze.close_follow -> vision.set_follow -> the Follow's lock V) runs under `lock`, so the order is S -> V (never V -> S).
 A caller that holds the engine's or the runner's lock takes `lock` inside it, never the reverse (round 11 doc fix; order R->S, CAL->S, S->V)."""
 
 from __future__ import annotations
@@ -18,18 +18,21 @@ PENDING_WHY = "a Stop is still being applied: the machine is stopping; send it a
 
 
 class Trim(Protocol):
-    """The trim's side of a Stop: Follow closed at admission; the freeze itself is the daemon's (its telemetry bit, mirrored into the host),
-    read here by Follow's on and the trim writes' check."""
+    """The trim's side of a Stop: Follow closed at admission, the daemon told to freeze its trim by the Stop's run (its telemetry bit,
+    mirrored into the host, is then read here by Follow's on and the trim writes' check)."""
 
     def close_follow(self) -> None: ...
+
+    def freeze_trim(self) -> None: ...
 
     def frozen(self) -> bool: ...
 
 
 class TrimFreeze:
-    """The trim's side of a Stop (stopadmission.Trim): Follow is closed at a Stop's admission (under the admission lock). The trim's freeze
-    is not written here: the daemon owns it (rtcore TrimState) and the runner mirrors its telemetry bit into the host's freeze cell
-    (host/served/rtrun.py `mirror_host`, #1678). The session's fields are read here, not in the admission."""
+    """The trim's side of a Stop (stopadmission.Trim): Follow is closed at a Stop's admission (under the admission lock), and the daemon is
+    told to freeze its trim by the Stop's run (`freeze_trim`, through the session's runner). The freeze itself is the daemon's (rtcore
+    TrimState): the runner mirrors its telemetry bit into the host's freeze cell (host/served/rtrun.py `mirror_host`, #1678). The session's
+    fields are read here, not in the admission."""
 
     def __init__(self, live):
         self._live = live
@@ -38,6 +41,12 @@ class TrimFreeze:
         vision = self._live.vision  # None: no vision calibration
         if vision is not None:
             vision.set_follow(False)
+
+    def freeze_trim(self) -> None:
+        session = self._live.session  # None: no session up, so no runner to tell (as frozen)
+        if session is None:
+            raise RuntimeError("no session up: the daemon trim freeze was not sent")
+        session.runner.freeze_trim()
 
     def frozen(self) -> bool:
         session = self._live.session
@@ -64,6 +73,7 @@ class StopAdmission:
         self.freeze = (
             FreezeCell()
         )  # the trim's freeze: one cell for the served machine, bound into each session it opens (bind)
+        self.trim_freeze_error: str | None = None  # the last Stop whose trim freeze the daemon did not confirm (run_stop)
         self.epoch = 0
         self.tokens = 0
         self.admitted: dict[int, int] = {}
@@ -90,15 +100,26 @@ class StopAdmission:
             self.give_token()
 
     def run_stop(self, msg: dict) -> str | None:
-        """One Stop call's run: the machine is stopped by it (the G474 stop goes out before any lock). Then the Stop's token is given back, so a
-        driving command is admitted at once, and the calibration jobs under way are cancelled on a thread of their own (`cancel`): a camd that
-        does not answer for seconds (the lens record's stop) delays nothing but that thread (round 18 #211)."""
+        """One Stop call's run: the machine is stopped by it (the G474 stop goes out before any lock). Then, still before the Stop's token is
+        given back, the daemon is told to freeze its trim (#1678: only a Stop establishes the freeze, and a Stop held in the host is one the
+        daemon never saw): after the run, so the G474 stop is first and the send is under no lock, and even when the run raised (a stopScript
+        with nothing running is refused by its run, but it was admitted, and every admitted Stop establishes the freeze). A freeze the daemon
+        does not confirm never refuses the Stop: it is recorded (`trim_freeze_error`, and the runner's own record and log row) and the Stop
+        goes on (rule 13). Then the token is given back, so a driving command is admitted at once, and the calibration jobs under way are
+        cancelled on a thread of their own (`cancel`): a camd that does not answer for seconds (the lens record's stop) delays nothing but
+        that thread (round 18 #211)."""
         try:
             with stopnote.author(
                 msg.get(stopnote.BY)
             ):  # (the record of what stopped the machine names who pressed it, #777)
                 return self._run(msg)
         finally:
+            try:
+                self._trim.freeze_trim()
+            except Exception as e:  # noqa: BLE001 — the Stop already went out; its freeze failure is recorded, never a refusal of it
+                self.trim_freeze_error = f"{type(e).__name__}: {e}"
+            else:
+                self.trim_freeze_error = None
             self.give_token()
             if self._cancel is not None:
                 threading.Thread(target=self._cancel, name="stop-cancel", daemon=True).start()

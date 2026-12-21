@@ -18,7 +18,7 @@ from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import TapeSample, Telemetry
+from host.rtclient.protocol import CMD_FREEZE_TRIM, TapeSample, Telemetry
 from host.rules import zeros
 from host.session.basicmodes import Hold
 from host.session.host import HISTORY, Reading
@@ -78,6 +78,7 @@ class RtRunner:
         self.machine = machine
         # Replaced by StopAdmission.bind when served; an unattached runner has no pending Stop.
         self.stop_pending: Callable[[], bool] = lambda: False
+        self.trim_freeze_failed: str | None = None  # the last trim freeze the daemon did not confirm (freeze_trim)
         self.clock = clock
         self.rate = float(rate)
         self.log = log
@@ -255,6 +256,28 @@ class RtRunner:
             self.forward_mode()
             self._stop.wait(1.0 / SYNC_HZ)
 
+    def freeze_trim(self) -> None:
+        """Tell the daemon to freeze its trim where it is (a Stop's freeze, #1678): the daemon is the freeze's one owner, and a Stop that
+        held the machine in the host (a stopScript) is not one the daemon saw, so its run sends this before it returns (its confirming reply
+        is the daemon's apply). Raises RtError when the daemon does not confirm (no client, unanswered, refused); the failure is recorded
+        (`trim_freeze_failed`, the log's `trim_freeze_failed` row) before it raises, so the Stop riding on it still stops with the failure on
+        record (rule 13). A confirmed freeze clears the record."""
+        try:
+            client = self.machine.client if self.machine is not None else None
+            if client is None or not client.connected:
+                raise RtError("sp2-daemon client is not connected: no trim freeze was sent")
+            client.rpc(CMD_FREEZE_TRIM, timeout_s=1.0)
+        except RtError as e:
+            why = f"{type(e).__name__}: {e}"
+            self.trim_freeze_failed = why
+            if self.log is not None:
+                self.log.add("trim_freeze_failed", why=why)
+            raise
+        self.trim_freeze_failed = None
+        freeze = getattr(self.host, "freeze", None)
+        if freeze is not None:
+            freeze.value = True  # the daemon confirmed: mirror it now, ahead of the telemetry bit's next tick
+
     def _sync_cal_if_changed(self) -> None:
         if (client := self.machine.client) is None or not client.connected:
             return
@@ -364,6 +387,8 @@ class RtRunner:
         )
         if tail and self._settle_ok < 12:
             self._held = None
+            if self.host.trim_frozen:  # a Stop froze the trim: the tail's pose targets would thaw it in the daemon (#1678)
+                return False, None
             return False, [float(x) for x in mode.target]
         if mode is self._held:
             return False, None

@@ -13,6 +13,7 @@ PROTOCOL = "sp2.rt/13"  # The telemetry ends with the moving-gyro alarm's residu
 MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
+CMD_FREEZE_TRIM = "freeze_trim"  # IpcCommand::FreezeTrim (rtcore/crates/sp2-daemon/src/protocol.rs): a Stop's trim freeze, sent by the Stop's run (host/served/rtrun.py RtRunner.freeze_trim)
 _HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
 _TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd6QdQ"), struct.Struct("<d6f6fHBB13d")
 TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
