@@ -104,21 +104,26 @@ def test_every_cli_round_trips():
 
 def test_no_handwritten_subcommands():
     """host/client/cli.py is the only module of the host that builds subcommands of the hub (rl/'s research CLIs are not the
-    host's). host/tools/calcli.py, host/calrun/skipwatch.py, host/analysis/currentsweep.py and host/analysis/followfault.py are the others:
-    offline tools, never hub verbs."""
+    host's). host/tools/calcli.py, host/calrun/skipwatch.py, host/analysis/currentsweep.py, host/analysis/followfault.py and
+    host/analysis/gyroresidual.py are the others: offline tools, never hub verbs."""
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
     out = sorted(str(f.relative_to(root)) for f in (root / "host").rglob("*.py") if "add_parser(" in f.read_text())
-    assert out == sorted(
+    want = sorted(
         [
             "host/tools/calcli.py",
             "host/calrun/skipwatch.py",
             "host/analysis/currentsweep.py",
             "host/analysis/followfault.py",
+            "host/analysis/gyroresidual.py",
             "host/client/cli.py",
         ]
-    ), out
+    )
+    assert out == want, (
+        f"add_parser modules not listed here: {sorted(set(out) - set(want))}; "
+        f"listed but gone: {sorted(set(want) - set(out))} (an offline tool joins the list above with its reason)"
+    )
 
 
 def test_gui_only_has_no_flag():
