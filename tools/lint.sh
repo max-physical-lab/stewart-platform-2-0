@@ -87,13 +87,14 @@ step() { # step <name> <command …>
     if "$@" >"$res/$name.out" 2>&1; then r=ok; else r=FAILED; fi
     echo "lint: $name $r ($(($(date +%s) - t0)) s)" >"$res/$name.status" ) &
 }
-settle() { # settle: wait for the stages of this tier, print them in the order named; exit 1 after a tier with a failure (unless KEEP_GOING)
+settle() { # settle: wait for the stages of this tier, print the failures' output and every stage's status line in the order named;
+  # exit 1 after a tier with a failure (unless KEEP_GOING). A passing stage's output stays in its file: ~40 success lines buried the
+  # Tier-2 statuses at the end of a jobdesk wait's tail.
   wait
   bad=
   for name in $tier; do
-    cat "$res/$name.out"
+    case $(cat "$res/$name.status" 2>/dev/null) in *" $name ok "*) ;; *) bad="$bad $name"; cat "$res/$name.out" ;; esac  # (a stage that died before its status has not passed: #722)
     cat "$res/$name.status" >&2
-    case $(cat "$res/$name.status") in *" $name ok "*) ;; *) bad="$bad $name" ;; esac  # (a stage that died before its status has not passed: #722)
   done
   tier=
   failed="$failed$bad"
