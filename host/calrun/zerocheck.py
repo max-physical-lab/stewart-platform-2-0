@@ -236,10 +236,6 @@ def run(vc) -> dict:
     or brakes a machine, automatic or asked. The machine's state and any installed recovery move are checked before the turns proof is ended,
     under the runner's lock a move installs under: a check that wakes behind an admitted recovery move_home refuses without ending the proof,
     taking a still or writing (host/cal/zerogate.py `check_blocker`). Doubted zeros only: trusted zeros have nothing to check. Never raises."""
-    from host.calrun import (
-        calwrites,
-    )  # lazy: calwrites -> rezero -> this module (zerocheck is imported first by rezero)
-
     s = vc.live.session
     store = calreads.store(s)
     z = pending(store.read())
@@ -276,6 +272,14 @@ def run(vc) -> dict:
         and (proved := _already_proved(s, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, epoch0)) is not None
     ):
         return proved
+    return _write(s, vc, row, truth, e_deg, plate, why, rev, z.get("rev"), voided, near)
+
+
+def _write(s, vc, row, truth, e_deg, plate, why, rev, z_rev, voided, near) -> dict:
+    """The check's write from its still: near home the camera's fraction, trusted by the same commit; away from home whole turns only, proven
+    against the epoch the write published unless an end during the still or the write voided it (the run docstring's contract)."""
+    from host.calrun import calwrites  # lazy: calwrites -> rezero -> this module
+
     epoch = (
         vc.epoch
     )  # (the Stop count the check was admitted under, visioncal.check_zeros: the write is refused after a Stop)
@@ -289,7 +293,7 @@ def run(vc) -> dict:
             truth.tolist(),
             rev,
             10.0,
-            origin_of("zerocheck", verb="zero.check", residual_deg=[round(float(x), 3) for x in e]),
+            origin_of("zerocheck", verb="zero.check", residual_deg=[round(float(x), 3) for x in e_deg]),
             stops=vc.live.stops,
             epoch=epoch,
             keep_fraction=not near,
@@ -299,7 +303,7 @@ def run(vc) -> dict:
             turns_epoch_before=epoch_before_write,
         )
     except Exception as err:  # noqa: BLE001 (a refusal, a conflict, a link error: said, nothing else is written)
-        return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
+        return {"ok": False, "rev": z_rev, "msg": f"zero check: {err}"}
     s.turns.confirm(range(N))  # (every leg is the camera's turn now: any turn doubt the wait holds ends)
     if near:
         return {
