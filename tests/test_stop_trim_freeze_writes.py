@@ -9,7 +9,7 @@ from typing import Any, cast
 import numpy as np
 
 from tests.livestub import live_stub, resting_machine, session_stub, stops_for
-from tests.trim_freeze_support import drive_host, make_live, run
+from tests.trim_freeze_support import drive_host, run
 
 from host.calrun import caltrim
 from host.calrun.consistency import CAMERA
