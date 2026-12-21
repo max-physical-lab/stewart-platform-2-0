@@ -1,15 +1,11 @@
 name: codemap
 
-# A main push rebuilds the map at once (activity layer); the finished tests run (workflow_run) rebuilds it again with the new verdicts.
-# Push was off until 12-18, but a tests run takes 1.5–2 h and a newer push cancels it, so the map lagged main by hours. The
-# concurrency group below keeps at most one build running and one pending, so a burst of lands costs at most two builds.
-# Issue events: only the ones that change the dots (an issue appears, closes, reopens); edits and label changes ride along with the next build
-# (GitHub flagged the org for Actions volume, 12-03: one build per issue edit was the fan-out).
+# The map rebuilds every 3 h (activity layer and issue dots) and after each nightly tests run (workflow_run: new verdicts). Push and
+# issue triggers were dropped 12-22: they cost ~470 GitHub-hosted minutes a day and the org was flagged for Actions volume (12-03).
+# The concurrency group below keeps at most one build running and one pending.
 on:
-  push:
-    branches: [main]
-  issues:
-    types: [opened, closed, reopened]
+  schedule:
+    - cron: "7 */3 * * *"  # every 3 h: push and issue triggers cost ~470 hosted min a day (12-22 count); the map may lag main by 3 h
   workflow_run:  # a finished test run brings new verdicts for the tests layer
     workflows: [tests]
     types: [completed]
