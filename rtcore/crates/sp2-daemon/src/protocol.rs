@@ -89,7 +89,7 @@ pub struct TelemetrySnapshot {
     /// Holds the engine re-aimed where it found the machine again, on and with a pose, after a loss, a fault or an Enable
     /// (`TickOutput::resynced`, sp2-core tick.rs `follow_truth`): the frame's `resynced` on this runner (#1540).
     pub resynced: u64,
-    /// Ticks the pose filter stood farther than the certificate's error ball from the chain of certified stream targets (`TickOutput::tube_exits`,
+    /// Ticks the commanded pose stood farther than the certificate's error ball from the chain of certified stream targets (`TickOutput::tube_exits`,
     /// sp2-core tube.rs, #1539): zero while the stream is followed inside what the host certified.
     pub tube_exits: u64,
 }
@@ -377,7 +377,7 @@ pub enum RtEvent {
     Trip(GuardTrip),
     /// The engine abandoned the motion in hand (`ControlEngine::invalidate_motion`, #1525).
     Abandoned(Abandoned),
-    /// The pose filter left the tube of certified stream targets (`Tube::observe`, #1539): the first tick of an excursion.
+    /// The commanded pose left the tube of certified stream targets (`Tube::observe`, #1539): the first tick of an excursion.
     TubeExit(TubeExit),
 }
 
@@ -722,7 +722,7 @@ pub enum IpcEvent {
         /// trajectory's move (host/served/realhold.py `daemon_dropped`).
         traj_id: Option<u64>,
     },
-    /// The pose filter left the tube of certified stream targets (`tube_exit`, #1539): the first tick of an excursion, the pose it stood at and
+    /// The commanded pose left the tube of certified stream targets (`tube_exit`, #1539): the first tick of an excursion, the pose it stood at and
     /// its distance (mm, the certificate's ball metric) from the chain; the telemetry's `tube_exits` counts every tick outside.
     TubeExit {
         pose: [f64; LEGS],

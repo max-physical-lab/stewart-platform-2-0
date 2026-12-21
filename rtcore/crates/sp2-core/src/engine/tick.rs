@@ -638,7 +638,8 @@ impl ControlEngine {
         q
     }
 
-    /// Counts the pose the filter took against the tube of certified targets (`Tube::observe`), and keeps where an excursion began.
+    /// Counts the commanded pose (the setpoint: on an unreachable pose, the one still held) against the tube of certified targets
+    /// (`Tube::observe`), and keeps where an excursion began.
     fn observe_tube(&mut self, pose: &[f64; LEGS]) {
         if let Some(exit) = self.tube.observe(pose) {
             self.tube_exit = Some(exit);
