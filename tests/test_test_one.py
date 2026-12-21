@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parent.parent
     ],
 )
 def test_one_startup_selects_default_and_slow_together_and_never_runs_timing(tmp_path, first, timing, rc, runs):
-    uv = tmp_path / "uv"  # stands for `uv run pytest`: --collect-only tells the timing fallback apart from the first run
+    uv = (
+        tmp_path / "uv"
+    )  # stands for `uv run pytest`: --collect-only tells the timing fallback apart from the first run
     uv.write_text(
         f'#!/bin/sh\necho "$*" >> "{tmp_path}/calls"\ncase " $* " in *" --collect-only "*) exit {timing} ;; esac\nexit {first}\n'
     )
