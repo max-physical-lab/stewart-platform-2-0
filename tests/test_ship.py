@@ -125,3 +125,38 @@ def test_ship_conflicting_rebase_exits_1_with_the_tree_restored(tmp_path: Path):
         subprocess.run(["git", "status", "--porcelain"], cwd=repo, env=env, capture_output=True, text=True).stdout == ""
     )
     assert not (repo / ".git/rebase-merge").exists() and not (repo / ".git/rebase-apply").exists()
+
+
+def test_ship_hands_over_to_origin_mains_copy_when_the_branchs_differs(tmp_path: Path):
+    """#1784: a branch cut before a ship.sh change holds the old copy; the queue judges with main's rules, so ship runs
+    main's copy (here main's adds a line that says so, before anything else it does)."""
+    _stubs(tmp_path)
+    env = _env(tmp_path)
+    origin, repo = tmp_path / "origin.git", tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, env=env)
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *args], cwd=repo, env=env, check=True, capture_output=True)
+
+    (repo / "tools").mkdir()
+    shipped = (ROOT / "tools/ship.sh").read_text()
+    (repo / "tools/ship.sh").write_text(shipped)
+    (repo / "tools/regen.sh").write_text("#!/bin/sh\nexit 0\n")
+    (repo / "file.txt").write_text(BASE)
+    git("add", ".")
+    git("commit", "-qm", "base")
+    git("remote", "add", "origin", str(origin))
+    git("push", "-q", "-u", "origin", "main")
+    git("switch", "-qc", "feature")
+    (repo / "file.txt").write_text("one\n2\n3\n4\nfive\n")
+    git("commit", "-qam", "feature")
+    git("switch", "-q", "main")
+    (repo / "tools/ship.sh").write_text(shipped.replace("set -u\n", "set -u\necho MAIN-SHIP-COPY >&2\n", 1))
+    git("commit", "-qam", "main changes ship.sh")
+    git("push", "-q", "origin", "main")
+    git("switch", "-q", "feature")
+
+    r = subprocess.run(["sh", "tools/ship.sh"], cwd=repo, env=env, capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0 and "https://example.invalid/pr/1" in r.stdout, r.stderr
+    assert "shipping with main's" in r.stderr and "MAIN-SHIP-COPY" in r.stderr, r.stderr

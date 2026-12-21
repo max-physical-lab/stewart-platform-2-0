@@ -16,7 +16,8 @@
 # included), the message names the fix. Exit 75: GitHub or machinery failed (fetch, push,
 # gh, jobdesk, commit), send it again.
 set -u
-cd "$(dirname "$0")/.." || exit 75
+cd "${SHIP_ROOT:-$(dirname "$0")/..}" || exit 75
+[ -z "${SHIP_FROM_MAIN:-}" ] || rm -f "$0"  # main's copy, written to a temp file by the hand-over below
 
 refuse() { echo "ship: $1" >&2; [ $# -lt 2 ] || echo "ship: fix: $2" >&2; exit 1; }
 machinery() { echo "ship: $1" >&2; [ $# -lt 2 ] || echo "ship: $2" >&2; exit 75; }
@@ -30,6 +31,15 @@ dirty=$(git status --porcelain)
 [ -z "$dirty" ] || { printf 'ship: uncommitted changes ship cannot take:\n%s\n' "$dirty" >&2; refuse "commit them first (ship sends committed work only)"; }
 
 git fetch origin --quiet || machinery "git fetch origin failed" "check the network and the origin remote, then ship again"
+# The queue judges with origin/main's rules, so ship must too: a branch cut before a ship.sh change still holds
+# the old script, which would gate the branch on rules the queue no longer uses (#1784: a pre-ratchet copy passed
+# locally, the queue then refused the module sizes). Hand over to main's copy, once.
+if [ -z "${SHIP_FROM_MAIN:-}" ] && ! git diff --quiet origin/main HEAD -- tools/ship.sh; then
+  main_ship=$(mktemp "${TMPDIR:-/tmp}/ship.XXXXXX") || machinery "mktemp failed" "ship again"
+  git show origin/main:tools/ship.sh >"$main_ship" || machinery "git show origin/main:tools/ship.sh failed" "ship again"
+  echo "ship: this branch's tools/ship.sh is not origin/main's: shipping with main's" >&2
+  SHIP_FROM_MAIN=1 SHIP_ROOT=$(pwd) exec sh "$main_ship"
+fi
 n=$(git rev-list --count origin/main..HEAD)
 [ "$n" -gt 0 ] || refuse "no commits ahead of origin/main on $branch" "commit your work in this worktree first"
 m=$(git rev-list --merges --count origin/main..HEAD)
