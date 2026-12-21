@@ -13,7 +13,9 @@ turns, and so does one calibrated by eye. The operator (or a fixture: "the crank
 
 Nothing moves and nothing is written to a drive: the G474 relabels its frame (host/link/wire.py ORIGIN); a drive keeps holding
 where it is. Allowed while `off` or `stopped`; a machine that is `on` is stopped first (braked and holding, the same hold),
-and is left stopped: Enable resumes where it stands, in the new frame.
+and is left stopped: Enable resumes where it stands, in the new frame. A camera-still write (`still_read` given, the zero check and the
+calibrate) is the exception: it refuses while `on` and never stops a held machine — its truth was measured at the still's pose, so the
+write verifies the drives still read that pose's reads and plans from them, never from a newer one.
 
 The journal (host/cal/calstore.py begin/commit/abort) is written before the G474 moves, so a failure leaves the machine as it was:
 a failed operation is rolled back (ORIGIN to the frame the legs read before), and the journal says so. When that cannot be
@@ -56,6 +58,12 @@ SETTLED = (
     "off",
     "stopped",
 )  # the states an ORIGIN is taken in (firmware/g474/core/fw_config.c fw_origin: off or stopped only)
+# Write-time match for a camera-still write (#1690 defence in depth): the drives' calibrated reads may differ from the still's paired
+# reads by at most this. The encoder count is 22.5°/16384 ≈ 0.0014° (servo42d: 16384 counts a motor rev, a crank turn is one motor rev),
+# so counts are negligible beside noise: the bound is the at-rest creep (worst 0.026°/s held, host/calrun/consistency.py) over the
+# still-to-write seconds plus the STILL window (0.05°), rounded up. Undetected motion inside it miswrites a fraction by < 0.25°; more refuses.
+WRITE_MATCH_DEG = 0.25
+WRITE_MATCH = math.radians(WRITE_MATCH_DEG)  # the same, in rad (rezero compares angles in rad)
 
 
 def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
@@ -269,9 +277,14 @@ def rezero(
     epoch: int | None = None,
     publish_hook: Callable[[], None] | None = None,
     camera: bool = False,
+    still_read=None,
 ) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). `camera`: the truth is a near-home camera still's (#1690), so the commit writes
     the zeros trusted (set_legs); away from home callers pass camera=False with keep_fraction (whole turns only, the zeros stay doubted).
+    `still_read`: the calibrated crank reads paired with the camera still the truth came from (rad, all legs). Given, the write refuses while the
+    machine is `on` (never settling it) and when the drives no longer read `still_read` within WRITE_MATCH — a fraction measured at one pose is
+    never written at another — and the first round plans from `still_read`, never from a newer read. Ungiven (a fixture, a direct re-zero), the
+    machine is settled as before and the round plans from a fresh still.
     ValueError: refused or not at rest; the machine, then, is as it was
     (the legs are read from a STATUS sent after ORIGIN, within FRESH_WAIT; a leg that reads wrong is asked again, three times; then ORIGIN
     is undone). Returns {"legs", "turns", "zero", "read", "rev"}:
@@ -291,18 +304,42 @@ def rezero(
     truth = np.asarray(truth, float)
     m = session.machine
     admitted(stops, epoch)
-    settle_for_zero(session)
+    if still_read is None:
+        settle_for_zero(session)
+    elif (state := m.status().state) not in SETTLED:
+        raise ValueError(
+            f"rezero: not while {state} (off or stopped): a camera-still zero refuses a held machine, it never stops one"
+        )
     base = m.calib
     store = CalStore(
         path if path is not None else session.calib_path, geom=session.geom, lock_timeout=lock_timeout
     )  # (the session's own file: a SIM session never writes the hub's)
     q0 = still(session)
-    floor0 = {i: math.floor(q0[i] / TURN) for i in legs}
+    q_plan = q0
+    if still_read is not None:
+        still_read = np.asarray(still_read, float)
+        if still_read.shape != (N,) or not np.isfinite(still_read).all():
+            raise ValueError("rezero: the still's reads are not six finite angles")
+        moved = np.abs((q0 + base.zero_error) - still_read)
+        if not np.all(moved[legs] < WRITE_MATCH):
+            bad = np.flatnonzero(~(moved < WRITE_MATCH)).tolist()
+            raise ValueError(
+                f"rezero: leg(s) {bad} moved {np.degrees(moved[bad]).round(3).tolist()}° since the camera still "
+                f"(more than {WRITE_MATCH_DEG}°): a fraction measured at the still's pose is not written at another pose"
+            )
+        q_plan = still_read - base.zero_error  # (plan from the still's reads: no newer read is planned from)
+        crossed = [i for i in legs if math.floor(q0[i] / TURN) != math.floor(q_plan[i] / TURN)]
+        if crossed:
+            raise ValueError(
+                f"rezero: leg(s) {crossed} moved across a whole-turn boundary since the camera still: "
+                "the still's turn is not written at another pose"
+            )
+    floor0 = {i: math.floor(q_plan[i] / TURN) for i in legs}
     op = _Operation(publish_hook=publish_hook)
     misses: list[np.ndarray] = []
     try:
         for r in range(3):
-            q = q0 if r == 0 else still(session)
+            q = q_plan if r == 0 else still(session)
             result, miss = zero_round(
                 session, store, op, legs, truth, q, keep_fraction, origin, base, floor0, stops, epoch, camera
             )

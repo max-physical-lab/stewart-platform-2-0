@@ -61,12 +61,14 @@ def trusted_row(s) -> dict:
     camera's crank is the read (what host/camera/visioncal.py gives the zero check). The camera is the authority: the write takes it as the truth."""
     import numpy as np
 
+    from space.scene import home_pose
+
     return {
         "e_deg": [0.0] * 6,
         "ok": True,
         "trusted": True,
         "read_deg": np.degrees(np.asarray(s.machine.status().q, float) + s.calib.zero_error).tolist(),
-        "plate": None,
+        "plate": list(home_pose()),  # (near home: the check writes the fraction and trusts, whatever pose the emulator stands at)
     }
 
 
@@ -92,5 +94,12 @@ def board_calibrated(s) -> None:
 
     truth = np.degrees(np.asarray(s.machine.status().q, float) + s.calib.zero_error).tolist()
     calwrites.zero_from_truth(
-        s, list(range(6)), truth, s.calib.rev, 10.0, origin_of("vision", verb="calrun.vision.apply")
+        s,
+        list(range(6)),
+        truth,
+        s.calib.rev,
+        10.0,
+        origin_of("vision", verb="calrun.vision.apply"),
+        camera=True,
+        keep_fraction=False,
     )

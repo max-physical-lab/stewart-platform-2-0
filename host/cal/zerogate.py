@@ -4,7 +4,8 @@ machine holds where its cranks are, read off the encoders. Every driving verb re
 The camera is the authority for the zeros: a trusted still near home writes every leg's fraction from the camera and trusts them in the same commit,
 a still away from home writes whole turns only and proves them (host/calrun/zerocheck.py, host/calrun/rezero.py); no encoder agreement gates either
 write (#1690). Only a real doubt is lifted by a still: an injected one by calrun.zeros.clear alone. The check is asked for from the vision thread —
-from this gate itself while the zeros are doubted or their fraction is pending (`kick`, backed off) — and the still's pose decides whether it trusts
+from this gate itself on a refusal path only (`kick`, backed off: the motion was already refused, so nothing new can move while the check runs, and
+the check never stops a held machine — it refuses while `on`) — and the still's pose decides whether it trusts
 or only proves; with no camera still the plate IMU can refuse a zero but never trust one (camd down, the dark)."""
 
 from __future__ import annotations
@@ -56,10 +57,6 @@ def gate(live, action: str = "move", *, installing: bool = False, rate_deg_s: fl
             return proven_refusal(action)
         if installing and action == "move_home":
             return home_refusal(rate_deg_s, home_cap_deg_s())
-        if not installing:
-            kick(
-                live
-            )  # (held near home and still, the check the gate just asked trusts the zeros before the move even starts)
         return None
     why = zeros_refusal(m.zeros_unverified, m.zeros_injected)
     if installing or m.zeros_injected is not None:
@@ -216,7 +213,10 @@ def _stall_why(ms: float, ago: float, who: str) -> str:
 def kick(live) -> None:
     """Ask the vision thread for the check while the zeros are doubted, at most once per KICK_BACKOFF_S: only an accepted ask starts the
     clock, so a busy thread (its ask refused) is re-asked at the next gate, and repeated refusals while no still can verify do not ORIGIN
-    in a loop. An explicit ask (calrun.vision.check) is never backed off: it does not go through here."""
+    in a loop. An explicit ask (calrun.vision.check) is never backed off: it does not go through here. The gate calls this only where it has
+    just refused the motion (or ended the proof it refused on): the check's still and write run while that refusal stands, the check ends any
+    older proof before its still, and it refuses while the machine is `on` — never settling it — so no ask here can stop, brake or outrun a
+    move the gate permitted. A permitted move home is never kicked for: its install must find the proof it was admitted under intact."""
     vc = live.vision
     if vc is None or live.session.machine.zeros_unverified is None:
         return

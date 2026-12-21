@@ -48,7 +48,9 @@ def test_a_zero_admitted_before_a_stop_does_not_commit(monkeypatch):
     assert live.stops.admit("stop", "stop", True, STOP, frozenset()) is None
     live.stops.give_token()
     with pytest.raises(ValueError, match="Stop came"):
-        calwrites.zero_from_truth(live.session, [0], [0.0] * 6, 1, 10.0, stops=live.stops, epoch=epoch)
+        calwrites.zero_from_truth(
+            live.session, [0], [0.0] * 6, 1, 10.0, stops=live.stops, epoch=epoch, camera=True, keep_fraction=False
+        )
     assert commits == [], "a zero a Stop voided was committed"
 
 
@@ -69,7 +71,9 @@ def test_a_stop_admitted_during_the_commit_is_admitted_at_once_and_the_commit_co
         order.append("commit ends")
 
     _fake_rezero(monkeypatch, order, during=stop_during_commit)
-    calwrites.zero_from_truth(live.session, [0], [0.0] * 6, 1, 10.0, stops=live.stops, epoch=epoch)
+    calwrites.zero_from_truth(
+        live.session, [0], [0.0] * 6, 1, 10.0, stops=live.stops, epoch=epoch, camera=True, keep_fraction=False
+    )
     assert admitted == [True], "the Stop waited for the commit: the admission lock was held over it"
     assert order == ["commit", "commit ends"] or order == ["commit ends", "commit"], (
         f"the commit did not complete: {order}"
@@ -94,5 +98,7 @@ def test_a_zero_without_an_admission_commits_unguarded(monkeypatch):
         [0.0] * 6,
         1,
         10.0,
+        camera=True,
+        keep_fraction=False,
     )
     assert seen == [True]

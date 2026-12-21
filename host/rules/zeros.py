@@ -32,7 +32,8 @@ DOUBT = "doubt"
 INJECTED = "injected"
 REMEDIES: dict[str, tuple[str, str]] = {
     DOUBT: (
-        "a camera still of the board or the plate's stickers: at rest it writes the zeros from the camera and trusts them",
+        "a camera still of the board or the plate's stickers at rest, off or stopped (never while on): near home it writes the zeros from the "
+        "camera and trusts them; away from home it writes/proves the whole turns only and the fraction waits for a still near home",
         "uv run python -m host.client cal vision-check",
     ),
     INJECTED: (
@@ -59,7 +60,8 @@ def proven_refusal(action: str) -> str:
     allowed = " and ".join(PROVEN_ACTIONS)
     return (
         f"{action} refused: the whole turns are proven at rest but the zeros are still doubted (the fraction is unproven); "
-        f"the only actions allowed are {allowed} (move home at most at the speed cap); a camera still then writes and trusts the zeros"
+        f"the only actions allowed are {allowed} (move home at most at the speed cap); a camera still near home then writes and trusts the zeros "
+        "(away from home it only writes/proves the whole turns again)"
     )
 
 

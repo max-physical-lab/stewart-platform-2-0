@@ -141,7 +141,7 @@ def test_a_correct_zero_off_home_writes_whole_turns_only_and_proves_them(tmp_pat
     _carrier(s)
     try:
         fraction = s.calib.zero_error.copy()
-        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))
+        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
         assert out["ok"] is True and "fraction is pending near home" in out["msg"]
         assert _zeros(path).state == zeros.DOUBTED and s.machine.zeros_unverified is not None
         assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)  # (the encoder kept its fraction)
@@ -157,10 +157,10 @@ def test_a_near_home_check_after_a_turns_only_check_completes_the_trust(tmp_path
     s, path = rezero_once(tmp_path, monkeypatch)
     _carrier(s)
     try:
-        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))
+        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
         assert out["ok"] is True and _zeros(path).state == zeros.DOUBTED
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
-        row = _still(s, AT_HOME_WRONG, NEAR_HOME, later_deg=5.0)
+        row = _still(s, AT_HOME_WRONG, NEAR_HOME, later_deg=0.0)
         out = _run(monkeypatch, s, row)
         assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.HOME_VERIFIED
@@ -169,12 +169,12 @@ def test_a_near_home_check_after_a_turns_only_check_completes_the_trust(tmp_path
         s.close()
 
 
-def test_a_check_while_held_on_near_home_is_not_refused(tmp_path, monkeypatch):
-    """#1690: the machine enabled and holding still near home (state `on`, plate at rest in the camera) is not refused the check: the still is taken
-    while held, the re-zero stops the machine (braked, holding: rezero.settle_for_zero) and writes the fraction, trusted, left stopped."""
+def test_a_check_while_held_on_is_refused_and_stops_nothing(tmp_path, monkeypatch):
+    """#1690 review: no check stops or brakes a machine. Held `on` at rest near home, the check's write is refused (off or stopped, at write
+    time), nothing is written, and the machine is left held exactly as it was — the operator stops it first."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0))["ok"]  # trusted at rest first
+        assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))["ok"]  # trusted at rest first
         zerocheck.owe(s, "legs slipped (test)")  # doubted again, as a slip doubts them
         s.drive_power("enable")
         for _ in range(100):  # (Enable lands on the runner: wait for the held state)
@@ -182,25 +182,26 @@ def test_a_check_while_held_on_near_home_is_not_refused(tmp_path, monkeypatch):
                 break
             s.clock.sleep(0.1)
         assert s.machine.status().state == "on"
-        row = _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0)
-        out = _run(monkeypatch, s, row)
-        assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
-        assert s.machine.status().state == "stopped"  # (the write's settle stopped it; Enable resumes in the new frame)
-        assert abs(_reads(s)[1] - (row["read_deg"][1] + OK_NEAR_HOME[1])) < 0.5
+        rev = CalStore(path).rev()
+        out = _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
+        assert out["ok"] is False and "zero it off or stopped" in out["msg"]
+        assert _zeros(path).state == zeros.DOUBTED and CalStore(path).rev() == rev  # (nothing written)
+        assert s.machine.zeros_unverified is not None
+        assert s.machine.status().state == "on"  # (not settled: still held, untouched)
     finally:
         s.close()
 
 
-def test_calwrites_refuses_while_on_unless_the_check_settles_it(tmp_path, monkeypatch):
-    """The write's two held policies (#1690): calwrites.zero_from_truth by default refuses while `on` (the calibrate ask: stop first, machine stays
-    held); with settle_held (the zero check's ask) it stops the held machine and writes, trusted, left stopped."""
+def test_calwrites_refuses_while_on_without_naming_camera_kinds(tmp_path, monkeypatch):
+    """#1690 review: calwrites.zero_from_truth names its kind (`camera`, `keep_fraction`, required keywords, never both) and refuses while `on`
+    with no settling ask left: held, it writes nothing and stops nothing."""
     import pytest
     from host.base.refused import Refused
     from host.cal.calstore import origin_of
 
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0))["ok"]
+        assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))["ok"]
         zerocheck.owe(s, "legs slipped (test)")
         s.drive_power("enable")
         for _ in range(100):
@@ -209,22 +210,48 @@ def test_calwrites_refuses_while_on_unless_the_check_settles_it(tmp_path, monkey
             s.clock.sleep(0.1)
         assert s.machine.status().state == "on"
         truth = np.degrees(s.machine.status().q + s.calib.zero_error).tolist()
+        rev = CalStore(path).rev()
         with pytest.raises(Refused, match="zero it off or stopped"):
             calwrites.zero_from_truth(
-                s, list(range(6)), truth, s.calib.rev, 10.0, origin_of("vision", verb="calrun.vision.apply")
+                s,
+                list(range(6)),
+                truth,
+                s.calib.rev,
+                10.0,
+                origin_of("vision", verb="calrun.vision.apply"),
+                camera=True,
+                keep_fraction=False,
             )
-        assert s.machine.status().state == "on"  # (refused: still held, nothing written)
-        out = calwrites.zero_from_truth(
-            s,
-            list(range(6)),
-            truth,
-            s.calib.rev,
-            10.0,
-            origin_of("zerocheck", verb="zero.check"),
-            settle_held=True,
-        )
-        assert out["rev"] == CalStore(path).read()["rev"]
-        assert _zeros(path).state == zeros.TRUSTED and s.machine.status().state == "stopped"
+        assert s.machine.status().state == "on" and CalStore(path).rev() == rev  # (refused: still held, nothing written)
+        with pytest.raises(Refused, match="cannot keep the encoder's fraction"):
+            calwrites.zero_from_truth(
+                s,
+                list(range(6)),
+                truth,
+                s.calib.rev,
+                10.0,
+                origin_of("vision", verb="calrun.vision.apply"),
+                camera=True,
+                keep_fraction=True,
+            )
+        assert s.machine.status().state == "on" and CalStore(path).rev() == rev
+    finally:
+        s.close()
+
+
+def test_zero_from_truth_names_its_kind_or_it_is_not_called(tmp_path, monkeypatch):
+    """The kind is required, not defaulted: omitting `camera`/`keep_fraction` does not write (TypeError before anything moves)."""
+    import pytest
+
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        before = CalStore(path).read()
+        truth = np.degrees(s.machine.status().q + s.calib.zero_error).tolist()
+        with pytest.raises(TypeError):
+            calwrites.zero_from_truth(s, list(range(6)), truth, s.calib.rev, 10.0)  # type: ignore[call-arg]
+        after = CalStore(path).read()
+        assert after["rev"] == before["rev"] and after["turns"] == before["turns"], "an unnamed zero wrote"
+        assert np.allclose(after["zero"], before["zero"]), "an unnamed zero wrote the fraction"
     finally:
         s.close()
 
@@ -245,7 +272,7 @@ def test_a_camera_still_3_46_off_at_home_is_written_and_trusted(tmp_path, monkey
     threshold holds it back."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        row = _still(s, AT_HOME_WRONG, NEAR_HOME, later_deg=5.0)
+        row = _still(s, AT_HOME_WRONG, NEAR_HOME, later_deg=0.0)
         out = _run(monkeypatch, s, row)
         assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED and s.machine.zeros_unverified is None
         assert abs(_reads(s)[1] - (row["read_deg"][1] + AT_HOME_WRONG[1])) < 0.5
@@ -260,7 +287,7 @@ def test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose(tmp_path, 
     whole = [0.0, 0.0, 0.0, 0.0, 0.0, 22.5 - 4.4]
     s, path = rezero_once(tmp_path / "near", monkeypatch)
     try:
-        row = _still(s, whole, NEAR_HOME, later_deg=5.0)
+        row = _still(s, whole, NEAR_HOME, later_deg=0.0)
         out = _run(monkeypatch, s, row)
         assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED
         assert s.machine.zeros_unverified is None
@@ -270,7 +297,7 @@ def test_a_whole_turn_residual_is_written_from_the_camera_at_any_pose(tmp_path, 
     s, path = rezero_once(tmp_path / "off", monkeypatch)
     try:
         fraction, turns = s.calib.zero_error.copy(), s.calib.turns
-        row = _still(s, whole, OFF_HOME, later_deg=5.0)
+        row = _still(s, whole, OFF_HOME, later_deg=0.0)
         out = _run(monkeypatch, s, row)
         assert out["ok"] is True and _zeros(path).state == zeros.DOUBTED and s.machine.zeros_unverified is not None
         assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)  # (the fraction is the encoder's, away from home)
@@ -300,7 +327,7 @@ def test_the_camera_write_moves_the_sessions_rev_with_the_files(tmp_path, monkey
     """The camera write bumps the file's rev; the memory takes it, so the rev read from the file is the one zero.apply compares against."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        out = _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0))
+        out = _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
         assert out["ok"] and s.calib.rev == CalStore(path).read()["rev"] == s.machine.calib.rev
     finally:
         s.close()
@@ -309,7 +336,7 @@ def test_the_camera_write_moves_the_sessions_rev_with_the_files(tmp_path, monkey
 def test_a_camera_still_from_a_later_pose_trusts_the_zeros(tmp_path, monkeypatch):
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        out = _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0))
+        out = _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))
         assert out["ok"] and s.machine.zeros_unverified is None
         z = _zeros(path)
         assert z.state == zeros.TRUSTED and z.source == zeros.VISION and z.rev == CalStore(path).read()["rev"]
@@ -318,20 +345,118 @@ def test_a_camera_still_from_a_later_pose_trusts_the_zeros(tmp_path, monkeypatch
         s.close()
 
 
-def test_a_still_with_no_plate_pose_is_written_from_the_cranks_the_camera_implies(tmp_path, monkeypatch):
-    """#629: the handheld board model gives no plate pose. The write needs none: the cranks the camera implies are the truth, so the zeros are
-    written and trusted from them."""
+def test_motion_between_the_still_and_the_write_refuses_the_write(tmp_path, monkeypatch):
+    """#1690 review (defence in depth): the still paired its reads at one pose; the drives now read another (leg 0 moved 5° since). The write
+    is refused — a fraction (or a turn) measured at the still's pose is never written at another — and nothing is written."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        from core.rig import rig_of
-        from kin.crank import CrankIK
-
-        row = _still(s, [0.0] * 6, None)
-        row["read_deg"] = list(np.degrees(CrankIK(rig_of()).solve(NEAR_HOME)))  # (the cranks the plate near home reads)
-        out = _run(monkeypatch, s, row)
-        assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED
+        rev = CalStore(path).rev()
+        out = _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0))
+        assert out["ok"] is False and "moved" in out["msg"] and "since the camera still" in out["msg"]
+        assert _zeros(path).state == zeros.DOUBTED and CalStore(path).rev() == rev
+        assert s.machine.zeros_unverified is not None
     finally:
         s.close()
+
+
+def test_an_off_home_still_whose_turns_already_match_proves_without_writing(tmp_path, monkeypatch):
+    """#1690 review (refused-path churn): away from home the camera picks the whole turns the file already holds, so the check proves them in
+    memory only: no ORIGIN, no rev bump, the fraction still the encoder's, the zeros still doubted. Repeated asks do not churn the store."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    _carrier(s)
+    try:
+        rev = CalStore(path).rev()
+        fraction = s.calib.zero_error.copy()
+        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
+        assert out["ok"] is True and out.get("wrote") is False and out["rev"] == rev
+        assert "nothing written" in out["msg"] and "fraction is pending near home" in out["msg"]
+        assert CalStore(path).rev() == rev and _zeros(path).state == zeros.DOUBTED
+        assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)
+        assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
+        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
+        assert out["ok"] is True and CalStore(path).rev() == rev  # (the refused-path re-ask writes nothing either)
+    finally:
+        s.close()
+
+
+def test_an_off_home_still_while_held_on_proves_nothing(tmp_path, monkeypatch):
+    """#1690 review: the prove-only path is no exception to the held rule. Held `on`, an off-home still whose turns already match proves
+    nothing (no in-memory proof either), writes nothing, and leaves the machine held untouched."""
+    from host.base.refused import Refused
+
+    s, path = rezero_once(tmp_path, monkeypatch)
+    _carrier(s)
+    try:
+        for _ in range(100):  # (Enable waits for rest: the re-zero's settle may still be moving)
+            try:
+                s.drive_power("enable")
+                break
+            except Refused:
+                s.clock.sleep(0.1)
+        for _ in range(100):
+            if s.machine.status().state == "on":
+                break
+            s.clock.sleep(0.1)
+        assert s.machine.status().state == "on"
+        rev = CalStore(path).rev()
+        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=0.0))
+        assert out["ok"] is False and "nothing is proven while on" in out["msg"]
+        assert CalStore(path).rev() == rev and zeros.trust_of(s.machine) is not zeros.ZeroTrust.WHOLE_TURNS
+        assert s.machine.status().state == "on"
+    finally:
+        s.close()
+
+
+def test_an_end_during_the_still_voids_the_proof_but_not_the_turns_write(tmp_path, monkeypatch):
+    """#1690 review (epoch): the epoch is read before the still; an end during it (here the proof ends inside the still) voids the proof. The
+    turns write still lands, but the machine does not take WHOLE_TURNS from a stale still."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    _carrier(s)
+    try:
+        turns = s.calib.turns
+        row = _still(s, [0.0, 0.0, 0.0, 0.0, 0.0, 22.5 - 4.4], OFF_HOME, later_deg=0.0)
+
+        def still_then_end(_vc, label):
+            zeros.end_turns_proven(s.machine)  # (a slip/coverage end while the still is taken)
+            return row
+
+        monkeypatch.setattr(zerocheck, "trusted_still", still_then_end)
+        out = zerocheck.run(check_vc(s))
+        assert out["ok"] is True and "proof voided" in out["msg"]
+        assert s.calib.turns[5] == turns[5] + 1  # (the camera's whole turn was written)
+        assert zeros.trust_of(s.machine) is zeros.ZeroTrust.UNCONFIRMED  # (but nothing was proven from that still)
+    finally:
+        s.close()
+
+
+def test_no_plate_pose_at_the_park_cranks_writes_turns_only(tmp_path, monkeypatch):
+    """#1690: no judge plate (the handheld board model): the plate is the FK of the cranks the camera implies. At the park cranks that plate
+    is away from home, so the fraction is not written (turns only, proven, zeros doubted) — the FK fallback does not sneak a trust in."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    _carrier(s)
+    try:
+        fraction = s.calib.zero_error.copy()
+        out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, None, later_deg=0.0))
+        assert out["ok"] is True and out["near"] is False  # (the FK plate: the rest pose, far from home)
+        assert "fraction is pending near home" in out["msg"]
+        assert np.allclose(s.calib.zero_error, fraction, atol=1e-9)
+        assert _zeros(path).state == zeros.DOUBTED and s.machine.zeros_unverified is not None
+        assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
+    finally:
+        s.close()
+
+
+def test_a_still_with_no_plate_pose_gets_its_plate_from_the_cranks_the_camera_implies():
+    """#629/#1690: the handheld board model gives no plate pose, so the plate is the FK of the cranks the camera implies (read + e). At
+    near-home cranks that plate is near home (a write there would fraction+trust, as the plate-carrying rows show); at the machine's own park
+    cranks it is away from home and the write is turns-only (test_no_plate_pose_at_the_park_cranks_writes_turns_only). A write-level near-home
+    FK case would need the machine standing at those cranks: its still reads must match the drives' (WRITE_MATCH), so it is not faked here."""
+    from core.rig import rig_of
+    from kin.crank import CrankIK
+
+    row = {"read_deg": list(np.degrees(CrankIK(rig_of()).solve(NEAR_HOME))), "e_deg": [0.0] * 6}
+    plate, why = zerocheck._plate_of(row, np.zeros(6))
+    assert why is None and plate is not None and zerocheck.near_home(plate)
 
 
 def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_path, monkeypatch):
@@ -350,7 +475,7 @@ def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_
         )  # writes the session's file, not the environment's
         assert not env_path.exists()
         assert _zeros(own).state == zeros.DOUBTED
-        assert _run(monkeypatch, s, _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0))["ok"] is True
+        assert _run(monkeypatch, s, _still(s, [0.0] * 6, NEAR_HOME, later_deg=0.0))["ok"] is True
         assert _zeros(own).state == zeros.TRUSTED and not env_path.exists()
     finally:
         s.close()
@@ -361,7 +486,7 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
     check's write is a compare-and-set: it writes nothing, and the next check reads the guard's reason and verifies from a clean read."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
+        row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=0.0)
         why = "legs [2] slipped (test)"
 
         def still_while_it_slips(_vc, label):
@@ -387,7 +512,7 @@ def test_a_stop_while_the_checks_still_is_taken_voids_its_write(tmp_path, monkey
     """The check's write is admitted under the Stop count its command was (visioncal.check_zeros): a Stop during the still writes nothing."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
+        row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=0.0)
         vc = check_vc(s)
 
         def still_then_stop(_vc, label):
@@ -408,7 +533,7 @@ def test_a_slip_flag_set_while_the_checks_still_is_taken_is_overwritten_by_its_c
     """The slip guard is an alarm only. The machine's in-memory flag set during the still is no veto; the camera write, trusted, clears it."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
+        row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=0.0)
 
         def still_while_it_slips(_vc, label):
             s.machine.zeros_unverified = "legs [2] slipped (test)"
@@ -460,7 +585,7 @@ def test_a_restore_that_changes_nothing_takes_the_flags_from_the_restored_file(t
     the machine's refusal follows it."""
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0))["ok"]  # trusted in the file
+        assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))["ok"]  # trusted in the file
         store = CalStore(path)
         s.machine.zeros_unverified = "zeros rev 2 unverified: stale"  # (what a restart left in memory)
         calwrites.restore(_live(s), {"rev": store.rev(), "expect_rev": store.rev()})
@@ -521,7 +646,7 @@ def test_a_write_that_leaves_the_reads_keeps_their_verdict(tmp_path, monkeypatch
     assert other["zeros"]["state"] == zeros.DOUBTED and other["zeros"]["reason"] == zerocheck.RESTORED_UNREAD
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
-        assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=5.0))["ok"]
+        assert _run(monkeypatch, s, _still(s, OK_NEAR_HOME, NEAR_HOME, later_deg=0.0))["ok"]
         before = CalStore(path).read()["zeros"]
         assert before["state"] == zeros.TRUSTED
         rezero.rezero(s, s.machine.status().q + s.calib.zero_error, [0, 4])
@@ -547,7 +672,7 @@ def test_1559_a_whole_turn_doubt_at_the_rest_pose_is_lifted_by_a_camera_still_wi
         assert zeros.trust_of(s.machine) is zeros.ZeroTrust.WHOLE_TURNS
         assert zerogate.gate(SimpleNamespace(session=s, vision=None), "move_home") is None
         out = _run(
-            monkeypatch, s, _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
+            monkeypatch, s, _still(s, [0.0] * 6, NEAR_HOME, later_deg=0.0)
         )  # (home again: the fraction, trusted)
         assert out["ok"] is True and _zeros(path).state == zeros.TRUSTED
         assert s.machine.zeros_unverified is None

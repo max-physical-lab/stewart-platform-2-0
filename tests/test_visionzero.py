@@ -86,13 +86,23 @@ class Fake:
 
 
 def apply_calls(monkeypatch, rev: int = 8, turns=None):
-    """The re-zero, faked: each call's (legs, truth, expect_rev, origin, keep_fraction, camera); returns the list."""
+    """The re-zero, faked: each call's (legs, truth, expect_rev, origin, keep_fraction, camera, still_read_deg); returns the list."""
     calls: list = []
 
     def fake(
-        s, legs, truth, expect_rev, lock_timeout, origin=None, stops=None, epoch=None, keep_fraction=False, camera=True
+        s,
+        legs,
+        truth,
+        expect_rev,
+        lock_timeout,
+        origin=None,
+        stops=None,
+        epoch=None,
+        keep_fraction=False,
+        camera=True,
+        still_read_deg=None,
     ):
-        calls.append((list(legs), list(truth), expect_rev, origin, keep_fraction, camera))
+        calls.append((list(legs), list(truth), expect_rev, origin, keep_fraction, camera, still_read_deg))
         return {"rev": rev, "turns": turns or {4: 1}}
 
     monkeypatch.setattr(visionzero.calwrites, "zero_from_truth", fake)
@@ -106,8 +116,9 @@ def test_every_leg_is_written_to_the_camera_crank_whatever_the_encoder_reads(mon
     calls = apply_calls(monkeypatch)
     vc = Fake([fake_row(e, plate=HOME)] * 3, tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
-    ((legs, truth, rev, origin, keep_fraction, camera),) = calls
+    ((legs, truth, rev, origin, keep_fraction, camera, still_read),) = calls
     assert legs == list(range(6)) and rev == 7 and not keep_fraction and camera
+    assert still_read == pytest.approx([10.0, -10.0, 10.0, -10.0, 10.0, -10.0])  # (the stills' paired reads, for the write-time match)
     assert truth[4] == pytest.approx(30.0) and truth[5] == pytest.approx(-13.2)
     assert r["ok"] and r["legs"] == list(range(6)) and r["rev"] == 8 and r["near"] is True
     assert "zeros trusted" in r["msg"]
@@ -119,7 +130,7 @@ def test_small_residuals_are_written_too_and_recorded_with_the_zero(monkeypatch,
     e = (0.1, -0.2, 0.0, 0.3, -0.4, 0.05)
     calls = apply_calls(monkeypatch)
     r = visionzero.calibrate(Fake([fake_row(e, plate=HOME)] * 2, tmp_path / "calib.json"))
-    ((legs, truth, _, origin, keep_fraction, camera),) = calls
+    ((legs, truth, _, origin, keep_fraction, camera, still_read),) = calls
     assert legs == list(range(6)) and not keep_fraction and camera
     assert origin["residual_deg"] == [0.1, -0.2, 0.0, 0.3, -0.4, 0.05] and origin["source"] == "vision"
     assert origin["judged_by"] == "board" and r["residual_deg"] == origin["residual_deg"]
@@ -135,7 +146,7 @@ def test_stills_at_the_park_pose_write_whole_turns_only(monkeypatch, tmp_path, t
     at = {"target": target, "plate": REST}
     vc = Fake([{**fake_row(off), **at}, {**fake_row(off), **at}], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
-    ((legs, truth, _, origin, keep_fraction, camera),) = calls
+    ((legs, truth, _, origin, keep_fraction, camera, still_read),) = calls
     assert legs == list(range(6)) and origin["judged_by"] == target
     assert keep_fraction is True and camera is False
     assert r["ok"] and r["by"] == target and r["near"] is False
@@ -146,7 +157,7 @@ def test_a_still_with_no_plate_pose_is_not_near_home(monkeypatch, tmp_path):
     """A still the judge could not place (no `plate`) cannot show it is near home: whole turns only, the fraction pending."""
     calls = apply_calls(monkeypatch)
     r = visionzero.calibrate(Fake([fake_row((0.0, 0.0, 0.0, 3.0, 0.0, 0.0))] * 2, tmp_path / "calib.json"))
-    ((_, _, _, _, keep_fraction, camera),) = calls
+    ((_, _, _, _, keep_fraction, camera, _),) = calls
     assert keep_fraction is True and camera is False and r["ok"] and r["near"] is False
 
 

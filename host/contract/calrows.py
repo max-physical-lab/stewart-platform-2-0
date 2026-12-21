@@ -114,8 +114,10 @@ CAL_ROWS: tuple[Verb, ...] = (
         lease="lease",
         power="off-or-stopped",
         cli="cal vision-check",
-        summary="write the pending zeros from a camera still at rest, without enabling or moving. The write is trusted by the same commit. "
-        "No pending zeros means no still. An injected doubt remains. Poll cal vision until busy is false, then read check. No page control sends it",
+        summary="write the pending zeros from a camera still at rest (off or stopped; refused while on, nothing is stopped for it), without enabling "
+        "or moving. Near home the write is trusted by the same commit; away from home it writes/proves the whole turns only (nothing written when "
+        "they already match) and the fraction waits for a still near home. No pending zeros means no still. An injected doubt remains. Poll cal "
+        "vision until busy is false, then read check. No page control sends it",
     ),
     Verb(
         "calrun",
@@ -125,8 +127,9 @@ CAL_ROWS: tuple[Verb, ...] = (
         power="off-or-stopped",
         widget="cal-vision-apply",
         cli="cal vision-apply",
-        summary="calibrate from two agreeing camera stills with the machine off or stopped. Nothing moves. Every leg takes the camera's "
-        "whole turn and fraction, trusted by the same write. For a single still at rest use cal vision-check. Progress in cal vision",
+        summary="calibrate from two agreeing camera stills with the machine off or stopped (refused while on). Nothing moves, nothing is stopped "
+        "for it. Near home every leg takes the camera's whole turn and fraction, trusted by the same write; away from home whole turns only (the "
+        "fraction pending near home: zeros stay doubted). For a single still at rest use cal vision-check. Progress in cal vision",
     ),
     Verb(
         "calrun",

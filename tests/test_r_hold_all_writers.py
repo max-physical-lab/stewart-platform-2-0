@@ -42,6 +42,8 @@ def _camera_zero(s, live):
         None,
         stops=live.stops,
         epoch=live.stops.epoch,
+        camera=True,
+        keep_fraction=False,
     )
 
 

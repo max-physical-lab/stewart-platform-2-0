@@ -7,8 +7,9 @@ thread: visioncal's `zerocheck` job; nothing waits for a person). The camera is 
 quality (host/camera/visioncal.py one()) and by where its model is accurate (#1690): a still near home (`near_home`) writes every leg's fraction
 from the camera, trusted by the same commit; a still away from home writes whole turns only (keep_fraction, host/calrun/rezero.py: the encoder
 keeps its fraction, a few degrees of model error cannot pick a wrong 22.5° turn), proves the turns, and leaves the zeros doubted. No encoder
-agreement gates either write. The write stops an enabled machine first (calwrites settle_held, rezero's settle: braked holding, left stopped) and
-reads each leg back after ORIGIN (host/calrun/rezero.py).
+agreement gates either write. No check ever stops a held machine: off or stopped only, refused while `on` at write time as well
+(host/calrun/calwrites.py, host/calrun/rezero.py), and the write verifies the drives still read the still's reads and plans from them
+(rezero WRITE_MATCH). An off-home still whose whole turns are already the file's proves them in memory only: no ORIGIN, no rev bump.
 
 Safety (Enable's whole-turn bound): SAFE_DEG is a half turn. A crank turn is TURN_DEG (the gearbox, host/link/calmodel). Slip detection (slipguard)
 still raises a doubt when a camera row puts a leg a half turn off its encoder; the doubt is cleared by the next camera write, never by a veto on it.
@@ -150,12 +151,24 @@ def frame_block(live) -> dict:
     }
 
 
+def _camera_turns(s, read_deg, truth_deg) -> dict[int, int]:
+    """The whole turn the camera picks for every leg at a still (rezero.plan with keep_fraction's want, host/calrun/rezero.py): what an
+    off-home write would ORIGIN. Against `s.calib.turns` it says whether such a write would change anything at all."""
+    from host.calrun import rezero  # lazy: rezero imports this module
+
+    read = np.radians(np.asarray(read_deg, float))
+    want = read + np.round((np.radians(np.asarray(truth_deg, float)) - read) / rezero.TURN) * rezero.TURN
+    k_of, _ = rezero.plan(s.calib, read - s.calib.zero_error, want, list(range(N)))
+    return k_of
+
+
 def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now. Near home its camera crank for every leg is written as the zeros, trusted by
     the same commit; away from home only the whole turns are written (keep_fraction: the encoder keeps its fraction), the turns are proven in
-    memory and the zeros stay doubted, the fraction pending near home (#1690). The still's own quality and its pose decide; no encoder agreement
-    does. The write settles a machine enabled and holding still near home (calwrites settle_held: stopped, braked holding) instead of refusing it,
-    so the gate's automatic ask can complete the trust with no person. Doubted zeros only: trusted zeros have nothing to check. Never raises."""
+    memory and the zeros stay doubted, the fraction pending near home (#1690) — or, when the camera's whole turns already are the file's, proven
+    in memory only, with no ORIGIN and no rev bump. The still's own quality and its pose decide; no encoder agreement does. The write refuses
+    while the machine is `on` (off or stopped, checked again at write time) and when the drives no longer read the still's reads: no check stops
+    or brakes a machine, automatic or asked. Doubted zeros only: trusted zeros have nothing to check. Never raises."""
     from host.calrun import (
         calwrites,
     )  # lazy: calwrites -> rezero -> this module (zerocheck is imported first by rezero)
@@ -163,6 +176,7 @@ def run(vc) -> dict:
     s = vc.live.session
     # a zero check ends the turns-proven state: an older proof does not stand over zeros being checked (host/rules/zeros.py)
     zeros.end_turns_proven(s.machine)
+    epoch0 = zeros.turns_epoch(s.machine)  # (read before the still: an end during the check voids its proof, zeros.py's contract)
     store = calreads.store(s)
     z = pending(store.read())
     if z is None:
@@ -184,10 +198,54 @@ def run(vc) -> dict:
             "rev": z.get("rev"),
             "msg": f"the zeros changed since this check (rev {rev}, now {store.rev()}): nothing written",
         }
+    voided = zeros.turns_epoch(s.machine) != epoch0  # (an end ran while the still was taken: its proof is void)
     e = np.asarray(row["e_deg"], float)
     truth = np.asarray(row["read_deg"], float) + e
     plate, why = _plate_of(row, e)
     near = near_home(plate)
+    e_deg = [round(float(x), 3) for x in e]
+    already = not near and all(
+        k == s.calib.turns[i] for i, k in _camera_turns(s, row["read_deg"], truth).items()
+    )  # (the camera's whole turns pick nothing the file does not hold)
+    if already:
+        # the camera's whole turns already are the file's: prove them in memory only (no ORIGIN, no rev bump, no churn on the gate's
+        # refused-path asks). The proof is of the pose still read, so the drives must still read it — the same match the write enforces.
+        from host.calrun import rezero  # lazy: rezero imports this module
+
+        try:
+            now = rezero.still(s) + s.calib.zero_error
+        except ValueError as err:
+            return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
+        moved = np.abs(np.degrees(now - np.radians(np.asarray(row["read_deg"], float))))
+        if not np.all(moved < rezero.WRITE_MATCH_DEG):
+            return {
+                "ok": False,
+                "rev": z.get("rev"),
+                "msg": f"zero check: leg(s) {np.flatnonzero(~(moved < rezero.WRITE_MATCH_DEG)).tolist()} moved since the still: nothing proven",
+            }
+        if (state := s.machine.status().state) not in ("off", "stopped"):
+            return {
+                "ok": False,
+                "rev": rev,
+                "msg": f"zero check: the machine is {state}: nothing is proven while on, stop it first",
+            }
+        s.turns.confirm(range(N))  # (every leg's turn is the camera's now: any turn doubt the wait holds ends)
+        if not voided:
+            zeros.prove_turns_unless_ended(s.machine, True, epoch0)  # (no write ended it since the still: epoch0 proves)
+        return {
+            "ok": True,
+            "rev": rev,
+            "e_deg": e_deg,
+            "near": False,
+            "wrote": False,
+            "msg": (
+                f"whole turns already written" + (" and proven" if not voided else ", unproven")
+                + f" from the camera (rev {rev}, nothing written); "
+                "the fraction is pending near home: zeros stay doubted"
+                + (f" (no plate pose: {why})" if plate is None else "")
+                + ("; proof voided: the turns proof ended during this check" if voided else "")
+            ),
+        }
     epoch = (
         vc.epoch
     )  # (the Stop count the check was admitted under, visioncal.check_zeros: the write is refused after a Stop)
@@ -203,12 +261,11 @@ def run(vc) -> dict:
             epoch=epoch,
             keep_fraction=not near,
             camera=near,
-            settle_held=True,
+            still_read_deg=row["read_deg"],
         )
     except Exception as err:  # noqa: BLE001 (a refusal, a conflict, a link error: said, nothing else is written)
         return {"ok": False, "rev": z.get("rev"), "msg": f"zero check: {err}"}
     s.turns.confirm(range(N))  # (every leg is the camera's turn now: any turn doubt the wait holds ends)
-    e_deg = [round(float(x), 3) for x in e]
     if near:
         return {
             "ok": True,
@@ -217,17 +274,20 @@ def run(vc) -> dict:
             "near": True,
             "msg": f"zeros written from the camera and trusted (rev {out['rev']})",
         }
-    # the write's publish ended any older proof: prove the turns it just wrote, unless an end ran since (the fresh epoch)
-    zeros.prove_turns_unless_ended(s.machine, True, zeros.turns_epoch(s.machine))
+    # The write's own publish and ORIGINs ended any older proof and counted ends by contract (host/rules/zeros.py), so epoch0 cannot
+    # prove across them; epoch0 gates the proof instead (an end during the still voided it above), and the fresh epoch proves atomically.
+    if not voided:
+        zeros.prove_turns_unless_ended(s.machine, True, zeros.turns_epoch(s.machine))
     return {
         "ok": True,
         "rev": out["rev"],
         "e_deg": e_deg,
         "near": False,
         "msg": (
-            f"whole turns written from the camera and proven (rev {out['rev']}); "
+            f"whole turns written from the camera" + (" and proven" if not voided else ", unproven") + f" (rev {out['rev']}); "
             "the fraction is pending near home: zeros stay doubted"
             + (f" (no plate pose: {why})" if plate is None else "")
+            + ("; proof voided: the turns proof ended during this check" if voided else "")
         ),
     }
 
