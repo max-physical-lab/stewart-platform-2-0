@@ -323,9 +323,9 @@ include_external_packages = true
 # ball's specs, the flight law), so the simulation and the real path both import it and neither imports the other. The contracts below
 # forbid, each with allow_indirect_imports = false (a chain counts too): twin importing space..mech; hw importing space..mech; space
 # importing plant..mech; plant importing control..mech; control importing vision, host, ident, evals or mech; vision importing host,
-# ident or evals; host importing ident or evals. The real machine's modules may not import plant, mujoco or coal directly (the one
-# contract with allow_indirect_imports = true). Nothing else is checked: core, kin, mech, source and bench appear in no contract as a
-# source, and ident may import evals.
+# ident or evals; host importing ident or evals. Two contracts allow indirect imports (direct imports only): the real machine's
+# modules may not import plant, mujoco or coal, and ident may not import evals (ident reaches bench, which reaches evals). Nothing
+# else is checked: core, kin, mech, source and bench appear in no contract as a source.
 root_packages = ["core", "kin", "twin", "hw", "space", "plant", "control", "vision", "host", "ident", "evals", "mech", "source", "bench"]
 
 [[tool.importlinter.contracts]]
@@ -413,6 +413,13 @@ type = "forbidden"
 source_modules = ["host"]
 forbidden_modules = ["ident", "evals"]
 allow_indirect_imports = false
+
+[[tool.importlinter.contracts]]
+name = "ident is below evals (direct imports only: ident reaches evals through bench)"
+type = "forbidden"
+source_modules = ["ident"]
+forbidden_modules = ["evals"]
+allow_indirect_imports = true
 
 # host's internal layers, listed high to low: a layer may import the layers below it, never above. "a : b" puts packages in one
 # floor that may import each other (import-linter does not check that pair); "a | b" would make them independent (no imports either way).

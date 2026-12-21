@@ -18,9 +18,8 @@ import numpy as np
 from control.balancer import Balancer, ControlSpec
 
 from plant.ballbody import pivot
-from host.session.simtrial import Trial
+from host.session.simtrial import Trial, WARMUP, lag
 from plant.plant import Plant
-from evals.scenarios import WARMUP, lag
 from hw.ball import BENCH
 from hw.camera import CameraSpec
 from host.session.siminproc import make_plant
