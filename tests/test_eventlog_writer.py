@@ -10,7 +10,8 @@ from typing import Any, cast
 import pytest
 
 from host.base import eventlog
-from host.base.eventlog import EventLog
+from host.base.clock import Clock
+from host.base.eventlog import EventLog, RawLog
 
 
 STALL_S = 10.0  # s a write of the stalled file blocks
@@ -119,3 +120,40 @@ def test_close_counts_and_says_the_lines_a_stuck_writer_left_queued(tmp_path, mo
     stalled.release.set()
     if log.thread is not None:
         log.thread.join(STALL_S)  # (the writer ends on the sentinel close left)
+
+
+class _StalledRaw:
+    """A raw segment file whose write blocks (a stalled volume) until released."""
+
+    def __init__(self):
+        self.release, self.got = threading.Event(), []
+
+    def write(self, data: bytes) -> int:
+        self.release.wait(STALL_S)
+        self.got.append(data)
+        return len(data)
+
+    def close(self) -> None:
+        pass
+
+
+def test_close_counts_and_says_the_records_a_stuck_raw_writer_left_queued(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr(eventlog, "CLOSE_WAIT", STALL_S / 50)
+    log = RawLog(tmp_path / "link.raw", Clock(), queued=8)
+    stalled = _StalledRaw()
+    log.file = cast(Any, stalled)  # (the writer thread reads the file at each batch)
+    log.down(b"first")  # (taken by the writer, which then blocks in its write)
+    deadline = time.monotonic() + 5.0
+    while log.q.qsize() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    for i in range(4):
+        log.up(f"r{i}".encode())
+    with caplog.at_level(logging.ERROR, logger="host.link"):
+        log.close()
+    assert log.dropped_count() == 4, "the records the stuck writer left queued were dropped without being counted"
+    said = [r.getMessage() for r in caplog.records if "4 queued record" in r.getMessage()]
+    assert len(said) == 1, [r.getMessage() for r in caplog.records]
+    stalled.release.set()
+    log.thread.join(STALL_S)  # (the writer ends on the sentinel close left)
+    assert log.dropped_count() == 4  # (the in-flight record was written once the disk answered, not dropped)
+    assert len(stalled.got) == 1 and stalled.got[0].endswith(b"first")

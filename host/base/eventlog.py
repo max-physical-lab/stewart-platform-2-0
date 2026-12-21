@@ -47,7 +47,7 @@ SEGMENT = 32 << 20
 BATCH = 512  # records the raw writer joins into one write at most
 QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
 EVENT_QUEUE = 4096  # event lines the event log's writer may be behind by (events are tens a second, so a disk stalled for minutes) before it drops, counted
-CLOSE_WAIT = 5.0  # s the event log's close waits for its writer, once to hand it the end and once to join it: a writer still stuck then is abandoned, its queue counted
+CLOSE_WAIT = 5.0  # s a log's close waits for its writer, once to hand it the end and once to join it: a writer still stuck then is abandoned, its queue counted
 
 
 _LOG = logging.getLogger("host.link")
@@ -106,7 +106,8 @@ def sweep(directory: Path) -> None:
 class RawLog:
     """Records are queued (never blocks the tick: a rotation or a slow disk costs the writer thread, not a TARGET) and written by
     one thread. `add` never raises: a full queue drops the record (`dropped`), a write error (`errors`, the first one on stderr)
-    closes the file and every later record is dropped. `close()` writes what is queued first."""
+    closes the file and every later record is dropped. `close()` writes what is queued first, or counts in `dropped` (and says
+    once) what a writer stuck past the wait left queued."""
 
     def __init__(
         self,
@@ -231,17 +232,42 @@ class RawLog:
     def up(self, data: bytes) -> None:
         self.add(UP, data)
 
+    def _abandon(self) -> None:
+        """The writer is stuck in a write that did not end within CLOSE_WAIT: the records still queued are counted in `dropped` and said once, with their
+        count (the in-flight batch reaches the segment when the disk answers; the queued ones do not). A sentinel is left, so the writer ends then."""
+        lost = 0
+        while True:
+            try:
+                lost += self.q.get_nowait() is not None
+            except queue.Empty:
+                break
+        with self._count_lock:
+            self.dropped += lost
+        try:
+            self.q.put_nowait(None)
+        except queue.Full:  # (a producer filled the room meanwhile: its records are the writer's to find when it wakes; close does not wait for it)
+            pass
+        if lost:
+            io_error(
+                "the raw log", f"stuck: {lost} queued record(s) not written", OSError("writer did not end within close")
+            )
+
     def close(self) -> None:
         if self.thread.is_alive():
             try:
-                self.q.put(None, timeout=5.0)  # (waits only while the writer is behind: close is not on the tick)
+                self.q.put(
+                    None, timeout=CLOSE_WAIT
+                )  # (waits only while the writer is behind: close is not on the tick)
             except queue.Full:
                 pass
-            self.thread.join(5.0)
-        try:
-            self._seal()
-        except OSError:  # close after a failed write (said where it failed): nothing more to record
-            self.file = None
+            self.thread.join(CLOSE_WAIT)
+            if self.thread.is_alive():
+                self._abandon()
+        if not self.thread.is_alive():  # (a stuck writer still writes into the segment: sealing now would pack it mid-write; it stays a `.part` for the next sweep)
+            try:
+                self._seal()
+            except OSError:  # close after a failed write (said where it failed): nothing more to record
+                self.file = None
         for packer in self.packers:
             packer.join(5.0)
 
