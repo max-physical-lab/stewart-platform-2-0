@@ -23,6 +23,7 @@ MODE_KINDS = ("Hold", "Trajectory", "PoseStream")
 FLAG_LINK_UP = 1
 FLAG_UNREACHABLE = 2
 FLAG_LOST_POSE = 4
+FLAG_TRIM_FROZEN = 16
 FLAG_TRIPPED = 32
 FLAG_CLEARABLE = 64
 FLAG_ROTATION = 128  # the latched trip is the plate IMU's rotation guard (GuardTrip::GyroResidual)
@@ -98,6 +99,10 @@ class Telemetry(NamedTuple):
     @property
     def lost_pose(self) -> bool:
         return bool(self.flags & FLAG_LOST_POSE)
+
+    @property
+    def trim_frozen(self) -> bool:
+        return bool(self.flags & FLAG_TRIM_FROZEN)
 
     @property
     def tripped(self) -> bool:

@@ -60,7 +60,7 @@ def _stop_admission(live: _Live) -> threading.Thread:
     def admit():
         with live.stops.lock:
             live.stop_epoch += 1
-            TrimFreeze(SimpleNamespace(vision=live.vision, session=live.session)).close_and_freeze()
+            TrimFreeze(SimpleNamespace(vision=live.vision, session=live.session)).close_follow()
 
     t = threading.Thread(target=admit, daemon=True)
     t.start()
@@ -126,8 +126,8 @@ def test_a_batch_begun_before_a_stop_writes_no_zero_even_when_it_completes_after
 
 
 def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monkeypatch):
-    """Gap B: RealLive.command on a Stop calls the Stop's freeze and Follow close (the admission path, not a direct call), and bumps the
-    epoch after them. A mutant that drops the call leaves the trim moving on a held machine."""
+    """Gap B: RealLive.command on a Stop closes Follow (the admission path, not a direct call), and bumps the epoch after it. The trim's
+    freeze is the daemon's, mirrored in (#1678): admission writes no freeze."""
     import threading as _t
 
     from host.served import realcmd, reallive
@@ -143,7 +143,7 @@ def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monk
     live.session = session_stub(host=SimpleNamespace(trim_frozen=False))
     live.vision = SimpleNamespace(set_follow=lambda on, *a: seen.setdefault("follow", on))
     live.command({"type": "power", "action": "stop"}, page=1)
-    assert live.session.host.trim_frozen is True, "a Stop through command() did not freeze the trim"
+    assert live.session.host.trim_frozen is False, "the Stop's admission wrote the freeze itself"
     assert seen.get("follow") is False, "a Stop through command() did not close Follow"
     assert live.stops.epoch == 1
 

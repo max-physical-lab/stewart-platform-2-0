@@ -1,4 +1,4 @@
-"""The platform thaws the trim freeze only when installing a drive or trial."""
+"""Python never thaws (or freezes) the trim: the daemon owns the freeze (#1678); a drive or trial's install writes no freeze."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / "host"
 
-THAW_CALLS = {("host/served/reallive.py", "drive"), ("host/served/realmodes.py", "install_trial")}
 PLATFORM_DRIVE_CALLERS = {
     ("host/served/realscripts.py", "start"),
     ("host/served/realmove.py", "start"),
@@ -31,6 +30,6 @@ def _calls(attr_names: set[str]) -> set[tuple[str, str]]:
     return found
 
 
-def test_the_platform_thaws_only_at_its_install_points():
-    assert _calls({"thaw_if_no_stop"}) == THAW_CALLS
+def test_python_never_writes_the_trim_freeze():
+    assert _calls({"thaw_if_no_stop", "thaw"}) == set()
     assert _calls({"drive"}) & PLATFORM_DRIVE_CALLERS == PLATFORM_DRIVE_CALLERS

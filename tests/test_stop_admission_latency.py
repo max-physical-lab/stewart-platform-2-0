@@ -49,28 +49,9 @@ def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_dri
     assert live.stops.pending() is False, "the stopScript's token was not given back once its state was applied"
 
 
-def test_a_thaw_is_refused_once_a_stop_came_since_the_start_or_while_a_stop_is_pending():
-    """Round 10: the drive's (and start_trial's) thaw is kept only if no Stop was admitted since the epoch the start took and none is pending:
-    the freeze a Stop wrote is never cleared by a start that began before that Stop (the thaw is ordered by the admission lock)."""
-    from tests.livestub import stops_for
-
-    host = SimpleNamespace(trim_frozen=True)
-    live = live_stub(session=SimpleNamespace(host=host))
-    live.stops = stops_for(live)
-    live.stops.epoch = 1
-    live.stops.thaw_if_no_stop(0)  # a Stop came after the start's epoch
-    assert host.trim_frozen is True, "a start that began before a Stop thawed its freeze"
-    live.stops.tokens = 1
-    live.stops.thaw_if_no_stop(1)  # no Stop since, but one is pending
-    assert host.trim_frozen is True, "a start thawed while a Stop was pending"
-    live.stops.tokens = 0
-    live.stops.thaw_if_no_stop(1)
-    assert host.trim_frozen is False, "a start with no Stop since did not thaw the freeze"
-
-
 def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch):
-    """Round 10: a Stop admitted after start_trial's check and before its thaw (here inside `ready()`, a step before the thaw) keeps the
-    freeze: the thaw is skipped (thaw_if_no_stop), and the Stop's trailing hold ends the trial, not a thaw that clears the Stop's freeze."""
+    """A Stop admitted after start_trial's check (here inside `ready()`) keeps the freeze: nothing in Python writes the freeze, so the
+    start cannot clear it."""
     from typing import Any
 
     import numpy as np
@@ -95,8 +76,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
 
 
 def test_a_stop_admitted_while_a_drive_installs_keeps_the_freeze():
-    """Round 10: the same for drive: a Stop admitted between the drive's check and its thaw (here inside the recording's attach, a step before
-    the thaw) keeps the freeze."""
+    """The same for drive: a Stop admitted between the drive's check and its install (here inside the recording's attach) keeps the freeze."""
     from typing import Any
 
     from host.served import reallive

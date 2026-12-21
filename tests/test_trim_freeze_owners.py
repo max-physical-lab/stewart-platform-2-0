@@ -1,9 +1,8 @@
-"""The trim freeze has two owners (#1678): the Python FreezeCell (host/session/host.py, served by
-host/served/stopadmission.py) and the daemon's TrimState (rtcore sp2-core engine tick.rs), whose
-freeze the telemetry carries as flags bit4 (rtcore sp2-daemon protocol.rs; host/rtclient/protocol.py
-names no constant for it, so the bit is read raw here). After every Stop and every motion that
-follows it, the two must agree: the Python gate (cal writes, Follow admission) and the daemon's
-trim ramp are judging the same freeze. Driven through the ws on the emulator (the real daemon stack):
+"""The trim freeze has one owner (#1678): the daemon's TrimState (rtcore sp2-core engine tick.rs).
+Python only reads it back: the telemetry carries it as flags bit4 (host/rtclient/protocol.py
+`Telemetry.trim_frozen`), which the runner mirrors into the host's freeze cell. After every Stop
+and every motion that follows it, the Python gate (cal writes, Follow admission) and the daemon's
+trim ramp must judge the same freeze. Driven through the ws on the emulator (the real daemon stack):
 a stream, a stopScript, a stream again; a power Stop, a stream asked of a stopped machine; an
 Enable and a new move."""
 
@@ -11,14 +10,11 @@ import asyncio
 import json
 import time
 
-import pytest
-
 from host.cal.calibrate import HOME
+from host.session.host import Hold
 
-from tests.allowance import allowed
 from tests.realws import claimed_ws, emu_server, enable_on, run, until
 
-TRIM_FROZEN = 1 << 4  # telemetry flags bit4: the daemon's trim freeze (sp2-daemon protocol.rs)
 SETTLE_S = 30.0  # wall s for the daemon's bit to stand still across stale frames before a snapshot
 
 
@@ -37,7 +33,7 @@ async def _until_settled(live) -> bool:
         tel = _daemon(live)
         if tel is not None and tel.t_s != seen_t:
             seen_t = tel.t_s
-            now = bool(tel.flags & TRIM_FROZEN)
+            now = tel.trim_frozen
             stable = stable + 1 if now == bit else 0
             bit = now
             if stable >= 12:
@@ -73,15 +69,6 @@ async def _snapshot(rows: list, live, label: str) -> None:
     )
 
 
-@allowed(
-    gap=1678,
-    why="after a stopScript the Python FreezeCell is frozen but the daemon's TrimState is not "
-    "(no EngineCmd::Stop is sent for stopScript; its trailing hold forwards EngineCmd::Hold, which does not freeze)",
-)
-@pytest.mark.xfail(
-    strict=True,
-    reason="#1678: the two trim freeze owners disagree after a stopScript (see the allowed why)",
-)
 def test_the_two_trim_freeze_owners_agree_after_a_stop_and_the_motions_after_it():
     async def go():
         rows: list = []
@@ -99,7 +86,7 @@ def test_the_two_trim_freeze_owners_agree_after_a_stop_and_the_motions_after_it(
             await _snapshot(rows, live, "stream running")
 
             await a.send_str(json.dumps({"type": "stopScript"}))
-            await _soft_until(lambda: live.session.host.trim_frozen, 30)
+            await _soft_until(lambda: isinstance(live.session.host.mode, Hold), 30)
             await _snapshot(rows, live, "after stopScript (its trailing hold)")
 
             up2 = [home[0], home[1], home[2] + 8.0, 0, 0, 0]

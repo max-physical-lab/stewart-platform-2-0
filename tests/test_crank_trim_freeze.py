@@ -22,6 +22,8 @@ def _live():
 def _stop(live) -> None:
     live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())
     live.stops.give_token()  # applied
+    # the daemon's freeze, mirrored into the host from its telemetry (a power Stop freezes its TrimState)
+    live.session.host.trim_frozen = True
 
 
 def test_a_platform_trim_after_a_stop_is_refused_and_writes_nothing():

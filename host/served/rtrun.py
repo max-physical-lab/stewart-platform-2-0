@@ -227,6 +227,7 @@ class RtRunner:
                 snap.engine is not None
             ):  # the holds the engine re-aimed where it found the machine (sp2-core `follow_truth`), the frame's count (#1540)
                 self.host.resynced = snap.engine["resynced"]
+            self.host.freeze.value = snap.trim_frozen  # the daemon's TrimState is the freeze's one owner; the host only reads it back (#1678)
             self.host.setpoint = np.asarray(snap.pose, dtype=float)
             if not math.isfinite(ts):
                 # no host time for this tick, while the daemon may still move the setpoint: a history left standing would be read as now

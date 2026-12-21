@@ -25,7 +25,7 @@ def test_a_stop_freezes_and_closes_before_its_epoch_is_bumped(monkeypatch):
     live: Any = double_live(lambda m: None)
 
     class _Trim(TrimFreeze):  # the trim: its freeze and close record the epoch at the moment they run
-        def close_and_freeze(self) -> None:
+        def close_follow(self) -> None:
             seen.append(live.stops.epoch)
 
     live.stops = StopAdmission(_Trim(live), run=lambda msg: None, answer=lambda p, m, why: None, start=lambda fn: None)
