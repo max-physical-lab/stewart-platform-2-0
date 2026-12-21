@@ -392,6 +392,22 @@ static void flag_pos_saturates_while_held(void) {
     CHECK(w.f.leg[2].flag_pos == INT_MAX);
 }
 
+/* flag_alt picks the next flag (0x3E/0x3A in turn): only its parity is used, so it toggles instead of
+ * counting up unboundedly (at INT_MAX the old increment was signed-overflow UB). From the old edge the
+ * alternation continues (odd: the enable flag first) and the value stays a parity. */
+static void flag_alt_at_int_max_toggles_without_overflowing(void) {
+    booted_and_enabled();
+    for (double end = w.now + 3.0; !isfinite(w.f.leg[2].slot_t) && w.now < end; timer_run(0.05)) {
+    } /* (an unlocked leg's gaps carry no flags: wait for its slot) */
+    CHECK(isfinite(w.f.leg[2].slot_t) && w.f.state == FW_ON);
+    int en0 = b.d[2].sent[0x3A], trip0 = b.d[2].sent[0x3E];
+    w.f.leg[2].flag_alt = INT_MAX;
+    timer_run(0.4);
+    CHECK(b.d[2].sent[0x3A] > en0 && b.d[2].sent[0x3E] > trip0); /* both flags asked, in turn */
+    CHECK(w.f.leg[2].flag_alt == 0 || w.f.leg[2].flag_alt == 1);
+    CHECK(w.f.state == FW_ON);
+}
+
 void ut_held(void) {
     enabling_untouched_held_leg_losing_enable_is_detected();
     booting_unbraked_adopted_losing_enable_is_detected_by_the_gap_flags();
@@ -399,6 +415,7 @@ void ut_held(void) {
     clearing_held_losing_enable_is_detected_by_the_timer_reads_alone();
     booting_braked_adopted_losing_enable_is_detected_by_the_timer_reads_alone();
     flag_pos_saturates_while_held();
+    flag_alt_at_int_max_toggles_without_overflowing();
     braked_fault_held_losing_enable_is_detected_by_the_timer_reads_alone();
     stopped_held_losing_enable_is_detected_by_the_timer_reads_alone();
     inject_is_taken_from_on_at_rest_only();
